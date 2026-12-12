@@ -761,7 +761,7 @@ impl LocalMarket {
             })
             .collect();
         let dispatched: Vec<_> = rows.iter().map(|row| row.exports).collect();
-        let (smallholder_wages, mut input_orders, mut inputs_used, replacement_costs) =
+        let (smallholder_wages, mut input_orders, mut inputs_used, material_gap) =
             self.produce(catalog, pop, rows, &orders, plant_hours, plant_wages);
         for (id, [ordered, bought]) in material_orders {
             let i = catalog.indexes[&id];
@@ -782,6 +782,10 @@ impl LocalMarket {
         self.producer_cash -= gross;
         let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
         substitute(catalog, rows, &mut household, &shelf);
+        // Preserve the last funded book before today's purchases replace it.
+        let previous: Vec<_> = goods.iter()
+            .map(|g| self.funded_daily_orders(&g.commodity_id))
+            .collect();
         let (effective, consumed, spending) = self.settle_class_purchases(
             goods,
             rows,
@@ -820,10 +824,12 @@ impl LocalMarket {
                 self.material_turnover.insert(g.commodity_id.clone(), inputs_used[i]);
             }
             let [paid, open] = self.funded_household_orders(&g.commodity_id);
-            let traded = paid + inputs_used[i] + dispatched[i] + self.paid_order_rate(&g.commodity_id);
+            // The rolling spot rate already buffers stock in previous[i].
+            // A past sale cannot act as a fresh funded bid every day.
+            let traded = paid + inputs_used[i] + dispatched[i];
             let open_bids = open + (input_orders[i] - inputs_used[i]).max(0.)
                 + self.export_bids.get(&g.commodity_id).copied().unwrap_or_default();
-            row.clear_price(g, traded, open_bids, replacement_costs[i]);
+            row.clear_price(g, traded, open_bids, previous[i], material_gap[i].unwrap_or_default());
         }
         let fulfillment = |[bought, needed]: [f64; 2]| {
             if needed > 0. {
@@ -885,7 +891,7 @@ impl LocalMarket {
         household: &[f64],
         plant_hours: f64,
         plant_wages: f64,
-    ) -> (f64, Vec<f64>, Vec<f64>, Vec<[f64; 2]>) {
+    ) -> (f64, Vec<f64>, Vec<f64>, Vec<Option<f64>>) {
         let goods = &catalog.commodities;
         let country = &catalog.countries[&self.unit];
         let mut requirements: Vec<_> = household
@@ -895,6 +901,7 @@ impl LocalMarket {
             .collect();
         let mut resources = pop.resources.clone();
         let mut plans = vec![(0., 0.); catalog.processes.len()];
+        let mut material_gap = vec![None::<f64>; goods.len()];
         let mut labor = 0.;
         let mut payroll = 0.;
         // Work backwards from retail and intermediate orders before allocating scarce hours.
@@ -939,6 +946,14 @@ impl LocalMarket {
             };
             let revenue = value(&process.outputs, true);
             let cost = value(&process.inputs, true);
+            // A stopped line has no realized costs. Quote its actual recipe
+            // before the margin gate, valuing all co-products together.
+            // Use the least costly route when recipes share an output.
+            let gap = if cost > revenue && cost.is_finite() { (cost - revenue) / cost } else { 0. };
+            for &(output, _) in &process.outputs {
+                let best = material_gap[output].get_or_insert(gap);
+                *best = best.min(gap);
+            }
             let reference = value(&process.outputs, false);
             let standard_margin = (reference - value(&process.inputs, false)).max(reference * 0.1);
             let margin = ((revenue - cost) / standard_margin).max(0.);
@@ -994,7 +1009,6 @@ impl LocalMarket {
         let mut inputs_used = vec![0.; goods.len()];
         self.worked_hours = plant_hours;
         let mut wages = 0.;
-        let mut replacement_costs = vec![[0.; 2]; goods.len()];
         for (process, (batches, hours)) in catalog.processes.iter().zip(plans) {
             if batches <= 0. {
                 continue;
@@ -1032,15 +1046,8 @@ impl LocalMarket {
                     .and_modify(|rate| *rate = (3. * *rate + observed) / 4.)
                     .or_insert(observed);
             }
-            if actual > 0. && added_value > 0. {
-                for &(i, q) in &process.outputs {
-                    let share = actual * q * rows[i].unit_price() / added_value;
-                    replacement_costs[i][0] += (materials + payroll) * share;
-                    replacement_costs[i][1] += actual * q;
-                }
-            }
         }
-        (wages, input_orders, inputs_used, replacement_costs)
+        (wages, input_orders, inputs_used, material_gap)
     }
 
     fn settle_class_purchases(
@@ -1101,7 +1108,14 @@ impl LocalMarket {
         for (i, row) in rows.iter_mut().enumerate() {
             let filled = purchases.bought[i] as f64 / 1000.;
             let pending = purchases.unfilled_funded[i] as f64 / 1000.;
+            // Purchases cannot exceed the integer shelf. Multiplying by 1000
+            // can round a balance just below a milli-unit boundary up to it.
+            // Keep positive residues and discard only round-off at sellout.
             row.inventory -= filled;
+            if stock[i] == 0 && filled > 0. && row.inventory < 0. {
+                debug_assert!(-row.inventory <= 2. * f64::EPSILON * filled);
+                row.inventory = 0.;
+            }
             if filled + pending > 0. {
                 self.funded_household.insert(goods[i].commodity_id.clone(), [filled, pending]);
             }
@@ -1119,21 +1133,44 @@ impl LocalMarket {
 }
 
 impl CommodityState {
-    fn clear_price(&mut self, good: &Commodity, traded: f64, open_bids: f64, cost: [f64; 2]) {
+    fn clear_price(&mut self, good: &Commodity, traded: f64, open_bids: f64, previous: f64, material_gap: f64) {
+        // Scenario bounds. Only the next quote changes here.
+        const NORMAL_STEP: f64 = 0.04;
+        const MAX_MARKUP: f64 = 0.06;
         let orders = traded + open_bids;
-        if orders <= QUANTITY_EPSILON { return; }
+        let supply = self.produced + self.imports;
+        if ![orders, supply, self.inventory, previous, open_bids]
+            .iter().all(|x| x.is_finite() && *x >= 0.) {
+            return;
+        }
+        // Stock divided by target days is the daily turnover it can cover.
+        // Yesterday's book buffers one quiet day but cannot support idle stock
+        // indefinitely. Services expire each day and have no stock target.
+        let covered = self.inventory / good.target_stock_days.max(1.);
+        let turnover = orders.max(previous);
+        let overhang = if good.target_stock_days > 0. {
+            (covered - turnover).max(0.) / (covered + turnover + QUANTITY_EPSILON)
+        } else {
+            0.
+        };
+        // Count unfilled funded bids and sales drawing down a thin shelf.
+        // Physical needs without a buyer's funds never bid the quote up.
+        let gap = open_bids + (traded - supply).max(0.);
+        let thin = (orders - covered).max(0.) / (orders + covered + QUANTITY_EPSILON);
+        let scarcity = thin * (gap / (orders + QUANTITY_EPSILON));
         let price = self.unit_price();
-        let reserve = orders * good.target_stock_days.max(1.);
-        let excess = (self.inventory - reserve).max(0.) / (self.inventory + reserve);
-        let shortage = open_bids / orders;
-        // Production pay includes proprietor compensation at today's price.
-        // Blend it with the scenario's opening supply cost to avoid feedback.
-        let opening_cost = good.base_price_centimes as f64;
-        let domestic_cost = if cost[1] > 0. { 0.6 * cost[0] / cost[1] + 0.4 * opening_cost } else { opening_cost };
-        let supply_cost = self.landed_unit_cost.filter(|_| self.inventory > QUANTITY_EPSILON)
-            .map_or(domestic_cost, |landed| (domestic_cost + landed) / 2.);
-        let target = supply_cost * (1. + 0.65 * shortage - 0.12 * excess * (traded / orders));
-        self.set_price(price + 0.12 * (target - price));
+        let base = good.base_price_centimes as f64;
+        // Limit compounding above base. When materials alone exceed the
+        // output value, funded bids can close a quarter of the relative gap,
+        // subject to the same daily ceiling. Cost alone cannot force a sale.
+        let markup = NORMAL_STEP * (base / price).min(1.) + 0.25 * material_gap;
+        let change = (scarcity * markup - NORMAL_STEP * overhang).clamp(-NORMAL_STEP, MAX_MARKUP);
+        let floor = (base / 4.).max(1.).min(price);
+        let ceiling = (base * 4.).min(i32::MAX as f64).max(price);
+        let next = (price * (1. + change)).clamp(floor, ceiling);
+        if next != price {
+            self.set_price(next);
+        }
     }
 }
 
@@ -1152,9 +1189,9 @@ mod migration_cash_tests {
         let good = &catalogue.commodities[catalogue.indexes["iron_ore"]];
         let old = CommodityState { inventory: good.target_stock_days.max(1.), price_centimes: 70, ..CommodityState::default() };
         let mut row = old;
-        row.clear_price(good, 0., 0., [0.; 2]);
+        row.clear_price(good, 0., 0., 1., 0.);
         assert_eq!(row, old);
-        row.clear_price(good, 1., 0.001, [70., 1.]);
+        row.clear_price(good, 1., 0.001, 1., 0.);
         assert_ne!(row.price_ticks(), old.price_ticks());
         assert_eq!(row.price_centimes, old.price_centimes);
         assert_eq!(row.quote(1000).unwrap(), 71);
@@ -1178,12 +1215,19 @@ mod migration_cash_tests {
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
         let mut stock = [CommodityState { inventory: 1., price_centimes: 100, ..CommodityState::default() }];
-        let (_, bought, spent) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], 0., 0.);
+        let (_, bought, spent) = market.settle_class_purchases(std::slice::from_ref(&coal), &mut stock, &[1.], [1., 0., 0., 0., 0.], [40., 0., 0., 0., 0.], 0., 0.);
         assert_eq!(bought, [0.6]);
         assert_eq!(spent, 60.);
         assert_eq!(market.household_cash, 40.);
         assert_eq!(market.class_accounts.unwrap()[0].cash, 40.);
         assert_eq!(stock[0].inventory, 0.4);
+
+        stock[0].inventory = 0.117_f64.next_down();
+        let (_, bought, spent) = market.settle_class_purchases(&[coal], &mut stock, &[1.], [1., 0., 0., 0., 0.], [0.; 5], 0., 0.);
+        assert_eq!(bought, [0.117]);
+        assert_eq!(spent, 12.);
+        assert_eq!(market.household_cash, 28.);
+        assert_eq!(stock[0].inventory, 0.);
     }
 }
 
@@ -1240,5 +1284,218 @@ mod wholesale_reserve_tests {
         audit.inflow += audit.post(2.);
         assert!(!audit.close(101.));
         assert!(!audit.close(102. - 1e-9));
+    }
+}
+
+#[cfg(test)]
+mod dynamic_pricing_tests {
+    use super::*;
+    use crate::formal_bootstrap::{InitialWorld, WorldBootstrap};
+
+    const UNITS: [&str; 3] = ["united_states_1900", "german_empire", "empire_of_japan"];
+
+    #[test]
+    fn bounded_quotes_require_funded_demand_and_idle_stock_clears_gradually() {
+        let good = Commodity {
+            commodity_id: "milk".into(), name_zh: "鲜奶".into(), category: "processed_food".into(),
+            unit_name_zh: "吨".into(), unit_mass_kg: 1000, base_price_centimes: 110,
+            base_daily_units_per_million: 320., income_elasticity_bp: 0,
+            international_liquidity_units: 0, trade_class: "local".into(), target_stock_days: 2.,
+        };
+        let mut row = CommodityState {
+            price_centimes: 110, demanded: 100., unmet: 100., ..Default::default()
+        };
+        row.clear_price(&good, 0., 0., 0., 0.8);
+        assert_eq!(row.unit_price(), 110.);
+        let mut stopped = row;
+        stopped.clear_price(&good, 0., 100., 0., 0.8);
+        assert_eq!(stopped.unit_price(), 116.6);
+        row.set_price(f64::NAN);
+        row.set_price(f64::INFINITY);
+        row.clear_price(&good, f64::MAX, f64::MAX, 0., 0.);
+        assert_eq!(row.unit_price(), 110.);
+        for (inventory, bids, limit) in [(0., 100., 440.), (100., 0., 27.5)] {
+            row.inventory = inventory;
+            for _ in 0..100 {
+                let before = row.price_ticks();
+                row.clear_price(&good, 0., bids, 0., 0.);
+                assert!((row.price_ticks() - before).abs() <= before / 25 + 1);
+                assert!((27.5..=440.).contains(&row.unit_price()));
+            }
+            assert_eq!(row.unit_price(), limit);
+        }
+        row.set_price(110.);
+        row.inventory = 1.;
+        row.imports = 1.;
+        row.clear_price(&good, 1., 0., 0., 0.);
+        assert_eq!(row.unit_price(), 110.);
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    struct Sample {
+        price: f64,
+        paid: f64,
+        pending: f64,
+        closing: CommodityState,
+    }
+
+    fn advance(world: &mut InitialWorld, centers: &[String]) -> Vec<[Sample; 2]> {
+        const GOODS: [&str; 2] = ["clothing", "milk"];
+        let day = world.clock().current_day() + 1;
+        // Households pay the opening quote. The closing quote applies tomorrow.
+        let prices: Vec<_> = centers.iter().map(|center| {
+            GOODS.map(|id| world.macro_economy().local[center].goods[id].unit_price())
+        }).collect();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert_eq!(world.clock().current_day(), day);
+        let (cash, budget) = world.ledger().cash_conservation();
+        assert_eq!(cash - budget, 0);
+        for market in world.macro_economy().markets().values() {
+            let audit = market.wholesale_reserve_audit.unwrap();
+            assert_eq!(audit.opening + audit.inflow - audit.rebate - audit.working_capital - audit.closing, 0);
+            for (id, row) in &market.commodities {
+                assert!(row.inventory >= 0., "day {day} {} {id} stock={}", market.id, row.inventory);
+            }
+        }
+        centers.iter().zip(prices).map(|(center, opening)| {
+            let node = &world.macro_economy().local[center];
+            if day == 1 || day == 30 {
+                for id in ["cotton_cloth", "wool_cloth"] {
+                    let input = node.goods[id];
+                    println!("{center} {id} day={day} price={} stock={} produced={}",
+                        input.unit_price(), input.inventory, input.produced);
+                }
+            }
+            std::array::from_fn(|i| {
+                let id = GOODS[i];
+                let price = opening[i];
+                let [paid, pending] = node.funded_household_orders(id);
+                let closing = node.goods[id];
+                assert!(closing.unit_price() <= price * 1.06 + 1e-6);
+                assert!(closing.unit_price() >= price * 0.96 - 1e-6);
+                if day == 1 || day == 30 || (id == "clothing" && closing.produced > 0.) {
+                    println!("{center} {id} day={day} price={price:.6} paid={paid:.3} produced={:.6} stock={:.6}",
+                        closing.produced, closing.inventory);
+                }
+                Sample { price, paid, pending, closing }
+            })
+        }).collect()
+    }
+
+    #[test]
+    fn thirty_days_of_funded_shortages_and_overstock_replay() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let world = bootstrap.create("qing_empire").unwrap();
+        let mut saved = world.snapshot();
+        let mut centers = Vec::new();
+        // Move finished clothing to a peer without changing national stocks or
+        // wallets. Start below the cost of cloth. Keep the original milk stocks.
+        for unit in UNITS {
+            let mut nodes = world.macro_economy().local.iter()
+                .filter(|(_, n)| n.unit == unit && n.residents_served > 0.);
+            let (peer, peer_node) = nodes.next().unwrap();
+            let (center, node) = nodes.max_by(|a, b| a.1.residents_served.total_cmp(&b.1.residents_served)).unwrap();
+            let stock = &mut saved["local_markets"];
+            stock[peer]["goods"]["clothing"]["inventory"] =
+                json!(peer_node.goods["clothing"].inventory + node.goods["clothing"].inventory);
+            stock[center]["goods"]["clothing"]["inventory"] = json!(0.);
+            stock[center]["goods"]["clothing"]["price_centimes"] = json!(500);
+            centers.push(center.clone());
+        }
+        drop(world);
+        let mut world = bootstrap.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
+        let mut trace = Vec::new();
+        for _ in 0..27 { trace.push(advance(&mut world, &centers)); }
+        let saved = serde_json::to_vec(&world.snapshot()).unwrap();
+        for _ in 27..30 { trace.push(advance(&mut world, &centers)); }
+        let final_local = serde_json::to_vec(&world.macro_economy().local).unwrap();
+        let final_cash = world.ledger().cash_conservation();
+        drop(world);
+        let mut restored = bootstrap.restore_native(serde_json::from_slice(&saved).unwrap()).unwrap();
+        for expected in &trace[27..] { assert_eq!(&advance(&mut restored, &centers), expected); }
+        assert!(serde_json::to_vec(&restored.macro_economy().local).unwrap() == final_local);
+        assert_eq!(restored.ledger().cash_conservation(), final_cash);
+        // Restarts require both material inputs. At least one catchment must
+        // actually produce and sell after the shortage raises its quote.
+        assert!(trace.iter().skip(1).any(|day| day.iter().any(|[shirt, _]| {
+            shirt.price > 500. && shirt.closing.produced > 0. && shirt.paid > 0.
+        })));
+        for (i, center) in centers.iter().enumerate() {
+            let [short, surplus] = trace[0][i];
+            let [clothing, milk] = trace[29][i];
+            assert!(short.pending > 0. && short.paid == 0. && short.closing.produced == 0.);
+            assert!(clothing.price > short.price, "{center}");
+            // Price discovery must work even where cloth is unavailable.
+            // The matched-book test below isolates the response with inputs.
+            assert!(short.closing.unit_price() > short.price);
+            assert!(surplus.closing.inventory > 2. * surplus.paid);
+            assert!(milk.price < surplus.price, "{center}");
+            assert!(trace.iter().any(|day| day[i][1].paid > surplus.paid &&
+                day[i][1].closing.inventory < surplus.closing.inventory), "{center}");
+        }
+    }
+
+    #[test]
+    fn thirty_days_against_unchanged_opening_quotes() {
+        // Isolate the price response from migration, imports and changing
+        // product mix. All three runs use the same real recipes and accounts.
+        let world = WorldBootstrap::load().unwrap().create("qing_empire").unwrap();
+        let unit = UNITS[0];
+        let mut economy = MacroEconomy::initialize(world.macro_economy().inputs.clone(), world.population_units());
+        let center = economy.markets[unit].id.clone();
+        economy.open_local(std::iter::once((center.as_str(), unit, world.population_units()[unit])));
+        economy.set_test_local_inventory(&center, "clothing", 0.);
+        let mut node = economy.local.remove(&center).unwrap();
+        node.goods.get_mut("clothing").unwrap().set_price(500.);
+        let catalog = &economy.inputs;
+        let inputs = LocalInputs {
+            resources: resources::ResourceDay::new(&Default::default(), 100_000, 1., &BTreeMap::new(), |_| true),
+            people: node.residents_served, hours: 100_000.,
+            classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
+            basket: BTreeMap::from([("clothing", 0.2), ("milk", 1.)]),
+            technology: Productivity::default(),
+        };
+        let mut rows: Vec<_> = catalog.commodities.iter().map(|g| node.goods[&g.commodity_id]).collect();
+        let clothes = catalog.indexes["clothing"];
+        let milk = catalog.indexes["milk"];
+        let initial = rows.clone();
+        let mut restarted = false;
+        let mut extra_sales = 0.;
+        let mut commission = 0.;
+        let cash = node.household_cash + node.producer_cash;
+        for day in 1..=30 {
+            // Reprice one good at a time on an identical opening book.
+            let control = |i: usize| {
+                let mut fixed = rows.clone();
+                fixed[i].set_price(initial[i].unit_price());
+                let mut copy = node.clone();
+                copy.settle(catalog, &inputs, &mut fixed, &BTreeMap::new(), 0., 0., BTreeMap::new());
+                fixed[i]
+            };
+            let old_clothing = control(clothes);
+            let old_milk = control(milk);
+            let prices = [rows[clothes].unit_price(), rows[milk].unit_price()];
+            commission += node.settle(catalog, &inputs, &mut rows, &BTreeMap::new(), 0., 0., BTreeMap::new()).0;
+            let [shirt, dairy] = [rows[clothes], rows[milk]];
+            restarted |= old_clothing.produced == 0. && shirt.produced > 0. && shirt.consumed > 0.;
+            extra_sales += dairy.consumed - old_milk.consumed;
+            assert_eq!(WholesaleReserveAudit::ticks(node.household_cash + node.producer_cash + commission - cash), 0);
+            assert_eq!(node.funded_household_orders("clothing")[0], shirt.consumed);
+            assert_eq!(node.funded_household_orders("milk")[0], dairy.consumed);
+            if day == 1 {
+                assert!(shirt.produced == 0. && node.funded_household_orders("clothing")[1] > 0.);
+            }
+            if day == 30 {
+                assert!(shirt.produced > 0. && shirt.consumed > 0.);
+                assert!(dairy.consumed > old_milk.consumed);
+            }
+            if day == 1 || day == 30 {
+                println!("controlled day={day} clothing price={} paid={} produced={} milk price={} paid={} stock={}",
+                    prices[0], shirt.consumed, shirt.produced, prices[1], dairy.consumed, dairy.inventory);
+            }
+        }
+        assert!(restarted && rows[clothes].unit_price() > initial[clothes].unit_price());
+        assert!(extra_sales > 0. && rows[milk].unit_price() < initial[milk].unit_price());
+        assert!(rows[milk].inventory < initial[milk].inventory);
     }
 }

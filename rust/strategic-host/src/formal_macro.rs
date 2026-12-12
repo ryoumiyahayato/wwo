@@ -1089,6 +1089,10 @@ impl CommodityState {
     }
 
     pub(crate) fn set_price(&mut self, price: f64) {
+        // A non-finite quote must never cast to a zero tick price.
+        if !price.is_finite() {
+            return;
+        }
         let ticks = (price.clamp(1., i32::MAX as f64) * PRICE_SCALE as f64).round() as i64;
         self.precise_price = Some(ticks);
         self.price_centimes = (ticks + PRICE_SCALE / 2) / PRICE_SCALE;
