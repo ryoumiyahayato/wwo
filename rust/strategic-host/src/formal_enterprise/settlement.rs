@@ -1,5 +1,6 @@
 use super::InitialWorld;
 use crate::{formal_clock::GameClock, formal_enterprise::IndustrialPlant};
+use crate::formal_macro::{IndustrialRun, ShiftCapacity, StopReason, StoppedPlantAttribution};
 use std::collections::BTreeMap;
 
 impl InitialWorld {
@@ -37,6 +38,11 @@ impl InitialWorld {
         })
     }
 
+    /// Latest settled shift by plant firm, including sites excluded before bidding.
+    pub fn stopped_plant_attributions(&self) -> &BTreeMap<String, StoppedPlantAttribution> {
+        &self.enterprises.industry_daily_stops
+    }
+
     pub(crate) fn settle_industrial_plants(
         &mut self,
         boundary: GameClock,
@@ -44,6 +50,9 @@ impl InitialWorld {
     ) -> std::io::Result<()> {
         let crisis = self.dynamic_crises.industry_effects(boundary.current_day());
         self.enterprises.industry_daily_batches.clear();
+        self.enterprises.industry_daily_stops.clear();
+        let day = boundary.current_day();
+        let excluded = |reason| StoppedPlantAttribution { day, reason, assessment: None };
         let mut hours: BTreeMap<_, _> = local
             .iter()
             .map(|(id, node)| (id.clone(), node.hours))
@@ -66,6 +75,7 @@ impl InitialWorld {
             let operator = if let Some(state) = self.finance.private_credit.sites.get(&plant.organization()) {
                 let Some(operator) = self.finance.private_credit.active_operator(&state.operator) else {
                     self.enterprises.industry_restart_limits.remove(&firm);
+                    self.enterprises.industry_daily_stops.insert(firm, excluded(StopReason::InactiveOperator));
                     continue;
                 };
                 operator.to_owned()
@@ -77,14 +87,20 @@ impl InitialWorld {
             let operating_firm = self.organization_directory.rows.get(&operator)
                 .and_then(|o| o.firm.as_deref()).unwrap_or(&firm);
             let stopped = self.enterprises.stopped.contains(operating_firm);
-            if stopped && self.player_directs(&operator) || self.enterprises.construction.removed(&firm) {
+            let removed = self.enterprises.construction.removed(&firm);
+            if stopped && self.player_directs(&operator) || removed {
                 self.enterprises.industry_restart_limits.remove(&firm);
+                let reason = if removed { StopReason::Removed } else { StopReason::OperatorStopped };
+                self.enterprises.industry_daily_stops.insert(firm, excluded(reason));
                 continue;
             }
             let credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
                 if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
-                    | super::finance::private_credit::EnterpriseStatus::Acquired) { continue; }
+                    | super::finance::private_credit::EnterpriseStatus::Acquired) {
+                    self.enterprises.industry_daily_stops.insert(firm, excluded(StopReason::CreditSuspension));
+                    continue;
+                }
             }
             let mut financed = credit.as_ref().map(|state| plant.financed(state, prior));
             if let (Some(plant), Some(account)) = (&mut financed, settlement_account) {
@@ -95,6 +111,7 @@ impl InitialWorld {
                     .get(plant.district_id)
                     .is_some_and(|s| s.contested)
             {
+                self.enterprises.industry_daily_stops.insert(firm, excluded(StopReason::Contested));
                 continue;
             }
             let book = self
@@ -125,12 +142,15 @@ impl InitialWorld {
             let crew = (plant.workers_per_batch as f64 / productivity)
                 .ceil()
                 .max(1.) as i64;
-            let mut capacity = plant
-                .daily_capacity
-                .min((*adults + documented) / crew)
+            let labor_batches = ((*adults + documented) / crew)
                 .min((*remaining / (8 * crew) as f64).floor() as i64);
+            let mut shift = ShiftCapacity {
+                batches: plant.daily_capacity, crew, labor_batches,
+                blocked_by: (plant.daily_capacity <= 0).then_some(StopReason::CapacityLimit),
+            };
+            shift.limit(labor_batches, StopReason::InsufficientLabor);
             if let Some(limit) = self.enterprises.industry_restart_limits.get(&firm) {
-                capacity = capacity.min(*limit);
+                shift.limit(*limit, StopReason::CapacityLimit);
             }
             if let Some(state) = credit.as_ref() {
                 if state.status == super::finance::private_credit::EnterpriseStatus::Acquired {
@@ -138,7 +158,8 @@ impl InitialWorld {
                     // An acquisition happens after the day's production closes.
                     // Use retained workers for its first shift, then allow hiring.
                     if case.resolved_day.and_then(|day| day.checked_add(1)) == Some(boundary.current_day()) {
-                        capacity = capacity.min(case.workers_retained / crew);
+                        shift.labor_batches = shift.labor_batches.min(case.workers_retained / crew);
+                        shift.limit(shift.labor_batches, StopReason::InsufficientLabor);
                     }
                 }
             }
@@ -154,27 +175,44 @@ impl InitialWorld {
                 )
             });
             if let Some((good, units)) = primary {
-                capacity = capacity.min(
+                shift.limit(
                     (inputs.resources.capacity(
                         good,
                         8. * crew as f64 / units,
                         Some(plant.district_id),
                     ) / units)
                         .floor() as i64,
+                    StopReason::ResourceLimit,
                 );
             }
-            if crisis.strikes(plant.district_id) {capacity/=2;}
-            let completed = self.macro_economy.process_industrial_materials_with_wages(
+            if crisis.strikes(plant.district_id) { shift.limit(shift.batches / 2, StopReason::Strike); }
+            if stopped { shift.batches = shift.batches.min(1); }
+            let run = self.macro_economy.process_industrial_materials_with_wages(
                 plant,
                 &center,
                 prior,
-                if stopped { capacity.min(1) } else { capacity },
-                crew,
+                shift,
                 crisis.wage_bp(plant.district_id),
                 !stopped,
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
             )?;
+            let completed = match run {
+                IndustrialRun::Produced(batches) => batches,
+                IndustrialRun::Stopped(reason, assessment) => {
+                    // The end-of-day market has already consumed orders and repriced stocks.
+                    #[cfg(test)]
+                    if let Some(quote) = &assessment {
+                        assert_eq!(quote.center, center);
+                        assert_eq!(quote.crew, crew);
+                        self.macro_economy.assert_stop_quote(plant, prior, crisis.wage_bp(plant.district_id), quote);
+                    }
+                    self.enterprises.industry_daily_stops.insert(firm.clone(), StoppedPlantAttribution {
+                        day, reason, assessment,
+                    });
+                    0
+                }
+            };
             if stopped { continue; }
             if let Some(state) = credit {
                 state.employed = completed * crew;
@@ -233,6 +271,83 @@ mod tests {
         formal_population::{CohortBirthYears, CohortDefinition, CohortId, CohortProvenance},
     };
     use std::sync::Arc;
+
+    #[test]
+    fn stopped_plant_attribution_thirty_daily_settlements() {
+        use crate::formal_bootstrap::{WorldBootstrap, MINUTES_PER_DAY};
+        use StopReason::*;
+
+        let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        let mut counts = [0_u64; 8];
+        let mut observed = [0_u64; 5];
+        let mut shifts = 0;
+        let mut stopped_firms = std::collections::BTreeSet::new();
+        for day in 1..=30 {
+            let before: BTreeMap<_, _> = world.industrial_plants()
+                .map(|(plant, batches)| (plant.firm(), batches)).collect();
+            world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+            let (cash, budget) = world.ledger.cash_conservation();
+            assert_eq!(cash, budget, "day {day}");
+            let stops = world.stopped_plant_attributions();
+            let produced = &world.enterprises.industry_daily_batches;
+            assert_eq!(stops.len() + produced.len(), before.len());
+            shifts += before.len();
+            for (plant, total) in world.industrial_plants() {
+                let firm = plant.firm();
+                let Some(prior) = before.get(&firm) else { continue };
+                let delta = total - prior;
+                assert_eq!(delta, produced.get(&firm).copied().unwrap_or_default());
+                assert_eq!(stops.contains_key(&firm), delta == 0, "{firm} day {day}");
+                let Some(stop) = stops.get(&firm) else { continue };
+                stopped_firms.insert(firm.clone());
+                assert_eq!(stop.day, day);
+                let index = match stop.reason {
+                    NoFundedDemand => 0, MissingMaterials => 1, NegativeMargin => 2,
+                    InsufficientWorkingCash => 3, InsufficientLabor => 4, OperatorStopped => 5,
+                    ZeroMargin => 6, _ => 7,
+                };
+                counts[index] += 1;
+                let Some(q) = &stop.assessment else {
+                    assert!(matches!(stop.reason, InactiveOperator | Removed | CreditSuspension |
+                        Contested | OperatorStopped | MissingMarket));
+                    continue;
+                };
+                let shortfalls = [
+                    q.commissioned_batches == Some(0), !q.missing_materials.is_empty(),
+                    q.replacement_margin < 0., q.available_cash.is_some_and(|cash| cash < q.required_cash),
+                    q.labor_batches <= 0,
+                ];
+                for (sum, short) in observed.iter_mut().zip(shortfalls) {
+                    *sum += u64::from(short);
+                }
+                if index < shortfalls.len() {
+                    assert!(shortfalls[index], "{firm} day {day}: {stop:?}");
+                }
+                if matches!(stop.reason, NoFundedDemand | MissingMaterials | InsufficientWorkingCash) {
+                    assert!(q.replacement_margin > 0. && q.labor_batches > 0);
+                }
+                if matches!(stop.reason, MissingMaterials | InsufficientWorkingCash) {
+                    assert_ne!(q.commissioned_batches, Some(0));
+                }
+                if stop.reason == ZeroMargin { assert_eq!(q.replacement_margin, 0.); }
+                if stop.reason == NegativeRoundedSurplus { assert!(q.rounded_surplus < 0); }
+            }
+        }
+        assert!(!stopped_firms.is_empty());
+        let stops = counts.iter().sum::<u64>();
+        let (cash, budget) = world.ledger.cash_conservation();
+        println!("30 {shifts} {} {stops} {cash} {budget} {}", stopped_firms.len(), cash - budget);
+        println!("{} {} {} {} {} {} {} {}", counts[0], counts[1], counts[2], counts[3],
+            counts[4], counts[5], counts[6], counts[7]);
+        println!("{} {} {} {} {}", observed[0], observed[1], observed[2], observed[3], observed[4]);
+
+        let mut saved = serde_json::to_value(&world.enterprises).unwrap();
+        let restored: crate::formal_enterprise::Enterprises = serde_json::from_value(saved.clone()).unwrap();
+        assert_eq!(restored.industry_daily_stops, *world.stopped_plant_attributions());
+        saved.as_object_mut().unwrap().remove("industry_daily_stops");
+        let legacy: crate::formal_enterprise::Enterprises = serde_json::from_value(saved).unwrap();
+        assert!(legacy.industry_daily_stops.is_empty());
+    }
 
     fn shared_market_migration_excludes_factory_crew(known_age: Option<bool>, workshop: bool) {
         let bootstrap = three_continent_bootstrap();

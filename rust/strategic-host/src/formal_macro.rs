@@ -1,5 +1,7 @@
 #[path = "formal_enterprise/market_production.rs"]
 mod market_production;
+pub use market_production::{MaterialShortfall, PlantAssessment, StopReason, StoppedPlantAttribution};
+pub(crate) use market_production::{IndustrialRun, ShiftCapacity};
 mod catalog;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
