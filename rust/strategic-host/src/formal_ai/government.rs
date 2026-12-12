@@ -1,18 +1,26 @@
 use super::super::{
     army::ArmySupply,
-    finance::{BondOrder, BondPurpose, TaxRates},
+    dynamic_crises::{Decision, Scope},
+    finance::{private_credit::BankStatus, BondOrder, BondPurpose, TaxRates},
     regime::{Amendment, CentralDecision, DistrictAction, DistrictOrder, GovernmentProposal, LocalGovernance},
 };
 use super::*;
-use crate::{formal_clock::MINUTES_PER_DAY, transport::TransportMode};
+use crate::{formal_clock::MINUTES_PER_DAY, formal_ledger::MAX_AMOUNT, formal_macro::PRICE_SCALE, transport::TransportMode};
+
+// Invert the spot invoice before rounding. The market rounds the total up,
+// so a rounded per-unit price can otherwise overrun a small appropriation.
+fn affordable_lot(cash: i64, price_ticks: i64, stock_milli: i64) -> i64 {
+    let limit = i128::from(cash.max(0)) * 1000 * i128::from(PRICE_SCALE) / i128::from(price_ticks.max(1));
+    limit.min(i128::from(stock_milli.clamp(0, 1_000_000_000))) as i64
+}
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn discretionary_cash(&self, owner: &str) -> i64 {
         let cash = self.ledger.default_account(owner).map_or(0, |a| a.available);
         let spending = self.war_exhaustion(owner).map_or(0, |s| s.daily_spending);
-        let due = self.upcoming_debt(owner, 7);
+        let due = self.upcoming_debt(owner, REVIEW_DAYS);
         let subsistence = self.official_support_reserve(owner, REVIEW_DAYS);
-        (cash - due.min(cash)).saturating_sub(spending.saturating_mul(7))
+        (cash - due.min(cash)).saturating_sub(spending.saturating_mul(REVIEW_DAYS))
             .saturating_sub(subsistence).max(0)
     }
 
@@ -79,7 +87,14 @@ impl InitialWorld {
                     .is_some_and(|local| local.nutrition < 0.70 || local.satisfaction < 0.65)
         });
         let consumer_stress = household_stress || food > 0.25 || unrest >= 3500;
-        let target: u16 = if consumer_stress {
+        // Leave at least the last cycle's outgoings or known commitments, whichever is larger.
+        let surplus = !war && !strain && cash.saturating_sub(expense) >= 2 && self.discretionary_cash(owner) >= 2
+            && !self.government_bonds(owner).any(|b| {
+                self.bond_payments(&b.id).is_some_and(|p| p.principal < b.principal)
+            });
+        let target: u16 = if surplus {
+            3
+        } else if consumer_stress {
             5
         } else if (strain || cash == 0) && unrest >= 2500 {
             25
@@ -88,7 +103,7 @@ impl InitialWorld {
         } else {
             10
         };
-        let import: u16 = if strategic >= 0.25 {
+        let import: u16 = if surplus || strategic >= 0.25 {
             100
         } else if strain {
             650
@@ -213,6 +228,86 @@ impl InitialWorld {
         }
         if war {
             self.protect_transport(owner, districts);
+        } else if surplus {
+            self.circulate_surplus(owner, &area.unit, districts, expense)?;
+        }
+        Ok(())
+    }
+
+    // One budget per government, even if it taxes several markets on different days.
+    // Do not spend bond proceeds as a surplus. Retain half the uncommitted balance
+    // for mid-cycle shocks and other projects (simulation policy).
+    fn circulate_surplus(&mut self, owner: &str, unit: &str, districts: &[AdminId], prior_expense: i64) -> io::Result<()> {
+        let cash = self.ledger.default_account(owner).map_or(0, |a| a.available);
+        let mut budget = self.discretionary_cash(owner).min(cash.saturating_sub(prior_expense).max(0)) / 2;
+        if budget == 0 { return Ok(()); }
+        let now = self.clock.snapshot().total_minutes;
+        let since = now - REVIEW_DAYS * MINUTES_PER_DAY;
+        if self.ledger.personal_receipts(owner).take_while(|r| r.minute > since)
+            .any(|r| !r.incoming && (r.id.starts_with("public_rations:") || r.kind == "bank_rescue"))
+        {
+            return Ok(());
+        }
+
+        // Use the existing crisis decision so a rescue can only cover a registered
+        // domestic panic. A partial injection would consume its one response.
+        let rescue = self.active_dynamic_crises().find_map(|crisis| {
+            let Scope::Bank(id) = &crisis.signal.scope else { return None };
+            if crisis.choice.is_some() || crisis.signal.government != owner || self.player_directs(id) { return None; }
+            let bank = self.private_credit().banks.get(id)?;
+            if bank.status != BankStatus::LiquidityCrisis { return None; }
+            let gap = bank.reserve_commitment() - self.ledger.default_account(&bank.owner())?.cash;
+            (gap > 0 && gap <= budget && bank.capital_paid <= MAX_AMOUNT - gap)
+                .then_some((crisis.id, gap))
+        });
+        if let Some((id, centimes)) = rescue {
+            self.choose_dynamic_crisis(id, owner, Decision::Rescue { centimes })?;
+            budget -= centimes;
+        }
+        if budget == 0 { return Ok(()); }
+
+        // Each controlled catchment gets at most one day of a staple. Leave a
+        // day's stock on sale and deduct any food already in public storage.
+        let Some(book) = self.administrative_market_book() else { return Ok(()) };
+        let market = self.macro_economy.markets()[unit].id.clone();
+        // Use the same opening jurisdiction as domestic taxation when the world
+        // has no district bindings for this market. Never fall back on lost territory.
+        let area = &self.ai_calendar.jurisdictions[unit];
+        let domestic = (area.districts.is_empty() && districts.is_empty()
+            && self.customs_shares(unit, None).contains_key(&Some(owner.to_owned())))
+            .then_some(&market);
+        let centers = districts.iter().filter_map(|id| {
+            let state = self.administration().get(*id)?;
+            if state.contested || state.controlling_government_org_id.as_deref() != Some(owner) {
+                return None;
+            }
+            Some(&book.districts.get(id)?.0)
+        }).chain(domestic).filter_map(|center| {
+            let local = self.macro_economy.local.get(center)?;
+            (local.unit == unit && local.residents_served > 0.)
+                .then(|| ((local.nutrition * 10_000.).round() as u16, center.clone()))
+        }).collect::<BTreeSet<_>>();
+        let payer = self.ledger.treasury_account(owner)?;
+        let seller = format!("account:market_receipts:{market}");
+        for (_, center) in centers {
+            if budget == 0 { break; }
+            let local = &self.macro_economy.local[&center];
+            let lot = local.goods.iter().filter_map(|(good, row)| {
+                if !self.macro_economy.is_staple(good) { return None; }
+                let stored = local.relief_food.get(good).copied().unwrap_or_default();
+                let need = (row.demanded - stored).min(row.inventory - row.demanded)
+                    .min(MAX_AMOUNT as f64 / 1000. - stored);
+                let milli = affordable_lot(budget, row.price_ticks(), (need * 1000.).floor() as i64);
+                if milli == 0 { return None; }
+                Some((milli, good.clone()))
+            }).max();
+            let Some((milli, good)) = lot else { continue };
+            self.ledger.ensure_market_seller(&market)?;
+            let id = format!("public_rations:{owner}:{center}:{good}:{}", self.clock.current_day());
+            let ledger = &mut self.ledger;
+            budget -= self.macro_economy.procure_crisis_relief(unit, &center, &good, milli, false, |amount| {
+                ledger.transfer(&id, &payer, &seller, amount, now, "purchase", &center)
+            })?;
         }
         Ok(())
     }
@@ -227,8 +322,7 @@ impl InitialWorld {
             .iter()
             .filter_map(|(good, row)| {
                 let supply = self.macro_economy.relief_limit(center, good);
-                let affordable = (i128::from(cash) * 1000 / i128::from(row.price_centimes.max(1))) as i64;
-                let quantity = supply.min(affordable);
+                let quantity = affordable_lot(cash, row.price_ticks(), supply);
                 (quantity > 0).then_some((quantity, good.clone()))
             })
             .max()
@@ -306,5 +400,155 @@ impl InitialWorld {
             // autonomous intention must not abort the remaining daily settlements.
             let _ = self.order_army_march(owner, &id.clone(), cell);
         }
+    }
+}
+
+#[cfg(test)]
+mod treasury_circulation {
+    use super::*;
+    use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn fractional_quotes_never_overrun_the_appropriation() {
+        let price = 3 * PRICE_SCALE / 2;
+        assert_eq!(affordable_lot(1, price, 1000), 666);
+        assert_eq!(affordable_lot(1, price, -1), 0);
+        assert_eq!(affordable_lot(MAX_AMOUNT, price, i64::MAX), 1_000_000_000);
+    }
+
+    #[test]
+    fn surplus_buys_local_rations_once_and_respects_holds() -> io::Result<()> {
+        let bootstrap = crate::formal_bootstrap::bulk_trade::tests::three_continent_bootstrap();
+        let mut world = bootstrap.create("country_fra")?;
+        world.refresh_administrative_markets();
+        for (place, unit) in [
+            ("place:tokyo", "empire_of_japan"),
+            ("place:berlin", "german_empire"),
+            ("place:new_york", "united_states_1900"),
+        ] {
+            let owner = format!("organization:gov_{unit}");
+            let district = world.administrative_opening.places[place];
+            let center = world.stock_center(unit, place);
+            let local = world.macro_economy.local.get_mut(&center).unwrap();
+            local.residents_served = 100.;
+            for row in local.goods.values_mut() { row.demanded = 0.; }
+            local.goods.get_mut("wheat").unwrap().demanded = 2.;
+            world.macro_economy.set_test_local_inventory(&center, "wheat", 8.);
+            let treasury = world.ledger.treasury_account(&owner)?;
+            world.macro_economy.remit_levy(unit, &mut world.ledger, &treasury, 0, 10_000)?;
+            let cash = world.ledger.default_account(&owner).unwrap().available;
+            let hold = format!("hold:{owner}");
+            world.ledger.reserve(&hold, &treasury, cash)?;
+            world.circulate_surplus(&owner, unit, &[district], 0)?;
+            assert_eq!(world.macro_economy.local[&center].goods["wheat"].inventory, 8.);
+            world.ledger.release(&hold, cash)?;
+            let before = world.ledger.cash_conservation();
+            let market = world.macro_economy.markets()[unit].id.clone();
+            let seller = world.ledger.market_cash(&market);
+            let (_, cost) = world.macro_economy.credit_spot_quote(unit, &center, "wheat", 2000)?;
+            let vouchers = world.ledger.monetary_vouchers().len();
+            world.circulate_surplus(&owner, unit, &[district, district], 0)?;
+            world.circulate_surplus(&owner, unit, &[district], 0)?;
+            let local = &world.macro_economy.local[&center];
+            assert_eq!(local.goods["wheat"].inventory, 6., "{unit}");
+            assert_eq!(local.relief_food["wheat"], 2.);
+            assert_eq!(world.ledger.default_account(&owner).unwrap().available, cash - cost);
+            assert_eq!(world.ledger.market_cash(&market), seller + cost);
+            assert_eq!(world.ledger.monetary_vouchers().len(), vouchers);
+            assert_eq!(world.ledger.cash_conservation(), before);
+            assert_eq!(before.0, before.1);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn reserve_covers_next_review_and_borrowing_is_not_recycled() -> io::Result<()> {
+        let mut world = WorldBootstrap::load()?.create("united_states_1900")?;
+        let unit = "empire_of_japan";
+        let owner = "organization:gov_empire_of_japan";
+        let treasury = world.ledger.treasury_account(owner)?;
+        world.macro_economy.remit_levy(unit, &mut world.ledger, &treasury, 0, 10_000)?;
+        let free = world.discretionary_cash(owner);
+        assert!(free > 0);
+        world.issue_government_bond(BondOrder {
+            id: "test_treasury_reserve".into(), government: owner.into(),
+            investor: "firm:opening_paris_workshop".into(), purpose: BondPurpose::Construction,
+            principal: 100, coupon_bp: 100, period_days: REVIEW_DAYS as u32, periods: 1,
+        })?;
+        assert_eq!(world.discretionary_cash(owner), free - 1);
+        let calendar = Arc::clone(&world.ai_calendar);
+        let cash = world.ledger.default_account(owner).unwrap().available;
+        world.review_government(owner, &calendar.jurisdictions[unit], &[])?;
+        assert_eq!(world.ledger.default_account(owner).unwrap().available, cash);
+        assert_ne!(world.tax_rates(owner).unwrap().domestic_bp, 3);
+        Ok(())
+    }
+
+    #[test]
+    fn banking_panic_only_receives_its_reserve_gap() -> io::Result<()> {
+        let unit = "united_states_1900";
+        let owner = "organization:gov_united_states_1900";
+        let bank = "organization:civic_us_morgan";
+        let mut world = WorldBootstrap::load()?.create(unit)?;
+        let treasury = world.ledger.treasury_account(owner)?;
+        world.macro_economy.remit_levy(unit, &mut world.ledger, &treasury, 0, 10_000)?;
+        world.register_commercial_bank(bank, Default::default())?;
+        let investor = world.named_people().find(|id| world.ledger.default_account(id)
+            .is_some_and(|a| a.available > 1)).unwrap().to_owned();
+        world.subscribe_bank_capital("test_subscription", bank, &investor, 1)?;
+        for _ in 0..3 {
+            world.clock.advance_minutes(MINUTES_PER_DAY)?;
+            world.inspect_dynamic_crises()?;
+        }
+        let row = &world.private_credit().banks[bank];
+        assert_eq!(row.status, BankStatus::LiquidityCrisis);
+        let gap = row.reserve_commitment() - 1;
+        let before = world.ledger.cash_conservation();
+        let cash = world.ledger.default_account(owner).unwrap().available;
+        world.circulate_surplus(owner, unit, &[], cash)?;
+        assert_eq!(world.ledger.default_account(owner).unwrap().available, cash);
+        world.circulate_surplus(owner, unit, &[], 0)?;
+        let row = &world.private_credit().banks[bank];
+        assert_eq!(row.status, BankStatus::Operating);
+        assert_eq!(world.ledger.default_account(&row.owner()).unwrap().cash, gap + 1);
+        assert_eq!(world.ledger.default_account(owner).unwrap().available, cash - gap);
+        assert_eq!(world.ledger.cash_conservation(), before);
+        Ok(())
+    }
+
+    // Split the monitor's public pool into its actual treasury, clearing and firm balances.
+    fn report(world: &InitialWorld) -> io::Result<()> {
+        let snapshot = world.market_debug_snapshot(None)?;
+        let cash = snapshot.cash;
+        assert_eq!(cash.pools.total(), cash.ledger_cash);
+        assert_eq!(cash.conservation_difference, 0);
+        let treasury: i128 = world.ledger.treasuries()
+            .map(|owner| i128::from(world.ledger.default_account(owner).unwrap().cash)).sum();
+        let clearing = i128::from(world.ledger.default_account("scenario:livelihood_r1").unwrap().cash);
+        let public_firms = cash.pools.treasury_and_public_business - treasury - clearing;
+        let wallets: f64 = world.macro_economy.local.values().map(|node| node.household_cash).sum();
+        let orders = world.ledger.treasuries().flat_map(|owner| world.ledger.personal_receipts(owner))
+            .filter(|r| !r.incoming && r.id.starts_with("public_rations:"))
+            .fold((0, 0_i128), |(n, total), r| (n + 1, total + i128::from(r.amount)));
+        eprintln!("day={} treasury={treasury} clearing={clearing} public_firms={public_firms} \
+            household_wallets={wallets:.2} rations={orders:?} {cash:?}", snapshot.day);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "30-day headless comparison"]
+    fn headless_30_days() -> io::Result<()> {
+        let mut world = WorldBootstrap::load()?.create("united_states_1900")?;
+        report(&world)?;
+        for day in 1..=30 {
+            world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+            assert_eq!(world.clock.current_day(), day);
+            let (cash, authorized) = world.ledger.cash_conservation();
+            assert_eq!(cash, authorized, "day {day}");
+            if matches!(day, 1 | 7 | 14 | 21 | 28 | 30) {
+                report(&world)?;
+            }
+        }
+        Ok(())
     }
 }
