@@ -119,12 +119,28 @@ impl MacroEconomy {
                 .max(0.10 * standard(&plant.outputs))
     }
 
+    // book_trade pays the carrier outside the retail book. Use that turnover
+    // once at the paying catchment, including trips completed before dispatch
+    // of the next shift. It predicts orders, never credits the producer till.
+    fn paid_carriage_units(&self, center: &str, good: &str) -> f64 {
+        if good != "freight_service" { return 0.; }
+        let node = &self.local[center];
+        let fares = self.fulfillable_shipments().chain(&self.last_arrivals)
+            .filter(|s| s.dispatch_hour == self.last_settlement_hour && s.destination == node.unit)
+            .filter(|s| self.receiving_market(s) == center)
+            .filter_map(|s| s.carriage.as_ref())
+            .map(|c| c.fare_centimes as f64)
+            .sum::<f64>();
+        fares / node.goods[good].unit_price()
+    }
+
     pub(crate) fn commissioned_orders(&self, center: &str, good: &str) -> (f64, f64) {
         let node = &self.local[center];
         let [retail, pending] = node.funded_household_orders(good);
         let materials = node.material_turnover.get(good).copied().unwrap_or_default();
         let requested = node.input_orders.get(good).copied().unwrap_or_default();
-        let turnover = retail + materials + node.paid_order_rate(good) + node.goods[good].exports;
+        let turnover = retail + materials + node.paid_order_rate(good) + node.goods[good].exports
+            + self.paid_carriage_units(center, good);
         let open = pending + (requested - materials).max(0.)
             + node.export_bids.get(good).copied().unwrap_or_default();
         (turnover, open)
@@ -360,6 +376,18 @@ mod tests {
     use crate::formal_bootstrap::WorldBootstrap;
 
     impl MacroEconomy {
+        pub(crate) fn settled_trade_milli(&self) -> (i64, i64) {
+            let mut retail = 0;
+            let mut materials = 0.;
+            for market in self.local.values() {
+                for good in market.goods.keys() {
+                    retail += (market.funded_household_orders(good)[0] * 1000.).round() as i64;
+                }
+                materials += market.material_turnover.values().sum::<f64>();
+            }
+            (retail, (materials * 1000.).round() as i64)
+        }
+
         // Check the live books during headless dispatch. A later comparison would
         // see other plants' withdrawals and the next market's prices and bids.
         pub(crate) fn assert_stop_quote(&self, plant: &IndustrialPlant, prior: i64, wage_bp: u16, q: &PlantAssessment) {
@@ -375,7 +403,8 @@ mod tests {
                 let [filled, pending] = node.funded_household_orders(good);
                 let taken = node.material_turnover.get(good).copied().unwrap_or_default();
                 let requested = node.input_orders.get(good).copied().unwrap_or_default();
-                let paid = filled + taken + node.paid_order_rate(good) + node.goods[good].exports;
+                let paid = filled + taken + node.paid_order_rate(good) + node.goods[good].exports
+                    + self.paid_carriage_units(&q.center, good);
                 let open = pending + (requested - taken).max(0.) + node.export_bids.get(good).copied().unwrap_or_default();
                 let committed = self.industrial_output_milli.get(&q.center).and_then(|rows| rows.get(good))
                     .copied().unwrap_or_default() as f64 / 1000.;

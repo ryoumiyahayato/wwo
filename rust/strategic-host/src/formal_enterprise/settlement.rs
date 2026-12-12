@@ -278,9 +278,15 @@ mod tests {
         use StopReason::*;
 
         let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
-        let mut counts = [0_u64; 8];
+        let mut counts = [0_u64; 16];
         let mut observed = [0_u64; 5];
         let mut shifts = 0;
+        let mut batches = 0;
+        let mut output_milli = 0;
+        let mut retail_milli = 0;
+        let mut material_milli = 0;
+        let mut dispatched_milli = 0_i64;
+        let mut paid_freight_batches = 0;
         let mut stopped_firms = std::collections::BTreeSet::new();
         for day in 1..=30 {
             let before: BTreeMap<_, _> = world.industrial_plants()
@@ -288,6 +294,29 @@ mod tests {
             world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
             let (cash, budget) = world.ledger.cash_conservation();
             assert_eq!(cash, budget, "day {day}");
+            let (retail, materials) = world.macro_economy.settled_trade_milli();
+            retail_milli += retail;
+            material_milli += materials;
+            // Only new bookings, including short trips already delivered.
+            let economy = &world.macro_economy;
+            let mut fares = BTreeMap::<String, i64>::new();
+            for shipment in economy.shipments().iter().chain(economy.last_arrivals()) {
+                if shipment.dispatch_hour != world.clock().current_hour() { continue; }
+                dispatched_milli += (shipment.units * 1000.).round() as i64;
+                let Some(c) = shipment.carriage.as_ref().filter(|c| !c.held) else { continue };
+                let buyer = format!("account:market_receipts:{}", economy.markets()[&shipment.destination].id);
+                assert!(world.ledger.has_payment(&format!("carriage:{}", c.reservation), &buyer,
+                    crate::formal_ledger::TRANSPORT_ACCOUNT, c.fare_centimes, "freight", &shipment.id));
+                *fares.entry(economy.receiving_market(shipment)).or_default() += c.fare_centimes;
+            }
+            // This opening has no household or material purchases of carriage.
+            // Check zero-order centers too, so prior days' voyages cannot recur.
+            for (center, node) in &economy.local {
+                let paid = fares.get(center).copied().unwrap_or_default();
+                let (turnover, _) = economy.commissioned_orders(center, "freight_service");
+                assert_eq!(turnover, paid as f64 / node.goods["freight_service"].unit_price(),
+                    "{center} day {day}");
+            }
             let stops = world.stopped_plant_attributions();
             let produced = &world.enterprises.industry_daily_batches;
             assert_eq!(stops.len() + produced.len(), before.len());
@@ -296,6 +325,11 @@ mod tests {
                 let firm = plant.firm();
                 let Some(prior) = before.get(&firm) else { continue };
                 let delta = total - prior;
+                batches += delta;
+                output_milli += delta * plant.outputs.values().sum::<i64>();
+                if day > 1 && plant.outputs.contains_key("freight_service") {
+                    paid_freight_batches += delta;
+                }
                 assert_eq!(delta, produced.get(&firm).copied().unwrap_or_default());
                 assert_eq!(stops.contains_key(&firm), delta == 0, "{firm} day {day}");
                 let Some(stop) = stops.get(&firm) else { continue };
@@ -304,7 +338,9 @@ mod tests {
                 let index = match stop.reason {
                     NoFundedDemand => 0, MissingMaterials => 1, NegativeMargin => 2,
                     InsufficientWorkingCash => 3, InsufficientLabor => 4, OperatorStopped => 5,
-                    ZeroMargin => 6, _ => 7,
+                    ZeroMargin => 6, NegativeRoundedSurplus => 7, InactiveOperator => 8,
+                    Removed => 9, CreditSuspension => 10, Contested => 11, CapacityLimit => 12,
+                    ResourceLimit => 13, Strike => 14, MissingMarket => 15,
                 };
                 counts[index] += 1;
                 let Some(q) = &stop.assessment else {
@@ -334,12 +370,14 @@ mod tests {
             }
         }
         assert!(!stopped_firms.is_empty());
+        assert!(paid_freight_batches > 0);
         let stops = counts.iter().sum::<u64>();
         let (cash, budget) = world.ledger.cash_conservation();
         println!("30 {shifts} {} {stops} {cash} {budget} {}", stopped_firms.len(), cash - budget);
-        println!("{} {} {} {} {} {} {} {}", counts[0], counts[1], counts[2], counts[3],
-            counts[4], counts[5], counts[6], counts[7]);
+        println!("primary={counts:?}");
         println!("{} {} {} {} {}", observed[0], observed[1], observed[2], observed[3], observed[4]);
+        println!("batches={batches} output_milli={output_milli} paid_freight_batches={paid_freight_batches}");
+        println!("retail_milli={retail_milli} material_milli={material_milli} dispatched_milli={dispatched_milli}");
 
         let mut saved = serde_json::to_value(&world.enterprises).unwrap();
         let restored: crate::formal_enterprise::Enterprises = serde_json::from_value(saved.clone()).unwrap();
