@@ -2,6 +2,7 @@
 //! is transferred from the existing treasury to the existing market ledger.
 use super::*;
 use crate::formal_ledger::MAX_AMOUNT;
+use crate::formal_macro::PRICE_SCALE;
 
 pub const MILITARY_GOODS: [&str; 8] = ["small_arms", "ammunition", "coal", "coke", "pig_iron", "steel", "crude_petroleum", "machinery"];
 const EQUIPMENT: [&str; 3] = ["small_arms", "steel", "machinery"];
@@ -35,6 +36,18 @@ impl Default for ArmyOrdnance {
     }
 }
 impl ArmyOrdnance {
+    pub(super) fn close_field_issue(&mut self) {
+        // Close the outstanding requirement and today's field issue immediately.
+        // Keep the paid receipt and day stamp for accounting and retry protection.
+        self.mobilized = false;
+        self.last_demand_milli.clear();
+        self.field_stores_milli.clear();
+        self.ammunition_bp = 0;
+        self.maintenance_bp = 0;
+        self.equipment_bp = 0;
+        self.rail_supported = false;
+    }
+
     pub(super) fn valid(&self, day: i64) -> bool {
         [self.equipment_bp, self.ammunition_bp, self.maintenance_bp].into_iter().all(|v| v <= 10_000)
             && self.last_day.is_none_or(|d| (0..=day).contains(&d)) && (0..=MAX_AMOUNT).contains(&self.last_spending)
@@ -90,12 +103,20 @@ impl InitialWorld {
     pub(super) fn procure_army_day(&mut self, id: &str, sites: &board::Sites) -> io::Result<()> {
         let day = self.clock.current_day();
         if self.armies.units[id].ordnance.last_day == Some(day) { return Ok(()); }
+        if self.armies.units[id].strength == 0 {
+            let issue = &mut self.armies.units.get_mut(id).unwrap().ordnance;
+            issue.last_day = Some(day);
+            issue.last_spending = 0;
+            issue.last_bought_milli.clear();
+            issue.close_field_issue();
+            return Ok(());
+        }
         let owner = self.armies.units[id].organization.clone();
         let war = self.active_opponent(&owner).is_some() && !self.armies.units[id].ordnance.peacetime;
         let mut demand = self.armies.units[id].daily_military_demand(war);
         let consumables = demand.clone();
         let targets = self.armies.units[id].equipment_targets();
-        let sources = if self.armies.units[id].strength == 0 { Vec::new() } else { sites.procurement_sources(self, &self.armies.units[id]) };
+        let sources = sites.procurement_sources(self, &self.armies.units[id]);
         let rail = sources.iter().any(|(_,_,r)| *r);
         // Sealed government stores are reused, never credited as a market sale.
         for (good, required) in &targets {
@@ -105,8 +126,10 @@ impl InitialWorld {
             *stores -= take;
             *self.armies.units.get_mut(id).unwrap().ordnance.equipment_milli.entry(good.clone()).or_default() += take;
             let missing = (*required - current - take).max(0);
-            let n = demand.entry(good.clone()).or_default();
-            *n = n.saturating_add(missing).min(MAX_AMOUNT);
+            if missing > 0 {
+                let n = demand.entry(good.clone()).or_default();
+                *n = n.saturating_add(missing).min(MAX_AMOUNT);
+            }
         }
         let payer = self.ledger.treasury_account(&owner)?;
         let opening_cash = self.ledger.default_account(&owner).unwrap().available;
@@ -122,11 +145,13 @@ impl InitialWorld {
                 let Ok(price) = self.local_market_quote(&source, &center, good).map(|q| q.unit_centimes) else { continue };
                 if price <= 0 { continue; }
                 let cash = self.ledger.default_account(&owner).unwrap().available;
-                let affordable = quantity(i128::from(cash).max(0) as u128 * 1000 / price as u128);
-                // RetailQuote's integer multiplication is bounded before rounding.
-                let n = left.min(available).min(affordable).min((MAX_AMOUNT - 999) / price);
+                // Invert the same ceiling invoice used by the seller. The displayed
+                // price alone can overdraw a tight treasury by a centime.
+                let ticks = stock.price_ticks_at(price);
+                let affordable = quantity(cash.max(0) as u128 * 1000 * PRICE_SCALE as u128 / ticks as u128);
+                let n = left.min(available).min(affordable);
                 if n <= 0 { continue; }
-                let quote = self.retail_quote_at(&source, &center, good, n)?;
+                let quote = self.macro_economy.retail_quote(&source, &center, good, n, price)?;
                 let reference = format!("ordnance:{id}:{day}:{center}:{good}");
                 self.ledger.ensure_market_seller(&market)?;
                 let to = format!("account:market_receipts:{market}");
@@ -164,10 +189,8 @@ impl InitialWorld {
         army.ordnance.last_bought_milli = bought;
         army.ordnance.last_spending = spending;
         army.ordnance.mobilized = war;
-        if army.strength > 0 {
-            let shortage = 10_000 - ammo.min(maintenance).min(army.ordnance.equipment_bp);
-            army.morale = army.morale.min(30 + (u32::from(10_000 - shortage) * 7 / 1000) as u8);
-        }
+        let shortage = 10_000 - ammo.min(maintenance).min(army.ordnance.equipment_bp);
+        army.morale = army.morale.min(30 + (u32::from(10_000 - shortage) * 7 / 1000) as u8);
         let country = self.armies.war.countries.entry(owner).or_default();
         country.daily_spending = country.daily_spending.saturating_add(spending).min(MAX_AMOUNT);
         country.fiscal_pressure |= spending > 0 && i128::from(spending) * 10 >= i128::from(opening_cash);
