@@ -52,6 +52,9 @@ pub struct CommercialBank {
 impl CommercialBank {
     pub fn deposit_total(&self) -> i64 { self.deposits.values().sum() }
     pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received - self.principal_written_off + self.deposit_haircuts - self.equity_returned }
+    pub(super) fn single_borrower_limit(&self) -> i64 {
+        fraction(self.capital().max(0), i64::from(self.policy.single_borrower_bp), BP)
+    }
     pub fn required_reserve(&self) -> i64 {
         self.policy.minimum_cash.max(ceil_fraction(self.deposit_total(), i64::from(self.policy.reserve_bp), BP))
     }
@@ -76,6 +79,16 @@ pub struct LoanOrder {
     pub period_days: u32,
     pub periods: u32,
     pub purpose: LoanPurpose,
+}
+impl LoanOrder {
+    /// Test the scheduled declining balances before offering an automatic loan.
+    /// Sub-centime interest carries across coupons but is never rounded up.
+    pub(super) fn earns_interest(&self) -> bool {
+        let balances: i128 = (0..self.periods).map(|n| {
+            i128::from(self.principal - fraction(self.principal, i64::from(n), i64::from(self.periods)))
+        }).sum();
+        balances * i128::from(self.period_days) * i128::from(self.annual_rate_bp) >= INTEREST_DENOMINATOR
+    }
 }
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -412,7 +425,7 @@ impl PrivateCredit {
         let own_exposure: i64 = self.loans.values().filter(|l| l.order.borrower == order.borrower && l.order.lender == order.lender && !l.closed)
             .map(|l| l.remaining_principal).sum();
         let balance = ledger.default_account(&bank.owner()).unwrap();
-        let limit = fraction(bank.capital().max(0), i64::from(bank.policy.single_borrower_bp), BP);
+        let limit = bank.single_borrower_limit();
         if own_exposure + order.principal > limit || exposure + order.principal > fraction(site.equipment_value, COLLATERAL_LENDING_BP, BP)
             || order.principal > balance.available { return Err(invalid("loan exceeds cash reserve, single-name or collateral limit")); }
         let loan = EnterpriseLoan { borrower_account: site.settlement_account.clone(), issued_day: day, issued_minute: minute,
