@@ -15,6 +15,7 @@ pub mod formal_livelihood;
 pub mod formal_travel;
 pub mod formal_clock;
 pub mod formal_macro;
+pub mod formal_negotiation;
 pub mod formal_population;
 pub mod formal_ledger;
 mod formal_purchase;
