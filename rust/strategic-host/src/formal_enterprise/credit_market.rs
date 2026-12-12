@@ -74,6 +74,43 @@ impl MacroEconomy {
         pay: impl FnOnce(i64) -> io::Result<()>) -> io::Result<(i64, i64)> {
         let (price, amount) = self.credit_spot_quote(unit, center, good, milli)?;
         pay(amount)?;
+        self.apply_spot_purchase(unit, center, good, milli, amount);
+        Ok((price, amount))
+    }
+
+    /// Check the entire order before debiting the payer. Distinct goods make the
+    /// withdrawals independent. No fallible operation remains after settlement.
+    pub(crate) fn purchase_construction_inputs(&mut self, unit: &str, center: &str,
+        lots: [(&str, i64); 3], pay: impl FnOnce([i64; 3]) -> io::Result<()>) -> io::Result<()> {
+        let mut amounts = [0; 3];
+        for (i, (good, milli)) in lots.into_iter().enumerate() {
+            if lots[..i].iter().any(|(other, _)| *other == good) {
+                return Err(invalid("duplicate construction input"));
+            }
+            amounts[i] = self.construction_input_quote(unit, center, good, milli)?;
+        }
+        if self.local[center].receipts_due > MAX_AMOUNT - amounts.iter().sum::<i64>() {
+            return Err(invalid("construction seller receipts overflow"));
+        }
+        pay(amounts)?;
+        for ((good, milli), amount) in lots.into_iter().zip(amounts) {
+            self.apply_spot_purchase(unit, center, good, milli, amount);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn construction_input_quote(&self, unit: &str, center: &str, good: &str, milli: i64) -> io::Result<i64> {
+        let missing = || io::Error::new(io::ErrorKind::WouldBlock,
+            format!("insufficient construction material: {good} at {center}"));
+        let (_, amount) = self.credit_spot_quote(unit, center, good, milli).map_err(|_| missing())?;
+        let stock = self.markets[unit].commodities.get(good).ok_or_else(missing)?.inventory;
+        if !stock.is_finite() || stock + super::QUANTITY_EPSILON < milli as f64 / 1000. {
+            return Err(missing());
+        }
+        Ok(amount)
+    }
+
+    fn apply_spot_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64, amount: i64) {
         let quantity = milli as f64 / 1000.;
         let local = self.local.get_mut(center).unwrap();
         local.goods.get_mut(good).unwrap().inventory -= quantity;
@@ -82,7 +119,6 @@ impl MacroEconomy {
         let aggregate = self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap();
         aggregate.inventory = (aggregate.inventory - quantity).max(0.);
         self.stock_revision += 1;
-        Ok((price, amount))
     }
     pub(crate) fn credit_liquidation_sale(&mut self, unit: &str, center: &str, good: &str, offered_milli: i64,
         pay: impl FnOnce(i64) -> io::Result<bool>) -> io::Result<(i64, i64)> {

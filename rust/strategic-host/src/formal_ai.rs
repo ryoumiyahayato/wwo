@@ -157,7 +157,7 @@ struct Signal {
 
 enum EnterpriseOrder {
     Operate(bool),
-    Build { project: ConstructionStart, from: String, to: String, cost: i64, public: bool },
+    Build { project: ConstructionStart, government: Option<String> },
 }
 
 impl InitialWorld {
@@ -338,9 +338,8 @@ impl InitialWorld {
             }).max_by(f64::total_cmp)?;
             Some((place,city,parcel,area,(score,home)))
         }).max_by(|a,b| a.4.0.total_cmp(&b.4.0).then(a.4.1.cmp(&b.4.1)))?;
-        // One workshop bay per order, budgeted at one centime per square metre (simulation terms).
-        let maximum = i64::from(capacity.min(200));
-        let market = &self.macro_economy.markets().get(&org.unit)?.id;
+        // Retain half of free cash after both construction services and local materials.
+        let footprint = |funds| self.construction_footprint(place, capacity.min(200), funds / 2);
         let opening = self
             .sources
             .place_polity(place)
@@ -350,17 +349,14 @@ impl InitialWorld {
         let public = self
             .government_at(Some(place), opening)
             .filter(|g| (remote || signal.shortage) && !self.player_directs(g))
-            .and_then(|g| Some((self.ledger.default_account(g)?, self.discretionary_cash(g))))
-            .filter(|(_, free)| (free / 2).min(maximum) >= 36);
-        let (from, to, funded, funds) = if let Some((budget, free)) = public {
-            (budget.account_id.to_owned(), format!("account:market_receipts:{market}"), true, free)
-        } else if profit > 0 && (cash / 2).min(maximum) >= 36 && (remote || signal.firm_price_supported) {
-            (account.to_owned(), format!("account:market_receipts:{market}"), false, cash)
+            .and_then(|g| Some((g.to_owned(), footprint(self.discretionary_cash(g))?)));
+        let (government, footprint) = if let Some((owner, area)) = public {
+            (Some(owner), area)
+        } else if profit > 0 && (remote || signal.firm_price_supported) {
+            (None, footprint(cash)?)
         } else {
             return None;
         };
-        let cost = maximum.min(funds / 2);
-        let footprint = cost as u32;
         let key = org.id.strip_prefix("organization:")?;
         let project = ConstructionStart {
                 id: format!("construction:ai_{key}_{}", self.clock.current_day()),
@@ -371,14 +367,8 @@ impl InitialWorld {
             };
         // Missing destination population/administration or an unsupported recipe
         // is an unavailable investment, not a failure of the world's daily close.
-        self.prepare_construction_economy(&project, &from, &to, cost, funded).ok()?;
-        Some(EnterpriseOrder::Build {
-            project,
-            from,
-            to,
-            cost,
-            public: funded,
-        })
+        self.prepare_construction_economy(&project, government.as_deref()).ok()?;
+        Some(EnterpriseOrder::Build { project, government })
     }
 
     fn execute_enterprise(&mut self, id: &str, order: EnterpriseOrder) -> io::Result<()> {
@@ -410,25 +400,13 @@ impl InitialWorld {
                 }
                 self.enterprises.set_operating(&firm, open);
             }
-            EnterpriseOrder::Build { project, from, to, cost, public } => {
+            EnterpriseOrder::Build { project, government } => {
                 #[cfg(test)]
-                let audit = audit::construction_observation(self, org, &project, public);
-                let key = project.id.clone();
-                if self.construction_records().any(|r| r.project.id == key) {
+                let audit = audit::construction_observation(self, org, &project, government.is_some());
+                if self.construction_records().any(|r| r.project.id == project.id) {
                     return Ok(());
                 }
-                let economy = self.prepare_construction_economy(&project, &from, &to, cost, public)?;
-                let market = self.macro_economy.markets()[&org.unit].id.clone();
-                self.ledger.ensure_market_seller(&market)?;
-                self.start_enterprise_construction(&actor, project)?;
-                let kind = if public { "public_construction" } else { "capital_equipment" };
-                if let Err(e) =
-                    self.ledger.transfer(&key, &from, &to, cost, self.clock.snapshot().total_minutes, kind, &key)
-                {
-                    self.enterprises.construction.undo_new(&key);
-                    return Err(e);
-                }
-                self.fund_construction_economy(&key, economy);
+                self.start_funded_construction(&actor, project, government.as_deref())?;
                 #[cfg(test)]
                 audit::record(audit);
             }

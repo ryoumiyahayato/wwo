@@ -4,7 +4,10 @@ use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY, formal_enterprise::IndustrialPlant};
 use crate::formal_bootstrap::organization_registration::Organization;
 
-#[derive(Debug, Deserialize, Serialize)]
+#[path = "construction_materials.rs"]
+mod construction_materials;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ConstructionEconomy {
     pub(crate) place: String,
@@ -71,8 +74,9 @@ impl InitialWorld {
         let polity = self.market_unit_at(place).ok_or_else(|| invalid("construction destination has no market"))?;
         let pool = self.residence_unit_at(place).ok_or_else(|| invalid("construction destination has no labor pool"))?;
         let (_, region) = self.district_identity(district)?;
-        if (project.kind == ConstructionKind::Expansion) != (place == &org.place) {
-            return Err(invalid("construction kind differs from its destination"));
+        // A new plant may also reuse a vacant parcel in the sponsor's own city.
+        if project.kind == ConstructionKind::Expansion && place != &org.place {
+            return Err(invalid("an expansion must be at the sponsor's existing site"));
         }
         // A merchant can commission a processor for goods in its existing trade.
         // Extraction is excluded: buying a building cannot create a resource deposit.
@@ -91,26 +95,24 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn prepare_construction_economy(&self, project: &ConstructionStart,
-        payer: &str, contractor: &str, cost: i64, public: bool) -> io::Result<ConstructionEconomy> {
+        government: Option<&str>) -> io::Result<ConstructionEconomy> {
         let (place, plant) = self.construction_plant(project)?;
         let market = &self.macro_economy.markets()[&plant.polity].id;
-        if cost != i64::from(project.footprint_m2) || cost <= 0
-            || contractor != format!("account:market_receipts:{market}")
-        {
-            return Err(invalid("construction must pay its quoted capital to the destination supplier"));
-        }
+        let payer = match government {
+            Some(owner) => self.ledger.default_account(owner)
+                .filter(|a| a.account_id == format!("account:treasury:{owner}")).map(|a| a.account_id),
+            None => self.organization(&project.organization).and_then(|o| o.account.as_deref()),
+        }.ok_or_else(|| invalid("construction requires a registered payer"))?;
         Ok(ConstructionEconomy {
-            place, plant, payment_id: project.id.clone(), payer: payer.into(), contractor: contractor.into(),
-            kind: if public { "public_construction" } else { "capital_equipment" }.into(),
-            contract_minute: self.clock.snapshot().total_minutes, cost,
-            // Existing budget: one centime/m². Construction speed is an explicit
-            // simulation assumption: 36 m² per complete day of active building.
+            place, plant, payment_id: project.id.clone(), payer: payer.into(),
+            contractor: format!("account:market_receipts:{market}"),
+            kind: if government.is_some() { "public_construction" } else { "capital_equipment" }.into(),
+            contract_minute: self.clock.snapshot().total_minutes,
+            // Simulation assumptions: one centime/m² for the work, plus spot materials.
+            // A complete active day builds 36 m².
+            cost: i64::from(project.footprint_m2),
             building_minutes: i64::from(project.footprint_m2.div_ceil(36)) * MINUTES_PER_DAY,
         })
-    }
-
-    pub(in crate::formal_bootstrap) fn fund_construction_economy(&mut self, id: &str, economy: ConstructionEconomy) {
-        self.enterprises.construction.0.get_mut(id).expect("registered paid construction").economy = Some(economy);
     }
 
     fn construction_paid(&self, record: &ConstructionRecord) -> bool {
@@ -121,42 +123,46 @@ impl InitialWorld {
 
     pub(super) fn construction_ready(&self, record: &ConstructionRecord, minute: i64) -> bool {
         record.economy.as_ref().is_some_and(|e| self.construction_paid(record)
-            && record.building_minutes(e.contract_minute, minute) >= e.building_minutes)
+            && self.delivery_minute(&record.project).is_some_and(|delivery|
+                record.building_minutes(delivery.max(e.contract_minute), minute) >= e.building_minutes))
     }
 
-    fn enroll_legacy_ai_construction(&mut self) -> io::Result<()> {
-        let pending: Vec<_> = self.construction_records().filter(|r| r.economy.is_none()
-            && r.project.id.starts_with("construction:ai_") && r.phase() == ConstructionPhase::Building
-            && self.ledger.payment(&r.project.id).is_some()).map(|r| r.project.clone()).collect();
+    // A pre-materials contract keeps its capital receipt. Work can only accrue
+    // from the date the outstanding order is actually supplied.
+    fn supply_legacy_construction(&mut self) -> io::Result<()> {
+        let pending: Vec<_> = self.construction_records().filter(|r| r.phase() == ConstructionPhase::Building
+            && (r.economy.is_some() || r.project.id.starts_with("construction:ai_") && self.ledger.payment(&r.project.id).is_some())
+            && !self.has_construction_batch(&r.project)).map(|r| r.project.clone()).collect();
         for project in pending {
-            let Ok((_, plant)) = self.construction_plant(&project) else { continue };
-            let org = self.organization(&project.organization).expect("registered construction sponsor");
-            let payer = org.account.clone().expect("registered enterprise account");
-            let sponsor_firm = org.firm.clone().expect("registered enterprise");
-            let market = self.macro_economy.markets()[&plant.polity].id.clone();
-            let contractor = format!("account:market_receipts:{market}");
-            let cost = i64::from(project.footprint_m2);
-            let mut economy = self.prepare_construction_economy(&project, &payer, &contractor, cost, false)?;
-            if self.ledger.has_payment(&project.id, &payer, &contractor, cost, "capital_equipment", &project.id) {
-                economy.contract_minute = self.ledger.payment_minute(&project.id).unwrap();
-            } else {
-                // Old public orders paid a subsidy into the sponsor's account.
-                // Spend that real balance before any building time can count.
-                let subsidy = self.ledger.treasuries().any(|gov| self.ledger.default_account(gov).is_some_and(|a|
-                    self.ledger.has_payment(&project.id, a.account_id, &payer, cost, "public_construction", &project.id)));
-                if !subsidy || self.ledger.default_account(&sponsor_firm).is_none_or(|a| a.available < cost) { continue; }
-                self.ledger.ensure_market_seller(&market)?;
-                economy.payment_id = format!("construction-capital:{}", project.id);
-                self.ledger.transfer(&economy.payment_id, &payer, &contractor, cost, economy.contract_minute,
-                    "capital_equipment", &project.id)?;
+            let mut charge_work = false;
+            let economy = match &self.enterprises.construction.0[&project.id].economy {
+                Some(e) => e.clone(),
+                None => {
+                    let Ok(mut e) = self.prepare_construction_economy(&project, None) else { continue };
+                    if self.ledger.has_payment(&project.id, &e.payer, &e.contractor, e.cost, &e.kind, &project.id) {
+                        e.contract_minute = self.ledger.payment_minute(&project.id).unwrap();
+                    } else {
+                        // The earliest public orders only transferred a subsidy to the sponsor.
+                        if !self.ledger.treasuries().any(|gov| self.ledger.default_account(gov).is_some_and(|a|
+                            self.ledger.has_payment(&project.id, a.account_id, &e.payer, e.cost, "public_construction", &project.id)))
+                        { continue; }
+                        e.payment_id = format!("construction-capital:{}", project.id);
+                        charge_work = true;
+                    }
+                    e
+                }
+            };
+            match self.pay_construction(&project, &economy, charge_work) {
+                Ok(()) => self.enterprises.construction.0.get_mut(&project.id).unwrap().economy = Some(economy),
+                Err(err) if err.kind() == io::ErrorKind::WouldBlock => continue,
+                Err(err) => return Err(err),
             }
-            self.fund_construction_economy(&project.id, economy);
         }
         Ok(())
     }
 
     pub(in crate::formal_bootstrap) fn advance_enterprise_construction_day(&mut self) -> io::Result<()> {
-        self.enroll_legacy_ai_construction()?;
+        self.supply_legacy_construction()?;
         let minute = self.clock.snapshot().total_minutes;
         let due: Vec<_> = self.construction_records().filter(|r| r.phase() == ConstructionPhase::Building
             && self.construction_ready(r, minute)).map(|r| r.project.id.clone()).collect();
@@ -187,6 +193,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn restore_constructed_enterprises(&mut self) -> io::Result<()> {
         for record in self.enterprises.construction.0.values() {
+            self.validate_construction_delivery(record)?;
             let Some(e) = &record.economy else { continue };
             let (place, expected) = self.construction_plant(&record.project)?;
             if place != e.place || expected != e.plant || e.cost != i64::from(record.project.footprint_m2)
@@ -200,7 +207,10 @@ impl InitialWorld {
             }
             if let Some(completed) = record.commissioned_minute() {
                 if !(0..=self.clock.snapshot().total_minutes).contains(&completed)
-                    || !self.construction_ready(record, completed)
+                    // Keep already commissioned historical factories. New completions
+                    // always require delivery through construction_ready.
+                    || record.building_minutes(self.delivery_minute(&record.project).unwrap_or(e.contract_minute), completed)
+                        < e.building_minutes
                     || self.ledger.default_account(&e.plant.firm()).is_none_or(|a| a.account_id != e.plant.account())
                     || self.enterprises.industry_batches.as_ref().and_then(|r| r.get(&e.plant.firm())).is_some_and(|&n|
                         n > (self.clock.current_day() - completed / MINUTES_PER_DAY).saturating_mul(e.plant.daily_capacity))

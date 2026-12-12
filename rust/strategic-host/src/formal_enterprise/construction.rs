@@ -71,8 +71,7 @@ pub struct ConstructionRecord {
     pub enterprise_id: String,
     pub expansion_site: Option<String>,
     pub transitions: Vec<ConstructionTransition>,
-    /// Paid production premises. Older parcel-only projects keep their original
-    /// transitions; funded AI projects are enrolled by the construction domain.
+    /// Older parcel-only projects keep their history. New projects always carry a contract.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) economy: Option<ConstructionEconomy>,
 }
@@ -88,8 +87,6 @@ impl ConstructionRecord {
 pub(crate) struct ConstructionBook(BTreeMap<String, ConstructionRecord>);
 
 impl ConstructionBook {
-    pub(in crate::formal_bootstrap) fn undo_new(&mut self, id: &str) { self.0.remove(id); }
-
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -104,6 +101,12 @@ impl InitialWorld {
 
     pub fn start_enterprise_construction(
         &mut self, actor: &str, project: ConstructionStart,
+    ) -> io::Result<&ConstructionRecord> {
+        self.start_funded_construction(actor, project, None)
+    }
+
+    pub(in crate::formal_bootstrap) fn start_funded_construction(
+        &mut self, actor: &str, project: ConstructionStart, government: Option<&str>,
     ) -> io::Result<&ConstructionRecord> {
         let (enterprise, site) = self.construction_mandate(actor, &project.organization)?;
         let projects = &self.enterprises.construction.0;
@@ -123,18 +126,23 @@ impl InitialWorld {
         if project.footprint_m2 > capacity {
             return Err(invalid("construction footprint exceeds the industrial parcel capacity"));
         }
+        let economy = self.prepare_construction_economy(&project, government)?;
+        let enterprise_id = enterprise.to_owned();
+        let expansion_site = (project.kind == ConstructionKind::Expansion).then(|| site.to_owned());
+        // Nothing is registered (including a parcel revision) until the entire order clears.
+        self.pay_construction(&project, &economy, true)?;
         let id = project.id.clone();
         let record = ConstructionRecord {
             prior_parcel_events: Some(self.city_parcel_battle_events(&project.parcel).count()),
-            enterprise_id: enterprise.to_owned(),
-            expansion_site: (project.kind == ConstructionKind::Expansion).then(|| site.to_owned()),
+            enterprise_id,
+            expansion_site,
             project,
             transitions: vec![ConstructionTransition {
                 phase: ConstructionPhase::Building,
                 minute: self.clock().snapshot().total_minutes,
                 actor: actor.to_owned(),
             }],
-            economy: None,
+            economy: Some(economy),
         };
         self.parcel_revision = super::next_parcel_revision();
         Ok(self.enterprises.construction.0.entry(id).or_insert(record))
@@ -151,12 +159,10 @@ impl InitialWorld {
             return Err(invalid("construction phase changed or does not allow this transition"));
         }
         let minute = self.clock().snapshot().total_minutes;
-        if next == ConstructionPhase::Completed && record.economy.is_some()
-            && !self.construction_ready(record, minute)
-        {
-            return Err(invalid("construction still lacks paid capital or completed building time"));
-        }
-        if next == ConstructionPhase::Completed && record.economy.is_some() {
+        if next == ConstructionPhase::Completed {
+            if !self.construction_ready(record, minute) {
+                return Err(invalid("construction lacks paid capital, delivered materials or active building time"));
+            }
             self.commission_constructed_enterprise(id)?;
         }
         let record = self.enterprises.construction.0.get_mut(id).expect("validated project");
@@ -405,14 +411,41 @@ pub(super) mod tests {
     const SHOP: &str = "organization:opening_london_merchant";
     const MANAGER: &str = "person:opening_london_merchant_manager";
 
-    pub(in crate::formal_bootstrap) struct TestPlans(PathBuf);
+    pub(in crate::formal_bootstrap) struct TestPlans(PathBuf, Vec<String>);
 
     impl Drop for TestPlans {
         fn drop(&mut self) {
             let _ = fs::remove_file(self.0.join("catalogue.json"));
-            let _ = fs::remove_file(self.0.join("london.geojson"));
+            for plan in &self.1 { let _ = fs::remove_file(self.0.join(plan)); }
             let _ = fs::remove_dir(&self.0);
         }
+    }
+
+    // The opening and the native loader both rebuild the site index from city plans.
+    pub(in crate::formal_bootstrap) fn industrial_plans(
+        b: &mut WorldBootstrap, cities: &[(&str, &str, u32)],
+    ) -> TestPlans {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let path = std::env::temp_dir().join(format!("wwo-materials-{}-{}", std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)));
+        fs::create_dir(&path).unwrap();
+        let mut plans = TestPlans(path, Vec::new());
+        let mut entries = Vec::new();
+        for &(name, city, capacity) in cities {
+            let file = format!("{name}.geojson");
+            let reserves: Vec<_> = (capacity > 0).then(|| json!({
+                "type":"reserved_industrial", "parcel_id":[1,1], "availability":"unallocated", "capacity_m2":capacity
+            })).into_iter().collect();
+            fs::write(plans.0.join(&file), json!({"wwo":{"city_id":city,"reserves":reserves}}).to_string()).unwrap();
+            entries.push(json!({"id":city, "plan":file}));
+            plans.1.push(file);
+        }
+        fs::write(plans.0.join("catalogue.json"), json!({"cities":entries}).to_string()).unwrap();
+        Arc::get_mut(&mut b.enterprise_opening).unwrap().city_models = plans.0.clone();
+        b.ai_calendar = Arc::new(super::super::ai::Calendar::open(
+            &b.organization_directory, &b.world, &b.administrative_opening, &plans.0).unwrap());
+        plans
     }
 
     pub(in crate::formal_bootstrap) fn london_plan(bootstrap: &mut WorldBootstrap, case: &str) -> Option<TestPlans> {
@@ -421,7 +454,7 @@ pub(super) mod tests {
         } else {
             let path = std::env::temp_dir().join(format!("wwo-construction-{case}-{}", std::process::id()));
             fs::create_dir(&path).unwrap();
-            let plans = TestPlans(path);
+            let plans = TestPlans(path, vec!["london.geojson".into()]);
             fs::write(plans.0.join("catalogue.json"), json!({"cities": [
                 {"name": "legacy entry"}, {"id": LONDON, "plan": "london.geojson"}
             ]}).to_string()).unwrap();
@@ -439,16 +472,28 @@ pub(super) mod tests {
     #[test]
     fn issue313_records_authorized_construction_on_a_city_parcel() {
         use ConstructionPhase::*;
-        let mut bootstrap = WorldBootstrap::load().unwrap();
+        let mut bootstrap = crate::formal_bootstrap::bulk_trade::tests::three_continent_markets(&[
+            (531, "place:london", "administrative_region:gb_historic_surrey", "british_isles_1900", 2)
+        ]);
         let _plans = london_plan(&mut bootstrap, "issue313");
         let mut world = bootstrap.create("british_isles_1900").unwrap();
+        let account = world.organization(SHOP).unwrap().account.clone().unwrap();
+        world.ledger.transfer("issue313:fee", "account:opening_paris_workshop", &account, 400, 0, "service_fee", SHOP).unwrap();
+        let center = world.stock_center("british_isles_1900", "place:london");
+        let supply = |w: &mut InitialWorld| {
+            for (good, price) in [("cement", 125.), ("steel", 430.), ("lumber", 180.)] {
+                w.macro_economy.set_test_local_inventory(&center, good, 1.);
+                w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(price);
+            }
+        };
+        supply(&mut world);
         let player = world.player.clone();
         let mut project = ConstructionStart {
             id: "construction:london_expansion".into(),
             organization: SHOP.into(),
             kind: ConstructionKind::Expansion,
             parcel: CityParcel { city_id: LONDON.into(), parcel_id: [-108, -10] },
-            footprint_m2: 800,
+            footprint_m2: 36,
         };
         assert!(world.start_enterprise_construction(MANAGER, project.clone()).is_err());
         project.parcel.parcel_id = [-108, -1];
@@ -472,8 +517,11 @@ pub(super) mod tests {
         assert_eq!(record.transitions.last().unwrap().minute, 5);
         assert!(restored.start_enterprise_construction(MANAGER, factory.clone()).is_err());
         restored.change_enterprise_construction(MANAGER, &project.id, Suspended, Building).unwrap();
-        restored.change_enterprise_construction(MANAGER, &project.id, Building, Completed).unwrap();
+        assert!(restored.change_enterprise_construction(MANAGER, &project.id, Building, Completed).is_err());
+        restored.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert_eq!(restored.construction_records().find(|r| r.project == project).unwrap().phase(), Completed);
         restored.change_enterprise_construction(MANAGER, &project.id, Completed, Removed).unwrap();
+        supply(&mut restored);
         assert_eq!(restored.start_enterprise_construction(MANAGER, factory).unwrap().phase(), Building);
         assert_eq!(restored.construction_records().count(), 2);
     }

@@ -1,7 +1,6 @@
 use super::*;
-use crate::formal_bootstrap::{bulk_trade::tests::three_continent_markets, WorldBootstrap, MINUTES_PER_DAY};
-use serde_json::json;
-use std::{fs, path::PathBuf, sync::atomic::{AtomicUsize, Ordering}};
+use crate::formal_bootstrap::{bulk_trade::tests::three_continent_markets,
+    enterprise_construction::tests::{industrial_plans, TestPlans}, WorldBootstrap, MINUTES_PER_DAY};
 
 const SHOP: &str = "organization:opening_new_york_merchant";
 const HOME: &str = "place:new_york";
@@ -9,34 +8,17 @@ const DESTINATION: &str = "place:washington";
 const UNIT: &str = "united_states_1900";
 const CITY: &str = "reba:chandler:1528";
 
-struct Plans(PathBuf);
-impl Drop for Plans {
-    fn drop(&mut self) { fs::remove_dir_all(&self.0).unwrap(); }
-}
-
-fn opening() -> (WorldBootstrap, InitialWorld, Plans) {
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let mut bootstrap = three_continent_markets(&[(8964, DESTINATION,
-        "modern_admin1_fallback:USA-3556:united_states_1900", UNIT, 1)]);
-    let root = std::env::temp_dir().join(format!("wwo-ai-construction-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
-    fs::create_dir(&root).unwrap();
-    let plans = Plans(root);
-    fs::write(plans.0.join("catalogue.json"), json!({"cities":[
-        {"id":"reba:chandler:996", "plan":"new-york.geojson"},
-        {"id":CITY, "plan":"washington.geojson"}
-    ]}).to_string()).unwrap();
-    fs::write(plans.0.join("new-york.geojson"), json!({"wwo":{"city_id":"reba:chandler:996", "reserves":[]}}).to_string()).unwrap();
-    fs::write(plans.0.join("washington.geojson"), json!({"wwo":{"city_id":CITY,"reserves":[
-        {"type":"reserved_industrial","parcel_id":[1,1],"availability":"unallocated","capacity_m2":72}
-    ]}}).to_string()).unwrap();
-    Arc::get_mut(&mut bootstrap.enterprise_opening).unwrap().city_models = plans.0.clone();
-    bootstrap.ai_calendar = Arc::new(Calendar::open(&bootstrap.organization_directory, &bootstrap.world,
-        &bootstrap.administrative_opening, &plans.0).unwrap());
+fn opening() -> (WorldBootstrap, InitialWorld, TestPlans) {
+    let mut bootstrap = three_continent_markets(&[(9643, DESTINATION,
+        "administrative_region:newberry_us_dc", UNIT, 2)]);
+    let plans = industrial_plans(&mut bootstrap, &[
+        ("new_york", "reba:chandler:996", 0), ("washington", CITY, 72),
+    ]);
     let mut world = bootstrap.create("empire_of_japan").unwrap();
     for place in [HOME, DESTINATION] { world.register_arrival_organizations(place).unwrap(); }
     let account = world.organization(SHOP).unwrap().account.clone().unwrap();
     world.ledger.transfer("construction-fixture:fee", "account:opening_paris_workshop", &account,
-        200, 0, "service_fee", SHOP).unwrap();
+        400, 0, "service_fee", SHOP).unwrap();
     world.refresh_administrative_markets();
     let center = world.stock_center(UNIT, DESTINATION);
     let goods = world.organization(SHOP).unwrap().goods.clone();
@@ -45,6 +27,10 @@ fn opening() -> (WorldBootstrap, InitialWorld, Plans) {
         world.macro_economy.set_test_local_inventory(&center, &good, 1.);
         let quote = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(&good).unwrap();
         quote.demanded = 100.; quote.unmet = 100.; quote.produced = 0.; quote.set_price(benchmark as f64);
+    }
+    for (good, price) in [("cement", 125.), ("steel", 430.), ("lumber", 180.)] {
+        world.macro_economy.set_test_local_inventory(&center, good, 1.);
+        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(price);
     }
     (bootstrap, world, plans)
 }
@@ -62,13 +48,42 @@ fn commission(world: &mut InitialWorld) -> ConstructionStart {
 }
 
 #[test]
+fn construction_materials_at_remote_site_must_cover_the_entire_ai_order() {
+    let (_bootstrap, mut world, _plans) = opening();
+    let center = world.stock_center(UNIT, DESTINATION);
+    let home = world.stock_center(UNIT, HOME);
+    assert_ne!(home, center);
+    world.macro_economy.set_test_local_inventory(&home, "steel", 5.);
+    let proposal = |w: &InitialWorld| w.evaluate_enterprise_at_prices(w.organization(SHOP).unwrap(), Signal::default());
+    let order = proposal(&world).unwrap();
+    world.macro_economy.set_test_local_inventory(&center, "steel", 0.);
+    assert!(proposal(&world).is_none());
+    let before = world.ledger.snapshot();
+    let revision = world.macro_economy.stock_revision();
+    let err = world.execute_enterprise(SHOP, order).unwrap_err();
+    assert!(err.to_string().contains("steel"));
+    assert!(world.ledger.snapshot() == before);
+    assert_eq!(world.macro_economy.stock_revision(), revision);
+    assert!(world.construction_records().next().is_none());
+    world.macro_economy.set_test_local_inventory(&center, "steel", 1.);
+    commission(&mut world);
+    for (good, amount) in [("cement", 0.288), ("steel", 0.072), ("lumber", 0.072)] {
+        assert_eq!(world.macro_economy.local[&center].goods[good].inventory, 1. - amount);
+    }
+    assert_eq!(world.macro_economy.local[&home].goods["steel"].inventory, 5.);
+    let (cash, authorized) = world.ledger.cash_conservation();
+    assert_eq!(cash - authorized, 0);
+}
+
+#[test]
 fn ai_cross_district_construction_completes_and_produces_at_destination() {
     let (bootstrap, mut world, _plans) = opening();
     let starting_plants = world.industrial_plants().count();
     let firm = world.organization(SHOP).unwrap().firm.clone().unwrap();
     let before_cash = world.ledger.default_account(&firm).unwrap().cash;
     let project = commission(&mut world);
-    assert_eq!(world.ledger.default_account(&firm).unwrap().cash, before_cash - 72);
+    // Contract plus 288 kg cement, 72 kg steel and 72 kg sawn wood at the destination.
+    assert_eq!(world.ledger.default_account(&firm).unwrap().cash, before_cash - 72 - 36 - 31 - 13);
     assert_eq!(world.industrial_plants().count(), starting_plants);
     let manager = world.organization(SHOP).unwrap().principal().unwrap().to_owned();
     assert!(world.change_enterprise_construction(&manager, &project.id,
