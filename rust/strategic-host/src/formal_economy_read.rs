@@ -631,6 +631,8 @@ fn market_debug_snapshot_30_days() {
         let mut market_inflows = BTreeMap::new();
         let mut redeemed = BTreeMap::new();
         let mut producer_outflow = 0i128;
+        let mut opening_cash = 0i128;
+        let mut daily_households = BTreeMap::<i64, (i128, i128)>::new();
         let mut household_payout = 0i128;
         let mut private_funding = 0i128;
         let mut retail_funding = 0i128;
@@ -648,6 +650,8 @@ fn market_debug_snapshot_30_days() {
             let from = field(row, "from_account_id")?.as_str().unwrap();
             let id = field(row, "transaction_id")?.as_str().unwrap();
             let amount = i128::from(integer(field(row, "amount")?)?);
+            let minute = integer(field(row, "effective_minute")?)?;
+            let day = minute / MINUTES_PER_DAY;
             // Neither the producer payout nor merchant restocking is a new redemption.
             if kind == "producer_receipts" && from == source.account_id {
                 producer_outflow += amount;
@@ -655,6 +659,7 @@ fn market_debug_snapshot_30_days() {
                     restocking += amount;
                 } else if to.starts_with("account:cohort:producers:") {
                     household_payout += amount;
+                    daily_households.entry(day).or_default().1 += amount;
                 } else {
                     assert!(id.ends_with(":industry") && to.starts_with("account:market_receipts:"));
                     private_funding += amount;
@@ -662,6 +667,11 @@ fn market_debug_snapshot_30_days() {
             } else if to.starts_with("account:cohort:producers:") {
                 let (center, _) = to["account:cohort:producers:".len()..].rsplit_once(':').unwrap();
                 match kind {
+                    "opening_cash" => {
+                        assert_eq!(minute, 0);
+                        assert_eq!(from, source.account_id);
+                        opening_cash += amount;
+                    }
                     "cohort_migration" => assert!(from.starts_with("account:cohort:producers:")),
                     "dividend" => {
                         assert!(to.ends_with(":3"));
@@ -679,10 +689,10 @@ fn market_debug_snapshot_30_days() {
                 assert_eq!(kind, "purchase");
                 assert!(to.starts_with("account:market_receipts:"));
                 retail_funding += amount;
+                daily_households.entry(day).or_default().0 += amount;
             }
             if to == source.account_id && kind == "producer_receipts" {
                 if id.starts_with("producer-receipts:retail:") { retail_remitted += amount; }
-                let day = integer(field(row, "effective_minute")?)? / MINUTES_PER_DAY;
                 before_cutoff = true;
                 *redeemed.entry(day).or_insert(0i128) += amount;
             } else if let Some(market) = to.strip_prefix("account:market_receipts:") {
@@ -697,7 +707,20 @@ fn market_debug_snapshot_30_days() {
         assert_eq!(producer_inflow - producer_outflow, receipts.get("producer_receipts").copied().unwrap_or(0));
         assert_eq!(producer_outflow, restocking + household_payout + private_funding);
         assert_eq!(retail_remitted, retail_funding);
-        assert_eq!(sum("r1_cohort"), household_payout + dividends + premiums - retail_funding);
+        let issued: i128 = world.ledger.monetary_vouchers().iter()
+            .filter(|v| v.id.starts_with("issuance:opening:households:"))
+            .map(|v| {
+                assert_eq!((v.minute, v.kind), (0, MonetaryVoucherKind::CurrencyIssuance));
+                assert_eq!(v.account, source.account_id);
+                i128::from(v.amount)
+            }).sum();
+        assert_eq!(opening_cash, issued);
+        assert_eq!(sum("r1_cohort"), opening_cash + household_payout + dividends + premiums - retail_funding);
+        for day in 1..=cash.minute / MINUTES_PER_DAY {
+            let (spent, paid) = daily_households[&day];
+            assert!(spent > 0 && paid > 0, "day {day}: purchases={spent} producer_income={paid}");
+        }
+        println!("opening_cash={opening_cash} daily_purchases_and_producer_income={daily_households:?}");
         println!("dividends={dividends} wage_premiums={premiums} household_purchases={retail_funding}");
         println!("dividend_markets={dividend_markets:?} wage_markets={wage_markets:?}");
         println!("producer_inflow={producer_inflow} producer_outflow={producer_outflow} restocking={restocking} household_payout={household_payout} private_funding={private_funding} retail_funding={retail_funding}");

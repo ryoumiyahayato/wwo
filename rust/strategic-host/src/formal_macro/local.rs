@@ -166,6 +166,32 @@ impl LocalMarket {
             shares.map(|share| ClassAccount { cash: share * self.household_cash, ..ClassAccount::default() })
         });
     }
+
+    pub(crate) fn open_household_cash(&mut self, ledger: &mut Ledger, center: &str, pop: &LocalInputs) -> io::Result<()> {
+        use crate::formal_household::demand::{tier, Tier};
+        // Scenario assumption in ClassAccount order. Give unidentified households
+        // the same one-week buffer as manual workers. Round once per endowment.
+        const DAYS: [u32; 5] = [7, 9, 12, 14, 7];
+        let daily = pop.basket.iter()
+            .filter(|(id, _)| tier(id) == Some(Tier::Survival))
+            .map(|(&id, &quantity)| quantity * self.goods[id].unit_price())
+            .sum::<f64>();
+        let mut cash = [0; 5];
+        for (c, share) in pop.classes.into_iter().enumerate() {
+            let amount = (daily * share * f64::from(DAYS[c])).ceil();
+            if !(0. ..=MAX_AMOUNT as f64).contains(&amount) {
+                return Err(invalid("invalid opening household basket value"));
+            }
+            cash[c] = amount as i64;
+        }
+        ledger.open_household_accounts(center, cash)?;
+        // Mirror posted balances for reports and migration, with no accrued income.
+        self.class_accounts = Some(cash.map(|amount| ClassAccount {
+            cash: amount as f64, unpaid_income: Some(0.), ..Default::default()
+        }));
+        self.household_cash = cash.iter().sum::<i64>() as f64;
+        Ok(())
+    }
 }
 
 pub(super) struct Process {
@@ -1318,6 +1344,38 @@ mod migration_cash_tests {
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
         (market, coal)
+    }
+
+    #[test]
+    fn household_opening_cash_uses_local_survival_prices_and_posts_once() {
+        let (mut market, _) = household_fixture();
+        market.goods.insert("coal".into(), CommodityState { price_centimes: 80, ..Default::default() });
+        let pop = LocalInputs {
+            resources: resources::ResourceDay::new(&Default::default(), 0, 1., &BTreeMap::new(), |_| true),
+            people: 8., classes: [0.25, 0.25, 0.125, 0.125, 0.25],
+            reserved_household_cash: [0.; 5], hours: 0.,
+            basket: BTreeMap::from([("coal", 2.), ("milk", 10.)]),
+            technology: Productivity::default(),
+        };
+        let mut ledger = Ledger::initialize_people([]).unwrap();
+        let before = ledger.snapshot();
+        // Without regional batch support even the preceding issue must roll back.
+        assert!(market.open_household_cash(&mut ledger, "town", &pop).is_err());
+        assert_eq!(ledger.snapshot(), before);
+        assert!(market.class_accounts.is_none());
+        ledger.open_firm("firm:mill", "account:mill", 0).unwrap();
+        market.open_household_cash(&mut ledger, "town", &pop).unwrap();
+        let wallets = ledger.household_wallets("town", 0).unwrap();
+        assert_eq!(wallets.map(|w| w.available), [280, 360, 240, 280, 280]);
+        assert_eq!(ledger.cash_conservation(), (1440, 1440));
+        assert_eq!(ledger.monetary_vouchers().len(), 1);
+        assert!(ledger.producer_budgets(1).is_empty());
+        let saved = ledger.snapshot();
+        assert!(market.open_household_cash(&mut ledger, "town", &pop).is_err());
+        assert_eq!(ledger.snapshot(), saved);
+        ledger.pay_household_orders("town", "market", 1, [10, 0, 0, 0, 0]).unwrap();
+        assert!(ledger.open_household_accounts("other", [1; 5]).is_err());
+        assert_eq!(ledger.cash_conservation(), (1440, 1440));
     }
 
     #[test]

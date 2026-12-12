@@ -1,5 +1,5 @@
-//! One resident account per catchment and social class. Opening capital and
-//! projected output never authorize a household debit.
+//! One resident account per catchment and social class. Only posted funds
+//! can pay for orders, including the first day's purchases.
 use super::{Account, Ledger, PaymentLeg, CURRENCY, MAX_AMOUNT};
 use crate::formal_save::invalid;
 use std::{collections::BTreeMap, io};
@@ -21,6 +21,41 @@ pub(crate) struct Wallet {
 }
 
 impl Ledger {
+    /// Issue once at minute zero and distribute the whole voucher atomically.
+    /// Opening cash earns no producer claim and is never counted as income.
+    pub(crate) fn open_household_accounts(&mut self, center: &str, cash: [i64; 5]) -> io::Result<()> {
+        let owners = CLASSES.map(|c| owner(center, c));
+        let accounts = owners.each_ref().map(|owner| format!("account:{owner}"));
+        if center.is_empty() || self.last_minute != 0 || CLASSES.iter().any(|&c| {
+            !(0..=MAX_AMOUNT).contains(&cash[c]) || self.accounts.contains_key(&accounts[c])
+                || self.default_account(&owners[c]).is_some()
+        }) {
+            return Err(invalid("invalid or repeated household endowment"));
+        }
+        let batch = format!("opening:households:{center}");
+        let total = cash.iter().sum::<i64>();
+        if total > 0 {
+            self.issue_currency(&format!("issuance:{batch}"), super::SOURCE, total, 0)?;
+        }
+        let ids = owners.each_ref().map(|owner| format!("opening:{owner}"));
+        let mut legs = Vec::new();
+        for c in CLASSES {
+            self.insert_account(accounts[c].clone(), Account::new(&owners[c], "r1_cohort", 0));
+            if cash[c] > 0 {
+                legs.push(PaymentLeg { id: &ids[c], from: super::SOURCE, to: &accounts[c],
+                    amount: cash[c], kind: "opening_cash", reference: &owners[c] });
+            }
+        }
+        if total > 0 {
+            if let Err(error) = self.batch_payment(&batch, &legs, 0, &BTreeMap::new()) {
+                self.rollback_issue(super::SOURCE, 0);
+                for account in &accounts { self.remove_account(account); }
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn validate_cohort(&self, owner: &str, id: &str) -> io::Result<()> {
         if let Some(row) = self.accounts.get(id) {
             if row.owner != owner || row.role != "r1_cohort" || row.denomination != CURRENCY {

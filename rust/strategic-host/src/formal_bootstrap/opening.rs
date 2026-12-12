@@ -502,6 +502,16 @@ impl WorldBootstrap {
         world.refresh_transport_technology();
         world.refresh_administrative_markets();
         self.open_market_industry(&mut world, saved_ledger)?;
+        if saved_ledger.is_none() {
+            // Use the same anonymous population and regional basket as daily checkout.
+            // Named residents already received their personal endowments above.
+            let named = world.population.named_counts().clone();
+            for (center, inputs) in world.local_economic_inputs(&named) {
+                let market = world.macro_economy.local.get_mut(&center)
+                    .ok_or_else(|| invalid("missing opening household market"))?;
+                market.open_household_cash(&mut world.ledger, &center, &inputs)?;
+            }
+        }
         Ok(world)
     }
 
@@ -577,6 +587,57 @@ impl InitialWorld {
         Ok(true)
     }
 }
+#[test]
+fn household_opening_cash_funds_local_checkout_and_survives_native_restore() {
+    use crate::formal_clock::MINUTES_PER_DAY;
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("united_states_1900").unwrap();
+    let book = world.administrative_market_book().unwrap();
+    let mut funded = BTreeSet::new();
+    let mut opening = 0i128;
+    for (id, local) in &world.macro_economy.local {
+        let pop = &book.nodes[id].population;
+        let wallets = world.ledger.household_wallets(id, 0).unwrap();
+        let accounts = local.class_accounts.unwrap();
+        let cash = wallets.map(|w| w.cash).iter().sum::<i64>();
+        for (c, w) in wallets.iter().enumerate() {
+            assert_eq!((w.available, w.income, w.producer_income), (w.cash, 0, 0));
+            assert_eq!(w.cash > 0, pop.classes[c] > 0 && pop.background > 0, "{id} class {c}");
+            assert_eq!(accounts[c].cash, w.cash as f64);
+            assert_eq!(accounts[c].unpaid_income, Some(0.));
+        }
+        assert_eq!(local.household_cash, cash as f64);
+        if cash > 0 { funded.insert(local.unit.clone()); }
+        opening += i128::from(cash);
+    }
+    assert_eq!(funded.len(), 151);
+    let (actual, authorized) = world.ledger.cash_conservation();
+    assert_eq!(actual, authorized);
+    println!("funded_polities={} catchments={} household_opening={opening} authorized={authorized}",
+        funded.len(), book.nodes.len());
+    world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    let mut buyers = BTreeSet::new();
+    for (id, local) in &world.macro_economy.local {
+        let spent = local.class_accounts.unwrap().iter().map(|a| a.spending as i64).sum::<i64>();
+        if spent == 0 { continue; }
+        let receipt = world.ledger.payment(&format!("producer-receipts:retail:{id}:{MINUTES_PER_DAY}")).unwrap();
+        assert_eq!(receipt.amount, spent);
+        assert!(local.goods.keys().any(|g| local.funded_household_orders(g)[0] > 0.));
+        buyers.insert(local.unit.clone());
+    }
+    println!("day=1 buying_polities={}", buyers.len());
+    for unit in ["united_states_1900", "german_empire", "empire_of_japan"] {
+        assert!(buyers.contains(unit));
+    }
+    let (actual, authorized) = world.ledger.cash_conservation();
+    assert_eq!(actual, authorized);
+    let saved = serde_json::to_vec(&world.snapshot()).unwrap();
+    drop(world);
+    let restored = bootstrap.restore_native(serde_json::from_slice(&saved).unwrap()).unwrap();
+    assert_eq!(restored.ledger.cash_conservation(), (actual, authorized));
+    assert!(serde_json::to_vec(&restored.snapshot()).unwrap() == saved);
+}
+
 #[test]
 fn market_industry_opening_and_restore() {
     let bootstrap = WorldBootstrap::load().unwrap();
