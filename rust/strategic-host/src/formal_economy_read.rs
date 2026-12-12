@@ -5,9 +5,232 @@ use crate::{
     formal_macro::Shipment,
     transport::operations::{ActiveVehicle, ReservedLeg, Traffic},
 };
-use std::collections::BTreeSet;
+use crate::formal_macro::StopReason;
+use crate::formal_save::{field, integer, invalid, map, tagged};
+use serde::Serialize;
+use std::{collections::{BTreeMap, BTreeSet}, io};
 use crate::administrative::{AdminId, DistrictMarketQuote};
 pub use super::administration::MarketPopulation;
+
+/// Formal-denomination centimes, including reserved balances. Statistical household
+/// wallets, producer float and wholesale reserves are outside the ledger.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct MarketCashPools {
+    pub residents: i128,
+    pub private_business: i128,
+    /// Net of the issuing banks' derived-deposit liabilities.
+    pub banks_and_credit: i128,
+    pub treasury_and_public_business: i128,
+    pub trade_and_carriers: i128,
+}
+
+impl MarketCashPools {
+    pub fn total(&self) -> i128 {
+        self.residents + self.private_business + self.banks_and_credit
+            + self.treasury_and_public_business + self.trade_and_carriers
+    }
+
+    fn change_since(self, old: Self) -> Self {
+        Self {
+            residents: self.residents - old.residents,
+            private_business: self.private_business - old.private_business,
+            banks_and_credit: self.banks_and_credit - old.banks_and_credit,
+            treasury_and_public_business: self.treasury_and_public_business - old.treasury_and_public_business,
+            trade_and_carriers: self.trade_and_carriers - old.trade_and_carriers,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct MarketDebugCash {
+    pub minute: i64,
+    pub pools: MarketCashPools,
+    pub derived_deposits: i128,
+    pub ledger_cash: i128,
+    pub authorized_budget: i128,
+    pub conservation_difference: i128,
+}
+
+/// Quantities use the catalogue unit for this commodity, never mixed across goods.
+#[derive(Debug, Serialize)]
+pub struct MarketDebugQuote {
+    pub price_centimes: f64,
+    pub base_price_centimes: i64,
+    /// Relative to the catalogue base, not the previous observation.
+    pub change_bp: i64,
+    pub inventory: f64,
+    /// No finite coverage estimate when there are no funded orders.
+    pub stock_days: Option<f64>,
+    pub funded_demand: f64,
+    pub unfilled_funded: f64,
+    pub traded: f64,
+    pub produced: f64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct MarketDebugIndustry {
+    pub operating: usize,
+    pub stopped: usize,
+    pub by_reason: Vec<(StopReason, usize)>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct MarketDebugSnapshot {
+    pub day: i64,
+    pub last_settlement_hour: i64,
+    pub cash: MarketDebugCash,
+    pub baseline_minute: Option<i64>,
+    pub net_change: Option<MarketCashPools>,
+    /// Commodity ID -> quote. Global prices are weighted by residents served.
+    pub global: BTreeMap<String, MarketDebugQuote>,
+    /// Domestic market unit -> commodity ID -> quote.
+    pub markets: BTreeMap<String, BTreeMap<String, MarketDebugQuote>>,
+    pub industry: MarketDebugIndustry,
+}
+
+#[derive(Default)]
+struct MarketVolume {
+    inventory: f64,
+    produced: f64,
+    traded: f64,
+    open: f64,
+}
+
+impl MarketVolume {
+    fn quote(&self, price: f64, base: i64) -> MarketDebugQuote {
+        let demand = self.traded + self.open;
+        MarketDebugQuote {
+            price_centimes: price,
+            base_price_centimes: base,
+            change_bp: ((price - base as f64) * 10_000. / base as f64).round() as i64,
+            inventory: self.inventory,
+            stock_days: (demand > 0.).then(|| self.inventory / demand),
+            funded_demand: demand,
+            unfilled_funded: self.open,
+            traded: self.traded,
+            produced: self.produced,
+        }
+    }
+}
+
+impl InitialWorld {
+    /// On-demand debug read. The ledger exposes all account roles only in its
+    /// native snapshot. Do not retain that snapshot (it also contains receipts).
+    fn market_debug_cash(&self) -> io::Result<MarketDebugCash> {
+        use super::organization_registration::OrganizationKind;
+        // A subsidy or a factory's location alone does not establish state ownership.
+        let public_accounts: BTreeSet<_> = self.organizations().filter(|org| {
+            org.kind == OrganizationKind::Government || self.enterprises.construction
+                .sponsor(&org.id).and_then(|id| self.organization(id))
+                .is_some_and(|sponsor| sponsor.kind == OrganizationKind::Government)
+        }).filter_map(|org| org.account.as_deref()).collect();
+        let mut pools = MarketCashPools::default();
+        let mut derived_deposits = 0;
+        let ledger = self.ledger.snapshot();
+        for account in tagged(field(map(&ledger)?, "accounts")?, "array")? {
+            let row = map(account)?;
+            if field(row, "denomination")? != crate::formal_ledger::CURRENCY { continue; }
+            let id = field(row, "account_id")?.as_str().ok_or_else(|| invalid("missing account id"))?;
+            let cash = i128::from(integer(field(row, "balance")?)?);
+            match field(row, "role")?.as_str() {
+                Some("personal_cash" | "r1_cohort") => pools.residents += cash,
+                Some("commercial_bank") => {
+                    let liability = i128::from(self.ledger.derived_deposits(id));
+                    derived_deposits += liability;
+                    pools.banks_and_credit += cash - liability;
+                }
+                Some("public_treasury" | "opening_source") => pools.treasury_and_public_business += cash,
+                Some("r1_firm") if public_accounts.contains(id) => pools.treasury_and_public_business += cash,
+                Some("r1_firm" | "background_payer") => pools.private_business += cash,
+                Some("market_receipts" | "transport_receipts" | "r1_carrier") => pools.trade_and_carriers += cash,
+                _ => return Err(invalid(format!("unclassified market debug account {id}"))),
+            }
+        }
+        let (ledger_cash, authorized_budget) = self.ledger.cash_conservation();
+        Ok(MarketDebugCash {
+            minute: self.clock.snapshot().total_minutes,
+            pools, derived_deposits, ledger_cash, authorized_budget,
+            conservation_difference: ledger_cash - authorized_budget,
+        })
+    }
+
+    /// Caller supplies a previous reading from the same timeline. Without one
+    /// net change is unknown. The world stores no monitor history.
+    pub fn market_debug_snapshot(&self, baseline: Option<&MarketDebugCash>) -> io::Result<MarketDebugSnapshot> {
+        self.ensure_no_incomplete_day()?;
+        let cash = self.market_debug_cash()?;
+        if baseline.is_some_and(|old| old.minute > cash.minute) {
+            return Err(invalid("market debug baseline is in the future"));
+        }
+        let economy = &self.macro_economy;
+        let mut local = BTreeMap::new();
+        for (center, node) in &economy.local {
+            let (people, volumes) = local.entry(node.unit.as_str())
+                .or_insert_with(|| (0., BTreeMap::<&str, MarketVolume>::new()));
+            *people += node.residents_served;
+            for good in node.goods.keys() {
+                let (turnover, open) = economy.commissioned_orders(center, good);
+                let volume = volumes.entry(good).or_default();
+                // Keep paid retail, materials, dispatches and carriage. The rolling
+                // spot rate is a forecast, not another sale in this clearing.
+                volume.traded += turnover - node.paid_order_rate(good);
+                volume.open += open;
+            }
+        }
+
+        let mut markets = BTreeMap::new();
+        let mut totals = BTreeMap::new();
+        for (unit, market) in economy.markets() {
+            let (people, mut volumes) = local.remove(unit.as_str()).unwrap_or_default();
+            let mut quotes = BTreeMap::new();
+            for (good, row) in &market.commodities {
+                let base = economy.crisis_base_price(good).ok_or_else(|| invalid("missing catalogue base price"))?;
+                let price = row.unit_price();
+                let mut volume = volumes.remove(good.as_str()).unwrap_or_default();
+                // Domestic stocks and production already consolidate all catchments.
+                volume.inventory = row.inventory;
+                volume.produced = row.produced;
+                quotes.insert(good.clone(), volume.quote(price, base));
+                let (sum, weighted, weight, _) = totals.entry(good)
+                    .or_insert_with(|| (MarketVolume::default(), 0., 0., base));
+                sum.inventory += volume.inventory;
+                sum.produced += volume.produced;
+                sum.traded += volume.traded;
+                sum.open += volume.open;
+                *weighted += people * price;
+                *weight += people;
+            }
+            markets.insert(unit.clone(), quotes);
+        }
+        let global = totals.into_iter().map(|(good, (volume, weighted, weight, base))| {
+            let price = if weight > 0. { weighted / weight } else { base as f64 };
+            (good.clone(), volume.quote(price, base))
+        }).collect();
+
+        let stops = self.stopped_plant_attributions();
+        let mut by_reason = Vec::new();
+        for stop in stops.values() {
+            if let Some((_, count)) = by_reason.iter_mut().find(|(reason, _)| *reason == stop.reason) {
+                *count += 1;
+            } else {
+                by_reason.push((stop.reason, 1));
+            }
+        }
+        Ok(MarketDebugSnapshot {
+            day: self.clock.current_day(),
+            last_settlement_hour: economy.last_settlement_hour(),
+            cash,
+            baseline_minute: baseline.map(|old| old.minute),
+            net_change: baseline.map(|old| cash.pools.change_since(old.pools)),
+            global, markets,
+            industry: MarketDebugIndustry {
+                operating: self.enterprises.industry_daily_batches.len(),
+                stopped: stops.len(),
+                by_reason,
+            },
+        })
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShipmentStatus {
@@ -331,6 +554,77 @@ impl InitialWorld {
 
 fn carries_freight(traffic: Traffic) -> bool {
     matches!(traffic, Traffic::Trade | Traffic::PlayerFreight | Traffic::PriorityFreight)
+}
+
+#[cfg(test)]
+#[test]
+fn market_debug_snapshot_30_days() {
+    use super::WorldBootstrap;
+    use crate::formal_clock::MINUTES_PER_DAY;
+
+    let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+    let mut baseline = world.market_debug_cash().unwrap();
+    for day in 1..=30 {
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let (actual, authorized) = world.ledger.cash_conservation();
+        assert_eq!(actual, authorized, "day {day}");
+        if day != 1 && day != 30 {
+            assert_eq!(world.market_debug_cash().unwrap().pools.total(), actual, "day {day}");
+            continue;
+        }
+        let before = world.snapshot();
+        let sample = world.market_debug_snapshot(Some(&baseline)).unwrap();
+        let encoded = serde_json::to_vec(&sample).unwrap();
+        assert!(before == world.snapshot(), "monitor changed the world on day {day}");
+        drop(before);
+        assert_eq!(sample.day, day);
+        assert_eq!(sample.last_settlement_hour, day * 24);
+        assert_eq!(sample.cash.ledger_cash, actual);
+        assert_eq!(sample.cash.authorized_budget, authorized);
+        assert_eq!(sample.cash.conservation_difference, 0);
+        assert_eq!(sample.cash.pools.total(), actual);
+        let delta = sample.net_change.unwrap();
+        assert_eq!(delta.total(), actual - baseline.ledger_cash);
+        assert_eq!(sample.baseline_minute, Some(baseline.minute));
+
+        let industry = &sample.industry;
+        assert_eq!(industry.operating + industry.stopped, world.industrial_plants().count());
+        assert_eq!(industry.stopped, industry.by_reason.iter().map(|(_, n)| n).sum::<usize>());
+        for (reason, count) in &industry.by_reason {
+            assert_eq!(*count, world.stopped_plant_attributions().values().filter(|s| s.reason == *reason).count());
+        }
+        let markets = world.macro_economy.markets();
+        assert_eq!(sample.markets.len(), markets.len());
+        for (unit, market) in markets {
+            assert_eq!(sample.markets[unit].len(), market.commodities.len());
+            for (good, row) in &market.commodities {
+                let quote = &sample.markets[unit][good];
+                assert_eq!(quote.price_centimes, row.unit_price());
+                assert_eq!(quote.inventory, row.inventory);
+                assert_eq!(quote.produced, row.produced);
+            }
+        }
+        assert_eq!(sample.global.len(), markets.values().next().unwrap().commodities.len());
+        for (good, quote) in &sample.global {
+            let rows = || sample.markets.values().map(|m| &m[good]);
+            assert_eq!(quote.inventory, rows().map(|r| r.inventory).sum::<f64>());
+            assert_eq!(quote.produced, rows().map(|r| r.produced).sum::<f64>());
+            assert_eq!(quote.traded, rows().map(|r| r.traded).sum::<f64>());
+            assert_eq!(quote.unfilled_funded, rows().map(|r| r.unfilled_funded).sum::<f64>());
+            assert!(quote.traded >= 0. && quote.unfilled_funded >= 0.);
+            assert_eq!(quote.funded_demand, quote.traded + quote.unfilled_funded);
+            assert_eq!(quote.stock_days, (quote.funded_demand > 0.).then(|| quote.inventory / quote.funded_demand));
+        }
+        let mut movers: Vec<_> = sample.global.iter().collect();
+        movers.sort_by_key(|(_, q)| q.change_bp);
+        println!("day={day} markets={} goods={} bytes={} cash={:?} since_minute={} delta={delta:?} industry={industry:?}",
+            sample.markets.len(), sample.global.len(), encoded.len(), sample.cash, baseline.minute);
+        for (label, (good, quote)) in [("high", movers[movers.len() - 1]), ("low", movers[0])] {
+            let (name, _, unit) = world.macro_economy.commodity_info(good).unwrap();
+            println!("day={day} {label} {good} {name} ({unit}) {quote:?}");
+        }
+        baseline = sample.cash;
+    }
 }
 
 #[cfg(test)]
