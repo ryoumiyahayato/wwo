@@ -14,7 +14,8 @@ impl Region {
         match root {
             "united_states_1900" | "dominion_of_canada" | "colony_of_newfoundland" => NorthAmerica,
             "british_isles_1900" | "country_fra" | "kingdom_of_belgium" | "kingdom_of_netherlands" |
-            "kingdom_of_luxembourg" | "australia_colonies_1900" | "cshapes_gw_920" | "cshapes_gw_950" => Atlantic,
+            "grand_duchy_of_luxembourg" | "cshapes_gw_901" | "cshapes_gw_902" | "cshapes_gw_903" |
+            "cshapes_gw_904" | "cshapes_gw_905" | "cshapes_gw_906" | "cshapes_gw_920" | "cshapes_gw_950" => Atlantic,
             "russian_empire" | "german_empire" | "austria_hungary" | "sweden_norway_union" |
             "kingdom_of_denmark" | "swiss_confederation" | "kingdom_of_romania" |
             "principality_of_bulgaria" | "kingdom_of_serbia" | "iceland_under_denmark" => Continental,

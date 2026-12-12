@@ -642,7 +642,7 @@
           "label": "为会务周转预留 120 分，为期两天",
           "effect": {
             "type": "market_reserve",
-            "unit": "australia_colonies_1900",
+            "unit": "cshapes_gw_904",
             "centimes": 120,
             "days": 2
           }
@@ -1054,7 +1054,7 @@
           "label": "为受理新选民登记留款（预留 170 分，6 天后释放）",
           "effect": {
             "type": "market_reserve",
-            "unit": "australia_colonies_1900",
+            "unit": "cshapes_gw_904",
             "centimes": 170,
             "days": 6
           }
@@ -1130,7 +1130,7 @@
           "label": "在澳大利亚市场为在途邮船账款留款（预留 150 分，7 天后释放）",
           "effect": {
             "type": "market_reserve",
-            "unit": "australia_colonies_1900",
+            "unit": "cshapes_gw_905",
             "centimes": 150,
             "days": 7
           }
@@ -1983,7 +1983,7 @@
           "label": "为跨州争议申请手续留款（预留 170 分，5 天后释放）",
           "effect": {
             "type": "market_reserve",
-            "unit": "australia_colonies_1900",
+            "unit": "cshapes_gw_904",
             "centimes": 170,
             "days": 5
           }
@@ -3523,7 +3523,7 @@
           "label": "为核对家庭账本和工资表留款（预留 180 分，6 天后释放）",
           "effect": {
             "type": "market_reserve",
-            "unit": "australia_colonies_1900",
+            "unit": "cshapes_gw_904",
             "centimes": 180,
             "days": 6
           }
@@ -5480,7 +5480,7 @@
           "label": "为内陆工地物资储备留款（预留 270 分，8 天后释放）",
           "effect": {
             "type": "market_reserve",
-            "unit": "australia_colonies_1900",
+            "unit": "cshapes_gw_903",
             "centimes": 270,
             "days": 8
           }
@@ -5576,7 +5576,7 @@
           "label": "为重印工程图和地址簿留款（预留 140 分，5 天后释放）",
           "effect": {
             "type": "market_reserve",
-            "unit": "australia_colonies_1900",
+            "unit": "cshapes_gw_901",
             "centimes": 140,
             "days": 5
           }

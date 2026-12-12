@@ -1251,7 +1251,7 @@
       "polity": "grand_duchy_of_luxembourg",
       "organization": "organization:gov_grand_duchy_of_luxembourg",
       "organization_name": "卢森堡大公国政府",
-      "seat": "hub:kingdom_of_luxembourg:luxembourg",
+      "seat": "hub:grand_duchy_of_luxembourg:luxembourg",
       "district": "modern_admin1_fallback:LUX-908:grand_duchy_of_luxembourg",
       "source": "https://en.wikipedia.org/wiki/Adolphe,_Grand_Duke_of_Luxembourg ; https://en.wikipedia.org/wiki/Paul_Eyschen",
       "members": [

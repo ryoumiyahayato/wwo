@@ -69,7 +69,9 @@ impl WorldSources {
     }
 }
 
-pub(super) fn load_polities() -> io::Result<BTreeMap<String, Polity>> {
+/// The snapshot defines economic geography. Only authorities effective on
+/// the opening date may supply governments and playable offices.
+pub(super) fn load_polities() -> io::Result<(BTreeMap<String, Polity>, BTreeSet<String>)> {
     #[derive(Deserialize)]
     struct Evidence {
         schema_version: u32,
@@ -99,7 +101,7 @@ pub(super) fn load_polities() -> io::Result<BTreeMap<String, Polity>> {
     }) {
         return Err(invalid("missing historical authority at the formal opening date"));
     }
-    Ok(polities)
+    Ok((polities, ids))
 }
 
 pub(super) fn historical_place_polity(place: &Place) -> &str {
@@ -119,7 +121,7 @@ pub(super) fn historical_place_polity(place: &Place) -> &str {
 type PopulationBindings = BTreeMap<String, String>;
 
 pub(super) fn load_population_bindings(
-    polities: &BTreeMap<String, Polity>,
+    polities: &BTreeSet<String>,
     populations: &BTreeMap<String, u64>,
 ) -> io::Result<(PopulationBindings, PopulationBindings)> {
     #[derive(Deserialize)]
@@ -140,7 +142,7 @@ pub(super) fn load_population_bindings(
         return Err(invalid("invalid historical population crosswalk"));
     }
     let mut result: BTreeMap<_, _> = populations.keys()
-        .filter(|unit| polities.contains_key(*unit))
+        .filter(|unit| polities.contains(*unit))
         .map(|unit| (unit.clone(), unit.clone()))
         .collect();
     let mut name_aliases = BTreeMap::new();
@@ -153,7 +155,7 @@ pub(super) fn load_population_bindings(
             return Err(invalid("population name alias must reference one historical polity"));
         }
         for polity in binding.polity_ids {
-            if !polities.contains_key(&polity) {
+            if !polities.contains(&polity) {
                 return Err(invalid(format!("population crosswalk references inactive polity {polity}")));
             }
             if let Some(old) = result.insert(polity.clone(), binding.economy_entity_id.clone()) {
@@ -166,8 +168,9 @@ pub(super) fn load_population_bindings(
             }
         }
     }
-    if populations.keys().any(|unit| !result.values().any(|bound| bound == unit)) {
-        return Err(invalid("formal statistical unit has no political binding"));
+    if result.len() != polities.len() || populations.len() != polities.len()
+        || result.values().collect::<BTreeSet<_>>().len() != populations.len() {
+        return Err(invalid("economic roster must bind one market to each map polity"));
     }
     Ok((result, name_aliases))
 }

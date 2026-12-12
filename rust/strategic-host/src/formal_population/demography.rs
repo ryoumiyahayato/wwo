@@ -100,6 +100,35 @@ impl SourceCell {
 }
 
 impl OpeningDemography {
+    pub(super) fn rebase(
+        &mut self,
+        estimates: &BTreeMap<String, super::OpeningPopulationEstimate>,
+        replacements: &BTreeMap<String, Vec<String>>,
+    ) -> io::Result<()> {
+        let mut groups = Vec::new();
+        for source in &self.groups {
+            let targets = replacements.get(&source.unit_id)
+                .map_or(std::slice::from_ref(&source.unit_id), Vec::as_slice);
+            for id in targets {
+                let total = estimates.get(id).ok_or_else(|| invalid("missing demographic allocation"))?.population_value;
+                let mut group = Arc::clone(source);
+                if *id != source.unit_id || total != source.opening_total {
+                    let row = Arc::make_mut(&mut group);
+                    row.unit_id.clone_from(id);
+                    let unknown = row.unclassified_opening_residents;
+                    row.unclassified_opening_residents = super::opening::apportion(
+                        total, &[unknown, row.opening_total - unknown],
+                    )[0];
+                    row.opening_total = total;
+                    row.method.push_str(" (weighted to opening population)");
+                }
+                groups.push(group);
+            }
+        }
+        self.groups = groups;
+        Ok(())
+    }
+
     pub(super) fn load(opening: &super::HistoricalOpening, bytes: &[u8]) -> io::Result<Self> {
         let mut manifest: Manifest = serde_json::from_slice(bytes)?;
         if manifest.version != 1 {
