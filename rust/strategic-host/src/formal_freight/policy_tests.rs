@@ -189,6 +189,32 @@ fn personal_and_company_freight_are_intercepted_and_refunded_once_before_resumin
 }
 
 #[test]
+fn carrier_settlement_waits_for_acceptance_when_delivery_at_the_port_is_refused() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let (mut world, id) = london_lot(&bootstrap, false);
+    let plan = funded_plan(&mut world, id, "place:port_le_havre");
+    let arrival = plan.arrival_minute();
+    let account = world.ledger.default_account(COMPANY).unwrap().account_id.to_owned();
+    let reservation = world.dispatch_quoted_freight(id, plan.with_carrier_account(&account)).unwrap();
+    let credit = format!("transport:carrier:{reservation}");
+    advance_to(&mut world, arrival - 1);
+    restriction(&mut world, UK_GOVERNMENT, FRENCH_GOVERNMENT, TreatyKind::Embargo, false);
+    advance_to(&mut world, arrival);
+    assert!(world.transport.completed(reservation).is_some());
+    assert!(world.ledger.payment(&credit).is_none());
+    let mut world = restore(&bootstrap, &world);
+    assert!(world.sell_freight(id, 1).is_err());
+    world.settle_freight().unwrap();
+    assert!(world.ledger.payment(&credit).is_none());
+
+    restriction(&mut world, UK_GOVERNMENT, FRENCH_GOVERNMENT, TreatyKind::Embargo, true);
+    assert!(matches!(world.freight.lots[&id].state, FreightState::Delivered { .. }));
+    let paid = world.ledger.payment(&format!("transport:fare:{reservation}")).unwrap().amount;
+    assert!(world.ledger.has_payment(&credit, TRANSPORT_ACCOUNT, &account, paid,
+        "freight", &format!("transport:{reservation}")));
+}
+
+#[test]
 fn last_sea_leg_restrictions_keep_arrived_cargo_pending_through_restore_until_lifted() {
     let bootstrap = WorldBootstrap::load().unwrap();
     for treaty in [TreatyKind::Embargo] {

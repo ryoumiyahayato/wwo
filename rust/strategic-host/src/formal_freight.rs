@@ -3,7 +3,7 @@ use super::InitialWorld;
 use crate::{
     formal_bootstrap::bulk_trade::TradePolicy,
     formal_character,
-    formal_ledger::{MAX_AMOUNT, TRANSPORT_ACCOUNT},
+    formal_ledger::{Ledger, MAX_AMOUNT, TRANSPORT_ACCOUNT},
     formal_save::invalid,
     transport::{operations::{Plan, Traffic}, ModeSet},
 };
@@ -30,6 +30,9 @@ pub struct FreightLot {
     pub origin: String,
     pub purchase_centimes: i64,
     pub freight_centimes: i64,
+    /// Carrier of the latest dispatch. A forwarded lot can change carriers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carrier_account_id: Option<String>,
     pub state: FreightState,
     owner: String,
     purchase_unit_price: i64,
@@ -41,12 +44,25 @@ pub struct FreightLot {
 struct Dispatch {
     reservation_id: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    carrier_account_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     mass_slots: Option<u32>,
     from: String,
     to: String,
     fare_centimes: i64,
     refund_centimes: i64,
     landed: Option<String>,
+}
+
+impl Dispatch {
+    fn posted_fare(&self, ledger: &Ledger, payer: &str) -> io::Result<i64> {
+        let id = self.reservation_id;
+        ledger.posted_amount(
+            &format!("transport:fare:{id}"), payer, TRANSPORT_ACCOUNT,
+            "transport_fare", &format!("transport:{id}"),
+        ).filter(|&paid| paid == self.fare_centimes)
+            .ok_or_else(|| invalid("货批与实收运费凭证不符。"))
+    }
 }
 
 #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -182,6 +198,7 @@ impl InitialWorld {
             purchase_unit_price: quoted_unit_price,
             purchase_centimes: 0,
             freight_centimes: 0,
+            carrier_account_id: None,
             state: FreightState::Purchased,
             dispatches: Vec::new(),
         };
@@ -275,6 +292,10 @@ impl InitialWorld {
         }
         let from = plan.route().from.clone();
         let to = plan.route().to.clone();
+        let carrier_account_id = plan.route().carrier_account_id.clone();
+        if carrier_account_id.as_deref().is_some_and(|id| !self.ledger.is_carrier_account(id)) {
+            return Err(invalid("承运人收款账户无效。"));
+        }
         let fare = plan.fare_centimes();
         let total = self.freight.lots[&id]
             .freight_centimes
@@ -290,6 +311,7 @@ impl InitialWorld {
         let lot = self.freight.lots.get_mut(&id).expect("quoted owned lot");
         lot.dispatches.push(Dispatch {
             reservation_id,
+            carrier_account_id: carrier_account_id.clone(),
             mass_slots: Some(units),
             from,
             to: to.clone(),
@@ -297,6 +319,7 @@ impl InitialWorld {
             refund_centimes: 0,
             landed: None,
         });
+        lot.carrier_account_id = carrier_account_id;
         lot.freight_centimes = total;
         lot.state = FreightState::InTransit {
             reservation_id,
@@ -361,6 +384,20 @@ impl InitialWorld {
                     place: place.clone(),
                 }
             } else {
+                let lot = &self.freight.lots[&id];
+                if let Some(carrier) = lot.carrier_account_id.as_deref() {
+                    // Only the accepted dispatch earns its own posted fare. Earlier
+                    // trips, refunds and other lots share the same receipts account.
+                    let dispatch = lot.dispatches.last().expect("dispatched freight lot");
+                    let payer = self.ledger.default_account(&lot.owner)
+                        .ok_or_else(|| invalid("货主账户缺失。"))?;
+                    let paid = dispatch.posted_fare(&self.ledger, payer.account_id)?;
+                    self.ledger.transfer(
+                        &format!("transport:carrier:{reservation_id}"), TRANSPORT_ACCOUNT,
+                        carrier, paid, self.clock.snapshot().total_minutes, "freight",
+                        &format!("transport:{reservation_id}"),
+                    )?;
+                }
                 FreightState::Delivered {
                     destination: place.clone(),
                 }
@@ -429,6 +466,7 @@ impl InitialWorld {
         let mut used = BTreeSet::new();
         let mut moving = BTreeMap::new();
         let mut sales = 0;
+        let mut carrier_payments = 0;
         for (index, (&id, lot)) in self.freight.lots.iter().enumerate() {
             let account = self.ledger.default_account(&lot.owner).ok_or_else(|| invalid("货主账户缺失。"))?.account_id;
             let company = self.work_opening.organization(&lot.owner).and_then(|id| self.organization(id));
@@ -474,6 +512,8 @@ impl InitialWorld {
                 let payment_ref = format!("transport:{reservation}");
                 let from = node(&dispatch.from);
                 let to = node(&dispatch.to);
+                let delivered = dispatch.landed.as_deref().and_then(node).is_some_and(|landed| Some(landed) == to);
+                let paid = dispatch.posted_fare(&self.ledger, account)?;
                 if dispatch.mass_slots.is_some_and(|slots| mass.slots_milli(lot.quantity_milli).ok() != Some(slots))
                     || reservation == 0
                     || !used.insert(reservation)
@@ -486,14 +526,8 @@ impl InitialWorld {
                         .is_some_and(|p| node(p).is_none())
                     || !(1..=MAX_AMOUNT).contains(&dispatch.fare_centimes)
                     || !(0..=dispatch.fare_centimes).contains(&dispatch.refund_centimes)
-                    || !self.ledger.has_payment(
-                        &format!("transport:fare:{reservation}"),
-                        account,
-                        TRANSPORT_ACCOUNT,
-                        dispatch.fare_centimes,
-                        "transport_fare",
-                        &payment_ref,
-                    )
+                    || dispatch.refund_centimes == 0
+                        && self.ledger.payment(&format!("transport:refund:{reservation}")).is_some()
                     || dispatch.refund_centimes > 0
                         && !self.ledger.has_payment(
                             &format!("transport:refund:{reservation}"),
@@ -503,19 +537,34 @@ impl InitialWorld {
                             "transport_refund",
                             &payment_ref,
                         )
-                    || dispatch.landed.is_none() && dispatch.refund_centimes != 0
-                    || dispatch.landed.as_deref().and_then(node).is_some_and(|landed| Some(landed) == to)
-                        && dispatch.refund_centimes != 0
+                    || (dispatch.landed.is_none() || delivered) && dispatch.refund_centimes != 0
                 {
                     return Err(invalid("货批行程或运费凭证不符。"));
                 }
+                if let Some(carrier) = dispatch.carrier_account_id.as_deref() {
+                    if !self.ledger.is_carrier_account(carrier) {
+                        return Err(invalid("承运人收款账户无效。"));
+                    }
+                    if delivered {
+                        if !self.ledger.has_payment(
+                            &format!("transport:carrier:{reservation}"), TRANSPORT_ACCOUNT,
+                            carrier, paid, "freight", &payment_ref,
+                        ) {
+                            return Err(invalid("承运人结算与实收运费不符。"));
+                        }
+                        carrier_payments += 1;
+                    }
+                }
                 total = total
-                    .checked_add(dispatch.fare_centimes - dispatch.refund_centimes)
+                    .checked_add(paid - dispatch.refund_centimes)
                     .filter(|n| *n <= MAX_AMOUNT)
                     .ok_or_else(|| invalid("货批累计费用超限。"))?;
                 place = dispatch.landed.as_deref().and_then(node);
             }
             let last = lot.dispatches.last();
+            if lot.carrier_account_id.as_deref() != last.and_then(|d| d.carrier_account_id.as_deref()) {
+                return Err(invalid("货批与最近一次发运的承运人不符。"));
+            }
             let valid = match &lot.state {
                 FreightState::Purchased => last.is_none(),
                 FreightState::InTransit {
@@ -531,6 +580,7 @@ impl InitialWorld {
                                 && node(destination) == node(&dispatch.to)
                                 && Some(plan.route().from.as_str()) == node(&dispatch.from)
                                 && Some(plan.route().to.as_str()) == node(destination)
+                                && plan.route().carrier_account_id == dispatch.carrier_account_id
                                 && plan.fare_centimes() == dispatch.fare_centimes
                                 && i64::from(plan.load_units()) == dispatch.mass_slots.map_or((lot.quantity_milli + 999) / 1000, i64::from)
                         })
@@ -571,8 +621,8 @@ impl InitialWorld {
                 return Err(invalid("货批库存、状态或结算金额不符。"));
             }
         }
-        if self.ledger.freight_transaction_counts() != (self.freight.lots.len(), sales) {
-            return Err(invalid("账载购销笔数与货批数量不符。"));
+        if self.ledger.freight_transaction_counts() != (self.freight.lots.len(), sales, carrier_payments) {
+            return Err(invalid("账载购销或承运人结算笔数与货批不符。"));
         }
         // Old slots did not copy a forwarded lot's purchase origin into Plan.
         // Bind it only after the lot, dispatch chain and payments have validated;
@@ -603,6 +653,112 @@ mod tests {
             .unwrap()
     }
 
+    const CARRIER: &str = "firm:opening_paris_workshop";
+
+    fn rail_lot(bootstrap: &WorldBootstrap, to: &str) -> (InitialWorld, u64, Plan) {
+        let mut world = bootstrap.create(FRANCE).unwrap();
+        let price = world.quote_stock(GOOD, 1000).unwrap().unit_centimes;
+        let id = world.buy_freight(GOOD, 1000, price).unwrap();
+        let plan = world.quote_freight(id, to, ModeSet::only(TransportMode::Rail)).unwrap();
+        (world, id, plan)
+    }
+
+    fn cash(world: &InitialWorld, owner: &str) -> i64 {
+        world.ledger.default_account(owner).unwrap().cash
+    }
+
+    #[test]
+    fn carrier_settlement_posts_the_collected_fare_once_on_delivery_and_conserves_cash() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let (mut world, id, plan) = rail_lot(&bootstrap, "place:rouen");
+        let account = world.ledger.default_account(CARRIER).unwrap().account_id.to_owned();
+        let carrier_before = cash(&world, CARRIER);
+        let transport_before = cash(&world, "service:formal_transport");
+        let owner_before = world.balance().unwrap().cash;
+        let (_, budget) = world.ledger.cash_conservation();
+        let arrival = plan.arrival_minute();
+        let plan = plan.with_carrier_account(&account);
+        assert_eq!(cash(&world, CARRIER), carrier_before);
+        assert_eq!(world.balance().unwrap().cash, owner_before);
+
+        let reservation = world.dispatch_quoted_freight(id, plan).unwrap();
+        let credit = format!("transport:carrier:{reservation}");
+        let paid = world.ledger.payment(&format!("transport:fare:{reservation}")).unwrap().amount;
+        assert!(paid > 0);
+        assert_eq!(cash(&world, "service:formal_transport"), transport_before + paid);
+        let mut world = restore(&bootstrap, &world);
+        world.advance_migrated_domains(arrival - 1, &BTreeMap::new()).unwrap();
+        assert!(world.transport.moving(reservation));
+        assert_eq!(cash(&world, CARRIER), carrier_before);
+        assert!(world.ledger.payment(&credit).is_none());
+
+        world.advance_migrated_domains(1, &BTreeMap::new()).unwrap();
+        assert_eq!(world.freight.lots[&id].delivery().unwrap(), "place:rouen");
+        assert!(world.ledger.has_payment(&credit, TRANSPORT_ACCOUNT, &account, paid,
+            "freight", &format!("transport:{reservation}")));
+        assert_eq!(world.ledger.payment_minute(&credit), Some(arrival));
+        let mut world = restore(&bootstrap, &world);
+        world.settle_freight().unwrap();
+        assert_eq!(cash(&world, CARRIER), carrier_before + paid);
+        assert_eq!(cash(&world, "service:formal_transport"), transport_before);
+        assert_eq!(world.balance().unwrap().cash, owner_before - paid);
+        assert_eq!(world.ledger.cash_conservation(), (budget, budget));
+    }
+
+    #[test]
+    fn carrier_settlement_skips_interrupted_dispatch_and_pays_only_the_onward_fare() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let (mut world, id, plan) = rail_lot(&bootstrap, "place:le_havre");
+        let first_stop = i64::from(plan.route().legs[0].profile.travel_minutes);
+        let account = world.ledger.default_account(CARRIER).unwrap().account_id;
+        let before = cash(&world, CARRIER);
+        let first = world.dispatch_quoted_freight(id, plan.with_carrier_account(account)).unwrap();
+        world.transport.set_closed("rail_rouen_le_havre", true).unwrap();
+        world.advance_migrated_domains(first_stop, &BTreeMap::new()).unwrap();
+        assert!(matches!(world.freight.lots[&id].state, FreightState::Interrupted { .. }));
+        assert!(world.freight.lots[&id].freight_centimes > 0);
+        assert!(world.ledger.payment(&format!("transport:refund:{first}")).is_some());
+        assert!(world.ledger.payment(&format!("transport:carrier:{first}")).is_none());
+        assert_eq!(cash(&world, CARRIER), before);
+
+        let mut world = restore(&bootstrap, &world);
+        world.transport.set_closed("rail_rouen_le_havre", false).unwrap();
+        let onward = world.quote_freight(id, "place:le_havre", ModeSet::only(TransportMode::Rail)).unwrap();
+        let arrival = onward.arrival_minute();
+        let next = "firm:opening_paris_bakery";
+        let next_before = cash(&world, next);
+        let account = world.ledger.default_account(next).unwrap().account_id;
+        let second = world.dispatch_quoted_freight(id, onward.with_carrier_account(account)).unwrap();
+        let paid = world.ledger.payment(&format!("transport:fare:{second}")).unwrap().amount;
+        world.advance_migrated_domains(arrival - first_stop, &BTreeMap::new()).unwrap();
+        let world = restore(&bootstrap, &world);
+        assert_eq!(cash(&world, CARRIER), before);
+        assert_eq!(cash(&world, next), next_before + paid);
+        assert!(world.freight.lots[&id].freight_centimes > paid);
+    }
+
+    #[test]
+    fn carrier_settlement_legacy_lot_and_route_leave_fare_in_transport_account() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let (mut world, id, plan) = rail_lot(&bootstrap, "place:rouen");
+        let before = cash(&world, "service:formal_transport");
+        let arrival = plan.arrival_minute();
+        let reservation = world.dispatch_quoted_freight(id, plan).unwrap();
+        let paid = world.ledger.payment(&format!("transport:fare:{reservation}")).unwrap().amount;
+        let saved = world.snapshot();
+        let lot = &saved["freight"]["lots"][id.to_string()];
+        let route = &saved["transport"]["reservations"][reservation.to_string()]["plan"]["route"];
+        for record in [lot, &lot["dispatches"][0], route] {
+            assert!(!record.as_object().unwrap().contains_key("carrier_account_id"));
+        }
+        let mut world = bootstrap.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
+        world.advance_migrated_domains(arrival, &BTreeMap::new()).unwrap();
+        let world = restore(&bootstrap, &world);
+        assert_eq!(world.freight.lots[&id].delivery().unwrap(), "place:rouen");
+        assert_eq!(cash(&world, "service:formal_transport"), before + paid);
+        assert!(world.ledger.payment(&format!("transport:carrier:{reservation}")).is_none());
+    }
+
     #[test]
     fn transport_freight_prices_light_and_heavy_cargo_by_mass_and_honors_a_signed_old_fare() {
         let bootstrap = WorldBootstrap::load().unwrap();
@@ -629,7 +785,7 @@ mod tests {
         let reservation = world.transport.reserve_freight(old).unwrap();
         world.pay_transport(fare, reservation).unwrap();
         let lot = world.freight.lots.get_mut(&heavy).unwrap();
-        lot.dispatches.push(Dispatch { reservation_id: reservation, from: from.into(), to: to.into(),
+        lot.dispatches.push(Dispatch { reservation_id: reservation, carrier_account_id: None, from: from.into(), to: to.into(),
             fare_centimes: fare, refund_centimes: 0, landed: None, mass_slots: None });
         lot.freight_centimes = fare;
         lot.state = FreightState::InTransit { reservation_id: reservation, destination: to.into() };

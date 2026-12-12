@@ -259,6 +259,7 @@ impl TransportNetwork {
         let mut route = Route {
             from: request.from.clone(),
             to: request.to.clone(),
+            carrier_account_id: None,
             legs: Vec::with_capacity(path.len()),
             travel_minutes: 0,
             cost_units: 0,

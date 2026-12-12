@@ -117,6 +117,8 @@ pub struct RouteLeg {
 pub struct Route {
     pub from: String,
     pub to: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carrier_account_id: Option<String>,
     pub legs: Vec<RouteLeg>,
     pub travel_minutes: u64,
     pub cost_units: u64,
