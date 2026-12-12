@@ -230,6 +230,37 @@ pub(super) fn processes(
 }
 
 impl MacroEconomy {
+    pub(crate) fn household_flows(&self, center: &str) -> Option<(
+        crate::formal_population::Subsistence, crate::formal_population::CashConsumption,
+    )> {
+        use crate::formal_population::{CashConsumption, Subsistence};
+        let node = self.local.get(center)?;
+        let accounts = node.class_accounts.as_ref()?;
+        let mut cash = CashConsumption {
+            spent_centimes: accounts.iter().map(|a| a.spending as u64).sum(),
+            food_grams: 0,
+        };
+        let mut subsistence = Subsistence::default();
+        for good in &self.inputs.commodities {
+            if !matches!(good.category.as_str(), "agricultural_food" | "processed_food") {
+                continue;
+            }
+            let id = &good.commodity_id;
+            let [paid, _] = node.funded_household_orders(id);
+            // One milli-unit weighs unit_mass_kg grams. Consumed also includes relief.
+            cash.food_grams += (paid * 1000.).round() as u64 * u64::from(good.unit_mass_kg);
+            if good.category != "agricultural_food" || !staple(id) { continue; }
+            let row = node.goods.get(id)?;
+            let inputs = node.material_turnover.get(id).copied().unwrap_or_default();
+            let spot = node.paid_orders.get(id).map_or(0., |order| order[0]);
+            let residual = row.produced - inputs - paid - row.exports - spot;
+            let kg = f64::from(good.unit_mass_kg);
+            subsistence.produced_kg += row.produced * kg;
+            subsistence.available_to_retain_kg += residual.max(0.).min(row.inventory) * kg;
+        }
+        Some((subsistence, cash))
+    }
+
     pub(crate) fn household_demand_scales(&self, unit: Option<&str>) -> Option<[[u64;2];5]> {
         use crate::formal_household::demand::{self,Tier};
         let mut totals = [[0u64;3];5];
