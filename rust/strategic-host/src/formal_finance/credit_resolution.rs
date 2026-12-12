@@ -218,6 +218,21 @@ impl InitialWorld {
             return Err(invalid("private liquidation revision or ownership index differs"));
         }
         for (id, case) in &credit.cases {
+            // An acquired site can later be liquidated by its new operator.
+            // Its original case remains settled throughout that second sale.
+            let site = &credit.sites[id];
+            let resolved = matches!(site.status, EnterpriseStatus::Closed | EnterpriseStatus::Acquired)
+                || site.liquidation_estate.is_some();
+            let finalized = resolved || case.legacy_resolved_day.is_some();
+            if case.resolved_day.is_some() != resolved
+                || case.acquirer.is_some() != (site.status == EnterpriseStatus::Acquired || site.liquidation_estate.is_some())
+                || credit.loans.values().filter(|loan| loan.order.borrower == *id).any(|loan|
+                    finalized && !loan.closed
+                    || loan.written_off > 0 && (!finalized || !loan.closed)
+                    || (case.equity_returned > 0 || case.unclaimed_equity > 0)
+                        && (loan.remaining_principal > 0 || loan.written_off > 0 || loan.accrued_interest > loan.paid_interest)) {
+                return Err(invalid("estate closure, creditor claims or equity priority disagree"));
+            }
             let shares = case.equity_snapshot.as_ref().ok_or_else(|| invalid("missing liquidation equity snapshot"))?;
             if *shares != self.historical_estate_equity(id)?
                 || !shares.is_empty() && (shares.values().map(|n| u32::from(*n)).sum::<u32>() != 10_000

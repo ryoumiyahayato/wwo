@@ -1,6 +1,6 @@
 //! Insolvency is confined to enrolled borrowers. Opening zero-cash plants are not bankrupt.
 use super::{private_credit::*, invalid, MINUTES_PER_DAY};
-use crate::formal_ledger::Ledger;
+use crate::formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT};
 use std::{collections::BTreeMap, io};
 
 impl PrivateCredit {
@@ -32,67 +32,94 @@ impl PrivateCredit {
     }
     /// Senior loan claims share the estate pro rata; book losses remove claims, never cash.
     pub(crate) fn distribute_estate(&mut self, ledger: &mut Ledger, borrower: &str, day: i64, finalize: bool) -> io::Result<()> {
-        let site = &self.sites[borrower];
-        let from = ledger.default_account(&site.firm).unwrap().account_id.to_owned();
-        let cash = ledger.default_account(&site.firm).unwrap().available;
+        let case = self.cases.get(borrower).ok_or_else(|| invalid("unknown estate"))?;
+        let site = self.sites.get(borrower).ok_or_else(|| invalid("unknown estate site"))?;
+        let balance = ledger.default_account(&site.firm).ok_or_else(|| invalid("estate account missing"))?;
+        let cash = balance.available;
+        let from = balance.account_id.to_owned();
         let minute = ledger.last_minute().max(day * MINUTES_PER_DAY);
-        // Reserve an identity even when a later leg fails. A retry then pays
-        // only the remaining claims under a fresh batch, including on this day.
-        let case = self.cases.get_mut(borrower).unwrap();
+        let mut principal = BTreeMap::new();
+        let mut interest = BTreeMap::new();
+        for (id, loan) in self.loans.iter().filter(|(_, l)| l.order.borrower == borrower) {
+            principal.insert(id.clone(), loan.remaining_principal + loan.written_off);
+            interest.insert(id.clone(), loan.accrued_interest - loan.paid_interest);
+        }
+        // Allocate from one opening balance. No creditor can collect interest
+        // while another still has an unpaid (including written-off) principal.
+        let principal = apportion(&principal, cash);
+        let recovered = principal.values().sum::<i64>();
+        let interest = apportion(&interest, cash - recovered);
+        let closing = finalize && principal.keys().any(|id| !self.loans[id].closed);
+        // An acquired estate also uses this sequence for late cash refunds.
+        if !closing && recovered == 0 && !interest.values().any(|n| *n > 0)
+            && !(case.acquirer.is_some() && cash > 0) {
+            return Ok(());
+        }
         let batch = case.recovery_batch.checked_add(1)
             .ok_or_else(|| invalid("estate recovery batch sequence exhausted"))?;
-        case.recovery_batch = batch;
-        let claims: BTreeMap<_, _> = self.loans.iter().filter(|(_, l)| l.order.borrower == borrower)
-            .map(|(id, l)| (id.clone(), l.remaining_principal + l.written_off)).filter(|(_, q)| *q > 0).collect();
-        for (id, amount) in apportion(&claims, cash) {
-            if amount == 0 { continue; }
-            let loan = &self.loans[&id];
-            let lender = loan.order.lender.clone();
-            let to = self.banks[&lender].account.clone();
-            if !self.pay(ledger, &format!("recovery:{id}:{day}:{batch}"), &from, &to, amount,
-                minute, "loan_repayment", &id)? {
-                return Err(invalid("estate recovery batch contains an already posted payment"));
-            }
-            let loan = self.loans.get_mut(&id).unwrap();
-            let written = amount.min(loan.written_off);
-            loan.written_off -= written;
-            self.banks.get_mut(&lender).unwrap().principal_written_off -= written;
-            loan.remaining_principal -= amount - written;
-            loan.paid_principal += amount;
-            let case = self.cases.get_mut(borrower).unwrap();
-            case.principal_recovered += amount;
-            case.principal_written_off -= written;
+        if case.principal_recovered > MAX_AMOUNT - recovered {
+            return Err(invalid("estate principal recovery exceeds bounds"));
         }
-        // Principal is pari passu; accrued contractual interest follows before
-        // any residual working cash can pass to the asset acquirer.
-        let interest_claims: BTreeMap<_, _> = self.loans.iter().filter(|(_, l)| l.order.borrower == borrower)
-            .map(|(id, l)| (id.clone(), l.accrued_interest - l.paid_interest)).filter(|(_, n)| *n > 0).collect();
-        let residual = ledger.default_account(&self.sites[borrower].firm).unwrap().available;
-        for (id, amount) in apportion(&interest_claims, residual) {
-            if amount == 0 { continue; }
-            let lender = self.loans[&id].order.lender.clone();
-            let to = self.banks[&lender].account.clone();
-            if !self.pay(ledger, &format!("estate_interest:{id}:{day}:{batch}"), &from, &to, amount,
-                minute, "private_loan_interest", &id)? {
-                return Err(invalid("estate interest batch contains an already posted payment"));
+
+        // Stage only affected contracts and bank totals. Posting one leg at a
+        // time would change the pro-rata weights on retry after a failed leg.
+        let mut flows = Vec::new();
+        let mut loans = BTreeMap::new();
+        let mut banks = BTreeMap::new();
+        let mut written_off = 0i64;
+        for (id, paid) in principal {
+            let mut loan = self.loans[&id].clone();
+            let lender = &loan.order.lender;
+            let bank = self.banks.get(lender).ok_or_else(|| invalid("estate creditor missing"))?;
+            let (loss, income) = banks.entry(lender.clone()).or_insert((bank.principal_written_off, bank.interest_received));
+            for (amount, prefix, kind) in [(paid, "recovery", "loan_repayment"),
+                (interest[&id], "estate_interest", "private_loan_interest")] {
+                if amount == 0 { continue; }
+                let receipt = format!("private_credit:{prefix}:{id}:{day}:{batch}");
+                if self.flows.contains_key(&receipt) { return Err(invalid("estate receipt already posted")); }
+                flows.push(Cashflow { id: receipt, from: from.clone(), to: bank.account.clone(), amount,
+                    minute, kind: kind.into(), reference: id.clone(), external_order: false });
             }
-            self.loans.get_mut(&id).unwrap().paid_interest += amount;
-            self.banks.get_mut(&lender).unwrap().interest_received += amount;
-        }
-        // Every planned payment above must have posted before closing claims.
-        if finalize {
-            for loan in self.loans.values_mut().filter(|l| l.order.borrower == borrower && !l.closed) {
-                let loss = loan.remaining_principal;
-                loan.written_off += loss;
+            // Late recoveries reverse the exact loss previously recognized.
+            // Only the funded legs above move cash. The write-off never does.
+            let reversal = paid.min(loan.written_off);
+            loan.written_off -= reversal;
+            loan.remaining_principal -= paid - reversal;
+            loan.paid_principal += paid;
+            loan.paid_interest += interest[&id];
+            *loss -= reversal;
+            *income += interest[&id];
+            if finalize && !loan.closed {
+                *loss += loan.remaining_principal;
+                loan.written_off += loan.remaining_principal;
                 loan.remaining_principal = 0;
                 loan.closed = true;
-                self.banks.get_mut(&loan.order.lender).unwrap().principal_written_off += loss;
             }
+            written_off += loan.written_off;
+            if [*loss, *income, written_off].iter().any(|n| !(0..=MAX_AMOUNT).contains(n)) {
+                return Err(invalid("estate loss or bank income exceeds bounds"));
+            }
+            loans.insert(id, loan);
         }
-        self.cases.get_mut(borrower).unwrap().principal_written_off = self.loans.values()
-            .filter(|l| l.order.borrower == borrower).map(|l| l.written_off).sum();
-        let banks: Vec<_> = self.banks.keys().cloned().collect();
-        for bank in banks { self.update_reserve(ledger, &bank)?; }
+        if !flows.is_empty() {
+            let legs: Vec<_> = flows.iter().map(|f| PaymentLeg { id: &f.id, from: &f.from, to: &f.to,
+                amount: f.amount, kind: &f.kind, reference: &f.reference }).collect();
+            // Use the ledger's loan-only batch class, distinct from daily coupons.
+            ledger.batch_payment(&format!("private_credit:service:estate:{borrower}:{day}:{batch}"),
+                &legs, minute, &BTreeMap::new())?;
+        }
+        self.loans.extend(loans);
+        for flow in flows { self.flows.insert(flow.id.clone(), flow); }
+        let case = self.cases.get_mut(borrower).unwrap();
+        case.recovery_batch = batch;
+        case.principal_recovered += recovered;
+        case.principal_written_off = written_off;
+        for (id, &(loss, income)) in &banks {
+            let bank = self.banks.get_mut(id).unwrap();
+            bank.principal_written_off = loss;
+            bank.interest_received = income;
+        }
+        for id in banks.keys() { self.update_reserve(ledger, id)?; }
         Ok(())
     }
     pub(crate) fn request_withdrawal(&mut self, ledger: &mut Ledger, bank: &str, owner: &str, amount: i64) -> io::Result<()> {
