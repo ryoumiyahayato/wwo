@@ -107,11 +107,11 @@
     ]
   },
   "notes": [
-    "Only maritime_rows is changed in runtime data. All original rows retained.",
-    "Geometry and route labels in this audit file are not consumed by Rust. They describe estimated service corridors, not exact harbour or navigational tracks.",
-    "duration_days, capacity_index and confidence_bp are explicit scenario estimates; the sources establish services, not measured capacity or guaranteed schedules.",
-    "Unregistered transit calls (Suez, Colombo, Singapore, Honolulu, Apia, Auckland, Cape) remain geometry waypoints, not invented runtime nodes.",
-    "Four legacy endpoint names lack coordinates in both allowed tables. Keep their graph edges, report distance as NOT_EVALUATED, and omit only those edges from the map."
+    "The original 30 services retain their ports and operating values. Census splits are resolved through current gateway membership.",
+    "The next 28 services predate the market expansion. New connections start at sea:059.",
+    "Each route is a bidirectional corridor and may include intermediate calls or transshipment. Source maps establish service families, not a timetable for each pair.",
+    "Waypoints approximate sea distances for this audit only. Duration, capacity and confidence are scenario estimates. Short, infrequent feeders use smaller capacity indices.",
+    "The four former coordinate gaps are now covered by GeoNames. Capital and gateway labels follow the existing runtime keys, including modern names for some 1900 settlements."
   ],
   "sources": {
     "croil_1898": {
@@ -198,6 +198,96 @@
       "title": "The Globe, 27 August 1874, The Magellan Mail Service",
       "url": "https://paperspast.natlib.govt.nz/newspapers/GLOBE18740827.2.12",
       "basis": "Contemporary Liverpool-Valparaiso service description and rough mileage/time including intermediate calls."
+    },
+    "belize": {
+      "title": "US Public Health Reports, 18 August 1899, Belize correspondence",
+      "url": "https://stacks.cdc.gov/view/cdc/66579/cdc_66579_DS1.pdf#page=35",
+      "basis": "July 1899 sailings to New York via Jamaica."
+    },
+    "times1900": {
+      "title": "The Times, British Empire, showing the commercial routes of the World and ocean currents (1900)",
+      "url": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~253732~5519192%3ABritish-Empire%2C-showing-the-commerc",
+      "basis": "Global service corridors and Central American and West Indian inset. Coastal calls and transfers are regional estimates."
+    },
+    "post1899": {
+      "title": "Karte der grossen Postdampfschifflinien im Weltpostverkehr (1899)",
+      "url": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~357767~90124695",
+      "basis": "Regional mail steamer routes, including Mediterranean and North Sea insets."
+    },
+    "lloyd1899": {
+      "title": "Oesterreichischer Lloyd, departures from Trieste, January 1899",
+      "url": "https://ubdocs.aau.at/open/voll/altbestand/AC05908111.pdf#page=83",
+      "basis": "Adriatic and eastern Mediterranean services. Other Mediterranean links use the 1899 postal map."
+    },
+    "west_africa": {
+      "title": "West Africa Study Circle, Cameo 93, mails to West Africa",
+      "url": "https://wasc.org.uk/Cameo%20digital/Cameo%2093%20complete.pdf#page=50",
+      "basis": "Elder Dempster service family. Branches represent coastal feeder connections including roadsteads."
+    },
+    "rio_oro": {
+      "title": "Correíllo La Palma, chronology of the inter-island mail steamers",
+      "url": "https://www.correillolapalma.com/es/cronologia",
+      "basis": "Canaries to Río de Oro mail extension. Sparse service represented with a low capacity."
+    },
+    "cape1899": {
+      "title": "Hamburg shipping notices, 20 June 1899",
+      "url": "https://img.sub.uni-hamburg.de/kitodo/PPN689065124_18990620AB/PDF/PPN689065124_18990620AB.pdf#page=16",
+      "basis": "Cape and Natal mail traffic, Mauritius sailings. Stops along the coast are modeled connections."
+    },
+    "east_africa": {
+      "title": "Deutsche Ost-Afrika Linie, service development",
+      "url": "https://en.wikipedia.org/wiki/Deutsche_Ost-Afrika_Linie",
+      "basis": "East African service family in the 1890s. Small Red Sea and island calls are inferred feeders."
+    },
+    "shire": {
+      "title": "Government of Malawi, Shire hydromorphology report",
+      "url": "https://rsis.ramsar.org/RISapp/files/35551875/documents/MW2308_lit170608.%20Hydromorphology_report_accepted.pdf#page=42",
+      "basis": "Ocean transshipment for Shire river traffic via Chinde."
+    },
+    "gulf": {
+      "title": "Indian Postal Guide, British India Steam Navigation Company mail services (1871)",
+      "url": "https://stampsofindia.com/Host/DigitalBookshelf/1871-Indian-Postal-Guide-searchable.pdf#page=146",
+      "basis": "Bombay to the Gulf via Muscat, Lingah and Bushire. Continuity and duration estimated."
+    },
+    "albany": {
+      "title": "P&O Heritage, India (1896), ship fact sheet",
+      "url": "https://www.poheritage.com/Upload/Mimsy/Media/factsheet/93363INDIA-1896pdf.pdf#page=2",
+      "basis": "Albany was the western Australian mail call before the change to Fremantle in August 1900."
+    },
+    "kpm": {
+      "title": "National Library Board Singapore, Koninklijke Paketvaart-Maatschappij",
+      "url": "https://www.nlb.gov.sg/main/article-detail?cmsuuid=5a28962c-3468-4524-8aba-ff6c5d691893",
+      "basis": "Archipelago service from 1891. Java access through the harbour of Batavia. Other regional lines use the postal map."
+    },
+    "borneo": {
+      "title": "Md Mamunur Rashid, Development of Modern Transport System in the Bengal Delta and British Borneo",
+      "url": "https://fass.ubd.edu.bn/SEA/vol22-1/mmr-dev-modern-transportation.pdf#page=12",
+      "basis": "Sarawak and Singapore steamers and north Borneo links, aggregating transfers via Labuan."
+    },
+    "timor": {
+      "title": "Universitas Indonesia, Pelabuhan Ende",
+      "url": "https://lib.ui.ac.id/file?file=digital%2Fold22%2F20160755-RB04F369p-Pelabuhan+Ende.pdf#page=25",
+      "basis": "KPM Lesser Sunda services via Makassar, Flores and Dili from 1891."
+    },
+    "suva": {
+      "title": "Press, 24 April 1899, Union Steam Ship Company advertisements",
+      "url": "https://paperspast.natlib.govt.nz/newspapers/CHP18990424.2.3.3",
+      "basis": "New Zealand, Fiji and other island calls."
+    },
+    "new_guinea": {
+      "title": "Australian National University, New Guinea trade and shipping history",
+      "url": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=195",
+      "basis": "Sydney trading connections and Herbertshöhe. Island services include intermediate calls and transshipment."
+    },
+    "fruit": {
+      "title": "US Public Health Reports, 31 August 1900, Puerto Cortez correspondence",
+      "url": "https://stacks.cdc.gov/view/cdc/66643/cdc_66643_DS1.pdf#page=42",
+      "basis": "New Orleans fruit traffic via Puerto Barrios and Puerto Cortez, backcast to the January opening."
+    },
+    "pacific_mail": {
+      "title": "US State Department, Foreign Relations 1888, Central American Pacific Mail service",
+      "url": "https://history.state.gov/historicaldocuments/frus1888p1/d71",
+      "basis": "Central American Pacific coastal calls on the San Francisco to Panama route, without a trans-isthmian water connection."
     }
   },
   "port_approaches": {
@@ -424,7 +514,7 @@
       "sources": []
     },
     "sea:017": {
-      "via": [],
+      "via": [[65, 12], [52, 1], [42, -4], [39.6, -5], [39.15, -5.8]],
       "group": "existing",
       "sources": []
     },
@@ -474,17 +564,17 @@
       "sources": []
     },
     "sea:027": {
-      "via": [],
+      "via": [[-78, -13], [-74, -19], [-72, -28]],
       "group": "existing",
       "sources": []
     },
     "sea:028": {
-      "via": [],
+      "via": [[-75.7, 11], [-75, 16], [-73.9, 19.4], [-73, 21], [-72, 26]],
       "group": "existing",
       "sources": []
     },
     "sea:029": {
-      "via": [],
+      "via": [[-67, 13], [-64.5, 17.9], [-65, 24]],
       "group": "existing",
       "sources": []
     },
@@ -690,10 +780,124 @@
       ],
       "group": "suez_australia",
       "sources": ["lt_1899"]
-    }
+    },
+    "sea:059": {"via": [[8.6, 53.9], [8.3, 53.95], [9.2, 53.9], [10.15, 54.35], [10.4, 54.5], [11.2, 54.5], [12.4, 54.3], [12.8, 55.25], [12.75, 55.6]], "group": "baltic", "sources": ["times1900", "post1899"], "origin_approach": []},
+    "sea:060": {"via": [[12.8, 55.55], [13, 55.3], [14, 55.25], [15, 55.6], [16.6, 55.9], [17.6, 57.6], [18.8, 59], [19, 59.4], [18.5, 59.4]], "group": "baltic", "sources": ["times1900", "post1899"]},
+    "sea:061": {"via": [[12.7, 56.1], [11, 57.8], [7, 58], [-2, 60], [-6.7, 61.8], [-16, 63], [-23, 63.5], [-23, 64.1]], "group": "baltic", "sources": ["times1900", "post1899"]},
+    "sea:062": {"via": [[13.5, 44.8], [15.5, 43], [17.8, 42.35], [18.7, 41.9]], "group": "mediterranean", "sources": ["post1899", "lloyd1899"], "origin_approach": []},
+    "sea:063": {"via": [[28.4, 43], [29.2, 41.3], [29.07, 41.15]], "group": "mediterranean", "sources": ["post1899", "lloyd1899"], "destination_approach": []},
+    "sea:064": {"via": [[23.6, 37.8], [24.3, 37.3], [26.5, 35.6], [26.65, 34.9]], "group": "mediterranean", "sources": ["post1899", "lloyd1899", "egypt_1883"]},
+    "sea:065": {"via": [[6, 42], [8.4, 39], [9.5, 37.5], [11.8, 37.1], [13.1, 36.2]], "group": "mediterranean", "sources": ["post1899"]},
+    "sea:066": {"via": [[15, 35.6], [22, 34.5], [30, 32]], "group": "mediterranean", "sources": ["post1899"]},
+    "sea:067": {"via": [[4.5, 42.5], [3.1, 37]], "group": "mediterranean", "sources": ["post1899"]},
+    "sea:068": {"via": [[6.7, 41.8], [8.2, 39.5], [10.5, 37.4], [10.52, 36.9]], "group": "mediterranean", "sources": ["post1899"]},
+    "sea:069": {"via": [[-9.2, 36.7], [-6.3, 36.15]], "group": "mediterranean", "sources": ["post1899"]},
+    "sea:070": {"via": [[-12, 43], [-16, 32], [-15.3, 28.8]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:071": {"via": [[-15.25, 27.8], [-16.2, 24.1], [-16.05, 23.55]], "group": "west_africa", "sources": ["times1900", "west_africa", "rio_oro"]},
+    "sea:072": {"via": [[-15.25, 27.8], [-17.8, 21], [-18.3, 14.6], [-17.5, 14.5]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:073": {"via": [[-15, 29], [-23, 19], [-25.2, 17]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:074": {"via": [[-25.2, 16.9], [-24.8, 16.5], [-18, 14.3], [-17.55, 14.4]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:075": {"via": [[-17.4, 14.4], [-16.9, 13.5]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:076": {"via": [[-16.9, 13.5], [-17, 12], [-16.3, 11.45]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:077": {"via": [[-15.6, 11.3], [-15.8, 10.8], [-14.2, 9.4]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:078": {"via": [[-17.5, 14.4], [-17.5, 11.6], [-14.4, 9]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:079": {"via": [[-13.85, 9.3], [-13.4, 8.6]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:080": {"via": [[-13.5, 8.25], [-12.3, 7]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:081": {"via": [[-10.6, 5.8], [-7.8, 4.1], [-4.1, 5.05]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:082": {"via": [[-3.2, 4.9], [-2.1, 4.6], [-0.5, 5.25]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:083": {"via": [[0.8, 5.65], [1.15, 6]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:084": {"via": [[1.6, 6.05], [2.25, 6.18]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:085": {"via": [[2.7, 6.15], [3.37, 6.25]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:086": {"via": [[-13.4, 8], [-11.5, 5.5], [-8, 3.6], [-2, 4.25], [3.3, 6.12]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:087": {"via": [[3.4, 6], [4.8, 5.4], [5.25, 5.35]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:088": {"via": [[5.2, 5.3], [5.6, 4.05], [6.1, 4.1], [8.35, 4.3]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:089": {"via": [[8.35, 4.5], [8.5, 4.1]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:090": {"via": [[9.2, 3.8], [9.56, 3.8]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:091": {"via": [[9.5, 3.65], [9, 3.25], [9.05, 0.4]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:092": {"via": [[8.9, 0.3], [8.5, -1], [9.3, -3], [11.6, -4.65]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:093": {"via": [[11.95, -5.4], [12.3, -6.1], [12.6, -6]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:094": {"via": [[12.55, -6], [12.25, -6.15], [12.6, -8.4]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:095": {"via": [[12.8, -9], [11.3, -17], [14.1, -22.5]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:096": {"via": [[14.15, -23], [14, -27], [17.8, -33.7]], "group": "west_africa", "sources": ["times1900", "west_africa"]},
+    "sea:097": {"via": [[-12, 41], [-17.1, 32.5], [-20, 18], [-13, 3], [-2, -10], [11, -26], [17.8, -33.6]], "group": "cape", "sources": ["cape1899"]},
+    "sea:098": {"via": [[18.2, -34.3], [18.55, -34.6], [20, -35.2], [22.4, -34.7], [25.9, -34.2]], "group": "cape", "sources": ["cape1899"]},
+    "sea:099": {"via": [[26, -34.1], [28.5, -33.5], [31.3, -30]], "group": "cape", "sources": ["cape1899"]},
+    "sea:100": {"via": [[31.3, -29.9], [33.2, -26.8], [33.1, -25.8]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:101": {"via": [[33.15, -25.8], [35.8, -24], [36, -20], [36.7, -18.7]], "group": "east_africa", "sources": ["times1900", "east_africa", "shire"]},
+    "sea:102": {"via": [[36.8, -18.6], [39.9, -17.1], [41, -15]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:103": {"via": [[41, -14], [41, -10.6], [39.6, -7.1]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:104": {"via": [[39.4, -6.7], [39.16, -6.4]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:105": {"via": [[39.17, -5.8], [39.6, -5], [39.85, -4.15]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:106": {"via": [[40.4, -4], [41.7, -2.1], [45.5, 1.7]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:107": {"via": [[40.5, -4], [48, 3], [51.8, 10.6], [51.6, 12.4], [45.2, 12.6]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:108": {"via": [[45.1, 11.8]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:109": {"via": [[43.5, 11.6], [44.1, 12.1]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:110": {"via": [[32.32, 30.4], [32.57, 29.9], [33.9, 27.7], [35.8, 24], [39, 19.5], [42.5, 14.5], [43.3, 12.6], [44.4, 12.2]], "group": "east_africa", "sources": ["times1900", "east_africa", "lloyd_1889"]},
+    "sea:111": {"via": [[44.4, 12.2], [43.35, 12.6], [42.5, 14.4], [40.6, 16.8], [39.7, 16.2]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:112": {"via": [[39.75, 16.4], [39.6, 18], [37.65, 19.2]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:113": {"via": [[38, 19.35], [35.6, 24.5], [33.9, 27.7], [32.57, 29.9], [32.32, 30.4]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:114": {"via": [[32, -30], [46, -27.1], [54.7, -21.8], [55.3, -20.6]], "group": "east_africa", "sources": ["times1900", "east_africa", "cape1899"]},
+    "sea:115": {"via": [[56.9, -20.4], [55.3, -20.8]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:116": {"via": [[55, -20.85], [49.8, -18.3]], "group": "east_africa", "sources": ["times1900", "east_africa"]},
+    "sea:117": {"via": [[45.4, 12.3], [51.6, 12.1], [58, 14], [70, 18]], "group": "indian_ocean", "sources": ["post1899", "lloyd_1889"]},
+    "sea:118": {"via": [[66.8, 23.9], [61, 24]], "group": "indian_ocean", "sources": ["post1899", "gulf"]},
+    "sea:119": {"via": [[58.6, 24], [56.7, 26.55], [56, 26.62]], "group": "indian_ocean", "sources": ["post1899", "gulf"]},
+    "sea:120": {"via": [[54, 26.2], [52, 27.4], [50.6, 28.75]], "group": "indian_ocean", "sources": ["post1899", "gulf"]},
+    "sea:121": {"via": [[46, 12], [51.6, 12], [58, 9.5], [72, 5], [79.6, 6.75]], "group": "indian_ocean", "sources": ["post1899"]},
+    "sea:122": {"via": [[73, 15], [75.6, 9.5], [77.7, 7]], "group": "indian_ocean", "sources": ["post1899"]},
+    "sea:123": {"via": [[79.5, 5.8], [88, -6], [103, -24], [114, -35], [117, -35.6]], "group": "indian_ocean", "sources": ["post1899", "albany"]},
+    "sea:124": {"via": [[118.3, -35.4], [124, -35.7], [135.7, -35.7], [136.5, -35.5], [137.8, -35.65], [138, -35.3]], "group": "indian_ocean", "sources": ["post1899", "albany"], "destination_approach": []},
+    "sea:125": {"via": [[79.7, 6], [80.4, 5.6], [88, 6], [94, 6.6], [99, 4], [101, 2.7], [103.6, 1.15]], "group": "indian_ocean", "sources": ["post1899"]},
+    "sea:126": {"via": [[103.5, 1.16], [101, 2.7], [101.35, 3]], "group": "straits", "sources": ["post1899"]},
+    "sea:127": {"via": [[104.3, 1.2], [105.1, 2.2], [103.8, 7], [101, 10], [100.6, 13.45]], "group": "straits", "sources": ["post1899"]},
+    "sea:128": {"via": [[104.5, 1.3], [106, 5], [107.2, 9.9], [106.8, 10.4]], "group": "straits", "sources": ["post1899"]},
+    "sea:129": {"via": [[106.8, 10.4], [107.7, 10.3], [110, 11.5], [110.5, 15], [113.8, 20.5]], "group": "straits", "sources": ["post1899"]},
+    "sea:130": {"via": [[104.5, 1.3], [108, 2.1], [110.5, 1.8]], "group": "straits", "sources": ["post1899", "borneo"]},
+    "sea:131": {"via": [[110.55, 1.9], [112.3, 3.8], [114.8, 5.2], [115.12, 5]], "group": "straits", "sources": ["post1899", "borneo"]},
+    "sea:132": {"via": [[115.1, 5.05], [114.9, 5.4], [116.6, 7.4], [117.6, 7.1], [118.25, 6.2]], "group": "straits", "sources": ["post1899", "borneo"]},
+    "sea:133": {"via": [[104.4, 1.25], [108, 5], [115, 13], [120.45, 14.35]], "group": "straits", "sources": ["post1899"]},
+    "sea:134": {"via": [[120.35, 14.34], [119, 16.3], [114.3, 21.8]], "group": "straits", "sources": ["post1899"]},
+    "sea:135": {"via": [[122, 25.4], [127.9, 30.6]], "group": "straits", "sources": ["post1899"]},
+    "sea:136": {"via": [[121.7, 26.5], [122.9, 29.5]], "group": "straits", "sources": ["post1899"]},
+    "sea:137": {"via": [[104.7, 1.25], [105.45, 0.1], [106.9, -2], [107.1, -3.7], [106.9, -5.9]], "group": "straits", "sources": ["kpm", "post1899"]},
+    "sea:138": {"via": [[107, -5.8], [110.5, -5.6], [116, -5.6], [119.2, -5.2]], "group": "straits", "sources": ["kpm", "post1899"]},
+    "sea:139": {"via": [[119, -5.7], [118, -7.8], [121, -8], [124.6, -8], [125.4, -8.4]], "group": "straits", "sources": ["kpm", "post1899", "timor"]},
+    "sea:140": {"via": [[146, -40.6], [148.7, -40.7], [148.5, -43.3], [147.75, -43.4], [147.5, -43.1]], "group": "tasman", "sources": ["lt_1899"]},
+    "sea:141": {"via": [[155, -34], [167, -34.1], [173.1, -34.1], [174.9, -35.4], [175, -36.7]], "group": "tasman", "sources": ["lt_1899", "nz_mail_1900"]},
+    "sea:142": {"via": [[175, -36.6], [175.4, -35.6], [-171.8, -13.7], [-163, 0], [-157.9, 21]], "group": "tasman", "sources": ["lt_1899", "nz_mail_1900"], "origin_approach": []},
+    "sea:143": {"via": [[-157.5, 21.1], [-148, 26], [-130, 35]], "group": "tasman", "sources": ["lt_1899", "nz_mail_1900"], "origin_approach": [], "destination_approach": []},
+    "sea:144": {"via": [[175, -36.6], [175.6, -35.4], [177, -26], [178.5, -18.5]], "group": "tasman", "sources": ["times1900", "suva"], "origin_approach": []},
+    "sea:145": {"via": [[153, -32], [162, -25], [166.2, -22.55]], "group": "tasman", "sources": ["times1900"], "origin_approach": []},
+    "sea:146": {"via": [[153, -31.5], [154.6, -24], [158, -10.4], [159, -9.4], [159.7, -9]], "group": "tasman", "sources": ["times1900"], "origin_approach": []},
+    "sea:147": {"via": [[153, -32], [154, -28], [154, -23], [149, -18], [146, -15], [146.8, -10]], "group": "tasman", "sources": ["times1900", "new_guinea"], "origin_approach": []},
+    "sea:148": {"via": [[153, -32], [154.5, -24], [154, -12], [153.7, -5.4], [152.7, -4]], "group": "tasman", "sources": ["times1900", "new_guinea"], "origin_approach": []},
+    "sea:149": {"via": [[-123.3, 49.3], [-124.7, 49.8], [-125.45, 50.4], [-127.5, 50.9], [-129, 52], [-131.1, 54], [-131.75, 55], [-133.2, 56.5], [-134.1, 58]], "group": "north_atlantic", "sources": ["croil_1898"], "origin_approach": []},
+    "sea:150": {"via": [[-62, 44.3], [-58, 45.7], [-53, 46.45], [-52.4, 47.4]], "group": "north_atlantic", "sources": ["croil_1898"], "origin_approach": []},
+    "sea:151": {"via": [[-73, 35], [-76.8, 27]], "group": "caribbean", "sources": ["times1900"], "origin_approach": []},
+    "sea:152": {"via": [[-69, 31], [-66, 19]], "group": "caribbean", "sources": ["times1900"], "origin_approach": []},
+    "sea:153": {"via": [[-72, 32], [-73.2, 24], [-73.7, 20], [-75.2, 18], [-76.85, 17.85]], "group": "caribbean", "sources": ["times1900"], "origin_approach": []},
+    "sea:154": {"via": [[-76.75, 17.8], [-75.8, 17.9], [-74.8, 18.7], [-73.4, 18.85]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:155": {"via": [[-73.5, 18.9], [-74.65, 18.7], [-74.6, 17.85], [-71.6, 17.4], [-70, 18.2]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:156": {"via": [[-68.6, 18.05], [-68.2, 18.8], [-66.5, 18.6]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:157": {"via": [[-65.6, 18.6], [-62.6, 17.7], [-61.2, 16.45], [-61.13, 16.03], [-61.55, 16.08]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:158": {"via": [[-61.5, 16], [-61.7, 15.7], [-61.55, 15.1], [-61.2, 14.6]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:159": {"via": [[-61.2, 14.5], [-61, 14.2], [-59.9, 13.2]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:160": {"via": [[-60.4, 12], [-61.8, 11], [-61.72, 10.68]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:161": {"via": [[-61.75, 10.7], [-61.9, 11], [-64.5, 11.2]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:162": {"via": [[-61.8, 10.77], [-61.7, 11], [-60.85, 10.95], [-59, 8.5]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:163": {"via": [[-58, 7], [-56, 6.4], [-55.1, 6]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:164": {"via": [[-55, 6.1], [-53, 5.95]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:165": {"via": [[-76.9, 17.8], [-79.2, 18.4], [-85, 18.4], [-87.5, 18.1]], "group": "caribbean", "sources": ["times1900", "belize"]},
+    "sea:166": {"via": [[-88, 17], [-88.4, 16], [-88.69, 15.85]], "group": "caribbean", "sources": ["times1900", "fruit"]},
+    "sea:167": {"via": [[-88.66, 15.84], [-88.4, 15.97], [-88, 15.9]], "group": "caribbean", "sources": ["times1900", "fruit"]},
+    "sea:168": {"via": [[-78, 16], [-81, 12]], "group": "caribbean", "sources": ["times1900"]},
+    "sea:169": {"via": [[-116, 25], [-111, 22], [-105, 17], [-97, 14], [-91, 13]], "group": "pacific_coast", "sources": ["times1900", "pacific_mail"], "origin_approach": []},
+    "sea:170": {"via": [[-89.4, 13], [-87.4, 12.4]], "group": "pacific_coast", "sources": ["times1900", "pacific_mail"]},
+    "sea:171": {"via": [[-79.95, -2.5], [-80.6, -3], [-81.4, -4.6], [-81.1, -6.5], [-77.5, -12]], "group": "pacific_coast", "sources": ["times1900"]},
+    "sea:172": {"via": [[-71.9, -32.9], [-71.7, -28], [-70.7, -23.7]], "group": "pacific_coast", "sources": ["times1900"], "origin_approach": []}
   },
-  "legacy_unlocated_ports": ["Callao", "Cartagena", "La Guaira", "Zanzibar"],
-  "legacy_unlocated_routes": ["sea:017", "sea:027", "sea:028", "sea:029"],
+  "legacy_unlocated_ports": [],
+  "legacy_unlocated_routes": [],
   "required_route_groups": ["atlantic", "suez", "indian_far_east", "south_atlantic", "transpacific", "cape"],
   "distance_bands_km": {
     "sea:031": [5500, 7000],
@@ -718,7 +922,7 @@
   "deferred_rust_test": {
     "file": "rust/strategic-host/src/transport/historical.rs",
     "test": "source_rosters_resolve_and_named_corridors_share_one_network",
-    "line_at_baseline": 1320,
-    "reason": "Existing count assertion expects (50, 30, 13). Maritime count is now 58. No Rust changes or cargo execution in this task; update this expectation locally before running Rust acceptance tests."
+    "line_at_baseline": 1466,
+    "reason": "The Rust test still expects 50 domestic, 58 sea and 13 river rows. It is a test-only assertion and was not run or edited here."
   }
 }

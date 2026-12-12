@@ -5,8 +5,8 @@ Usage (repository root):
     python3 tools/world_map/audit_wave1_c_shipping.py
 
 Only the output directory is written. Geometry is an audit approximation, never
-runtime navigation data. Missing legacy coordinates remain missing. A connected
-port graph does not establish 298-city access or replace Rust acceptance tests.
+runtime navigation data. The dated capital roster supplies additional port
+positions. The port graph does not measure city access or run Rust tests.
 """
 
 from __future__ import annotations
@@ -73,26 +73,34 @@ def coordinates(root):
     for row in read(root, TRANSPORT + "map_identities.json")["places"]:
         if row[4] == "place" and row[5] <= "1900-01-01" < row[6]:
             result[key(row[1])] = (row[3], "map_identities.json:" + row[0])
+    for polity in read(root, "data/world_map/historical/political_units_1900.json")["units"]:
+        capital = polity.get("capital")
+        if capital:
+            result.setdefault(key(capital["name"]), (
+                [capital["lon"], capital["lat"]], "political_units_1900.json:" + polity["id"]))
     # Gateway positions take precedence; record the exact source in the report.
     for name, source, point in read(root, TRANSPORT + "gateway_positions.json")["positions"]:
         result[key(name)] = (point, "gateway_positions.json:" + source)
     return result
 
 
-def continent(entity, point=None):
-    if entity in {"united_states_1900", "dominion_of_canada", "mexican_republic", "cuba_occupation_1900"}:
+def continent(point):
+    """Approximate regions for the port count only. Ownership comes from the table."""
+    if not point:
+        return "Unknown"
+    lon, lat = point
+    if lon < -30:
+        if lon < -150 and lat < 30:
+            return "Oceania"
+        if lat < 8 or (-79 < lon < -62 and lat < 12):
+            return "South America"
         return "North America"
-    if entity in {"argentina_1900", "brazil_1900", "chile_1900", "uruguay_1900", "peru_1900",
-                  "republic_of_colombia_1900", "venezuela_1900"}:
-        return "South America"
-    if entity in {"khedivate_of_egypt", "sultanate_of_zanzibar"}:
-        return "Africa"
-    if entity in {"australia_colonies_1900", "cshapes_gw_920"}:
+    if (lon > 130 and lat < 0) or (lon > 110 and lat < -12):
         return "Oceania"
-    if entity in {"qing_empire", "empire_of_japan", "korean_empire", "cshapes_gw_750"}:
+    if lon > 60 or (lon >= 44 and 12 <= lat < 40):
         return "Asia"
-    if entity == "russian_empire" and point and point[0] > 60:
-        return "Asia"
+    if lat < 35 or (lon < 12 and lat < 37):
+        return "Africa"
     return "Europe"
 
 
@@ -131,12 +139,12 @@ def validate(root, meta):
         errors.append("Unknown runtime schema")
     if data["maritime_field_order"] != EXPECTED_FIELDS:
         errors.append("Maritime columns changed")
-    if {k: v for k, v in data.items() if k != "maritime_rows"} != {
-            k: v for k, v in baseline.items() if k != "maritime_rows"}:
-        errors.append("Non-maritime runtime data changed")
+    for field in ("domestic_field_order", "river_field_order"):
+        if data[field] != baseline[field]:
+            errors.append(f"Changed transport columns: {field}")
+    if data["river_rows"][:len(baseline["river_rows"])] != baseline["river_rows"]:
+        errors.append("Original river corridors changed")
     old_count = len(baseline["maritime_rows"])
-    if data["maritime_rows"][:old_count] != baseline["maritime_rows"]:
-        errors.append("An original maritime row was changed or reordered")
     assert old_count == 30, "Baseline must contain the original 30 records"
     if any(len(row) != len(EXPECTED_FIELDS) for row in data["maritime_rows"]):
         raise ValueError("Malformed maritime row width")
@@ -147,6 +155,29 @@ def validate(root, meta):
     legal = {r[ei] for r in economy["rows"]}
     gateway_members = {r[0]: set(r[-1]) for r in data["domestic_rows"]}
     crosswalk = read(root, "data/world_map/historical/major_economy_polity_crosswalk_1900.json")
+    # Resolve the frozen pre-split roster by declared census successors.
+    # Keep the old gateways, operating parameters and original sea service order.
+    successors = crosswalk["census_roots"]
+    domestic = {r[0]: r for r in data["domestic_rows"]}
+    for entity, *stats, ports in baseline["domestic_rows"]:
+        units = successors.get(entity, [entity])
+        current = [domestic[u] for u in units if u in domestic]
+        if len(current) != len(units) or any(sum(r[i + 1] for r in current) != stats[i] for i in range(6)):
+            errors.append(f"Original domestic totals changed: {entity}")
+        if len(units) == 1 and current:
+            if current[0][7:9] != stats[6:] or not set(ports) <= set(current[0][-1]):
+                errors.append(f"Original domestic access changed: {entity}")
+    for row, original in zip(old_rows, baseline["maritime_rows"], strict=True):
+        expected = dict(zip(EXPECTED_FIELDS, original, strict=True))
+        for side in ("origin", "destination"):
+            field = side + "_entity_id"
+            if expected[field] in successors:
+                matches = [u for u in successors[expected[field]]
+                           if expected[side + "_port"] in gateway_members.get(u, set())]
+                if len(matches) == 1:
+                    expected[field] = matches[0]
+        if row != expected:
+            errors.append(f"Original maritime service changed: {expected['corridor_id']}")
     polity_to_entity = {e: e for e in legal}
     for binding in crosswalk["records"]:
         for polity in binding["polity_ids"]:
@@ -227,7 +258,7 @@ def validate(root, meta):
         for side in ("origin", "destination"):
             n = node(row, side)
             point = coords.get(key(row[side + "_port"]), (None,))[0]
-            port_regions[n] = continent(n[0], point)
+            port_regions[n] = continent(point)
     if set(port_regions.values()) != {"Europe", "Asia", "Africa", "North America", "South America", "Oceania"}:
         errors.append("Six-continent port coverage missing")
     # These are geography assertions, independent of the graph connectivity test.
@@ -243,7 +274,7 @@ def validate(root, meta):
         if len(chunks) < 2 or any(abs(b[0]-a[0]) > 180 for c in chunks for a, b in zip(c, c[1:])):
             errors.append(f"Pacific dateline split failed: {rid}")
     report = {
-        "status": "FAIL" if errors else "PASS_WITH_LEGACY_COORDINATE_GAPS",
+        "status": "FAIL" if errors else ("PASS_WITH_LEGACY_COORDINATE_GAPS" if unknown else "PASS"),
         "scope": "Undirected formal maritime_rows only; no domestic/rail fallback, no 298-city recomputation, no Rust execution",
         "baseline_commit": meta["baseline_commit"],
         "before": {"routes": old_count, "ports": sum(map(len, before)), "components": len(before),
@@ -309,7 +340,7 @@ def draw(root, output, report, paths, coords):
         ax.annotate(name, point, target, fontsize=10, color="#17354e", weight="medium",
                     arrowprops={"arrowstyle": "-", "color": "#7b8e9a", "lw": .65},
                     bbox={"facecolor": "#f7f9fb", "edgecolor": "none", "pad": 1.3, "alpha": .88}, zorder=7)
-    ax.annotate("Cape passage\n(transit, no new port)", (20, -37), (35, -51), color="#a15d1b", fontsize=10,
+    ax.annotate("Cape passage", (20, -37), (35, -51), color="#a15d1b", fontsize=10,
                 arrowprops={"arrowstyle": "-", "color": "#c67b33", "lw": .8}, zorder=7)
     ax.text(-169, -51, "Pacific paths wrap at ±180°\nNo Panama Canal in the 1900 snapshot", fontsize=10, color="#4b657c")
     ax.set(xlim=(-180, 180), ylim=(-59, 75), xlabel="Longitude", ylabel="Latitude")
@@ -324,8 +355,8 @@ def draw(root, output, report, paths, coords):
     fig.text(.035,.105,f"{a['added_routes']}/{a['added_routes']} new routes: valid entity + gateway membership + registered coordinates\n"
              f"All {a['routes']} sea services form one connected graph across six continents.",fontsize=11,color="#476179",linespacing=1.65)
     fig.text(.52,.133,"GEOGRAPHIC LIMITS",fontsize=12,weight="bold",color="#17354e")
-    fig.text(.52,.105,f"{a['located_routes']}/{a['routes']} routes drawn and distance-checked; 4 original routes lack endpoint coordinates.\n"
-             "Unmapped legacy ports: Callao · Cartagena · La Guaira · Zanzibar",fontsize=11,color="#476179",linespacing=1.65)
+    fig.text(.52,.105,f"{a['located_routes']}/{a['routes']} routes drawn and distance-checked.\n"
+             "Paths approximate service corridors and intermediate calls.",fontsize=11,color="#476179",linespacing=1.65)
     fig.text(.035,.047,"Estimated sea corridors and elapsed service times; waypoint labels do not create runtime ports."
              "  Distances are audit estimates, not navigation tracks.\n"
              "Land silhouette: existing Natural Earth 1:110m data (public domain); no historical borders asserted."

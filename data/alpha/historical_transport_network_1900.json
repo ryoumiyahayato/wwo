@@ -7,6 +7,6 @@
     "not_exact_track_geometry": true,
     "external_gateways_must_be_labelled": true
   },
-  "generation_note_zh": "国家与枢纽级稀疏运输骨架；不是每条铁轨、河道和港区的精确复原。",
+  "generation_note_zh": "表内走廊合并沿途挂靠和换装。新增接入政体的里程只估算已列入骨干的铁路和河段，零表示未列入。港口、商船、航时与容量指数为场景估值。港口按干线、区域港和支线分级。境外门户表示商路或短途接驳，不推定铁路或轮船直达。",
   "compact_table_path": "res://data/alpha/historical_transport_network_1900/transport_compact.json"
 }
