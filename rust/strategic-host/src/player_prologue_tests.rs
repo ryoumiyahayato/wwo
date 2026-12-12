@@ -404,6 +404,72 @@ fn player_prologue_learning_and_work_apply_combined_modifiers() {
 }
 
 #[test]
+fn illiterate_player_understands_job_notice_and_earns_wages() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let opening = Prologue { age: 20, ..prologue() };
+    let mut world = bootstrap
+        .create_at_with_prologue("country_fra", "place:paris", opening, None)
+        .unwrap();
+    let worker = world.player().id.clone();
+    let notice = world.player_written_job().expect("opening recruitment notice").to_owned();
+    assert!(!world.can_read_opening_language());
+    assert!(!world.can_read_translated_records());
+    assert!(world.oral_work_offer().is_none());
+    assert!(!world.jobs().any(|(job, _)| job.id == notice));
+    assert!(world.apply_for_work(&notice).is_err());
+    assert!(world.employment().is_none());
+    assert!(world.book_work().is_err());
+
+    assert!(!world.player_knows_job_by_referral(&notice));
+    let office = "organization:opening_paris_association";
+    assert_eq!(world.available_job_referral(office).as_deref(), Some(notice.as_str()));
+    assert!(world.can_consult_player_work(), "an unread vacancy has a local coordinator");
+    world.consult_local_work(&worker).unwrap();
+    assert!(world.player_knows_job_by_referral(&notice));
+    assert_eq!(world.player_referral_contacts().len(), 1);
+    assert!(!world.can_read_opening_language());
+    assert!(!world.can_consult_player_work());
+    let (job, vacancies) = world.oral_work_offer().unwrap();
+    assert_eq!(job.id, notice);
+    assert!(vacancies > 0);
+    let (firm, hours, delay) = (job.employer.clone(), job.hours, job.wage_delay);
+    let wages = hours * job.wage_per_hour;
+    assert!(wages > 0 && delay > 0);
+
+    world.apply_for_work(&notice).unwrap();
+    let (contract, booked, _) = world.employment().unwrap();
+    assert_eq!(contract.id, notice);
+    assert_eq!(world.player_current_place(), Some(contract.place.as_str()));
+    assert!(!booked);
+    assert!(world.can_book_work());
+    world.book_work().unwrap();
+    assert!(world.employment().unwrap().1);
+    assert!(world.book_work().is_err());
+    let work_day = world.clock().current_day() + 1;
+    assert!(world.completed_firm_work(&firm, work_day).is_err());
+
+    advance(&mut world, 1);
+    assert!(!world.employment().unwrap().1);
+    let shifts = world.completed_firm_work(&firm, work_day).unwrap();
+    let [shift] = shifts.as_slice() else { panic!("expected one completed shift") };
+    assert_eq!((shift.worker, shift.job, shift.hours), (worker.as_str(), notice.as_str(), hours));
+    assert_eq!((shift.accrued_wages, shift.unpaid_wages, shift.paid_wages), (wages, wages, 0));
+    let work_id = shift.work_id.to_owned();
+    assert!(!world.ledger().personal_receipts(&worker).any(|r| r.kind == "wage"));
+
+    advance(&mut world, delay);
+    let paid = world.completed_firm_work(&firm, work_day).unwrap();
+    let [paid] = paid.as_slice() else { panic!("expected the original shift") };
+    assert_eq!(paid.work_id, work_id);
+    assert_eq!((paid.unpaid_wages, paid.paid_wages), (0, wages));
+    let mut receipts = world.ledger().personal_receipts(&worker)
+        .filter(|r| r.incoming && r.kind == "wage" && r.reference == work_id);
+    let receipt = receipts.next().expect("wages posted to the worker's account");
+    assert_eq!((receipt.amount, receipt.minute), (wages, (work_day + delay) * MINUTES_PER_DAY));
+    assert!(receipts.next().is_none());
+}
+
+#[test]
 fn player_prologue_real_injury_recovery_and_death_settle_with_population_and_work() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let after_shift = |temperament| {

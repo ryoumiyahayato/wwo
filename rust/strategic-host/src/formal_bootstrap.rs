@@ -686,10 +686,21 @@ impl InitialWorld {
         self.apply_for_work_as(&self.player.clone(), job)
     }
 
+    // WorkState counts delivery as knowledge even when the player cannot read the terms.
+    // Only a local coordinator offering this very vacancy can explain it in person.
+    fn unread_notice_referrer(&self, place: &str) -> Option<&str> {
+        let job = self.player_written_job()?;
+        if self.player().place_id != place || self.can_access_player_job(job) { return None; }
+        self.organizations().find(|org| org.place == place
+            && self.available_job_referral(&org.id).as_deref() == Some(job))
+            .map(|org| org.id.as_str())
+    }
+
     pub fn can_consult_player_work(&self) -> bool {
         self.eligible_for_civil_work(&self.player) && self.person_age_years(&self.player).is_ok_and(|age| age >= 18)
             && !self.work.has_contract(&self.player) && self.player_current_place().is_some_and(|place| {
                 self.work.has_unseen_entry_jobs(&self.work_opening, &self.player, place, self.clock.current_day())
+                    || self.unread_notice_referrer(place).is_some()
             })
     }
 
@@ -699,6 +710,11 @@ impl InitialWorld {
             return Err(invalid("当前人物无法咨询当地入门岗位。"));
         }
         let place = self.current_place(person).ok_or_else(|| invalid("人物不在当地。"))?.to_owned();
+        if person == self.player {
+            if let Some(office) = self.unread_notice_referrer(&place).map(str::to_owned) {
+                self.request_job_referral(&office)?;
+            }
+        }
         self.work.consult_local_notices(&self.work_opening, person, &place);
         Ok(())
     }
