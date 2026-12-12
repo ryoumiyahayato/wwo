@@ -181,7 +181,8 @@ fn funded_shortages_take_the_last_exportable_tonne_before_higher_margins() {
     let bootstrap = three_continent_bootstrap();
     for good in ["cotton_cloth", "raw_cotton", "coal", "rice"] {
         let mut w = bootstrap.create("german_empire").unwrap();
-        let (_, budget) = w.ledger.cash_conservation();
+        let (cash, authorized) = w.ledger.cash_conservation();
+        assert_eq!(cash - authorized, 0);
         let offers = competing_buyers(&mut w, good, 1.);
         let source = offers[0].source_stock.clone();
         let target = w.stock_center(w.market_unit_at(BERLIN).unwrap(), BERLIN);
@@ -194,7 +195,9 @@ fn funded_shortages_take_the_last_exportable_tonne_before_higher_margins() {
         let carriage = row.shipment.carriage.as_ref().unwrap();
         let plan = w.transport.plan(carriage.reservation).unwrap();
         assert!(plan.route().legs.iter().any(|leg| leg.mode == TransportMode::Shipping));
-        assert_eq!(w.ledger.cash_conservation(), (budget, budget));
+        // Converting market reserves can change both sides of the ledger.
+        let (cash, authorized) = w.ledger.cash_conservation();
+        assert_eq!(cash - authorized, 0, "{good}");
     }
 }
 
