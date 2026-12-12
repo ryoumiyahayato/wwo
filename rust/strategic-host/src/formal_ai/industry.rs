@@ -1,7 +1,7 @@
 //! Demand and physical feasibility are assessed at the same catchment that settles the plant.
 use super::super::finance::private_credit::{BankPolicy, BankStatus, EnterpriseStatus, LoanOrder, LoanPurpose};
 use super::*;
-use crate::formal_enterprise::IndustrialPlant;
+use crate::{formal_clock::MINUTES_PER_DAY, formal_enterprise::IndustrialPlant, formal_ledger::Ledger, formal_macro::MacroEconomy};
 
 pub(super) struct Opportunity {
     pub center: String,
@@ -12,6 +12,37 @@ pub(super) struct Opportunity {
     pub can_restart: bool,
     pub glut: bool,
     pub working_reserve: i64,
+}
+
+// Gameplay estimates per installed daily batch and four-week service interval,
+// in milli-units. These are independent repairs, consumed at delivery. A whole
+// machine is a separate investment and must go through the capacity register.
+const UPKEEP: [(&str, i64); 4] = [("coal", 50), ("pig_iron", 10), ("lumber", 20), ("steel", 10)];
+
+fn service_plant(
+    ledger: &mut Ledger, market: &mut MacroEconomy, plant: &IndustrialPlant,
+    center: &str, capacity: i64, minute: i64, mut budget: i64,
+) -> io::Result<()> {
+    let seller = market.markets()[&plant.polity].id.clone();
+    let to = format!("account:market_receipts:{seller}");
+    let from = plant.account();
+    let prefix = format!("upkeep:{}:{}", plant.firm(), minute / MINUTES_PER_DAY);
+    for (good, per_line) in UPKEEP {
+        let quantity = per_line * capacity;
+        let id = format!("{prefix}:{good}");
+        // Ledger transfers are idempotent, but a second stock withdrawal is not.
+        if ledger.payment(&id).is_some() { continue; }
+        let Ok((_, cost)) = market.credit_spot_quote(&plant.polity, center, good, quantity) else {
+            continue;
+        };
+        if cost <= 0 || cost > budget { continue; }
+        ledger.ensure_market_seller(&seller)?;
+        market.credit_purchase(&plant.polity, center, good, quantity, |amount| {
+            ledger.transfer(&id, &from, &to, amount, minute, "goods", good)
+        })?;
+        budget -= cost;
+    }
+    Ok(())
 }
 
 impl InitialWorld {
@@ -154,13 +185,31 @@ impl InitialWorld {
             else {
                 continue;
             };
-            let Some(signal) = self.industrial_opportunity(plant, &crisis) else {
+            let Some(mut signal) = self.industrial_opportunity(plant, &crisis) else {
                 continue;
             };
             let firm = plant.firm();
             let result = self.ledger.operating_result(&plant.account(), day - REVIEW_DAYS + 1);
-            let repeated_loss = result < 0 && day >= 2 * REVIEW_DAYS
-                && self.ledger.operating_result(&plant.account(), day - 2 * REVIEW_DAYS + 1) < result;
+            let previous = if day >= 2 * REVIEW_DAYS {
+                self.ledger.operating_result(&plant.account(), day - 2 * REVIEW_DAYS + 1) - result
+            } else { 0 };
+            let repeated_loss = result < 0 && previous < 0;
+            let eligible = previous > 0 && result > 0 && signal.margin > 0.
+                && !busy.contains(id) && !self.enterprises.stopped.contains(&firm)
+                && !self.enterprises.industry_restart_limits.contains_key(&firm);
+            // Service existing equipment even when all output orders are filled.
+            // Keep four weeks of wages and inputs, and spend at most a quarter
+            // of the smaller of two consecutive realized surpluses.
+            let cash = self.ledger.default_account(&firm).map_or(0, |b| b.available);
+            let budget = i128::from(cash - signal.working_reserve).min(previous.min(result) / 4);
+            if eligible && budget > 0 && signal.can_restart {
+                let capacity = self.private_credit().sites.get(id).map_or(plant.daily_capacity, |s| s.daily_capacity);
+                service_plant(&mut self.ledger, &mut self.macro_economy, plant, &signal.center,
+                    capacity, self.clock.snapshot().total_minutes, budget as i64)?;
+                // Servicing may consume a production input needed for expansion.
+                let Some(updated) = self.industrial_opportunity(plant, &crisis) else { continue };
+                signal = updated;
+            }
             let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
             // The firm receives only a positive net wholesale payout. Its ledger
             // can therefore show zero while its producer pool bears a current
@@ -175,17 +224,8 @@ impl InitialWorld {
                 self.enterprises.set_operating(&firm, true);
                 self.enterprises.industry_restart_limits.insert(firm.clone(), 1);
             }
-            if !signal.feasible
-                || signal.gap <= 0.
-                || signal.margin <= 0.
-                || result <= 0
-                || day < 2 * REVIEW_DAYS
-                || busy.contains(id)
-                || self.enterprises.stopped.contains(&firm)
-                || self.enterprises.industry_restart_limits.contains_key(&firm)
-            {
-                continue;
-            }
+            if !eligible || !signal.feasible || signal.gap <= 0. { continue; }
+            let result = self.ledger.operating_result(&plant.account(), day - REVIEW_DAYS + 1);
             let Ok((_, price)) = self
                 .macro_economy
                 .credit_spot_quote(&plant.polity, &signal.center, "machinery", 1000)
@@ -266,6 +306,7 @@ impl InitialWorld {
 /// Four equal principal installments. Keep operating funds liquid and require both
 /// trailing earnings and the marginal batch to cover the first payment with headroom.
 fn expansion_principal(price: i64, cash: i64, reserve: i64, daily_profit: f64, annual_rate_bp: u16) -> Option<i64> {
+    if cash <= reserve { return None; }
     let contribution = (cash - reserve).max(0).min(cash / 2);
     let principal = (price - contribution).max(0);
     let rate = f64::from(annual_rate_bp) / 10_000.;
@@ -279,8 +320,141 @@ fn expansion_principal(price: i64, cash: i64, reserve: i64, daily_profit: f64, a
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{formal_bootstrap::WorldBootstrap, formal_clock::MINUTES_PER_DAY};
+    use crate::{formal_bootstrap::WorldBootstrap, formal_save::{read_native_slot, write_native_slot}};
     use serde_json::json;
+
+    fn advance_day(world: &mut InitialWorld) {
+        let day = world.clock.current_day();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert_eq!(world.clock.current_day(), day + 1);
+        let (cash, base) = world.ledger.cash_conservation();
+        assert_eq!(cash - base, 0, "day {}", day + 1);
+    }
+
+    #[test]
+    fn industrial_reinvestment_thirty_days_and_cold_replay() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("empire_of_japan").unwrap();
+        // First double-window review falls on day 56.
+        for _ in 0..54 { advance_day(&mut world); }
+        let path = std::env::temp_dir().join(format!("wwo-upkeep-{}.json", std::process::id()));
+        write_native_slot(&path, &world).unwrap();
+        for _ in 0..30 { advance_day(&mut world); }
+        let mut totals = BTreeMap::<String, (usize, i64)>::new();
+        for (firm, plant) in &world.enterprise_opening.industry {
+            let seller = &world.macro_economy.markets()[&plant.polity].id;
+            for r in world.ledger.personal_receipts(firm).take_while(|r| r.minute > 54 * MINUTES_PER_DAY) {
+                let good = if r.id.starts_with("upkeep:") { r.reference }
+                    else if r.id.starts_with("private_credit:investment:machine:ai_") { "machinery" }
+                    else { continue };
+                assert!(!r.incoming);
+                assert!(world.ledger.has_payment(r.id, &plant.account(), &format!("account:market_receipts:{seller}"),
+                    r.amount, r.kind, r.reference));
+                let row = totals.entry(good.to_owned()).or_default();
+                row.0 += 1;
+                row.1 += r.amount;
+                println!("{} {} {} {}", r.minute / MINUTES_PER_DAY, firm, good, r.amount);
+            }
+        }
+        println!("days 55..84 {totals:?}");
+        assert!(UPKEEP.iter().any(|(good, _)| totals.contains_key(*good)));
+        assert!(totals.contains_key("machinery"));
+
+        // Compare complete native saves without holding two large JSON trees.
+        let end = path.with_extension("final.json");
+        write_native_slot(&end, &world).unwrap();
+        drop(world);
+        let expected = std::fs::read(&end).unwrap();
+        std::fs::remove_file(&end).unwrap();
+        let mut resumed = read_native_slot(&path, &bootstrap).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(resumed.clock.current_day(), 54);
+        let (cash, base) = resumed.ledger.cash_conservation();
+        assert_eq!(cash, base);
+        for _ in 0..30 { advance_day(&mut resumed); }
+        write_native_slot(&end, &resumed).unwrap();
+        let actual = std::fs::read(&end).unwrap();
+        std::fs::remove_file(end).unwrap();
+        assert!(expected == actual, "day 84 native saves differ after cold replay");
+        println!("day 84 native saves identical ({} bytes)", actual.len());
+    }
+
+    #[test]
+    fn upkeep_and_machinery_require_realized_profits_and_unreserved_cash() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        for case in ["loss", "reserved", "funded"] {
+            let mut world = bootstrap.create("empire_of_japan").unwrap();
+            let firm = "firm:carnegie_steel";
+            let plant = world.enterprise_opening.industry[firm].clone();
+            let center = world.credit_center(&plant).unwrap();
+            let seller = world.macro_economy.markets()[&plant.polity].id.clone();
+            let batch = Batch { plants: vec![plant.organization()], ..Default::default() };
+            for good in ["coal", "pig_iron", "lumber", "steel", "machinery"] {
+                world.macro_economy.set_test_local_inventory(&center, good, 1000.);
+            }
+            // Two actual wholesale settlements. Keep the same profitable
+            // forward quote in all three cases to isolate cash and history.
+            for (prior, price) in [(0, 15_000.), (2, 5_000.)] {
+                world.clock.advance_minutes(REVIEW_DAYS * MINUTES_PER_DAY).unwrap();
+                let node = world.macro_economy.local.get_mut(&center).unwrap();
+                node.goods.get_mut("steel").unwrap().set_price(price);
+                node.set_test_factory_order("steel", 100.);
+                let made = world.macro_economy.process_industrial_materials(&plant, &center, prior, 2,
+                    plant.workers_per_batch, &mut world.ledger, world.clock.snapshot().total_minutes).unwrap();
+                assert_eq!(made, 2);
+            }
+            world.enterprises.industry_batches.as_mut().unwrap().insert(firm.into(), 4);
+            let account = plant.account();
+            let cash = world.ledger.default_account(firm).unwrap().available;
+            if case == "reserved" {
+                world.ledger.reserve("test:hold", &account, cash - 1).unwrap();
+            }
+            if case == "loss" {
+                let to = format!("account:market_receipts:{seller}");
+                world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("pig_iron").unwrap().set_price(240.);
+                world.macro_economy.credit_purchase(&plant.polity, &center, "pig_iron", 400_000, |amount| {
+                    world.ledger.transfer("test:materials", &account, &to, amount,
+                        world.clock.snapshot().total_minutes, "goods", "pig_iron")
+                }).unwrap();
+            }
+            let signal = world.industrial_opportunity(&plant, &world.dynamic_crises.industry_effects(56)).unwrap();
+            assert!(signal.gap > 0. && signal.feasible && signal.margin > 0.);
+            assert_eq!(world.ledger.operating_result(&account, 29) < 0, case == "loss");
+            let before = world.ledger.default_account(firm).unwrap().available;
+            let receipts = world.ledger.market_cash(&seller);
+            let stock = world.macro_economy.local[&center].goods.clone();
+            let conservation = world.ledger.cash_conservation();
+            world.review_industrial_capital(&batch).unwrap();
+            let after = world.ledger.default_account(firm).unwrap().available;
+            assert_eq!(conservation.0, conservation.1);
+            assert_eq!(world.ledger.cash_conservation(), conservation);
+            assert_eq!(world.ledger.market_cash(&seller) - receipts, before - after);
+            assert_eq!(world.private_credit().loans().count(), 0);
+            let funded = case == "funded";
+            assert_eq!(world.private_credit().investments.len(), usize::from(funded));
+            let mut paid = 0;
+            for (good, quantity) in UPKEEP.map(|(g, q)| (g, q * plant.daily_capacity))
+                .into_iter().chain([("machinery", 1000)]) {
+                let delta = stock[good].inventory - world.macro_economy.local[&center].goods[good].inventory;
+                let expected = if funded { quantity as f64 / 1000. } else { 0. };
+                assert!((delta - expected).abs() < 1e-9, "{case} {good}");
+                let id = if good == "machinery" { "private_credit:investment:machine:ai_carnegie_steel_56".into() }
+                    else { format!("upkeep:{firm}:56:{good}") };
+                let payment = world.ledger.payment(&id);
+                assert_eq!(payment.is_some(), funded, "{case} {good}");
+                paid += payment.map_or(0, |r| r.amount);
+            }
+            assert_eq!(before - after, paid);
+            if funded {
+                assert!(paid > 0 && after >= signal.working_reserve);
+                assert_eq!(world.private_credit().sites[&plant.organization()].daily_capacity, plant.daily_capacity + 1);
+                println!("controlled settlement: firm {before} -> {after}, seller {receipts} -> {}, paid {paid}",
+                    world.ledger.market_cash(&seller));
+            } else {
+                assert_eq!(after, before);
+            }
+        }
+    }
 
     #[test]
     fn a_ten_batch_factory_restarts_with_one_batch_of_inputs_without_expanding() {
@@ -333,5 +507,6 @@ mod tests {
         assert_eq!(expansion_principal(1000, 800, 500, 0.1, 800), None);
         assert_eq!(expansion_principal(1000, 800, 500, 5., 800), None);
         assert_eq!(expansion_principal(1000, 100, 500, 20., 800), None);
+        assert_eq!(expansion_principal(1000, 500, 500, 50., 800), None);
     }
 }
