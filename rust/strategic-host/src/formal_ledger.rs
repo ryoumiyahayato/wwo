@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 use crate::formal_save::{field, integer, invalid, lookup, map, tagged, typed_int, typed_map};
@@ -40,12 +40,92 @@ struct Account {
 
 type OwnerAccounts = BTreeMap<String, BTreeMap<String, BTreeSet<String>>>;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MonetaryVoucherKind {
+    CurrencyIssuance,
+    CurrencyRetirement,
+    BankDepositCreation,
+}
+
+#[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MonetaryVoucher {
+    pub id: String,
+    pub kind: MonetaryVoucherKind,
+    pub account: String,
+    pub amount: i64,
+    pub minute: i64,
+    // A minute can contain several payments and indivisible batches.
+    after_payments: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bank: Option<String>,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct MonetaryJournal {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    monetary_vouchers: Vec<MonetaryVoucher>,
+    // Freeze the legacy budget at the first voucher. The existing scenario_budget
+    // field remains the closing base, independently checked against replay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    opening_base: Option<i64>,
+    // Rebuilt from the ordered journal. Never trust saved balances as authorization.
+    #[serde(skip)]
+    ids: BTreeSet<String>,
+    #[serde(skip)]
+    liabilities: BTreeMap<String, i64>,
+}
+
+impl MonetaryJournal {
+    // The v1 ledger uses tagged maps and integers, including in native slots.
+    fn snapshot(&self) -> Option<(Value, Value)> {
+        let mut extension = json!(self);
+        let opening = typed_int(extension.get("opening_base")?.as_i64().unwrap());
+        let rows = extension.get_mut("monetary_vouchers")?.as_array_mut().unwrap();
+        for row in rows.iter_mut() {
+            let Value::Object(fields) = row.take() else { unreachable!() };
+            *row = typed_map(fields.into_iter().map(|(k, v)| {
+                let value = v.as_i64().map(typed_int).unwrap_or(v);
+                (k, value)
+            }));
+        }
+        Some((opening, Value::Array(vec![json!("array"), std::mem::take(rows).into()])))
+    }
+
+    fn read(saved: Option<&Value>, opening: Option<&Value>) -> io::Result<Self> {
+        if saved.is_some() != opening.is_some() { return Err(invalid("incomplete monetary journal")); }
+        let mut extension = json!({});
+        if let (Some(value), Some(base)) = (saved, opening) {
+            extension["opening_base"] = json!(amount(base)?);
+            let mut rows = Vec::new();
+            for row in tagged(value, "array")? {
+                let mut fields = serde_json::Map::new();
+                for pair in map(row)? {
+                    let key = pair[0].as_str().filter(|_| pair.as_array().is_some_and(|p| p.len() == 2))
+                        .ok_or_else(|| invalid("invalid monetary voucher field"))?;
+                    let value = match key {
+                        "after_payments" | "minute" | "amount" => json!(amount(&pair[1])?),
+                        _ => json!(pair[1].as_str().ok_or_else(|| invalid("invalid monetary voucher string"))?),
+                    };
+                    if fields.insert(key.into(), value).is_some() { return Err(invalid("duplicate monetary voucher field")); }
+                }
+                rows.push(Value::Object(fields));
+            }
+            if rows.is_empty() { return Err(invalid("empty monetary journal")); }
+            extension["monetary_vouchers"] = Value::Array(rows);
+        }
+        Ok(serde_json::from_value(extension)?)
+    }
+}
+
 pub struct Ledger {
     accounts: BTreeMap<String, Account>,
     owner_accounts: OwnerAccounts,
     transaction_indexes: BTreeMap<String, usize>,
     last_minute: i64,
     budget: i64,
+    money: MonetaryJournal,
     transactions: Vec<Value>,
     regional: Option<RegionalLedger>,
 }
@@ -168,7 +248,7 @@ impl Ledger {
     pub(crate) fn open_firm(&mut self, owner: &str, account: &str, cash: i64) -> io::Result<()> {
         if !owner.starts_with("firm:") || !account.starts_with("account:")
             || self.accounts.contains_key(account) || self.default_account(owner).is_some()
-            || !(0..=MAX_AMOUNT - self.budget).contains(&cash) || (cash != 0 && self.last_minute != 0)
+            || !(0..=MAX_AMOUNT - self.base_money()).contains(&cash) || (cash != 0 && self.last_minute != 0)
         {
             return Err(invalid("invalid opening firm account"));
         }
@@ -176,10 +256,11 @@ impl Ledger {
             reservations: BTreeMap::new(), currency_budgets: None, payment_batches: BTreeMap::new(),
         });
         self.insert_account(account.to_owned(), Account::new(owner, "r1_firm", 0));
-        self.budget += cash;
-        self.accounts.get_mut(SOURCE).unwrap().balance += cash;
         if cash > 0 {
-            self.transfer(&format!("opening:{owner}"), SOURCE, account, cash, 0, "opening_cash", owner)?;
+            if let Err(err) = self.fund_from_issue(&format!("opening:{owner}"), account, cash, 0, "opening_cash", owner) {
+                self.remove_account(account);
+                return Err(err);
+            }
         }
         Ok(())
     }
@@ -209,10 +290,97 @@ impl Ledger {
 
     pub(crate) fn last_minute(&self) -> i64 { self.last_minute }
 
-    /// Private finance never changes this budget or capitalizes statistical reserves.
+    pub fn monetary_vouchers(&self) -> &[MonetaryVoucher] { &self.money.monetary_vouchers }
+
+    pub fn base_money(&self) -> i64 { self.budget }
+
+    pub fn derived_deposits(&self, bank: &str) -> i64 {
+        self.money.liabilities.get(bank).copied().unwrap_or(0)
+    }
+
+    /// Transferable balances include deposits. Net out the issuing banks' matching liabilities.
     pub(crate) fn cash_conservation(&self) -> (i128, i128) {
-        (self.accounts.values().filter(|a| a.denomination == CURRENCY)
-            .map(|a| i128::from(a.balance)).sum(), i128::from(self.budget))
+        let balances: i128 = self.accounts.values().filter(|a| a.denomination == CURRENCY)
+            .map(|a| i128::from(a.balance)).sum();
+        let deposits: i128 = self.money.liabilities.values().copied().map(i128::from).sum();
+        let opening = self.money.opening_base.unwrap_or(self.budget);
+        let authorized = self.monetary_vouchers().iter().fold(i128::from(opening), |base, entry| {
+            match entry.kind {
+                MonetaryVoucherKind::CurrencyIssuance => base + i128::from(entry.amount),
+                MonetaryVoucherKind::CurrencyRetirement => base - i128::from(entry.amount),
+                MonetaryVoucherKind::BankDepositCreation => base,
+            }
+        });
+        (balances - deposits, authorized)
+    }
+
+    pub fn issue_currency(&mut self, id: &str, to: &str, amount: i64, minute: i64) -> io::Result<()> {
+        self.post_money(id, MonetaryVoucherKind::CurrencyIssuance, to, None, amount, minute)
+    }
+
+    pub fn retire_currency(&mut self, id: &str, from: &str, amount: i64, minute: i64) -> io::Result<()> {
+        self.post_money(id, MonetaryVoucherKind::CurrencyRetirement, from, None, amount, minute)
+    }
+
+    pub fn create_bank_deposit(&mut self, id: &str, bank: &str, to: &str, amount: i64, minute: i64) -> io::Result<()> {
+        self.post_money(id, MonetaryVoucherKind::BankDepositCreation, to, Some(bank), amount, minute)
+    }
+
+    fn post_money(&mut self, id: &str, kind: MonetaryVoucherKind, account: &str, bank: Option<&str>,
+        amount: i64, minute: i64) -> io::Result<()> {
+        self.apply_voucher(MonetaryVoucher {
+            id: id.into(), kind, account: account.into(), bank: bank.map(str::to_owned),
+            amount, minute, after_payments: self.transactions.len(),
+        })
+    }
+
+    fn apply_voucher(&mut self, voucher: MonetaryVoucher) -> io::Result<()> {
+        use MonetaryVoucherKind::*;
+        let amount = voucher.amount;
+        if voucher.id.trim().is_empty() || self.transaction_indexes.contains_key(&voucher.id)
+            || self.money.ids.contains(&voucher.id) || !(1..=MAX_AMOUNT).contains(&amount)
+            || !(self.last_minute..=MAX_AMOUNT).contains(&voucher.minute)
+            || voucher.bank.is_some() != (voucher.kind == BankDepositCreation)
+        {
+            return Err(invalid("invalid or repeated monetary voucher"));
+        }
+        let account = self.accounts.get(&voucher.account).filter(|a| a.denomination == CURRENCY)
+            .ok_or_else(|| invalid("invalid monetary account"))?;
+        if voucher.kind != CurrencyRetirement && account.balance > MAX_AMOUNT - amount {
+            return Err(invalid("monetary credit exceeds account limit"));
+        }
+        let previous_base = self.budget;
+        let delta = match voucher.kind {
+            CurrencyIssuance => {
+                if self.base_money() > MAX_AMOUNT - amount { return Err(invalid("currency issuance exceeds limit")); }
+                self.budget += amount;
+                amount
+            }
+            CurrencyRetirement => {
+                if amount > self.base_money() || amount > account.balance - account.reserved {
+                    return Err(invalid("insufficient unreserved currency for retirement"));
+                }
+                self.budget -= amount;
+                -amount
+            }
+            BankDepositCreation => {
+                let bank = voucher.bank.as_deref().unwrap();
+                if !self.accounts.get(bank).is_some_and(|a| a.role == "commercial_bank" && a.denomination == CURRENCY)
+                    || matches!(account.role.as_str(), "commercial_bank" | "opening_source")
+                    || self.derived_deposits(bank) > MAX_AMOUNT - amount
+                {
+                    return Err(invalid("invalid deposit issuer, beneficiary or liability"));
+                }
+                *self.money.liabilities.entry(bank.into()).or_default() += amount;
+                amount
+            }
+        };
+        self.money.opening_base.get_or_insert(previous_base);
+        self.accounts.get_mut(&voucher.account).unwrap().balance += delta;
+        self.last_minute = voucher.minute;
+        self.money.ids.insert(voucher.id.clone());
+        self.money.monetary_vouchers.push(voucher);
+        Ok(())
     }
 
     pub(crate) fn private_credit_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, i64, i64)> {
@@ -238,25 +406,27 @@ impl Ledger {
             transaction_indexes: BTreeMap::new(),
             last_minute: 0,
             budget: 0,
+            money: MonetaryJournal::default(),
             transactions: Vec::new(),
             regional: None,
         };
         ledger.insert_account(SOURCE.to_owned(), Account::new(SOURCE_OWNER, "opening_source", 0));
         let mut people = Vec::new();
+        let mut total = 0;
         for (person, cash) in endowments {
             let person_key = person.strip_prefix("person:").filter(|key| !key.is_empty())
                 .ok_or_else(|| invalid("invalid opening person ID"))?;
             let account_id = format!("account:personal:{person_key}");
-            if !(0..=MAX_AMOUNT - ledger.budget).contains(&cash)
+            if !(0..=MAX_AMOUNT - total).contains(&cash)
                 || ledger.accounts.contains_key(&account_id)
             {
                 return Err(invalid("invalid endowment or repeated opening person"));
             }
             ledger.insert_account(account_id.clone(), Account::new(person, PERSONAL_ROLE, 0));
-            ledger.budget += cash;
+            total += cash;
             people.push((person, account_id, cash));
         }
-        ledger.accounts.get_mut(SOURCE).unwrap().balance = ledger.budget;
+        if total > 0 { ledger.issue_currency("issuance:opening:people", SOURCE, total, 0)?; }
         for (person, account_id, cash) in people {
             if cash > 0 {
                 let id = format!("opening:{person}");
@@ -331,6 +501,30 @@ impl Ledger {
         result
     }
 
+    // Keep the distribution receipt for payment history. Only its preceding voucher
+    // creates money, and neither leg survives a failed distribution.
+    fn fund_from_issue(&mut self, id: &str, to: &str, amount: i64, minute: i64,
+        kind: &str, reference: &str) -> io::Result<()> {
+        if self.transaction_indexes.contains_key(id) { return Err(invalid("duplicate distribution")); }
+        let previous = self.last_minute;
+        self.issue_currency(&format!("issuance:{id}"), SOURCE, amount, minute)?;
+        if let Err(err) = self.transfer(id, SOURCE, to, amount, minute, kind, reference) {
+            self.rollback_issue(SOURCE, previous);
+            return Err(err);
+        }
+        Ok(())
+    }
+
+    fn rollback_issue(&mut self, credited: &str, previous: i64) {
+        let issue = self.money.monetary_vouchers.pop().unwrap();
+        debug_assert_eq!(issue.kind, MonetaryVoucherKind::CurrencyIssuance);
+        self.money.ids.remove(&issue.id);
+        self.budget -= issue.amount;
+        if self.money.monetary_vouchers.is_empty() { self.money.opening_base = None; }
+        self.accounts.get_mut(credited).unwrap().balance -= issue.amount;
+        self.last_minute = previous;
+    }
+
     /// Fund one atomic payment or payment batch from the statistical reserve.
     /// The callback must leave the ledger unchanged on failure.
     pub(crate) fn pay_with_market_reserve(
@@ -339,19 +533,12 @@ impl Ledger {
     ) -> io::Result<()> {
         if reserve == 0 { return pay(self, market); }
         let id = format!("reserve_conversion:{market}:{reference}");
-        if self.transaction_indexes.contains_key(&id) || !(1..=MAX_AMOUNT - self.budget).contains(&reserve) {
-            return Err(invalid("invalid or repeated market reserve conversion"));
-        }
         let account = format!("account:market_receipts:{market}");
         let created = !self.accounts.contains_key(&account);
         if created { self.insert_account(account.clone(), Account::new(market, MARKET_ROLE, 0)); }
         if self.accounts[&account].owner != market || self.accounts[&account].role != MARKET_ROLE { return Err(invalid("invalid market reserve account")); }
         let previous_minute = self.last_minute;
-        self.accounts.get_mut(SOURCE).unwrap().balance += reserve;
-        self.budget += reserve;
-        if let Err(error) = self.transfer(&id, SOURCE, &account, reserve, minute, "reserve_conversion", market) {
-            self.accounts.get_mut(SOURCE).unwrap().balance -= reserve;
-            self.budget -= reserve;
+        if let Err(error) = self.fund_from_issue(&id, &account, reserve, minute, "reserve_conversion", market) {
             if created { self.remove_account(&account); }
             return Err(error);
         }
@@ -360,13 +547,8 @@ impl Ledger {
             self.accounts.get_mut(SOURCE).unwrap().receipts.pop();
             self.accounts.get_mut(&account).unwrap().receipts.pop();
             self.transaction_indexes.remove(&id);
-            self.last_minute = previous_minute;
-            self.budget -= reserve;
-            if created {
-                self.remove_account(&account);
-            } else {
-                self.accounts.get_mut(&account).unwrap().balance -= reserve;
-            }
+            self.rollback_issue(&account, previous_minute);
+            if created { self.remove_account(&account); }
             return Err(error);
         }
         Ok(())
@@ -539,7 +721,7 @@ impl Ledger {
             }
             return Err(invalid("formal transaction ID conflicts with a recorded payment"));
         }
-        if receipt.id.is_empty() || reference.is_empty() || !valid_kind(kind, self.regional.is_some())
+        if receipt.id.is_empty() || self.money.ids.contains(receipt.id) || reference.is_empty() || !valid_kind(kind, self.regional.is_some())
             || receipt.minute < self.last_minute || !(1..=MAX_AMOUNT).contains(&receipt.amount)
         {
             return Err(invalid("invalid or out-of-order formal transaction"));
@@ -627,6 +809,7 @@ impl Ledger {
         let mut ids = BTreeSet::new();
         let receipts = legs.iter().map(|leg| {
             if leg.id.is_empty() || !ids.insert(leg.id) || self.transaction_indexes.contains_key(leg.id)
+                || self.money.ids.contains(leg.id)
                 || leg.reference.is_empty() || !valid_kind(leg.kind, true) || !(1..=MAX_AMOUNT).contains(&leg.amount)
             {
                 return Err(invalid("invalid or repeated regional payment leg"));
@@ -668,6 +851,10 @@ impl Ledger {
             ("accounts", json!(["array", accounts])),
             ("transactions", json!(["array", self.transactions])),
         ];
+        if let Some((opening, rows)) = self.money.snapshot() {
+            fields.push(("opening_base", opening));
+            fields.push(("monetary_vouchers", rows));
+        }
         if let Some(regional) = &self.regional {
             let reservations = regional.reservations.iter().map(|(id, reservation)| {
                 (id, typed_map([
@@ -692,13 +879,18 @@ impl Ledger {
         let reservations = lookup(header, "r1_reservations");
         let budgets = lookup(header, "currency_budgets");
         let batches = lookup(header, "payment_batches");
+        let vouchers = lookup(header, "monetary_vouchers");
+        let opening = lookup(header, "opening_base");
         if string(header, "schema_id")? != "formal_ledger_state_v1" || string(header, "denomination")? != CURRENCY
             || reservations.is_some() != native || (!native && (budgets.is_some() || batches.is_some()))
-            || header.len() != 5 + usize::from(native) + usize::from(budgets.is_some()) + usize::from(batches.is_some())
+            || header.len() != 5 + usize::from(native) + usize::from(budgets.is_some())
+                + usize::from(batches.is_some()) + usize::from(vouchers.is_some()) + usize::from(opening.is_some())
         {
             return Err(invalid("invalid ledger snapshot header"));
         }
-        let mut sources = BTreeMap::from([(CURRENCY, (SOURCE.to_owned(), amount(field(header, "scenario_budget")?)?))]);
+        let journal = MonetaryJournal::read(vouchers, opening)?;
+        let closing_base = amount(field(header, "scenario_budget")?)?;
+        let mut sources = BTreeMap::from([(CURRENCY, (SOURCE.to_owned(), journal.opening_base.unwrap_or(closing_base)))]);
         for pair in optional_map(budgets)? {
             let currency = pair[0].as_str().filter(|id| id.starts_with("denomination:") && id.len() > 13)
                 .ok_or_else(|| invalid("invalid foreign currency ID"))?;
@@ -754,6 +946,7 @@ impl Ledger {
             transaction_indexes: BTreeMap::new(),
             last_minute: 0,
             budget: sources[CURRENCY].1,
+            money: MonetaryJournal::default(),
             transactions: Vec::new(),
             regional: native.then(|| RegionalLedger {
                 reservations: BTreeMap::new(),
@@ -803,7 +996,13 @@ impl Ledger {
         }).collect::<io::Result<Vec<_>>>()?;
         let mut index = 0;
         let no_releases = BTreeMap::new();
-        while let Some(receipt) = receipts.get(index) {
+        let mut pending = journal.monetary_vouchers.into_iter().peekable();
+        loop {
+            while pending.peek().is_some_and(|v| v.after_payments == index) {
+                ledger.apply_voucher(pending.next().unwrap())?;
+            }
+            let Some(receipt) = receipts.get(index) else { break };
+            if receipt.minute < ledger.last_minute { return Err(invalid("payment precedes monetary voucher")); }
             let count = if let Some(id) = batch_by_receipt.get(receipt.id) {
                 let batch = remaining_batches.remove(id).ok_or_else(|| invalid("repeated payment batch"))?;
                 let same = receipts.get(index..index + batch.ids.len()).is_some_and(|rows| {
@@ -813,8 +1012,10 @@ impl Ledger {
                 batch.ids.len()
             } else { 1 };
             ledger.apply_receipts(&receipts[index..index + count], &no_releases)?;
+            ledger.last_minute = receipt.minute;
             index += count;
         }
+        if pending.next().is_some() { return Err(invalid("misplaced monetary voucher")); }
         if !remaining_batches.is_empty() { return Err(invalid("missing atomic payment")); }
         for pair in optional_map(reservations)? {
             let key = pair[0].as_str().filter(|key| !key.is_empty()).ok_or_else(|| invalid("invalid reservation ID"))?;
@@ -827,7 +1028,10 @@ impl Ledger {
         if saved_balances.into_iter().any(|(id, saved)| ledger.accounts[id].balance != saved) {
             return Err(invalid("balances do not match recorded transactions"));
         }
-        ledger.last_minute = previous_minute;
+        let (cash, base) = ledger.cash_conservation();
+        if cash != base || base != i128::from(closing_base) {
+            return Err(invalid("monetary vouchers do not reconcile"));
+        }
         for (i, (row, receipt)) in transactions.iter().zip(&receipts).enumerate() { ledger.index_receipt(receipt, i, string(map(row)?, "kind")?); }
         ledger.transactions = transactions.to_vec();
         Ok(ledger)
@@ -964,6 +1168,112 @@ fn optional_map(value: Option<&Value>) -> io::Result<&[Value]> {
 mod tests {
     use super::*;
 
+    const HOLDER: &str = "account:personal:holder";
+    const BANK: &str = "account:private_bank:organization:test";
+
+    fn saved_field<'a>(value: &'a mut Value, key: &str) -> &'a mut Value {
+        &mut value[1].as_array_mut().unwrap().iter_mut().find(|pair| pair[0] == key).unwrap()[1]
+    }
+
+    #[test]
+    fn issuance_and_retirement_reconcile_in_payment_order_and_respect_holds() {
+        let mut book = Ledger::initialize_people([("person:holder", 0)]).unwrap();
+        book.open_firm("firm:payer", "account:payer", 0).unwrap();
+        book.issue_currency("issue", "account:payer", 100, 5).unwrap();
+        assert_eq!(book.cash_conservation(), (100, 100));
+        book.transfer("pay", "account:payer", HOLDER, 80, 5, "wage", "shift").unwrap();
+        book.reserve("hold", HOLDER, 50).unwrap();
+        assert!(book.retire_currency("burn", HOLDER, 31, 6).is_err());
+        book.retire_currency("burn", HOLDER, 30, 6).unwrap();
+        assert_eq!(book.cash_conservation(), (70, 70));
+        assert!(book.issue_currency("pay", HOLDER, 1, 7).is_err());
+        assert!(book.issue_currency("issue", HOLDER, 100, 7).is_err());
+        assert!(book.transfer("burn", "account:payer", HOLDER, 1, 7, "wage", "shift").is_err());
+        let mut saved = book.snapshot();
+        let restored = Ledger::restore(&saved, true).unwrap();
+        assert_eq!(restored.snapshot(), saved);
+        assert_eq!(restored.last_minute(), 6);
+        assert_eq!(restored.cash_conservation(), (70, 70));
+        assert_eq!(restored.default_account("person:holder").unwrap().available, 0);
+        // An issue after the wage must not retroactively cover it, even in the same minute.
+        let first = &mut saved_field(&mut saved, "monetary_vouchers")[1][0];
+        *saved_field(first, "after_payments") = typed_int(1);
+        assert!(Ledger::restore(&saved, true).is_err());
+    }
+
+    #[test]
+    fn derived_deposits_are_bank_liabilities_and_never_base_issuance() {
+        let mut book = Ledger::initialize_people([("person:holder", 20)]).unwrap();
+        book.open_private_bank("organization:test").unwrap();
+        assert!(book.create_bank_deposit("credit", HOLDER, HOLDER, 80, 1).is_err());
+        book.create_bank_deposit("credit", BANK, HOLDER, 80, 1).unwrap();
+        assert_eq!(book.monetary_vouchers()[1].kind, MonetaryVoucherKind::BankDepositCreation);
+        assert_eq!(book.default_account("person:holder").unwrap().cash, 100);
+        assert_eq!(book.accounts[BANK].balance, 0);
+        assert!(book.retire_currency("burn", HOLDER, 21, 2).is_err());
+        book.transfer("funded", HOLDER, BANK, 10, 2, "bank_deposit", "savings").unwrap();
+        let restored = Ledger::restore(&book.snapshot(), true).unwrap();
+        for ledger in [&book, &restored] {
+            assert_eq!(ledger.cash_conservation(), (20, 20));
+            assert_eq!(ledger.derived_deposits(BANK), 80);
+            assert_eq!(ledger.monetary_vouchers().len(), 2);
+        }
+    }
+
+    #[test]
+    fn unvouchered_assets_and_forged_issuance_are_rejected() {
+        let mut book = Ledger::initialize_people([("person:holder", 20)]).unwrap();
+        book.open_firm("firm:seller", "account:seller", 0).unwrap();
+        assert!(book.transfer("fake", HOLDER, "account:seller", 1, 1, "currency_issuance", "fake").is_err());
+        book.transfer("sale", HOLDER, "account:seller", 1, 1, "asset_trade", "sale").unwrap();
+        book.accounts.get_mut(HOLDER).unwrap().balance += 1;
+        assert_eq!(book.cash_conservation(), (21, 20));
+        assert!(Ledger::restore(&book.snapshot(), true).is_err());
+        book.accounts.get_mut(HOLDER).unwrap().balance -= 1;
+        book.issue_currency("extra", HOLDER, 10, 2).unwrap();
+        let mut inflated = book.snapshot();
+        *saved_field(&mut inflated, "scenario_budget") = typed_int(31);
+        let source = saved_field(&mut inflated, "accounts")[1].as_array_mut().unwrap().iter_mut()
+            .find(|row| string(map(row).unwrap(), "account_id").unwrap() == SOURCE).unwrap();
+        *saved_field(source, "balance") = typed_int(1);
+        assert!(Ledger::restore(&inflated, true).is_err());
+        let mut saved = book.snapshot();
+        let voucher = &mut saved_field(&mut saved, "monetary_vouchers")[1][1];
+        *saved_field(voucher, "id") = json!("sale");
+        assert!(Ledger::restore(&saved, true).is_err());
+        saved_field(&mut saved, "monetary_vouchers")[1].as_array_mut().unwrap().pop();
+        assert!(Ledger::restore(&saved, true).is_err());
+    }
+
+    #[test]
+    fn legacy_budget_without_vouchers_round_trips_and_accepts_new_issues() {
+        let mut old = Ledger::initialize_people([("person:holder", 40)]).unwrap().snapshot();
+        old[1].as_array_mut().unwrap().retain(|pair| pair[0] != "monetary_vouchers" && pair[0] != "opening_base");
+        let mut ledger = Ledger::restore(&old, false).unwrap();
+        assert_eq!(ledger.snapshot(), old);
+        assert!(ledger.monetary_vouchers().is_empty());
+        ledger.issue_currency("new", HOLDER, 8, 1).unwrap();
+        let restored = Ledger::restore(&ledger.snapshot(), false).unwrap();
+        assert_eq!(restored.cash_conservation(), (48, 48));
+        assert_eq!(restored.monetary_vouchers().len(), 1);
+    }
+
+    #[test]
+    fn historical_native_ledger_preserves_all_pre_voucher_payments() {
+        let bytes = zstd::stream::decode_all(&include_bytes!("fixtures/a85d2404-day1.native.json.zst")[..]).unwrap();
+        let header = bytes.iter().position(|&b| b == b'\n').unwrap();
+        let world: Value = serde_json::from_slice(&bytes[header + 1..]).unwrap();
+        let saved = &world["ledger"];
+        let mut book = Ledger::restore(saved, true).unwrap();
+        assert_eq!(book.snapshot(), *saved);
+        assert!(book.monetary_vouchers().is_empty());
+        let old = book.base_money();
+        book.issue_currency("new", SOURCE, 1, book.last_minute()).unwrap();
+        let restored = Ledger::restore(&book.snapshot(), true).unwrap();
+        assert_eq!(restored.base_money(), old + 1);
+        assert_eq!(restored.transactions, book.transactions);
+    }
+
     #[test]
     fn account_index_keeps_the_first_id_and_removes_a_rolled_back_market_account() {
         let mut ledger = Ledger::initialize_people([("person:buyer", 0)]).unwrap();
@@ -1049,6 +1359,7 @@ mod tests {
         }).unwrap();
         assert_eq!(ledger.default_account("person:seller").unwrap().cash, 120);
         let after = ledger.snapshot();
+        assert_eq!(Ledger::restore(&after, false).unwrap().cash_conservation(), (120, 120));
         assert!(ledger.pay_market_bid(market, "person:seller", reference, 100, 10).is_err());
         assert_eq!(ledger.snapshot(), after);
     }
