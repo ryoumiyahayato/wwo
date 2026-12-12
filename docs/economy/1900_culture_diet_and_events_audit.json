@@ -1,0 +1,5336 @@
+{
+  "base": "98b6d2bb",
+  "demand_reference": "c812d7d8",
+  "diet": {
+    "actions": {
+      "new": {
+        "count": 74,
+        "population": 131554143,
+        "profiles": [
+          "AlaskaSubsistence",
+          "AndeanHighlands",
+          "ArabianLittoral",
+          "AtlanticMaize",
+          "BalkanMaize",
+          "CaribbeanProvision",
+          "CongoForest",
+          "EastAfricanGrains",
+          "GreatLakesBanana",
+          "GuaraniCassava",
+          "GuianaRice",
+          "GuineaYam",
+          "HawaiiTaroRice",
+          "HimalayanMixed",
+          "HornHighlands",
+          "HornPastoral",
+          "IndianOceanIslands",
+          "IranianPlateau",
+          "MelanesianGardens",
+          "SaharanPastoral",
+          "SahelGrains",
+          "SouthernDryland",
+          "TimorDryland",
+          "TurkestanOasis",
+          "UpperGuineaRice"
+        ]
+      },
+      "reuse": {
+        "count": 21,
+        "population": 43536166,
+        "profiles": [
+          "LatinAmerica",
+          "Mediterranean",
+          "NorthAfrica",
+          "SouthernAfrica",
+          "TropicalAsia"
+        ]
+      }
+    },
+    "areas": [
+      {
+        "area": "西非与萨赫勒",
+        "count": 16,
+        "new": 16,
+        "population": 41056558,
+        "reuse": 0
+      },
+      {
+        "area": "东非与非洲之角",
+        "count": 9,
+        "new": 9,
+        "population": 28761123,
+        "reuse": 0
+      },
+      {
+        "area": "东南亚",
+        "count": 10,
+        "new": 1,
+        "population": 26200706,
+        "reuse": 9
+      },
+      {
+        "area": "中非与安哥拉",
+        "count": 6,
+        "new": 6,
+        "population": 19975854,
+        "reuse": 0
+      },
+      {
+        "area": "西亚与北非",
+        "count": 6,
+        "new": 4,
+        "population": 19510954,
+        "reuse": 2
+      },
+      {
+        "area": "非洲南部",
+        "count": 11,
+        "new": 8,
+        "population": 11410200,
+        "reuse": 3
+      },
+      {
+        "area": "中亚与阿富汗",
+        "count": 3,
+        "new": 3,
+        "population": 6234097,
+        "reuse": 0
+      },
+      {
+        "area": "南亚",
+        "count": 3,
+        "new": 3,
+        "population": 5385512,
+        "reuse": 0
+      },
+      {
+        "area": "加勒比与圭亚那",
+        "count": 13,
+        "new": 13,
+        "population": 5229459,
+        "reuse": 0
+      },
+      {
+        "area": "中美洲",
+        "count": 5,
+        "new": 0,
+        "population": 3938722,
+        "reuse": 5
+      },
+      {
+        "area": "南美洲",
+        "count": 3,
+        "new": 2,
+        "population": 3547301,
+        "reuse": 1
+      },
+      {
+        "area": "欧洲",
+        "count": 4,
+        "new": 3,
+        "population": 2039219,
+        "reuse": 1
+      },
+      {
+        "area": "大洋洲",
+        "count": 5,
+        "new": 5,
+        "population": 1738333,
+        "reuse": 0
+      },
+      {
+        "area": "北美洲",
+        "count": 1,
+        "new": 1,
+        "population": 62271,
+        "reuse": 0
+      }
+    ],
+    "existing_profiles": [
+      "Atlantic",
+      "Continental",
+      "EastAsia",
+      "LatinAmerica",
+      "Mediterranean",
+      "NorthAfrica",
+      "NorthAmerica",
+      "NorthChina",
+      "Other",
+      "SouthAsia",
+      "SouthChina",
+      "SouthernAfrica",
+      "TropicalAsia"
+    ],
+    "other": {
+      "count": 95,
+      "population": 175090309
+    },
+    "profile_totals": {
+      "AlaskaSubsistence": {
+        "action": "new",
+        "count": 1,
+        "population": 62271
+      },
+      "AndeanHighlands": {
+        "action": "new",
+        "count": 1,
+        "population": 1100787
+      },
+      "ArabianLittoral": {
+        "action": "new",
+        "count": 2,
+        "population": 302964
+      },
+      "AtlanticMaize": {
+        "action": "new",
+        "count": 1,
+        "population": 146008
+      },
+      "BalkanMaize": {
+        "action": "new",
+        "count": 3,
+        "population": 1856547
+      },
+      "CaribbeanProvision": {
+        "action": "new",
+        "count": 11,
+        "population": 4843208
+      },
+      "CongoForest": {
+        "action": "new",
+        "count": 6,
+        "population": 19975854
+      },
+      "EastAfricanGrains": {
+        "action": "new",
+        "count": 2,
+        "population": 13101905
+      },
+      "GreatLakesBanana": {
+        "action": "new",
+        "count": 1,
+        "population": 2872764
+      },
+      "GuaraniCassava": {
+        "action": "new",
+        "count": 1,
+        "population": 495903
+      },
+      "GuianaRice": {
+        "action": "new",
+        "count": 2,
+        "population": 386251
+      },
+      "GuineaYam": {
+        "action": "new",
+        "count": 6,
+        "population": 8428422
+      },
+      "HawaiiTaroRice": {
+        "action": "new",
+        "count": 1,
+        "population": 145819
+      },
+      "HimalayanMixed": {
+        "action": "new",
+        "count": 2,
+        "population": 5317066
+      },
+      "HornHighlands": {
+        "action": "new",
+        "count": 2,
+        "population": 11710502
+      },
+      "HornPastoral": {
+        "action": "new",
+        "count": 3,
+        "population": 877148
+      },
+      "IndianOceanIslands": {
+        "action": "new",
+        "count": 2,
+        "population": 267250
+      },
+      "IranianPlateau": {
+        "action": "new",
+        "count": 2,
+        "population": 14050254
+      },
+      "LatinAmerica": {
+        "action": "reuse",
+        "count": 6,
+        "population": 5889333
+      },
+      "Mediterranean": {
+        "action": "reuse",
+        "count": 1,
+        "population": 182672
+      },
+      "MelanesianGardens": {
+        "action": "new",
+        "count": 4,
+        "population": 1592514
+      },
+      "NorthAfrica": {
+        "action": "reuse",
+        "count": 2,
+        "population": 9606209
+      },
+      "SaharanPastoral": {
+        "action": "new",
+        "count": 1,
+        "population": 7342
+      },
+      "SahelGrains": {
+        "action": "new",
+        "count": 4,
+        "population": 29945565
+      },
+      "SouthernAfrica": {
+        "action": "reuse",
+        "count": 3,
+        "population": 2003758
+      },
+      "SouthernDryland": {
+        "action": "new",
+        "count": 8,
+        "population": 9406442
+      },
+      "TimorDryland": {
+        "action": "new",
+        "count": 1,
+        "population": 346512
+      },
+      "TropicalAsia": {
+        "action": "reuse",
+        "count": 9,
+        "population": 25854194
+      },
+      "TurkestanOasis": {
+        "action": "new",
+        "count": 2,
+        "population": 1778282
+      },
+      "UpperGuineaRice": {
+        "action": "new",
+        "count": 5,
+        "population": 2536563
+      }
+    },
+    "proposals": [
+      {
+        "action": "new",
+        "area": "东南亚",
+        "current_profile": "Other",
+        "name_zh": "葡属帝汶",
+        "polity_id": "cshapes_gw_860",
+        "population": 346512,
+        "proposed_profile": "TimorDryland",
+        "rationale": "旱地玉米、豆和块根。河谷种稻，不能全岛按高稻米份额处理。",
+        "source_ids": [
+          "TM",
+          "SE"
+        ],
+        "zone": "帝汶旱作"
+      },
+      {
+        "action": "reuse",
+        "area": "东南亚",
+        "current_profile": "Other",
+        "name_zh": "老挝保护国",
+        "polity_id": "cshapes_gw_812",
+        "population": 6701959,
+        "proposed_profile": "TropicalAsia",
+        "rationale": "湄公河沿岸糯米、鱼与山地旱稻。",
+        "source_ids": [
+          "SE",
+          "MY"
+        ],
+        "zone": "中南半岛与马来稻作"
+      },
+      {
+        "action": "reuse",
+        "area": "东南亚",
+        "current_profile": "Other",
+        "name_zh": "法属印度支那越南诸保护地",
+        "polity_id": "cshapes_gw_815",
+        "population": 9451248,
+        "proposed_profile": "TropicalAsia",
+        "rationale": "红河和湄公河三角洲以米、鱼及鱼制调味品为主。",
+        "source_ids": [
+          "SE",
+          "MY"
+        ],
+        "zone": "中南半岛与马来稻作"
+      },
+      {
+        "action": "reuse",
+        "area": "东南亚",
+        "current_profile": "Other",
+        "name_zh": "马来联邦",
+        "polity_id": "cshapes_gw_821",
+        "population": 1407562,
+        "proposed_profile": "TropicalAsia",
+        "rationale": "矿区与种植园依赖购米，村落另有稻田和鱼。",
+        "source_ids": [
+          "SE",
+          "MY"
+        ],
+        "zone": "中南半岛与马来稻作"
+      },
+      {
+        "action": "reuse",
+        "area": "东南亚",
+        "current_profile": "Other",
+        "name_zh": "马来属邦",
+        "polity_id": "cshapes_gw_822",
+        "population": 391460,
+        "proposed_profile": "TropicalAsia",
+        "rationale": "北部稻田与东岸渔村并存，米与鱼互补。",
+        "source_ids": [
+          "SE",
+          "MY"
+        ],
+        "zone": "中南半岛与马来稻作"
+      },
+      {
+        "action": "reuse",
+        "area": "东南亚",
+        "current_profile": "Other",
+        "name_zh": "北婆罗洲",
+        "polity_id": "cshapes_gw_823",
+        "population": 196783,
+        "proposed_profile": "TropicalAsia",
+        "rationale": "沿岸米、鱼，内陆旱稻与西米。西米区单独估计。",
+        "source_ids": [
+          "SE",
+          "MY"
+        ],
+        "zone": "中南半岛与马来稻作"
+      },
+      {
+        "action": "reuse",
+        "area": "东南亚",
+        "current_profile": "Other",
+        "name_zh": "砂拉越王国",
+        "polity_id": "cshapes_gw_824",
+        "population": 328534,
+        "proposed_profile": "TropicalAsia",
+        "rationale": "长屋旱稻与河鱼为一支，沿海西米区另计。",
+        "source_ids": [
+          "SE",
+          "MY"
+        ],
+        "zone": "中南半岛与马来稻作"
+      },
+      {
+        "action": "reuse",
+        "area": "东南亚",
+        "current_profile": "Other",
+        "name_zh": "海峡殖民地",
+        "polity_id": "cshapes_gw_827",
+        "population": 73764,
+        "proposed_profile": "TropicalAsia",
+        "rationale": "新加坡、槟城等港市购入米粮，配鱼和豆制品。",
+        "source_ids": [
+          "SE",
+          "MY"
+        ],
+        "zone": "中南半岛与马来稻作"
+      },
+      {
+        "action": "reuse",
+        "area": "东南亚",
+        "current_profile": "Other",
+        "name_zh": "暹罗王国",
+        "polity_id": "kingdom_of_siam",
+        "population": 7285011,
+        "proposed_profile": "TropicalAsia",
+        "rationale": "湄南河平原稻米与鱼。北部和东北部另分糯米。",
+        "source_ids": [
+          "SE",
+          "MY"
+        ],
+        "zone": "中南半岛与马来稻作"
+      },
+      {
+        "action": "reuse",
+        "area": "东南亚",
+        "current_profile": "Other",
+        "name_zh": "文莱苏丹国",
+        "polity_id": "sultanate_of_brunei",
+        "population": 17873,
+        "proposed_profile": "TropicalAsia",
+        "rationale": "河口鱼和购入米，保留当地西米消费差异。",
+        "source_ids": [
+          "SE",
+          "MY"
+        ],
+        "zone": "中南半岛与马来稻作"
+      },
+      {
+        "action": "new",
+        "area": "东非与非洲之角",
+        "current_profile": "Other",
+        "name_zh": "东非保护国",
+        "polity_id": "cshapes_gw_501",
+        "population": 4972658,
+        "proposed_profile": "EastAfricanGrains",
+        "rationale": "内陆粟、高粱、豆和玉米。沿海稻椰与牧区乳肉另计。",
+        "source_ids": [
+          "EA",
+          "AF",
+          "MZ"
+        ],
+        "zone": "东非谷物与豆类"
+      },
+      {
+        "action": "new",
+        "area": "东非与非洲之角",
+        "current_profile": "Other",
+        "name_zh": "德属东非",
+        "polity_id": "cshapes_gw_510",
+        "population": 8129247,
+        "proposed_profile": "EastAfricanGrains",
+        "rationale": "内陆高粱、粟与玉米，湖区蕉类和沿岸稻米另计。",
+        "source_ids": [
+          "EA",
+          "AF",
+          "MZ"
+        ],
+        "zone": "东非谷物与豆类"
+      },
+      {
+        "action": "new",
+        "area": "东非与非洲之角",
+        "current_profile": "Other",
+        "name_zh": "乌干达保护国",
+        "polity_id": "cshapes_gw_500",
+        "population": 2872764,
+        "proposed_profile": "GreatLakesBanana",
+        "rationale": "布干达烹调蕉与豆类。北部粟、高粱区另计。",
+        "source_ids": [
+          "EA",
+          "AF"
+        ],
+        "zone": "大湖区蕉作"
+      },
+      {
+        "action": "new",
+        "area": "东非与非洲之角",
+        "current_profile": "Other",
+        "name_zh": "厄立特里亚殖民地",
+        "polity_id": "cshapes_gw_531",
+        "population": 534731,
+        "proposed_profile": "HornHighlands",
+        "rationale": "高原苔麸、大麦与高粱饼，红海沿岸另看输入粮。",
+        "source_ids": [
+          "ET",
+          "AF"
+        ],
+        "zone": "东北非高原"
+      },
+      {
+        "action": "new",
+        "area": "东非与非洲之角",
+        "current_profile": "Other",
+        "name_zh": "埃塞俄比亚帝国",
+        "polity_id": "ethiopian_empire",
+        "population": 11175771,
+        "proposed_profile": "HornHighlands",
+        "rationale": "高地苔麸、大麦及豆类，南部假香蕉、低地高粱另计。",
+        "source_ids": [
+          "ET",
+          "AF"
+        ],
+        "zone": "东北非高原"
+      },
+      {
+        "action": "new",
+        "area": "东非与非洲之角",
+        "current_profile": "Other",
+        "name_zh": "意属索马里兰",
+        "polity_id": "cshapes_gw_5200",
+        "population": 570375,
+        "proposed_profile": "HornPastoral",
+        "rationale": "牧区乳肉和交易谷物，朱巴河与谢贝利河沿岸另有农耕。",
+        "source_ids": [
+          "SO",
+          "AF"
+        ],
+        "zone": "非洲之角牧区"
+      },
+      {
+        "action": "new",
+        "area": "东非与非洲之角",
+        "current_profile": "Other",
+        "name_zh": "英属索马里兰",
+        "polity_id": "cshapes_gw_521",
+        "population": 264126,
+        "proposed_profile": "HornPastoral",
+        "rationale": "北部牧区驼乳、羊奶和肉，港口交易米谷。",
+        "source_ids": [
+          "SO",
+          "AF"
+        ],
+        "zone": "非洲之角牧区"
+      },
+      {
+        "action": "new",
+        "area": "东非与非洲之角",
+        "current_profile": "Other",
+        "name_zh": "法属索马里海岸",
+        "polity_id": "cshapes_gw_522",
+        "population": 42647,
+        "proposed_profile": "HornPastoral",
+        "rationale": "吉布提港输入粮与腹地牧民乳食分开看。",
+        "source_ids": [
+          "SO",
+          "AF"
+        ],
+        "zone": "非洲之角牧区"
+      },
+      {
+        "action": "new",
+        "area": "东非与非洲之角",
+        "current_profile": "Other",
+        "name_zh": "桑给巴尔苏丹国",
+        "polity_id": "sultanate_of_zanzibar",
+        "population": 198804,
+        "proposed_profile": "IndianOceanIslands",
+        "rationale": "港口输入米、椰子、鱼与木薯。丁香为出口作物。",
+        "source_ids": [
+          "ZA",
+          "EA"
+        ],
+        "zone": "斯瓦希里海岛"
+      },
+      {
+        "action": "new",
+        "area": "中亚与阿富汗",
+        "current_profile": "Other",
+        "name_zh": "阿富汗酋长国",
+        "polity_id": "emirate_of_afghanistan",
+        "population": 4455815,
+        "proposed_profile": "IranianPlateau",
+        "rationale": "麦馕、茶和乳品。灌溉谷地另有稻米，高地用大麦。",
+        "source_ids": [
+          "AH",
+          "CA"
+        ],
+        "zone": "高地麦饼"
+      },
+      {
+        "action": "new",
+        "area": "中亚与阿富汗",
+        "current_profile": "Other",
+        "name_zh": "布哈拉酋长国",
+        "polity_id": "emirate_of_bukhara",
+        "population": 1167310,
+        "proposed_profile": "TurkestanOasis",
+        "rationale": "泽拉夫尚河绿洲麦馕、面食、米饭与羊乳肉并用。",
+        "source_ids": [
+          "CA"
+        ],
+        "zone": "中亚绿洲"
+      },
+      {
+        "action": "new",
+        "area": "中亚与阿富汗",
+        "current_profile": "Other",
+        "name_zh": "希瓦汗国",
+        "polity_id": "khanate_of_khiva",
+        "population": 610972,
+        "proposed_profile": "TurkestanOasis",
+        "rationale": "阿姆河下游灌溉麦、稻与周边牧区乳肉互补。",
+        "source_ids": [
+          "CA"
+        ],
+        "zone": "中亚绿洲"
+      },
+      {
+        "action": "reuse",
+        "area": "中美洲",
+        "current_profile": "Other",
+        "name_zh": "哥斯达黎加共和国",
+        "polity_id": "costa_rica_1900",
+        "population": 288686,
+        "proposed_profile": "LatinAmerica",
+        "rationale": "中央谷地玉米与豆类、米并用，需校准米的比重。",
+        "source_ids": [
+          "MX"
+        ],
+        "zone": "中美洲玉米与豆类"
+      },
+      {
+        "action": "reuse",
+        "area": "中美洲",
+        "current_profile": "Other",
+        "name_zh": "萨尔瓦多共和国",
+        "polity_id": "el_salvador_1900",
+        "population": 799415,
+        "proposed_profile": "LatinAmerica",
+        "rationale": "玉米饼、豆类为日常组合，咖啡主要进入贸易。",
+        "source_ids": [
+          "MX"
+        ],
+        "zone": "中美洲玉米与豆类"
+      },
+      {
+        "action": "reuse",
+        "area": "中美洲",
+        "current_profile": "Other",
+        "name_zh": "危地马拉共和国",
+        "polity_id": "guatemala_1900",
+        "population": 1794023,
+        "proposed_profile": "LatinAmerica",
+        "rationale": "高地玉米饼和豆类，麦食偏城镇，马铃薯见于高海拔。",
+        "source_ids": [
+          "MX"
+        ],
+        "zone": "中美洲玉米与豆类"
+      },
+      {
+        "action": "reuse",
+        "area": "中美洲",
+        "current_profile": "Other",
+        "name_zh": "洪都拉斯共和国",
+        "polity_id": "honduras_1900",
+        "population": 498932,
+        "proposed_profile": "LatinAmerica",
+        "rationale": "内陆玉米豆类，北部沿海蕉类、木薯和鱼另计。",
+        "source_ids": [
+          "MX"
+        ],
+        "zone": "中美洲玉米与豆类"
+      },
+      {
+        "action": "reuse",
+        "area": "中美洲",
+        "current_profile": "Other",
+        "name_zh": "尼加拉瓜共和国",
+        "polity_id": "nicaragua_1900",
+        "population": 557666,
+        "proposed_profile": "LatinAmerica",
+        "rationale": "太平洋侧玉米和米豆并存，东岸根薯另计。",
+        "source_ids": [
+          "MX"
+        ],
+        "zone": "中美洲玉米与豆类"
+      },
+      {
+        "action": "new",
+        "area": "中非与安哥拉",
+        "current_profile": "Other",
+        "name_zh": "刚果自由邦",
+        "polity_id": "congo_free_state",
+        "population": 9473612,
+        "proposed_profile": "CongoForest",
+        "rationale": "河网木薯、鱼与林地大蕉并存。东部蕉区和南部谷物区需拆分。",
+        "source_ids": [
+          "AF",
+          "EA",
+          "MZ"
+        ],
+        "zone": "赤道森林与刚果河流域"
+      },
+      {
+        "action": "new",
+        "area": "中非与安哥拉",
+        "current_profile": "Other",
+        "name_zh": "西属几内亚",
+        "polity_id": "cshapes_gw_411",
+        "population": 176698,
+        "proposed_profile": "CongoForest",
+        "rationale": "比奥科岛与大陆沿海的芋、山药、大蕉和鱼。",
+        "source_ids": [
+          "AF",
+          "EA",
+          "MZ"
+        ],
+        "zone": "赤道森林与刚果河流域"
+      },
+      {
+        "action": "new",
+        "area": "中非与安哥拉",
+        "current_profile": "Other",
+        "name_zh": "德属喀麦隆",
+        "polity_id": "cshapes_gw_470",
+        "population": 3218312,
+        "proposed_profile": "CongoForest",
+        "rationale": "南部森林带大蕉、块根与棕榈油。北部高粱区宜拆出。",
+        "source_ids": [
+          "AF",
+          "EA",
+          "MZ"
+        ],
+        "zone": "赤道森林与刚果河流域"
+      },
+      {
+        "action": "new",
+        "area": "中非与安哥拉",
+        "current_profile": "Other",
+        "name_zh": "加蓬",
+        "polity_id": "cshapes_gw_481",
+        "population": 405473,
+        "proposed_profile": "CongoForest",
+        "rationale": "河口鱼、大蕉和木薯，内陆林区依赖程度不同。",
+        "source_ids": [
+          "AF",
+          "EA",
+          "MZ"
+        ],
+        "zone": "赤道森林与刚果河流域"
+      },
+      {
+        "action": "new",
+        "area": "中非与安哥拉",
+        "current_profile": "Other",
+        "name_zh": "法属刚果",
+        "polity_id": "cshapes_gw_484",
+        "population": 3475715,
+        "proposed_profile": "CongoForest",
+        "rationale": "刚果河沿线木薯制品、鱼与大蕉。北部草原另看旱粮。",
+        "source_ids": [
+          "AF",
+          "EA",
+          "MZ"
+        ],
+        "zone": "赤道森林与刚果河流域"
+      },
+      {
+        "action": "new",
+        "area": "中非与安哥拉",
+        "current_profile": "Other",
+        "name_zh": "葡属安哥拉",
+        "polity_id": "cshapes_gw_540",
+        "population": 3226044,
+        "proposed_profile": "CongoForest",
+        "rationale": "北部木薯与中部高原玉米并重，南部旱粮及畜牧另估。",
+        "source_ids": [
+          "AF",
+          "EA",
+          "MZ"
+        ],
+        "zone": "赤道森林与刚果河流域"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "法属圭亚那",
+        "polity_id": "cshapes_gw_120",
+        "population": 32254,
+        "proposed_profile": "CaribbeanProvision",
+        "rationale": "圭亚那沿海与河谷木薯制品、鱼及输入米。",
+        "source_ids": [
+          "CB",
+          "AM"
+        ],
+        "zone": "加勒比岛屿与沿岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "巴哈马",
+        "polity_id": "cshapes_gw_31",
+        "population": 54404,
+        "proposed_profile": "CaribbeanProvision",
+        "rationale": "巴哈马海鱼、玉米粗粉和进口面粉，耕地有限。",
+        "source_ids": [
+          "CB",
+          "AM"
+        ],
+        "zone": "加勒比岛屿与沿岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "牙买加",
+        "polity_id": "cshapes_gw_51",
+        "population": 751583,
+        "proposed_profile": "CaribbeanProvision",
+        "rationale": "山药、青蕉和面包果配盐鱼，城镇另有面粉。",
+        "source_ids": [
+          "CB",
+          "AM"
+        ],
+        "zone": "加勒比岛屿与沿岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "特立尼达和多巴哥",
+        "polity_id": "cshapes_gw_52",
+        "population": 266739,
+        "proposed_profile": "CaribbeanProvision",
+        "rationale": "特立尼达种植园米豆、面饼与多巴哥根薯、鱼并存。",
+        "source_ids": [
+          "CB",
+          "AM"
+        ],
+        "zone": "加勒比岛屿与沿岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "巴巴多斯",
+        "polity_id": "cshapes_gw_53",
+        "population": 478481,
+        "proposed_profile": "CaribbeanProvision",
+        "rationale": "土地多用于甘蔗。输入玉米粉、盐鱼与本地甘薯互补。",
+        "source_ids": [
+          "CB",
+          "AM"
+        ],
+        "zone": "加勒比岛屿与沿岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "波多黎各",
+        "polity_id": "cshapes_gw_6",
+        "population": 960208,
+        "proposed_profile": "CaribbeanProvision",
+        "rationale": "波多黎各米豆、大蕉、根薯及盐鱼。",
+        "source_ids": [
+          "CB",
+          "AM"
+        ],
+        "zone": "加勒比岛屿与沿岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "瓜德罗普",
+        "polity_id": "cshapes_gw_65",
+        "population": 180274,
+        "proposed_profile": "CaribbeanProvision",
+        "rationale": "法属安的列斯根薯、大蕉、木薯粉和盐鱼。",
+        "source_ids": [
+          "CB",
+          "AM"
+        ],
+        "zone": "加勒比岛屿与沿岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "马提尼克",
+        "polity_id": "cshapes_gw_66",
+        "population": 212734,
+        "proposed_profile": "CaribbeanProvision",
+        "rationale": "马提尼克自留地根薯、面包果与输入鱼粮互补。",
+        "source_ids": [
+          "CB",
+          "AM"
+        ],
+        "zone": "加勒比岛屿与沿岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "英属洪都拉斯",
+        "polity_id": "cshapes_gw_80",
+        "population": 36671,
+        "proposed_profile": "CaribbeanProvision",
+        "rationale": "伯利兹沿海米豆、鱼和木薯，内陆玛雅玉米另计。",
+        "source_ids": [
+          "CB",
+          "AM"
+        ],
+        "zone": "加勒比岛屿与沿岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "多米尼加共和国",
+        "polity_id": "dominican_republic_1900",
+        "population": 449537,
+        "proposed_profile": "CaribbeanProvision",
+        "rationale": "大蕉、木薯、米豆并用，沿海与内陆有别。",
+        "source_ids": [
+          "CB",
+          "AM"
+        ],
+        "zone": "加勒比岛屿与沿岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "海地共和国",
+        "polity_id": "haiti_1900",
+        "population": 1420323,
+        "proposed_profile": "CaribbeanProvision",
+        "rationale": "小农玉米、根薯和豆类，稻米与大蕉因地而异。",
+        "source_ids": [
+          "CB",
+          "AM"
+        ],
+        "zone": "加勒比岛屿与沿岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "英属圭亚那",
+        "polity_id": "cshapes_gw_110",
+        "population": 294027,
+        "proposed_profile": "GuianaRice",
+        "rationale": "沿海稻作扩展，契约劳工米豆与大蕉、木薯并存。",
+        "source_ids": [
+          "GY",
+          "CB",
+          "AM"
+        ],
+        "zone": "圭亚那稻作海岸"
+      },
+      {
+        "action": "new",
+        "area": "加勒比与圭亚那",
+        "current_profile": "Other",
+        "name_zh": "荷属圭亚那",
+        "polity_id": "cshapes_gw_115",
+        "population": 92224,
+        "proposed_profile": "GuianaRice",
+        "rationale": "沿海种植园米食和内陆木薯、大蕉有别，勿套用后期稻产量。",
+        "source_ids": [
+          "GY",
+          "CB",
+          "AM"
+        ],
+        "zone": "圭亚那稻作海岸"
+      },
+      {
+        "action": "new",
+        "area": "北美洲",
+        "current_profile": "Other",
+        "name_zh": "阿拉斯加领地",
+        "polity_id": "cshapes_gw_3",
+        "population": 62271,
+        "proposed_profile": "AlaskaSubsistence",
+        "rationale": "沿岸鲑鱼、海兽和内陆驯鹿类猎物。矿镇输入面粉单列。",
+        "source_ids": [
+          "AK"
+        ],
+        "zone": "阿拉斯加渔猎"
+      },
+      {
+        "action": "new",
+        "area": "南亚",
+        "current_profile": "Other",
+        "name_zh": "不丹王国",
+        "polity_id": "kingdom_of_bhutan",
+        "population": 98729,
+        "proposed_profile": "HimalayanMixed",
+        "rationale": "河谷水稻、东部玉米与高地荞麦、乳品分区。需补本地定量资料。",
+        "source_ids": [
+          "HI",
+          "BT"
+        ],
+        "zone": "喜马拉雅山地"
+      },
+      {
+        "action": "new",
+        "area": "南亚",
+        "current_profile": "Other",
+        "name_zh": "尼泊尔王国",
+        "polity_id": "kingdom_of_nepal",
+        "population": 5218337,
+        "proposed_profile": "HimalayanMixed",
+        "rationale": "低地与河谷稻麦、豆类，丘陵玉米和粟，高山大麦。",
+        "source_ids": [
+          "HI",
+          "BT"
+        ],
+        "zone": "喜马拉雅山地"
+      },
+      {
+        "action": "new",
+        "area": "南亚",
+        "current_profile": "Other",
+        "name_zh": "马尔代夫苏丹国",
+        "polity_id": "cshapes_gw_781",
+        "population": 68446,
+        "proposed_profile": "IndianOceanIslands",
+        "rationale": "环礁渔业供鱼干，搭配椰子、块根和输入米。",
+        "source_ids": [
+          "MV",
+          "SE"
+        ],
+        "zone": "印度洋岛屿"
+      },
+      {
+        "action": "new",
+        "area": "南美洲",
+        "current_profile": "Other",
+        "name_zh": "厄瓜多尔共和国",
+        "polity_id": "ecuador_1900",
+        "population": 1100787,
+        "proposed_profile": "AndeanHighlands",
+        "rationale": "高地马铃薯、玉米、大麦和豆类。沿海大蕉与稻米另计。",
+        "source_ids": [
+          "AN",
+          "AM"
+        ],
+        "zone": "安第斯高地"
+      },
+      {
+        "action": "new",
+        "area": "南美洲",
+        "current_profile": "Other",
+        "name_zh": "巴拉圭共和国",
+        "polity_id": "paraguay_1900",
+        "population": 495903,
+        "proposed_profile": "GuaraniCassava",
+        "rationale": "木薯、玉米和奶酪互补，牧区牛肉另计。",
+        "source_ids": [
+          "AM"
+        ],
+        "zone": "巴拉圭河流域"
+      },
+      {
+        "action": "reuse",
+        "area": "南美洲",
+        "current_profile": "Other",
+        "name_zh": "委内瑞拉合众国",
+        "polity_id": "venezuela_1900",
+        "population": 1950611,
+        "proposed_profile": "LatinAmerica",
+        "rationale": "玉米饼与豆类，平原畜肉、东部木薯饼和沿岸鱼另计。",
+        "source_ids": [
+          "AM"
+        ],
+        "zone": "加勒比南岸玉米"
+      },
+      {
+        "action": "new",
+        "area": "大洋洲",
+        "current_profile": "Other",
+        "name_zh": "夏威夷领地",
+        "polity_id": "cshapes_gw_4",
+        "population": 145819,
+        "proposed_profile": "HawaiiTaroRice",
+        "rationale": "原住民芋泥、鱼与种植园移民米食并存。",
+        "source_ids": [
+          "HW",
+          "OC"
+        ],
+        "zone": "夏威夷群岛"
+      },
+      {
+        "action": "new",
+        "area": "大洋洲",
+        "current_profile": "Other",
+        "name_zh": "英属新几内亚",
+        "polity_id": "cshapes_gw_911",
+        "population": 660635,
+        "proposed_profile": "MelanesianGardens",
+        "rationale": "巴布亚低地西米、芋和蕉，上坡园作另计。",
+        "source_ids": [
+          "PG",
+          "OC"
+        ],
+        "zone": "美拉尼西亚园作"
+      },
+      {
+        "action": "new",
+        "area": "大洋洲",
+        "current_profile": "Other",
+        "name_zh": "德属新几内亚",
+        "polity_id": "cshapes_gw_912",
+        "population": 782172,
+        "proposed_profile": "MelanesianGardens",
+        "rationale": "新几内亚东北低地西米、岛屿芋蕉与高地甘薯分区。",
+        "source_ids": [
+          "PG",
+          "OC"
+        ],
+        "zone": "美拉尼西亚园作"
+      },
+      {
+        "action": "new",
+        "area": "大洋洲",
+        "current_profile": "Other",
+        "name_zh": "法属新喀里多尼亚",
+        "polity_id": "cshapes_gw_930",
+        "population": 70460,
+        "proposed_profile": "MelanesianGardens",
+        "rationale": "卡纳克山药、芋和海鱼与殖民城镇面粉并存。",
+        "source_ids": [
+          "PG",
+          "OC"
+        ],
+        "zone": "美拉尼西亚园作"
+      },
+      {
+        "action": "new",
+        "area": "大洋洲",
+        "current_profile": "Other",
+        "name_zh": "英属所罗门群岛",
+        "polity_id": "cshapes_gw_940",
+        "population": 79247,
+        "proposed_profile": "MelanesianGardens",
+        "rationale": "所罗门群岛芋、山药、椰子和鱼，勿用后期购米比例。",
+        "source_ids": [
+          "PG",
+          "OC"
+        ],
+        "zone": "美拉尼西亚园作"
+      },
+      {
+        "action": "new",
+        "area": "欧洲",
+        "current_profile": "Other",
+        "name_zh": "波斯尼亚占领区",
+        "polity_id": "cshapes_gw_3461",
+        "population": 1344338,
+        "proposed_profile": "BalkanMaize",
+        "rationale": "波斯尼亚乡村玉米面与乳品，城镇麦面较多。",
+        "source_ids": [
+          "BK"
+        ],
+        "zone": "西巴尔干山地"
+      },
+      {
+        "action": "new",
+        "area": "欧洲",
+        "current_profile": "Other",
+        "name_zh": "黑塞哥维那占领区",
+        "polity_id": "cshapes_gw_3462",
+        "population": 327245,
+        "proposed_profile": "BalkanMaize",
+        "rationale": "黑塞哥维那山地玉米糊、羊奶酪和乳，米肉偏节庆。",
+        "source_ids": [
+          "BK"
+        ],
+        "zone": "西巴尔干山地"
+      },
+      {
+        "action": "new",
+        "area": "欧洲",
+        "current_profile": "Other",
+        "name_zh": "黑山公国",
+        "polity_id": "principality_of_montenegro",
+        "population": 184964,
+        "proposed_profile": "BalkanMaize",
+        "rationale": "玉米糊、麦面和牧区乳酪。沿海另有鱼和油。",
+        "source_ids": [
+          "BK"
+        ],
+        "zone": "西巴尔干山地"
+      },
+      {
+        "action": "reuse",
+        "area": "欧洲",
+        "current_profile": "Other",
+        "name_zh": "马耳他殖民地",
+        "polity_id": "cshapes_gw_338",
+        "population": 182672,
+        "proposed_profile": "Mediterranean",
+        "rationale": "马耳他港口麦粉与烤面包，辅以豆、油和鱼。",
+        "source_ids": [
+          "MT",
+          "MD"
+        ],
+        "zone": "地中海中部岛屿"
+      },
+      {
+        "action": "new",
+        "area": "西亚与北非",
+        "current_profile": "Other",
+        "name_zh": "马斯喀特和阿曼苏丹国",
+        "polity_id": "sultanate_of_muscat_oman",
+        "population": 262880,
+        "proposed_profile": "ArabianLittoral",
+        "rationale": "马斯喀特港输入米，内陆绿洲供椰枣、麦，沿海补鱼。",
+        "source_ids": [
+          "OM"
+        ],
+        "zone": "阿拉伯海岸"
+      },
+      {
+        "action": "new",
+        "area": "西亚与北非",
+        "current_profile": "Other",
+        "name_zh": "特鲁西尔诸酋长国",
+        "polity_id": "trucial_states",
+        "population": 40084,
+        "proposed_profile": "ArabianLittoral",
+        "rationale": "沿海渔业与绿洲贸易相连。鱼干、椰枣和输入米麦。",
+        "source_ids": [
+          "OM"
+        ],
+        "zone": "阿拉伯海岸"
+      },
+      {
+        "action": "new",
+        "area": "西亚与北非",
+        "current_profile": "Other",
+        "name_zh": "卡扎尔波斯",
+        "polity_id": "persia_qajar",
+        "population": 9594439,
+        "proposed_profile": "IranianPlateau",
+        "rationale": "日常麦饼与豆汤。里海南岸米食单列，勿把宴席抓饭推广到全国。",
+        "source_ids": [
+          "IR",
+          "AH"
+        ],
+        "zone": "伊朗高原麦饼"
+      },
+      {
+        "action": "reuse",
+        "area": "西亚与北非",
+        "current_profile": "Other",
+        "name_zh": "法属阿尔及利亚",
+        "polity_id": "cshapes_gw_615",
+        "population": 4882736,
+        "proposed_profile": "NorthAfrica",
+        "rationale": "北部麦食与蒸粗麦为主线。南部绿洲另看椰枣。",
+        "source_ids": [
+          "MA",
+          "MD"
+        ],
+        "zone": "马格里布麦食"
+      },
+      {
+        "action": "reuse",
+        "area": "西亚与北非",
+        "current_profile": "Other",
+        "name_zh": "摩洛哥苏丹国",
+        "polity_id": "moroccan_sultanate",
+        "population": 4723473,
+        "proposed_profile": "NorthAfrica",
+        "rationale": "麦饼、蒸粗麦和豆类。山地大麦需另记。",
+        "source_ids": [
+          "MA",
+          "MD"
+        ],
+        "zone": "马格里布麦食"
+      },
+      {
+        "action": "new",
+        "area": "西亚与北非",
+        "current_profile": "Other",
+        "name_zh": "西属西非",
+        "polity_id": "cshapes_gw_610",
+        "population": 7342,
+        "proposed_profile": "SaharanPastoral",
+        "rationale": "西撒哈拉沿海与游牧腹地。驼乳、交易谷物和椰枣并存，沿海另有鱼。",
+        "source_ids": [
+          "SH",
+          "AF"
+        ],
+        "zone": "撒哈拉放牧带"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "佛得角",
+        "polity_id": "cshapes_gw_402",
+        "population": 146008,
+        "proposed_profile": "AtlanticMaize",
+        "rationale": "旱岛玉米豆炖食与海鱼，歉收时受输入粮约束。",
+        "source_ids": [
+          "AF",
+          "MZ"
+        ],
+        "zone": "佛得角旱岛"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "达荷美",
+        "polity_id": "cshapes_gw_434",
+        "population": 221312,
+        "proposed_profile": "GuineaYam",
+        "rationale": "南部玉米、油棕和木薯，中北部山药及旱粮。",
+        "source_ids": [
+          "AF",
+          "WA",
+          "MZ"
+        ],
+        "zone": "几内亚湾薯粮"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "象牙海岸",
+        "polity_id": "cshapes_gw_437",
+        "population": 612014,
+        "proposed_profile": "GuineaYam",
+        "rationale": "森林带大蕉和山药，西部稻作与北部旱粮另计。",
+        "source_ids": [
+          "AF",
+          "WA",
+          "MZ"
+        ],
+        "zone": "几内亚湾薯粮"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "黄金海岸殖民地",
+        "polity_id": "cshapes_gw_452",
+        "population": 2701470,
+        "proposed_profile": "GuineaYam",
+        "rationale": "森林带大蕉、山药和木薯，沿岸玉米与鱼。",
+        "source_ids": [
+          "AF",
+          "WA",
+          "MZ"
+        ],
+        "zone": "几内亚湾薯粮"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "德属多哥兰",
+        "polity_id": "cshapes_gw_460",
+        "population": 746934,
+        "proposed_profile": "GuineaYam",
+        "rationale": "沿海玉米和木薯，内陆山药、粟与高粱。",
+        "source_ids": [
+          "AF",
+          "WA",
+          "MZ"
+        ],
+        "zone": "几内亚湾薯粮"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "拉各斯殖民地",
+        "polity_id": "cshapes_gw_4781",
+        "population": 1470076,
+        "proposed_profile": "GuineaYam",
+        "rationale": "拉各斯港及约鲁巴腹地的山药、木薯制品、玉米与鱼。",
+        "source_ids": [
+          "AF",
+          "WA",
+          "MZ"
+        ],
+        "zone": "几内亚湾薯粮"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "南尼日利亚保护国",
+        "polity_id": "cshapes_gw_4783",
+        "population": 2676616,
+        "proposed_profile": "GuineaYam",
+        "rationale": "南部山药、棕榈油与大蕉。木薯扩散有地区时差。",
+        "source_ids": [
+          "AF",
+          "WA",
+          "MZ"
+        ],
+        "zone": "几内亚湾薯粮"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "法属西非内陆领地",
+        "polity_id": "cshapes_gw_430",
+        "population": 10639834,
+        "proposed_profile": "SahelGrains",
+        "rationale": "内陆旱地粟、高粱和豇豆。尼日尔河灌区另有米。",
+        "source_ids": [
+          "AF",
+          "WA",
+          "NI"
+        ],
+        "zone": "萨赫勒与苏丹草原"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "塞内加尔",
+        "polity_id": "cshapes_gw_433",
+        "population": 373327,
+        "proposed_profile": "SahelGrains",
+        "rationale": "旱地粟与花生，南部稻作和达喀尔购米另计。",
+        "source_ids": [
+          "AF",
+          "WA",
+          "NI"
+        ],
+        "zone": "萨赫勒与苏丹草原"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "北尼日利亚保护国",
+        "polity_id": "cshapes_gw_4784",
+        "population": 14935219,
+        "proposed_profile": "SahelGrains",
+        "rationale": "豪萨城镇腹地粟、高粱和豆类。牧区乳品与河谷稻米有别。",
+        "source_ids": [
+          "AF",
+          "WA",
+          "NI"
+        ],
+        "zone": "萨赫勒与苏丹草原"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "英埃苏丹",
+        "polity_id": "cshapes_gw_625",
+        "population": 3997185,
+        "proposed_profile": "SahelGrains",
+        "rationale": "尼罗河中游高粱饼与西部粟。北段麦食、南部牧业需分区。",
+        "source_ids": [
+          "AF",
+          "WA",
+          "NI"
+        ],
+        "zone": "萨赫勒与苏丹草原"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "葡属几内亚",
+        "polity_id": "cshapes_gw_404",
+        "population": 298545,
+        "proposed_profile": "UpperGuineaRice",
+        "rationale": "潮滩水稻和鱼，内陆粟与花生补充。",
+        "source_ids": [
+          "RI",
+          "AF",
+          "WA"
+        ],
+        "zone": "上几内亚稻作"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "冈比亚殖民地",
+        "polity_id": "cshapes_gw_420",
+        "population": 168451,
+        "proposed_profile": "UpperGuineaRice",
+        "rationale": "冈比亚河稻米与高地粟并用。花生贸易不等于主粮。",
+        "source_ids": [
+          "RI",
+          "AF",
+          "WA"
+        ],
+        "zone": "上几内亚稻作"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "法属几内亚",
+        "polity_id": "cshapes_gw_438",
+        "population": 466796,
+        "proposed_profile": "UpperGuineaRice",
+        "rationale": "沿海及森林稻作，富塔贾隆高地另有丰尼奥米。",
+        "source_ids": [
+          "RI",
+          "AF",
+          "WA"
+        ],
+        "zone": "上几内亚稻作"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "塞拉利昂殖民地",
+        "polity_id": "cshapes_gw_451",
+        "population": 1098136,
+        "proposed_profile": "UpperGuineaRice",
+        "rationale": "稻米、鱼和棕榈油。河口与内陆轮作并存。",
+        "source_ids": [
+          "RI",
+          "AF",
+          "WA"
+        ],
+        "zone": "上几内亚稻作"
+      },
+      {
+        "action": "new",
+        "area": "西非与萨赫勒",
+        "current_profile": "Other",
+        "name_zh": "利比里亚共和国",
+        "polity_id": "republic_of_liberia",
+        "population": 504635,
+        "proposed_profile": "UpperGuineaRice",
+        "rationale": "旱稻和水稻配棕榈油，木薯与蕉类补充。",
+        "source_ids": [
+          "RI",
+          "AF",
+          "WA"
+        ],
+        "zone": "上几内亚稻作"
+      },
+      {
+        "action": "reuse",
+        "area": "非洲南部",
+        "current_profile": "Other",
+        "name_zh": "巴苏陀兰",
+        "polity_id": "cshapes_gw_570",
+        "population": 219865,
+        "proposed_profile": "SouthernAfrica",
+        "rationale": "山地玉米、高粱与麦。低地麦作不代表全境只吃面包。",
+        "source_ids": [
+          "SA",
+          "MZ"
+        ],
+        "zone": "南非高原玉米与麦食"
+      },
+      {
+        "action": "reuse",
+        "area": "非洲南部",
+        "current_profile": "Other",
+        "name_zh": "奥兰治自由邦",
+        "polity_id": "orange_free_state",
+        "population": 388669,
+        "proposed_profile": "SouthernAfrica",
+        "rationale": "玉米、麦面和牧业乳肉。战时供应冲击另计。",
+        "source_ids": [
+          "SA",
+          "MZ"
+        ],
+        "zone": "南非高原玉米与麦食"
+      },
+      {
+        "action": "reuse",
+        "area": "非洲南部",
+        "current_profile": "Other",
+        "name_zh": "南非共和国",
+        "polity_id": "south_african_republic",
+        "population": 1395224,
+        "proposed_profile": "SouthernAfrica",
+        "rationale": "玉米糊和城镇面包。矿区购粮与乡村高粱并存。",
+        "source_ids": [
+          "SA",
+          "MZ"
+        ],
+        "zone": "南非高原玉米与麦食"
+      },
+      {
+        "action": "new",
+        "area": "非洲南部",
+        "current_profile": "Other",
+        "name_zh": "葡属莫桑比克",
+        "polity_id": "cshapes_gw_541",
+        "population": 4190253,
+        "proposed_profile": "SouthernDryland",
+        "rationale": "北部木薯与南部高粱、玉米并存，沿海稻作另计。",
+        "source_ids": [
+          "SA",
+          "AF",
+          "MZ"
+        ],
+        "zone": "南部非洲旱粮与牧业"
+      },
+      {
+        "action": "new",
+        "area": "非洲南部",
+        "current_profile": "Other",
+        "name_zh": "东北罗得西亚",
+        "polity_id": "cshapes_gw_5518",
+        "population": 701927,
+        "proposed_profile": "SouthernDryland",
+        "rationale": "高原指粟、高粱与豆类，湖畔有鱼。木薯扩散有时差。",
+        "source_ids": [
+          "SA",
+          "AF",
+          "MZ"
+        ],
+        "zone": "南部非洲旱粮与牧业"
+      },
+      {
+        "action": "new",
+        "area": "非洲南部",
+        "current_profile": "Other",
+        "name_zh": "西北罗得西亚",
+        "polity_id": "cshapes_gw_5519",
+        "population": 908615,
+        "proposed_profile": "SouthernDryland",
+        "rationale": "赞比西上游洪泛地渔牧，旱地粟、高粱和玉米。",
+        "source_ids": [
+          "SA",
+          "AF",
+          "MZ"
+        ],
+        "zone": "南部非洲旱粮与牧业"
+      },
+      {
+        "action": "new",
+        "area": "非洲南部",
+        "current_profile": "Other",
+        "name_zh": "南罗得西亚",
+        "polity_id": "cshapes_gw_552",
+        "population": 1058790,
+        "proposed_profile": "SouthernDryland",
+        "rationale": "高原高粱、粟与扩种玉米。矿区购粮另计。",
+        "source_ids": [
+          "SA",
+          "AF",
+          "MZ"
+        ],
+        "zone": "南部非洲旱粮与牧业"
+      },
+      {
+        "action": "new",
+        "area": "非洲南部",
+        "current_profile": "Other",
+        "name_zh": "尼亚萨兰",
+        "polity_id": "cshapes_gw_553",
+        "population": 2091714,
+        "proposed_profile": "SouthernDryland",
+        "rationale": "尼亚萨湖鱼、粟、高粱和玉米，湖北木薯区另计。",
+        "source_ids": [
+          "SA",
+          "AF",
+          "MZ"
+        ],
+        "zone": "南部非洲旱粮与牧业"
+      },
+      {
+        "action": "new",
+        "area": "非洲南部",
+        "current_profile": "Other",
+        "name_zh": "德属西南非洲",
+        "polity_id": "cshapes_gw_565",
+        "population": 195140,
+        "proposed_profile": "SouthernDryland",
+        "rationale": "北部珍珠粟与中南部牧业乳肉并存。",
+        "source_ids": [
+          "SA",
+          "AF",
+          "MZ"
+        ],
+        "zone": "南部非洲旱粮与牧业"
+      },
+      {
+        "action": "new",
+        "area": "非洲南部",
+        "current_profile": "Other",
+        "name_zh": "贝专纳兰",
+        "polity_id": "cshapes_gw_571",
+        "population": 156945,
+        "proposed_profile": "SouthernDryland",
+        "rationale": "旱地高粱、粟配酸乳和畜肉，受降雨约束。",
+        "source_ids": [
+          "SA",
+          "AF",
+          "MZ"
+        ],
+        "zone": "南部非洲旱粮与牧业"
+      },
+      {
+        "action": "new",
+        "area": "非洲南部",
+        "current_profile": "Other",
+        "name_zh": "斯威士兰",
+        "polity_id": "cshapes_gw_572",
+        "population": 103058,
+        "proposed_profile": "SouthernDryland",
+        "rationale": "高粱、玉米与酸乳并用，保留旱粮份额。",
+        "source_ids": [
+          "SA",
+          "AF",
+          "MZ"
+        ],
+        "zone": "南部非洲旱粮与牧业"
+      }
+    ],
+    "sources": {
+      "AF": {
+        "title": "《剑桥世界食物史》撒哈拉以南非洲",
+        "url": "https://www.cambridge.org/core/books/abs/cambridge-world-history-of-food/africa-south-from-the-sahara/0E7C3C13253644A2C9F4C95E63DC446E"
+      },
+      "AH": {
+        "title": "《伊朗百科全书》阿富汗饮食",
+        "url": "https://www.iranicaonline.org/articles/cooking/cooking-iv-in-afghanistan/"
+      },
+      "AK": {
+        "title": "美国国家公园管理局，阿拉斯加西北岸传统生计",
+        "url": "https://www.nps.gov/cakr/learn/historyculture/subsistence.htm"
+      },
+      "AM": {
+        "title": "《剑桥世界食物史》南美洲",
+        "url": "https://www.cambridge.org/core/books/abs/cambridge-world-history-of-food/south-america/13DB9ACF7C644CDCE8582C0382B04DF2"
+      },
+      "AN": {
+        "title": "Feeding the People，安第斯马铃薯史",
+        "url": "https://www.cambridge.org/core/books/feeding-the-people/immigrant-potatoes/46D247BCC4281E145ADD0FF361C234D2"
+      },
+      "BK": {
+        "title": "赫塞哥维那乡村饮食，含 1858 年记录",
+        "url": "https://doi.org/10.1515/9789633867716-010"
+      },
+      "BT": {
+        "title": "不丹生物多样性国家报告，后期作物区对照",
+        "url": "https://faolex.fao.org/docs/pdf/bhu224161.pdf#page=48"
+      },
+      "CA": {
+        "title": "Crossroads of Cuisine，中亚饮食史",
+        "url": "https://brill.com/display/book/9789004432109/9789004432109_webready_content_text.pdf"
+      },
+      "CB": {
+        "title": "《剑桥世界食物史》1492 年以来的加勒比",
+        "url": "https://www.cambridge.org/core/books/abs/cambridge-world-history-of-food/caribbean-from-1492-to-the-present/D1CE95CBF5C9B8F44BF4F705DD650F10"
+      },
+      "EA": {
+        "title": "东非农业史地研究，1857–1876 年记录",
+        "url": "https://www.cambridge.org/core/journals/history-in-africa/article/mapping-agricultural-change-in-eastern-africa-a-geographic-information-systems-gis-approach-to-early-imperial-sources-185776/89A052B352DCB338B75233C525CDC4FE"
+      },
+      "ET": {
+        "title": "加州大学出版社，埃塞俄比亚农业起源与苔麸、假香蕉",
+        "url": "https://content.ucpress.edu/title/9780520224797/9780520224797_chapter_one.pdf"
+      },
+      "GY": {
+        "title": "圭亚那稻业发展史",
+        "url": "https://ageconsearch.umn.edu/record/265013/files/wiae-1984-38.pdf"
+      },
+      "HI": {
+        "title": "《民族食品杂志》尼泊尔海拔分区等，后期对照",
+        "url": "https://doi.org/10.1186/s42779-019-0002-x"
+      },
+      "HW": {
+        "title": "康奈尔大学，夏威夷农业史",
+        "url": "https://ecommons.cornell.edu/bitstream/handle/1813/54888/HAWAII_ESSAY.pdf?isAllowed=y&sequence=1#page=3"
+      },
+      "IR": {
+        "title": "《伊朗百科全书》卡扎尔时期饮食",
+        "url": "https://www.iranicaonline.org/articles/qajar-14-cuisine/"
+      },
+      "MA": {
+        "title": "联合国教科文组织，马格里布蒸粗麦食俗",
+        "url": "https://ich.unesco.org/fr/RL/savoirs-savoir-faire-et-pratiques-lies-a-la-production-et-a-la-consommation-du-couscous-01602"
+      },
+      "MD": {
+        "title": "《剑桥世界食物史》小麦传播史",
+        "url": "https://www.cambridge.org/core/books/abs/cambridge-world-history-of-food/wheat/C4AE6062156A83299C1883B75EF5362C"
+      },
+      "MT": {
+        "title": "联合国教科文组织，马耳他面包传统",
+        "url": "https://ich.unesco.org/doc/src/43372-EN.pdf#page=6"
+      },
+      "MV": {
+        "title": "皮拉尔游记，马尔代夫食物记录",
+        "url": "https://www.cambridge.org/core/books/abs/voyage-of-francois-pyrard-of-laval-to-the-east-indies-the-maldives-the-moluccas-and-brazil/chapter-xi/E62618306172BFE3215D480EB2AFD81E"
+      },
+      "MX": {
+        "title": "《剑桥世界食物史》墨西哥与中美洲高地",
+        "url": "https://www.cambridge.org/core/books/abs/cambridge-world-history-of-food/mexico-and-highland-central-america/20CBBB8B460DD9FE2B7732DDC606AE7C"
+      },
+      "MY": {
+        "title": "《东南亚研究杂志》马来亚粮食供应，约 1900–1950",
+        "url": "https://www.cambridge.org/core/journals/journal-of-southeast-asian-studies/article/growing-your-own-vegetables-and-food-scarcity-in-colonial-malaya-c-19001950/8A0E4AFE0B97F69269589D1D780DB582"
+      },
+      "MZ": {
+        "title": "《非洲史杂志》玉米在非洲的引入和扩散",
+        "url": "https://www.cambridge.org/core/journals/journal-of-african-history/article/abs/introduction-and-spread-of-maize-in-africa/472E970A12F35FD3C2A30EF0B63B2864"
+      },
+      "NI": {
+        "title": "北尼日利亚殖民地年报，1904 年河岸高粱",
+        "url": "https://libsysdigi.library.illinois.edu/ilharvest/Africana/Books2011-05/3064634/3064634_1904_northern_nigeria/3064634_1904_northern_nigeria_opt.pdf#page=133"
+      },
+      "OC": {
+        "title": "《剑桥世界食物史》太平洋岛屿",
+        "url": "https://www.cambridge.org/core/books/abs/cambridge-world-history-of-food/pacific-islands/6F16DFAC44DD8A4DE0B6722CDBBBE161"
+      },
+      "OM": {
+        "title": "波斯湾与马斯喀特驻地报告，1880–1881",
+        "url": "https://www.qdl.qa/download/pdf/81055_vdc_100000000358.0x000229_en.pdf#page=73"
+      },
+      "PG": {
+        "title": "FAO，新几内亚高地园作史",
+        "url": "https://www.fao.org/papua-new-guinea/resources/feature-stories/detail/ten-thousand-years-of-gardening/en"
+      },
+      "RI": {
+        "title": "史密森学会，西非沿海稻作史",
+        "url": "https://africa.si.edu/exhibits/grassroots/gr.pdf#page=15"
+      },
+      "SA": {
+        "title": "《非洲史杂志》南部非洲水源与农牧史",
+        "url": "https://www.cambridge.org/core/journals/journal-of-african-history/article/water-and-history-in-southern-africa/483D09926B78DCC7E9D31FF56E24EA34"
+      },
+      "SE": {
+        "title": "《剑桥世界食物史》东南亚",
+        "url": "https://www.cambridge.org/core/books/abs/cambridge-world-history-of-food/southeast-asia/6E4395F1CA7C6A5F1A6AF14882E5DDB1"
+      },
+      "SH": {
+        "title": "西撒哈拉萨哈拉维牧民生计背景，后期对照",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3561205/"
+      },
+      "SO": {
+        "title": "FAO 索马里农牧生计对照",
+        "url": "https://www.fao.org/4/aq045e/aq045e.pdf#page=15"
+      },
+      "TM": {
+        "title": "澳大利亚国立大学出版社，帝汶玉米引入史",
+        "url": "https://press-files.anu.edu.au/downloads/press/n7094/html/ch06.xhtml"
+      },
+      "WA": {
+        "title": "FAO 西非主粮区划，后期对照",
+        "url": "https://www.fao.org/4/i3222e/i3222e01.pdf"
+      },
+      "ZA": {
+        "title": "伯顿《桑给巴尔》第二卷，19 世纪米粮价格",
+        "url": "https://www.gutenberg.org/files/70032/70032-h/70032-h.htm"
+      }
+    }
+  },
+  "gaps": {
+    "both_missing_ids": [
+      "beylicate_of_tunis",
+      "colony_of_newfoundland",
+      "cshapes_gw_110",
+      "cshapes_gw_115",
+      "cshapes_gw_120",
+      "cshapes_gw_3",
+      "cshapes_gw_31",
+      "cshapes_gw_338",
+      "cshapes_gw_3461",
+      "cshapes_gw_3462",
+      "cshapes_gw_4",
+      "cshapes_gw_402",
+      "cshapes_gw_404",
+      "cshapes_gw_411",
+      "cshapes_gw_420",
+      "cshapes_gw_430",
+      "cshapes_gw_433",
+      "cshapes_gw_434",
+      "cshapes_gw_437",
+      "cshapes_gw_438",
+      "cshapes_gw_451",
+      "cshapes_gw_452",
+      "cshapes_gw_460",
+      "cshapes_gw_470",
+      "cshapes_gw_4781",
+      "cshapes_gw_4783",
+      "cshapes_gw_4784",
+      "cshapes_gw_481",
+      "cshapes_gw_484",
+      "cshapes_gw_500",
+      "cshapes_gw_501",
+      "cshapes_gw_51",
+      "cshapes_gw_510",
+      "cshapes_gw_52",
+      "cshapes_gw_5200",
+      "cshapes_gw_521",
+      "cshapes_gw_522",
+      "cshapes_gw_53",
+      "cshapes_gw_531",
+      "cshapes_gw_540",
+      "cshapes_gw_541",
+      "cshapes_gw_5518",
+      "cshapes_gw_5519",
+      "cshapes_gw_552",
+      "cshapes_gw_553",
+      "cshapes_gw_561",
+      "cshapes_gw_562",
+      "cshapes_gw_565",
+      "cshapes_gw_570",
+      "cshapes_gw_571",
+      "cshapes_gw_572",
+      "cshapes_gw_580",
+      "cshapes_gw_585",
+      "cshapes_gw_590",
+      "cshapes_gw_6",
+      "cshapes_gw_610",
+      "cshapes_gw_615",
+      "cshapes_gw_625",
+      "cshapes_gw_65",
+      "cshapes_gw_66",
+      "cshapes_gw_780",
+      "cshapes_gw_781",
+      "cshapes_gw_80",
+      "cshapes_gw_811",
+      "cshapes_gw_812",
+      "cshapes_gw_815",
+      "cshapes_gw_821",
+      "cshapes_gw_822",
+      "cshapes_gw_823",
+      "cshapes_gw_824",
+      "cshapes_gw_827",
+      "cshapes_gw_840",
+      "cshapes_gw_850",
+      "cshapes_gw_860",
+      "cshapes_gw_902",
+      "cshapes_gw_906",
+      "cshapes_gw_911",
+      "cshapes_gw_912",
+      "cshapes_gw_930",
+      "cshapes_gw_940",
+      "cshapes_gw_950",
+      "emirate_of_bukhara",
+      "iceland_under_denmark",
+      "khanate_of_khiva",
+      "sultanate_of_brunei",
+      "taiwan_under_japan",
+      "trucial_states"
+    ],
+    "other_and_both_missing_ids": [
+      "cshapes_gw_110",
+      "cshapes_gw_115",
+      "cshapes_gw_120",
+      "cshapes_gw_3",
+      "cshapes_gw_31",
+      "cshapes_gw_338",
+      "cshapes_gw_3461",
+      "cshapes_gw_3462",
+      "cshapes_gw_4",
+      "cshapes_gw_402",
+      "cshapes_gw_404",
+      "cshapes_gw_411",
+      "cshapes_gw_420",
+      "cshapes_gw_430",
+      "cshapes_gw_433",
+      "cshapes_gw_434",
+      "cshapes_gw_437",
+      "cshapes_gw_438",
+      "cshapes_gw_451",
+      "cshapes_gw_452",
+      "cshapes_gw_460",
+      "cshapes_gw_470",
+      "cshapes_gw_4781",
+      "cshapes_gw_4783",
+      "cshapes_gw_4784",
+      "cshapes_gw_481",
+      "cshapes_gw_484",
+      "cshapes_gw_500",
+      "cshapes_gw_501",
+      "cshapes_gw_51",
+      "cshapes_gw_510",
+      "cshapes_gw_52",
+      "cshapes_gw_5200",
+      "cshapes_gw_521",
+      "cshapes_gw_522",
+      "cshapes_gw_53",
+      "cshapes_gw_531",
+      "cshapes_gw_540",
+      "cshapes_gw_541",
+      "cshapes_gw_5518",
+      "cshapes_gw_5519",
+      "cshapes_gw_552",
+      "cshapes_gw_553",
+      "cshapes_gw_565",
+      "cshapes_gw_570",
+      "cshapes_gw_571",
+      "cshapes_gw_572",
+      "cshapes_gw_6",
+      "cshapes_gw_610",
+      "cshapes_gw_615",
+      "cshapes_gw_625",
+      "cshapes_gw_65",
+      "cshapes_gw_66",
+      "cshapes_gw_781",
+      "cshapes_gw_80",
+      "cshapes_gw_812",
+      "cshapes_gw_815",
+      "cshapes_gw_821",
+      "cshapes_gw_822",
+      "cshapes_gw_823",
+      "cshapes_gw_824",
+      "cshapes_gw_827",
+      "cshapes_gw_860",
+      "cshapes_gw_911",
+      "cshapes_gw_912",
+      "cshapes_gw_930",
+      "cshapes_gw_940",
+      "emirate_of_bukhara",
+      "khanate_of_khiva",
+      "sultanate_of_brunei",
+      "trucial_states"
+    ],
+    "other_and_both_missing_population": 110774063,
+    "other_missing_events": [
+      "costa_rica_1900",
+      "cshapes_gw_110",
+      "cshapes_gw_115",
+      "cshapes_gw_120",
+      "cshapes_gw_3",
+      "cshapes_gw_31",
+      "cshapes_gw_338",
+      "cshapes_gw_3461",
+      "cshapes_gw_3462",
+      "cshapes_gw_4",
+      "cshapes_gw_402",
+      "cshapes_gw_404",
+      "cshapes_gw_411",
+      "cshapes_gw_420",
+      "cshapes_gw_430",
+      "cshapes_gw_433",
+      "cshapes_gw_434",
+      "cshapes_gw_437",
+      "cshapes_gw_438",
+      "cshapes_gw_451",
+      "cshapes_gw_452",
+      "cshapes_gw_460",
+      "cshapes_gw_470",
+      "cshapes_gw_4781",
+      "cshapes_gw_4783",
+      "cshapes_gw_4784",
+      "cshapes_gw_481",
+      "cshapes_gw_484",
+      "cshapes_gw_500",
+      "cshapes_gw_501",
+      "cshapes_gw_51",
+      "cshapes_gw_510",
+      "cshapes_gw_52",
+      "cshapes_gw_5200",
+      "cshapes_gw_521",
+      "cshapes_gw_522",
+      "cshapes_gw_53",
+      "cshapes_gw_531",
+      "cshapes_gw_540",
+      "cshapes_gw_541",
+      "cshapes_gw_5518",
+      "cshapes_gw_5519",
+      "cshapes_gw_552",
+      "cshapes_gw_553",
+      "cshapes_gw_565",
+      "cshapes_gw_570",
+      "cshapes_gw_571",
+      "cshapes_gw_572",
+      "cshapes_gw_6",
+      "cshapes_gw_610",
+      "cshapes_gw_615",
+      "cshapes_gw_625",
+      "cshapes_gw_65",
+      "cshapes_gw_66",
+      "cshapes_gw_781",
+      "cshapes_gw_80",
+      "cshapes_gw_812",
+      "cshapes_gw_815",
+      "cshapes_gw_821",
+      "cshapes_gw_822",
+      "cshapes_gw_823",
+      "cshapes_gw_824",
+      "cshapes_gw_827",
+      "cshapes_gw_860",
+      "cshapes_gw_911",
+      "cshapes_gw_912",
+      "cshapes_gw_930",
+      "cshapes_gw_940",
+      "dominican_republic_1900",
+      "ecuador_1900",
+      "el_salvador_1900",
+      "emirate_of_afghanistan",
+      "emirate_of_bukhara",
+      "guatemala_1900",
+      "haiti_1900",
+      "honduras_1900",
+      "khanate_of_khiva",
+      "kingdom_of_bhutan",
+      "kingdom_of_nepal",
+      "kingdom_of_siam",
+      "nicaragua_1900",
+      "paraguay_1900",
+      "principality_of_montenegro",
+      "republic_of_liberia",
+      "sultanate_of_brunei",
+      "sultanate_of_muscat_oman",
+      "trucial_states"
+    ],
+    "other_missing_ideology": [
+      "cshapes_gw_110",
+      "cshapes_gw_115",
+      "cshapes_gw_120",
+      "cshapes_gw_3",
+      "cshapes_gw_31",
+      "cshapes_gw_338",
+      "cshapes_gw_3461",
+      "cshapes_gw_3462",
+      "cshapes_gw_4",
+      "cshapes_gw_402",
+      "cshapes_gw_404",
+      "cshapes_gw_411",
+      "cshapes_gw_420",
+      "cshapes_gw_430",
+      "cshapes_gw_433",
+      "cshapes_gw_434",
+      "cshapes_gw_437",
+      "cshapes_gw_438",
+      "cshapes_gw_451",
+      "cshapes_gw_452",
+      "cshapes_gw_460",
+      "cshapes_gw_470",
+      "cshapes_gw_4781",
+      "cshapes_gw_4783",
+      "cshapes_gw_4784",
+      "cshapes_gw_481",
+      "cshapes_gw_484",
+      "cshapes_gw_500",
+      "cshapes_gw_501",
+      "cshapes_gw_51",
+      "cshapes_gw_510",
+      "cshapes_gw_52",
+      "cshapes_gw_5200",
+      "cshapes_gw_521",
+      "cshapes_gw_522",
+      "cshapes_gw_53",
+      "cshapes_gw_531",
+      "cshapes_gw_540",
+      "cshapes_gw_541",
+      "cshapes_gw_5518",
+      "cshapes_gw_5519",
+      "cshapes_gw_552",
+      "cshapes_gw_553",
+      "cshapes_gw_565",
+      "cshapes_gw_570",
+      "cshapes_gw_571",
+      "cshapes_gw_572",
+      "cshapes_gw_6",
+      "cshapes_gw_610",
+      "cshapes_gw_615",
+      "cshapes_gw_625",
+      "cshapes_gw_65",
+      "cshapes_gw_66",
+      "cshapes_gw_781",
+      "cshapes_gw_80",
+      "cshapes_gw_812",
+      "cshapes_gw_815",
+      "cshapes_gw_821",
+      "cshapes_gw_822",
+      "cshapes_gw_823",
+      "cshapes_gw_824",
+      "cshapes_gw_827",
+      "cshapes_gw_860",
+      "cshapes_gw_911",
+      "cshapes_gw_912",
+      "cshapes_gw_930",
+      "cshapes_gw_940",
+      "emirate_of_bukhara",
+      "khanate_of_khiva",
+      "orange_free_state",
+      "south_african_republic",
+      "sultanate_of_brunei",
+      "trucial_states"
+    ]
+  },
+  "polities": {
+    "argentina_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 3,
+      "ideology_default": true,
+      "name_zh": "阿根廷共和国",
+      "population": 4624686,
+      "profiles": [
+        "LatinAmerica"
+      ],
+      "relationship": "independent_state"
+    },
+    "austria_hungary": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 2,
+      "ideology_default": true,
+      "name_zh": "奥匈帝国",
+      "population": 45090444,
+      "profiles": [
+        "Continental"
+      ],
+      "relationship": "independent_state"
+    },
+    "beylicate_of_tunis": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "突尼斯贝伊国",
+      "population": 1713013,
+      "profiles": [
+        "NorthAfrica"
+      ],
+      "relationship": "protected_territory"
+    },
+    "bolivia_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 3,
+      "ideology_default": true,
+      "name_zh": "玻利维亚共和国",
+      "population": 1692478,
+      "profiles": [
+        "LatinAmerica"
+      ],
+      "relationship": "independent_state"
+    },
+    "brazil_1900": {
+      "active": true,
+      "district_overrides": 4,
+      "event_count": 5,
+      "ideology_default": true,
+      "name_zh": "巴西合众国",
+      "population": 17157332,
+      "profiles": [
+        "LatinAmerica"
+      ],
+      "relationship": "independent_state"
+    },
+    "british_isles_1900": {
+      "active": true,
+      "district_overrides": 8,
+      "event_count": 10,
+      "ideology_default": true,
+      "name_zh": "大不列颠及爱尔兰联合王国",
+      "population": 41591826,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "independent_state"
+    },
+    "chile_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 5,
+      "ideology_default": true,
+      "name_zh": "智利共和国",
+      "population": 2890099,
+      "profiles": [
+        "LatinAmerica"
+      ],
+      "relationship": "independent_state"
+    },
+    "colony_of_newfoundland": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "纽芬兰殖民地",
+      "population": 217969,
+      "profiles": [
+        "NorthAmerica"
+      ],
+      "relationship": "crown_colony"
+    },
+    "congo_free_state": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": true,
+      "name_zh": "刚果自由邦",
+      "population": 9473612,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "costa_rica_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "哥斯达黎加共和国",
+      "population": 288686,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "country_fra": {
+      "active": true,
+      "district_overrides": 8,
+      "event_count": 2,
+      "ideology_default": true,
+      "name_zh": "法兰西第三共和国",
+      "population": 39211309,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "independent_state"
+    },
+    "cshapes_gw_110": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "英属圭亚那",
+      "population": 294027,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_115": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "荷属圭亚那",
+      "population": 92224,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_120": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "法属圭亚那",
+      "population": 32254,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_3": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "阿拉斯加领地",
+      "population": 62271,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_31": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "巴哈马",
+      "population": 54404,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_338": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "马耳他殖民地",
+      "population": 182672,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_3461": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "波斯尼亚占领区",
+      "population": 1344338,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "administered_territory"
+    },
+    "cshapes_gw_3462": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "黑塞哥维那占领区",
+      "population": 327245,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "administered_territory"
+    },
+    "cshapes_gw_4": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "夏威夷领地",
+      "population": 145819,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_402": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "佛得角",
+      "population": 146008,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_404": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "葡属几内亚",
+      "population": 298545,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_411": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "西属几内亚",
+      "population": 176698,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_420": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "冈比亚殖民地",
+      "population": 168451,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_430": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "法属西非内陆领地",
+      "population": 10639834,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_433": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "塞内加尔",
+      "population": 373327,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_434": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "达荷美",
+      "population": 221312,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_437": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "象牙海岸",
+      "population": 612014,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_438": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "法属几内亚",
+      "population": 466796,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_451": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "塞拉利昂殖民地",
+      "population": 1098136,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_452": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "黄金海岸殖民地",
+      "population": 2701470,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_460": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "德属多哥兰",
+      "population": 746934,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_470": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "德属喀麦隆",
+      "population": 3218312,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_4781": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "拉各斯殖民地",
+      "population": 1470076,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_4783": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "南尼日利亚保护国",
+      "population": 2676616,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_4784": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "北尼日利亚保护国",
+      "population": 14935219,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_481": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "加蓬",
+      "population": 405473,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_484": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "法属刚果",
+      "population": 3475715,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_500": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "乌干达保护国",
+      "population": 2872764,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "protected_territory"
+    },
+    "cshapes_gw_501": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "东非保护国",
+      "population": 4972658,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "protected_territory"
+    },
+    "cshapes_gw_51": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "牙买加",
+      "population": 751583,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_510": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "德属东非",
+      "population": 8129247,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_52": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "特立尼达和多巴哥",
+      "population": 266739,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_5200": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "意属索马里兰",
+      "population": 570375,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_521": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "英属索马里兰",
+      "population": 264126,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "protected_territory"
+    },
+    "cshapes_gw_522": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "法属索马里海岸",
+      "population": 42647,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "protected_territory"
+    },
+    "cshapes_gw_53": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "巴巴多斯",
+      "population": 478481,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_531": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "厄立特里亚殖民地",
+      "population": 534731,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_540": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "葡属安哥拉",
+      "population": 3226044,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_541": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "葡属莫桑比克",
+      "population": 4190253,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_5518": {
+      "active": false,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "东北罗得西亚",
+      "population": 701927,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_5519": {
+      "active": false,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "西北罗得西亚",
+      "population": 908615,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_552": {
+      "active": false,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "南罗得西亚",
+      "population": 1058790,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_553": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "尼亚萨兰",
+      "population": 2091714,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_561": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "开普殖民地",
+      "population": 2257826,
+      "profiles": [
+        "SouthernAfrica"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_562": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "纳塔尔殖民地",
+      "population": 926797,
+      "profiles": [
+        "SouthernAfrica"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_565": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "德属西南非洲",
+      "population": 195140,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_570": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "巴苏陀兰",
+      "population": 219865,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "protected_territory"
+    },
+    "cshapes_gw_571": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "贝专纳兰",
+      "population": 156945,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "protected_territory"
+    },
+    "cshapes_gw_572": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "斯威士兰",
+      "population": 103058,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "wartime_local_administration"
+    },
+    "cshapes_gw_580": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "法属马达加斯加",
+      "population": 2644620,
+      "profiles": [
+        "NorthAfrica"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_585": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "留尼汪",
+      "population": 269843,
+      "profiles": [
+        "SouthernAfrica"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_590": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "毛里求斯殖民地",
+      "population": 387887,
+      "profiles": [
+        "SouthernAfrica"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_6": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "波多黎各",
+      "population": 960208,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_610": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "西属西非",
+      "population": 7342,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_615": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "法属阿尔及利亚",
+      "population": 4882736,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_625": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "英埃苏丹",
+      "population": 3997185,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "dual_control"
+    },
+    "cshapes_gw_65": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "瓜德罗普",
+      "population": 180274,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_66": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "马提尼克",
+      "population": 212734,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_750": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 2,
+      "ideology_default": false,
+      "name_zh": "英属印度",
+      "population": 295470713,
+      "profiles": [
+        "SouthAsia"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_780": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "英属锡兰",
+      "population": 4078392,
+      "profiles": [
+        "SouthAsia"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_781": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "马尔代夫苏丹国",
+      "population": 68446,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_80": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "英属洪都拉斯",
+      "population": 36671,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_811": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "柬埔寨保护国",
+      "population": 3797150,
+      "profiles": [
+        "TropicalAsia"
+      ],
+      "relationship": "protected_territory"
+    },
+    "cshapes_gw_812": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "老挝保护国",
+      "population": 6701959,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "protected_territory"
+    },
+    "cshapes_gw_815": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "法属印度支那越南诸保护地",
+      "population": 9451248,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_821": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "马来联邦",
+      "population": 1407562,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_822": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "马来属邦",
+      "population": 391460,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_823": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "北婆罗洲",
+      "population": 196783,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_824": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "砂拉越王国",
+      "population": 328534,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_827": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "海峡殖民地",
+      "population": 73764,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_840": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "菲律宾群岛",
+      "population": 7486031,
+      "profiles": [
+        "TropicalAsia"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_850": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "荷属东印度",
+      "population": 44363679,
+      "profiles": [
+        "TropicalAsia"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_860": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "葡属帝汶",
+      "population": 346512,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_901": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": false,
+      "name_zh": "新南威尔士殖民地",
+      "population": 1383044,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_902": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "西澳大利亚殖民地",
+      "population": 175850,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_903": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": false,
+      "name_zh": "南澳大利亚殖民地",
+      "population": 371049,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_904": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 4,
+      "ideology_default": false,
+      "name_zh": "维多利亚殖民地",
+      "population": 1227408,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_905": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": false,
+      "name_zh": "昆士兰殖民地",
+      "population": 502231,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_906": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "塔斯马尼亚殖民地",
+      "population": 177996,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_911": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "英属新几内亚",
+      "population": 660635,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_912": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "德属新几内亚",
+      "population": 782172,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_920": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 7,
+      "ideology_default": false,
+      "name_zh": "新西兰殖民地",
+      "population": 806326,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_930": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "法属新喀里多尼亚",
+      "population": 70460,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_940": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "英属所罗门群岛",
+      "population": 79247,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cshapes_gw_950": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "斐济殖民地",
+      "population": 158562,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "cuba_occupation_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 3,
+      "ideology_default": false,
+      "name_zh": "古巴军事占领区",
+      "population": 1604255,
+      "profiles": [
+        "LatinAmerica"
+      ],
+      "relationship": "military_occupation"
+    },
+    "dominican_republic_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "多米尼加共和国",
+      "population": 449537,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "dominion_of_canada": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": false,
+      "name_zh": "加拿大自治领",
+      "population": 5268271,
+      "profiles": [
+        "NorthAmerica"
+      ],
+      "relationship": "self_governing_dominion"
+    },
+    "ecuador_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "厄瓜多尔共和国",
+      "population": 1100787,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "el_salvador_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "萨尔瓦多共和国",
+      "population": 799415,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "emirate_of_afghanistan": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "阿富汗酋长国",
+      "population": 4455815,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "emirate_of_bukhara": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "布哈拉酋长国",
+      "population": 1167310,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "protected_state"
+    },
+    "empire_of_japan": {
+      "active": true,
+      "district_overrides": 8,
+      "event_count": 5,
+      "ideology_default": true,
+      "name_zh": "大日本帝国",
+      "population": 44012686,
+      "profiles": [
+        "EastAsia"
+      ],
+      "relationship": "independent_state"
+    },
+    "ethiopian_empire": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": true,
+      "name_zh": "埃塞俄比亚帝国",
+      "population": 11175771,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "german_empire": {
+      "active": true,
+      "district_overrides": 8,
+      "event_count": 7,
+      "ideology_default": true,
+      "name_zh": "德意志帝国",
+      "population": 55650279,
+      "profiles": [
+        "Continental"
+      ],
+      "relationship": "independent_state"
+    },
+    "grand_duchy_of_luxembourg": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "卢森堡大公国",
+      "population": 231321,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "independent_state"
+    },
+    "guatemala_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "危地马拉共和国",
+      "population": 1794023,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "haiti_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "海地共和国",
+      "population": 1420323,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "honduras_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "洪都拉斯共和国",
+      "population": 498932,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "iceland_under_denmark": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "冰岛",
+      "population": 78086,
+      "profiles": [
+        "Continental"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "khanate_of_khiva": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "希瓦汗国",
+      "population": 610972,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "protected_state"
+    },
+    "khedivate_of_egypt": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": false,
+      "name_zh": "埃及赫迪夫国",
+      "population": 10110129,
+      "profiles": [
+        "NorthAfrica"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "kingdom_of_belgium": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 3,
+      "ideology_default": true,
+      "name_zh": "比利时王国",
+      "population": 6713135,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "independent_state"
+    },
+    "kingdom_of_bhutan": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "不丹王国",
+      "population": 98729,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "kingdom_of_denmark": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "丹麦王国",
+      "population": 2475248,
+      "profiles": [
+        "Continental"
+      ],
+      "relationship": "independent_state"
+    },
+    "kingdom_of_greece": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "希腊王国",
+      "population": 2495266,
+      "profiles": [
+        "Mediterranean"
+      ],
+      "relationship": "independent_state"
+    },
+    "kingdom_of_italy": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": true,
+      "name_zh": "意大利王国",
+      "population": 32296914,
+      "profiles": [
+        "Mediterranean"
+      ],
+      "relationship": "independent_state"
+    },
+    "kingdom_of_nepal": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "尼泊尔王国",
+      "population": 5218337,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "kingdom_of_netherlands": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 2,
+      "ideology_default": true,
+      "name_zh": "尼德兰王国",
+      "population": 5188583,
+      "profiles": [
+        "Atlantic"
+      ],
+      "relationship": "independent_state"
+    },
+    "kingdom_of_portugal": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "葡萄牙王国",
+      "population": 6030047,
+      "profiles": [
+        "Mediterranean"
+      ],
+      "relationship": "independent_state"
+    },
+    "kingdom_of_romania": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "罗马尼亚王国",
+      "population": 6001362,
+      "profiles": [
+        "Continental"
+      ],
+      "relationship": "independent_state"
+    },
+    "kingdom_of_serbia": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 2,
+      "ideology_default": true,
+      "name_zh": "塞尔维亚王国",
+      "population": 2471816,
+      "profiles": [
+        "Continental"
+      ],
+      "relationship": "independent_state"
+    },
+    "kingdom_of_siam": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "暹罗王国",
+      "population": 7285011,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "kingdom_of_spain": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "西班牙王国",
+      "population": 18539927,
+      "profiles": [
+        "Mediterranean"
+      ],
+      "relationship": "independent_state"
+    },
+    "korean_empire": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": true,
+      "name_zh": "大韩帝国",
+      "population": 17078033,
+      "profiles": [
+        "EastAsia"
+      ],
+      "relationship": "independent_state"
+    },
+    "mexican_republic": {
+      "active": true,
+      "district_overrides": 4,
+      "event_count": 6,
+      "ideology_default": true,
+      "name_zh": "墨西哥合众国",
+      "population": 14636116,
+      "profiles": [
+        "LatinAmerica"
+      ],
+      "relationship": "independent_state"
+    },
+    "moroccan_sultanate": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 3,
+      "ideology_default": true,
+      "name_zh": "摩洛哥苏丹国",
+      "population": 4723473,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "nicaragua_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "尼加拉瓜共和国",
+      "population": 557666,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "orange_free_state": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 3,
+      "ideology_default": false,
+      "name_zh": "奥兰治自由邦",
+      "population": 388669,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "belligerent_state"
+    },
+    "ottoman_empire": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 3,
+      "ideology_default": true,
+      "name_zh": "奥斯曼帝国",
+      "population": 31224546,
+      "profiles": [
+        "NorthAfrica"
+      ],
+      "relationship": "independent_state"
+    },
+    "paraguay_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "巴拉圭共和国",
+      "population": 495903,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "persia_qajar": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": true,
+      "name_zh": "卡扎尔波斯",
+      "population": 9594439,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "peru_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": true,
+      "name_zh": "秘鲁共和国",
+      "population": 3596660,
+      "profiles": [
+        "LatinAmerica"
+      ],
+      "relationship": "independent_state"
+    },
+    "principality_of_bulgaria": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "保加利亚公国",
+      "population": 3715205,
+      "profiles": [
+        "Continental"
+      ],
+      "relationship": "independent_state"
+    },
+    "principality_of_montenegro": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "黑山公国",
+      "population": 184964,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "qing_empire": {
+      "active": true,
+      "district_overrides": 8,
+      "event_count": 13,
+      "ideology_default": true,
+      "name_zh": "大清帝国",
+      "population": 400629137,
+      "profiles": [
+        "NorthChina",
+        "SouthChina"
+      ],
+      "relationship": "independent_state"
+    },
+    "republic_of_colombia_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": true,
+      "name_zh": "哥伦比亚共和国",
+      "population": 4124729,
+      "profiles": [
+        "LatinAmerica"
+      ],
+      "relationship": "independent_state"
+    },
+    "republic_of_liberia": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "利比里亚共和国",
+      "population": 504635,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "russian_empire": {
+      "active": true,
+      "district_overrides": 8,
+      "event_count": 10,
+      "ideology_default": true,
+      "name_zh": "俄罗斯帝国",
+      "population": 135382043,
+      "profiles": [
+        "Continental"
+      ],
+      "relationship": "independent_state"
+    },
+    "south_african_republic": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 3,
+      "ideology_default": false,
+      "name_zh": "南非共和国",
+      "population": 1395224,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "belligerent_state"
+    },
+    "sultanate_of_brunei": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "文莱苏丹国",
+      "population": 17873,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "sultanate_of_muscat_oman": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "马斯喀特和阿曼苏丹国",
+      "population": 262880,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "sultanate_of_zanzibar": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": true,
+      "name_zh": "桑给巴尔苏丹国",
+      "population": 198804,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    },
+    "sweden_norway_union": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 2,
+      "ideology_default": true,
+      "name_zh": "瑞典—挪威联合王国",
+      "population": 7315799,
+      "profiles": [
+        "Continental"
+      ],
+      "relationship": "independent_state"
+    },
+    "swiss_confederation": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "瑞士联邦",
+      "population": 3300846,
+      "profiles": [
+        "Continental"
+      ],
+      "relationship": "independent_state"
+    },
+    "taiwan_under_japan": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "日治台湾",
+      "population": 2796343,
+      "profiles": [
+        "EastAsia"
+      ],
+      "relationship": "controlled_territory"
+    },
+    "trucial_states": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": false,
+      "name_zh": "特鲁西尔诸酋长国",
+      "population": 40084,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "protected_territory"
+    },
+    "united_states_1900": {
+      "active": true,
+      "district_overrides": 8,
+      "event_count": 14,
+      "ideology_default": true,
+      "name_zh": "美利坚合众国",
+      "population": 75434505,
+      "profiles": [
+        "NorthAmerica"
+      ],
+      "relationship": "independent_state"
+    },
+    "uruguay_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 0,
+      "ideology_default": true,
+      "name_zh": "乌拉圭东岸共和国",
+      "population": 908090,
+      "profiles": [
+        "LatinAmerica"
+      ],
+      "relationship": "independent_state"
+    },
+    "venezuela_1900": {
+      "active": true,
+      "district_overrides": 0,
+      "event_count": 1,
+      "ideology_default": true,
+      "name_zh": "委内瑞拉合众国",
+      "population": 1950611,
+      "profiles": [
+        "Other"
+      ],
+      "relationship": "independent_state"
+    }
+  },
+  "roster": {
+    "count": 151,
+    "inactive_ids": [
+      "cshapes_gw_5518",
+      "cshapes_gw_5519",
+      "cshapes_gw_552"
+    ],
+    "population": 1595074246
+  },
+  "snapshot_date": "1900-01-01",
+  "wave1_b_events": {
+    "by_polity": {
+      "argentina_1900": {
+        "government": [
+          "andes_rail",
+          "patagonia_oil",
+          "saenz_pena"
+        ],
+        "market": [
+          "andes_rail",
+          "patagonia_oil",
+          "saenz_pena"
+        ]
+      },
+      "austria_hungary": {
+        "government": [
+          "july_ultimatum",
+          "sarajevo"
+        ],
+        "market": [
+          "july_ultimatum",
+          "sarajevo"
+        ]
+      },
+      "bolivia_1900": {
+        "district": [
+          "acre_handover"
+        ],
+        "government": [
+          "acre_handover",
+          "bolivia_pacific_access",
+          "madeira_mamore"
+        ],
+        "market": [
+          "bolivia_pacific_access",
+          "madeira_mamore"
+        ]
+      },
+      "brazil_1900": {
+        "government": [
+          "acre_handover",
+          "madeira_mamore",
+          "rio_sailors",
+          "rio_vaccine_revolt",
+          "taubate_coffee"
+        ],
+        "market": [
+          "madeira_mamore",
+          "rio_sailors",
+          "rio_vaccine_revolt",
+          "taubate_coffee"
+        ]
+      },
+      "british_isles_1900": {
+        "district": [
+          "edward_coronation"
+        ],
+        "government": [
+          "anglo_japanese_alliance",
+          "british_census",
+          "edward_coronation",
+          "entente_cordiale",
+          "parliament_act",
+          "peoples_budget"
+        ],
+        "market": [
+          "belgian_refugees",
+          "peoples_budget"
+        ],
+        "merchant": [
+          "anglo_japanese_alliance",
+          "belgian_refugees",
+          "british_census",
+          "edward_coronation",
+          "hague_conference",
+          "messina_relief",
+          "parliament_act",
+          "peoples_budget",
+          "putumayo_report"
+        ]
+      },
+      "chile_1900": {
+        "government": [
+          "alessandri_election",
+          "andes_rail",
+          "bolivia_pacific_access",
+          "iquique_nitrate",
+          "valparaiso_quake"
+        ],
+        "market": [
+          "andes_rail",
+          "bolivia_pacific_access",
+          "iquique_nitrate",
+          "valparaiso_quake"
+        ]
+      },
+      "congo_free_state": {
+        "district": [
+          "congo_annexation"
+        ],
+        "government": [
+          "congo_annexation"
+        ],
+        "market": [
+          "congo_annexation"
+        ]
+      },
+      "country_fra": {
+        "government": [
+          "entente_cordiale",
+          "versailles"
+        ]
+      },
+      "cshapes_gw_750": {
+        "market": [
+          "bengal_partition",
+          "delhi_durbar"
+        ]
+      },
+      "cshapes_gw_901": {
+        "market": [
+          "capital_named"
+        ]
+      },
+      "cshapes_gw_903": {
+        "market": [
+          "nullarbor_rail"
+        ]
+      },
+      "cshapes_gw_904": {
+        "market": [
+          "australian_franchise",
+          "commonwealth_arbitration",
+          "harvester_wage",
+          "melbourne_parliament"
+        ]
+      },
+      "cshapes_gw_905": {
+        "market": [
+          "pacific_cable"
+        ]
+      },
+      "cshapes_gw_920": {
+        "market": [
+          "apia_occupation",
+          "maori_councils",
+          "maori_inspections",
+          "north_island_rail",
+          "nz_dominion",
+          "pacific_cable",
+          "wellington_strike"
+        ]
+      },
+      "cuba_occupation_1900": {
+        "district": [
+          "cuba_restored_1909",
+          "cuba_second_occupation",
+          "cuban_inauguration"
+        ]
+      },
+      "dominion_of_canada": {
+        "market": [
+          "prairie_provinces"
+        ]
+      },
+      "empire_of_japan": {
+        "government": [
+          "anglo_japanese_alliance",
+          "korea_annexation",
+          "portsmouth_treaty",
+          "russo_japanese_war",
+          "tokyo_exhibition_catalogue"
+        ],
+        "market": [
+          "russo_japanese_war"
+        ],
+        "merchant": [
+          "anglo_japanese_alliance",
+          "portsmouth_treaty",
+          "russo_japanese_war",
+          "tokyo_exhibition_catalogue"
+        ]
+      },
+      "ethiopian_empire": {
+        "government": [
+          "dire_dawa_train"
+        ],
+        "market": [
+          "dire_dawa_train"
+        ]
+      },
+      "german_empire": {
+        "district": [
+          "versailles"
+        ],
+        "government": [
+          "agadir_crisis",
+          "brussels_liberation",
+          "brussels_occupation",
+          "tangier_visit",
+          "versailles"
+        ],
+        "market": [
+          "agadir_crisis"
+        ],
+        "merchant": [
+          "samoan_exiles",
+          "waterberg_displacement"
+        ]
+      },
+      "khedivate_of_egypt": {
+        "market": [
+          "aswan_barrage"
+        ]
+      },
+      "kingdom_of_belgium": {
+        "district": [
+          "brussels_liberation",
+          "brussels_occupation"
+        ],
+        "government": [
+          "brussels_liberation",
+          "brussels_occupation",
+          "congo_annexation"
+        ]
+      },
+      "kingdom_of_italy": {
+        "government": [
+          "messina_relief"
+        ],
+        "market": [
+          "messina_relief"
+        ]
+      },
+      "kingdom_of_netherlands": {
+        "government": [
+          "hague_conference",
+          "yogyakarta_congress"
+        ],
+        "market": [
+          "hague_conference",
+          "yogyakarta_congress"
+        ]
+      },
+      "kingdom_of_serbia": {
+        "government": [
+          "july_ultimatum",
+          "sarajevo"
+        ],
+        "market": [
+          "july_ultimatum"
+        ]
+      },
+      "korean_empire": {
+        "district": [
+          "korea_annexation"
+        ],
+        "government": [
+          "korea_annexation"
+        ]
+      },
+      "mexican_republic": {
+        "district": [
+          "carranza_capital",
+          "convention_mexico_city",
+          "morelos_branch"
+        ],
+        "government": [
+          "cananea_strike",
+          "carranza_capital",
+          "convention_mexico_city",
+          "juarez_accord",
+          "madero_call",
+          "morelos_branch"
+        ],
+        "market": [
+          "juarez_accord",
+          "madero_call"
+        ]
+      },
+      "moroccan_sultanate": {
+        "government": [
+          "agadir_crisis",
+          "morocco_port_petition",
+          "tangier_visit"
+        ],
+        "market": [
+          "agadir_crisis",
+          "morocco_port_petition",
+          "tangier_visit"
+        ]
+      },
+      "orange_free_state": {
+        "market": [
+          "natives_land_act",
+          "sannc_founding",
+          "south_african_union"
+        ]
+      },
+      "ottoman_empire": {
+        "government": [
+          "hejaz_start",
+          "medina_station",
+          "ottoman_constitution"
+        ],
+        "market": [
+          "hejaz_start",
+          "medina_station",
+          "ottoman_constitution"
+        ]
+      },
+      "persia_qajar": {
+        "government": [
+          "persian_assembly"
+        ],
+        "market": [
+          "persian_assembly"
+        ]
+      },
+      "peru_1900": {
+        "market": [
+          "putumayo_report"
+        ]
+      },
+      "qing_empire": {
+        "district": [
+          "beiyang_control",
+          "canton_national_government",
+          "restoration_branch"
+        ],
+        "government": [
+          "beijing_protocol",
+          "beiyang_control",
+          "boxer_escalation",
+          "canton_national_government",
+          "manchuria_withdrawal",
+          "qing_exams",
+          "qing_new_policies",
+          "qing_provincial_assemblies",
+          "restoration_branch",
+          "sichuan_rail"
+        ],
+        "market": [
+          "beijing_protocol",
+          "boxer_protocol_followup",
+          "qing_provincial_assemblies",
+          "republic_inauguration",
+          "sichuan_rail",
+          "wuchang_rising"
+        ],
+        "merchant": [
+          "beijing_protocol",
+          "qing_exams",
+          "qing_new_policies",
+          "qing_provincial_assemblies",
+          "republic_inauguration"
+        ]
+      },
+      "republic_of_colombia_1900": {
+        "district": [
+          "panama_separation"
+        ],
+        "government": [
+          "panama_separation"
+        ]
+      },
+      "russian_empire": {
+        "district": [
+          "nicholas_abdication",
+          "october_revolution",
+          "soviet_local_consolidation"
+        ],
+        "government": [
+          "first_duma",
+          "manchuria_withdrawal",
+          "nicholas_abdication",
+          "portsmouth_treaty",
+          "russo_japanese_war"
+        ],
+        "merchant": [
+          "finnish_election",
+          "first_duma"
+        ],
+        "officeholder": [
+          "bloody_sunday",
+          "october_manifesto"
+        ]
+      },
+      "south_african_republic": {
+        "market": [
+          "south_african_union",
+          "transvaal_protest",
+          "vereeniging_peace"
+        ]
+      },
+      "sultanate_of_zanzibar": {
+        "market": [
+          "maji_maji"
+        ]
+      },
+      "sweden_norway_union": {
+        "district": [
+          "norway_union"
+        ],
+        "government": [
+          "first_nobel_prizes",
+          "norway_union"
+        ],
+        "market": [
+          "first_nobel_prizes"
+        ]
+      },
+      "united_states_1900": {
+        "government": [
+          "canal_opens",
+          "cuba_restored_1909",
+          "cuba_second_occupation",
+          "federal_reserve_act",
+          "ford_model_t",
+          "ford_pay",
+          "galveston_relief",
+          "highland_assembly",
+          "isthmus_works",
+          "knickerbocker",
+          "philippine_assembly",
+          "st_louis_exposition",
+          "us_census_preparation"
+        ],
+        "market": [
+          "canal_opens",
+          "federal_reserve_act",
+          "ford_model_t",
+          "ford_pay",
+          "galveston_relief",
+          "highland_assembly",
+          "isthmus_works",
+          "knickerbocker",
+          "philippine_assembly",
+          "st_louis_exposition",
+          "us_census_preparation",
+          "us_census_tabulation"
+        ],
+        "officeholder": [
+          "us_census_preparation"
+        ]
+      },
+      "venezuela_1900": {
+        "government": [
+          "venezuela_blockade"
+        ]
+      }
+    },
+    "channel_counts": {
+      "district": 12,
+      "government": 26,
+      "market": 32,
+      "merchant": 5,
+      "officeholder": 2
+    },
+    "covered": 39,
+    "covered_ids": [
+      "argentina_1900",
+      "austria_hungary",
+      "bolivia_1900",
+      "brazil_1900",
+      "british_isles_1900",
+      "chile_1900",
+      "congo_free_state",
+      "country_fra",
+      "cshapes_gw_750",
+      "cshapes_gw_901",
+      "cshapes_gw_903",
+      "cshapes_gw_904",
+      "cshapes_gw_905",
+      "cshapes_gw_920",
+      "cuba_occupation_1900",
+      "dominion_of_canada",
+      "empire_of_japan",
+      "ethiopian_empire",
+      "german_empire",
+      "khedivate_of_egypt",
+      "kingdom_of_belgium",
+      "kingdom_of_italy",
+      "kingdom_of_netherlands",
+      "kingdom_of_serbia",
+      "korean_empire",
+      "mexican_republic",
+      "moroccan_sultanate",
+      "orange_free_state",
+      "ottoman_empire",
+      "persia_qajar",
+      "peru_1900",
+      "qing_empire",
+      "republic_of_colombia_1900",
+      "russian_empire",
+      "south_african_republic",
+      "sultanate_of_zanzibar",
+      "sweden_norway_union",
+      "united_states_1900",
+      "venezuela_1900"
+    ],
+    "denominator": 151,
+    "direct": {
+      "covered": 38,
+      "covered_ids": [
+        "argentina_1900",
+        "austria_hungary",
+        "bolivia_1900",
+        "brazil_1900",
+        "british_isles_1900",
+        "chile_1900",
+        "congo_free_state",
+        "country_fra",
+        "cshapes_gw_750",
+        "cshapes_gw_901",
+        "cshapes_gw_903",
+        "cshapes_gw_904",
+        "cshapes_gw_905",
+        "cshapes_gw_920",
+        "dominion_of_canada",
+        "empire_of_japan",
+        "ethiopian_empire",
+        "german_empire",
+        "khedivate_of_egypt",
+        "kingdom_of_belgium",
+        "kingdom_of_italy",
+        "kingdom_of_netherlands",
+        "kingdom_of_serbia",
+        "korean_empire",
+        "mexican_republic",
+        "moroccan_sultanate",
+        "orange_free_state",
+        "ottoman_empire",
+        "persia_qajar",
+        "peru_1900",
+        "qing_empire",
+        "republic_of_colombia_1900",
+        "russian_empire",
+        "south_african_republic",
+        "sultanate_of_zanzibar",
+        "sweden_norway_union",
+        "united_states_1900",
+        "venezuela_1900"
+      ],
+      "denominator": 151,
+      "missing_ids": [
+        "beylicate_of_tunis",
+        "colony_of_newfoundland",
+        "costa_rica_1900",
+        "cshapes_gw_110",
+        "cshapes_gw_115",
+        "cshapes_gw_120",
+        "cshapes_gw_3",
+        "cshapes_gw_31",
+        "cshapes_gw_338",
+        "cshapes_gw_3461",
+        "cshapes_gw_3462",
+        "cshapes_gw_4",
+        "cshapes_gw_402",
+        "cshapes_gw_404",
+        "cshapes_gw_411",
+        "cshapes_gw_420",
+        "cshapes_gw_430",
+        "cshapes_gw_433",
+        "cshapes_gw_434",
+        "cshapes_gw_437",
+        "cshapes_gw_438",
+        "cshapes_gw_451",
+        "cshapes_gw_452",
+        "cshapes_gw_460",
+        "cshapes_gw_470",
+        "cshapes_gw_4781",
+        "cshapes_gw_4783",
+        "cshapes_gw_4784",
+        "cshapes_gw_481",
+        "cshapes_gw_484",
+        "cshapes_gw_500",
+        "cshapes_gw_501",
+        "cshapes_gw_51",
+        "cshapes_gw_510",
+        "cshapes_gw_52",
+        "cshapes_gw_5200",
+        "cshapes_gw_521",
+        "cshapes_gw_522",
+        "cshapes_gw_53",
+        "cshapes_gw_531",
+        "cshapes_gw_540",
+        "cshapes_gw_541",
+        "cshapes_gw_5518",
+        "cshapes_gw_5519",
+        "cshapes_gw_552",
+        "cshapes_gw_553",
+        "cshapes_gw_561",
+        "cshapes_gw_562",
+        "cshapes_gw_565",
+        "cshapes_gw_570",
+        "cshapes_gw_571",
+        "cshapes_gw_572",
+        "cshapes_gw_580",
+        "cshapes_gw_585",
+        "cshapes_gw_590",
+        "cshapes_gw_6",
+        "cshapes_gw_610",
+        "cshapes_gw_615",
+        "cshapes_gw_625",
+        "cshapes_gw_65",
+        "cshapes_gw_66",
+        "cshapes_gw_780",
+        "cshapes_gw_781",
+        "cshapes_gw_80",
+        "cshapes_gw_811",
+        "cshapes_gw_812",
+        "cshapes_gw_815",
+        "cshapes_gw_821",
+        "cshapes_gw_822",
+        "cshapes_gw_823",
+        "cshapes_gw_824",
+        "cshapes_gw_827",
+        "cshapes_gw_840",
+        "cshapes_gw_850",
+        "cshapes_gw_860",
+        "cshapes_gw_902",
+        "cshapes_gw_906",
+        "cshapes_gw_911",
+        "cshapes_gw_912",
+        "cshapes_gw_930",
+        "cshapes_gw_940",
+        "cshapes_gw_950",
+        "cuba_occupation_1900",
+        "dominican_republic_1900",
+        "ecuador_1900",
+        "el_salvador_1900",
+        "emirate_of_afghanistan",
+        "emirate_of_bukhara",
+        "grand_duchy_of_luxembourg",
+        "guatemala_1900",
+        "haiti_1900",
+        "honduras_1900",
+        "iceland_under_denmark",
+        "khanate_of_khiva",
+        "kingdom_of_bhutan",
+        "kingdom_of_denmark",
+        "kingdom_of_greece",
+        "kingdom_of_nepal",
+        "kingdom_of_portugal",
+        "kingdom_of_romania",
+        "kingdom_of_siam",
+        "kingdom_of_spain",
+        "nicaragua_1900",
+        "paraguay_1900",
+        "principality_of_bulgaria",
+        "principality_of_montenegro",
+        "republic_of_liberia",
+        "sultanate_of_brunei",
+        "sultanate_of_muscat_oman",
+        "swiss_confederation",
+        "taiwan_under_japan",
+        "trucial_states",
+        "uruguay_1900"
+      ],
+      "percent": 25.17
+    },
+    "event_count": 300,
+    "events_without_opening_link": [
+      "agadir_compromise",
+      "agua_prieta",
+      "aguascalientes_convention",
+      "algeciras_settlement",
+      "alhucemas",
+      "amritsar",
+      "anglo_russian_convention",
+      "annual",
+      "april_theses",
+      "arab_revolt",
+      "argentina_tragic_week",
+      "australian_conscription",
+      "australian_federation",
+      "australian_second_referendum",
+      "austria_serbia_war",
+      "baghdad_fall",
+      "balkan_league",
+      "bank_mexico",
+      "basra",
+      "belgium_invasion",
+      "bita_paka",
+      "blank_cheque",
+      "bosnian_annexation",
+      "bosnian_crisis_settlement",
+      "boxer_beijing_fall",
+      "boxer_court_flight",
+      "boxer_legation_siege",
+      "boxer_local_restraint",
+      "boxer_southeast_compact",
+      "boxer_war_edict",
+      "brest_litovsk",
+      "brusilov",
+      "bucareli",
+      "bucharest_treaty",
+      "budi_utomo",
+      "calles_inauguration",
+      "caporetto",
+      "ccp_first_congress",
+      "celaya",
+      "chauri_chaura",
+      "chile_constitution",
+      "chile_military_1924",
+      "constituent_assembly",
+      "constitutional_protection",
+      "convention_land_branch",
+      "copacabana_revolt",
+      "cordoba_reform",
+      "coronel",
+      "czechoslovak_legion",
+      "dawes_plan",
+      "denikin_advance",
+      "dominican_occupation",
+      "dominican_withdrawal",
+      "duma_dissolution",
+      "east_africa_armistice",
+      "egypt_1919",
+      "egypt_constitution",
+      "egypt_independence",
+      "eulsa_treaty",
+      "falklands_battle",
+      "february_revolution",
+      "fez_treaty",
+      "first_balkan_war",
+      "first_united_front",
+      "first_ypres",
+      "gallipoli_evacuation",
+      "gallipoli_landings",
+      "german_armistice",
+      "german_spring_offensive",
+      "germany_russia_war",
+      "gorlice_tarnow",
+      "hague_korean_envoys",
+      "haiti_occupation",
+      "herero_resistance",
+      "hibiya_riot",
+      "huanghuagang",
+      "huerta_resigns",
+      "hundred_days",
+      "italo_turkish_war",
+      "italy_enters_war",
+      "japan_russia_negotiations",
+      "jerusalem",
+      "july_conference",
+      "july_days",
+      "july_mediation",
+      "june_third_law",
+      "jutland",
+      "kiel_mutiny",
+      "kolchak_coup",
+      "korea_march_first",
+      "korean_army_disbanded",
+      "korean_provisional_government",
+      "kornilov_affair",
+      "kronstadt",
+      "kut_surrender",
+      "lausanne",
+      "league_of_nations",
+      "lena_goldfields",
+      "lenin_death",
+      "locarno",
+      "london_balkan_treaty",
+      "london_reparations",
+      "lucknow_pact",
+      "lusitania",
+      "madero_inauguration",
+      "manchu_restoration",
+      "marne",
+      "may_fourth",
+      "may_thirtieth",
+      "megiddo",
+      "mexican_constitution",
+      "moscow_uprising_1905",
+      "mudros_armistice",
+      "mukden_battle",
+      "nanjing_capture",
+      "national_protection",
+      "new_economic_policy",
+      "non_cooperation",
+      "obregon_inauguration",
+      "ottoman_black_sea",
+      "pacific_mandates",
+      "paris_conference",
+      "passchendaele",
+      "plan_ayala",
+      "plan_guadalupe",
+      "port_arthur_surrender",
+      "portsmouth_negotiations",
+      "potemkin_mutiny",
+      "provisional_constituent_branch",
+      "provisional_peace_branch",
+      "punitive_expedition",
+      "qing_abdication",
+      "qing_constitution_outline",
+      "qing_constitution_promise",
+      "qing_parliament_petitions",
+      "qing_reform_office",
+      "qing_royal_cabinet",
+      "qing_school_regulations",
+      "qingdao_siege",
+      "qingdao_surrender",
+      "republic_provisional_constitution",
+      "republic_restored",
+      "rif_war_1925",
+      "rio_blanco_strike",
+      "rj_liaoyang",
+      "rj_yalu",
+      "romanov_execution",
+      "roosevelt_corollary",
+      "ruhr_occupation",
+      "russian_mobilization",
+      "russian_war_strain",
+      "saint_germain",
+      "samoa_influenza",
+      "sao_paulo_revolt",
+      "sarikamish",
+      "second_balkan_war",
+      "second_revolution",
+      "serbian_retreat",
+      "sevres",
+      "shandong_restitution",
+      "sichuan_rail_crisis",
+      "somme",
+      "song_jiaoren_crisis",
+      "soviet_congress_1925",
+      "soviet_constitution",
+      "swaraj_party",
+      "syria_revolt",
+      "tanga",
+      "tannenberg",
+      "tongmenghui",
+      "tragic_ten_days",
+      "tsushima",
+      "unrestricted_submarines",
+      "us_census_enumeration",
+      "us_enters_war",
+      "ussr_foundation",
+      "vardar_offensive",
+      "venezuela_protocols",
+      "veracruz_intervention",
+      "verdun",
+      "vittorio_veneto",
+      "vladivostok_1922",
+      "washington_conference",
+      "washington_naval_treaty",
+      "wrangel_crimea",
+      "yuan_death_succession",
+      "yuan_monarchy",
+      "yuan_monarchy_cancelled",
+      "zapata_killed"
+    ],
+    "first_day": "1900-01-01",
+    "founded_organizations": {
+      "organization:gov_beiyang_1912": {
+        "event": "beiyang_control",
+        "name": "中华民国北京政府",
+        "option": "proceed"
+      },
+      "organization:gov_canton_national_1925": {
+        "event": "canton_national_government",
+        "name": "广州国民政府",
+        "option": "proceed"
+      },
+      "organization:gov_cuba_republic_1902": {
+        "event": "cuban_inauguration",
+        "name": "古巴共和国政府",
+        "option": "implement"
+      },
+      "organization:gov_mexican_constitutionalist_1915": {
+        "event": "carranza_capital",
+        "name": "墨西哥宪政派政府",
+        "option": "proceed"
+      },
+      "organization:gov_mexican_convention_1914": {
+        "event": "convention_mexico_city",
+        "name": "墨西哥会议派政府",
+        "option": "proceed"
+      },
+      "organization:gov_morelos_revolutionary_1911": {
+        "event": "morelos_branch",
+        "name": "莫雷洛斯革命政权",
+        "option": "proceed"
+      },
+      "organization:gov_norway_1905": {
+        "event": "norway_union",
+        "name": "挪威政府",
+        "option": "implement"
+      },
+      "organization:gov_panama_republic_1903": {
+        "event": "panama_separation",
+        "name": "巴拿马共和国政府",
+        "option": "implement"
+      },
+      "organization:gov_russian_provisional_1917": {
+        "event": "nicholas_abdication",
+        "name": "俄国临时政府",
+        "option": "proceed"
+      },
+      "organization:gov_russian_soviet_1917": {
+        "event": "october_revolution",
+        "name": "俄罗斯苏维埃政府",
+        "option": "proceed"
+      }
+    },
+    "indirect_only_ids": [
+      "cuba_occupation_1900"
+    ],
+    "last_day": "1925-12-30",
+    "missing_ids": [
+      "beylicate_of_tunis",
+      "colony_of_newfoundland",
+      "costa_rica_1900",
+      "cshapes_gw_110",
+      "cshapes_gw_115",
+      "cshapes_gw_120",
+      "cshapes_gw_3",
+      "cshapes_gw_31",
+      "cshapes_gw_338",
+      "cshapes_gw_3461",
+      "cshapes_gw_3462",
+      "cshapes_gw_4",
+      "cshapes_gw_402",
+      "cshapes_gw_404",
+      "cshapes_gw_411",
+      "cshapes_gw_420",
+      "cshapes_gw_430",
+      "cshapes_gw_433",
+      "cshapes_gw_434",
+      "cshapes_gw_437",
+      "cshapes_gw_438",
+      "cshapes_gw_451",
+      "cshapes_gw_452",
+      "cshapes_gw_460",
+      "cshapes_gw_470",
+      "cshapes_gw_4781",
+      "cshapes_gw_4783",
+      "cshapes_gw_4784",
+      "cshapes_gw_481",
+      "cshapes_gw_484",
+      "cshapes_gw_500",
+      "cshapes_gw_501",
+      "cshapes_gw_51",
+      "cshapes_gw_510",
+      "cshapes_gw_52",
+      "cshapes_gw_5200",
+      "cshapes_gw_521",
+      "cshapes_gw_522",
+      "cshapes_gw_53",
+      "cshapes_gw_531",
+      "cshapes_gw_540",
+      "cshapes_gw_541",
+      "cshapes_gw_5518",
+      "cshapes_gw_5519",
+      "cshapes_gw_552",
+      "cshapes_gw_553",
+      "cshapes_gw_561",
+      "cshapes_gw_562",
+      "cshapes_gw_565",
+      "cshapes_gw_570",
+      "cshapes_gw_571",
+      "cshapes_gw_572",
+      "cshapes_gw_580",
+      "cshapes_gw_585",
+      "cshapes_gw_590",
+      "cshapes_gw_6",
+      "cshapes_gw_610",
+      "cshapes_gw_615",
+      "cshapes_gw_625",
+      "cshapes_gw_65",
+      "cshapes_gw_66",
+      "cshapes_gw_780",
+      "cshapes_gw_781",
+      "cshapes_gw_80",
+      "cshapes_gw_811",
+      "cshapes_gw_812",
+      "cshapes_gw_815",
+      "cshapes_gw_821",
+      "cshapes_gw_822",
+      "cshapes_gw_823",
+      "cshapes_gw_824",
+      "cshapes_gw_827",
+      "cshapes_gw_840",
+      "cshapes_gw_850",
+      "cshapes_gw_860",
+      "cshapes_gw_902",
+      "cshapes_gw_906",
+      "cshapes_gw_911",
+      "cshapes_gw_912",
+      "cshapes_gw_930",
+      "cshapes_gw_940",
+      "cshapes_gw_950",
+      "dominican_republic_1900",
+      "ecuador_1900",
+      "el_salvador_1900",
+      "emirate_of_afghanistan",
+      "emirate_of_bukhara",
+      "grand_duchy_of_luxembourg",
+      "guatemala_1900",
+      "haiti_1900",
+      "honduras_1900",
+      "iceland_under_denmark",
+      "khanate_of_khiva",
+      "kingdom_of_bhutan",
+      "kingdom_of_denmark",
+      "kingdom_of_greece",
+      "kingdom_of_nepal",
+      "kingdom_of_portugal",
+      "kingdom_of_romania",
+      "kingdom_of_siam",
+      "kingdom_of_spain",
+      "nicaragua_1900",
+      "paraguay_1900",
+      "principality_of_bulgaria",
+      "principality_of_montenegro",
+      "republic_of_liberia",
+      "sultanate_of_brunei",
+      "sultanate_of_muscat_oman",
+      "swiss_confederation",
+      "taiwan_under_japan",
+      "trucial_states",
+      "uruguay_1900"
+    ],
+    "orphan_ids": {},
+    "percent": 25.83
+  },
+  "wave2_b_ideology": {
+    "covered": 53,
+    "covered_ids": [
+      "argentina_1900",
+      "austria_hungary",
+      "bolivia_1900",
+      "brazil_1900",
+      "british_isles_1900",
+      "chile_1900",
+      "congo_free_state",
+      "costa_rica_1900",
+      "country_fra",
+      "dominican_republic_1900",
+      "ecuador_1900",
+      "el_salvador_1900",
+      "emirate_of_afghanistan",
+      "empire_of_japan",
+      "ethiopian_empire",
+      "german_empire",
+      "grand_duchy_of_luxembourg",
+      "guatemala_1900",
+      "haiti_1900",
+      "honduras_1900",
+      "kingdom_of_belgium",
+      "kingdom_of_bhutan",
+      "kingdom_of_denmark",
+      "kingdom_of_greece",
+      "kingdom_of_italy",
+      "kingdom_of_nepal",
+      "kingdom_of_netherlands",
+      "kingdom_of_portugal",
+      "kingdom_of_romania",
+      "kingdom_of_serbia",
+      "kingdom_of_siam",
+      "kingdom_of_spain",
+      "korean_empire",
+      "mexican_republic",
+      "moroccan_sultanate",
+      "nicaragua_1900",
+      "ottoman_empire",
+      "paraguay_1900",
+      "persia_qajar",
+      "peru_1900",
+      "principality_of_bulgaria",
+      "principality_of_montenegro",
+      "qing_empire",
+      "republic_of_colombia_1900",
+      "republic_of_liberia",
+      "russian_empire",
+      "sultanate_of_muscat_oman",
+      "sultanate_of_zanzibar",
+      "sweden_norway_union",
+      "swiss_confederation",
+      "united_states_1900",
+      "uruguay_1900",
+      "venezuela_1900"
+    ],
+    "default_rows": 53,
+    "denominator": 151,
+    "missing_ids": [
+      "beylicate_of_tunis",
+      "colony_of_newfoundland",
+      "cshapes_gw_110",
+      "cshapes_gw_115",
+      "cshapes_gw_120",
+      "cshapes_gw_3",
+      "cshapes_gw_31",
+      "cshapes_gw_338",
+      "cshapes_gw_3461",
+      "cshapes_gw_3462",
+      "cshapes_gw_4",
+      "cshapes_gw_402",
+      "cshapes_gw_404",
+      "cshapes_gw_411",
+      "cshapes_gw_420",
+      "cshapes_gw_430",
+      "cshapes_gw_433",
+      "cshapes_gw_434",
+      "cshapes_gw_437",
+      "cshapes_gw_438",
+      "cshapes_gw_451",
+      "cshapes_gw_452",
+      "cshapes_gw_460",
+      "cshapes_gw_470",
+      "cshapes_gw_4781",
+      "cshapes_gw_4783",
+      "cshapes_gw_4784",
+      "cshapes_gw_481",
+      "cshapes_gw_484",
+      "cshapes_gw_500",
+      "cshapes_gw_501",
+      "cshapes_gw_51",
+      "cshapes_gw_510",
+      "cshapes_gw_52",
+      "cshapes_gw_5200",
+      "cshapes_gw_521",
+      "cshapes_gw_522",
+      "cshapes_gw_53",
+      "cshapes_gw_531",
+      "cshapes_gw_540",
+      "cshapes_gw_541",
+      "cshapes_gw_5518",
+      "cshapes_gw_5519",
+      "cshapes_gw_552",
+      "cshapes_gw_553",
+      "cshapes_gw_561",
+      "cshapes_gw_562",
+      "cshapes_gw_565",
+      "cshapes_gw_570",
+      "cshapes_gw_571",
+      "cshapes_gw_572",
+      "cshapes_gw_580",
+      "cshapes_gw_585",
+      "cshapes_gw_590",
+      "cshapes_gw_6",
+      "cshapes_gw_610",
+      "cshapes_gw_615",
+      "cshapes_gw_625",
+      "cshapes_gw_65",
+      "cshapes_gw_66",
+      "cshapes_gw_750",
+      "cshapes_gw_780",
+      "cshapes_gw_781",
+      "cshapes_gw_80",
+      "cshapes_gw_811",
+      "cshapes_gw_812",
+      "cshapes_gw_815",
+      "cshapes_gw_821",
+      "cshapes_gw_822",
+      "cshapes_gw_823",
+      "cshapes_gw_824",
+      "cshapes_gw_827",
+      "cshapes_gw_840",
+      "cshapes_gw_850",
+      "cshapes_gw_860",
+      "cshapes_gw_901",
+      "cshapes_gw_902",
+      "cshapes_gw_903",
+      "cshapes_gw_904",
+      "cshapes_gw_905",
+      "cshapes_gw_906",
+      "cshapes_gw_911",
+      "cshapes_gw_912",
+      "cshapes_gw_920",
+      "cshapes_gw_930",
+      "cshapes_gw_940",
+      "cshapes_gw_950",
+      "cuba_occupation_1900",
+      "dominion_of_canada",
+      "emirate_of_bukhara",
+      "iceland_under_denmark",
+      "khanate_of_khiva",
+      "khedivate_of_egypt",
+      "orange_free_state",
+      "south_african_republic",
+      "sultanate_of_brunei",
+      "taiwan_under_japan",
+      "trucial_states"
+    ],
+    "orphan_ids": {},
+    "outside_sovereign_scope": [],
+    "override_rows": 64,
+    "overrides_by_polity": {
+      "brazil_1900": [
+        "administrative_region:ibge_br_bahia",
+        "administrative_region:ibge_br_districto_federal",
+        "administrative_region:ibge_br_rio_grande_do_sul",
+        "administrative_region:ibge_br_sao_paulo"
+      ],
+      "british_isles_1900": [
+        "administrative_region:gb_historic_glamorgan",
+        "administrative_region:gb_historic_kent",
+        "administrative_region:gb_historic_lanarkshire",
+        "administrative_region:gb_historic_lancashire",
+        "administrative_region:gb_historic_middlesex",
+        "administrative_region:gb_historic_yorkshire",
+        "administrative_region:ireland_census_antrim",
+        "administrative_region:uk_constituent_ireland"
+      ],
+      "country_fra": [
+        "administrative_region:france_bouches_du_rhone",
+        "administrative_region:france_cotes_du_nord",
+        "administrative_region:france_finistere",
+        "administrative_region:france_nord",
+        "administrative_region:france_pas_de_calais",
+        "administrative_region:france_rhone",
+        "administrative_region:france_seine",
+        "administrative_region:france_vendee"
+      ],
+      "empire_of_japan": [
+        "administrative_region:codh_jp_01",
+        "administrative_region:codh_jp_13",
+        "administrative_region:codh_jp_14",
+        "administrative_region:codh_jp_27",
+        "administrative_region:codh_jp_35",
+        "administrative_region:codh_jp_39",
+        "administrative_region:codh_jp_40",
+        "administrative_region:codh_jp_46"
+      ],
+      "german_empire": [
+        "administrative_region:germany_elsass_lothringen",
+        "administrative_region:germany_hamburg",
+        "administrative_region:germany_prussia_brandenburg",
+        "administrative_region:germany_prussia_ostpreussen",
+        "administrative_region:germany_prussia_posen",
+        "administrative_region:germany_prussia_rheinprovinz",
+        "administrative_region:germany_prussia_westfalen",
+        "administrative_region:germany_sachsen"
+      ],
+      "mexican_republic": [
+        "administrative_region:jhu_mx_distrito_federal",
+        "administrative_region:jhu_mx_morelos",
+        "administrative_region:jhu_mx_nuevo_leon",
+        "administrative_region:jhu_mx_yucatan"
+      ],
+      "qing_empire": [
+        "administrative_region:qing_reference_fengtian",
+        "administrative_region:qing_reference_gansu",
+        "administrative_region:qing_reference_guangdong",
+        "administrative_region:qing_reference_guangxi",
+        "administrative_region:qing_reference_jiangsu",
+        "administrative_region:qing_reference_sichuan",
+        "administrative_region:qing_reference_xinjiang",
+        "administrative_region:qing_reference_zhili"
+      ],
+      "russian_empire": [
+        "administrative_region:ristat_group_finland",
+        "administrative_region:ristat_province_13",
+        "administrative_region:ristat_province_2",
+        "administrative_region:ristat_province_20",
+        "administrative_region:ristat_province_29",
+        "administrative_region:ristat_province_48",
+        "administrative_region:ristat_province_56",
+        "administrative_region:ristat_province_67"
+      ],
+      "united_states_1900": [
+        "administrative_region:newberry_us_ca_state",
+        "administrative_region:newberry_us_il_state",
+        "administrative_region:newberry_us_ks_state",
+        "administrative_region:newberry_us_ma_state",
+        "administrative_region:newberry_us_ny_state",
+        "administrative_region:newberry_us_pa_state",
+        "administrative_region:newberry_us_sc_state",
+        "administrative_region:newberry_us_wi_state"
+      ]
+    },
+    "percent": 35.1,
+    "sovereign_count": 53,
+    "sovereign_missing_ids": []
+  }
+}
