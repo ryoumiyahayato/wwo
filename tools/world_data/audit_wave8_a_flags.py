@@ -7,6 +7,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import struct
 import zlib
 from collections import Counter
@@ -49,9 +50,17 @@ def catalogue():
         if key==ABSENT:
             assert r['render_mode']=='neutral_hatch' and not r['asset_path']
         else:
-            rel=f'assets/historical_flags/1900/{key}.png'
+            suffix=Path(r['asset_path']).suffix
+            assert suffix in {'.svg', '.png'},key
+            rel=f'assets/historical_flags/1900/{key}{suffix}'
             assert r['asset_path']=='res://'+rel and r['source_page'] and r['source_license'],key
-            assert hashlib.sha256((ROOT/rel).read_bytes()).hexdigest()==r['asset_sha256'],key
+            data=(ROOT/rel).read_bytes()
+            digest=hashlib.sha256(data).hexdigest()
+            # Git for Windows may expand LF in text SVGs. Check the original
+            # bytes first so binary and mixed-ending sources remain intact.
+            if digest!=r['asset_sha256'] and suffix=='.svg' and os.name=='nt':
+                digest=hashlib.sha256(data.replace(b'\r\n',b'\n')).hexdigest()
+            assert digest==r['asset_sha256'],key
     for u in units:
         k=u['flag_id']
         assert k in flags['records'] and bool(u['flag_mode']=='documented_absence')==(k==ABSENT),u['id']

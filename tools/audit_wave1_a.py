@@ -47,6 +47,11 @@ def registries(root=ROOT):
     territory = (root / TERRITORY).read_text(encoding="utf-8")
     workforce = (root / WORKFORCE).read_text(encoding="utf-8")
     offices = (root / OFFICES).read_text(encoding="utf-8")
+    player = (root / "rust/character-core/src/player.rs").read_text(encoding="utf-8")
+    language_enum = re.search(r"pub enum Language\s*\{([^}]+)\}", player)
+    languages = set(re.findall(r"^\s*(\w+),", language_enum[1], re.M)) if language_enum else set()
+    if not languages:
+        raise ValueError("Cannot resolve the opening literacy languages")
     # Fail closed if the loader contracts change; never derive legality from
     # the very records being validated, arbitrary strings, or prototype aliases.
     contracts = [
@@ -82,7 +87,7 @@ def registries(root=ROOT):
     if len(recipes) != len(catalogue["recipes"]) or len(goods) != len(catalogue["commodities"]):
         raise ValueError("Duplicate production catalogue ID")
     return dict(polities=polities, governments=governments, districts=admin,
-                legacy=legacy, recipes=recipes, goods=goods,
+                legacy=legacy, recipes=recipes, goods=goods, languages=languages,
                 profiles=profiles, countries=countries, snapshot_date=units["snapshot_date"],
                 catalogue_path=str(catalogue_path.relative_to(root.resolve())))
 
@@ -121,6 +126,8 @@ def validate_ids(roster, enterprises, registry):
             errors.append(where + ": missing HTTPS source")
         for member in row["members"]:
             person = member["person"]
+            if member.get("literacy") is not None:
+                check("language", member["literacy"]["language"], registry["languages"], person)
             if not re.fullmatch(r"person:[a-z0-9_]+", person) or person in people:
                 errors.append(where + ": invalid or duplicate person " + person)
             people.add(person)
@@ -229,6 +236,7 @@ def audit(root=ROOT):
     for row in registry["legacy"]:
         figures[row["polity"]] += 1
     sovereign = {key for key, row in registry["polities"].items() if row["status"] == "sovereign"}
+    belligerents = {key for key, row in registry["polities"].items() if row["relationship"] == "belligerent_state"}
     missing = sorted(sovereign - figures.keys())
     total = sum(figures.values())
     return {
@@ -267,9 +275,14 @@ def audit(root=ROOT):
             "upstream_enterprises": sorted({s["key"] for s in enterprises["sites"]} & UPSTREAM_SITES),
             "enterprises_by_continent": dict(Counter(x["continent"] for x in metadata["sites"].values())) if metadata else {},
             "enterprises_by_sector": dict(Counter(x["sector"] for x in metadata["sites"].values())) if metadata else {}},
-        "numeric_targets_met": len(sovereign) == 53 and not missing and set(figures) == sovereign | {"south_african_republic"} and 150 <= total <= 200 and 50 <= len(enterprises["sites"]) <= 80,
-        "accepted_scope": ["government-associated incumbents only", "53 sovereigns plus South African Republic", "existing recipes and goods only; no banks"],
-        "not_verified": ["this data audit does not execute Rust tests; bootstrap/settlement results are reported by the separate cargo test job", "historical quantities are calibrated abstractions, not measured factory capacity", "11 supplemental population anchors have documented uncertainty; Bhutan and Oman use low-confidence backcasts"],
+        "numeric_targets_met": (
+            len(registry["polities"]) == 151 and len(sovereign) == 53 and not missing
+            and len(figures) == 54 and (figures.keys() - sovereign) <= belligerents
+            and 150 <= total <= 200 and len(enterprises["sites"]) == 66 + len(UPSTREAM_SITES)
+        ),
+        "accepted_scope": ["government-associated incumbents", "historical industrial sites in the opening JSON"],
+        "not_verified": ["Runtime plant and bank counts require Rust bootstrap",
+                         "Historical factory capacities are calibrated estimates"],
         "baseline": metadata["baseline"] if metadata else None,
 
     }
