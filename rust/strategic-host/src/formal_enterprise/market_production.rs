@@ -1,5 +1,79 @@
 use super::{IndustrialBid, MacroEconomy};
 use crate::formal_enterprise::IndustrialPlant;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StopReason {
+    NoFundedDemand,
+    MissingMaterials,
+    NegativeMargin,
+    ZeroMargin,
+    InsufficientWorkingCash,
+    InsufficientLabor,
+    NegativeRoundedSurplus,
+    OperatorStopped,
+    InactiveOperator,
+    Removed,
+    CreditSuspension,
+    Contested,
+    CapacityLimit,
+    ResourceLimit,
+    Strike,
+    MissingMarket,
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct MaterialShortfall {
+    pub good: String,
+    pub required_milli: i64,
+    pub reserve_milli: i64,
+    pub local_milli: i64,
+}
+
+/// One-batch observations at dispatch, before market clearing changes prices and balances.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlantAssessment {
+    pub center: String,
+    pub crew: i64,
+    pub labor_batches: i64,
+    /// None when the opening shift bypasses the commission gate.
+    pub commissioned_batches: Option<i64>,
+    pub missing_materials: Vec<MaterialShortfall>,
+    pub replacement_margin: f64,
+    pub available_cash: Option<f64>,
+    pub required_cash: f64,
+    pub rounded_surplus: i64,
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct StoppedPlantAttribution {
+    pub day: i64,
+    /// The binding gate. Other simultaneous shortfalls remain measurable in assessment.
+    pub reason: StopReason,
+    /// None for sites excluded before a market quote was taken.
+    pub assessment: Option<PlantAssessment>,
+}
+
+pub(crate) enum IndustrialRun {
+    Produced(i64),
+    Stopped(StopReason, Option<PlantAssessment>),
+}
+
+pub(crate) struct ShiftCapacity {
+    pub batches: i64,
+    pub crew: i64,
+    pub labor_batches: i64,
+    pub blocked_by: Option<StopReason>,
+}
+
+impl ShiftCapacity {
+    pub fn limit(&mut self, limit: i64, reason: StopReason) {
+        if self.batches > 0 && limit <= 0 {
+            self.blocked_by = Some(reason);
+        }
+        self.batches = self.batches.min(limit);
+    }
+}
 
 impl super::MarketInputs {
     pub(crate) fn commodity_index(&self, id: &str) -> Option<usize> {
@@ -81,10 +155,24 @@ impl MacroEconomy {
         ledger: &mut crate::formal_ledger::Ledger,
         minute: i64,
     ) -> std::io::Result<i64> {
-        self.process_industrial_materials_with_wages(plant,center,prior,capacity,crew,10_000,true,ledger,minute)
+        let shift = ShiftCapacity { batches: capacity, crew, labor_batches: capacity, blocked_by: None };
+        Ok(match self.process_industrial_materials_with_wages(plant, center, prior, shift, 10_000, true, ledger, minute)? {
+            IndustrialRun::Produced(batches) => batches,
+            IndustrialRun::Stopped(..) => 0,
+        })
     }
-    pub(crate) fn process_industrial_materials_with_wages(&mut self,plant:&IndustrialPlant,center:&str,
-        prior:i64,capacity:i64,crew:i64,wage_bp:u16,operating:bool,ledger:&mut crate::formal_ledger::Ledger,minute:i64)->std::io::Result<i64> {
+    pub(crate) fn process_industrial_materials_with_wages(
+        &mut self,
+        plant: &IndustrialPlant,
+        center: &str,
+        prior: i64,
+        shift: ShiftCapacity,
+        wage_bp: u16,
+        operating: bool,
+        ledger: &mut crate::formal_ledger::Ledger,
+        minute: i64,
+    ) -> std::io::Result<IndustrialRun> {
+        let crew = shift.crew;
         let wages = self.industrial_wage_bill(plant, center, crew, wage_bp);
         let commission = (self.last_settlement_hour > 0 && self.local.contains_key(center)).then(|| {
             plant.outputs.iter().map(|(good, qty)| {
@@ -92,20 +180,18 @@ impl MacroEconomy {
             }).max().unwrap_or_default()
         });
         let Some(market) = self.markets.get_mut(&plant.polity) else {
-            return Ok(0);
+            return Ok(IndustrialRun::Stopped(StopReason::MissingMarket, None));
         };
         // The local wholesaler finances commissioned batches. Material purchases
         // return to its producers; the value added funds wages and proprietor income.
         let local = self.local.get(center);
         let stock = |good: &str| local.map_or(&market.commodities[good], |node| &node.goods[good]);
+        let market_stock_milli = |good: &str| (stock(good).inventory.max(0.) * 1000.).floor() as i64;
         let revenue = plant.outputs.iter()
             .map(|(good, qty)| stock(good).unit_price() * *qty as f64 / 1000.).sum::<f64>();
         let materials = plant.inputs.iter()
             .map(|(good, qty)| stock(good).input_price() * *qty as f64 / 1000.).sum::<f64>();
         let replacement_margin = revenue - materials - wages;
-        if replacement_margin <= 0. {
-            return Ok(0);
-        }
         let available = local.map(|node| {
             (node.producer_cash - self.industrial_payroll.get(center).copied().unwrap_or(0.))
                 .max(0.)
@@ -120,18 +206,48 @@ impl MacroEconomy {
             let surplus = invoice - purchase - payroll.round() as i64;
             (invoice, payroll + surplus as f64, surplus)
         };
-        let affordable = |mut batches: i64| {
+        // Evaluate evidence lazily only for zero output. Include simultaneous
+        // constraints even when the first rejection precludes placing bids.
+        let stopped = |reason| {
+            let (invoice, draw, rounded_surplus) = settlement(1);
+            let missing_materials = plant.inputs.iter().filter_map(|(good, &required_milli)| {
+                let reserve_milli = plant.remaining_material_milli(good, prior);
+                let local_milli = market_stock_milli(good);
+                (reserve_milli.saturating_add(local_milli) < required_milli).then(|| MaterialShortfall {
+                    good: good.clone(), required_milli, reserve_milli, local_milli,
+                })
+            }).collect();
+            let assessment = PlantAssessment {
+                center: center.to_owned(), crew, labor_batches: shift.labor_batches,
+                commissioned_batches: commission, missing_materials, replacement_margin,
+                available_cash: available, required_cash: (invoice as f64).max(draw), rounded_surplus,
+            };
+            let reason = if operating { shift.blocked_by.unwrap_or(reason) } else { StopReason::OperatorStopped };
+            IndustrialRun::Stopped(reason, Some(assessment))
+        };
+        if replacement_margin <= 0. {
+            return Ok(stopped(if replacement_margin < 0. { StopReason::NegativeMargin } else { StopReason::ZeroMargin }));
+        }
+        let mut rejected = None;
+        let mut affordable = |mut batches: i64| {
             // Check funds for the gross commission before netting the inputs.
             while batches > 0 {
                 let (invoice, cash_draw, profit) = settlement(batches);
                 if profit >= 0 && available.is_none_or(|cash| (invoice as f64).max(cash_draw) <= cash) {
                     break;
                 }
+                if batches == 1 {
+                    rejected = Some(if profit < 0 {
+                        StopReason::NegativeRoundedSurplus
+                    } else {
+                        StopReason::InsufficientWorkingCash
+                    });
+                }
                 batches -= 1;
             }
             batches
         };
-        let mut batches = capacity.max(0).min(commission.unwrap_or(i64::MAX));
+        let mut batches = shift.batches.max(0).min(commission.unwrap_or(i64::MAX));
         batches = affordable(batches);
         let funded = batches;
         let orders = self.industrial_orders.entry(center.into()).or_default();
@@ -142,8 +258,7 @@ impl MacroEconomy {
             let days = self.inputs.commodities[self.inputs.indexes[good]].target_stock_days.max(1.);
             let committed = (funded * per_batch) as f64;
             let covered = reserve as f64 / days;
-            let inventory = stock(good).inventory;
-            let market_milli = (inventory.max(0.) * 1000.).floor() as i64;
+            let market_milli = market_stock_milli(good);
             let order = if operating || reserve.saturating_add(market_milli) < *per_batch {
                 (committed - covered).max(0.) / 1000.
             } else {
@@ -167,15 +282,23 @@ impl MacroEconomy {
         batches = affordable(batches);
         // A stopped firm can seek one funded restart lot. Only its normal AI
         // review may authorize production; the materials must actually arrive.
-        if !operating { return Ok(0); }
+        if !operating { return Ok(stopped(StopReason::OperatorStopped)); }
+        if batches == 0 {
+            let reason = if let Some(reason) = rejected {
+                reason
+            } else if shift.batches <= 0 {
+                StopReason::CapacityLimit
+            } else if commission == Some(0) {
+                StopReason::NoFundedDemand
+            } else {
+                debug_assert!(funded > 0);
+                StopReason::MissingMaterials
+            };
+            return Ok(stopped(reason));
+        }
         let (_, _, surplus) = settlement(batches);
-        if batches == 0
-            || plant
-                .outputs
-                .keys()
-                .any(|id| !market.commodities.contains_key(id))
-        {
-            return Ok(0);
+        if plant.outputs.keys().any(|id| !market.commodities.contains_key(id)) {
+            return Ok(stopped(StopReason::MissingMarket));
         }
         if local.is_some() {
             let market_account = format!("account:market_receipts:{}", market.id);
@@ -227,7 +350,7 @@ impl MacroEconomy {
         for (good, per_batch) in &plant.outputs {
             *outputs.entry(good.clone()).or_default() += batches * per_batch;
         }
-        Ok(batches)
+        Ok(IndustrialRun::Produced(batches))
     }
 }
 
@@ -235,6 +358,93 @@ impl MacroEconomy {
 mod tests {
     use super::*;
     use crate::formal_bootstrap::WorldBootstrap;
+
+    impl MacroEconomy {
+        // Check the live books during headless dispatch. A later comparison would
+        // see other plants' withdrawals and the next market's prices and bids.
+        pub(crate) fn assert_stop_quote(&self, plant: &IndustrialPlant, prior: i64, wage_bp: u16, q: &PlantAssessment) {
+            let Some(node) = self.local.get(&q.center) else {
+                assert!(q.available_cash.is_none() && q.commissioned_batches.is_none());
+                return;
+            };
+            let reserved = self.industrial_payroll.get(&q.center).copied().unwrap_or_default();
+            assert_eq!(q.available_cash, Some((node.producer_cash - reserved).max(0.)));
+            let mut orders = 0;
+            let mut sale = 0.;
+            for (good, &qty) in &plant.outputs {
+                let [filled, pending] = node.funded_household_orders(good);
+                let taken = node.material_turnover.get(good).copied().unwrap_or_default();
+                let requested = node.input_orders.get(good).copied().unwrap_or_default();
+                let paid = filled + taken + node.paid_order_rate(good) + node.goods[good].exports;
+                let open = pending + (requested - taken).max(0.) + node.export_bids.get(good).copied().unwrap_or_default();
+                let committed = self.industrial_output_milli.get(&q.center).and_then(|rows| rows.get(good))
+                    .copied().unwrap_or_default() as f64 / 1000.;
+                orders = orders.max(((paid + open - committed).max(0.) * 1000. / qty as f64).ceil() as i64);
+                sale += node.goods[good].unit_price() * qty as f64 / 1000.;
+            }
+            assert_eq!(q.commissioned_batches, (self.last_settlement_hour > 0).then_some(orders));
+            let mut replacement = 0.;
+            let mut purchase = 0.;
+            let mut missing = q.missing_materials.iter();
+            for (good, &qty) in &plant.inputs {
+                let stock = node.goods[good];
+                let reserve = plant.remaining_material_milli(good, prior);
+                let local = (stock.inventory.max(0.) * 1000.).floor() as i64;
+                if reserve.saturating_add(local) < qty {
+                    let row = missing.next().unwrap();
+                    assert_eq!(&row.good, good);
+                    assert_eq!((row.required_milli, row.reserve_milli, row.local_milli), (qty, reserve, local));
+                }
+                replacement += stock.input_price() * qty as f64 / 1000.;
+                purchase += (qty - reserve).max(0) as f64 / 1000. * stock.input_price();
+            }
+            assert!(missing.next().is_none());
+            let wage = self.industrial_wage_bill(plant, &q.center, q.crew, wage_bp);
+            assert_eq!(q.replacement_margin, sale - replacement - wage);
+            let surplus = sale.round() as i64 - purchase.round() as i64 - wage.round() as i64;
+            assert_eq!(q.rounded_surplus, surplus);
+            assert_eq!(q.required_cash, sale.round().max(wage + surplus as f64));
+        }
+    }
+
+    #[test]
+    fn stopped_plant_attribution_distinguishes_overlapping_constraints() {
+        use StopReason::*;
+        let world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        let (plant, _) = world.industrial_plants().find(|(p, _)| p.firm() == "firm:amoskeag").unwrap();
+        let mut market = MacroEconomy::initialize(
+            world.macro_economy().inputs.clone(), world.population().totals(),
+        );
+        let unit = &plant.polity;
+        let center = market.markets[unit].id.clone();
+        market.open_local(std::iter::once((center.as_str(), unit.as_str(), world.population().totals()[unit])));
+        market.last_settlement_hour = 24;
+        market.set_test_local_inventory(&center, "raw_cotton", 0.);
+        let mut ledger = crate::formal_ledger::Ledger::initialize_people(std::iter::empty()).unwrap();
+        let before = ledger.cash_conservation();
+        let mut check = |market: &mut MacroEconomy, expected, workers| {
+            let mut shift = ShiftCapacity {
+                batches: 1, crew: plant.workers_per_batch, labor_batches: workers, blocked_by: None,
+            };
+            shift.limit(workers, InsufficientLabor);
+            let result = market.process_industrial_materials_with_wages(
+                plant, &center, 100, shift, 10_000, true, &mut ledger, 2880,
+            ).unwrap();
+            let IndustrialRun::Stopped(reason, Some(q)) = result else { panic!("expected a stopped shift") };
+            assert_eq!(reason, expected);
+            market.assert_stop_quote(plant, 100, 10_000, &q);
+            assert!(q.missing_materials.iter().any(|row| row.good == "raw_cotton"));
+            assert_eq!(ledger.cash_conservation(), before);
+        };
+        check(&mut market, NoFundedDemand, 1);
+        market.local.get_mut(&center).unwrap().set_test_factory_order("cotton_cloth", 1.);
+        check(&mut market, InsufficientLabor, 0);
+        check(&mut market, MissingMaterials, 1);
+        market.industrial_payroll.insert(center.clone(), market.local[&center].producer_cash);
+        check(&mut market, InsufficientWorkingCash, 1);
+        market.local.get_mut(&center).unwrap().goods.get_mut("cotton_cloth").unwrap().set_price(1.);
+        check(&mut market, NegativeMargin, 1);
+    }
 
     #[test]
     fn paid_orders_reopen_production_and_publish_input_demand_before_stockout() {

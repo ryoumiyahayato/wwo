@@ -78,6 +78,9 @@ pub(crate) struct Enterprises {
     /// Actual batches in the latest daily settlement, not nominal capacity.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) industry_daily_batches: BTreeMap<String, i64>,
+    /// Zero-output counterpart of industry_daily_batches, keyed by the original plant firm.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) industry_daily_stops: BTreeMap<String, crate::formal_macro::StoppedPlantAttribution>,
     /// Last observed staffed positions, including production before credit enrollment.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) industry_staffed_positions: BTreeMap<String, i64>,
