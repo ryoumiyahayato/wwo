@@ -64,7 +64,7 @@
     "organizations": {
       "type": "array",
       "minItems": 180,
-      "maxItems": 260,
+      "maxItems": 400,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -265,6 +265,40 @@
                 }
               }
             }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "supplement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "effective_date",
+        "scope",
+        "coverage_policy",
+        "organizations"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/properties/schema_version"
+        },
+        "effective_date": {
+          "const": "1900-01-29"
+        },
+        "scope": {
+          "const": "post_opening_civic_supplement"
+        },
+        "coverage_policy": {
+          "$ref": "#/properties/coverage_policy"
+        },
+        "organizations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/properties/organizations/items"
           }
         }
       }
