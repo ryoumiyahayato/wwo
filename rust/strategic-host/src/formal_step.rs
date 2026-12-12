@@ -64,6 +64,7 @@ impl InitialWorld {
             let minute = self.next_travel_event().into_iter().chain(day_boundary)
                 .chain(self.next_territorial_minute())
                 .chain(self.next_character_action_minute())
+                .chain(self.next_negotiation_minute())
                 .chain(self.next_historical_boundary())
                 .min().map_or(through, |event| event.min(through));
             let mut boundary = self.clock;
@@ -85,6 +86,7 @@ impl InitialWorld {
             self.settle_character_actions()?;
             self.apply_scheduled_territorial_orders();
             self.settle_historical_events()?;
+            self.settle_due_negotiations()?;
             #[cfg(feature = "baseline-profile")]
             day_measurement::mark_extra(&mut boundary_measure, 6);
             if Some(minute) == day_boundary {

@@ -1,12 +1,18 @@
-//! Person-to-person bargaining over a snapshot. Only the owning domains may
-//! deliver assets, exercise powers or post the returned changes.
+//! Person-to-person bargaining. Free functions assess a snapshot. Only
+//! InitialWorld::settle_negotiation posts a countersigned deal to the ledger.
 use crate::{
     formal_bootstrap::{character_actions::LeverageDossier, ideology::Ideology},
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
     negotiation_balance::{ChipKind, ChipSensitivity},
 };
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+pub use crate::formal_bootstrap::negotiation::{negotiation_reference, Agreement, Obligation, SignedOffer};
+
+#[cfg(test)]
+#[path = "formal_negotiation/world_tests.rs"]
+mod world_tests;
 
 // Gameplay points. Dossiers use the same value and lifetime as personal intrigue.
 const LEVERAGE_POINTS: i64 = 12;
@@ -22,7 +28,7 @@ pub enum Asset {
     Shares(String),
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 pub enum Power {
     Vote,
     Nominate,
@@ -39,14 +45,16 @@ pub enum Permission {
     UseLeverage,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PowerPromise {
     /// Fresh ID supplied by the issuing domain, shared by all notices of this promise.
     pub id: u64,
     pub power: Power,
-    /// Motion to support, or office for which to nominate/appoint the beneficiary.
+    /// InitialWorld::negotiation_motion_subject for a vote, or "leader"/"minister"
+    /// for a nomination or appointment. Ratified motions provide the final proof.
     pub subject: String,
-    /// World event ID that activates this obligation.
+    /// Historical event ID, or negotiation_reference(deal_id) for immediate activation.
     pub condition: String,
     pub due_minute: i64,
     /// Additional people privy to the agreement. The beneficiary always knows.
@@ -54,7 +62,7 @@ pub struct PowerPromise {
 }
 
 impl PowerPromise {
-    fn valid_at_issue(&self, minute: i64) -> bool {
+    pub(crate) fn valid_at_issue(&self, minute: i64) -> bool {
         minute >= 0
             && self.due_minute > minute
             && self.due_minute < MAX_AMOUNT
@@ -88,6 +96,8 @@ pub enum NegotiationChip {
         amount: i64,
     },
     PowerPromise(PowerPromise),
+    /// Cash held against this side's promise. It is not an immediate payment.
+    Guarantee { promise_id: u64, amount: i64 },
     /// Resonance alone, or an explicit endorsement of the other party's platform.
     Ideology {
         endorse: bool,
@@ -176,14 +186,16 @@ pub struct PendingTransfer {
     pub amount: i64,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum PromiseStatus {
     Pending,
     Fulfilled,
     Defaulted,
+    Expired,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PromiseRecord {
     pub terms: PowerPromise,
     pub promisor: String,
@@ -203,6 +215,7 @@ pub struct CreditChange {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct NegotiationSettlement {
     pub transfers: Vec<PendingTransfer>,
+    pub guarantees: BTreeMap<u64, i64>,
     /// Insert fresh pending records. Defaults replace only the matching pending record.
     pub promises: Vec<PromiseRecord>,
     /// (Endorser, beneficiary) pairs.
@@ -235,7 +248,7 @@ impl NegotiationContext {
 impl NegotiationChip {
     fn kind(&self) -> ChipKind {
         match self {
-            Self::Material { .. } => ChipKind::Material,
+            Self::Material { .. } | Self::Guarantee { .. } => ChipKind::Material,
             Self::PowerPromise(_) => ChipKind::PowerPromissory,
             Self::Ideology { .. } => ChipKind::IdeologyResonance,
             Self::Leverage(_) => ChipKind::LeverageThreat,
@@ -250,6 +263,7 @@ impl NegotiationChip {
                 Asset::Shares(_) => Permission::TransferShares,
             },
             Self::PowerPromise(p) => Permission::Pledge(p.power),
+            Self::Guarantee { .. } => Permission::TransferCash,
             Self::Ideology { endorse: true } => Permission::Endorse,
             Self::Ideology { endorse: false } => return None,
             Self::Leverage(_) => Permission::UseLeverage,
@@ -282,6 +296,7 @@ impl Negotiator {
 struct Commitments<'a> {
     quantities: BTreeMap<(Side, &'a Asset), i64>,
     promises: BTreeSet<u64>,
+    guarantees: BTreeSet<u64>,
     powers: BTreeSet<(Side, Power, &'a str)>,
     ideology: BTreeSet<Side>,
     evidence: BTreeSet<LeverageRef>,
@@ -345,6 +360,15 @@ impl<'a> Commitments<'a> {
             NegotiationChip::Material { asset, amount } => {
                 let (value, units) = self.reserve_material(ctx, side, giver, asset, *amount)?;
                 (value, units, weights.material)
+            }
+            NegotiationChip::Guarantee { promise_id, amount } => {
+                let terms = if side == Side::Offered { &ctx.offered } else { &ctx.requested };
+                if !terms.iter().any(|term| matches!(term, NegotiationChip::PowerPromise(p) if p.id == *promise_id)) {
+                    return Err(InvalidTerm);
+                }
+                if !self.guarantees.insert(*promise_id) { return Err(DuplicateTerm); }
+                self.reserve_material(ctx, side, giver, &Asset::Cash, *amount)?;
+                (0, 1, weights.material)
             }
             NegotiationChip::PowerPromise(p) => {
                 if !p.valid_at_issue(ctx.minute) {
@@ -429,9 +453,12 @@ pub fn evaluate_negotiation(ctx: &NegotiationContext) -> NegotiationVerdict {
 
 /// Re-evaluate this exact snapshot so a stale acceptance cannot authorize a new deal.
 pub fn settle_negotiation(ctx: &NegotiationContext) -> Option<NegotiationSettlement> {
-    if evaluate_negotiation(ctx).decision != Decision::Accepted {
-        return None;
-    }
+    prepare_settlement(ctx).ok()
+}
+
+pub(crate) fn prepare_settlement(ctx: &NegotiationContext) -> Result<NegotiationSettlement, Decision> {
+    let decision = evaluate_negotiation(ctx).decision;
+    if decision != Decision::Accepted { return Err(decision); }
     let mut settlement = NegotiationSettlement::default();
     for (_, giver, receiver, terms) in ctx.sides() {
         for chip in terms {
@@ -450,6 +477,9 @@ pub fn settle_negotiation(ctx: &NegotiationContext) -> Option<NegotiationSettlem
                     issued_minute: ctx.minute,
                     status: PromiseStatus::Pending,
                 }),
+                NegotiationChip::Guarantee { promise_id, amount } => {
+                    settlement.guarantees.insert(*promise_id, *amount);
+                }
                 NegotiationChip::Ideology { endorse: true } => {
                     settlement.endorsements.push((giver.person.clone(), receiver.person.clone()));
                 }
@@ -460,7 +490,7 @@ pub fn settle_negotiation(ctx: &NegotiationContext) -> Option<NegotiationSettlem
             }
         }
     }
-    Some(settlement)
+    Ok(settlement)
 }
 
 /// The deadline is inclusive. Only an activation observed between issue and
@@ -474,16 +504,23 @@ pub fn settle_promise_breach(
 ) -> Option<NegotiationSettlement> {
     let terms = &record.terms;
     let trigger = events.get(&terms.condition)?;
+    if record.promisor != promisor.person { return None; }
+    breach_at(record, promisor.credit, minute, *trigger)
+}
+
+pub(crate) fn breach_at(
+    record: &PromiseRecord, credit: u8, minute: i64, trigger: i64,
+) -> Option<NegotiationSettlement> {
+    let terms = &record.terms;
     if record.status != PromiseStatus::Pending
         || !terms.valid_at_issue(record.issued_minute)
-        || record.promisor != promisor.person
         || record.promisor == record.beneficiary
         || record.beneficiary.trim().is_empty()
         || record.promisor.trim().is_empty()
-        || promisor.credit > 100
+        || credit > 100
         || minute <= terms.due_minute
         || minute > MAX_AMOUNT
-        || !(record.issued_minute..=terms.due_minute).contains(trigger)
+        || !(record.issued_minute..=terms.due_minute).contains(&trigger)
     {
         return None;
     }
@@ -507,8 +544,8 @@ pub fn settle_promise_breach(
         promises: vec![PromiseRecord { status: PromiseStatus::Defaulted, ..record.clone() }],
         credit_change: Some(CreditChange {
             person: record.promisor.clone(),
-            before: promisor.credit,
-            after: promisor.credit.saturating_sub(BREACH_PENALTY),
+            before: credit,
+            after: credit.saturating_sub(BREACH_PENALTY),
         }),
         new_leverage,
         ..Default::default()
