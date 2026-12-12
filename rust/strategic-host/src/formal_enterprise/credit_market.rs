@@ -1,10 +1,65 @@
 //! Fixed-point financial boundary to the existing statistical spot inventory.
 //! Keep a precise spot rate until the actual invoice is rounded to centimes.
 use super::MacroEconomy;
-use crate::{formal_ledger::MAX_AMOUNT, formal_save::invalid};
+use crate::{
+    formal_bootstrap::{ai::REVIEW_DAYS, finance::private_credit::LoanPurpose},
+    formal_enterprise::IndustrialPlant, formal_ledger::MAX_AMOUNT, formal_save::invalid,
+};
 use std::io;
 
 impl MacroEconomy {
+    /// Quote a first facility against the most recent paid shift. Leave the
+    /// plant's normal four-week input and payroll budget liquid. Only a gap
+    /// after that contribution can be financed.
+    pub(crate) fn first_credit_purchase(
+        &self, plant: &IndustrialPlant, center: &str, completed: i64, shift: i64,
+        wage_bp: u16, cash: i64, limit: i64,
+    ) -> Option<(LoanPurpose, String, i64, i64)> {
+        let local = self.local.get(center)?;
+        let mut cost = self.industrial_wage_bill(plant, center, plant.workers_per_batch, wage_bp);
+        let mut revenue = 0.;
+        let mut excess_demand = false;
+        for (good, qty) in &plant.outputs {
+            revenue += local.goods.get(good)?.unit_price() * *qty as f64 / 1000.;
+            excess_demand |= self.commissioning_shortfall(center, good) * 1000. >= *qty as f64;
+        }
+        let mut can_expand = shift == plant.daily_capacity && plant.daily_capacity < 1000
+            && excess_demand && !plant.inputs.is_empty();
+        for (good, qty) in &plant.inputs {
+            cost += self.industrial_input_price(center, good) * *qty as f64 / 1000.;
+            let stock = plant.remaining_material_milli(good, completed)
+                .saturating_add((local.goods.get(good)?.inventory * 1000.).floor() as i64);
+            can_expand &= stock >= *qty * (shift + 1);
+        }
+        if revenue <= cost { return None; }
+        let reserve = (cost * shift as f64 * REVIEW_DAYS as f64).ceil() as i64;
+        let contribution = (cash - reserve).max(0);
+        if can_expand {
+            if let Ok((_, price)) = self.credit_spot_quote(&plant.polity, center, "machinery", 1000) {
+                let principal = price - contribution;
+                // The extra batch must cover the first weekly installment with headroom.
+                if (1..=limit).contains(&principal) && (revenue - cost) * 7. >= principal as f64 * 0.4 {
+                    return Some((LoanPurpose::Expansion, "machinery".into(), 1000, principal));
+                }
+            }
+        }
+        // Replenish up to one week of actual throughput. Count opening stock
+        // before bidding and buy only whole batch requirements available locally.
+        plant.inputs.iter().filter_map(|(good, qty)| {
+            let stock = plant.remaining_material_milli(good, completed);
+            let price = local.goods.get(good)?.price_ticks();
+            let affordable = i128::from(limit + contribution) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
+                / i128::from(price);
+            let available = (local.goods[good].inventory * 1000.).floor() as i64;
+            let milli = (shift * 7 * qty - stock).min(available)
+                .min(affordable.min(1_000_000_000) as i64) / qty * qty;
+            if milli <= 0 { return None; }
+            let (_, invoice) = self.credit_spot_quote(&plant.polity, center, good, milli).ok()?;
+            let principal = invoice - contribution;
+            (1..=limit).contains(&principal).then_some((principal, good.clone(), milli))
+        }).max().map(|(principal, good, milli)| (LoanPurpose::WorkingCapital, good, milli, principal))
+    }
+
     pub(crate) fn credit_spot_quote(&self, unit: &str, center: &str, good: &str, milli: i64) -> io::Result<(i64, i64)> {
         let node = self.local.get(center).filter(|n| n.unit == unit).ok_or_else(|| invalid("unregistered local credit market"))?;
         let stock = node.goods.get(good).ok_or_else(|| invalid("unregistered commodity"))?;
