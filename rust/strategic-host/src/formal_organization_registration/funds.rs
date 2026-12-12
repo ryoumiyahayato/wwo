@@ -45,7 +45,7 @@ fn amount(value: i64) -> io::Result<i64> {
     Ok(value)
 }
 
-fn reference(id: &str) -> io::Result<String> {
+pub(super) fn reference(id: &str) -> io::Result<String> {
     if !local_id(id) || id.len() > 128 { return Err(invalid("invalid organization order")); }
     Ok(format!("organization_fund:{id}"))
 }
@@ -63,6 +63,16 @@ fn reserve_id(organization: &str, order: &str) -> io::Result<String> {
 }
 
 impl InitialWorld {
+    // Spot purchases use Ledger's purchase IDs. Keep their order keys exclusive
+    // with the other explicit fund payments, including after a native restore.
+    pub(super) fn fund_order(&self, order: &str) -> io::Result<String> {
+        let id = reference(order)?;
+        if self.organization_members.procurements.contains_key(order) {
+            return Err(invalid("organization order already settled"));
+        }
+        Ok(id)
+    }
+
     fn association(&self, id: &str) -> io::Result<&Organization> {
         self.organization(id).filter(|org| org.kind.accepts_members())
             .ok_or_else(|| invalid("unknown membership organization"))
@@ -122,7 +132,7 @@ impl InitialWorld {
         value: i64, payment: FundPayment<'_>) -> io::Result<()>
     {
         let value = amount(value)?;
-        let id = reference(order)?;
+        let id = self.fund_order(order)?;
         let fund = self.fund_id(organization)?;
         let mut releases = BTreeMap::new();
         let reservation;
@@ -158,7 +168,7 @@ impl InitialWorld {
     pub fn grant_organization_funds(&mut self, order: &str, donor: GovernmentAnchor, officer: &str,
         budget: i64, claims: &BTreeMap<String, i64>) -> io::Result<BTreeMap<String, i64>>
     {
-        let id = reference(order)?;
+        let id = self.fund_order(order)?;
         let government = &self.government_scaffold(donor).ok_or_else(|| invalid("unknown grant anchor"))?.organization;
         if !self.serves_government(government, officer) || amount(budget)? > self.discretionary_cash(government) {
             return Err(invalid("grant exceeds fiscal authority or free treasury cash"));
@@ -271,7 +281,7 @@ impl InitialWorld {
         if self.organization_capital(&trade.buyer, &trade.enterprise) > MAX_AMOUNT - amount(trade.units)? {
             return Err(invalid("organization capital holding exceeds limit"));
         }
-        let row = CapitalTransfer { id: reference(order)?, trade };
+        let row = CapitalTransfer { id: self.fund_order(order)?, trade };
         let (from, to, amount, kind) = row.payment(self)?;
         let reference = row.reference(self.organization_members.capital_transfers.len());
         let leg = PaymentLeg { id: &row.id, from: &from, to: &to, amount, kind, reference: &reference };

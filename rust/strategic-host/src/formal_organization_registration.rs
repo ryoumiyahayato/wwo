@@ -17,6 +17,9 @@ pub use government::{GovernmentAnchor, GovernmentScaffold, GovernmentStatus};
 #[path = "formal_organization_registration/funds.rs"]
 mod funds;
 pub use funds::{FundPayment, OrganizationCapitalTrade};
+#[path = "formal_organization_registration/procurement.rs"]
+mod procurement;
+pub use procurement::{OrganizationGoodsUse, OrganizationProcurement, OrganizationPurchaseQuote};
 #[path = "formal_organization_registration/unions.rs"]
 pub mod unions;
 #[path = "formal_organization_registration/chambers.rs"]
@@ -147,6 +150,8 @@ pub(crate) struct OrganizationMembers {
     volunteers: BTreeMap<String, BTreeSet<String>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     capital_transfers: Vec<funds::CapitalTransfer>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    procurements: BTreeMap<String, OrganizationProcurement>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     labor_unions: BTreeMap<String, unions::LaborUnion>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
