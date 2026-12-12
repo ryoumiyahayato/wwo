@@ -130,6 +130,8 @@ impl WorkOpening {
                 || self.jobs.iter().any(|row| row.id == *id) {
                 return Err(invalid("营业岗位条款无效或登记重复"));
             }
+            // Positive opening cash issues currency. A regional shop can instead
+            // draw once from settled working capital when it has a real order.
             self.firms.push(Firm { id: firm.clone(), account_id: account.clone(), cash: 0,
                 host_organization_id: organization.id.clone(), regional: true });
             self.jobs.push(Job { id: id.clone(), label: None, employer: firm.clone(), place: organization.place.clone(),
@@ -137,6 +139,18 @@ impl WorkOpening {
                 wage_delay: terms.wage_delay, skill: terms.skill, notice_delay: 0 });
         }
         Ok(())
+    }
+
+    pub(crate) fn unfunded_regional_shop(&self, firm: &str, ledger: &Ledger) -> bool {
+        // Counter fees can be entirely paid out as wages. They are not
+        // capital. A held balance, partner subscription or previous cargo
+        // disqualifies the firm, including after native save/restore.
+        self.regional_employer(firm)
+            && ledger.default_account(firm).is_some_and(|balance| balance.cash == 0)
+            && ledger.personal_receipts(firm).all(|r| {
+                (r.incoming && r.kind == "service_fee" && r.id.starts_with("service:counter:"))
+                    || (!r.incoming && r.kind == "wage")
+            })
     }
 
     pub(crate) fn ensure_regional_accounts(&self, ledger: &mut Ledger) -> io::Result<()> {
