@@ -147,6 +147,96 @@ fn restrict(w: &mut InitialWorld, from: &str, to: &str, treaty: TreatyKind, end:
     }).unwrap();
 }
 
+// Isolate one commodity across three markets. Both buyers can pay,
+// but Tokyo offers the larger spread and Berlin has less stock per funded day.
+fn competing_buyers(w: &mut InitialWorld, good: &str, surplus: f64) -> Vec<Offer> {
+    let mut book = w.administrative_market_book().unwrap().clone();
+    let centers = [NEW_YORK, BERLIN, TOKYO].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
+    book.nodes.retain(|key, _| centers.contains(key));
+    for (center, (stock, daily, price)) in centers.iter().zip([
+        (2. + surplus, 1., 10), (0.1, 1., 10_000), (1., 1., 20_000),
+    ]) {
+        w.macro_economy.set_test_local_inventory(center, good, stock);
+        let local = w.macro_economy.local.get_mut(center).unwrap();
+        local.input_orders.insert(good.into(), daily);
+        local.goods.get_mut(good).unwrap().set_price(price as f64);
+        let quotes = &mut book.nodes.get_mut(center).unwrap().quotes;
+        quotes.retain(|id, _| id == good);
+        let quote = Arc::make_mut(quotes.get_mut(good).unwrap());
+        quote.allocated_stock_units = stock;
+        quote.demand_units_per_day = daily;
+        quote.production_units_per_day = 0.;
+        quote.unit_centimes = price;
+    }
+    let mut offers = Vec::new();
+    match_centers(w, &book, &w.trade_policy(), Some(&mut offers), None, None);
+    assert_eq!(offers.len(), 2, "{good}");
+    let margin = |to: &str| offers.iter().find(|o| o.to == to).unwrap().margin;
+    assert!(margin(TOKYO) > margin(BERLIN));
+    offers
+}
+
+#[test]
+fn funded_shortages_take_the_last_exportable_tonne_before_higher_margins() {
+    let bootstrap = three_continent_bootstrap();
+    for good in ["cotton_cloth", "raw_cotton", "coal", "rice"] {
+        let mut w = bootstrap.create("german_empire").unwrap();
+        let (_, budget) = w.ledger.cash_conservation();
+        let offers = competing_buyers(&mut w, good, 1.);
+        let source = offers[0].source_stock.clone();
+        let target = w.stock_center(w.market_unit_at(BERLIN).unwrap(), BERLIN);
+        assert_eq!(w.dispatch_center_offers(offers).unwrap(), 1, "{good}");
+        assert_eq!(w.macro_economy.local[&source].goods[good].inventory, 2.);
+        assert_eq!(w.macro_economy.local[&target].goods[good].inventory, 0.1);
+        assert_eq!(w.bulk_inbound().get(&(target, good.into())), Some(&1.));
+        let row = w.trade_shipments().next().unwrap();
+        assert!(row.goods_payment.is_some() && row.freight_payment.is_some());
+        let carriage = row.shipment.carriage.as_ref().unwrap();
+        let plan = w.transport.plan(carriage.reservation).unwrap();
+        assert!(plan.route().legs.iter().any(|leg| leg.mode == TransportMode::Shipping));
+        assert_eq!(w.ledger.cash_conservation(), (budget, budget));
+    }
+}
+
+#[test]
+fn shortage_priority_requires_funded_demand_and_stops_at_the_spot_buffer() {
+    let bootstrap = three_continent_bootstrap();
+    let good = "cotton_cloth";
+    for funded in [false, true] {
+        let mut w = bootstrap.create("german_empire").unwrap();
+        let offers = competing_buyers(&mut w, good, 2.);
+        let berlin = w.stock_center(w.market_unit_at(BERLIN).unwrap(), BERLIN);
+        let tokyo = w.stock_center(w.market_unit_at(TOKYO).unwrap(), TOKYO);
+        if !funded {
+            // Keep the opening demand forecast but withdraw the actual order.
+            w.macro_economy.local.get_mut(&berlin).unwrap().input_orders.remove(good);
+        }
+        w.dispatch_center_offers(offers).unwrap();
+        let inbound = w.bulk_inbound();
+        // Berlin can use only one whole tonne before exceeding two days.
+        let priority = if funded { 1. } else { 0. };
+        assert_eq!(inbound.get(&(berlin, good.into())).copied().unwrap_or_default(), priority);
+        assert_eq!(inbound[&(tokyo, good.into())], 2. - priority);
+    }
+}
+
+#[test]
+fn inbound_cloth_counts_toward_cover_without_becoming_shelf_stock() {
+    let mut w = three_continent_bootstrap().create("german_empire").unwrap();
+    let good = "cotton_cloth";
+    let offers = competing_buyers(&mut w, good, 1.);
+    assert_eq!(w.dispatch_center_offers(offers).unwrap(), 1);
+    // A second tonne becomes available before arrival. Berlin now has 1.1
+    // days committed, so Tokyo (one day) has the shorter remaining cover.
+    let offers = competing_buyers(&mut w, good, 1.);
+    assert_eq!(w.dispatch_center_offers(offers).unwrap(), 1);
+    let inbound = w.bulk_inbound();
+    for place in [BERLIN, TOKYO] {
+        let center = w.stock_center(w.market_unit_at(place).unwrap(), place);
+        assert_eq!(inbound.get(&(center, good.into())), Some(&1.), "{place}");
+    }
+}
+
 #[test]
 fn embargoed_cargo_keeps_ownership_but_leaves_fulfillable_inbound() {
     let (b, mut w) = opening(false);
