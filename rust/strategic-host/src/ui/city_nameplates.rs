@@ -1,0 +1,654 @@
+//! City captions share the existing solid and HUD-atlas batches. No country text,
+//! icon sprite, camera transform or simulation data is changed here.
+use super::{intersects, Facility, Mesh, Place, World};
+use crate::formal_ui::Skin;
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+    sync::{Arc, Weak},
+};
+use wwo_map_lab::{
+    administrative::AdminStateTable,
+    formal_bootstrap::InitialWorld,
+    transport::{NodeKind, TransportMode},
+};
+
+type Rect = [f32; 4];
+
+// Keep only the place IDs, not a snapshot of the simulation. Market scopes are
+// republished through Arc::make_mut. A restore or new world invalidates this
+// weak key, even if its date and displayed country happen to be unchanged.
+#[derive(Default)]
+struct Hubs {
+    districts: Weak<AdminStateTable>,
+    day: i64,
+    ids: HashSet<String>,
+}
+
+impl Hubs {
+    fn includes(&mut self, sim: &InitialWorld, place: &str) -> bool {
+        let state = sim.administration();
+        let day = sim.clock().snapshot().total_minutes.div_euclid(1440);
+        let network = sim.transport();
+        if self.day != day || self.districts.as_ptr() != Arc::as_ptr(state) {
+            self.ids.clear();
+            self.day = day;
+            self.districts = Arc::downgrade(state);
+            // City-side ends of the actual port transfers; a coastal position
+            // or a regular road connection alone is not evidence of a port.
+            for segment in network
+                .segments()
+                .filter(|s| s.mode == TransportMode::PortTransfer)
+            {
+                self.ids.insert(segment.from.clone());
+                self.ids.insert(segment.to.clone());
+            }
+            // A market centre serving multiple plants is an industrial hub.
+            // Do not assign the entire domestic industry to the capital.
+            let mut counts = HashMap::<&str, usize>::new();
+            for (plant, _) in sim.industrial_plants() {
+                if let Some(center) = state
+                    .get(plant.district_id)
+                    .and_then(|s| s.market_scope.as_ref())
+                    .and_then(|s| s.center_place.as_deref())
+                {
+                    *counts.entry(center).or_default() += 1;
+                }
+            }
+            self.ids.extend(
+                counts
+                    .into_iter()
+                    .filter(|(_, n)| *n >= 2)
+                    .map(|(id, _)| id.to_owned()),
+            );
+        }
+        self.ids.contains(place)
+            || network.routing_node(place).is_some_and(|node| {
+                self.ids.contains(node) || network.node(node).is_some_and(|n| n.kind == NodeKind::Port)
+            })
+    }
+}
+
+thread_local! {
+    static HUBS: RefCell<Hubs> = RefCell::new(Hubs::default());
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Tier {
+    Town,
+    City,
+    Hub,
+    Capital,
+}
+
+pub(super) fn urban(kind: &str) -> bool {
+    matches!(
+        kind,
+        "capital" | "admin_primary" | "admin_secondary" | "city" | "town" | "village" | "settlement" | "port"
+    )
+}
+
+impl Tier {
+    pub(super) fn classify(
+        world: &World,
+        sim: Option<&InitialWorld>,
+        date: &str,
+        place: &Place,
+        kind: &str,
+        facility: Option<Facility>,
+    ) -> Option<Self> {
+        if !urban(kind) || kind == "settlement" && facility.is_some() {
+            return (facility == Some(Facility::Industrial)).then_some(Self::Hub);
+        }
+        // Historical exonyms differ between the place and polity catalogues.
+        // Require a named capital, the same city name or top urban rank, and
+        // a close spherical match. Rank alone never confers a capital emblem.
+        if kind == "capital"
+            || world.polities.iter().any(|p| {
+                !p.display_only
+                    && !p.capital.is_empty()
+                    && (p.capital == place.name || place.rank == 0)
+                    && p.active(date)
+                    && (p.capital_coordinates[1] - place.coordinates[1]).abs() < 0.2
+                    && crate::camera::dot(
+                        crate::camera::frame(place.coordinates)[2],
+                        crate::camera::frame(p.capital_coordinates)[2],
+                    ) >= (20_000. / crate::camera::EARTH).cos()
+            })
+        {
+            return Some(Self::Capital);
+        }
+        if kind == "port"
+            || facility == Some(Facility::Industrial)
+            || sim.is_some_and(|s| HUBS.with(|h| h.borrow_mut().includes(s, &place.id)))
+        {
+            return Some(Self::Hub);
+        }
+        Some(if matches!(kind, "admin_primary" | "city") {
+            Self::City
+        } else {
+            Self::Town
+        })
+    }
+
+    fn scale(self) -> f32 {
+        match self {
+            Self::Town => 0.80,
+            Self::City => 0.91,
+            Self::Hub => 1.00,
+            Self::Capital => 1.09,
+        }
+    }
+
+    pub(super) fn opacity(self, mpp: f64, limit: f64, chosen: bool) -> f32 {
+        if chosen {
+            return 1.;
+        }
+        let end = limit.min(match self {
+            Self::Town => 390.,
+            Self::City => 1050.,
+            Self::Hub => 1950.,
+            Self::Capital => 3900.,
+        });
+        if end <= 0. {
+            return 0.;
+        }
+        (1. - crate::camera::smooth(0.55 * end, end, mpp)) as f32
+    }
+}
+
+pub(super) fn fade(mut color: [u8; 4], opacity: f32) -> [u8; 4] {
+    color[3] = (f32::from(color[3]) * opacity).round() as u8;
+    color
+}
+
+// HUD cells have an inset, variable bearings and atlas padding. Measuring
+// only advance widths clips edge pixels; draw precisely the measured quads.
+struct Letter {
+    rect: Rect,
+    uv: Rect,
+    break_after: bool,
+}
+
+struct Run {
+    letters: Vec<Letter>,
+    size: [f32; 2],
+}
+
+impl Run {
+    fn measure(skin: &Skin, name: &str, available: f32) -> Self {
+        let name = skin.country_label_text(name);
+        let mut pen = 0.;
+        let mut letters = name
+            .trim()
+            .chars()
+            .map(|ch| {
+                let glyph = skin.country_label_fallback_glyph(if ch.is_control() { ' ' } else { ch });
+                let ([x, y, w, h], uv) = glyph.map_quad();
+                let rect = [pen + x, y, w, h];
+                pen += glyph.advance;
+                Letter {
+                    rect,
+                    uv,
+                    break_after: ch.is_whitespace() || matches!(ch, '-' | '·' | '–'),
+                }
+            })
+            .collect::<Vec<_>>();
+        let split = if pen > available && letters.len() > 1 {
+            // Prefer a nearby word boundary. An unspaced CJK name is split
+            // between characters, never by indexing the UTF-8 bytes.
+            (1..letters.len())
+                .min_by(|&a, &b| {
+                    let cost = |i: usize| {
+                        let bias = if letters[i - 1].break_after {
+                            0.
+                        } else {
+                            pen * 0.13
+                        };
+                        (letters[i].rect[0] - 0.5 * pen).abs() + bias
+                    };
+                    cost(a).total_cmp(&cost(b))
+                })
+                .unwrap()
+        } else {
+            letters.len()
+        };
+        let mut size = [0_f32; 2];
+        let (first, second) = letters.split_at_mut(split);
+        for line in [first, second] {
+            if line.is_empty() {
+                continue;
+            }
+            let [mut left, mut top] = [f32::INFINITY; 2];
+            let [mut right, mut bottom] = [f32::NEG_INFINITY; 2];
+            for letter in line.iter() {
+                let [x, y, w, h] = letter.rect;
+                left = left.min(x);
+                top = top.min(y);
+                right = right.max(x + w);
+                bottom = bottom.max(y + h);
+            }
+            for letter in line {
+                letter.rect[0] -= left;
+                letter.rect[1] += size[1] - top;
+            }
+            size[0] = size[0].max(right - left);
+            size[1] += bottom - top;
+        }
+        Self { letters, size }
+    }
+}
+
+fn locate([x, y, w, h]: Rect, [width, height]: [f32; 2], screen: [f32; 2], occupied: &[Rect]) -> Option<Rect> {
+    const GAP: f32 = 5.;
+    let [cx, cy] = [x + (w - width) * 0.5, y + (h - height) * 0.5];
+    let [right, bottom] = [screen[0] - width - 3., screen[1] - height - 3.];
+    if right < 3. || bottom < 3. {
+        return None;
+    }
+    let above = [cx.clamp(3., right), y - GAP - height];
+    let below = [cx.clamp(3., right), y + h + GAP];
+    let candidates = if w == 0. {
+        if occupied
+            .iter()
+            .any(|&old| intersects([x - 3., y - 3., 6., 6.], old))
+        {
+            return None;
+        }
+        // Places without a released sprite keep the plate centred on the site.
+        [
+            [cx.clamp(3., right), cy],
+            below,
+            above,
+            [x + GAP, cy],
+            [x - GAP - width, cy],
+        ]
+    } else {
+        [
+            [x + w + GAP, cy],
+            [x - GAP - width, cy],
+            below,
+            above,
+            [x + w + GAP, y + h + GAP],
+        ]
+    };
+    candidates.into_iter().find_map(|[u, v]| {
+        let [u, v] = [u.round(), v.round()];
+        let padded = [u - 2., v - 2., width + 4., height + 4.];
+        (u >= 3.
+            && v >= 3.
+            && u <= right
+            && v <= bottom
+            && !occupied.iter().any(|&old| intersects(padded, old)))
+        .then_some([u, v, width, height])
+    })
+}
+
+fn corners([x, y, w, h]: Rect, cut: f32) -> [[f32; 2]; 8] {
+    [
+        [x + cut, y],
+        [x + w - cut, y],
+        [x + w, y + cut],
+        [x + w, y + h - cut],
+        [x + w - cut, y + h],
+        [x + cut, y + h],
+        [x, y + h - cut],
+        [x, y + cut],
+    ]
+}
+
+fn frame(map: &mut Mesh, area: Rect, tier: Tier, selected: bool, opacity: f32) {
+    let [x, y, w, h] = area;
+    let edge = fade(
+        if tier == Tier::Capital || selected {
+            [246, 207, 126, 255]
+        } else {
+            [159, 132, 81, 229]
+        },
+        opacity,
+    );
+    let inside = corners([x + 1., y + 1., w - 2., h - 2.], 3.);
+    let outside = corners(area, 3.5);
+    map.shape(&inside, fade([10, 29, 51, 219], opacity));
+    for i in 0..8 {
+        let j = (i + 1) % 8;
+        map.shape(&[outside[i], outside[j], inside[j], inside[i]], edge);
+    }
+    if tier == Tier::Capital {
+        // Fan triangles keep the five points concave without a font dependency.
+        let center = [x + 12., y + h * 0.5];
+        let spoke = |i: usize| {
+            let (s, c) = (std::f32::consts::PI * (i % 10) as f32 * 0.2).sin_cos();
+            let r = if i % 2 == 0 { 7. } else { 3.2 };
+            [center[0] + s * r, center[1] - c * r]
+        };
+        for i in 0..10 {
+            map.shape(&[center, spoke(i), spoke(i + 1)], edge);
+        }
+        map.rect(x + 22., y + 5., 1., h - 10., fade([206, 172, 104, 144], opacity));
+    }
+}
+
+pub(super) struct Plate {
+    pub tier: Tier,
+    pub opacity: f32,
+    pub anchor: Rect,
+    pub chosen: bool,
+}
+
+impl Plate {
+    pub(super) fn draw(
+        &self,
+        skin: &Skin,
+        name: &str,
+        screen: [f32; 2],
+        occupied: &[Rect],
+        map: &mut Mesh,
+        text: &mut Mesh,
+    ) -> Option<Rect> {
+        if self.opacity <= 0. {
+            return None;
+        }
+        let badge = if self.tier == Tier::Capital { 21. } else { 0. };
+        let natural = self.tier.scale();
+        let available = (screen[0] - 8.).min(280.) - badge - 12.;
+        if available <= 0. {
+            return None;
+        }
+        let run = Run::measure(skin, name, available / natural);
+        let [width, height] = run.size;
+        if width <= 0. || height <= 0. {
+            return None;
+        }
+        let scale = natural.min(available / width);
+        let size = [
+            (width * scale).ceil() + badge + 12.,
+            (height * scale).ceil().max(16.) + 3.,
+        ];
+        let area = locate(self.anchor, size, screen, occupied)?;
+        frame(map, area, self.tier, self.chosen, self.opacity);
+        let dx = area[0] + 6. + badge;
+        let dy = area[1] + (size[1] - height * scale) * 0.5;
+        let ink = fade([251, 240, 211, 255], self.opacity);
+        for Letter {
+            rect: [x, y, w, h],
+            uv,
+            ..
+        } in run.letters
+        {
+            text.image([dx + x * scale, dy + y * scale, w * scale, h * scale], uv, ink);
+        }
+        Some(area)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        camera::Camera,
+        formal_ui::{Display, Hud},
+        ui::{place_symbols, Action, Mode, Object, Ui},
+    };
+
+    #[test]
+    fn distance_fades_are_ordered_and_never_flicker_back_on() {
+        let tiers = [Tier::Town, Tier::City, Tier::Hub, Tier::Capital];
+        let alpha = |tier: Tier, mpp| tier.opacity(mpp, 6000., false);
+        for tier in tiers {
+            let mut previous = 1.;
+            for mpp in 25..=4500 {
+                let a = alpha(tier, mpp as f64);
+                assert!((0.0..=previous).contains(&a));
+                previous = a;
+            }
+            assert_eq!(previous, 0.);
+            assert_eq!(tier.opacity(280., 250., false), 0.);
+            assert_eq!(tier.opacity(280., 250., true), 1.);
+        }
+        for (mpp, visible) in [(125., 4), (600., 3), (1250., 2), (2500., 1)] {
+            assert_eq!(
+                tiers.iter().filter(|&&tier| alpha(tier, mpp) > 0.).count(),
+                visible
+            );
+        }
+        let a = alpha(Tier::Town, 300.);
+        assert!(a > 0. && a < 1.);
+        assert!(tiers.windows(2).all(|pair| pair[0].scale() < pair[1].scale()));
+        println!("town opacity 125/300/600 m per px: 1/{a:.3}/0");
+    }
+
+    #[test]
+    fn crowded_markers_avoid_one_another_and_blocked_edges() {
+        let screen = [360., 200.];
+        let anchor = [174., 90., 21., 21.];
+        let size = [124., 24.];
+        let mut used = vec![[0., 0., 360., 50.], [0., 150., 360., 50.], anchor];
+        for _ in 0..4 {
+            let area = locate(anchor, size, screen, &used).unwrap();
+            assert!(used.iter().all(|&b| !intersects(area, b)));
+            used.push(area);
+        }
+        assert!(locate(anchor, size, screen, &used).is_none());
+        let edge = locate([335., 80., 21., 21.], size, screen, &[]).unwrap();
+        assert!(edge[0] + edge[2] < 335.);
+        assert!(locate(anchor, size, [90., 80.], &[]).is_none());
+    }
+
+    #[test]
+    fn capital_badge_and_frame_share_the_fade() {
+        let mut map = Mesh::default();
+        let area = [0., 0., 120., 26.];
+        frame(&mut map, area, Tier::Town, false, 1.);
+        assert!(map.vertices[0].color[2] > map.vertices[0].color[0]);
+        assert!(map.vertices[0].color[3] < 255);
+        let mut capital = Mesh::default();
+        frame(&mut capital, area, Tier::Capital, false, 0.5);
+        assert!(capital.vertices.len() > map.vertices.len());
+        assert!(capital.vertices[8].color[0] > map.vertices[8].color[0]);
+        assert!(capital.vertices.iter().all(|v| v.color[3] <= 128));
+    }
+
+    #[test]
+    #[ignore = "requires WWO_DATA_DIR with the released HUD atlas"]
+    fn long_bilingual_glyph_runs_keep_every_quad_inside_the_plate() {
+        let data = std::path::PathBuf::from(std::env::var_os("WWO_DATA_DIR").unwrap());
+        let mut skin = Skin::open(&data).unwrap();
+        for (english, name) in [
+            (false, "圣彼得堡新港工业区与亚历山大涅夫斯基大街"),
+            (true, "Saint Petersburg and the Admiralty Embankment"),
+        ] {
+            skin.set_english(english);
+            assert!(Run::measure(&skin, "WWW", 500.).size[0] > Run::measure(&skin, "iii", 500.).size[0]);
+            let plate = Plate {
+                tier: Tier::Capital,
+                anchor: [263., 86., 21., 21.],
+                chosen: false,
+                opacity: 1.,
+            };
+            let mut text = Mesh::default();
+            let [x, y, w, h] = plate
+                .draw(&skin, name, [288., 176.], &[], &mut Mesh::default(), &mut text)
+                .unwrap();
+            assert!(x >= 0. && y >= 0. && x + w <= 288. && y + h <= 176.);
+            let names = skin.country_label_text(name);
+            assert_eq!(text.vertices.len(), names.chars().count() * 4);
+            let mut lines = 1;
+            let mut previous = [f32::NEG_INFINITY; 2];
+            for (quad, ch) in text.vertices.chunks_exact(4).zip(names.chars()) {
+                let (_, uv) = skin.country_label_fallback_glyph(ch).map_quad();
+                assert_eq!(quad[0].uv, [uv[0], uv[1]]);
+                for vertex in quad {
+                    let [u, v] = vertex.position;
+                    assert!(u >= x + 23. && u <= x + w && v >= y && v <= y + h);
+                }
+                let [u, v] = quad[0].position;
+                if u <= previous[0] {
+                    assert!(v > previous[1] + 10.);
+                    lines += 1;
+                }
+                previous = [u, v];
+            }
+            assert_eq!(lines, 2);
+            println!(
+                "{}: {} glyphs, {w}x{h} px, {lines} complete lines",
+                if english { "EN" } else { "CJK" },
+                text.vertices.len() / 4
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "requires WWO_DATA_DIR with the released world, market scopes and HUD"]
+    fn local_map_pass_respects_permissions_and_sprite_free_places() {
+        use wwo_map_lab::formal_bootstrap::WorldBootstrap;
+        let data = std::path::PathBuf::from(std::env::var_os("WWO_DATA_DIR").unwrap());
+        let world = World::open(&crate::map_release::root(&data).join("world.json")).unwrap();
+        let sim = WorldBootstrap::load_from(&data)
+            .unwrap()
+            .create("german_empire")
+            .unwrap();
+        let mut skin = Skin::open(&data).unwrap();
+        let hud = Hud::default();
+        let size = [900, 560];
+        let mut camera = Camera::new(size);
+        let date = "1900-01-01";
+        let classify =
+            |p: &Place| Tier::classify(&world, Some(&sim), date, p, &p.symbol, Facility::at(p, date));
+        let hubs = world
+            .places
+            .iter()
+            .filter(|p| classify(p) == Some(Tier::Hub))
+            .count();
+        assert!(hubs > 0);
+        println!("{hubs} released map hubs classified");
+        // The released place and polity catalogues use different exonyms.
+        let role = |id: &str| classify(world.places.iter().find(|p| p.id == id).unwrap());
+        assert_eq!(role("place:beijing"), Some(Tier::Capital));
+        assert_ne!(role("place:new_york"), Some(Tier::Capital));
+        for id in [
+            "place:london",
+            "place:shanghai",
+            "place:washington",
+            "place:sydney",
+        ] {
+            let index = world.places.iter().position(|p| p.id == id).unwrap();
+            let city = &world.places[index];
+            if city.symbol == "capital" {
+                assert_eq!(classify(city), Some(Tier::Capital));
+            }
+            camera.focus_at(city.coordinates, 125., [0., 0.], size);
+            for english in [false, true] {
+                skin.set_english(english);
+                for readable in [true, false] {
+                    let mode = Mode::Political;
+                    let formal = Display {
+                        skin: &skin,
+                        hud: &hud,
+                        mode,
+                        size,
+                        camera: &camera,
+                        session: None,
+                        date: crate::timeline::Date::new(1900, 1, 1),
+                        written_world: Some(&sim),
+                        flags: None,
+                        cursor: [0., 0.],
+                        source: "",
+                        feedback: "",
+                        labels: true,
+                        modern_terrain: false,
+                        military_grid_km: None,
+                        saved_battle_feedback: None,
+                        surveyed_terrain: false,
+                        sea_relation_visible: false,
+                        resource_root: &data,
+                        resource_warnings: &[],
+                        city_sources: &[],
+                        country: None,
+                        managed: false,
+                        debug: None,
+                        population_debug: false,
+                        search_open: false,
+                    };
+                    let ui = Ui {
+                        formal,
+                        camera: &camera,
+                        size,
+                        mode,
+                        date,
+                        selected: None,
+                        gameplay_visible: true,
+                        admin: "",
+                        map_name_visible: &|_| readable,
+                        details: false,
+                        country: None,
+                        search: None,
+                        search_results: &[],
+                        econ_label: "",
+                        econ_legend: &[],
+                        resources: None,
+                        thematic: None,
+                        thematic_hover: None,
+                        year: 1900,
+                        labels: true,
+                        transport_detail: None,
+                    };
+                    let mut text = Mesh::default();
+                    let mut hits = vec![];
+                    let mut occupied = vec![[0., 0., 900., 55.], [0., 509., 900., 51.]];
+                    place_symbols(
+                        &world,
+                        &ui,
+                        &mut occupied,
+                        &mut HashSet::new(),
+                        &mut Mesh::default(),
+                        &mut text,
+                        &mut Mesh::default(),
+                        &mut hits,
+                    );
+                    if !readable {
+                        assert!(text.vertices.is_empty());
+                        continue;
+                    }
+                    let name_hit = hits.iter().find(|hit| {
+                        matches!(hit.action,Action::Select(Object::Place(i)) if i==index)
+                            && occupied.contains(&hit.area)
+                    });
+                    assert!(name_hit.is_some(), "{id}: plate should select its own site");
+                    assert!(!text.vertices.is_empty());
+                    if id == "place:london" {
+                        let mut debug_ui = ui;
+                        debug_ui.labels = false;
+                        debug_ui.formal.labels = false;
+                        debug_ui.formal.population_debug = true;
+                        let mut debug_hits = vec![];
+                        let mut debug_text = Mesh::default();
+                        place_symbols(
+                            &world,
+                            &debug_ui,
+                            &mut vec![],
+                            &mut HashSet::new(),
+                            &mut Mesh::default(),
+                            &mut debug_text,
+                            &mut Mesh::default(),
+                            &mut debug_hits,
+                        );
+                        assert!(!debug_text.vertices.is_empty());
+                        assert!(debug_hits.iter().any(|hit|
+                            matches!(hit.action, Action::Select(Object::Place(i)) if i == index)
+                                && hit.area[3] == 19.
+                        ), "debug-only city must keep its original bare-text hit area");
+                    }
+                    for (i, &a) in occupied.iter().enumerate() {
+                        assert!(!occupied[..i].iter().any(|&b| intersects(a, b)), "{id}");
+                    }
+                    println!(
+                        "{id}: {:?} english={english} plate={:?}",
+                        classify(city),
+                        name_hit.unwrap().area
+                    );
+                }
+            }
+        }
+    }
+}
