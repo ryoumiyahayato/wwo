@@ -1,20 +1,20 @@
 # 1900 年居民、企业与组织商品需求审计
 
-基点 98b6d2bb。人口开局 v45。[逐政体、逐商品和地区明细](1900_household_and_org_demand_audit.json)可按原始 ID 查询。
+基点 79742ce8。人口开局 v45。[逐政体、逐商品和地区明细](1900_household_and_org_demand_audit.json)可按原始 ID 查询。
 
-- 67 种商品中，38 种进入地区原始篮子，2 种仅作替代，27 种没有居民自动需求。按人口加权，生存篮子取整前为 **0.104424 分/人/日**。
+- 67 种商品中，38 种进入地区原始篮子，2 种仅作替代，27 种没有居民自动需求。按人口加权，生存篮子取整前为 **0.106138 分/人/日**。
 - 151 个经济单位合计 604 个非空阶层账户。开局现金不足以支付一天生存需求的账户数，取整前为 0，取整后为 0。未分类没有人口。小账户部分商品日需求取整后消失。
-- 工厂补料、盈利后的维护、机械扩产、财政购粮和军队采购可扣库。施工缺用料约束，货运只间接拉动燃料。社会组织基金缺商品订单。
+- 工厂补料、定期维护、施工用料、机械扩产、财政购粮和军队采购可扣库。货运间接拉动燃料。社会组织基金缺商品订单。
 
 ## 1. 口径与适用范围
 
 政治名册和经济表的 151 个 ID 一致。148 个在开局日有效，55 个符合独立或交战政权登记条件。当日不在有效期内的 cshapes_gw_5518, cshapes_gw_5519, cshapes_gw_552 仍计入经济表。政府地理记录不保证已开国库或已有余额。
 
-[formal_bootstrap/historical_places.rs:74](../../rust/strategic-host/src/formal_bootstrap/historical_places.rs#L74)、[formal_bootstrap/opening.rs:867](../../rust/strategic-host/src/formal_bootstrap/opening.rs#L867)、[formal_organization_registration/territory.rs:89](../../rust/strategic-host/src/formal_organization_registration/territory.rs#L89)、[formal_ledger.rs:591](../../rust/strategic-host/src/formal_ledger.rs#L591)
+[formal_bootstrap/historical_places.rs:74](../../rust/strategic-host/src/formal_bootstrap/historical_places.rs#L74)、[formal_bootstrap/opening.rs:1011](../../rust/strategic-host/src/formal_bootstrap/opening.rs#L1011)、[formal_organization_registration/territory.rs:89](../../rust/strategic-host/src/formal_organization_registration/territory.rs#L89)、[formal_ledger.rs:621](../../rust/strategic-host/src/formal_ledger.rs#L621)
 
 沿开局继承链读取 1,593 个非空人口池，共 1,595,074,246 人。按正式分区重配人口、年龄和阶层。本次静态核算按经济单位合并池，未创建玩家和其他具名人物，未扣托管人口、迁移预留、救济或替代。宿主按本地市场合并，另按背景人口和可用比例缩放。两者的账户取整、成交和缺货可以不同。230 个市场和 422 家厂为任务给定的运行规模，本次未运行宿主复核。
 
-[formal_population/opening.rs:79](../../rust/strategic-host/src/formal_population/opening.rs#L79)、[formal_population/demography.rs:337](../../rust/strategic-host/src/formal_population/demography.rs#L337)、[formal_population/social.rs:284](../../rust/strategic-host/src/formal_population/social.rs#L284)、[formal_bootstrap/administration/markets.rs:408](../../rust/strategic-host/src/formal_bootstrap/administration/markets.rs#L408)、[formal_bootstrap/economic_population.rs:5](../../rust/strategic-host/src/formal_bootstrap/economic_population.rs#L5)
+[formal_population/opening.rs:87](../../rust/strategic-host/src/formal_population/opening.rs#L87)、[formal_population/demography.rs:337](../../rust/strategic-host/src/formal_population/demography.rs#L337)、[formal_population/social.rs:284](../../rust/strategic-host/src/formal_population/social.rs#L284)、[formal_bootstrap/administration/markets.rs:490](../../rust/strategic-host/src/formal_bootstrap/administration/markets.rs#L490)、[formal_bootstrap/economic_population.rs:17](../../rust/strategic-host/src/formal_bootstrap/economic_population.rs#L17)
 
 ## 2. 账户、购买顺序与负担能力
 
@@ -34,7 +34,7 @@
 
 具名人物另走个人生计结算。先吃自有或家庭共享存粮。玩家缺口留给本人决定，其他具名人物可先向当地企业购餐，再按个人钱包和现货报价买粮。候选为黑麦、玉米、稻米、马铃薯、豆类、面包、罐藏与腌制食品。此路径不套用五账户的成衣和燃料需求。
 
-[formal_step.rs:185](../../rust/strategic-host/src/formal_step.rs#L185)、[formal_livelihood.rs:363](../../rust/strategic-host/src/formal_livelihood.rs#L363)、[formal_livelihood.rs:473](../../rust/strategic-host/src/formal_livelihood.rs#L473)
+[formal_step.rs:250](../../rust/strategic-host/src/formal_step.rs#L250)、[formal_livelihood.rs:363](../../rust/strategic-host/src/formal_livelihood.rs#L363)、[formal_livelihood.rs:473](../../rust/strategic-host/src/formal_livelihood.rs#L473)
 
 ### 从需求量到有资金的订单
 
@@ -43,7 +43,7 @@
 3. 以 m 表示可支配额/B，p 为偏好。普通系数约为 4mp/(1+m)。富裕系数约为 min(16, max(m−门槛,0)×p) × min(1, max(C−max(I,B),0)/(B×储备天))。生存未买齐时跳过富裕层。B 或 C 为零时两层均为零。
 4. 实际按万分点逐步截断。普通、富裕分别除以 max(0.5, 1+弹性×(现价/基价−1))，弹性为 0.65 和 1.2。先按可供热量的生存品、再按其余生存品、普通品、富裕品清算。按钱包和货架限额分配，成交才扣钱扣库。未满足的生存需求可以没有资金，普通和富裕品按已购和有资金的待成交量指导下一班生产。生存品仍可按实物需求安排自给生产。
 
-[formal_macro/local.rs:627](../../rust/strategic-host/src/formal_macro/local.rs#L627)、[formal_macro/local.rs:664](../../rust/strategic-host/src/formal_macro/local.rs#L664)、[formal_macro/local.rs:1077](../../rust/strategic-host/src/formal_macro/local.rs#L1077)、[formal_household/demand.rs:52](../../rust/strategic-host/src/formal_household/demand.rs#L52)、[formal_household/demand.rs:117](../../rust/strategic-host/src/formal_household/demand.rs#L117)
+[formal_macro/local.rs:773](../../rust/strategic-host/src/formal_macro/local.rs#L773)、[formal_macro/local.rs:810](../../rust/strategic-host/src/formal_macro/local.rs#L810)、[formal_macro/local.rs:1264](../../rust/strategic-host/src/formal_macro/local.rs#L1264)、[formal_household/demand.rs:52](../../rust/strategic-host/src/formal_household/demand.rs#L52)、[formal_household/demand.rs:119](../../rust/strategic-host/src/formal_household/demand.rs#L119)
 
 ### 每人每日基价成本与收入门槛
 
@@ -51,19 +51,19 @@
 
 | 账户 | 人数 | 取整前 | 生存账单 | 纯工资门槛 | 纯盈余门槛 | 现金不足单位 | 富裕系数为零单位 |
 |---|---|---|---|---|---|---|---|
-| 体力与服务工人 | 617,482,037 | 0.105118 | 0.105119 | 0.106682 | 0.654490 | 0/151 | 151/151 |
-| 小农与自营者 | 792,180,448 | 0.103812 | 0.103813 | 0.123874 | 0.064796 | 0/151 | 151/151 |
-| 受薪与专业人员 | 161,002,069 | 0.104699 | 0.104703 | 0.059043 | 0.213491 | 0/151 | 133/151 |
-| 业主与食利者 | 24,409,692 | 0.104923 | 0.104948 | 0.071045 | 0.016804 | 0/151 | 40/151 |
+| 体力与服务工人 | 617,482,037 | 0.106828 | 0.106829 | 0.108416 | 0.665194 | 0/151 | 151/151 |
+| 小农与自营者 | 792,180,448 | 0.105528 | 0.105529 | 0.125920 | 0.065871 | 0/151 | 151/151 |
+| 受薪与专业人员 | 161,002,069 | 0.106411 | 0.106415 | 0.060007 | 0.216998 | 0/151 | 134/151 |
+| 业主与食利者 | 24,409,692 | 0.106634 | 0.106659 | 0.072201 | 0.017080 | 0/151 | 41/151 |
 | 未分类 | 0 | — | — | — | — | — | — |
 
-未分类无可观测分母。若按全体人口的地区和年龄构成赋予该账户，取整前同为 0.104424 分/人/日。
+未分类无可观测分母。若按全体人口的地区和年龄构成赋予该账户，取整前同为 0.106138 分/人/日。
 
 门槛表示无积蓄时，为使该类分到足额资金，整个经济单位需要达到的人均日净收入。各单位用该类人均账单乘以全体居民平均分配权重，再除以该类权重。表中按该类人数加权。纯工资下小农门槛最高，纯经营盈余下工人最高。低于相应本地门槛且无储蓄就买不齐原篮子。真实收入还受就业、销售、生产者现金和税收影响，源码没有固定阶层日薪可据以判定长期贫困。
 
-现金情景只用 open_local 分给居民的 1 天目录需求价值，按人口分摊，不加当日收入。gdp_pc_value 仅调节目录需求，不能直接当可花日薪。取整前现金覆盖最低为斐济殖民地的 1.236 天。表中富裕系数为零的计数仅适用于此情景，正系数仍要通过存货、最低量和阶段预算约束。
+现金情景只用 open_local 分给居民的 1 天目录需求价值，按人口分摊，不加当日收入。gdp_pc_value 仅调节目录需求，不能直接当可花日薪。取整前现金覆盖最低为斐济殖民地的 1.241 天。表中富裕系数为零的计数仅适用于此情景，正系数仍要通过存货、最低量和阶段预算约束。
 
-[formal_macro/local.rs:292](../../rust/strategic-host/src/formal_macro/local.rs#L292)、[formal_macro.rs:1334](../../rust/strategic-host/src/formal_macro.rs#L1334)、[formal_macro/local.rs:798](../../rust/strategic-host/src/formal_macro/local.rs#L798)、[formal_macro/local.rs:1089](../../rust/strategic-host/src/formal_macro/local.rs#L1089)
+[formal_macro/local.rs:341](../../rust/strategic-host/src/formal_macro/local.rs#L341)、[formal_macro.rs:1379](../../rust/strategic-host/src/formal_macro.rs#L1379)、[formal_macro/local.rs:957](../../rust/strategic-host/src/formal_macro/local.rs#L957)、[formal_macro/local.rs:1279](../../rust/strategic-host/src/formal_macro/local.rs#L1279)
 
 ## 3. 吃饭、穿衣、取暖和日用的实际权重
 
@@ -90,19 +90,19 @@
 
 | 地区 | 面包 | 面粉 | 稻米 | 玉米 | 薯 | 黑麦 | 寒冷/市场燃料 | 乡成本 | 城成本 |
 |---|---|---|---|---|---|---|---|---|---|
-| Atlantic | 68 | 6 | 2 | 2 | 19 | 3 | 1.28/0.62 | 0.182133 | 0.206418 |
-| Continental | 54 | 9 | 1 | 2 | 24 | 10 | 1.75/0.48 | 0.172655 | 0.194836 |
-| Mediterranean | 59 | 19 | 3 | 10 | 8 | 1 | 0.65/0.27 | 0.144637 | 0.156196 |
-| NorthAmerica | 45 | 13 | 2 | 23 | 14 | 3 | 1.28/0.62 | 0.157314 | 0.178929 |
-| EastAsia | 4 | 10 | 70 | 7 | 7 | 2 | 0.92/0.26 | 0.099194 | 0.105196 |
-| NorthChina | 2 | 49 | 15 | 25 | 7 | 2 | 1.75/0.48 | 0.123884 | 0.140028 |
-| SouthChina | 1 | 14 | 65 | 13 | 7 | 0 | 0.43/0.13 | 0.088121 | 0.090096 |
-| SouthAsia | 1 | 28 | 50 | 17 | 4 | 0 | 0.2/0.11 | 0.085628 | 0.086956 |
-| TropicalAsia | 1 | 4 | 75 | 14 | 6 | 0 | 0.2/0.11 | 0.083774 | 0.085102 |
-| LatinAmerica | 13 | 14 | 13 | 45 | 14 | 1 | 0.48/0.16 | 0.096948 | 0.100859 |
-| NorthAfrica | 40 | 27 | 9 | 21 | 3 | 0 | 0.43/0.13 | 0.118917 | 0.125419 |
-| SouthernAfrica | 15 | 16 | 3 | 57 | 8 | 1 | 0.65/0.27 | 0.098496 | 0.104946 |
-| Other | 18 | 19 | 26 | 25 | 11 | 1 | 0.48/0.16 | 0.103870 | 0.108362 |
+| Atlantic | 68 | 6 | 2 | 2 | 19 | 3 | 1.28/0.62 | 0.183907 | 0.208192 |
+| Continental | 54 | 9 | 1 | 2 | 24 | 10 | 1.75/0.48 | 0.174429 | 0.196610 |
+| Mediterranean | 59 | 19 | 3 | 10 | 8 | 1 | 0.65/0.27 | 0.146616 | 0.158174 |
+| NorthAmerica | 45 | 13 | 2 | 23 | 14 | 3 | 1.28/0.62 | 0.159088 | 0.180703 |
+| EastAsia | 4 | 10 | 70 | 7 | 7 | 2 | 0.92/0.26 | 0.101382 | 0.107384 |
+| NorthChina | 2 | 49 | 15 | 25 | 7 | 2 | 1.75/0.48 | 0.125863 | 0.142007 |
+| SouthChina | 1 | 14 | 65 | 13 | 7 | 0 | 0.43/0.13 | 0.090308 | 0.092284 |
+| SouthAsia | 1 | 28 | 50 | 17 | 4 | 0 | 0.2/0.11 | 0.087607 | 0.088935 |
+| TropicalAsia | 1 | 4 | 75 | 14 | 6 | 0 | 0.2/0.11 | 0.085962 | 0.087290 |
+| LatinAmerica | 13 | 14 | 13 | 45 | 14 | 1 | 0.48/0.16 | 0.098927 | 0.102838 |
+| NorthAfrica | 40 | 27 | 9 | 21 | 3 | 0 | 0.43/0.13 | 0.120896 | 0.127398 |
+| SouthernAfrica | 15 | 16 | 3 | 57 | 8 | 1 | 0.65/0.27 | 0.100475 | 0.106925 |
+| Other | 18 | 19 | 26 | 25 | 11 | 1 | 0.48/0.16 | 0.105849 | 0.110340 |
 
 人口年龄段 0–4、5–12、13–17、18–34、35–64、65 岁以上的当量依次为 0.49、0.68、0.86、1.0、1.05、0.87，未知为 0.89。日质量项按成人当量，年件数按总人口除以 365。城市系数 1.25，乡村 0.85。煤按 (0.24+0.42×寒冷)×min(0.92,市场燃料×城乡系数) 千克，成衣每人每年 1.55+0.55×寒冷 件。
 
@@ -114,31 +114,31 @@
 
 | 经济单位 | 食物含盐 | 成衣 | 煤 | 生存合计 | 开局现金/人 |
 |---|---|---|---|---|---|
-| 大清帝国 | 0.070973 | 0.004729 | 0.012230 | 0.087933 | 0.204220 |
-| 大日本帝国 | 0.072078 | 0.004788 | 0.010263 | 0.087129 | 0.205988 |
-| 荷属东印度 | 0.065952 | 0.003866 | 0.002196 | 0.072014 | 0.203867 |
-| 美利坚合众国 | 0.103519 | 0.005249 | 0.033857 | 0.142625 | 0.219426 |
-| 法兰西第三共和国 | 0.128744 | 0.005249 | 0.032467 | 0.166460 | 0.213768 |
-| 德意志帝国 | 0.115873 | 0.005851 | 0.029461 | 0.151185 | 0.213414 |
-| 埃及赫迪夫国 | 0.091443 | 0.004160 | 0.003389 | 0.098993 | 0.205635 |
-| 巴西合众国 | 0.072890 | 0.004224 | 0.004247 | 0.081361 | 0.205635 |
+| 大清帝国 | 0.072818 | 0.004729 | 0.012230 | 0.089778 | 0.207015 |
+| 大日本帝国 | 0.073986 | 0.004788 | 0.010263 | 0.089037 | 0.208828 |
+| 荷属东印度 | 0.067818 | 0.003866 | 0.002196 | 0.073879 | 0.206653 |
+| 美利坚合众国 | 0.105069 | 0.005249 | 0.033857 | 0.144175 | 0.222605 |
+| 法兰西第三共和国 | 0.130346 | 0.005249 | 0.032467 | 0.168061 | 0.216804 |
+| 德意志帝国 | 0.117419 | 0.005851 | 0.029461 | 0.152730 | 0.216441 |
+| 埃及赫迪夫国 | 0.093070 | 0.004160 | 0.003389 | 0.100620 | 0.208465 |
+| 巴西合众国 | 0.074536 | 0.004224 | 0.004247 | 0.083007 | 0.208465 |
 
 ## 4. 企业、政府和组织的实际出口
 
 目录有 48 条配方和 72 个固定工业厂址。正式宿主还会按市场、资源、劳动和资金增设厂企，运行中可新增作坊和完工厂。下文厂址数只统计工业名录，配方数表示用途，均不代表当日生产。
 
-AI 每 28 天复核一次。第二期结束前缺少两期盈利记录。每单位日产能的维护用料按目录毫单位计，煤炭 50、生铁 10、锯材 20、钢材 10。货运配方对应 14 个固定站点，每批用 2 吨煤和 0.2 吨锯材产出 30 个百吨公里服务单位。7 个固定厂址可产铁路设备。
+AI 每 28 天复核一次。维护另按每 28 个开工日计。每单位日产能的维护用料按目录毫单位计，煤炭 50、生铁 10、锯材 20、钢材 10。货运配方对应 14 个固定站点，每批投入煤 2、锯材 0.2、水泥 0.05、铁路设备 0.002 个目录单位，产出 30 个百吨公里服务单位。7 个固定厂址可产铁路设备。
 
-社会名录有 206 个组织，分布在 58 个政体。其余政体在 JSON 中保留空计数。历史事件有 22 个采购选项，买方为 5 家商号。面粉 1 项、棉布 1 项、毛呢 1 项、纸张与纸板 19 项。
+社会名录有 296 个组织，分布在 148 个政体。其余政体在 JSON 中保留空计数。历史事件有 22 个采购选项，买方为 5 家商号。面粉 1 项、棉布 1 项、毛呢 1 项、纸张与纸板 19 项。
 
 | 主体 | 状态 | 实际流向 | 缺口或边界 | 建议优先级 |
 |---|---|---|---|---|
 | 1. 开局与生产补料 | 实物投入 | 动态市场工厂用认购金购开局料。日结先用厂存和预付料，不足部分按投入价扣成本、扣库存。直供批次在产地消耗。净盈余入企业账，工资与私企发票共用生产清算资金。 | 固定厂的开局备料不能算当日采购。一般日结按净额清算，不能把每项投入都记成企业账户向市场逐笔转账。 | — |
 | 2. 企业间交货 | 实物交割 | 既有供货关系按订单交粮。交货成功更新双方货量和账款。商号事件另有主体、数量和本地现货核价。 | 订单、可选事件和已交付货物须分开计数。商号采购不代表社会组织采购。 | — |
-| 3. 工厂维修与折旧 | 有条件实购 | AI 分批复核开局工业目录。排除玩家直管、异常经营、未结贷款、停产与限产等情况。连续两期盈利且边际收益为正、可复工时，预留营运资金，再按较小一期盈余的至多 1/4 逐项购买。成交即耗用。 | 未见设备随时间磨损、定期折旧或漏修反馈到有效产能。预算或库存不足可跳项。接管减产另有触发。 | P1 |
+| 3. 工厂维修与折旧 | 有条件实购 | 按实际开工日累计维修需求，到期按装机日产能登记欠修量。欠修期间继续开工且当日未维修会增加损耗，折算为后续班次损失。 | 欠修清零后逐日恢复。停业、信用暂停等状态限制维修。 | — |
 | 4. 机器扩产 | 实购增产 | AI 要求订单缺口、利润、投入可行性和融资能力。留存收益或银行贷款购入 1000 毫单位通用机械，付款扣库后日容量加一批并增加设备价值。 | 没有直接采购水泥或钢材的扩产清单。钢、铜、煤可通过机器生产配方间接拉动。 | — |
-| 5. 财政或自筹施工 | 付费与工期 | 商号申请扩建或建新厂。国库或企业向目标市场收款账户按每平方米 1 分付款。有效施工每满一天推进 36 平方米的工期，完工注册生产线。 | 施工前未见水泥、钢材、机器等工程用料扣库。已付款和等待工期可满足经济侧完工条件。 | P0 |
-| 6. 货运与铁路 | 间接消耗 | 大宗货运预订运力并支付货款和运费。目的端运费折成货运服务订单信号。货运配方开工才消耗煤和锯材。 | 运费没有逐票核销货运服务库存。未见铁路设备作为线路扩建或更新的必需投入。没有证据表明每次运输都直接烧煤。 | P0 |
+| 5. 财政或自筹施工 | 实购与工期 | 国库或企业承担施工费和材料费。每平方米用水泥 4 千克、钢和锯材各 1 千克，整单结算后登记项目。 | 材料需在开工时备齐。完工另受施工进度约束。 | — |
+| 6. 货运与铁路 | 间接消耗 | 大宗货运预订运力并支付货款和运费。目的端运费折成货运服务订单信号。货运配方开工消耗煤、锯材、水泥和铁路设备。 | 运费没有逐票核销货运服务库存。未见铁路设备作为线路扩建或更新的必需投入。没有证据表明每次运输都直接烧煤。 | P0 |
 | 7. 国库与救济 | 实购或征用 | 税收进入国库。地区赈济买现货并增加消费、减少未满足量。非战时满足盈余和债务条件可购主粮进救济库，日结先抵居民篮子。危机征用转库存，无购买收入。 | 官员口粮补贴直接进个人账户。救助银行和拨款也不等于商品成交。未见一般行政办公耗材的周期订单。 | P1 |
 | 8. 公企与财政出资 | 归属有条件 | 生产结算和现金统计按政府主体或政府发起的施工账户认定公有。登记厂企可走统一投入结算。AI 财政代付的项目发起人仍为商号。 | 财政出资不自动变更产权。未发现所有政府都有公企或由国库统一代购日常原料的依据。 | P1 |
 | 9. 军队采购 | 实购 | 陆军日结与海军行动均存在国库付款、本地报价、现货扣减及市场入账。海运给养也有采购调用。 | 仅统计经济接口。可执行入口和实际成交频次须分开，不能把运输可达或编制规模当作已购数量。 | — |
@@ -148,34 +148,33 @@ AI 每 28 天复核一次。第二期结束前缺少两期盈利记录。每单�
 
 | 记录类型 | 组织数 | 现有出口 | 建议先接的商品 |
 |---|---|---|---|
-| 商会与辛迪加 | 17 | 会员基金可付服务费 | 有会议或发布活动时购纸、照明用品 |
-| 财团 | 25 | 会员基金，另有银行资本入口 | 区分金融认购和日常耗材 |
-| 工会 | 28 | 可解冻救济款付会员 | 实物救济订单购粮或成衣，按领取量核销 |
-| 政党 | 92 | 基金转账和服务费 | 按印刷活动购纸，缺货时缩减印量 |
-| 议会派系、秘密与地下组织 | 44 | 相同会员基金接口 | 按已授权的具体活动采购 |
+| 商会与辛迪加 | 77 | 会员基金可付服务费 | 有会议或发布活动时购纸、照明用品 |
+| 财团 | 38 | 会员基金，另有银行资本入口 | 区分金融认购和日常耗材 |
+| 工会 | 32 | 可解冻救济款付会员 | 实物救济订单购粮或成衣，按领取量核销 |
+| 政党 | 93 | 基金转账和服务费 | 按印刷活动购纸，缺货时缩减印量 |
+| 议会派系、秘密与地下组织 | 56 | 相同会员基金接口 | 按已授权的具体活动采购 |
 
 1. P0 居民小额需求　按市场、阶层和商品保留不足一个毫单位的数量，累计够量后再下单。先覆盖成衣、盐等生存品。避免每天强制整件购买。
 2. P0 组织采购　复用基金权限、预留款、本地现货报价和支付回调。订单记录买方、地点、商品、数量及用途。支付成功后只扣一次库存，发放和活动耗用分别记账。现金救济保持独立。
-3. P0 工程用料　将预算拆成施工服务和材料，按已交付的水泥、钢材等限制进度。已购机器不得重复计费。
-4. P0 运输需求　用运单核销可交付服务，缺口反馈给货运生产。铁路扩容和更新按设备到货生效。货运配方已用煤时避免逐票再扣煤。
-5. P1 折旧与公有资产　分开登记设备账面价值、可用产能、维修欠账和产权。按实际使用累积维修需求，漏修影响可用产能。给行政办公单设预算，避免把财政代付认定成公有产权。
+3. P0 运输需求　用运单核销可交付服务，缺口反馈给货运生产。铁路扩容和更新按设备到货生效。货运配方已用煤时避免逐票再扣煤。
+4. P1 公有资产　给行政办公单设预算，避免把财政代付认定成公有产权。
 
 ### 非居民路径的源码位置
 
-1. 开局与生产补料　[formal_bootstrap/opening.rs:545](../../rust/strategic-host/src/formal_bootstrap/opening.rs#L545)、[formal_enterprise/industry.rs:226](../../rust/strategic-host/src/formal_enterprise/industry.rs#L226)、[formal_step.rs:250](../../rust/strategic-host/src/formal_step.rs#L250)、[formal_macro/local.rs:1055](../../rust/strategic-host/src/formal_macro/local.rs#L1055)、[formal_enterprise/market_production.rs:300](../../rust/strategic-host/src/formal_enterprise/market_production.rs#L300)、[formal_enterprise/market_production.rs:464](../../rust/strategic-host/src/formal_enterprise/market_production.rs#L464)、[formal_ledger/producer_clearing.rs:119](../../rust/strategic-host/src/formal_ledger/producer_clearing.rs#L119)
+1. 开局与生产补料　[formal_bootstrap/opening.rs:586](../../rust/strategic-host/src/formal_bootstrap/opening.rs#L586)、[formal_enterprise/industry.rs:226](../../rust/strategic-host/src/formal_enterprise/industry.rs#L226)、[formal_step.rs:318](../../rust/strategic-host/src/formal_step.rs#L318)、[formal_macro/local.rs:1222](../../rust/strategic-host/src/formal_macro/local.rs#L1222)、[formal_enterprise/market_production.rs:332](../../rust/strategic-host/src/formal_enterprise/market_production.rs#L332)、[formal_enterprise/market_production.rs:525](../../rust/strategic-host/src/formal_enterprise/market_production.rs#L525)、[formal_ledger/producer_clearing.rs:114](../../rust/strategic-host/src/formal_ledger/producer_clearing.rs#L114)
 2. 企业间交货　[formal_organization_activity.rs:292](../../rust/strategic-host/src/formal_organization_activity.rs#L292)、[formal_enterprise/material.rs:170](../../rust/strategic-host/src/formal_enterprise/material.rs#L170)、[formal_events.rs:642](../../rust/strategic-host/src/formal_events.rs#L642)
-3. 工厂维修与折旧　[formal_ai.rs:128](../../rust/strategic-host/src/formal_ai.rs#L128)、[formal_ai/industry.rs:22](../../rust/strategic-host/src/formal_ai/industry.rs#L22)、[formal_ai/industry.rs:197](../../rust/strategic-host/src/formal_ai/industry.rs#L197)、[formal_enterprise/credit_market.rs:73](../../rust/strategic-host/src/formal_enterprise/credit_market.rs#L73)、[formal_finance/credit_world.rs:278](../../rust/strategic-host/src/formal_finance/credit_world.rs#L278)
-4. 机器扩产　[formal_ai/industry.rs:227](../../rust/strategic-host/src/formal_ai/industry.rs#L227)、[formal_finance/credit_world.rs:146](../../rust/strategic-host/src/formal_finance/credit_world.rs#L146)
-5. 财政或自筹施工　[formal_ai.rs:355](../../rust/strategic-host/src/formal_ai.rs#L355)、[formal_ai.rs:424](../../rust/strategic-host/src/formal_ai.rs#L424)、[formal_enterprise/construction_economy.rs:93](../../rust/strategic-host/src/formal_enterprise/construction_economy.rs#L93)、[formal_enterprise/construction_economy.rs:122](../../rust/strategic-host/src/formal_enterprise/construction_economy.rs#L122)
-6. 货运与铁路　[formal_macro.rs:941](../../rust/strategic-host/src/formal_macro.rs#L941)、[formal_enterprise/market_production.rs:208](../../rust/strategic-host/src/formal_enterprise/market_production.rs#L208)、[formal_enterprise/market_production.rs:220](../../rust/strategic-host/src/formal_enterprise/market_production.rs#L220)
-7. 国库与救济　[formal_finance.rs:590](../../rust/strategic-host/src/formal_finance.rs#L590)、[formal_ai/government.rs:91](../../rust/strategic-host/src/formal_ai/government.rs#L91)、[formal_ai/government.rs:240](../../rust/strategic-host/src/formal_ai/government.rs#L240)、[formal_regime/district_policy.rs:172](../../rust/strategic-host/src/formal_regime/district_policy.rs#L172)、[formal_macro/local.rs:1270](../../rust/strategic-host/src/formal_macro/local.rs#L1270)、[formal_macro/crises.rs:57](../../rust/strategic-host/src/formal_macro/crises.rs#L57)、[formal_macro/local.rs:735](../../rust/strategic-host/src/formal_macro/local.rs#L735)、[formal_organization_registration.rs:408](../../rust/strategic-host/src/formal_organization_registration.rs#L408)
-8. 公企与财政出资　[formal_economy_read.rs:143](../../rust/strategic-host/src/formal_economy_read.rs#L143)、[formal_enterprise/settlement.rs:54](../../rust/strategic-host/src/formal_enterprise/settlement.rs#L54)、[formal_ai.rs:366](../../rust/strategic-host/src/formal_ai.rs#L366)、[formal_enterprise/construction_economy.rs:54](../../rust/strategic-host/src/formal_enterprise/construction_economy.rs#L54)
+3. 工厂维修与折旧　[formal_ai/asset_depreciation.rs:118](../../rust/strategic-host/src/formal_ai/asset_depreciation.rs#L118)、[formal_ai/asset_depreciation.rs:194](../../rust/strategic-host/src/formal_ai/asset_depreciation.rs#L194)、[formal_ai/asset_depreciation.rs:59](../../rust/strategic-host/src/formal_ai/asset_depreciation.rs#L59)、[formal_ai/asset_depreciation.rs:46](../../rust/strategic-host/src/formal_ai/asset_depreciation.rs#L46)
+4. 机器扩产　[formal_ai/industry.rs:202](../../rust/strategic-host/src/formal_ai/industry.rs#L202)、[formal_finance/credit_world.rs:155](../../rust/strategic-host/src/formal_finance/credit_world.rs#L155)
+5. 财政或自筹施工　[formal_ai.rs:413](../../rust/strategic-host/src/formal_ai.rs#L413)、[formal_enterprise/construction.rs:133](../../rust/strategic-host/src/formal_enterprise/construction.rs#L133)、[formal_enterprise/construction_materials.rs:13](../../rust/strategic-host/src/formal_enterprise/construction_materials.rs#L13)、[formal_enterprise/construction_economy.rs:97](../../rust/strategic-host/src/formal_enterprise/construction_economy.rs#L97)、[formal_enterprise/construction_economy.rs:124](../../rust/strategic-host/src/formal_enterprise/construction_economy.rs#L124)
+6. 货运与铁路　[formal_macro.rs:980](../../rust/strategic-host/src/formal_macro.rs#L980)、[formal_enterprise/market_production.rs:223](../../rust/strategic-host/src/formal_enterprise/market_production.rs#L223)、[formal_enterprise/market_production.rs:235](../../rust/strategic-host/src/formal_enterprise/market_production.rs#L235)
+7. 国库与救济　[formal_finance.rs:624](../../rust/strategic-host/src/formal_finance.rs#L624)、[formal_ai/government.rs:157](../../rust/strategic-host/src/formal_ai/government.rs#L157)、[formal_ai/government.rs:309](../../rust/strategic-host/src/formal_ai/government.rs#L309)、[formal_regime/district_policy.rs:172](../../rust/strategic-host/src/formal_regime/district_policy.rs#L172)、[formal_macro/local.rs:1633](../../rust/strategic-host/src/formal_macro/local.rs#L1633)、[formal_macro/crises.rs:57](../../rust/strategic-host/src/formal_macro/crises.rs#L57)、[formal_macro/local.rs:884](../../rust/strategic-host/src/formal_macro/local.rs#L884)、[formal_organization_registration.rs:483](../../rust/strategic-host/src/formal_organization_registration.rs#L483)
+8. 公企与财政出资　[formal_economy_read.rs:145](../../rust/strategic-host/src/formal_economy_read.rs#L145)、[formal_enterprise/settlement.rs:107](../../rust/strategic-host/src/formal_enterprise/settlement.rs#L107)、[formal_ai.rs:366](../../rust/strategic-host/src/formal_ai.rs#L366)、[formal_enterprise/construction_economy.rs:57](../../rust/strategic-host/src/formal_enterprise/construction_economy.rs#L57)
 9. 军队采购　[formal_army.rs:556](../../rust/strategic-host/src/formal_army.rs#L556)、[formal_army/ordnance.rs:160](../../rust/strategic-host/src/formal_army/ordnance.rs#L160)、[formal_navy/operations.rs:213](../../rust/strategic-host/src/formal_navy/operations.rs#L213)、[formal_navy/landing.rs:216](../../rust/strategic-host/src/formal_navy/landing.rs#L216)
-10. 商会、财团、工会、政党等　[formal_organization_registration.rs:43](../../rust/strategic-host/src/formal_organization_registration.rs#L43)、[formal_organization_registration/directory.rs:203](../../rust/strategic-host/src/formal_organization_registration/directory.rs#L203)、[formal_organization_registration/funds.rs:80](../../rust/strategic-host/src/formal_organization_registration/funds.rs#L80)、[formal_organization_registration/funds.rs:113](../../rust/strategic-host/src/formal_organization_registration/funds.rs#L113)、[formal_organization_registration/funds.rs:146](../../rust/strategic-host/src/formal_organization_registration/funds.rs#L146)、[formal_organization_registration/funds.rs:232](../../rust/strategic-host/src/formal_organization_registration/funds.rs#L232)、[formal_ai/industry.rs:124](../../rust/strategic-host/src/formal_ai/industry.rs#L124)
+10. 商会、财团、工会、政党等　[formal_organization_registration.rs:56](../../rust/strategic-host/src/formal_organization_registration.rs#L56)、[formal_organization_registration/directory.rs:203](../../rust/strategic-host/src/formal_organization_registration/directory.rs#L203)、[formal_organization_registration/funds.rs:90](../../rust/strategic-host/src/formal_organization_registration/funds.rs#L90)、[formal_organization_registration/funds.rs:131](../../rust/strategic-host/src/formal_organization_registration/funds.rs#L131)、[formal_organization_registration/funds.rs:168](../../rust/strategic-host/src/formal_organization_registration/funds.rs#L168)、[formal_organization_registration/funds.rs:263](../../rust/strategic-host/src/formal_organization_registration/funds.rs#L263)、[formal_ai/industry.rs:100](../../rust/strategic-host/src/formal_ai/industry.rs#L100)
 
 ## 5. 全目录逐品核对
 
-基量为 13 个地区 × 城乡标准篮子的最小至最大日量，按每百万名 18–34 岁居民计。仅替代项初值为零。配方列只数作为生产投入的配方。原料用途为零仍可能有维修、采购、事件或手动交易等出口。黄麻、天然橡胶、水泥和铁路设备均缺少自动居民入口和配方投入。
+基量为 13 个地区 × 城乡标准篮子的最小至最大日量，按每百万名 18–34 岁居民计。仅替代项初值为零。配方列只数作为生产投入的配方。原料用途为零仍可能有维修、采购、事件或手动交易等出口。黄麻、天然橡胶、水泥和铁路设备均有配方投入，无自动居民入口。
 
 | 目录 ID | 商品 | 基价分/单位 | 居民层 | 标准基量/百万 | 投入配方数 | 对应固定厂址 |
 |---|---|---|---|---|---|---|
@@ -191,7 +190,7 @@ AI 每 28 天复核一次。第二期结束前缺少两期盈利记录。每单�
 | fish | 鱼类 | 410/吨 | ordinary | 14.85–56.7 | 1 | 0 |
 | milk | 鲜奶 | 110/吨 | ordinary | 32.4–182.25 | 1 | 0 |
 | butter | 黄油及食用脂 | 640/吨 | ordinary | 2.16–12.15 | 0 | 0 |
-| preserved_food | 罐藏与腌制食品 | 460/吨 | ordinary | 10.2–15 | 0 | 0 |
+| preserved_food | 罐藏与腌制食品 | 610/吨 | ordinary | 10.2–15 | 0 | 0 |
 | sugar | 糖 | 300/吨 | ordinary | 24.65–36.25 | 1 | 0 |
 | salt | 食盐 | 55/吨 | survival | 10 | 2 | 1 |
 | coffee | 咖啡 | 920/吨 | ordinary | 3.984–7.944 | 0 | 0 |
@@ -199,18 +198,18 @@ AI 每 28 天复核一次。第二期结束前缺少两期盈利记录。每单�
 | cocoa | 可可 | 980/吨 | affluent | 0.935–1.375 | 0 | 0 |
 | tobacco | 烟草 | 760/吨 | affluent | 1.7–2.5 | 1 | 0 |
 | oilseeds | 油料作物 | 180/吨 | 无 | 0 | 1 | 0 |
-| vegetable_oil | 植物油 | 440/吨 | survival | 19.711–24.3064 | 4 | 1 |
+| vegetable_oil | 植物油 | 530/吨 | survival | 19.711–24.3064 | 4 | 1 |
 | livestock | 牲畜 | 850/百头 | 无 | 0 | 1 | 1 |
 | raw_cotton | 原棉 | 390/吨 | 无 | 0 | 1 | 5 |
 | wool | 羊毛 | 720/吨 | 无 | 0 | 1 | 3 |
 | raw_silk | 生丝 | 2600/吨 | 无 | 0 | 1 | 0 |
-| jute | 黄麻 | 260/吨 | 无 | 0 | 0 | 0 |
+| jute | 黄麻 | 260/吨 | 无 | 0 | 1 | 0 |
 | hides | 生皮 | 440/吨 | 无 | 0 | 1 | 0 |
-| natural_rubber | 天然橡胶 | 1550/吨 | 无 | 0 | 0 | 0 |
+| natural_rubber | 天然橡胶 | 1550/吨 | 无 | 0 | 1 | 5 |
 | coal | 煤炭 | 85/吨 | survival | 30.294–602.64 | 21 | 36 |
 | coke | 焦炭 | 145/吨 | 无 | 0 | 2 | 10 |
 | iron_ore | 铁矿石 | 70/吨 | 无 | 0 | 1 | 1 |
-| pig_iron | 生铁 | 240/吨 | 无 | 0 | 1 | 9 |
+| pig_iron | 生铁 | 260/吨 | 无 | 0 | 1 | 9 |
 | steel | 钢材 | 430/吨 | 无 | 0 | 5 | 24 |
 | copper_ore | 铜矿石 | 180/吨 | 无 | 0 | 1 | 2 |
 | copper | 精炼铜 | 980/吨 | affluent | 0.34–0.5 | 3 | 5 |
@@ -223,20 +222,20 @@ AI 每 28 天复核一次。第二期结束前缺少两期盈利记录。每单�
 | sulfur | 硫磺 | 250/吨 | 无 | 0 | 1 | 2 |
 | limestone | 石灰石 | 38/吨 | 无 | 0 | 4 | 11 |
 | industrial_chemicals | 基础化学品 | 680/吨 | 无 | 0 | 7 | 2 |
-| paper_pulp | 纸浆 | 240/吨 | 无 | 0 | 1 | 0 |
+| paper_pulp | 纸浆 | 350/吨 | 无 | 0 | 1 | 0 |
 | electricity_service | 电力服务 | 75/兆瓦时 | affluent | 0–5.479452 | 0 | 0 |
 | freight_service | 货运能力 | 90/百吨公里 | 无 | 0 | 0 | 0 |
 | cotton_cloth | 棉布 | 760/吨 | ordinary | 4.25–6.25 | 1 | 0 |
 | wool_cloth | 毛呢 | 1180/吨 | ordinary | 0.4–3.5 | 2 | 0 |
 | clothing | 普通成衣 | 850/千件 | survival | 4.547945–6.883562 | 0 | 0 |
 | leather_goods | 皮革与普通鞋具 | 980/千件 | ordinary | 1.561644–1.986301 | 0 | 0 |
-| soap | 肥皂 | 520/吨 | ordinary | 7.225–10.625 | 0 | 0 |
+| soap | 肥皂 | 700/吨 | ordinary | 7.225–10.625 | 0 | 0 |
 | candles_matches | 蜡烛与火柴 | 470/吨 | ordinary | 2.5 | 0 | 0 |
 | paper | 纸张与纸板 | 620/吨 | ordinary | 5.61–8.25 | 0 | 0 |
 | glass | 平板玻璃与普通玻璃器 | 540/吨 | affluent | 2.55–3.75 | 3 | 0 |
-| cement | 水泥 | 125/吨 | 无 | 0 | 0 | 0 |
+| cement | 水泥 | 125/吨 | 无 | 0 | 2 | 14 |
 | machinery | 通用机械 | 2600/标准机组 | 无 | 0 | 2 | 19 |
-| railway_equipment | 铁路设备 | 9200/标准车组 | 无 | 0 | 0 | 0 |
+| railway_equipment | 铁路设备 | 9200/标准车组 | 无 | 0 | 1 | 14 |
 | small_arms | 轻武器 | 5800/千支 | 无 | 0 | 0 | 0 |
 | ammunition | 弹药 | 7600/百万发 | 无 | 0 | 0 | 0 |
 | fine_clothing | 高档衣物 | 1800/百套 | affluent | 2.794521–4.109589 | 0 | 0 |
@@ -245,7 +244,7 @@ AI 每 28 天复核一次。第二期结束前缺少两期盈利记录。每单�
 | jewelry_watches | 珠宝与钟表 | 6800/百件 | affluent | 0.6027397 | 0 | 0 |
 | porcelain_fine_glass | 瓷器与高档玻璃器 | 1700/百箱 | affluent | 3.835616 | 0 | 0 |
 | fine_wine_spirits | 高档葡萄酒与烈酒 | 1500/吨 | affluent | 10.2–15 | 0 | 0 |
-| cigars | 雪茄与高档烟草制品 | 2400/百万支 | affluent | 0.001443836–0.002123288 | 0 | 0 |
+| cigars | 雪茄与高档烟草制品 | 4110/百万支 | affluent | 0.001443836–0.002123288 | 0 | 0 |
 
 ## 复算
 

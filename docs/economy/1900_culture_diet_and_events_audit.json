@@ -2715,7 +2715,7 @@
       "profiles": [
         "Other"
       ],
-      "relationship": "wartime_local_administration"
+      "relationship": "protected_territory"
     },
     "cshapes_gw_580": {
       "active": true,

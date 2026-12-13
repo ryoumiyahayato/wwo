@@ -1,4 +1,4 @@
-"""Focused tests for the 98b6d2bb demand audit. No Rust host or file writes."""
+"""Focused tests for the 79742ce8 demand audit. No Rust host or file writes."""
 import json
 import math
 import unittest
@@ -107,7 +107,15 @@ class DemandAuditTest(unittest.TestCase):
         self.assertAlmostEqual(city["coal"]*1000, (.24 + 1.28*.42) * (.62*1.25))
         self.assertEqual(rural["electricity_service"], 0)
         self.assertAlmostEqual(city["electricity_service"], .002/365)
-        self.assertAlmostEqual(sum(audit.basic_parts(city, self.goods, self.rules.tiers).values()), .206418, places=6)
+        # The only survival-tier price change was vegetable oil, 440 -> 530.
+        oil = self.goods["vegetable_oil"]
+        self.assertEqual(oil["base_price_centimes"], 530)
+        prior = dict(self.goods, vegetable_oil=dict(oil, base_price_centimes=440))
+        old_cost = sum(audit.basic_parts(city, prior, self.rules.tiers).values())
+        cost = sum(audit.basic_parts(city, self.goods, self.rules.tiers).values())
+        self.assertAlmostEqual(old_cost, .206418, places=6)
+        self.assertAlmostEqual(cost, .20819219819, places=11)
+        self.assertAlmostEqual(cost - old_cost, 90 * city["vegetable_oil"], places=12)
         self.assertEqual(self.rules.basket(self.goods, "SouthChina", False)["rye"], 0)
 
     def test_preference_budget_reserve_and_price(self):
@@ -146,14 +154,19 @@ class DemandAuditTest(unittest.TestCase):
         self.assertEqual(self.audit["upkeep"], {"coal": 50, "steel": 10, "pig_iron": 10, "lumber": 20})
         self.assertIn("freight_network", goods["coal"]["input_to"])
         self.assertIn("railway_works", goods["machinery"]["input_to"])
-        self.assertEqual(goods["cement"]["input_to"], [])
-        self.assertEqual(goods["railway_equipment"]["input_to"], [])
+        self.assertEqual(self.audit["service_days"], 28)
+        self.assertEqual(goods["cement"]["input_to"], ["thermal_power", "freight_network"])
+        self.assertEqual(goods["railway_equipment"]["input_to"], ["freight_network"])
+        self.assertEqual(goods["natural_rubber"]["input_to"], ["machine_works"])
+        self.assertEqual(goods["jute"]["input_to"], ["cement_works"])
         self.assertEqual(goods["paper"]["event_choices"], 19)
         rows = self.audit["polities"].values()
         self.assertEqual(sum(r["listed_sites"] for r in rows), 72)
-        self.assertEqual(sum(sum(r["civic_counts"].values()) for r in rows), 206)
-        self.assertEqual(sum(bool(r["civic_counts"]) for r in rows), 58)
-        self.assertEqual(self.audit["coverage"]["civic_by_kind"]["LaborUnion"], 28)
+        self.assertEqual(sum(sum(r["civic_counts"].values()) for r in rows), 296)
+        self.assertEqual(sum(bool(r["civic_counts"]) for r in rows), 148)
+        self.assertEqual(self.audit["coverage"]["civic_by_kind"]["LaborUnion"], 32)
+        for unit in rows:
+            self.assertEqual(bool(unit["civic_counts"]), unit["active"])
 
 
 if __name__ == "__main__":
