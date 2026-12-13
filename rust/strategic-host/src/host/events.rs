@@ -691,6 +691,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 PoliticalVisuals::read_atlas(&path)?
             };
             self.visuals.install_flag_cells(&mut flags)?;
+            self.visuals.read_flag_inks(&flags);
             let ocean_path = self.config.root.join("materials/ocean_surface.png");
             let fallback_ocean = || Raster { size: [1, 1], pixels: vec![71, 128, 128, 186] };
             let ocean_raster = if ocean_path.is_file() {

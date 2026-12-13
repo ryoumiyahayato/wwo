@@ -4,13 +4,14 @@ use ttf_parser::{Face, OutlineBuilder};
 
 pub(crate) const SIZE: [u32; 2] = [2048, 4096];
 const STANDARD_ROWS: u32 = 1024;
-const STANDARD_EM: f32 = 48.;
-const LARGE_EM: f32 = 96.;
+const STANDARD_EM: u16 = 48;
+const LARGE_EM: u16 = 96;
+const TITLE_EM: u16 = 320;
 const LABEL_EM: f32 = 15.;
-pub(super) const STANDARD_MAX_SCALE: f32 = STANDARD_EM / LABEL_EM;
+pub(super) const STANDARD_MAX_SCALE: f32 = STANDARD_EM as f32 / LABEL_EM;
 
 const KAI: &[&str] = &["STKAITI.TTF", "simkai.ttf", "kaiti.ttf", "FZSTK.TTF"];
-const SERIF: &[&str] = &["palab.ttf", "pala.ttf", "georgiab.ttf", "georgia.ttf", "GARA.TTF"];
+const SERIF: &[&str] = &["palab.ttf", "pala.ttf", "georgiab.ttf", "georgia.ttf", "GARA.TTF", "timesbd.ttf", "times.ttf"];
 
 struct Font {
     path: PathBuf,
@@ -35,7 +36,7 @@ impl Font {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Glyph {
+pub(crate) struct Glyph {
     pub advance: f32,
     pub bounds: [f32; 4],
     pub uv: [f32; 4],
@@ -80,7 +81,7 @@ impl Shelf {
 struct Cache {
     kai: Option<Font>,
     serif: Option<Font>,
-    glyphs: HashMap<(char, bool, bool), Option<Glyph>>,
+    glyphs: HashMap<(char, bool, u16), Option<Glyph>>,
     tiles: Vec<Tile>,
     standard: Shelf,
     large: Shelf,
@@ -100,7 +101,7 @@ impl Cache {
         }
     }
 
-    fn rasterize(&mut self, character: char, cjk: bool, large: bool) -> Option<Glyph> {
+    fn rasterize(&mut self, character: char, cjk: bool, em: u16) -> Option<Glyph> {
         let font = if cjk { &self.kai } else { &self.serif };
         let face = Face::parse(&font.as_ref()?.bytes, 0).ok()?;
         let id = face.glyph_index(character)?;
@@ -113,16 +114,14 @@ impl Cache {
         let mut outline = Outline(PathBuilder::new());
         let rect = face.outline_glyph(id, &mut outline)?;
         let path = outline.0.finish()?;
-        // 6× at the label's 15 px em needs 90 texels per em.
-        let em = if large { LARGE_EM } else { STANDARD_EM };
-        let scale = em / units;
+        let scale = em as f32 / units;
         let left = (f32::from(rect.x_min) * scale).floor() - 1.;
         let right = (f32::from(rect.x_max) * scale).ceil() + 1.;
         let top = (-f32::from(rect.y_max) * scale).floor() - 1.;
         let bottom = (-f32::from(rect.y_min) * scale).ceil() + 1.;
         let size = [(right - left) as u32, (bottom - top) as u32];
         let [width, height] = size;
-        let shelf = if large { &mut self.large } else { &mut self.standard };
+        let shelf = if em > STANDARD_EM { &mut self.large } else { &mut self.standard };
         let [x, y] = shelf.place(size)?;
         let mut mask = Mask::new(width, height)?;
         let transform = Transform::from_row(scale, 0., 0., -scale, -left, -top);
@@ -133,7 +132,7 @@ impl Cache {
         let [atlas_w, atlas_h] = SIZE.map(|value| value as f32);
         let uv = [x as f32 / atlas_w, y as f32 / atlas_h,
             (x + width) as f32 / atlas_w, (y + height) as f32 / atlas_h];
-        let metric_scale = LABEL_EM / em;
+        let metric_scale = LABEL_EM / em as f32;
         let bounds = [left * metric_scale, LABEL_EM + 2. + top * metric_scale,
             width as f32 * metric_scale, height as f32 * metric_scale];
         Some(Glyph { advance, bounds, uv })
@@ -159,12 +158,20 @@ thread_local! {
 }
 
 pub(super) fn glyph(character: char, cjk: bool, large: bool) -> Option<Glyph> {
+    cached_glyph(character, cjk, if large { LARGE_EM } else { STANDARD_EM })
+}
+
+pub(crate) fn title_digit(character: char) -> Option<Glyph> {
+    cached_glyph(character, false, TITLE_EM)
+}
+
+fn cached_glyph(character: char, cjk: bool, em: u16) -> Option<Glyph> {
     CACHE.with_borrow_mut(|cache| {
-        let key = (character, cjk, large);
+        let key = (character, cjk, em);
         if let Some(&glyph) = cache.glyphs.get(&key) {
             return glyph;
         }
-        let glyph = cache.rasterize(character, cjk, large);
+        let glyph = cache.rasterize(character, cjk, em);
         cache.glyphs.insert(key, glyph);
         glyph
     })

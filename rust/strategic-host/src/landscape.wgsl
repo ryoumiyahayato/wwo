@@ -905,7 +905,8 @@ fn oil_mark(world: vec3f, slope: vec2f, m: f32) -> OilMark {
 
 fn oil_overlay_gain(mpp: f32) -> f32 {
     let overlay = view.settings.y>.5 && view.settings.y<2.5 && view.settings.z>.5;
-    return select(1.,1.-.5*smoothstep(140.,440.,mpp),overlay);
+    let opacity=select(political_opacity(mpp),smoothstep(140.,440.,mpp),view.settings.y>1.5);
+    return select(1.,1.-.5*opacity,overlay);
 }
 
 fn oil_layer_residual(material: PbrSample, layer: i32) -> f32 {

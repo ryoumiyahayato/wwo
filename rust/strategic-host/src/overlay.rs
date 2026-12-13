@@ -151,11 +151,10 @@ mod flag_geometry_tests {
                 let b=flag_plane(bounds,center,vec2f(182.,59.),3200.,2.);
                 out_uv[0]=vec4f(flag_uv_from_plane(a.xy,2.),flag_uv_from_plane(b.xy,2.));
                 let thin=flag_plane(vec4f(-1.,-30.,1.,30.),vec2f(0.),vec2f(.5,-.5),800.,2.);
-                out_uv[1]=vec4f(thin.xy,a.z/b.z,flag_visibility(120.,300.,vec2f(1280.,720.)));
-                out_uv[2]=vec4f(flag_visibility(120.,500.,vec2f(1280.,720.)),
-                    flag_visibility(120.,700.,vec2f(1280.,720.)),
-                    flag_visibility(120.,900.,vec2f(1280.,720.)),
-                    flag_visibility(1600.,900.,vec2f(1280.,720.)));
+                out_uv[1]=vec4f(thin.xy,a.z/b.z,political_opacity(624.99));
+                out_uv[2]=vec4f(political_opacity(800.),political_opacity(975.),
+                    flag_visibility(120.,vec2f(1280.,720.)),
+                    flag_visibility(1600.,vec2f(1280.,720.)));
             }
         "#].concat();
         let instance = wgpu::Instance::default();
