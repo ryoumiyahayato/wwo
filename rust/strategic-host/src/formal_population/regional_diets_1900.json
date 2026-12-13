@@ -1,0 +1,453 @@
+[
+  {
+    "profile": "NorthAmerica",
+    "roots": [
+      "united_states_1900",
+      "dominion_of_canada",
+      "colony_of_newfoundland"
+    ]
+  },
+  {
+    "profile": "Atlantic",
+    "roots": [
+      "british_isles_1900",
+      "country_fra",
+      "kingdom_of_belgium",
+      "kingdom_of_netherlands",
+      "grand_duchy_of_luxembourg",
+      "cshapes_gw_901",
+      "cshapes_gw_902",
+      "cshapes_gw_903",
+      "cshapes_gw_904",
+      "cshapes_gw_905",
+      "cshapes_gw_906",
+      "cshapes_gw_920",
+      "cshapes_gw_950"
+    ]
+  },
+  {
+    "profile": "Continental",
+    "roots": [
+      "russian_empire",
+      "german_empire",
+      "austria_hungary",
+      "sweden_norway_union",
+      "kingdom_of_denmark",
+      "swiss_confederation",
+      "kingdom_of_romania",
+      "principality_of_bulgaria",
+      "kingdom_of_serbia",
+      "iceland_under_denmark"
+    ]
+  },
+  {
+    "profile": "Mediterranean",
+    "roots": [
+      "kingdom_of_italy",
+      "kingdom_of_spain",
+      "kingdom_of_portugal",
+      "kingdom_of_greece"
+    ]
+  },
+  {
+    "profile": "EastAsia",
+    "roots": [
+      "empire_of_japan",
+      "korean_empire",
+      "taiwan_under_japan"
+    ]
+  },
+  {
+    "profile": "SouthChina",
+    "roots": [
+      "qing_empire"
+    ],
+    "subregions": {
+      "NorthChina": [
+        "zhili",
+        "shandong",
+        "shanxi",
+        "henan",
+        "shaanxi",
+        "gansu",
+        "fengtian",
+        "jilin",
+        "heilongjiang",
+        "rehe",
+        "xinjiang",
+        "suiyuan",
+        "mongolia"
+      ]
+    }
+  },
+  {
+    "profile": "SouthAsia",
+    "roots": [
+      "cshapes_gw_750",
+      "cshapes_gw_780",
+      "cshapes_gw_770",
+      "cshapes_gw_790"
+    ]
+  },
+  {
+    "profile": "TropicalAsia",
+    "roots": [
+      "cshapes_gw_850",
+      "cshapes_gw_840",
+      "cshapes_gw_811",
+      "cshapes_gw_800"
+    ]
+  },
+  {
+    "profile": "LatinAmerica",
+    "roots": [
+      "brazil_1900",
+      "mexican_republic",
+      "argentina_1900",
+      "republic_of_colombia_1900",
+      "chile_1900",
+      "peru_1900",
+      "cuba_occupation_1900",
+      "uruguay_1900",
+      "bolivia_1900"
+    ]
+  },
+  {
+    "profile": "NorthAfrica",
+    "roots": [
+      "khedivate_of_egypt",
+      "ottoman_empire",
+      "beylicate_of_tunis",
+      "cshapes_gw_580"
+    ]
+  },
+  {
+    "profile": "SouthernAfrica",
+    "roots": [
+      "cshapes_gw_561",
+      "cshapes_gw_562",
+      "cshapes_gw_590",
+      "cshapes_gw_585"
+    ]
+  },
+  {
+    "diet": "LatinAmerica",
+    "roots": [
+      "costa_rica_1900",
+      "el_salvador_1900",
+      "guatemala_1900",
+      "honduras_1900",
+      "nicaragua_1900",
+      "venezuela_1900"
+    ]
+  },
+  {
+    "diet": "Mediterranean",
+    "roots": [
+      "cshapes_gw_338"
+    ]
+  },
+  {
+    "diet": "NorthAfrica",
+    "roots": [
+      "cshapes_gw_615",
+      "moroccan_sultanate"
+    ]
+  },
+  {
+    "diet": "SouthernAfrica",
+    "roots": [
+      "cshapes_gw_570",
+      "orange_free_state",
+      "south_african_republic"
+    ]
+  },
+  {
+    "diet": "TropicalAsia",
+    "roots": [
+      "cshapes_gw_812",
+      "cshapes_gw_815",
+      "cshapes_gw_821",
+      "cshapes_gw_822",
+      "cshapes_gw_823",
+      "cshapes_gw_824",
+      "cshapes_gw_827",
+      "kingdom_of_siam",
+      "sultanate_of_brunei"
+    ]
+  },
+  {
+    "diet": {
+      "name": "AlaskaSubsistence", "energy_pct": [9, 43, 8, 8, 26, 6],
+      "fish_pct": 460, "dairy_pct": 65, "pulses_pct": 95, "tea_pct": 110
+    },
+    "roots": [
+      "cshapes_gw_3"
+    ]
+  },
+  {
+    "diet": {
+      "name": "AndeanHighlands", "energy_pct": [8, 10, 8, 29, 42, 3],
+      "fish_pct": 75, "dairy_pct": 80, "pulses_pct": 135, "tea_pct": 85
+    },
+    "roots": [
+      "ecuador_1900"
+    ]
+  },
+  {
+    "diet": {
+      "name": "ArabianLittoral", "energy_pct": [20, 24, 40, 12, 4, 0],
+      "fish_pct": 215, "dairy_pct": 105, "pulses_pct": 105, "tea_pct": 130
+    },
+    "roots": [
+      "sultanate_of_muscat_oman",
+      "trucial_states"
+    ]
+  },
+  {
+    "diet": {
+      "name": "AtlanticMaize", "energy_pct": [5, 9, 10, 62, 14, 0],
+      "fish_pct": 180, "dairy_pct": 60, "pulses_pct": 170, "tea_pct": 70
+    },
+    "roots": [
+      "cshapes_gw_402"
+    ]
+  },
+  {
+    "diet": {
+      "name": "BalkanMaize", "energy_pct": [19, 21, 3, 43, 11, 3],
+      "fish_pct": 65, "dairy_pct": 155, "pulses_pct": 115, "tea_pct": 55
+    },
+    "roots": [
+      "cshapes_gw_3461",
+      "cshapes_gw_3462",
+      "principality_of_montenegro"
+    ]
+  },
+  {
+    "diet": {
+      "name": "CaribbeanProvision", "energy_pct": [6, 17, 24, 22, 31, 0],
+      "fish_pct": 170, "dairy_pct": 60, "pulses_pct": 150, "tea_pct": 55
+    },
+    "roots": [
+      "cshapes_gw_120",
+      "cshapes_gw_31",
+      "cshapes_gw_51",
+      "cshapes_gw_52",
+      "cshapes_gw_53",
+      "cshapes_gw_6",
+      "cshapes_gw_65",
+      "cshapes_gw_66",
+      "cshapes_gw_80",
+      "dominican_republic_1900",
+      "haiti_1900"
+    ]
+  },
+  {
+    "diet": {
+      "name": "CongoForest", "energy_pct": [1, 14, 11, 28, 46, 0],
+      "fish_pct": 185, "dairy_pct": 25, "pulses_pct": 100, "tea_pct": 40
+    },
+    "roots": [
+      "congo_free_state",
+      "cshapes_gw_411",
+      "cshapes_gw_470",
+      "cshapes_gw_481",
+      "cshapes_gw_484",
+      "cshapes_gw_540"
+    ]
+  },
+  {
+    "diet": {
+      "name": "EastAfricanGrains", "energy_pct": [3, 18, 13, 54, 12, 0],
+      "fish_pct": 110, "dairy_pct": 95, "pulses_pct": 155, "tea_pct": 90
+    },
+    "roots": [
+      "cshapes_gw_501",
+      "cshapes_gw_510"
+    ]
+  },
+  {
+    "diet": {
+      "name": "GreatLakesBanana", "energy_pct": [1, 12, 6, 30, 51, 0],
+      "fish_pct": 135, "dairy_pct": 80, "pulses_pct": 175, "tea_pct": 65
+    },
+    "roots": [
+      "cshapes_gw_500"
+    ]
+  },
+  {
+    "diet": {
+      "name": "GuaraniCassava", "energy_pct": [4, 13, 5, 33, 45, 0],
+      "fish_pct": 90, "dairy_pct": 130, "pulses_pct": 115, "tea_pct": 65
+    },
+    "roots": [
+      "paraguay_1900"
+    ]
+  },
+  {
+    "diet": {
+      "name": "GuianaRice", "energy_pct": [3, 12, 43, 13, 29, 0],
+      "fish_pct": 155, "dairy_pct": 60, "pulses_pct": 160, "tea_pct": 80
+    },
+    "roots": [
+      "cshapes_gw_110",
+      "cshapes_gw_115"
+    ]
+  },
+  {
+    "diet": {
+      "name": "GuineaYam", "energy_pct": [2, 10, 17, 33, 38, 0],
+      "fish_pct": 150, "dairy_pct": 35, "pulses_pct": 135, "tea_pct": 45
+    },
+    "roots": [
+      "cshapes_gw_434",
+      "cshapes_gw_437",
+      "cshapes_gw_452",
+      "cshapes_gw_460",
+      "cshapes_gw_4781",
+      "cshapes_gw_4783"
+    ]
+  },
+  {
+    "diet": {
+      "name": "HawaiiTaroRice", "energy_pct": [5, 9, 42, 6, 38, 0],
+      "fish_pct": 230, "dairy_pct": 45, "pulses_pct": 85, "tea_pct": 85
+    },
+    "roots": [
+      "cshapes_gw_4"
+    ]
+  },
+  {
+    "diet": {
+      "name": "HimalayanMixed", "energy_pct": [4, 25, 33, 24, 12, 2],
+      "fish_pct": 40, "dairy_pct": 130, "pulses_pct": 130, "tea_pct": 155
+    },
+    "roots": [
+      "kingdom_of_bhutan",
+      "kingdom_of_nepal"
+    ]
+  },
+  {
+    "diet": {
+      "name": "HornHighlands", "energy_pct": [11, 42, 3, 30, 9, 5],
+      "fish_pct": 35, "dairy_pct": 90, "pulses_pct": 170, "tea_pct": 75
+    },
+    "roots": [
+      "cshapes_gw_531",
+      "ethiopian_empire"
+    ]
+  },
+  {
+    "diet": {
+      "name": "HornPastoral", "energy_pct": [8, 25, 30, 30, 7, 0],
+      "fish_pct": 80, "dairy_pct": 275, "pulses_pct": 75, "tea_pct": 165
+    },
+    "roots": [
+      "cshapes_gw_5200",
+      "cshapes_gw_521",
+      "cshapes_gw_522"
+    ]
+  },
+  {
+    "diet": {
+      "name": "IndianOceanIslands", "energy_pct": [3, 8, 54, 10, 25, 0],
+      "fish_pct": 270, "dairy_pct": 45, "pulses_pct": 110, "tea_pct": 110
+    },
+    "roots": [
+      "sultanate_of_zanzibar",
+      "cshapes_gw_781"
+    ]
+  },
+  {
+    "diet": {
+      "name": "IranianPlateau", "energy_pct": [36, 38, 12, 5, 7, 2],
+      "fish_pct": 45, "dairy_pct": 125, "pulses_pct": 135, "tea_pct": 180
+    },
+    "roots": [
+      "emirate_of_afghanistan",
+      "persia_qajar"
+    ]
+  },
+  {
+    "diet": {
+      "name": "MelanesianGardens", "energy_pct": [1, 15, 7, 13, 64, 0],
+      "fish_pct": 240, "dairy_pct": 20, "pulses_pct": 80, "tea_pct": 45
+    },
+    "roots": [
+      "cshapes_gw_911",
+      "cshapes_gw_912",
+      "cshapes_gw_930",
+      "cshapes_gw_940"
+    ]
+  },
+  {
+    "diet": {
+      "name": "SaharanPastoral", "energy_pct": [15, 39, 11, 30, 5, 0],
+      "fish_pct": 105, "dairy_pct": 240, "pulses_pct": 80, "tea_pct": 195
+    },
+    "roots": [
+      "cshapes_gw_610"
+    ]
+  },
+  {
+    "diet": {
+      "name": "SahelGrains", "energy_pct": [4, 19, 12, 59, 6, 0],
+      "fish_pct": 60, "dairy_pct": 125, "pulses_pct": 165, "tea_pct": 95
+    },
+    "roots": [
+      "cshapes_gw_430",
+      "cshapes_gw_433",
+      "cshapes_gw_4784",
+      "cshapes_gw_625"
+    ]
+  },
+  {
+    "diet": {
+      "name": "SouthernDryland", "energy_pct": [4, 13, 4, 61, 18, 0],
+      "fish_pct": 80, "dairy_pct": 140, "pulses_pct": 140, "tea_pct": 85
+    },
+    "roots": [
+      "cshapes_gw_541",
+      "cshapes_gw_5518",
+      "cshapes_gw_5519",
+      "cshapes_gw_552",
+      "cshapes_gw_553",
+      "cshapes_gw_565",
+      "cshapes_gw_571",
+      "cshapes_gw_572"
+    ]
+  },
+  {
+    "diet": {
+      "name": "TimorDryland", "energy_pct": [1, 6, 20, 50, 23, 0],
+      "fish_pct": 135, "dairy_pct": 40, "pulses_pct": 140, "tea_pct": 60
+    },
+    "roots": [
+      "cshapes_gw_860"
+    ]
+  },
+  {
+    "diet": {
+      "name": "TurkestanOasis", "energy_pct": [28, 34, 23, 5, 6, 4],
+      "fish_pct": 35, "dairy_pct": 165, "pulses_pct": 105, "tea_pct": 190
+    },
+    "roots": [
+      "emirate_of_bukhara",
+      "khanate_of_khiva"
+    ]
+  },
+  {
+    "diet": {
+      "name": "UpperGuineaRice", "energy_pct": [2, 8, 51, 20, 19, 0],
+      "fish_pct": 180, "dairy_pct": 35, "pulses_pct": 120, "tea_pct": 50
+    },
+    "roots": [
+      "cshapes_gw_404",
+      "cshapes_gw_420",
+      "cshapes_gw_438",
+      "cshapes_gw_451",
+      "republic_of_liberia"
+    ]
+  }
+]

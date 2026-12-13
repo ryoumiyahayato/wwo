@@ -1,37 +1,19 @@
 //! Household and labour scenarios for areas with incomplete opening evidence.
 //! Shares are conditional model parameters. Historical observations stay in their source classifications.
 use super::Population;
+use std::{collections::BTreeMap, sync::LazyLock};
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, serde::Deserialize)]
 pub(super) enum Region {
     Atlantic, Continental, Mediterranean, NorthAmerica, EastAsia,
     NorthChina, SouthChina, SouthAsia, TropicalAsia, LatinAmerica, NorthAfrica, SouthernAfrica, Other,
 }
 
 impl Region {
+    /// Non-food context only. A locally unknown age/fuel analogue does not
+    /// imply an unknown diet: household demand uses Population::basket_profile.
     pub(super) fn at(root: &str, pool: &str) -> Self {
-        use Region::*;
-        match root {
-            "united_states_1900" | "dominion_of_canada" | "colony_of_newfoundland" => NorthAmerica,
-            "british_isles_1900" | "country_fra" | "kingdom_of_belgium" | "kingdom_of_netherlands" |
-            "grand_duchy_of_luxembourg" | "cshapes_gw_901" | "cshapes_gw_902" | "cshapes_gw_903" |
-            "cshapes_gw_904" | "cshapes_gw_905" | "cshapes_gw_906" | "cshapes_gw_920" | "cshapes_gw_950" => Atlantic,
-            "russian_empire" | "german_empire" | "austria_hungary" | "sweden_norway_union" |
-            "kingdom_of_denmark" | "swiss_confederation" | "kingdom_of_romania" |
-            "principality_of_bulgaria" | "kingdom_of_serbia" | "iceland_under_denmark" => Continental,
-            "kingdom_of_italy" | "kingdom_of_spain" | "kingdom_of_portugal" | "kingdom_of_greece" => Mediterranean,
-            "empire_of_japan" | "korean_empire" | "taiwan_under_japan" => EastAsia,
-            "qing_empire" if ["zhili", "shandong", "shanxi", "henan", "shaanxi", "gansu", "fengtian",
-                "jilin", "heilongjiang", "rehe", "xinjiang", "suiyuan", "mongolia"].iter().any(|p| pool.contains(p)) => NorthChina,
-            "qing_empire" => SouthChina,
-            "cshapes_gw_750" | "cshapes_gw_780" | "cshapes_gw_770" | "cshapes_gw_790" => SouthAsia,
-            "cshapes_gw_850" | "cshapes_gw_840" | "cshapes_gw_811" | "cshapes_gw_800" => TropicalAsia,
-            "brazil_1900" | "mexican_republic" | "argentina_1900" | "republic_of_colombia_1900" |
-            "chile_1900" | "peru_1900" | "cuba_occupation_1900" | "uruguay_1900" | "bolivia_1900" => LatinAmerica,
-            "khedivate_of_egypt" | "ottoman_empire" | "beylicate_of_tunis" | "cshapes_gw_580" => NorthAfrica,
-            "cshapes_gw_561" | "cshapes_gw_562" | "cshapes_gw_590" | "cshapes_gw_585" => SouthernAfrica,
-            _ => Other,
-        }
+        household_rules(root, pool).0
     }
 
     pub(super) fn age_analogue(self, urban: bool) -> Option<&'static str> {
@@ -101,14 +83,160 @@ impl Region {
     }
 }
 
+// Crosswalk from the 20f0950b audit. Only the food basket was audited: age
+// analogues, fuel, occupation and labour must keep the opening Region.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, serde::Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub(super) enum Diet<'a> {
+    Existing(Region),
+    Regional {
+        name: &'a str,
+        energy_pct: [u8; 6],
+        fish_pct: u16,
+        dairy_pct: u16,
+        pulses_pct: u16,
+        tea_pct: u16,
+    },
+}
+
+// Opening profiles apply to the whole household. The supplementary rows
+// select food only; inferring a census analogue from crops would alter jobs
+// and demographics. Preserve the existing within-root pool subdivisions.
+#[derive(serde::Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum Rule<'a> {
+    Opening {
+        #[serde(borrow)]
+        roots: Vec<&'a str>,
+        profile: Region,
+        #[serde(default, borrow)]
+        subregions: BTreeMap<Region, Vec<&'a str>>,
+    },
+    FoodOnly {
+        #[serde(borrow)]
+        roots: Vec<&'a str>,
+        #[serde(borrow)]
+        diet: Diet<'a>,
+    },
+}
+
+static GROUPS: LazyLock<Vec<Rule<'static>>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("regional_diets_1900.json")).expect("1900 diet data")
+});
+
+// Use the economic root, not the ID of its sovereign or a district name.
+// Parse and index the embedded scenario once, not per household per tick.
+static RULES: LazyLock<BTreeMap<&str, &Rule<'static>>> = LazyLock::new(|| {
+    let mut index = BTreeMap::new();
+    for rule in GROUPS.iter() {
+        let roots = match rule {
+            Rule::Opening { roots, profile, subregions } => {
+                assert!(*profile != Region::Other && !subregions.contains_key(&Region::Other));
+                roots
+            }
+            Rule::FoodOnly { roots, diet } => {
+                assert_ne!(*diet, Diet::Existing(Region::Other));
+                if let Diet::Regional { energy_pct, name, .. } = diet {
+                    assert_eq!(energy_pct.map(u16::from).iter().sum::<u16>(), 100, "{name}");
+                }
+                roots
+            }
+        };
+        assert!(!roots.is_empty());
+        for &root in roots {
+            assert!(index.insert(root, rule).is_none(), "duplicate diet: {root}");
+        }
+    }
+    index
+});
+
+fn household_rules(root: &str, pool: &str) -> (Region, Diet<'static>) {
+    match RULES.get(root) {
+        Some(Rule::Opening { profile, subregions, .. }) => {
+            let region = subregions.iter().find_map(|(&region, markers)| {
+                markers.iter().any(|&marker| pool.contains(marker)).then_some(region)
+            }).unwrap_or(*profile);
+            (region, Diet::Existing(region))
+        }
+        Some(Rule::FoodOnly { diet, .. }) => (Region::Other, *diet),
+        None => (Region::Other, Diet::Existing(Region::Other)),
+    }
+}
+
+impl Diet<'_> {
+    // Modelled calorie equivalents, NOT observed commodity shares. In the
+    // six-good catalogue basket maize/flour stand in for millet, sorghum
+    // and other coarse grains; root/plantain regions use a mix of tuber,
+    // grain and meal equivalents, not a one-for-one potato mass conversion.
+    pub(super) fn staples(self, urban: bool) -> [f64; 6] {
+        let mut shares = match self {
+            Self::Existing(region) => region.staples(),
+            Self::Regional { energy_pct, .. } => energy_pct.map(|p| f64::from(p) / 100.),
+        };
+        if !urban {
+            // Transfer home baking from bread to flour within one energy budget.
+            let home_baking = shares[0] * 0.15;
+            shares[0] -= home_baking;
+            shares[1] += home_baking;
+        }
+        shares
+    }
+
+    // Fish, dairy, pulses and tea are companion goods, not extra staple shares.
+    pub(super) fn companions(self) -> (f64, f64, f64, f64) {
+        let region = match self {
+            Self::Existing(region) => region,
+            Self::Regional { fish_pct, dairy_pct, pulses_pct, tea_pct, .. } => {
+                let [fish, dairy, pulses, tea] =
+                    [fish_pct, dairy_pct, pulses_pct, tea_pct].map(|p| f64::from(p) / 100.);
+                return (fish, dairy, pulses, tea);
+            }
+        };
+        let seafood = match region {
+            Region::EastAsia | Region::TropicalAsia => 2.1,
+            Region::NorthChina | Region::Continental | Region::SouthAsia => 0.55,
+            _ => 1.0,
+        };
+        let dairy = match region {
+            Region::EastAsia | Region::TropicalAsia | Region::SouthChina => 0.24,
+            Region::Atlantic | Region::Continental | Region::NorthAmerica => 1.35,
+            _ => 0.8,
+        };
+        let tea = match region {
+            Region::EastAsia | Region::NorthChina | Region::SouthChina | Region::SouthAsia => 1.9,
+            Region::LatinAmerica | Region::Mediterranean => 0.40,
+            _ => 0.85,
+        };
+        (seafood, dairy, 1., tea)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(super) struct BasketProfile {
+    pub region: Region,
+    pub diet: Diet<'static>,
+    pub urban: bool,
+}
+
 impl Population {
     pub(super) fn household_profile(&self, pool: &str) -> (Region, bool) {
+        let (root, urban) = self.household_root(pool);
+        (Region::at(root, pool), urban)
+    }
+
+    pub(super) fn basket_profile(&self, pool: &str) -> BasketProfile {
+        let (root, urban) = self.household_root(pool);
+        let (region, diet) = household_rules(root, pool);
+        BasketProfile { region, diet, urban }
+    }
+
+    fn household_root<'a>(&'a self, pool: &'a str) -> (&'a str, bool) {
         let opening = self.opening.as_ref();
         let part = opening.and_then(|opening| opening.partitions.get(pool));
         let aggregate = opening.and_then(|opening| opening.statistical_aggregates.get(pool));
         let root = part.map(|part| part.parent.as_str())
             .or_else(|| aggregate.map(|area| area.parent.as_str())).unwrap_or(pool);
-        (Region::at(root, pool), part.is_some_and(|part| part.urban_municipality))
+        (root, part.is_some_and(|part| part.urban_municipality))
     }
 }
 
@@ -160,3 +288,7 @@ impl ConsumptionPreferences {
         f64::from(weight(&self.class, class, good)) / f64::from(NEUTRAL_BP)
     }
 }
+
+#[cfg(test)]
+#[path = "regional_diet_tests.rs"]
+mod regional_diet_tests;

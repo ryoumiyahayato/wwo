@@ -1,5 +1,5 @@
 
-use super::{profiles::Region, Population, PopulationInspection, PopulationStructure, SocialDistribution};
+use super::{profiles::{BasketProfile, Region}, Population, PopulationInspection, PopulationStructure, SocialDistribution};
 use crate::{formal_bootstrap::InitialWorld, formal_clock::GameClock};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -107,9 +107,9 @@ impl Population {
         // Modeled working-age share only for anonymous residents without an age band.
         let unknown = residents.saturating_sub(self.pool_named_counts.get(pool).copied().unwrap_or(0)) as f64 - people.age_known();
         civilian_adults += 0.55 * (unknown - unknown_reserved as f64).max(0.);
-        let (region, urban) = self.household_profile(pool);
-        let (_, labor_hours) = super::workforce::potential_labor(region, urban, civilian_adults);
-        let basket = regional_basket(region, urban, &people, (1., 0.), &catalogue);
+        let profile = self.basket_profile(pool);
+        let (_, labor_hours) = super::workforce::potential_labor(profile.region, profile.urban, civilian_adults);
+        let basket = regional_basket(profile, &people, (1., 0.), &catalogue);
         (labor_hours.round() as u64, basket)
     }
 
@@ -129,12 +129,12 @@ impl Population {
         let mut segments = BTreeMap::<_, Residents>::new();
         for (pool, &people) in &self.pools {
             if people > 0 && unit.is_none_or(|scope| self.pool_in_scope(pool, scope)) {
-                segments.entry(self.household_profile(pool)).or_default().total += people;
+                segments.entry(self.basket_profile(pool)).or_default().total += people;
             }
         }
         for cohort in &structure.cohorts {
             let Some(age) = cohort.age_years else { continue; };
-            let Some(segment) = segments.get_mut(&self.household_profile(cohort.unit_id)) else { continue; };
+            let Some(segment) = segments.get_mut(&self.basket_profile(cohort.unit_id)) else { continue; };
             for ((first, last), members) in [(0, 4), (5, 12), (13, 17), (18, 34), (35, 64), (65, 150)]
                 .into_iter().zip(&mut segment.age_dist)
             {
@@ -155,8 +155,8 @@ impl Population {
         // A marginal affiliation permits a sensitivity adjustment, with partial observance.
         let food_adjustments = (1. + 0.16 * heavy_work, 0.65 * restrictive_share);
         let mut base = BTreeMap::<_, HouseholdNeed>::new();
-        for ((region, urban), people) in &segments {
-            for row in regional_basket(*region, *urban, people, food_adjustments, &catalog_rate) {
+        for (profile, people) in &segments {
+            for row in regional_basket(*profile, people, food_adjustments, &catalog_rate) {
                 base.entry(row.id).and_modify(|total| {
                     total.quantity += row.quantity;
                     total.eligible_people += row.eligible_people;
@@ -230,30 +230,17 @@ fn household_class_factor(class: &str, tier: NeedTier) -> f64 {
 }
 
 fn regional_basket<'a>(
-    region: Region, urban: bool, people: &Residents, (work, restricted): (f64, f64),
+    profile: BasketProfile, people: &Residents, (work, restricted): (f64, f64),
     catalogue: &impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
 ) -> Vec<HouseholdNeed> {
     use NeedPeriod::*;
     use NeedTier::*;
+    let BasketProfile { region, diet, urban } = profile;
     let total = people.total as f64;
     let food = people.adults_equivalent();
     let (cold, marketed_fuel) = region.fuel();
     let urban_factor = if urban { 1.25 } else { 0.85 };
-    let seafood = match region {
-        Region::EastAsia | Region::TropicalAsia => 2.1,
-        Region::NorthChina | Region::Continental | Region::SouthAsia => 0.55,
-        _ => 1.0,
-    };
-    let dairy = match region {
-        Region::EastAsia | Region::TropicalAsia | Region::SouthChina => 0.24,
-        Region::Atlantic | Region::Continental | Region::NorthAmerica => 1.35,
-        _ => 0.8,
-    };
-    let tea = match region {
-        Region::EastAsia | Region::NorthChina | Region::SouthChina | Region::SouthAsia => 1.9,
-        Region::LatinAmerica | Region::Mediterranean => 0.40,
-        _ => 0.85,
-    };
+    let (seafood, dairy, pulses, tea) = diet.companions();
     let mut rows = Vec::new();
     let mut commodity = |id, period, tier, physical, mass| {
         if let Some(good) = catalogue(id) {
@@ -267,20 +254,14 @@ fn regional_basket<'a>(
             }
         }
     };
-    let mut staples = region.staples();
-    // Home baking uses flour energy transferred from finished bread; there is one staple budget.
-    if !urban {
-        let home_baking = staples[0] * 0.15;
-        staples[0] -= home_baking;
-        staples[1] += home_baking;
-    }
+    let staples = diet.staples(urban);
     for ((id, kcal_per_kg), share) in [("bread", 2570.), ("flour", 3640.), ("rice", 3560.),
         ("maize", 3640.), ("potatoes", 770.), ("rye", 3380.)].into_iter().zip(staples)
     {
         commodity(id, Day, Survival, 1480. * food * work * share / kcal_per_kg, true);
     }
     for (id, kg, tier) in [
-        ("pulses", 0.050 * (1. + restricted * 0.26), Survival),
+        ("pulses", 0.050 * pulses * (1. + restricted * 0.26), Survival),
         ("meat", 0.067 * urban_factor * (1. - restricted * 0.21), Ordinary),
         ("fish", 0.027 * seafood * (1. + restricted * 0.22), Ordinary),
         ("milk", 0.135 * dairy, Ordinary), ("butter", 0.009 * dairy, Ordinary),
