@@ -1,0 +1,50 @@
+warning: unused import: `historical_places::historical_place_polity`
+  --> src\formal_bootstrap.rs:98:5
+   |
+98 | use historical_places::historical_place_polity;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> src\baseline_runner.rs:201:9
+    |
+201 |     let mut phase_micros = [0_u128; 12];
+    |         ----^^^^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `wwo-map-lab` (lib test) generated 2 warnings (run `cargo fix --lib -p wwo-map-lab --tests` to apply 2 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 0.25s
+     Running unittests src\lib.rs (D:\programs\WWO\.wwo-historical-population-v31-target\debug\build\wwo-map-lab/1528113ae0d0edec\out\wwo_map_lab-1528113ae0d0edec.exe)
+
+running 24 tests
+test formal_bootstrap::bulk_trade::tests::freight_lot_shrinks_to_fit_duties_without_charging_for_quotes ... ok
+test formal_bootstrap::bulk_trade::tests::funded_shortages_take_the_last_exportable_tonne_before_higher_margins ... ok
+test formal_bootstrap::bulk_trade::tests::immediate_naval_hold_settles_paid_macro_freight_before_native_save ... ok
+test formal_bootstrap::bulk_trade::tests::opening_freight_exceeds_96_paid_batches_with_real_departures ... ok
+test formal_bootstrap::bulk_trade::tests::shortage_priority_requires_funded_demand_and_stops_at_the_spot_buffer ... ok
+test formal_bootstrap::economic_population::tests::contested_district_removes_its_labor_once_from_resource_and_total_hours ... ok
+test formal_bootstrap::freight::policy_tests::blockade_does_not_retroactively_hold_a_sea_leg_that_finished_before_the_restriction ... ok
+test formal_bootstrap::freight::policy_tests::carrier_settlement_waits_for_acceptance_when_delivery_at_the_port_is_refused ... ok
+test formal_bootstrap::freight::policy_tests::personal_and_company_freight_are_intercepted_and_refunded_once_before_resuming ... ok
+test formal_bootstrap::industrial_settlement::private_distribution::tests::resident_payout_requires_two_profitable_weeks_and_preserves_reserves ... ok
+test formal_bootstrap::industrial_settlement::tests::acquired_factory_retains_six_batches_and_six_hundred_workers_after_restore ... ok
+test formal_bootstrap::step::wholesale_reserve_tests::wholesale_reserve_replays_daily_market_settlements ... ok
+test formal_ledger::tests::account_index_keeps_the_first_id_and_removes_a_rolled_back_market_account ... ok
+test formal_ledger::tests::crisis_payments_debit_real_balances_round_trip_and_reject_unknown_kinds ... ok
+test formal_ledger::tests::derived_deposits_are_bank_liabilities_and_never_base_issuance ... ok
+test formal_ledger::tests::failed_market_payment_releases_reserve_and_can_retry ... ok
+test formal_ledger::tests::historical_native_ledger_preserves_all_pre_voucher_payments ... ok
+test formal_ledger::tests::issuance_and_retirement_reconcile_in_payment_order_and_respect_holds ... ok
+test formal_ledger::tests::legacy_budget_without_vouchers_round_trips_and_accepts_new_issues ... ok
+test formal_ledger::tests::restored_regional_ledger_uses_existing_reservations_and_atomic_payments ... ok
+test formal_ledger::tests::trailing_operating_results_keep_both_reviews_and_rebuild_on_load ... ok
+test formal_ledger::tests::unvouchered_assets_and_forged_issuance_are_rejected ... ok
+test formal_macro::local::migration_cash_tests::resident_payout_checkout_ignores_statistical_cash_and_spends_only_free_ledger_funds ... ok
+test formal_macro::local::migration_cash_tests::small_cohort_carries_clothing_salt_and_scaled_orders_to_ledger_checkout ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 584 filtered out; finished in 27.75s
+
