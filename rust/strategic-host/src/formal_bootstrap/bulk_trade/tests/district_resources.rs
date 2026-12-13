@@ -22,8 +22,9 @@ fn physical_ore_oil_and_processing_across_three_continents() {
             |_| true,
         )
     };
-    // Brandenburg, Tokyo, New York. A surplus of labor cannot create either deposit.
-    for district in [573, 9544, 9671] {
+    // Brandenburg, Tokyo, Rhode Island. New York now has both Mineville
+    // magnetite and Allegany oil in the historical resource register.
+    for district in [573, 9544, 9676] {
         let mut shifts = day(district, 1_000_000.);
         assert_eq!(shifts.extract(oil, 10., 1., None), 0.);
         assert_eq!(shifts.extract(iron, 10., 1., None), 0.);
@@ -38,7 +39,7 @@ fn physical_ore_oil_and_processing_across_three_continents() {
     let mut daye = day(2463, 1_000_000.);
     assert_eq!(daye.extract(iron, 1_000_000., 1., None), 30_000.);
     assert_eq!(daye.extract(iron, 1., 1., None), 0.);
-    // Commission native processors at three non-producing centers. Give each
+    // Commission native processors at three centers with empty input shelves. Give each
     // workshop its other inputs and exhaust its 28-batch opening material reserve.
     for (destination, deposit, firm, recipe, raw, product) in [
         (
@@ -203,11 +204,16 @@ fn class_income_bid_price_and_native_legacy() {
     let bootstrap = three_continent_bootstrap();
     let opening = bootstrap.create("german_empire").unwrap();
     let mut old_opening = opening.snapshot();
+    // An older slot can lack a newly registered extractor's empty account.
+    // Keep any accounts already used by opening payments.
     let new_accounts: BTreeSet<_> = opening
         .industrial_plants()
-        .filter(|(p, _)| p.inputs.is_empty())
+        .filter(|(p, _)| p.inputs.is_empty()
+            && opening.ledger.default_account(&p.firm()).is_some_and(|a| a.cash == 0)
+            && opening.ledger.personal_receipts(&p.firm()).next().is_none())
         .map(|(p, _)| p.account())
         .collect();
+    assert!(!new_accounts.is_empty());
     entry(&mut old_opening["ledger"], "accounts")[1]
         .as_array_mut()
         .unwrap()

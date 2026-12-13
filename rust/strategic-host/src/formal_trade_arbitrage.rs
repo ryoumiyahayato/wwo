@@ -103,6 +103,10 @@ fn expected_loss(good: &str, value: i64, plan: &Plan) -> Option<i64> {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn bulk_carriers(&self) -> BTreeMap<String, String> {
+        self.freight_merchants().into_iter().map(|m| (m.station, m.account)).collect()
+    }
+
     fn freight_merchants(&self) -> Vec<Merchant> {
         self.organizations()
             .filter(|org| org.is_merchant() && self.counter_open(&org.id))

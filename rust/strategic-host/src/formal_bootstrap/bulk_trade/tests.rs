@@ -271,6 +271,8 @@ fn opening_freight_exceeds_96_paid_batches_with_real_departures() {
         let c = row.carriage.as_ref().unwrap();
         let plan = w.transport.plan(c.reservation).unwrap();
         assert!(plan.first_departure_minute() < 2 * MINUTES_PER_DAY);
+        let travel = plan.route().travel_minutes as i64;
+        assert!(plan.arrival_minute() - plan.departure_minute() - travel < MINUTES_PER_DAY);
         assert_eq!(plan.load_units(), w.macro_economy.freight_mass(&row.commodity).unwrap().slots(row.units).unwrap());
     }
     w.macro_economy.validate_transport(&w.transport, &w.ledger).unwrap();
@@ -942,6 +944,116 @@ fn autonomous_cycle_physical_delivery_and_legacy_stock() {
         loaded.macro_economy.local[&destination].goods[good].inventory,
         at_destination + 1.
     );
+}
+
+#[test]
+fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
+    let mut w = three_continent_bootstrap().create("german_empire").unwrap();
+    let good = "clothing";
+    let [source, berlin, tokyo] =
+        [NEW_YORK, BERLIN, TOKYO].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
+    let buyers = [&berlin, &tokyo];
+    // Keep the opening households and tills. Isolate purchases from local
+    // production so the only possible fill is a delivery from the third market.
+    let mut inputs = w.local_economic_inputs(&BTreeMap::new());
+    for (center, input) in &mut inputs {
+        input.hours = 0.;
+        input.basket.clear();
+        if buyers.contains(&center) { input.basket.insert(good, 4.); }
+    }
+    for center in buyers { w.macro_economy.set_test_local_inventory(center, good, 0.); }
+    w.macro_economy.set_test_local_inventory(&source, good, 100.);
+    let clear = |w: &mut InitialWorld| {
+        w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        w.transport.advance(w.clock.snapshot().total_minutes);
+        let first = w.macro_economy.begin_settlement(w.clock, w.population.totals(),
+            &BTreeMap::new(), &mut w.transport, &mut w.ledger).unwrap();
+        w.macro_economy.finish_settlement(w.clock, &inputs).unwrap();
+        w.assess_arrivals(first).unwrap();
+    };
+    clear(&mut w);
+    for center in buyers {
+        let node = &w.macro_economy.local[center];
+        assert!(node.funded_household_orders(good)[1] > 1.);
+        assert!(!node.input_orders.contains_key(good));
+    }
+
+    // No posted spread. A funded order can still pay a surplus wholesale
+    // quote, actual carriage and duties. Keep the buyer's retail price fixed.
+    let price = 2_000.;
+    for id in [&source, &berlin, &tokyo] {
+        w.macro_economy.local.get_mut(id).unwrap().goods.get_mut(good).unwrap().set_price(price);
+    }
+    let seller = w.macro_economy.local.get_mut(&source).unwrap();
+    for material in ["cotton_cloth", "wool_cloth"] {
+        seller.goods.get_mut(material).unwrap().set_price(100.);
+    }
+    w.refresh_administrative_markets();
+    let mut book = w.administrative_market_book().unwrap().clone();
+    book.nodes.retain(|key, _| key == &source || buyers.contains(&key));
+    let mut offers = vec![];
+    let mut bids = vec![];
+    match_quotes(&w, &book, &w.trade_policy(), Some(good), None, Some(&mut offers), None, Some(&mut bids));
+    assert!(bids.is_empty(), "new output must cover the full posted price");
+    let inbound = w.dispatch_center_offers(offers).unwrap();
+    assert_eq!(inbound.len(), 2);
+    let sent: f64 = inbound.values().sum();
+    assert_eq!(w.macro_economy.local[&source].goods[good].inventory, 100. - sent);
+    let mut arrivals = BTreeMap::<i64, Vec<_>>::new();
+    for order in w.trade_shipments() {
+        let row = order.shipment;
+        let target = w.macro_economy.receiving_market(row);
+        assert!(buyers.contains(&&target));
+        assert_eq!(w.macro_economy.local[&target].goods[good].inventory, 0.);
+        let c = row.carriage.as_ref().unwrap();
+        let plan = w.transport.plan(c.reservation).unwrap();
+        assert!(!plan.route().legs.is_empty());
+        assert_eq!(order.goods_payment.unwrap().amount, row.value_centimes);
+        assert_eq!(order.freight_payment.unwrap().amount, plan.fare_centimes());
+        let carrier = plan.route().carrier_account_id.clone().expect("registered terminal carrier");
+        let earned = format!("carriage-earned:{}", c.reservation);
+        assert!(w.ledger.payment(&earned).is_none());
+        arrivals.entry(c.arrival_minute).or_default()
+            .push((target, row.units, carrier, earned, c.fare_centimes, row.id.clone()));
+    }
+    w.macro_economy.validate_transport(&w.transport, &w.ledger).unwrap();
+
+    // Post arrivals at their actual minutes, including those before midnight.
+    // A day close must neither lose their volume nor deposit them a second time.
+    let mut delivered = 0.;
+    while !arrivals.is_empty() {
+        let before = buyers.map(|id| w.macro_economy.local[id].goods[good].inventory);
+        let end = w.clock.snapshot().total_minutes + MINUTES_PER_DAY;
+        let mut received = BTreeMap::<String, f64>::new();
+        while let Some((&at, _)) = arrivals.first_key_value().filter(|(&at, _)| at <= end) {
+            w.transport.advance(at);
+            let first = w.macro_economy.last_arrivals().len();
+            w.macro_economy.settle_transport(&mut w.transport, &mut w.ledger, at).unwrap();
+            w.assess_arrivals(first).unwrap();
+            for (id, units, carrier, earned, fare, order) in arrivals.remove(&at).unwrap() {
+                assert!(w.ledger.has_payment(&earned, crate::formal_ledger::TRANSPORT_ACCOUNT,
+                    &carrier, fare, "freight", &order));
+                *received.entry(id).or_default() += units;
+            }
+        }
+        clear(&mut w);
+        for (center, opening) in buyers.into_iter().zip(before) {
+            let node = &w.macro_economy.local[center];
+            let row = node.goods[good];
+            assert_eq!(row.imports, received.get(center).copied().unwrap_or_default());
+            if row.imports == 0. { continue; }
+            delivered += row.imports;
+            let [sold, open] = node.funded_household_orders(good);
+            assert!(sold > 0. && open < QUANTITY_EPSILON, "{center} sold={sold} open={open}");
+            assert!((sold + row.inventory - opening - row.imports).abs() < QUANTITY_EPSILON);
+        }
+        let (cash, authorized) = w.ledger.cash_conservation();
+        assert_eq!(cash, authorized);
+    }
+    assert_eq!(sent, delivered);
+    assert!(w.bulk_inbound().is_empty());
+    clear(&mut w);
+    for center in buyers { assert_eq!(w.macro_economy.local[center].goods[good].imports, 0.); }
 }
 
 #[path = "tests/district_resources.rs"]

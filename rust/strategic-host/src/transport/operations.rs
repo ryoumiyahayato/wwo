@@ -217,6 +217,7 @@ impl Default for OperationsState {
 pub(crate) struct FreightAccess {
     pub fare: u64,
     pub slots: u32,
+    pub minutes: u64,
 }
 
 pub struct ActiveVehicle<'a> {
@@ -292,7 +293,7 @@ pub struct Operations {
     state: OperationsState,
     occupied: BTreeMap<String, Vec<(u64, usize)>>,
     calendars: BTreeMap<String, CapacityCalendar>,
-    bulk_routes: BTreeMap<(String, String, u8), Option<Arc<BulkRoute>>>,
+    bulk_routes: BTreeMap<(String, String, u8, u32), Option<Arc<BulkRoute>>>,
     freight_rates: RwLock<BTreeMap<(usize, u8, bool, Vec<String>), Arc<Vec<Option<FreightAccess>>>>>,
     incoming: Vec<Vec<(usize, usize)>>,
     trade_event: bool,
@@ -485,10 +486,14 @@ impl Operations {
     // A lot is sized to this path's physical bottleneck. Increasing its load up to the
     // ceiling cannot reveal a shorter path than the one already found for one slot.
     pub(crate) fn bulk_route(&mut self, from: &str, to: &str, modes: ModeSet) -> Option<Arc<BulkRoute>> {
-        let key = (from.to_owned(), to.to_owned(), modes.0);
+        self.bulk_route_for_load(from, to, modes, 1)
+    }
+
+    pub(crate) fn bulk_route_for_load(&mut self, from: &str, to: &str, modes: ModeSet, load: u32) -> Option<Arc<BulkRoute>> {
+        let key = (from.to_owned(), to.to_owned(), modes.0, load);
         if let Some(route) = self.bulk_routes.get(&key) { return route.clone(); }
         let result = self.network.route_for_service(&TransportRequest { from: from.into(), to: to.into(),
-            allowed_modes: modes, capacity_units: 1 }, Some(Traffic::Trade), &self.freight_technology).ok()
+            allowed_modes: modes, capacity_units: load }, Some(Traffic::Trade), &self.freight_technology).ok()
             .filter(|route| !route.legs.is_empty()).map(|route| {
                 let ceiling = self.route_load_limit(&route, Traffic::Trade);
                 Arc::new(BulkRoute { route, ceiling })
@@ -550,14 +555,18 @@ impl Operations {
         route.capacity_units = Some(capacity);
         if route.legs.iter().any(|l| self.network.blocked_for_trip(naval_origin.unwrap_or(&route.from), &route.to).contains(&l.segment_id)) { return Err(invalid("belligerent cargo blocked at sea")); }
         let mut at = departure;
+        // A bulk clearing has a single queue budget for the entire journey.
+        // Advance the deadline by running time only. Unbounded quotes keep MAX.
+        let mut latest_start = latest;
         let mut windows = Vec::with_capacity(route.legs.len());
         for leg in &route.legs {
             let duration = i64::from(leg.profile.travel_minutes);
             let access = self.network.availability(&leg.segment_id).filter(|a| a.open).ok_or_else(|| invalid("线路中断。"))?;
             let mut limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
             limits.line_limit = access.capacity_units;
-            let starts = self.first_slot(&leg.segment_id, &leg.from, traffic, load, limits, true, at, duration, if windows.is_empty() { latest } else { i64::MAX })
+            let starts = self.first_slot(&leg.segment_id, &leg.from, traffic, load, limits, true, at, duration, latest_start)
                 .ok_or_else(|| invalid("线路容量不足。"))?;
+            latest_start = latest_start.saturating_add(duration);
             at = starts.checked_add(duration).ok_or_else(|| invalid("运输时间超出世界时钟范围。"))?;
             windows.push(Window { starts, ends: at });
         }
@@ -831,7 +840,7 @@ impl Operations {
         let mut rates = vec![None; best.len()];
         while let Some(Reverse((minutes, fare, node))) = queue.pop() {
             if best[node] != (minutes, fare) { continue; }
-            if node != end { rates[node] = Some(FreightAccess { fare, slots: slots[node] }); }
+            if node != end { rates[node] = Some(FreightAccess { fare, slots: slots[node], minutes }); }
             for &(from, segment) in &self.incoming[node] {
                 let edge = &self.network.segments[segment];
                 if !modes.contains(edge.mode) || closed.contains(&edge.id) || (!nominal && !self.network.availability[segment].supports(1)) { continue; }
