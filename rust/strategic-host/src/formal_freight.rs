@@ -156,12 +156,12 @@ impl InitialWorld {
             days.extend([order.day, delivered]);
         }
         self.close_counter_history(now - WINDOW);
-        self.ledger.wage_dependencies(now - WINDOW, &mut days, &mut live);
+        self.ledger.wage_dependencies(now - WINDOW, &mut days, &mut live, self.intraday.wages.take());
         self.wages.close_history(now - WINDOW, &days, &mut live);
         self.finance.close_debts(&self.ledger, now - WINDOW, &mut live);
         self.finance.private_credit.close_history(now - WINDOW, &self.ledger);
         live.ids.extend(self.finance.private_credit.flows.keys().cloned());
-        live.references.extend(self.macro_economy.shipments().iter()
+        live.references.extend(self.macro_economy.shipment_rows()
             .chain(self.macro_economy.last_arrivals()).chain(self.macro_economy.settled_cargo()).map(|s| s.id.clone()));
         live.references.extend(self.holdings.values().flat_map(|goods| goods.values())
             .flat_map(|holding| holding.live_records()).chain(self.livelihood.live_records()).chain(self.enterprises.contested_records()).map(str::to_owned));

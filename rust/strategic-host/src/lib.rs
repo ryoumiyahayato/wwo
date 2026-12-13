@@ -1,6 +1,7 @@
 pub mod administrative;
 pub mod display_names;
 pub mod diagnostics;
+pub mod runtime_perf;
 pub mod negotiation_balance;
 pub mod battlefield_terrain;
 pub mod land_battle;

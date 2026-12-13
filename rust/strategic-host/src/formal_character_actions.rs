@@ -372,8 +372,23 @@ impl InitialWorld {
         if shift > 0 { values = shift_ideology(values, Ideology::Socialist, shift)?; }
         Ok(values)
     }
+    pub(super) fn prepare_crisis_baselines(&mut self) {
+        use rayon::prelude::*;
+        let Some(book) = &self.administrative_market_book else { return };
+        let ids = book.districts.keys().filter(|id| !self.intraday.civic.contains_key(*id)
+            && !self.character_actions.district_ideology.contains_key(*id)
+            && self.administrative_opening.region_id(**id).is_some()
+            && self.administrative_opening.initial.get(**id).and_then(|s| s.legal_polity_id.as_ref()).is_some())
+            .copied().collect::<Vec<_>>();
+        let added = ids.into_par_iter().filter_map(|id| {
+            self.district_civic_ideology_bps(id).ok().map(|v| (id, v))
+        }).collect::<Vec<_>>();
+        self.intraday.civic.extend(added);
+    }
+
     pub(super) fn district_civic_ideology_bps(&self, district: AdminId) -> io::Result<[u16; 5]> {
         if let Some(bps) = self.character_actions.district_ideology.get(&district) { return Ok(*bps); }
+        if let Some(bps) = self.intraday.civic.get(&district) { return Ok(*bps); }
         let (polity, region) = self.district_identity(district)?;
         catalog()?.query(&polity, &region).map(|p| p.distribution.basis_points()).ok_or_else(|| invalid("district lacks ideology baseline"))
     }

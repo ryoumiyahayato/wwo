@@ -227,6 +227,11 @@ pub(super) struct CustomsEndpoint {
 impl CustomsEndpoint {
     pub(super) fn duty_from(&self, source: &Self, domestic: bool, value: i64) -> i64 {
         if self.total == 0 || source.total == 0 || domestic && !(self.located && source.located) { return 0; }
+        if self.shares.len() == 1 && source.shares.len() == 1 {
+            let (owner, &(_, rate)) = self.shares.first_key_value().unwrap();
+            if rate == 0 || source.known == 0 || source.shares.contains_key(owner) { return 0; }
+            return Self::duty(value, rate);
+        }
         self.shares.iter().map(|(owner, &(share, rate))| {
             if rate == 0 { return 0; }
             let foreign = source.known - source.shares.get(owner).map_or(0, |(n, _)| *n);
@@ -674,11 +679,17 @@ impl InitialWorld {
     // Cache the controllers and rates, preserving both fractional rounding
     // steps for mixed jurisdictions. Settlement still assesses the actual lot.
     pub(super) fn customs_endpoint(&self, unit: &str, place: &str) -> CustomsEndpoint {
+        self.cached_customs_endpoint(unit, place, &mut BTreeMap::new())
+    }
+
+    pub(super) fn cached_customs_endpoint(&self, unit: &str, place: &str,
+        rates: &mut BTreeMap<String, u16>) -> CustomsEndpoint {
         let shares = self.customs_shares(unit, Some(place));
         let total = shares.values().sum();
         let known = total - shares.get(&None).copied().unwrap_or(0);
         let shares = shares.into_iter().map(|(owner, n)| {
-            let rate = owner.as_deref().and_then(|id| self.tax_rates(id)).map_or(0, |rates| rates.import_bp);
+            let rate = owner.as_ref().map_or(0, |id| *rates.entry(id.clone())
+                .or_insert_with(|| self.tax_rates(id).map_or(0, |rates| rates.import_bp)));
             (owner, (n, rate))
         }).collect();
         CustomsEndpoint { shares, total, known, located: self.administrative_opening.places.contains_key(place) }

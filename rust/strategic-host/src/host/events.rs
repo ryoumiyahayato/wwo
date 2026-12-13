@@ -66,7 +66,7 @@ impl Host {
             }
             return;
         }
-        if key==Key::Named(NamedKey::F6) && !self.in_lobby() && self.written_world().is_some() && !self.hud.menu.modal() {
+        if key==Key::Named(NamedKey::F6) && !self.in_lobby() && self.state.session.is_some() && self.native_session_active() && !self.hud.menu.modal() {
             if self.population_debug.as_ref().is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) {
                 self.population_debug = None;
             } else {
@@ -75,7 +75,7 @@ impl Host {
             self.dirty = true;
             return;
         }
-        if key==Key::Named(NamedKey::F7) && !self.in_lobby() && self.written_world().is_some() && !self.hud.menu.modal() {
+        if key==Key::Named(NamedKey::F7) && !self.in_lobby() && self.state.session.is_some() && self.native_session_active() && !self.hud.menu.modal() {
             let previous = self.population_debug.take();
             let observer = self.observing();
             if previous.is_none() || observer && previous.is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) {
@@ -87,7 +87,8 @@ impl Host {
                 } else {
                     let id = self.written_world().map(|world| {
                         world.player_current_place().unwrap_or_else(|| world.last_station()).to_owned()
-                    }).unwrap_or_else(|| "world".into());
+                    }).or_else(|| self.state.session.as_ref().map(|s| s.place.clone()).filter(|p| !p.is_empty()))
+                        .unwrap_or_else(|| "world".into());
                     self.inspect_population(id);
                 }
             }
@@ -598,7 +599,9 @@ impl Host {
                 if let Some(view) = &mut self.battle_view { view.set_commandable(can_command); }
                 let controls = self.battle_view.as_ref().filter(|_| same_battle).map_or_else(Default::default, |view| view.controls());
                 let terrain = self.battle_terrain.as_ref().filter(|_| same_battle).map(|(cell, terrain)| (*cell, terrain.as_ref()));
+                let wait = wwo_map_lab::runtime_perf::span("sim_wait");
                 let advanced=native.tick(now,terrain,controls);
+                drop(wait);
                 if let Some(start)=tick_start { self.trial.tick_time+=start.elapsed(); }
                 let result=advanced.and_then(|changed| {
                     if changed {
@@ -611,11 +614,14 @@ impl Host {
                             }
                         }
                         let view_start=profile.then(Instant::now);
+                        let _view = wwo_map_lab::runtime_perf::span("update_after_tick");
                         native.update_after_tick(&mut self.state, need_full_view)?;
                         if let Some(start)=view_start { self.trial.session_view_time+=start.elapsed(); }
                     }
                     Ok(changed)
                 });
+                self.exit_requested |= native.exit;
+                let left = self.state.session.is_none() && self.hud.menu == HudMenu::Departure;
                 match result {
                     Ok(changed)=>self.dirty|=changed,
                     Err(error)=>{
@@ -624,13 +630,16 @@ impl Host {
                         self.feedback=format!("游戏时钟推进失败：{error}");self.dirty=true;
                     }
                 }
+                if left { self.world_view_changed(true, false, now); }
             }
         }
+        wwo_map_lab::runtime_perf::clock(self.state.session.as_ref()
+            .map(|s| (s.total_minutes, if s.paused { 0 } else { s.speed })));
         if self.battle_view.as_ref().is_some_and(|view|
             self.written_world().and_then(|world| world.land_battle_record()).is_none_or(|record| record.id != view.battle_id)) {
             self.leave_battle_view();
         }
-        self.refresh_population_debug();
+        if self.battle_view.is_none() { self.refresh_population_debug(); }
     }
 }
 
@@ -912,8 +921,17 @@ impl ApplicationHandler<HostEvent> for Host {
         self.dirty=true;
     }
     fn window_event(&mut self,event_loop:&ActiveEventLoop,_:WindowId,event:WindowEvent) {
+        let _event = wwo_map_lab::runtime_perf::span(match &event {
+            WindowEvent::RedrawRequested => "frame",
+            WindowEvent::CloseRequested => "window_close",
+            WindowEvent::MouseInput { .. } => "mouse_input",
+            WindowEvent::KeyboardInput { .. } => "key_input",
+            _ => "window_event",
+        });
         match event {
             WindowEvent::CloseRequested=>{
+                #[cfg(windows)]
+                if let Some(native) = &self.config.native { native.request_close(); }
                 if self.battle_view.is_some() { self.battle_command(battle_view::Command::Back); }
                 if self.config.managed&&self.state.session.is_some(){self.hud_action(HudCommand::Departure("system:quit"));self.dirty=true;}
                 else{event_loop.exit();}
@@ -1168,6 +1186,7 @@ impl ApplicationHandler<HostEvent> for Host {
         }
     }
     fn about_to_wait(&mut self,event_loop:&ActiveEventLoop) {
+        let _poll = wwo_map_lab::runtime_perf::span("about_to_wait");
         let now=Instant::now();self.poll(event_loop,now);
         if let Some(catalogue)=&mut self.city_models { catalogue.maintain(now); }
         let gpu_uploading = self.renderer.as_mut().is_some_and(|renderer| {
@@ -1249,7 +1268,8 @@ impl ApplicationHandler<HostEvent> for Host {
             let foreground_play = self.state.session.as_ref().is_some_and(|session| !session.paused)
                 && !self.config.background && window.has_focus()
                 && window.is_visible() != Some(false) && window.is_minimized() != Some(true);
-            if foreground_play||self.dirty||expiry||periodic||(self.trial.timing&&!self.trial.passive_timing)||!self.trial.captures.is_empty()||self.screenshot.is_some(){window.request_redraw();}
+            let due = now.saturating_duration_since(self.last_present) >= Duration::from_micros(16_667);
+            if ((foreground_play || self.dirty || expiry || periodic) && due) ||(self.trial.timing&&!self.trial.passive_timing)||!self.trial.captures.is_empty()||self.screenshot.is_some(){window.request_redraw();}
         } else if self.config.offscreen() && self.renderer.is_some() {
             let pending = self.dirty || fading || gpu_uploading || (self.trial.timing && !self.trial.passive_timing);
             let due=now.saturating_duration_since(self.last_present)>=Duration::from_millis(33);
@@ -1271,7 +1291,10 @@ impl ApplicationHandler<HostEvent> for Host {
             || self.trial.timing
             || !self.trial.captures.is_empty()
             || self.screenshot.is_some();
-        if fast || transitioning || animated || running_sim || polling_mode {
+        let mut worker_pending = false;
+        #[cfg(windows)]
+        if let Some(native) = &self.config.native { worker_pending = native.settling_day(); }
+        if fast || transitioning || animated || running_sim || polling_mode || worker_pending || self.dirty {
             let globe_auto = self.in_lobby() && !self.hud.reduce_opening_motion
                 && self.lobby_page == lobby::Page::Selection
                 && self.selection_globe_rotating(now);
@@ -1281,6 +1304,10 @@ impl ApplicationHandler<HostEvent> for Host {
                     || self.lobby_page == lobby::Page::Prologue && self.prologue.as_ref().is_some_and(|draft| draft.previous_stage.is_some() && draft.changed.elapsed() < crate::prologue_ui::CHAPTER_FADE))
                 || self.focus.is_some()||self.animate||clock_moving||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading||gpu_uploading;
             let frame=now+Duration::from_millis(if other_fast||transitioning{16}else if globe_auto||selection_profile_flag{33}else if animated||running_sim{50}else{120});
+            let frame = if self.window.is_some() && (running_sim || worker_pending || self.dirty) {
+                let due = self.last_present + Duration::from_micros(16_667);
+                if due > now { frame.min(due) } else { frame.min(now + Duration::from_millis(16)) }
+            } else { frame };
             let frame=if self.config.offscreen() && (self.dirty || gpu_uploading) {frame.min(self.last_present+Duration::from_millis(33))} else {frame};
             event_loop.set_control_flow(ControlFlow::WaitUntil(self.country_click.as_ref().map_or(frame,|click|frame.min(click.deadline))));
         } else {

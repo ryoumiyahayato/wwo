@@ -136,6 +136,10 @@ fn main() {
         } else {
             None
         };
+        #[cfg(windows)]
+        if !std::env::args_os().any(|arg| matches!(arg.to_str(), Some("--offscreen" | "--smoke" | "--audit-output" | "--background"))) {
+            wwo_map_lab::runtime_perf::start_gui()?;
+        }
         host::run()
     };
     if let Err(e)=result(){

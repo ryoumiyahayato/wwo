@@ -16,6 +16,7 @@ type Inbound = BTreeMap<(String, String), f64>;
 // congestion and customs). Always re-quote after losing the first place.
 struct Candidate {
     index: usize,
+    ask: f64,
     net: f64,
     need: f64,
     spot: bool,
@@ -25,6 +26,7 @@ impl Ord for Candidate {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.spot.cmp(&other.spot)
             .then_with(|| self.net.total_cmp(&other.net))
+            .then_with(|| other.ask.total_cmp(&self.ask))
             .then_with(|| other.index.cmp(&self.index))
     }
 }
@@ -35,6 +37,22 @@ impl PartialEq for Candidate {
     fn eq(&self, other: &Self) -> bool { self.cmp(other).is_eq() }
 }
 impl Eq for Candidate {}
+
+// Most candidates are never re-priced. Sort their immutable upper bounds
+// once, then merge only the changed bids through a small priority queue.
+struct Auction {
+    initial: Vec<Candidate>,
+    revised: BinaryHeap<Candidate>,
+}
+
+impl Auction {
+    fn peek(&self) -> Option<&Candidate> { self.initial.last().max(self.revised.peek()) }
+
+    fn pop(&mut self) -> Option<Candidate> {
+        if self.initial.last() > self.revised.peek() { self.initial.pop() }
+        else { self.revised.pop() }
+    }
+}
 
 // Prefer a terminal merchant, then a registered agent on the actual route.
 // Without an agent the line itself earns its posted fare.
@@ -149,7 +167,7 @@ impl InitialWorld {
     pub(super) fn observe_replacement_costs(&mut self) {
         let Some(book) = self.administrative_market_book() else { return };
         if self.macro_economy.last_settlement_hour() == 0 { return; }
-        let goods = self.macro_economy.local.values().flat_map(|node| {
+        let goods = self.macro_economy.local.par_iter().flat_map_iter(|(_, node)| {
             node.goods.iter().filter_map(|(id, stock)| {
                 let orders = node.funded_daily_orders(id);
                 (orders > stock.inventory && orders > stock.produced).then_some(id.as_str())
@@ -168,7 +186,7 @@ impl InitialWorld {
         self.macro_economy.retry_held(&mut self.transport, &mut self.ledger, now, &policy)?;
         self.transport.review_fleet(now, &mut self.macro_economy, &mut self.ledger)?;
         self.refresh_administrative_markets();
-        #[cfg(test)] super::step::settlement_tests::mark("policy_admin");
+        super::step::mark("policy_admin");
         let mut offers = Vec::new();
         let mut bids = Vec::new();
         let mut center_units = BTreeSet::new();
@@ -180,11 +198,11 @@ impl InitialWorld {
             match_centers(self, book, &policy, Some(&mut offers), None, Some(&mut bids));
         }
         // Both passes draw on the same warehouse orders and transport calendar.
-        #[cfg(test)] super::step::settlement_tests::mark("match");
+        super::step::mark("match");
         self.aggregate_offers(&policy, &center_units, &self.bulk_inbound(), &mut offers);
         let inbound = self.dispatch_center_offers(offers)?;
-        #[cfg(test)] super::step::settlement_tests::mark("dispatch");
-        #[cfg(test)] super::step::settlement_tests::mark("shortages");
+        super::step::mark("dispatch");
+        super::step::mark("shortages");
         self.place_restock_bids(bids, &inbound)?;
         self.transport.advance(now);
         Ok(())
@@ -231,7 +249,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn dispatch_center_offers(&mut self, mut offers: Vec<Offer>) -> io::Result<Inbound> {
+    fn dispatch_center_offers(&mut self, offers: Vec<Offer>) -> io::Result<Inbound> {
         #[cfg(test)] super::step::settlement_tests::count(2, offers.len());
         let carriers = self.bulk_carriers();
         // A catchment and its fallback station share the same stock and incoming cargo.
@@ -242,9 +260,9 @@ impl InitialWorld {
         let mut incoming = vec![0.; used.len()];
         let mut targets = vec![None; used.len()];
         let mut queue = Vec::with_capacity(offers.len());
-        // Lower asks win equal netbacks. Stable order resolves remaining ties.
-        offers.par_sort_by(|a,b| a.ask.total_cmp(&b.ask));
-        #[cfg(test)] super::step::settlement_tests::mark("sort");
+        // The heap compares (spot, netback, lower ask, original index),
+        // equivalent to stable sorting all offers by ask before insertion.
+        super::step::mark("prepare_auction");
         for (index, offer) in offers.iter().enumerate() {
             let (daily, stock, timely) = *targets[offer.target].get_or_insert_with(|| {
                 let buyer = &self.macro_economy.local[&offer.destination.stock];
@@ -254,75 +272,125 @@ impl InitialWorld {
                     soon.get(&key).copied().unwrap_or_default())
             });
             let due = incoming[offer.target];
+            // Even a fractional tonne pays for at least one slot. The
+            // reverse search minimizes fare across *all* open paths, so
+            // neither a wider route nor a shorter lot can beat this floor.
+            if !offer.can_cover_fare(offer.supply.min(offer.need - due)) { continue; }
             let net = offer.ask + offer.margin;
             let immediate = if offer.aggregate { offer.need } else {
                 let timely = if offer.minutes <= horizon as u64 { timely } else { due };
                 (SPOT_DAYS * daily - stock + due - timely).min(offer.need)
             };
             if immediate > due {
-                queue.push(Candidate { index, net, need: immediate, spot: true });
+                queue.push(Candidate { index, ask: offer.ask, net, need: immediate, spot: true });
             }
             if offer.need > immediate.max(due) {
-                queue.push(Candidate { index, net, need: offer.need, spot: false });
+                queue.push(Candidate { index, ask: offer.ask, net, need: offer.need, spot: false });
             }
         }
-        let mut queue = BinaryHeap::from(queue);
-        #[cfg(test)] super::step::settlement_tests::mark("priorities");
+        queue.par_sort_unstable();
+        let mut queue = Auction { initial: queue, revised: BinaryHeap::new() };
+        super::step::mark("priorities");
         let mut paths = vec![DispatchPath::default(); offers.iter().map(|o| o.pair + 1).max().unwrap_or_default()];
-        let mut budgets = BTreeMap::new();
+        let mut budgets = vec![None; self.macro_economy.local.len()];
         // Prepare primary quotes against one calendar. Merge repriced candidates
         // back into the live heap before taking the next item in the window.
-        while !queue.is_empty() {
+        let mut phases = [std::time::Duration::ZERO; 4];
+        while queue.peek().is_some() {
+            let start = std::time::Instant::now();
+            super::step::checkpoint()?;
             let mut batch = Vec::new();
             for _ in 0..4096 {
                 let Some(candidate) = queue.pop() else { break };
                 let offer = &offers[candidate.index];
                 let amount = (offer.supply - used[offer.source]).min(candidate.need - incoming[offer.target]);
                 let path = &mut paths[offer.pair];
-                if amount < 0.001 || (path.full && (!candidate.spot || path.wider_full)) { continue; }
+                if !offer.can_cover_fare(amount) || (path.full && (!candidate.spot || path.wider_full)) { continue; }
                 if path.primary.is_none() {
-                    path.primary = self.transport.bulk_route(&offer.origin.place, &offer.destination.place, offer.modes);
+                    path.primary = self.transport.station_route(offer.origin.station, offer.destination.station, offer.modes, 1);
                 }
-                let budget = *budgets.entry(offer.destination.unit.as_str())
-                    .or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.unit, &self.ledger));
+                let budget = *budgets[offer.destination.account]
+                    .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.unit, &self.ledger));
                 batch.push((candidate, amount, budget));
             }
-            let quotes: Vec<_> = batch.par_iter().with_min_len(32).map(|(candidate, amount, budget)| {
+            // Collect distinct origin/load keys before price changes. Only
+            // topology is shared. Recheck the live timetable in auction order.
+            phases[0] += start.elapsed();
+            let start = std::time::Instant::now();
+            let limits: Vec<_> = batch.par_iter().with_min_len(32).map(|(candidate, amount, budget)| {
+                offers[candidate.index].limit(self, *amount, *budget)
+            }).collect();
+            let wide: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).filter_map(|((candidate, ..), limit)| {
+                if !candidate.spot { return None; }
+                let offer = &offers[candidate.index];
+                let path = &paths[offer.pair];
+                if path.wider_full || path.wider.is_some() { return None; }
+                let route = path.primary.as_ref()?;
+                let limit = limit.as_ref()?;
+                if limit.mass.tonnes(limit.amount.min(limit.capital / limit.ask)) <= f64::from(route.ceiling) {
+                    return None;
+                }
+                Some((candidate.index, (offer.origin.station, route.ceiling.saturating_add(1))))
+            }).collect();
+            self.transport.prepare_bulk_trees(&wide.iter().map(|&(_, key)| key).collect::<Vec<_>>());
+            for (index, (_, load)) in wide {
+                let offer = &offers[index];
+                let path = &mut paths[offer.pair];
+                if !path.wider_full && path.wider.is_none() {
+                    path.wider = self.transport.station_route(offer.origin.station, offer.destination.station, offer.modes, load);
+                    path.wider_full = path.wider.is_none();
+                }
+            }
+            super::step::checkpoint()?;
+            phases[1] += start.elapsed();
+            let start = std::time::Instant::now();
+            let quotes: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).map(|((candidate, ..), limit)| {
                 let offer = &offers[candidate.index];
                 let path = &paths[offer.pair];
                 let route = path.primary.as_ref()?;
-                let limit = offer.limit(self, *amount, *budget)?;
-                if candidate.spot && limit.mass.tonnes(limit.amount.min(limit.capital / limit.ask)) > f64::from(route.ceiling) {
-                    return None; // Compare both routes in auction order.
-                }
-                let mut full = path.full;
+                let limit = limit.as_ref()?;
+                let compare = candidate.spot &&
+                    limit.mass.tonnes(limit.amount.min(limit.capital / limit.ask)) > f64::from(route.ceiling);
+                if compare && !path.wider_full && path.wider.is_none() { return None; }
+                let (mut full, mut wider_full) = (path.full, path.wider_full);
                 #[cfg(test)] super::step::settlement_tests::worker(2);
-                let lot = offer.quote_path(self, &limit, route, &mut full);
-                Some((lot, full))
+                let lot = offer.quote_routes(self, limit, route, &mut full,
+                    path.wider.as_deref().filter(|_| compare), &mut wider_full);
+                Some((lot, full, wider_full, compare))
             }).collect();
-            let mut touched = BTreeSet::new();
-            let mut occupied = BTreeSet::new();
+            phases[2] += start.elapsed();
+            let start = std::time::Instant::now();
+            let mut touched = vec![false; budgets.len()];
+            let mut sold = vec![false; used.len()];
+            let mut occupied = vec![false; self.transport.line_count()];
             let mut pending = batch.into_iter().zip(quotes).peekable();
             while let Some(((next, ..), _)) = pending.peek() {
                 let (mut candidate, prepared) = if queue.peek().is_some_and(|top| top > next) {
                     (queue.pop().unwrap(), None)
                 } else {
                     let ((candidate, ..), prepared) = pending.next().unwrap();
+                    // An absent route stays absent for the clearing. A failed
+                    // lot limit can improve only if the buyer receives cash.
+                    let offer = &offers[candidate.index];
+                    if prepared.is_none() && !touched[offer.destination.account] { continue; }
                     (candidate, prepared)
                 };
                 let offer = &offers[candidate.index];
                 let path = &mut paths[offer.pair];
                 if path.full && (!candidate.spot || path.wider_full) { continue; }
-                let result = if let Some((lot, full)) = prepared.filter(|_| {
-                    !touched.contains(offer.origin.unit.as_str()) && !touched.contains(offer.destination.unit.as_str())
-                        && path.primary.as_ref().unwrap().route.legs.iter().all(|leg| !occupied.contains(&leg.segment_id))
+                let result = if let Some((lot, full, wider_full, _)) = prepared.filter(|(_, _, _, compare)| {
+                    let clean = |p: &BulkRoute| p.lines.iter().all(|&i| !occupied[i]);
+                    !sold[offer.source] && !touched[offer.destination.account]
+                        && clean(path.primary.as_ref().unwrap())
+                        && (!*compare || path.wider.as_deref().is_none_or(clean))
                 }) {
-                    path.full = full;
+                    path.full |= full;
+                    path.wider_full |= wider_full;
                     lot?
                 } else {
                     let amount = (offer.supply - used[offer.source]).min(candidate.need - incoming[offer.target]);
-                    let budget = *budgets.entry(offer.destination.unit.as_str())
-                        .or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.unit, &self.ledger));
+                    let budget = *budgets[offer.destination.account]
+                        .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.unit, &self.ledger));
                     let Some(limit) = offer.limit(self, amount, budget) else { continue };
                     offer.quote_stock(self, limit, candidate.spot, path)?
                 };
@@ -331,25 +399,37 @@ impl InitialWorld {
                 candidate.net = offer.bid - (landed - value) as f64 / units;
                 if queue.peek().is_some_and(|next| next > &candidate)
                     || pending.peek().is_some_and(|((next, ..), _)| next > &candidate) {
-                    queue.push(candidate);
+                    queue.revised.push(candidate);
                     continue;
                 }
-                touched.insert(offer.origin.unit.as_str());
-                touched.insert(offer.destination.unit.as_str());
-                occupied.extend(plan.route().legs.iter().map(|leg| leg.segment_id.clone()));
+                sold[offer.source] = true;
+                touched[offer.origin.account] = true;
+                touched[offer.destination.account] = true;
+                for path in path.primary.iter().chain(path.wider.iter()) {
+                    if std::ptr::eq(path.route.as_ref(), plan.route()) {
+                        for &i in &path.lines { occupied[i] = true; }
+                    }
+                }
                 #[cfg(test)] super::step::settlement_tests::count(4, 1);
                 let plan = assign_carrier(plan, &carriers);
                 self.macro_economy.book_trade(&offer.origin.unit, &offer.destination.unit, &offer.good, units, value, plan,
                     (!offer.aggregate).then(|| [offer.origin.place.clone(), offer.destination.place.clone()]),
                     (!offer.aggregate).then(|| [offer.origin.stock.clone(), offer.destination.stock.clone()]),
                     &mut self.transport, &mut self.ledger, self.clock.current_hour())?;
-                budgets.remove(offer.destination.unit.as_str());
-                budgets.remove(offer.origin.unit.as_str());
+                budgets[offer.destination.account] = None;
+                budgets[offer.origin.account] = None;
                 used[offer.source] += units;
                 incoming[offer.target] += units;
                 ordered.insert((offer.destination.stock.clone(), offer.good.clone()), incoming[offer.target]);
             }
+            phases[3] += start.elapsed();
         }
+        for (label, elapsed) in ["dispatch_primary", "dispatch_wider", "quote_routes", "commit_auction"].into_iter().zip(phases) {
+            crate::runtime_perf::stage(self.clock.snapshot().total_minutes - 15, label, elapsed);
+        }
+        #[cfg(test)]
+        eprintln!("auction day={} primary/wider/quote/commit_ms={:.3?}", self.clock.current_day(),
+            phases.map(|d| d.as_secs_f64() * 1000.));
         Ok(ordered)
     }
 
@@ -368,6 +448,7 @@ impl InitialWorld {
         let stations: BTreeMap<_, _> = self.macro_economy.markets().iter().filter_map(|(unit, market)| {
             let place = self.transport.network().area_node(unit)?;
             let terminal = Arc::new(Endpoint {
+                account: indices[market.id.as_str()], station: self.transport.freight_station(place)?,
                 stock: market.id.clone(), unit: unit.clone(), place: place.into(),
                 customs: self.customs_endpoint(unit, ""),
             });
@@ -410,7 +491,7 @@ impl InitialWorld {
                         source: offset + a, target: offset + b, pair: first + b * n + a,
                         aggregate: true, origin: Arc::clone(origin), destination: Arc::clone(destination),
                         good: good.clone(), modes, ask, bid, margin, supply, need,
-                        minutes: rate.minutes, route_units: mass.units_fitting(rate.slots),
+                        fare_floor: rate.fare, minutes: rate.minutes, route_units: mass.units_fitting(rate.slots),
                     });
                 }
             }
@@ -483,12 +564,18 @@ impl LotLimit {
         if high as f64 / scale > limit { high = high.saturating_sub(1); }
         if high == 0 { return Ok(None); }
         let desired = high as f64 / scale;
+        // Binary search can visit the same whole-slot load many times.
+        // The calendar is immutable for the duration of this quotation.
+        let mut last: Option<(u32, Option<Plan>)> = None;
         let mut quote = |units: f64| -> io::Result<Option<Lot>> {
             if *full || units > limit { return Ok(None); }
             let value = (units * self.ask).ceil() as i64;
             if value as f64 > self.capital || value > MAX_AMOUNT { return Ok(None); }
             let slots = self.mass.slots(units)?;
-            let Ok(plan) = world.transport.quote_bulk(path, slots, now, latest) else {
+            if last.as_ref().is_none_or(|(load, _)| *load != slots) {
+                last = Some((slots, world.transport.quote_bulk(path, slots, now, latest).ok()));
+            }
+            let Some(plan) = &last.as_ref().unwrap().1 else {
                 // This clearing only adds reservations. A failed one-slot
                 // departure rules out every load on this path until tomorrow.
                 // Never cache a price, buyer budget or duty rejection.
@@ -498,7 +585,7 @@ impl LotLimit {
             // Duties are assessed and paid through the ledger on arrival.
             let fees = plan.fare_centimes().saturating_add(duties(value));
             let landed = value.saturating_add(fees);
-            Ok((fees <= self.budget && landed <= MAX_AMOUNT).then_some(Lot { units, value, landed, plan }))
+            Ok((fees <= self.budget && landed <= MAX_AMOUNT).then(|| Lot { units, value, landed, plan: plan.clone() }))
         };
         if let Some(lot) = quote(desired)? { return Ok(Some(lot)); }
         if high <= 1 { return Ok(None); }
@@ -520,6 +607,8 @@ impl LotLimit {
 }
 
 struct Endpoint {
+    account: usize,
+    station: usize,
     stock: String,
     place: String,
     unit: String,
@@ -531,7 +620,7 @@ pub(super) struct Offer {
     source: usize, target: usize, pair: usize, aggregate: bool,
     origin: Arc<Endpoint>, destination: Arc<Endpoint>, good: String,
     modes: ModeSet, ask: f64, bid: f64, margin: f64, supply: f64, need: f64,
-    minutes: u64, route_units: f64,
+    fare_floor: u64, minutes: u64, route_units: f64,
 }
 
 #[derive(Default, Clone)]
@@ -543,9 +632,14 @@ struct DispatchPath {
 }
 
 impl Offer {
+    fn can_cover_fare(&self, amount: f64) -> bool {
+        // Leave a centime of slack on both sides of the floating-point comparison.
+        amount >= 0.001 && self.bid * amount + 1. >= self.ask * amount + self.fare_floor as f64 - 1.
+    }
+
     fn limit(&self, world: &InitialWorld, amount: f64, budget: i64) -> Option<LotLimit> {
         let amount = amount.min(world.macro_economy.local[&self.origin.stock].goods[&self.good].inventory);
-        if amount < 0.001 { return None; }
+        if !self.can_cover_fare(amount) { return None; }
         let capital = world.macro_economy.local[&self.destination.stock].producer_cash.floor();
         if capital < 1. || budget <= 0 { return None; }
         let (mass, _, _) = world.macro_economy.freight_terms(&self.good).expect("freight offer");
@@ -564,18 +658,24 @@ impl Offer {
             cache.primary = world.transport.bulk_route(&self.origin.place, &self.destination.place, self.modes);
         }
         let Some(path) = cache.primary.as_ref() else { return Ok(None) };
-        let primary = self.quote_path(world, &limit, path, &mut cache.full)?;
+
         // Search once above the narrowest leg, not once for each possible
         // order size. Both paths must clear real slots, capital and customs.
         let units = limit.amount.min(limit.capital / limit.ask);
-        if !unfilled || limit.mass.tonnes(units) <= f64::from(path.ceiling) { return Ok(primary); }
-        if cache.wider_full { return Ok(primary); }
-        if cache.wider.is_none() {
+        let compare = unfilled && limit.mass.tonnes(units) > f64::from(path.ceiling);
+        if compare && !cache.wider_full && cache.wider.is_none() {
             cache.wider = world.transport.bulk_route_for_load(&self.origin.place, &self.destination.place, self.modes, path.ceiling.saturating_add(1));
             cache.wider_full = cache.wider.is_none();
         }
-        let Some(wider) = &cache.wider else { return Ok(primary) };
-        let Some(lot) = self.quote_path(world, &limit, wider, &mut cache.wider_full)? else { return Ok(primary) };
+        self.quote_routes(world, &limit, path, &mut cache.full,
+            cache.wider.as_deref().filter(|_| compare), &mut cache.wider_full)
+    }
+
+    fn quote_routes(&self, world: &InitialWorld, limit: &LotLimit, path: &BulkRoute, full: &mut bool,
+        wider: Option<&BulkRoute>, wider_full: &mut bool) -> io::Result<Option<Lot>> {
+        let primary = self.quote_path(world, limit, path, full)?;
+        let Some(wider) = wider else { return Ok(primary) };
+        let Some(lot) = self.quote_path(world, limit, wider, wider_full)? else { return Ok(primary) };
         let fees = |lot: &Lot| (lot.landed - lot.value) as f64 / lot.units;
         if primary.as_ref().is_some_and(|first| fees(first) <= fees(&lot)) { return Ok(primary); }
         Ok(Some(lot))
@@ -659,7 +759,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     if bids.is_some() {
         // An idle workshop can receive a forward order if its own inputs
         // can cover a profitable start. It still has to produce before dispatch.
-        for &(center, ..) in &centers {
+        let workshops: Vec<_> = centers.par_iter().map(|&(center, ..)| {
+            let mut outputs = Vec::new();
             let seller = &world.macro_economy.local[center];
             for recipe in crate::formal_population::workforce::production_recipes() {
                 if recipe.inputs.is_empty() { continue; }
@@ -679,11 +780,13 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                             row.unit_price() * p.units.min(need * out.units)
                         }).sum::<f64>();
                     if inputs < price * out.units + other && seller.producer_cash >= price {
-                        potential_outputs.insert((center, out.commodity_id.as_str()));
+                        outputs.push((center, out.commodity_id.as_str()));
                     }
                 }
             }
-        }
+            outputs
+        }).collect();
+        potential_outputs.extend(workshops.into_iter().flatten());
         for (plant, _) in world.industrial_plants() {
             let domestic = &world.macro_economy.markets()[&plant.polity].id;
             let center = book.plant_market(plant, domestic).unwrap_or(domestic);
@@ -742,9 +845,12 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     let embargo_only = !pricing && orders.is_none() && bids.is_none() && !origin_sensitive && net.restrictions().next().is_none();
     // Intern each stock address once. Most quotations never become a shipment.
     let endpoints: Vec<_> = if !pricing && orders.is_none() && bids.is_none() { Vec::new() } else {
-        centers.iter().map(|(key, place, _, node, _)| Arc::new(Endpoint {
+        // Tax holidays and jurisdiction can change during the day. Cache
+        // rates per immutable clearing pass, never across a policy change.
+        centers.par_iter().map_init(BTreeMap::new, |rates, (key, place, station, node, _)| Arc::new(Endpoint {
+            account: indices[world.macro_economy.markets()[&node.unit].id.as_str()], station: *station,
             stock: (*key).into(), place: (*place).into(), unit: node.unit.clone(),
-            customs: world.customs_endpoint(&node.unit, place),
+            customs: world.cached_customs_endpoint(&node.unit, place, rates),
         })).collect()
     };
     let inbound = (funded_only && premiums.is_none()).then(|| world.bulk_inbound());
@@ -839,7 +945,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 });
                 let Some(rate) = access.as_ref() else { continue };
                 let landed = cost(rate.fare);
-                open_saving = open_saving.max(saving(rate));
+                if want_premiums { open_saving = open_saving.max(saving(rate)); }
                 if !pricing && orders.is_none() && bids.is_none() { continue; }
                 let route_units = mass.units_fitting(rate.slots);
                 let offer = |price, bid, quantity| Offer {
@@ -847,7 +953,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     origin: Arc::clone(&endpoints[index]), destination: Arc::clone(&endpoints[target_index]),
                     good: (*good).into(), modes, ask: price, bid,
                     margin: bid - price - mass.tonnes(1.) * rate.fare as f64, supply, need: quantity,
-                    minutes: rate.minutes, route_units,
+                    fare_floor: rate.fare, minutes: rate.minutes, route_units,
                 };
                 // An empty shelf may have no local price discovery. Keep
                 // the cheapest indicative landed offer for actual surplus.

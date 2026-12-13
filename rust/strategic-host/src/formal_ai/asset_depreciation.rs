@@ -67,6 +67,21 @@ impl AssetWear {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn prepare_factory_wear(&mut self) {
+        use rayon::prelude::*;
+        self.intraday.wear = self.enterprises.industry_wear.par_iter().filter_map(|(firm, &wear)| {
+            if wear.loss_bp == 0 && wear.operating_days + 1 < SERVICE_DAYS && wear.overdue_lines == 0 { return None; }
+            let plant = self.enterprise_opening.industry.get(firm)
+                .or_else(|| self.enterprises.workshops.get(firm).map(|w| &w.plant))
+                .or_else(|| self.enterprises.construction.plant(firm))?;
+            let installed = self.finance.private_credit.sites.get(&plant.organization())
+                .map_or(plant.daily_capacity, |site| site.daily_capacity);
+            let mut next = wear;
+            let limit = next.shift_limit(installed);
+            Some((firm.clone(), (wear, installed, next, limit)))
+        }).collect();
+    }
+
     pub(in crate::formal_bootstrap) fn settle_factory_shifts(
         &mut self,
         boundary: GameClock,
@@ -94,7 +109,13 @@ impl InitialWorld {
                 .get(&plant.organization())
                 .map_or(plant.daily_capacity, |site| site.daily_capacity);
             let limits = &mut self.enterprises.industry_restart_limits;
-            let limit = wear.shift_limit(installed);
+            let limit = match self.intraday.wear.get(firm) {
+                Some(&(old, capacity, next, limit)) if old == *wear && capacity == installed => {
+                    *wear = next;
+                    limit
+                }
+                _ => wear.shift_limit(installed),
+            };
             if limit < limits.get(firm).copied().unwrap_or(installed) {
                 overlays.push((firm.clone(), limits.insert(firm.clone(), limit)));
             }

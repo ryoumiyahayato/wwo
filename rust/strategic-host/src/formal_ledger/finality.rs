@@ -177,8 +177,20 @@ impl Ledger {
             .map(|r| (self.accounts[&*r.to].owner.as_str(), r.minute / MINUTES_PER_DAY))
     }
 
-    pub(crate) fn wage_dependencies(&self, cutoff: i64, days: &mut BTreeSet<i64>, live: &mut Retention) {
-        for r in &self.transactions {
+    // Journal rows are append-only between closes. Disputes are live at close.
+    pub(crate) fn wage_candidates(&self) -> (usize, Vec<usize>) {
+        use rayon::prelude::*;
+        let rows = self.transactions.par_iter().enumerate().with_min_len(1024)
+            .filter_map(|(i,r)| (r.id.starts_with("service:counter:") ||
+                r.reference.starts_with("work:")).then_some(i)).collect();
+        (self.transactions.len(), rows)
+    }
+
+    pub(crate) fn wage_dependencies(&self, cutoff: i64, days: &mut BTreeSet<i64>, live: &mut Retention,
+        candidates: Option<(usize, Vec<usize>)>) {
+        let (start, rows) = candidates.unwrap_or_default();
+        for i in rows.into_iter().chain(start..self.transactions.len()) {
+            let r = &self.transactions[i];
             if r.id.starts_with("service:counter:")
                 && (r.minute >= cutoff
                     || self.disputed(&r.id)
@@ -415,6 +427,7 @@ impl Ledger {
         for v in &mut money.monetary_vouchers {
             v.after_payments -= removed;
         }
+        let mut remap = vec![usize::MAX; self.transactions.len()];
         let mut retained = Vec::with_capacity(self.transactions.len() - removed);
         for (index, r) in self.transactions.drain(..).enumerate() {
             if index < end && r.minute >= carry.cutoff {
@@ -427,6 +440,7 @@ impl Ledger {
                 carry.producers.record(&r.receipt(), &r.kind, &r.reference);
             }
             if index >= end || keep[index] {
+                remap[index] = retained.len();
                 retained.push(r);
                 continue;
             }
@@ -447,15 +461,19 @@ impl Ledger {
             rows.retain(|&m, _| m > now - REVIEW_DAYS * MINUTES_PER_DAY);
         }
         self.transactions = retained;
-        for a in self.accounts.values_mut() {
-            a.receipts.clear();
-        }
-        for (i, row) in self.transactions.iter().enumerate() {
-            *self.transaction_indexes.get_mut(&*row.id).unwrap() = i;
-            for id in [&*row.from, &*row.to] {
-                self.accounts.get_mut(id).unwrap().receipts.push(i);
-            }
-        }
+        // Preserve both account order and receipt order without re-searching
+        // three string-keyed maps for every surviving transaction.
+        let accounts = &mut self.accounts;
+        let indexes = &mut self.transaction_indexes;
+        rayon::join(
+            || for i in indexes.values_mut() { *i = remap[*i]; },
+            || for a in accounts.values_mut() {
+                a.receipts.retain_mut(|i| {
+                    *i = remap[*i];
+                    *i != usize::MAX
+                });
+            },
+        );
         Ok(())
     }
 }

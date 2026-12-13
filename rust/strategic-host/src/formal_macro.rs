@@ -515,6 +515,10 @@ impl MacroEconomy {
             .map_or(0.0, |(commodity, country)| commodity.daily_demand(1, country.income) * 1000.0)
     }
 
+    pub(crate) fn shipment_rows(&self) -> impl Iterator<Item = &Shipment> {
+        self.shipments.values()
+    }
+
     pub fn shipments(&self) -> &[Shipment] {
         self.shipment_view.get_or_init(|| self.shipments.values().cloned().collect())
     }

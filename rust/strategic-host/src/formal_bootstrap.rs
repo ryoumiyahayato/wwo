@@ -390,6 +390,7 @@ pub struct InitialWorld {
     clock: GameClock,
     // Runtime-only: a failed day cannot be advanced again or written as a save.
     pending_day_start: Option<GameClock>,
+    intraday: step::Intraday,
     pub(crate) population: Population,
     macro_economy: MacroEconomy,
     character: CharacterOutput,

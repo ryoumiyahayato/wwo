@@ -168,68 +168,27 @@ impl Host {
     }
 
     fn update_population_debug(&mut self, query: String, clear_input: bool) {
-        let Some(mut panel)=self.population_debug.take() else{return;};
-        #[cfg(windows)]
-        if self.config.native.as_ref().is_some_and(|native| native.settling_day()) {
-            panel.defer_query(query, clear_input);
-            self.population_debug = Some(panel);
-            self.dirty = true;
-            return;
-        }
-        if let Some(world) = self.written_world() {
-            let population = world.population();
-            let clock = world.clock();
-            panel.revision = Some((clock.current_day(), population.journal_revision()));
-            match world.inspect_population_brief(&query) {
-                Ok(report) => {
-                    let social = (report.population_total.is_some() && matches!(panel.page,
-                        pop_debug_ui::Page::Structure | pop_debug_ui::Page::Needs))
-                        .then(|| population.social_distribution(report.account_id)).flatten();
-                    let needs = (panel.page == pop_debug_ui::Page::Needs)
-                        .then(|| world.population_household_needs_with_social(&report, social.as_ref())).flatten();
-                    let labour = (panel.page == pop_debug_ui::Page::Structure).then(|| {
-                        report.structure.as_ref().map(|structure| {
-                            population.labor_supply(report.account_id, structure, social.as_ref())
-                        })
-                    }).flatten();
-                    let days = if panel.page == pop_debug_ui::Page::Changes && report.population_total.is_some() {
-                        population.recorded_population_days(report.account_id, clock, 14)
-                    } else {
-                        Vec::new()
-                    };
-                    panel.set_report(&report, social.as_ref(), needs.as_ref(), labour.as_ref(), world.macro_economy(), days);
-                }
-                Err(_) => panel.set_error(),
-            }
-        } else {
-            panel.set_error();
-        }
-        if panel.query != query { panel.reset_location(); }
-        panel.query=query;
-        if clear_input { panel.input.clear(); }
-        self.population_debug=Some(panel);
-        self.dirty=true;
+        let Some(panel) = &mut self.population_debug else { return };
+        panel.defer_query(query, clear_input);
+        self.dirty = true;
     }
 
     pub(super) fn read_market_debug(&mut self) {
-        let Some(mut panel) = self.population_debug.take() else { return; };
-        if let Some(world) = self.written_world() {
-            panel.refresh_market(world);
-            self.dirty = true;
-        }
-        self.population_debug = Some(panel);
+        if let Some(panel) = &mut self.population_debug { panel.request_market(); }
+        self.dirty = true;
     }
 
     pub(super) fn refresh_population_debug(&mut self) {
-        let Some(panel) = &self.population_debug else { return; };
-        let Some(world) = self.written_world() else { return; };
-        if panel.page == pop_debug_ui::Page::Market {
-            if panel.market_due(world) { self.read_market_debug(); }
-            return;
-        }
-        let revision = (world.clock().current_day(), world.population().journal_revision());
-        if panel.revision != Some(revision) {
-            self.update_population_debug(panel.query.clone(), false);
+        #[cfg(windows)]
+        if let (Some(panel), Some(native)) = (&mut self.population_debug, &mut self.config.native) {
+            self.dirty |= panel.publish_read();
+            let Some(world) = native.active_world() else { return };
+            if let Some(read) = panel.prepare_read(world) {
+                if let Err(error) = native.read_panel(read) {
+                    self.feedback = error.to_string();
+                    self.dirty = true;
+                }
+            }
         }
     }
 

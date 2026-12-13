@@ -483,6 +483,7 @@ impl WorldBootstrap {
             sources: Arc::clone(sources),
             clock: GameClock::default(),
             pending_day_start: None,
+            intraday: Default::default(),
             player,
             player_origin,
             opening_source: source_id.to_owned(),

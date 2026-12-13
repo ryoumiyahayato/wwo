@@ -60,12 +60,15 @@ fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
     }
     let managed = BTreeMap::new();
     let afternoon = Instant::now();
-    for _ in 0..95 {
+    let mut hours = [0.; 24];
+    for tick in 0..95 {
+        let t = Instant::now();
         world.advance_migrated_domains(15, &managed)?;
+        hours[tick / 4] += t.elapsed().as_secs_f64() * 1000.;
     }
     let other_ticks = afternoon.elapsed().as_secs_f64() * 1000.;
     assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY - 15);
-    let measure = matches!(day, 1 | 2 | 7 | 13 | 15 | 22 | 26 | 28 | 30);
+    let measure = matches!(day, 1 | 2 | 7 | 13 | 15 | 22 | 26 | 28 | 30 | 60 | 90);
     COUNTS.set([0; 5]);
     if measure { TIMINGS.set(Some((Instant::now(), Vec::with_capacity(24)))); }
     let start = Instant::now();
@@ -75,6 +78,10 @@ fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
     assert_eq!(world.macro_economy.last_settlement_hour(), day * 24);
     let (cash, budget) = world.ledger.cash_conservation();
     assert_eq!(cash - budget, 0, "day {day}");
+    hours[23] += total;
+    if matches!(day, 1 | 30 | 60 | 90) {
+        eprintln!("day={day} hourly_ms={hours:.3?} day_ms={:.3} 23:45_ms={total:.3}", other_ticks + total);
+    }
     let stages = TIMINGS.take().map(|(_, rows)| rows.iter().map(|(id, ms)| format!(" {id}={ms:.3}")).collect::<String>()).unwrap_or_default();
     eprintln!("day={day} 23:45_ms={total:.3} other_ticks_ms={other_ticks:.3} plants={} shipments={} ledger={} cash={}{}",
         world.industrial_plants().count(), world.macro_economy.shipments().len(), world.ledger.posting_count(), cash - budget, stages);
@@ -119,7 +126,7 @@ fn formal_map_settlement_30_days() -> io::Result<()> {
     let mut world = bootstrap.create(source)?;
     let size = (world.administrative_opening.market_regions.len(), world.macro_economy.local.len(),
         world.industrial_plants().count());
-    eprintln!("source={source} regions/markets/factories={size:?}");
+    eprintln!("source={source} regions/markets/factories={size:?} rayon={}", rayon::current_num_threads());
     assert_eq!(size, (9058, 331, 460));
     let suffix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     let slot = std::env::temp_dir().join(format!("wwo-formal-day15-{}-{suffix}.json", std::process::id()));
@@ -183,7 +190,7 @@ fn formal_map_settlement_30_days() -> io::Result<()> {
     std::fs::remove_file(&day30)?;
     assert!(expected_file == resumed_file, "15+15 binary native file drift");
     eprintln!("native 15+15 WWOB v2 full file identical, {} bytes, daily cash difference=0", resumed_file.len());
-    let replay = serde_json::to_vec(&restored.unwrap().snapshot())?;
+    let replay = serde_json::to_vec(&restored.as_ref().unwrap().snapshot())?;
     if replay != continuous {
         let at = replay.iter().zip(&continuous).position(|(x, y)| x != y).unwrap_or(replay.len().min(continuous.len()));
         for bytes in [&continuous, &replay] {
@@ -192,6 +199,31 @@ fn formal_map_settlement_30_days() -> io::Result<()> {
     }
     assert!(continuous == replay, "15+15 snapshot drift");
     eprintln!("native 15+15 full snapshot identical, {} bytes", replay.len());
+    drop((expected_file, resumed_file, replay, continuous));
+    for day in 31..=90 { trace_day(restored.as_mut().unwrap(), day)?; }
+    Ok(())
+}
+
+#[test]
+fn runtime_perf_window_close() -> io::Result<()> {
+    let mut world = Some(WorldBootstrap::load()?.create("british_isles_1900")?);
+    let (started, ready) = std::sync::mpsc::channel();
+    let (go, wait) = std::sync::mpsc::channel();
+    let (finished, result) = std::sync::mpsc::channel();
+    let job = DaySettlement::read(&mut world, move |_| {
+        started.send(()).unwrap();
+        wait.recv().unwrap();
+        finished.send(checkpoint().unwrap_err().kind()).unwrap();
+    })?;
+    let timeout = std::time::Duration::from_secs(2);
+    ready.recv_timeout(timeout).unwrap();
+    job.request_close();
+    assert!(job.stop.requested.load(Ordering::Acquire));
+    assert!(!job.poll(&mut world)?);
+    job.cancel();
+    go.send(()).unwrap();
+    assert_eq!(result.recv_timeout(timeout).unwrap(), io::ErrorKind::Interrupted);
+    assert!(world.is_none());
     Ok(())
 }
 

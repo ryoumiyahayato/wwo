@@ -221,6 +221,12 @@ impl Display<'_> {
         self.skin.paragraph(t, label, 0, [x + margin, y + (h - 18. * scale) * 0.5, width + 0.1, h], IVORY, scale);
     }
 
+    pub(crate) fn pending_region(&self, name: Option<&str>, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
+        let label = self.skin.choose("政区与经济", "District and economy");
+        let title = name.map_or_else(|| label.to_owned(), |name| format!("{label} · {name}"));
+        self.desk_list(&title, None, m, t, hits);
+    }
+
     pub(crate) fn gameplay(
         &self,
         map: &World,

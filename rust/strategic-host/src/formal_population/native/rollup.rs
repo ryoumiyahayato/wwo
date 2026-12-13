@@ -110,19 +110,16 @@ impl Rollup {
     }
 }
 
+#[derive(Clone)]
+pub(super) struct Pruning {
+    today: i64,
+    routes: BTreeMap<String, (usize, usize, String, bool)>,
+    birth_years: BTreeMap<i64, i64>,
+}
+
 impl Population {
-    pub(crate) fn close_population_history(&mut self, today: i64) -> io::Result<()> {
-        if today < 2 {
-            return Ok(());
-        }
-        let current = year(today * MINUTES_PER_DAY)?;
-        let classified = self.opening_version().is_some_and(|v| v >= 2);
+    pub(crate) fn prepare_population_pruning(&mut self, today: i64) -> io::Result<()> {
         let history = &mut self.history;
-        let roll = history.rollup.get_or_insert_with(Default::default);
-        let mut origins = BTreeMap::new();
-        let mut kept = Vec::new();
-        // Keep one net relocation per person before the 31-day reporting window.
-        // Preserve identity creation and death, including the original minute.
         let mut routes = BTreeMap::new();
         for (i, event) in history.journal.iter().enumerate() {
             if event.minute / MINUTES_PER_DAY >= today - 30 {
@@ -136,6 +133,35 @@ impl Population {
                 path.3 = path.2 != *destination;
             }
         }
+        let mut birth_years = BTreeMap::new();
+        for event in &history.journal {
+            let day = event.minute / MINUTES_PER_DAY;
+            if day >= today - 1 { break; }
+            if matches!(event.change, Change::AnonymousBirths { .. }) && !birth_years.contains_key(&day) {
+                birth_years.insert(day, year(event.minute)?);
+            }
+        }
+        history.pruning = Some(Pruning { today, routes, birth_years });
+        Ok(())
+    }
+
+    pub(crate) fn close_population_history(&mut self, today: i64) -> io::Result<()> {
+        if today < 2 {
+            return Ok(());
+        }
+        if self.history.pruning.as_ref().is_none_or(|p| p.today != today) {
+            self.prepare_population_pruning(today)?;
+        }
+        let current = year(today * MINUTES_PER_DAY)?;
+        let classified = self.opening_version().is_some_and(|v| v >= 2);
+        let history = &mut self.history;
+        let roll = history.rollup.get_or_insert_with(Default::default);
+        let mut origins = BTreeMap::new();
+        let mut kept = Vec::new();
+        // Keep one net relocation per person before the 31-day reporting window.
+        // Preserve identity creation and death, including the original minute.
+        let Pruning { routes, birth_years, .. } = history.pruning.take()
+            .filter(|p| p.today == today).unwrap_or_else(|| unreachable!("prepared above"));
         for (i, event) in std::mem::take(&mut history.journal).into_iter().enumerate() {
             let day = event.minute / MINUTES_PER_DAY;
             match &event.change {
@@ -153,7 +179,7 @@ impl Population {
                 }
                 Change::AnonymousBirths { unit, members } if day < today - 1 => {
                     let (_, births) =
-                        roll.births.entry(year(event.minute)?).or_insert_with(|| (event.minute, BTreeMap::new()));
+                        roll.births.entry(birth_years[&day]).or_insert_with(|| (event.minute, BTreeMap::new()));
                     *births.entry(unit.clone()).or_default() += members;
                     roll.daily.entry(unit.clone()).or_default().entry(day).or_default().0 += members;
                 }
