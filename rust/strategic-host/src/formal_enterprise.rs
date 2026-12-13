@@ -75,6 +75,9 @@ pub(crate) struct Enterprises {
     pub(crate) equity: BTreeMap<String, EnterpriseEquity>,
     #[serde(default)]
     pub(crate) industry_batches: Option<BTreeMap<String, i64>>,
+    /// Physical service follows the original site even if its operator changes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) industry_wear: BTreeMap<String, crate::formal_bootstrap::ai::asset_depreciation::AssetWear>,
     /// Actual batches in the latest daily settlement, not nominal capacity.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) industry_daily_batches: BTreeMap<String, i64>,
@@ -209,6 +212,17 @@ impl Enterprises {
     pub(crate) fn diagnostics(&self, opening: &EnterpriseOpening, day: i64,
         credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> Vec<Diagnostic> {
         let mut errors = self.industry_diagnostics(opening, day, credit);
+        for (firm, wear) in &self.industry_wear {
+            let batches = self.industry_batches.as_ref().and_then(|rows| rows.get(firm));
+            let plant = opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant))
+                .or_else(|| self.construction.plant(firm));
+            if !plant.zip(batches).is_some_and(|(plant, &total)| {
+                let peak = credit.sites.get(&plant.organization()).map_or(plant.daily_capacity, |site| site.peak_capacity);
+                wear.valid(day.min(total), peak)
+            }) {
+                errors.push(enterprise_error(firm, "industry_wear", "设备磨损或维修欠账与工厂生产记录不符"));
+            }
+        }
         errors.extend(self.delivery_diagnostics(opening));
         if self.settled_day != day {
             errors.push(enterprise_error("enterprises", "settled_day", "企业结算日与世界时钟不一致")

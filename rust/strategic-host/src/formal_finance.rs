@@ -17,6 +17,8 @@ pub mod private_credit;
 mod bankruptcy;
 #[path = "formal_finance/credit_world.rs"]
 mod credit_world;
+#[path = "formal_finance/rolling_credit.rs"]
+mod rolling_credit;
 #[path = "formal_finance/credit_liquidation.rs"]
 mod credit_liquidation;
 #[path = "formal_finance/credit_resolution.rs"]
@@ -125,8 +127,13 @@ struct IssuedBond {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Finance {
+    // Physical balances rebuilt from paid government lots, like the debt index below.
+    #[serde(skip)]
+    pub(super) government_stores_milli: BTreeMap<String, BTreeMap<String, i64>>,
     #[serde(default)]
     pub(crate) private_credit: private_credit::PrivateCredit,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    weekly_shortages: Option<rolling_credit::WeeklyShortages>,
     rates: BTreeMap<String, TaxRates>,
     bonds: BTreeMap<String, IssuedBond>,
     // Assessed at entry. Unpaid duty retains the jurisdiction and rate at entry.
@@ -408,6 +415,10 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(super) fn restore_finance(&mut self, mut book: Finance) -> io::Result<()> {
+        book.government_stores_milli = self.restore_government_stores()?;
+        if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
+            return Err(invalid("invalid weekly industrial credit observation"));
+        }
         if book
             .rates
             .iter()

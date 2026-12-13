@@ -44,7 +44,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(super) fn begin_enterprise_liquidation(&mut self, borrower: &str) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn begin_enterprise_liquidation(&mut self, borrower: &str) -> io::Result<()> {
         self.capture_estate_equity()?;
         let credit = &mut self.finance.private_credit;
         let site = credit.sites.get_mut(borrower).ok_or_else(|| invalid("unknown liquidation site"))?;
