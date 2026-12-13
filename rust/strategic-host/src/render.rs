@@ -193,6 +193,9 @@ struct RegionalUpload {
 }
 
 #[cfg(test)]
+mod ocean_shader_tests;
+
+#[cfg(test)]
 mod political_upload_tests {
     use super::*;
 
