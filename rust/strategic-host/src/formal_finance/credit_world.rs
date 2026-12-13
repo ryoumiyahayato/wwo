@@ -30,9 +30,10 @@ impl InitialWorld {
     }
     pub fn subscribe_bank_capital(&mut self, id: &str, bank: &str, investor: &str, amount: i64) -> io::Result<()> {
         if !self.credit_private_owner(investor) { return Err(invalid("unknown private bank investor")); }
-        if self.finance.private_credit.sites.values().any(|site| site.firm == investor
-            && self.finance.private_credit.loans.values().any(|l| l.order.borrower == site.organization && !l.closed)) {
-            return Err(invalid("borrowed enterprise funds cannot count as bank regulatory capital"));
+        if self.private_credit().loans().any(|l| l.order.borrower == investor && !l.closed)
+            || self.finance.private_credit.sites.values().any(|site| site.firm == investor
+                && self.finance.private_credit.loans.values().any(|l| l.order.borrower == site.organization && !l.closed)) {
+            return Err(invalid("borrowed funds cannot count as bank regulatory capital"));
         }
         let result = self.finance.private_credit.fund(&mut self.ledger, id, bank, investor, amount,
             self.clock.snapshot().total_minutes, false, false);
@@ -378,7 +379,7 @@ impl InitialWorld {
         }
         let banks: Vec<_> = self.finance.private_credit.banks.keys().cloned().collect();
         for bank in banks { self.finance.private_credit.settle_withdrawals(&mut self.ledger, &bank, day)?; }
-        self.finance.private_credit.service(&mut self.ledger, day)?;
+        self.service_funded_loans(day)?;
         self.publish_liquidity_notices();
         let opened = self.finance.private_credit.open_insolvencies(&self.ledger, day);
         self.capture_estate_equity()?;

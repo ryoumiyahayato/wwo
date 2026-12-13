@@ -5,6 +5,8 @@ pub(crate) use market_production::{IndustrialRun, ShiftCapacity};
 mod catalog;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
+#[path = "formal_finance/personal_spot.rs"]
+mod personal_spot;
 mod local;
 pub use local::WholesaleReserveAudit;
 mod crises;
