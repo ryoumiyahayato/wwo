@@ -538,7 +538,9 @@ impl Host {
         }
         if coordinates.is_some_and(|q|self.click_military_cell(q)){return;}
         if self.hud.page==HudPage::Map {
-            if self.fixed_administrative_view() && self.hud.menu == HudMenu::None {
+            // Observers have no government desk. Route terrain clicks through
+            // the same country record / double-click focus as nameplate hits.
+            if !self.observing() && self.fixed_administrative_view() && self.hud.menu == HudMenu::None {
                 self.country_click = None;
                 self.select(map_hit.and_then(|hit| hit.1).map(Object::Administration));
                 return;
