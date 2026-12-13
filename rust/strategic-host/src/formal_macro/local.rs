@@ -1112,19 +1112,28 @@ impl LocalMarket {
         let mut requirements: Vec<_> = goods.iter().map(|good| {
             let [sold, pending] = self.funded_household_orders(&good.commodity_id);
             sold + pending + self.paid_order_rate(&good.commodity_id)
+                + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default()
         }).collect();
         let mut reserved = vec![0.; goods.len()];
         let mut cash = self.producer_cash;
         // Carry newly cleared sales upstream before the next named shift.
         // These matched plans share one working-capital and labor budget.
         for process in processes.iter().rev().filter(|process| !process.inputs.is_empty()) {
-            let (product, units) = process.outputs[0];
-            let daily = requirements[product];
-            let gap = (daily * goods[product].target_stock_days.max(1.) - rows[product].inventory).max(0.);
-            let needs = daily.min(gap) / units;
+            // The binding output can change from one day to the next.
+            // One batch replenishes all co-products. Do not sum the runs
+            // or pledge unsold co-products as working capital.
+            let needed = |&(product, units): &(usize, f64)| {
+                let daily = requirements[product];
+                let gap = (daily * goods[product].target_stock_days.max(1.) - rows[product].inventory).max(0.);
+                daily.min(gap) / units
+            };
+            let needs = process.outputs.iter().map(needed).fold(0., f64::max);
             if needs <= 0. || cash <= 0. || hours <= 0. { continue; }
-            let materials = process.inputs.iter().map(|&(input, quantity)| quantity * rows[input].unit_price()).sum::<f64>();
-            let receipts = process.outputs.iter().map(|&(output, quantity)| quantity * rows[output].unit_price()).sum::<f64>();
+            let materials = process.inputs.iter().map(|&(input, quantity)| quantity * rows[input].input_price()).sum::<f64>();
+            let receipts = process.outputs.iter().map(|item| {
+                let (output, quantity) = *item;
+                quantity * rows[output].unit_price() * (needed(item) / needs)
+            }).sum::<f64>();
             let wage = process.recipe.and_then(|recipe| self.workshop_hourly_wages.get(recipe))
                 .map_or(0.72 * (receipts - materials).max(0.), |rate| rate * process.hours);
             let cost = materials + wage;
@@ -1520,7 +1529,14 @@ impl CommodityState {
         // Replenishment can bid for up to the same week of demonstrated
         // turnover used by wholesale buyers. A silent book cannot do so.
         let horizon = good.target_stock_days.clamp(1., 7.);
-        let gap = open_bids.min(traded * horizon + new_volume) + (traded - supply).max(0.);
+        // Fresh offers or a quoted loss on every processing route are
+        // supply-side evidence even if the first batch has yet to clear.
+        let confirmed = if supply > 0. || material_gap > 0. {
+            open_bids
+        } else {
+            open_bids.min(traded * horizon + new_volume)
+        };
+        let gap = confirmed + (traded - supply).max(0.);
         let thin = (orders - covered).max(0.) / (orders + covered + QUANTITY_EPSILON);
         let scarcity = thin * (gap / (orders + QUANTITY_EPSILON));
         let price = self.unit_price();

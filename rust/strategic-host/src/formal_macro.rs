@@ -1163,7 +1163,7 @@ impl CommodityState {
         ticks.saturating_add(fraction).max(PRICE_SCALE)
     }
 
-    fn input_price(self) -> f64 {
+    pub(crate) fn input_price(self) -> f64 {
         self.landed_unit_cost.filter(|_| self.inventory > QUANTITY_EPSILON)
             .unwrap_or_else(|| self.unit_price()).max(self.unit_price())
     }

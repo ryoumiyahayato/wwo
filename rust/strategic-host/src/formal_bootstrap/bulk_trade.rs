@@ -576,16 +576,25 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
         for &(center, ..) in &centers {
             let seller = &world.macro_economy.local[center];
             for recipe in crate::formal_population::workforce::production_recipes() {
-                let [out] = recipe.outputs.as_slice() else { continue };
                 if recipe.inputs.is_empty() { continue; }
-                let price = seller.goods[&out.commodity_id].unit_price();
-                let inputs = recipe.inputs.iter().map(|item| {
-                    let stock = seller.goods[&item.commodity_id];
-                    if stock.inventory < item.units / out.units { return f64::INFINITY; }
-                    stock.unit_price() * item.units
-                }).sum::<f64>();
-                if inputs < price * out.units && seller.producer_cash >= price {
-                    potential_outputs.insert((center, out.commodity_id.as_str()));
+                // Qualify a joint process for each export separately. Only
+                // existing local orders can cover its other outputs.
+                for out in &recipe.outputs {
+                    let price = seller.goods[&out.commodity_id].unit_price();
+                    let inputs = recipe.inputs.iter().map(|item| {
+                        let stock = seller.goods[&item.commodity_id];
+                        if stock.inventory < item.units / out.units { return f64::INFINITY; }
+                        stock.input_price() * item.units
+                    }).sum::<f64>();
+                    let other = recipe.outputs.iter().filter(|p| p.commodity_id != out.commodity_id)
+                        .map(|p| {
+                            let row = seller.goods[&p.commodity_id];
+                            let need = (seller.funded_daily_orders(&p.commodity_id) - row.inventory).max(0.);
+                            row.unit_price() * p.units.min(need * out.units)
+                        }).sum::<f64>();
+                    if inputs < price * out.units + other && seller.producer_cash >= price {
+                        potential_outputs.insert((center, out.commodity_id.as_str()));
+                    }
                 }
             }
         }
