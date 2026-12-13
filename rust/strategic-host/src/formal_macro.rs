@@ -419,7 +419,14 @@ impl MacroEconomy {
             Some(recipe.inputs.iter().map(|i| node.goods[&i.commodity_id].input_price() * i.units)
                 .sum::<f64>() / out.units)
         });
-        let Some(inputs) = costs.next() else { return posted };
+        let inputs = match costs.next() {
+            Some(cost) => cost,
+            // Raw suppliers also have a wage bill but no purchased
+            // ingredients. Discount only real surplus, never forecast output.
+            None if self.inputs.processes.iter().any(|p|
+                p.primary_hours(self.inputs.indexes[good]).is_some()) => 0.,
+            None => return posted,
+        };
         // A mixed output or an ambiguous recipe has no unique replacement cost.
         if costs.next().is_some() || inputs >= posted { return posted; }
         let floor = (inputs + 0.72 * (posted - inputs)).max(stock.landed_unit_cost.unwrap_or_default());

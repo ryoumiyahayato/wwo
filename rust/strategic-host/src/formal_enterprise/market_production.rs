@@ -93,9 +93,10 @@ impl super::MarketInputs {
         technology: super::Productivity,
         id: &str,
     ) -> Option<(usize, f64)> {
-        let recipe = crate::formal_population::workforce::production_recipes().iter()
-            .find(|r| r.inputs.is_empty() && r.outputs.len() == 1 && r.outputs[0].commodity_id == id)?;
         let index = self.indexes[id];
+        // Untabled smallholders use the very same labor estimate as in
+        // workshop clearing. A direct order does not create a new source.
+        let hours = self.processes.iter().find_map(|p| p.primary_hours(index))?;
         let good = &self.commodities[index];
         let factor = match good.category.as_str() {
             "mineral_raw" | "energy_raw" => (country.industry as f64 / 100.).max(0.03),
@@ -104,7 +105,7 @@ impl super::MarketInputs {
         };
         let capacity = factor * (1. + technology.efficiency)
             * if good.category.starts_with("agricultural") { 1. + technology.crops } else { 1. };
-        (capacity > 0.).then(|| (index, 8. * recipe.workers_per_batch as f64 / (capacity * recipe.outputs[0].units)))
+        (capacity > 0.).then(|| (index, hours / capacity))
     }
 
     pub(crate) fn lists_industrial_good(&self, id: &str) -> bool {
@@ -131,15 +132,24 @@ impl MacroEconomy {
         let catalog = &self.inputs;
         let product = &recipe.outputs.first()?.commodity_id;
         let output = catalog.indexes[product];
-        // A mill can grind other cereals already on the local shelf. Keep
+        let available = |id: &str, milli: i64| {
+            let short = milli as f64 / 1000. - node.goods[id].inventory;
+            short <= 0. || resources.is_some_and(|r| {
+                catalog.primary_labor(&catalog.countries[&node.unit], Default::default(), id)
+                    .is_some_and(|(i,h)| r.capacity(i, h, None) >= short)
+            })
+        };
+        // A mill can grind other locally deliverable cereals. Keep
         // the original yield and pay for the actual grain by mass.
         if catalog.milling_grains.contains(feed) && plant.outputs.len() == 1
             && catalog.commodities[output].category == "processed_food"
             && plant.remaining_material_milli(feed, prior) == 0 {
             let qty = *plant.inputs.get(feed)?;
-            if node.goods[feed].inventory * 1000. < qty as f64 {
+            if !available(feed, qty) || node.goods[feed].input_price() * qty as f64
+                >= node.goods[product].unit_price() * plant.outputs[product] as f64 {
                 let alternative = catalog.milling_grains.iter().filter(|id| {
-                    !plant.inputs.contains_key(*id) && node.goods[*id].inventory * 1000. >= qty as f64
+                    !plant.inputs.contains_key(*id) && available(id, qty)
+                        && (!available(feed, qty) || node.goods[*id].input_price() < node.goods[feed].input_price())
                         && catalog.commodities[catalog.indexes[*id]].unit_mass_kg
                             == catalog.commodities[catalog.indexes[feed]].unit_mass_kg
                 }).min_by(|a,b| node.goods[*a].input_price().total_cmp(&node.goods[*b].input_price()));
@@ -168,11 +178,7 @@ impl MacroEconomy {
             let alt = &rule.alternative;
             let required = qty.checked_mul(rule.units_per_fuel)?
                 .checked_add(plant.inputs.get(alt).copied().unwrap_or_default())?;
-            let short = required as f64 / 1000. - node.goods[alt].inventory;
-            if short > 0. && !resources.is_some_and(|r| {
-                catalog.primary_labor(&catalog.countries[&node.unit], Default::default(), alt)
-                    .is_some_and(|(i,h)| r.capacity(i, h, None) >= short)
-            }) { continue; }
+            if !available(alt, required) { continue; }
             let line = changed.get_or_insert_with(|| plant.clone());
             line.inputs.remove(&rule.fuel);
             line.inputs.insert(alt.clone(), required);
@@ -238,24 +244,28 @@ impl MacroEconomy {
                 let taken = node.material_turnover.get(id).copied().unwrap_or_default();
                 (requested - taken).max(0.)
             };
-            for recipe in production_recipes().iter().filter(|r| !r.inputs.is_empty() && r.outputs.len() == 1) {
+            for recipe in production_recipes().iter().filter(|r| !r.inputs.is_empty()) {
                 if cash <= 0. { break; }
-                let product = &recipe.outputs[0];
-                let id = &product.commodity_id;
-                let [paid, pending] = node.funded_household_orders(id);
-                let pending = open(id) + paid + pending + node.paid_order_rate(id)
-                    + node.export_bids.get(id).copied().unwrap_or_default();
-                if pending <= 0. { continue; }
-                let committed = self.industrial_output_milli.get(center).and_then(|rows| rows.get(id))
-                    .copied().unwrap_or_default() as f64 / 1000.;
-                let need = pending - committed - node.goods[id].inventory;
-                if need <= 0. { continue; }
-                let sale = node.goods[id].unit_price() * product.units;
+                // A joint process can replenish any deficient product.
+                // Count receipts only for the part of each output already
+                // covered by orders, never for an unsold co-product.
+                let supported = |product: &crate::formal_population::workforce::RecipeOutput| {
+                    let id = &product.commodity_id;
+                    let [paid, pending] = node.funded_household_orders(id);
+                    let demand = open(id) + paid + pending + node.paid_order_rate(id)
+                        + node.export_bids.get(id).copied().unwrap_or_default();
+                    let committed = self.industrial_output_milli.get(center).and_then(|rows| rows.get(id))
+                        .copied().unwrap_or_default() as f64 / 1000.;
+                    (demand - committed - node.goods[id].inventory).max(0.) / product.units
+                };
+                let needed = recipe.outputs.iter().map(supported).fold(0., f64::max);
+                if needed <= 0. { continue; }
+                let sale = recipe.outputs.iter().map(|p| {
+                    node.goods[&p.commodity_id].unit_price() * p.units * (supported(p) / needed)
+                }).sum::<f64>();
                 let cost = recipe.inputs.iter().map(|i| node.goods[&i.commodity_id].input_price() * i.units).sum::<f64>();
                 if cost >= sale { continue; }
-                // Several empty shelves must not suppress each other's orders.
-                // Share ONE freight allowance across the missing ingredients.
-                let batches = (need / product.units).min(cash / sale);
+                let batches = needed.min(cash / sale);
                 let short = |i: &crate::formal_population::workforce::RecipeOutput| {
                     let good = &i.commodity_id;
                     (batches * i.units - node.goods[good].inventory).min(open(good)).max(0.)

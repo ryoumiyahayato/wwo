@@ -209,6 +209,13 @@ pub(super) struct Process {
     hours: f64,
 }
 
+impl Process {
+    pub(super) fn primary_hours(&self, index: usize) -> Option<f64> {
+        let [(product, units)] = self.outputs.as_slice() else { return None };
+        (self.inputs.is_empty() && *product == index).then(|| self.hours / units)
+    }
+}
+
 pub(super) fn processes(
     goods: &[Commodity],
     index: &BTreeMap<String, usize>,
@@ -929,7 +936,7 @@ impl LocalMarket {
                 let Some(i) = process.inputs.iter().skip(1).position(|&(j,_)| j == fuel)
                     .map(|n| n+1) else { continue };
                 let qty = process.inputs[i].1;
-                if rows[fuel].inventory >= qty { continue; }
+                if rows[fuel].inventory >= qty + household[fuel] { continue; }
                 if let ([(feed, units), _], [(product, out)]) =
                     (process.inputs.as_slice(), process.outputs.as_slice()) {
                     if rule.covers_heat(catalog, *feed, *units, *product, *out, qty) {
@@ -937,7 +944,8 @@ impl LocalMarket {
                         continue;
                     }
                 }
-                if !local_alt { continue; }
+                if !local_alt || rows[fuel].inventory >= qty &&
+                    rows[alt].inventory < household[alt] + qty * rule.units_per_fuel as f64 { continue; }
                 let replacement = qty * rule.units_per_fuel as f64;
                 process.inputs.remove(i);
                 if let Some((_, q)) = process.inputs.iter_mut().find(|(j,_)| *j == alt) {
@@ -1509,7 +1517,10 @@ impl CommodityState {
         // not discover a higher price. Count new volume and bids confirmed
         // by actual turnover. Keep the full book for production and freight.
         let new_volume = (orders - previous).max(0.);
-        let gap = open_bids.min(traded + new_volume) + (traded - supply).max(0.);
+        // Replenishment can bid for up to the same week of demonstrated
+        // turnover used by wholesale buyers. A silent book cannot do so.
+        let horizon = good.target_stock_days.clamp(1., 7.);
+        let gap = open_bids.min(traded * horizon + new_volume) + (traded - supply).max(0.);
         let thin = (orders - covered).max(0.) / (orders + covered + QUANTITY_EPSILON);
         let scarcity = thin * (gap / (orders + QUANTITY_EPSILON));
         let price = self.unit_price();
