@@ -15,12 +15,23 @@ fn wave_probe(@builtin(global_invocation_id) id:vec3u) {
                                     view.viewport.z*EARTH,shore);
     let chart = chart_ocean(ll,world,vec3f(0.,0.,1.));
     readings[id.y*64u+id.x] = vec4f(theme_grade_color(color,world,shore.wet),chart.g);
+    // optional coastal diagnostics
 }
 "#;
 
 #[test]
 #[ignore = "requires a compute adapter; WWO_OCEAN_PNG optionally supplies the release material"]
 fn ocean_closeup_keeps_visible_phase_locked_waves_and_dry_banks() {
+    run_ocean_probe(false);
+}
+
+#[test]
+#[ignore = "requires a compute adapter; set WWO_COAST_REFERENCE to the 606e8d7d globe shader for A/B"]
+fn coastal_shoals_roll_freeze_and_fade_over_marine_pixels_only() {
+    run_ocean_probe(true);
+}
+
+fn run_ocean_probe(coastal: bool) {
     use wgpu::BufferUsages as Usage;
     const N: usize = 64 * 64;
     const BYTES: u64 = (N * 16) as u64;
@@ -48,11 +59,12 @@ fn ocean_closeup_keeps_visible_phase_locked_waves_and_dry_banks() {
         mipmap_filter: wgpu::FilterMode::Linear,
         ..Default::default()
     });
-    let samples: Vec<u32> = (0..N).map(|i| if i % 64 < 8 { 1 } else { 2 }).collect();
+    let coast_x = if coastal { 16 } else { 8 };
+    let samples: Vec<u32> = (0..N).map(|i| if i % 64 < coast_x { 1 } else { 2 }).collect();
     let pixels = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: None,
         contents: bytemuck::cast_slice(&samples),
-        usage: Usage::STORAGE,
+        usage: Usage::STORAGE | Usage::COPY_DST,
     });
     let uniform = buffer(&device, std::mem::size_of::<View>());
     let storage = |usage| {
@@ -65,11 +77,11 @@ fn ocean_closeup_keeps_visible_phase_locked_waves_and_dry_banks() {
     };
     let out = storage(Usage::STORAGE | Usage::COPY_SRC);
     let read = storage(Usage::COPY_DST | Usage::MAP_READ);
-    let compile = |globe: &str| {
+    let compile = |globe: &str, probe_code: &str| {
         let module = map_shader(
             &device,
             globe,
-            &format!("{}\n{PROBE}", include_str!("../landscape.wgsl")),
+            &format!("{}\n{probe_code}", include_str!("../landscape.wgsl")),
         );
         let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: None,
@@ -97,10 +109,15 @@ fn ocean_closeup_keeps_visible_phase_locked_waves_and_dry_banks() {
         ];
         (pipeline, groups)
     };
-    let shader = compile(include_str!("../globe.wgsl"));
+    let shader = compile(include_str!("../globe.wgsl"), PROBE);
     // Optional A/B against a separately checked-out baseline, with identical
     // device, atlas, mip chain, viewpoints and phase.
-    let baseline = std::env::var_os("WWO_OCEAN_REFERENCE").map(|path| compile(&std::fs::read_to_string(path).unwrap()));
+    let reference = if coastal {
+        "WWO_COAST_REFERENCE"
+    } else {
+        "WWO_OCEAN_REFERENCE"
+    };
+    let baseline = std::env::var_os(reference).map(|path| compile(&std::fs::read_to_string(path).unwrap(), PROBE));
     let probe = |(pipeline, groups): &(wgpu::ComputePipeline, [wgpu::BindGroup; 4]), view: &View| -> Vec<[f32; 4]> {
         queue.write_buffer(&uniform, 0, bytemuck::bytes_of(view));
         let mut encoder = device.create_command_encoder(&Default::default());
@@ -121,6 +138,173 @@ fn ocean_closeup_keeps_visible_phase_locked_waves_and_dry_banks() {
         assert!(values.iter().flatten().all(|v| (0.0..=1.).contains(v)));
         values
     };
+
+    if coastal {
+        // These taps are test-only. The colour probe above remains identical for
+        // both shaders, including the unmodified 606e8d7d comparison source.
+        let diagnostic = PROBE.replace(
+            "// optional coastal diagnostics",
+            r#"
+    let profile=coastal_profile(world,pixel,shore,sample_water_metrics(pixel,shore),view.viewport.z*EARTH);
+    let ink=chart_coastal_water(ll,world,vec3f(0.,0.,1.),pixel,shore);
+    readings[id.y*64u+id.x]=vec4f(profile,ink.g,abs(ink.g-chart.g));
+"#,
+        );
+        let masks = compile(include_str!("../globe.wgsl"), &diagnostic);
+        // Central rows exclude the finite image edge when measuring the shelf.
+        let band_mean = |v: &[[f32; 4]], left: usize, right: usize, channel: usize| {
+            v.chunks_exact(64)
+                .skip(16)
+                .take(32)
+                .flat_map(|r| &r[left..right])
+                .map(|p| p[channel])
+                .sum::<f32>()
+                / (32 * (right - left)) as f32
+        };
+        for (theme, oblique) in [(0., false), (0., true), (1., false), (1., true)] {
+            let mut camera = Camera::new([64, 64]);
+            camera.local_models = true;
+            camera.oblique = oblique;
+            for mpp in [25., crate::camera::MIN_MPP, 62.5, 125., 150., 820., 1250.] {
+                camera.focus_at([180., -18.], mpp, [0., 0.], [64, 64]);
+                let mut view = View::new(&camera, [64, 64]);
+                // Also exercise the requested exact 25 m/px input: the game
+                // clamps to 25.5. Change only this offscreen test uniform.
+                view.viewport[2] = (mpp / EARTH) as f32;
+                view.settings[3] = theme;
+                view.set_water_phase(10.);
+                let rgb = probe(&shader, &view);
+                let profile = probe(&masks, &view);
+                let g = band_mean(&rgb, 16, 20, 1) * 255.;
+                let foam = band_mean(&profile, 16, 20, 1);
+                let shelf = band_mean(&profile, 16, 20, 0);
+                let outer = band_mean(&profile, 28, 32, 0);
+                let chart = band_mean(&profile, 16, 20, 3) * 255.;
+                println!("coast theme={theme} oblique={oblique} mpp={mpp} mean_g255={g:.3} shelf={shelf:.4} foam={foam:.4} chart_dg255={chart:.3}");
+                assert_eq!(outer, 0.);
+                assert!(profile.chunks_exact(64).all(|row| row[..16]
+                    .iter()
+                    .chain(&row[32..])
+                    .all(|p| p[0] == 0. && p[1] == 0. && p[3] == 0.)));
+                if mpp <= 25.5 {
+                    assert!(foam > 0.12 && shelf > 0.75 && chart > 15.);
+                    assert!(g > band_mean(&rgb, 48, 64, 1) * 255. + 18.);
+                    // No jump at the 4 px ring. The shelf has a real falloff,
+                    // not the same colour on all pixels inside a radius.
+                    for row in profile.chunks_exact(64).skip(16).take(32) {
+                        for pair in row[17..28].windows(2) {
+                            let drop = pair[0][0] - pair[1][0];
+                            assert!(drop > 0. && drop < 0.17, "shelf drop {drop}");
+                        }
+                    }
+                } else if mpp == 125. {
+                    assert!(shelf > 0.20 && foam < 0.055 && chart > 3.);
+                }
+                if mpp >= 150. {
+                    assert!(profile.iter().all(|p| p[1] == 0.));
+                }
+                if mpp >= 820. {
+                    assert!(profile.iter().all(|p| p[0] == 0. && p[3] == 0.));
+                }
+                if let Some(old) = &baseline {
+                    let before = probe(old, &view);
+                    let g0 = band_mean(&before, 16, 20, 1) * 255.;
+                    let unchanged = rgb
+                        .iter()
+                        .zip(&before)
+                        .enumerate()
+                        .filter(|(i, _)| mpp >= 820. || !(16..28).contains(&(i % 64)))
+                        .flat_map(|(_, (a, b))| (0..3).map(move |k| (a[k] - b[k]).abs()))
+                        .fold(0f32, f32::max);
+                    println!(
+                        "  baseline_g255={g0:.3} dg255={:.3} protected_max_rgb_delta={unchanged:.7}",
+                        g - g0
+                    );
+                    println!(
+                        "  mean_rgb255={:.2},{g0:.2},{:.2} -> {:.2},{g:.2},{:.2}",
+                        band_mean(&before, 16, 20, 0) * 255.,
+                        band_mean(&before, 16, 20, 2) * 255.,
+                        band_mean(&rgb, 16, 20, 0) * 255.,
+                        band_mean(&rgb, 16, 20, 2) * 255.
+                    );
+                    assert!(unchanged < 1e-5);
+                    if mpp <= 25.5 {
+                        assert!(g - g0 > 14.);
+                    }
+                    if mpp == 125. {
+                        assert!(g - g0 > 3.);
+                    }
+                }
+                view.water_clock += 20;
+                view.projection_axes[0][3] += 60.;
+                assert_eq!(profile, probe(&masks, &view), "paused surf");
+                assert_eq!(rgb, probe(&shader, &view), "paused water");
+                view.set_water_phase(16.25);
+                let advancing = probe(&masks, &view);
+                let pulse = (foam - band_mean(&advancing, 16, 20, 1)).abs();
+                println!("  frozen_delta=0 half_cycle_foam_delta={pulse:.4}");
+                if mpp <= 25.5 {
+                    assert!(pulse > 0.035);
+                }
+                if mpp >= 150. {
+                    assert_eq!(pulse, 0.);
+                }
+            }
+        }
+        // No white rims around lakes, absent QWG neighbours, or pages that
+        // have only just arrived and are still handing off their classification.
+        let mut camera = Camera::new([64, 64]);
+        camera.focus_at([0., 0.], crate::camera::MIN_MPP, [0., 0.], [64, 64]);
+        let mut view = View::new(&camera, [64, 64]);
+        view.water_clock = 71;
+        for (bank, wet) in [(1u32, 3u32), (0, 2), ((71 << 2) | 1, 2), (1, (71 << 2) | 2)] {
+            let classes: Vec<u32> = (0..N).map(|i| if i % 64 < 16 { bank } else { wet }).collect();
+            queue.write_buffer(&pixels, 0, bytemuck::cast_slice(&classes));
+            assert!(probe(&masks, &view)
+                .iter()
+                .all(|p| p[0] == 0. && p[1] == 0. && p[3] == 0.));
+        }
+        // Rotate and reverse the synthetic bank. The width in map metres
+        // stays constant, so tilting a north-facing beach shortens its run
+        // in screen pixels. A diagonal bank must still produce a contiguous ramp.
+        let mut shelves = Vec::new();
+        for direction in 0..4 {
+            let classes: Vec<u32> = (0..N)
+                .map(|i| {
+                    let (x, y) = (i % 64, i / 64);
+                    let land = match direction {
+                        0 => x < 16,
+                        1 => x >= 48,
+                        2 => y < 16,
+                        _ => x + y < 48,
+                    };
+                    if land {
+                        1
+                    } else {
+                        2
+                    }
+                })
+                .collect();
+            queue.write_buffer(&pixels, 0, bytemuck::cast_slice(&classes));
+            shelves.push(probe(&masks, &view));
+        }
+        for offset in 0..16 {
+            let a = shelves[0][32 * 64 + 16 + offset][0];
+            assert_eq!(a, shelves[1][32 * 64 + 47 - offset][0]);
+            assert_eq!(a, shelves[2][(16 + offset) * 64 + 32][0]);
+        }
+        let diagonal = &shelves[3][24 * 64 + 24..24 * 64 + 44];
+        assert!(diagonal[0][0] > 0.7 && diagonal[10][0] > 0.12 && diagonal[19][0] == 0.);
+        assert!(diagonal[1..].windows(2).all(|p| p[0][0] >= p[1][0]));
+        camera.local_models = true;
+        camera.oblique = true;
+        let tilted = View::new(&camera, [64, 64]);
+        let horizontal: Vec<u32> = (0..N).map(|i| if i / 64 < 16 { 1 } else { 2 }).collect();
+        queue.write_buffer(&pixels, 0, bytemuck::cast_slice(&horizontal));
+        let compressed = probe(&masks, &tilted);
+        assert!(compressed[21 * 64 + 32][0] < shelves[2][21 * 64 + 32][0]);
+        return;
+    }
 
     // x >= 40 is open sea even at the outer 32 px fetch radius.
     let sigma = |values: &[[f32; 4]], channel: usize| {
@@ -155,7 +339,11 @@ fn ocean_closeup_keeps_visible_phase_locked_waves_and_dry_banks() {
                 let delta = samples
                     .iter()
                     .zip(&before)
-                    .flat_map(|(a, b)| (0..3).map(move |c| (a[c] - b[c]).abs()))
+                    // Coastal pixels intentionally differ up to 820 m/px.
+                    // They are checked separately against 606e8d7d above.
+                    .enumerate()
+                    .filter(|(i, _)| mpp >= 820. || !(8..20).contains(&(i % 64)))
+                    .flat_map(|(_, (a, b))| (0..3).map(move |c| (a[c] - b[c]).abs()))
                     .fold(0f32, f32::max);
                 println!("  baseline={:.3} max_rgb_delta={delta:.7}", sigma(&before, 1));
                 if mpp >= 62.5 {
