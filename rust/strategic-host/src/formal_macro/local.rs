@@ -1,16 +1,16 @@
 //! Physical stocks are owned by catchments. The domestic book is their consolidated report.
 use super::*;
+use rayon::prelude::*;
 use std::collections::BTreeSet;
 use crate::formal_population::workforce::production_recipes;
 use crate::formal_ledger::producer_clearing::PlantInvoice;
 
 mod carryover;
 
-struct Checkout<'a> {
-    ledger: &'a mut Ledger,
-    center: &'a str,
-    market: &'a str,
-    minute: i64,
+enum Checkout<'a> {
+    Planned { ledger: &'a Ledger, center: &'a str, minute: i64, spent: &'a mut [i64; 5] },
+    #[cfg(test)]
+    Direct { ledger: &'a mut Ledger, center: &'a str, market: &'a str, minute: i64 },
 }
 
 /// One market's local settlement, in millionths of a centime. Order payments
@@ -631,32 +631,41 @@ impl MacroEconomy {
             }
         }
         let mut prices = BTreeMap::<(&str, usize), f64>::new();
-        for (id, node) in &mut self.local {
+        // A center owns its five wallets. Other centers' checkouts can touch
+        // the common collector, never these wallets. Compute against the same
+        // read-only ledger and defer all shared writes, including tape IDs.
+        let jobs: Vec<_> = self.local.iter_mut().map(|(id, node)| {
+            (id, node, self.industrial_output_milli.remove(id).unwrap_or_default(),
+                self.industrial_hours.remove(id).unwrap_or(0.),
+                self.industrial_payroll.remove(id).unwrap_or(0.),
+                self.industrial_orders.remove(id).unwrap_or_default())
+        }).collect();
+        let results: Vec<_> = jobs.into_par_iter().map(|(id, node, plant, crew, wages, orders)| {
+            let mut rows: Vec<_> = catalog.commodities.iter()
+                .map(|g| node.goods[&g.commodity_id]).collect();
+            let mut fills = Vec::with_capacity(rows.len() * 2);
+            let mut spent = [0; 5];
+            let result = node.settle(
+                catalog, &mut fills, &inputs[id], &mut rows, &plant, crew, wages, orders,
+                fares.get(id).copied().unwrap_or_default(),
+                payment.as_ref().map(|(ledger, minute)| Checkout::Planned {
+                    ledger, center: id, minute: *minute, spent: &mut spent,
+                }),
+            );
+            (id, node, rows, fills, spent, result)
+        }).collect();
+        // Indexed collection preserves BTreeMap center order, including the
+        // original floating point sum, rebate and working capital order.
+        for (id, node, rows, fills, spent, result) in results {
             let population = &inputs[id];
             let market = self.markets.get_mut(&node.unit).unwrap();
-            let plant = self.industrial_output_milli.remove(id).unwrap_or_default();
-            let mut rows: Vec<_> = catalog
-                .commodities
-                .iter()
-                .map(|g| node.goods[&g.commodity_id])
-                .collect();
-            let crew = self.industrial_hours.remove(id).unwrap_or(0.);
-            let (commission, withholding) = node.settle(
-                catalog,
-                &mut self.trade_sequence,
-                population,
-                &mut rows,
-                &plant,
-                crew,
-                self.industrial_payroll.remove(id).unwrap_or(0.),
-                self.industrial_orders.remove(id).unwrap_or_default(),
-                fares.get(id).copied().unwrap_or_default(),
-                payment.as_mut().map(|(ledger, minute)| Checkout {
-                    ledger, center: id, market: &market.id, minute: *minute,
-                }),
-            )?;
+            let (commission, withholding) = result?;
             if let Some((ledger, minute)) = &mut payment {
+                ledger.pay_household_orders(id, &market.id, *minute, spent)?;
                 node.close_retail_income(ledger, id, &market.id, *minute)?;
+            }
+            for (i, price, units) in fills {
+                node.history.fill(&mut self.trade_sequence, i, price, units);
             }
             // Surplus wholesale float returns to the producers who supplied this market.
             let reserve_target = 7. * node.sales;
@@ -860,7 +869,7 @@ impl LocalMarket {
     fn settle(
         &mut self,
         catalog: &MarketInputs,
-        trade_sequence: &mut u64,
+        fills: &mut Vec<(usize, f64, f64)>,
         pop: &LocalInputs,
         rows: &mut [CommodityState],
         plant: &BTreeMap<String, i64>,
@@ -944,7 +953,7 @@ impl LocalMarket {
         // Workshop inputs clear at the local price. Named plants already posted
         // their withdrawals at the actual input price, before these books merge.
         for (i, &units) in inputs_used.iter().enumerate() {
-            if units > 0. { self.history.fill(trade_sequence, i, rows[i].unit_price(), units); }
+            if units > 0. { fills.push((i, rows[i].unit_price(), units)); }
         }
         for (id, [ordered, bought]) in material_orders {
             let i = catalog.indexes[&id];
@@ -1009,7 +1018,7 @@ impl LocalMarket {
             }
             let [paid, open] = self.funded_household_orders(&g.commodity_id);
             // Checkout used these exact ticks. clear_price posts tomorrow's quote.
-            if paid > 0. { self.history.fill(trade_sequence, i, row.unit_price(), paid); }
+            if paid > 0. { fills.push((i, row.unit_price(), paid)); }
             // The rolling spot rate already buffers stock in previous[i].
             // A past sale cannot act as a fresh funded bid every day.
             let traded = paid + inputs_used[i] + dispatched[i];
@@ -1272,8 +1281,14 @@ impl LocalMarket {
         proprietor_income: f64,
         checkout: Option<Checkout<'_>>,
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64)> {
-        let wallets = checkout.as_ref().map(|book|
-            book.ledger.household_wallets(book.center, book.minute)).transpose()?;
+        let wallets = match &checkout {
+            Some(Checkout::Planned { ledger, center, minute, .. }) =>
+                Some(ledger.household_wallets(center, *minute)?),
+            #[cfg(test)]
+            Some(Checkout::Direct { ledger, center, minute, .. }) =>
+                Some(ledger.household_wallets(center, *minute)?),
+            None => None,
+        };
         let mut accounts = self.class_accounts.unwrap_or_else(|| shares.map(|share|
             ClassAccount { cash: share * self.household_cash, ..Default::default() }));
         let wages_by_class = [1., 0.85, 1.8, 1.5, 1.];
@@ -1336,13 +1351,17 @@ impl LocalMarket {
         });
         let (purchases, basic) = demand::settle_precise(&fixed_goods, &mut stock, &mut fixed_accounts,
             |i, c, factor| carryover::order(&mut remainders[i][c], class_needs[c][i], factor));
-        if let Some(book) = checkout {
-            book.ledger.pay_household_orders(book.center, book.market, book.minute,
-                fixed_accounts.map(|a| a.spending as i64))?;
+        let spending = fixed_accounts.map(|a| a.spending as i64);
+        match checkout {
+            Some(Checkout::Planned { spent, .. }) => *spent = spending,
+            #[cfg(test)]
+            Some(Checkout::Direct { ledger, center, market, minute }) =>
+                ledger.pay_household_orders(center, market, minute, spending)?,
+            None => {}
         }
         self.funded_household.clear();
         for (i, row) in rows.iter_mut().enumerate() {
-            // Commit the carry only after the entire checkout has posted.
+            // Carry and spending belong to the same local checkout.
             let id = &goods[i].commodity_id;
             let next = carryover::settle(remainders[i], purchases.by_class[i]);
             if next == [0; 5] {
@@ -1486,7 +1505,7 @@ mod migration_cash_tests {
         let needs = [111. * 1.55 / 365_000., 85. * 0.010 / 1000., 0.00125, 0.00008];
         let checkout = |market: &mut LocalMarket, stock: &mut [CommodityState], ledger: &mut Ledger, day| {
             market.settle_class_purchases(&goods, stock, &needs, [0., 0., 0., 1., 0.],
-                [0.; 5], 0., 0., Some(Checkout { ledger, center: "town", market: "market",
+                [0.; 5], 0., 0., Some(Checkout::Direct { ledger, center: "town", market: "market",
                     minute: day * MINUTES_PER_DAY }))
         };
         let mut spent = 0;
@@ -1555,7 +1574,7 @@ mod migration_cash_tests {
         let checkout = |node: &mut LocalMarket, rows: &mut [CommodityState], ledger: &mut Ledger, minute| {
             node.settle_class_purchases(std::slice::from_ref(&coal), rows, &[1.],
                 [1., 0., 0., 0., 0.], [10., 0., 0., 0., 0.], 100., 0.,
-                Some(Checkout { ledger, center: "town", market: "market", minute }))
+                Some(Checkout::Direct { ledger, center: "town", market: "market", minute }))
         };
         market.income = 10_000.;
         assert_eq!(checkout(&mut market, &mut stock, &mut ledger, 1).unwrap().2, 0.);
@@ -1856,13 +1875,13 @@ mod dynamic_pricing_tests {
                 let mut fixed = rows.clone();
                 fixed[i].set_price(initial[i].unit_price());
                 let mut copy = node.clone();
-                copy.settle(catalog, &mut 0, &inputs, &mut fixed, &BTreeMap::new(), 0., 0., BTreeMap::new(), 0., None).unwrap();
+                copy.settle(catalog, &mut Vec::new(), &inputs, &mut fixed, &BTreeMap::new(), 0., 0., BTreeMap::new(), 0., None).unwrap();
                 fixed[i]
             };
             let old_clothing = control(clothes);
             let old_milk = control(milk);
             let prices = [rows[clothes].unit_price(), rows[milk].unit_price()];
-            commission += node.settle(catalog, &mut 0, &inputs, &mut rows, &BTreeMap::new(), 0., 0., BTreeMap::new(), 0., None).unwrap().0;
+            commission += node.settle(catalog, &mut Vec::new(), &inputs, &mut rows, &BTreeMap::new(), 0., 0., BTreeMap::new(), 0., None).unwrap().0;
             let [shirt, dairy] = [rows[clothes], rows[milk]];
             restarted |= old_clothing.produced == 0. && shirt.produced > 0. && shirt.consumed > 0.;
             extra_sales += dairy.consumed - old_milk.consumed;

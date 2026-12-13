@@ -3,6 +3,7 @@ use crate::diagnostics::Diagnostic;
 use crate::formal_clock::MINUTES_PER_DAY;
 use crate::formal_population::households::NeedPeriod;
 use crate::transport::NodeKind;
+use rayon::prelude::*;
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -448,8 +449,8 @@ impl MarketBook {
     fn refresh_premiums(&mut self, world: &InitialWorld, goods: &BTreeSet<&str>) -> bool {
         let premiums = super::super::bulk_trade::arrival_premiums(world, self, &self.policy, goods);
         let economy = &world.macro_economy;
-        let mut changed = false;
-        for (center, node) in &mut self.nodes {
+        self.nodes.par_iter_mut().map(|(center, node)| {
+            #[cfg(test)] super::super::step::settlement_tests::worker(0);
             let stock = &economy.local[center].goods;
             let mut repriced = false;
             for &id in goods {
@@ -473,11 +474,11 @@ impl MarketBook {
                     }
                 }
                 let index = price_index(cost, base);
-                changed |= node.index != index;
+                let changed = node.index != index;
                 node.index = index;
-            }
-        }
-        changed
+                changed
+            } else { false }
+        }).reduce(|| false, |a, b| a | b)
     }
 
     fn current_population_stamp(world: &InitialWorld) -> (i64, bool, bool, usize, u64, u64) {
@@ -496,14 +497,12 @@ impl MarketBook {
         for node in self.nodes.values_mut() {
             node.population = MarketPopulation::default();
         }
-        for (pool, residents) in world.population.resident_pools() {
-            let Some(market_id) = self.pool_markets.get(pool) else {
-                continue;
-            };
-            if residents == 0 {
-                continue;
-            }
-            let population = &mut self.nodes.get_mut(market_id).unwrap().population;
+        // Keep census order for every floating-point contribution to the basket.
+        let pools: Vec<_> = world.population.resident_pools()
+            .filter(|(_, residents)| *residents != 0)
+            .filter_map(|(pool, residents)| Some((pool, residents, self.pool_markets.get(pool)?)))
+            .collect();
+        let contributions: Vec<_> = pools.into_par_iter().map(|(pool, residents, market_id)| {
             let (hours, needs) = world.population.market_household_inputs(
                 pool,
                 residents,
@@ -512,7 +511,11 @@ impl MarketBook {
                 |id| world.service.cohort_serving(pool, id) + world.migration_reserved_cohort(pool,Some(id)),
                 |id| economy.household_catalogue_rate(id),
             );
-            for (count, n) in population.classes.iter_mut().zip(world.population.market_classes(pool, residents)) { *count += n; }
+            (pool, residents, market_id, hours, needs, world.population.market_classes(pool, residents))
+        }).collect();
+        for (pool, residents, market_id, hours, needs, classes) in contributions {
+            let population = &mut self.nodes.get_mut(market_id).unwrap().population;
+            for (count, n) in population.classes.iter_mut().zip(classes) { *count += n; }
             population.residents += residents;
             population.background += residents - world.population.named_in_pool(pool);
             population.annual_civilian_labor_hours += hours;
@@ -636,7 +639,7 @@ impl MarketBook {
                 price_index(cost, base_cost).map(|index| (unit.clone(), index))
             })
             .collect();
-        for (center, node) in &mut self.nodes {
+        self.nodes.par_iter_mut().for_each(|(center, node)| {
             node.index = None;
             let settled = &economy.local[center];
             let population = &mut node.population;
@@ -662,7 +665,7 @@ impl MarketBook {
                 }
             }
             node.index = price_index(cost, base_cost);
-        }
+        });
         self.policy = Arc::new(world.trade_policy());
         self.restricted = Self::has_restrictions(world, &self.policy);
         if self.restricted {

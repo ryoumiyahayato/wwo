@@ -12,9 +12,10 @@ impl InitialWorld {
     // the census order and round only after summing each hiring pool.
     fn shift_labor(&self, boundary: GameClock) -> BTreeMap<String, (i64, i64, i64)> {
         use crate::formal_population::households::age_share;
-        let mut pools = BTreeMap::new();
-        let mut totals = BTreeMap::<&str, (u64, u64, u64, f64)>::new();
-        for (id, _) in self.population.resident_pools() {
+        use rayon::prelude::*;
+        let pools: Vec<_> = self.population.resident_pools().collect();
+        let supply: Vec<_> = pools.into_par_iter().map(|(id, _)| {
+            #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::worker(4);
             let mut scopes = vec![id];
             let geography = self.population.opening_geography(id);
             let subtotal = geography.iter().rev().nth(1).map(|&(scope, _)| scope);
@@ -23,28 +24,31 @@ impl InitialWorld {
                     scopes.push(scope);
                 }
             }
-            let unknown = self.population.unclassified(id).expect("known residence");
-            let reserved = self.migration_reserved_at(id);
-            for &scope in &scopes {
-                let group = totals.entry(scope).or_default();
-                group.1 += unknown;
-                group.2 += reserved;
-            }
-            pools.insert(id, scopes);
-        }
-        let structure = self.population.structure_for_inspection(None, boundary, false).expect("world workforce");
-        for cohort in structure.cohorts {
-            let free = cohort.members
-                .saturating_sub(self.service.cohort_serving(cohort.unit_id, cohort.id))
-                .saturating_sub(self.migration_reserved_cohort(cohort.unit_id, Some(cohort.id)));
-            for &scope in &pools[cohort.unit_id] {
-                let group = totals.get_mut(scope).unwrap();
-                let Some(ages) = cohort.age_years else { group.1 += free; continue; };
+            let mut unknown = self.population.unclassified(id).expect("known residence");
+            let mut adults = 0;
+            let mut fractions = Vec::new();
+            for (cohort, definition, members) in self.population.cohorts_in(id) {
+                let free = members.saturating_sub(self.service.cohort_serving(id, cohort))
+                    .saturating_sub(self.migration_reserved_cohort(id, Some(cohort)));
+                let Some(ages) = self.population.cohort_age_at(cohort, definition, boundary)
+                    else { unknown += free; continue; };
                 if ages.youngest >= 18 && ages.oldest.is_some_and(|max| max <= 64) {
-                    group.0 += free;
+                    adults += free;
                 }
                 let share = age_share(ages.youngest, ages.oldest, 18, 64);
-                if share > 0. && share < 1. { group.3 += share * free as f64; }
+                if share > 0. && share < 1. { fractions.push(share * free as f64); }
+            }
+            (scopes, adults, unknown, self.migration_reserved_at(id), fractions)
+        }).collect();
+        let mut totals = BTreeMap::<&str, (u64, u64, u64, f64)>::new();
+        for (scopes, adults, unknown, reserved, fractions) in supply {
+            for scope in scopes {
+                let group = totals.entry(scope).or_default();
+                group.0 += adults;
+                group.1 += unknown;
+                group.2 += reserved;
+                // Do not round or pre-sum a pool's fractional recruits.
+                for &fraction in &fractions { group.3 += fraction; }
             }
         }
         totals.into_iter().map(|(scope, (adults, unknown, reserved, recruitable))|

@@ -365,7 +365,9 @@ impl InitialWorld {
 
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
         if self.freight.moving.is_empty() { return Ok(()); }
-        let policy = self.trade_policy();
+        // Transit alone needs no customs lookup. Re-evaluate every completed
+        // delivery (including previously blocked ones) against this instant.
+        let policy = std::cell::OnceCell::new();
         let stopped: Vec<_> = self
             .freight
             .moving
@@ -380,7 +382,7 @@ impl InitialWorld {
                         // that is the destination: keep custody until delivery is allowed.
                         // A blockade does not retroactively restrict a sea leg already
                         // completed before it took effect, when only inland travel remained.
-                        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, &policy)
+                        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, policy.get_or_init(|| self.trade_policy()))
                             .is_some_and(|modes| plan.route().legs.last().is_some_and(|leg| modes.contains(leg.mode)))
                     })
                     .map(|place| (reservation, lot, place.to_owned(), None))
@@ -439,7 +441,8 @@ impl InitialWorld {
             self.transport.finish(reservation_id);
             if lot.auto_sale_pending() {
                 self.freight.awaiting_bid.insert(id);
-                self.try_arbitrage_sale(id, &policy)?;
+                let current = policy.get_or_init(|| self.trade_policy());
+                self.try_arbitrage_sale(id, current)?;
             }
         }
         Ok(())

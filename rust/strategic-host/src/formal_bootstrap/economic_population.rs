@@ -1,4 +1,5 @@
 use super::{GameClock, InitialWorld};
+use rayon::prelude::*;
 use std::{collections::BTreeMap, io};
 
 // Native slots already carry one fraction per residence pool and cause.
@@ -33,7 +34,7 @@ impl InitialWorld {
         let crisis = self.dynamic_crises.industry_effects(self.clock.current_day());
         let inputs = book
             .nodes
-            .iter()
+            .par_iter()
             .map(|(id, node)| {
                 let shares = self.customs_shares(&node.unit, id.strip_prefix("market:center:"));
                 let count = shares.values().sum::<i64>().max(1) as f64;
@@ -107,7 +108,10 @@ impl InitialWorld {
         let minute = boundary.snapshot().total_minutes;
         let day = boundary.current_day();
         let book = self.administrative_market_book.as_ref().unwrap();
-        for (pool, center) in &book.pool_markets {
+        // Births and deaths only change membership in their own pool. Compute
+        // exposure and cohort rounding independently, then post in census order.
+        let pools: Vec<_> = book.pool_markets.iter().collect();
+        let changes: Vec<_> = pools.into_par_iter().map(|(pool, center)| {
             let node = &self.macro_economy.local[center];
             let external = protected.get(&node.unit).copied().unwrap_or(0);
             let unclassified = self
@@ -141,47 +145,41 @@ impl InitialWorld {
                 0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health
                     * if self.crisis_famine_at(center) {1.25} else {1.},
             ];
-            let carry = self
-                .macro_economy
-                .local
-                .get_mut(center)
-                .unwrap()
-                .demographic_remainders
-                .entry(pool.clone())
-                .or_default();
-            let [births, natural, famine] = daily_vitals(exposure, rates, carry, day);
+            let mut carry = node.demographic_remainders.get(pool).copied().unwrap_or_default();
+            let [births, natural, famine] = daily_vitals(exposure, rates, &mut carry, day);
             let deaths = (natural + famine).min(exposure);
             // Rotate the rounding point through [0, available) so that a small
             // daily loss does not always fall on the last (often newborn) cohort.
             let offset = (u128::from((day as u64).reverse_bits()) * u128::from(available)) >> 64;
             let mut covered = 0u64;
             let mut removed = 0u64;
+            let mut losses = Vec::new();
             for (id, n) in groups {
                 covered += n;
                 let target = ((u128::from(deaths) * u128::from(covered) + offset)
                     / u128::from(available.max(1))) as u64;
                 let loss = target - removed;
                 if loss > 0 {
-                    match id {
-                        Some(id) => self
-                            .population
-                            .record_cohort_deaths(pool, &id, loss, minute)?,
-                        None => self
-                            .population
-                            .record_anonymous_deaths(pool, loss, minute)?,
-                    }
+                    losses.push((id, loss));
                     removed += loss;
+                }
+            }
+            (pool, center, carry, losses, births, deaths.saturating_sub(natural))
+        }).collect();
+        for (pool, center, carry, losses, births, famine) in changes {
+            let node = self.macro_economy.local.get_mut(center).unwrap();
+            node.demographic_remainders.insert(pool.clone(), carry);
+            for (id, loss) in losses {
+                match id {
+                    Some(id) => self.population.record_cohort_deaths(pool, &id, loss, minute)?,
+                    None => self.population.record_anonymous_deaths(pool, loss, minute)?,
                 }
             }
             if births > 0 {
                 self.population
                     .record_anonymous_births(pool, births, minute)?;
             }
-            self.macro_economy
-                .local
-                .get_mut(center)
-                .unwrap()
-                .famine_deaths += deaths.saturating_sub(natural);
+            node.famine_deaths += famine;
         }
         Ok(())
     }

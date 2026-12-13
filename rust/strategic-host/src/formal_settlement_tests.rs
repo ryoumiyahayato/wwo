@@ -3,6 +3,16 @@ use crate::formal_bootstrap::{WorldBootstrap, OPENINGS};
 use crate::formal_save::{read_native_slot, write_native_slot};
 use std::{cell::RefCell, time::Instant, path::PathBuf};
 
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+static WORKERS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
+
+pub(in crate::formal_bootstrap) fn worker(stage: usize) {
+    if let Some(id @ 0..64) = rayon::current_thread_index() {
+        let bit = 1 << id;
+        if WORKERS[stage].load(Relaxed) & bit == 0 { WORKERS[stage].fetch_or(bit, Relaxed); }
+    }
+}
+
 thread_local! {
     static TIMINGS: RefCell<Option<(Instant, Vec<(&'static str, f64)>)>> = const { RefCell::new(None) };
     static COUNTS: RefCell<[usize; 5]> = const { RefCell::new([0; 5]) };
@@ -205,12 +215,18 @@ fn formal_map_four_months() -> io::Result<()> {
         world.industrial_plants().count());
     eprintln!("run={run} map={} source={source} regions/markets/factories={size:?}", data.display());
     assert_eq!(size, (9058, 331, 460));
+    let threads = rayon::current_num_threads();
+    eprintln!("RAYON_NUM_THREADS={:?} rayon_workers={threads}", std::env::var_os("RAYON_NUM_THREADS"));
+    if run == "single" { assert_eq!(threads, 1); }
+    if run == "multi" { assert!(threads > 1 && std::env::var_os("RAYON_NUM_THREADS").is_none()); }
     let slot = dir.join(format!("native15-{}.json", std::process::id()));
+    let original15 = slot.with_extension("snapshot");
     let mut intra = 0.;
     let mut close = 0.;
     for day in 1..=120 {
         let sample = matches!(day, 1 | 30 | 60 | 90 | 120);
         COUNTS.set([0; 5]);
+        if sample { for workers in &WORKERS { workers.store(0, Relaxed); } }
         let (a, sa) = timed_ticks(&mut world, 95, sample)?;
         assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY - 15);
         let (b, sb) = timed_ticks(&mut world, 1, sample)?;
@@ -232,9 +248,13 @@ fn formal_map_four_months() -> io::Result<()> {
             econ.local.len(), world.industrial_plants().count(), econ.shipments().len(), world.ledger.posting_count(), cash-budget);
         if sample {
             eprintln!("ticks95{sa}\nclose{sb}");
+            eprintln!("workers[quotes,match,dispatch,crisis,labor]={:?}", WORKERS.each_ref().map(|m| m.load(Relaxed).count_ones()));
             eprintln!("[policies,premiums,offers,quotes,booked]={:?}", COUNTS.take());
         }
-        if day == 15 && run == "multi" { write_native_slot(&slot, &world)?; }
+        if day == 15 && run == "multi" {
+            write_native_slot(&slot, &world)?;
+            fs::write(&original15, serde_json::to_vec(&world.snapshot())?)?;
+        }
         if sample {
             let path = dir.join(format!("baseline-{day}.json"));
             let single = dir.join(format!("single-{day}.json"));
@@ -261,6 +281,11 @@ fn formal_map_four_months() -> io::Result<()> {
     drop(world);
     if run == "multi" {
         let mut restored = read_native_slot(&slot, &bootstrap)?;
+        let original = fs::read(&original15)?;
+        assert!(original == serde_json::to_vec(&restored.snapshot())?, "native day 15 round trip");
+        eprintln!("native day 15 full snapshot == before save bytes={}", original.len());
+        drop(original);
+        fs::remove_file(original15)?;
         for day in 16..=30 {
             timed_ticks(&mut restored, 96, false)?;
             let (cash, budget) = restored.ledger.cash_conservation();
