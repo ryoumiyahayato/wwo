@@ -73,7 +73,6 @@ struct Overview {
     unlocated: Option<u64>,
     dated: Option<(u64, String)>,
     account: Option<String>,
-    state_account: bool,
     parent: Option<String>,
     version: Option<u32>,
     relation: &'static str,
@@ -576,7 +575,6 @@ impl Panel {
             dated: dated.and_then(|row| Some((row["population_value"].as_u64()?,
                 row["source_date"].as_str().or(row["date"].as_str()).unwrap_or_default().into()))),
             account,
-            state_account: report.account_id.is_some_and(|id| id.starts_with("us_state_")),
             parent: report.parent_name.or(report.parent_id).map(str::to_owned),
             version: report.opening_version,
             relation: report.scope_relation,
@@ -708,6 +706,13 @@ impl Panel {
             ui.button(("×", "×"), close_rect(size), false);
         } else {
             ui.label(("人口", "Population"), [x + 13., y + 11., 80., 19.], GOLD);
+            let scope;
+            let title = if self.overview.relation == "containing_population_account" {
+                let id = self.overview.account.as_deref().unwrap_or_default();
+                let account = wwo_map_lab::display_names::name_ref(id, skin.english()).unwrap_or(id);
+                scope = format!("{} {}  ·  {}", skin.choose("上级统计范围", "Parent scope"), account, title);
+                &scope
+            } else { title };
             ui.text(title, [x + 95., y + 11., w - 108., 19.], INK);
         }
         let tab_w = (w - 24.) / PAGES.len() as f32;
@@ -871,6 +876,7 @@ impl Panel {
         let data = &self.overview;
         let present = data.current.is_some();
         let local_label = if data.relation == "world" { ("全球总人口", "World population") }
+            else if data.relation == "containing_population_account" { ("上级统计账户总人口", "Parent account population") }
             else { ("当地总人口", "Local population") };
         ui.fill.rect(x, y, w, 68., ROW);
         ui.label(local_label, [x + 11., y + 7., w - 22., 17.], MUTED);
@@ -885,9 +891,7 @@ impl Panel {
                 top += 25.;
             }
             if let Some(account) = &data.account {
-                let label = if data.state_account { ("所属州统计账户", "Containing U.S. state account") }
-                    else { ("所属统计账户", "Containing statistical account") };
-                ui.label(label, [x + 4., top, w - 8., 19.], MUTED);
+                ui.label(("所属统计账户", "Containing statistical account"), [x + 4., top, w - 8., 19.], MUTED);
                 ui.text(account, [x + 4., top + 22., w - 8., 20.], INK);
             }
             return;
@@ -920,12 +924,12 @@ impl Panel {
         for (i, &(_, label)) in DIMENSIONS.iter().enumerate() {
             ui.button(label, dimension_rect(x, y, w, i), self.dimension == i);
         }
+        let start = structure_start(y);
         let Some(total) = self.overview.current else {
             self.max_scroll.set(0);
-            ui.label(("当地人口未分配", "Local population unallocated"), [x, y + 63., w, 22.], MUTED);
+            ui.label(("当地人口未分配", "Local population unallocated"), [x, start, w, 22.], MUTED);
             return;
         };
-        let start = y + 79.;
         let skin = ui.skin;
         if DIMENSIONS[self.dimension].0 == "labour" {
             ui.label(("估算 · 各配方为备选 · 产量 / 自用", "Estimated · Alternative recipes · Output / own use"),
@@ -1130,7 +1134,7 @@ impl Panel {
             ("迁出", "Out"), ("记录净变", "Recorded net")];
         let widths = [0.20, 0.16, 0.16, 0.16, 0.16, 0.16];
         let rows = self.days.iter().rev().map(|day| {
-            vec![short_date(day), event_count(day.births, false), event_count(day.deaths, false),
+            vec![short_date(day), event_count(day.births, day.journal_covers_day), event_count(day.deaths, day.journal_covers_day),
                 event_count(day.immigration, day.journal_covers_day), event_count(day.emigration, day.journal_covers_day),
                 if day.journal_covers_day { format!("{:+}", day.net()) } else { "—".into() }]
         });
@@ -1244,6 +1248,20 @@ fn inside([x, y, w, h]: [f32; 4], [px, py]: [f64; 2]) -> bool {
 fn dimension_rect(x: f32, y: f32, w: f32, index: usize) -> [f32; 4] {
     let width = w / 5.;
     [x + (index % 5) as f32 * width, y + (index / 5) as f32 * 25., width - 3., 23.]
+}
+
+fn structure_start(y: f32) -> f32 {
+    let [_, top, _, height] = dimension_rect(0., y, 0., DIMENSIONS.len() - 1);
+    top + height + 6.
+}
+
+#[test]
+fn map_population_structure_content_clears_every_dimension() {
+    let y = 78.;
+    for i in 0..DIMENSIONS.len() {
+        let [_, top, _, height] = dimension_rect(12., y, 460., i);
+        assert!(top + height < structure_start(y));
+    }
 }
 
 fn short_date(day: &RecordedPopulationDay) -> String {

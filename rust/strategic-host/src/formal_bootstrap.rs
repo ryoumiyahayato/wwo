@@ -46,6 +46,7 @@ mod opening;
 pub mod visual_audit;
 mod administration;
 mod economic_population;
+mod population_lookup;
 pub(crate) mod bulk_trade;
 pub(crate) use save::WorldSnapshot;
 #[cfg(test)]
@@ -333,6 +334,7 @@ pub struct WorldSources {
     dated_place_jurisdictions: BTreeMap<String, String>,
     polity_population_bindings: BTreeMap<String, String>,
     population_name_aliases: BTreeMap<String, String>,
+    district_census: BTreeMap<AdminId, String>,
     population_income: BTreeMap<String, u64>,
     people: BTreeMap<String, OpeningPerson>,
     regimental_opening_stations: BTreeMap<String, Vec<RegimentalOpeningStation>>,
@@ -1111,7 +1113,9 @@ impl InitialWorld {
         &'a self, query: &'a str, detailed: bool,
     ) -> io::Result<crate::formal_population::PopulationInspection<'a>> {
         let map_id = query.strip_prefix("state:").unwrap_or(query);
-        let alias = self.sources.population_name_aliases.get(map_id).map(String::as_str);
+        let district = self.district_population_scope(map_id)?;
+        let alias = district.map(|(unit, _)| unit)
+            .or_else(|| self.sources.population_name_aliases.get(map_id).map(String::as_str));
         // A containing account locates the site. Only an exact alias can
         // expose an account's total as the population of a map point.
         let containing_account = if map_id.starts_with("place:") {
@@ -1124,7 +1128,11 @@ impl InitialWorld {
         } else {
             None
         };
-        self.population.inspect_with_mapping(query, self.clock, alias, containing_account, detailed)
+        let mut report = self.population.inspect_with_mapping(query, self.clock, alias, containing_account, detailed)?;
+        if let Some((_, relation)) = district {
+            report.scope_relation = relation;
+        }
+        Ok(report)
     }
 
     pub fn person(&self, person: &str) -> Option<&OpeningPerson> {
