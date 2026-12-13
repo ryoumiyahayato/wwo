@@ -60,8 +60,10 @@ pub(crate) struct WorldSnapshot {
     character: String,
     #[serde(default)]
     runtime_people: BTreeMap<String, RuntimePerson>,
+    #[serde(default)]
     holdings: BTreeMap<String, BTreeMap<String, PersonalHolding>>,
     next_living_record: u64,
+    #[serde(default)]
     settled_purchase_requests: BTreeMap<String, BTreeSet<String>>,
     work: WorkState,
     wages: BTreeMap<String, Claim>,
@@ -439,6 +441,7 @@ impl WorldBootstrap {
         }
         world.restore_finance(saved.finance)?;
         world.validate_private_credit()?;
+        world.restore_personal_pledges()?;
         world.restore_district_policy()?;
         world.validate_organization_activity()?;
         world.validate_enterprise_construction()?;

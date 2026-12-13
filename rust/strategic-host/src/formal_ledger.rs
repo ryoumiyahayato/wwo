@@ -12,7 +12,7 @@ use finality::{Carry, FirmSummary};
 mod production_subsidy;
 
 pub(crate) const CURRENCY: &str = "denomination:formal_simulation_minor_v1";
-const SOURCE: &str = "account:scenario_livelihood_r1";
+pub(crate) const SOURCE: &str = "account:scenario_livelihood_r1";
 const SOURCE_OWNER: &str = "scenario:livelihood_r1";
 pub(crate) const MAX_AMOUNT: i64 = 9_007_199_254_740_991;
 const PERSONAL_ROLE: &str = "personal_cash";
@@ -811,6 +811,16 @@ impl Ledger {
     ) -> io::Result<()> {
         let currency = self.accounts.get(from).ok_or_else(|| invalid("missing source account"))?.denomination.clone();
         self.post(Receipt { id, from, to, amount, minute, currency: &currency }, kind, reference)
+    }
+
+    /// A bank can only refresh a reserve if it owns the entire old hold.
+    /// Check before a principal/interest batch, not after posting the cash.
+    pub(crate) fn can_refresh_reserve(&self, id: &str, account: &str) -> bool {
+        let (Some(regional), Some(row)) = (&self.regional, self.accounts.get(account)) else { return false };
+        match regional.reservations.get(id) {
+            Some(hold) => hold.account_id == account && hold.amount == row.reserved,
+            None => row.reserved == 0,
+        }
     }
 
     pub fn reserve(&mut self, id: &str, account_id: &str, amount: i64) -> io::Result<()> {

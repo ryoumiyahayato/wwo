@@ -112,7 +112,15 @@ impl InitialWorld {
         for (id, loan) in &credit.loans {
             let o = &loan.order;
             let bank = credit.banks.get(&o.lender).ok_or_else(|| invalid("loan lender missing"))?;
-            let site = credit.sites.get(&o.borrower).ok_or_else(|| invalid("loan collateral missing"))?;
+            if loan.personal.is_some() {
+                self.validate_personal_loan(loan)?;
+            } else {
+                let site = credit.sites.get(&o.borrower).ok_or_else(|| invalid("loan collateral missing"))?;
+                if loan.collateral_coverage_bp < 10_000
+                    || self.organization(&site.organization).and_then(|org| org.account.as_deref()) != Some(loan.borrower_account.as_str()) {
+                    return Err(invalid("invalid enterprise collateral or borrower account"));
+                }
+            }
             if id != &o.id || !(1..=MAX_AMOUNT/4).contains(&o.principal) || !(1..=3_000).contains(&o.annual_rate_bp)
                 || !(1..=90).contains(&o.period_days) || !(1..=120).contains(&o.periods)
                 || i64::from(o.period_days) * i64::from(o.periods) > 3_650
@@ -124,9 +132,8 @@ impl InitialWorld {
                 || loan.paid_interest > loan.accrued_interest || !(0..3_650_000).contains(&loan.interest_remainder)
                 || loan.first_overdue_day.is_some_and(|d| d <= loan.issued_day || d > day)
                 || loan.closed && loan.remaining_principal != 0
-                || !matches!(loan.credit_rating, 600 | 800) || loan.collateral_coverage_bp < 10_000
-                || self.organization(&site.organization).and_then(|org| org.account.as_deref()) != Some(loan.borrower_account.as_str()) {
-                return Err(invalid("invalid enterprise loan schedule or principal"));
+                || !matches!(loan.credit_rating, 600 | 800) {
+                return Err(invalid("invalid funded loan schedule or principal"));
             }
             let issue = credit.flows.get(&format!("private_credit:issue:{id}")).ok_or_else(|| invalid("loan lacks a funded issue"))?;
             if issue.from != bank.account || issue.to != loan.borrower_account || issue.amount != o.principal

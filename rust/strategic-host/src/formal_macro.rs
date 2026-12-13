@@ -5,6 +5,8 @@ pub(crate) use market_production::{IndustrialRun, ShiftCapacity, CARRIAGE};
 mod catalog;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
+#[path = "formal_finance/personal_spot.rs"]
+mod personal_spot;
 mod local;
 mod history;
 pub use history::{MarketScope, TradeBar};

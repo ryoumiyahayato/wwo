@@ -64,6 +64,14 @@ impl CommercialBank {
     }
     pub(crate) fn owner(&self) -> String { format!("firm:private_bank:{}", self.organization) }
     fn hold(&self) -> String { format!("private_credit:reserve:{}", self.organization) }
+
+    pub(super) fn check_reserve(&self, ledger: &Ledger) -> io::Result<()> {
+        let balance = ledger.default_account(&self.owner()).ok_or_else(|| invalid("bank account missing"))?;
+        if balance.account_id != self.account || !ledger.can_refresh_reserve(&self.hold(), &self.account) {
+            return Err(invalid("inconsistent bank reserve hold"));
+        }
+        Ok(())
+    }
 }
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -94,6 +102,9 @@ impl LoanOrder {
 #[serde(deny_unknown_fields)]
 pub struct EnterpriseLoan {
     pub order: LoanOrder,
+    /// Absent for enterprise facilities, including all legacy slots.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub personal: Option<super::personal_market::PersonalSecurity>,
     pub borrower_account: String,
     pub issued_day: i64,
     pub issued_minute: i64,
@@ -481,18 +492,27 @@ impl PrivateCredit {
         self.update_reserve(ledger, bank)
     }
     pub(crate) fn issue(&mut self, ledger: &mut Ledger, order: LoanOrder, minute: i64) -> io::Result<()> {
-        let day = minute / MINUTES_PER_DAY;
         if let Some(old) = self.loans.get(&order.id) {
-            return if old.order == order { Ok(()) } else { Err(invalid("loan ID conflict")) };
+            return if old.order == order && old.personal.is_none() { Ok(()) } else { Err(invalid("loan ID conflict")) };
         }
-        let bank = self.banks.get(&order.lender).ok_or_else(|| invalid("unknown lending bank"))?;
         let site = self.sites.get(&order.borrower).ok_or_else(|| invalid("unregistered borrowing site"))?;
+        if site.status != EnterpriseStatus::Operating || site.operator != order.borrower {
+            return Err(invalid("borrowing site is ineligible"));
+        }
+        self.issue_funded(ledger, order, minute, site.settlement_account.clone(), Some(site.equipment_value), None)
+    }
+
+    /// One lender limit, reserve check, issue receipt and portfolio for both borrower classes.
+    pub(super) fn issue_funded(&mut self, ledger: &mut Ledger, order: LoanOrder, minute: i64,
+        account: String, collateral: Option<i64>, personal: Option<super::personal_market::PersonalSecurity>) -> io::Result<()> {
+        let day = minute / MINUTES_PER_DAY;
+        let bank = self.banks.get(&order.lender).ok_or_else(|| invalid("unknown lending bank"))?;
         let duration = i64::from(order.period_days) * i64::from(order.periods);
         if !super::super::local_id(&order.id) || order.id.len() > 160 || !(1..=MAX_AMOUNT / 4).contains(&order.principal)
             || !(1..=3_000).contains(&order.annual_rate_bp) || !(1..=90).contains(&order.period_days)
             || !(1..=120).contains(&order.periods) || duration > 3_650 || day + duration > i64::from(u32::MAX)
-            || bank.status != BankStatus::Operating || site.status != EnterpriseStatus::Operating
-            || site.operator != order.borrower || self.cases.contains_key(&order.borrower)
+            || bank.status != BankStatus::Operating || self.loans.contains_key(&order.id)
+            || self.cases.contains_key(&order.borrower)
             || self.banks.contains_key(&order.borrower) || order.borrower == order.lender {
             return Err(invalid("loan terms, bank or borrower are ineligible"));
         }
@@ -500,15 +520,18 @@ impl PrivateCredit {
             .map(|l| l.remaining_principal).sum();
         let own_exposure: i64 = self.loans.values().filter(|l| l.order.borrower == order.borrower && l.order.lender == order.lender && !l.closed)
             .map(|l| l.remaining_principal).sum();
+        bank.check_reserve(ledger)?;
         let balance = ledger.default_account(&bank.owner()).unwrap();
         let limit = bank.single_borrower_limit();
-        if own_exposure + order.principal > limit || exposure + order.principal > fraction(site.equipment_value, COLLATERAL_LENDING_BP, BP)
+        if own_exposure + order.principal > limit
+            || collateral.is_some_and(|value| exposure + order.principal > fraction(value, COLLATERAL_LENDING_BP, BP))
             || order.principal > balance.available { return Err(invalid("loan exceeds cash reserve, single-name or collateral limit")); }
-        let loan = EnterpriseLoan { borrower_account: site.settlement_account.clone(), issued_day: day, issued_minute: minute,
+        let value = collateral.unwrap_or(0);
+        let loan = EnterpriseLoan { borrower_account: account, personal, issued_day: day, issued_minute: minute,
             maturity_day: day + duration, remaining_principal: order.principal, paid_principal: 0, paid_interest: 0, written_off: 0,
             accrued_interest: 0, interest_remainder: 0, last_accrual_day: day, first_overdue_day: None,
-            credit_rating: if exposure + order.principal <= site.equipment_value / 2 { 800 } else { 600 },
-            collateral_coverage_bp: (i128::from(site.equipment_value) * i128::from(BP) / i128::from(exposure + order.principal))
+            credit_rating: if exposure + order.principal <= value / 2 { 800 } else { 600 },
+            collateral_coverage_bp: (i128::from(value) * i128::from(BP) / i128::from(exposure + order.principal))
                 .min(i128::from(MAX_AMOUNT)) as i64, closed: false, order: order.clone() };
         let from = bank.account.clone();
         self.pay(ledger, &format!("issue:{}", order.id), &from, &loan.borrower_account,
@@ -531,12 +554,19 @@ impl PrivateCredit {
         // rejected payment must leave accrual dates and principal untouched.
         let mut loans = self.loans.clone();
         for loan in loans.values_mut() { loan.accrue(day.min(loan.maturity_day + 3 * i64::from(loan.order.period_days))); }
-        let borrowers: BTreeSet<_> = loans.values().filter(|l| !l.closed).map(|l| l.order.borrower.clone()).collect();
+        let borrowers: BTreeMap<_, _> = loans.values().filter(|l| !l.closed)
+            .map(|l| (l.order.borrower.clone(), l.personal.is_some())).collect();
         let mut flows = Vec::new();
         let mut bank_interest = BTreeMap::<String, i64>::new();
-        for borrower in borrowers {
-            if self.sites[&borrower].status != EnterpriseStatus::Operating { continue; }
-            let available = ledger.default_account(&self.sites[&borrower].firm).unwrap().available;
+        for (borrower, personal) in borrowers {
+            let owner = if personal {
+                &borrower
+            } else {
+                let site = self.sites.get(&borrower).ok_or_else(|| invalid("missing loan borrower"))?;
+                if site.status != EnterpriseStatus::Operating { continue; }
+                &site.firm
+            };
+            let available = ledger.default_account(owner).ok_or_else(|| invalid("missing borrower account"))?.available;
             let dues: BTreeMap<_, _> = loans.iter().filter(|(_, l)| l.order.borrower == borrower && !l.closed)
                 .filter_map(|(id, l)| {
                     let due = l.scheduled_principal(day) - l.paid_principal;
