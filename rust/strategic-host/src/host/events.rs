@@ -949,8 +949,15 @@ impl ApplicationHandler<HostEvent> for Host {
             WindowEvent::CursorLeft{..} if self.military_grid_active() && self.drag.is_none()=>{
                 self.cursor=[-1.;2];self.dirty=true;
             }
+            WindowEvent::CursorLeft{..} if self.population_debug.as_ref().is_some_and(|p| p.page == pop_debug_ui::Page::Changes)=>{
+                if let Some(panel) = &mut self.population_debug { panel.chart_cursor = None; }
+                self.dirty = true;
+            }
             WindowEvent::CursorMoved{position,..}=>{
                 let next:[f64;2]=position.into();self.cursor=next;
+                if let Some(panel) = self.population_debug.as_mut().filter(|p| p.page == pop_debug_ui::Page::Changes) {
+                    panel.chart_cursor = Some(next);
+                }
                 if self.hud.floating.motion(self.size,next) {self.dirty=true;return;}
                 if self.meeting_active() {
                     let at=wwo_map_lab::negotiation_balance::meeting::logical(self.size,next);
