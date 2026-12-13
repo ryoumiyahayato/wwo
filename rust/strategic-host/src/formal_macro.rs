@@ -818,7 +818,45 @@ impl MacroEconomy {
         self.shipments.iter().filter_map(|s| s.carriage.as_ref().map(|c| c.reservation))
     }
 
+    // Equipment is sourced at an actual freight terminal. Scenario assumption:
+    // 100 kg of capital goods per additional tonne of directional capacity.
+    pub(crate) fn buy_freight_equipment(&mut self, center: &str, capacity: u32, available: i64,
+        ledger: &mut Ledger, now: i64, receipt: &str) -> io::Result<Option<(u32, String, String, i64)>> {
+        let Some(node) = self.local.get(center) else { return Ok(None) };
+        let unit = node.unit.clone();
+        let market = self.markets[&unit].id.clone();
+        let equipment = self.inputs.commodities.iter()
+            .filter(|g| g.category == "capital_good" && g.unit_mass_kg > 0)
+            .filter_map(|g| {
+                // Buy a smaller tranche when the till or stock cannot cover all slots.
+                let id = &g.commodity_id;
+                let kg = i64::from(g.unit_mass_kg);
+                let mut low = 0;
+                let mut high = capacity;
+                let mut best = None;
+                while low < high {
+                    let slots = low + (high - low).div_ceil(2);
+                    let milli = (i64::from(slots) * 100_000 + kg - 1) / kg;
+                    let price = self.construction_input_quote(&unit, center, id, milli).ok();
+                    if let Some(cost) = price.filter(|&c| c > 0 && c <= available.min(MAX_AMOUNT - node.receipts_due)) {
+                        best = Some((std::cmp::Reverse(slots), cost, id.clone(), milli));
+                        low = slots;
+                    } else {
+                        high = slots - 1;
+                    }
+                }
+                best
+            }).min();
+        let Some((std::cmp::Reverse(slots), cost, good, milli)) = equipment else { return Ok(None) };
+        ledger.ensure_market_seller(&market)?;
+        let account = format!("account:market_receipts:{market}");
+        self.credit_purchase(&unit, center, &good, milli, |amount|
+            ledger.transfer(receipt, TRANSPORT_ACCOUNT, &account, amount, now, "capital_equipment", &good))?;
+        Ok(Some((slots, market, good, cost)))
+    }
+
     pub(crate) fn validate_transport(&self, transport: &Operations, ledger: &Ledger) -> io::Result<()> {
+        transport.validate_fleet(ledger)?;
         for shipment in self.shipments.iter().chain(&self.last_arrivals) {
             let Some(c) = &shipment.carriage else { continue };
             let buyer = format!("account:market_receipts:{}", self.markets[&shipment.destination].id);
@@ -885,16 +923,18 @@ impl MacroEconomy {
             if result.is_err() || transport.completed(c.reservation).is_none() { return false; }
             result = (|| -> io::Result<()> {
                 let plan = transport.plan(c.reservation).expect("completed trade");
+                let buyer = format!("account:market_receipts:{}", markets[&row.destination].id);
+                if !ledger.has_payment(&format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT,
+                    c.fare_centimes, "freight", &row.id) {
+                    return Err(invalid("unfunded macro carrier settlement"));
+                }
                 if let Some(carrier) = plan.route().carrier_account_id.as_deref() {
-                    // The buyer already paid into the transport account. Release
-                    // only this completed reservation's fare, never a held leg.
-                    let buyer = format!("account:market_receipts:{}", markets[&row.destination].id);
-                    if !ledger.is_carrier_account(carrier) || !ledger.has_payment(
-                        &format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT,
-                        c.fare_centimes, "freight", &row.id,
-                    ) { return Err(invalid("unfunded macro carrier settlement")); }
+                    if !ledger.is_carrier_account(carrier) { return Err(invalid("invalid carrier")); }
                     ledger.transfer(&format!("carriage-earned:{}", c.reservation),
                         TRANSPORT_ACCOUNT, carrier, c.fare_centimes, now, "freight", &row.id)?;
+                } else {
+                    let supplier = c.stock_markets.as_ref().map_or(&markets[&row.origin].id, |pair| &pair[0]);
+                    transport.earn_line_fare(c.reservation, supplier);
                 }
                 transport.finish(c.reservation);
                 Ok(())

@@ -1,6 +1,7 @@
 //! Transport reservations use half-open GameClock intervals on physical segments.
 use super::{map_data, ModeSet, Route, RouteError, RouteLeg, SegmentAvailability, TransportMode, TransportNetwork, TransportRequest};
 use crate::formal_bootstrap::WorldSources;
+mod fleet;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, RwLock}};
 
@@ -204,12 +205,14 @@ pub struct OperationsState {
     closed: BTreeSet<String>,
     #[serde(default)]
     restrictions: BTreeMap<String, SegmentAvailability>,
+    #[serde(default, skip_serializing_if = "fleet::Fleet::empty")]
+    fleet: fleet::Fleet,
     reservations: BTreeMap<u64, Reservation>,
 }
 
 impl Default for OperationsState {
     fn default() -> Self {
-        Self { next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), reservations: BTreeMap::new() }
+        Self { fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), reservations: BTreeMap::new() }
     }
 }
 
@@ -288,28 +291,28 @@ pub(crate) struct BulkRoute {
 }
 
 // One predecessor tree serves all ordinary one-slot probes from this station.
-// The point router uses the same (minutes, node) heap and strict improvement
-// rule, including its tie-break between parallel edges.
+// Match the reverse freight quotation: minimize posted fare first and
+// transit minutes second. Passenger journey planning is independent.
 struct BulkTree(Vec<Option<(usize, usize)>>);
 
 impl BulkTree {
     fn build(net: &TransportNetwork, start: usize, technology: &[u64]) -> Self {
         use std::{cmp::Reverse, collections::BinaryHeap};
         let mut parents = vec![None; net.nodes.len()];
-        let mut times = vec![u64::MAX; net.nodes.len()];
-        times[start] = 0;
-        let mut queue = BinaryHeap::from([Reverse((0_u64, start))]);
-        while let Some(Reverse((minutes, node))) = queue.pop() {
-            if times[node] != minutes { continue; }
+        let mut costs = vec![(u64::MAX, u64::MAX); net.nodes.len()];
+        costs[start] = (0, 0);
+        let mut queue = BinaryHeap::from([Reverse(((0_u64, 0_u64), start))]);
+        while let Some(Reverse(((fare, minutes), node))) = queue.pop() {
+            if costs[node] != (fare, minutes) { continue; }
             for arc in &net.outgoing[node] {
                 let edge = &net.segments[arc.segment];
-                let next = minutes + u64::from(edge.profile.travel_minutes);
-                if next >= times[arc.to] || !ModeSet::ALL.contains(edge.mode)
+                let next = (fare + u64::from(edge.profile.cost_units), minutes + u64::from(edge.profile.travel_minutes));
+                if next >= costs[arc.to] || !ModeSet::ALL.contains(edge.mode)
                     || !net.availability[arc.segment].supports(1)
-                    || ServiceCapacity::with_freight_technology(edge.profile.capacity_units,
+                    || net.freight_limits(arc.segment, edge.profile.capacity_units,
                         technology.get(node).copied().unwrap_or(0)).class_limit(Traffic::Trade) == 0 { continue; }
                 parents[arc.to] = Some((node, arc.segment));
-                times[arc.to] = next;
+                costs[arc.to] = next;
                 queue.push(Reverse((next, arc.to)));
             }
         }
@@ -374,6 +377,7 @@ impl Operations {
         }
         let freight_catchments = Self::freight_catchments(sources, &network);
         let mut operations = Self { network, freight_technology, state, incoming, trade_event: false, calendars: BTreeMap::new(), bulk_routes: BTreeMap::new(), bulk_trees: BTreeMap::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
+        operations.restore_fleet(now)?;
         if operations.state.next_id == 0 {
             return Err(invalid("运输预约编号无效。"));
         }
@@ -467,9 +471,9 @@ impl Operations {
         }
     }
 
-    fn directional_limits(&self, from: &str, nominal: u32) -> ServiceCapacity {
+    fn directional_limits(&self, segment: &str, from: &str, nominal: u32) -> ServiceCapacity {
         let bonus = self.network.node_ids.get(from).and_then(|&i| self.freight_technology.get(i));
-        ServiceCapacity::with_freight_technology(nominal, bonus.copied().unwrap_or(0))
+        self.network.freight_limits(self.network.segment_ids[segment], nominal, bonus.copied().unwrap_or(0))
     }
 
     pub fn destinations(&self) -> impl Iterator<Item = &str> {
@@ -535,7 +539,7 @@ impl Operations {
     }
 
     // A lot is sized to this path's physical bottleneck. Increasing its load up to the
-    // ceiling cannot reveal a shorter path than the one already found for one slot.
+    // ceiling cannot reveal a lower posted fare on a wider service.
     pub(crate) fn bulk_route(&mut self, from: &str, to: &str, modes: ModeSet) -> Option<Arc<BulkRoute>> {
         self.bulk_route_for_load(from, to, modes, 1)
     }
@@ -598,7 +602,7 @@ impl Operations {
         let route = self.direct_route(segment, from, to)?;
         let plan = Plan { route, naval_origin: None, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false };
         self.validate_plan(&plan)?;
-        let limits = self.directional_limits(from, plan.route.legs[0].profile.capacity_units);
+        let limits = self.directional_limits(segment, from, plan.route.legs[0].profile.capacity_units);
         if !(starts <= self.now && self.now < ends)
             || !self.fits(segment, plan.windows[0], 1, limits, Traffic::Passenger, from, false)
         {
@@ -637,7 +641,7 @@ impl Operations {
         for leg in &route.legs {
             let duration = i64::from(leg.profile.travel_minutes);
             let access = self.network.availability(&leg.segment_id).filter(|a| a.open).ok_or_else(|| invalid("线路中断。"))?;
-            let mut limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
+            let mut limits = self.directional_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
             limits.line_limit = access.capacity_units;
             let starts = self.first_slot(&leg.segment_id, &leg.from, traffic, load, limits, true, at, duration, latest_start)
                 .ok_or_else(|| invalid("线路容量不足。"))?;
@@ -852,6 +856,9 @@ impl Operations {
                     self.release_unused(id);
                 } else if r.status == Status::Moving {
                     if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
+                    if r.freight {
+                        self.state.fleet.completed_leg(&r.plan, r.leg);
+                    }
                     r.leg += 1;
                     // Hold at the safe terminal as soon as the next sea leg is
                     // blocked, including a future sailing. Restoring the same
@@ -959,18 +966,18 @@ impl Operations {
         best[end] = (0, 0);
         let mut slots = vec![u32::MAX; best.len()];
         let mut rates = vec![None; best.len()];
-        while let Some(Reverse((minutes, fare, node))) = queue.pop() {
-            if best[node] != (minutes, fare) { continue; }
+        while let Some(Reverse((fare, minutes, node))) = queue.pop() {
+            if best[node] != (fare, minutes) { continue; }
             if node != end { rates[node] = Some(FreightAccess { fare, slots: slots[node], minutes }); }
             for &(from, segment) in &self.incoming[node] {
                 let edge = &self.network.segments[segment];
                 if !modes.contains(edge.mode) || closed.contains(&edge.id) || (!nominal && !self.network.availability[segment].supports(1)) { continue; }
                 let profile = edge.profile;
-                let next = (minutes + u64::from(profile.travel_minutes), fare + u64::from(profile.cost_units));
+                let next = (fare + u64::from(profile.cost_units), minutes + u64::from(profile.travel_minutes));
                 if next < best[from] {
                     best[from] = next;
                     let bonus = self.freight_technology.get(from).copied().unwrap_or(0);
-                    let cargo = ServiceCapacity::with_freight_technology(profile.capacity_units, bonus).cargo_limit;
+                    let cargo = self.network.freight_limits(segment, profile.capacity_units, bonus).cargo_limit;
                     let line = if nominal { profile.capacity_units } else { self.network.availability[segment].capacity_units };
                     slots[from] = slots[node].min(cargo).min(line);
                     queue.push(Reverse((next.0, next.1, from)));
@@ -1027,7 +1034,7 @@ impl Operations {
     /// occupied windows at the time of each leg, including future connections.
     pub(crate) fn route_load_limit(&self, route: &Route, traffic: Traffic) -> u32 {
         route.legs.iter().map(|leg| {
-            let capacity = self.directional_limits(&leg.from, leg.profile.capacity_units);
+            let capacity = self.directional_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
             self.network.availability(&leg.segment_id).filter(|a| a.open)
                 .map_or(0, |a| a.capacity_units.min(capacity.service_limit).min(capacity.class_limit(traffic)))
         }).min().unwrap_or(0)
@@ -1037,7 +1044,7 @@ impl Operations {
         let segment = self.network.segment(segment)?;
         if segment.from != from && !(segment.bidirectional && segment.to == from) { return None; }
         let access = self.network.availability(&segment.id)?;
-        let mut limits = self.directional_limits(from, segment.profile.capacity_units);
+        let mut limits = self.directional_limits(&segment.id, from, segment.profile.capacity_units);
         limits.line_limit = if access.open { access.capacity_units } else { 0 };
         for &(id, index) in self.occupied.get(&segment.id).into_iter().flatten() {
             let trip = &self.state.reservations[&id];
@@ -1064,7 +1071,7 @@ impl Operations {
             }
             // Reallocation changes new quotes, not the service mix already booked.
             // Physical closure or a further explicit capacity cut still applies.
-            let booked = self.directional_limits(&leg.from, leg.profile.capacity_units);
+            let booked = self.directional_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
             capacity.service_limit = booked.service_limit;
             capacity.cargo_limit = booked.cargo_limit;
             capacity.seat_limit = booked.seat_limit;
@@ -1157,7 +1164,7 @@ impl Operations {
                 let leg = &r.plan.route.legs[r.leg];
                 // In-flight loads retain their booked limits through access cuts.
                 // Nominal windows alone cannot detect an overlap after a late return.
-                let mut limits = self.directional_limits(&leg.from, nominal);
+                let mut limits = self.directional_limits(&leg.segment_id, &leg.from, nominal);
                 for other in &aboard {
                     limits.line_used = limits.line_used.saturating_add(other.plan.load);
                     if other.plan.route.legs[other.leg].from == leg.from {
@@ -1210,13 +1217,13 @@ impl Operations {
     fn fits_reserved(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic, service_limits: bool) -> bool {
         // validate_plan_profiles has already required an exact released profile.
         // Restore the complete booked line/cargo/seat limits, not just its line limit.
-        let limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
+        let limits = self.directional_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
         self.fits(&leg.segment_id, window, load, limits, traffic, &leg.from, service_limits)
     }
 
     fn fits_current(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic) -> bool {
         self.network.availability(&leg.segment_id).is_some_and(|access| {
-            let mut limits = self.directional_limits(&leg.from, leg.profile.capacity_units);
+            let mut limits = self.directional_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
             limits.line_limit = access.capacity_units;
             access.open && self.fits(&leg.segment_id, window, load, limits, traffic, &leg.from, true)
         })

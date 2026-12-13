@@ -28,6 +28,16 @@ struct Order {
     funding: Funding,
 }
 
+impl Order {
+    fn better_destination(&self, other: &Self) -> bool {
+        // Compare expected proceeds after freight, duty and spoilage. Add
+        // back the origin invoice before dividing to avoid lot rounding bias.
+        let net = |o: &Self| i128::from(o.profit) + i128::from(o.ask.amount_centimes);
+        (net(self) * i128::from(other.quantity)).cmp(&(net(other) * i128::from(self.quantity)))
+            .then(self.profit.cmp(&other.profit)).is_gt()
+    }
+}
+
 struct Funding {
     from_stock: String,
     to_stock: String,
@@ -199,6 +209,22 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(in crate::formal_bootstrap) fn add_arbitrage_inbound(&self, incoming: &mut BTreeMap<(String, String), f64>, cutoff: i64) {
+        for &id in self.freight.moving.values().chain(&self.freight.awaiting_bid) {
+            let lot = &self.freight.lots[&id];
+            if lot.arbitrage.is_none() {
+                continue;
+            }
+            let dispatch = lot.dispatches.last().expect("consigned lot");
+            if self.transport.plan(dispatch.reservation_id).is_some_and(|p| p.arrival_minute() > cutoff) { continue; }
+            let to = &dispatch.to;
+            if let Some(unit) = self.market_unit_at(to) {
+                *incoming.entry((self.stock_center(unit, to), lot.good.clone())).or_default() +=
+                    lot.quantity_milli as f64 / 1000.;
+            }
+        }
+    }
+
     pub(in crate::formal_bootstrap) fn settle_trade_arbitrage(&mut self) -> io::Result<()> {
         let policy = self.trade_policy();
         for id in self.freight.awaiting_bid.clone() {
@@ -213,20 +239,11 @@ impl InitialWorld {
             let center = self.macro_economy.receiving_market(row);
             *incoming.entry((center, row.commodity.clone())).or_default() += row.units;
         }
-        for &id in self.freight.moving.values().chain(&self.freight.awaiting_bid) {
-            let lot = &self.freight.lots[&id];
-            if lot.arbitrage.is_none() {
-                continue;
-            }
-            let to = &lot.dispatches.last().expect("consigned lot").to;
-            if let Some(unit) = self.market_unit_at(to) {
-                *incoming.entry((self.stock_center(unit, to), lot.good.clone())).or_default() +=
-                    lot.quantity_milli as f64 / 1000.;
-            }
-        }
+        self.add_arbitrage_inbound(&mut incoming, i64::MAX);
         // One best executable order per shop per day. Quotes and funds are
         // checked again for each shop after earlier reservations have posted.
         for owner in &merchants {
+            // Match the best destination per commodity before choosing how to deploy this shop's cash.
             let mut cash = self.ledger.default_account(&owner.firm).unwrap().available;
             if self.work_opening.unfunded_regional_shop(&owner.firm, &self.ledger) {
                 let Some(unit) = self.market_unit_at(&owner.place) else { continue };
@@ -236,16 +253,18 @@ impl InitialWorld {
                 continue;
             }
             let mut best: Option<Order> = None;
-            for carrier in &merchants {
-                if owner.station == carrier.station || owner.account == carrier.account {
-                    continue;
-                }
-                for good in &owner.goods {
+            for good in &owner.goods {
+                let mut destination: Option<Order> = None;
+                for carrier in &merchants {
+                    if owner.station == carrier.station || owner.account == carrier.account { continue; }
                     if let Some(order) = self.arbitrage_offer(owner, carrier, good, cash, &policy, &incoming) {
-                        if best.as_ref().is_none_or(|b| order.profit > b.profit) {
-                            best = Some(order);
+                        if destination.as_ref().is_none_or(|b| order.better_destination(b)) {
+                            destination = Some(order);
                         }
                     }
+                }
+                if let Some(order) = destination {
+                    if best.as_ref().is_none_or(|b| order.profit > b.profit) { best = Some(order); }
                 }
             }
             if let Some(order) = best {
@@ -278,10 +297,14 @@ impl InitialWorld {
         let (mass, days, liquidity) = self.macro_economy.freight_terms(good)?;
         let sale = self.local_market_quote(&target, &to_stock, good).ok()?;
         let buy = self.local_market_quote(&source, &from_stock, good).ok()?;
-        let need = days * sale.demand_units_per_day
+        let demand = |center: &str, opening: f64| {
+            if self.macro_economy.last_settlement_hour() == 0 { opening }
+            else { self.macro_economy.local[center].funded_daily_orders(good) }
+        };
+        let need = days * demand(&to_stock, sale.demand_units_per_day)
             - sale.allocated_stock_units
             - incoming.get(&(to_stock.clone(), good.into())).copied().unwrap_or_default();
-        let supply = buy.allocated_stock_units - 2. * buy.demand_units_per_day;
+        let supply = buy.allocated_stock_units - 2. * demand(&from_stock, buy.demand_units_per_day);
         if need <= 0. || supply <= 0. {
             return None;
         }
@@ -500,6 +523,7 @@ mod tests {
             let row = w.macro_economy.local.get_mut(&key).unwrap().goods.get_mut(GOOD).unwrap();
             row.set_price(price);
             row.demanded = 10.;
+            w.macro_economy.local.get_mut(&key).unwrap().input_orders.insert(GOOD.into(), 10.);
         }
         w
     }
@@ -606,8 +630,8 @@ mod tests {
         let mut accounts = Vec::new();
         for place in ["place:tokyo", "place:new_york"] {
             let carrier = merchants.iter().find(|m| m.place == place).unwrap();
-            let unit = w.market_unit_at(&carrier.station).unwrap();
-            let market = w.macro_economy.markets()[unit].id.clone();
+            let unit = w.market_unit_at(&carrier.station).unwrap().to_owned();
+            let market = w.macro_economy.markets()[&unit].id.clone();
             let key = center(&w, &carrier.station);
             w.ledger.ensure_market_seller(&market).unwrap();
             w.ledger
@@ -621,10 +645,20 @@ mod tests {
                     &market,
                 )
                 .unwrap();
-            w.macro_economy.set_test_local_inventory(&key, GOOD, 0.);
+            // The next day clears today's input orders before merchants act.
+            // Purchase a week's supply now so that both competing buyers
+            // also have a paid replacement order at the next clearing.
+            w.macro_economy.set_test_local_inventory(&key, GOOD, 350.);
+            w.macro_economy.local.get_mut(&key).unwrap().goods.get_mut(GOOD).unwrap().set_price(100.);
+            w.macro_economy.credit_purchase(&unit, &key, GOOD, 350_000, |amount| {
+                w.ledger.transfer(&format!("restock:{place}"), &payer, &format!("account:market_receipts:{market}"),
+                    amount, 1440, "purchase", &market)
+            }).unwrap();
             let row = w.macro_economy.local.get_mut(&key).unwrap().goods.get_mut(GOOD).unwrap();
+            assert_eq!(row.inventory, 0.);
             row.set_price(3500.);
             row.demanded = 50.;
+            w.macro_economy.local.get_mut(&key).unwrap().input_orders.insert(GOOD.into(), 50.);
             let offer = w
                 .arbitrage_offer(
                     owner,
@@ -644,7 +678,8 @@ mod tests {
         let lots: Vec<_> = w.freight.lots.values().filter(|lot| lot.owner() == OWNER).collect();
         assert_eq!(lots.len(), 1);
         let lot = lots[0];
-        assert!(accounts.contains(lot.carrier_account_id.as_ref().unwrap()));
+        assert_eq!(lot.good, GOOD);
+        assert!(accounts.contains(lot.carrier_account_id.as_ref().unwrap()), "carrier={:?} expected={accounts:?}", lot.carrier_account_id);
         let FreightState::InTransit { reservation_id, .. } = lot.state else { panic!() };
         assert!(w.ledger.payment(&format!("transport:carrier:{reservation_id}")).is_none());
         let (cash, base) = w.ledger.cash_conservation();

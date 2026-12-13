@@ -176,9 +176,8 @@ impl TransportNetwork {
                 }
                 let next = minutes + u64::from(segment.profile.travel_minutes);
                 if blocked_sea.contains(&segment.id) || !self.availability[arc.segment].supports(request.capacity_units)
-                    || traffic.is_some_and(|class| operations::ServiceCapacity::with_freight_technology(
-                        segment.profile.capacity_units, freight_technology.get(node).copied().unwrap_or(0),
-                    ).class_limit(class) < request.capacity_units) {
+                    || traffic.is_some_and(|class| self.freight_limits(arc.segment, segment.profile.capacity_units,
+                        freight_technology.get(node).copied().unwrap_or(0)).class_limit(class) < request.capacity_units) {
                     blocked
                         .entry(arc.segment)
                         .and_modify(|best| *best = (*best).min(next))

@@ -922,7 +922,11 @@ impl LocalMarket {
                 let [filled, pending] = self.funded_household_orders(&good.commodity_id);
                 // Subsistence production can cover physical household needs.
                 // Only funded needs enter the wholesale order book.
-                let households = if essential(&good.commodity_id) { q } else { filled + pending };
+                // Unsold local services expire before the next checkout. Schedule
+                // against today's local needs, without posting a sale or a funded bid.
+                let households = if essential(&good.commodity_id) { q }
+                    else if good.category == "local_service" { q.max(filled + pending) }
+                    else { filled + pending };
                 households
                     + self.paid_order_rate(&good.commodity_id)
                     + self
@@ -1163,9 +1167,9 @@ impl LocalMarket {
                 })
                 .fold(0., f64::max);
             let mut batches = orders * capacity.sqrt() * margin.sqrt();
-            if !process.inputs.is_empty() {
-                // Named production is already on the shelf. Fill the remaining
-                // stock target instead of supplying the same order a second time.
+            if !process.inputs.is_empty() || matches!(g.category.as_str(), "mineral_raw" | "energy_raw") {
+                // A mine also faces a finite warehouse target. Account for
+                // existing inventory and named output before allocating labor.
                 let remaining = process.outputs.iter().map(|&(j, qty)| {
                     let target = goods[j].target_stock_days.max(1.) * requirements[j];
                     ((target - rows[j].inventory).max(0.)) / qty
@@ -1200,42 +1204,60 @@ impl LocalMarket {
         let mut inputs_used = vec![0.; goods.len()];
         self.worked_hours = plant_hours;
         let mut wages = 0.;
-        for (process, (batches, hours)) in catalog.processes.iter().zip(plans) {
-            if batches <= 0. {
-                continue;
-            }
-            let mut actual = batches * share;
-            for &(i, q) in &process.inputs {
-                input_orders[i] += batches * share * q;
-                actual = actual.min(rows[i].inventory / q);
-            }
-            if process.inputs.is_empty() {
-                let (primary, units) = process.outputs[0];
-                actual =
-                    resources.extract(primary, actual * units, hours / (batches * units), None)
-                        / units;
-            }
-            let mut added_value = 0.;
-            let mut materials = 0.;
-            for &(i, q) in &process.inputs {
-                inputs_used[i] += actual * q;
-                rows[i].inventory = (rows[i].inventory - actual * q).max(0.);
-                materials += actual * q * rows[i].unit_price();
-            }
-            for &(i, q) in &process.outputs {
-                rows[i].inventory += actual * q;
-                rows[i].produced += actual * q;
-                added_value += actual * q * rows[i].unit_price();
-            }
-            let worked = hours * actual / batches;
-            self.worked_hours += worked;
-            let payroll = 0.72 * (added_value - materials).max(0.);
-            wages += payroll;
-            if let Some(recipe) = process.recipe.filter(|_| worked > 0. && payroll > 0.) {
-                let observed = payroll / worked;
-                self.workshop_hourly_wages.entry(recipe.into())
-                    .and_modify(|rate| *rate = (3. * *rate + observed) / 4.)
-                    .or_insert(observed);
+        // A recipe blocked by stock or district limits leaves part of its
+        // payroll and shift unused. Offer the remaining hours and cash once
+        // to the unstarted fraction of the same plans, in production order.
+        let mut finished = vec![0.; plans.len()];
+        for retry in [false, true] {
+            let fraction = if retry {
+                if share >= 1. || labor <= 0. { break; }
+                let time = (pop.hours - self.worked_hours).max(0.) / labor;
+                let cash = if payroll > 0. {
+                    (self.producer_cash - plant_wages - wages).max(0.) / payroll
+                } else { 1. };
+                (1. - share).min(time).min(cash)
+            } else { share };
+            if fraction <= 0. { break; }
+            for ((process, &(batches, hours)), completed) in catalog.processes.iter().zip(&plans).zip(&mut finished) {
+                if batches <= 0. {
+                    continue;
+                }
+                let mut actual = batches * fraction;
+                for &(i, q) in &process.inputs {
+                    if !retry { input_orders[i] += batches * share * q; }
+                    actual = actual.min(rows[i].inventory / q);
+                }
+                if process.inputs.is_empty() {
+                    let (primary, units) = process.outputs[0];
+                    actual =
+                        resources.extract(primary, actual * units, hours / (batches * units), None)
+                            / units;
+                }
+                let mut added_value = 0.;
+                let mut materials = 0.;
+                for &(i, q) in &process.inputs {
+                    // The second pass posts only extra material actually withdrawn.
+                    if retry { input_orders[i] += (*completed + actual - batches * share).max(0.) * q; }
+                    inputs_used[i] += actual * q;
+                    rows[i].inventory = (rows[i].inventory - actual * q).max(0.);
+                    materials += actual * q * rows[i].unit_price();
+                }
+                for &(i, q) in &process.outputs {
+                    rows[i].inventory += actual * q;
+                    rows[i].produced += actual * q;
+                    added_value += actual * q * rows[i].unit_price();
+                }
+                let worked = hours * actual / batches;
+                self.worked_hours += worked;
+                let payroll = 0.72 * (added_value - materials).max(0.);
+                wages += payroll;
+                if let Some(recipe) = process.recipe.filter(|_| *completed == 0. && worked > 0. && payroll > 0.) {
+                    let observed = payroll / worked;
+                    self.workshop_hourly_wages.entry(recipe.into())
+                        .and_modify(|rate| *rate = (3. * *rate + observed) / 4.)
+                        .or_insert(observed);
+                }
+                *completed += actual;
             }
         }
         // A missing co-input can prevent a whole batch. Net the idle inputs
@@ -1320,7 +1342,10 @@ impl LocalMarket {
         use crate::formal_household::demand::{self, Account, Good, Tier};
         let quantize = |value: f64| value.floor().clamp(0., MAX_AMOUNT as f64) as u64;
         let fixed_goods: Vec<_> = goods.iter().zip(rows.iter()).map(|(g, r)| Good {
-            tier: demand::tier(&g.commodity_id).unwrap_or(Tier::Affluent),
+            // A non-storable household utility competes for the ordinary
+            // discretionary wallet. Only a listed local need can place an order.
+            tier: if g.category == "local_service" { Tier::Ordinary }
+                else { demand::tier(&g.commodity_id).unwrap_or(Tier::Affluent) },
             staple: staple(&g.commodity_id),
             price: r.price_ticks() as u64,
             reference_price: (g.base_price_centimes.max(1) * PRICE_SCALE) as u64,

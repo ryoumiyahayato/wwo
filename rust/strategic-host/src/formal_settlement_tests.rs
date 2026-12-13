@@ -173,3 +173,84 @@ fn market_opening_comparison() -> io::Result<()> {
     for day in 1..=13 { trace_day(&mut default, day)?; }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires installed formal map and water assets in WWO_FORMAL_MAP_DATA"]
+fn formal_freight_90_days() -> io::Result<()> {
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").unwrap());
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let mut world = bootstrap.create("united_states_1900")?;
+    assert_eq!(world.sources().polity_population_bindings().len(), 151);
+    assert_eq!(world.macro_economy.local.len(), 331);
+    let suffix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+    let slot = std::env::temp_dir().join(format!("wwo-freight-{}-{suffix}.json", std::process::id()));
+    let advance = |w: &mut InitialWorld, day| -> io::Result<()> {
+        for _ in 0..96 {
+            w.advance_migrated_domains(15, &BTreeMap::new())?;
+        }
+        assert_eq!(w.clock().snapshot().total_minutes, day * MINUTES_PER_DAY);
+        let (cash, budget) = w.ledger.cash_conservation();
+        assert_eq!(cash - budget, 0, "day {day}");
+        Ok(())
+    };
+    let mut days = BTreeMap::new();
+    for day in 1..=90 {
+        advance(&mut world, day)?;
+        let snapshot = world.market_debug_snapshot(None)?;
+        assert_eq!(snapshot.global.len(), 67);
+        for (id, q) in &snapshot.global {
+            *days.entry(id.clone()).or_insert(0) += i32::from(q.traded > 0.);
+        }
+        if day == 15 { write_native_slot(&slot, &world)?; }
+        if day == 30 {
+            let restored = read_native_slot(&slot, &bootstrap);
+            std::fs::remove_file(&slot)?;
+            let mut replay = restored?;
+            for d in 16..=30 { advance(&mut replay, d)?; }
+            let expected = serde_json::to_vec(&world.snapshot())?;
+            let actual = serde_json::to_vec(&replay.snapshot())?;
+            if actual != expected {
+                let at = actual.iter().zip(&expected).position(|(a,b)| a != b).unwrap_or(actual.len().min(expected.len()));
+                for buf in [&expected, &actual] {
+                    eprintln!("drift at {at}: {}", String::from_utf8_lossy(&buf[at.saturating_sub(100)..(at+100).min(buf.len())]));
+                }
+            }
+            assert!(expected == actual, "native day 15+15 drift");
+            eprintln!("native 15+15 identical, {} bytes", actual.len());
+        }
+        if !matches!(day, 30 | 60 | 90) { continue; }
+        let mut caps = BTreeMap::new();
+        for (center, node) in &world.macro_economy.local {
+            let quotes = world.market_debug_local_quotes(center);
+            assert_eq!(quotes.len(), 67);
+            for (id, q) in quotes {
+                let pair = caps.entry(id.clone()).or_insert([0usize; 2]);
+                pair[0] += usize::from(q.change_bp == 30000);
+                pair[1] += usize::from(q.change_bp == -7500);
+                let sample = match node.unit.as_str() {
+                    "austria_hungary" => id == "vegetable_oil",
+                    "country_fra" | "argentina_1900" => matches!(center.as_str(),
+                        "market:center:place:paris" | "market:center:place:lyon" |
+                        "market:center:place:buenos_aires" | "market:center:hub:argentina_1900:rosario")
+                        && matches!(id.as_str(), "cotton_cloth" | "clothing" | "coal" | "coffee" | "kerosene"),
+                    _ => false,
+                };
+                if sample {
+                    eprintln!("{day} {} {center} {id} price={:.2} gap={:?} funded={:.3} stock={:.3} imports={:.3} capital={:.0} fees={}",
+                        node.unit, q.price_centimes,
+                        (q.funded_demand > 0.).then(|| 100. * q.unfilled_funded / q.funded_demand),
+                        q.funded_demand, q.inventory, node.goods[&id].imports, node.producer_cash,
+                        world.macro_economy.trade_budget(&node.unit, &world.ledger));
+                }
+            }
+        }
+        let totals = caps.values().fold([0, 0], |[a,b], v| [a+v[0], b+v[1]]);
+        eprintln!("{day} fleet (expansions, retirements, centimes)={:?}", world.transport.fleet_totals());
+        eprintln!("{day} caps={totals:?} goods={caps:?}");
+        for id in ["electricity_service", "iron_ore", "steel"] {
+            eprintln!("{day} {id} traded_days={} {:?}", days[id], snapshot.global[id]);
+        }
+    }
+    eprintln!("90 daily cash differences zero");
+    Ok(())
+}

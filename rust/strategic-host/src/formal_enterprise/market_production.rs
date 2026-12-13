@@ -157,7 +157,7 @@ impl MacroEconomy {
         wage_multiplier * wage
     }
 
-    // A processor may bid above spot for the last missing input only to
+    // A processor may bid above spot for missing inputs only to
     // the extent that its other ingredients and funded sales cover the lot.
     // Add no new demand: the bulk matcher checks the actual order book again.
     pub(crate) fn price_workshop_shortages(&mut self) {
@@ -170,11 +170,13 @@ impl MacroEconomy {
                 let taken = node.material_turnover.get(id).copied().unwrap_or_default();
                 (requested - taken).max(0.)
             };
-            for recipe in production_recipes().iter().filter(|r| r.inputs.len() > 1 && r.outputs.len() == 1) {
+            for recipe in production_recipes().iter().filter(|r| !r.inputs.is_empty() && r.outputs.len() == 1) {
                 if cash <= 0. { break; }
                 let product = &recipe.outputs[0];
                 let id = &product.commodity_id;
-                let pending = open(id);
+                let [paid, pending] = node.funded_household_orders(id);
+                let pending = open(id) + paid + pending + node.paid_order_rate(id)
+                    + node.export_bids.get(id).copied().unwrap_or_default();
                 if pending <= 0. { continue; }
                 let committed = self.industrial_output_milli.get(center).and_then(|rows| rows.get(id))
                     .copied().unwrap_or_default() as f64 / 1000.;
@@ -183,22 +185,22 @@ impl MacroEconomy {
                 let sale = node.goods[id].unit_price() * product.units;
                 let cost = recipe.inputs.iter().map(|i| node.goods[&i.commodity_id].input_price() * i.units).sum::<f64>();
                 if cost >= sale { continue; }
-                let mut batches = (need / product.units).min(cash / sale);
-                let coverage = |i: &crate::formal_population::workforce::RecipeOutput| node.goods[&i.commodity_id].inventory / i.units;
-                let scarce = recipe.inputs.iter().min_by(|a,b| coverage(a).total_cmp(&coverage(b))).unwrap();
-                for input in &recipe.inputs {
-                    if input.commodity_id != scarce.commodity_id {
-                        batches = batches.min(coverage(input));
-                    }
-                }
-                let good = &scarce.commodity_id;
-                let quantity = open(good).min((batches - coverage(scarce)) * scarce.units);
-                if quantity <= 0. { continue; }
-                // Workshops pay 72% of value added. Split the remainder
-                // equally between a freight allowance and operating surplus.
-                let limit = node.goods[good].input_price() + 0.5 * (1. - 0.72) * (sale - cost) / scarce.units;
+                // Several empty shelves must not suppress each other's orders.
+                // Share ONE freight allowance across the missing ingredients.
+                let batches = (need / product.units).min(cash / sale);
+                let short = |i: &crate::formal_population::workforce::RecipeOutput| {
+                    let good = &i.commodity_id;
+                    (batches * i.units - node.goods[good].inventory).min(open(good)).max(0.)
+                };
+                let missing = recipe.inputs.iter().filter(|i| short(i) > 0.).count();
+                if missing == 0 { continue; }
+                let allowance = 0.5 * (1. - 0.72) * (sale - cost) / missing as f64;
                 let bids = self.industrial_bids.entry(center.clone()).or_default();
-                if !bids.contains_key(good) {
+                for input in &recipe.inputs {
+                    let quantity = short(input);
+                    let good = &input.commodity_id;
+                    if quantity <= 0. || bids.contains_key(good) { continue; }
+                    let limit = node.goods[good].input_price() + allowance / input.units;
                     bids.insert(good.clone(), IndustrialBid { units_per_day: quantity, landed_limit: limit });
                     cash -= quantity * limit;
                 }
