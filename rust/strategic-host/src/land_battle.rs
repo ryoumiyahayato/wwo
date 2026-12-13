@@ -658,7 +658,7 @@ impl LandBattle {
     }
 }
 
-fn formation_terrain(terrain: &BattlefieldTerrain, [x,z]: [f32;2]) -> FormationTerrain {
+pub(crate) fn formation_terrain(terrain: &BattlefieldTerrain, [x,z]: [f32;2]) -> FormationTerrain {
     use crate::battlefield_terrain::{BuildingState, GameGround};
     if terrain.parcel_at(f64::from(x),f64::from(z)).is_some_and(|p|
         p.ground == GameGround::Street || matches!(p.building, BuildingState::Standing | BuildingState::Damaged)) {

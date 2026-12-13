@@ -160,6 +160,7 @@ impl Host {
                 if self.hud.page==HudPage::Market{self.market_command("close",0);}
                 if mode==Mode::Military && self.mode!=Mode::Military && self.written_world().is_some(){self.hud.military_grid=true;}
                 if self.mode!=mode {
+                    self.staff_map.hide();
                     self.hud.transport_detail_expanded=false;
                     self.transport_detail=None;
                 }
@@ -434,6 +435,11 @@ impl Host {
             return;
         }
         let in_country=!self.hud.menu.modal()&&self.country.is_some_and(|panel|contains(self.hud.country_bounds(panel,self.size)));
+        if self.staff_visible() && !in_clock && !in_thematic
+            && (self.staff_map.panel_at(p) || !self.is_panel(p)) && self.staff_map.click(p) {
+            self.dirty=true;
+            return;
+        }
         if let Some(hit)=self.hits.iter().rev().find(|h|{
             let gear=matches!(h.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&h.area[1]==0.;
             let portrait=match h.action{Action::Hud(HudCommand::PortraitAction(i,_))=>formal_ui::portrait_action_hit(i,self.size[1] as f32,p),_=>true};
@@ -683,6 +689,14 @@ impl Host {
         } else { false }
     }
 
+    pub(super) fn staff_visible(&self)->bool {
+        self.military_map_visible() && !self.in_lobby() && !self.loading() && !self.gameplay_modal()
+            && !self.hud.messages && self.country.is_none() && self.search.is_none() && !self.details
+            && !self.hud.market_map && self.population_debug.is_none() && !self.transport_detail_visible()
+            && self.place_card_bounds().is_none()
+            && (!self.gameplay_visible() || self.hud.desk.drawer==formal_ui::gameplay::Drawer::Closed)
+    }
+
     pub(super) fn is_panel(&self,p:[f64;2])->bool {
         if self.loading() || self.meeting_active(){return true;}
         let [x,y]=p;
@@ -701,6 +715,7 @@ impl Host {
             };
         }
         if self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != formal_ui::gameplay::Drawer::Closed && contains(self.hud.drawer_bounds(self.size))) { return true; }
+        if self.staff_map.panel_at(p) && self.staff_visible(){return true;}
         let modal=self.hud.menu.modal();
         modal||self.search.is_some()||self.details||self.transport_panel_at(p)||
             (!self.hud.mechanical.hidden&&formal_ui::clock_sector_hit(p,self.size[0],self.state.session.as_ref()))||

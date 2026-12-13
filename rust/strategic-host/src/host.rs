@@ -110,6 +110,7 @@ struct Host {
     last_camera_input:Option<Instant>,
     sim_deferred_since:Option<Instant>,
     selected_army:Option<String>,
+    staff_map:crate::staff_map::Layer,
     battle_terrain:Option<(MilitaryCell,Arc<BattlefieldTerrain>)>,
     battle_view:Option<battle_view::View>,
     battle_pointer_release:bool,
@@ -344,7 +345,7 @@ impl Host {
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_present:started,employment,market_focus_serial:0,
             military_pick:None,last_camera_input:None,sim_deferred_since:None,
-            selected_army:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
+            staff_map:Default::default(),selected_army:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
         host.sync_diagnostics();
         Ok(host)
@@ -1190,6 +1191,15 @@ impl Host {
         }
         let mut hits=hits;
         let mut journal = Vec::new();
+        if let Some(world)=transport_world.filter(|_| self.staff_visible()) {
+            let staff=crate::staff_map::View{world,camera:&self.camera,size:self.size,skin:&self.skin,
+                phase:self.water_phase as f32,readable:may_read};
+            self.staff_map.draw(staff,&hits,&mut meshes[0].0,&mut journal,|id|{
+                let i=self.world.polities.iter().position(|p|p.id==id)?;
+                let record=self.visuals.record(i);
+                record.active(&date).then_some(record.flag)
+            },|ll| self.renderer.as_ref()?.political_water_at(ll));
+        } else { self.staff_map.hide(); }
         if !loading && !self.in_lobby() && self.gameplay_visible() {
             if let Some(world) = written_world {
                 let (mut surface,mut text)=(crate::overlay::Mesh::default(),crate::overlay::Mesh::default());

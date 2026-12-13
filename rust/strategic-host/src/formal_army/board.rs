@@ -5,6 +5,9 @@ use crate::battlefield_terrain::{
 };
 use std::sync::Arc;
 
+#[path = "../staff_map/read.rs"]
+mod staff_read;
+
 // The political layer admits only registered game sites. A blank or ambiguous
 // cell can host a field battle, but cannot transfer an administrative district.
 #[derive(Default)]
