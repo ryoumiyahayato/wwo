@@ -22,7 +22,7 @@ PROFILE_PATH = Path('tools/world_data/wave1_e_opening_profiles.json')
 CATEGORIES = ['industry', 'agriculture_population', 'transport', 'military']
 LABELS = ['工业与能源', '农业、人口与行政', '交通与民用通信', '军事与军医']
 COLORS = ['#3878ad', '#41947e', '#d49c3c', '#ae5063']
-PRESERVED_BELLIGERENTS = {'organization:gov_south_african_republic'}
+PRESERVED_BELLIGERENTS = {'organization:gov_south_african_republic', 'organization:gov_orange_free_state'}
 
 
 def unique_object(pairs):
