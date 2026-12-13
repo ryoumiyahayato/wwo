@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "effective_date": "1900-01-29",
+  "scope": "post_opening_civic_supplement",
+  "coverage_policy": "Only jurisdictions first valid on this date in political_units_1900. The date is the registry boundary, not the founding date of the organizations. Reference data only. The opening loader does not read this supplement. Member estimates and classifications follow the opening file's interpretation.",
+  "organizations": [
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 30,
+      "opening_note": "以布拉瓦约的矿业代表为核心。政体登记生效时，商会已有数年历史。",
+      "polity": "cshapes_gw_552",
+      "continent": "Africa",
+      "id": "organization:civic_bulawayo_chamber_of_mines",
+      "seat": null,
+      "district": "political_unit_fallback:map_authority:gw_552",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "布拉瓦约",
+        "longitude": 28.58,
+        "latitude": -20.15,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.history.co.zw/wp-content/uploads/2023/10/H33-with-cover.pdf#page=184",
+          "claim": "津巴布韦历史学会刊物关于布拉瓦约早期经济的研究记载 Rhodesia Chamber of Mines 于1895年6月7日成立。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "布拉瓦约罗得西亚矿业商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 6,
+      "opening_note": "东北部教会学校的教职群体，区分传教站设立和学校开课两个时间。",
+      "polity": "cshapes_gw_5518",
+      "continent": "Africa",
+      "id": "organization:civic_kayambi_white_fathers_school",
+      "seat": null,
+      "district": "political_unit_fallback:map_authority:gw_5518",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "卡扬比",
+        "longitude": 32,
+        "latitude": -9.45,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://dspace.unza.zm/server/api/core/bitstreams/3842d8ae-83d6-46d3-86ba-f3b07fe32164/content#page=100",
+          "claim": "赞比亚大学研究将 Kayambi 设站记于1895年。"
+        },
+        {
+          "url": "https://www.zambiancu.org/1zRead/Snelson-1stCurriculum.pdf#page=104",
+          "claim": "斯内尔森的赞比亚教育史记载白衣神父会于1896年在当地开办首所学校。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "卡扬比白衣神父会学校"
+    },
+    {
+      "organization_kind": "ParliamentaryFaction",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 26,
+      "opening_note": "按莱瓦尼卡时期在莱阿卢伊参与议事的洛齐首领代表登记，保留其本地制度名称。",
+      "polity": "cshapes_gw_5519",
+      "continent": "Africa",
+      "id": "organization:civic_lealui_lozi_kuta",
+      "seat": null,
+      "district": "political_unit_fallback:map_authority:gw_5519",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "莱阿卢伊",
+        "longitude": 23.14,
+        "latitude": -15.23,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://kar.kent.ac.uk/48707/1/156Hogan%20-%20The%20ends%20of%20Slavery%20in%20Barotseland%2C%20Western%20Zambia%20%28c.1800-1925%29.pdf#page=131",
+          "claim": "肯特大学的巴罗策兰史研究记载莱瓦尼卡与 Kuta 中的 induna 首领。"
+        },
+        {
+          "url": "https://eprints.soas.ac.uk/29078/1/10731173.pdf#page=59",
+          "claim": "伦敦大学亚非学院论文说明莱阿卢伊和纳洛洛议事会的组织关系。"
+        }
+      ],
+      "entity_form": "informal_political_network",
+      "name_zh": "莱阿卢伊洛齐库塔议事会"
+    }
+  ]
+}

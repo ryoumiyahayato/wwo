@@ -2,12 +2,12 @@
   "schema_version": 1,
   "snapshot_date": "1900-01-01",
   "scope": "formal_civic_opening",
-  "coverage_policy": "53 sovereign independent states in political_units_1900 active on opening date; dependencies are supplementary and never inflate the denominator.",
+  "coverage_policy": "Cover every political_units_1900 ID valid on 1900-01-01. Count sovereign independent states separately. Jurisdictions first valid on 1900-01-29 are documented in civic_organizations_1900.supplement.json only.",
   "interpretation": {
     "members": "Scenario estimates, NOT sourced census totals. Union umbrellas overlap their affiliates; political networks count core participants; business networks count coordinating staff/representatives, not all employees. Do not sum memberships as distinct people.",
     "location": "City/capital district anchors, not exact building coordinates. seat is an existing government capital access point where available; null means the registered district is the access anchor. Fallback districts are labelled explicitly.",
     "legality": "Scenario classification in the opening jurisdiction; secret ritual does not imply illegal activity.",
-    "factions": "ParliamentaryFaction includes documented extra-parliamentary court, tribal and political networks; these are not fabricated modern parties or extra governments.",
+    "factions": "ParliamentaryFaction includes court, tribal council and advocacy networks. Syndicate covers trade bodies and other civic associations. For the latter, association_network or organized_association denotes the people coordinating charity, education, worship or culture. A party_leader route denotes organizing experience and does not imply party status.",
     "routes": "Carrier affiliation metadata only; no automatic government, firm, capital, army or simulated-member creation.",
     "sources": "Sources support organization history; estimates, route mapping, ideology and legal classifications are curated opening assumptions, qualified by each opening_note."
   },
@@ -6813,6 +6813,3120 @@
       ],
       "entity_form": "business_network",
       "name_zh": "卡里姆吉·吉万吉商贸家族"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 45,
+      "opening_note": "淘金者在通往克朗代克的港口结成兄弟会，成员范围限于斯卡圭分会。",
+      "polity": "cshapes_gw_3",
+      "continent": "North America",
+      "id": "organization:civic_skagway_arctic_brotherhood",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_3",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "斯卡圭",
+        "longitude": -135.315,
+        "latitude": 59.458,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.loc.gov/item/ak0597/",
+          "claim": "美国国会图书馆的会馆调查记录了 Arctic Brotherhood 于1899年2月在开往斯卡圭的船上成立，并指明当地第一分会。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "北极兄弟会斯卡圭第一分会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "agrarian",
+      "legality": "legal",
+      "initial_members_estimate": 42,
+      "opening_note": "檀香山的糖业雇主组织，人数只计业主代表和会务人员。",
+      "polity": "cshapes_gw_4",
+      "continent": "Oceania",
+      "id": "organization:civic_hawaii_sugar_planters",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_4",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "檀香山",
+        "longitude": -157.856,
+        "latitude": 21.3075,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://archivescollection.anu.edu.au/index.php/hawaiian-sugar-planters-association",
+          "claim": "澳大利亚国立大学档案目录记载 Hawaiian Sugar Planters’ Association 于1895年由种植园主自愿组成。"
+        },
+        {
+          "url": "https://dlnr.hawaii.gov/ahamoku/files/2022/04/lt7.pdf#page=172",
+          "claim": "夏威夷年鉴亦列其沿革。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "夏威夷糖业种植园主协会"
+    },
+    {
+      "organization_kind": "LaborUnion",
+      "ideology_tag": "syndicalist",
+      "legality": "legal",
+      "initial_members_estimate": 170,
+      "opening_note": "以圣胡安为联络中心，区分早期地区工人联合会和后来的美国劳联隶属关系。",
+      "polity": "cshapes_gw_6",
+      "continent": "North America",
+      "id": "organization:civic_puerto_rico_flt",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_6",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "圣胡安",
+        "longitude": -66.1057,
+        "latitude": 18.4655,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://estudiosgallegos.revistas.csic.es/index.php/estudiosgallegos/article/download/299/305/303#page=14",
+          "claim": "西班牙高等科学研究理事会刊载的研究记载 Federación Libre de Trabajadores 于1899年7月设立中央机构和圣胡安办事处。"
+        },
+        {
+          "url": "https://enciclopediapr.org/content/santiago-iglesias-pantin/",
+          "claim": "《波多黎各百科全书》记载伊格莱西亚斯·潘廷等人于1899年脱离原组织，另组自由工人联合会。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "波多黎各自由工人联合会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 35,
+      "opening_note": "当地爱尔兰社群筹款济贫、兴办学校，人数只计参与会务者。",
+      "polity": "colony_of_newfoundland",
+      "continent": "North America",
+      "id": "organization:civic_st_johns_benevolent_irish",
+      "seat": null,
+      "district": "political_unit_fallback:colony_of_newfoundland",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "圣约翰斯",
+        "longitude": -52.681,
+        "latitude": 47.585,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.heritage.nf.ca/articles/society/benevolent-irish-society.php",
+          "claim": "纽芬兰与拉布拉多历史资料库追溯 Benevolent Irish Society 于1806年在圣约翰斯成立及其慈善教育工作。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "圣约翰斯爱尔兰慈善会"
+    },
+    {
+      "organization_kind": "SecretSociety",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 27,
+      "opening_note": "成员限于拿骚的英格兰系分会。内部仪式不影响其公开会务。",
+      "polity": "cshapes_gw_31",
+      "continent": "North America",
+      "id": "organization:civic_nassau_royal_victoria_443",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_31",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "拿骚",
+        "longitude": -77.343,
+        "latitude": 25.0774,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://linfordresearch.info/fordownload/Fmy%20Universal/4%20FmyU%20v1%20pt3%20S%26C%20America.pdf#page=44",
+          "claim": "加勒比共济会史记载拿骚 Royal Victoria Lodge No. 443 于1837年成立。"
+        },
+        {
+          "url": "https://freemasonrybahamas.org/2019/12/31/masonic-paper-freemasonry-in-the-bahamas/",
+          "claim": "巴哈马区会史提及该分会1937年的百年纪念会史。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "拿骚皇家维多利亚第443共济会分会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 85,
+      "opening_note": "加利西亚移民在哈瓦那组织同乡互助，活动延续至美国占领时期。",
+      "polity": "cuba_occupation_1900",
+      "continent": "North America",
+      "id": "organization:civic_habana_centro_gallego",
+      "seat": null,
+      "district": "political_unit_fallback:cuba_occupation_1900",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "哈瓦那",
+        "longitude": -82.3642,
+        "latitude": 23.1319,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://egu.xunta.gal/gl/termo/98145/Centro%20Gallego%20de%20La%20Habana",
+          "claim": "加利西亚政府百科记载 Centro Gallego de La Habana 于1879年11月由在古巴的加利西亚人创立。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "哈瓦那加利西亚同乡中心"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "agrarian",
+      "legality": "legal",
+      "initial_members_estimate": 65,
+      "opening_note": "以金斯敦为联络点，涉及不同规模的农户和农业推广。",
+      "polity": "cshapes_gw_51",
+      "continent": "North America",
+      "id": "organization:civic_jamaica_agricultural_society",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_51",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "金斯敦",
+        "longitude": -76.8,
+        "latitude": 18,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.jas.gov.jm/about_us.html",
+          "claim": "Jamaica Agricultural Society 会史载明1895年成立，创设目的包括组织各类农户参与农业活动。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "牙买加农业协会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 40,
+      "opening_note": "西班牙港商人就岛内贸易共商事务，采用当时的特立尼达商会名称。",
+      "polity": "cshapes_gw_52",
+      "continent": "North America",
+      "id": "organization:civic_trinidad_chamber",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_52",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "西班牙港",
+        "longitude": -61.5167,
+        "latitude": 10.65,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://chamber.org.tt/wp-content/uploads/AnnualReport/ar2014/files/ttcic-ar-2014.pdf#page=44",
+          "claim": "特立尼达和多巴哥工商会年报将商会创立日列为1879年3月14日，并载西班牙港会址。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "特立尼达商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 32,
+      "opening_note": "布里奇敦商人的议事组织，保留当时使用的 Commercial Hall 名称。",
+      "polity": "cshapes_gw_53",
+      "continent": "North America",
+      "id": "organization:civic_barbados_commercial_hall",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_53",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "布里奇敦",
+        "longitude": -59.6167,
+        "latitude": 13.1,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://gisbarbados.gov.bb/blog/business-leaders-urged-to-drive-next-stage-of-growth/",
+          "claim": "巴巴多斯政府新闻局追溯商会前身，记载商人从1825年起聚集于 Commercial Hall。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "巴巴多斯商业会所"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 18,
+      "opening_note": "只计皮特尔角城港商代表，与巴斯特尔商会分列。",
+      "polity": "cshapes_gw_65",
+      "continent": "North America",
+      "id": "organization:civic_pointe_a_pitre_chambre",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_65",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "皮特尔角城",
+        "longitude": -61.533,
+        "latitude": 16.241,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.guadeloupe.cci.fr/sites/g/files/mwbcuj1136/files/2024-02/CAHIER%20DES%20CLAUSES%20TECHNIQUES%20PARTICULIERES%20transport%20a%C3%A9rien.pdf?tstmp=1707235982#page=3",
+          "claim": "瓜德罗普工商会文件列出1832年7月31日分别设立 Pointe-à-Pitre 和 Basse-Terre 两家商会的法令。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "皮特尔角城商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 24,
+      "opening_note": "以法兰西堡为活动锚点，涵盖与圣皮埃尔港相联系的商人。",
+      "polity": "cshapes_gw_66",
+      "continent": "North America",
+      "id": "organization:civic_martinique_chambre",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_66",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "法兰西堡",
+        "longitude": -61.0588,
+        "latitude": 14.6161,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://martinique.cci.fr/ccim-institution.aspx",
+          "claim": "马提尼克工商会沿革记载法兰西堡和圣皮埃尔的商务机构于1848年采用 Chambre de Commerce de la Martinique 名称。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "马提尼克商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 9,
+      "opening_note": "伯利兹城耶稣会士主持的男校，按教职协作人员估计。",
+      "polity": "cshapes_gw_80",
+      "continent": "North America",
+      "id": "organization:civic_belize_st_johns_select_school",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_80",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "伯利兹城",
+        "longitude": -88.1884,
+        "latitude": 17.4987,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.sjc.edu.bz/copy-of-mission-identity",
+          "claim": "校史记载耶稣会士 Cassian Gillett 于1887年开办 St. John’s College 的前身 Select School。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "伯利兹圣约翰书院"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 38,
+      "opening_note": "德梅拉拉港口的工商界代表组织，沿用殖民地时期的市商会名称。",
+      "polity": "cshapes_gw_110",
+      "continent": "South America",
+      "id": "organization:civic_georgetown_chamber",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_110",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "乔治敦",
+        "longitude": -58.1667,
+        "latitude": 6.8,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.parliament.gov.gy/documents/documents-laid/14164-the_chamber_of_commerce_of_the_city_of_georgetown_demerara_guyana.pdf#page=6",
+          "claim": "圭亚那议会馆藏的 Chamber of Commerce of the City of Georgetown 报告注明1889年成立、1890年第3号条例赋予法人地位。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "乔治敦市商会"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 19,
+      "opening_note": "以殖民地本地银行的信贷和票据业务为联系，人数只计经营骨干。",
+      "polity": "cshapes_gw_115",
+      "continent": "South America",
+      "id": "organization:civic_paramaribo_surinaamsche_bank",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_115",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "帕拉马里博",
+        "longitude": -55.1667,
+        "latitude": 5.83333,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.dsb.sr/assets/dsb-jaarverslag-2025_finalweb.pdf#page=3",
+          "claim": "De Surinaamsche Bank 行史将该行在帕拉马里博的设立追溯至1865年1月19日。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "帕拉马里博苏里南银行商贸网络"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 17,
+      "opening_note": "法属圭亚那商人围绕当地物产和贸易条件交换意见。",
+      "polity": "cshapes_gw_120",
+      "continent": "South America",
+      "id": "organization:civic_cayenne_chambre",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_120",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "卡宴",
+        "longitude": -52.33,
+        "latitude": 4.93299,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://manioc.univ-antilles.fr/omeka-s/files/original/4114/FRA11116.pdf#page=5",
+          "claim": "安的列斯大学数字馆藏《法属圭亚那资源概述》扉页载明报告于1886年8月27日在卡宴商会宣读。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "卡宴商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 54,
+      "opening_note": "瓦莱塔的商人自愿结社，代表港口商业利益。",
+      "polity": "cshapes_gw_338",
+      "continent": "Europe",
+      "id": "organization:civic_valletta_chamber",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_338",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "瓦莱塔",
+        "longitude": 14.5147,
+        "latitude": 35.8997,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://maltachamber.org.mt/history/",
+          "claim": "马耳他商会会史记载该组织以自愿团体形式成立，1848年获正式承认。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "马耳他商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 26,
+      "opening_note": "妇女合作改善洗衣女工的劳动条件，并开展城市慈善活动。",
+      "polity": "iceland_under_denmark",
+      "continent": "Europe",
+      "id": "organization:civic_reykjavik_thorvaldsensfelagid",
+      "seat": null,
+      "district": "political_unit_fallback:iceland_under_denmark",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "雷克雅未克",
+        "longitude": -21.95,
+        "latitude": 64.15,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.thorvaldsens.is/saga-felagsins/",
+          "claim": "Thorvaldsensfélagið 会史记载1875年11月成立和1887年修建洗衣房的经过。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "雷克雅未克托瓦尔森妇女慈善会"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 16,
+      "opening_note": "英国煤商在圣维森特岛大港经营船舶补煤，登记当地业务人员。",
+      "polity": "cshapes_gw_402",
+      "continent": "Africa",
+      "id": "organization:civic_mindelo_cory_brothers",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_402",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "明德卢",
+        "longitude": -24.99,
+        "latitude": 16.89,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://repositorio.ipv.pt/server/api/core/bitstreams/4e969c97-14b1-47b9-8b91-2b09e8b79dcc/content#page=169",
+          "claim": "葡萄牙维塞乌理工学院所藏港口史记载 Cory Brothers & Co. 于1875年进入当地船煤贸易。"
+        },
+        {
+          "url": "https://api.eciencia.cv/server/api/core/bitstreams/7eb95e1d-634b-4ae6-b50b-48433756403f/content#page=33",
+          "claim": "佛得角港口研究将该商行列入明德卢19世纪煤商名录。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "明德卢科里兄弟船煤商行"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 35,
+      "opening_note": "比绍港本地商行与内地社群之间的中介群体，包含从事船运的成员。",
+      "polity": "cshapes_gw_404",
+      "continent": "Africa",
+      "id": "organization:civic_bissau_grumetes",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_404",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "比绍",
+        "longitude": -15.58,
+        "latitude": 11.86,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://teses.usp.br/teses/disponiveis/8/8138/tde-10122009-104800/publico/PAULO_FERNANDO_CMPBELL_FRANCO.pdf#page=37",
+          "claim": "圣保罗大学研究说明 grumetes 在商行与非洲社会间的中介作用。"
+        },
+        {
+          "url": "https://dan2.unb.br/images/doc/Serie143empdf.pdf#page=17",
+          "claim": "巴西利亚大学论文追溯其在比绍的船运及1890年代的集体行动。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "比绍格鲁梅特商贸中介网络"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 12,
+      "opening_note": "费尔南多波岛的教会团体，传教站兼办手工技艺教育。",
+      "polity": "cshapes_gw_411",
+      "continent": "Africa",
+      "id": "organization:civic_banapa_claretian_mission",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_411",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "巴纳帕",
+        "longitude": 8.77,
+        "latitude": 3.71,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.itercmf.org/biografias-claretianas/joaquin-ma-sialo/",
+          "claim": "圣母圣心会会史记述1884年在 Banapá 设立岛上第二座传教站及当地工艺学校。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "巴纳帕圣母圣心会传教站"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 8,
+      "opening_note": "校址取当时称巴瑟斯特的班珠尔，人数仅计校务与教学人员。",
+      "polity": "cshapes_gw_420",
+      "continent": "Africa",
+      "id": "organization:civic_bathurst_wesleyan_boys",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_420",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "班珠尔",
+        "longitude": -16.5917,
+        "latitude": 13.4539,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://eprints.soas.ac.uk/32195/1/Mahoney.pdf#page=193",
+          "claim": "伦敦大学亚非学院所藏冈比亚史研究记载1881年巴瑟斯特男校学生数。"
+        },
+        {
+          "url": "https://gambia.actionaid.org/sites/gambia/files/publications/A%20Political%20History%20of%20The%20Gambia-1816-1994.pdf#page=46",
+          "claim": "冈比亚政治史说明卫理公会当地办学沿革。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "巴瑟斯特卫理公会男校"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 15,
+      "opening_note": "活动地为法属苏丹的卡伊商站，区别于塞内加尔沿海商号和后来开设的巴马科分支。",
+      "polity": "cshapes_gw_430",
+      "continent": "Africa",
+      "id": "organization:civic_kayes_maurel_prom",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_430",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "卡伊",
+        "longitude": -11.43,
+        "latitude": 14.45,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.memoireonline.com/05/07/451/m_contribution-histoire-economique-soudan-francais-commerce-colonial-1870-19606.html",
+          "claim": "法属苏丹殖民贸易史的商号表将 Maurel et Prom 进入卡伊的时间列为1893年，巴马科为1902年。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "卡伊莫雷尔与普罗姆商行"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 20,
+      "opening_note": "塞内加尔河口的商人代表组织，地点取圣路易港。",
+      "polity": "cshapes_gw_433",
+      "continent": "Africa",
+      "id": "organization:civic_saint_louis_senegal_chambre",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_433",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "圣路易",
+        "longitude": -16.49,
+        "latitude": 16.02,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://cciasl.sn/historique-chambre-de-commerce/",
+          "claim": "圣路易工商农业会会史引述1869年12月29日设立商会的命令与1870年3月刊登该命令的公报。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "塞内加尔圣路易商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 10,
+      "opening_note": "里昂非洲传教会在达荷美沿海设立的教学机构，范围限于维达校务。",
+      "polity": "cshapes_gw_434",
+      "continent": "Africa",
+      "id": "organization:civic_ouidah_sma_school",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_434",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "维达",
+        "longitude": 2.09,
+        "latitude": 6.36,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://bec.uac.bj/uploads/publication/53365471ec0b68aac799daa735320668.pdf#page=7",
+          "claim": "阿波美卡拉维大学刊载的教会学校史记载 Société des Missions Africaines 于1862年2月在 Ouidah 开学。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "维达非洲传教会学校"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "agrarian",
+      "legality": "legal",
+      "initial_members_estimate": 23,
+      "opening_note": "以沿海贸易和种植园经营为主，登记当地业务网络。",
+      "polity": "cshapes_gw_437",
+      "continent": "Africa",
+      "id": "organization:civic_kong_cote_ivoire",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_437",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "大巴萨姆",
+        "longitude": -3.74999,
+        "latitude": 5.20039,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://entreprises-coloniales.fr/afrique-occidentale/Kong_1894-1923.pdf#page=1",
+          "claim": "法国殖民企业史资料汇编将 Compagnie française de Kong 的存续期列为1894至1923年，叙述其承接韦尔迪耶在象牙海岸的业务。"
+        },
+        {
+          "url": "https://entreprises-coloniales.fr/afrique-occidentale/Grand-Bassam.pdf#page=64",
+          "claim": "《象牙海岸官方公报》所载1900年3月25日大巴萨姆协议列出孔格公司等在当地经营的商号。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "法国孔格公司象牙海岸商贸网络"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 10,
+      "opening_note": "几内亚沿海早期天主教团体，区别于后来设在科纳克里的传教站。",
+      "polity": "cshapes_gw_438",
+      "continent": "Africa",
+      "id": "organization:civic_boffa_saint_joseph",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_438",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "博法",
+        "longitude": -14.04,
+        "latitude": 10.18,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.archidiocese-conakry.org/histoire.html",
+          "claim": "科纳克里总教区沿革记载 Mission Saint-Joseph de Boffa 于1877年6月17日正式设立。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "博法圣若瑟传教站"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 19,
+      "opening_note": "学院在弗里敦东部提供高等教育，以教员和教务人员为核心。",
+      "polity": "cshapes_gw_451",
+      "continent": "Africa",
+      "id": "organization:civic_freetown_fourah_bay",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_451",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "弗里敦",
+        "longitude": -13.2342,
+        "latitude": 8.49,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.collectionscanada.ca/obj/thesescanada/vol1/QMM/TC-QMM-47231.pdf#page=62",
+          "claim": "加拿大国家馆藏的教育史研究记述 Fourah Bay College 校址及与达勒姆大学的联系。"
+        },
+        {
+          "url": "https://www.sierra-leone.org/Laws/Cap%20106.pdf#page=1",
+          "claim": "塞拉利昂学院条例追溯其1827年创办。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "弗里敦福拉湾学院"
+    },
+    {
+      "organization_kind": "ParliamentaryFaction",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 46,
+      "opening_note": "海岸角的地方领袖与知识界围绕土地权利组织请愿，按政治倡议团体登记。",
+      "polity": "cshapes_gw_452",
+      "continent": "Africa",
+      "id": "organization:civic_cape_coast_arps",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_452",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "海岸角",
+        "longitude": -1.25,
+        "latitude": 5.11,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.encyclopedia.com/history/encyclopedias-almanacs-transcripts-and-maps/aborigines-rights-protection-society",
+          "claim": "非洲史百科记载 Gold Coast Aborigines’ Rights Protection Society 于1897年在海岸角成立。"
+        },
+        {
+          "url": "https://curriculumresources.edu.gh/wp-content/uploads/2025/09/History-online.pdf#page=134",
+          "claim": "加纳教育资料将协会成立日期记为1897年5月17日。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "黄金海岸原住民权利保护协会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 7,
+      "opening_note": "洛美圣言会传教站附设的早期学校，人数只计办学者。",
+      "polity": "cshapes_gw_460",
+      "continent": "Africa",
+      "id": "organization:civic_lome_svd_school",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_460",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "洛美",
+        "longitude": 1.23136,
+        "latitude": 6.1725,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://horizon.documentation.ird.fr/exl-doc/pleins_textes/divers18-05/37404.pdf#page=37",
+          "claim": "法国发展研究院所藏多哥教育史记载圣言会于1892年8月在洛美设站，同年9月已有学生就读。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "洛美圣言会学校"
+    },
+    {
+      "organization_kind": "ParliamentaryFaction",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 24,
+      "opening_note": "以芒加·贝尔领导的地方家族为中心，代表港口传统中介家族的利益。",
+      "polity": "cshapes_gw_470",
+      "continent": "Africa",
+      "id": "organization:civic_duala_bonanjo_bell",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_470",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "杜阿拉",
+        "longitude": 9.70999,
+        "latitude": 4.06041,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://horizon.documentation.ird.fr/exl-doc/pleins_textes/divers20-10/01694.pdf#page=194",
+          "claim": "法国发展研究院所藏杜阿拉史料记载芒加·贝尔1897至1908年任首领。"
+        },
+        {
+          "url": "https://api.pageplace.de/preview/DT0400.9780511059360_A23688842/preview-9780511059360_A23688842.pdf#page=21",
+          "claim": "《喀麦隆河流的中间商》家系表标明 Bonanjo 与 Bell 的对应关系。"
+        }
+      ],
+      "entity_form": "informal_political_network",
+      "name_zh": "杜阿拉博南乔贝尔家族议事圈"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 15,
+      "opening_note": "加蓬河口的天主教传教机构，沿革涉及工艺教育。",
+      "polity": "cshapes_gw_481",
+      "continent": "Africa",
+      "id": "organization:civic_libreville_sainte_marie",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_481",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "利伯维尔",
+        "longitude": 9.45,
+        "latitude": 0.38333,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://histarc.net/histarc_numero_8/HISTARC%20N%C2%B08_Dr%20Gabriel%20Ella%20Edzang.pdf#page=1",
+          "claim": "加蓬职业教育史研究记载贝西厄等于1844年9月在今利伯维尔 Sainte-Marie 传教站所在地落脚。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "利伯维尔圣玛利亚传教站"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 13,
+      "opening_note": "以刚果河北岸的传教站为单位，和奥古阿尔此前的林佐洛传教站分开。",
+      "polity": "cshapes_gw_484",
+      "continent": "Africa",
+      "id": "organization:civic_brazzaville_augouard",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_484",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "布拉柴维尔",
+        "longitude": 15.2847,
+        "latitude": -4.25917,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://horizon.documentation.ird.fr/exl-doc/pleins_textes/pleins_textes_7/carton01/25694.pdf#page=3",
+          "claim": "法国发展研究院馆藏《布拉柴维尔街道所见刚果史》记载奥古阿尔于1887年在布拉柴维尔开设传教站。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "布拉柴维尔奥古阿尔传教站"
+    },
+    {
+      "organization_kind": "ParliamentaryFaction",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 32,
+      "opening_note": "按卡巴卡身边的首领议事圈登记，限于布干达传统会议。",
+      "polity": "cshapes_gw_500",
+      "continent": "Africa",
+      "id": "organization:civic_buganda_lukiiko",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_500",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "坎帕拉",
+        "longitude": 32.5656,
+        "latitude": 0.31556,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://thecitizenreport.ug/wp-content/uploads/2022/05/Evolution-of-British-Legal-Authority-in-Buganda.pdf#page=26",
+          "claim": "布干达法律史记载 Lukiiko 由高级首领组成，首席大臣卡蒂基罗居要位。"
+        },
+        {
+          "url": "https://ir-library.ku.ac.ke/server/api/core/bitstreams/d8327544-0508-4c98-90e0-5e94f23235af/content#page=105",
+          "claim": "肯雅塔大学所藏研究说明地方巴干达首领在会议中的主导地位。"
+        }
+      ],
+      "entity_form": "informal_political_network",
+      "name_zh": "布干达卢基科首领议事会"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 22,
+      "opening_note": "以港口货物装卸和铁路劳务承包为业，只计商行经办人。",
+      "polity": "cshapes_gw_501",
+      "continent": "Africa",
+      "id": "organization:civic_mombasa_jeevanjee",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_501",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "蒙巴萨",
+        "longitude": 39.6996,
+        "latitude": -4.03688,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://academia-ke.org/wp-content/uploads/2020/08/History-of-Kisumu-SAMPLE.pdf#page=15",
+          "claim": "《基苏木史》叙述 A. M. Jeevanjee 于1891年在蒙巴萨开办事务所、1896年承接乌干达铁路劳务合同的经过。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "蒙巴萨吉万吉承包商行"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "agrarian",
+      "legality": "legal",
+      "initial_members_estimate": 30,
+      "opening_note": "1891年后按贸易企业登记，活动地取达累斯萨拉姆。",
+      "polity": "cshapes_gw_510",
+      "continent": "Africa",
+      "id": "organization:civic_doag_dar_es_salaam",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_510",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "达累斯萨拉姆",
+        "longitude": 39.28,
+        "latitude": -6.82,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://ts.archivfuehrer-kolonialzeit.de/deutsch-ostafrikanische-gesellschaft-berlin-bestand",
+          "claim": "德国殖民档案指南记载 Deutsch-Ostafrikanische Gesellschaft 在1891年帝国接管后继续经营商业。"
+        },
+        {
+          "url": "https://retrobibliothek.de/retrobib/seite.html?id=137228",
+          "claim": "同期百科列出东非沿海及该公司。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "德意志东非公司沿海商贸网络"
+    },
+    {
+      "organization_kind": "ParliamentaryFaction",
+      "ideology_tag": "nationalist",
+      "legality": "underground",
+      "initial_members_estimate": 110,
+      "opening_note": "取1899年哈桑追随者在布劳一带的宗教政治活动，限于该派。当地当局已公开反对其动员。",
+      "polity": "cshapes_gw_521",
+      "continent": "Africa",
+      "id": "organization:civic_burao_salihiyya",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_521",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "revolutionary"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "布劳",
+        "longitude": 45.54,
+        "latitude": 9.52,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://arcadia.sba.uniroma3.it/bitstream/2307/4110/1/A%20modern%20history%20of%20Somalia.pdf#page=41",
+          "claim": "《索马里现代史》记载1899年萨利希教团追随者在布劳的集体活动。"
+        },
+        {
+          "url": "https://arcadia.sba.uniroma3.it/bitstream/2307/2960/1/The%20scramble%20in%20the%20Horn%20of%20Africa.%20History%20of%20Somalia%20%281827-1977%29.pdf#page=341",
+          "claim": "罗马第三大学所藏史料收录同年英方对哈桑的报告。"
+        }
+      ],
+      "entity_form": "informal_political_network",
+      "name_zh": "布劳萨利希教团哈桑派"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 21,
+      "opening_note": "仅计吉布提起点的工程与商务组织，巴黎总公司人员不计入。",
+      "polity": "cshapes_gw_522",
+      "continent": "Africa",
+      "id": "organization:civic_djibouti_imperial_railway",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_522",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "吉布提市",
+        "longitude": 43.1506,
+        "latitude": 11.5704,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.entreprises-coloniales.fr/madagascar-et-djibouti/Cie_imperiale_chfer_ethiopiens.pdf#page=172",
+          "claim": "铁路公司史料记载 Compagnie impériale des chemins de fer éthiopiens 于1897年3月12日获准在法属索马里海岸建设吉布提方向线路。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "埃塞俄比亚帝国铁路公司吉布提办事网络"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 12,
+      "opening_note": "1894年后主要为厄立特里亚本地教区培养神职人员。",
+      "polity": "cshapes_gw_531",
+      "continent": "Africa",
+      "id": "organization:civic_keren_seminary",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_531",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "克伦",
+        "longitude": 38.45,
+        "latitude": 15.78,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://eparchyofkeren.com/eparchy/Eparchy%20History.pdf#page=2",
+          "claim": "克伦教区史记载修院于1869年从马萨瓦迁至克伦，1894至1951年服务厄立特里亚。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "克伦天主教修院"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 30,
+      "opening_note": "安哥拉沿岸商人的行业协会，按参与商事协商的代表估计。",
+      "polity": "cshapes_gw_540",
+      "continent": "Africa",
+      "id": "organization:civic_luanda_associacao_comercial",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_540",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "罗安达",
+        "longitude": 13.2344,
+        "latitude": -8.83833,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://novaresearch.unl.pt/files/36510082/Hist_ria_do_Mutualismo_nas_ex_col_nias_portuguesas.pdf#page=119",
+          "claim": "里斯本新大学的葡属殖民地互助组织史引录1864年8月20日获批的 Associação Comercial de Luanda 章程。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "罗安达商业协会"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "agrarian",
+      "legality": "legal",
+      "initial_members_estimate": 34,
+      "opening_note": "登记马尼卡、索法拉特许区内的公司经营人员，锚点取贝拉。",
+      "polity": "cshapes_gw_541",
+      "continent": "Africa",
+      "id": "organization:civic_beira_companhia_mocambique",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_541",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "贝拉",
+        "longitude": 34.84,
+        "latitude": -19.83,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.aatt.org/site/index.php?id=1640&op=Nucleo",
+          "claim": "葡萄牙档案馆协会的 Companhia de Moçambique 馆藏介绍记载其于1891年创设及在马尼卡、索法拉的业务范围。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "莫桑比克公司贝拉经营集团"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 16,
+      "opening_note": "尼亚萨湖西北高地的教会教育机构，人数按教学和管理骨干计。",
+      "polity": "cshapes_gw_553",
+      "continent": "Africa",
+      "id": "organization:civic_livingstonia_mission",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_553",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "利文斯托尼亚",
+        "longitude": 34.11,
+        "latitude": -10.61,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://dhjg5nm5426ht.cloudfront.net/general-downloads/ampltd-digital-guides/livingstonia_mission_archives_1874-1934.pdf?v=1749043424#page=2",
+          "claim": "《Livingstonia Mission Archives, 1874–1934》目录记载1894年迁往高地及当地学校的跨地区招生。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "利文斯托尼亚传教会高地学校"
+    },
+    {
+      "organization_kind": "PoliticalParty",
+      "ideology_tag": "agrarian",
+      "legality": "legal",
+      "initial_members_estimate": 130,
+      "opening_note": "开普殖民地的布尔人政治组织，活动锚点取霍夫迈尔设有支部的开普敦。",
+      "polity": "cshapes_gw_561",
+      "continent": "Africa",
+      "id": "organization:civic_cape_afrikaner_bond",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_561",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "开普敦",
+        "longitude": 18.435,
+        "latitude": -33.92,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://sahistory.org.za/article/afrikaner-bond",
+          "claim": "南非历史在线记述 Afrikaner Bond 于1880年创立，记载霍夫迈尔的主导地位和开普敦支部。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "开普阿非利卡人联盟"
+    },
+    {
+      "organization_kind": "ParliamentaryFaction",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 55,
+      "opening_note": "德班印度社群围绕商人的政治和民事权利组织请愿。",
+      "polity": "cshapes_gw_562",
+      "continent": "Africa",
+      "id": "organization:civic_durban_natal_indian_congress",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_562",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "德班",
+        "longitude": 31.02,
+        "latitude": -29.86,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.saha.org.za/downloadfile.php?path=al2421%2Fal2421_inventory.pdf#page=1",
+          "claim": "南非历史档案馆的 Natal Indian Congress 馆藏目录记载甘地于1894年发起该团体，以反对纳塔尔对印度商人的歧视。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "纳塔尔印度人大会"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 32,
+      "opening_note": "公司在南非共和国的经营部门。1899年进入战时政府管制，保留公司身份。",
+      "polity": "south_african_republic",
+      "continent": "Africa",
+      "id": "organization:civic_pretoria_nzasm",
+      "seat": "place:pretoria",
+      "district": "modern_admin1_fallback:ZAF-1208:south_african_republic",
+      "district_basis": "registered_administrative_region",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "比勒陀利亚",
+        "longitude": 28.2294,
+        "latitude": -25.7069,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://collecties.zuidafrikahuis.nl/HttpHandler/icoon.ico?file=521976#page=1",
+          "claim": "荷兰南非之家档案目录记载 NZASM 于1887年建立，在阿姆斯特丹和比勒陀利亚设点，并于1899年受政府管制。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "荷兰南非铁路公司比勒陀利亚经营网络"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 19,
+      "opening_note": "布隆方丹医师和志愿者组织救护工作，人数限于委员会及其协调人员。",
+      "polity": "orange_free_state",
+      "continent": "Africa",
+      "id": "organization:civic_bloemfontein_roode_kruis",
+      "seat": null,
+      "district": "political_unit_fallback:orange_free_state",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "布隆方丹",
+        "longitude": 26.2299,
+        "latitude": -29.12,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://international-review.icrc.org/sites/default/files/irc_97_900-full.pdf#page=65",
+          "claim": "《红十字国际评论》记载拉姆斯博顿医生于1899年9月组建救护委员会。"
+        },
+        {
+          "url": "https://www.pelteret.co.za/content/000224/Vereeniging-Het-Roode-Kruis-van-Geneva.pdf#page=1",
+          "claim": "历史邮品档案保留布隆方丹的机构印记。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "奥兰治自由邦红十字救护委员会"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 20,
+      "opening_note": "公司围绕殖民地土地和矿产特许权开展经营。温得和克用作登记锚点。",
+      "polity": "cshapes_gw_565",
+      "continent": "Africa",
+      "id": "organization:civic_dkg_suedwestafrika",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_565",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "温得和克",
+        "longitude": 17.0836,
+        "latitude": -22.57,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.nan.gov.na/documents/3219017/6877780/Findaid_1-1-028%2B%281%29.pdf/8e1da371-4f0b-3091-28ea-baa50a754dde?t=1759997828549#page=3",
+          "claim": "纳米比亚国家档案馆的检索指南记载 Deutsche Kolonialgesellschaft für Südwestafrika 的土地、采矿特许权以及1890年代的相关函件。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "德意志西南非洲殖民公司经营网络"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 12,
+      "opening_note": "依托莫里贾的教会印刷与塞索托语出版活动，按编印骨干计。",
+      "polity": "cshapes_gw_570",
+      "continent": "Africa",
+      "id": "organization:civic_morija_mission_press",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_570",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "莫里贾",
+        "longitude": 27.51,
+        "latitude": -29.63,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://open.uct.ac.za/server/api/core/bitstreams/eacf0a8d-51df-4af1-94cc-3ca4cf1b1013/content#page=115",
+          "claim": "开普敦大学馆藏南部非洲印刷史记载巴黎福音传教会在 Morija 的印刷活动和1882年马比耶引入新印刷机的经过。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "莫里贾巴黎福音传教会印刷所"
+    },
+    {
+      "organization_kind": "ParliamentaryFaction",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 38,
+      "opening_note": "登记卡马三世时期恩瓜托人的中央议事圈。地点取迁往塞罗韦之前的旧帕拉佩。",
+      "polity": "cshapes_gw_571",
+      "continent": "Africa",
+      "id": "organization:civic_palapye_bangwato_kgotla",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_571",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "旧帕拉佩",
+        "longitude": 27.289,
+        "latitude": -22.625,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.mafokomanuscriptservices.com/etexts/WritingBHinBW.pdf#page=57",
+          "claim": "博茨瓦纳史研究记述 BaNgwato 社会各层级的 Kgotla 制度。"
+        },
+        {
+          "url": "https://www.thuto.org/ubh/about/tour/hctour0.htm",
+          "claim": "当地历史资料将旧帕拉佩担任首府的时期列为1889至1902年。"
+        },
+        {
+          "url": "https://static1.squarespace.com/static/5bd0e66f8d97400eb0099556/t/5bdaf1df03ce64828d6f438e/1541075423881/Nyame%2BAkuma%2BIssue%2B045-Article%2B02.pdf#page=1",
+          "claim": "《Nyame Akuma》刊载的1995年考古调查给出旧帕拉佩遗址位置。"
+        }
+      ],
+      "entity_form": "informal_political_network",
+      "name_zh": "帕拉佩恩瓜托人公共议事会"
+    },
+    {
+      "organization_kind": "ParliamentaryFaction",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 17,
+      "opening_note": "以王太后拉博齐贝尼摄政初期的传统顾问圈为限。姆巴巴内仅作登记锚点。",
+      "polity": "cshapes_gw_572",
+      "continent": "Africa",
+      "id": "organization:civic_swazi_liqoqo",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_572",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "姆巴巴内",
+        "longitude": 31.1333,
+        "latitude": -26.3167,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://uir.unisa.ac.za/bitstream/10500/3200/1/dissertation_magongo_e.pdf#page=65",
+          "claim": "南非大学论文讨论 Liqoqo 枢密顾问传统及1899年开始的摄政期。"
+        },
+        {
+          "url": "https://www.library.uneswa.ac.sz/pastpapers/quest/huma/his/2016/h626m2016.pdf#page=3",
+          "claim": "斯威士兰大学史料记述1899年12月王位更替。"
+        }
+      ],
+      "entity_form": "informal_political_network",
+      "name_zh": "斯威士兰王室利科科顾问会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 17,
+      "opening_note": "塔那那利佛昂帕里贝街区的耶稣会教育机构，限于本院教职群体。",
+      "polity": "cshapes_gw_580",
+      "continent": "Africa",
+      "id": "organization:civic_amparibe_saint_michel",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_580",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "塔那那利佛",
+        "longitude": 47.5167,
+        "latitude": -18.9167,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://catalogue.bnf.fr/ark:/12148/cb12465572t",
+          "claim": "法国国家图书馆团体规范记录确认 Collège Saint-Michel 于1888年由耶稣会在塔那那利佛昂帕里贝创办。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "昂帕里贝圣米歇尔书院"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 18,
+      "opening_note": "圣但尼的商人代表组织，承接波旁岛商务局的职责。",
+      "polity": "cshapes_gw_585",
+      "continent": "Africa",
+      "id": "organization:civic_saint_denis_reunion_chambre",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_585",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "圣但尼",
+        "longitude": 55.4551,
+        "latitude": -20.8907,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.persee.fr/doc/rharm_0035-3299_1971_num_27_4_9154",
+          "claim": "佩尔塞学术平台收录的留尼汪工商会史记载1829年先设商务局，1830年8月7日改设商会。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "留尼汪商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "agrarian",
+      "legality": "legal",
+      "initial_members_estimate": 32,
+      "opening_note": "糖业种植者与生产商共同协调农业利益，区别于岛上的一般商会。",
+      "polity": "cshapes_gw_590",
+      "continent": "Africa",
+      "id": "organization:civic_mauritius_chamber_agriculture",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_590",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "路易港",
+        "longitude": 57.4989,
+        "latitude": -20.1619,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://mauritius-chamber-of-agriculture.org/about-us/origin/",
+          "claim": "Mauritius Chamber of Agriculture 会史说明糖业经营者的组织需求，并记载该会于1853年成立。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "毛里求斯农业商会"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 10,
+      "opening_note": "西斯内罗斯镇的沿海商站，经营渔产贸易。仅登记当地业务组织。",
+      "polity": "cshapes_gw_610",
+      "continent": "Africa",
+      "id": "organization:civic_rio_de_oro_trasatlantica",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_610",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "西斯内罗斯镇",
+        "longitude": -15.9368,
+        "latitude": 23.7141,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.academia.edu/6062176/_Vestigios_del_pasado_colonial_espa%C3%B1ol_en_R%C3%ADo_de_Oro_S%C3%A1hara_Occidental_La_L%C3%ADnea_de_Fortines_de_Villa_Cisneros_HISPANIA_NOVA_10_157_179",
+          "claim": "《Hispania Nova》关于西斯内罗斯镇的研究记载1893年商站租给 Compañía Trasatlántica，随后发展渔业出口。"
+        },
+        {
+          "url": "https://dialnet.unirioja.es/descarga/articulo/7684465.pdf#page=16",
+          "claim": "西属撒哈拉史料亦列跨大西洋公司为商站经营者。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "西班牙跨大西洋公司里奥德奥罗商站"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 26,
+      "opening_note": "阿尔及尔及周边辖区的商人组织，以阿尔及尔为议事中心。",
+      "polity": "cshapes_gw_615",
+      "continent": "Africa",
+      "id": "organization:civic_alger_chambre",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_615",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "阿尔及尔",
+        "longitude": 3.05056,
+        "latitude": 36.7631,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://elearning.univ-bejaia.dz/pluginfile.php/810077/mod_resource/content/1/theseHouria_TALEB_tradition.pdf#page=34",
+          "claim": "贝贾亚大学所藏殖民时期商会研究列明阿尔及尔商会成立于1830年12月7日，并列其会址与辖区。"
+        },
+        {
+          "url": "https://www.entreprises-coloniales.fr/afrique-du-nord/Ets_L._Billiard-Alger.pdf#page=15",
+          "claim": "比利亚尔企业史料记载比利亚尔于1899年首次当选阿尔及尔商会成员。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "阿尔及尔商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 22,
+      "opening_note": "以突尼斯市为中心的教育改革团体，开设近代学科课程。",
+      "polity": "beylicate_of_tunis",
+      "continent": "Africa",
+      "id": "organization:civic_tunis_khaldounia",
+      "seat": null,
+      "district": "political_unit_fallback:beylicate_of_tunis",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "突尼斯市",
+        "longitude": 10.1797,
+        "latitude": 36.8028,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://sharinghistory.museumwnf.org/database_item.php?id=object%3Bawe%3Btn%3B70%3Ben",
+          "claim": "马努巴大学当代史研究所提供的 Khaldouniya 资料记载该机构于1896年12月22日在突尼斯市成立，由贝希尔·斯法尔主持。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "突尼斯赫勒敦学社"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 47,
+      "opening_note": "以卡萨拉为中心的米尔加尼家族教团，登记复建时期的地方联络圈。",
+      "polity": "cshapes_gw_625",
+      "continent": "Africa",
+      "id": "organization:civic_kassala_khatmiyya",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_625",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "卡萨拉",
+        "longitude": 36.4,
+        "latitude": 15.45,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://irep.iium.edu.my/12009/1/anglo-egyptian_sudan.pdf#page=6",
+          "claim": "英埃苏丹史研究记载新政权容许 Khatmiyya 教团活动，并准许阿里·米尔加尼返回卡萨拉重建教团清真寺。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "卡萨拉哈特米亚教团"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 33,
+      "opening_note": "以开罗为中心，由地方人士筹资救济贫民，人数限于会务与募捐骨干。",
+      "polity": "khedivate_of_egypt",
+      "continent": "Africa",
+      "id": "organization:civic_cairo_islamic_benevolent",
+      "seat": null,
+      "district": "political_unit_fallback:khedivate_of_egypt",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "开罗",
+        "longitude": 31.25,
+        "latitude": 30.05,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://fikrmag.com/3918/",
+          "claim": "埃及民间团体史记载 الجمعية الخيرية الإسلامية 于1892年10月定名及穆罕默德·阿卜杜等人的参与。"
+        },
+        {
+          "url": "https://www.um.edu.mt/library/oar/bitstream/123456789/18994/1/13_MJES__712002.pdf#page=20",
+          "claim": "马耳他大学馆藏的埃及教育史研究记载开罗伊斯兰慈善协会于1892年成立及其开办的学校。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "开罗伊斯兰慈善协会"
+    },
+    {
+      "organization_kind": "ParliamentaryFaction",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 34,
+      "opening_note": "只计巴尼亚斯联盟中迁居迪拜的支系及其首领圈，范围不及其他酋长国。",
+      "polity": "trucial_states",
+      "continent": "Asia",
+      "id": "organization:civic_dubai_al_bu_falasah",
+      "seat": null,
+      "district": "political_unit_fallback:political_map_region:trucial",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "迪拜",
+        "longitude": 55.3,
+        "latitude": 25.27,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://carnegie-production-assets.s3.amazonaws.com/static/files/PageVittori_DubaiCorruption_final.pdf#page=29",
+          "claim": "卡内基研究报告追溯 Al Bu Falasah 于1833年在马克图姆·本·布提率领下迁居迪拜并建立统治家族的过程。"
+        }
+      ],
+      "entity_form": "informal_political_network",
+      "name_zh": "迪拜阿勒布法拉萨部族议事网络"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 36,
+      "opening_note": "前身为大稻埕茶郊永和兴。1897年改组为台湾茶商公会，1898年再改为台北茶商公会，维护台茶信誉与交易秩序。",
+      "polity": "taiwan_under_japan",
+      "continent": "Asia",
+      "id": "organization:civic_taipei_tea_merchants",
+      "seat": null,
+      "district": "political_unit_fallback:taiwan_under_japan",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "台北",
+        "longitude": 121.525,
+        "latitude": 25.0392,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://ahdas.drnh.gov.tw/docs/zong/140.pdf#page=1",
+          "claim": "国史馆《台北市茶商业同业公会史料》据《组合沿革史》列出1897、1898年两次改组及各期正式会名。"
+        },
+        {
+          "url": "https://taipeitea.org.tw/taipeitea/aboutus/charter/",
+          "claim": "台北市茶商业同业公会会史将茶郊永和兴追溯至1889年，并将1915年重设的同业组合另列。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "台北茶商公会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 55,
+      "opening_note": "以科伦坡为据点的进出口商人议事组织。",
+      "polity": "cshapes_gw_780",
+      "continent": "Asia",
+      "id": "organization:civic_colombo_ceylon_chamber",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_780",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "科伦坡",
+        "longitude": 79.8478,
+        "latitude": 6.93194,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.chamber.lk/history/",
+          "claim": "Ceylon Chamber of Commerce 官方会史载明商会成立于1839年。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "锡兰商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 22,
+      "opening_note": "以在马累定居、经营仓栈的西印度商人为限，按商户代表估算。",
+      "polity": "cshapes_gw_781",
+      "continent": "Asia",
+      "id": "organization:civic_male_bohra_merchants",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_781",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "马累",
+        "longitude": 73.5,
+        "latitude": 4.16667,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://documents1.worldbank.org/curated/en/623461468050700667/pdf/multi-page.pdf#page=37",
+          "claim": "世界银行马尔代夫经济报告记载19世纪60年代 Bohra 商人获准在马累定居、设立货栈。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "马累博赫拉仓栈商人网络"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 28,
+      "opening_note": "以王宫附近的波东寺为宗派中心，组织僧侣传承与讲学。",
+      "polity": "cshapes_gw_811",
+      "continent": "Asia",
+      "id": "organization:civic_phnom_penh_dhammayuttika",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_811",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "金边",
+        "longitude": 104.917,
+        "latitude": 11.55,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://lib.ncdd.gov.kh/storage/app/public/library_backend/CAT_21463_1/2005-Buddhism-en.pdf#page=230",
+          "claim": "《Cambodian Buddhism, History and Practice》记载柬埔寨于1855年引入法宗派，诺罗敦随后以金边 Wat Botum Vaddey 为该派总部。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "金边波东寺法宗派僧团"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 20,
+      "opening_note": "以琅勃拉邦王室供养的寺院为中心，计入常住僧团骨干。",
+      "polity": "cshapes_gw_812",
+      "continent": "Asia",
+      "id": "organization:civic_luang_prabang_xieng_thong",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_812",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "琅勃拉邦",
+        "longitude": 102.135,
+        "latitude": 19.89,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://seasite.niu.edu/lao/culture/LuangPrabang/watxiengthong.htm",
+          "claim": "北伊利诺伊大学老挝文化资料记载 Wat Xieng Thong 受王室护持，寺院在1887年的战乱中留存。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "琅勃拉邦香通寺僧团"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 25,
+      "opening_note": "组织交趾支那港商讨论贸易事务，活动地取西贡。",
+      "polity": "cshapes_gw_815",
+      "continent": "Asia",
+      "id": "organization:civic_saigon_chambre",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_815",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "西贡",
+        "longitude": 106.7,
+        "latitude": 10.78,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.entreprises-coloniales.fr/inde-indochine/Chambre_commerce_Saigon.pdf#page=1",
+          "claim": "法国殖民企业史资料汇编收录1868年9月30日创建 Chambre de commerce de Saïgon 的法令。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "西贡商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 40,
+      "opening_note": "吉隆坡福建移民办理乡务与义山管理，按会馆理事和经办人估计。",
+      "polity": "cshapes_gw_821",
+      "continent": "Asia",
+      "id": "organization:civic_selangor_hokkien",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_821",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "吉隆坡",
+        "longitude": 101.7,
+        "latitude": 3.16667,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://history.engchoonkl.org.my/%E5%90%89%E9%9A%86%E5%9D%A1%E6%B0%B8%E6%98%A5%E4%BA%BA%E5%A4%A7%E4%BA%8B%E8%BF%B9/%E7%8B%AC%E7%AB%8B%E5%89%8D%E7%9A%84%E6%B0%B8%E6%98%A5%E4%BA%BA/",
+          "claim": "吉隆坡永春会馆史料追溯1885年前后的福建会馆。"
+        },
+        {
+          "url": "https://jati.um.edu.my/index.php/JCLC/article/download/10756/7526/21398#page=1",
+          "claim": "马来亚大学期刊研究记录该会馆管理吉隆坡福建义山。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "雪兰莪福建会馆"
+    },
+    {
+      "organization_kind": "SecretSociety",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 95,
+      "opening_note": "新山潮商与港主的结社，活动涉及甘蜜和胡椒种植。柔佛统治者承认其合法地位。",
+      "polity": "cshapes_gw_822",
+      "continent": "Asia",
+      "id": "organization:civic_johor_ngee_heng",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_822",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "新山",
+        "longitude": 103.741,
+        "latitude": 1.4927,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://publ.icomos.org/publicomos/jlbSai?base=technica&file=2029.pdf&html=Bur&path=ICOMOS+Malaysia+NVWG_Annual+Report+1_220515.pdf#page=168",
+          "claim": "马来西亚古迹遗址理事会资料记载1865年新山义兴公司的活动。"
+        },
+        {
+          "url": "https://www.malaysiakini.com/columns/595707",
+          "claim": "柔佛史研究说明阿布巴卡对 Ngee Heng Kongsi 的承认。"
+        },
+        {
+          "url": "https://www.pishu.com.cn/skwx_ps/multimedia/ImageDetail?ContentType=MultimediaImageContentType&ID=9423836&SiteID=14&isHost=null&type=ImageTable",
+          "claim": "《港主义务续表》所附研究记载义兴公司在柔佛延续至1919年被强制解散。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "柔佛义兴公司"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 8,
+      "opening_note": "由当地圣公会主持办学，限于山打根校务人员。",
+      "polity": "cshapes_gw_823",
+      "continent": "Asia",
+      "id": "organization:civic_sandakan_st_michael",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_823",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "山打根",
+        "longitude": 118.108,
+        "latitude": 5.84296,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.dailyexpress.com.my/read/2966/75-years-of-st-michael-s",
+          "claim": "沙巴《每日快报》校史记述 William Henry Elton 于1888年赴山打根及其与圣米迦勒学校的关系。"
+        },
+        {
+          "url": "https://stmicsdk.org/about-us/our-history/",
+          "claim": "圣米迦勒堂区沿革记载当地教会与学校的联系。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "山打根圣米迦勒学校"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 21,
+      "opening_note": "海南移民在古晋建立的方言社团，承办同乡事务。",
+      "polity": "cshapes_gw_824",
+      "continent": "Asia",
+      "id": "organization:civic_kuching_kheng_chew",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_824",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "古晋",
+        "longitude": 110.33,
+        "latitude": 1.52997,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://mjs.um.edu.my/index.php/SEJARAH/article/download/9235/6541#page=6",
+          "claim": "马来亚大学《Sejarah》刊载的砂拉越华教研究将古晋 Persatuan Kheng Chew 成立时间列为1898年。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "古晋琼州会馆"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 57,
+      "opening_note": "以天福宫为议事地点，福建商人与各同乡团体联络公共事务。",
+      "polity": "cshapes_gw_827",
+      "continent": "Asia",
+      "id": "organization:civic_singapore_hokkien_huay_kuan",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_827",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "新加坡",
+        "longitude": 103.852,
+        "latitude": 1.29027,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://culturepaedia.singaporeccc.org.sg/communities/singapore-hokkien-huay-kuan/",
+          "claim": "新加坡华族文化中心《文化百科》记述1840年陈笃生等商人建立天福宫及福建会馆的社群议事传统。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "新加坡福建会馆"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 18,
+      "opening_note": "水村按工艺聚居的铁匠群体，计入相互协作的作坊代表，未推定有成文章程。",
+      "polity": "sultanate_of_brunei",
+      "continent": "Asia",
+      "id": "organization:civic_brunei_pandai_besi",
+      "seat": null,
+      "district": "political_unit_fallback:sultanate_of_brunei",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "文莱城水村",
+        "longitude": 114.94,
+        "latitude": 4.882,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.jupem.gov.my/v1/wp-content/uploads/2016/05/Hj-Mohd-Rozan-An-introduction-to-the-history-of-geographical-place-names-in-Brunei.pdf#page=11",
+          "claim": "文莱地名史以 Kampong Pandai Besi 说明工种与村名的关系。"
+        },
+        {
+          "url": "https://www.researchgate.net/publication/381226528_GAMBARAN_BUDAYA_MASYARAKAT_BRUNEI_ABAD_KE-16_MASIHI_MENURUT_LAPORAN_PIGAFETTA_SATU_TINJAUAN",
+          "claim": "水村史研究记载当地金属工匠的聚居分工。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "文莱水村班代勿西铁匠社群"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 46,
+      "opening_note": "在马尼拉活动的英国侨民社交团体，兼有商务联络功能。",
+      "polity": "cshapes_gw_840",
+      "continent": "Asia",
+      "id": "organization:civic_manila_club",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_840",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "马尼拉",
+        "longitude": 120.982,
+        "latitude": 14.6042,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://themanilaclub.com/",
+          "claim": "The Manila Club 的会史确认1877年已有该会记录，并展示1893年的俱乐部资料。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "马尼拉俱乐部"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 48,
+      "opening_note": "巴达维亚会员从事学术交流和地方文物研究，使用学会原名。",
+      "polity": "cshapes_gw_850",
+      "continent": "Asia",
+      "id": "organization:civic_batavia_genootschap",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_850",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "巴达维亚",
+        "longitude": 106.829,
+        "latitude": -6.17444,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/19/66/71/93/2019667193/2019667193.pdf#page=76",
+          "claim": "美国国会图书馆所藏学会史记载 Bataviaasch Genootschap van Kunsten en Wetenschappen 于1778年4月24日成立。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "巴达维亚艺术科学学会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 7,
+      "opening_note": "内陆教会学校，按早期校务骨干估计，区分后来的扩建阶段。",
+      "polity": "cshapes_gw_860",
+      "continent": "Asia",
+      "id": "organization:civic_soibada_colegio",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_860",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "索伊巴达",
+        "longitude": 125.94,
+        "latitude": -8.86,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://ciencia.ucp.pt/files/105406449/96778830.pdf#page=2",
+          "claim": "葡萄牙天主教大学收录的帝汶教育史研究将 Soibada 书院的开办追溯至1898年。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "索伊巴达书院"
+    },
+    {
+      "organization_kind": "LaborUnion",
+      "ideology_tag": "syndicalist",
+      "legality": "legal",
+      "initial_members_estimate": 28,
+      "opening_note": "西澳首府各工会推派代表协调劳工事务，沿用改组前的珀斯名称。",
+      "polity": "cshapes_gw_902",
+      "continent": "Oceania",
+      "id": "organization:civic_perth_trades_labour",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_902",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "珀斯",
+        "longitude": 115.84,
+        "latitude": -31.955,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.atua.org.au/biogs/ALE0842b.htm",
+          "claim": "澳大利亚工会档案记载 Perth Trades & Labor Council 以此组织形式活动于1891至1907年。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "珀斯行业与劳工理事会"
+    },
+    {
+      "organization_kind": "LaborUnion",
+      "ideology_tag": "syndicalist",
+      "legality": "legal",
+      "initial_members_estimate": 52,
+      "opening_note": "阿德莱德工会间的代表机构，人数按参加协调的代表估计。",
+      "polity": "cshapes_gw_903",
+      "continent": "Oceania",
+      "id": "organization:civic_adelaide_united_trades_labour",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_903",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "阿德莱德",
+        "longitude": 138.6,
+        "latitude": -34.935,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.slsa.sa.gov.au/union-movement-south-australia-a-brief-history",
+          "claim": "南澳州立图书馆记载1884年1月31日各工会代表在阿德莱德布里斯托尔酒馆开会成立联合理事会。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "南澳大利亚联合行业与劳工理事会"
+    },
+    {
+      "organization_kind": "LaborUnion",
+      "ideology_tag": "socialist",
+      "legality": "legal",
+      "initial_members_estimate": 43,
+      "opening_note": "设于布里斯班的工会联合机构，参与印刷、海运和剪羊毛行业的劳工协调。",
+      "polity": "cshapes_gw_905",
+      "continent": "Oceania",
+      "id": "organization:civic_brisbane_alf_district",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_905",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "布里斯班",
+        "longitude": 153.035,
+        "latitude": -27.455,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.atua.org.au/biogs/ALE0314b.htm",
+          "claim": "澳大利亚工会档案记述 Brisbane District Council of Australasian Labor Federation 的形成及其与1889年和1890年代劳资争议的关系。"
+        },
+        {
+          "url": "https://www.atua.org.au/atua_j_repository.htm",
+          "claim": "澳大利亚工会档案的昆士兰州立图书馆条目列出该地区理事会的存续年份为1889至1914年。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "澳大拉西亚劳工联合会布里斯班地区理事会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "reformist",
+      "legality": "legal",
+      "initial_members_estimate": 39,
+      "opening_note": "霍巴特的学术团体，围绕园艺、自然史和馆藏组织活动。",
+      "polity": "cshapes_gw_906",
+      "continent": "Oceania",
+      "id": "organization:civic_hobart_royal_society",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_906",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "霍巴特",
+        "longitude": 147.295,
+        "latitude": -42.85,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://rst.org.au/about/",
+          "claim": "学会官网记载自1843年以来持续运作。"
+        },
+        {
+          "url": "https://www.utas.edu.au/tasmanian-companion/biogs/E000870b.htm",
+          "claim": "塔斯马尼亚大学地方史资料记载其在霍巴特管理园圃、建立博物馆和图书馆。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "塔斯马尼亚皇家学会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 13,
+      "opening_note": "以巴布亚南岸港湾为据点，承担教会与地方语言传教工作。",
+      "polity": "cshapes_gw_911",
+      "continent": "Oceania",
+      "id": "organization:civic_port_moresby_lms",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_911",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "莫尔兹比港",
+        "longitude": 147.193,
+        "latitude": -9.46471,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://press-files.anu.edu.au/downloads/press/n6294/html/ch01.xhtml",
+          "claim": "澳大利亚国立大学出版的地方史论述 London Missionary Society 在莫尔兹比港设站。"
+        },
+        {
+          "url": "https://www.thedistrictcommissioner.com/png-history-timeline",
+          "claim": "新几内亚编年资料将设站记于1874年。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "伦敦传道会莫尔兹比港传教站"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "agrarian",
+      "legality": "legal",
+      "initial_members_estimate": 14,
+      "opening_note": "新不列颠岛拉卢姆的多处种植场由同一业主管理，取邻近赫伯茨赫厄的登记锚点。",
+      "polity": "cshapes_gw_912",
+      "continent": "Oceania",
+      "id": "organization:civic_ralum_kolbe_estates",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_912",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "科科波",
+        "longitude": 152.274,
+        "latitude": -4.35,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=192",
+          "claim": "澳大利亚国立大学所藏德属新几内亚资料记载 Emma Kolbe 名下的 Ralum 种植园、下属各站及1899年4月的经营规模。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "埃玛·科尔贝拉卢姆种植园集团"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 22,
+      "opening_note": "在努美阿代表当地商业利益，开局只计商会代表。",
+      "polity": "cshapes_gw_930",
+      "continent": "Oceania",
+      "id": "organization:civic_noumea_chambre",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_930",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "努美阿",
+        "longitude": 166.458,
+        "latitude": -22.2758,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.ccomptes.fr/sites/default/files/EzPublish/NCO2015-003-2.pdf#page=12",
+          "claim": "法国审计法院所载地区审计报告确认新喀里多尼亚工商会创于1879年。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "新喀里多尼亚商会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 6,
+      "opening_note": "恩格拉群岛美拉尼西亚传教会的男校，1900年内停办。开局仅估计教员及校务人员。",
+      "polity": "cshapes_gw_940",
+      "continent": "Oceania",
+      "id": "organization:civic_siota_st_luke",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_940",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "西奥塔",
+        "longitude": 160.24,
+        "latitude": -9.05,
+        "basis": "activity_city_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.solomonencyclopaedia.net/biogs/E000195b.htm",
+          "claim": "《所罗门群岛历史百科》记载1896年在 Siota 开办 St Luke’s 男校及教师任期。"
+        },
+        {
+          "url": "https://www.solomonencyclopaedia.net/biogs/E000764b.htm",
+          "claim": "该百科的西奥塔条目记录1897年的学生与疫病情况。"
+        },
+        {
+          "url": "https://paulturnbull.org/solomonencyclopaedia/biogs/E000097b.htm",
+          "claim": "群岛教育史记载此校址于1900年因卫生问题关闭。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "西奥塔圣路加男校"
+    },
+    {
+      "organization_kind": "ParliamentaryFaction",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 44,
+      "opening_note": "按与会的原住民酋长议事圈登记。会议地点随届次变化，苏瓦仅作首府锚点。",
+      "polity": "cshapes_gw_950",
+      "continent": "Oceania",
+      "id": "organization:civic_fiji_bose_chiefs",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_950",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "苏瓦",
+        "longitude": 178.43,
+        "latitude": -18.1341,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://fijianhistory.com/great-council-of-chiefs",
+          "claim": "斐济史资料记载1875年设立 Council of Chiefs。"
+        },
+        {
+          "url": "https://maa.cam.ac.uk/fiji-chiefs-and-governors",
+          "claim": "剑桥大学考古与人类学博物馆记录1876年会议及其土地议题。"
+        }
+      ],
+      "entity_form": "informal_political_network",
+      "name_zh": "斐济酋长会议"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 42,
+      "opening_note": "由神职人员与商人共同发起，组织当地塞尔维亚社群的混声合唱。",
+      "polity": "cshapes_gw_3461",
+      "continent": "Europe",
+      "id": "organization:civic_sarajevo_sloga",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_3461",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "萨拉热窝",
+        "longitude": 18.383,
+        "latitude": 43.85,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://smoc.ba/bs/documents/3/download#page=26",
+          "claim": "萨拉热窝教会音乐史记载1888年成立 Sloga 合唱协会的倡议者、活动城市与教堂演唱传统。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "萨拉热窝斯洛加合唱协会"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "nationalist",
+      "legality": "legal",
+      "initial_members_estimate": 36,
+      "opening_note": "歌咏社排练教会与世俗歌曲，举办慈善讲座和社交活动。",
+      "polity": "cshapes_gw_3462",
+      "continent": "Europe",
+      "id": "organization:civic_mostar_gusle",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_3462",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "莫斯塔尔",
+        "longitude": 17.8,
+        "latitude": 43.3333,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.2.muzejgenocida.rs/images/Gulic%CC%81_Web.pdf#page=37",
+          "claim": "米兰·古利奇的社史研究记载 Gusle 章程于1888年获批及其慈善宗旨。"
+        },
+        {
+          "url": "https://mtto.gov.ba/wp-content/uploads/2025/07/Prirucnik-posebni-dio-HNK.pdf#page=151",
+          "claim": "波黑导游手册确认创设地点为莫斯塔尔。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "莫斯塔尔古斯莱歌咏社"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 31,
+      "opening_note": "拉各斯港工商界的代表团体，登记当地商人协商网络。",
+      "polity": "cshapes_gw_4781",
+      "continent": "Africa",
+      "id": "organization:civic_lagos_chamber",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_4781",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "拉各斯",
+        "longitude": 3.38587,
+        "latitude": 6.50722,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://www.lagoschamber.com/profile/",
+          "claim": "拉各斯工商会的机构简介注明创立年份为1888年。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "拉各斯商会"
+    },
+    {
+      "organization_kind": "SecretSociety",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 56,
+      "opening_note": "埃菲克商人与地方显贵通过分级结社维持社群和贸易秩序。",
+      "polity": "cshapes_gw_4783",
+      "continent": "Africa",
+      "id": "organization:civic_calabar_ekpe",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_4783",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "老卡拉巴尔",
+        "longitude": 8.31667,
+        "latitude": 4.95,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://nigeriareposit.nln.gov.ng/server/api/core/bitstreams/995dc2d6-0fa0-44f6-afa0-164b8b9866bf/content#page=73",
+          "claim": "尼日利亚国家图书馆所藏埃菲克社会史将 Ekpe 与老卡拉巴尔棕榈油贸易相联系。"
+        },
+        {
+          "url": "https://innovationandstudies.royal.ng/articles/vol1iss1ent1%3Defik-ejagham.pdf#page=5",
+          "claim": "地方研究说明商人的参与。"
+        }
+      ],
+      "entity_form": "association_network",
+      "name_zh": "老卡拉巴尔埃克佩结社"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 8,
+      "opening_note": "承接格博贝迁来的学生，教学活动依托尼日尔河畔的圣公会传教站。",
+      "polity": "cshapes_gw_4784",
+      "continent": "Africa",
+      "id": "organization:civic_lokoja_holy_trinity",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_4784",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "洛科贾",
+        "longitude": 6.73994,
+        "latitude": 7.80039,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://anglicandioceseoflokoja.org/about-us/",
+          "claim": "洛科贾圣公会教区史记载1865年迁站、原校学生转入及圣三一堂校址。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "洛科贾圣三一堂学校"
+    },
+    {
+      "organization_kind": "Conglomerate",
+      "ideology_tag": "liberal",
+      "legality": "legal",
+      "initial_members_estimate": 17,
+      "opening_note": "以摩加迪沙为活动锚点，只计贝纳迪尔特许经营中的商务人员。",
+      "polity": "cshapes_gw_5200",
+      "continent": "Africa",
+      "id": "organization:civic_mogadishu_benadir",
+      "seat": null,
+      "district": "political_unit_fallback:cshapes_gw_5200",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "industrialist"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "摩加迪沙",
+        "longitude": 45.3182,
+        "latitude": 2.04693,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://asisp.intesasanpaolo.com/intesa-web/detail/IT-ISP-AS00002-0032702/compagnie-commerciali-e-affari-l-estero-soc-an-commerciale-italiana-del-benadir",
+          "claim": "意大利联合圣保罗银行历史档案保存1897至1901年贝纳迪尔商业公司文件。"
+        },
+        {
+          "url": "https://arcadia.sba.uniroma3.it/bitstream/2307/5257/1/Italian%20Somaliland.pdf#page=15",
+          "claim": "意属索马里史料记载1898至1899年间的经营特许。"
+        }
+      ],
+      "entity_form": "business_network",
+      "name_zh": "贝纳迪尔意大利商业公司摩加迪沙商团"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 24,
+      "opening_note": "教师和教务人员围绕高等经学课程组织教学，人数不含学生。",
+      "polity": "emirate_of_bukhara",
+      "continent": "Asia",
+      "id": "organization:civic_bukhara_mir_arab",
+      "seat": null,
+      "district": "political_unit_fallback:emirate_of_bukhara",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "布哈拉",
+        "longitude": 64.43,
+        "latitude": 39.78,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://uniwork.buxdu.uz/resurs/13040_2_E1CDDF7EE05D0C7901CD4A57F6FB50EDF92EFB8A.pdf#page=55",
+          "claim": "布哈拉大学所藏教育史资料记载 Mir Arab 为19世纪布哈拉著名经学院。"
+        },
+        {
+          "url": "https://www.safron.uz/places/mir-i-arab-madrasah",
+          "claim": "院史资料记载其于20世纪20年代关闭。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "布哈拉米尔阿拉伯经学院"
+    },
+    {
+      "organization_kind": "Syndicate",
+      "ideology_tag": "conservative",
+      "legality": "legal",
+      "initial_members_estimate": 16,
+      "opening_note": "希瓦城内由汗王资助的经学院，活动范围限于该院教习与管理人员。",
+      "polity": "khanate_of_khiva",
+      "continent": "Asia",
+      "id": "organization:civic_khiva_rahim_khan_madrasa",
+      "seat": null,
+      "district": "political_unit_fallback:khanate_of_khiva",
+      "district_basis": "registered_polity_fallback",
+      "career_track": [
+        "party_leader"
+      ],
+      "leader_person_id": null,
+      "leader_binding": "not_bound_no_verified_roster_leader",
+      "location": {
+        "name": "希瓦",
+        "longitude": 60.3557,
+        "latitude": 41.3911,
+        "basis": "capital_district_anchor"
+      },
+      "membership_basis": "core_participants_estimate",
+      "source": [
+        {
+          "url": "https://xorazmiy.uz/eng/pages/view/495",
+          "claim": "花剌子模地方文化资料记载穆罕默德·拉希姆汗二世下令兴建的经学院于1876年建成。"
+        }
+      ],
+      "entity_form": "organized_association",
+      "name_zh": "希瓦穆罕默德·拉希姆汗经学院"
     }
   ]
 }
