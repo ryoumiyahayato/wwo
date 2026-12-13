@@ -67,7 +67,7 @@ impl InitialWorld {
     // with the other explicit fund payments, including after a native restore.
     pub(super) fn fund_order(&self, order: &str) -> io::Result<String> {
         let id = reference(order)?;
-        if self.organization_members.procurements.contains_key(order) {
+        if self.organization_members.procurements.contains_key(order) || self.ledger.retired_order(&id) {
             return Err(invalid("organization order already settled"));
         }
         Ok(id)
@@ -244,18 +244,21 @@ impl CapitalTransfer {
 
 impl InitialWorld {
     pub(super) fn has_organization_capital(&self, id: &str) -> bool {
-        self.organization_members.capital_transfers.iter().any(|row| row.trade.buyer == id
+        self.organization_members.capital_positions.keys().any(|firm| self.organization_capital(id, firm) != 0)
+            || self.organization_members.capital_transfers.iter().any(|row| row.trade.buyer == id
             && self.organization_capital(id, &row.trade.enterprise) != 0)
     }
 
     pub fn organization_capital(&self, organization: &str, enterprise: &str) -> i64 {
-        self.organization_members.capital_transfers.iter()
+        self.organization_members.capital_positions.get(enterprise)
+            .and_then(|owners| owners.get(organization)).copied().unwrap_or_default()
+            + self.organization_members.capital_transfers.iter()
             .map(|row| &row.trade).filter(|trade| trade.enterprise == enterprise)
             .map(|trade| {
                 if trade.buyer == organization { trade.units }
                 else if trade.seller.as_deref() == Some(organization) { -trade.units }
                 else { 0 }
-            }).sum()
+            }).sum::<i64>()
     }
 
     /// A primary issue requires the enterprise's consent. A resale requires
@@ -283,7 +286,7 @@ impl InitialWorld {
         }
         let row = CapitalTransfer { id: self.fund_order(order)?, trade };
         let (from, to, amount, kind) = row.payment(self)?;
-        let reference = row.reference(self.organization_members.capital_transfers.len());
+        let reference = row.reference(self.organization_members.settled_transfers + self.organization_members.capital_transfers.len());
         let leg = PaymentLeg { id: &row.id, from: &from, to: &to, amount, kind, reference: &reference };
         self.ledger.batch_payment(&row.id, &[leg], self.clock.snapshot().total_minutes, &BTreeMap::new())?;
         // Nothing fallible follows the single native cash commit.
@@ -291,16 +294,46 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(in crate::formal_bootstrap) fn close_organization_capital(&mut self, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
+        let book = &mut self.organization_members;
+        let count = book.capital_transfers.partition_point(|row|
+            self.ledger.payment_minute(&row.id).is_some_and(|m| m < cutoff));
+        for row in book.capital_transfers.drain(..count) {
+            let trade = row.trade;
+            let owners = book.capital_positions.entry(trade.enterprise).or_default();
+            if let Some(seller) = trade.seller {
+                let units = owners.get_mut(&seller).expect("validated capital sale");
+                *units -= trade.units;
+                if *units == 0 { owners.remove(&seller); }
+            }
+            *owners.entry(trade.buyer).or_default() += trade.units;
+            book.settled_transfers += 1;
+        }
+        live.ids.extend(book.capital_transfers.iter().map(|r| r.id.clone()));
+    }
+
     pub(super) fn validate_organization_capital(&self) -> io::Result<()> {
         let mut units = BTreeMap::new();
         let mut recorded = std::collections::BTreeSet::new();
+        let book = &self.organization_members;
+        if book.settled_transfers > MAX_AMOUNT as usize || (book.settled_transfers == 0) != book.capital_positions.is_empty() {
+            return Err(invalid("invalid settled capital sequence"));
+        }
+        for (firm, owners) in &book.capital_positions {
+            self.enterprise_account(firm)?;
+            if owners.is_empty() { return Err(invalid("empty settled issue")); }
+            for (owner, n) in owners {
+                if self.organization_fund(owner).is_none() { return Err(invalid("missing shareholder account")); }
+                units.insert((firm, owner), amount(*n)?);
+            }
+        }
         let mut previous = 0;
         for (index, row) in self.organization_members.capital_transfers.iter().enumerate() {
             let (from, to, cost, kind) = row.payment(self)?;
             let minute = self.ledger.payment_minute(&row.id).ok_or_else(|| invalid("missing capital payment"))?;
             if minute < previous || !row.id.strip_prefix("organization_fund:").is_some_and(local_id)
                 || !self.ledger.has_payment_batch(&row.id) || !recorded.insert(row.id.as_str())
-                || !self.ledger.has_payment(&row.id, &from, &to, cost, kind, &row.reference(index))
+                || !self.ledger.has_payment(&row.id, &from, &to, cost, kind, &row.reference(book.settled_transfers + index))
             {
                 return Err(invalid("organization capital differs from the native ledger"));
             }
@@ -320,7 +353,8 @@ impl InitialWorld {
         }
         for id in self.ledger.organization_fund_ids() {
             if self.ledger.personal_receipts(&fund_owner(id)).any(|r| !r.incoming
-                && r.reference.starts_with("organization_capital:") && !recorded.contains(r.id))
+                && r.reference.starts_with("organization_capital:") && !recorded.contains(r.id)
+                && !(self.ledger.before_window(r.minute) && self.ledger.disputed(r.id)))
             {
                 return Err(invalid("unregistered organization capital payment"));
             }

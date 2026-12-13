@@ -111,7 +111,7 @@ python tools/build_natural_terrain.py --surveyed-lake-candidate "$baseline/water
 
 [特质数据](../../data/character/player_traits_v0_2.json) 来自修订稿。第一批 14 项可通过序章或正式学习取得，作用于学习、工作和健康等事件。善辩、亲善、多疑、审慎、果断、商历、任职、军旅为 `NOT_WIRED`，人物界面不提供。多疑、审慎、果断及军旅的公式和服役登记已在人物库实现。
 
-继续使用 `wwo_rust_formal_world_v1` 和 `formal_character_state_v1`。缺少序章字段的旧档保留原出生日期、健康、经历与账本，并沿用可阅读的界面。新档保存预约、识字进度、已结算来源和已代读公告。在病伤或衰老结算中死亡后，同步更新人物身份、人口归属和雇佣状态，存留已入账财产与正当欠薪。
+继续兼容 `wwo_rust_formal_world_v1` 和 `formal_character_state_v1`。缺少序章字段的旧档保留原出生日期、健康、经历与账本，并沿用可阅读的界面。新档保存预约、识字进度、已结算来源和已代读公告。在病伤或衰老结算中死亡后，同步更新人物身份、人口归属和雇佣状态，存留已入账财产与正当欠薪。
 
 Windows 游玩验证使用法国开局。选择不识字的 25 岁贫寒学徒，确认日期和公告被遮蔽。预约教师代读后，只有课堂公告可读。原生手动档在退出后恢复代读记录。完成三次识字课后，法语信息和日期恢复可读。全局地图验收为 `NOT_RUN`。
 
@@ -137,7 +137,7 @@ Windows 游玩验证使用法国开局。选择不识字的 25 岁贫寒学徒�
 
 `formal_save.rs` 管理原生槽位。`formal_save_native.rs` 装配世界快照，按保存的人口版本还原开局底账和跨领域引用。报价和路线选中属于界面会话。已确认的预约、货批、支付和人物所在地随档恢复。
 
-新写入的原生档使用 `wwo_rust_formal_world_zstd_v1`：首行仍为可独立读取的槽位摘要，正文为现有世界快照 JSON 的 zstd 无损压缩，附带帧校验。读取继续兼容 `wwo_rust_formal_world_v1` 未压缩档，账本、人口及其他领域的快照格式保持不变。压缩文件上限为 128 MiB，解压正文及旧档 JSON 正文上限为 256 MiB，压缩窗口上限为 8 MiB，首行上限为 1 KiB。写入同样检查限额，完整结束压缩、同步临时文件后才原子替换槽位；超限或写入失败保留已有槽位。
+新写入的原生档为 `wwo_rust_formal_world_binary_v2`。文件头以 `WWOB` 和版本字节 `02` 开始，随后是可单独读取的槽位摘要和换行。正文使用无压缩的二进制编码，详见[存档格式与实测](perf65/compact/README.md)。读取保留旧版明文 `wwo_rust_formal_world_v1` 和旧版 `wwo_rust_formal_world_zstd_v1`。旧压缩文件上限 128 MiB，压缩窗口上限 8 MiB。正文上限 512 MiB，首行上限 1 KiB。写入先同步临时文件，再原子替换槽位。超限或写入失败保留已有槽位。
 
 后续正式军队从人口服役归属接人，部署与补给归战略军事。政治组织沿用组织身份，政治权属由正式世界提供。教育和医疗机构归组织及服务活动，效果写入人物。亲缘和继承归家庭，统计归属与资金分别经人口和账本更新。现有开局和演习的覆盖范围见[宿主运行核实](../../docs/RUST_HOST_RUNTIME_REVIEW.md)。
 
@@ -385,7 +385,7 @@ Z7 水文按复杂度加密。QWG 含边界的单元、Natural Earth 的岸线�
 
 新工坊按标准工业配方的 1/100 批次/日加工，原料向上取整、产品向下取整；无免费库存或劳动力，仍受正式市场需求、材料、工时与工资结算约束。`offer_character_equity` 要求当前所有者明确同意指定投资人、资本和股份，`Invest` 完成后把预留资本划入企业。旧式合伙没有明确股比时拒绝推断股份，保留其原有权利。`enterprise_equity` 记录股份与经营者，`distribute_character_dividend` 仅能分配已实现留存收益，不能把投入资本当利润。
 
-原生存档沿用 `wwo_rust_formal_world_v1`，新增 `character_actions`、`enterprises.workshops/equity` 均有 serde 缺省值。恢复时校验行动时序、冻结资本、费用收据、股份、报刊和思潮历史；旧存档无需补字段。
+原生存档兼容 `wwo_rust_formal_world_v1`，新增 `character_actions`、`enterprises.workshops/equity` 均有 serde 缺省值。恢复时校验行动时序、冻结资本、费用收据、股份、报刊和思潮历史；旧存档无需补字段。
 
 验收数据由 `character_actions_180_day_lifecycle_exports_real_metrics` 测试输出：设置 `WWO_WAVE4_EXPORT` 为绝对输出目录，然后运行该测试；`python tools/world_data/plot_wave4_a.py` 将 `local-artifacts/world-data-audit/wave4/wave4_a_metrics.json` 绘制为两张 PNG。巴黎贫寒工人和伦敦 NPC 使用真实开局资金与市场，包含随机失败、第 45/90 天读档续跑；图表展示后端推演，不代表前端实机验收。
 

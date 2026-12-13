@@ -77,6 +77,14 @@ impl RecordedPopulationDay {
     }
 }
 
+fn simulation_definition(earliest: i64, latest: i64) -> CohortDefinition {
+    CohortDefinition {
+        provenance: CohortProvenance::Simulation,
+        sex: None,
+        birth_years: Some(CohortBirthYears { earliest, latest }),
+    }
+}
+
 impl Population {
     pub fn journal_revision(&self) -> usize { self.history.journal.len() + self.history.rollup.as_ref().map_or(0, |r| r.events) }
 
@@ -469,11 +477,7 @@ impl Population {
                     let year = clock.current_date().year;
                     let id = CohortId::new("simulation_births", year.to_string())?;
                     self.add_population(unit, *members)?;
-                    self.cohort_definitions.entry(id.clone()).or_insert(CohortDefinition {
-                        provenance: CohortProvenance::Simulation,
-                        sex: None,
-                        birth_years: Some(CohortBirthYears { earliest: year, latest: year }),
-                    });
+                    self.cohort_definitions.entry(id.clone()).or_insert(simulation_definition(year, year));
                     self.add_cohort_members(unit, &id, *members);
                 } else {
                     self.add_population(unit, *members)?;

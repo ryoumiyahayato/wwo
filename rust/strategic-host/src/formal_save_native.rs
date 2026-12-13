@@ -186,6 +186,16 @@ impl WorldBootstrap {
     }
 
     pub(crate) fn restore_native_with_access(&self, saved: WorldSnapshot, written_access: Option<bool>) -> io::Result<InitialWorld> {
+        self.restore_using_opening(saved, written_access, None)
+    }
+
+    pub(crate) fn native_opening_for_slot(&self, source: &str, place: Option<&str>,
+        version: Option<u32>, office: bool) -> io::Result<InitialWorld> {
+        self.opening_with_controller(source, place, None, None, version, office, None)
+    }
+
+    pub(crate) fn restore_using_opening(&self, saved: WorldSnapshot, written_access: Option<bool>,
+        base: Option<Arc<Value>>) -> io::Result<InitialWorld> {
         let version = match &saved.population {
             NativePopulation::Versioned(snapshot) => snapshot.opening_version,
             NativePopulation::Legacy(_) => None,
@@ -199,6 +209,11 @@ impl WorldBootstrap {
         let mut ledger = Ledger::restore(&saved.ledger, true)?;
         let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
             saved.opening_appointment.is_some(), Some(&ledger))?;
+        world.native_opening = match base {
+            Some(value) => value,
+            None => self.native_opening_for_slot(&saved.opening, saved.opening_place.as_deref(), version,
+                saved.opening_appointment.is_some())?.native_opening,
+        };
         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
         if let Some(members) = &saved.organization_members {
             world.restore_organization_jobs(members)?;

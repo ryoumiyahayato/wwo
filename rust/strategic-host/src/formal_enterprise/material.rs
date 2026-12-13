@@ -42,6 +42,8 @@ pub(super) struct Delivery {
     order: MaterialOrder,
     quantity: i64,
     delivered_day: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    paid: Option<i64>,
 }
 
 impl EnterpriseOpening {
@@ -193,14 +195,23 @@ impl Enterprises {
         self.sites.get_mut(&buyer_site.id).unwrap().retail_remaining -= quantity;
         self.sites.get_mut(&seller_site.id).unwrap().retail_remaining -= quantity;
         self.interrupted_supply.remove(&order.buyer);
-        self.deliveries.push(Delivery { order: order.clone(), quantity, delivered_day: day });
+        self.deliveries.push(Delivery { order: order.clone(), quantity, delivered_day: day, paid: None });
         Ok((quantity, amount))
+    }
+
+    pub(crate) fn close_deliveries(&mut self, cutoff: i64, ledger: &Ledger) {
+        for d in &mut self.deliveries {
+            if d.paid.is_none() && d.delivered_day * MINUTES_PER_DAY < cutoff {
+                let id = d.order.reference();
+                if !ledger.disputed(&id) { d.paid = ledger.payment(&id).map(|r| r.amount); }
+            }
+        }
     }
 
     pub(crate) fn validate_orders(&self, opening: &EnterpriseOpening, ledger: &Ledger, wages: &WageClaims, day: i64) -> bool {
         let mut references = std::collections::BTreeSet::new();
         let mut prior = BTreeMap::new();
-        self.deliveries.len() == ledger.material_receipt_count() && self.deliveries.iter().all(|delivery| {
+        self.deliveries.iter().filter(|d| d.paid.is_none()).count() == ledger.material_receipt_count() && self.deliveries.iter().all(|delivery| {
             let order = &delivery.order;
             if !(1..=day).contains(&order.day) { return false; }
             let Some((buy, _, sell, _)) = opening.supplier(&order.buyer, order.day) else { return false };
@@ -217,8 +228,12 @@ impl Enterprises {
                 && (1..=buy.quantity_limit.min(sell.quantity_limit)).contains(&order.quantity)
                 && (1..=order.quantity).contains(&delivery.quantity)
                 && wages.completed_firm_work(&order.buyer, order.day).iter().any(|w| w.worker == order.worker)
-                && ledger.payment_minute(&reference) == Some(delivery.delivered_day * MINUTES_PER_DAY)
-                && ledger.has_payment(&reference, from.account_id, to.account_id, delivery.quantity * sell.price, "goods", &reference)
+                && match delivery.paid {
+                    Some(amount) => amount == delivery.quantity * sell.price && ledger.payment(&reference).is_none()
+                        && ledger.before_window(delivery.delivered_day * MINUTES_PER_DAY),
+                    None => ledger.payment_minute(&reference) == Some(delivery.delivered_day * MINUTES_PER_DAY)
+                        && ledger.has_payment(&reference, from.account_id, to.account_id, delivery.quantity * sell.price, "goods", &reference),
+                }
         }) && self.interrupted_supply.iter().all(|(buyer, failed)| (1..=day).contains(failed)
             && self.deliveries.iter().any(|d| d.order.buyer == *buyer && d.delivered_day <= *failed)
             && self.deliveries.iter().all(|d| d.order.buyer != *buyer || d.delivered_day <= *failed))

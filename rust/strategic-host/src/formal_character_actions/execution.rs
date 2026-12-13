@@ -109,7 +109,7 @@ impl InitialWorld {
         let record = CharacterActionRecord { id, actor: actor.into(), order, place: self.current_place(actor).unwrap().into(),
             start_minute: start, end_minute: end, completed_minute: None, quote,
             resources_before: self.character_resources(actor).unwrap(), roll_bps: draw(actor, id, start),
-            outcome: ActionOutcome::Pending, reason: "行动进行中".into(), intrigue };
+            outcome: ActionOutcome::Pending, reason: "行动进行中".into(), settled: None, intrigue };
         if self.ledger.default_account(SERVICE).is_none() { self.ledger.open_firm(SERVICE, SERVICE_ACCOUNT, 0)?; }
         let from = self.ledger.default_account(actor).unwrap().account_id.to_owned();
         if quote.capital > 0 { self.ledger.reserve(&record.hold(), &from, quote.capital)?; }
@@ -227,7 +227,7 @@ impl InitialWorld {
             CharacterAction::FoundPress { organization, district, ideology, underground, paper_milli } => {
                 self.character_actions.publications.insert(r.id, Publication { action_id: r.id, editor: r.actor.clone(),
                     organization: organization.clone(), place: r.place.clone(), district: *district, ideology: *ideology,
-                    underground: *underground, paper_milli: *paper_milli, founded_minute: now, next_issue_minute: now + ISSUE_INTERVAL, closed: false, issues: Vec::new() });
+                    underground: *underground, paper_milli: *paper_milli, founded_minute: now, next_issue_minute: now + ISSUE_INTERVAL, closed: false, issues: Vec::new(), settled_through: 0, archived: 0, printed: false });
                 self.gain_influence(&r.actor, organization, 300);
             }
             CharacterAction::Train { trait_id } => { self.character_actions.people.get_mut(&r.actor).unwrap().traits.insert(*trait_id); }
@@ -287,7 +287,7 @@ impl InitialWorld {
         issue.reason = match result { Ok(()) => "已印行并传播".into(), Err(e) => format!("停刊一期：{e}") };
         let publication = self.character_actions.publications.get_mut(&id).unwrap();
         publication.next_issue_minute = now + ISSUE_INTERVAL;
-        let first_public_trace = p.underground && issue.paid > 0 && !p.issues.iter().any(|old| old.paid > 0);
+        let first_public_trace = p.underground && issue.paid > 0 && !p.printed && !p.issues.iter().any(|old| old.paid > 0);
         let exposure_suspension = p.underground && issue.reason.contains("exposure too high")
             && !p.issues.last().is_some_and(|old|old.reason.contains("exposure too high"));
         publication.issues.push(issue);

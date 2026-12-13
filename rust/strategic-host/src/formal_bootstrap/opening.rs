@@ -459,6 +459,7 @@ impl WorldBootstrap {
         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
         let macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
         let mut world = InitialWorld {
+            native_opening: Arc::new(Value::Null),
             district_resources: Arc::clone(&self.district_resources),
             ai_calendar: Arc::clone(&self.ai_calendar),
             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),
@@ -543,6 +544,15 @@ impl WorldBootstrap {
                     .ok_or_else(|| invalid("missing opening household market"))?;
                 market.open_household_cash(&mut world.ledger, &center, &inputs)?;
             }
+        }
+        if saved_ledger.is_none() {
+            // Prologue choices are dynamic. Compare them to the same neutral
+            // versioned opening that will be available on another machine.
+            world.native_opening = if prologue.is_some() {
+                self.opening_with_controller(source_id, place, None, None, version, office, None)?.native_opening
+            } else {
+                Arc::new(crate::formal_save::delta::prepare(world.snapshot())?)
+            };
         }
         Ok(world)
     }

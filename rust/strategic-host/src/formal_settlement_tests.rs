@@ -199,6 +199,24 @@ fn timed_ticks(world: &mut InitialWorld, n: usize, sample: bool) -> io::Result<(
 }
 
 #[test]
+#[ignore = "installed formal map and pre-v2 native JSON slot"]
+fn finality_legacy_json_world() -> io::Result<()> {
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").unwrap());
+    let old = PathBuf::from(std::env::var_os("WWO_LEGACY_SLOT").unwrap());
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let world = read_native_slot(&old, &bootstrap)?;
+    let (actual, budget) = world.ledger.cash_conservation();
+    assert_eq!((world.clock.current_day(), world.macro_economy.local.len(), actual-budget), (120, 331, 0));
+    let dir = PathBuf::from(std::env::var_os("WWO_PERF_DIR").unwrap());
+    let converted = dir.join("legacy-converted.bin");
+    write_native_slot(&converted, &world)?;
+    eprintln!("legacy={} day=120 markets=331 cash=0 converted={}", old.display(), std::fs::metadata(&converted)?.len());
+    let loaded = read_native_slot(&converted, &bootstrap)?;
+    assert!(loaded.snapshot() == world.snapshot(), "legacy migration lost world state");
+    Ok(())
+}
+
+#[test]
 #[ignore = "installed formal map, 120 days of quarter-hour ticks"]
 fn formal_map_four_months() -> io::Result<()> {
     use crate::formal_macro::MarketScope;
@@ -253,24 +271,21 @@ fn formal_map_four_months() -> io::Result<()> {
         }
         if run == "finality" {
             if sample || day == 15 {
-                let path = dir.join(format!("native-{day}.json"));
+                let path = dir.join(format!("native-{day}.bin"));
                 let start = Instant::now();
                 write_native_slot(&path, &world)?;
                 let save = start.elapsed().as_secs_f64() * 1000.;
-                let bytes = serde_json::to_vec(&world.snapshot())?;
                 let file = fs::read(&path)?;
                 let body = file.splitn(2, |&c| c == b'\n').nth(1).unwrap();
-                assert!(body == bytes, "expected plain JSON body");
+                assert!(body.starts_with(b"WWOB\x02"));
                 let start = Instant::now();
                 let loaded = read_native_slot(&path, &bootstrap)?;
                 let load = start.elapsed().as_secs_f64() * 1000.;
-                let again = serde_json::to_vec(&loaded.snapshot())?;
-                if bytes != again {
-                    let at = bytes.iter().zip(&again).position(|(a,b)| a!=b).unwrap_or(bytes.len().min(again.len()));
-                    let context = |v: &[u8]| String::from_utf8_lossy(&v[at.saturating_sub(70)..(at+100).min(v.len())]).into_owned();
-                    panic!("native round trip day={day} at {at}: {} => {}", context(&bytes), context(&again));
-                }
-                eprintln!("native day={day} bytes={} file={} save_ms={save:.3} load_ms={load:.3} equal=true", bytes.len(), file.len());
+                let roundtrip = dir.join("roundtrip.bin");
+                write_native_slot(&roundtrip, &loaded)?;
+                assert!(fs::read(roundtrip)? == file, "binary round trip day={day}");
+                assert!(loaded.snapshot() == world.snapshot(), "snapshot drift day={day}");
+                eprintln!("native day={day} bytes={} file={} save_ms={save:.3} load_ms={load:.3} equal=true", body.len(), file.len());
             }
             continue;
         }
@@ -304,21 +319,18 @@ fn formal_map_four_months() -> io::Result<()> {
     drop(world);
     if run == "finality" {
         for half in [15, 60] {
-            let mut replay = read_native_slot(&dir.join(format!("native-{half}.json")), &bootstrap)?;
+            let mut replay = read_native_slot(&dir.join(format!("native-{half}.bin")), &bootstrap)?;
             for day in half+1..=half*2 {
                 timed_ticks(&mut replay, 96, false)?;
                 let (cash, base) = replay.ledger.cash_conservation();
                 assert_eq!(cash-base, 0, "replay day {day}");
             }
-            let expected = fs::read(dir.join(format!("native-{}.json", half*2)))?;
-            let body = expected.splitn(2, |&c| c == b'\n').nth(1).unwrap();
-            let actual = serde_json::to_vec(&replay.snapshot())?;
-            if actual != body {
-                let at = actual.iter().zip(body).position(|(a,b)| a!=b).unwrap_or(actual.len().min(body.len()));
-                eprintln!("replay around {at}: {:?}", String::from_utf8_lossy(&actual[at.saturating_sub(70)..(at+100).min(actual.len())]));
-            }
-            assert!(actual == body, "{half}+{half} drift at {:?}", actual.iter().zip(body).position(|(a,b)| a!=b));
-            eprintln!("native {half}+{half} full snapshot == continuous day {} bytes={} daily_cash=0", half*2, body.len());
+            let expected = fs::read(dir.join(format!("native-{}.bin", half*2)))?;
+            let path = dir.join(format!("resumed-{half}.bin"));
+            write_native_slot(&path, &replay)?;
+            let actual = fs::read(path)?;
+            assert!(actual == expected, "{half}+{half} drift at {:?}", actual.iter().zip(&expected).position(|(a,b)| a!=b));
+            eprintln!("native {half}+{half} full file == continuous day {} bytes={} daily_cash=0", half*2, expected.len());
         }
     }
     if run == "multi" {

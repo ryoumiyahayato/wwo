@@ -191,6 +191,11 @@ impl InitialWorld {
                 self.macro_economy.close_trade_day(boundary.current_day());
                 #[cfg(test)] settlement_tests::mark("close_trade_day");
                 self.population.close_population_history(boundary.current_day())?;
+                let merged = self.population.fold_oldest(boundary.current_date().year);
+                if !merged.is_empty() {
+                    self.service.merge_cohorts(&merged);
+                    self.migration.merge_cohorts(&merged);
+                }
                 #[cfg(test)]
                 let before = self.ledger.cash_conservation();
                 self.close_receipts(minute)?;

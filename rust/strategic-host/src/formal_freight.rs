@@ -139,6 +139,15 @@ impl InitialWorld {
         use crate::formal_ledger::{Retention, WINDOW};
         if now <= WINDOW { return Ok(()); }
         let mut live = Retention::default();
+        self.close_action_history(now)?;
+        self.close_construction(now - WINDOW, &mut live)?;
+        self.enterprises.close_deliveries(now - WINDOW, &self.ledger);
+        self.close_procurements(now - WINDOW);
+        self.close_event_receipts(now - WINDOW);
+        self.negotiations.close_payments(now - WINDOW, &self.ledger, &mut live);
+        self.close_action_payments(now - WINDOW, &mut live);
+        self.close_organization_capital(now - WINDOW, &mut live);
+        self.organization_members.retain_current_sessions(&self.ledger, &mut live);
         self.close_district_history(now, &mut live);
         self.dynamic_crises.close_history(now / crate::formal_clock::MINUTES_PER_DAY,
             &self.referenced_crises(), &self.ledger, &mut live);

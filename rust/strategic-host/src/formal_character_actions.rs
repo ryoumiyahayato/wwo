@@ -165,6 +165,8 @@ pub struct CharacterActionRecord {
     pub reason: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     intrigue: Option<intrigue::IntrigueContext>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    settled: Option<(i64, i64)>,
 }
 impl CharacterActionRecord {
     fn reference(&self) -> String { format!("character-action:{}", self.id) }
@@ -186,6 +188,12 @@ pub struct Publication {
     pub next_issue_minute: i64,
     pub closed: bool,
     pub issues: Vec<PublicationIssue>,
+    #[serde(default)]
+    settled_through: i64,
+    #[serde(default)]
+    archived: i64,
+    #[serde(default)]
+    printed: bool,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -208,9 +216,27 @@ pub struct CivicLeadership { pub leader: String, pub action_id: u64 }
 pub struct EquityOffer { pub id: u64, pub organization: String, pub seller: String, pub investor: String,
     pub amount: i64, pub shares_bps: u16, pub minute: i64, pub accepted_action: Option<u64> }
 
+impl Publication {
+    pub fn issue_count(&self) -> i64 { self.archived + self.issues.len() as i64 }
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ActionBase {
+    cutoff: i64,
+    last_day: i64,
+    people: BTreeMap<String, CharacterResources>,
+    districts: BTreeMap<AdminId, [u16; 5]>,
+    policies: BTreeMap<String, [u16; 5]>,
+    leaders: BTreeMap<String, CivicLeadership>,
+    covert: BTreeMap<String, BTreeSet<String>>,
+}
+
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct CharacterActions {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    base: Option<ActionBase>,
     pub(super) people: BTreeMap<String, CharacterResources>,
     pub(super) records: BTreeMap<u64, CharacterActionRecord>,
     pub(super) publications: BTreeMap<u64, Publication>,
@@ -260,6 +286,26 @@ fn draw(actor: &str, id: u64, minute: i64) -> u16 {
 }
 
 impl InitialWorld {
+    pub(super) fn close_action_payments(&mut self, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
+        for r in self.character_actions.records.values_mut() {
+            if r.settled.is_some() { continue; }
+            let fee = r.reference();
+            let principal = if matches!(r.order, CharacterAction::SubvertTroops { .. }) {
+                format!("character-subversion:{}", r.id)
+            } else { format!("character-equity:{}", r.id) };
+            if r.completed_minute.is_none_or(|m| m >= cutoff)
+                || self.ledger.disputed(&fee) || self.ledger.disputed(&principal) {
+                live.ids.extend([fee, principal]);
+                continue;
+            }
+            let capital = self.ledger.payment(&principal).map_or(0, |p| p.amount);
+            r.settled = self.ledger.payment(&fee).map(|p| (p.amount, capital));
+        }
+        for p in self.character_actions.publications.values_mut() {
+            p.settled_through = cutoff;
+        }
+    }
+
     pub fn character_resources(&self, actor: &str) -> Option<CharacterResources> {
         self.identities.contains_key(actor).then(|| self.character_actions.people.get(actor).cloned().unwrap_or_default())
     }

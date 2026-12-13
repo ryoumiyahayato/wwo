@@ -143,6 +143,21 @@ impl Organization {
 }
 
 /// Contracts stay in WorkState and partnership capital stays in the Ledger.
+impl OrganizationMembers {
+    pub(super) fn retain_current_sessions(&self, ledger: &crate::formal_ledger::Ledger, live: &mut crate::formal_ledger::Retention) {
+        self.civic_registry.retain_civic_claims(ledger, live);
+        for (id, union) in &self.labor_unions {
+            if let Some(s) = &union.last_shift { live.ids.insert(format!("union_shift:{id}:{}", s.day)); }
+        }
+        for (id, chamber) in &self.chambers {
+            if let Some(s) = &chamber.last_settlement { live.ids.insert(format!("cartel:{id}:{}", s.day)); }
+        }
+        for (&anchor, record) in &self.assemblies {
+            live.ids.insert(parties::batch_id(anchor, record.minute / crate::formal_clock::MINUTES_PER_DAY));
+        }
+    }
+}
+
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct OrganizationMembers {
@@ -150,6 +165,10 @@ pub(crate) struct OrganizationMembers {
     volunteers: BTreeMap<String, BTreeSet<String>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     capital_transfers: Vec<funds::CapitalTransfer>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    capital_positions: BTreeMap<String, BTreeMap<String, i64>>,
+    #[serde(default)]
+    settled_transfers: usize,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     procurements: BTreeMap<String, OrganizationProcurement>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -639,7 +658,7 @@ impl InitialWorld {
                         return Err(invalid("capital payment has no matching subscription or contribution"));
                     }
                 }
-                if subscribed != payer.is_some() { return Err(invalid("firm's capital differs from its subscription")); }
+                if (subscribed || self.ledger.partnership(&subscription).is_some()) != payer.is_some() { return Err(invalid("firm's capital differs from its subscription")); }
             }
         }
         Ok(())

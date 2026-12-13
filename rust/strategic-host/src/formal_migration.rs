@@ -41,6 +41,17 @@ struct MigrationFunds {
     ledger_backed: bool,
 }
 
+impl MigrationState {
+    pub(super) fn merge_cohorts(&mut self, changes: &BTreeMap<CohortId, CohortId>) {
+        for row in self.pending.values_mut() {
+            if let Some(new) = row.cohort.as_ref().and_then(|id| changes.get(id)) {
+                row.cohort = Some(new.clone());
+                self.revision += 1;
+            }
+        }
+    }
+}
+
 impl MigrationFunds {
     fn valid(&self, members: u32) -> bool {
         self.classes.iter().map(|&n| u128::from(n)).sum::<u128>() == u128::from(members)

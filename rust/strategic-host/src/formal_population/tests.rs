@@ -39,6 +39,43 @@ fn finality_population_restores_daily_flows_and_named_origins() -> io::Result<()
 }
 
 #[test]
+fn finality_ten_year_pool_base_preserves_ages_transfers_and_fixed_size() -> io::Result<()> {
+    use crate::formal_clock::MINUTES_PER_DAY as D;
+    use crate::formal_save::binary;
+    let world = crate::formal_bootstrap::WorldBootstrap::load()?.create("british_isles_1900")?;
+    let mut initial = opening();
+    initial.opening = world.population().opening.clone();
+    assert!(initial.opening_version().unwrap() >= 2);
+    let mut pop = initial.clone();
+    let mut sizes = Vec::new();
+    for i in 0..=130 {
+        let day = 40 + i*365;
+        let mut clock = GameClock::default();
+        clock.advance_minutes(day*D)?;
+        let year = clock.current_date().year;
+        let id = CohortId::new("simulation_births", year.to_string())?;
+        pop.record_anonymous_births("a", 11, day*D)?;
+        pop.transfer_cohort("a", "b", &id, 3, day*D+1)?;
+        pop.record_cohort_deaths("a", &id, 1, day*D+2)?;
+        pop.close_population_history(day+32)?;
+        pop.fold_oldest(year);
+        assert!(pop.cohorts["a"].len() <= 126);
+        let value = serde_json::to_value(pop.snapshot())?;
+        assert!(value["rollup"].get("births").is_none());
+        assert!(value["rollup"]["counts"].as_array().unwrap().is_empty());
+        if i < 10 { sizes.push(binary::encode(&value)?.len()); }
+        let loaded = initial.clone().restore_native(serde_json::from_value(value)?, (day+32)*D)?;
+        assert_eq!(loaded.cohorts, pop.cohorts);
+        assert_eq!(loaded.pools, pop.pools);
+        assert_eq!(loaded.global_total(), 11 + 10*(i as u64 + 1));
+        pop = loaded;
+    }
+    eprintln!("ten annual pool snapshots (bytes)={sizes:?}");
+    assert!(sizes.iter().all(|&n| n == sizes[0]));
+    Ok(())
+}
+
+#[test]
 fn daily_population_totals_track_only_changes_across_the_selected_scope() {
     use crate::formal_clock::MINUTES_PER_DAY;
 

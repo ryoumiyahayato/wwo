@@ -127,9 +127,29 @@ pub(super) struct Carry {
     producers: producer_clearing::Positions,
     fiscal: BTreeMap<String, BTreeMap<i64, Fiscal>>,
     stores: BTreeMap<String, BTreeMap<String, i64>>,
+    // One founding stake per merchant, plus later paid-in contributions.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    partnerships: BTreeMap<String, (String, String, i64, i64)>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    contributed: BTreeMap<String, i128>,
+    // Arbitrary client order IDs must still reject duplicate settlement.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    fund_orders: BTreeSet<String>,
 }
 
 impl Ledger {
+    pub(crate) fn before_window(&self, minute: i64) -> bool {
+        self.carry.as_ref().is_some_and(|c| (0..c.cutoff).contains(&minute))
+    }
+
+    pub(crate) fn retired_order(&self, id: &str) -> bool {
+        self.carry.as_ref().is_some_and(|c| c.fund_orders.contains(id))
+    }
+
+    pub(crate) fn partnership(&self, id: &str) -> Option<&(String, String, i64, i64)> {
+        self.carry.as_ref()?.partnerships.get(id.strip_prefix("partnership:")?)
+    }
+
     pub fn mark_exception(&mut self, payment: &str, reason: Exception) -> io::Result<()> {
         if !self.transaction_indexes.contains_key(payment) {
             return Err(invalid("unknown payment"));
@@ -280,6 +300,17 @@ impl Ledger {
             }
             account.summary = summary.clone();
         }
+        for (org, (from, to, capital, minute)) in &c.partnerships {
+            if org.is_empty() || !(0..c.cutoff).contains(minute) || !(1..=MAX_AMOUNT).contains(capital)
+                || !self.accounts.get(from).is_some_and(|a| a.role == PERSONAL_ROLE)
+                || !self.accounts.get(to).is_some_and(|a| a.role == "r1_firm") {
+                return Err(bad());
+            }
+        }
+        if c.contributed.iter().any(|(id, n)| *n <= 0 || !self.accounts.contains_key(id))
+            || c.fund_orders.iter().any(|id| !id.starts_with("organization_fund:")) {
+            return Err(bad());
+        }
         self.money.liabilities.clone_from(&c.deposits);
         self.producer_clearing = c.producers.clone();
         self.carry = Some(c);
@@ -329,7 +360,7 @@ impl Ledger {
         let mut keep = vec![false; end];
         for (i, r) in self.transactions[..end].iter().enumerate() {
             keep[i] =
-                live.ids.contains(&*r.id) || live.references.contains(&*r.reference) || r.requires_contract();
+                live.ids.contains(&*r.id) || live.references.contains(&*r.reference);
         }
         if let Some(regional) = &mut self.regional {
             regional.payment_batches.retain(|id, batch| {
@@ -358,6 +389,7 @@ impl Ledger {
                     }
                     true
                 } else {
+                    if id.starts_with("organization_fund:") { carry.fund_orders.insert(id.clone()); }
                     false
                 }
             });
@@ -400,6 +432,13 @@ impl Ledger {
             }
             *carry.balances.entry(r.from.to_string()).or_default() -= r.amount;
             *carry.balances.entry(r.to.to_string()).or_default() += r.amount;
+            if &*r.kind == "equity_issue" {
+                if let Some(org) = r.id.strip_prefix("partnership:") {
+                    carry.partnerships.insert(org.into(), (r.from.to_string(), r.to.to_string(), r.amount, r.minute));
+                } else if r.id.starts_with("contribution:") {
+                    *carry.contributed.entry(r.to.to_string()).or_default() += i128::from(r.amount);
+                }
+            }
             carry.record_fiscal(&r, &self.accounts);
             self.transaction_indexes.remove(&*r.id);
         }
@@ -453,31 +492,5 @@ impl Carry {
                 }
             }
         }
-    }
-}
-
-impl PostedReceipt {
-    // These domains still validate outstanding legal or ownership records by
-    // their original receipt. Fulfilled cargo and ordinary sales are not pins.
-    fn requires_contract(&self) -> bool {
-        let id = &*self.id;
-        id.starts_with("material:")
-            || [
-                "character-action:",
-                "character-subversion:",
-                "purchase:character-press:",
-                "negotiation:",
-                "organization_fund:",
-                "civic_session:",
-                "union_shift:",
-                "construction:",
-                "construction-capital:",
-            ]
-            .iter()
-            .any(|prefix| id.starts_with(prefix))
-            || self.reference.starts_with("organization_")
-            || self.reference.starts_with("wwo:formal_event:")
-            || matches!(&*self.kind, "public_construction" | "equity_issue")
-                && !id.starts_with("market_subscription:")
     }
 }

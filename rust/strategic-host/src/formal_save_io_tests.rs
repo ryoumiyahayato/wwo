@@ -53,7 +53,7 @@ fn read_bytes(bytes: &[u8], limits: NativeLimits) -> io::Result<Value> {
 }
 
 #[test]
-fn native_encodings_preserve_json_and_plain_writes_are_deterministic() {
+fn native_encodings_preserve_json_and_binary_writes_are_deterministic() {
     let slot = TestSlot::new();
     let snapshot = json!({
         "history": "saved history 历史".repeat(1024),
@@ -64,14 +64,17 @@ fn native_encodings_preserve_json_and_plain_writes_are_deterministic() {
     // compressed-file budget (as with the existing 198 MiB year-end save).
     assert_eq!(read_bytes(&legacy, NativeLimits { encoded: 1, ..SMALL_LIMITS }).unwrap(), snapshot);
     write_native_container(&slot.0, &summary(), &snapshot, SMALL_LIMITS).unwrap();
-    assert_eq!(fs::read(&slot.0).unwrap(), legacy);
+    let binary = fs::read(&slot.0).unwrap();
+    assert_eq!(read_bytes(&binary, SMALL_LIMITS).unwrap(), snapshot);
+    assert_eq!(native_slot_summary_with_format(&slot.0).unwrap().1, NATIVE_BINARY_FORMAT);
+    assert!(binary.windows(5).any(|w| w == b"WWOB\x02"));
     let listed = native_slot_summary(&slot.0).unwrap();
     assert_eq!(listed.opening, summary().opening);
     assert_eq!(listed.clock, summary().clock);
     assert_eq!(listed.written_access, Some(false));
 
     write_native_container(&slot.0, &summary(), &snapshot, SMALL_LIMITS).unwrap();
-    assert_eq!(fs::read(&slot.0).unwrap(), legacy);
+    assert_eq!(fs::read(&slot.0).unwrap(), binary);
 }
 
 #[test]
@@ -135,11 +138,11 @@ fn native_write_limits_preserve_existing_slot_and_remove_temporary_file() {
     let original = fs::read(&slot.0).unwrap();
     let exact = NativeLimits {
         encoded: original.len() as u64,
-        decoded: serde_json::to_vec(&snapshot).unwrap().len() as u64,
+        decoded: binary::encode(&snapshot).unwrap().len() as u64,
     };
     {
         let limits = NativeLimits { decoded: exact.decoded - 1, ..exact };
-        let message = "native save JSON is too large";
+        let message = "binary native save is too large";
         let error = write_native_container(&slot.0, &summary(), &snapshot, limits).unwrap_err();
         assert!(error.to_string().contains(message), "{error}");
         assert_eq!(fs::read(&slot.0).unwrap(), original);
@@ -151,12 +154,51 @@ fn native_write_limits_preserve_existing_slot_and_remove_temporary_file() {
 }
 
 #[test]
-fn native_slot_listing_accepts_both_headers_without_reading_world() {
+fn binary_layouts_and_malformed_input() {
+    let row = json!({"repeated_field_name": ["map", [["id", ["int", "-52"]], ["active", true]]], "v": -0.0});
+    let value = Value::Array(vec![row; 1000]);
+    let bytes = binary::encode(&value).unwrap();
+    assert_eq!(bytes.windows(19).filter(|w| *w == b"repeated_field_name").count(), 1);
+    let loaded = binary::decode(&bytes, SMALL_LIMITS.decoded).unwrap();
+    assert_eq!(serde_json::to_vec(&loaded).unwrap(), serde_json::to_vec(&value).unwrap());
+    assert!(binary::decode(&bytes, 10).is_err());
+    assert!(binary::decode(&bytes[..bytes.len()-1], SMALL_LIMITS.decoded).is_err());
+    for tail in [&[0, 0][..], &[6, 1], &[8, 2], &[7, 255, 0], &[7, 255], &[6, 0, 1, 255]] {
+        assert!(binary::decode(&[b"WWOB\x02", tail].concat(), SMALL_LIMITS.decoded).is_err());
+    }
+}
+
+#[test]
+fn binary_sparse_rows_preserve_prices_counts_and_global_symbols() {
+    let mut ages = vec![0u64;126];
+    ages[0] = 19;
+    ages[125] = u64::MAX;
+    let row = json!({
+        "series": [[1, [124, 156.199537, 5.617, null]], [29,[126, 111.0, 0.00000003, [132,112.0,109.0,110.0]]],
+            [54, [835, 0.00000011, 0.012345678, [837, 5291.08707, 0.00000002, 14.123456]]]],
+        "post": {"minute": 1440, "change": {"kind":"anonymous_deaths","unit":"center_45","cohort":0,"members":1}},
+        "legs": [["sea:003",true],["rail:local",false]],
+        "account": "account:market_receipts:market:legacy_aggregate:center_45",
+        "route": "sea:003", "market:legacy_aggregate:center_45": [false, null],
+        "age_totals": ages, "counts": [12,0,0], "other": [0,0,0],
+        "batch": ["organization_fund:abc:0", "organization_fund:abc:1"]
+    });
+    let data = Value::Array(vec![row; 12]);
+    let bytes = binary::encode(&data).unwrap();
+    assert_eq!(bytes.windows(9).filter(|s| *s == b"center_45").count(), 1);
+    let read = binary::decode(&bytes, SMALL_LIMITS.decoded).unwrap();
+    assert_eq!(serde_json::to_vec(&read).unwrap(), serde_json::to_vec(&data).unwrap());
+    assert_eq!(binary::encode(&read).unwrap(), bytes);
+}
+
+#[test]
+fn native_slot_listing_accepts_all_headers_without_reading_world() {
     let slot = TestSlot::new();
     let mut old_summary = summary();
     old_summary.written_access = None;
-    for format in [NATIVE_FORMAT, NATIVE_ZSTD_FORMAT] {
-        let mut bytes = serde_json::to_vec(&(format, &old_summary)).unwrap();
+    for format in [NATIVE_BINARY_FORMAT, NATIVE_FORMAT, NATIVE_ZSTD_FORMAT] {
+        let mut bytes = if format == NATIVE_BINARY_FORMAT { b"WWOB\x02".to_vec() } else { Vec::new() };
+        serde_json::to_writer(&mut bytes, &(format, &old_summary)).unwrap();
         bytes.extend_from_slice(b"\nbody is deliberately absent or invalid");
         fs::write(&slot.0, &bytes).unwrap();
         let listed = native_slot_summary(&slot.0).unwrap();

@@ -194,6 +194,13 @@ fn capital_subscription_and_resale_move_real_cash_and_only_existing_units() {
     assert!(restored.snapshot() == saved);
     assert_eq!((restored.organization_capital(LONDON, SHOP), restored.organization_capital(BERLIN, SHOP)), (8, 4));
     conserved(&restored, before);
+    world.advance_migrated_domains(9 * crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    assert!(world.organization_members.capital_transfers.is_empty());
+    assert!(world.ledger.payment("organization_fund:sale").is_none());
+    let after = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    assert_eq!(after.snapshot(), world.snapshot());
+    assert_eq!((after.organization_capital(LONDON, SHOP), after.organization_capital(BERLIN, SHOP)), (8, 4));
+    assert!(world.post_organization_payment("dues", LONDON, &person, 1, Dues).is_err());
     let sale = &mut saved["organization_members"]["capital_transfers"][1]["trade"];
     sale["units"] = 6.into();
     sale["unit_price"] = 2.into();

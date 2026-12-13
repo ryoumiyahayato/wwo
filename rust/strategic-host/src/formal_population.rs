@@ -386,6 +386,10 @@ impl Population {
         })
     }
 
+    pub(crate) fn opening_cohort_keys(&self) -> impl Iterator<Item = &CohortId> {
+        self.cohort_definitions.keys().filter(|id| id.source() != "simulation_births")
+    }
+
     pub fn cohort_members(&self, unit: &str, id: &CohortId) -> Option<u64> {
         self.cohorts.get(unit)?.get(id).copied()
     }

@@ -721,6 +721,9 @@ impl Ledger {
 
     pub(crate) fn has_payment(&self, id: &str, from: &str, to: &str, amount: i64, kind: &str, reference: &str) -> bool {
         self.posted_amount(id, from, to, kind, reference) == Some(amount)
+            || kind == "equity_issue" && id.strip_prefix("partnership:") == Some(reference)
+                && self.partnership(id).is_some_and(|(payer, firm, stake, _)|
+                    payer == from && firm == to && *stake == amount)
     }
 
     pub(crate) fn material_receipt_count(&self) -> usize {
@@ -729,7 +732,7 @@ impl Ledger {
     }
 
     pub(crate) fn payment_minute(&self, id: &str) -> Option<i64> {
-        self.payment(id).map(|payment| payment.minute)
+        self.payment(id).map(|payment| payment.minute).or_else(|| self.partnership(id).map(|row| row.3))
     }
 
     pub(crate) fn has_payment_batch(&self, id: &str) -> bool {
@@ -852,7 +855,7 @@ impl Ledger {
     ) -> io::Result<()> {
         let regional = self.regional.as_ref().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
         if id.is_empty() || self.carry.as_ref().is_some_and(|c| minute < c.cutoff)
-            || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
+            || self.retired_order(id) || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
             || legs.iter().any(|leg| !valid_batch_kind(id, leg.kind))
             || (legs.is_empty() && !releases.is_empty()) || !(self.last_minute..=MAX_AMOUNT).contains(&minute)
         {

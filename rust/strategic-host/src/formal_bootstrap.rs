@@ -355,6 +355,7 @@ pub struct RegimentalOpeningStation {
 }
 
 pub struct InitialWorld {
+    pub(crate) native_opening: Arc<Value>,
     district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     ai_calendar: Arc<ai::Calendar>,
     technology: tech::TechnologySystem,

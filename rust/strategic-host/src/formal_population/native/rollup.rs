@@ -2,6 +2,18 @@
 //! opening definitions authoritative and carry counts, never a second census.
 use super::*;
 
+// Single-year ages preserve the exact cohort IDs used by labor, fertility,
+// migration and service. The last slot is the open-ended 125+ group.
+const OLDEST: usize = 125;
+const EPOCH: i64 = 1900;
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct PoolBase {
+    ages: Vec<u64>,
+    departures: u64,
+}
+
 type PopulationCell = (String, Option<CohortId>);
 type Counts = BTreeMap<PopulationCell, [u64; 3]>;
 
@@ -9,7 +21,12 @@ type Counts = BTreeMap<PopulationCell, [u64; 3]>;
 #[serde(deny_unknown_fields)]
 pub(super) struct Rollup {
     pub(super) events: usize,
-    // First birth minute per calendar year, preserving simulation cohort origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    base_year: Option<i64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pools: BTreeMap<String, PoolBase>,
+    // v1 input. New closes absorb all years into resident counts.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     births: BTreeMap<i64, (i64, BTreeMap<String, u64>)>,
     // Deaths, inward transfers and outward transfers. Gross outflow matters
     // for the surviving share of the opening social distribution.
@@ -45,11 +62,61 @@ fn year(minute: i64) -> io::Result<i64> {
     Ok(clock.current_date().year)
 }
 
+fn slot(current: i64, born: i64) -> usize {
+    (current - born).min(OLDEST as i64) as usize
+}
+
+impl Rollup {
+    fn absorb(&mut self, current: i64, classified: bool) -> io::Result<()> {
+        let bad = || invalid("invalid population base");
+        let previous = self.base_year.unwrap_or(current);
+        if previous > current { return Err(bad()); }
+        if classified && current > previous {
+            for pool in self.pools.values_mut() {
+                let old = std::mem::replace(&mut pool.ages, vec![0; OLDEST+1]);
+                for (age, n) in old.into_iter().enumerate() {
+                    pool.ages[slot(current, previous - age as i64)] += n;
+                }
+            }
+        }
+        self.base_year = Some(current);
+        for (born, (_, births)) in std::mem::take(&mut self.births) {
+            for (unit, n) in births {
+                let pool = self.pools.entry(unit).or_default();
+                pool.ages.resize(OLDEST+1, 0);
+                pool.ages[if classified { slot(current, born) } else { 0 }] += n;
+            }
+        }
+        // Source census cells have a fixed catalogue. Only simulation cells
+        // introduce new year keys. Keep their net residents and gross exits.
+        let mut generated = Vec::new();
+        self.counts.retain(|(unit, cohort), counts| {
+            let Some(id) = cohort.as_ref().filter(|id| id.source() == "simulation_births") else {
+                return true;
+            };
+            generated.push((unit.clone(), id.clone(), *counts));
+            false
+        });
+        for (unit, id, [dead, incoming, outgoing]) in generated {
+            let born = id.record().parse::<i64>().map_err(|_| bad())?;
+            let pool = self.pools.entry(unit).or_default();
+            pool.ages.resize(OLDEST+1, 0);
+            let n = &mut pool.ages[slot(current, born)];
+            let removed = dead.checked_add(outgoing).ok_or_else(bad)?;
+            *n = n.checked_add(incoming).and_then(|x| x.checked_sub(removed)).ok_or_else(bad)?;
+            pool.departures = pool.departures.checked_add(removed).ok_or_else(bad)?;
+        }
+        Ok(())
+    }
+}
+
 impl Population {
     pub(crate) fn close_population_history(&mut self, today: i64) -> io::Result<()> {
         if today < 2 {
             return Ok(());
         }
+        let current = year(today * MINUTES_PER_DAY)?;
+        let classified = self.opening_version().is_some_and(|v| v >= 2);
         let history = &mut self.history;
         let roll = history.rollup.get_or_insert_with(Default::default);
         let mut origins = BTreeMap::new();
@@ -109,6 +176,7 @@ impl Population {
             }
             roll.events += 1;
         }
+        roll.absorb(current, classified)?;
         roll.migration.retain(|&day, _| day >= today - 30);
         roll.daily.retain(|_, days| {
             days.retain(|&day, _| day >= today - 30);
@@ -120,6 +188,45 @@ impl Population {
             history.rollup = None;
         }
         Ok(())
+    }
+
+    // Re-key only cohorts passing into the open age group. The caller
+    // applies the same remapping to service and in-flight reservations.
+    pub(crate) fn fold_oldest(&mut self, current: i64) -> BTreeMap<CohortId, CohortId> {
+        let mut changes = BTreeMap::new();
+        let last = current - OLDEST as i64;
+        if last <= EPOCH { return changes; }
+        let oldest = CohortId::new("simulation_births", EPOCH.to_string()).unwrap();
+        self.cohort_definitions.retain(|id, _| {
+            if id.source() == "simulation_births" && id != &oldest
+                && id.record().parse::<i64>().is_ok_and(|y| y <= last) {
+                changes.insert(id.clone(), oldest.clone());
+                return false;
+            }
+            true
+        });
+        if !changes.is_empty() || self.cohort_definitions.contains_key(&oldest) {
+            self.cohort_definitions.insert(oldest.clone(), simulation_definition(EPOCH, last));
+        }
+        if changes.is_empty() { return changes; }
+        for groups in self.cohorts.values_mut() {
+            for id in changes.keys() {
+                if let Some(n) = groups.remove(id) {
+                    *groups.entry(oldest.clone()).or_default() += n;
+                }
+            }
+        }
+        for id in self.named_cohorts.values_mut() {
+            if changes.contains_key(id) { *id = oldest.clone(); }
+        }
+        for event in &mut self.history.journal {
+            match &mut event.change {
+                Change::Materialize { cohort: Some(id), .. } | Change::Transfer { cohort: Some(id), .. }
+                | Change::AnonymousDeaths { cohort: Some(id), .. } if changes.contains_key(id) => *id = oldest.clone(),
+                _ => {}
+            }
+        }
+        changes
     }
 
     fn restore_births(&mut self, unit: &str, members: u64, minute: i64) -> io::Result<()> {
@@ -155,6 +262,35 @@ impl Population {
         }) {
             return Err(bad());
         }
+        if let Some(current) = roll.base_year {
+            let classified = self.opening_version().is_some_and(|v| v >= 2);
+            if !(EPOCH..=year(minute)?).contains(&current) || !roll.births.is_empty()
+                || roll.counts.keys().any(|(_, id)| id.as_ref().is_some_and(|id| id.source()=="simulation_births")) {
+                return Err(bad());
+            }
+            for (unit, pool) in &roll.pools {
+                if !self.pools.contains_key(unit) || pool.ages.len() != OLDEST+1
+                    || pool.departures > (roll.events as u64).saturating_mul(MAX_POPULATION) {
+                    return Err(bad());
+                }
+                for (age, &n) in pool.ages.iter().enumerate() {
+                    if n == 0 { continue; }
+                    let born = current - age as i64;
+                    if born < EPOCH || (!classified && age != 0) { return Err(bad()); }
+                    self.add_population(unit, n)?;
+                    if classified {
+                        let first = if age == OLDEST { EPOCH } else { born };
+                        let id = CohortId::new("simulation_births", first.to_string())?;
+                        self.cohort_definitions.entry(id.clone()).or_insert(simulation_definition(first, born));
+                        self.add_cohort_members(unit, &id, n);
+                    }
+                }
+                if pool.departures > 0 && self.opening.as_ref().is_some_and(|o|
+                    o.social.regions.contains_key(unit) || o.social.aggregate_members.contains(unit)) {
+                    self.history.social_outflow.insert(unit.clone(), pool.departures);
+                }
+            }
+        } else if !roll.pools.is_empty() { return Err(bad()); }
         for (&y, (when, births)) in &roll.births {
             if !(0..today * MINUTES_PER_DAY).contains(when) || year(*when)? != y {
                 return Err(bad());

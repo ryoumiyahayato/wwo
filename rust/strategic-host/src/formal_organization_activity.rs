@@ -60,6 +60,10 @@ pub struct OrganizationEventDisplay {
 }
 
 impl OrganizationActivity {
+    pub(super) fn referenced_actions(&self) -> BTreeSet<u64> {
+        self.events.iter().filter_map(|e| e.resources.strip_prefix("character-action:")?.parse().ok()).collect()
+    }
+
     pub(super) fn work_days(&self) -> impl Iterator<Item = i64> + '_ {
         self.events.iter().filter(|e| matches!(e.action, OrganizationAction::MaterialRequest | OrganizationAction::MaterialDelivery))
             .map(|e| e.start_minute / MINUTES_PER_DAY + i64::from(e.action == OrganizationAction::MaterialRequest))
