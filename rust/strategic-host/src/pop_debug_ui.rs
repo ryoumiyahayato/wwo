@@ -1,6 +1,6 @@
 use crate::{formal_ui::Skin, overlay::Mesh};
 use serde_json::Value;
-use std::{cell::Cell, cmp::Reverse, collections::BTreeMap};
+use std::{cell::{Cell, RefCell}, cmp::Reverse, collections::BTreeMap};
 use wwo_map_lab::{
     formal_bootstrap::{
         economy_read::{MarketCashPools, MarketDebugCash, MarketDebugCredit, MarketDebugIndustry,
@@ -435,6 +435,24 @@ fn stop_label(reason: StopReason) -> Words {
     }
 }
 
+fn market_name(id: &str, original: &str, english: bool) -> String {
+    if !english {
+        let short = match id {
+            "glass" => "玻璃",
+            "porcelain_fine_glass" => "瓷器与精玻璃",
+            "kerosene" => "煤油",
+            "leather_goods" => "皮革鞋具",
+            "cigars" => "雪茄烟草",
+            "perfume_cosmetics" => "香水化妆品",
+            "fine_wine_spirits" => "高档酒类",
+            "preserved_food" => "罐头与腌食",
+            _ => return wwo_map_lab::display_names::entity_or("commodities", id, original, false),
+        };
+        return short.into();
+    }
+    wwo_map_lab::display_names::entity_or("commodities", id, original, true)
+}
+
 impl MarketReport {
     fn new(sample: MarketDebugSnapshot, world: &InitialWorld) -> Self {
         let economy = world.macro_economy();
@@ -451,7 +469,7 @@ impl MarketReport {
             markets: sample.markets.len(), cash: sample.cash, net_change: sample.net_change,
             credit: CreditReport::new(&sample.credit, &sample.cash.pools),
             industry, stops, goods: ranked_goods(&sample.global, |id| {
-                economy.commodity_info(id).map_or(id, |(name, _, _)| name).to_owned()
+                market_name(id, economy.commodity_info(id).map_or(id, |(name, _, _)| name), false)
             }),
             global: sample.global, domestic: sample.markets,
             locals: world.observer_local_markets().map(|(id, unit, _)| (id.into(), unit.into())).collect(),
@@ -499,8 +517,16 @@ fn observer_rows(world: &InitialWorld, local: bool) -> Box<dyn ExactSizeIterator
     }
 }
 
+#[derive(Default)]
+struct PanelFrame {
+    fill: Mesh,
+    text: Mesh,
+}
+
 pub struct Panel {
     observer: bool,
+    pub observer_polity: Option<usize>,
+    frame: RefCell<PanelFrame>,
     pub input: String,
     pub query: String,
     pub scroll: usize,
@@ -523,7 +549,8 @@ pub struct Panel {
 impl Default for Panel {
     fn default() -> Self {
         Self {
-            observer: false, input: String::new(), query: "world".into(), scroll: 0, page: Page::Overview,
+            observer: false, observer_polity: None, frame: RefCell::default(),
+            input: String::new(), query: "world".into(), scroll: 0, page: Page::Overview,
             place_name: None, revision: None, overview: Overview::default(),
             structure: Structure::default(), needs: Needs::default(), days: Vec::new(),
             population_range: None,
@@ -609,6 +636,15 @@ impl Panel {
         self.failed = true;
         self.overview = Overview::default();
         self.scroll = 0;
+    }
+
+    // Coalesce clicks while the settlement thread owns the world. The published
+    // report and rendered frame stay intact until the next successful read.
+    pub fn defer_query(&mut self, query: String, clear_input: bool) {
+        if self.query != query { self.reset_location(); }
+        self.query = query;
+        self.revision = None;
+        if clear_input { self.input.clear(); }
     }
 
     fn panel_bounds(&self, size: [u32; 2]) -> [f32; 4] {
@@ -698,6 +734,23 @@ impl Panel {
 
     pub fn draw(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh,
         world: Option<&InitialWorld>) {
+        // Only retain this panel's two layers. Never borrow the worker's world
+        // or cache the map, clock, other HUD layers or the global market matrix.
+        let mut frame = self.frame.borrow_mut();
+        if let Some(world) = world {
+            let PanelFrame { fill, text } = &mut *frame;
+            fill.vertices.clear();
+            fill.indices.clear();
+            text.vertices.clear();
+            text.indices.clear();
+            self.draw_live(size, skin, fill, text, world);
+        }
+        background.append(&frame.fill);
+        text.append(&frame.text);
+    }
+
+    fn draw_live(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh,
+        world: &InitialWorld) {
         let [x, y, w, h] = self.panel_bounds(size);
         if w < 240. || h < 150. { return; }
         let mut ui = Surface { skin, fill: background, text, market: self.page == Page::Market };
@@ -753,7 +806,7 @@ impl Panel {
         }
     }
 
-    fn draw_market(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], world: Option<&InitialWorld>) {
+    fn draw_market(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], world: &InitialWorld) {
         self.max_scroll.set(0);
         if h < 55. { return; }
         let sections = self.market_sections();
@@ -791,7 +844,6 @@ impl Panel {
         let skin = ui.skin;
         match self.market.section {
             MarketSection::Domestic | MarketSection::Local => {
-                let Some(world) = world else { return; };
                 let Some(good) = self.market.products.get(self.market.product) else { return; };
                 let local = self.market.section == MarketSection::Local;
                 // Borrow only the current product on visible rows. No ledger scan
@@ -799,7 +851,7 @@ impl Panel {
                 let markets = observer_rows(world, local);
                 let count = markets.len();
                 let (label, _, unit) = world.macro_economy().commodity_info(good).unwrap_or((good, "", ""));
-                let item = wwo_map_lab::display_names::entity_or("commodities", good, label, skin.english());
+                let item = market_name(good, label, skin.english());
                 let area = if local { ("本地市场", "Local") } else { ("政体", "Polities") };
                 let caption = format!("{} {count}  ·  {item} ({unit})  ·  {}/{}  ·  {}",
                     ui.word(area), self.market.product + 1, self.market.products.len(),
@@ -860,7 +912,7 @@ impl Panel {
                     &[0.52, 0.23, 0.25], data.stops.len(), rows);
             }
             MarketSection::Goods => {
-                if let Some(world) = world { self.draw_quotes(ui, [x, y, w, h], world, data); }
+                self.draw_quotes(ui, [x, y, w, h], world, data);
             }
             MarketSection::Ranking => {
                 ui.market_note(ui.word(("涨跌各前 3（对比目录基价） · 缺口前 10（未成交量 / 有资金需求）",
@@ -1388,6 +1440,60 @@ pub(crate) fn verify_observer_monitor(panel: &mut Panel, world: &InitialWorld, d
 mod market_debug_tests {
     use super::*;
     use wwo_map_lab::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn short_names_are_display_only() {
+        for (id, label) in [("glass", "玻璃"), ("porcelain_fine_glass", "瓷器与精玻璃"),
+            ("kerosene", "煤油"), ("leather_goods", "皮革鞋具"), ("cigars", "雪茄烟草")] {
+            assert_eq!(market_name(id, "", false), label);
+            assert_eq!(market_name(id, "", true), wwo_map_lab::display_names::entity_or("commodities", id, "", true));
+        }
+    }
+
+    #[test]
+    #[ignore = "requires an installed HUD atlas in WWO_DATA_DIR"]
+    fn settlement_replays_complete_panel_layers_and_retains_last_query() {
+        let data = std::path::PathBuf::from(std::env::var_os("WWO_DATA_DIR").unwrap());
+        let skin = Skin::open(&data).unwrap();
+        let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &Default::default()).unwrap();
+        let mut panel = Panel::for_session(true);
+        let draw = |panel: &Panel, world: Option<&InitialWorld>| {
+            let mut meshes = [Mesh::default(), Mesh::default()];
+            let [fill, text] = &mut meshes;
+            panel.draw([1280, 720], &skin, fill, text, world);
+            meshes
+        };
+        let replay = |panel: &Panel, live: [Mesh; 2]| {
+            for (a, b) in live.iter().zip(draw(panel, None)) {
+                assert!(!a.indices.is_empty());
+                assert_eq!(a.indices, b.indices);
+                assert!(bytemuck::cast_slice::<_, u8>(&a.vertices) == bytemuck::cast_slice::<_, u8>(&b.vertices));
+            }
+        };
+        panel.switch_page(Page::Market);
+        panel.refresh_market(&world);
+        for section in MARKET_SECTIONS.iter().map(|s| s.0).chain([MarketSection::Ranking]) {
+            panel.market.section = section;
+            replay(&panel, draw(&panel, Some(&world)));
+        }
+        panel.switch_page(Page::Overview);
+        let report = world.inspect_population_brief("world").unwrap();
+        panel.set_report(&report, None, None, None, world.macro_economy(), vec![]);
+        panel.revision = Some((world.clock().current_day(), world.population().journal_revision()));
+        let live = draw(&panel, Some(&world));
+        panel.defer_query("united_states_1900".into(), true);
+        panel.defer_query("russian_empire".into(), true);
+        replay(&panel, live);
+        assert_eq!(panel.overview.current, report.population_total);
+        assert!(panel.revision.is_none() && !panel.failed);
+        assert_eq!(panel.query, "russian_empire");
+        let query = panel.query.clone();
+        let region = world.inspect_population_brief(&query).unwrap();
+        panel.set_report(&region, None, None, None, world.macro_economy(), vec![]);
+        assert!(panel.overview.current.is_some() && panel.overview.current != report.population_total);
+        replay(&panel, draw(&panel, Some(&world)));
+    }
 
     #[test]
     fn observer_f6_directory_navigation_and_f7_tabs_do_not_leak_into_play() {

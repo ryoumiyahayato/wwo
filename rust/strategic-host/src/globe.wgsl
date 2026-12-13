@@ -14,7 +14,7 @@ struct View {
     natural_lod: array<vec4f, 2>, // opacity indexed by Z, or -1 for per-page blending
     close_sample: vec3f, // detail weight, streamed, historical survey
     water_clock: u32,
-    road_layer: vec4u, // road-layer isolation (x), lobby sky without decorative sphere (y)
+    road_layer: vec4u, // road-layer isolation (x), lobby (y)
     military_selected: MilitaryMark,
     military_hover: MilitaryMark,
     military_legacy: vec4f, // stored Lambert-93 parent, in grid indices
@@ -196,19 +196,7 @@ fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
 fn sky(p: vec2f) -> vec3f {
     let size=vec2f(textureDimensions(galactic_chart));
     let fit=max(view.viewport.x/size.x,view.viewport.y/size.y);
-    let base=textureSampleLevel(galactic_chart,linear,(p-view.viewport.xy*.5)/(size*fit)+.5,0.).rgb;
-    let radius=1./view.viewport.z;
-    if view.road_layer.y!=0u || radius>view.viewport.y*1.10/2.55 {return base;}
-    let center=view.viewport.xy*.5+vec2f(1.18,-.53)*radius;
-    let q=(p-center)/(.145*radius);
-    let r=dot(q,q);
-    if r>=1. { return base; }
-    let n=vec3f(q.x,-q.y,sqrt(1.-r));
-    let lit=smoothstep(-.18,.82,dot(n,CHART_SUN_VIEW));
-    let limb=pow(1.-n.z,2.4);
-    let surface=mix(vec3f(.10,.13,.15),mix(vec3f(.54,.56,.54),vec3f(.78,.78,.70),lit),lit)
-        +vec3f(.78,.78,.70)*limb*.045;
-    return mix(surface*1.14,base,smoothstep(.97,1.,r));
+    return textureSampleLevel(galactic_chart,linear,(p-view.viewport.xy*.5)/(size*fit)+.5,0.).rgb;
 }
 fn raw(uv: vec2f) -> vec4f {
     if tile.options.w>.5 { return textureSampleLevel(terrain_data,world_sampler,uv,0.); }
@@ -301,6 +289,10 @@ fn political_flag(slot:u32, uv:vec2f) -> vec4f {
     let sample_uv=(cell+vec2f(.5)+clamp(uv,vec2f(0.),vec2f(1.))*(span-1.))/size;
     let texel=textureSampleLevel(flags,linear,sample_uv,0.);
     return vec4f(texel.rgb,texel.a*(1.-smoothstep(.46,.5,edge)));
+}
+// Finish fading to solid ink before the print appears at 300 m/px.
+fn flag_backing(ground:vec3f,ink:vec3f,mpp:f32) -> vec3f {
+    return mix(ground,ink,smoothstep(240.,300.,mpp));
 }
 fn admin_wrapped_point(bounds:vec4f, ll:vec2f) -> vec3f {
     let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
@@ -418,14 +410,16 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
     }
     let form=mix(1.,relief,mix(.22,1.,regional));
     var color=mix(base,ink*form,mix(.86,.58,regional)*close_fade);
-    let show_flag=mpp>300. && display!=0u;
+    let show_flag=mpp>240. && display!=0u;
     let occupied=((state.x>>16u)&3u)==2u;
     if show_flag || occupied {
         let bounds=bitcast<vec4f>(palette[piece_row(land_piece(pixel))+1u]);
         if show_flag {
             let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
             let flag=fixed_flag(display,bounds,center,ll,mpp,regional);
-            color=mix(color,flag.rgb*form,flag.a);
+            let polity=country_ink(display);
+            let backing=select(ink,polity.rgb,polity.a>0.);
+            color=mix(flag_backing(color,backing,mpp),flag.rgb*form,flag.a);
         }
         if occupied {
             let point=admin_wrapped_point(bounds,ll);
@@ -1365,11 +1359,16 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
     let ink_value=dot(ink,vec3f(.2126,.7152,.0722));
     let region_ink=mix(vec3f(ink_value),ink,mix(.26,.67,emphasis))*mix(.86,1.04,emphasis);
     color=mix(color,mix(ink,region_ink,regional)*ink_form,fill);
-    if base_mpp>300. && view.settings.z>.5 && datum.a>0. {
+    if id.x!=0u && datum.a>0. && base_mpp<300. {
+        let luminance=dot(color,vec3f(.2126,.7152,.0722));
+        color=mix(color,vec3f(1.),close_fade*max(.18-luminance,0.)/max(1.-luminance,.0001));
+    }
+    if base_mpp>240. && view.settings.z>.5 && datum.a>0. {
         let aspect=flag_aspect();
         var flag_uv=vec2f(0.);
         var span=0.;
         var slot=0u;
+        var backing=datum.rgb;
         var resolved=false;
         if tile.administration.x!=0u && view.administration.w>128u {
             let fine=political_dimensions(true);
@@ -1404,6 +1403,8 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
                 flag_uv=flag_uv_from_plane(plane.xy,aspect);
                 span=plane.z;
                 slot=u32(textureLoad(flag_poses,vec2i(2,i32(display)),0).z);
+                let polity=country_ink(display);
+                if display!=0u && polity.a>0. { backing=polity.rgb; }
                 resolved=true;
             }
         }
@@ -1429,11 +1430,7 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
         let regional_tone=mix(vec3f(dot(flag.rgb,vec3f(.2126,.7152,.0722))),flag.rgb,mix(.76,.94,emphasis));
         let peak=max(regional_tone.r,max(regional_tone.g,regional_tone.b));
         let regional_print=regional_tone*(mix(.84,.98,emphasis)/(1.+.25*peak));
-        color=mix(color,mix(flag.rgb,regional_print,regional)*ink_form,weight);
-    }
-    if id.x!=0u && datum.a>0. {
-        let luminance=dot(color,vec3f(.2126,.7152,.0722));
-        color=mix(color,vec3f(1.),close_fade*max(.18-luminance,0.)/max(1.-luminance,.0001));
+        color=mix(flag_backing(color,backing,base_mpp),mix(flag.rgb,regional_print,regional)*ink_form,weight);
     }
     return color;
 }

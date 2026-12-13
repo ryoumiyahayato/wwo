@@ -169,6 +169,13 @@ impl Host {
 
     fn update_population_debug(&mut self, query: String, clear_input: bool) {
         let Some(mut panel)=self.population_debug.take() else{return;};
+        #[cfg(windows)]
+        if self.config.native.as_ref().is_some_and(|native| native.settling_day()) {
+            panel.defer_query(query, clear_input);
+            self.population_debug = Some(panel);
+            self.dirty = true;
+            return;
+        }
         if let Some(world) = self.written_world() {
             let population = world.population();
             let clock = world.clock();
@@ -243,7 +250,14 @@ impl Host {
             let name = ui::object_name(&self.world, &self.skin, object);
             (self.id(object), Some(name.to_owned()))
         }).unwrap_or_else(|| ("unmapped".into(), None));
+        let polity = object.and_then(|object| match object {
+            Object::Polity(i) => Some(i),
+            Object::Administration(i) => self.world.polities.iter()
+                .position(|country| self.world.admin[i].belongs_to(country)),
+            Object::Place(i) => self.object_at(self.world.places[i].coordinates).0,
+        });
         if let Some(panel) = &mut self.population_debug {
+            panel.observer_polity = polity;
             panel.place_name = name;
             panel.reset_location();
         }

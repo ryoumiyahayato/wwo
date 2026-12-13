@@ -110,6 +110,10 @@ impl NativeSession {
         self.world.as_ref()
     }
 
+    pub fn settling_day(&self) -> bool {
+        self.closing.is_some()
+    }
+
     pub fn selected_transport_route(&self) -> Option<&Route> {
         let world = self.active_world()?;
         let page = &self.transport;
@@ -1513,7 +1517,7 @@ mod observer_tests {
         let start = Instant::now();
         assert!(!native.tick(native.next_tick, None, Default::default())?);
         eprintln!("23:45 native tick returned after {:.3} ms", start.elapsed().as_secs_f64() * 1000.);
-        assert!(native.closing.is_some() && native.world.is_none());
+        assert!(native.settling_day() && native.active_world().is_none());
         native.dispatch(Request::Clock { speed: 0, serial: 2 })?;
         native.update_view(&mut state)?;
         let view = state.session.as_ref().unwrap();
@@ -1523,7 +1527,7 @@ mod observer_tests {
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
         native.update_after_tick(&mut state, true)?;
-        assert!(native.closing.is_none() && native.world.is_some());
+        assert!(!native.settling_day() && native.active_world().is_some());
         assert_eq!(state.date.to_string(), "1900-01-02");
         assert_eq!(state.session.as_ref().unwrap().total_minutes, MINUTES_PER_DAY as u64);
         assert!(!native.tick(native.next_tick, None, Default::default())?);
