@@ -20,6 +20,8 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub(crate) struct FreightBook {
     lots: BTreeMap<u64, FreightLot>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) warehouses: BTreeMap<String, super::seasonality_storage::Bin>,
     #[serde(skip)]
     moving: BTreeMap<u64, u64>, // reservation -> lot; rebuilt on restore
     #[serde(skip)]
@@ -687,7 +689,7 @@ impl InitialWorld {
         self.freight.moving = moving;
         self.freight.awaiting_bid = self.freight.lots.values().filter(|lot| lot.auto_sale_pending())
             .map(|lot| lot.id).collect();
-        Ok(())
+        self.validate_warehouses()
     }
 }
 

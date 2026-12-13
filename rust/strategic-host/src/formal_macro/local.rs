@@ -1174,7 +1174,9 @@ impl LocalMarket {
             }
             if process.inputs.is_empty() {
                 let (primary, units) = process.outputs[0];
-                batches = batches.min(
+                // Apply the harvest once: min(seasonal plan, seasonal site ceiling).
+                // Labor and payroll are still charged on the actual funded shift.
+                batches = resources.harvest_plan(primary, batches).min(
                     resources.capacity(primary, process.hours / (capacity * units), None) / units,
                 );
             }

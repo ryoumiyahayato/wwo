@@ -56,6 +56,8 @@ use step::day_measurement;
 mod travel_live;
 #[path = "formal_freight.rs"]
 pub mod freight;
+#[path = "seasonality_storage.rs"]
+pub(crate) mod seasonality_storage;
 #[path = "formal_economy_read.rs"]
 pub mod economy_read;
 #[path = "thematic_overlays.rs"]

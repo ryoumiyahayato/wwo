@@ -1,5 +1,6 @@
 //! District extraction rights and daily physical ceilings in native market units.
 use super::{invalid, MarketInputs};
+use crate::formal_bootstrap::seasonality_storage::{harvest_milli, Calendar};
 use crate::administrative::AdminId;
 use serde::Deserialize;
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, OnceLock}};
@@ -212,12 +213,27 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
 #[derive(Clone)]
 pub(crate) struct ResourceDay {
     slots: CatchmentSlots,
+    harvest: Option<Arc<[i32]>>,
     // Some(h) pins h hours to the district (zero if closed). None draws
     // from the one unlocated workforce shared by open, uncensused sites.
     district_hours: Vec<Option<f64>>,
     unlocated_hours: f64,
     non_extractive_hours: f64,
     used: BTreeMap<(AdminId, usize), f64>,
+}
+
+impl super::MacroEconomy {
+    pub(crate) fn apply_harvest_calendar(
+        &self, clock: super::GameClock, local: &mut BTreeMap<String, super::LocalInputs>,
+    ) {
+        let date = Calendar::new(clock);
+        // One small shared table per settlement, not one per district or shift.
+        let harvest: Arc<[i32]> = self.inputs.commodities.iter()
+            .map(|g| date.deviation(&g.commodity_id)).collect();
+        for input in local.values_mut() {
+            input.resources.harvest = Some(Arc::clone(&harvest));
+        }
+    }
 }
 
 impl ResourceDay {
@@ -281,6 +297,7 @@ impl ResourceDay {
             }).sum::<f64>();
         Self {
             slots: Arc::clone(slots),
+            harvest: None,
             district_hours,
             unlocated_hours,
             // Missing extraction rights do not close ordinary workshops, but
@@ -295,8 +312,32 @@ impl ResourceDay {
         self.district_hours.iter().flatten().sum::<f64>() + self.unlocated_hours + self.non_extractive_hours
     }
 
-    fn remaining_limit(&self, id: AdminId, good: usize, cap: f64) -> f64 {
-        (cap - self.used.get(&(id, good)).copied().unwrap_or_default()).max(0.)
+    fn deviation(&self, good: usize) -> i32 {
+        self.harvest.as_ref().and_then(|h| h.get(good)).copied().unwrap_or_default()
+    }
+
+    // Weight by local working capacity, not the capital's hemisphere. Scale the
+    // forecast as well as the ceiling so unconstrained farms also have seasons.
+    pub(super) fn harvest_plan(&self, good: usize, batches: f64) -> f64 {
+        let deviation = self.deviation(good);
+        if deviation == 0 { return batches; }
+        let (mut base, mut today) = (0., 0.);
+        for &(i, cap) in self.slots.by_good.get(&good).into_iter().flatten() {
+            if self.district_hours[i].unwrap_or(self.unlocated_hours) <= 0. { continue; }
+            let milli = (cap * 1000.).round() as i64;
+            base += milli as f64;
+            today += harvest_milli(milli, self.slots.districts[i].point[1], deviation) as f64;
+        }
+        if base > 0. { batches * (today / base) } else { batches }
+    }
+
+    fn remaining_limit(&self, i: usize, good: usize, cap: f64) -> f64 {
+        let slot = &self.slots.districts[i];
+        let deviation = self.deviation(good);
+        let limit = if deviation == 0 { cap } else {
+            harvest_milli((cap * 1000.).round() as i64, slot.point[1], deviation) as f64 / 1000.
+        };
+        (limit - self.used.get(&(slot.id, good)).copied().unwrap_or_default()).max(0.)
     }
 
     pub fn capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
@@ -310,7 +351,7 @@ impl ResourceDay {
             if district.is_some_and(|wanted| wanted != id) {
                 continue;
             }
-            let limit = self.remaining_limit(id, good, cap);
+            let limit = self.remaining_limit(i, good, cap);
             match self.district_hours[i] {
                 Some(hours) => located += limit.min(hours / hours_per_unit),
                 None => unlocated_limit += limit,
@@ -342,7 +383,7 @@ impl ResourceDay {
             if district.is_some_and(|wanted| wanted != id) {
                 continue;
             }
-            let limit = self.remaining_limit(id, good, cap);
+            let limit = self.remaining_limit(i, good, cap);
             let hours = self.district_hours[i].as_mut().unwrap_or(&mut self.unlocated_hours);
             let units = (requested - extracted).min(limit).min(*hours / hours_per_unit);
             if units > 0. {
@@ -368,6 +409,40 @@ mod tests {
             id: AdminId::from_pixel(id).unwrap(), polity: "fixture".into(), parent: None,
             point: [0., 0.], land, limits: limits.to_vec(), eligible_limits_milli: BTreeMap::new(),
         })
+    }
+
+    #[test]
+    fn seasonality_storage_daily_extraction_conserves_annual_milli_in_both_hemispheres() {
+        use crate::formal_clock::{GameClock, MINUTES_PER_DAY};
+        // Fixed staffing, unlimited funded orders, 1.037 units of base capacity.
+        for latitude in [52., -37., 14.] {
+            let mut field = district(1, 1., &[(0, 1.037), (1, 2.)]);
+            Arc::get_mut(&mut field).unwrap().point[1] = latitude;
+            let slots = Arc::new(Catchment::from(vec![field]));
+            for (start, days) in [(0, 365), (4 * 365, 366)] {
+                let mut clock = GameClock::default();
+                clock.advance_minutes(start * MINUTES_PER_DAY).unwrap();
+                let (mut total, mut planned) = (0_i64, 0.);
+                let mut extremes = [1037_i64; 2];
+                for _ in 0..days {
+                    let mut day = ResourceDay::new(&slots, 10, 1., &BTreeMap::new(), |_| true);
+                    day.harvest = Some(Arc::from([Calendar::new(clock).deviation("wheat"), 0]));
+                    planned += day.harvest_plan(0, 0.5);
+                    assert_eq!(day.harvest_plan(1, 1.), 1.);
+                    assert_eq!(day.capacity(1, 1., None), 2.);
+                    let offered = day.capacity(0, 1., None);
+                    assert_eq!(day.extract(0, 10., 1., None), offered);
+                    assert_eq!(day.extract(0, 10., 1., None), 0.);
+                    let milli = (offered * 1000.).round() as i64;
+                    total += milli;
+                    extremes = [extremes[0].min(milli), extremes[1].max(milli)];
+                    clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+                }
+                assert_eq!(total, 1037 * days);
+                assert!((planned - 0.5 * days as f64).abs() < 1e-9);
+                assert!(extremes[0] < 1037 && extremes[1] > 1037);
+            }
+        }
     }
 
     #[test]

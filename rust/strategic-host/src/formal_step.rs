@@ -151,6 +151,7 @@ impl InitialWorld {
                 self.settle_market_orders()?;
                 #[cfg(test)] settlement_tests::mark("orders");
                 self.settle_trade_arbitrage()?;
+                self.settle_warehouses()?;
                 #[cfg(test)] settlement_tests::mark("arbitrage");
                 self.settle_customs()?;
                 self.advance_enterprise_construction_day()?;
@@ -314,6 +315,7 @@ impl InitialWorld {
             boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger,
         )?;
         let mut local = self.local_economic_inputs(&managed);
+        self.macro_economy.apply_harvest_calendar(boundary, &mut local);
         #[cfg(test)] settlement_tests::mark("arrivals_inputs");
         self.settle_factory_shifts(boundary, &mut local)?;
         #[cfg(test)] settlement_tests::mark("factories");
