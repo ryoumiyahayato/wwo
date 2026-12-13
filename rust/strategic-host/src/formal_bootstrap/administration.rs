@@ -40,6 +40,15 @@ impl InitialWorld {
         self.macro_economy.freight_bid(unit, center, good, quantity, price)
     }
 
+    /// Read-only debug projection: local catchments are not domestic aggregates.
+    /// Keep settlement, accounts and all mutable market state inside the model.
+    pub fn observer_local_markets(&self) -> impl ExactSizeIterator<Item = (
+        &str, &str, &BTreeMap<String, crate::formal_macro::CommodityState>,
+    )> {
+        self.macro_economy.local.iter()
+            .map(|(center, row)| (center.as_str(), row.unit.as_str(), &row.goods))
+    }
+
     pub fn administration(&self) -> &Arc<AdminStateTable> {
         &self.administrative_state
     }

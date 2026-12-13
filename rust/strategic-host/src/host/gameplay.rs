@@ -132,12 +132,12 @@ impl Host {
     }
 
     pub(super) fn gameplay_visible(&self) -> bool {
-        self.written_world().is_some() && self.hud.page == Page::Map && self.hud.menu == Menu::None
+        !self.observing() && self.written_world().is_some() && self.hud.page == Page::Map && self.hud.menu == Menu::None
             && !self.hud.messages && self.country.is_none() && self.search.is_none() && !self.details
             && !self.hud.market_map && self.population_debug.is_none()
     }
     pub(super) fn gameplay_modal(&self) -> bool {
-        self.written_world().is_some_and(|w| self.hud.desk.pending(w).is_some())
+        !self.observing() && self.written_world().is_some_and(|w| self.hud.desk.pending(w).is_some())
     }
     pub(super) fn hud_clock_hit(&self) -> bool {
         !(self.gameplay_visible() && (self.gameplay_modal() || self.hud.desk.drawer != Drawer::Closed

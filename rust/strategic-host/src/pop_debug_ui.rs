@@ -300,13 +300,17 @@ enum MarketSection {
     Industry,
     Goods,
     Credit,
+    Domestic,
+    Local,
 }
 
-const MARKET_SECTIONS: [(MarketSection, Words); 4] = [
+const MARKET_SECTIONS: [(MarketSection, Words); 6] = [
     (MarketSection::Cash, ("账户池", "Cash pools")),
     (MarketSection::Industry, ("工业开工", "Industry")),
     (MarketSection::Goods, ("商品排行", "Top goods")),
     (MarketSection::Credit, ("银行与信贷", "Banks & credit")),
+    (MarketSection::Domestic, ("政体", "Polities")),
+    (MarketSection::Local, ("本地市场", "Local")),
 ];
 
 #[derive(Default)]
@@ -315,6 +319,8 @@ struct MarketMonitor {
     baseline: Option<MarketDebugCash>,
     reading: Option<std::io::Result<MarketReport>>,
     section: MarketSection,
+    products: Vec<String>,
+    product: usize,
 }
 
 struct MarketReport {
@@ -462,12 +468,28 @@ fn close_rect(size: [u32; 2]) -> [f32; 4] {
     [x + w - 46., y + 7., 34., 28.]
 }
 
-fn section_rect(x: f32, y: f32, w: f32, i: usize) -> [f32; 4] {
-    let width = w / MARKET_SECTIONS.len() as f32;
+fn section_rect(x: f32, y: f32, w: f32, i: usize, count: usize) -> [f32; 4] {
+    let width = w / count as f32;
     [x + width * i as f32, y, width - 2., 27.]
 }
 
+fn product_arrows(x: f32, y: f32, w: f32) -> [[f32; 4]; 2] {
+    [[x, y + 57., 34., 24.], [x + w - 34., y + 57., 34., 24.]]
+}
+
+type MarketRow<'a> = (&'a str, &'a str, &'a BTreeMap<String, wwo_map_lab::formal_macro::CommodityState>);
+
+fn observer_rows(world: &InitialWorld, local: bool) -> Box<dyn ExactSizeIterator<Item = MarketRow<'_>> + '_> {
+    if local {
+        Box::new(world.observer_local_markets())
+    } else {
+        Box::new(world.macro_economy().markets().iter().map(|(unit, market)|
+            (market.id.as_str(), unit.as_str(), &market.commodities)))
+    }
+}
+
 pub struct Panel {
+    observer: bool,
     pub input: String,
     pub query: String,
     pub scroll: usize,
@@ -490,7 +512,7 @@ pub struct Panel {
 impl Default for Panel {
     fn default() -> Self {
         Self {
-            input: String::new(), query: "world".into(), scroll: 0, page: Page::Overview,
+            observer: false, input: String::new(), query: "world".into(), scroll: 0, page: Page::Overview,
             place_name: None, revision: None, overview: Overview::default(),
             structure: Structure::default(), needs: Needs::default(), days: Vec::new(),
             population_range: None,
@@ -501,6 +523,14 @@ impl Default for Panel {
 }
 
 impl Panel {
+    pub fn for_session(observer: bool) -> Self {
+        Self { observer, ..Self::default() }
+    }
+
+    fn market_sections(&self) -> &'static [(MarketSection, Words)] {
+        if self.observer { &MARKET_SECTIONS } else { &MARKET_SECTIONS[..4] }
+    }
+
     pub fn switch_page(&mut self, page: Page) {
         self.page = page;
         self.scroll = 0;
@@ -516,6 +546,11 @@ impl Panel {
         if self.page != Page::Market { return; }
         // Cache failures too. Only Enter or a new day may retry a failed scan.
         self.market.day = Some(world.clock().current_day());
+        if self.observer && self.market.products.is_empty() {
+            if let Some(market) = world.macro_economy().markets().values().next() {
+                self.market.products.extend(market.commodities.keys().cloned());
+            }
+        }
         self.market.reading = Some(world.market_debug_snapshot(self.market.baseline.as_ref()).map(|sample| {
             self.market.baseline.get_or_insert(sample.cash);
             MarketReport::new(sample, world.macro_economy())
@@ -596,10 +631,21 @@ impl Panel {
         let [x, y, w, _] = self.body(size);
         match self.page {
             Page::Market => {
-                for (i, &(section, _)) in MARKET_SECTIONS.iter().enumerate() {
-                    if inside(section_rect(x, y, w, i), point) {
+                let sections = self.market_sections();
+                for (i, &(section, _)) in sections.iter().enumerate() {
+                    if inside(section_rect(x, y, w, i, sections.len()), point) {
                         self.market.section = section;
                         self.scroll = 0;
+                        return;
+                    }
+                }
+                let count = self.market.products.len();
+                if count > 0 && matches!(self.market.section, MarketSection::Domestic | MarketSection::Local) {
+                    let [back, next] = product_arrows(x, y, w);
+                    if inside(back, point) {
+                        self.market.product = (self.market.product + count - 1) % count;
+                    } else if inside(next, point) {
+                        self.market.product = (self.market.product + 1) % count;
                     }
                 }
             }
@@ -645,7 +691,8 @@ impl Panel {
         [x + 12., y + TOP, w - 24., (h - TOP - FOOTER).max(0.)]
     }
 
-    pub fn draw(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh) {
+    pub fn draw(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh,
+        world: Option<&InitialWorld>) {
         let [x, y, w, h] = bounds(size);
         if w < 240. || h < 150. { return; }
         let mut ui = Surface { skin, fill: background, text, market: self.page == Page::Market };
@@ -676,7 +723,7 @@ impl Panel {
                 Page::Structure => self.draw_structure(&mut ui, body),
                 Page::Needs => self.draw_needs(&mut ui, body),
                 Page::Changes => self.draw_changes(&mut ui, body),
-                Page::Market => self.draw_market(&mut ui, body),
+                Page::Market => self.draw_market(&mut ui, body, world),
             }
         }
         let footer = [x + 12., y + h - FOOTER + 3., w - 24., 20.];
@@ -690,11 +737,19 @@ impl Panel {
         }
     }
 
-    fn draw_market(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
+    fn draw_market(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], world: Option<&InitialWorld>) {
         self.max_scroll.set(0);
         if h < 55. { return; }
-        for (i, &(section, label)) in MARKET_SECTIONS.iter().enumerate() {
-            ui.button(label, section_rect(x, y, w, i), section == self.market.section);
+        let sections = self.market_sections();
+        for (i, &(section, label)) in sections.iter().enumerate() {
+            let label = match section {
+                MarketSection::Credit if self.observer => ("信贷", "Credit"),
+                MarketSection::Industry if self.observer => ("工业", "Industry"),
+                MarketSection::Goods if self.observer => ("商品", "Goods"),
+                MarketSection::Cash if self.observer => ("账户池", "Cash"),
+                _ => label,
+            };
+            ui.button(label, section_rect(x, y, w, i, sections.len()), section == self.market.section);
         }
         let data = match &self.market.reading {
             Some(Ok(report)) => report,
@@ -706,7 +761,7 @@ impl Panel {
             None => return,
         };
         let diff = data.cash.conservation_difference;
-        let scope = format!("{} {}  ·  {}", data.markets, ui.word(("市场", "markets")), sample_time(data.cash.minute));
+        let scope = format!("{} {}  ·  {}", data.markets, ui.word(("国内市场", "domestic")), sample_time(data.cash.minute));
         let balance = format!("{} {diff}", ui.word(("现金守恒差额", "Cash difference")));
         ui.fill.rect(x, y + 30., w, 26., ROW);
         ui.text(&balance, [x + 5., y + 34., w * 0.52, 20.], if diff == 0 { BALANCED } else { ALERT });
@@ -716,6 +771,41 @@ impl Panel {
         let table = [x, y + 83., w, (h - 83.).max(0.)];
         let skin = ui.skin;
         match self.market.section {
+            MarketSection::Domestic | MarketSection::Local => {
+                let Some(world) = world.filter(|_| self.observer) else { return; };
+                let Some(good) = self.market.products.get(self.market.product) else { return; };
+                let local = self.market.section == MarketSection::Local;
+                // Borrow only the current product on visible rows. No ledger scan
+                // and no per-frame copy of the 230 x catalogue market matrix.
+                let markets = observer_rows(world, local);
+                let count = markets.len();
+                let (label, _, unit) = world.macro_economy().commodity_info(good).unwrap_or((good, "", ""));
+                let item = wwo_map_lab::display_names::entity_or("commodities", good, label, skin.english());
+                let area = if local { ("本地市场", "Local") } else { ("政体", "Polities") };
+                let caption = format!("{} {count}  ·  {item} ({unit})  ·  {}/{}",
+                    ui.word(area), self.market.product + 1, self.market.products.len());
+                let [back, next] = product_arrows(x, y, w);
+                ui.button(("<", "<"), back, false);
+                ui.button((">", ">"), next, false);
+                ui.center(&caption, [x + 36., y + 60., w - 72., 20.], GOLD);
+                let rows = markets.enumerate().map(|(index, (center, polity, goods))| {
+                    let original = world.sources().polities().get(polity).map_or(polity, |p| p.name_zh.as_str());
+                    let country = wwo_map_lab::display_names::entity_or("political_units", polity, original, skin.english());
+                    let name = if local {
+                        let place = center.strip_prefix("market:center:").map(|id| world.place_display_name(id, skin.english()))
+                            .unwrap_or_else(|| skin.choose("本区", "Core"));
+                        format!("{place} / {country}")
+                    } else { country };
+                    let name = format!("{} {name}", index + 1);
+                    match goods.get(good) {
+                        Some(q) => vec![name, q.price_centimes.to_string(), format!("{:.2}", q.inventory),
+                            format!("{:.2}", q.produced), format!("{:.2}", q.demanded)],
+                        None => vec![name, "—".into(), "—".into(), "—".into(), "—".into()],
+                    }
+                });
+                self.table(ui, table, &[area, ("生丁", "Price (c)"), ("库存", "Stock"), ("产量", "Output"), ("需求", "Demand")],
+                    &[0.36, 0.14, 0.17, 0.16, 0.17], count, rows);
+            }
             MarketSection::Cash => {
                 if let Some(baseline) = self.market.baseline {
                     let origin = ui.word(("单位为生丁 · 净变化基准", "Centimes · Net change since"));
@@ -1224,10 +1314,68 @@ fn magnitude(value: f64, skin: &Skin) -> String {
         else { format!("{:.2e}", value) }
 }
 
+#[cfg(all(test, windows))]
+pub(crate) fn verify_observer_monitor(panel: &mut Panel, world: &InitialWorld, data: &std::path::Path) {
+    panel.switch_page(Page::Market);
+    panel.refresh_market(world);
+    let sample = panel.market.reading.as_ref().unwrap().as_ref().unwrap();
+    let local = observer_rows(world, true);
+    let count = local.len();
+    assert_eq!(sample.cash.conservation_difference, 0);
+    assert_eq!(sample.markets, 151);
+    assert_eq!(observer_rows(world, false).len(), sample.markets);
+    // The installed administrative atlas may also register extra city anchors.
+    let atlas = crate::map_release::root(data).join("world.json").is_file();
+    if atlas { assert!(count >= 230, "atlas: {count}"); } else { assert_eq!(count, 230); }
+    assert_eq!(panel.market.products.len(), 67);
+    assert!(local.chain(observer_rows(world, false)).all(|(_, unit, goods)|
+        world.macro_economy().markets().contains_key(unit)
+            && panel.market.products.iter().all(|id| goods.contains_key(id))));
+    println!("observer atlas={atlas} polities={} local={count} goods={} cash_diff={} F7=world+foreign",
+        sample.markets, panel.market.products.len(), sample.cash.conservation_difference);
+    if data.join("hud-type.json").is_file() {
+        let skin = Skin::open(data).unwrap();
+        let size = [1280, 720];
+        let [x, y, w, _] = panel.body(size);
+        panel.click_control(size, [(x + w * 0.92).into(), (y + 9.).into()]);
+        assert!(panel.market.section == MarketSection::Local);
+        let (mut fill, mut text) = (Mesh::default(), Mesh::default());
+        panel.draw(size, &skin, &mut fill, &mut text, Some(world));
+        assert!(!text.vertices.is_empty() && panel.max_scroll.get() > 0);
+        panel.scroll_by(count as isize);
+        assert_eq!(panel.scroll, panel.max_scroll.get());
+        panel.draw(size, &skin, &mut fill, &mut text, Some(world));
+    }
+}
+
 #[cfg(test)]
 mod market_debug_tests {
     use super::*;
     use wwo_map_lab::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn observer_f6_directory_navigation_and_f7_tabs_do_not_leak_into_play() {
+        let size = [1280, 720];
+        let mut panel = Panel::for_session(true);
+        for &(page, _) in &PAGES {
+            assert_eq!(panel.page, page);
+            panel.switch_page(panel.next_page());
+        }
+        assert_eq!(panel.page, Page::Overview);
+        panel.switch_page(Page::Market);
+        panel.market.products = vec!["a".into(), "b".into()];
+        let [x, y, w, _] = panel.body(size);
+        for (i, &(section, _)) in MARKET_SECTIONS.iter().enumerate() {
+            panel.click_control(size, [(x + w * (i as f32 + 0.5) / 6.).into(), (y + 11.).into()]);
+            assert!(panel.market.section == section);
+        }
+        let [left, right] = product_arrows(x, y, w);
+        for ([x, y, _, _], expected) in [(left, 1), (right, 0)] {
+            panel.click_control(size, [(x + 1.).into(), (y + 1.).into()]);
+            assert_eq!(panel.market.product, expected);
+        }
+        assert_eq!(Panel::for_session(false).market_sections().len(), 4);
+    }
 
     fn quote(change_bp: i64, traded: f64, open: f64) -> MarketDebugQuote {
         MarketDebugQuote {

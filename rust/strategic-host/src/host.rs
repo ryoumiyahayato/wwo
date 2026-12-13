@@ -508,6 +508,10 @@ impl Host {
     }
 
     fn open_market(&mut self, id: &str) {
+        if self.observing() {
+            self.open_market_monitor();
+            return;
+        }
         self.hud_action(HudCommand::Page(HudPage::Market));
         self.hud.market_chooser=None;
         self.emit(Request::Market{verb:"open",id,site:"",quantity:0,token:0,viewport:self.size});
@@ -654,8 +658,18 @@ impl Host {
         self.hud.waiting_slot=true;
         self.emit(Request::HostAction{action:&action});
     }
+    fn observing(&self) -> bool {
+        self.state.session.as_ref().is_some_and(|s| s.observer)
+    }
+
+    fn open_market_monitor(&mut self) {
+        let observer = self.observing();
+        self.population_debug.get_or_insert_with(|| pop_debug_ui::Panel::for_session(observer));
+        self.population_page(pop_debug_ui::Page::Market);
+    }
+
     fn player_polity(&self)->Option<usize>{
-        let id=&self.state.session.as_ref()?.polity;
+        let id=&self.state.session.as_ref().filter(|s| !s.observer)?.polity;
         let id=id.strip_prefix("state:").unwrap_or(id);
         self.world.polities.iter().position(|p|p.id==id)
     }
@@ -704,7 +718,7 @@ impl Host {
         }
         let selection = self.visible_military_selection()?;
         let mut message = self.military_cell_label(selection.cell);
-        if selection.cell.size_km > 1 {
+        if selection.cell.size_km > 1 && !self.observing() {
             message.push_str(self.skin.choose("  J 征募 100 人 · K 选择军团 · M 行军", "  J Recruit 100 · K Select army · M March"));
             if let Some((world, army)) = self.selected_army.as_ref().and_then(|id| {
                 let world = self.written_world()?;
@@ -990,6 +1004,7 @@ impl Host {
         let date=self.state.date.to_string();
         let mut view=View::new(&self.camera,self.size);
         view.road_layer[0]=self.trial.road_layer;
+        view.road_layer[1]=u32::from(self.in_lobby());
         let active=World::active_politics(&date);
         let fixed_administrative = self.fixed_administrative_view();
         view.administration[0] = u32::from(fixed_administrative);
@@ -1184,7 +1199,7 @@ impl Host {
         }
         if let Some(panel)=self.population_debug.as_ref().filter(|_|!loading&&!self.in_lobby()) {
             let (layers,text)=meshes.split_at_mut(12);
-            panel.draw(self.size,&self.skin,&mut layers[11].0,&mut text[0].0);
+            panel.draw(self.size,&self.skin,&mut layers[11].0,&mut text[0].0,written_world);
         }
         if let Some((_,status))=&self.screenshot_status {
             let [w,h]=self.size.map(|n|n as f32);let width=(w-48.).min(940.);let x=(w-width)*0.5;

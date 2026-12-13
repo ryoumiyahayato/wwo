@@ -23,6 +23,10 @@ pub struct Opening {
 }
 
 impl Lobby {
+    pub(crate) fn observer_ready(&self, waiting: bool) -> bool {
+        self.native && self.ready && self.selection_ready && !self.loading && !self.busy && !waiting
+    }
+
     pub(crate) fn bind_map_areas(&mut self, world: &World) {
         if self.map_bound || !self.native { return; }
         for opening in &mut self.choices {
@@ -65,7 +69,7 @@ pub enum Page {#[default] Home,Selection,Cloud,Prologue,Load,Settings,Themes}
 #[derive(Clone,Copy)]
 pub enum Command {
     Page(Page), Country(usize), Back, Drawer, Area(usize, usize), MapArea(usize), Site(usize),
-    Up, Search, ClearSearch, ChangePainting, FixPainting(bool), Enter, Officeholder, PrologueChoice(usize),
+    Up, Search, ClearSearch, ChangePainting, FixPainting(bool), Enter, Observe, Officeholder, PrologueChoice(usize),
     PrologueNext, PrologueBack, ToggleOpeningMotion, Load(u8), Exit,
 }
 
@@ -590,6 +594,9 @@ impl Display<'_> {
         let row=|label,page| (label,Some(action(Command::Page(page))));
         let busy=waiting||state.is_some_and(|s|s.busy);
         let ready=state.is_some_and(|s|s.ready);
+        // A single footer owns both the globe hint and status text, never both.
+        let status=state.map(|s|s.status.as_str()).filter(|s|!s.is_empty()).unwrap_or(if busy{"正在进入世界。"}else if !ready{"正在读取地图资料。"}else{""});
+        let status=if self.feedback.is_empty(){status}else{self.feedback};
         match page {
             Page::Home=>{
                 let x=48.;let y=(h-326.)*0.5;let width=350.;
@@ -619,9 +626,17 @@ impl Display<'_> {
                     (!busy).then_some(action(Command::Back)), false);
                 match navigation.stage {
                     SelectionStage::Globe => {
-                        let hint = self.skin.choose("点击地球，选择国家", "Click the globe to choose a country");
-                        let width = self.skin.width(hint, 0);
-                        self.skin.text(&mut text, hint, 0, [(w - width) * 0.5, h - 48.], width + 2., IVORY);
+                        if state.is_some_and(|s| s.native) {
+                            let label = self.skin.choose("观察者 / Debug 进入", "Enter as observer / Debug");
+                            let width = (self.skin.width(label, 0) + 38.).min((w - 112.).max(1.));
+                            self.row(&mut panels, &mut text, &mut hits, [w - width - 14., 14., width, 32.], label,
+                                state.filter(|s| s.observer_ready(waiting)).map(|_| action(Command::Observe)), false);
+                        }
+                        if status.is_empty() {
+                            let hint = self.skin.choose("点击地球，选择国家", "Click the globe to choose a country");
+                            let width = self.skin.width(hint, 0);
+                            self.skin.text(&mut text, hint, 0, [(w - width) * 0.5, h - 48.], width + 2., IVORY);
+                        }
                     }
                     SelectionStage::Directory => self.country_directory(&mut panels, &mut text, &mut flags,
                         &mut hits, world, state, directory, view.visuals, busy),
@@ -707,11 +722,11 @@ impl Display<'_> {
             }
         }
         if page != Page::Cloud && view.navigation.departure_cloud.is_none() {
-            let status=state.map(|s|s.status.as_str()).filter(|s|!s.is_empty()).unwrap_or(if busy{"正在进入世界。"}else if !ready{"正在读取地图资料。"}else{""});
-            let status=if self.feedback.is_empty(){status}else{self.feedback};
-            if !status.is_empty(){
-                formal_ui::panel(&mut panels,[(w-550.)*0.5,h-55.,550.,41.],[6,14,23,245]);
-                self.skin.text(&mut text,status,0,[(w-515.)*0.5,h-45.],515.,IVORY);
+            if !status.is_empty() {
+                let width = (w - 24.).clamp(40., 640.);
+                let left = (w - width) * 0.5;
+                formal_ui::panel(&mut panels,[left,h-55.,width,41.],[6,14,23,245]);
+                self.skin.text(&mut text,status,0,[left+16.,h-45.],width-32.,IVORY);
             }
         }
         let panel_layers = if page == Page::Prologue {

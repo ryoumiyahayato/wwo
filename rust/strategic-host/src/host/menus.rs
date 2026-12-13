@@ -55,6 +55,16 @@ impl Host {
     }
 
     pub(super) fn hud_action(&mut self,command:HudCommand) {
+        // Also gate keyboard shortcuts and lingering hits from the prior frame.
+        if self.observing() && !matches!(command,
+            HudCommand::Page(HudPage::Map) | HudCommand::Clock(_) | HudCommand::Market("open", _)
+            | HudCommand::Menu(HudMenu::None | HudMenu::MapModes | HudMenu::System | HudMenu::Settings)
+            | HudCommand::PlaceFilters(_) | HudCommand::PlaceFilterScroll(_) | HudCommand::MilitaryGrid
+            | HudCommand::Labels | HudCommand::Fullscreen | HudCommand::Volume(_) | HudCommand::Language(_)
+            | HudCommand::MapTheme(_) | HudCommand::Quit | HudCommand::Departure(_)
+            | HudCommand::ToggleTransportDetail | HudCommand::CloseTransportDetail) {
+            return;
+        }
         match command {
             HudCommand::Gameplay(control) => self.gameplay_action(control),
             HudCommand::PlaceFilters(mode) => {
@@ -784,6 +794,17 @@ impl Host {
             Command::ToggleOpeningMotion => {
                 self.hud.reduce_opening_motion = !self.hud.reduce_opening_motion;
                 self.save_preferences();
+            }
+            Command::Observe if self.lobby_page == Page::Selection
+                && self.opening_nav.stage == SelectionStage::Globe
+                && self.state.lobby.as_ref().is_some_and(|s| s.observer_ready(self.lobby_request)) => {
+                self.prologue = None;
+                self.lobby_request = true;
+                self.bridge_wait = Instant::now();
+                self.seen_lobby_busy = false;
+                self.emit(Request::Lobby { verb: "observe", polity: "", slot: 0 });
+                // Native dispatch completes synchronously. Allow retry even on a view error.
+                self.lobby_request = false;
             }
             Command::Officeholder => {
                 if self.lobby_page!=Page::Selection || self.opening_nav.stage!=SelectionStage::Profile || self.lobby_request {return}

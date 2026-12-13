@@ -24,6 +24,8 @@ use wwo_map_lab::{
 pub struct NativeSession {
     bootstrap: WorldBootstrap,
     world: Option<InitialWorld>,
+    // Session capability, not part of the world or of any save/bridge format.
+    observer: bool,
     pub revision: u64,
     save_dir: PathBuf,
     pub preferences: PathBuf,
@@ -118,7 +120,7 @@ impl NativeSession {
     }
 
     pub fn active_world_mut(&mut self) -> Option<&mut InitialWorld> {
-        self.world.as_mut()
+        self.world.as_mut().filter(|_| !self.observer)
     }
 
     pub fn start(data: &Path, water_geometry: &Path, resume:bool) -> io::Result<Self> {
@@ -130,8 +132,19 @@ impl NativeSession {
         crate::desktop_start::require_writable_directory(&save_dir)?;
         let bootstrap = WorldBootstrap::load_from_with_water_geometry(data, water_geometry)
             .map_err(|error| DiagnosticReport::from_error("startup.world", &error).into_io())?;
-        let mut session = Self {
-            bootstrap, world: None, revision: 0, save_dir, preferences, _lock: lock,
+        let mut session = Self::from_bootstrap(bootstrap, save_dir, preferences, lock);
+        session.refresh_slots();
+        if resume {
+            if let Err(error)=session.load(0) {
+                session.lobby_status=format!("无法恢复更新前的自动存档 · {error}");
+            }
+        }
+        Ok(session)
+    }
+
+    fn from_bootstrap(bootstrap: WorldBootstrap, save_dir: PathBuf, preferences: PathBuf, lock: File) -> Self {
+        Self {
+            bootstrap, world: None, observer: false, revision: 0, save_dir, preferences, _lock: lock,
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
             lobby_status: String::new(), departure: None, exit: false, market: None, market_serial: 0,
@@ -141,14 +154,7 @@ impl NativeSession {
             oral_work_feedback: None,
             work_revision: 0,
             session_view_dirty: false,
-        };
-        session.refresh_slots();
-        if resume {
-            if let Err(error)=session.load(0) {
-                session.lobby_status=format!("无法恢复更新前的自动存档 · {error}");
-            }
         }
-        Ok(session)
     }
 
     #[cfg(feature = "visual-audit")]
@@ -166,6 +172,7 @@ impl NativeSession {
             world.refresh_administrative_markets();
         }
         self.world = Some(world);
+        self.observer = false;
         self.revision += 1;
         self.control = TimeControl::default();
         self.finance_page = 0;
@@ -184,6 +191,28 @@ impl NativeSession {
         self.work_revision += 1;
         self.session_view_dirty = false;
         Ok(())
+    }
+
+    fn enter_observer(&mut self) -> io::Result<()> {
+        // InitialWorld requires an internal person. Reuse a resident already in
+        // the common 1900 roll (no new claim, prologue, appointment or money).
+        let source = self.bootstrap.openings().map(|(unit, _)| unit)
+            .find(|unit| wwo_map_lab::formal_bootstrap::OPENINGS.iter().any(|(id, _)| id == unit))
+            .ok_or_else(|| io::Error::other("未找到已登记的开局居民。"))?;
+        self.install(self.bootstrap.create(source))?;
+        self.observer = true;
+        Ok(())
+    }
+
+    fn observer_view(&self, clock: GameClock) -> Session {
+        let date = clock.current_date();
+        // No personal metadata, map ownership, save slots or player marker.
+        Session {
+            observer: true, written_access: true, clock_ack: self.clock_ack,
+            hour: date.hour as u32, minute: date.minute as u32, paused: self.control.paused,
+            speed: self.control.speed as u32, total_minutes: clock.snapshot().total_minutes as u64,
+            ..Session::default()
+        }
     }
 
     fn slot_path(&self, slot: u8) -> PathBuf {
@@ -284,14 +313,29 @@ impl NativeSession {
     fn leave(&mut self) {
         self.exit = self.departure.take() == Some(true);
         self.world = None;
+        self.observer = false;
         self.slot_error.clear();
     }
 
     pub fn dispatch(&mut self, request: Request<'_>) -> io::Result<()> {
+        // Fail closed for all current and future player commands, including
+        // purchases, manual/autosaves and direct office/army actions.
+        if self.observer {
+            match request {
+                Request::HostAction { action: action @ ("system:quit" | "system:main_menu") } => {
+                    self.departure = Some(action == "system:quit");
+                    self.leave();
+                    return Ok(());
+                }
+                Request::Clock { .. } => (),
+                _ => return Ok(()),
+            }
+        }
         match request {
             Request::Lobby { verb, polity, slot } if self.world.is_none() => {
                 self.lobby_status.clear();
                 let result = match verb {
+                    "observe" => self.enter_observer(),
                     "load" if slot <= 4 => self.load(slot),
                     "officeholder" => self.install(self.bootstrap.create_sovereign(polity.strip_prefix("state:").unwrap_or(polity))),
                     "new" => self.install(self.bootstrap.create(polity.strip_prefix("state:").unwrap_or(polity))),
@@ -716,6 +760,13 @@ impl NativeSession {
         };
         let clock = world.clock();
         let date = clock.current_date();
+        if self.observer {
+            state.date = Date::new(i32::try_from(date.year).map_err(io::Error::other)?, date.month, date.day);
+            state.install_native_administration(world);
+            state.lobby = None;
+            state.session = Some(self.observer_view(clock));
+            return Ok(());
+        }
         let player = world.player();
         let place = world.player_current_place();
         let coordinates = place.and_then(|place| world.place_coordinates(place));
@@ -823,6 +874,7 @@ impl NativeSession {
     }
 
     pub fn update_after_tick(&mut self, state: &mut State, need_full_view: bool) -> io::Result<()> {
+        if self.observer { return self.update_view(state); }
         let world = self.world.as_ref().unwrap();
         let clock = world.clock();
         state.install_native_administration(world);
@@ -1395,5 +1447,65 @@ impl MarketPage {
             "catalog":catalog,"goods_group":self.group,"good_label":names::entity_or("commodities", &self.good, info.map_or("", |(name,_,_)| name), false),
             "good_unit":info.map_or("", |(_,_,unit)| unit),"sites":sites,"enterprise_offer":bread,
             "selected_site":shown.map(|site|site.place)})
+    }
+}
+
+#[cfg(test)]
+mod observer_tests {
+    use super::*;
+    use crate::{formal_ui, pop_debug_ui, world::World};
+
+    #[test]
+    fn observer_native_lobby_global_monitor_and_normal_reentry() -> io::Result<()> {
+        let data = std::env::var_os("WWO_DATA_DIR").map(PathBuf::from)
+            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data"));
+        // Exercise the real native dispatcher without a desktop profile, save
+        // directory, graphics adapter or game loop.
+        let bootstrap = WorldBootstrap::load_from(&data)?;
+        let lock = File::open(std::env::current_exe()?)?;
+        let mut native = NativeSession::from_bootstrap(bootstrap, PathBuf::new(), PathBuf::new(), lock);
+        let map: World = serde_json::from_value(json!({"tiles":[],"places":[],"polities":[],"admin":[]}))?;
+        let mut state = State::new(&map);
+        native.update_view(&mut state)?;
+        let lobby = state.lobby.as_ref().unwrap();
+        assert!(lobby.observer_ready(false) && !lobby.observer_ready(true));
+        native.dispatch(Request::Lobby { verb: "observe", polity: "", slot: 0 })?;
+        assert!(native.observer, "{}", native.lobby_status);
+        native.update_view(&mut state)?;
+        assert_eq!(state.date.to_string(), "1900-01-01");
+        let session = state.session.as_ref().unwrap();
+        assert!(session.valid() && session.observer && session.paused && session.written_access);
+        assert!(session.character.is_none() && session.activities.is_none() && session.slots.is_empty());
+        assert!(native.active_world_mut().is_none());
+        let world = native.active_world().unwrap();
+        assert!(world.appointed_government().is_none());
+        assert!(formal_ui::record_readable(Some(world), Some(session)));
+        let origin = world.opening_source().to_owned();
+        let foreign = world.macro_economy().markets().keys().find(|p| **p != origin).unwrap();
+        let global = world.inspect_population_brief("world")?;
+        assert_eq!(global.population_total, Some(1_595_074_246));
+        let region = world.inspect_population_brief(foreign)?;
+        assert!(region.population_total.is_some(), "{foreign}");
+        let mut panel = pop_debug_ui::Panel::for_session(session.observer);
+        panel.set_report(&region, None, None, None, world.macro_economy(), vec![]);
+        assert_eq!(panel.status()["population_total"], json!(region.population_total));
+        pop_debug_ui::verify_observer_monitor(&mut panel, world, &data);
+
+        let activity = world.scheduled_activity();
+        native.dispatch(Request::PersonalActivity { activity: PersonalActivity::Rest })?;
+        native.dispatch(Request::OpenSlots { mode: "save" })?;
+        assert!(!native.slot_open && native.active_world().unwrap().scheduled_activity() == activity);
+        native.dispatch(Request::Clock { speed: 1, serial: 11 })?;
+        native.update_after_tick(&mut state, true)?;
+        assert!(state.session.as_ref().is_some_and(|s| s.observer && !s.paused && s.clock_ack == 11));
+        native.dispatch(Request::HostAction { action: "system:main_menu" })?;
+        native.update_view(&mut state)?;
+        assert!(!native.observer && native.active_world().is_none() && state.session.is_none());
+        native.dispatch(Request::Lobby { verb: "new", polity: &origin, slot: 0 })?;
+        native.update_view(&mut state)?;
+        let player = state.session.as_ref().expect("normal opening after observer");
+        assert!(player.valid() && !player.observer && !player.polity.is_empty() && player.character.is_some());
+        assert!(native.active_world_mut().is_some());
+        Ok(())
     }
 }

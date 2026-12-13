@@ -7,8 +7,9 @@ use wwo_map_lab::{display_names as names, formal_bootstrap::PersonalActivity};
 use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 use std::{collections::HashMap, fs::File, io, path::Path};
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub struct Session {
+    #[serde(skip)] pub observer: bool,
     pub player:String, pub polity:String, pub coordinates:Vec<f64>, pub place:String,
     #[serde(default)] pub clock_ack:u64,
     pub hour:u32, pub minute:u32, pub paused:bool, pub speed:u32,
@@ -90,11 +91,11 @@ pub struct RustClock {
     pub world: String,
     pub tick_ack: u64,
 }
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub struct Finance {pub summary:String,pub page:usize,pub more:bool,pub rows:Vec<Receipt>}
 #[derive(Deserialize)]
 pub struct Receipt {description:String,amount:String}
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub struct Technology {
     country:String,foundation:Vec<Foundation>,public_country:String,public_foundation:Vec<Foundation>,
     project_active:bool,milestones:Vec<Milestone>,
@@ -175,7 +176,10 @@ struct Assessment { explanation: Vec<String> }
 
 impl Session {
     pub fn valid(&self)->bool {
-        self.player.starts_with("person:") && self.hour<24 && self.minute<60 && (1..=4).contains(&self.speed)
+        let identity = if self.observer {
+            self.player.is_empty() && self.polity.is_empty() && self.place.is_empty() && self.coordinates.is_empty()
+        } else { self.player.starts_with("person:") };
+        identity && self.hour<24 && self.minute<60 && (1..=4).contains(&self.speed)
             && (self.coordinates.is_empty() || (self.coordinates.len()==2 && self.coordinates[0].abs()<=180. && self.coordinates[1].abs()<=90.))
     }
 }
@@ -750,7 +754,8 @@ pub struct Display<'a> {
     pub search_open:bool,
 }
 pub(crate) fn record_readable(written:Option<&wwo_map_lab::formal_bootstrap::InitialWorld>,session:Option<&Session>)->bool {
-    written.map_or_else(||session.is_none_or(|s|s.written_access),|world|world.can_read_translated_records())
+    session.is_some_and(|s| s.observer)
+        || written.map_or_else(||session.is_none_or(|s|s.written_access),|world|world.can_read_translated_records())
 }
 impl Display<'_> {
     pub(crate) fn can_read_world(&self) -> bool {
@@ -859,6 +864,7 @@ impl Display<'_> {
         let radius=globe_radius(w);
         let cx=w*0.5;
         let s=self.session;
+        let observer=s.is_some_and(|s|s.observer);
         let visual=self.skin;
         if let Some(slot)=self.flags {
             let area = [14., 22., 88., 44.];
@@ -886,8 +892,17 @@ impl Display<'_> {
             visual.text(text,hint,0,[x+14.,y+6.],width-28.,IVORY);
         }
         let [left,top,width,_]=self.history_rect();
-        Self::hit(hits,[left-8.,top-17.,width+16.,51.],Command::Page(Page::Technology));
-        if self.page_rect().is_none_or(|[_,y,_,height]| y+height<h-168. || self.hud.page!=Page::Market) {
+        if observer {
+            let title = visual.choose("观察者 · 只读", "Observer · Read only");
+            let subtitle = visual.choose("F6 市场  /  F7 人口", "F6 Markets  /  F7 Population");
+            let width = visual.width(subtitle, 0).max(visual.width(title, 0)) + 26.;
+            panel(panels,[12.,14.,width,54.],[6,14,23,225]);
+            visual.text(text,title,0,[25.,20.],width-24.,IVORY);
+            visual.text(text,subtitle,0,[25.,42.],width-24.,MUTED);
+        } else {
+            Self::hit(hits,[left-8.,top-17.,width+16.,51.],Command::Page(Page::Technology));
+        }
+        if !observer && self.page_rect().is_none_or(|[_,y,_,height]| y+height<h-168. || self.hud.page!=Page::Market) {
           let tint=if self.cursor[0]>=34. && self.cursor[0]<=122. &&
               self.cursor[1]>=f64::from(h-168.) && self.cursor[1]<=f64::from(h-44.) {[255;4]}else{[242,236,224,255]};
           visual.tinted_sprite(art,"portrait",[34.,h-168.,88.,124.],tint);
@@ -916,7 +931,7 @@ impl Display<'_> {
         }
         Self::hit(hits,[cx-radius-20.,h-radius-20.,2.*radius+40.,radius+20.],Command::Menu(Menu::MapModes));
         let center=((116.+20.+h-120.)*0.5).max(190.);
-        if !matches!(self.hud.menu,Menu::System|Menu::Settings|Menu::Save|Menu::Load|Menu::Overwrite(_)|Menu::Departure){
+        if !observer && !matches!(self.hud.menu,Menu::System|Menu::Settings|Menu::Save|Menu::Load|Menu::Overwrite(_)|Menu::Departure){
             visual.sprite(art,"messages",[w-36.,center-61.,36.,122.]);
             Self::hit(hits,[w-36.,center-61.,36.,122.],Command::Messages);
         }
@@ -975,7 +990,7 @@ impl Display<'_> {
             });
             let shortcut=match self.mode {
                 Mode::Economic if s.is_some()=>Some((visual.choose("打开市场","Market"),Command::Market("open",0),false)),
-                Mode::Political if s.is_some()=>Some((visual.choose("国家概况","My country"),Command::PlayerCountry,false)),
+                Mode::Political if s.is_some() && !observer=>Some((visual.choose("国家概况","My country"),Command::PlayerCountry,false)),
                 Mode::Military=>Some((military_grid_label.as_deref().unwrap_or_else(||visual.choose("军事格网","Military grid")),Command::MilitaryGrid,self.hud.military_grid)),
                 _=>None,
             };
@@ -1746,7 +1761,8 @@ impl Display<'_> {
             Menu::MapModes=>self.map_modes(m,t,hits,area),
             Menu::System=>{
                 let connected=self.session.is_some();
-                let rows=[("保存",connected.then_some(Command::Menu(Menu::Save))),("加载",connected.then_some(Command::Menu(Menu::Load))),
+                let slots=self.session.is_some_and(|s|!s.observer);
+                let rows=[("保存",slots.then_some(Command::Menu(Menu::Save))),("加载",slots.then_some(Command::Menu(Menu::Load))),
                     ("设置",Some(Command::Menu(Menu::Settings))),("返回主菜单",self.managed.then_some(Command::Departure("system:main_menu"))),
                     ("退出",(!connected||self.managed).then_some(Command::Quit))];
                 for (i,(label,cmd)) in rows.into_iter().enumerate(){self.row(m,t,hits,[x+14.,y+40.+i as f32*39.,width-28.,30.],label,cmd.map(Action::Hud),false);}

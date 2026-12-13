@@ -14,7 +14,7 @@ struct View {
     natural_lod: array<vec4f, 2>, // opacity indexed by Z, or -1 for per-page blending
     close_sample: vec3f, // detail weight, streamed, historical survey
     water_clock: u32,
-    road_layer: vec4u, // observer road-layer isolation
+    road_layer: vec4u, // road-layer isolation (x), lobby sky without decorative sphere (y)
     military_selected: MilitaryMark,
     military_hover: MilitaryMark,
     military_legacy: vec4f, // stored Lambert-93 parent, in grid indices
@@ -198,7 +198,7 @@ fn sky(p: vec2f) -> vec3f {
     let fit=max(view.viewport.x/size.x,view.viewport.y/size.y);
     let base=textureSampleLevel(galactic_chart,linear,(p-view.viewport.xy*.5)/(size*fit)+.5,0.).rgb;
     let radius=1./view.viewport.z;
-    if radius>view.viewport.y*1.10/2.55 {return base;}
+    if view.road_layer.y!=0u || radius>view.viewport.y*1.10/2.55 {return base;}
     let center=view.viewport.xy*.5+vec2f(1.18,-.53)*radius;
     let q=(p-center)/(.145*radius);
     let r=dot(q,q);

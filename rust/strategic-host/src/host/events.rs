@@ -70,17 +70,20 @@ impl Host {
             if self.population_debug.as_ref().is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) {
                 self.population_debug = None;
             } else {
-                self.population_debug.get_or_insert_with(pop_debug_ui::Panel::default);
-                self.population_page(pop_debug_ui::Page::Market);
+                self.open_market_monitor();
             }
             self.dirty = true;
             return;
         }
         if key==Key::Named(NamedKey::F7) && !self.in_lobby() && self.written_world().is_some() && !self.hud.menu.modal() {
-            if self.population_debug.take().is_none() {
-                self.population_debug=Some(pop_debug_ui::Panel::default());
+            let previous = self.population_debug.take();
+            let observer = self.observing();
+            if previous.is_none() || observer && previous.is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) {
+                self.population_debug=Some(pop_debug_ui::Panel::for_session(observer));
                 if self.selected.is_some() {
                     self.population_location(self.selected);
+                } else if observer {
+                    self.inspect_population("world".into());
                 } else {
                     let id = self.written_world().map(|world| {
                         world.player_current_place().unwrap_or_else(|| world.last_station()).to_owned()
