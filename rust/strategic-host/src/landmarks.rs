@@ -503,6 +503,22 @@ impl Landmarks {
         (Mat4::from_scale_rotation_translation(scale,Quat::IDENTITY,-center).to_cols_array_2d(),scale.to_array())
     }
 
+    /// Reserve existing authored footprints before placing the opening layer.
+    /// A place ID identifies a standalone landmark whose duplicate may be hidden.
+    pub(crate) fn reserve_footprints(&self, mut emit: impl FnMut(Option<usize>, [f64; 2], f64)) {
+        for (place, _, row) in &self.landmarks {
+            let [w, d] = row.model_footprint_m.unwrap_or([row.model_base_width_m; 2]);
+            emit(Some(*place), row.anchor(), 0.5 * w.hypot(d));
+        }
+        for row in self.cities.values().flat_map(|city| &city.models) {
+            let radius = self.city_bounds[row.module].iter().map(|(min, max)| {
+                let extent = |i: usize| min[i].abs().max(max[i].abs()) * row.scale[i];
+                extent(0).hypot(extent(2))
+            }).fold(0., f64::max);
+            emit(None, row.anchor, radius);
+        }
+    }
+
     pub fn focus(&self, place: usize) -> Option<([f64; 2], f64)> {
         if let Some(city) = self.cities.get(&place) {
             return Some((city.center,city.search_mpp));

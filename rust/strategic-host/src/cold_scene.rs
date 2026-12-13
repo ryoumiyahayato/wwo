@@ -1,0 +1,402 @@
+//! One resident catalog, one opening snapshot. Only matrices are streamed.
+//! Geometry, shore tests and transport polylines never depend on camera LOD.
+use crate::{
+    camera::{self, Camera, EARTH},
+    glb_cold_loader::{ColdMeshes, GpuMeshId, MeshBounds, PackVertex},
+    landmarks::Landmarks,
+    render::Page,
+    terrain::SharedElevation,
+    world::{AdministrativePixel, Tile},
+};
+use glam::{DVec2, DVec3};
+use serde_json::Value;
+use std::{collections::BTreeMap, io, ops::Range};
+use wwo_map_lab::{
+    formal_bootstrap::InitialWorld, transport::TransportNetwork, water_geometry::WaterGeometry,
+};
+
+mod placement;
+#[cfg(test)]
+mod tests;
+mod traffic;
+
+type Geo = [f64; 2];
+
+fn radial(p: Geo) -> DVec3 {
+    DVec3::from_array(camera::frame(p)[2])
+}
+
+fn shifted(p: Geo, meters: DVec2) -> Geo {
+    let [east, north, up] = camera::frame(p).map(DVec3::from_array);
+    camera::geographic(
+        (up + (east * meters.x + north * meters.y) / EARTH)
+            .normalize()
+            .to_array(),
+    )
+}
+
+fn seed(id: &str) -> u32 {
+    id.bytes()
+        .fold(2166136261, |h, b| (h ^ u32::from(b)).wrapping_mul(16777619))
+}
+
+fn invalid(detail: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, detail.into())
+}
+
+trait Surface {
+    fn land(&self, p: Geo) -> io::Result<bool>;
+    fn clear(&self, a: Geo, b: Geo, sea: bool) -> io::Result<bool>;
+}
+
+impl Surface for WaterGeometry {
+    fn land(&self, p: Geo) -> io::Result<bool> {
+        self.point_is_land(p)
+    }
+    fn clear(&self, a: Geo, b: Geo, sea: bool) -> io::Result<bool> {
+        if sea {
+            self.water_segment(a, b)
+        } else {
+            self.land_segment(a, b)
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Asset {
+    id: GpuMeshId,
+    bounds: MeshBounds,
+}
+
+impl Asset {
+    fn extent(self) -> DVec3 {
+        DVec3::from_array(std::array::from_fn(|i| {
+            f64::from(self.bounds.min[i].abs().max(self.bounds.max[i].abs()))
+        }))
+    }
+}
+
+#[derive(Default)]
+struct Catalog<'a>(BTreeMap<&'a str, (Asset, &'a Value)>);
+
+impl<'a> Catalog<'a> {
+    fn read(meshes: &'a ColdMeshes) -> io::Result<Self> {
+        let mut catalog = Self::default();
+        for pack in ["city_kits", "resources_forts", "ships_trains"] {
+            let assets = meshes
+                .manifest(pack)
+                .and_then(|m| m["assets"].as_array())
+                .ok_or_else(|| invalid(pack))?;
+            for entry in assets {
+                let key = entry["id"].as_str().ok_or_else(|| invalid(pack))?;
+                let id = meshes.id(pack, key).ok_or_else(|| invalid(key))?;
+                let bounds = meshes.mesh(id).ok_or_else(|| invalid(key))?.bounds;
+                catalog.0.insert(key, (Asset { id, bounds }, entry));
+            }
+        }
+        Ok(catalog)
+    }
+    fn get(&self, key: &str) -> io::Result<Asset> {
+        self.0
+            .get(key)
+            .map(|v| v.0)
+            .ok_or_else(|| invalid(format!("missing scene asset {key}")))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Pose {
+    asset: Asset,
+    up: DVec3,
+    forward: DVec3,
+    scale: f64,
+    lift: f64,
+    limit_mpp: f64,
+}
+
+impl Pose {
+    fn ground(asset: Asset, p: Geo, axis: DVec2, limit_mpp: f64) -> Self {
+        let [east, north, up] = camera::frame(p).map(DVec3::from_array);
+        Self {
+            asset,
+            up,
+            forward: east * axis.x + north * axis.y,
+            scale: 1.,
+            lift: 0.,
+            limit_mpp,
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(bytemuck::Pod, bytemuck::Zeroable, Clone, Copy)]
+struct Matrix([[f32; 4]; 4]);
+
+// Same chart/depth convention as landmarks::ModelPose. Screen-space relief
+// already shades the terrain; its chart has datum zero for ground and water.
+struct View {
+    projection: camera::PointProjection,
+    size: [f64; 2],
+    mpp: f64,
+    sin: f64,
+    cos: f64,
+}
+
+impl View {
+    fn new(camera: &Camera, size: [u32; 2]) -> Self {
+        let (sin, cos) = camera.pitch().sin_cos();
+        Self {
+            projection: camera.point_projection(size),
+            size: size.map(f64::from),
+            mpp: camera.mpp,
+            sin,
+            cos,
+        }
+    }
+
+    fn matrix(&self, pose: Pose) -> Option<Matrix> {
+        if self.mpp > pose.limit_mpp {
+            return None;
+        }
+        let [x, y] = self.projection.project(pose.up.to_array())?;
+        let [w, h] = self.size;
+        let margin = (pose.asset.extent().length() * pose.scale + pose.lift.abs()) / self.mpp;
+        if x < -margin || y < -margin || x > w + margin || y > h + margin {
+            return None;
+        }
+        let depth = h * self.mpp;
+        let axis = |v: DVec3| {
+            let dx = camera::dot(self.projection.axes[0], v.to_array());
+            let dy = camera::dot(self.projection.axes[1], v.to_array());
+            [
+                2. * dx / (w * self.mpp),
+                2. * dy * self.cos / depth,
+                dy * self.sin / (4. * depth),
+                0.,
+            ]
+        };
+        let vertical = [0., 2. * self.sin / depth, -self.cos / (4. * depth), 0.];
+        let origin = [
+            2. * x / w - 1.,
+            1. - 2. * y / h + pose.lift * vertical[1],
+            0.5 + (0.5 - y / h) * self.sin / (4. * self.cos) + pose.lift * vertical[2],
+            1.,
+        ];
+        let scaled = |a: [f64; 4]| a.map(|x| (x * pose.scale) as f32);
+        Some(Matrix([
+            scaled(axis(pose.up.cross(pose.forward))),
+            scaled(vertical),
+            scaled(axis(pose.forward)),
+            origin.map(|x| x as f32),
+        ]))
+    }
+}
+
+const SHADER: &str = include_str!("cold_scene/instances.wgsl");
+
+fn pipeline(
+    device: &wgpu::Device,
+    format: wgpu::TextureFormat,
+    alpha: bool,
+) -> wgpu::RenderPipeline {
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("WWO 1900 packed RGBA8 instancing"),
+        source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+    });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor{
+        label:Some("WWO cold instances"),layout:None,primitive:Default::default(),
+        depth_stencil:Some(wgpu::DepthStencilState{
+            format:wgpu::TextureFormat::Depth32Float,depth_write_enabled:!alpha,
+            depth_compare:wgpu::CompareFunction::LessEqual,stencil:Default::default(),bias:Default::default(),
+        }),
+        multisample:Default::default(),multiview:None,cache:None,
+        vertex:wgpu::VertexState{
+            module:&shader,entry_point:Some("vs"),compilation_options:Default::default(),
+            buffers:&[PackVertex::layout(),wgpu::VertexBufferLayout {
+                array_stride:size_of::<Matrix>() as u64,step_mode:wgpu::VertexStepMode::Instance,
+                attributes:&wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4],
+            }]
+        },
+        fragment:Some(wgpu::FragmentState{
+            module:&shader,entry_point:Some(if alpha {"wake"}else{"solid"}),compilation_options:Default::default(),
+            targets:&[Some(wgpu::ColorTargetState{format,blend:alpha.then_some(wgpu::BlendState::ALPHA_BLENDING),write_mask:wgpu::ColorWrites::ALL})]
+        }),
+    })
+}
+
+#[derive(Default)]
+struct Clock {
+    previous: Option<f64>,
+    elapsed: f64,
+}
+impl Clock {
+    // The host water phase is already speed-scaled, including its 100000s
+    // wrapping period. Never sample wall time or integrate through a pause.
+    fn update(&mut self, phase: f64, paused: bool) -> f64 {
+        if let Some(last) = self.previous.replace(phase) {
+            if !paused {
+                self.elapsed += (phase - last).rem_euclid(100_000.);
+            }
+        }
+        self.elapsed
+    }
+}
+
+pub(crate) struct Scene {
+    fixed: Vec<Pose>,
+    replaced: Vec<(usize, usize)>,
+    clock: Clock,
+    traffic: traffic::Traffic,
+    opaque: wgpu::RenderPipeline,
+    wake: wgpu::RenderPipeline,
+    buffer: wgpu::Buffer,
+    rows: Vec<Matrix>,
+    buckets: BTreeMap<GpuMeshId, Vec<Matrix>>,
+    batches: Vec<(GpuMeshId, Range<u32>)>,
+}
+
+impl Scene {
+    /// Called exactly once when the formal opening snapshot becomes available,
+    /// independently of the camera. No page source survives this call.
+    pub(crate) fn startup_cold_upload(
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        meshes: &ColdMeshes,
+        water: &WaterGeometry,
+        elevation: Option<&SharedElevation>,
+        world: &InitialWorld,
+        base: &Page,
+        tile: &Tile,
+        legacy: Option<&Landmarks>,
+    ) -> io::Result<Self> {
+        let catalog = Catalog::read(meshes)?;
+        let routes = traffic::Routes::opening(world.transport())?;
+        let mut districts = BTreeMap::new();
+        for (plant, _) in world.industrial_plants() {
+            let entry = districts.entry(plant.district_id).or_insert(0u32);
+            *entry = entry.saturating_add(1);
+        }
+        let factories = |p| match base.ids_at(tile, p).1 {
+            AdministrativePixel::FixedLevel2(id) => districts.get(&id).copied().unwrap_or(0),
+            _ => 0,
+        };
+        let mut plan = placement::Plan::new(&catalog, water);
+        if let Some(old) = legacy {
+            old.reserve_footprints(|place, p, r| plan.legacy(place, p, r));
+        }
+        plan.sites(|name| meshes.canal_lock_at(name, [1900, 1, 1]).is_some())?;
+        plan.cities(&routes.axes, factories)?;
+        plan.resources(elevation)?;
+        let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
+        let fixed = plan.instances;
+        let capacity = (fixed.len() + traffic.max_instances()).max(1);
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("WWO resident instance matrices"),
+            size: (capacity * size_of::<Matrix>()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let buckets = catalog
+            .0
+            .values()
+            .map(|(asset, _)| (asset.id, Vec::new()))
+            .collect();
+        Ok(Self {
+            fixed,
+            traffic,
+            replaced: plan.replaced,
+            clock: Clock::default(),
+            opaque: pipeline(device, format, false),
+            wake: pipeline(device, format, true),
+            buffer,
+            buckets,
+            rows: Vec::with_capacity(capacity),
+            batches: Vec::with_capacity(catalog.0.len()),
+        })
+    }
+
+    pub(crate) fn visible(&self) -> bool {
+        !self.rows.is_empty()
+    }
+
+    pub(crate) fn prepare(
+        &mut self,
+        queue: &wgpu::Queue,
+        camera: &Camera,
+        size: [u32; 2],
+        active: Option<&TransportNetwork>,
+        phase: f64,
+        paused: bool,
+        covered: impl Fn(Geo) -> bool,
+        models: &mut Vec<crate::landmarks::VisibleModel>,
+    ) {
+        let clock = self.clock.update(phase, paused);
+        self.rows.clear();
+        self.batches.clear();
+        let Some(network) = active.filter(|_| camera.mpp <= placement::MAX_MPP) else {
+            return;
+        };
+        let view = View::new(camera, size);
+        // Do not paint a second Eiffel Tower, imperial core etc. Preserve the
+        // old hit targets and restore legacy fallback when outside kit LOD.
+        models.retain(|model| {
+            !self.replaced.iter().any(|&(place, index)| {
+                let pose = self.fixed[index];
+                model.place == Some(place)
+                    && !model.key.is_city()
+                    && view.matrix(pose).is_some()
+                    && !covered(camera::geographic(pose.up.to_array()))
+            })
+        });
+        let buckets = &mut self.buckets;
+        let mut stage = |pose: Pose, stationary: bool| {
+            if let Some(matrix) = view.matrix(pose) {
+                if stationary && covered(camera::geographic(pose.up.to_array())) {
+                    return;
+                }
+                buckets.get_mut(&pose.asset.id).unwrap().push(matrix);
+            }
+        };
+        for &pose in &self.fixed {
+            stage(pose, true);
+        }
+        if camera.mpp <= traffic::MAX_MPP {
+            self.traffic
+                .visit(clock, network, |pose| stage(pose, false));
+        }
+        for (&id, part) in &mut self.buckets {
+            if part.is_empty() {
+                continue;
+            }
+            let start = self.rows.len() as u32;
+            self.rows.append(part);
+            self.batches.push((id, start..self.rows.len() as u32));
+        }
+        if self.visible() {
+            queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&self.rows));
+        }
+    }
+
+    pub(crate) fn draw_visible_instances(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        meshes: &ColdMeshes,
+    ) {
+        if !self.visible() {
+            return;
+        }
+        pass.set_vertex_buffer(1, self.buffer.slice(..));
+        for (blended, pipeline) in [(false, &self.opaque), (true, &self.wake)] {
+            pass.set_pipeline(pipeline);
+            for (id, range) in &self.batches {
+                let mesh = meshes.mesh(*id).expect("resident opening asset");
+                if mesh.alpha_blend != blended {
+                    continue;
+                }
+                pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                pass.set_index_buffer(mesh.indices.slice(..), ColdMeshes::INDEX_FORMAT);
+                pass.draw_indexed(0..mesh.index_count, 0, range.clone());
+            }
+        }
+    }
+}

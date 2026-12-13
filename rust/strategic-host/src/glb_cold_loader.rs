@@ -149,7 +149,7 @@ impl ColdMeshes {
     }
 }
 
-fn lock_allowed(rules: &Value, site: &str, [year, month, day]: [u16; 3]) -> bool {
+pub(crate) fn lock_allowed(rules: &Value, site: &str, [year, month, day]: [u16; 3]) -> bool {
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return false;
     }
@@ -489,6 +489,17 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
         bounds,
         alpha_blend: material.alpha_mode() == AlphaMode::Blend,
     })
+}
+
+/// CPU counterpart of the resident metadata table for scene tests without a device.
+#[cfg(test)]
+pub(crate) fn scene_fixture() -> Vec<(GpuMeshId, MeshBounds, Value)> {
+    let mut rows = Vec::new();
+    visit_catalog(PACKS, |id, _, meta, mesh| {
+        rows.push((id, mesh.bounds, meta.clone()));
+        Ok(())
+    }).unwrap();
+    rows
 }
 
 #[cfg(test)]

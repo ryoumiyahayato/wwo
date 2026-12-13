@@ -1104,6 +1104,8 @@ impl Host {
         let transport_route = None;
         if let Some(world)=transport_world {
             if self.transport_scene.is_none() {
+                self.renderer.as_mut().unwrap().startup_cold_upload(world,self.base.as_ref().unwrap(),
+                    &self.world.tiles[0],self.landmarks.as_ref(),self.city_elevation.as_ref())?;
                 self.transport_scene=Some(transport_scene::TransportScene::new(world.transport())?);
             }
             self.transport_scene.as_mut().unwrap().update_map(&self.camera,self.size,&date,self.mode,self.hud.place_filter(self.mode),world,
@@ -1286,6 +1288,10 @@ impl Host {
                 area:model.screen_bounds,action:Action::Select(Object::Place(place)),
             })
         }).chain(hits).collect();
+        let city_models=&self.city_models;
+        renderer.prepare_cold_instances(&self.camera,self.size,
+            written_world.filter(|_|show_city_plan).map(|w|w.transport()),self.water_phase,!sim_running,
+            |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)),&mut models);
         let vehicle_markers;
         let transport=if let (Some(world),Some(scene))=(transport_world,self.transport_scene.as_mut()) {
             if self.debug && !show_transport_detail && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None

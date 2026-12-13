@@ -30,6 +30,7 @@ mod pop_debug_ui;
 mod politics;
 mod flag_territory;
 mod glb_cold_loader;
+mod cold_scene;
 mod render;
 mod state;
 mod terrain;
