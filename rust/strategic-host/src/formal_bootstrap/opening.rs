@@ -554,8 +554,13 @@ impl WorldBootstrap {
             let label = world.sources.polities.get(&node.unit).map_or("地方", |p| p.name_zh.as_str());
             for plant in EnterpriseOpening::market_plants(&world.macro_economy, center, &inputs[center],
                 &node.resources, pool, district, &names, label)? {
-                if book.plant_market(&plant, domestic) != Some(center.as_str()) {
-                    return Err(invalid(format!("industrial catchment differs for {}", plant.firm())));
+                let resolved = book.plant_market(&plant, domestic);
+                if resolved != Some(center.as_str()) {
+                    return Err(invalid(format!(
+                        "industrial catchment differs for {}: expected={center} actual={resolved:?} district={}({}) admin={:?} resource={:?} pool={pool} workforce={:?}",
+                        plant.firm(), plant.district, plant.district_id.index(),
+                        book.districts.get(&plant.district_id).map(|d| &d.0),
+                        book.resource_centers.get(&plant.district_id), book.pool_markets.get(pool))));
                 }
                 plants.push((center.as_str(), plant));
             }
@@ -588,6 +593,53 @@ impl InitialWorld {
         Ok(true)
     }
 }
+#[test]
+#[ignore = "requires WWO_DATA_DIR with the installed regional atlas and water geometry"]
+fn gui_enter_world_resolves_global_industrial_catchments() {
+    use wwo_character_core::{Education, Family, Temperament, Youth};
+
+    let data = crate::formal_population::default_data_directory().unwrap();
+    let water = data.join("worldcrs84quad-15s-v2-hydrology").join("water-geometry.qwg");
+    assert!(water.is_file(), "expected GUI hydrology: {}", water.display());
+    let bootstrap = WorldBootstrap::load_from_with_water_geometry(&data, &water).unwrap();
+    let districts = bootstrap.administrative_opening.market_regions.len();
+    assert!(districts >= 8700, "expected the full GUI atlas, got {districts} districts");
+    for (source, place) in [("qing_empire", "place:shanghai"), ("country_fra", "place:paris")] {
+        let prologue = Prologue {
+            age: 20, family: Family::Ordinary, education: Education::ReadingLessons,
+            youth: Youth::Labor, temperament: Temperament::Practice,
+        };
+        // The same creation and final validation used by NativeSession's NewPlayer request.
+        let world = bootstrap.create_at_with_prologue(source, place, prologue, None)
+            .unwrap_or_else(|e| panic!("{source}/{place}: {e}"));
+        assert_eq!(world.player_origin.place_id, place);
+        let book = world.administrative_market_book().unwrap();
+        assert_eq!(world.macro_economy.markets().len(), 151);
+        let mut seeded = BTreeSet::new();
+        let mut fallback_conflicts = 0;
+        for (plant, _) in world.industrial_plants().filter(|(plant, _)| plant.is_market_opening()) {
+            let domestic = &world.macro_economy.markets()[&plant.polity].id;
+            let center = &book.pool_markets[&plant.labor_pool];
+            assert_eq!(book.plant_market(plant, domestic), Some(center.as_str()), "{}", plant.firm());
+            assert_eq!(book.nodes[center].unit, plant.polity);
+            if plant.inputs.is_empty() {
+                assert_eq!(book.resource_centers.get(&plant.district_id), Some(center));
+            } else if plant.district.starts_with("political_unit_fallback:")
+                && book.districts.get(&plant.district_id).is_some_and(|(admin, _)| admin != center)
+            {
+                fallback_conflicts += 1;
+            }
+            seeded.insert(center.as_str());
+        }
+        assert!(fallback_conflicts > 0, "atlas did not exercise a displaced fallback processor");
+        assert!(seeded.contains("market:center:hub:united_states_1900:baltimore"));
+        let (actual, authorized) = world.ledger.cash_conservation();
+        assert_eq!(actual, authorized);
+        println!("GUI {source}/{place}: districts={districts} units={} markets={} seeded={} fallback_conflicts={fallback_conflicts} cash_delta={}",
+            world.macro_economy.markets().len(), book.nodes.len(), seeded.len(), actual - authorized);
+    }
+}
+
 #[test]
 fn household_opening_cash_funds_local_checkout_and_survives_native_restore() {
     use crate::formal_clock::MINUTES_PER_DAY;
