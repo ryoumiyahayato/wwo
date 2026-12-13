@@ -11,6 +11,8 @@ use crate::{formal_clock::MINUTES_PER_DAY, formal_ledger::MAX_AMOUNT, formal_mac
 
 #[path = "government_procurement.rs"]
 mod government_procurement;
+#[path = "state_procurement.rs"]
+mod state_procurement;
 
 // Invert the spot invoice before rounding. The market rounds the total up,
 // so a rounded per-unit price can otherwise overrun a small appropriation.
