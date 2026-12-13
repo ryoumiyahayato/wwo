@@ -55,6 +55,14 @@ impl OpeningAssets {
         self.catalogue.current_version
     }
 
+    /// Original partition weights before the economic roster is apportioned.
+    #[cfg(test)]
+    pub(crate) fn source_weights(&self, version: u32, root: &str) -> BTreeMap<String, u64> {
+        let mut groups = self.opening_groups(version, &mut BTreeMap::new()).unwrap();
+        groups.remove(root).unwrap().units.into_iter()
+            .map(|unit| (unit.unit_id, unit.population_value)).collect()
+    }
+
     pub(crate) fn market_calibration_version(&self) -> u32 {
         self.catalogue.market_calibration_version
     }

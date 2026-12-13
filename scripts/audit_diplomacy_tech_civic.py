@@ -3,11 +3,15 @@
 import argparse
 import json
 import re
+import sys
 from collections import Counter
 from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from validate_civic_organizations_1900 import fallback_districts
+
 DATA = ROOT / "data/world_map/historical"
 REPORT = "diplomacy_tech_civic_audit"
 OPENING = "1900-01-01"
@@ -172,7 +176,7 @@ def technology(source, units, sovereigns, governments):
 def civic(rows, units, active, offices, districts):
     seats = {(g["polity"], g["seat"], g["district"]) for g in offices}
     # tools/validate_civic_organizations_1900.py uses a map-region ID for Oman.
-    fallback_ids = {"sultanate_of_muscat_oman": "political_map_region:oman"}
+    fallbacks = fallback_districts(ROOT, units, districts)
     counts, seen = Counter(), set()
     orphans, invalid = [], []
     for index, row in enumerate(rows):
@@ -182,7 +186,7 @@ def civic(rows, units, active, offices, districts):
             orphans.append({**entry, "reason": "unknown_polity"})
             continue
         district, seat = row.get("district"), row.get("seat")
-        fallback = "political_unit_fallback:" + fallback_ids.get(polity, polity)
+        fallback = fallbacks.get(polity)
         is_fallback = isinstance(district, str) and district.startswith("political_unit_fallback:")
         basis = "registered_polity_fallback" if is_fallback else "registered_administrative_region"
         if polity not in active:
@@ -237,7 +241,8 @@ def audit(inputs):
         }
     return {
         "schema_version": 1,
-        "sources": [f"data/world_map/historical/{name}.json" for name in FILES],
+        "sources": [f"data/world_map/historical/{name}.json" for name in FILES]
+                   + ["data/presentation/arabia_political_map_regions_1900.json"],
         "roster": {
             "snapshot_date": source["snapshot_date"], "opening_date": OPENING,
             "count": len(units), "active_count": len(active),
@@ -326,8 +331,8 @@ def markdown(report):
         "",
         f"{org['valid_count']}/{org['record_count']} 条通过政体映射检查。"
         "核对开局有效期、组织 ID 唯一性、登记地区、政府驻地和回退地区归属。"
-        "阿曼按仓库的[公民组织校验规则](../tools/validate_civic_organizations_1900.py)"
-        "使用 political_map_region:oman 作为回退地区 ID。",
+        "按[公民组织校验规则](../tools/validate_civic_organizations_1900.py)解析回退地区。"
+        "阿曼和特鲁西尔诸酋长国分别使用 political_map_region:oman 和 political_map_region:trucial。",
         "",
         "| 每个政体的组织数 | 政体数 |",
         "|---:|---:|",

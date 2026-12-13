@@ -30,6 +30,15 @@ generator = load_generator()
 
 
 class SyntheticObservationTests(unittest.TestCase):
+    def test_wide_string_records_retain_their_named_fields(self) -> None:
+        records = {"wide": {f"field_{i}": str(i) for i in range(20)}, "narrow": {"field_0": "x"}}
+        data = generator.DatasetAccumulator("world_map.historical.flags_1900")
+        generator.observe_document(data, {"records": records}, "flags.json")
+        scope = "records.<key>"
+        self.assertEqual(data.scopes[scope], 2)
+        self.assertEqual(data.fields[(scope + ".field_0", scope)].present_count, 2)
+        self.assertEqual(data.fields[(scope + ".field_19", scope)].present_count, 1)
+
     def test_observation_keeps_missing_and_incompatible_types_visible(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

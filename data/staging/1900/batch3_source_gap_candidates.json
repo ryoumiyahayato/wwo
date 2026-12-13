@@ -1087,22 +1087,22 @@
       "source_path": "data/world_map/ports.json",
       "source_record": {
         "catalogue_only": true,
-        "city_id": "hub:australia_colonies_1900:adelaide",
+        "city_id": "hub:cshapes_gw_903:adelaide",
         "dockyard": false,
         "id": "port_adelaide",
         "lon_lat": [
           138.598059,
           -34.933042
         ],
-        "market_unit": "australia_colonies_1900",
+        "market_unit": "cshapes_gw_903",
         "name": "Adelaide",
         "name_zh": "阿德莱德港",
         "naval_government": "organization:gov_british_isles_1900",
-        "parent_country_id": "australia_colonies_1900",
-        "transport_node_id": "water:australia_colonies_1900:adelaide"
+        "parent_country_id": "cshapes_gw_903",
+        "transport_node_id": "water:cshapes_gw_903:adelaide"
       },
       "source_record_id": "port_adelaide",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_alexandria",
@@ -1140,7 +1140,7 @@
         "transport_node_id": "place:port_alexandria"
       },
       "source_record_id": "port_alexandria",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_antwerp",
@@ -1174,7 +1174,7 @@
         "transport_node_id": "water:antwerp"
       },
       "source_record_id": "port_antwerp",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_bombay",
@@ -1208,7 +1208,7 @@
         "transport_node_id": "water:cshapes_gw_750:bombay"
       },
       "source_record_id": "port_bombay",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_bordeaux",
@@ -1242,7 +1242,7 @@
         "parent_region_id": "aquitaine"
       },
       "source_record_id": "port_bordeaux",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_boston",
@@ -1276,7 +1276,7 @@
         "transport_node_id": "water:united_states_1900:boston"
       },
       "source_record_id": "port_boston",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_bremen",
@@ -1310,7 +1310,7 @@
         "transport_node_id": "water:german_empire:bremen"
       },
       "source_record_id": "port_bremen",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_brest",
@@ -1344,7 +1344,7 @@
         "parent_region_id": "brittany"
       },
       "source_record_id": "port_brest",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_buenos_aires",
@@ -1378,7 +1378,7 @@
         "transport_node_id": "water:buenos_aires"
       },
       "source_record_id": "port_buenos_aires",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_busan",
@@ -1412,7 +1412,7 @@
         "transport_node_id": "water:korean_empire:busan"
       },
       "source_record_id": "port_busan",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_cadiz",
@@ -1446,7 +1446,7 @@
         "transport_node_id": "water:kingdom_of_spain:cadiz"
       },
       "source_record_id": "port_cadiz",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_calais",
@@ -1480,7 +1480,7 @@
         "parent_region_id": "northern_industrial_belt"
       },
       "source_record_id": "port_calais",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_callao",
@@ -1516,7 +1516,7 @@
         "transport_node_id": "water:peru_1900:callao"
       },
       "source_record_id": "port_callao",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_cartagena",
@@ -1552,7 +1552,7 @@
         "transport_node_id": "water:republic_of_colombia_1900:cartagena"
       },
       "source_record_id": "port_cartagena",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_genoa",
@@ -1586,7 +1586,7 @@
         "transport_node_id": "water:kingdom_of_italy:genoa"
       },
       "source_record_id": "port_genoa",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_guangzhou",
@@ -1620,7 +1620,7 @@
         "transport_node_id": "water:qing_empire:guangzhou"
       },
       "source_record_id": "port_guangzhou",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_halifax",
@@ -1654,7 +1654,7 @@
         "transport_node_id": "water:dominion_of_canada:halifax"
       },
       "source_record_id": "port_halifax",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_hamburg",
@@ -1688,7 +1688,7 @@
         "transport_node_id": "water:german_empire:hamburg"
       },
       "source_record_id": "port_hamburg",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_havana",
@@ -1722,7 +1722,7 @@
         "transport_node_id": "water:cuba_occupation_1900:havana"
       },
       "source_record_id": "port_havana",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_istanbul",
@@ -1756,7 +1756,7 @@
         "transport_node_id": "water:istanbul"
       },
       "source_record_id": "port_istanbul",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_kobe",
@@ -1790,7 +1790,7 @@
         "transport_node_id": "water:empire_of_japan:kobe"
       },
       "source_record_id": "port_kobe",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_kolkata",
@@ -1824,7 +1824,7 @@
         "transport_node_id": "water:kolkata"
       },
       "source_record_id": "port_kolkata",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_la_guaira",
@@ -1860,7 +1860,7 @@
         "transport_node_id": "water:venezuela_1900:la_guaira"
       },
       "source_record_id": "port_la_guaira",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_le_havre",
@@ -1898,7 +1898,7 @@
         "transport_node_id": "place:port_le_havre"
       },
       "source_record_id": "port_le_havre",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_lisbon",
@@ -1932,7 +1932,7 @@
         "transport_node_id": "water:kingdom_of_portugal:lisbon"
       },
       "source_record_id": "port_lisbon",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_liverpool",
@@ -1966,7 +1966,7 @@
         "transport_node_id": "water:british_isles_1900:liverpool"
       },
       "source_record_id": "port_liverpool",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_london",
@@ -2004,7 +2004,7 @@
         "transport_node_id": "place:port_london"
       },
       "source_record_id": "port_london",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_marseille",
@@ -2042,7 +2042,7 @@
         "transport_node_id": "place:port_marseille"
       },
       "source_record_id": "port_marseille",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_melbourne",
@@ -2061,22 +2061,22 @@
       "source_path": "data/world_map/ports.json",
       "source_record": {
         "catalogue_only": true,
-        "city_id": "hub:australia_colonies_1900:melbourne",
+        "city_id": "hub:cshapes_gw_904:melbourne",
         "dockyard": false,
         "id": "port_melbourne",
         "lon_lat": [
           144.97307,
           -37.818086
         ],
-        "market_unit": "australia_colonies_1900",
+        "market_unit": "cshapes_gw_904",
         "name": "Melbourne",
         "name_zh": "墨尔本港",
         "naval_government": "organization:gov_british_isles_1900",
-        "parent_country_id": "australia_colonies_1900",
-        "transport_node_id": "water:australia_colonies_1900:melbourne"
+        "parent_country_id": "cshapes_gw_904",
+        "transport_node_id": "water:cshapes_gw_904:melbourne"
       },
       "source_record_id": "port_melbourne",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_montevideo",
@@ -2110,7 +2110,7 @@
         "transport_node_id": "water:uruguay_1900:montevideo"
       },
       "source_record_id": "port_montevideo",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_montreal",
@@ -2144,7 +2144,7 @@
         "transport_node_id": "water:dominion_of_canada:montreal"
       },
       "source_record_id": "port_montreal",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_nagasaki",
@@ -2178,7 +2178,7 @@
         "transport_node_id": "water:empire_of_japan:nagasaki"
       },
       "source_record_id": "port_nagasaki",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_naples",
@@ -2212,7 +2212,7 @@
         "transport_node_id": "water:kingdom_of_italy:naples"
       },
       "source_record_id": "port_naples",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_new_york",
@@ -2250,7 +2250,7 @@
         "transport_node_id": "place:port_new_york"
       },
       "source_record_id": "port_new_york",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_odessa",
@@ -2284,7 +2284,7 @@
         "transport_node_id": "water:russian_empire:odessa"
       },
       "source_record_id": "port_odessa",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_port_said",
@@ -2318,7 +2318,7 @@
         "transport_node_id": "water:khedivate_of_egypt:port_said"
       },
       "source_record_id": "port_port_said",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_rio_de_janeiro",
@@ -2352,7 +2352,7 @@
         "transport_node_id": "water:brazil_1900:rio_de_janeiro"
       },
       "source_record_id": "port_rio_de_janeiro",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_rotterdam",
@@ -2386,7 +2386,7 @@
         "transport_node_id": "water:kingdom_of_netherlands:rotterdam"
       },
       "source_record_id": "port_rotterdam",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_san_francisco",
@@ -2420,7 +2420,7 @@
         "transport_node_id": "water:united_states_1900:san_francisco"
       },
       "source_record_id": "port_san_francisco",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_santos",
@@ -2454,7 +2454,7 @@
         "transport_node_id": "water:brazil_1900:santos"
       },
       "source_record_id": "port_santos",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_shanghai",
@@ -2488,7 +2488,7 @@
         "transport_node_id": "water:qing_empire:shanghai"
       },
       "source_record_id": "port_shanghai",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_southampton",
@@ -2522,7 +2522,7 @@
         "transport_node_id": "water:british_isles_1900:southampton"
       },
       "source_record_id": "port_southampton",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_st_petersburg",
@@ -2556,7 +2556,7 @@
         "transport_node_id": "water:st_petersburg"
       },
       "source_record_id": "port_st_petersburg",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_sydney",
@@ -2575,22 +2575,22 @@
       "source_path": "data/world_map/ports.json",
       "source_record": {
         "catalogue_only": true,
-        "city_id": "hub:australia_colonies_1900:sydney",
+        "city_id": "hub:cshapes_gw_901:sydney",
         "dockyard": true,
         "id": "port_sydney",
         "lon_lat": [
           151.212548,
           -33.871373
         ],
-        "market_unit": "australia_colonies_1900",
+        "market_unit": "cshapes_gw_901",
         "name": "Sydney",
         "name_zh": "悉尼港",
         "naval_government": "organization:gov_british_isles_1900",
-        "parent_country_id": "australia_colonies_1900",
-        "transport_node_id": "water:australia_colonies_1900:sydney"
+        "parent_country_id": "cshapes_gw_901",
+        "transport_node_id": "water:cshapes_gw_901:sydney"
       },
       "source_record_id": "port_sydney",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_trieste",
@@ -2624,7 +2624,7 @@
         "transport_node_id": "water:austria_hungary:trieste"
       },
       "source_record_id": "port_trieste",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_valparaiso",
@@ -2658,7 +2658,7 @@
         "transport_node_id": "water:chile_1900:valparaiso"
       },
       "source_record_id": "port_valparaiso",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_vancouver",
@@ -2692,7 +2692,7 @@
         "transport_node_id": "water:dominion_of_canada:vancouver"
       },
       "source_record_id": "port_vancouver",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_veracruz",
@@ -2726,7 +2726,7 @@
         "transport_node_id": "water:mexican_republic:veracruz"
       },
       "source_record_id": "port_veracruz",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_vladivostok",
@@ -2760,7 +2760,7 @@
         "transport_node_id": "water:russian_empire:vladivostok"
       },
       "source_record_id": "port_vladivostok",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_yokohama",
@@ -2794,7 +2794,7 @@
         "transport_node_id": "water:empire_of_japan:yokohama"
       },
       "source_record_id": "port_yokohama",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "ports:port_zanzibar",
@@ -2830,7 +2830,7 @@
         "transport_node_id": "water:sultanate_of_zanzibar:zanzibar"
       },
       "source_record_id": "port_zanzibar",
-      "source_sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470"
+      "source_sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b"
     },
     {
       "candidate_id": "rail_segments:rail_bordeaux_toulouse",

@@ -113,6 +113,21 @@ def build_candidate_collision_ledger(
     }
 
 
+def _candidate_dates(record: dict[str, Any]) -> dict[str, Any]:
+    """Use inclusive search bounds for year-only evidence, retaining its precision."""
+    dates = {}
+    years = {}
+    for field, suffix in (("valid_from", "-01-01"), ("valid_to", "-12-31")):
+        value = wn._valid_date_value(record, field)
+        if value and len(value) == 4 and value.isascii() and value.isdigit():
+            years[field] = value
+            value += suffix
+        dates[field] = value
+    if years:
+        dates["source_years"] = years
+    return dates
+
+
 def build_review_candidates(
     root: Path,
     coverage: dict[str, Any],
@@ -142,8 +157,7 @@ def build_review_candidates(
                     "language": wn._language_for(field),
                     "script": wn._script_for(alias),
                     "alias_type": alias_type,
-                    "valid_from": wn._valid_date_value(record, "valid_from"),
-                    "valid_to": wn._valid_date_value(record, "valid_to"),
+                    **_candidate_dates(record),
                     "source": f"{source_file}#{pointer}",
                     "source_file": source_file,
                     "source_field": field,
@@ -388,7 +402,7 @@ def validate_review_candidates(
             continue
         candidate_id = item.get("candidate_id")
         label = candidate_id if isinstance(candidate_id, str) else str(index)
-        if set(item) != CANDIDATE_FIELDS:
+        if set(item) not in (CANDIDATE_FIELDS, CANDIDATE_FIELDS | {"source_years"}):
             errors.append(f"candidate {label} has an invalid schema")
         string_fields = (
             "candidate_id", "entity_id", "entity_id_kind", "entity_type", "alias",
@@ -490,9 +504,9 @@ def validate_review_candidates(
         if not isinstance(record, dict):
             errors.append(f"candidate source record is not an object: {label}")
         else:
-            expected_from = wn._valid_date_value(record, "valid_from")
-            expected_to = wn._valid_date_value(record, "valid_to")
-            if item.get("valid_from") != expected_from or item.get("valid_to") != expected_to:
+            expected_dates = _candidate_dates(record)
+            if (("source_years" in item) != ("source_years" in expected_dates)
+                    or any(item.get(key) != value for key, value in expected_dates.items())):
                 errors.append(f"candidate date evidence mismatch: {label}")
 
     expected_summary = {

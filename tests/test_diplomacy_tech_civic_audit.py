@@ -171,6 +171,16 @@ class CoverageTests(unittest.TestCase):
                          ["duplicate_organization", "seat_polity_mismatch", "inactive_polity"])
         self.assertEqual(civic["distribution"], {"0": 150, "1": 1})
 
+    def test_trucial_district_cannot_be_reassigned_to_oman(self):
+        inputs = deepcopy(self.inputs)
+        source = inputs["civic_organizations_1900"]
+        dubai = next(r for r in source["organizations"] if r["id"] == "organization:civic_dubai_al_bu_falasah")
+        source["organizations"] = [dubai, dict(dubai, id="organization:civic_copy", polity="sultanate_of_muscat_oman")]
+        civic = audit.audit(inputs)["civic"]
+        self.assertEqual(civic["valid_count"], 1)
+        self.assertEqual([e["reason"] for e in civic["invalid_entries"]], ["district_polity_mismatch"])
+        self.assertEqual(civic["invalid_entries"][0]["polity"], "sultanate_of_muscat_oman")
+
     def test_oman_fallback_district_is_specific_to_oman(self):
         inputs = deepcopy(self.inputs)
         source = inputs["civic_organizations_1900"]

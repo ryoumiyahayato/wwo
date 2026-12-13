@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1900 household and institutional demand audit at 98b6d2bb. Python 3.10+.
+"""1900 household and institutional demand audit at 79742ce8. Python 3.10+.
 
 Read only the formal catalogue, opening data and Rust rules. Write the two
 reports under docs/economy. No host process, network or third-party packages.
@@ -459,8 +459,9 @@ def build():
     civic = read(HIST / "civic_organizations_1900.json")["organizations"]
     events = [o["effect"] for event in read(HIST / "events_1900.json")["events"] for o in event["options"]
               if o["effect"]["type"] == "procurement"]
+    service = rust("formal_ai/asset_depreciation.rs")
     upkeep = {g: int(n) for g, n in re.findall(r'\("(\w+)", (\d+)\)', between(
-        rust("formal_ai/industry.rs"), "const UPKEEP:", "fn service_plant"))}
+        service, "const UPKEEP:", "];"))}
     by_kind = defaultdict(Counter)
     for row in civic:
         by_kind[row["polity"]][row["organization_kind"]] += 1
@@ -470,7 +471,7 @@ def build():
     classes = class_summary(polities, rules)
     rows = commodity_rows(goods, rules, profiles, recipes, sites, Counter(e["good"] for e in events), upkeep)
     return {
-        "base": "98b6d2bb", "date": DAY, "population_version": version,
+        "base": "79742ce8", "date": DAY, "population_version": version,
         "basis": "静态目录基价。人口分区按经济单位合并，未扣具名人口、托管人口、迁移预留、救济或替代。"
                  "数量先按账户下取整至千分之一目录单位，再逐品向上取整至分。开局现金情景不加当日收入。"
                  "地区标准表按每人一个成人当量。金额均为分，日成本为分/人/日。源码路径由人工审阅。",
@@ -489,6 +490,7 @@ def build():
         "age_weights": rules.age_weights, "elasticity_bp": rules.demand["price_elasticity_bp"],
         "savings_days": rules.savings_days, "upkeep": upkeep,
         "review_days": int(between(rust("formal_ai.rs"), "const REVIEW_DAYS: i64 = ", ";")),
+        "service_days": int(between(service, "const SERVICE_DAYS: i64 = ", ";")),
         "non_household": findings(),
         "recommendations": recommendations(),
     }
@@ -513,7 +515,7 @@ def findings():
         "固定厂的开局备料不能算当日采购。一般日结按净额清算，不能把每项投入都记成企业账户向市场逐笔转账。", "—",
         ("formal_bootstrap/opening.rs", "EnterpriseOpening::market_plants("),
         ("formal_enterprise/industry.rs", "fn with_market_plants"),
-        ("formal_step.rs", "self.settle_industrial_plants("),
+        ("formal_step.rs", "self.settle_factory_shifts("),
         ("formal_macro/local.rs", "rows[i].inventory = (rows[i].inventory - actual"),
         ("formal_enterprise/market_production.rs", "let settlement = |batches"),
         ("formal_enterprise/market_production.rs", "let withdrawal = (batches"),
@@ -525,26 +527,27 @@ def findings():
         ("formal_enterprise/material.rs", "fn deliver_material"),
         ("formal_events.rs", 'invalid("event purchaser has no spending account")'))
     add("工厂维修与折旧", "有条件实购",
-        "AI 分批复核开局工业目录。排除玩家直管、异常经营、未结贷款、停产与限产等情况。连续两期盈利且边际收益为正、可复工时，预留营运资金，再按较小一期盈余的至多 1/4 逐项购买。成交即耗用。",
-        "未见设备随时间磨损、定期折旧或漏修反馈到有效产能。预算或库存不足可跳项。接管减产另有触发。", "P1",
-        ("formal_ai.rs", "days[i % PERIOD].plants"),
-        ("formal_ai/industry.rs", "fn service_plant"), ("formal_ai/industry.rs", "let eligible ="),
-        ("formal_enterprise/credit_market.rs", "fn credit_purchase"),
-        ("formal_finance/credit_world.rs", "site.daily_capacity = (site.daily_capacity"))
+        "按实际开工日累计维修需求，到期按装机日产能登记欠修量。欠修期间继续开工且当日未维修会增加损耗，折算为后续班次损失。",
+        "欠修清零后逐日恢复。停业、信用暂停等状态限制维修。", "—",
+        ("formal_ai/asset_depreciation.rs", "fn service_factory_assets"),
+        ("formal_ai/asset_depreciation.rs", "fn purchase_upkeep"),
+        ("formal_ai/asset_depreciation.rs", "fn finish_day"),
+        ("formal_ai/asset_depreciation.rs", "fn shift_limit"))
     add("机器扩产", "实购增产",
         "AI 要求订单缺口、利润、投入可行性和融资能力。留存收益或银行贷款购入 1000 毫单位通用机械，付款扣库后日容量加一批并增加设备价值。",
         "没有直接采购水泥或钢材的扩产清单。钢、铜、煤可通过机器生产配方间接拉动。", "—",
         ("formal_ai/industry.rs", "if !eligible || !signal.feasible"),
         ("formal_finance/credit_world.rs", "fn purchase_plant_investment"))
-    add("财政或自筹施工", "付费与工期",
-        "商号申请扩建或建新厂。国库或企业向目标市场收款账户按每平方米 1 分付款。有效施工每满一天推进 36 平方米的工期，完工注册生产线。",
-        "施工前未见水泥、钢材、机器等工程用料扣库。已付款和等待工期可满足经济侧完工条件。", "P0",
-        ("formal_ai.rs", "let (from, to, funded, funds)"),
-        ("formal_ai.rs", "let kind = if public"),
+    add("财政或自筹施工", "实购与工期",
+        "国库或企业承担施工费和材料费。每平方米用水泥 4 千克、钢和锯材各 1 千克，整单结算后登记项目。",
+        "材料需在开工时备齐。完工另受施工进度约束。", "—",
+        ("formal_ai.rs", "self.start_funded_construction("),
+        ("formal_enterprise/construction.rs", "self.pay_construction("),
+        ("formal_enterprise/construction_materials.rs", "fn materials("),
         ("formal_enterprise/construction_economy.rs", "fn prepare_construction_economy"),
         ("formal_enterprise/construction_economy.rs", "fn construction_ready"))
     add("货运与铁路", "间接消耗",
-        "大宗货运预订运力并支付货款和运费。目的端运费折成货运服务订单信号。货运配方开工才消耗煤和锯材。",
+        "大宗货运预订运力并支付货款和运费。目的端运费折成货运服务订单信号。货运配方开工消耗煤、锯材、水泥和铁路设备。",
         "运费没有逐票核销货运服务库存。未见铁路设备作为线路扩建或更新的必需投入。没有证据表明每次运输都直接烧煤。", "P0",
         ("formal_macro.rs", "fn book_trade"), ("formal_enterprise/market_production.rs", "fn paid_carriage_units"),
         ("formal_enterprise/market_production.rs", "fn commissioned_orders"))
@@ -617,8 +620,8 @@ def render(data):
         f"开局现金不足以支付一天生存需求的账户数，取整前为 {sum(c['short_before_rounding'] for c in classes.values())}，"
         f"取整后为 {sum(c['short_units'] for c in classes.values())}。"
         "未分类没有人口。小账户部分商品日需求取整后消失。",
-        "- 工厂补料、盈利后的维护、机械扩产、财政购粮和军队采购可扣库。"
-        "施工缺用料约束，货运只间接拉动燃料。社会组织基金缺商品订单。",
+        "- 工厂补料、定期维护、施工用料、机械扩产、财政购粮和军队采购可扣库。"
+        "货运间接拉动燃料。社会组织基金缺商品订单。",
         "", "## 1. 口径与适用范围", "",
         f"政治名册和经济表的 151 个 ID 一致。{cov['active_polities']} 个在开局日有效，"
         f"{cov['political_governments']} 个符合独立或交战政权登记条件。"
@@ -705,11 +708,9 @@ def recommendations():
         "避免每天强制整件购买。",
         "P0 组织采购　复用基金权限、预留款、本地现货报价和支付回调。订单记录买方、地点、商品、数量及用途。"
         "支付成功后只扣一次库存，发放和活动耗用分别记账。现金救济保持独立。",
-        "P0 工程用料　将预算拆成施工服务和材料，按已交付的水泥、钢材等限制进度。已购机器不得重复计费。",
         "P0 运输需求　用运单核销可交付服务，缺口反馈给货运生产。铁路扩容和更新按设备到货生效。"
         "货运配方已用煤时避免逐票再扣煤。",
-        "P1 折旧与公有资产　分开登记设备账面价值、可用产能、维修欠账和产权。"
-        "按实际使用累积维修需求，漏修影响可用产能。给行政办公单设预算，避免把财政代付认定成公有产权。",
+        "P1 公有资产　给行政办公单设预算，避免把财政代付认定成公有产权。",
     ]
 
 
@@ -779,9 +780,9 @@ def sections(lines, data, fallback):
         f"目录有 {cov['recipes']} 条配方和 {cov['fixed_sites']} 个固定工业厂址。"
         "正式宿主还会按市场、资源、劳动和资金增设厂企，运行中可新增作坊和完工厂。"
         "下文厂址数只统计工业名录，配方数表示用途，均不代表当日生产。", "",
-        f"AI 每 {data['review_days']} 天复核一次。第二期结束前缺少两期盈利记录。每单位日产能的维护用料按目录毫单位计，"
+        f"AI 每 {data['review_days']} 天复核一次。维护另按每 {data['service_days']} 个开工日计。每单位日产能的维护用料按目录毫单位计，"
         + "、".join(f"{goods[g]['name']} {n}" for g, n in data["upkeep"].items()) + "。"
-        f"货运配方对应 {cov['site_recipes']['freight_network']} 个固定站点，每批用 2 吨煤和 0.2 吨锯材产出 30 个百吨公里服务单位。"
+        f"货运配方对应 {cov['site_recipes']['freight_network']} 个固定站点，每批投入煤 2、锯材 0.2、水泥 0.05、铁路设备 0.002 个目录单位，产出 30 个百吨公里服务单位。"
         f"{cov['site_recipes']['railway_works']} 个固定厂址可产铁路设备。", "",
         f"社会名录有 {cov['civic']} 个组织，分布在 {cov['civic_units']} 个政体。"
         "其余政体在 JSON 中保留空计数。"
@@ -811,7 +812,7 @@ def sections(lines, data, fallback):
         "基量为 13 个地区 × 城乡标准篮子的最小至最大日量，按每百万名 18–34 岁居民计。"
         "仅替代项初值为零。配方列只数作为生产投入的配方。"
         "原料用途为零仍可能有维修、采购、事件或手动交易等出口。"
-        "黄麻、天然橡胶、水泥和铁路设备均缺少自动居民入口和配方投入。", "",
+        "黄麻、天然橡胶、水泥和铁路设备均有配方投入，无自动居民入口。", "",
     ]
     table(lines, ["目录 ID", "商品", "基价分/单位", "居民层", "标准基量/百万", "投入配方数", "对应固定厂址"],
           [(g, item["name"], f"{item['base_price']}/{item['unit']}",

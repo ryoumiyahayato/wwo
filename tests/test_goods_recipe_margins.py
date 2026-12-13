@@ -47,7 +47,14 @@ def before_calibration():
     _, _, resources, _, _ = geography
     for pool in REGIONS:
         del resources["census_regions"][pool]
-    return audit.evaluate(catalogue, geography, "c94b051a", expected_sites=49)
+    # Reverse the same 14-day stock delta as the recipe change, only in this replay.
+    historical = audit.read(audit.HISTORY / "industrial_enterprises_1900.json")
+    for site in historical["sites"]:
+        for good, milli in ADDED_INPUTS_MILLI.get(site["recipe"], {}).items():
+            quantity = site["opening_stock_milli"].pop(good)
+            if quantity != 14 * site["daily_capacity"] * milli:
+                raise ValueError(f"Unexpected calibration stock: {site['key']} / {good}")
+    return audit.evaluate(catalogue, geography, "c94b051a", expected_sites=49, historical=historical)
 
 
 class CatalogueAudit(unittest.TestCase):
