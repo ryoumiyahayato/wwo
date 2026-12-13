@@ -18,6 +18,8 @@ pub(crate) struct Wallet {
     pub available: i64,
     pub income: i64,
     pub producer_income: i64,
+    /// Subset of income already in the wallet; never another credit.
+    pub property_income: i64,
 }
 
 impl Ledger {
@@ -79,11 +81,23 @@ impl Ledger {
                 let book = &mut books[c];
                 book.cash = row.balance;
                 book.available = row.balance - row.reserved;
-                for r in self.personal_receipts(&owner).take_while(|r| r.minute == minute).filter(|r| r.incoming) {
-                    if r.kind == "producer_receipts" { book.producer_income += r.amount; }
-                    if matches!(r.kind, "wage" | "dividend") { book.income += r.amount; }
+                // Daily checkout includes property payments posted between boundaries.
+                // Yesterday's closing producer payout is already in closing_income.
+                let day = crate::formal_clock::MINUTES_PER_DAY;
+                let cutoff = if minute % day == 0 { minute - day } else { minute - 1 };
+                for r in self.personal_receipts(&owner).take_while(|r| r.minute > cutoff)
+                    .filter(|r| r.incoming && r.minute <= minute)
+                {
+                    match r.kind {
+                        "dividend" | "lease_rent" | "bond_interest" | "private_loan_interest" =>
+                            book.property_income = book.property_income.saturating_add(r.amount),
+                        "producer_receipts" if r.minute == minute => book.producer_income += r.amount,
+                        "wage" if r.minute == minute => book.income += r.amount,
+                        _ => {}
+                    }
                 }
-                book.income += book.producer_income;
+                book.income = book.income.saturating_add(book.producer_income)
+                    .saturating_add(book.property_income);
             }
         }
         Ok(books)

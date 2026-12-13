@@ -90,7 +90,7 @@ impl Population {
         reserved_unclassified: u64,
         serving: impl Fn(&super::CohortId) -> u64,
         catalogue: impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
-    ) -> (u64, Vec<HouseholdNeed>) {
+    ) -> (u64, Vec<HouseholdNeed>, bool) {
         let mut people = Residents { total: residents, ..Residents::default() };
         let mut civilian_adults = 0.0;
         let mut unknown_reserved = reserved_unclassified;
@@ -110,7 +110,7 @@ impl Population {
         let (region, urban) = self.household_profile(pool);
         let (_, labor_hours) = super::workforce::potential_labor(region, urban, civilian_adults);
         let basket = regional_basket(region, urban, &people, (1., 0.), &catalogue);
-        (labor_hours.round() as u64, basket)
+        (labor_hours.round() as u64, basket, urban)
     }
 
     pub fn household_needs<'a>(

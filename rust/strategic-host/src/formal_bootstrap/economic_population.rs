@@ -77,6 +77,7 @@ impl InitialWorld {
                         resources,
                         classes: pop.classes.map(|n| n as f64 / pop.residents.max(1) as f64),
                         people: pop.background as f64 * free,
+                        urban_share: pop.urban_residents as f64 / pop.residents.max(1) as f64,
                         hours,
                         reserved_household_cash: self.reserved_migration_cash(id),
                         basket: pop

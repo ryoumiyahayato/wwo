@@ -437,7 +437,7 @@ mod tests {
                 let resources = ResourceDay::new(&slots, hours, 1., &BTreeMap::new(), |_| true);
                 BTreeMap::from([("local".into(), LocalInputs {
                     hours: resources.available_labor_hours(), resources,
-                    people: 3000., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
+                    people: 3000., urban_share: 0., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
                     basket: BTreeMap::new(), technology: Productivity::default(),
                 })])
             };

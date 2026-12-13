@@ -254,7 +254,7 @@ mod tests {
             let resources =
                 ResourceDay::new(&self.slots, PEOPLE * 8, 1., &BTreeMap::new(), |_| operating);
             let inputs = LocalInputs {
-                people: PEOPLE as f64,
+                people: PEOPLE as f64, urban_share: 0.,
                 classes: [1., 0., 0., 0., 0.],
                 reserved_household_cash: [0.; 5],
                 hours: PEOPLE as f64 * 8.,

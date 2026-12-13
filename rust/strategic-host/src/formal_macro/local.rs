@@ -5,12 +5,14 @@ use crate::formal_population::workforce::production_recipes;
 use crate::formal_ledger::producer_clearing::PlantInvoice;
 
 mod carryover;
+mod strata_demand;
 
 struct Checkout<'a> {
     ledger: &'a mut Ledger,
     center: &'a str,
     market: &'a str,
     minute: i64,
+    housing: strata_demand::Housing,
 }
 
 /// One market's local settlement, in millionths of a centime. Order payments
@@ -66,6 +68,7 @@ pub(crate) struct Productivity {
 pub(crate) struct LocalInputs {
     pub resources: resources::ResourceDay,
     pub people: f64,
+    pub urban_share: f64,
     pub classes: [f64; 5],
     pub reserved_household_cash: [f64; 5],
     pub hours: f64,
@@ -653,6 +656,9 @@ impl MacroEconomy {
                 fares.get(id).copied().unwrap_or_default(),
                 payment.as_mut().map(|(ledger, minute)| Checkout {
                     ledger, center: id, market: &market.id, minute: *minute,
+                    housing: strata_demand::Housing {
+                        people: population.people, urban_share: population.urban_share,
+                    },
                 }),
             )?;
             if let Some((ledger, minute)) = &mut payment {
@@ -759,6 +765,7 @@ pub(super) fn energy(id: &str) -> f64 {
         "rye" => 3380.,
         "potatoes" => 770.,
         "vegetable_oil" => 8840.,
+        "butter" => 7170.,
         "wheat" | "pulses" => 3400.,
         _ => 0.,
     }
@@ -768,33 +775,8 @@ fn staple(id: &str) -> bool {
     energy(id) > 0.
 }
 
-/// Replace shortages using local, physically obtainable equivalents. The
-/// preferred basket persists when none of its alternatives can be supplied. Unavailable fats or pulses can also be replaced on a calorie basis.
 fn substitute(catalog: &MarketInputs, rows: &[CommodityState], needs: &mut [f64], supply: &[f64]) {
-    let mut foods: Vec<_> = catalog
-        .commodities
-        .iter()
-        .enumerate()
-        .filter_map(|(i, g)| {
-            let kcal = energy(&g.commodity_id) * f64::from(g.unit_mass_kg);
-            (kcal > 0.).then_some((i, kcal))
-        })
-        .collect();
-    foods.sort_by(|&(a, x), &(b, y)| {
-        (rows[a].unit_price() / x).total_cmp(&(rows[b].unit_price() / y))
-    });
-    for &(i, kcal) in foods.iter().rev() {
-        let mut deficit = (needs[i] - supply[i]).max(0.) * kcal;
-        for &(other, equivalent) in &foods {
-            if deficit <= 0. {
-                break;
-            }
-            let replaced = deficit.min((supply[other] - needs[other]).max(0.) * equivalent);
-            needs[i] = (needs[i] - replaced / kcal).max(0.);
-            needs[other] += replaced / equivalent;
-            deficit -= replaced;
-        }
-    }
+    strata_demand::Substitutes::new(&catalog.commodities, rows).shortages(needs, supply);
     let coal = catalog.indexes["coal"];
     let wood = catalog.indexes["timber"];
     // Air-dry wood provides roughly half the heat per tonne of coal.
@@ -803,53 +785,6 @@ fn substitute(catalog: &MarketInputs, rows: &[CommodityState], needs: &mut [f64]
         .min((supply[wood] - needs[wood]).max(0.) / 2.);
     needs[coal] -= replacement;
     needs[wood] += 2. * replacement;
-}
-
-/// When the preferred diet exceeds a family's purse, switch food purchases
-/// toward cheaper calories on the same shelf before reducing meals.
-fn affordable_staples(
-    goods: &[Commodity],
-    rows: &[CommodityState],
-    needs: &mut [f64],
-    supply: &[f64],
-    cash: f64,
-) {
-    let expenditure: f64 = goods
-        .iter()
-        .zip(rows)
-        .zip(needs.iter())
-        .filter(|((g, _), _)| essential(&g.commodity_id))
-        .map(|((_, r), &q)| q * r.unit_price())
-        .sum();
-    let mut shortfall = expenditure - cash;
-    if shortfall <= 0. {
-        return;
-    }
-    let mut alternatives: Vec<_> = goods
-        .iter()
-        .enumerate()
-        .filter_map(|(i, g)| {
-            let energy = energy(&g.commodity_id) * f64::from(g.unit_mass_kg);
-            (energy > 0.).then_some((i, energy, rows[i].unit_price() / energy))
-        })
-        .collect();
-    alternatives.sort_by(|a, b| a.2.total_cmp(&b.2));
-    for &(from, kcal, price) in alternatives.iter().rev() {
-        for &(to, other, cheaper) in &alternatives {
-            if cheaper >= price || needs[from] <= 0. {
-                break;
-            }
-            let switched = (shortfall / (price - cheaper))
-                .min(needs[from] * kcal)
-                .min((supply[to] - needs[to]).max(0.) * other);
-            needs[from] = (needs[from] - switched / kcal).max(0.);
-            needs[to] += switched / other;
-            shortfall -= switched * (price - cheaper);
-            if shortfall <= 1e-8 {
-                return;
-            }
-        }
-    }
 }
 
 impl LocalMarket {
@@ -1308,19 +1243,13 @@ impl LocalMarket {
             let liquid = wallets.as_ref().map_or(accounts[c].cash, |w| w[c].available as f64);
             (liquid - reserved[c]).max(0.)
         };
-        let class_needs = std::array::from_fn::<_, 5, _>(|c| {
-            let mut basket: Vec<_> = needs.iter().map(|q| q * shares[c]).collect();
-            let shelf: Vec<_> = rows.iter().map(|r| r.inventory * shares[c]).collect();
-            affordable_staples(goods, rows, &mut basket, &shelf, available(c));
-            basket
-        });
         // The old native market stores doubles. Quantize once at this boundary;
         // all new demand, budgets, stock allocation and payments are integer.
         // Keep existing sub-centime / sub-milli residues in their original owner.
-        use crate::formal_household::demand::{self, Account, Good, Tier};
+        use crate::formal_household::demand::{self, Account, Good};
         let quantize = |value: f64| value.floor().clamp(0., MAX_AMOUNT as f64) as u64;
-        let fixed_goods: Vec<_> = goods.iter().zip(rows.iter()).map(|(g, r)| Good {
-            tier: demand::tier(&g.commodity_id).unwrap_or(Tier::Affluent),
+        let fixed_goods: Vec<_> = goods.iter().zip(rows.iter()).enumerate().map(|(i, (g, r))| Good {
+            tier: strata_demand::tier(&g.commodity_id, needs[i]),
             staple: staple(&g.commodity_id),
             price: r.price_ticks() as u64,
             reference_price: (g.base_price_centimes.max(1) * PRICE_SCALE) as u64,
@@ -1334,8 +1263,13 @@ impl LocalMarket {
             income: quantize(accounts[c].income),
             spending: 0,
         });
+        let housing = checkout.as_ref().map(|b| b.housing).unwrap_or_default();
+        let property = wallets.as_ref().map_or(0, |w| w[strata_demand::OWNERS].property_income as u64);
+        let mut basket = strata_demand::Basket::quote(goods, rows, needs, shares, &fixed_accounts,
+            housing, property);
         let (purchases, basic) = demand::settle_precise(&fixed_goods, &mut stock, &mut fixed_accounts,
-            |i, c, factor| carryover::order(&mut remainders[i][c], class_needs[c][i], factor));
+            |i, c, factor| basket.order(i, c, &goods[i], fixed_goods[i].price,
+                &mut remainders[i][c], factor));
         if let Some(book) = checkout {
             book.ledger.pay_household_orders(book.center, book.market, book.minute,
                 fixed_accounts.map(|a| a.spending as i64))?;
@@ -1447,7 +1381,7 @@ mod migration_cash_tests {
         assert_eq!(row, restored);
     }
 
-    fn household_fixture() -> (LocalMarket, Commodity) {
+    pub(super) fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(),
@@ -1486,7 +1420,7 @@ mod migration_cash_tests {
         let needs = [111. * 1.55 / 365_000., 85. * 0.010 / 1000., 0.00125, 0.00008];
         let checkout = |market: &mut LocalMarket, stock: &mut [CommodityState], ledger: &mut Ledger, day| {
             market.settle_class_purchases(&goods, stock, &needs, [0., 0., 0., 1., 0.],
-                [0.; 5], 0., 0., Some(Checkout { ledger, center: "town", market: "market",
+                [0.; 5], 0., 0., Some(Checkout { ledger, center: "town", market: "market", housing: Default::default(),
                     minute: day * MINUTES_PER_DAY }))
         };
         let mut spent = 0;
@@ -1519,7 +1453,7 @@ mod migration_cash_tests {
         market.goods.insert("coal".into(), CommodityState { price_centimes: 80, ..Default::default() });
         let pop = LocalInputs {
             resources: resources::ResourceDay::new(&Default::default(), 0, 1., &BTreeMap::new(), |_| true),
-            people: 8., classes: [0.25, 0.25, 0.125, 0.125, 0.25],
+            people: 8., urban_share: 0., classes: [0.25, 0.25, 0.125, 0.125, 0.25],
             reserved_household_cash: [0.; 5], hours: 0.,
             basket: BTreeMap::from([("coal", 2.), ("milk", 10.)]),
             technology: Productivity::default(),
@@ -1555,7 +1489,7 @@ mod migration_cash_tests {
         let checkout = |node: &mut LocalMarket, rows: &mut [CommodityState], ledger: &mut Ledger, minute| {
             node.settle_class_purchases(std::slice::from_ref(&coal), rows, &[1.],
                 [1., 0., 0., 0., 0.], [10., 0., 0., 0., 0.], 100., 0.,
-                Some(Checkout { ledger, center: "town", market: "market", minute }))
+                Some(Checkout { ledger, center: "town", market: "market", housing: Default::default(), minute }))
         };
         market.income = 10_000.;
         assert_eq!(checkout(&mut market, &mut stock, &mut ledger, 1).unwrap().2, 0.);
@@ -1837,7 +1771,7 @@ mod dynamic_pricing_tests {
         let catalog = &economy.inputs;
         let inputs = LocalInputs {
             resources: resources::ResourceDay::new(&Default::default(), 100_000, 1., &BTreeMap::new(), |_| true),
-            people: node.residents_served, hours: 100_000.,
+            people: node.residents_served, urban_share: 0., hours: 100_000.,
             classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
             basket: BTreeMap::from([("clothing", 0.2), ("milk", 1.)]),
             technology: Productivity::default(),
