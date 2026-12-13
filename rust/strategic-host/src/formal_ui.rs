@@ -871,7 +871,7 @@ impl Display<'_> {
         if let Some(slot)=self.flags {
             let area = [14., 22., 88., 44.];
             flags.flag_wave(area, slot, 1., 255.);
-            if s.is_some() {
+            if s.is_some() && !observer {
                 let open = self.hud.page == Page::Map && self.hud.desk.drawer != gameplay::Drawer::Closed;
                 let command = if self.written_world.is_some() {
                     let drawer = if open { gameplay::Drawer::Closed } else { gameplay::Drawer::Register };
@@ -898,9 +898,10 @@ impl Display<'_> {
             let title = visual.choose("观察者 · 只读", "Observer · Read only");
             let subtitle = visual.choose("F6 市场  /  F7 人口", "F6 Markets  /  F7 Population");
             let width = visual.width(subtitle, 0).max(visual.width(title, 0)) + 26.;
-            panel(panels,[12.,14.,width,54.],[6,14,23,225]);
-            visual.text(text,title,0,[25.,20.],width-24.,IVORY);
-            visual.text(text,subtitle,0,[25.,42.],width-24.,MUTED);
+            let x = if self.flags.is_some() { 110. } else { 12. };
+            panel(panels,[x,14.,width,54.],[6,14,23,225]);
+            visual.text(text,title,0,[x+13.,20.],width-24.,IVORY);
+            visual.text(text,subtitle,0,[x+13.,42.],width-24.,MUTED);
         } else {
             Self::hit(hits,[left-8.,top-17.,width+16.,51.],Command::Page(Page::Technology));
         }

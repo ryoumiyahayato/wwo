@@ -67,6 +67,23 @@ impl SelectedMilitaryCell {
 }
 struct Focus {start:Instant, camera:Camera, target:[f64;2], mpp:f64}
 struct CountryClick {polity:usize,point:[f64;2],deadline:Instant}
+
+fn observer_flag_polity(area: Option<usize>, click: Option<&CountryClick>, selected: Option<Object>) -> Option<usize> {
+    // Country clicks wait for a possible double-click. The HUD can respond immediately.
+    area.or_else(|| click.map(|c| c.polity))
+        .or_else(|| match selected { Some(Object::Polity(i)) => Some(i), _ => None })
+}
+
+#[test]
+fn observer_flag_follows_country_click_and_population_selection() {
+    let click = CountryClick { polity: 2, point: [0., 0.], deadline: Instant::now() };
+    let previous = Some(Object::Polity(1));
+    assert_eq!(observer_flag_polity(None, None, previous), Some(1));
+    assert_eq!(observer_flag_polity(None, Some(&click), previous), Some(2));
+    assert_eq!(observer_flag_polity(Some(3), None, previous), Some(3));
+    assert_eq!(observer_flag_polity(None, None, Some(Object::Place(1))), None);
+}
+
 struct Host {
     natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<HostEvent>)>,
     events:winit::event_loop::EventLoopProxy<HostEvent>,
@@ -1082,7 +1099,14 @@ impl Host {
         if let Some(model)=&self.state.timeline {source=format!("SIMULATION   {} / {}",model.sites[self.site].label,model.at(self.site).label());}
         let (econ_label,econ_legend)=self.state.legend(self.hud.english,fixed_administrative);
         let search=self.search_results();
-        let flag_index=if self.in_lobby(){Some(self.lobby_country)}else{self.player_polity()};
+        let flag_index = if self.in_lobby() {
+            Some(self.lobby_country)
+        } else if self.observing() {
+            observer_flag_polity(self.population_debug.as_ref().and_then(|panel| panel.observer_polity),
+                self.country_click.as_ref(), self.selected)
+        } else {
+            self.player_polity()
+        };
         let flags=flag_index.map(|i|self.visuals.record(i)).filter(|v|v.active(&date)).map(|v|v.flag);
         let country=self.country.map(|panel|{
             let flag=self.visuals.record(panel.polity);
