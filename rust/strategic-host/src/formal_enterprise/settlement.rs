@@ -124,6 +124,7 @@ impl InitialWorld {
             .map(|(id, node)| (id.clone(), node.hours))
             .collect();
         let mut labor = self.shift_labor(boundary);
+        #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::mark("shift_labor");
         // Reservations remain residents at the origin until arrival. They are
         // absent from its workforce even when another pool supplies market hours.
         let mut shifts = Vec::new();
@@ -364,13 +365,16 @@ impl InitialWorld {
                 self.enterprises.industry_batches.as_mut().unwrap().insert(firm, prior + completed);
             }
         }
+        #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::mark("industrial_shifts");
         self.macro_economy.settle_producer_payouts(
             &mut self.ledger, boundary.snapshot().total_minutes, invoices,
         )?;
+        #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::mark("settle_producer_payouts");
         for payment in distributions {
             payment.settle(&mut self.ledger, boundary.snapshot().total_minutes)?;
         }
         self.macro_economy.price_workshop_shortages();
+        #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::mark("price_workshop_shortages");
         Ok(())
     }
 }

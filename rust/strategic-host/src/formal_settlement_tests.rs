@@ -61,7 +61,6 @@ fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
     let start = Instant::now();
     world.advance_migrated_domains(15, &managed)?;
     let total = start.elapsed().as_secs_f64() * 1000.;
-    mark("refresh");
     assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY);
     assert_eq!(world.macro_economy.last_settlement_hour(), day * 24);
     let (cash, budget) = world.ledger.cash_conservation();
@@ -171,5 +170,106 @@ fn market_opening_comparison() -> io::Result<()> {
     let mut default = WorldBootstrap::load()?.create("british_isles_1900")?;
     assert_eq!(default.macro_economy.local.len(), 230);
     for day in 1..=13 { trace_day(&mut default, day)?; }
+    Ok(())
+}
+
+fn timed_ticks(world: &mut InitialWorld, n: usize, sample: bool) -> io::Result<(f64, String)> {
+    let managed = BTreeMap::new();
+    if sample { TIMINGS.set(Some((Instant::now(), Vec::with_capacity(16384)))); }
+    let start = Instant::now();
+    for _ in 0..n { world.advance_migrated_domains(15, &managed)?; }
+    let ms = start.elapsed().as_secs_f64() * 1000.;
+    let mut totals = BTreeMap::new();
+    if let Some((_, stages)) = TIMINGS.take() {
+        for (name, elapsed) in stages { *totals.entry(name).or_insert(0.0_f64) += elapsed; }
+    }
+    let mut rows: Vec<_> = totals.into_iter().collect();
+    rows.sort_by(|a,b| b.1.total_cmp(&a.1));
+    Ok((ms, rows.iter().map(|(k,v)| format!(" {k}={v:.3}")).collect()))
+}
+
+#[test]
+#[ignore = "installed formal map, 120 days of quarter-hour ticks"]
+fn formal_map_four_months() -> io::Result<()> {
+    use crate::formal_macro::MarketScope;
+    use std::fs;
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").unwrap());
+    let dir = PathBuf::from(std::env::var_os("WWO_PERF_DIR").unwrap());
+    let run = std::env::var("WWO_PERF_RUN").unwrap();
+    assert!(matches!(run.as_str(), "baseline" | "single" | "multi"));
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let source = bootstrap.openings().map(|(unit, _)| unit)
+        .find(|unit| OPENINGS.iter().any(|(id, _)| id == unit)).unwrap();
+    let mut world = bootstrap.create(source)?;
+    let size = (world.administrative_opening.market_regions.len(), world.macro_economy.local.len(),
+        world.industrial_plants().count());
+    eprintln!("run={run} map={} source={source} regions/markets/factories={size:?}", data.display());
+    assert_eq!(size, (9058, 331, 460));
+    let slot = dir.join(format!("native15-{}.json", std::process::id()));
+    let mut intra = 0.;
+    let mut close = 0.;
+    for day in 1..=120 {
+        let sample = matches!(day, 1 | 30 | 60 | 90 | 120);
+        COUNTS.set([0; 5]);
+        let (a, sa) = timed_ticks(&mut world, 95, sample)?;
+        assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY - 15);
+        let (b, sb) = timed_ticks(&mut world, 1, sample)?;
+        intra += a;
+        close += b;
+        assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY);
+        assert_eq!(world.macro_economy.last_settlement_hour(), day * 24);
+        let (cash, budget) = world.ledger.cash_conservation();
+        assert_eq!(cash - budget, 0, "day {day}");
+        let econ = &world.macro_economy;
+        assert_eq!(econ.local.len(), 331);
+        let mut volume = 0.;
+        for good in econ.local.values().next().unwrap().goods.keys() {
+            let bars = econ.daily_trades(MarketScope::Global, good);
+            assert_eq!(bars.last().unwrap().0, day);
+            volume += bars.last().unwrap().1.map_or(0., |bar| bar.volume);
+        }
+        eprintln!("day={day} ticks95_ms={a:.3} close_ms={b:.3} markets={} factories={} volume={volume:?} active={} ledger={} cash={}",
+            econ.local.len(), world.industrial_plants().count(), econ.shipments().len(), world.ledger.posting_count(), cash-budget);
+        if sample {
+            eprintln!("ticks95{sa}\nclose{sb}");
+            eprintln!("[policies,premiums,offers,quotes,booked]={:?}", COUNTS.take());
+        }
+        if day == 15 && run == "multi" { write_native_slot(&slot, &world)?; }
+        if sample {
+            let path = dir.join(format!("baseline-{day}.json"));
+            let single = dir.join(format!("single-{day}.json"));
+            let bytes = serde_json::to_vec(&world.snapshot())?;
+            if run == "baseline" {
+                fs::write(path, &bytes)?;
+                eprintln!("day={day} baseline snapshot bytes={}", bytes.len());
+            } else {
+                let expected = fs::read(path)?;
+                let at = expected.iter().zip(&bytes).position(|(a,b)| a != b);
+                assert!(at.is_none() && expected.len() == bytes.len(), "snapshot drift day={day} at={at:?}");
+                eprintln!("day={day} full snapshot == baseline bytes={}", bytes.len());
+                drop(expected);
+                if run == "single" {
+                    fs::write(single, &bytes)?;
+                } else {
+                    assert!(bytes == fs::read(single)?, "single vs multi drift day={day}");
+                    eprintln!("day={day} multi == single bytes={}", bytes.len());
+                }
+            }
+        }
+    }
+    eprintln!("total ticks95_ms={intra:.3} close_ms={close:.3} sum_ms={:.3}", intra+close);
+    drop(world);
+    if run == "multi" {
+        let mut restored = read_native_slot(&slot, &bootstrap)?;
+        for day in 16..=30 {
+            timed_ticks(&mut restored, 96, false)?;
+            let (cash, budget) = restored.ledger.cash_conservation();
+            assert_eq!(cash - budget, 0, "replay day {day}");
+        }
+        let bytes = serde_json::to_vec(&restored.snapshot())?;
+        assert!(bytes == fs::read(dir.join("baseline-30.json"))?, "15+15 drift");
+        eprintln!("native 15+15 full snapshot == continuous day 30 bytes={}", bytes.len());
+        fs::remove_file(slot)?;
+    }
     Ok(())
 }

@@ -125,8 +125,11 @@ impl InitialWorld {
             }
             if Some(minute) != day_boundary {
                 self.clock = boundary;
+                #[cfg(test)] settlement_tests::mark("boundary");
                 self.transport.advance(minute);
+                #[cfg(test)] settlement_tests::mark("transport.advance");
                 self.settle_transport_arrivals(minute)?;
+                #[cfg(test)] settlement_tests::mark("settle_background_migrations");
                 self.advance_commute(minute);
             } else {
                 self.pending_day_start = Some(self.clock);
@@ -136,8 +139,11 @@ impl InitialWorld {
             let mut boundary_measure = day_measurement::start_extra();
             self.settle_character_actions()?;
             self.apply_scheduled_territorial_orders();
+            #[cfg(test)] settlement_tests::mark("actions_territory");
             self.settle_historical_events()?;
+            #[cfg(test)] settlement_tests::mark("settle_historical_events");
             self.settle_due_negotiations()?;
+            #[cfg(test)] settlement_tests::mark("settle_due_negotiations");
             #[cfg(feature = "baseline-profile")]
             day_measurement::mark_extra(&mut boundary_measure, 6);
             if Some(minute) == day_boundary {
@@ -149,32 +155,38 @@ impl InitialWorld {
                 self.advance_navy_day()?;
                 #[cfg(test)] settlement_tests::mark("navy");
                 self.settle_market_orders()?;
-                #[cfg(test)] settlement_tests::mark("orders");
+                #[cfg(test)] settlement_tests::mark("place_restock_bids");
                 self.settle_trade_arbitrage()?;
                 #[cfg(test)] settlement_tests::mark("arbitrage");
                 self.settle_customs()?;
+                #[cfg(test)] settlement_tests::mark("settle_customs");
                 self.advance_enterprise_construction_day()?;
                 #[cfg(test)] settlement_tests::mark("customs_build");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 1);
                 self.review_ai_day()?;
-                #[cfg(test)] settlement_tests::mark("ai");
+                #[cfg(test)] settlement_tests::mark("ai_enterprises");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 2);
                 self.service_government_debt()?;
+                #[cfg(test)] settlement_tests::mark("service_government_debt");
                 self.service_private_credit()?;
                 #[cfg(test)] settlement_tests::mark("credit");
                 self.plan_household_orders()?;
+                #[cfg(test)] settlement_tests::mark("plan_household_orders");
                 self.settle_organization_employment()?;
+                #[cfg(test)] settlement_tests::mark("settle_organization_employment");
                 self.settle_civic_closes()?;
-                #[cfg(test)] settlement_tests::mark("households_org");
+                #[cfg(test)] settlement_tests::mark("settle_civic_closes");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 3);
                 self.advance_army_day()?;
+                #[cfg(test)] settlement_tests::mark("advance_army_day");
                 self.inspect_dynamic_crises()?;
-                #[cfg(test)] settlement_tests::mark("army_crisis");
+                #[cfg(test)] settlement_tests::mark("inspect_dynamic_crises");
                 // Include post-checkout dispatches and paid orders, only after the day succeeds.
                 self.macro_economy.close_trade_day(boundary.current_day());
+                #[cfg(test)] settlement_tests::mark("close_trade_day");
                 self.pending_day_start = None;
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 4);
@@ -193,6 +205,7 @@ impl InitialWorld {
         #[cfg(feature = "baseline-profile")]
         let mut refresh_measure = day_measurement::start_extra();
         self.refresh_administrative_markets();
+        #[cfg(test)] settlement_tests::mark("refresh");
         #[cfg(feature = "baseline-profile")]
         day_measurement::mark_extra(&mut refresh_measure, 5);
         Ok(())
@@ -237,6 +250,7 @@ impl InitialWorld {
         day_measurement::mark(&mut measure, 0);
         self.enterprises.settle(&self.enterprise_opening, &self.wages, i64::from(day));
         self.settle_counter_orders(boundary)?;
+        #[cfg(test)] settlement_tests::mark("settle_counter_orders");
         self.settle_organization_activity(boundary)?;
         #[cfg(test)] settlement_tests::mark("firms_org");
         #[cfg(any(test, feature = "baseline-profile"))]
@@ -306,6 +320,7 @@ impl InitialWorld {
         // Midnight migrations affect the new day's demand. The market closes
         // its previous import window before posting midnight cargo deliveries.
         self.transport.advance(minute);
+        #[cfg(test)] settlement_tests::mark("midnight_transport");
         self.settle_background_migrations(minute)?;
         let managed = self.managed_residents(managed_population)?;
         // Freight already at the midnight boundary and receipts already paid
@@ -313,17 +328,18 @@ impl InitialWorld {
         let first_arrival = self.macro_economy.begin_settlement(
             boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger,
         )?;
+        #[cfg(test)] settlement_tests::mark("begin_settlement");
         let mut local = self.local_economic_inputs(&managed);
-        #[cfg(test)] settlement_tests::mark("arrivals_inputs");
+        #[cfg(test)] settlement_tests::mark("local_economic_inputs");
         self.settle_factory_shifts(boundary, &mut local)?;
-        #[cfg(test)] settlement_tests::mark("factories");
+        #[cfg(test)] settlement_tests::mark("service_factory_assets");
         self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger)?;
         #[cfg(test)] settlement_tests::mark("residents");
         self.assess_arrivals(first_arrival)?;
         self.settle_population_day(boundary, managed_population, &local)?;
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 4);
-        #[cfg(test)] settlement_tests::mark("assessment_month");
+        #[cfg(test)] settlement_tests::mark("settle_population_day");
         #[cfg(feature = "baseline-profile")]
         let mut tail_measure = day_measurement::start_extra();
         self.work.complete();
@@ -334,14 +350,16 @@ impl InitialWorld {
         self.player_day.booking = None;
         self.player_day.food_milli = 0;
         self.settle_research_day(boundary);
+        #[cfg(test)] settlement_tests::mark("settle_research_day");
         self.clock = boundary;
         self.recover_character_exposure();
         self.settle_will_succession()?;
         self.expire_diplomacy_day();
+        #[cfg(test)] settlement_tests::mark("research_succession");
         self.settle_transport_arrivals(minute)?;
         self.advance_commute(minute);
         self.review_background_migration(managed_population);
-        #[cfg(test)] settlement_tests::mark("tail");
+        #[cfg(test)] settlement_tests::mark("review_background_migration");
         #[cfg(feature = "baseline-profile")]
         day_measurement::mark_extra(&mut tail_measure, 0);
         Ok(())
@@ -363,10 +381,14 @@ impl InitialWorld {
     fn settle_transport_arrivals(&mut self, minute: i64) -> io::Result<()> {
         self.settle_passenger()?;
         self.settle_named_passengers()?;
+        #[cfg(test)] settlement_tests::mark("passengers");
         self.settle_freight()?;
         let first_arrival = self.macro_economy.last_arrivals().len();
+        #[cfg(test)] settlement_tests::mark("settle_freight");
         self.macro_economy.settle_transport(&mut self.transport, &mut self.ledger, minute)?;
+        #[cfg(test)] settlement_tests::mark("settle_transport");
         self.assess_arrivals(first_arrival)?;
+        #[cfg(test)] settlement_tests::mark("assess_arrivals");
         self.settle_background_migrations(minute)
     }
 
