@@ -4,6 +4,8 @@ use crate::formal_enterprise::IndustrialPlant;
 use crate::formal_ledger::producer_clearing::PlantInvoice;
 use serde::{Deserialize, Serialize};
 
+pub(crate) const CARRIAGE: &str = "freight_service";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StopReason {
     NoFundedDemand,
@@ -207,8 +209,19 @@ impl MacroEconomy {
     // book_trade pays the carrier outside the retail book. Use that turnover
     // once at the paying catchment, including trips completed before dispatch
     // of the next shift. It predicts orders, never credits the producer till.
+    pub(crate) fn carriage_fares(&self) -> std::collections::BTreeMap<String, f64> {
+        let mut fares = std::collections::BTreeMap::new();
+        for row in self.fulfillable_shipments().chain(&self.last_arrivals)
+            .filter(|s| s.dispatch_hour == self.last_settlement_hour) {
+            if let Some(carriage) = &row.carriage {
+                *fares.entry(self.receiving_market(row)).or_default() += carriage.fare_centimes as f64;
+            }
+        }
+        fares
+    }
+
     fn paid_carriage_units(&self, center: &str, good: &str) -> f64 {
-        if good != "freight_service" { return 0.; }
+        if good != CARRIAGE { return 0.; }
         let node = &self.local[center];
         let fares = self.fulfillable_shipments().chain(&self.last_arrivals)
             .filter(|s| s.dispatch_hour == self.last_settlement_hour && s.destination == node.unit)
@@ -220,12 +233,16 @@ impl MacroEconomy {
     }
 
     pub(crate) fn commissioned_orders(&self, center: &str, good: &str) -> (f64, f64) {
+        let (sales, open) = self.commodity_orders(center, good);
+        (sales + self.paid_carriage_units(center, good), open)
+    }
+
+    pub(crate) fn commodity_orders(&self, center: &str, good: &str) -> (f64, f64) {
         let node = &self.local[center];
         let [retail, pending] = node.funded_household_orders(good);
         let materials = node.material_turnover.get(good).copied().unwrap_or_default();
         let requested = node.input_orders.get(good).copied().unwrap_or_default();
-        let turnover = retail + materials + node.paid_order_rate(good) + node.goods[good].exports
-            + self.paid_carriage_units(center, good);
+        let turnover = retail + materials + node.paid_order_rate(good) + node.goods[good].exports;
         let open = pending + (requested - materials).max(0.)
             + node.export_bids.get(good).copied().unwrap_or_default();
         (turnover, open)

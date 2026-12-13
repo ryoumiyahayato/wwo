@@ -6,7 +6,9 @@ use crate::{
     transport::operations::{ActiveVehicle, ReservedLeg, Traffic},
 };
 use crate::formal_macro::StopReason;
-use crate::formal_save::{field, integer, invalid, map, tagged};
+use crate::formal_save::invalid;
+#[cfg(test)]
+use crate::formal_save::{field, integer, map, tagged};
 use serde::Serialize;
 use std::{collections::{BTreeMap, BTreeSet}, io};
 use crate::administrative::{AdminId, DistrictMarketQuote};
@@ -136,8 +138,7 @@ impl MarketVolume {
 }
 
 impl InitialWorld {
-    /// On-demand debug read. The ledger exposes all account roles only in its
-    /// native snapshot. Do not retain that snapshot (it also contains receipts).
+    /// Reconcile account roles without serializing every payment and batch.
     fn market_debug_cash(&self) -> io::Result<MarketDebugCash> {
         use super::organization_registration::OrganizationKind;
         // A subsidy or a factory's location alone does not establish state ownership.
@@ -148,24 +149,20 @@ impl InitialWorld {
         }).filter_map(|org| org.account.as_deref()).collect();
         let mut pools = MarketCashPools::default();
         let mut derived_deposits = 0;
-        let ledger = self.ledger.snapshot();
-        for account in tagged(field(map(&ledger)?, "accounts")?, "array")? {
-            let row = map(account)?;
-            if field(row, "denomination")? != crate::formal_ledger::CURRENCY { continue; }
-            let id = field(row, "account_id")?.as_str().ok_or_else(|| invalid("missing account id"))?;
-            let cash = i128::from(integer(field(row, "balance")?)?);
-            match field(row, "role")?.as_str() {
-                Some("personal_cash" | "r1_cohort") => pools.residents += cash,
-                Some("commercial_bank") => {
+        for (id, role, balance) in self.ledger.cash_accounts() {
+            let cash = i128::from(balance);
+            match role {
+                "personal_cash" | "r1_cohort" => pools.residents += cash,
+                "commercial_bank" => {
                     let liability = i128::from(self.ledger.derived_deposits(id));
                     derived_deposits += liability;
                     pools.banks_and_credit += cash - liability;
                 }
-                Some("opening_source") => pools.producer_clearing += cash,
-                Some("public_treasury") => pools.treasury_and_public_business += cash,
-                Some("r1_firm") if public_accounts.contains(id) => pools.treasury_and_public_business += cash,
-                Some("r1_firm" | "background_payer") => pools.private_business += cash,
-                Some("market_receipts" | "transport_receipts" | "r1_carrier") => pools.trade_and_carriers += cash,
+                "opening_source" => pools.producer_clearing += cash,
+                "public_treasury" => pools.treasury_and_public_business += cash,
+                "r1_firm" if public_accounts.contains(id) => pools.treasury_and_public_business += cash,
+                "r1_firm" | "background_payer" => pools.private_business += cash,
+                "market_receipts" | "transport_receipts" | "r1_carrier" => pools.trade_and_carriers += cash,
                 _ => return Err(invalid(format!("unclassified market debug account {id}"))),
             }
         }
@@ -205,13 +202,19 @@ impl InitialWorld {
             return Err(invalid("market debug baseline is in the future"));
         }
         let economy = &self.macro_economy;
+        // A fare belongs to exactly one receiving market. Group it once in
+        // booking order instead of rescanning all cargo for each catchment.
+        let fares = economy.carriage_fares();
         let mut local = BTreeMap::new();
         for (center, node) in &economy.local {
             let (people, volumes) = local.entry(node.unit.as_str())
                 .or_insert_with(|| (0., BTreeMap::<&str, MarketVolume>::new()));
             *people += node.residents_served;
             for good in node.goods.keys() {
-                let (turnover, open) = economy.commissioned_orders(center, good);
+                let (mut turnover, open) = economy.commodity_orders(center, good);
+                if good == crate::formal_macro::CARRIAGE {
+                    turnover += fares.get(center).copied().unwrap_or_default() / node.goods[good].unit_price();
+                }
                 let volume = volumes.entry(good).or_default();
                 // Keep paid retail, materials, dispatches and carriage. The rolling
                 // spot rate is a forecast, not another sale in this clearing.

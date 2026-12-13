@@ -1,7 +1,7 @@
 #[path = "formal_enterprise/market_production.rs"]
 mod market_production;
 pub use market_production::{MaterialShortfall, PlantAssessment, StopReason, StoppedPlantAttribution};
-pub(crate) use market_production::{IndustrialRun, ShiftCapacity};
+pub(crate) use market_production::{IndustrialRun, ShiftCapacity, CARRIAGE};
 mod catalog;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
@@ -816,8 +816,8 @@ impl MacroEconomy {
             if !shipment.internal_transfer() && !ledger.has_payment(&format!("goods:{}", shipment.id), &buyer, &seller, shipment.value_centimes, "goods", &shipment.id)
                 || !ledger.has_payment(&format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT, c.fare_centimes, "freight", &shipment.id)
                 || c.centers.as_ref().is_some_and(|[from, to]| from == to
-                    || transport.network().unit_at(from) != Some(&shipment.origin)
-                    || transport.network().unit_at(to) != Some(&shipment.destination))
+                    || transport.freight_unit(from) != Some(&shipment.origin)
+                    || transport.freight_unit(to) != Some(&shipment.destination))
                 || transport.network().segment(&shipment.route_id).is_none()
                 || c.mass_slots.is_some_and(|slots| self.freight_mass(&shipment.commodity).and_then(|m| m.slots(shipment.units)).ok() != Some(slots))
                 || c.arrival_minute.checked_add(59).map(|m| m / 60) != Some(shipment.arrival_hour)
@@ -832,7 +832,7 @@ impl MacroEconomy {
                 || plan.route().carrier_account_id.as_deref().is_some_and(|id| !ledger.is_carrier_account(id))
                 || carriage_corridor(plan) != shipment.route_id || plan.route().from != c.from
                 || c.centers.as_ref().map_or_else(|| transport.network().area_node(&shipment.destination),
-                    |[_, to]| transport.network().routing_node(to)) != Some(plan.route().to.as_str())
+                    |[_, to]| transport.freight_terminal(to)) != Some(plan.route().to.as_str())
                 || plan.load_units() != c.mass_slots.unwrap_or_else(|| shipment.units.ceil() as u32) || c.fare_centimes != plan.fare_centimes()
                 || plan.arrival_minute() != c.arrival_minute || c.held != transport.held(c.reservation).is_some()
                 || refund > 0 && !ledger.has_payment(&format!("held-refund:{}", c.reservation), TRANSPORT_ACCOUNT, &buyer, refund, "cargo_refund", &shipment.id)
@@ -865,16 +865,20 @@ impl MacroEconomy {
     pub(crate) fn settle_transport(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
         if !transport.trade_event_pending() { return Ok(()); }
         self.settle_held_transport(transport, ledger, now)?;
-        let mut idx = 0;
-        while idx < self.shipments.len() {
-            let row = &mut self.shipments[idx];
-            let Some(c) = &mut row.carriage else { idx += 1; continue };
-            if transport.completed(c.reservation).is_some() {
+        // Compact survivors once. Removing every arrival separately shifted
+        // the entire remaining queue for each shipment. Keep booking order,
+        // including the already-paid prefix if a later payment fails.
+        let mut result = Ok(());
+        let markets = &self.markets;
+        let arrivals: Vec<_> = self.shipments.extract_if(.., |row| {
+            let Some(c) = &row.carriage else { return false; };
+            if result.is_err() || transport.completed(c.reservation).is_none() { return false; }
+            result = (|| -> io::Result<()> {
                 let plan = transport.plan(c.reservation).expect("completed trade");
                 if let Some(carrier) = plan.route().carrier_account_id.as_deref() {
                     // The buyer already paid into the transport account. Release
                     // only this completed reservation's fare, never a held leg.
-                    let buyer = format!("account:market_receipts:{}", self.markets[&row.destination].id);
+                    let buyer = format!("account:market_receipts:{}", markets[&row.destination].id);
                     if !ledger.is_carrier_account(carrier) || !ledger.has_payment(
                         &format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT,
                         c.fare_centimes, "freight", &row.id,
@@ -883,12 +887,12 @@ impl MacroEconomy {
                         TRANSPORT_ACCOUNT, carrier, c.fare_centimes, now, "freight", &row.id)?;
                 }
                 transport.finish(c.reservation);
-                let row = self.shipments.remove(idx);
-                self.deliver(row);
-                continue;
-            }
-            idx += 1;
-        }
+                Ok(())
+            })();
+            result.is_ok()
+        }).collect();
+        for row in arrivals { self.deliver(row); }
+        result?;
         transport.clear_trade_event();
         Ok(())
     }

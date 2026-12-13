@@ -72,11 +72,30 @@ fn legacy_opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
 // goods so unrelated industrial shortages do not compete for the same transport.
 fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
     let b = three_continent_bootstrap();
-    let w = b.create("german_empire").unwrap();
+    let mut w = b.create("german_empire").unwrap();
     let swiss = "swiss_confederation";
-    let swiss_stock = &w.macro_economy.markets()[swiss].id;
     let us_stock = w.stock_center(w.market_unit_at(NEW_YORK).unwrap(),NEW_YORK);
     let buyers = [ROME, BERLIN, TOKYO].map(|p| w.stock_center(w.market_unit_at(p).unwrap(),p));
+    // Post the fixture's ten centimes per resident to real class wallets.
+    // Editing just the statistical total makes the saved opening invalid.
+    for center in &buyers {
+        let node = w.macro_economy.local.get_mut(center).unwrap();
+        let extra = (node.residents_served * 10.).round() as i64;
+        let mut left = extra;
+        for (c, account) in node.class_accounts.as_mut().unwrap().iter_mut().enumerate() {
+            let share = if c == 4 { left } else {
+                ((extra as f64 * account.cash / node.household_cash.max(1.)).floor() as i64).min(left)
+            };
+            if share == 0 { continue; }
+            let wallet = format!("account:cohort:producers:{center}:{c}");
+            w.ledger.issue_currency(&format!("test:buyer:{center}:{c}"), &wallet, share, 0).unwrap();
+            account.cash += share as f64;
+            left -= share;
+        }
+        node.household_cash += extra as f64;
+        assert_eq!(node.household_cash, w.ledger.household_wallets(center, 0).unwrap().iter().map(|a| a.cash).sum::<i64>() as f64);
+    }
+    let swiss_stock = &w.macro_economy.markets()[swiss].id;
     let stocks: Vec<_> = w.macro_economy.local.iter().map(|(center,node)| {
         let surplus = center == &us_stock || (rail_supply && center == swiss_stock);
         (node.unit.clone(),center.clone(),if surplus {100_000_000.} else {0.})
@@ -93,9 +112,6 @@ fn opening(rail_supply: bool) -> (WorldBootstrap, InitialWorld) {
         for commodity in w.macro_economy.district_commodities().filter(|commodity| commodity.id != SUGAR) {
             let buffer = 1_000_000. + node.residents_served * 0.01;
             replace(commodity.id, node.goods[commodity.id].inventory.max(buffer));
-        }
-        if buyers.contains(center) {
-            save["local_markets"][center]["household_cash"] = (node.household_cash + node.residents_served * 10.).into();
         }
     }
     for ((unit,good),delta) in changes {
@@ -171,7 +187,7 @@ fn competing_buyers(w: &mut InitialWorld, good: &str, surplus: f64) -> Vec<Offer
     let mut offers = Vec::new();
     match_centers(w, &book, &w.trade_policy(), Some(&mut offers), None, None);
     assert_eq!(offers.len(), 2, "{good}");
-    let margin = |to: &str| offers.iter().find(|o| o.to == to).unwrap().margin;
+    let margin = |to: &str| offers.iter().find(|o| o.destination.place == to).unwrap().margin;
     assert!(margin(TOKYO) > margin(BERLIN));
     offers
 }
@@ -182,7 +198,7 @@ fn funded_shortages_take_the_last_exportable_tonne_before_higher_margins() {
     for good in ["cotton_cloth", "raw_cotton", "coal", "rice"] {
         let mut w = bootstrap.create("german_empire").unwrap();
         let offers = competing_buyers(&mut w, good, 1.);
-        let source = offers[0].source_stock.clone();
+        let source = offers[0].origin.stock.clone();
         let buyer = w.market_unit_at(BERLIN).unwrap().to_owned();
         let target = w.stock_center(&buyer, BERLIN);
         let capital = w.macro_economy.local[&target].producer_cash;
@@ -315,8 +331,8 @@ fn paid_cloth_restock_reaches_the_correct_local_warehouse() {
 fn input_restock_uses_surplus_but_future_production_must_cover_full_delivered_cost() {
     let mut w = three_continent_bootstrap().create("german_empire").unwrap();
     let good = "cotton_cloth";
-    let mut offer = competing_buyers(&mut w, good, 8.).into_iter().find(|o| o.to == BERLIN).unwrap();
-    let source = offer.source_stock.clone();
+    let mut offer = competing_buyers(&mut w, good, 8.).into_iter().find(|o| o.destination.place == BERLIN).unwrap();
+    let source = offer.origin.stock.clone();
     let node = w.macro_economy.local.get_mut(&source).unwrap();
     for input in ["raw_cotton", "coal"] { node.goods.get_mut(input).unwrap().set_price(100.); }
     node.goods.get_mut(good).unwrap().set_price(1_000.);
@@ -324,9 +340,9 @@ fn input_restock_uses_surplus_but_future_production_must_cover_full_delivered_co
     let materials = (5. * 100. + 100.) / 4.2;
     assert!(discount >= materials + 0.72 * (1_000. - materials) && discount < 1_000.);
     assert_eq!(w.macro_economy.surplus_input_ask(&source, good, 1_000., 0.), 1_000.);
-    let path = w.transport.bulk_route(&offer.from, &offer.to, offer.modes).unwrap();
+    let path = w.transport.bulk_route(&offer.origin.place, &offer.destination.place, offer.modes).unwrap();
     let fare = w.transport.quote_bulk(&path, 1, MINUTES_PER_DAY, 2 * MINUTES_PER_DAY - 1).unwrap().fare_centimes();
-    let duty = offer.duties(&w, 1_000);
+    let duty = offer.duties(1_000);
     assert!(duty > 0);
     offer.need = 1.;
     offer.ask = 1_000.;
@@ -351,24 +367,28 @@ fn input_restock_uses_surplus_but_future_production_must_cover_full_delivered_co
 #[test]
 fn freight_lot_shrinks_to_fit_duties_without_charging_for_quotes() {
     let mut w = three_continent_bootstrap().create("german_empire").unwrap();
-    let offer = competing_buyers(&mut w, "cotton_cloth", 2.).into_iter().find(|o| o.to == BERLIN).unwrap();
-    let path = w.transport.bulk_route(&offer.from, &offer.to, offer.modes).unwrap();
+    let offer = competing_buyers(&mut w, "cotton_cloth", 2.).into_iter().find(|o| o.destination.place == BERLIN).unwrap();
+    let path = w.transport.bulk_route(&offer.origin.place, &offer.destination.place, offer.modes).unwrap();
     let mass = w.macro_economy.freight_mass(&offer.good).unwrap();
     let fare = w.transport.quote_bulk(&path, mass.slots(2.).unwrap(), 0, MINUTES_PER_DAY - 1).unwrap().fare_centimes();
     let budget = fare;
-    assert!(offer.duties(&w, 200) > 0);
+    assert!(offer.duties(200) > 0);
+    for value in [1, 99, 100, 200, 10_101] {
+        let assessed = w.import_duties(&offer.origin.unit, &offer.destination.unit, Some((&offer.origin.place, &offer.destination.place)), value);
+        assert_eq!(offer.duties(value), assessed.iter().map(|(_, amount)| amount).sum::<i64>());
+    }
     let limit = LotLimit { mass, amount: 2., ask: 100., capital: 200., budget, whole_units: true };
     let before = w.ledger.cash_conservation();
-    let lot = limit.quote(&w, &path, |value| offer.duties(&w, value)).unwrap().unwrap();
+    let lot = limit.quote(&w, &path, |value| offer.duties(value)).unwrap().unwrap();
     assert_eq!(lot.units, 1.);
-    assert_eq!(lot.landed, 100 + lot.plan.fare_centimes() + offer.duties(&w, 100));
+    assert_eq!(lot.landed, 100 + lot.plan.fare_centimes() + offer.duties(100));
     let fees = lot.landed - lot.value;
     let exact = LotLimit { budget: fees, capital: 100., ..limit };
-    assert_eq!(exact.quote(&w, &path, |value| offer.duties(&w, value)).unwrap().unwrap().units, 1.);
+    assert_eq!(exact.quote(&w, &path, |value| offer.duties(value)).unwrap().unwrap().units, 1.);
     let insufficient = LotLimit { budget: fees - 1, ..limit };
-    assert!(insufficient.quote(&w, &path, |value| offer.duties(&w, value)).unwrap().is_none());
+    assert!(insufficient.quote(&w, &path, |value| offer.duties(value)).unwrap().is_none());
     let unfunded = LotLimit { capital: 99., ..limit };
-    assert!(unfunded.quote(&w, &path, |value| offer.duties(&w, value)).unwrap().is_none());
+    assert!(unfunded.quote(&w, &path, |value| offer.duties(value)).unwrap().is_none());
     assert_eq!(w.ledger.cash_conservation(), before);
     assert!(w.macro_economy.shipments().is_empty());
 }
@@ -968,7 +988,7 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
         w.transport.advance(w.clock.snapshot().total_minutes);
         let first = w.macro_economy.begin_settlement(w.clock, w.population.totals(),
             &BTreeMap::new(), &mut w.transport, &mut w.ledger).unwrap();
-        w.macro_economy.finish_settlement(w.clock, &inputs).unwrap();
+        w.macro_economy.finish_resident_settlement(w.clock, &inputs, &mut w.ledger).unwrap();
         w.assess_arrivals(first).unwrap();
     };
     clear(&mut w);
@@ -993,7 +1013,7 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
     book.nodes.retain(|key, _| key == &source || buyers.contains(&key));
     let mut offers = vec![];
     let mut bids = vec![];
-    match_quotes(&w, &book, &w.trade_policy(), Some(good), None, Some(&mut offers), None, Some(&mut bids));
+    match_quotes(&w, &book, &w.trade_policy(), Some(&BTreeSet::from([good])), None, Some(&mut offers), None, Some(&mut bids));
     assert!(bids.is_empty(), "new output must cover the full posted price");
     let inbound = w.dispatch_center_offers(offers).unwrap();
     assert_eq!(inbound.len(), 2);

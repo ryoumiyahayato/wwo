@@ -209,6 +209,29 @@ impl Debt {
     }
 }
 
+pub(super) struct CustomsEndpoint {
+    located: bool,
+    shares: BTreeMap<Option<String>, (i64, u16)>,
+    total: i64,
+    known: i64,
+}
+
+impl CustomsEndpoint {
+    pub(super) fn duty_from(&self, source: &Self, domestic: bool, value: i64) -> i64 {
+        if self.total == 0 || source.total == 0 || domestic && !(self.located && source.located) { return 0; }
+        self.shares.iter().map(|(owner, &(share, rate))| {
+            if rate == 0 { return 0; }
+            let foreign = source.known - source.shares.get(owner).map_or(0, |(n, _)| *n);
+            let imported = fraction(fraction(value, share, self.total), foreign, source.total);
+            Self::duty(imported, rate)
+        }).sum()
+    }
+
+    pub(super) fn duty(value: i64, rate: u16) -> i64 {
+        fraction(value, i64::from(rate), BP)
+    }
+}
+
 fn fraction(value: i64, numerator: i64, denominator: i64) -> i64 {
     (i128::from(value) * i128::from(numerator) / i128::from(denominator)) as i64
 }
@@ -604,6 +627,19 @@ impl InitialWorld {
         Ok(owners)
     }
 
+    // Cache the controllers and rates, preserving both fractional rounding
+    // steps for mixed jurisdictions. Settlement still assesses the actual lot.
+    pub(super) fn customs_endpoint(&self, unit: &str, place: &str) -> CustomsEndpoint {
+        let shares = self.customs_shares(unit, Some(place));
+        let total = shares.values().sum();
+        let known = total - shares.get(&None).copied().unwrap_or(0);
+        let shares = shares.into_iter().map(|(owner, n)| {
+            let rate = owner.as_deref().and_then(|id| self.tax_rates(id)).map_or(0, |rates| rates.import_bp);
+            (owner, (n, rate))
+        }).collect();
+        CustomsEndpoint { shares, total, known, located: self.administrative_opening.places.contains_key(place) }
+    }
+
     pub(super) fn import_duties(
         &self,
         origin: &str,
@@ -638,7 +674,7 @@ impl InitialWorld {
                 let foreign = known_sources - sources.get(&owner).copied().unwrap_or(0);
                 let owner = owner?;
                 let imported = fraction(fraction(value, share, receiving_total), foreign, source_total);
-                let duty = fraction(imported, i64::from(self.tax_rates(&owner)?.import_bp), BP);
+                let duty = CustomsEndpoint::duty(imported, self.tax_rates(&owner)?.import_bp);
                 (duty > 0).then_some((owner, duty))
             })
             .collect()

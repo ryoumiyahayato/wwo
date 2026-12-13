@@ -255,7 +255,7 @@ impl TransportNetwork {
         Err(closed_frontier)
     }
 
-    fn describe(&self, request: &TransportRequest, path: &Path) -> Route {
+    pub(super) fn describe(&self, request: &TransportRequest, path: &Path) -> Route {
         let mut route = Route {
             from: request.from.clone(),
             to: request.to.clone(),
