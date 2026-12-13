@@ -293,6 +293,7 @@ impl WorldBootstrap {
             .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change);
         world.restore_territory(saved.admin_state, battle_changes())?;
         world.restore_constructed_enterprises()?;
+        world.restore_registered_collectives()?;
         world.restore_research(saved.technology)?;
         let booked_technology = world.booked_transport_technology(battle_changes());
         world.transport = Operations::restore_with_freight_technology(&world.sources, minute, saved.transport, booked_technology)?;
@@ -410,6 +411,7 @@ impl WorldBootstrap {
         world.validate_will_succession(&deaths)?;
         world.administrative_market_book = None;
         world.refresh_administrative_markets();
+        world.validate_organization_procurements(saved.local_markets.is_some())?;
         if let Some(local) = saved.local_markets {
             world.macro_economy.restore_local(local, catalog_migration)?;
             world.refresh_administrative_markets();

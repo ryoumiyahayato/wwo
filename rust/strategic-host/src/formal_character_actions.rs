@@ -270,6 +270,10 @@ impl InitialWorld {
         self.character_actions.records.values().any(|r| r.actor == actor && r.outcome == ActionOutcome::Pending)
     }
     pub fn civic_leader(&self, organization: &str) -> Option<&str> {
+        if self.civic_retired(organization) { return None; }
+        if let Some(chapter) = self.civic_chapter(organization) {
+            return self.population.unit_for_person(&chapter.coordinator).map(|_| chapter.coordinator.as_str());
+        }
         self.character_actions.leaders.get(organization).map(|r| r.leader.as_str())
             .or_else(|| self.civic_organization(organization)?.leader_person_id.as_deref())
             .filter(|person| self.population.unit_for_person(person).is_some())
