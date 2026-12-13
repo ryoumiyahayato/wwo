@@ -5589,12 +5589,12 @@
       "unit": "identity_record",
       "upper_bound": null,
       "value": {
-        "controller_id": "",
+        "controller_id": "south_african_republic",
         "geometry_feature_id": "gw_572",
         "id": "cshapes_gw_572",
-        "relationship": "wartime_local_administration",
+        "relationship": "protected_territory",
         "source_name": "Swaziland (Eswatini)",
-        "status": "dependency",
+        "status": "protectorate",
         "valid_from": "1895-02-21",
         "valid_to": "1902-08-06"
       }

@@ -3,6 +3,7 @@ import copy
 import importlib.util
 import unittest
 import tempfile
+from decimal import Decimal
 from unittest.mock import patch
 from pathlib import Path
 
@@ -23,6 +24,15 @@ class Wave1AIds(unittest.TestCase):
         errors, counts = audit.validate_ids(self.roster, self.enterprises, self.registry)
         self.assertEqual(errors, [])
         self.assertGreater(counts["commodity"], 0)
+        # The historical roster budgets 14 days at full capacity, in milli-units.
+        for site in self.enterprises["sites"]:
+            with self.subTest(site=site["key"]):
+                recipe = self.registry["recipes"][site["recipe"]]
+                batches = 14 * site["daily_capacity"]
+                self.assertEqual(site["opening_stock_milli"], {
+                    item["commodity_id"]: Decimal(str(item["units"])) * 1000 * batches
+                    for item in recipe["inputs"]
+                })
         countries, bindings, pools, _, residual = audit.population_contract(ROOT)
         self.assertEqual(countries.keys(), self.registry["polities"].keys())
         self.assertEqual(residual.keys(), countries.keys())

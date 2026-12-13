@@ -123,7 +123,9 @@
       "daily_capacity": 2,
       "opening_stock_milli": {
         "coal": 56000,
-        "lumber": 5600
+        "lumber": 5600,
+        "cement": 1400,
+        "railway_equipment": 56
       },
       "source": "https://www.suezcanal.gov.eg/English/About/SuezCanal/Pages/CanalHistory.aspx",
       "crew_from_unclassified": 1300,
@@ -255,7 +257,8 @@
       "opening_stock_milli": {
         "steel": 42000,
         "copper": 4200,
-        "coal": 7000
+        "coal": 7000,
+        "natural_rubber": 700
       },
       "source": "https://press.siemens.com/global/en/feature/siemens-celebrating-200th-birthday-companys-founder"
     },
@@ -350,7 +353,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/Cunard_Line"
     },
@@ -365,7 +370,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/P%26O"
     },
@@ -523,7 +530,8 @@
       "opening_stock_milli": {
         "steel": 42000,
         "copper": 4200,
-        "coal": 7000
+        "coal": 7000,
+        "natural_rubber": 700
       },
       "source": "https://en.wikipedia.org/wiki/Sulzer_(manufacturer)"
     },
@@ -602,7 +610,8 @@
       "opening_stock_milli": {
         "steel": 42000,
         "copper": 4200,
-        "coal": 7000
+        "coal": 7000,
+        "natural_rubber": 700
       },
       "source": "https://en.wikipedia.org/wiki/Foochow_Arsenal"
     },
@@ -633,7 +642,8 @@
       "opening_stock_milli": {
         "steel": 42000,
         "copper": 4200,
-        "coal": 7000
+        "coal": 7000,
+        "natural_rubber": 700
       },
       "source": "https://en.wikipedia.org/wiki/Kawasaki_Heavy_Industries"
     },
@@ -649,7 +659,8 @@
       "opening_stock_milli": {
         "steel": 42000,
         "copper": 4200,
-        "coal": 7000
+        "coal": 7000,
+        "natural_rubber": 700
       },
       "source": "https://en.wikipedia.org/wiki/IHI_Corporation"
     },
@@ -694,7 +705,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/China_Merchants_Group"
     },
@@ -709,7 +722,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/Nippon_Yusen"
     },
@@ -835,7 +850,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/Canadian_Pacific_Railway"
     },
@@ -865,7 +882,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/Buenos_Aires_Great_Southern_Railway"
     },
@@ -880,7 +899,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/Central_Argentine_Railway"
     },
@@ -910,7 +931,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/Empresa_de_los_Ferrocarriles_del_Estado"
     },
@@ -925,7 +948,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/Peruvian_Corporation"
     },
@@ -940,7 +965,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://nzhistory.govt.nz/media/photo/former-union-steam-ship-company-headquarters"
     },
@@ -985,7 +1012,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/Northern_Steamship_Company"
     },
@@ -1015,7 +1044,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/Egyptian_National_Railways"
     },
@@ -1030,7 +1061,9 @@
       "daily_capacity": 1,
       "opening_stock_milli": {
         "coal": 28000,
-        "lumber": 2800
+        "lumber": 2800,
+        "cement": 700,
+        "railway_equipment": 28
       },
       "source": "https://en.wikipedia.org/wiki/Matadi%E2%80%93Kinshasa_Railway"
     },
