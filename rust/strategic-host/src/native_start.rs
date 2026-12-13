@@ -13,7 +13,7 @@ use wwo_map_lab::{
     display_names as names,
     battlefield_terrain::BattlefieldTerrain,
     diagnostics::{self, Diagnostic, DiagnosticReport, Severity},
-    formal_bootstrap::{freight::FreightState, mode_name, InitialWorld, PersonalActivity, WorldBootstrap},
+    formal_bootstrap::{freight::FreightState, mode_name, DaySettlement, InitialWorld, PersonalActivity, WorldBootstrap},
     formal_clock::{GameClock, TimeControl, MINUTES_PER_DAY},
     formal_save::{native_slot_summary_with_format, read_native_slot, write_native_slot},
     land_battle::{self, LandBattleControls},
@@ -24,6 +24,7 @@ use wwo_map_lab::{
 pub struct NativeSession {
     bootstrap: WorldBootstrap,
     world: Option<InitialWorld>,
+    closing: Option<DaySettlement>,
     // Session capability, not part of the world or of any save/bridge format.
     observer: bool,
     pub revision: u64,
@@ -144,7 +145,7 @@ impl NativeSession {
 
     fn from_bootstrap(bootstrap: WorldBootstrap, save_dir: PathBuf, preferences: PathBuf, lock: File) -> Self {
         Self {
-            bootstrap, world: None, observer: false, revision: 0, save_dir, preferences, _lock: lock,
+            bootstrap, world: None, closing: None, observer: false, revision: 0, save_dir, preferences, _lock: lock,
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
             lobby_status: String::new(), departure: None, exit: false, market: None, market_serial: 0,
@@ -313,6 +314,7 @@ impl NativeSession {
     fn leave(&mut self) {
         self.exit = self.departure.take() == Some(true);
         self.world = None;
+        self.closing = None;
         self.observer = false;
         self.slot_error.clear();
     }
@@ -330,6 +332,9 @@ impl NativeSession {
                 Request::Clock { .. } => (),
                 _ => return Ok(()),
             }
+        }
+        if self.closing.is_some() && !matches!(request, Request::Clock { .. }) {
+            return Err(io::Error::new(io::ErrorKind::WouldBlock, "正在结算当日，请稍后重试。"));
         }
         match request {
             Request::Lobby { verb, polity, slot } if self.world.is_none() => {
@@ -354,7 +359,7 @@ impl NativeSession {
             Request::PersonalActivity { activity } => {
                 if let Some(world) = &mut self.world { world.schedule_personal_activity(activity)?; }
             }
-            Request::Clock { speed, serial } if self.world.is_some() => {
+            Request::Clock { speed, serial } if self.world.is_some() || self.closing.is_some() => {
                 if speed == 0 { self.control.paused = true; }
                 else { self.control.set_speed(i64::from(speed)); }
                 self.clock_ack = serial;
@@ -417,10 +422,33 @@ impl NativeSession {
     pub fn tick(
         &mut self, now: Instant, terrain: Option<(MilitaryCell, &BattlefieldTerrain)>, controls: LandBattleControls,
     ) -> io::Result<bool> {
+        // Finish an already-started day even if the user pressed pause.
+        if let Some(job) = &self.closing {
+            let was_traveling = job.was_traveling;
+            let ready = job.poll(&mut self.world);
+            if matches!(ready, Ok(false)) { return Ok(false); }
+            self.closing = None;
+            self.reset_world_tick();
+            if let Err(error) = ready {
+                self.control.paused = true;
+                return Err(error);
+            }
+            return self.finish_tick(was_traveling, true);
+        }
         let Some(world) = self.world.as_mut() else { return Ok(false); };
         if self.departure.is_some() || self.slot_open || now < self.next_tick { return Ok(false); }
         let Some(minutes) = self.control.tick() else { return Ok(false); };
         let battle = world.land_battle_in_progress();
+        if !battle && world.clock().snapshot().total_minutes % MINUTES_PER_DAY + minutes >= MINUTES_PER_DAY {
+            match DaySettlement::start(&mut self.world, minutes) {
+                Ok(job) => self.closing = Some(job),
+                Err(error) => {
+                    self.control.paused = true;
+                    return Err(error);
+                }
+            }
+            return Ok(false);
+        }
         let was_traveling = world.passenger_in_transit();
         let previous_day = world.clock().current_day();
         let advanced = if battle {
@@ -437,13 +465,19 @@ impl NativeSession {
             self.control.paused = true;
             return Err(error);
         }
+        let day_changed = previous_day != world.clock().current_day();
+        self.finish_tick(was_traveling, day_changed)
+    }
+
+    fn finish_tick(&mut self, was_traveling: bool, day_changed: bool) -> io::Result<bool> {
+        let world = self.world.as_mut().expect("completed tick");
         if !world.administrative_markets_cached() {
             world.refresh_administrative_markets();
         }
         if let Some(place) = world.player_current_place().filter(|_| was_traveling) {
             self.work_feedback = format!("已抵达{}。", place_label(world, place));
         }
-        if previous_day != world.clock().current_day() || was_traveling != world.passenger_in_transit() {
+        if day_changed || was_traveling != world.passenger_in_transit() {
             self.work_revision += 1;
         }
         Ok(true)
@@ -736,6 +770,14 @@ impl NativeSession {
     }
 
     pub fn update_view(&self, state: &mut State) -> io::Result<()> {
+        if self.closing.is_some() {
+            if let Some(view) = &mut state.session {
+                view.clock_ack = self.clock_ack;
+                view.paused = self.control.paused;
+                view.speed = self.control.speed as u32;
+            }
+            return Ok(());
+        }
         let Some(world) = self.world.as_ref() else {
             state.date = Date::new(1900, 1, 1);
             state.session = None;
@@ -1454,6 +1496,39 @@ impl MarketPage {
 mod observer_tests {
     use super::*;
     use crate::{formal_ui, pop_debug_ui, world::World};
+
+    #[test]
+    #[ignore = "requires WWO_FORMAL_MAP_DATA"]
+    fn formal_day_close_keeps_published_view_and_accepts_pause() -> io::Result<()> {
+        let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("formal opening data"));
+        let bootstrap = WorldBootstrap::load_from(&data)?;
+        let lock = File::open(std::env::current_exe()?)?;
+        let mut native = NativeSession::from_bootstrap(bootstrap, PathBuf::new(), PathBuf::new(), lock);
+        native.enter_observer()?;
+        let map: World = serde_json::from_value(json!({"tiles":[],"places":[],"polities":[],"admin":[]}))?;
+        let mut state = State::new(&map);
+        native.world.as_mut().unwrap().advance_migrated_domains(MINUTES_PER_DAY - 15, &Default::default())?;
+        native.dispatch(Request::Clock { speed: 1, serial: 1 })?;
+        native.update_view(&mut state)?;
+        let start = Instant::now();
+        assert!(!native.tick(native.next_tick, None, Default::default())?);
+        eprintln!("23:45 native tick returned after {:.3} ms", start.elapsed().as_secs_f64() * 1000.);
+        assert!(native.closing.is_some() && native.world.is_none());
+        native.dispatch(Request::Clock { speed: 0, serial: 2 })?;
+        native.update_view(&mut state)?;
+        let view = state.session.as_ref().unwrap();
+        assert!(view.paused && view.observer && view.clock_ack == 2);
+        assert_eq!((view.hour, view.minute), (23, 45));
+        while !native.tick(Instant::now(), None, Default::default())? {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        native.update_after_tick(&mut state, true)?;
+        assert!(native.closing.is_none() && native.world.is_some());
+        assert_eq!(state.date.to_string(), "1900-01-02");
+        assert_eq!(state.session.as_ref().unwrap().total_minutes, MINUTES_PER_DAY as u64);
+        assert!(!native.tick(native.next_tick, None, Default::default())?);
+        Ok(())
+    }
 
     #[test]
     fn observer_native_lobby_global_monitor_and_normal_reentry() -> io::Result<()> {

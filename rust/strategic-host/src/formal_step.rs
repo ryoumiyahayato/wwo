@@ -3,8 +3,59 @@ use super::{formal_character, invalid, GameClock, InitialWorld, PersonalActivity
 use crate::formal_character::DayActivity;
 use std::{collections::BTreeMap, io};
 
+#[cfg(test)]
+#[path = "formal_settlement_tests.rs"]
+pub(super) mod settlement_tests;
+
 fn next_day_boundary(clock: GameClock) -> Option<i64> {
     (clock.current_day() + 1).checked_mul(MINUTES_PER_DAY)
+}
+
+/// Exactly one owner advances the world. The host retains its last published
+/// view and polls for completion without waiting on a lock or a thread join.
+pub struct DaySettlement {
+    result: std::sync::mpsc::Receiver<(Box<InitialWorld>, io::Result<()>)>,
+    pub was_traveling: bool,
+}
+
+impl DaySettlement {
+    pub fn start(slot: &mut Option<InitialWorld>, minutes: i64) -> io::Result<Self> {
+        let world = slot.as_ref().ok_or_else(|| invalid("missing settlement world"))?;
+        world.ensure_no_incomplete_day()?;
+        let before = world.clock;
+        let was_traveling = world.passenger_in_transit();
+        let (start, input) = std::sync::mpsc::channel::<Box<InitialWorld>>();
+        let (output, result) = std::sync::mpsc::channel();
+        // Start before taking ownership so a thread creation failure leaves
+        // the old clock and the complete saveable world in the caller's slot.
+        std::thread::Builder::new().name("wwo-day-close".into()).spawn(move || {
+            let Ok(mut world) = input.recv() else { return };
+            let advanced = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                world.advance_migrated_domains(minutes, &BTreeMap::new())
+            })).unwrap_or_else(|_| {
+                world.pending_day_start = Some(before);
+                world.clock = before;
+                Err(invalid("日结线程异常，当前状态已隔离，请重新载入存档。"))
+            });
+            let _ = output.send((world, advanced));
+        })?;
+        if let Err(error) = start.send(Box::new(slot.take().unwrap())) {
+            *slot = Some(*error.0);
+            return Err(invalid("日结线程未能接收世界。"));
+        }
+        Ok(Self { result, was_traveling })
+    }
+
+    pub fn poll(&self, slot: &mut Option<InitialWorld>) -> io::Result<bool> {
+        match self.result.try_recv() {
+            Ok((world, advanced)) => {
+                *slot = Some(*world);
+                advanced.map(|()| true)
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => Ok(false),
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Err(invalid("日结线程异常退出。")),
+        }
+    }
 }
 
 impl InitialWorld {
@@ -96,24 +147,32 @@ impl InitialWorld {
                 #[cfg(feature = "baseline-profile")]
                 let mut daily_measure = day_measurement::start_extra();
                 self.advance_navy_day()?;
+                #[cfg(test)] settlement_tests::mark("navy");
                 self.settle_market_orders()?;
+                #[cfg(test)] settlement_tests::mark("orders");
                 self.settle_trade_arbitrage()?;
+                #[cfg(test)] settlement_tests::mark("arbitrage");
                 self.settle_customs()?;
                 self.advance_enterprise_construction_day()?;
+                #[cfg(test)] settlement_tests::mark("customs_build");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 1);
                 self.review_ai_day()?;
+                #[cfg(test)] settlement_tests::mark("ai");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 2);
                 self.service_government_debt()?;
                 self.service_private_credit()?;
+                #[cfg(test)] settlement_tests::mark("credit");
                 self.plan_household_orders()?;
                 self.settle_organization_employment()?;
                 self.settle_civic_closes()?;
+                #[cfg(test)] settlement_tests::mark("households_org");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 3);
                 self.advance_army_day()?;
                 self.inspect_dynamic_crises()?;
+                #[cfg(test)] settlement_tests::mark("army_crisis");
                 self.pending_day_start = None;
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 4);
@@ -171,19 +230,23 @@ impl InitialWorld {
             self.wages.record_shift(worker, job, i64::from(day), &self.ledger)?;
         }
         self.wages.settle_due(&mut self.ledger, boundary, |_| false)?;
+        #[cfg(test)] settlement_tests::mark("prep_wages");
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 0);
         self.enterprises.settle(&self.enterprise_opening, &self.wages, i64::from(day));
         self.settle_counter_orders(boundary)?;
         self.settle_organization_activity(boundary)?;
+        #[cfg(test)] settlement_tests::mark("firms_org");
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 1);
         // Succession can materialize a deputy; include that person in all of
         // the day's livelihood and recovery facts before advancing characters.
         self.prepare_will_circle()?;
         self.settle_official_support(minute)?;
+        #[cfg(test)] settlement_tests::mark("support");
         let (mut nutrition_by_person, settled_meal_purchases) =
             self.settle_named_livelihood(day, minute, self.activities.meal_milli_for_recovery);
+        #[cfg(test)] settlement_tests::mark("livelihood");
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 2);
         if self.player_day.food_milli > 0 {
@@ -237,6 +300,7 @@ impl InitialWorld {
         }
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 3);
+        #[cfg(test)] settlement_tests::mark("people");
         // Midnight migrations affect the new day's demand. The market closes
         // its previous import window before posting midnight cargo deliveries.
         self.transport.advance(minute);
@@ -248,14 +312,18 @@ impl InitialWorld {
             boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger,
         )?;
         let mut local = self.local_economic_inputs(&managed);
+        #[cfg(test)] settlement_tests::mark("arrivals_inputs");
         self.settle_factory_shifts(boundary, &mut local)?;
+        #[cfg(test)] settlement_tests::mark("factories");
         self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger)?;
+        #[cfg(test)] settlement_tests::mark("residents");
         self.assess_arrivals(first_arrival)?;
         if boundary.current_day() % 30 == 0 {
             self.settle_population_month(boundary, managed_population, &local)?;
         }
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 4);
+        #[cfg(test)] settlement_tests::mark("assessment_month");
         #[cfg(feature = "baseline-profile")]
         let mut tail_measure = day_measurement::start_extra();
         self.work.complete();
@@ -273,6 +341,7 @@ impl InitialWorld {
         self.settle_transport_arrivals(minute)?;
         self.advance_commute(minute);
         self.review_background_migration(managed_population);
+        #[cfg(test)] settlement_tests::mark("tail");
         #[cfg(feature = "baseline-profile")]
         day_measurement::mark_extra(&mut tail_measure, 0);
         Ok(())

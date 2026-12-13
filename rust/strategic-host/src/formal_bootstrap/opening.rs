@@ -21,6 +21,17 @@ use serde_json::Value;
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 use wwo_character_core::{Language, Prologue, ASSUMPTION};
 
+impl WorldSources {
+    // Dated map settlements can carry a census market without being a
+    // standalone station or a place in the smaller playable-city register.
+    pub(crate) fn freight_market_places(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.dated_place_jurisdictions.iter().filter_map(|(place, polity)| {
+            let unit = self.polity_population_bindings().get(polity)?;
+            Some((place.as_str(), unit.as_str()))
+        })
+    }
+}
+
 impl WorldBootstrap {
     pub fn load() -> io::Result<Self> {
         Self::load_from(&crate::formal_population::default_data_directory()?)
@@ -507,7 +518,17 @@ impl WorldBootstrap {
             // Use the same anonymous population and regional basket as daily checkout.
             // Named residents already received their personal endowments above.
             let named = world.population.named_counts().clone();
-            for (center, inputs) in world.local_economic_inputs(&named) {
+            let local = world.local_economic_inputs(&named);
+            let book = world.administrative_market_book.as_ref().expect("opening catchments");
+            let mut subscriptions = BTreeMap::<String, BTreeSet<String>>::new();
+            for (plant, _) in world.industrial_plants().filter(|(plant, _)| plant.is_market_opening()) {
+                let domestic = &world.macro_economy.markets()[&plant.polity].id;
+                let center = book.plant_market(plant, domestic).unwrap_or(domestic);
+                subscriptions.entry(center.to_owned()).or_default().extend(plant.inputs.keys().cloned());
+            }
+            world.macro_economy.open_workshop_stocks(&local, &subscriptions);
+            world.refresh_administrative_markets();
+            for (center, inputs) in local {
                 let market = world.macro_economy.local.get_mut(&center)
                     .ok_or_else(|| invalid("missing opening household market"))?;
                 market.open_household_cash(&mut world.ledger, &center, &inputs)?;

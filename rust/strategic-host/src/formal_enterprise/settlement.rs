@@ -7,6 +7,52 @@ use std::collections::BTreeMap;
 mod private_distribution;
 
 impl InitialWorld {
+    // Build employment supply once per shift. A residence contributes to
+    // itself, its owning unit and its immediate statistical subtotal. Keep
+    // the census order and round only after summing each hiring pool.
+    fn shift_labor(&self, boundary: GameClock) -> BTreeMap<String, (i64, i64, i64)> {
+        use crate::formal_population::households::age_share;
+        let mut pools = BTreeMap::new();
+        let mut totals = BTreeMap::<&str, (u64, u64, u64, f64)>::new();
+        for (id, _) in self.population.resident_pools() {
+            let mut scopes = vec![id];
+            let geography = self.population.opening_geography(id);
+            let subtotal = geography.iter().rev().nth(1).map(|&(scope, _)| scope);
+            for scope in self.population.parent_unit(id).into_iter().chain(subtotal) {
+                if !scopes.contains(&scope) && self.population.pool_in_scope(id, scope) {
+                    scopes.push(scope);
+                }
+            }
+            let unknown = self.population.unclassified(id).expect("known residence");
+            let reserved = self.migration_reserved_at(id);
+            for &scope in &scopes {
+                let group = totals.entry(scope).or_default();
+                group.1 += unknown;
+                group.2 += reserved;
+            }
+            pools.insert(id, scopes);
+        }
+        let structure = self.population.structure_for_inspection(None, boundary, false).expect("world workforce");
+        for cohort in structure.cohorts {
+            let free = cohort.members
+                .saturating_sub(self.service.cohort_serving(cohort.unit_id, cohort.id))
+                .saturating_sub(self.migration_reserved_cohort(cohort.unit_id, Some(cohort.id)));
+            for &scope in &pools[cohort.unit_id] {
+                let group = totals.get_mut(scope).unwrap();
+                let Some(ages) = cohort.age_years else { group.1 += free; continue; };
+                if ages.youngest >= 18 && ages.oldest.is_some_and(|max| max <= 64) {
+                    group.0 += free;
+                }
+                let share = age_share(ages.youngest, ages.oldest, 18, 64);
+                if share > 0. && share < 1. { group.3 += share * free as f64; }
+            }
+        }
+        totals.into_iter().map(|(scope, (adults, unknown, reserved, recruitable))|
+            (scope.to_owned(), (adults as i64, unknown.saturating_sub(reserved) as i64, recruitable.floor() as i64))
+        ).collect()
+    }
+
+    #[cfg(test)]
     fn industrial_labor_supply(&self, pool: &str, boundary: GameClock) -> (i64, i64, i64) {
         use crate::formal_population::{households::age_share, ResidentCohort};
         let reserved_unclassified: u64 = self.population.resident_pools()
@@ -77,15 +123,14 @@ impl InitialWorld {
             .iter()
             .map(|(id, node)| (id.clone(), node.hours))
             .collect();
-        let mut labor = BTreeMap::new();
+        let mut labor = self.shift_labor(boundary);
         // Reservations remain residents at the origin until arrival. They are
         // absent from its workforce even when another pool supplies market hours.
         let mut shifts = Vec::new();
         for plant in self.enterprise_opening.industry.values()
             .chain(self.enterprises.workshops.values().map(|workshop| &workshop.plant))
             .chain(self.enterprises.construction.registered_plants()) {
-            labor.entry(plant.labor_pool.as_str())
-                .or_insert_with(|| self.industrial_labor_supply(&plant.labor_pool, boundary));
+            if !labor.contains_key(&plant.labor_pool) { labor.insert(plant.labor_pool.clone(), (0, 0, 0)); }
             let recruiting = private_distribution::hiring_bid(previous_stops.get(&plant.firm()), day)
                 && !public.contains(&plant.account()) && !self.enterprises.stopped.contains(&plant.firm());
             shifts.push((plant, recruiting));
@@ -345,12 +390,14 @@ mod tests {
         use crate::formal_bootstrap::{WorldBootstrap, MINUTES_PER_DAY};
         let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let indexed = world.shift_labor(world.clock());
         let mut vacancies = BTreeMap::new();
         for (plant, _) in world.industrial_plants() {
             let Some(stop) = world.stopped_plant_attributions().get(&plant.firm()) else { continue };
             if stop.reason != StopReason::InsufficientLabor { continue; }
             let q = stop.assessment.as_ref().unwrap();
             let (adults, unknown, recruitable) = world.industrial_labor_supply(&plant.labor_pool, world.clock());
+            assert_eq!(indexed[&plant.labor_pool], (adults, unknown, recruitable));
             let economy = &world.macro_economy;
             let quote = |cash| private_distribution::bid(economy, plant, &q.center, q.crew,
                 10_000, 0, plant.daily_capacity, true, cash);

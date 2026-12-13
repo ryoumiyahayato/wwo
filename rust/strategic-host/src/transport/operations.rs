@@ -287,6 +287,53 @@ pub(crate) struct BulkRoute {
     pub ceiling: u32,
 }
 
+// One predecessor tree serves all ordinary one-slot probes from this station.
+// The point router uses the same (minutes, node) heap and strict improvement
+// rule, including its tie-break between parallel edges.
+struct BulkTree(Vec<Option<(usize, usize)>>);
+
+impl BulkTree {
+    fn build(net: &TransportNetwork, start: usize, technology: &[u64]) -> Self {
+        use std::{cmp::Reverse, collections::BinaryHeap};
+        let mut parents = vec![None; net.nodes.len()];
+        let mut times = vec![u64::MAX; net.nodes.len()];
+        times[start] = 0;
+        let mut queue = BinaryHeap::from([Reverse((0_u64, start))]);
+        while let Some(Reverse((minutes, node))) = queue.pop() {
+            if times[node] != minutes { continue; }
+            for arc in &net.outgoing[node] {
+                let edge = &net.segments[arc.segment];
+                let next = minutes + u64::from(edge.profile.travel_minutes);
+                if next >= times[arc.to] || !ModeSet::ALL.contains(edge.mode)
+                    || !net.availability[arc.segment].supports(1)
+                    || ServiceCapacity::with_freight_technology(edge.profile.capacity_units,
+                        technology.get(node).copied().unwrap_or(0)).class_limit(Traffic::Trade) == 0 { continue; }
+                parents[arc.to] = Some((node, arc.segment));
+                times[arc.to] = next;
+                queue.push(Reverse((next, arc.to)));
+            }
+        }
+        Self(parents)
+    }
+
+    fn route(&self, net: &TransportNetwork, start: usize, end: usize) -> Option<Route> {
+        let from = &net.nodes[start].id;
+        let to = &net.nodes[end].id;
+        if start == end || net.outgoing[end].is_empty() && net.catalogue.known(to) { return None; }
+        let mut path = Vec::new();
+        let mut node = end;
+        while node != start {
+            let (previous, segment) = self.0[node]?;
+            path.push((previous, segment, node));
+            node = previous;
+        }
+        path.reverse();
+        Some(net.describe(&TransportRequest {
+            from: from.clone(), to: to.clone(), allowed_modes: ModeSet::ALL, capacity_units: 1,
+        }, &path))
+    }
+}
+
 pub struct Operations {
     network: TransportNetwork,
     freight_technology: Vec<u64>,
@@ -294,6 +341,8 @@ pub struct Operations {
     occupied: BTreeMap<String, Vec<(u64, usize)>>,
     calendars: BTreeMap<String, CapacityCalendar>,
     bulk_routes: BTreeMap<(String, String, u8, u32), Option<Arc<BulkRoute>>>,
+    bulk_trees: BTreeMap<usize, BulkTree>,
+    freight_catchments: BTreeMap<String, usize>,
     freight_rates: RwLock<BTreeMap<(usize, u8, bool, Vec<String>), Arc<Vec<Option<FreightAccess>>>>>,
     incoming: Vec<Vec<(usize, usize)>>,
     trade_event: bool,
@@ -323,7 +372,8 @@ impl Operations {
         for (from, arcs) in network.outgoing.iter().enumerate() {
             for arc in arcs { incoming[arc.to].push((from, arc.segment)); }
         }
-        let mut operations = Self { network, freight_technology, state, incoming, trade_event: false, calendars: BTreeMap::new(), bulk_routes: BTreeMap::new(), freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
+        let freight_catchments = Self::freight_catchments(sources, &network);
+        let mut operations = Self { network, freight_technology, state, incoming, trade_event: false, calendars: BTreeMap::new(), bulk_routes: BTreeMap::new(), bulk_trees: BTreeMap::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
         if operations.state.next_id == 0 {
             return Err(invalid("运输预约编号无效。"));
         }
@@ -411,6 +461,7 @@ impl Operations {
             self.freight_technology = modifiers;
             self.network.cache.clear();
             self.bulk_routes.clear();
+            self.bulk_trees.clear();
             self.freight_rates.get_mut().unwrap().clear();
             self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
         }
@@ -492,10 +543,21 @@ impl Operations {
     pub(crate) fn bulk_route_for_load(&mut self, from: &str, to: &str, modes: ModeSet, load: u32) -> Option<Arc<BulkRoute>> {
         let key = (from.to_owned(), to.to_owned(), modes.0, load);
         if let Some(route) = self.bulk_routes.get(&key) { return route.clone(); }
-        let result = self.network.route_for_service(&TransportRequest { from: from.into(), to: to.into(),
-            allowed_modes: modes, capacity_units: load }, Some(Traffic::Trade), &self.freight_technology).ok()
-            .filter(|route| !route.legs.is_empty()).map(|route| {
+        let route = if load == 1 && modes.0 == ModeSet::ALL.0 && !self.network.has_naval_restrictions() {
+            let start = self.freight_station(from)?;
+            let end = self.freight_station(to)?;
+            let tree = self.bulk_trees.entry(start)
+                .or_insert_with(|| BulkTree::build(&self.network, start, &self.freight_technology));
+            tree.route(&self.network, start, end)
+        } else {
+            let from = self.freight_terminal(from)?.to_owned();
+            let to = self.freight_terminal(to)?.to_owned();
+            self.network.route_for_service(&TransportRequest { from, to,
+                allowed_modes: modes, capacity_units: load }, Some(Traffic::Trade), &self.freight_technology).ok()
+        };
+        let result = route.filter(|route| !route.legs.is_empty()).map(|mut route| {
                 let ceiling = self.route_load_limit(&route, Traffic::Trade);
+                self.nominal_profiles(&mut route);
                 Arc::new(BulkRoute { route, ceiling })
             });
         self.bulk_routes.insert(key, result.clone());
@@ -504,7 +566,7 @@ impl Operations {
 
     pub(crate) fn quote_bulk(&self, path: &BulkRoute, load: u32, now: i64, latest: i64) -> io::Result<Plan> {
         if load == 0 || load > path.ceiling || now < self.now { return Err(invalid("无有效货运载荷或发车时间。")); }
-        self.schedule(path.route.clone(), load, now, Traffic::Trade, latest, None)
+        self.schedule_nominal(std::borrow::Cow::Borrowed(&path.route), load, now, Traffic::Trade, latest, None)
     }
 
     fn direct_route(&self, segment_id: &str, from: &str, to: &str) -> io::Result<Route> {
@@ -546,6 +608,11 @@ impl Operations {
     }
 
     fn schedule(&self, mut route: Route, load: u32, departure: i64, traffic: Traffic, latest: i64, naval_origin: Option<&str>) -> io::Result<Plan> {
+        self.nominal_profiles(&mut route);
+        self.schedule_nominal(std::borrow::Cow::Owned(route), load, departure, traffic, latest, naval_origin)
+    }
+
+    fn nominal_profiles(&self, route: &mut Route) {
         // Keep nominal profiles for persistent plans. Current restrictions are checked separately.
         let mut capacity = u32::MAX;
         for leg in &mut route.legs {
@@ -553,7 +620,15 @@ impl Operations {
             capacity = capacity.min(leg.profile.capacity_units);
         }
         route.capacity_units = Some(capacity);
-        if route.legs.iter().any(|l| self.network.blocked_for_trip(naval_origin.unwrap_or(&route.from), &route.to).contains(&l.segment_id)) { return Err(invalid("belligerent cargo blocked at sea")); }
+    }
+
+    // A failed slot search needs no owned copy of the stations and legs.
+    fn schedule_nominal(&self, route: std::borrow::Cow<'_, Route>, load: u32, departure: i64,
+        traffic: Traffic, latest: i64, naval_origin: Option<&str>) -> io::Result<Plan> {
+        if self.network.has_naval_restrictions() {
+            let blocked = self.network.blocked_for_trip(naval_origin.unwrap_or(&route.from), &route.to);
+            if route.legs.iter().any(|l| blocked.contains(&l.segment_id)) { return Err(invalid("belligerent cargo blocked at sea")); }
+        }
         let mut at = departure;
         // A bulk clearing has a single queue budget for the entire journey.
         // Advance the deadline by running time only. Unbounded quotes keep MAX.
@@ -570,7 +645,7 @@ impl Operations {
             at = starts.checked_add(duration).ok_or_else(|| invalid("运输时间超出世界时钟范围。"))?;
             windows.push(Window { starts, ends: at });
         }
-        let plan = Plan { route, naval_origin: naval_origin.map(str::to_owned), load, departure, windows, congestion_tariff: true, service_limits: true };
+        let plan = Plan { route: route.into_owned(), naval_origin: naval_origin.map(str::to_owned), load, departure, windows, congestion_tariff: true, service_limits: true };
         self.validate_plan(&plan)?;
         Ok(plan)
     }
@@ -584,7 +659,10 @@ impl Operations {
 
     fn book(&mut self, plan: Plan, traffic: Traffic) -> io::Result<u64> {
         self.validate_plan(&plan)?;
-        if plan.route.legs.iter().any(|l| self.network.blocked_for_trip(plan.naval_origin(), &plan.route.to).contains(&l.segment_id)) { return Err(invalid("naval access changed since quote")); }
+        if self.network.has_naval_restrictions() {
+            let blocked = self.network.blocked_for_trip(plan.naval_origin(), &plan.route.to);
+            if plan.route.legs.iter().any(|l| blocked.contains(&l.segment_id)) { return Err(invalid("naval access changed since quote")); }
+        }
         if plan.departure < self.now { return Err(invalid("出发报价已过期。")); }
         for (leg, &window) in plan.route.legs.iter().zip(&plan.windows) {
             if !self.fits_current(leg, window, plan.load, traffic) {
@@ -703,6 +781,7 @@ impl Operations {
     pub(crate) fn apply_access(&mut self, segment: &str, access: SegmentAvailability) -> io::Result<()> {
         self.network.apply_availability(segment, access).map_err(io::Error::other)?;
         self.bulk_routes.clear();
+        self.bulk_trees.clear();
         self.freight_rates.get_mut().unwrap().clear();
         let segment = self.network.segment(segment).expect("known segment").id.as_str();
         self.state.closed.remove(segment);
@@ -739,7 +818,8 @@ impl Operations {
         self.network.sea_owners = owners;
         self.network.sea_blockades = blocked;
         self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
-        self.network.cache.clear(); self.bulk_routes.clear(); self.freight_rates.get_mut().unwrap().clear();
+        self.network.cache.clear(); self.bulk_routes.clear(); self.bulk_trees.clear();
+        self.freight_rates.get_mut().unwrap().clear();
         for (id, returning) in interrupted {
             let r = self.state.reservations.get_mut(&id).unwrap();
             if let Some(event) = r.next_event() { self.events.remove(&(event,id)); }
@@ -813,8 +893,49 @@ impl Operations {
     pub(crate) fn trade_event_pending(&self) -> bool { self.trade_event }
     pub(crate) fn clear_trade_event(&mut self) { self.trade_event = false; }
 
+    // Administrative openings also contain settlements outside the station
+    // catalogue. Use the same local catchment radius as resource markets.
+    // Bind once from geography, never from today's closures or spare capacity.
+    // The original place remains the contracting party and the stock address.
+    fn freight_catchments(sources: &WorldSources, net: &TransportNetwork) -> BTreeMap<String, usize> {
+        let mut cities = BTreeMap::<_, Vec<_>>::new();
+        for (i, node) in net.nodes.iter().enumerate() {
+            if node.kind != super::NodeKind::City || net.outgoing[i].is_empty() { continue; }
+            let Some(unit) = net.unit_at(&node.id) else { continue; };
+            let Some(point) = net.node_coordinates(&node.id)
+                .or_else(|| sources.places().get(&node.id)?.lon_lat) else { continue; };
+            cities.entry(unit).or_default().push((i, point));
+        }
+        let mut served = BTreeMap::new();
+        for (id, unit) in sources.freight_market_places() {
+            if net.unit_at(id).is_some() || net.routing_node(id).is_some_and(|station| station != id)
+                || net.node(id).is_some_and(|n| n.kind != super::NodeKind::Identity)
+                || net.node_ids.get(id).is_some_and(|&i| !net.outgoing[i].is_empty()) { continue; }
+            let Some([lon, lat]) = net.node_coordinates(id) else { continue; };
+            let Some(candidates) = cities.get(unit) else { continue; };
+            let nearest = candidates.iter().map(|&(i, [x, y])| {
+                let distance = ((lat - y).to_radians() * 0.5).sin().powi(2)
+                    + lat.to_radians().cos() * y.to_radians().cos() * ((lon - x).to_radians() * 0.5).sin().powi(2);
+                (i, distance)
+            }).min_by(|a,b| a.1.total_cmp(&b.1));
+            if let Some((i, _)) = nearest.filter(|&(_, d)| d <= 1_f64.to_radians().sin().powi(2)) {
+                served.insert(id.to_owned(), i);
+            }
+        }
+        served
+    }
+
+    pub(crate) fn freight_terminal(&self, place: &str) -> Option<&str> {
+        self.freight_catchments.get(place).map(|&i| self.network.nodes[i].id.as_str())
+            .or_else(|| self.network.routing_node(place))
+    }
+
+    pub(crate) fn freight_unit(&self, place: &str) -> Option<&str> {
+        self.network.unit_at(place).or_else(|| self.network.unit_at(self.freight_terminal(place)?))
+    }
+
     pub(crate) fn freight_station(&self, place: &str) -> Option<usize> {
-        self.network.routing_node(place).and_then(|id| self.network.node_ids.get(id)).copied()
+        self.freight_terminal(place).and_then(|id| self.network.node_ids.get(id)).copied()
     }
 
     /// Indicative rates depend on physical access. Timetables and actual fares are quoted per lot.

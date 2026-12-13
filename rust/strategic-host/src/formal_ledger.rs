@@ -197,6 +197,15 @@ struct Receipt<'a> {
 }
 
 impl Ledger {
+    #[cfg(test)]
+    pub(crate) fn posting_count(&self) -> usize { self.transactions.len() }
+
+    /// Account-only reads must not materialize the historical journal.
+    pub(crate) fn cash_accounts(&self) -> impl Iterator<Item = (&str, &str, i64)> {
+        self.accounts.iter().filter(|(_, a)| a.denomination == CURRENCY)
+            .map(|(id, a)| (id.as_str(), a.role.as_str(), a.balance))
+    }
+
     fn index_account(index: &mut OwnerAccounts, id: &str, account: &Account) {
         index.entry(account.owner.clone()).or_default()
             .entry(account.denomination.clone()).or_default().insert(id.to_owned());
