@@ -12,6 +12,11 @@ import json
 from pathlib import Path
 import re
 
+if __package__:
+    from .wave1_b_links import BASE_COUNT, check_originals, checked_links
+else:
+    from wave1_b_links import BASE_COUNT, check_originals, checked_links
+
 ROOT = Path(__file__).resolve().parents[1]
 HIST = ROOT / "data/world_map/historical"
 ALPHA = ROOT / "data/alpha"
@@ -422,7 +427,7 @@ def ideology_audit(units, data, registry, owners):
     }
 
 
-def event_audit(units, events, registry, owners, chains=None):
+def event_audit(units, events, registry, owners, chains=None, *, links=None):
     governments, merchants, people = participants(units)
     admins = {v: k for k, v in registry.items()}
     if len(admins) != len(registry):
@@ -524,13 +529,24 @@ def event_audit(units, events, registry, owners, chains=None):
 
     direct = {key for key, channels in hits.items() if {"government", "market"} & channels.keys()}
     seen = {eid for channels in hits.values() for ids in channels.values() for eid in ids}
+    native = set(hits)
+    active = {key: row for key, row in units.items() if row["active"]}
+    native_unlinked = choices.keys() - seen
+    context = checked_links(links, choices, units) if links is not None else {}
+    for eid, keys in context.items():
+        for key in keys:
+            hit(eid, "context", key)
     return {
         **coverage(units, hits), "direct": coverage(units, direct),
-        "indirect_only_ids": sorted(hits.keys() - direct),
+        "native": coverage(units, native), "active_native": coverage(active, native),
+        "active": coverage(active, hits), "context_only_ids": sorted(hits.keys() - native),
+        "context_events": len(context), "context_refs": sum(map(len, context.values())),
+        "events_without_native_link": sorted(native_unlinked),
+        "indirect_only_ids": sorted(native - direct),
         "event_count": len(events), "first_day": min(r["first_day"] for r in events),
-        "last_day": max(r["last_day"] for r in events), "events_without_opening_link": sorted(choices.keys() - seen),
+        "last_day": max(r["last_day"] for r in events), "events_without_opening_link": sorted(native_unlinked - context.keys()),
         "channel_counts": {kind: sum(kind in channels for channels in hits.values())
-                           for kind in ("government", "market", "district", "merchant", "officeholder")},
+                           for kind in ("government", "market", "district", "merchant", "officeholder", "context")},
         "by_polity": {key: {kind: sorted(ids) for kind, ids in channels.items()} for key, channels in hits.items()},
         "founded_organizations": founded,
         "orphan_ids": {kind: {key: sorted(ids) for key, ids in refs.items()} for kind, refs in orphan.items()},
@@ -541,8 +557,19 @@ def audit(prior=None):
     units = roster()
     diet = diet_audit(units, prior)
     registry, owners = district_owners()
-    events = event_audit(units, read(HIST / "events_1900.json")["events"], registry, owners,
-                         read(ROOT / "tools/world_data/wave1_b_chains.json"))
+    doc = read(HIST / "events_1900.json")
+    check_originals(doc)
+    rows = doc["events"]
+    baseline = event_audit(units, rows[:BASE_COUNT], registry, owners)
+    events = event_audit(units, rows, registry, owners, read(ROOT / "tools/world_data/wave1_b_chains.json"),
+                         links=read(HIST / "events_1900.polities.json"))
+    events["baseline"] = {**baseline["native"], "event_count": BASE_COUNT,
+                          "active_covered": baseline["active_native"]["covered"],
+                          "direct_covered": baseline["direct"]["covered"],
+                          "events_without_opening_link": baseline["events_without_opening_link"]}
+    events["added_count"] = len(rows) - BASE_COUNT
+    events["backfilled_count"] = len(set(baseline["events_without_opening_link"])
+                                     - set(events["events_without_opening_link"]))
     ideology = ideology_audit(units, read(HIST / "ideologies_1900.json"), registry, owners)
     both_missing = set(events["missing_ids"]) & set(ideology["missing_ids"])
     other = {r["polity_id"] for r in diet["proposals"]}
@@ -551,7 +578,7 @@ def audit(prior=None):
         row["ideology_default"] = key in ideology["covered_ids"]
         row["district_overrides"] = len(ideology["overrides_by_polity"].get(key, []))
     return {
-        "base": "20f0950b", "demand_reference": "c812d7d8", "snapshot_date": DAY,
+        "base": "38ff2cda", "demand_reference": "c812d7d8", "snapshot_date": DAY,
         "roster": {**summarize(units.values()), "inactive_ids": [k for k, u in units.items() if not u["active"]]},
         "polities": units, "diet": diet, "wave1_b_events": events, "wave2_b_ideology": ideology,
         "gaps": {"both_missing_ids": sorted(both_missing), "other_and_both_missing_ids": sorted(other & both_missing),
@@ -566,6 +593,7 @@ def markdown(report):
     roster_info = report["roster"]
     events, ideology = report["wave1_b_events"], report["wave2_b_ideology"]
     direct = events["direct"]
+    baseline = events["baseline"]
     other = diet["other"]
     reuse, new = diet["actions"]["reuse"], diet["actions"]["new"]
     joint = gaps["other_and_both_missing_ids"]
@@ -586,8 +614,10 @@ def markdown(report):
         "| 统计项 | 覆盖 | 覆盖率 | 空白 |",
         "|---|---:|---:|---:|",
     ]
-    for label, section in (("事件直接引用政府或市场", direct), ("事件含可回查的开局关联", events),
-                           ("意识形态政体默认值", ideology)):
+    for label, section in (("事件扩充前：原生字段", baseline), ("事件直接引用政府或市场", direct),
+                           ("事件原生字段含政区等回查", events["native"]),
+                           ("事件原生字段：仅开局有效单位", events["active_native"]),
+                           ("事件含人工历史索引", events), ("意识形态政体默认值", ideology)):
         lines.append(f"| {label} | {section['covered']}/{section['denominator']} | "
                      f"{section['percent']:.2f}% | {len(section['missing_ids'])} |")
     lines += [
@@ -651,15 +681,28 @@ def markdown(report):
         f"[Wave 1-B](../../data/world_map/historical/events_1900.json) 共 {events['event_count']} 条事件，"
         f"窗口从 {events['first_day']} 至 {events['last_day']}。统计全部条件和备选效果，未模拟触发或选择。",
         "",
+        f"- 扩充前政府或市场直连 {baseline['direct_covered']} 个，计入政区等共 {baseline['covered']} 个，"
+        f"其中年初有效 {baseline['active_covered']} 个。原先缺少事件的 {len(baseline['missing_ids'])} 个单位"
+        "均在新增事件的原生字段中查到。西属西非和西属几内亚的旧市场 ID 只到 6 月 26 日，"
+        "法西划界以签约前核图为响应窗口；三条罗得西亚记录仅用于 1 月 29 日后的事件。",
         f"- 政府组织涉及 {channels['government']} 个单位，市场圈存涉及 {channels['market']} 个。"
         f"去重后 {direct['covered']} 个。采购组织按实际 ID 归类。",
         f"- 按[政区注册表](../../data/world_map/historical/admin_id_registry.json)追到开局归属的有 {channels['district']} 个，"
         f"按开局商号和任职人物分别追到 {channels['merchant']} 和 {channels['officeholder']} 个。"
-        "政区回退键取末尾政体 ID。合并后只增加古巴军事占领区（`cuba_occupation_1900`）。",
-        f"- {len(events['events_without_opening_link'])} 条事件没有可回查的开局单位。"
-        "`chosen` 只连接前置选项。标题、地点和背景不自动赋予覆盖。"
-        "例如 `haiti_occupation` 提到海地，只有前置事件和记录效果。"
-        "`maji_maji` 发生在德属东非，圈存指向桑给巴尔。",
+        "政区回退键取末尾政体 ID。",
+        f"- 保留原有 {baseline['event_count']} 条事件及顺序、条件、全部选项，新增 {events['added_count']} 条。"
+        "原始目录以规范化 SHA-256 校验。新增事件各自的 `source` 链接为背景史料；"
+        "年度报表按所统计的年度编排，响应窗口不是刊行日期。选项、金额和期限是游戏设定，默认记录不扣款。",
+        f"- [独立历史索引](../../data/world_map/historical/events_1900.polities.json) 收录 {events['context_events']} 条事件、"
+        f"{events['context_refs']} 组事件与政体关联，补齐原缺关联事件 {events['backfilled_count']}/"
+        f"{len(baseline['events_without_opening_link'])}。原生字段没有开局关联的事件仍有 "
+        f"{len(events['events_without_native_link'])} 条；含索引后为 {len(events['events_without_opening_link'])} 条。",
+        "- 索引以 `event_id`、`polity_ids` 连接原文所指的地区、当事方或历史前身，不是 Rust 触发器。"
+        "例如 `haiti_occupation` 可按海地查询而不新增资金效果，`maji_maji` 关联德属东非，原圈存仍在桑给巴尔。"
+        "不把标题匹配、选项前置关系或宗主国身份当作属地覆盖。",
+        f"- 原生字段以政府、市场、政区、商号或任职人物回查；只靠历史索引覆盖 {len(events['context_only_ids'])} 个单位。"
+        "开局有效只限定政体分母，并非要求所有事件在元旦触发。统计口径及原空白名单见 JSON 的 "
+        "`wave1_b_events.baseline`、`native`、`active_native` 与 `by_polity`。",
         f"- 领土选项定义 {len(events['founded_organizations'])} 个后建组织，见 JSON 的 `founded_organizations`。"
         "按定义解析引用，不增加 1900 分母。检查市场、组织、人物、政区、采购商品、事件选项和"
         "[事件链清单](../../tools/world_data/wave1_b_chains.json)引用。"
@@ -672,7 +715,9 @@ def markdown(report):
         f"{ideology['override_rows']} 条政区覆写归属 {len(ideology['overrides_by_polity'])} 个单位。"
         "按本政体的默认值计覆盖，覆写和宗主国均不能补足缺行。检查政体、覆写归属、政区和来源 ID。",
         "",
-        "**运行限制**　本表统计数据覆盖。"
+        "**运行限制**　本表仅验证数据与 Python 口径。"
+        "[Rust 事件测试](../../rust/strategic-host/src/formal_event_chain_tests.rs#L27)仍断言最多 300 条，"
+        "扩容后须另行同步测试；本分支未改动 Rust 或运行 Cargo。"
         "[Rust 加载器](../../rust/strategic-host/src/formal_bootstrap/ideology.rs)仅接受开局 53 个独立政体，"
         "会拒绝整份扩充后的目录。原有政体的查询也受影响。",
         "",
@@ -701,6 +746,8 @@ def markdown(report):
         "可追加 `--demand-report PATH` 读取 c812d7d8 的需求审计 JSON，逐行核对人口和地区集合。",
         "", "```text", "python tools/audit_1900_culture_diet_and_events.py",
         "python -B tools/test_audit_1900_culture_diet_and_events.py", "```", "",
+        "另用已安装 jsonschema 的 Python 运行原始事件与索引校验：", "", "```text",
+        "python -B tools/audit_wave1_b.py", "python -B tools/test_wave1_b_events.py", "```", "",
     ]
     sources = diet["sources"]
     lines.extend(f"- [{key}] {sources[key]['title']}" for key in sorted(sources))
@@ -719,6 +766,8 @@ def main():
     parser.add_argument("--demand-report", type=Path, help="c812d7d8 demand JSON for per-unit reconciliation")
     args = parser.parse_args()
     report = audit(read(args.demand_report) if args.demand_report else None)
+    if report["wave1_b_events"]["orphan_ids"] or report["wave2_b_ideology"]["orphan_ids"]:
+        raise ValueError("Unresolved event / ideology references")
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     for ext, content in render(report).items():
         REPORT.with_suffix(ext).write_text(content, encoding="utf-8", newline="\n")

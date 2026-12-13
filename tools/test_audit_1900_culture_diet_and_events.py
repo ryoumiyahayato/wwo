@@ -1,5 +1,6 @@
 """Run with python -B tools/test_audit_1900_culture_diet_and_events.py."""
 import copy
+from datetime import date, timedelta
 import unittest
 
 if __package__:
@@ -78,7 +79,8 @@ class CultureAuditTests(unittest.TestCase):
             audit.compare_prior(self.units, old)
 
     def test_coverage_partitions_and_joint_gaps(self):
-        for result, n in ((self.events["direct"], 38), (self.events, 39), (self.ideology, 151)):
+        for result, n in ((self.events["baseline"], 39), (self.events["direct"], 151),
+                          (self.events["native"], 151), (self.events, 151), (self.ideology, 151)):
             self.assertEqual((result["covered"], result["denominator"]), (n, 151))
             self.assertEqual(result["percent"], round(100 * n / 151, 2))
             self.assertCountEqual(result["covered_ids"] + result["missing_ids"], self.units.keys())
@@ -93,15 +95,53 @@ class CultureAuditTests(unittest.TestCase):
         self.assertNotIn("按人口降序", audit.markdown(self.report))
 
     def test_events_resolve_admin_and_separate_new_governments(self):
-        self.assertEqual(self.events["event_count"], 300)
+        self.assertEqual(self.events["baseline"]["event_count"], 300)
+        self.assertEqual(self.events["event_count"], 300 + self.events["added_count"])
         self.assertEqual(self.events["orphan_ids"], {})
-        self.assertEqual(self.events["indirect_only_ids"], ["cuba_occupation_1900"])
+        self.assertEqual(self.events["indirect_only_ids"], [])
         self.assertIn("cuban_inauguration", self.events["by_polity"]["cuba_occupation_1900"]["district"])
         self.assertEqual(len(self.events["founded_organizations"]), 10)
         self.assertIn("organization:gov_panama_republic_1903", self.events["founded_organizations"])
-        self.assertIn("haiti_occupation", self.events["events_without_opening_link"])
+        self.assertIn("haiti_occupation", self.events["events_without_native_link"])
+        self.assertIn("haiti_occupation", self.events["by_polity"]["haiti_1900"]["context"])
         self.assertIn("maji_maji", self.events["by_polity"]["sultanate_of_zanzibar"]["market"])
-        self.assertIn("cshapes_gw_510", self.events["missing_ids"])
+        self.assertIn("maji_maji", self.events["by_polity"]["cshapes_gw_510"]["context"])
+        self.assertNotIn("maji_maji", self.events["by_polity"]["cshapes_gw_510"]["market"])
+
+    def test_original_gaps_closed_independently_of_context(self):
+        e = self.events
+        self.assertEqual(len(e["baseline"]["missing_ids"]), 112)
+        self.assertEqual(len(e["baseline"]["events_without_opening_link"]), 189)
+        self.assertEqual(e["events_without_native_link"], e["baseline"]["events_without_opening_link"])
+        self.assertEqual(e["events_without_opening_link"], [])
+        self.assertEqual(e["backfilled_count"], 189)
+        self.assertEqual(e["context_only_ids"], [])
+        self.assertEqual((e["active_native"]["covered"], e["active_native"]["denominator"]), (148, 148))
+        rows = audit.read(audit.HIST / "events_1900.json")["events"]
+        added = audit.event_audit(self.units, rows[audit.BASE_COUNT:], self.registry, self.owners)
+        self.assertTrue(set(e["baseline"]["missing_ids"]) <= set(added["direct"]["covered_ids"]))
+        self.assertEqual(added["events_without_opening_link"], [])
+        self.assertEqual(added["orphan_ids"], {})
+
+    def test_added_hold_windows_fit_the_entire_market_validity_period(self):
+        roster = audit.index(audit.read(audit.HIST / "political_units_1900.json")["units"], "id")
+        rows = audit.read(audit.HIST / "events_1900.json")["events"][audit.BASE_COUNT:]
+        for row in rows:
+            for option in row["options"]:
+                unit = option["effect"].get("unit")
+                if unit is not None:
+                    self.assertLessEqual(roster[unit]["valid_from"], row["first_day"], row["id"])
+                    release = date.fromisoformat(row["last_day"]) + timedelta(days=option["effect"]["days"])
+                    self.assertLessEqual(release.isoformat(), roster[unit]["valid_to"], row["id"])
+
+    def test_sidecar_cannot_create_orphans_duplicate_links_or_effects(self):
+        row = {"event_id": "event", "polity_ids": ["haiti_1900"]}
+        for invalid in ([{**row, "event_id": "missing"}], [{**row, "polity_ids": ["missing"]}],
+                        [row, row], [{**row, "polity_ids": ["haiti_1900"] * 2}],
+                        [{**row, "polity_ids": []}], [{**row, "effect": {"type": "record"}}],
+                        [{**row, "supporting_url": "unsupported"}]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                audit.checked_links({"scope": "test", "links": invalid}, {"event"}, self.units)
 
     def test_orphan_references_do_not_create_event_coverage(self):
         event = {"id": "unknown", "first_day": audit.DAY, "last_day": audit.DAY,
