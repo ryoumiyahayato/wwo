@@ -5,6 +5,7 @@ mod bargaining_balance_ui;
 mod build_identity;
 mod camera;
 mod capital_landmarks;
+pub mod city_cluster_mesh;
 mod city_kit;
 mod city_models;
 mod city_parks;
