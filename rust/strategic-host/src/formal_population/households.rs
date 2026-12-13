@@ -333,7 +333,7 @@ fn regional_basket<'a>(
 
 /// Uniform age only within a source band. For open ranges use 100 as a working upper
 /// bound, or the source minimum when it is already above 100.
-pub(super) fn age_share(youngest: u16, oldest: Option<u16>, first: u16, last: u16) -> f64 {
+pub(crate) fn age_share(youngest: u16, oldest: Option<u16>, first: u16, last: u16) -> f64 {
     let oldest = oldest.unwrap_or(youngest.max(100));
     let overlap = oldest.min(last).saturating_add(1).saturating_sub(youngest.max(first));
     f64::from(overlap) / (f64::from(oldest - youngest) + 1.)

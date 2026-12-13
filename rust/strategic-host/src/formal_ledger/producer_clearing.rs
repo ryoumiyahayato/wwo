@@ -58,20 +58,16 @@ fn apportion(amount: i64, weights: impl Iterator<Item = i64> + Clone) -> impl It
     })
 }
 
-#[derive(Clone, Copy, Default)]
-pub(crate) struct ClassFlow {
-    pub income: i64,
-    pub spent: i64,
-    pub closing: i64,
-}
+mod households;
 
-/// A completed shift's single invoice, already net of materials and payroll.
-/// Its local cash debit is reserved when the plant completes the shift.
+/// A completed shift's single invoice, net of materials and ordinary payroll.
+/// Any hiring premium comes out of this invoice, never an extra conversion.
 pub(crate) struct PlantInvoice {
     pub account: String,
     pub site: String,
     pub reference: String,
     pub surplus: i64,
+    pub premium: i64,
 }
 
 impl PlantInvoice {
@@ -113,18 +109,18 @@ impl Ledger {
         eligible
     }
 
-    /// Household wallets already received these earnings in local settlement.
-    /// Post the ledger-backed part once, without topping up statistical cash.
-    /// Previous cohort balances can fund actual purchases on the same market.
+    /// Yesterday's class incomes are claims, not additional spendable cash.
+    /// The retail window posts purchases separately, even without plant invoices.
     pub(crate) fn settle_producer_income(
         &mut self, center: &str, market: &str, minute: i64, budget: i64,
-        classes: [ClassFlow; 5], invoices: &[PlantInvoice],
+        claims: [i64; 5], invoices: &[PlantInvoice],
     ) -> io::Result<()> {
         let batch = format!("producer-payout:{center}:{minute}");
         if self.has_payment_batch(&batch) { return Err(invalid("producer income already settled")); }
         let mut business = 0;
         for row in invoices {
             if !(1..=MAX_AMOUNT - business).contains(&row.surplus)
+                || !(0..=row.surplus).contains(&row.premium)
                 || self.payment(&row.reference).is_some()
                 || !self.accounts.get(&row.account).is_some_and(|a| a.role == "r1_firm" && a.denomination == CURRENCY)
             {
@@ -132,42 +128,59 @@ impl Ledger {
             }
             business += row.surplus;
         }
-        let claims = classes.map(|c| c.income);
+        if budget < 0 || claims.iter().any(|n| *n < 0) {
+            return Err(invalid("invalid producer claims"));
+        }
         let due = claims.iter().map(|&n| i128::from(n)).sum::<i128>() + i128::from(business);
         let payout = i128::from(budget).min(due) as i64;
         let mut shares = apportion(payout, claims.into_iter().chain([business]));
         let earnings = std::array::from_fn::<_, 5, _>(|_| shares.next().unwrap());
         let working_cash = shares.next().unwrap();
-
-        let indices = [0, 1, 2, 3, 4];
-        let owners = indices.map(|c| format!("cohort:producers:{center}:{c}"));
-        let accounts = owners.each_ref().map(|owner| format!("account:{owner}"));
-        let mut purchases = [0; 5];
-        for (c, account) in accounts.iter().enumerate() {
-            if let Some(row) = self.accounts.get(account) {
-                if row.owner != owners[c] || row.role != "r1_cohort" || row.denomination != CURRENCY {
-                    return Err(invalid("wrong producer household account"));
-                }
-                let ClassFlow { spent, closing, .. } = classes[c];
-                // Cash is fungible within one class, but not between classes.
-                // Never spend today's credit or more than yesterday's paid orders.
-                let wallet = i128::from(spent) + i128::from(closing);
-                let liquid = i128::from(row.balance - row.reserved).min(wallet);
-                purchases[c] = (liquid * i128::from(spent) / wallet.max(1)) as i64;
-            } else if self.default_account(&owners[c]).is_some() {
-                return Err(invalid("producer household already has a different account"));
+        self.post_producer_payout(&batch, center, market, minute, earnings, working_cash)?;
+        let funding = apportion(working_cash, invoices.iter().map(|row| row.surplus));
+        for (invoice, funded) in invoices.iter().zip(funding) {
+            invoice.pay(self, market, minute, funded)?;
+            if invoice.premium > 0 {
+                self.pay_private_income(&invoice.account, center, &invoice.site, minute, invoice.premium, "wage")?;
             }
         }
-        let retail = purchases.iter().sum::<i64>().min(business - working_cash);
+        Ok(())
+    }
+
+    /// Close the retail window after delivery. Only its posted remittance,
+    /// net of any seller overdraft, can service earned but unpaid income.
+    pub(crate) fn settle_retail_income(&mut self, center: &str, market: &str, minute: i64,
+        claims: [i64; 5]) -> io::Result<[i64; 5]> {
+        let Some(sale) = self.payment(&format!("producer-receipts:retail:{center}:{minute}"))
+            else { return Ok([0; 5]); };
+        let batch = format!("retail-income:{center}:{minute}");
+        if self.has_payment_batch(&batch) || claims.iter().any(|n| !(0..=MAX_AMOUNT).contains(n)) {
+            return Err(invalid("invalid or repeated retail earnings"));
+        }
+        let net = self.producer_clearing.sellers.get(center).map_or(0, |s| s.net);
+        let amount = net.clamp(0, i128::from(sale.amount.min(claims.iter().sum()))) as i64;
+        let mut shares = apportion(amount, claims.into_iter());
+        let earnings = std::array::from_fn(|_| shares.next().unwrap());
+        self.post_producer_payout(&batch, center, market, minute, earnings, 0)?;
+        Ok(earnings)
+    }
+
+    fn post_producer_payout(&mut self, batch: &str, center: &str, market: &str, minute: i64,
+        earnings: [i64; 5], working_cash: i64) -> io::Result<()> {
+        let indices = [0, 1, 2, 3, 4];
+        let owners = indices.map(|c| households::owner(center, c));
+        let accounts = owners.each_ref().map(|owner| format!("account:{owner}"));
+        for (owner, account) in owners.iter().zip(&accounts) {
+            self.validate_cohort(owner, account)?;
+        }
         let market_account = format!("account:market_receipts:{market}");
         let new_market = !self.accounts.contains_key(&market_account);
-        if working_cash + retail > 0 { self.ensure_market_seller(market)?; }
+        if working_cash > 0 { self.ensure_market_seller(market)?; }
         let mut created = Vec::new();
         let income_ids = indices.map(|c| format!("{batch}:income:{c}"));
-        let purchase_ids = indices.map(|c| format!("{batch}:retail:{c}"));
         let industry_id = format!("{batch}:industry");
         let mut legs = Vec::new();
-        for (c, purchase) in apportion(retail, purchases.into_iter()).enumerate() {
+        for c in indices {
             let account = &accounts[c];
             if earnings[c] > 0 {
                 if !self.accounts.contains_key(account) {
@@ -177,25 +190,17 @@ impl Ledger {
                 legs.push(PaymentLeg { id: &income_ids[c], from: SOURCE, to: account, amount: earnings[c],
                     kind: "producer_receipts", reference: center });
             }
-            if purchase > 0 {
-                legs.push(PaymentLeg { id: &purchase_ids[c], from: account, to: &market_account,
-                    amount: purchase, kind: "purchase", reference: center });
-            }
         }
         if working_cash > 0 {
             legs.push(PaymentLeg { id: &industry_id, from: SOURCE, to: &market_account, amount: working_cash,
                 kind: "producer_receipts", reference: center });
         }
         if !legs.is_empty() {
-            if let Err(err) = self.batch_payment(&batch, &legs, minute, &BTreeMap::new()) {
+            if let Err(err) = self.batch_payment(batch, &legs, minute, &BTreeMap::new()) {
                 for account in created { self.remove_account(account); }
                 if new_market { self.remove_account(&market_account); }
                 return Err(err);
             }
-        }
-        let funding = apportion(working_cash + retail, invoices.iter().map(|row| row.surplus));
-        for (invoice, funded) in invoices.iter().zip(funding) {
-            invoice.pay(self, market, minute, funded)?;
         }
         Ok(())
     }
@@ -223,7 +228,7 @@ mod tests {
 
     fn invoice(minute: i64, surplus: i64) -> PlantInvoice {
         PlantInvoice { account: "account:mill".into(), site: "site:mill".into(),
-            reference: format!("plant:account:mill:{minute}"), surplus }
+            reference: format!("plant:account:mill:{minute}"), surplus, premium: 0 }
     }
 
     #[test]
@@ -255,9 +260,7 @@ mod tests {
         let mut ledger = ledger();
         ledger.redeem_producer_receipts(MARKET, CENTER, 500, DAY).unwrap();
         ledger.redeem_producer_receipts(MARKET, CENTER, 100, 2 * DAY).unwrap();
-        let mut classes = [ClassFlow::default(); 5];
-        classes[0].income = 150;
-        classes[1].income = 250;
+        let classes = [150, 250, 0, 0, 0];
         let bills = [invoice(2 * DAY, 100)];
         let vouchers = ledger.monetary_vouchers().len();
         let due = ledger.producer_budgets(2 * DAY)[CENTER];
@@ -275,16 +278,37 @@ mod tests {
         assert!(restored.settle_producer_income(CENTER, MARKET, 2 * DAY, due, classes, &bills).is_err());
         assert_eq!(restored.snapshot(), saved);
 
-        // Day three has no new redemption. Preserve a centime, split 99
-        // against 99 of wages and 99 of profit. Actual retail covers the rest.
-        let mut next = [ClassFlow::default(); 5];
-        next[0] = ClassFlow { income: 99, spent: 100, closing: 200 };
+        // Actual retail posts once at checkout. Its redemption funds tomorrow's
+        // invoice, with no second withdrawal from the worker.
+        restored.pay_household_orders(CENTER, MARKET, 2 * DAY, [99, 0, 0, 0, 0]).unwrap();
+        let next = [99, 0, 0, 0, 0];
         let budget = restored.producer_budgets(3 * DAY)[CENTER];
-        assert_eq!(budget, 99);
+        assert_eq!(budget, 198);
         restored.settle_producer_income(CENTER, MARKET, 3 * DAY, budget, next, &[invoice(3 * DAY, 99)]).unwrap();
         assert_eq!(cash(&restored, SOURCE_OWNER), 1);
         assert_eq!((cash(&restored, &worker), cash(&restored, &farm)), (150, 250));
         assert_eq!(cash(&restored, "firm:mill"), 199);
+        assert_eq!(restored.monetary_vouchers().len(), vouchers);
+        assert_eq!(restored.cash_conservation(), (1_000, 1_000));
+    }
+
+    #[test]
+    fn resident_payout_retail_close_only_covers_unpaid_claims_from_actual_sales() {
+        let mut ledger = ledger();
+        ledger.redeem_producer_receipts(MARKET, CENTER, 500, DAY).unwrap();
+        let minute = 2 * DAY;
+        let claims = [300, 0, 0, 0, 0];
+        let vouchers = ledger.monetary_vouchers().len();
+        ledger.settle_producer_income(CENTER, MARKET, minute, 300, claims, &[]).unwrap();
+        let close = |l: &mut Ledger| l.settle_retail_income(CENTER, MARKET, minute, [0, 100, 0, 20, 0]);
+        assert_eq!(close(&mut ledger).unwrap(), [0; 5]);
+        ledger.pay_household_orders(CENTER, MARKET, minute, [60, 0, 0, 0, 0]).unwrap();
+        assert_eq!(close(&mut ledger).unwrap(), [0, 50, 0, 10, 0]);
+        assert_eq!(cash(&ledger, SOURCE_OWNER), 200);
+        assert_eq!(cash(&ledger, &households::owner(CENTER, 0)), 240);
+        let mut restored = Ledger::restore(&ledger.snapshot(), true).unwrap();
+        assert!(close(&mut restored).is_err());
+        assert_eq!(restored.producer_budgets(3 * DAY)[CENTER], 199);
         assert_eq!(restored.monetary_vouchers().len(), vouchers);
         assert_eq!(restored.cash_conservation(), (1_000, 1_000));
     }
@@ -296,7 +320,7 @@ mod tests {
         let due = ledger.producer_budgets(2 * DAY)[CENTER];
         ledger.reserve("late-hold", SOURCE, 300).unwrap();
         let saved = ledger.snapshot();
-        let income = [ClassFlow { income: 100, ..Default::default() }; 5];
+        let income = [100; 5];
         assert!(ledger.settle_producer_income(CENTER, MARKET, 2 * DAY, due, income, &[]).is_err());
         assert_eq!(ledger.snapshot(), saved);
         assert_eq!(ledger.cash_conservation(), (1_000, 1_000));

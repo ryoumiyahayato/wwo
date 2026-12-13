@@ -37,6 +37,8 @@ struct MigrationFunds {
     destination_market: String,
     classes: [u64; 5],
     cash: [f64; 5],
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    ledger_backed: bool,
 }
 
 impl MigrationFunds {
@@ -44,6 +46,7 @@ impl MigrationFunds {
         self.classes.iter().map(|&n| u128::from(n)).sum::<u128>() == u128::from(members)
             && self.cash.iter().zip(self.classes).all(|(&cash, people)| {
                 cash.is_finite() && cash >= 0. && (people > 0 || cash == 0.)
+                    && (!self.ledger_backed || cash.fract() == 0. && cash <= crate::formal_ledger::MAX_AMOUNT as f64)
             })
             && (self.source_market != self.destination_market || self.cash == [0.; 5])
     }
@@ -226,11 +229,18 @@ impl InitialWorld {
         if !self.macro_economy.local.contains_key(&destination_market) { return Err(invalid("迁移目的账户不存在。")); }
         let reserved = self.reserved_migration_cash(&source_market);
         let balances = self.migration_balances(&source_market)?;
+        let ledger_backed = self.macro_economy.local[&source_market].class_accounts
+            .is_some_and(|a| a.iter().all(|row| row.unpaid_income.is_some()));
+        let wallets = self.ledger.household_wallets(&source_market, self.clock.snapshot().total_minutes)?;
         let cash = std::array::from_fn(|c| {
             if source_market == destination_market || classes[c] == 0 { 0. }
+            else if ledger_backed {
+                let free = (wallets[c].available as f64 - reserved[c]).max(0.);
+                (free * (classes[c] as f64 / available_people[c] as f64)).floor()
+            }
             else { (balances[c] - reserved[c]).max(0.) * (classes[c] as f64 / available_people[c] as f64) }
         });
-        let funds = MigrationFunds { source_market, destination_market, classes, cash };
+        let funds = MigrationFunds { source_market, destination_market, classes, cash, ledger_backed };
         if !funds.valid(members) { return Err(invalid("迁移现金份额无效。")); }
         Ok(funds)
     }
@@ -435,6 +445,10 @@ impl InitialWorld {
                 self.population.transfer_unmanaged(&source, &row.destination, u64::from(row.members), 0, minute)?;
             }
             if funds.source_market != funds.destination_market {
+                if funds.ledger_backed {
+                    self.ledger.move_household_savings(&funds.source_market, &funds.destination_market,
+                        row.reservation, minute, funds.cash.map(|n| n as i64))?;
+                }
                 for (market, cash) in [(&funds.source_market, source_cash), (&funds.destination_market, destination_cash)] {
                     let node = self.macro_economy.local.get_mut(market).unwrap();
                     for (account, cash) in node.class_accounts.as_mut().unwrap().iter_mut().zip(cash) { account.cash = cash; }
