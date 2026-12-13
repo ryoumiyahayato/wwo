@@ -290,27 +290,17 @@ fn flag_weight(mpp: f32) -> f32 {
     if mpp <= 3000. { return mix(.52,.92,smoothstep(log(1200.),log(3000.),scale)); }
     return mix(.92,1.,smoothstep(log(3000.),log(5500.),scale));
 }
-fn political_flag_uv(id: u32, ll: vec2f) -> vec2f {
-    let row=i32(id);
-    let rotation=textureLoad(flag_poses,vec2i(2,row),0);
-    let bounds=textureLoad(flag_poses,vec2i(0,row),0);
-    let transform=textureLoad(flag_poses,vec2i(1,row),0);
-    let middle=(bounds.x+bounds.z)*.5;
-    let lon=ll.x+360.*round((middle-ll.x)/360.);
-    var uv=vec2f((lon-bounds.x)/max(bounds.z-bounds.x,.000001),
-                 (bounds.w-ll.y)/max(bounds.w-bounds.y,.000001));
-    uv=(uv-.5)*transform.xy;
-    let c=rotation.x;
-    let s=rotation.y;
-    return vec2f(uv.x*c-uv.y*s,uv.x*s+uv.y*c)+.5+transform.zw;
-}
 fn political_flag(slot:u32, uv:vec2f) -> vec4f {
     if slot==0u || slot>255u { return vec4f(0.); }
+    // Never extrude a single atlas row across an island tail or a narrow peninsula.
+    let edge=max(abs(uv.x-.5),abs(uv.y-.5));
+    if edge>=.5 { return vec4f(0.); }
     let size=vec2f(textureDimensions(flags));
     let span=size/16.;
     let cell=vec2f(f32(slot%16u),f32(slot/16u))*span;
     let sample_uv=(cell+vec2f(.5)+clamp(uv,vec2f(0.),vec2f(1.))*(span-1.))/size;
-    return textureSampleLevel(flags,linear,sample_uv,0.);
+    let texel=textureSampleLevel(flags,linear,sample_uv,0.);
+    return vec4f(texel.rgb,texel.a*(1.-smoothstep(.46,.5,edge)));
 }
 fn admin_wrapped_point(bounds:vec4f, ll:vec2f) -> vec3f {
     let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
@@ -318,28 +308,40 @@ fn admin_wrapped_point(bounds:vec4f, ll:vec2f) -> vec3f {
     let lon=ll.x+360.*round((middle-ll.x)/360.);
     return vec3f(lon,ll.y,east);
 }
-fn territory_uv(bounds:vec4f,center:vec2f,ll:vec2f) -> vec2f {
-    let point=admin_wrapped_point(bounds,ll);
-    let extent=vec2f(point.z-bounds.x,bounds.w-bounds.y);
-    // Fit the atlas cell at its native aspect in local east/north distance.
-    // The sampler extends its edge colors into the remaining tips of the territory.
-    let metric=vec2f(max(.035,cos(radians((bounds.y+bounds.w)*.5))),1.);
-    let physical=max(extent*metric,vec2f(.000001));
-    let atlas=vec2f(textureDimensions(flags));
-    let aspect=atlas.x/atlas.y;
-    let terr_aspect=physical.x/physical.y;
-    let eff_aspect=clamp(terr_aspect,1.05,aspect);
-    let height=min(physical.y,physical.x/0.62);
-    let width=height*eff_aspect;
-    return .5+vec2f(point.x-center.x,center.y-point.y)*metric/vec2f(width,height);
+fn flag_aspect() -> f32 {
+    let size=vec2f(textureDimensions(flags));
+    return size.x/size.y;
+}
+// XY is an east/south offset in flag heights, Z the short span in pixels.
+// Both projections use one physical scale. Rotate before converting to atlas UV.
+fn flag_plane(bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,aspect:f32) -> vec3f {
+    let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
+    let metric=vec2f(max(.035,cos(radians(center.y))),1.);
+    let physical=vec2f(east-bounds.x,bounds.w-bounds.y)*metric;
+    let fit=min(physical.y,physical.x/aspect);
+    let cover=max(physical.y,physical.x/aspect);
+    let height=max(.000001,min(cover,1.5*fit));
+    let delta=ll.x-center.x;
+    let offset=vec2f(delta-360.*round(delta/360.),center.y-ll.y)*metric;
+    return vec3f(offset/height,min(physical.x,physical.y)*111195./mpp);
+}
+fn flag_uv_from_plane(offset:vec2f,aspect:f32) -> vec2f {
+    return .5+offset/vec2f(aspect,1.);
+}
+fn flag_visibility(span:f32,mpp:f32,viewport:vec2f) -> f32 {
+    // Keep the print geographically anchored. Fade into the country ink as
+    // the flag outgrows the viewport, without rescaling it on every zoom tick.
+    let screen=max(1.,min(viewport.x,viewport.y));
+    return smoothstep(300.,700.,mpp)*smoothstep(12.,48.,span)
+        *mix(1.,.35,smoothstep(.85,1.8,span/screen));
 }
 fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
-    let east=admin_wrapped_point(bounds,ll).z;
-    let span=min((east-bounds.x)*max(.035,cos(radians((bounds.y+bounds.w)*.5))),bounds.w-bounds.y)*111195./mpp;
-    let uv=territory_uv(bounds,center,ll);
+    let aspect=flag_aspect();
+    let plane=flag_plane(bounds,center,ll,mpp,aspect);
+    let print=flag_visibility(plane.z,mpp,view.viewport.xy)*mix(1.,.82,regional);
+    if print<=0. { return vec4f(0.); }
     let slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
-    let flag=political_flag(slot,uv);
-    let print=mix(1.,.82*smoothstep(300.,700.,mpp),regional)*smoothstep(12.,48.,span);
+    let flag=political_flag(slot,flag_uv_from_plane(plane.xy,aspect));
     return vec4f(flag.rgb,flag.a*print);
 }
 // Reserved occupation bits 18..20 select read-only daily thematic ink.
@@ -1353,22 +1355,22 @@ fn military_mark(mark:MilitaryMark,point:vec2f,band:u32,legacy:bool,pixel_m:vec2
 
 fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:vec4u,
                        base_mpp:f32,regional:f32,relief_light:f32,ink:vec3f,datum:vec4f) -> vec3f {
-    let lat=radians(ll.y);
     var color=base;
     let close_fade=smoothstep(140.,440.,base_mpp);
     let print_weight=mix(.12,.68,smoothstep(log(300.),log(6500.),log(max(base_mpp,1.))))
         *close_fade;
     let fill=mix(.86*close_fade,print_weight,regional)*select(0.,1.,id.x!=0u&&datum.a>0.);
-    let rotation=textureLoad(flag_poses,vec2i(2,i32(id.x)),0);
     let emphasis=select(.18,1.,id.x==u32(view.map_style.x));
     let ink_form=mix(mix(1.,relief_light,.22),relief_light,regional);
     let ink_value=dot(ink,vec3f(.2126,.7152,.0722));
     let region_ink=mix(vec3f(ink_value),ink,mix(.26,.67,emphasis))*mix(.86,1.04,emphasis);
     color=mix(color,mix(ink,region_ink,regional)*ink_form,fill);
     if base_mpp>300. && view.settings.z>.5 && datum.a>0. {
-        var flag_uv=political_flag_uv(id.x,ll);
-        var slot=u32(rotation.z);
-        var frame=textureLoad(flag_poses,vec2i(0,i32(id.x)),0);
+        let aspect=flag_aspect();
+        var flag_uv=vec2f(0.);
+        var span=0.;
+        var slot=0u;
+        var resolved=false;
         if tile.administration.x!=0u && view.administration.w>128u {
             let fine=political_dimensions(true);
             let pixel=ids(vec2i(floor(uv*vec2f(fine))),fine);
@@ -1396,17 +1398,34 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
             }
             let display=fixed_admin_state(admin).x>>24u;
             if admin!=0u {
-                frame=bitcast<vec4f>(palette[piece_row(piece)+1u]);
+                let frame=bitcast<vec4f>(palette[piece_row(piece)+1u]);
                 let center=bitcast<vec2f>(palette[piece_row(piece)].yz);
-                flag_uv=territory_uv(frame,center,ll);
+                let plane=flag_plane(frame,center,ll,base_mpp,aspect);
+                flag_uv=flag_uv_from_plane(plane.xy,aspect);
+                span=plane.z;
                 slot=u32(textureLoad(flag_poses,vec2i(2,i32(display)),0).z);
+                resolved=true;
             }
         }
-        let flag=political_flag(slot,flag_uv);
-        let span=min((admin_wrapped_point(frame,ll).z-frame.x)*111195.*max(.035,cos(lat)),(frame.w-frame.y)*111195.)/base_mpp;
+        if !resolved {
+            let row=i32(id.x);
+            let frame=textureLoad(flag_poses,vec2i(0,row),0);
+            let transform=textureLoad(flag_poses,vec2i(1,row),0);
+            let rotation=textureLoad(flag_poses,vec2i(2,row),0);
+            let east=frame.z+select(0.,360.,frame.z<frame.x);
+            let center=.5*vec2f(frame.x+east,frame.y+frame.w);
+            let plane=flag_plane(frame,center,ll,base_mpp,aspect);
+            let rotated=mat2x2f(rotation.xy,vec2f(-rotation.y,rotation.x))*plane.xy;
+            flag_uv=flag_uv_from_plane(rotated*sqrt(abs(transform.x*transform.y)),aspect)+transform.zw;
+            span=plane.z;
+            slot=u32(rotation.z);
+        }
+        let visibility=flag_visibility(span,base_mpp,view.viewport.xy);
+        var flag=vec4f(0.);
+        if visibility>0. { flag=political_flag(slot,flag_uv); }
         let print_strength=mix(.62,.82,smoothstep(.60,.96,emphasis))
-            *smoothstep(12.,48.,span)*mix(1.,.68,smoothstep(120.,340.,span));
-        let weight=mix(1.,flag_weight(base_mpp)*print_strength,regional)*flag.a*datum.a;
+            *mix(1.,.68,smoothstep(120.,340.,span));
+        let weight=mix(1.,flag_weight(base_mpp)*print_strength,regional)*visibility*flag.a*datum.a;
         let regional_tone=mix(vec3f(dot(flag.rgb,vec3f(.2126,.7152,.0722))),flag.rgb,mix(.76,.94,emphasis));
         let peak=max(regional_tone.r,max(regional_tone.g,regional_tone.b));
         let regional_print=regional_tone*(mix(.84,.98,emphasis)/(1.+.25*peak));

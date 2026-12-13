@@ -868,7 +868,7 @@ impl Display<'_> {
         let visual=self.skin;
         if let Some(slot)=self.flags {
             let area = [14., 22., 88., 44.];
-            flags.flag(area,slot);
+            flags.flag_wave(area, slot, 1., 255.);
             if s.is_some() {
                 let open = self.hud.page == Page::Map && self.hud.desk.drawer != gameplay::Drawer::Closed;
                 let command = if self.written_world.is_some() {
@@ -1033,7 +1033,7 @@ impl Display<'_> {
             } else {
                 let [x,y,w,h] = self.hud.country_bounds(country,self.size);
                 panel(panels,[x,y,w,h],FACE);
-                if let Some(slot) = flag { flags.flag([x+18.,y+18.,44.,22.],slot); }
+                if let Some(slot) = flag { flags.flag_wave([x+18.,y+18.,44.,22.],slot,1.,255.); }
                 if let Some(home)=self.session.map(|s|s.polity.strip_prefix("state:").unwrap_or(&s.polity)) {
                     if let Some(polity)=world.polities.get(country.polity).filter(|p|p.id==home) {
                         self.skin.text(text,self.skin.country_name(polity),1,[x+74.,y+15.],w-128.,IVORY);
@@ -1135,7 +1135,7 @@ impl Display<'_> {
                 let width=w-if flag.is_some() && !summary {122.}else{36.};
                 if let Some(slot)=flag {
                     let flag_y=if summary {bottom-15.}else{y+94.};
-                    flags.flag([x+w-92.,flag_y,70.,35.],slot);
+                    flags.flag_wave([x+w-92.,flag_y,70.,35.],slot,1.,255.);
                 }
                 let mut rows=vec![if summary {status.into()}else{format!("{} · {status}",say("历史身份","Historical status"))}];
                 if !capital.is_empty() {rows.push(format!("{} · {capital}",say("首都","Capital")));}

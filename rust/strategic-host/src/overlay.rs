@@ -89,27 +89,17 @@ impl Mesh {
         [x+(w-width)*0.5,y+(h-height)*0.5,width,height]
     }
     pub fn flag(&mut self, area: [f32; 4], slot: u8) {
+        self.flag_wave(area, slot, 0., 255.);
+    }
+    // One quad for both paths. The flag shader owns the continuous phase;
+    // red carries the motion envelope, alpha remains the cross-fade.
+    pub fn flag_wave(&mut self, area: [f32; 4], slot: u8, motion: f32, opacity: f32) {
         let [x,y,w,h]=Self::flag_rect(area);
         let center=[f32::from(slot%16)+0.5,f32::from(slot/16)+0.5];
         let [l,t]=center.map(|c|(c-0.495)/16.);
         let [r,b]=center.map(|c|(c+0.495)/16.);
-        self.polygon(&[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],[[l,t],[r,t],[r,b],[l,b]],[255;4]);
-    }
-    pub fn flag_wave(&mut self, area: [f32; 4], slot: u8, seconds: f32, opacity: f32) {
-        let [x,y,w,h]=Self::flag_rect(area);
-        let center = [f32::from(slot % 16) + 0.5, f32::from(slot / 16) + 0.5];
-        let [u, v] = center.map(|c| (c - 0.495) / 16.);
-        let [r, b] = center.map(|c| (c + 0.495) / 16.);
-        // Move interior cloth strips only; the two endpoints and 2:1 silhouette stay fixed.
-        let wave=|p:f32| if seconds==0. {0.} else {(seconds*2.4-p*5.4).sin()*p*(1.-p)*0.08};
-        for strip in 0..8 {
-            let a = strip as f32 / 8.;
-            let d = (strip + 1) as f32 / 8.;
-            let [left,right]=[x+w*(a+wave(a)),x+w*(d+wave(d))];
-            let [ul, ur] = [u + (r - u) * a, u + (r - u) * d];
-            self.polygon(&[[left,y],[right,y],[right,y+h],[left,y+h]],
-                [[ul, v], [ur, v], [ur, b], [ul, b]], [255, 255, 255, opacity as u8]);
-        }
+        self.polygon(&[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],[[l,t],[r,t],[r,b],[l,b]],
+            [(motion.clamp(0.,1.) * 255.).round() as u8, 255, 255, opacity as u8]);
     }
 }
 
@@ -123,9 +113,12 @@ mod flag_geometry_tests {
         still.flag(rect,21);
         assert_eq!(still.vertices[0].position,[14.,22.]);
         assert_eq!(still.vertices[2].position,[102.,66.]);
-        for time in [0.,1.] {
+        assert_eq!(still.vertices[0].color[0], 0);
+        for motion in [0.,0.5,1.] {
             let mut moving=Mesh::default();
-            moving.flag_wave(rect,21,time,255.);
+            moving.flag_wave(rect,21,motion,170.);
+            assert_eq!((moving.vertices.len(), moving.indices.len()), (4, 6));
+            assert_eq!(moving.vertices[0].color, [(motion * 255.).round() as u8, 255, 255, 170]);
             for strip in moving.vertices.chunks_exact(4) {
                 assert!((strip[3].position[1]-strip[0].position[1]-44.).abs()<0.0001);
                 assert!((strip[2].position[1]-strip[1].position[1]-44.).abs()<0.0001);
@@ -133,6 +126,74 @@ mod flag_geometry_tests {
             }
             assert_eq!(moving.vertices[0].position,still.vertices[0].position);
             assert_eq!(moving.vertices.last().unwrap().uv[1],still.vertices[2].uv[1]);
+        }
+    }
+
+    #[test]
+    fn hud_flag_shader_validates() {
+        let shader = wgpu::naga::front::wgsl::parse_str(include_str!("hud.wgsl")).unwrap();
+        wgpu::naga::valid::Validator::new(wgpu::naga::valid::ValidationFlags::all(),
+            wgpu::naga::valid::Capabilities::all()).validate(&shader).unwrap();
+    }
+
+    #[test]
+    #[ignore = "requires a wgpu compute adapter"]
+    fn land_flag_projection_keeps_aspect_across_dateline_and_zoom() {
+        // Execute the map's own WGSL helpers on the device, without a camera or a world.
+        let globe = include_str!("globe.wgsl");
+        let helpers = &globe[globe.find("fn flag_plane(").unwrap()..globe.find("fn fixed_flag(").unwrap()];
+        let source = [helpers, r#"
+            @group(0) @binding(0) var<storage,read_write> out_uv: array<vec4f,3>;
+            @compute @workgroup_size(1) fn check_flag() {
+                let bounds=vec4f(170.,58.,-170.,62.);
+                let center=vec2f(180.,60.);
+                let a=flag_plane(bounds,center,vec2f(-178.,59.),400.,2.);
+                let b=flag_plane(bounds,center,vec2f(182.,59.),3200.,2.);
+                out_uv[0]=vec4f(flag_uv_from_plane(a.xy,2.),flag_uv_from_plane(b.xy,2.));
+                let thin=flag_plane(vec4f(-1.,-30.,1.,30.),vec2f(0.),vec2f(.5,-.5),800.,2.);
+                out_uv[1]=vec4f(thin.xy,a.z/b.z,flag_visibility(120.,300.,vec2f(1280.,720.)));
+                out_uv[2]=vec4f(flag_visibility(120.,500.,vec2f(1280.,720.)),
+                    flag_visibility(120.,700.,vec2f(1280.,720.)),
+                    flag_visibility(120.,900.,vec2f(1280.,720.)),
+                    flag_visibility(1600.,900.,vec2f(1280.,720.)));
+            }
+        "#].concat();
+        let instance = wgpu::Instance::default();
+        let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
+        let (device, queue) = pollster::block_on(adapter.request_device(&Default::default(), None)).unwrap();
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: None, source: wgpu::ShaderSource::Wgsl(source.into()),
+        });
+        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: None, layout: None, module: &module, entry_point: Some("check_flag"),
+            compilation_options: Default::default(), cache: None,
+        });
+        let buffer = |usage| device.create_buffer(&wgpu::BufferDescriptor {
+            label: None, size: 48, usage, mapped_at_creation: false,
+        });
+        let output = buffer(wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
+        let read = buffer(wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST);
+        let bindings = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None, layout: &pipeline.get_bind_group_layout(0),
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: output.as_entire_binding() }],
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&pipeline);
+            pass.set_bind_group(0, &bindings, &[]);
+            pass.dispatch_workgroups(1, 1, 1);
+        }
+        encoder.copy_buffer_to_buffer(&output, 0, &read, 0, 48);
+        let submission = queue.submit([encoder.finish()]);
+        let slice = read.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |result| result.unwrap());
+        let _ = device.poll(wgpu::Maintain::WaitForSubmissionIndex(submission));
+        let bytes = slice.get_mapped_range();
+        let values: &[f32] = bytemuck::cast_slice(&bytes);
+        let expected = [0.6, 0.7, 0.6, 0.7, 1./3., 1./3., 8., 0., 0.5, 1., 1., 0.35];
+        for (&actual, target) in values.iter().zip(expected) {
+            assert!((actual - target).abs() < 0.0001, "{values:?}");
         }
     }
 }

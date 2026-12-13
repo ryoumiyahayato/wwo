@@ -54,18 +54,32 @@ fn output(p: vec2<f32>, v: Input) -> Output {
 @fragment fn flag(o: Output) -> @location(0) vec4f {
     let cell=floor(o.uv*16.);
     let local=(fract(o.uv*16.)-0.005)/0.99;
-    let phase=local.x*7.5-camera.seconds*2.1;
-    let wave=sin(phase)*0.065*local.x;
-    let v=(local.y-0.1)/0.8-wave;
-    // Helper pixels beyond the mesh can cross an atlas cell, where fract wraps.
-    let atlas_cloth_height=0.99*0.8/16.;
-    let edge=max(fwidth(o.uv.y)*0.5/atlas_cloth_height,0.001);
-    let cloth=smoothstep(-edge,edge,v)*(1.-smoothstep(1.-edge,1.+edge,v));
+    let motion=o.color.r;
+    // Differentiate continuous UVs before the static-icon branch. Cell borders
+    // can wrap in helper pixels, so derivatives of fract(local) are unsafe.
+    let pixel=max(fwidth(o.uv)*(16./.99),vec2f(.0001));
+    var p=local;
+    var cloth=1.;
+    var light=.94;
+    if motion>0. {
+        // Uniform inset preserves the aspect. Both axes share one clock and
+        // a pinned hoist. No CPU strip mesh or second input-relative phase.
+        let scale=1.-.10*motion;
+        p=(local-.5)/scale+.5;
+        let phase=p.x*7.5-camera.seconds*2.1;
+        let wave=sin(phase)*motion*p.x;
+        p.y-=.042*wave;
+        p.x+=.065*wave*(1.-p.x);
+        light+=cos(phase)*.055*motion*p.x;
+        let edge=pixel*(.5/scale);
+        let coverage=smoothstep(-edge,edge,min(p,1.-p));
+        cloth=coverage.x*coverage.y;
+    }
     let span=vec2f(textureDimensions(atlas))/16.;
-    let uv=(cell+(vec2f(0.5)+clamp(vec2f(local.x,v),vec2f(0.),vec2f(1.))*(span-1.))/span)/16.;
+    let uv=(cell+(vec2f(0.5)+clamp(p,vec2f(0.),vec2f(1.))*(span-1.))/span)/16.;
     let sample=textureSampleLevel(atlas,atlas_sampler,uv,0.);
     let neutral=dot(sample.rgb,vec3f(0.2126,0.7152,0.0722));
-    let tone=mix(vec3f(neutral),sample.rgb,0.83)*(.94+cos(phase)*.055*local.x);
+    let tone=mix(vec3f(neutral),sample.rgb,0.83)*light;
     return vec4f(tone,sample.a*cloth*o.color.a);
 }
 @fragment fn loading(o: Output) -> @location(0) vec4f {
