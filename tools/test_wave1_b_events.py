@@ -1,7 +1,10 @@
 """Mutation tests for the event audit, not copies of the event catalogue."""
 import copy
 import unittest
-from audit_wave1_b import HIST, read, registries, validate, parser_contract
+if __package__:
+    from .audit_wave1_b import HIST, BASE_COUNT, read, registries, validate, parser_contract
+else:
+    from audit_wave1_b import HIST, BASE_COUNT, read, registries, validate, parser_contract
 
 
 class EventAuditTests(unittest.TestCase):
@@ -9,19 +12,49 @@ class EventAuditTests(unittest.TestCase):
     def setUpClass(cls):
         cls.original = read(HIST / 'events_1900.json')
         cls.schema = read(HIST / 'events_1900.schema.json')
+        cls.context = read(HIST / 'events_1900.polities.json')
         cls.registry = registries()
         cls.manifest = read('tools/world_data/wave1_b_chains.json')
 
     def setUp(self):
         self.doc = copy.deepcopy(self.original)
         self.events = {e['id']: e for e in self.doc['events']}
+        self.links = copy.deepcopy(self.context)
 
     def errors(self):
-        return validate(self.doc, self.registry, self.schema, self.manifest)['errors']
+        return validate(self.doc, self.registry, self.schema, self.manifest, links=self.links)['errors']
 
     def test_catalogue_and_parser_contract(self):
         self.assertEqual(self.errors(), [])
         self.assertEqual(set(parser_contract()['Effect']), {'record','territory','procurement','market_reserve'})
+
+    def test_original_content_not_just_id_count_is_immutable(self):
+        self.doc['events'][0]['title'] += 'Changed'
+        self.assertTrue(any('original 300' in e for e in self.errors()))
+
+    def test_1900_additions_are_sourced_and_have_safe_defaults(self):
+        added = self.doc['events'][BASE_COUNT:]
+        self.assertGreater(len(added), 0)
+        self.assertEqual(len({e['title'] for e in added}), len(added))
+        self.assertEqual(len({e['background'] for e in added}), len(added))
+        for e in added:
+            with self.subTest(event=e['id']):
+                self.assertRegex(e['source'], r'^https://[^/\s]+/\S+$')
+                self.assertTrue('1900-01-01' <= e['first_day'] <= e['last_day'] <= '1900-12-31')
+                effects = {o['id']: o['effect'] for o in e['options']}
+                self.assertEqual(effects[e['default_option']], {'type': 'record'})
+                self.assertGreaterEqual(len(effects), 2)
+                self.assertTrue(any(c['type'] == 'organization_active' for c in e['conditions'])
+                                or any(fx['type'] == 'market_reserve' for fx in effects.values()))
+
+    def test_market_and_context_orphans_are_both_rejected(self):
+        self.links['links'][0]['polity_ids'][0] = 'unknown_polity'
+        fx = next(o['effect'] for e in self.doc['events'][BASE_COUNT:] for o in e['options']
+                  if o['effect']['type'] == 'market_reserve')
+        fx['unit'] = 'absent_market'
+        errors = self.errors()
+        self.assertTrue(any('unknown market' in e for e in errors))
+        self.assertTrue(any('unknown context polity' in e for e in errors))
 
     def test_unknown_effect_and_extra_field(self):
         fx = self.events['bloody_sunday']['options'][0]['effect']

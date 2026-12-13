@@ -11075,6 +11075,3141 @@
         }
       ],
       "default_option": "proceed"
+    },
+    {
+      "id": "newfoundland_reid_vote",
+      "title": "纽芬兰选举再议铁路合同",
+      "region": "北美洲·圣约翰斯",
+      "background": "1898 年里德合同把铁路经营等权利交给私人承包商。邦德要求修订合同，未能在投票前与里德达成一致，争议随之进入 1900 年秋季大选。",
+      "source": "https://www.heritage.nf.ca/articles/politics/pdf/amulee-report-1933.pdf#page=49",
+      "first_day": "1900-09-10",
+      "last_day": "1900-11-24",
+      "conditions": [],
+      "options": [
+        {
+          "id": "poll",
+          "label": "把修约争点列入选举公报",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "review",
+          "label": "铁路商户预留重核承运条款的周转金（圈存145生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "colony_of_newfoundland",
+            "centimes": 145,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "poll"
+    },
+    {
+      "id": "nome_beach_claims",
+      "title": "诺姆海滩的淘金人潮",
+      "region": "北美洲·诺姆",
+      "background": "阿拉斯加西岸的金砂不只出现在溪谷。1899 至 1900 年的淘金潮把大批外来者带到诺姆，海滩上也出现了淘洗场地。",
+      "source": "https://home.nps.gov/places/cape-nome-mining-district-discovery-sites.htm",
+      "first_day": "1900-05-15",
+      "last_day": "1900-08-21",
+      "conditions": [],
+      "options": [
+        {
+          "id": "beach",
+          "label": "区分海滩淘洗与溪谷矿场",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "landing",
+          "label": "为登岸货物积压留出短期周转（圈存85生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_3",
+            "centimes": 85,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "beach"
+    },
+    {
+      "id": "hawaii_territorial_return",
+      "title": "夏威夷进入美国领地体制",
+      "region": "大洋洲·夏威夷",
+      "background": "夏威夷在 1898 年被美国吞并，至 1900 年 6 月 14 日才正式取得美国领地地位。领地政府接手原共和国留下的行政事务。",
+      "source": "https://lrb.hawaii.gov/wp-content/uploads/Legislature_guide.pdf#page=1",
+      "first_day": "1900-06-14",
+      "last_day": "1900-07-18",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_united_states_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "roll",
+          "label": "把领地登记与原共和国卷册分开",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "notice",
+          "label": "给换发商业登记通知预留款项（圈存50生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_4",
+            "centimes": 50,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "roll"
+    },
+    {
+      "id": "puerto_rico_foraker",
+      "title": "《福勒克法》与波多黎各文官政府",
+      "region": "加勒比·圣胡安",
+      "background": "麦金莱于 1900 年 4 月签署《福勒克法》，在波多黎各确立文官政府。新制度下，民政事务不再单凭军事占领时期的命令处理。",
+      "source": "https://guides.loc.gov/world-of-1898/foraker-act",
+      "first_day": "1900-04-12",
+      "last_day": "1900-05-31",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_united_states_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "civil",
+          "label": "编列文官机构接收事项",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "circular",
+          "label": "为商号换用新政令汇编备款（圈存75生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_6",
+            "centimes": 75,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "civil"
+    },
+    {
+      "id": "bahamas_import_ledger",
+      "title": "巴哈马进口账超过出口账",
+      "region": "加勒比·巴哈马",
+      "background": "《新国际百科全书》巴哈马条列出 1900 年进口额 335,209 英镑、出口额 207,223 英镑。进口大宗包括纺织品和面粉，贸易差额不等于殖民政府赤字。",
+      "source": "https://en.wikisource.org/wiki/The_New_International_Encyclop%C3%A6dia/Bahamas",
+      "first_day": "1900-11-21",
+      "last_day": "1900-12-31",
+      "conditions": [],
+      "options": [
+        {
+          "id": "balance",
+          "label": "分列商品贸易差额与公共预算",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "flour",
+          "label": "让面粉进口商先留出结算余地（圈存92生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_31",
+            "centimes": 92,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "balance"
+    },
+    {
+      "id": "jamaica_fruit_berths",
+      "title": "牙买加筹办水果直航",
+      "region": "加勒比·牙买加",
+      "background": "英国议会在 1899 年披露与牙买加水果及农产协会签订的客货直航合同，约定 1900 年 5 月开办。合同中的预定班期不等于实际首航。",
+      "source": "https://hansard.parliament.uk/commons/1899-07-06/debates/53c97604-d24c-41d9-a172-5930ec497be7/OralAnswersToQuestions",
+      "first_day": "1900-03-06",
+      "last_day": "1900-04-30",
+      "conditions": [],
+      "options": [
+        {
+          "id": "await",
+          "label": "待收到船期再收鲜果",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "crate",
+          "label": "为首批果箱与靠泊安排留款（圈存112生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_51",
+            "centimes": 112,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "await"
+    },
+    {
+      "id": "barbados_agricultural_conference",
+      "title": "巴巴多斯再办西印度农业会议",
+      "region": "加勒比·巴巴多斯",
+      "background": "帝国西印度农业部门自 1899 年起连续四年在巴巴多斯举办农业会议。1900 年是第二届，来自不同种植区的代表有机会比较各地的农业试验。",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/4/46/Barbados_%28illustrated%29_-_historical%2C_descriptive_and_commercial_%28IA_barbadosillustra00barbiala%29.pdf#page=54",
+      "first_day": "1900-01-03",
+      "last_day": "1900-02-10",
+      "conditions": [],
+      "options": [
+        {
+          "id": "minutes",
+          "label": "保存会议记录，不推定各地逐年出席",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "print",
+          "label": "在巴巴多斯预留印行会议摘要的款项（圈存64生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_53",
+            "centimes": 64,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "minutes"
+    },
+    {
+      "id": "belize_banana_exports",
+      "title": "香蕉按串、椰子按个装运",
+      "region": "中美洲·英属洪都拉斯",
+      "background": "英属洪都拉斯 1900 年的外运记录有 365,972 串香蕉和 2,407,130 个椰子。这两项热带农产同从港口外销，计量却不能直接相加。",
+      "source": "https://ufdcimages.uflib.ufl.edu/AA/00/05/43/44/00001/AA00054344_00001.pdf#page=97",
+      "first_day": "1900-10-14",
+      "last_day": "1900-12-31",
+      "conditions": [],
+      "options": [
+        {
+          "id": "units",
+          "label": "分载两项货物的原始计量单位",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "sort",
+          "label": "让香蕉经纪人暂留按串点收的周转款（圈存55生丁，2天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_80",
+            "centimes": 55,
+            "days": 2
+          }
+        }
+      ],
+      "default_option": "units"
+    },
+    {
+      "id": "honduras_nicaragua_commission",
+      "title": "洪尼混合划界委员会开始会勘",
+      "region": "中美洲·洪都拉斯与尼加拉瓜",
+      "background": "洪都拉斯与尼加拉瓜的混合委员会在 1900 至 1904 年间会勘陆界。委员会工作只解决了部分边界问题，不能视作海陆全线已经划定。",
+      "source": "https://api.icj-cij.org/sites/default/files/case-related/120/120-20071008-JUD-01-00-EN.pdf#page=19",
+      "first_day": "1900-05-06",
+      "last_day": "1900-08-17",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_honduras_1900"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_nicaragua_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "survey",
+          "label": "区分会勘线与未决地段",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "maps",
+          "label": "汇交两国测绘底稿，保留异议",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "survey"
+    },
+    {
+      "id": "san_juan_canal_protocols",
+      "title": "两份跨洋运河议定书",
+      "region": "中美洲·圣胡安河",
+      "background": "1900 年 12 月 1 日，尼加拉瓜与哥斯达黎加分别同美国签订议定书，约定继续商谈从圣胡安德尔诺特到布里托的运河方案。签字并不等于运河开工。",
+      "source": "https://history.state.gov/historicaldocuments/frus1914/d1699",
+      "first_day": "1900-12-01",
+      "last_day": "1900-12-31",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_nicaragua_1900"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_costa_rica_1900"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_united_states_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "separate",
+          "label": "分存两份谈判文本",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "terms",
+          "label": "先核对两岸通行条件，不承诺施工",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "separate"
+    },
+    {
+      "id": "guatemala_claim_protocol",
+      "title": "危地马拉索赔仲裁追加议定书",
+      "region": "中美洲·危地马拉",
+      "background": "美国与危地马拉在 1900 年 2 月 23 日订立索赔仲裁议定书，5 月 10 日又在华盛顿签订补充文本。程序文件本身不构成赔款判决。",
+      "source": "https://history.state.gov/historicaldocuments/frus1900/d800",
+      "first_day": "1900-05-10",
+      "last_day": "1900-06-14",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_guatemala_1900"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_united_states_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "annex",
+          "label": "将补充文本与原件合卷",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "brief",
+          "label": "要求当事人分别提交争点摘要",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "annex"
+    },
+    {
+      "id": "san_salvador_rail_arrival",
+      "title": "铁路通到圣萨尔瓦多",
+      "region": "中美洲·圣萨尔瓦多",
+      "background": "1900 年 3 月 17 日，列车抵达圣萨尔瓦多。首都终于成为铁路到达点，城内接货与站场交接也须分账。",
+      "source": "https://www.upedsociales.edu.sv/index.php/csh/article/download/53/historia_de_la_estacion_del_ferrocarril_de_zacatecoluca/93#page=7",
+      "first_day": "1900-03-17",
+      "last_day": "1900-04-25",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_el_salvador_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "timetable",
+          "label": "公布首都站的到达记录",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "carts",
+          "label": "为站外短驳留一笔周转金（圈存130生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "el_salvador_1900",
+            "centimes": 130,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "timetable"
+    },
+    {
+      "id": "chimbo_rail_report",
+      "title": "海岸通往基多的铁路工程报告",
+      "region": "南美洲·钦博",
+      "background": "1900 年 7 月 17 日，从钦博发出的工程报告回顾了瓜亚基尔至基多铁路的修建和受聘工程队。它记录的是在建线路，不是全线通车典礼。",
+      "source": "https://repositorio.flacsoandes.edu.ec/bitstream/10469/10349/2/LBNCCE-msc05-MIPB-6711.pdf#page=231",
+      "first_day": "1900-07-17",
+      "last_day": "1900-08-27",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_ecuador_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "works",
+          "label": "把在建里程单独列册",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "freight",
+          "label": "为海岸材料运往山区的接驳留款（圈存155生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "ecuador_1900",
+            "centimes": 155,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "works"
+    },
+    {
+      "id": "hohenau_settlement",
+      "title": "霍埃瑙移民垦殖点建立",
+      "region": "南美洲·伊塔普阿",
+      "background": "伊塔普阿省沿革把霍埃瑙的创建记在 1900 年 3 月 14 日，列出的创建人为雷韦尔雄和克洛斯。移民聚落开办与日后取得市镇地位须分开记。",
+      "source": "https://itapua.gov.py/historia-hohenau/",
+      "first_day": "1900-03-14",
+      "last_day": "1900-05-12",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_paraguay_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "settlers",
+          "label": "记录首批垦殖者的聚居地",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "tools",
+          "label": "为农具分批到货留足结算时间（圈存86生丁，7天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "paraguay_1900",
+            "centimes": 86,
+            "days": 7
+          }
+        }
+      ],
+      "default_option": "settlers"
+    },
+    {
+      "id": "montevideo_ateneo",
+      "title": "蒙得维的亚学社新楼落成",
+      "region": "南美洲·蒙得维的亚",
+      "background": "1900 年 7 月 17 日，蒙得维的亚学社为新楼举行落成仪式。学社早已存在，这次扩充的是讲演和集会的场所。",
+      "source": "https://anaforas.fic.edu.uy/jspui/bitstream/123456789/102869/1/Historia_desarrollo_edilicio_urbanistico_Montevideo_Alfredo_Castellanos_1971.pdf#page=223",
+      "first_day": "1900-07-17",
+      "last_day": "1900-08-12",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_uruguay_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "inauguration",
+          "label": "在学社年表中记入新楼落成",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "reading",
+          "label": "优先排入面向公众的读书会",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "inauguration"
+    },
+    {
+      "id": "suriname_contract_register",
+      "title": "爪哇契约劳工的跨洋船名簿",
+      "region": "南美洲·苏里南",
+      "background": "荷兰国家档案馆的爪哇赴苏里南契约劳工索引，在 1900 年 6 月 17 日的记录下并列多组相接的船名。认定个人航程要对照名册，不能逐船累加为新人数。",
+      "source": "https://nationaalarchief.nl/onderzoeken/zoekhulpen/javaanse-contractarbeiders-in-suriname-1890-1930",
+      "first_day": "1900-06-17",
+      "last_day": "1900-07-19",
+      "conditions": [],
+      "options": [
+        {
+          "id": "passengers",
+          "label": "以个人登记号核对换船记录",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "receipt",
+          "label": "为核对抵港者个人工资凭据留出周转（圈存65生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_115",
+            "centimes": 65,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "passengers"
+    },
+    {
+      "id": "oiapoque_award",
+      "title": "瑞士联邦委员会裁断圭亚那边界",
+      "region": "南美洲·法属圭亚那",
+      "background": "1900 年 12 月 1 日，瑞士联邦委员会在伯尔尼就巴西与法国在圭亚那的界争作出裁决。河流识别是划界争议的关键。",
+      "source": "https://legal.un.org/riaa/cases/vol_XXVIII/349-378.pdf#page=7",
+      "first_day": "1900-12-01",
+      "last_day": "1900-12-31",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_country_fra"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_brazil_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "award",
+          "label": "收录裁决与河名对照表",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "river",
+          "label": "让法属圭亚那河运商户预留核对航单的款项（圈存98生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_120",
+            "centimes": 98,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "award"
+    },
+    {
+      "id": "hague_instruments",
+      "title": "各国交存和平解决争端公约批准书",
+      "region": "欧洲·海牙",
+      "background": "1899 年海牙公约的批准书分批交存。1900 年 9 月 4 日这一批包括丹麦、葡萄牙、暹罗和保加利亚；日本与黑山随后在十月办理。",
+      "source": "https://history.state.gov/historicaldocuments/frus1902app2/d20",
+      "first_day": "1900-09-04",
+      "last_day": "1900-09-21",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_denmark"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_portugal"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_siam"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_principality_of_bulgaria"
+        }
+      ],
+      "options": [
+        {
+          "id": "deposit",
+          "label": "登记九月已经交存的批准书",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "defer",
+          "label": "另设名册追踪尚未办结的批次",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "deposit"
+    },
+    {
+      "id": "hague_bureau_rules",
+      "title": "仲裁局行政理事会通过议事规则",
+      "region": "欧洲·海牙",
+      "background": "美国驻荷代表在 9 月 24 日的公函中报告，三日前有十四国出席行政理事会续会，包括西班牙、罗马尼亚和暹罗。会上通过的是理事会议事规则，并未裁断具体争端。",
+      "source": "https://history.state.gov/historicaldocuments/frus1900/d919",
+      "first_day": "1900-09-21",
+      "last_day": "1900-10-17",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_netherlands"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_spain"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_romania"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_siam"
+        }
+      ],
+      "options": [
+        {
+          "id": "rules",
+          "label": "先分送议事规则",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "translations",
+          "label": "为不同语文的申请格式另编对照稿",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "rules"
+    },
+    {
+      "id": "luxembourg_seine_pavilion",
+      "title": "塞纳河左岸搭起卢森堡展馆",
+      "region": "欧洲·卢森堡与巴黎",
+      "background": "卢森堡在 1900 年巴黎世博会上用木材和石膏搭建展馆，把大公宫殿与曼斯费尔德城堡的建筑元素结合在一起。",
+      "source": "https://bnl.public.lu/en/a-la-une/a-la-loupe/2021/le_luxembourg_et_les_expositions.html",
+      "first_day": "1900-04-15",
+      "last_day": "1900-06-22",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_grand_duchy_of_luxembourg"
+        }
+      ],
+      "options": [
+        {
+          "id": "facade",
+          "label": "在展馆图册中说明两处建筑原型",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "timber",
+          "label": "为临展木作的尾款预留现款（圈存95生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "grand_duchy_of_luxembourg",
+            "centimes": 95,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "facade"
+    },
+    {
+      "id": "malta_electoral_districts",
+      "title": "戈佐仍按旧选区参加大选",
+      "region": "欧洲·马耳他",
+      "background": "马耳他大学刊载的戈佐选举沿革指出，原来的选区安排沿用到 1900 年大选。新宪制下的首次选举还要等到 1904 年。",
+      "source": "https://www.um.edu.mt/library/oar/bitstream/123456789/58660/1/Observer_17.pdf#page=10",
+      "first_day": "1900-06-08",
+      "last_day": "1900-09-11",
+      "conditions": [],
+      "options": [
+        {
+          "id": "districts",
+          "label": "仍依本届选区编制名册",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "ferry",
+          "label": "为跨岛递送选务文书留款（圈存45生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_338",
+            "centimes": 45,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "districts"
+    },
+    {
+      "id": "iceland_saltfish_exports",
+      "title": "盐鱼出口撑起冰岛外贸",
+      "region": "北大西洋·冰岛",
+      "background": "对机械化以前冰岛渔业的研究以 1900 年为比较点。与 1855 年相比，盐鱼出口已显著扩大，沿岸渔获需要更多盐藏和转运安排。",
+      "source": "https://www.tandfonline.com/doi/pdf/10.1080/03585522.1983.10408006#page=8",
+      "first_day": "1900-10-01",
+      "last_day": "1900-12-13",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_denmark"
+        }
+      ],
+      "options": [
+        {
+          "id": "weights",
+          "label": "分开登记鲜鱼重量和盐鱼出口重量",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "salt",
+          "label": "为秋季盐藏和装桶留出周转（圈存100生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "iceland_under_denmark",
+            "centimes": 100,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "weights"
+    },
+    {
+      "id": "maghreb_pavilions",
+      "title": "阿尔及利亚和突尼斯的展馆并列入画",
+      "region": "北非·阿尔及利亚与突尼斯",
+      "background": "巴黎卡纳瓦莱博物馆所藏的 1900 年世博会图像把阿尔及利亚和突尼斯两座展馆并列呈现。两地处于不同的殖民行政体制之下，不能用同一展团账本代替。",
+      "source": "https://parismuseescollections.paris.fr/fr/musee-carnavalet/oeuvres/exposition-universelle-de-paris-1900-algerie-tunisie",
+      "first_day": "1900-04-16",
+      "last_day": "1900-07-04",
+      "conditions": [],
+      "options": [
+        {
+          "id": "separate",
+          "label": "分列两馆的展品归属",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "algiers",
+          "label": "阿尔及利亚先行核付展箱运费（圈存83生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_615",
+            "centimes": 83,
+            "days": 4
+          }
+        },
+        {
+          "id": "tunis",
+          "label": "突尼斯展商先为返程包装备款（圈存70生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "beylicate_of_tunis",
+            "centimes": 70,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "separate"
+    },
+    {
+      "id": "sahara_guinea_limits",
+      "title": "法西划界前的两套沿岸图件",
+      "region": "非洲·撒哈拉海岸与几内亚湾",
+      "background": "法国与西班牙在 1900 年 6 月 27 日签订的巴黎专约涉及撒哈拉海岸和几内亚湾两处界线。南段涉及穆尼河一带与加蓬，北段则远在撒哈拉西岸。此处模拟签约前核图。",
+      "source": "https://api.icj-cij.org/sites/default/files/case-related/179/179-20250519-jud-01-00-en.pdf#page=15",
+      "first_day": "1900-05-11",
+      "last_day": "1900-06-19",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_country_fra"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_spain"
+        }
+      ],
+      "options": [
+        {
+          "id": "maps",
+          "label": "分卷保存北段与南段图件",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "sahara",
+          "label": "西属西非商号先留款核对北段地名（圈存64生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_610",
+            "centimes": 64,
+            "days": 6
+          }
+        },
+        {
+          "id": "muni",
+          "label": "木材商预留穆尼河岸单据复核款（圈存79生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_411",
+            "centimes": 79,
+            "days": 4
+          }
+        },
+        {
+          "id": "gabon",
+          "label": "加蓬沿岸货栈留出重抄图件的费用（圈存72生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_481",
+            "centimes": 72,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "maps"
+    },
+    {
+      "id": "french_sudan_reorganization",
+      "title": "原法属苏丹分区改隶",
+      "region": "西非·原法属苏丹",
+      "background": "1899 年 10 月的法令把原法属苏丹拆分，部分地区分别划给塞内加尔、象牙海岸、法属几内亚和达荷美。1900 年元旦起，廷巴克图和加奥等地另归第一军政区。",
+      "source": "https://api.icj-cij.org/sites/default/files/case-related/149/17110.pdf#page=15",
+      "first_day": "1900-01-01",
+      "last_day": "1900-02-09",
+      "conditions": [],
+      "options": [
+        {
+          "id": "districts",
+          "label": "将旧辖区与接管机关制成对照表",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "inland",
+          "label": "为内陆驿站核对改隶文书留款（圈存105生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_430",
+            "centimes": 105,
+            "days": 6
+          }
+        },
+        {
+          "id": "ivory",
+          "label": "象牙海岸暂留北部货单重编费用（圈存78生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_437",
+            "centimes": 78,
+            "days": 4
+          }
+        },
+        {
+          "id": "dahomey",
+          "label": "达荷美先核点新辖商路沿线的账册并备款（圈存56生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_434",
+            "centimes": 56,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "districts"
+    },
+    {
+      "id": "senegal_sudan_trade_catalogue",
+      "title": "塞内加尔和苏丹合编农工商展览志",
+      "region": "西非·塞内加尔",
+      "background": "法国国家图书馆著录了一册题为《塞内加尔与苏丹：农业、工业、商业》的展览志，由 1900 年巴黎世博会地方筹备委员会编写。出版物继续使用旧地域合称。",
+      "source": "https://catalogue.bnf.fr/ark%3A/12148/cb341378040",
+      "first_day": "1900-04-23",
+      "last_day": "1900-06-21",
+      "conditions": [],
+      "options": [
+        {
+          "id": "index",
+          "label": "以旧地名和新辖区双重编目",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "copies",
+          "label": "为塞内加尔商号转寄索引预留款项（圈存52生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_433",
+            "centimes": 52,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "index"
+    },
+    {
+      "id": "conakry_inland_survey",
+      "title": "科纳克里通往富塔贾隆的铁路定线",
+      "region": "西非·科纳克里",
+      "background": "《法属几内亚概览》记载，1896 至 1899 年间完成的勘测为连接科纳克里与富塔贾隆的铁路确定了走向。1900 年筹划的是分期施工，远达尼日尔河畔库鲁萨仍属后续目标。",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/7/79/Notice_sur_la_Guin%C3%A9e_fran%C3%A7aise_%28IA_noticesurlaguine00fame_0%29.pdf#page=130",
+      "first_day": "1900-08-27",
+      "last_day": "1900-11-01",
+      "conditions": [],
+      "options": [
+        {
+          "id": "stakes",
+          "label": "分开标绘已放样路段和拟议延伸线",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "route",
+          "label": "为雨季后的材料接运留款（圈存140生丁，7天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_438",
+            "centimes": 140,
+            "days": 7
+          }
+        }
+      ],
+      "default_option": "stakes"
+    },
+    {
+      "id": "gambia_groundnut_market",
+      "title": "花生外销与沿河粮食供应",
+      "region": "西非·冈比亚河",
+      "background": "冈比亚 1900 年年报把花生列为主要农产，同时记下木薯、小米、玉米、稻谷等粮食种植。河岸收购季不能用出口作物一项代替全部农业。",
+      "source": "https://libsysdigi.library.illinois.edu/ilharvest/Africana/Books2011-05/466568/466568_1900/466568_1900_opt.pdf#page=10",
+      "first_day": "1900-10-08",
+      "last_day": "1900-12-28",
+      "conditions": [],
+      "options": [
+        {
+          "id": "local",
+          "label": "并列记录外销花生和本地口粮",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "grain",
+          "label": "为码头粮食收购保留周转（圈存71生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_420",
+            "centimes": 71,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "local"
+    },
+    {
+      "id": "rotifunk_extension",
+      "title": "弗里敦铁路向内陆延至罗蒂丰克",
+      "region": "西非·塞拉利昂",
+      "background": "铁路沿革记载，1900 年从弗里敦出发的窄轨线延伸到距起点约 56 英里的罗蒂丰克。此时以博城为终点的后续区间还未投入运营。",
+      "source": "https://www.ngrs.org/downloads/TNG.1-100/tng74-winter-1976.pdf#page=13",
+      "first_day": "1900-07-02",
+      "last_day": "1900-09-28",
+      "conditions": [],
+      "options": [
+        {
+          "id": "stop",
+          "label": "以新到达站重编运程表",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "porter",
+          "label": "给终点站换装和脚夫结算留款（圈存90生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_451",
+            "centimes": 90,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "stop"
+    },
+    {
+      "id": "monrovia_liquor_convention",
+      "title": "利比里亚收到烈酒进口公约的加入请求",
+      "region": "西非·蒙罗维亚",
+      "background": "1900 年 4 月的外交函件显示，比利时经美国转达请求，希望利比里亚加入涉及非洲部分地区烈酒输入的 1899 年公约。照会提到 6 月 8 日这一期限，不能据此推定已获批准。",
+      "source": "https://history.state.gov/historicaldocuments/frus1900/d901",
+      "first_day": "1900-04-18",
+      "last_day": "1900-06-06",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_republic_of_liberia"
+        }
+      ],
+      "options": [
+        {
+          "id": "note",
+          "label": "记录照会而不先行变更税目",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "schedules",
+          "label": "将港口货类清单送交逐项比较",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "note"
+    },
+    {
+      "id": "asante_resistance",
+      "title": "雅阿·阿桑特瓦领导反殖民抵抗",
+      "region": "西非·阿散蒂",
+      "background": "1900 年，埃吉苏王太后兼摄政雅阿·阿桑特瓦领导反抗英国殖民权力的斗争。金凳象征阿散蒂诸邦的王权与共同体，争议不能简化为一件有价物的移交。",
+      "source": "https://www.britishmuseum.org/sites/default/files/2024-04/African_Kingdoms_Timeline.pdf#page=1",
+      "first_day": "1900-03-28",
+      "last_day": "1900-07-23",
+      "conditions": [],
+      "options": [
+        {
+          "id": "accounts",
+          "label": "分别保存阿散蒂与殖民当局的叙述",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "supply",
+          "label": "为黄金海岸内陆集市的粮食结算留款（圈存155生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_452",
+            "centimes": 155,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "accounts"
+    },
+    {
+      "id": "togo_cotton_mission",
+      "title": "德国殖民农业委员会派出棉作考察团",
+      "region": "西非·多哥兰",
+      "background": "1904 年国际纺织业会议报告回顾，德国殖民农业委员会于 1900 年 11 月派出首支赴多哥的棉作考察团。派员试种与取得稳定的出口供给相距甚远。",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/2/29/California_Digital_Library_%28IA_reportofofficial00interich%29.pdf#page=26",
+      "first_day": "1900-11-01",
+      "last_day": "1900-12-30",
+      "conditions": [],
+      "options": [
+        {
+          "id": "trial",
+          "label": "将试种面积与成熟棉田分列",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "sample",
+          "label": "为样棉分级和送验留款（圈存80生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_460",
+            "centimes": 80,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "trial"
+    },
+    {
+      "id": "lagos_rail_accounts",
+      "title": "拉各斯铁路和联陆桥梁分列工程债",
+      "region": "西非·拉各斯",
+      "background": "拉各斯 1900 至 1901 年度年报把通往伊巴丹的铁路、阿贝奥库塔支线和连接拉各斯岛与大陆的桥梁列入举债建设项目。债项不能一概计成已通车干线的营业费用。",
+      "source": "https://wasc.org.uk/Nigeria%20history%20docs/Annual%20reports%20Lagos/3064634_1900_1901_lagos_opt.pdf#page=7",
+      "first_day": "1900-09-15",
+      "last_day": "1900-12-03",
+      "conditions": [],
+      "options": [
+        {
+          "id": "loans",
+          "label": "对照支线和桥梁各自的工程清单",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "landing",
+          "label": "岛上货栈为桥料卸收留款（圈存127生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_4781",
+            "centimes": 127,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "loans"
+    },
+    {
+      "id": "southern_nigeria_order",
+      "title": "南尼日利亚保护国新辖区生效",
+      "region": "西非·尼日尔河下游",
+      "background": "1899 年枢密院令在 1900 年 1 月 1 日生效，皇家尼日尔公司原辖区的一部分并入尼日尔海岸保护国，组成由高级专员管理的南尼日利亚。",
+      "source": "https://libsysdigi.library.illinois.edu/ilharvest/Africana/Books2011-05/3064634/3064634_1900_southern_nigeria/3064634_1900_southern_nigeria_opt.pdf#page=5",
+      "first_day": "1900-01-01",
+      "last_day": "1900-02-02",
+      "conditions": [],
+      "options": [
+        {
+          "id": "register",
+          "label": "将公司移交地域与原海岸辖区分别登记",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "forms",
+          "label": "为下游商站换用收讫单留款（圈存76生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_4783",
+            "centimes": 76,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "register"
+    },
+    {
+      "id": "northern_nigeria_jebba",
+      "title": "北尼日利亚接管与机关迁驻",
+      "region": "西非·杰巴",
+      "background": "英国于 1900 年元旦从皇家尼日尔公司手中接管北尼日利亚。卢加德的行政驻地先在洛科贾下游，旋于 1 月迁往杰巴，并非一开始就设于宗格鲁。",
+      "source": "https://libsysdigi.library.illinois.edu/ilharvest/Africana/Books2011-05/3064634/3064634_1907_1908_northern_nigeria/3064634_1907_1908_northern_nigeria_opt.pdf#page=5",
+      "first_day": "1900-01-02",
+      "last_day": "1900-02-12",
+      "conditions": [],
+      "options": [
+        {
+          "id": "office",
+          "label": "登记杰巴为现阶段驻地",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "courier",
+          "label": "预留沿河改投公文的船脚（圈存94生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_4784",
+            "centimes": 94,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "office"
+    },
+    {
+      "id": "cameroon_congo_survey",
+      "title": "喀麦隆南界和东南界展开勘测",
+      "region": "中非·喀麦隆与法属刚果",
+      "background": "德国联邦档案馆照片档号 137-022146 标注了 1900 至 1903 年喀麦隆与法属刚果之间的边界测量。沿线实地作业跨越数年，并不是一次绘图就能完成。",
+      "source": "https://www.bundesarchiv.de/en/research-our-records/research-by-topic/sources-on-colonial-history/geographical-access-to-colonial-history-holdings/",
+      "first_day": "1900-04-03",
+      "last_day": "1900-08-20",
+      "conditions": [],
+      "options": [
+        {
+          "id": "points",
+          "label": "只收录已到达的测点",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "cameroon",
+          "label": "喀麦隆一侧为测量物资转运备款（圈存115生丁，8天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_470",
+            "centimes": 115,
+            "days": 8
+          }
+        },
+        {
+          "id": "congo",
+          "label": "法属刚果一侧为河岸接运预留现款（圈存93生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_484",
+            "centimes": 93,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "points"
+    },
+    {
+      "id": "porto_grande_calls",
+      "title": "明德卢港年表里的过往船只",
+      "region": "西非·佛得角",
+      "background": "圣维森特岛大港档案留下了 1900 年的航运统计。研究者将当地各年的船只往来与其他大西洋港口对照，单看船数并不能推出每船装卸的货量。",
+      "source": "https://run.unl.pt/server/api/core/bitstreams/90780d85-893d-4171-b498-e41f52ee1ea5/content#page=81",
+      "first_day": "1900-11-03",
+      "last_day": "1900-12-30",
+      "conditions": [],
+      "options": [
+        {
+          "id": "entries",
+          "label": "逐项核对船名和靠港记录",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "berths",
+          "label": "为旺时段泊位周转备款（圈存87生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_402",
+            "centimes": 87,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "entries"
+    },
+    {
+      "id": "geba_tax_assessment",
+      "title": "热巴成为试征税款的起点",
+      "region": "西非·葡属几内亚",
+      "background": "1900 年上任的总督朱迪塞·比克尔在任期内试图推行征税，先从热巴地区着手。科英布拉大学所载研究将这一举措放在加强殖民行政控制的背景下。",
+      "source": "https://ap1.sib.uc.pt/bitstream/10316.2/2876/1/o_1o_fotografo_de_guerra_portugues_2008.pdf#page=17",
+      "first_day": "1900-09-12",
+      "last_day": "1900-12-02",
+      "conditions": [],
+      "options": [
+        {
+          "id": "jurisdiction",
+          "label": "先列明实际试行范围",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "claims",
+          "label": "集市商号为核对重复征收申诉留款（圈存62生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_404",
+            "centimes": 62,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "jurisdiction"
+    },
+    {
+      "id": "atbara_khartoum_rail",
+      "title": "阿特巴拉至喀土穆铁路路段成形",
+      "region": "东北非·英埃苏丹",
+      "background": "苏丹铁路分段沿革把阿特巴拉至喀土穆一段的建设期记为 1898 至 1900 年，长度约 313 公里。这一段把尼罗河上游市场接入北方铁路走廊。",
+      "source": "https://www.ppiaf.org/sites/default/files/documents/2006-01/Sudan_Final_Report_for_Client_Nov_16_2006_0.pdf#page=120",
+      "first_day": "1900-06-21",
+      "last_day": "1900-09-29",
+      "conditions": [],
+      "options": [
+        {
+          "id": "section",
+          "label": "以分段里程核对新运程",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "transship",
+          "label": "为河运货物转入铁路预留运费（圈存179生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_625",
+            "centimes": 179,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "section"
+    },
+    {
+      "id": "eritrea_ethiopia_boundary",
+      "title": "意大利与埃塞俄比亚缔结边界条约",
+      "region": "东北非·厄立特里亚与提格雷",
+      "background": "1900 年 7 月 10 日的条约为厄立特里亚殖民地与提格雷之间划定一段边界。后来另订的东段条款不能倒作本次条约内容。",
+      "source": "https://legal.un.org/riaa/cases/vol_xxv/83-195.pdf#page=83",
+      "first_day": "1900-07-10",
+      "last_day": "1900-09-05",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_italy"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_ethiopian_empire"
+        }
+      ],
+      "options": [
+        {
+          "id": "clause",
+          "label": "保存本次划定的区段说明",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "customs",
+          "label": "为厄立特里亚商队核对通关地点留款（圈存88生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_531",
+            "centimes": 88,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "clause"
+    },
+    {
+      "id": "benadir_company_ports",
+      "title": "贝纳迪尔公司接办意属索马里事务",
+      "region": "东非·贝纳迪尔海岸",
+      "background": "意大利方面所编索马里史把贝纳迪尔公司接管的时间记为 1900 年 1 月。公司特许管理阶段与意大利政府后来直接管理海岸的阶段不同。",
+      "source": "https://www.esercito.difesa.it/Documents/compendio-sto-somalia-200903.pdf#page=10",
+      "first_day": "1900-01-08",
+      "last_day": "1900-02-18",
+      "conditions": [],
+      "options": [
+        {
+          "id": "concession",
+          "label": "把特许公司的权限另立一册",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "receipts",
+          "label": "为港口收据换发和汇总留款（圈存69生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_5200",
+            "centimes": 69,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "concession"
+    },
+    {
+      "id": "berbera_bulhar_returns",
+      "title": "英属索马里两港汇集内陆货物",
+      "region": "东非·柏培拉和布尔哈尔",
+      "background": "汤普森对 1899 至 1902 年商贸记录的研究比较了柏培拉和布尔哈尔两港的出口。1900 年的市集货流来自跨界腹地，档案中的社群称呼不一定是精确产地。",
+      "source": "https://www.tandfonline.com/doi/pdf/10.1080/17531055.2020.1771650#page=9",
+      "first_day": "1900-11-15",
+      "last_day": "1900-12-31",
+      "conditions": [],
+      "options": [
+        {
+          "id": "origins",
+          "label": "港口与货源地分列，产地存疑者不作推断",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "caravan",
+          "label": "让接货商为驼队迟到留出周转（圈存79生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_521",
+            "centimes": 79,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "origins"
+    },
+    {
+      "id": "buganda_land_agreement",
+      "title": "布干达协定改订土地分配",
+      "region": "东非·布干达",
+      "background": "1900 年的布干达协定把土地划分为迈洛地和英国王室土地。布干达王室、首领等分得迈洛地。地权登记改变后，原先耕作者的权利不能只凭获地者名单判定。",
+      "source": "https://www.worldbank.org/content/dam/Worldbank/document/Africa/Uganda/Report/uganda-economic-update-september-2015.pdf#page=76",
+      "first_day": "1900-03-10",
+      "last_day": "1900-05-09",
+      "conditions": [],
+      "options": [
+        {
+          "id": "tenure",
+          "label": "分开记录土地受领人与原有耕作者",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "petition",
+          "label": "为核对地界与佃户申诉留款（圈存73生丁，7天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_500",
+            "centimes": 73,
+            "days": 7
+          }
+        }
+      ],
+      "default_option": "tenure"
+    },
+    {
+      "id": "nakuru_railhead",
+      "title": "乌干达铁路铺至纳库鲁",
+      "region": "东非·纳库鲁",
+      "background": "肯尼亚铁路局年表将线路到达纳库鲁记在 1900 年。虽然名称是乌干达铁路，这一段却在当时的东非保护国境内。",
+      "source": "https://krc.co.ke/history/",
+      "first_day": "1900-07-18",
+      "last_day": "1900-10-17",
+      "conditions": [],
+      "options": [
+        {
+          "id": "head",
+          "label": "在运单中标明当期铺轨终点",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "cartage",
+          "label": "让高地货商预留从车站转入陆路的费用（圈存122生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_501",
+            "centimes": 122,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "head"
+    },
+    {
+      "id": "benguela_eastward_programme",
+      "title": "本格拉铁路向东延伸的授权进入议程",
+      "region": "南部非洲·安哥拉",
+      "background": "葡萄牙 1900 年《铁路公报》第 309 号刊载落实 1899 年授权法的事项。政府拟把本格拉铁路继续修向安哥拉东界，不能将议程上的线路提前算作运能。",
+      "source": "https://www.cp.pt/info/documents/d/cp/1900-gazeta-n309?download=true#page=6",
+      "first_day": "1900-11-01",
+      "last_day": "1900-12-30",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_portugal"
+        }
+      ],
+      "options": [
+        {
+          "id": "intent",
+          "label": "将延伸方向列作拟议工程",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "survey",
+          "label": "让本格拉工程商为踏勘接待保留周转（圈存152生丁，9天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_540",
+            "centimes": 152,
+            "days": 9
+          }
+        }
+      ],
+      "default_option": "intent"
+    },
+    {
+      "id": "beira_gauge_conversion",
+      "title": "贝拉线改轨衔接内陆铁路",
+      "region": "南部非洲·贝拉至索尔兹伯里",
+      "background": "贝拉车站保护规划记载，通往乌姆塔利的铁路于 1900 年 7 月 10 日改为 1,067 毫米轨距，与继续通往索尔兹伯里的线路一致。莫桑比克港口和南罗得西亚内陆货站由此能按同一轨距安排列车。",
+      "source": "https://www.getty.edu/foundation/pdfs/kim/beira_central_station_conservation_plan.pdf#page=86",
+      "first_day": "1900-07-10",
+      "last_day": "1900-08-31",
+      "conditions": [],
+      "options": [
+        {
+          "id": "gauge",
+          "label": "注销旧窄轨换装标记",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "port",
+          "label": "在贝拉留款核清港站换装旧账（圈存170生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_541",
+            "centimes": 170,
+            "days": 5
+          }
+        },
+        {
+          "id": "inland",
+          "label": "在南罗得西亚为重排内陆车皮留款（圈存155生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_552",
+            "centimes": 155,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "gauge"
+    },
+    {
+      "id": "zambezi_two_orders",
+      "title": "两份枢密院令下的分区行政",
+      "region": "南部非洲·赞比西河北岸",
+      "background": "赞比亚全国制宪会议报告区分了 1899 年的西北罗得西亚枢密院令和 1900 年的东北罗得西亚枢密院令。两地直到 1911 年才合并，年内仍须分别处理行政往来。",
+      "source": "https://www.constitution.gov.zm/files/initial_report_of_the_national_constitutional_conference.pdf#page=45",
+      "first_day": "1900-10-25",
+      "last_day": "1900-12-21",
+      "conditions": [],
+      "options": [
+        {
+          "id": "orders",
+          "label": "按各自管辖依据分存公文",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "east",
+          "label": "东北区留出换发商站文书的现款（圈存69生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_5518",
+            "centimes": 69,
+            "days": 4
+          }
+        },
+        {
+          "id": "west",
+          "label": "西北区为校对边江商路登记留款（圈存52生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_5519",
+            "centimes": 52,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "orders"
+    },
+    {
+      "id": "shire_coffee_returns",
+      "title": "英属中非保护国核算咖啡外运量",
+      "region": "南部非洲·希雷高地",
+      "background": "英属中非保护国年报的咖啡表将 1900 年的种植面积列为 12,191 英亩，截至 3 月 31 日的出口重为 2,148,160 磅。外运数量与当季地里收获的全部豆重并非同一口径。",
+      "source": "https://libsysdigi.library.illinois.edu/ilharvest/Africana/Books2011-05/469188/469188_1904_1905/469188_1904_1905_opt.pdf#page=8",
+      "first_day": "1900-04-10",
+      "last_day": "1900-05-17",
+      "conditions": [],
+      "options": [
+        {
+          "id": "acreage",
+          "label": "逐园复核种植面积与重量",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "bags",
+          "label": "为咖啡装袋和河运等候留出周转（圈存104生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_553",
+            "centimes": 104,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "acreage"
+    },
+    {
+      "id": "basutoland_abandoned_farms",
+      "title": "无人看守的农场引发牲畜归还问题",
+      "region": "南部非洲·巴苏陀兰",
+      "background": "巴苏陀兰 1899 至 1900 年年报记载，南非战争期间殖民当局要求各首领避免卷入冲突。边地出现从暂时空置的农场牵走牛只的案件，有人因此受到追究。",
+      "source": "https://libsysdigi.library.illinois.edu/ilharvest/Africana/Books2011-05/469256/469256_1899_1900/469256_1899_1900_opt.pdf#page=7",
+      "first_day": "1900-01-13",
+      "last_day": "1900-03-21",
+      "conditions": [],
+      "options": [
+        {
+          "id": "brands",
+          "label": "先按烙印登记失主和牛群",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "herds",
+          "label": "为寻主期间临时照管牲畜留款（圈存61生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_570",
+            "centimes": 61,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "brands"
+    },
+    {
+      "id": "gaborone_disruption",
+      "title": "哈博罗内一带的战争干扰铁路走廊",
+      "region": "南部非洲·哈博罗内",
+      "background": "1900 年初，贝专纳兰的哈博罗内一带卷入南非战争。通向马弗京的铁路是当地对外往来的主干，原有班表不能再视作到货保证。",
+      "source": "https://www.samilitaryhistory.org/vol132rb.html",
+      "first_day": "1900-01-14",
+      "last_day": "1900-03-03",
+      "conditions": [],
+      "options": [
+        {
+          "id": "station",
+          "label": "把班期和实际到货日期分列",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "storage",
+          "label": "为沿线积货延长仓储留款（圈存107生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_571",
+            "centimes": 107,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "station"
+    },
+    {
+      "id": "zombodze_gift",
+      "title": "斯威士兰摄政王后拒收赠牛",
+      "region": "南部非洲·宗博泽",
+      "background": "1900 年 2 月 4 日，克罗赫在宗博泽向斯威士兰摄政王后赠送十头牛，王后拒收。南非战争期间，这批牲畜具有外交含义，不能直接列作普通交易。",
+      "source": "https://samilitaryhistory.org/vol113hj.html",
+      "first_day": "1900-02-04",
+      "last_day": "1900-02-28",
+      "conditions": [],
+      "options": [
+        {
+          "id": "refusal",
+          "label": "记载拒收经过，不把赠牛计作买卖",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "keep",
+          "label": "为牲畜临时看管预留款项（圈存33生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_572",
+            "centimes": 33,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "refusal"
+    },
+    {
+      "id": "madagascar_rail_works",
+      "title": "马达加斯加铁路工程进入施工期",
+      "region": "印度洋·马达加斯加",
+      "background": "世界银行所存铁路项目回顾把马达加斯加早期铁路工程的开工年列为 1900 年，此前的勘测准备已历时数年。工程延续多年，开工当年尚不能据整线估算运货量。",
+      "source": "https://documents1.worldbank.org/curated/en/101931468300577164/pdf/E20630v20FRENCH0RAPPORT1TOME1I1FINAL1PDF.pdf#page=36",
+      "first_day": "1900-06-02",
+      "last_day": "1900-09-26",
+      "conditions": [],
+      "options": [
+        {
+          "id": "works",
+          "label": "按已开工区段登记土方",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "supply",
+          "label": "为筑路材料分批进场保留周转（圈存147生丁，8天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_580",
+            "centimes": 147,
+            "days": 8
+          }
+        }
+      ],
+      "default_option": "works"
+    },
+    {
+      "id": "port_louis_malaria_register",
+      "title": "路易港年度疟疾死亡登记",
+      "region": "印度洋·路易港",
+      "background": "《毛里求斯疟疾预防报告》的分区回溯表列出，1900 年路易港归入疟疾项的死亡为 601 人。该数值是城市登记的死亡数，并非全岛病例总数。",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/7/7d/Report_on_the_prevention_of_malaria_in_Mauritius_%28IA_onpreventi00rossreportrich%29.pdf#page=196",
+      "first_day": "1900-12-02",
+      "last_day": "1900-12-31",
+      "conditions": [],
+      "options": [
+        {
+          "id": "returns",
+          "label": "将死亡登记与患病人数分栏",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "clinic",
+          "label": "为港区诊疗用品到货留款（圈存93生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_590",
+            "centimes": 93,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "returns"
+    },
+    {
+      "id": "guadeloupe_exhibition_group",
+      "title": "瓜德罗普、马提尼克与留尼汪分列展项",
+      "region": "加勒比与印度洋·巴黎展区",
+      "background": "巴黎世博会行政技术总报告第四卷第 317、341 至 342 页将瓜德罗普、圭亚那、马提尼克与留尼汪列入同一组，又逐地记载。共用展区并不代表货源来自同一海域。",
+      "source": "https://cnum.cnam.fr/pgi/redir.php?ident=4XAE69.4&onglet=d",
+      "first_day": "1900-05-12",
+      "last_day": "1900-07-25",
+      "conditions": [],
+      "options": [
+        {
+          "id": "islands",
+          "label": "按展品原产地拆分合并目录",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "guadeloupe",
+          "label": "瓜德罗普筹措展箱重贴标记的周转（圈存42生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_65",
+            "centimes": 42,
+            "days": 3
+          }
+        },
+        {
+          "id": "martinique",
+          "label": "马提尼克商号留款核对货样清单（圈存49生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_66",
+            "centimes": 49,
+            "days": 3
+          }
+        },
+        {
+          "id": "reunion",
+          "label": "留尼汪商号为跨洋返运预留仓费（圈存74生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_585",
+            "centimes": 74,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "islands"
+    },
+    {
+      "id": "zaora_supply_license",
+      "title": "扎乌拉的海运补给许可被撤回",
+      "region": "西亚·特鲁西尔海岸",
+      "background": "1900 年 5 月，阿布扎比酋长重申向扎乌拉海运给养的请求。英国驻地官一度同意，后因沙迦和阿治曼方面反对而撤回许可。",
+      "source": "https://www.qdl.qa/en/archive/81055/vdc_100023373227.0x000049",
+      "first_day": "1900-05-10",
+      "last_day": "1900-07-12",
+      "conditions": [],
+      "options": [
+        {
+          "id": "revoke",
+          "label": "将初次获准和随后撤回分录",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "freight",
+          "label": "为改卸原定船货保留结算余地（圈存84生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "trucial_states",
+            "centimes": 84,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "revoke"
+    },
+    {
+      "id": "muscat_pearl_share",
+      "title": "一颗珍珠的价款归属引发争执",
+      "region": "西亚·马斯喀特",
+      "background": "英国驻马斯喀特机构 1900 至 1901 年报告追记一宗珍珠权益纠纷。发现者来自库姆扎尔，苏丹就价款主张份额，报告还提到珍珠据称留在孟买而未售出。",
+      "source": "https://www.qdl.qa/en/archive/81055/vdc_100023643550.0x000021",
+      "first_day": "1900-09-05",
+      "last_day": "1900-11-19",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_sultanate_of_muscat_oman"
+        }
+      ],
+      "options": [
+        {
+          "id": "custody",
+          "label": "暂记权利主张，不将珍珠当成售款",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "papers",
+          "label": "收集发现者和保管人的凭据",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "custody"
+    },
+    {
+      "id": "bukhara_carpets",
+      "title": "布哈拉埃米尔藏毯参加巴黎展览",
+      "region": "中亚·布哈拉",
+      "background": "《Acta Via Serica》所载中亚收藏史指出，1900 年巴黎展出的地毯包括布哈拉埃米尔的藏品以及阿达连科将军的收藏。藏品的出借者不一定就是原产地。",
+      "source": "https://actaviaserica.org/digital-library/manuscript/file/54814/Acta%20Via%20Serica%20%282022-2%29-Articles-3%28SOHEE%20RYUK%29.pdf#page=11",
+      "first_day": "1900-04-25",
+      "last_day": "1900-07-14",
+      "conditions": [],
+      "options": [
+        {
+          "id": "loans",
+          "label": "依借展人和原产地分别编目",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "packing",
+          "label": "为贵重织物回运的包装留款（圈存105生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "emirate_of_bukhara",
+            "centimes": 105,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "loans"
+    },
+    {
+      "id": "khiva_bek_yab_petition",
+      "title": "别克亚布渠沿岸居民呈交申诉",
+      "region": "中亚·希瓦汗国",
+      "background": "有关阿姆河下游的研究引述了 1900 年递给希瓦迪万贝吉的申诉，呈交者是昆格勒辖区别克亚布渠边居住的卡拉卡尔帕克人。申诉的记录没有给出可直接执行的裁决。",
+      "source": "https://abashin.org/wp-content/uploads/2025/03/koshchanov.pdf#page=3",
+      "first_day": "1900-06-12",
+      "last_day": "1900-09-08",
+      "conditions": [],
+      "options": [
+        {
+          "id": "petition",
+          "label": "依渠名和村社收录原申诉",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "inquiry",
+          "label": "为沿渠查访与译录留款（圈存49生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "khanate_of_khiva",
+            "centimes": 49,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "petition"
+    },
+    {
+      "id": "nepal_land_frontier",
+      "title": "尼泊尔与印度陆路贸易年度结账",
+      "region": "南亚·尼泊尔",
+      "background": "尼印过境贸易研究表二保存了 1899 至 1900 年度边贸记录。粮豆、牲畜和原毛等多种商品沿陆路往来，表中的进出口须先辨清统计方。",
+      "source": "https://nepjol.info/index.php/tjec/article/download/62316/47074/183473#page=5",
+      "first_day": "1900-04-06",
+      "last_day": "1900-05-22",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_nepal"
+        }
+      ],
+      "options": [
+        {
+          "id": "direction",
+          "label": "标明从印度还是尼泊尔一侧记账",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "load",
+          "label": "为山口货物换驮交割留款（圈存77生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "kingdom_of_nepal",
+            "centimes": 77,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "direction"
+    },
+    {
+      "id": "bhutan_rupee_returns",
+      "title": "不丹陆路边贸按卢比列账",
+      "region": "南亚·不丹",
+      "background": "《不丹研究》所载货币史研究表六以 1900 至 1901 年度为起点，用英属印度陆路贸易账表列示不丹的进出口和差额。折算成卢比的贸易额不能当作境内铸币量。",
+      "source": "https://archivenepal.s3.amazonaws.com/digitalhimalaya/collections/journals/jbs/pdf/JBS_22_02.pdf#page=20",
+      "first_day": "1900-04-01",
+      "last_day": "1900-05-24",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_bhutan"
+        }
+      ],
+      "options": [
+        {
+          "id": "values",
+          "label": "保留货值的卢比计价口径",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "weights",
+          "label": "另将实物交换按货物种类登记",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "values"
+    },
+    {
+      "id": "ceylon_tea_shipments",
+      "title": "锡兰茶叶出口账越过上年数字",
+      "region": "南亚·科伦坡",
+      "background": "锡兰国家图书馆收藏的茶业统计列出，茶叶出口量从 1899 年的约 1.30 亿磅上升至 1900 年的约 1.49 亿磅。科伦坡的茶商既要看总量，也要区分销往各地的批次。",
+      "source": "https://diglib.natlib.lk/bitstream/handle/123456789/11755/1902-NOV-DEC_E_5889_003.pdf?isAllowed=y&sequence=1#page=12",
+      "first_day": "1900-12-05",
+      "last_day": "1900-12-31",
+      "conditions": [],
+      "options": [
+        {
+          "id": "bales",
+          "label": "按去向分列茶箱和净重",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "broker",
+          "label": "为茶叶经纪人核对装箱尾款留出周转（圈存184生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_780",
+            "centimes": 184,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "bales"
+    },
+    {
+      "id": "gardiner_atolls",
+      "title": "加德纳考察队记录环礁和海洋生物",
+      "region": "印度洋·马尔代夫",
+      "background": "加德纳主持的考察横跨 1899 和 1900 两年，范围包括马尔代夫和拉克沙群岛。后来出版的考察集把动物标本与采集地点并列，不能把全部标本都归在同一环礁。",
+      "source": "https://field.biodiversitylibrary.org/bibliography/10215",
+      "first_day": "1900-02-06",
+      "last_day": "1900-05-26",
+      "conditions": [],
+      "options": [
+        {
+          "id": "catalog",
+          "label": "整理采集地与标本编号",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "passage",
+          "label": "为环礁间运送样箱的船户留款（圈存64生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_781",
+            "centimes": 64,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "catalog"
+    },
+    {
+      "id": "taiwan_sugar_promoters",
+      "title": "新式制糖厂的发起人开会",
+      "region": "东亚·台湾",
+      "background": "1900 年 3 月，台湾总督儿玉源太郎在台北邀请地方士绅投资新式糖厂。6 月 13 日，发起人在东京举行第一次会议，并发表台湾制糖株式会社创立旨趣书。",
+      "source": "https://www.th.gov.tw/Epaper_Content/236/9945/",
+      "first_day": "1900-06-13",
+      "last_day": "1900-08-01",
+      "conditions": [],
+      "options": [
+        {
+          "id": "prospectus",
+          "label": "收录创立旨趣书，尚不登记糖产量",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "growers",
+          "label": "为征询蔗农供货条件留款（圈存137生丁，8天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "taiwan_under_japan",
+            "centimes": 137,
+            "days": 8
+          }
+        }
+      ],
+      "default_option": "prospectus"
+    },
+    {
+      "id": "indochina_joint_exhibit",
+      "title": "印度支那展区合并布展、分地登记",
+      "region": "东南亚·中南半岛",
+      "background": "1900 年巴黎世博会的印度支那展览材料把交趾支那、安南、北圻、柬埔寨和老挝列在同一展区。法国殖民当局试图呈现一个整体，各地展商仍需注明不同货源。",
+      "source": "https://www.entreprises-coloniales.fr/inde-indochine/Expo_univ._Paris_1900-IC.pdf#page=14",
+      "first_day": "1900-04-19",
+      "last_day": "1900-07-15",
+      "conditions": [],
+      "options": [
+        {
+          "id": "place",
+          "label": "逐件登记原产地，不以联合展区替代",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "hanoi",
+          "label": "为越南北部样品的转船留款（圈存81生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_815",
+            "centimes": 81,
+            "days": 4
+          }
+        },
+        {
+          "id": "khmer",
+          "label": "柬埔寨商户留款复核展品名录（圈存47生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_811",
+            "centimes": 47,
+            "days": 3
+          }
+        },
+        {
+          "id": "lao",
+          "label": "老挝货样先留出内河转运周转（圈存56生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_812",
+            "centimes": 56,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "place"
+    },
+    {
+      "id": "malaya_tin_quotations",
+      "title": "新加坡的锡价电报传到矿区",
+      "region": "东南亚·马来联邦",
+      "background": "《马来联邦手册》在比较 1899 与 1900 年贸易时记录了按新加坡每日来电报价核算税款的办法。矿区产量和口岸报价是两项不同的计税依据。",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/9/9d/Handbook_of_the_federated_Malay_states_%28IA_handbookoffedera01belf%29.pdf#page=105",
+      "first_day": "1900-10-19",
+      "last_day": "1900-12-25",
+      "conditions": [],
+      "options": [
+        {
+          "id": "daily",
+          "label": "将报价日与货物称重日分别登记",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "customs",
+          "label": "矿商为电报价差预留结算余地（圈存126生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_821",
+            "centimes": 126,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "daily"
+    },
+    {
+      "id": "johor_mosque_opening",
+      "title": "苏丹阿布巴卡清真寺正式开放",
+      "region": "东南亚·柔佛",
+      "background": "柔佛王室沿革把阿布巴卡清真寺的正式开放日期记为 1900 年 2 月 2 日。清真寺沿用苏丹阿布巴卡之名，开幕时在位的是他的继承人易卜拉欣。",
+      "source": "https://kemahkotaan.johor.gov.my/pengenalan/sejarah-kesultanan-johor/?lang=en",
+      "first_day": "1900-02-02",
+      "last_day": "1900-03-01",
+      "conditions": [],
+      "options": [
+        {
+          "id": "opening",
+          "label": "编入柔佛公共建筑年表",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "travel",
+          "label": "为开放期间往来接待留款（圈存38生丁，2天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_822",
+            "centimes": 38,
+            "days": 2
+          }
+        }
+      ],
+      "default_option": "opening"
+    },
+    {
+      "id": "weston_beaufort_track",
+      "title": "韦斯顿至保佛的铁路接通",
+      "region": "东南亚·北婆罗洲",
+      "background": "马来西亚审计机关所列沙巴铁路沿革显示，北婆罗洲 1896 年开工的铁路到 1900 年建成韦斯顿至保佛约 32 公里的区段。",
+      "source": "https://lkan.audit.gov.my/documents/lkan/272/AKTIVITI-DAN-KAJIAN-KHAS-JABATAN-AGENSI-2006.pdf#page=77",
+      "first_day": "1900-08-09",
+      "last_day": "1900-11-10",
+      "conditions": [],
+      "options": [
+        {
+          "id": "segment",
+          "label": "单列已完成区段的运程",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "weston",
+          "label": "为韦斯顿港站衔接留款（圈存111生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_823",
+            "centimes": 111,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "segment"
+    },
+    {
+      "id": "borneo_coal_concessions",
+      "title": "从穆阿拉到沙东的煤矿经营账",
+      "region": "东南亚·文莱湾与砂拉越",
+      "background": "1900 年 5 月 19 日《工程与采矿杂志》报道文莱湾穆阿拉的煤炭外销，也提到砂拉越方面经营沙东和布鲁克顿煤矿。矿场的位置与经营者的归属不能混作一项。",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/2/27/The_Engineering_and_Mining_Journal_1900-05-19-_Vol_69_Iss_20_%28IA_sim_engineering-and-mining-journal_1900-05-19_69_20%29.pdf#page=4",
+      "first_day": "1900-05-19",
+      "last_day": "1900-06-29",
+      "conditions": [],
+      "options": [
+        {
+          "id": "lessee",
+          "label": "分开抄录矿址与经营权",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "muara",
+          "label": "文莱港商为穆阿拉装船结算留款（圈存96生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "sultanate_of_brunei",
+            "centimes": 96,
+            "days": 4
+          }
+        },
+        {
+          "id": "sadong",
+          "label": "砂拉越矿商为沙东煤炭过磅留款（圈存120生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_824",
+            "centimes": 120,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "lessee"
+    },
+    {
+      "id": "singapore_tank_road",
+      "title": "新加坡岛内铁路动工",
+      "region": "东南亚·海峡殖民地",
+      "background": "殖民工程部门于 1900 年开工修建从新加坡市区登路到兀兰的铁路。岛内干线到 1903 年 4 月才开放，越过柔佛海峡仍需转船。",
+      "source": "https://biblioasia.nlb.gov.sg/all-sections/vol-16-issue-2-jul-sep-2020-causeway/",
+      "first_day": "1900-05-03",
+      "last_day": "1900-08-15",
+      "conditions": [],
+      "options": [
+        {
+          "id": "works",
+          "label": "只标注岛内工程范围",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "siding",
+          "label": "为市区材料卸场预留款项（圈存131生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_827",
+            "centimes": 131,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "works"
+    },
+    {
+      "id": "dili_official_bulletin",
+      "title": "帝力印出独立编行的行政公报",
+      "region": "东南亚·葡属帝汶",
+      "background": "1899 年设在帝力的国家印刷机关分支负责编印公文。葡属帝汶自治区《官方公报》的创刊号标着 1900 年 1 月 6 日。",
+      "source": "https://expoimprensacolonial.fcsh.unl.pt/timor-leste",
+      "first_day": "1900-01-06",
+      "last_day": "1900-02-06",
+      "conditions": [],
+      "options": [
+        {
+          "id": "issue",
+          "label": "保存创刊号及刊期",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "paper",
+          "label": "为续期纸墨到货留款（圈存37生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_860",
+            "centimes": 37,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "issue"
+    },
+    {
+      "id": "upper_yodda_journey",
+      "title": "塔马塔派员进入约达河上游",
+      "region": "大洋洲·英属新几内亚",
+      "background": "澳大利亚国立大学出版的《黑、白与黄金》记述，1900 年北区驻地官威廉·阿米特离开塔马塔，首次代表殖民政府巡察约达河上游。官方记录的首次到访不等同于当地无人居住。",
+      "source": "https://press-files.anu.edu.au/downloads/press/p347033/html/ch09.xhtml?page=21&referer=",
+      "first_day": "1900-05-24",
+      "last_day": "1900-08-16",
+      "conditions": [],
+      "options": [
+        {
+          "id": "journey",
+          "label": "分开登记本地向导与官员行程",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "carriers",
+          "label": "为向导和搬运者的报酬保留周转（圈存91生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_911",
+            "centimes": 91,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "journey"
+    },
+    {
+      "id": "new_caledonia_ores",
+      "title": "矿砂出口表区分镍、铬和钴",
+      "region": "大洋洲·新喀里多尼亚",
+      "background": "《矿产及矿业扩张》收录新喀里多尼亚 1900 年的矿石出口吨数，镍矿、铬矿和钴矿分栏登记。未经冶炼的矿砂重量不能按相同吨位记成精炼金属。",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/c/c6/Les_productions_min%C3%A9rales_-_et_l%27extension_des_exploitations_mini%C3%A8res_%28IA_lesproductionsmi00laur%29.pdf#page=177",
+      "first_day": "1900-11-12",
+      "last_day": "1900-12-31",
+      "conditions": [],
+      "options": [
+        {
+          "id": "ore",
+          "label": "保留分矿种的原矿吨数",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "assay",
+          "label": "为矿砂品位检验留款（圈存145生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_930",
+            "centimes": 145,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "ore"
+    },
+    {
+      "id": "isabel_choiseul_transfer",
+      "title": "伊莎贝尔岛和舒瓦瑟尔岛改隶",
+      "region": "大洋洲·所罗门群岛",
+      "background": "《太平洋岛屿手册》将伊莎贝尔、舒瓦瑟尔等岛从德国转入英国管理记在 1900 年。布干维尔主岛没有随同转交，边界不能按整片群岛笼统划分。",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/5/50/Stewart%27s_hand_book_of_the_Pacific_islands%3B_a_reliable_guide_to_all_the_inhabited_islands_of_the_Pacific_Ocean%2C_for_traders%2C_tourists_and_settlers_%28IA_stewartshandbook00alle%29.pdf#page=294",
+      "first_day": "1900-09-01",
+      "last_day": "1900-11-01",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_british_isles_1900"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_german_empire"
+        }
+      ],
+      "options": [
+        {
+          "id": "islands",
+          "label": "逐岛列出接管范围，不改整片海域归属",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "notices",
+          "label": "为岛间寄送新港务告示留款（圈存58生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_940",
+            "centimes": 58,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "islands"
+    },
+    {
+      "id": "guiana_migration_season",
+      "title": "英属圭亚那修订移民条例",
+      "region": "南美洲·英属圭亚那",
+      "background": "1900 年的修正条例回到 1891 年移民制度，专门界定从印度移民的年度期限。按移民季办理的手续可能越过公历年末，不能在元旦重新计算一批人。",
+      "source": "https://westindiacommittee.org/historyheritageculture/wp-content/uploads/2025/08/Immigration-Ordinances-Trinidad-BG-1904-b.pdf#page=150",
+      "first_day": "1900-06-18",
+      "last_day": "1900-08-31",
+      "conditions": [],
+      "options": [
+        {
+          "id": "season",
+          "label": "按移民季编排登记簿",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "travel",
+          "label": "为核对跨年航次和到岸凭据留款（圈存102生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_110",
+            "centimes": 102,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "season"
+    },
+    {
+      "id": "trinidad_cacao_exports",
+      "title": "可可外运越过三千万磅",
+      "region": "加勒比·特立尼达和多巴哥",
+      "background": "特立尼达和多巴哥国家图书馆保存的可可出口序列中，1900 年一栏为 30,383,808 磅。装船重量可以比较各年出口，却不直接给出种植者所得。",
+      "source": "https://library2.nalis.gov.tt/greenstone/collect/hist3/index/assoc/HASH9e01.dir/doc.pdf#page=3",
+      "first_day": "1900-12-03",
+      "last_day": "1900-12-31",
+      "conditions": [],
+      "options": [
+        {
+          "id": "weight",
+          "label": "先按重量汇总装船记录",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "quality",
+          "label": "为可可分等与仓单复核留款（圈存117生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_52",
+            "centimes": 117,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "weight"
+    },
+    {
+      "id": "cuba_constituent_delegates",
+      "title": "古巴选举制宪会议代表",
+      "region": "加勒比·哈瓦那",
+      "background": "美国军政府的命令指定 1900 年 9 月第三个星期六举行选举，代表定于 11 月第一个星期一在哈瓦那集会起草宪法。此时古巴仍处在军事占领之下。",
+      "source": "https://history.state.gov/historicaldocuments/frus1902/d311",
+      "first_day": "1900-09-15",
+      "last_day": "1900-11-04",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_united_states_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "delegates",
+          "label": "分列选举日与制宪会议开会日",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "districts",
+          "label": "为各地选举文书送达哈瓦那留款（圈存78生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cuba_occupation_1900",
+            "centimes": 78,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "delegates"
+    },
+    {
+      "id": "haiti_foreign_jurisdiction",
+      "title": "海地境内外国人诉讼的管辖权争议",
+      "region": "加勒比·太子港",
+      "background": "1900 年 4 月 24 日自太子港发出的外交函件提到，德国驻海地代表拟建议另设由外国控制的法庭，处理双方均为外国人且海地法院不予管辖的案件。此时仍是提议。",
+      "source": "https://history.state.gov/historicaldocuments/frus1900/d830",
+      "first_day": "1900-04-24",
+      "last_day": "1900-06-02",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_haiti_1900"
+        },
+        {
+          "type": "organization_active",
+          "id": "organization:gov_german_empire"
+        }
+      ],
+      "options": [
+        {
+          "id": "note",
+          "label": "区分当地法院决定与外方建议",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "opinion",
+          "label": "要求说明另设法庭的条约依据",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "note"
+    },
+    {
+      "id": "dominican_debt_service",
+      "title": "多米尼加债务偿付陷入困难",
+      "region": "加勒比·圣多明各",
+      "background": "厄鲁去世后，多米尼加政府难以按期偿付积累的债务。国际货币基金组织所载经济史把 1900 至 1905 年列为偿债危机阶段，后来的海关安排尚未生效。",
+      "source": "https://www.elibrary.imf.org/view/journals/001/2007/063/article-A001-en.xml",
+      "first_day": "1900-03-22",
+      "last_day": "1900-07-11",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_dominican_republic_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "maturity",
+          "label": "排列内外债各自到期日",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "customs",
+          "label": "分开核查海关收入和已承诺偿债的份额",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "maturity"
+    },
+    {
+      "id": "mucha_bosnian_frieze",
+      "title": "穆夏为波黑展馆绘制装饰画",
+      "region": "欧洲·波斯尼亚与黑塞哥维那",
+      "background": "1900 年巴黎世博会的波斯尼亚与黑塞哥维那馆请阿尔丰斯·穆夏承担装饰工作，画面取材于当地传说。两片占领区共同参展，彼时尚未发生 1908 年的正式吞并。",
+      "source": "https://www.musee-orsay.fr/fr/programme/agenda/expositions/les-pavillons-nationaux-aux-expositions-universelles",
+      "first_day": "1900-05-08",
+      "last_day": "1900-07-30",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_austria_hungary"
+        }
+      ],
+      "options": [
+        {
+          "id": "legends",
+          "label": "把传说题材与当代政区分开编目",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "bosnia",
+          "label": "让波斯尼亚商号为展馆图版转印留款（圈存66生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_3461",
+            "centimes": 66,
+            "days": 4
+          }
+        },
+        {
+          "id": "herzegovina",
+          "label": "让黑塞哥维那展商预留装饰样稿寄送费用（圈存45生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_3462",
+            "centimes": 45,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "legends"
+    },
+    {
+      "id": "antikythera_wreck",
+      "title": "采海绵的潜水员发现古代沉船",
+      "region": "欧洲·安提基特拉岛",
+      "background": "1900 年，希腊潜水员在安提基特拉岛近海采海绵时偶然遇见一艘古代货船的遗迹。后来出水的器物中包括著名的安提基特拉机械，发现之初其用途尚不明朗。",
+      "source": "https://www.whoi.edu/ocean-learning-hub/ocean-topics/ocean-human-lives/underwater-archaeology/antikythera-shipwreck/",
+      "first_day": "1900-05-05",
+      "last_day": "1900-08-20",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_kingdom_of_greece"
+        }
+      ],
+      "options": [
+        {
+          "id": "report",
+          "label": "收存发现者的海况和位置报告",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "museum",
+          "label": "提请博物馆派员辨认器物",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "report"
+    },
+    {
+      "id": "montenegro_hague_deposit",
+      "title": "黑山补交海牙公约批准书",
+      "region": "欧洲·黑山",
+      "background": "9 月首批批准书交存后，日本在 10 月 6 日办结手续，黑山代表随后于 10 月 16 日在海牙交存和平解决国际争端公约批准书。保加利亚已列在 9 月首批之中。",
+      "source": "https://history.state.gov/historicaldocuments/frus1902app2/d20",
+      "first_day": "1900-10-16",
+      "last_day": "1900-11-14",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_principality_of_montenegro"
+        }
+      ],
+      "options": [
+        {
+          "id": "deposit",
+          "label": "把黑山交存日期记入本国公约目录",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "copies",
+          "label": "核对海牙保存本与本国副本",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "deposit"
+    },
+    {
+      "id": "swiss_forrer_referendum",
+      "title": "疾病与意外保险法在公投中被否决",
+      "region": "欧洲·瑞士",
+      "background": "瑞士联邦议会于 1899 年通过一项把疾病、意外与军人保险一并处理的法案。1900 年 5 月 20 日，选民在公投中否决了这部《福雷尔法》。",
+      "source": "https://swissvotes.ch/attachments/cd424d4a063907b4e50a3e7d2afef96281ff4f16f8fbe8ea6023ad788ff4e73f#page=20",
+      "first_day": "1900-05-20",
+      "last_day": "1900-06-24",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_swiss_confederation"
+        }
+      ],
+      "options": [
+        {
+          "id": "return",
+          "label": "依投票结果撤下原实施日程",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "separate",
+          "label": "分别征求疾病保险与意外保险意见",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "return"
+    },
+    {
+      "id": "kabul_london_memoir",
+      "title": "阿卜杜勒·拉赫曼汗生平在伦敦出版",
+      "region": "中亚·阿富汗",
+      "background": "美国国会图书馆所藏伦敦 1900 年版《阿富汗埃米尔阿卜杜勒·拉赫曼生平》把在位统治者的叙事带给英语读者。书中自述提供的是宫廷视角。",
+      "source": "https://www.loc.gov/resource/gdc.01027174v2/?sp=22",
+      "first_day": "1900-09-08",
+      "last_day": "1900-12-06",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_emirate_of_afghanistan"
+        }
+      ],
+      "options": [
+        {
+          "id": "copies",
+          "label": "记录版本和出处",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "compare",
+          "label": "将宫廷自述与英印往来文书对读",
+          "effect": {
+            "type": "record"
+          }
+        }
+      ],
+      "default_option": "copies"
+    },
+    {
+      "id": "east_africa_rice_trade",
+      "title": "沿海稻米账出现明显进口差额",
+      "region": "东非·德属东非",
+      "background": "德属东非海岸研究所附 1891 至 1906 年稻米进出表中，1900 年进口数量远高于出口。局部稻作与沿海口岸大量输入可以同时存在。",
+      "source": "https://upload.wikimedia.org/wikipedia/commons/1/1b/Das_deutsch-ostafrikanische_K%C3%BCstenland_und_die_vorgelagerten_Inseln_%28IA_dasdeutschostafr02wert%29.pdf#page=197",
+      "first_day": "1900-11-05",
+      "last_day": "1900-12-28",
+      "conditions": [],
+      "options": [
+        {
+          "id": "imports",
+          "label": "进出分栏，另列本地稻作",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "stores",
+          "label": "为进口米转入沿岸仓栈留款（圈存119生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_510",
+            "centimes": 119,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "imports"
+    },
+    {
+      "id": "djibouti_daouanle",
+      "title": "吉布提第一段铁路使高地近在一程",
+      "region": "东非·法属索马里海岸",
+      "background": "《地理年鉴》1901 年初介绍了吉布提向内陆开放的首段 108 公里铁路。达瓦莱一带出现简易旅舍，旅客能从酷热的港口前往较凉爽的高地，牲畜供应也可受益。",
+      "source": "https://www.persee.fr/doc/geo_0003-4010_1901_num_10_49_4843",
+      "first_day": "1900-08-13",
+      "last_day": "1900-10-29",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_ethiopian_empire"
+        }
+      ],
+      "options": [
+        {
+          "id": "passenger",
+          "label": "保存首段往返客运安排",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "stock",
+          "label": "为吉布提收购内陆牲畜预留周转（圈存127生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_522",
+            "centimes": 127,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "passenger"
+    },
+    {
+      "id": "karibib_timetable",
+      "title": "斯瓦科普蒙德至卡里比布列车排定班期",
+      "region": "南部非洲·德属西南非洲",
+      "background": "联合福音传道会收藏的一份殖民地铁路时刻表列出 1900 年 7 月起斯瓦科普蒙德至卡里比布段的班次。海岸货物在内陆站以东尚需另作接运。",
+      "source": "https://www.vemission.org/fileadmin/Bilder/SEITEN/Topmenu/UEber_uns/Engagement_fuer_MR/6-2_-_2005_Namibia_100_years.pdf#page=163",
+      "first_day": "1900-07-01",
+      "last_day": "1900-08-19",
+      "conditions": [],
+      "options": [
+        {
+          "id": "schedule",
+          "label": "抄录已公布的分段时刻",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "cart",
+          "label": "为内陆货车等候列车留款（圈存95生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_565",
+            "centimes": 95,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "schedule"
+    },
+    {
+      "id": "cape_sprigg_ministry",
+      "title": "斯普里格再任开普总理",
+      "region": "南部非洲·开普殖民地",
+      "background": "南非档案馆的总理沿革表显示，约翰·戈登·斯普里格自 1900 年 6 月 18 日起再度出任开普殖民地总理。南非战争仍在继续，殖民地内阁仍要交接日常事务。",
+      "source": "https://atom.dac.gov.za/index.php/actor/browse?entityType=37499232&place=40172326&sort=identifier&sortDir=desc",
+      "first_day": "1900-06-18",
+      "last_day": "1900-07-18",
+      "conditions": [],
+      "options": [
+        {
+          "id": "cabinet",
+          "label": "登记殖民地内阁交接日",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "papers",
+          "label": "为核验交接期的政府商单留款（圈存57生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_561",
+            "centimes": 57,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "cabinet"
+    },
+    {
+      "id": "ladysmith_relief",
+      "title": "莱迪史密斯围困结束",
+      "region": "南部非洲·纳塔尔",
+      "background": "1900 年 2 月 28 日，纳塔尔的莱迪史密斯解围。此前被围困的城镇与外界重新取得联系，补给商需要把原来积压的请求同新到订单分开。",
+      "source": "https://sahistory.org.za/dated-event/general-sir-redvers-henry-bullers-troops-relieve-british-forces-ladysmith",
+      "first_day": "1900-02-28",
+      "last_day": "1900-04-04",
+      "conditions": [],
+      "options": [
+        {
+          "id": "queue",
+          "label": "核对积压订单，剔除重复项",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "food",
+          "label": "为民用粮食调入的结算留款（圈存149生丁，6天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_562",
+            "centimes": 149,
+            "days": 6
+          }
+        }
+      ],
+      "default_option": "queue"
+    },
+    {
+      "id": "taft_legislation",
+      "title": "塔夫脱委员会接掌立法事务",
+      "region": "东南亚·菲律宾",
+      "background": "菲律宾国会的立法沿革将 1900 年 9 月 1 日列为美国任命的菲律宾委员会开始行使立法权的节点。这一机构有别于后来由选举产生的菲律宾议会。",
+      "source": "https://econgress.gov.ph/legislative-history/",
+      "first_day": "1900-09-01",
+      "last_day": "1900-10-03",
+      "conditions": [
+        {
+          "type": "organization_active",
+          "id": "organization:gov_united_states_1900"
+        }
+      ],
+      "options": [
+        {
+          "id": "authority",
+          "label": "将委员会法令另行编号",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "translation",
+          "label": "为地方商号翻印法令摘要留款（圈存83生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_840",
+            "centimes": 83,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "authority"
+    },
+    {
+      "id": "java_sugar_coffee",
+      "title": "糖和咖啡分列殖民地出口账",
+      "region": "东南亚·荷属东印度",
+      "background": "1928 年巴达维亚出版物回列了荷属东印度 1900 年的商品出口额。以荷兰盾计，食糖的出口价值明显超过咖啡；这一排序并不说明两者种植面积的高低。",
+      "source": "https://www.indonesia-dutchcolonialheritage.nl/jakhistfactsfigures/Java%201928%2C%20ecsocimportance.pdf#page=24",
+      "first_day": "1900-12-08",
+      "last_day": "1900-12-31",
+      "conditions": [],
+      "options": [
+        {
+          "id": "guilders",
+          "label": "用统一货币列示出口额",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "mill",
+          "label": "让糖厂预留港口装卸周转（圈存151生丁，5天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_850",
+            "centimes": 151,
+            "days": 5
+          }
+        }
+      ],
+      "default_option": "guilders"
+    },
+    {
+      "id": "western_australia_vote",
+      "title": "西澳大利亚公投同意加入联邦",
+      "region": "大洋洲·西澳大利亚",
+      "background": "1900 年 7 月 31 日，西澳大利亚选民投票同意联邦方案，使殖民地及时获得成为澳大利亚联邦创始成员的资格。正式成立要等到次年元旦。",
+      "source": "https://www.elections.wa.gov.au/elections/state-referendums/past-referendums/1900-popular-referendum-australian-federation",
+      "first_day": "1900-07-31",
+      "last_day": "1900-09-02",
+      "conditions": [],
+      "options": [
+        {
+          "id": "approval",
+          "label": "将批准结果记入联邦筹备记录",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "forms",
+          "label": "预留商号换印跨殖民地表格所需周转（圈存89生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_902",
+            "centimes": 89,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "approval"
+    },
+    {
+      "id": "tasmania_suffrage",
+      "title": "塔斯马尼亚议会通过众议院男性选举权改革",
+      "region": "大洋洲·塔斯马尼亚",
+      "background": "塔斯马尼亚议会年表把众议院男性选举权法案的通过记在 1900 年 9 月 14 日。同年的议席调整使立法会减至 18 席，众议院减至 35 席。",
+      "source": "https://www.parliament.tas.gov.au/resources/150parl/150chronology",
+      "first_day": "1900-09-14",
+      "last_day": "1900-11-02",
+      "conditions": [],
+      "options": [
+        {
+          "id": "roll",
+          "label": "将新选民登记与议席调整分开办理",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "lists",
+          "label": "为重印各选区名册留款（圈存47生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_906",
+            "centimes": 47,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "roll"
+    },
+    {
+      "id": "new_guinea_copra",
+      "title": "椰干外运年表收录世纪之交的船货",
+      "region": "大洋洲·德属新几内亚",
+      "background": "澳大利亚国立大学所藏研究表一列有德属新几内亚 1892 至 1900 年的椰干出口记录。用于榨油的干椰肉按外运批次登记，与鲜椰子的采收量不同。",
+      "source": "https://openresearch-repository.anu.edu.au/bitstreams/4980b917-23d2-44ae-be35-3d46bd321277/download#page=48",
+      "first_day": "1900-12-01",
+      "last_day": "1900-12-31",
+      "conditions": [],
+      "options": [
+        {
+          "id": "lots",
+          "label": "依出口批次记录干椰肉",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "drying",
+          "label": "为潮湿船期的补晒和堆栈留款（圈存74生丁，4天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_912",
+            "centimes": 74,
+            "days": 4
+          }
+        }
+      ],
+      "default_option": "lots"
+    },
+    {
+      "id": "suva_federation_petition",
+      "title": "苏瓦集会推举委员会请求与新西兰联合",
+      "region": "大洋洲·斐济",
+      "background": "新西兰议会 1900 年文件收录了苏瓦一次公众集会所推举委员会的请愿书。请愿者提到邮船补贴被撤销，主张与新西兰联合；这不是斐济全体居民的表决。",
+      "source": "https://paperspast.natlib.govt.nz/imageserver/parliamentary/P29pZD1BSkhSMTkwMC1JLjIuMS4yLjEwJmdldHBkZj10cnVl#page=1",
+      "first_day": "1900-08-20",
+      "last_day": "1900-11-07",
+      "conditions": [],
+      "options": [
+        {
+          "id": "memorial",
+          "label": "保留请愿人资格和联合建议",
+          "effect": {
+            "type": "record"
+          }
+        },
+        {
+          "id": "mail",
+          "label": "为恢复联系另核算转寄邮费并留款（圈存68生丁，3天）",
+          "effect": {
+            "type": "market_reserve",
+            "unit": "cshapes_gw_950",
+            "centimes": 68,
+            "days": 3
+          }
+        }
+      ],
+      "default_option": "memorial"
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "base": "20f0950b",
+  "base": "38ff2cda",
   "demand_reference": "c812d7d8",
   "diet": {
     "actions": {
@@ -1905,102 +1905,14 @@
     "both_missing_ids": [],
     "other_and_both_missing_ids": [],
     "other_and_both_missing_population": 0,
-    "other_missing_events": [
-      "costa_rica_1900",
-      "cshapes_gw_110",
-      "cshapes_gw_115",
-      "cshapes_gw_120",
-      "cshapes_gw_3",
-      "cshapes_gw_31",
-      "cshapes_gw_338",
-      "cshapes_gw_3461",
-      "cshapes_gw_3462",
-      "cshapes_gw_4",
-      "cshapes_gw_402",
-      "cshapes_gw_404",
-      "cshapes_gw_411",
-      "cshapes_gw_420",
-      "cshapes_gw_430",
-      "cshapes_gw_433",
-      "cshapes_gw_434",
-      "cshapes_gw_437",
-      "cshapes_gw_438",
-      "cshapes_gw_451",
-      "cshapes_gw_452",
-      "cshapes_gw_460",
-      "cshapes_gw_470",
-      "cshapes_gw_4781",
-      "cshapes_gw_4783",
-      "cshapes_gw_4784",
-      "cshapes_gw_481",
-      "cshapes_gw_484",
-      "cshapes_gw_500",
-      "cshapes_gw_501",
-      "cshapes_gw_51",
-      "cshapes_gw_510",
-      "cshapes_gw_52",
-      "cshapes_gw_5200",
-      "cshapes_gw_521",
-      "cshapes_gw_522",
-      "cshapes_gw_53",
-      "cshapes_gw_531",
-      "cshapes_gw_540",
-      "cshapes_gw_541",
-      "cshapes_gw_5518",
-      "cshapes_gw_5519",
-      "cshapes_gw_552",
-      "cshapes_gw_553",
-      "cshapes_gw_565",
-      "cshapes_gw_570",
-      "cshapes_gw_571",
-      "cshapes_gw_572",
-      "cshapes_gw_6",
-      "cshapes_gw_610",
-      "cshapes_gw_615",
-      "cshapes_gw_625",
-      "cshapes_gw_65",
-      "cshapes_gw_66",
-      "cshapes_gw_781",
-      "cshapes_gw_80",
-      "cshapes_gw_812",
-      "cshapes_gw_815",
-      "cshapes_gw_821",
-      "cshapes_gw_822",
-      "cshapes_gw_823",
-      "cshapes_gw_824",
-      "cshapes_gw_827",
-      "cshapes_gw_860",
-      "cshapes_gw_911",
-      "cshapes_gw_912",
-      "cshapes_gw_930",
-      "cshapes_gw_940",
-      "dominican_republic_1900",
-      "ecuador_1900",
-      "el_salvador_1900",
-      "emirate_of_afghanistan",
-      "emirate_of_bukhara",
-      "guatemala_1900",
-      "haiti_1900",
-      "honduras_1900",
-      "khanate_of_khiva",
-      "kingdom_of_bhutan",
-      "kingdom_of_nepal",
-      "kingdom_of_siam",
-      "nicaragua_1900",
-      "paraguay_1900",
-      "principality_of_montenegro",
-      "republic_of_liberia",
-      "sultanate_of_brunei",
-      "sultanate_of_muscat_oman",
-      "trucial_states"
-    ],
+    "other_missing_events": [],
     "other_missing_ideology": []
   },
   "polities": {
     "argentina_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 3,
+      "event_count": 5,
       "ideology_default": true,
       "name_zh": "阿根廷共和国",
       "population": 4624686,
@@ -2012,7 +1924,7 @@
     "austria_hungary": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 2,
+      "event_count": 16,
       "ideology_default": true,
       "name_zh": "奥匈帝国",
       "population": 45090444,
@@ -2024,7 +1936,7 @@
     "beylicate_of_tunis": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "突尼斯贝伊国",
       "population": 1713013,
@@ -2048,7 +1960,7 @@
     "brazil_1900": {
       "active": true,
       "district_overrides": 4,
-      "event_count": 5,
+      "event_count": 8,
       "ideology_default": true,
       "name_zh": "巴西合众国",
       "population": 17157332,
@@ -2060,7 +1972,7 @@
     "british_isles_1900": {
       "active": true,
       "district_overrides": 8,
-      "event_count": 10,
+      "event_count": 38,
       "ideology_default": true,
       "name_zh": "大不列颠及爱尔兰联合王国",
       "population": 41591826,
@@ -2072,7 +1984,7 @@
     "chile_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 5,
+      "event_count": 7,
       "ideology_default": true,
       "name_zh": "智利共和国",
       "population": 2890099,
@@ -2084,7 +1996,7 @@
     "colony_of_newfoundland": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "纽芬兰殖民地",
       "population": 217969,
@@ -2108,7 +2020,7 @@
     "costa_rica_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "哥斯达黎加共和国",
       "population": 288686,
@@ -2120,7 +2032,7 @@
     "country_fra": {
       "active": true,
       "district_overrides": 8,
-      "event_count": 2,
+      "event_count": 19,
       "ideology_default": true,
       "name_zh": "法兰西第三共和国",
       "population": 39211309,
@@ -2132,7 +2044,7 @@
     "cshapes_gw_110": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "英属圭亚那",
       "population": 294027,
@@ -2144,7 +2056,7 @@
     "cshapes_gw_115": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "荷属圭亚那",
       "population": 92224,
@@ -2156,7 +2068,7 @@
     "cshapes_gw_120": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "法属圭亚那",
       "population": 32254,
@@ -2168,7 +2080,7 @@
     "cshapes_gw_3": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "阿拉斯加领地",
       "population": 62271,
@@ -2180,7 +2092,7 @@
     "cshapes_gw_31": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "巴哈马",
       "population": 54404,
@@ -2192,7 +2104,7 @@
     "cshapes_gw_338": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "马耳他殖民地",
       "population": 182672,
@@ -2204,7 +2116,7 @@
     "cshapes_gw_3461": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 3,
       "ideology_default": true,
       "name_zh": "波斯尼亚占领区",
       "population": 1344338,
@@ -2216,7 +2128,7 @@
     "cshapes_gw_3462": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 3,
       "ideology_default": true,
       "name_zh": "黑塞哥维那占领区",
       "population": 327245,
@@ -2228,7 +2140,7 @@
     "cshapes_gw_4": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "夏威夷领地",
       "population": 145819,
@@ -2240,7 +2152,7 @@
     "cshapes_gw_402": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "佛得角",
       "population": 146008,
@@ -2252,7 +2164,7 @@
     "cshapes_gw_404": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "葡属几内亚",
       "population": 298545,
@@ -2264,7 +2176,7 @@
     "cshapes_gw_411": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "西属几内亚",
       "population": 176698,
@@ -2276,7 +2188,7 @@
     "cshapes_gw_420": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "冈比亚殖民地",
       "population": 168451,
@@ -2288,7 +2200,7 @@
     "cshapes_gw_430": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "法属西非内陆领地",
       "population": 10639834,
@@ -2300,7 +2212,7 @@
     "cshapes_gw_433": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "塞内加尔",
       "population": 373327,
@@ -2312,7 +2224,7 @@
     "cshapes_gw_434": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "达荷美",
       "population": 221312,
@@ -2324,7 +2236,7 @@
     "cshapes_gw_437": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "象牙海岸",
       "population": 612014,
@@ -2336,7 +2248,7 @@
     "cshapes_gw_438": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "法属几内亚",
       "population": 466796,
@@ -2348,7 +2260,7 @@
     "cshapes_gw_451": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "塞拉利昂殖民地",
       "population": 1098136,
@@ -2360,7 +2272,7 @@
     "cshapes_gw_452": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "黄金海岸殖民地",
       "population": 2701470,
@@ -2372,7 +2284,7 @@
     "cshapes_gw_460": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "德属多哥兰",
       "population": 746934,
@@ -2384,7 +2296,7 @@
     "cshapes_gw_470": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "德属喀麦隆",
       "population": 3218312,
@@ -2396,7 +2308,7 @@
     "cshapes_gw_4781": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "拉各斯殖民地",
       "population": 1470076,
@@ -2408,7 +2320,7 @@
     "cshapes_gw_4783": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "南尼日利亚保护国",
       "population": 2676616,
@@ -2420,7 +2332,7 @@
     "cshapes_gw_4784": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "北尼日利亚保护国",
       "population": 14935219,
@@ -2432,7 +2344,7 @@
     "cshapes_gw_481": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "加蓬",
       "population": 405473,
@@ -2444,7 +2356,7 @@
     "cshapes_gw_484": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "法属刚果",
       "population": 3475715,
@@ -2456,7 +2368,7 @@
     "cshapes_gw_500": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "乌干达保护国",
       "population": 2872764,
@@ -2468,7 +2380,7 @@
     "cshapes_gw_501": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "东非保护国",
       "population": 4972658,
@@ -2480,7 +2392,7 @@
     "cshapes_gw_51": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "牙买加",
       "population": 751583,
@@ -2492,7 +2404,7 @@
     "cshapes_gw_510": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 4,
       "ideology_default": true,
       "name_zh": "德属东非",
       "population": 8129247,
@@ -2504,7 +2416,7 @@
     "cshapes_gw_52": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "特立尼达和多巴哥",
       "population": 266739,
@@ -2516,7 +2428,7 @@
     "cshapes_gw_5200": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "意属索马里兰",
       "population": 570375,
@@ -2528,7 +2440,7 @@
     "cshapes_gw_521": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "英属索马里兰",
       "population": 264126,
@@ -2540,7 +2452,7 @@
     "cshapes_gw_522": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "法属索马里海岸",
       "population": 42647,
@@ -2552,7 +2464,7 @@
     "cshapes_gw_53": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "巴巴多斯",
       "population": 478481,
@@ -2564,7 +2476,7 @@
     "cshapes_gw_531": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "厄立特里亚殖民地",
       "population": 534731,
@@ -2576,7 +2488,7 @@
     "cshapes_gw_540": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "葡属安哥拉",
       "population": 3226044,
@@ -2588,7 +2500,7 @@
     "cshapes_gw_541": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "葡属莫桑比克",
       "population": 4190253,
@@ -2600,7 +2512,7 @@
     "cshapes_gw_5518": {
       "active": false,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "东北罗得西亚",
       "population": 701927,
@@ -2612,7 +2524,7 @@
     "cshapes_gw_5519": {
       "active": false,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "西北罗得西亚",
       "population": 908615,
@@ -2624,7 +2536,7 @@
     "cshapes_gw_552": {
       "active": false,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "南罗得西亚",
       "population": 1058790,
@@ -2636,7 +2548,7 @@
     "cshapes_gw_553": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "尼亚萨兰",
       "population": 2091714,
@@ -2648,7 +2560,7 @@
     "cshapes_gw_561": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "开普殖民地",
       "population": 2257826,
@@ -2660,7 +2572,7 @@
     "cshapes_gw_562": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "纳塔尔殖民地",
       "population": 926797,
@@ -2672,7 +2584,7 @@
     "cshapes_gw_565": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 3,
       "ideology_default": true,
       "name_zh": "德属西南非洲",
       "population": 195140,
@@ -2684,7 +2596,7 @@
     "cshapes_gw_570": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "巴苏陀兰",
       "population": 219865,
@@ -2696,7 +2608,7 @@
     "cshapes_gw_571": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "贝专纳兰",
       "population": 156945,
@@ -2708,7 +2620,7 @@
     "cshapes_gw_572": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "斯威士兰",
       "population": 103058,
@@ -2720,7 +2632,7 @@
     "cshapes_gw_580": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "法属马达加斯加",
       "population": 2644620,
@@ -2732,7 +2644,7 @@
     "cshapes_gw_585": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "留尼汪",
       "population": 269843,
@@ -2744,7 +2656,7 @@
     "cshapes_gw_590": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "毛里求斯殖民地",
       "population": 387887,
@@ -2756,7 +2668,7 @@
     "cshapes_gw_6": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "波多黎各",
       "population": 960208,
@@ -2768,7 +2680,7 @@
     "cshapes_gw_610": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "西属西非",
       "population": 7342,
@@ -2780,7 +2692,7 @@
     "cshapes_gw_615": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "法属阿尔及利亚",
       "population": 4882736,
@@ -2792,7 +2704,7 @@
     "cshapes_gw_625": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "英埃苏丹",
       "population": 3997185,
@@ -2804,7 +2716,7 @@
     "cshapes_gw_65": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "瓜德罗普",
       "population": 180274,
@@ -2816,7 +2728,7 @@
     "cshapes_gw_66": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "马提尼克",
       "population": 212734,
@@ -2828,7 +2740,7 @@
     "cshapes_gw_750": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 2,
+      "event_count": 10,
       "ideology_default": true,
       "name_zh": "英属印度",
       "population": 295470713,
@@ -2840,7 +2752,7 @@
     "cshapes_gw_780": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "英属锡兰",
       "population": 4078392,
@@ -2852,7 +2764,7 @@
     "cshapes_gw_781": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "马尔代夫苏丹国",
       "population": 68446,
@@ -2864,7 +2776,7 @@
     "cshapes_gw_80": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "英属洪都拉斯",
       "population": 36671,
@@ -2876,7 +2788,7 @@
     "cshapes_gw_811": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "柬埔寨保护国",
       "population": 3797150,
@@ -2888,7 +2800,7 @@
     "cshapes_gw_812": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "老挝保护国",
       "population": 6701959,
@@ -2900,7 +2812,7 @@
     "cshapes_gw_815": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "法属印度支那越南诸保护地",
       "population": 9451248,
@@ -2912,7 +2824,7 @@
     "cshapes_gw_821": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "马来联邦",
       "population": 1407562,
@@ -2924,7 +2836,7 @@
     "cshapes_gw_822": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "马来属邦",
       "population": 391460,
@@ -2936,7 +2848,7 @@
     "cshapes_gw_823": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "北婆罗洲",
       "population": 196783,
@@ -2948,7 +2860,7 @@
     "cshapes_gw_824": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "砂拉越王国",
       "population": 328534,
@@ -2960,7 +2872,7 @@
     "cshapes_gw_827": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "海峡殖民地",
       "population": 73764,
@@ -2972,7 +2884,7 @@
     "cshapes_gw_840": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "菲律宾群岛",
       "population": 7486031,
@@ -2984,7 +2896,7 @@
     "cshapes_gw_850": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 3,
       "ideology_default": true,
       "name_zh": "荷属东印度",
       "population": 44363679,
@@ -2996,7 +2908,7 @@
     "cshapes_gw_860": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "葡属帝汶",
       "population": 346512,
@@ -3008,7 +2920,7 @@
     "cshapes_gw_901": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 1,
+      "event_count": 4,
       "ideology_default": true,
       "name_zh": "新南威尔士殖民地",
       "population": 1383044,
@@ -3020,7 +2932,7 @@
     "cshapes_gw_902": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 4,
       "ideology_default": true,
       "name_zh": "西澳大利亚殖民地",
       "population": 175850,
@@ -3032,7 +2944,7 @@
     "cshapes_gw_903": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 1,
+      "event_count": 4,
       "ideology_default": true,
       "name_zh": "南澳大利亚殖民地",
       "population": 371049,
@@ -3044,7 +2956,7 @@
     "cshapes_gw_904": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 4,
+      "event_count": 7,
       "ideology_default": true,
       "name_zh": "维多利亚殖民地",
       "population": 1227408,
@@ -3056,7 +2968,7 @@
     "cshapes_gw_905": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 1,
+      "event_count": 4,
       "ideology_default": true,
       "name_zh": "昆士兰殖民地",
       "population": 502231,
@@ -3068,7 +2980,7 @@
     "cshapes_gw_906": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 4,
       "ideology_default": true,
       "name_zh": "塔斯马尼亚殖民地",
       "population": 177996,
@@ -3080,7 +2992,7 @@
     "cshapes_gw_911": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "英属新几内亚",
       "population": 660635,
@@ -3092,7 +3004,7 @@
     "cshapes_gw_912": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 3,
       "ideology_default": true,
       "name_zh": "德属新几内亚",
       "population": 782172,
@@ -3104,7 +3016,7 @@
     "cshapes_gw_920": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 7,
+      "event_count": 8,
       "ideology_default": true,
       "name_zh": "新西兰殖民地",
       "population": 806326,
@@ -3116,7 +3028,7 @@
     "cshapes_gw_930": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "法属新喀里多尼亚",
       "population": 70460,
@@ -3128,7 +3040,7 @@
     "cshapes_gw_940": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "英属所罗门群岛",
       "population": 79247,
@@ -3140,7 +3052,7 @@
     "cshapes_gw_950": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "斐济殖民地",
       "population": 158562,
@@ -3152,7 +3064,7 @@
     "cuba_occupation_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 3,
+      "event_count": 4,
       "ideology_default": true,
       "name_zh": "古巴军事占领区",
       "population": 1604255,
@@ -3164,7 +3076,7 @@
     "dominican_republic_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 4,
       "ideology_default": true,
       "name_zh": "多米尼加共和国",
       "population": 449537,
@@ -3188,7 +3100,7 @@
     "ecuador_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "厄瓜多尔共和国",
       "population": 1100787,
@@ -3200,7 +3112,7 @@
     "el_salvador_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "萨尔瓦多共和国",
       "population": 799415,
@@ -3212,7 +3124,7 @@
     "emirate_of_afghanistan": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "阿富汗酋长国",
       "population": 4455815,
@@ -3224,7 +3136,7 @@
     "emirate_of_bukhara": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "布哈拉酋长国",
       "population": 1167310,
@@ -3236,7 +3148,7 @@
     "empire_of_japan": {
       "active": true,
       "district_overrides": 8,
-      "event_count": 5,
+      "event_count": 22,
       "ideology_default": true,
       "name_zh": "大日本帝国",
       "population": 44012686,
@@ -3248,7 +3160,7 @@
     "ethiopian_empire": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 1,
+      "event_count": 3,
       "ideology_default": true,
       "name_zh": "埃塞俄比亚帝国",
       "population": 11175771,
@@ -3260,7 +3172,7 @@
     "german_empire": {
       "active": true,
       "district_overrides": 8,
-      "event_count": 7,
+      "event_count": 45,
       "ideology_default": true,
       "name_zh": "德意志帝国",
       "population": 55650279,
@@ -3272,7 +3184,7 @@
     "grand_duchy_of_luxembourg": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "卢森堡大公国",
       "population": 231321,
@@ -3284,7 +3196,7 @@
     "guatemala_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "危地马拉共和国",
       "population": 1794023,
@@ -3296,7 +3208,7 @@
     "haiti_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 3,
       "ideology_default": true,
       "name_zh": "海地共和国",
       "population": 1420323,
@@ -3308,7 +3220,7 @@
     "honduras_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "洪都拉斯共和国",
       "population": 498932,
@@ -3320,7 +3232,7 @@
     "iceland_under_denmark": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "冰岛",
       "population": 78086,
@@ -3332,7 +3244,7 @@
     "khanate_of_khiva": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "希瓦汗国",
       "population": 610972,
@@ -3344,7 +3256,7 @@
     "khedivate_of_egypt": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 1,
+      "event_count": 4,
       "ideology_default": true,
       "name_zh": "埃及赫迪夫国",
       "population": 10110129,
@@ -3356,7 +3268,7 @@
     "kingdom_of_belgium": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 3,
+      "event_count": 8,
       "ideology_default": true,
       "name_zh": "比利时王国",
       "population": 6713135,
@@ -3368,7 +3280,7 @@
     "kingdom_of_bhutan": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "不丹王国",
       "population": 98729,
@@ -3380,7 +3292,7 @@
     "kingdom_of_denmark": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 3,
       "ideology_default": true,
       "name_zh": "丹麦王国",
       "population": 2475248,
@@ -3392,7 +3304,7 @@
     "kingdom_of_greece": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 7,
       "ideology_default": true,
       "name_zh": "希腊王国",
       "population": 2495266,
@@ -3404,7 +3316,7 @@
     "kingdom_of_italy": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 1,
+      "event_count": 10,
       "ideology_default": true,
       "name_zh": "意大利王国",
       "population": 32296914,
@@ -3416,7 +3328,7 @@
     "kingdom_of_nepal": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "尼泊尔王国",
       "population": 5218337,
@@ -3428,7 +3340,7 @@
     "kingdom_of_netherlands": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 2,
+      "event_count": 4,
       "ideology_default": true,
       "name_zh": "尼德兰王国",
       "population": 5188583,
@@ -3440,7 +3352,7 @@
     "kingdom_of_portugal": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 3,
       "ideology_default": true,
       "name_zh": "葡萄牙王国",
       "population": 6030047,
@@ -3452,7 +3364,7 @@
     "kingdom_of_romania": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "罗马尼亚王国",
       "population": 6001362,
@@ -3464,7 +3376,7 @@
     "kingdom_of_serbia": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 2,
+      "event_count": 13,
       "ideology_default": true,
       "name_zh": "塞尔维亚王国",
       "population": 2471816,
@@ -3476,7 +3388,7 @@
     "kingdom_of_siam": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 3,
       "ideology_default": true,
       "name_zh": "暹罗王国",
       "population": 7285011,
@@ -3488,7 +3400,7 @@
     "kingdom_of_spain": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 6,
       "ideology_default": true,
       "name_zh": "西班牙王国",
       "population": 18539927,
@@ -3500,7 +3412,7 @@
     "korean_empire": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 1,
+      "event_count": 7,
       "ideology_default": true,
       "name_zh": "大韩帝国",
       "population": 17078033,
@@ -3512,7 +3424,7 @@
     "mexican_republic": {
       "active": true,
       "district_overrides": 4,
-      "event_count": 6,
+      "event_count": 24,
       "ideology_default": true,
       "name_zh": "墨西哥合众国",
       "population": 14636116,
@@ -3524,7 +3436,7 @@
     "moroccan_sultanate": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 3,
+      "event_count": 9,
       "ideology_default": true,
       "name_zh": "摩洛哥苏丹国",
       "population": 4723473,
@@ -3536,7 +3448,7 @@
     "nicaragua_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 3,
       "ideology_default": true,
       "name_zh": "尼加拉瓜共和国",
       "population": 557666,
@@ -3560,7 +3472,7 @@
     "ottoman_empire": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 3,
+      "event_count": 21,
       "ideology_default": true,
       "name_zh": "奥斯曼帝国",
       "population": 31224546,
@@ -3572,7 +3484,7 @@
     "paraguay_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "巴拉圭共和国",
       "population": 495903,
@@ -3584,7 +3496,7 @@
     "persia_qajar": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 1,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "卡扎尔波斯",
       "population": 9594439,
@@ -3608,7 +3520,7 @@
     "principality_of_bulgaria": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 8,
       "ideology_default": true,
       "name_zh": "保加利亚公国",
       "population": 3715205,
@@ -3620,7 +3532,7 @@
     "principality_of_montenegro": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 5,
       "ideology_default": true,
       "name_zh": "黑山公国",
       "population": 184964,
@@ -3632,7 +3544,7 @@
     "qing_empire": {
       "active": true,
       "district_overrides": 8,
-      "event_count": 13,
+      "event_count": 49,
       "ideology_default": true,
       "name_zh": "大清帝国",
       "population": 400629137,
@@ -3657,7 +3569,7 @@
     "republic_of_liberia": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "利比里亚共和国",
       "population": 504635,
@@ -3669,7 +3581,7 @@
     "russian_empire": {
       "active": true,
       "district_overrides": 8,
-      "event_count": 10,
+      "event_count": 51,
       "ideology_default": true,
       "name_zh": "俄罗斯帝国",
       "population": 135382043,
@@ -3693,7 +3605,7 @@
     "sultanate_of_brunei": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "文莱苏丹国",
       "population": 17873,
@@ -3705,7 +3617,7 @@
     "sultanate_of_muscat_oman": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "马斯喀特和阿曼苏丹国",
       "population": 262880,
@@ -3741,7 +3653,7 @@
     "swiss_confederation": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "瑞士联邦",
       "population": 3300846,
@@ -3753,7 +3665,7 @@
     "taiwan_under_japan": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "日治台湾",
       "population": 2796343,
@@ -3765,7 +3677,7 @@
     "trucial_states": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 1,
       "ideology_default": true,
       "name_zh": "特鲁西尔诸酋长国",
       "population": 40084,
@@ -3777,7 +3689,7 @@
     "united_states_1900": {
       "active": true,
       "district_overrides": 8,
-      "event_count": 14,
+      "event_count": 34,
       "ideology_default": true,
       "name_zh": "美利坚合众国",
       "population": 75434505,
@@ -3789,7 +3701,7 @@
     "uruguay_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 0,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "乌拉圭东岸共和国",
       "population": 908090,
@@ -3801,7 +3713,7 @@
     "venezuela_1900": {
       "active": true,
       "district_overrides": 0,
-      "event_count": 1,
+      "event_count": 2,
       "ideology_default": true,
       "name_zh": "委内瑞拉合众国",
       "population": 1950611,
@@ -3822,509 +3734,323 @@
   },
   "snapshot_date": "1900-01-01",
   "wave1_b_events": {
-    "by_polity": {
-      "argentina_1900": {
-        "government": [
-          "andes_rail",
-          "patagonia_oil",
-          "saenz_pena"
-        ],
-        "market": [
-          "andes_rail",
-          "patagonia_oil",
-          "saenz_pena"
-        ]
-      },
-      "austria_hungary": {
-        "government": [
-          "july_ultimatum",
-          "sarajevo"
-        ],
-        "market": [
-          "july_ultimatum",
-          "sarajevo"
-        ]
-      },
-      "bolivia_1900": {
-        "district": [
-          "acre_handover"
-        ],
-        "government": [
-          "acre_handover",
-          "bolivia_pacific_access",
-          "madeira_mamore"
-        ],
-        "market": [
-          "bolivia_pacific_access",
-          "madeira_mamore"
-        ]
-      },
-      "brazil_1900": {
-        "government": [
-          "acre_handover",
-          "madeira_mamore",
-          "rio_sailors",
-          "rio_vaccine_revolt",
-          "taubate_coffee"
-        ],
-        "market": [
-          "madeira_mamore",
-          "rio_sailors",
-          "rio_vaccine_revolt",
-          "taubate_coffee"
-        ]
-      },
-      "british_isles_1900": {
-        "district": [
-          "edward_coronation"
-        ],
-        "government": [
-          "anglo_japanese_alliance",
-          "british_census",
-          "edward_coronation",
-          "entente_cordiale",
-          "parliament_act",
-          "peoples_budget"
-        ],
-        "market": [
-          "belgian_refugees",
-          "peoples_budget"
-        ],
-        "merchant": [
-          "anglo_japanese_alliance",
-          "belgian_refugees",
-          "british_census",
-          "edward_coronation",
-          "hague_conference",
-          "messina_relief",
-          "parliament_act",
-          "peoples_budget",
-          "putumayo_report"
-        ]
-      },
-      "chile_1900": {
-        "government": [
-          "alessandri_election",
-          "andes_rail",
-          "bolivia_pacific_access",
-          "iquique_nitrate",
-          "valparaiso_quake"
-        ],
-        "market": [
-          "andes_rail",
-          "bolivia_pacific_access",
-          "iquique_nitrate",
-          "valparaiso_quake"
-        ]
-      },
-      "congo_free_state": {
-        "district": [
-          "congo_annexation"
-        ],
-        "government": [
-          "congo_annexation"
-        ],
-        "market": [
-          "congo_annexation"
-        ]
-      },
-      "country_fra": {
-        "government": [
-          "entente_cordiale",
-          "versailles"
-        ]
-      },
-      "cshapes_gw_750": {
-        "market": [
-          "bengal_partition",
-          "delhi_durbar"
-        ]
-      },
-      "cshapes_gw_901": {
-        "market": [
-          "capital_named"
-        ]
-      },
-      "cshapes_gw_903": {
-        "market": [
-          "nullarbor_rail"
-        ]
-      },
-      "cshapes_gw_904": {
-        "market": [
-          "australian_franchise",
-          "commonwealth_arbitration",
-          "harvester_wage",
-          "melbourne_parliament"
-        ]
-      },
-      "cshapes_gw_905": {
-        "market": [
-          "pacific_cable"
-        ]
-      },
-      "cshapes_gw_920": {
-        "market": [
-          "apia_occupation",
-          "maori_councils",
-          "maori_inspections",
-          "north_island_rail",
-          "nz_dominion",
-          "pacific_cable",
-          "wellington_strike"
-        ]
-      },
-      "cuba_occupation_1900": {
-        "district": [
-          "cuba_restored_1909",
-          "cuba_second_occupation",
-          "cuban_inauguration"
-        ]
-      },
-      "dominion_of_canada": {
-        "market": [
-          "prairie_provinces"
-        ]
-      },
-      "empire_of_japan": {
-        "government": [
-          "anglo_japanese_alliance",
-          "korea_annexation",
-          "portsmouth_treaty",
-          "russo_japanese_war",
-          "tokyo_exhibition_catalogue"
-        ],
-        "market": [
-          "russo_japanese_war"
-        ],
-        "merchant": [
-          "anglo_japanese_alliance",
-          "portsmouth_treaty",
-          "russo_japanese_war",
-          "tokyo_exhibition_catalogue"
-        ]
-      },
-      "ethiopian_empire": {
-        "government": [
-          "dire_dawa_train"
-        ],
-        "market": [
-          "dire_dawa_train"
-        ]
-      },
-      "german_empire": {
-        "district": [
-          "versailles"
-        ],
-        "government": [
-          "agadir_crisis",
-          "brussels_liberation",
-          "brussels_occupation",
-          "tangier_visit",
-          "versailles"
-        ],
-        "market": [
-          "agadir_crisis"
-        ],
-        "merchant": [
-          "samoan_exiles",
-          "waterberg_displacement"
-        ]
-      },
-      "khedivate_of_egypt": {
-        "market": [
-          "aswan_barrage"
-        ]
-      },
-      "kingdom_of_belgium": {
-        "district": [
-          "brussels_liberation",
-          "brussels_occupation"
-        ],
-        "government": [
-          "brussels_liberation",
-          "brussels_occupation",
-          "congo_annexation"
-        ]
-      },
-      "kingdom_of_italy": {
-        "government": [
-          "messina_relief"
-        ],
-        "market": [
-          "messina_relief"
-        ]
-      },
-      "kingdom_of_netherlands": {
-        "government": [
-          "hague_conference",
-          "yogyakarta_congress"
-        ],
-        "market": [
-          "hague_conference",
-          "yogyakarta_congress"
-        ]
-      },
-      "kingdom_of_serbia": {
-        "government": [
-          "july_ultimatum",
-          "sarajevo"
-        ],
-        "market": [
-          "july_ultimatum"
-        ]
-      },
-      "korean_empire": {
-        "district": [
-          "korea_annexation"
-        ],
-        "government": [
-          "korea_annexation"
-        ]
-      },
-      "mexican_republic": {
-        "district": [
-          "carranza_capital",
-          "convention_mexico_city",
-          "morelos_branch"
-        ],
-        "government": [
-          "cananea_strike",
-          "carranza_capital",
-          "convention_mexico_city",
-          "juarez_accord",
-          "madero_call",
-          "morelos_branch"
-        ],
-        "market": [
-          "juarez_accord",
-          "madero_call"
-        ]
-      },
-      "moroccan_sultanate": {
-        "government": [
-          "agadir_crisis",
-          "morocco_port_petition",
-          "tangier_visit"
-        ],
-        "market": [
-          "agadir_crisis",
-          "morocco_port_petition",
-          "tangier_visit"
-        ]
-      },
-      "orange_free_state": {
-        "market": [
-          "natives_land_act",
-          "sannc_founding",
-          "south_african_union"
-        ]
-      },
-      "ottoman_empire": {
-        "government": [
-          "hejaz_start",
-          "medina_station",
-          "ottoman_constitution"
-        ],
-        "market": [
-          "hejaz_start",
-          "medina_station",
-          "ottoman_constitution"
-        ]
-      },
-      "persia_qajar": {
-        "government": [
-          "persian_assembly"
-        ],
-        "market": [
-          "persian_assembly"
-        ]
-      },
-      "peru_1900": {
-        "market": [
-          "putumayo_report"
-        ]
-      },
-      "qing_empire": {
-        "district": [
-          "beiyang_control",
-          "canton_national_government",
-          "restoration_branch"
-        ],
-        "government": [
-          "beijing_protocol",
-          "beiyang_control",
-          "boxer_escalation",
-          "canton_national_government",
-          "manchuria_withdrawal",
-          "qing_exams",
-          "qing_new_policies",
-          "qing_provincial_assemblies",
-          "restoration_branch",
-          "sichuan_rail"
-        ],
-        "market": [
-          "beijing_protocol",
-          "boxer_protocol_followup",
-          "qing_provincial_assemblies",
-          "republic_inauguration",
-          "sichuan_rail",
-          "wuchang_rising"
-        ],
-        "merchant": [
-          "beijing_protocol",
-          "qing_exams",
-          "qing_new_policies",
-          "qing_provincial_assemblies",
-          "republic_inauguration"
-        ]
-      },
-      "republic_of_colombia_1900": {
-        "district": [
-          "panama_separation"
-        ],
-        "government": [
-          "panama_separation"
-        ]
-      },
-      "russian_empire": {
-        "district": [
-          "nicholas_abdication",
-          "october_revolution",
-          "soviet_local_consolidation"
-        ],
-        "government": [
-          "first_duma",
-          "manchuria_withdrawal",
-          "nicholas_abdication",
-          "portsmouth_treaty",
-          "russo_japanese_war"
-        ],
-        "merchant": [
-          "finnish_election",
-          "first_duma"
-        ],
-        "officeholder": [
-          "bloody_sunday",
-          "october_manifesto"
-        ]
-      },
-      "south_african_republic": {
-        "market": [
-          "south_african_union",
-          "transvaal_protest",
-          "vereeniging_peace"
-        ]
-      },
-      "sultanate_of_zanzibar": {
-        "market": [
-          "maji_maji"
-        ]
-      },
-      "sweden_norway_union": {
-        "district": [
-          "norway_union"
-        ],
-        "government": [
-          "first_nobel_prizes",
-          "norway_union"
-        ],
-        "market": [
-          "first_nobel_prizes"
-        ]
-      },
-      "united_states_1900": {
-        "government": [
-          "canal_opens",
-          "cuba_restored_1909",
-          "cuba_second_occupation",
-          "federal_reserve_act",
-          "ford_model_t",
-          "ford_pay",
-          "galveston_relief",
-          "highland_assembly",
-          "isthmus_works",
-          "knickerbocker",
-          "philippine_assembly",
-          "st_louis_exposition",
-          "us_census_preparation"
-        ],
-        "market": [
-          "canal_opens",
-          "federal_reserve_act",
-          "ford_model_t",
-          "ford_pay",
-          "galveston_relief",
-          "highland_assembly",
-          "isthmus_works",
-          "knickerbocker",
-          "philippine_assembly",
-          "st_louis_exposition",
-          "us_census_preparation",
-          "us_census_tabulation"
-        ],
-        "officeholder": [
-          "us_census_preparation"
-        ]
-      },
-      "venezuela_1900": {
-        "government": [
-          "venezuela_blockade"
-        ]
-      }
+    "active": {
+      "covered": 148,
+      "covered_ids": [
+        "argentina_1900",
+        "austria_hungary",
+        "beylicate_of_tunis",
+        "bolivia_1900",
+        "brazil_1900",
+        "british_isles_1900",
+        "chile_1900",
+        "colony_of_newfoundland",
+        "congo_free_state",
+        "costa_rica_1900",
+        "country_fra",
+        "cshapes_gw_110",
+        "cshapes_gw_115",
+        "cshapes_gw_120",
+        "cshapes_gw_3",
+        "cshapes_gw_31",
+        "cshapes_gw_338",
+        "cshapes_gw_3461",
+        "cshapes_gw_3462",
+        "cshapes_gw_4",
+        "cshapes_gw_402",
+        "cshapes_gw_404",
+        "cshapes_gw_411",
+        "cshapes_gw_420",
+        "cshapes_gw_430",
+        "cshapes_gw_433",
+        "cshapes_gw_434",
+        "cshapes_gw_437",
+        "cshapes_gw_438",
+        "cshapes_gw_451",
+        "cshapes_gw_452",
+        "cshapes_gw_460",
+        "cshapes_gw_470",
+        "cshapes_gw_4781",
+        "cshapes_gw_4783",
+        "cshapes_gw_4784",
+        "cshapes_gw_481",
+        "cshapes_gw_484",
+        "cshapes_gw_500",
+        "cshapes_gw_501",
+        "cshapes_gw_51",
+        "cshapes_gw_510",
+        "cshapes_gw_52",
+        "cshapes_gw_5200",
+        "cshapes_gw_521",
+        "cshapes_gw_522",
+        "cshapes_gw_53",
+        "cshapes_gw_531",
+        "cshapes_gw_540",
+        "cshapes_gw_541",
+        "cshapes_gw_553",
+        "cshapes_gw_561",
+        "cshapes_gw_562",
+        "cshapes_gw_565",
+        "cshapes_gw_570",
+        "cshapes_gw_571",
+        "cshapes_gw_572",
+        "cshapes_gw_580",
+        "cshapes_gw_585",
+        "cshapes_gw_590",
+        "cshapes_gw_6",
+        "cshapes_gw_610",
+        "cshapes_gw_615",
+        "cshapes_gw_625",
+        "cshapes_gw_65",
+        "cshapes_gw_66",
+        "cshapes_gw_750",
+        "cshapes_gw_780",
+        "cshapes_gw_781",
+        "cshapes_gw_80",
+        "cshapes_gw_811",
+        "cshapes_gw_812",
+        "cshapes_gw_815",
+        "cshapes_gw_821",
+        "cshapes_gw_822",
+        "cshapes_gw_823",
+        "cshapes_gw_824",
+        "cshapes_gw_827",
+        "cshapes_gw_840",
+        "cshapes_gw_850",
+        "cshapes_gw_860",
+        "cshapes_gw_901",
+        "cshapes_gw_902",
+        "cshapes_gw_903",
+        "cshapes_gw_904",
+        "cshapes_gw_905",
+        "cshapes_gw_906",
+        "cshapes_gw_911",
+        "cshapes_gw_912",
+        "cshapes_gw_920",
+        "cshapes_gw_930",
+        "cshapes_gw_940",
+        "cshapes_gw_950",
+        "cuba_occupation_1900",
+        "dominican_republic_1900",
+        "dominion_of_canada",
+        "ecuador_1900",
+        "el_salvador_1900",
+        "emirate_of_afghanistan",
+        "emirate_of_bukhara",
+        "empire_of_japan",
+        "ethiopian_empire",
+        "german_empire",
+        "grand_duchy_of_luxembourg",
+        "guatemala_1900",
+        "haiti_1900",
+        "honduras_1900",
+        "iceland_under_denmark",
+        "khanate_of_khiva",
+        "khedivate_of_egypt",
+        "kingdom_of_belgium",
+        "kingdom_of_bhutan",
+        "kingdom_of_denmark",
+        "kingdom_of_greece",
+        "kingdom_of_italy",
+        "kingdom_of_nepal",
+        "kingdom_of_netherlands",
+        "kingdom_of_portugal",
+        "kingdom_of_romania",
+        "kingdom_of_serbia",
+        "kingdom_of_siam",
+        "kingdom_of_spain",
+        "korean_empire",
+        "mexican_republic",
+        "moroccan_sultanate",
+        "nicaragua_1900",
+        "orange_free_state",
+        "ottoman_empire",
+        "paraguay_1900",
+        "persia_qajar",
+        "peru_1900",
+        "principality_of_bulgaria",
+        "principality_of_montenegro",
+        "qing_empire",
+        "republic_of_colombia_1900",
+        "republic_of_liberia",
+        "russian_empire",
+        "south_african_republic",
+        "sultanate_of_brunei",
+        "sultanate_of_muscat_oman",
+        "sultanate_of_zanzibar",
+        "sweden_norway_union",
+        "swiss_confederation",
+        "taiwan_under_japan",
+        "trucial_states",
+        "united_states_1900",
+        "uruguay_1900",
+        "venezuela_1900"
+      ],
+      "denominator": 148,
+      "missing_ids": [],
+      "percent": 100.0
     },
-    "channel_counts": {
-      "district": 12,
-      "government": 26,
-      "market": 32,
-      "merchant": 5,
-      "officeholder": 2
+    "active_native": {
+      "covered": 148,
+      "covered_ids": [
+        "argentina_1900",
+        "austria_hungary",
+        "beylicate_of_tunis",
+        "bolivia_1900",
+        "brazil_1900",
+        "british_isles_1900",
+        "chile_1900",
+        "colony_of_newfoundland",
+        "congo_free_state",
+        "costa_rica_1900",
+        "country_fra",
+        "cshapes_gw_110",
+        "cshapes_gw_115",
+        "cshapes_gw_120",
+        "cshapes_gw_3",
+        "cshapes_gw_31",
+        "cshapes_gw_338",
+        "cshapes_gw_3461",
+        "cshapes_gw_3462",
+        "cshapes_gw_4",
+        "cshapes_gw_402",
+        "cshapes_gw_404",
+        "cshapes_gw_411",
+        "cshapes_gw_420",
+        "cshapes_gw_430",
+        "cshapes_gw_433",
+        "cshapes_gw_434",
+        "cshapes_gw_437",
+        "cshapes_gw_438",
+        "cshapes_gw_451",
+        "cshapes_gw_452",
+        "cshapes_gw_460",
+        "cshapes_gw_470",
+        "cshapes_gw_4781",
+        "cshapes_gw_4783",
+        "cshapes_gw_4784",
+        "cshapes_gw_481",
+        "cshapes_gw_484",
+        "cshapes_gw_500",
+        "cshapes_gw_501",
+        "cshapes_gw_51",
+        "cshapes_gw_510",
+        "cshapes_gw_52",
+        "cshapes_gw_5200",
+        "cshapes_gw_521",
+        "cshapes_gw_522",
+        "cshapes_gw_53",
+        "cshapes_gw_531",
+        "cshapes_gw_540",
+        "cshapes_gw_541",
+        "cshapes_gw_553",
+        "cshapes_gw_561",
+        "cshapes_gw_562",
+        "cshapes_gw_565",
+        "cshapes_gw_570",
+        "cshapes_gw_571",
+        "cshapes_gw_572",
+        "cshapes_gw_580",
+        "cshapes_gw_585",
+        "cshapes_gw_590",
+        "cshapes_gw_6",
+        "cshapes_gw_610",
+        "cshapes_gw_615",
+        "cshapes_gw_625",
+        "cshapes_gw_65",
+        "cshapes_gw_66",
+        "cshapes_gw_750",
+        "cshapes_gw_780",
+        "cshapes_gw_781",
+        "cshapes_gw_80",
+        "cshapes_gw_811",
+        "cshapes_gw_812",
+        "cshapes_gw_815",
+        "cshapes_gw_821",
+        "cshapes_gw_822",
+        "cshapes_gw_823",
+        "cshapes_gw_824",
+        "cshapes_gw_827",
+        "cshapes_gw_840",
+        "cshapes_gw_850",
+        "cshapes_gw_860",
+        "cshapes_gw_901",
+        "cshapes_gw_902",
+        "cshapes_gw_903",
+        "cshapes_gw_904",
+        "cshapes_gw_905",
+        "cshapes_gw_906",
+        "cshapes_gw_911",
+        "cshapes_gw_912",
+        "cshapes_gw_920",
+        "cshapes_gw_930",
+        "cshapes_gw_940",
+        "cshapes_gw_950",
+        "cuba_occupation_1900",
+        "dominican_republic_1900",
+        "dominion_of_canada",
+        "ecuador_1900",
+        "el_salvador_1900",
+        "emirate_of_afghanistan",
+        "emirate_of_bukhara",
+        "empire_of_japan",
+        "ethiopian_empire",
+        "german_empire",
+        "grand_duchy_of_luxembourg",
+        "guatemala_1900",
+        "haiti_1900",
+        "honduras_1900",
+        "iceland_under_denmark",
+        "khanate_of_khiva",
+        "khedivate_of_egypt",
+        "kingdom_of_belgium",
+        "kingdom_of_bhutan",
+        "kingdom_of_denmark",
+        "kingdom_of_greece",
+        "kingdom_of_italy",
+        "kingdom_of_nepal",
+        "kingdom_of_netherlands",
+        "kingdom_of_portugal",
+        "kingdom_of_romania",
+        "kingdom_of_serbia",
+        "kingdom_of_siam",
+        "kingdom_of_spain",
+        "korean_empire",
+        "mexican_republic",
+        "moroccan_sultanate",
+        "nicaragua_1900",
+        "orange_free_state",
+        "ottoman_empire",
+        "paraguay_1900",
+        "persia_qajar",
+        "peru_1900",
+        "principality_of_bulgaria",
+        "principality_of_montenegro",
+        "qing_empire",
+        "republic_of_colombia_1900",
+        "republic_of_liberia",
+        "russian_empire",
+        "south_african_republic",
+        "sultanate_of_brunei",
+        "sultanate_of_muscat_oman",
+        "sultanate_of_zanzibar",
+        "sweden_norway_union",
+        "swiss_confederation",
+        "taiwan_under_japan",
+        "trucial_states",
+        "united_states_1900",
+        "uruguay_1900",
+        "venezuela_1900"
+      ],
+      "denominator": 148,
+      "missing_ids": [],
+      "percent": 100.0
     },
-    "covered": 39,
-    "covered_ids": [
-      "argentina_1900",
-      "austria_hungary",
-      "bolivia_1900",
-      "brazil_1900",
-      "british_isles_1900",
-      "chile_1900",
-      "congo_free_state",
-      "country_fra",
-      "cshapes_gw_750",
-      "cshapes_gw_901",
-      "cshapes_gw_903",
-      "cshapes_gw_904",
-      "cshapes_gw_905",
-      "cshapes_gw_920",
-      "cuba_occupation_1900",
-      "dominion_of_canada",
-      "empire_of_japan",
-      "ethiopian_empire",
-      "german_empire",
-      "khedivate_of_egypt",
-      "kingdom_of_belgium",
-      "kingdom_of_italy",
-      "kingdom_of_netherlands",
-      "kingdom_of_serbia",
-      "korean_empire",
-      "mexican_republic",
-      "moroccan_sultanate",
-      "orange_free_state",
-      "ottoman_empire",
-      "persia_qajar",
-      "peru_1900",
-      "qing_empire",
-      "republic_of_colombia_1900",
-      "russian_empire",
-      "south_african_republic",
-      "sultanate_of_zanzibar",
-      "sweden_norway_union",
-      "united_states_1900",
-      "venezuela_1900"
-    ],
-    "denominator": 151,
-    "direct": {
-      "covered": 38,
+    "added_count": 94,
+    "backfilled_count": 189,
+    "baseline": {
+      "active_covered": 39,
+      "covered": 39,
       "covered_ids": [
         "argentina_1900",
         "austria_hungary",
@@ -4340,6 +4066,7 @@
         "cshapes_gw_904",
         "cshapes_gw_905",
         "cshapes_gw_920",
+        "cuba_occupation_1900",
         "dominion_of_canada",
         "empire_of_japan",
         "ethiopian_empire",
@@ -4366,6 +4093,199 @@
         "venezuela_1900"
       ],
       "denominator": 151,
+      "direct_covered": 38,
+      "event_count": 300,
+      "events_without_opening_link": [
+        "agadir_compromise",
+        "agua_prieta",
+        "aguascalientes_convention",
+        "algeciras_settlement",
+        "alhucemas",
+        "amritsar",
+        "anglo_russian_convention",
+        "annual",
+        "april_theses",
+        "arab_revolt",
+        "argentina_tragic_week",
+        "australian_conscription",
+        "australian_federation",
+        "australian_second_referendum",
+        "austria_serbia_war",
+        "baghdad_fall",
+        "balkan_league",
+        "bank_mexico",
+        "basra",
+        "belgium_invasion",
+        "bita_paka",
+        "blank_cheque",
+        "bosnian_annexation",
+        "bosnian_crisis_settlement",
+        "boxer_beijing_fall",
+        "boxer_court_flight",
+        "boxer_legation_siege",
+        "boxer_local_restraint",
+        "boxer_southeast_compact",
+        "boxer_war_edict",
+        "brest_litovsk",
+        "brusilov",
+        "bucareli",
+        "bucharest_treaty",
+        "budi_utomo",
+        "calles_inauguration",
+        "caporetto",
+        "ccp_first_congress",
+        "celaya",
+        "chauri_chaura",
+        "chile_constitution",
+        "chile_military_1924",
+        "constituent_assembly",
+        "constitutional_protection",
+        "convention_land_branch",
+        "copacabana_revolt",
+        "cordoba_reform",
+        "coronel",
+        "czechoslovak_legion",
+        "dawes_plan",
+        "denikin_advance",
+        "dominican_occupation",
+        "dominican_withdrawal",
+        "duma_dissolution",
+        "east_africa_armistice",
+        "egypt_1919",
+        "egypt_constitution",
+        "egypt_independence",
+        "eulsa_treaty",
+        "falklands_battle",
+        "february_revolution",
+        "fez_treaty",
+        "first_balkan_war",
+        "first_united_front",
+        "first_ypres",
+        "gallipoli_evacuation",
+        "gallipoli_landings",
+        "german_armistice",
+        "german_spring_offensive",
+        "germany_russia_war",
+        "gorlice_tarnow",
+        "hague_korean_envoys",
+        "haiti_occupation",
+        "herero_resistance",
+        "hibiya_riot",
+        "huanghuagang",
+        "huerta_resigns",
+        "hundred_days",
+        "italo_turkish_war",
+        "italy_enters_war",
+        "japan_russia_negotiations",
+        "jerusalem",
+        "july_conference",
+        "july_days",
+        "july_mediation",
+        "june_third_law",
+        "jutland",
+        "kiel_mutiny",
+        "kolchak_coup",
+        "korea_march_first",
+        "korean_army_disbanded",
+        "korean_provisional_government",
+        "kornilov_affair",
+        "kronstadt",
+        "kut_surrender",
+        "lausanne",
+        "league_of_nations",
+        "lena_goldfields",
+        "lenin_death",
+        "locarno",
+        "london_balkan_treaty",
+        "london_reparations",
+        "lucknow_pact",
+        "lusitania",
+        "madero_inauguration",
+        "manchu_restoration",
+        "marne",
+        "may_fourth",
+        "may_thirtieth",
+        "megiddo",
+        "mexican_constitution",
+        "moscow_uprising_1905",
+        "mudros_armistice",
+        "mukden_battle",
+        "nanjing_capture",
+        "national_protection",
+        "new_economic_policy",
+        "non_cooperation",
+        "obregon_inauguration",
+        "ottoman_black_sea",
+        "pacific_mandates",
+        "paris_conference",
+        "passchendaele",
+        "plan_ayala",
+        "plan_guadalupe",
+        "port_arthur_surrender",
+        "portsmouth_negotiations",
+        "potemkin_mutiny",
+        "provisional_constituent_branch",
+        "provisional_peace_branch",
+        "punitive_expedition",
+        "qing_abdication",
+        "qing_constitution_outline",
+        "qing_constitution_promise",
+        "qing_parliament_petitions",
+        "qing_reform_office",
+        "qing_royal_cabinet",
+        "qing_school_regulations",
+        "qingdao_siege",
+        "qingdao_surrender",
+        "republic_provisional_constitution",
+        "republic_restored",
+        "rif_war_1925",
+        "rio_blanco_strike",
+        "rj_liaoyang",
+        "rj_yalu",
+        "romanov_execution",
+        "roosevelt_corollary",
+        "ruhr_occupation",
+        "russian_mobilization",
+        "russian_war_strain",
+        "saint_germain",
+        "samoa_influenza",
+        "sao_paulo_revolt",
+        "sarikamish",
+        "second_balkan_war",
+        "second_revolution",
+        "serbian_retreat",
+        "sevres",
+        "shandong_restitution",
+        "sichuan_rail_crisis",
+        "somme",
+        "song_jiaoren_crisis",
+        "soviet_congress_1925",
+        "soviet_constitution",
+        "swaraj_party",
+        "syria_revolt",
+        "tanga",
+        "tannenberg",
+        "tongmenghui",
+        "tragic_ten_days",
+        "tsushima",
+        "unrestricted_submarines",
+        "us_census_enumeration",
+        "us_enters_war",
+        "ussr_foundation",
+        "vardar_offensive",
+        "venezuela_protocols",
+        "veracruz_intervention",
+        "verdun",
+        "vittorio_veneto",
+        "vladivostok_1922",
+        "washington_conference",
+        "washington_naval_treaty",
+        "wrangel_crimea",
+        "yuan_death_succession",
+        "yuan_monarchy",
+        "yuan_monarchy_cancelled",
+        "zapata_killed"
+      ],
       "missing_ids": [
         "beylicate_of_tunis",
         "colony_of_newfoundland",
@@ -4449,7 +4369,6 @@
         "cshapes_gw_930",
         "cshapes_gw_940",
         "cshapes_gw_950",
-        "cuba_occupation_1900",
         "dominican_republic_1900",
         "ecuador_1900",
         "el_salvador_1900",
@@ -4481,10 +4400,1886 @@
         "trucial_states",
         "uruguay_1900"
       ],
-      "percent": 25.17
+      "percent": 25.83
     },
-    "event_count": 300,
-    "events_without_opening_link": [
+    "by_polity": {
+      "argentina_1900": {
+        "context": [
+          "argentina_tragic_week",
+          "cordoba_reform"
+        ],
+        "government": [
+          "andes_rail",
+          "patagonia_oil",
+          "saenz_pena"
+        ],
+        "market": [
+          "andes_rail",
+          "patagonia_oil",
+          "saenz_pena"
+        ]
+      },
+      "austria_hungary": {
+        "context": [
+          "austria_serbia_war",
+          "blank_cheque",
+          "bosnian_annexation",
+          "bosnian_crisis_settlement",
+          "brusilov",
+          "caporetto",
+          "gorlice_tarnow",
+          "italy_enters_war",
+          "july_conference",
+          "july_mediation",
+          "saint_germain",
+          "serbian_retreat",
+          "vittorio_veneto"
+        ],
+        "government": [
+          "july_ultimatum",
+          "mucha_bosnian_frieze",
+          "sarajevo"
+        ],
+        "market": [
+          "july_ultimatum",
+          "sarajevo"
+        ]
+      },
+      "beylicate_of_tunis": {
+        "market": [
+          "maghreb_pavilions"
+        ]
+      },
+      "bolivia_1900": {
+        "district": [
+          "acre_handover"
+        ],
+        "government": [
+          "acre_handover",
+          "bolivia_pacific_access",
+          "madeira_mamore"
+        ],
+        "market": [
+          "bolivia_pacific_access",
+          "madeira_mamore"
+        ]
+      },
+      "brazil_1900": {
+        "context": [
+          "copacabana_revolt",
+          "sao_paulo_revolt"
+        ],
+        "government": [
+          "acre_handover",
+          "madeira_mamore",
+          "oiapoque_award",
+          "rio_sailors",
+          "rio_vaccine_revolt",
+          "taubate_coffee"
+        ],
+        "market": [
+          "madeira_mamore",
+          "rio_sailors",
+          "rio_vaccine_revolt",
+          "taubate_coffee"
+        ]
+      },
+      "british_isles_1900": {
+        "context": [
+          "anglo_russian_convention",
+          "baghdad_fall",
+          "basra",
+          "belgium_invasion",
+          "coronel",
+          "dawes_plan",
+          "egypt_1919",
+          "egypt_constitution",
+          "egypt_independence",
+          "falklands_battle",
+          "first_ypres",
+          "gallipoli_evacuation",
+          "gallipoli_landings",
+          "jerusalem",
+          "jutland",
+          "kut_surrender",
+          "locarno",
+          "london_reparations",
+          "lusitania",
+          "megiddo",
+          "mudros_armistice",
+          "paris_conference",
+          "passchendaele",
+          "somme",
+          "venezuela_protocols",
+          "washington_conference",
+          "washington_naval_treaty"
+        ],
+        "district": [
+          "edward_coronation"
+        ],
+        "government": [
+          "anglo_japanese_alliance",
+          "british_census",
+          "edward_coronation",
+          "entente_cordiale",
+          "isabel_choiseul_transfer",
+          "parliament_act",
+          "peoples_budget"
+        ],
+        "market": [
+          "belgian_refugees",
+          "peoples_budget"
+        ],
+        "merchant": [
+          "anglo_japanese_alliance",
+          "belgian_refugees",
+          "british_census",
+          "edward_coronation",
+          "hague_conference",
+          "messina_relief",
+          "parliament_act",
+          "peoples_budget",
+          "putumayo_report"
+        ]
+      },
+      "chile_1900": {
+        "context": [
+          "chile_constitution",
+          "chile_military_1924"
+        ],
+        "government": [
+          "alessandri_election",
+          "andes_rail",
+          "bolivia_pacific_access",
+          "iquique_nitrate",
+          "valparaiso_quake"
+        ],
+        "market": [
+          "andes_rail",
+          "bolivia_pacific_access",
+          "iquique_nitrate",
+          "valparaiso_quake"
+        ]
+      },
+      "colony_of_newfoundland": {
+        "market": [
+          "newfoundland_reid_vote"
+        ]
+      },
+      "congo_free_state": {
+        "district": [
+          "congo_annexation"
+        ],
+        "government": [
+          "congo_annexation"
+        ],
+        "market": [
+          "congo_annexation"
+        ]
+      },
+      "costa_rica_1900": {
+        "government": [
+          "san_juan_canal_protocols"
+        ]
+      },
+      "country_fra": {
+        "context": [
+          "agadir_compromise",
+          "fez_treaty",
+          "german_armistice",
+          "german_spring_offensive",
+          "hundred_days",
+          "locarno",
+          "marne",
+          "paris_conference",
+          "rif_war_1925",
+          "ruhr_occupation",
+          "somme",
+          "syria_revolt",
+          "verdun",
+          "washington_conference",
+          "washington_naval_treaty"
+        ],
+        "government": [
+          "entente_cordiale",
+          "oiapoque_award",
+          "sahara_guinea_limits",
+          "versailles"
+        ]
+      },
+      "cshapes_gw_110": {
+        "market": [
+          "guiana_migration_season"
+        ]
+      },
+      "cshapes_gw_115": {
+        "market": [
+          "suriname_contract_register"
+        ]
+      },
+      "cshapes_gw_120": {
+        "market": [
+          "oiapoque_award"
+        ]
+      },
+      "cshapes_gw_3": {
+        "market": [
+          "nome_beach_claims"
+        ]
+      },
+      "cshapes_gw_31": {
+        "market": [
+          "bahamas_import_ledger"
+        ]
+      },
+      "cshapes_gw_338": {
+        "market": [
+          "malta_electoral_districts"
+        ]
+      },
+      "cshapes_gw_3461": {
+        "context": [
+          "bosnian_annexation",
+          "bosnian_crisis_settlement"
+        ],
+        "market": [
+          "mucha_bosnian_frieze"
+        ]
+      },
+      "cshapes_gw_3462": {
+        "context": [
+          "bosnian_annexation",
+          "bosnian_crisis_settlement"
+        ],
+        "market": [
+          "mucha_bosnian_frieze"
+        ]
+      },
+      "cshapes_gw_4": {
+        "market": [
+          "hawaii_territorial_return"
+        ]
+      },
+      "cshapes_gw_402": {
+        "market": [
+          "porto_grande_calls"
+        ]
+      },
+      "cshapes_gw_404": {
+        "market": [
+          "geba_tax_assessment"
+        ]
+      },
+      "cshapes_gw_411": {
+        "market": [
+          "sahara_guinea_limits"
+        ]
+      },
+      "cshapes_gw_420": {
+        "market": [
+          "gambia_groundnut_market"
+        ]
+      },
+      "cshapes_gw_430": {
+        "market": [
+          "french_sudan_reorganization"
+        ]
+      },
+      "cshapes_gw_433": {
+        "market": [
+          "senegal_sudan_trade_catalogue"
+        ]
+      },
+      "cshapes_gw_434": {
+        "market": [
+          "french_sudan_reorganization"
+        ]
+      },
+      "cshapes_gw_437": {
+        "market": [
+          "french_sudan_reorganization"
+        ]
+      },
+      "cshapes_gw_438": {
+        "market": [
+          "conakry_inland_survey"
+        ]
+      },
+      "cshapes_gw_451": {
+        "market": [
+          "rotifunk_extension"
+        ]
+      },
+      "cshapes_gw_452": {
+        "market": [
+          "asante_resistance"
+        ]
+      },
+      "cshapes_gw_460": {
+        "market": [
+          "togo_cotton_mission"
+        ]
+      },
+      "cshapes_gw_470": {
+        "market": [
+          "cameroon_congo_survey"
+        ]
+      },
+      "cshapes_gw_4781": {
+        "market": [
+          "lagos_rail_accounts"
+        ]
+      },
+      "cshapes_gw_4783": {
+        "market": [
+          "southern_nigeria_order"
+        ]
+      },
+      "cshapes_gw_4784": {
+        "market": [
+          "northern_nigeria_jebba"
+        ]
+      },
+      "cshapes_gw_481": {
+        "market": [
+          "sahara_guinea_limits"
+        ]
+      },
+      "cshapes_gw_484": {
+        "market": [
+          "cameroon_congo_survey"
+        ]
+      },
+      "cshapes_gw_500": {
+        "market": [
+          "buganda_land_agreement"
+        ]
+      },
+      "cshapes_gw_501": {
+        "market": [
+          "nakuru_railhead"
+        ]
+      },
+      "cshapes_gw_51": {
+        "market": [
+          "jamaica_fruit_berths"
+        ]
+      },
+      "cshapes_gw_510": {
+        "context": [
+          "east_africa_armistice",
+          "maji_maji",
+          "tanga"
+        ],
+        "market": [
+          "east_africa_rice_trade"
+        ]
+      },
+      "cshapes_gw_52": {
+        "market": [
+          "trinidad_cacao_exports"
+        ]
+      },
+      "cshapes_gw_5200": {
+        "market": [
+          "benadir_company_ports"
+        ]
+      },
+      "cshapes_gw_521": {
+        "market": [
+          "berbera_bulhar_returns"
+        ]
+      },
+      "cshapes_gw_522": {
+        "context": [
+          "dire_dawa_train"
+        ],
+        "market": [
+          "djibouti_daouanle"
+        ]
+      },
+      "cshapes_gw_53": {
+        "market": [
+          "barbados_agricultural_conference"
+        ]
+      },
+      "cshapes_gw_531": {
+        "market": [
+          "eritrea_ethiopia_boundary"
+        ]
+      },
+      "cshapes_gw_540": {
+        "market": [
+          "benguela_eastward_programme"
+        ]
+      },
+      "cshapes_gw_541": {
+        "market": [
+          "beira_gauge_conversion"
+        ]
+      },
+      "cshapes_gw_5518": {
+        "market": [
+          "zambezi_two_orders"
+        ]
+      },
+      "cshapes_gw_5519": {
+        "market": [
+          "zambezi_two_orders"
+        ]
+      },
+      "cshapes_gw_552": {
+        "market": [
+          "beira_gauge_conversion"
+        ]
+      },
+      "cshapes_gw_553": {
+        "market": [
+          "shire_coffee_returns"
+        ]
+      },
+      "cshapes_gw_561": {
+        "context": [
+          "south_african_union"
+        ],
+        "market": [
+          "cape_sprigg_ministry"
+        ]
+      },
+      "cshapes_gw_562": {
+        "context": [
+          "south_african_union"
+        ],
+        "market": [
+          "ladysmith_relief"
+        ]
+      },
+      "cshapes_gw_565": {
+        "context": [
+          "herero_resistance",
+          "waterberg_displacement"
+        ],
+        "market": [
+          "karibib_timetable"
+        ]
+      },
+      "cshapes_gw_570": {
+        "market": [
+          "basutoland_abandoned_farms"
+        ]
+      },
+      "cshapes_gw_571": {
+        "market": [
+          "gaborone_disruption"
+        ]
+      },
+      "cshapes_gw_572": {
+        "market": [
+          "zombodze_gift"
+        ]
+      },
+      "cshapes_gw_580": {
+        "market": [
+          "madagascar_rail_works"
+        ]
+      },
+      "cshapes_gw_585": {
+        "market": [
+          "guadeloupe_exhibition_group"
+        ]
+      },
+      "cshapes_gw_590": {
+        "market": [
+          "port_louis_malaria_register"
+        ]
+      },
+      "cshapes_gw_6": {
+        "market": [
+          "puerto_rico_foraker"
+        ]
+      },
+      "cshapes_gw_610": {
+        "market": [
+          "sahara_guinea_limits"
+        ]
+      },
+      "cshapes_gw_615": {
+        "market": [
+          "maghreb_pavilions"
+        ]
+      },
+      "cshapes_gw_625": {
+        "market": [
+          "atbara_khartoum_rail"
+        ]
+      },
+      "cshapes_gw_65": {
+        "market": [
+          "guadeloupe_exhibition_group"
+        ]
+      },
+      "cshapes_gw_66": {
+        "market": [
+          "guadeloupe_exhibition_group"
+        ]
+      },
+      "cshapes_gw_750": {
+        "context": [
+          "amritsar",
+          "basra",
+          "chauri_chaura",
+          "kut_surrender",
+          "lucknow_pact",
+          "non_cooperation",
+          "swaraj_party",
+          "tanga"
+        ],
+        "market": [
+          "bengal_partition",
+          "delhi_durbar"
+        ]
+      },
+      "cshapes_gw_780": {
+        "market": [
+          "ceylon_tea_shipments"
+        ]
+      },
+      "cshapes_gw_781": {
+        "market": [
+          "gardiner_atolls"
+        ]
+      },
+      "cshapes_gw_80": {
+        "market": [
+          "belize_banana_exports"
+        ]
+      },
+      "cshapes_gw_811": {
+        "market": [
+          "indochina_joint_exhibit"
+        ]
+      },
+      "cshapes_gw_812": {
+        "market": [
+          "indochina_joint_exhibit"
+        ]
+      },
+      "cshapes_gw_815": {
+        "market": [
+          "indochina_joint_exhibit"
+        ]
+      },
+      "cshapes_gw_821": {
+        "market": [
+          "malaya_tin_quotations"
+        ]
+      },
+      "cshapes_gw_822": {
+        "market": [
+          "johor_mosque_opening"
+        ]
+      },
+      "cshapes_gw_823": {
+        "market": [
+          "weston_beaufort_track"
+        ]
+      },
+      "cshapes_gw_824": {
+        "market": [
+          "borneo_coal_concessions"
+        ]
+      },
+      "cshapes_gw_827": {
+        "market": [
+          "singapore_tank_road"
+        ]
+      },
+      "cshapes_gw_840": {
+        "context": [
+          "philippine_assembly"
+        ],
+        "market": [
+          "taft_legislation"
+        ]
+      },
+      "cshapes_gw_850": {
+        "context": [
+          "budi_utomo",
+          "yogyakarta_congress"
+        ],
+        "market": [
+          "java_sugar_coffee"
+        ]
+      },
+      "cshapes_gw_860": {
+        "market": [
+          "dili_official_bulletin"
+        ]
+      },
+      "cshapes_gw_901": {
+        "context": [
+          "australian_conscription",
+          "australian_federation",
+          "australian_second_referendum"
+        ],
+        "market": [
+          "capital_named"
+        ]
+      },
+      "cshapes_gw_902": {
+        "context": [
+          "australian_conscription",
+          "australian_federation",
+          "australian_second_referendum"
+        ],
+        "market": [
+          "western_australia_vote"
+        ]
+      },
+      "cshapes_gw_903": {
+        "context": [
+          "australian_conscription",
+          "australian_federation",
+          "australian_second_referendum"
+        ],
+        "market": [
+          "nullarbor_rail"
+        ]
+      },
+      "cshapes_gw_904": {
+        "context": [
+          "australian_conscription",
+          "australian_federation",
+          "australian_second_referendum"
+        ],
+        "market": [
+          "australian_franchise",
+          "commonwealth_arbitration",
+          "harvester_wage",
+          "melbourne_parliament"
+        ]
+      },
+      "cshapes_gw_905": {
+        "context": [
+          "australian_conscription",
+          "australian_federation",
+          "australian_second_referendum"
+        ],
+        "market": [
+          "pacific_cable"
+        ]
+      },
+      "cshapes_gw_906": {
+        "context": [
+          "australian_conscription",
+          "australian_federation",
+          "australian_second_referendum"
+        ],
+        "market": [
+          "tasmania_suffrage"
+        ]
+      },
+      "cshapes_gw_911": {
+        "market": [
+          "upper_yodda_journey"
+        ]
+      },
+      "cshapes_gw_912": {
+        "context": [
+          "bita_paka",
+          "pacific_mandates"
+        ],
+        "market": [
+          "new_guinea_copra"
+        ]
+      },
+      "cshapes_gw_920": {
+        "context": [
+          "pacific_cable",
+          "samoa_influenza"
+        ],
+        "market": [
+          "apia_occupation",
+          "maori_councils",
+          "maori_inspections",
+          "north_island_rail",
+          "nz_dominion",
+          "pacific_cable",
+          "wellington_strike"
+        ]
+      },
+      "cshapes_gw_930": {
+        "market": [
+          "new_caledonia_ores"
+        ]
+      },
+      "cshapes_gw_940": {
+        "market": [
+          "isabel_choiseul_transfer"
+        ]
+      },
+      "cshapes_gw_950": {
+        "context": [
+          "pacific_cable"
+        ],
+        "market": [
+          "suva_federation_petition"
+        ]
+      },
+      "cuba_occupation_1900": {
+        "district": [
+          "cuba_restored_1909",
+          "cuba_second_occupation",
+          "cuban_inauguration"
+        ],
+        "market": [
+          "cuba_constituent_delegates"
+        ]
+      },
+      "dominican_republic_1900": {
+        "context": [
+          "dominican_occupation",
+          "dominican_withdrawal",
+          "hague_conference"
+        ],
+        "government": [
+          "dominican_debt_service"
+        ]
+      },
+      "dominion_of_canada": {
+        "market": [
+          "prairie_provinces"
+        ]
+      },
+      "ecuador_1900": {
+        "context": [
+          "hague_conference"
+        ],
+        "government": [
+          "chimbo_rail_report"
+        ],
+        "market": [
+          "chimbo_rail_report"
+        ]
+      },
+      "el_salvador_1900": {
+        "context": [
+          "hague_conference"
+        ],
+        "government": [
+          "san_salvador_rail_arrival"
+        ],
+        "market": [
+          "san_salvador_rail_arrival"
+        ]
+      },
+      "emirate_of_afghanistan": {
+        "context": [
+          "anglo_russian_convention"
+        ],
+        "government": [
+          "kabul_london_memoir"
+        ]
+      },
+      "emirate_of_bukhara": {
+        "market": [
+          "bukhara_carpets"
+        ]
+      },
+      "empire_of_japan": {
+        "context": [
+          "eulsa_treaty",
+          "hibiya_riot",
+          "japan_russia_negotiations",
+          "korea_march_first",
+          "korean_army_disbanded",
+          "mukden_battle",
+          "port_arthur_surrender",
+          "portsmouth_negotiations",
+          "qingdao_siege",
+          "qingdao_surrender",
+          "rj_liaoyang",
+          "rj_yalu",
+          "shandong_restitution",
+          "tongmenghui",
+          "tsushima",
+          "washington_conference",
+          "washington_naval_treaty"
+        ],
+        "government": [
+          "anglo_japanese_alliance",
+          "korea_annexation",
+          "portsmouth_treaty",
+          "russo_japanese_war",
+          "tokyo_exhibition_catalogue"
+        ],
+        "market": [
+          "russo_japanese_war"
+        ],
+        "merchant": [
+          "anglo_japanese_alliance",
+          "portsmouth_treaty",
+          "russo_japanese_war",
+          "tokyo_exhibition_catalogue"
+        ]
+      },
+      "ethiopian_empire": {
+        "context": [
+          "dire_dawa_train"
+        ],
+        "government": [
+          "dire_dawa_train",
+          "djibouti_daouanle",
+          "eritrea_ethiopia_boundary"
+        ],
+        "market": [
+          "dire_dawa_train"
+        ]
+      },
+      "german_empire": {
+        "context": [
+          "agadir_compromise",
+          "belgium_invasion",
+          "bita_paka",
+          "blank_cheque",
+          "brest_litovsk",
+          "caporetto",
+          "coronel",
+          "dawes_plan",
+          "east_africa_armistice",
+          "falklands_battle",
+          "first_ypres",
+          "german_armistice",
+          "german_spring_offensive",
+          "germany_russia_war",
+          "gorlice_tarnow",
+          "herero_resistance",
+          "hundred_days",
+          "jutland",
+          "kiel_mutiny",
+          "locarno",
+          "london_reparations",
+          "lusitania",
+          "marne",
+          "pacific_mandates",
+          "passchendaele",
+          "qingdao_siege",
+          "qingdao_surrender",
+          "ruhr_occupation",
+          "serbian_retreat",
+          "somme",
+          "tanga",
+          "tannenberg",
+          "unrestricted_submarines",
+          "us_enters_war",
+          "venezuela_protocols",
+          "verdun",
+          "waterberg_displacement"
+        ],
+        "district": [
+          "versailles"
+        ],
+        "government": [
+          "agadir_crisis",
+          "brussels_liberation",
+          "brussels_occupation",
+          "haiti_foreign_jurisdiction",
+          "isabel_choiseul_transfer",
+          "tangier_visit",
+          "versailles"
+        ],
+        "market": [
+          "agadir_crisis"
+        ],
+        "merchant": [
+          "samoan_exiles",
+          "waterberg_displacement"
+        ]
+      },
+      "grand_duchy_of_luxembourg": {
+        "context": [
+          "hague_conference"
+        ],
+        "government": [
+          "luxembourg_seine_pavilion"
+        ],
+        "market": [
+          "luxembourg_seine_pavilion"
+        ]
+      },
+      "guatemala_1900": {
+        "context": [
+          "hague_conference"
+        ],
+        "government": [
+          "guatemala_claim_protocol"
+        ]
+      },
+      "haiti_1900": {
+        "context": [
+          "hague_conference",
+          "haiti_occupation"
+        ],
+        "government": [
+          "haiti_foreign_jurisdiction"
+        ]
+      },
+      "honduras_1900": {
+        "government": [
+          "honduras_nicaragua_commission"
+        ]
+      },
+      "iceland_under_denmark": {
+        "market": [
+          "iceland_saltfish_exports"
+        ]
+      },
+      "khanate_of_khiva": {
+        "market": [
+          "khiva_bek_yab_petition"
+        ]
+      },
+      "khedivate_of_egypt": {
+        "context": [
+          "egypt_1919",
+          "egypt_constitution",
+          "egypt_independence"
+        ],
+        "market": [
+          "aswan_barrage"
+        ]
+      },
+      "kingdom_of_belgium": {
+        "context": [
+          "belgium_invasion",
+          "first_ypres",
+          "locarno",
+          "passchendaele",
+          "ruhr_occupation"
+        ],
+        "district": [
+          "brussels_liberation",
+          "brussels_occupation"
+        ],
+        "government": [
+          "brussels_liberation",
+          "brussels_occupation",
+          "congo_annexation"
+        ]
+      },
+      "kingdom_of_bhutan": {
+        "government": [
+          "bhutan_rupee_returns"
+        ]
+      },
+      "kingdom_of_denmark": {
+        "context": [
+          "hague_conference"
+        ],
+        "government": [
+          "hague_instruments",
+          "iceland_saltfish_exports"
+        ]
+      },
+      "kingdom_of_greece": {
+        "context": [
+          "bucharest_treaty",
+          "first_balkan_war",
+          "hague_conference",
+          "london_balkan_treaty",
+          "second_balkan_war",
+          "vardar_offensive"
+        ],
+        "government": [
+          "antikythera_wreck"
+        ]
+      },
+      "kingdom_of_italy": {
+        "context": [
+          "caporetto",
+          "italo_turkish_war",
+          "italy_enters_war",
+          "locarno",
+          "venezuela_protocols",
+          "vittorio_veneto",
+          "washington_conference",
+          "washington_naval_treaty"
+        ],
+        "government": [
+          "eritrea_ethiopia_boundary",
+          "messina_relief"
+        ],
+        "market": [
+          "messina_relief"
+        ]
+      },
+      "kingdom_of_nepal": {
+        "government": [
+          "nepal_land_frontier"
+        ],
+        "market": [
+          "nepal_land_frontier"
+        ]
+      },
+      "kingdom_of_netherlands": {
+        "context": [
+          "hague_conference",
+          "hague_korean_envoys"
+        ],
+        "government": [
+          "hague_bureau_rules",
+          "hague_conference",
+          "yogyakarta_congress"
+        ],
+        "market": [
+          "hague_conference",
+          "yogyakarta_congress"
+        ]
+      },
+      "kingdom_of_portugal": {
+        "context": [
+          "hague_conference"
+        ],
+        "government": [
+          "benguela_eastward_programme",
+          "hague_instruments"
+        ]
+      },
+      "kingdom_of_romania": {
+        "context": [
+          "bucharest_treaty"
+        ],
+        "government": [
+          "hague_bureau_rules"
+        ]
+      },
+      "kingdom_of_serbia": {
+        "context": [
+          "austria_serbia_war",
+          "balkan_league",
+          "bosnian_annexation",
+          "bosnian_crisis_settlement",
+          "bucharest_treaty",
+          "first_balkan_war",
+          "july_conference",
+          "july_mediation",
+          "london_balkan_treaty",
+          "second_balkan_war",
+          "serbian_retreat"
+        ],
+        "government": [
+          "july_ultimatum",
+          "sarajevo"
+        ],
+        "market": [
+          "july_ultimatum"
+        ]
+      },
+      "kingdom_of_siam": {
+        "context": [
+          "hague_conference"
+        ],
+        "government": [
+          "hague_bureau_rules",
+          "hague_instruments"
+        ]
+      },
+      "kingdom_of_spain": {
+        "context": [
+          "algeciras_settlement",
+          "alhucemas",
+          "annual",
+          "rif_war_1925"
+        ],
+        "government": [
+          "hague_bureau_rules",
+          "sahara_guinea_limits"
+        ]
+      },
+      "korean_empire": {
+        "context": [
+          "eulsa_treaty",
+          "hague_korean_envoys",
+          "japan_russia_negotiations",
+          "korea_march_first",
+          "korean_army_disbanded",
+          "korean_provisional_government"
+        ],
+        "district": [
+          "korea_annexation"
+        ],
+        "government": [
+          "korea_annexation"
+        ]
+      },
+      "mexican_republic": {
+        "context": [
+          "agua_prieta",
+          "aguascalientes_convention",
+          "bank_mexico",
+          "bucareli",
+          "calles_inauguration",
+          "celaya",
+          "convention_land_branch",
+          "huerta_resigns",
+          "madero_inauguration",
+          "mexican_constitution",
+          "obregon_inauguration",
+          "plan_ayala",
+          "plan_guadalupe",
+          "punitive_expedition",
+          "rio_blanco_strike",
+          "tragic_ten_days",
+          "veracruz_intervention",
+          "zapata_killed"
+        ],
+        "district": [
+          "carranza_capital",
+          "convention_mexico_city",
+          "morelos_branch"
+        ],
+        "government": [
+          "cananea_strike",
+          "carranza_capital",
+          "convention_mexico_city",
+          "juarez_accord",
+          "madero_call",
+          "morelos_branch"
+        ],
+        "market": [
+          "juarez_accord",
+          "madero_call"
+        ]
+      },
+      "moroccan_sultanate": {
+        "context": [
+          "agadir_compromise",
+          "algeciras_settlement",
+          "alhucemas",
+          "annual",
+          "fez_treaty",
+          "rif_war_1925"
+        ],
+        "government": [
+          "agadir_crisis",
+          "morocco_port_petition",
+          "tangier_visit"
+        ],
+        "market": [
+          "agadir_crisis",
+          "morocco_port_petition",
+          "tangier_visit"
+        ]
+      },
+      "nicaragua_1900": {
+        "context": [
+          "hague_conference"
+        ],
+        "government": [
+          "honduras_nicaragua_commission",
+          "san_juan_canal_protocols"
+        ]
+      },
+      "orange_free_state": {
+        "context": [
+          "south_african_union"
+        ],
+        "market": [
+          "natives_land_act",
+          "sannc_founding",
+          "south_african_union"
+        ]
+      },
+      "ottoman_empire": {
+        "context": [
+          "arab_revolt",
+          "baghdad_fall",
+          "balkan_league",
+          "basra",
+          "first_balkan_war",
+          "gallipoli_evacuation",
+          "gallipoli_landings",
+          "italo_turkish_war",
+          "jerusalem",
+          "kut_surrender",
+          "lausanne",
+          "london_balkan_treaty",
+          "megiddo",
+          "mudros_armistice",
+          "ottoman_black_sea",
+          "sarikamish",
+          "sevres",
+          "syria_revolt"
+        ],
+        "government": [
+          "hejaz_start",
+          "medina_station",
+          "ottoman_constitution"
+        ],
+        "market": [
+          "hejaz_start",
+          "medina_station",
+          "ottoman_constitution"
+        ]
+      },
+      "paraguay_1900": {
+        "context": [
+          "hague_conference"
+        ],
+        "government": [
+          "hohenau_settlement"
+        ],
+        "market": [
+          "hohenau_settlement"
+        ]
+      },
+      "persia_qajar": {
+        "context": [
+          "anglo_russian_convention"
+        ],
+        "government": [
+          "persian_assembly"
+        ],
+        "market": [
+          "persian_assembly"
+        ]
+      },
+      "peru_1900": {
+        "market": [
+          "putumayo_report"
+        ]
+      },
+      "principality_of_bulgaria": {
+        "context": [
+          "balkan_league",
+          "bucharest_treaty",
+          "first_balkan_war",
+          "london_balkan_treaty",
+          "second_balkan_war",
+          "serbian_retreat",
+          "vardar_offensive"
+        ],
+        "government": [
+          "hague_instruments"
+        ]
+      },
+      "principality_of_montenegro": {
+        "context": [
+          "bucharest_treaty",
+          "first_balkan_war",
+          "hague_conference",
+          "london_balkan_treaty"
+        ],
+        "government": [
+          "montenegro_hague_deposit"
+        ]
+      },
+      "qing_empire": {
+        "context": [
+          "boxer_beijing_fall",
+          "boxer_court_flight",
+          "boxer_legation_siege",
+          "boxer_local_restraint",
+          "boxer_southeast_compact",
+          "boxer_war_edict",
+          "ccp_first_congress",
+          "constitutional_protection",
+          "first_united_front",
+          "huanghuagang",
+          "japan_russia_negotiations",
+          "korean_provisional_government",
+          "manchu_restoration",
+          "may_fourth",
+          "may_thirtieth",
+          "nanjing_capture",
+          "national_protection",
+          "qing_abdication",
+          "qing_constitution_outline",
+          "qing_constitution_promise",
+          "qing_parliament_petitions",
+          "qing_reform_office",
+          "qing_royal_cabinet",
+          "qing_school_regulations",
+          "qingdao_siege",
+          "qingdao_surrender",
+          "republic_provisional_constitution",
+          "republic_restored",
+          "second_revolution",
+          "shandong_restitution",
+          "sichuan_rail_crisis",
+          "song_jiaoren_crisis",
+          "tongmenghui",
+          "yuan_death_succession",
+          "yuan_monarchy",
+          "yuan_monarchy_cancelled"
+        ],
+        "district": [
+          "beiyang_control",
+          "canton_national_government",
+          "restoration_branch"
+        ],
+        "government": [
+          "beijing_protocol",
+          "beiyang_control",
+          "boxer_escalation",
+          "canton_national_government",
+          "manchuria_withdrawal",
+          "qing_exams",
+          "qing_new_policies",
+          "qing_provincial_assemblies",
+          "restoration_branch",
+          "sichuan_rail"
+        ],
+        "market": [
+          "beijing_protocol",
+          "boxer_protocol_followup",
+          "qing_provincial_assemblies",
+          "republic_inauguration",
+          "sichuan_rail",
+          "wuchang_rising"
+        ],
+        "merchant": [
+          "beijing_protocol",
+          "qing_exams",
+          "qing_new_policies",
+          "qing_provincial_assemblies",
+          "republic_inauguration"
+        ]
+      },
+      "republic_of_colombia_1900": {
+        "district": [
+          "panama_separation"
+        ],
+        "government": [
+          "panama_separation"
+        ]
+      },
+      "republic_of_liberia": {
+        "government": [
+          "monrovia_liquor_convention"
+        ]
+      },
+      "russian_empire": {
+        "context": [
+          "anglo_russian_convention",
+          "april_theses",
+          "brest_litovsk",
+          "brusilov",
+          "constituent_assembly",
+          "czechoslovak_legion",
+          "denikin_advance",
+          "duma_dissolution",
+          "february_revolution",
+          "germany_russia_war",
+          "gorlice_tarnow",
+          "japan_russia_negotiations",
+          "july_days",
+          "june_third_law",
+          "kolchak_coup",
+          "kornilov_affair",
+          "kronstadt",
+          "lena_goldfields",
+          "lenin_death",
+          "moscow_uprising_1905",
+          "mukden_battle",
+          "new_economic_policy",
+          "ottoman_black_sea",
+          "port_arthur_surrender",
+          "portsmouth_negotiations",
+          "potemkin_mutiny",
+          "provisional_constituent_branch",
+          "provisional_peace_branch",
+          "rj_liaoyang",
+          "rj_yalu",
+          "romanov_execution",
+          "russian_mobilization",
+          "russian_war_strain",
+          "sarikamish",
+          "soviet_congress_1925",
+          "soviet_constitution",
+          "tannenberg",
+          "tsushima",
+          "ussr_foundation",
+          "vladivostok_1922",
+          "wrangel_crimea"
+        ],
+        "district": [
+          "nicholas_abdication",
+          "october_revolution",
+          "soviet_local_consolidation"
+        ],
+        "government": [
+          "first_duma",
+          "manchuria_withdrawal",
+          "nicholas_abdication",
+          "portsmouth_treaty",
+          "russo_japanese_war"
+        ],
+        "merchant": [
+          "finnish_election",
+          "first_duma"
+        ],
+        "officeholder": [
+          "bloody_sunday",
+          "october_manifesto"
+        ]
+      },
+      "south_african_republic": {
+        "context": [
+          "south_african_union"
+        ],
+        "market": [
+          "south_african_union",
+          "transvaal_protest",
+          "vereeniging_peace"
+        ]
+      },
+      "sultanate_of_brunei": {
+        "market": [
+          "borneo_coal_concessions"
+        ]
+      },
+      "sultanate_of_muscat_oman": {
+        "government": [
+          "muscat_pearl_share"
+        ]
+      },
+      "sultanate_of_zanzibar": {
+        "market": [
+          "maji_maji"
+        ]
+      },
+      "sweden_norway_union": {
+        "district": [
+          "norway_union"
+        ],
+        "government": [
+          "first_nobel_prizes",
+          "norway_union"
+        ],
+        "market": [
+          "first_nobel_prizes"
+        ]
+      },
+      "swiss_confederation": {
+        "context": [
+          "league_of_nations"
+        ],
+        "government": [
+          "swiss_forrer_referendum"
+        ]
+      },
+      "taiwan_under_japan": {
+        "market": [
+          "taiwan_sugar_promoters"
+        ]
+      },
+      "trucial_states": {
+        "market": [
+          "zaora_supply_license"
+        ]
+      },
+      "united_states_1900": {
+        "context": [
+          "bucareli",
+          "dominican_occupation",
+          "dominican_withdrawal",
+          "haiti_occupation",
+          "lusitania",
+          "paris_conference",
+          "philippine_assembly",
+          "punitive_expedition",
+          "roosevelt_corollary",
+          "unrestricted_submarines",
+          "us_census_enumeration",
+          "us_enters_war",
+          "veracruz_intervention",
+          "washington_conference",
+          "washington_naval_treaty"
+        ],
+        "government": [
+          "canal_opens",
+          "cuba_constituent_delegates",
+          "cuba_restored_1909",
+          "cuba_second_occupation",
+          "federal_reserve_act",
+          "ford_model_t",
+          "ford_pay",
+          "galveston_relief",
+          "guatemala_claim_protocol",
+          "hawaii_territorial_return",
+          "highland_assembly",
+          "isthmus_works",
+          "knickerbocker",
+          "philippine_assembly",
+          "puerto_rico_foraker",
+          "san_juan_canal_protocols",
+          "st_louis_exposition",
+          "taft_legislation",
+          "us_census_preparation"
+        ],
+        "market": [
+          "canal_opens",
+          "federal_reserve_act",
+          "ford_model_t",
+          "ford_pay",
+          "galveston_relief",
+          "highland_assembly",
+          "isthmus_works",
+          "knickerbocker",
+          "philippine_assembly",
+          "st_louis_exposition",
+          "us_census_preparation",
+          "us_census_tabulation"
+        ],
+        "officeholder": [
+          "us_census_preparation"
+        ]
+      },
+      "uruguay_1900": {
+        "context": [
+          "hague_conference"
+        ],
+        "government": [
+          "montevideo_ateneo"
+        ]
+      },
+      "venezuela_1900": {
+        "context": [
+          "venezuela_protocols"
+        ],
+        "government": [
+          "venezuela_blockade"
+        ]
+      }
+    },
+    "channel_counts": {
+      "context": 63,
+      "district": 12,
+      "government": 51,
+      "market": 125,
+      "merchant": 5,
+      "officeholder": 2
+    },
+    "context_events": 197,
+    "context_only_ids": [],
+    "context_refs": 374,
+    "covered": 151,
+    "covered_ids": [
+      "argentina_1900",
+      "austria_hungary",
+      "beylicate_of_tunis",
+      "bolivia_1900",
+      "brazil_1900",
+      "british_isles_1900",
+      "chile_1900",
+      "colony_of_newfoundland",
+      "congo_free_state",
+      "costa_rica_1900",
+      "country_fra",
+      "cshapes_gw_110",
+      "cshapes_gw_115",
+      "cshapes_gw_120",
+      "cshapes_gw_3",
+      "cshapes_gw_31",
+      "cshapes_gw_338",
+      "cshapes_gw_3461",
+      "cshapes_gw_3462",
+      "cshapes_gw_4",
+      "cshapes_gw_402",
+      "cshapes_gw_404",
+      "cshapes_gw_411",
+      "cshapes_gw_420",
+      "cshapes_gw_430",
+      "cshapes_gw_433",
+      "cshapes_gw_434",
+      "cshapes_gw_437",
+      "cshapes_gw_438",
+      "cshapes_gw_451",
+      "cshapes_gw_452",
+      "cshapes_gw_460",
+      "cshapes_gw_470",
+      "cshapes_gw_4781",
+      "cshapes_gw_4783",
+      "cshapes_gw_4784",
+      "cshapes_gw_481",
+      "cshapes_gw_484",
+      "cshapes_gw_500",
+      "cshapes_gw_501",
+      "cshapes_gw_51",
+      "cshapes_gw_510",
+      "cshapes_gw_52",
+      "cshapes_gw_5200",
+      "cshapes_gw_521",
+      "cshapes_gw_522",
+      "cshapes_gw_53",
+      "cshapes_gw_531",
+      "cshapes_gw_540",
+      "cshapes_gw_541",
+      "cshapes_gw_5518",
+      "cshapes_gw_5519",
+      "cshapes_gw_552",
+      "cshapes_gw_553",
+      "cshapes_gw_561",
+      "cshapes_gw_562",
+      "cshapes_gw_565",
+      "cshapes_gw_570",
+      "cshapes_gw_571",
+      "cshapes_gw_572",
+      "cshapes_gw_580",
+      "cshapes_gw_585",
+      "cshapes_gw_590",
+      "cshapes_gw_6",
+      "cshapes_gw_610",
+      "cshapes_gw_615",
+      "cshapes_gw_625",
+      "cshapes_gw_65",
+      "cshapes_gw_66",
+      "cshapes_gw_750",
+      "cshapes_gw_780",
+      "cshapes_gw_781",
+      "cshapes_gw_80",
+      "cshapes_gw_811",
+      "cshapes_gw_812",
+      "cshapes_gw_815",
+      "cshapes_gw_821",
+      "cshapes_gw_822",
+      "cshapes_gw_823",
+      "cshapes_gw_824",
+      "cshapes_gw_827",
+      "cshapes_gw_840",
+      "cshapes_gw_850",
+      "cshapes_gw_860",
+      "cshapes_gw_901",
+      "cshapes_gw_902",
+      "cshapes_gw_903",
+      "cshapes_gw_904",
+      "cshapes_gw_905",
+      "cshapes_gw_906",
+      "cshapes_gw_911",
+      "cshapes_gw_912",
+      "cshapes_gw_920",
+      "cshapes_gw_930",
+      "cshapes_gw_940",
+      "cshapes_gw_950",
+      "cuba_occupation_1900",
+      "dominican_republic_1900",
+      "dominion_of_canada",
+      "ecuador_1900",
+      "el_salvador_1900",
+      "emirate_of_afghanistan",
+      "emirate_of_bukhara",
+      "empire_of_japan",
+      "ethiopian_empire",
+      "german_empire",
+      "grand_duchy_of_luxembourg",
+      "guatemala_1900",
+      "haiti_1900",
+      "honduras_1900",
+      "iceland_under_denmark",
+      "khanate_of_khiva",
+      "khedivate_of_egypt",
+      "kingdom_of_belgium",
+      "kingdom_of_bhutan",
+      "kingdom_of_denmark",
+      "kingdom_of_greece",
+      "kingdom_of_italy",
+      "kingdom_of_nepal",
+      "kingdom_of_netherlands",
+      "kingdom_of_portugal",
+      "kingdom_of_romania",
+      "kingdom_of_serbia",
+      "kingdom_of_siam",
+      "kingdom_of_spain",
+      "korean_empire",
+      "mexican_republic",
+      "moroccan_sultanate",
+      "nicaragua_1900",
+      "orange_free_state",
+      "ottoman_empire",
+      "paraguay_1900",
+      "persia_qajar",
+      "peru_1900",
+      "principality_of_bulgaria",
+      "principality_of_montenegro",
+      "qing_empire",
+      "republic_of_colombia_1900",
+      "republic_of_liberia",
+      "russian_empire",
+      "south_african_republic",
+      "sultanate_of_brunei",
+      "sultanate_of_muscat_oman",
+      "sultanate_of_zanzibar",
+      "sweden_norway_union",
+      "swiss_confederation",
+      "taiwan_under_japan",
+      "trucial_states",
+      "united_states_1900",
+      "uruguay_1900",
+      "venezuela_1900"
+    ],
+    "denominator": 151,
+    "direct": {
+      "covered": 151,
+      "covered_ids": [
+        "argentina_1900",
+        "austria_hungary",
+        "beylicate_of_tunis",
+        "bolivia_1900",
+        "brazil_1900",
+        "british_isles_1900",
+        "chile_1900",
+        "colony_of_newfoundland",
+        "congo_free_state",
+        "costa_rica_1900",
+        "country_fra",
+        "cshapes_gw_110",
+        "cshapes_gw_115",
+        "cshapes_gw_120",
+        "cshapes_gw_3",
+        "cshapes_gw_31",
+        "cshapes_gw_338",
+        "cshapes_gw_3461",
+        "cshapes_gw_3462",
+        "cshapes_gw_4",
+        "cshapes_gw_402",
+        "cshapes_gw_404",
+        "cshapes_gw_411",
+        "cshapes_gw_420",
+        "cshapes_gw_430",
+        "cshapes_gw_433",
+        "cshapes_gw_434",
+        "cshapes_gw_437",
+        "cshapes_gw_438",
+        "cshapes_gw_451",
+        "cshapes_gw_452",
+        "cshapes_gw_460",
+        "cshapes_gw_470",
+        "cshapes_gw_4781",
+        "cshapes_gw_4783",
+        "cshapes_gw_4784",
+        "cshapes_gw_481",
+        "cshapes_gw_484",
+        "cshapes_gw_500",
+        "cshapes_gw_501",
+        "cshapes_gw_51",
+        "cshapes_gw_510",
+        "cshapes_gw_52",
+        "cshapes_gw_5200",
+        "cshapes_gw_521",
+        "cshapes_gw_522",
+        "cshapes_gw_53",
+        "cshapes_gw_531",
+        "cshapes_gw_540",
+        "cshapes_gw_541",
+        "cshapes_gw_5518",
+        "cshapes_gw_5519",
+        "cshapes_gw_552",
+        "cshapes_gw_553",
+        "cshapes_gw_561",
+        "cshapes_gw_562",
+        "cshapes_gw_565",
+        "cshapes_gw_570",
+        "cshapes_gw_571",
+        "cshapes_gw_572",
+        "cshapes_gw_580",
+        "cshapes_gw_585",
+        "cshapes_gw_590",
+        "cshapes_gw_6",
+        "cshapes_gw_610",
+        "cshapes_gw_615",
+        "cshapes_gw_625",
+        "cshapes_gw_65",
+        "cshapes_gw_66",
+        "cshapes_gw_750",
+        "cshapes_gw_780",
+        "cshapes_gw_781",
+        "cshapes_gw_80",
+        "cshapes_gw_811",
+        "cshapes_gw_812",
+        "cshapes_gw_815",
+        "cshapes_gw_821",
+        "cshapes_gw_822",
+        "cshapes_gw_823",
+        "cshapes_gw_824",
+        "cshapes_gw_827",
+        "cshapes_gw_840",
+        "cshapes_gw_850",
+        "cshapes_gw_860",
+        "cshapes_gw_901",
+        "cshapes_gw_902",
+        "cshapes_gw_903",
+        "cshapes_gw_904",
+        "cshapes_gw_905",
+        "cshapes_gw_906",
+        "cshapes_gw_911",
+        "cshapes_gw_912",
+        "cshapes_gw_920",
+        "cshapes_gw_930",
+        "cshapes_gw_940",
+        "cshapes_gw_950",
+        "cuba_occupation_1900",
+        "dominican_republic_1900",
+        "dominion_of_canada",
+        "ecuador_1900",
+        "el_salvador_1900",
+        "emirate_of_afghanistan",
+        "emirate_of_bukhara",
+        "empire_of_japan",
+        "ethiopian_empire",
+        "german_empire",
+        "grand_duchy_of_luxembourg",
+        "guatemala_1900",
+        "haiti_1900",
+        "honduras_1900",
+        "iceland_under_denmark",
+        "khanate_of_khiva",
+        "khedivate_of_egypt",
+        "kingdom_of_belgium",
+        "kingdom_of_bhutan",
+        "kingdom_of_denmark",
+        "kingdom_of_greece",
+        "kingdom_of_italy",
+        "kingdom_of_nepal",
+        "kingdom_of_netherlands",
+        "kingdom_of_portugal",
+        "kingdom_of_romania",
+        "kingdom_of_serbia",
+        "kingdom_of_siam",
+        "kingdom_of_spain",
+        "korean_empire",
+        "mexican_republic",
+        "moroccan_sultanate",
+        "nicaragua_1900",
+        "orange_free_state",
+        "ottoman_empire",
+        "paraguay_1900",
+        "persia_qajar",
+        "peru_1900",
+        "principality_of_bulgaria",
+        "principality_of_montenegro",
+        "qing_empire",
+        "republic_of_colombia_1900",
+        "republic_of_liberia",
+        "russian_empire",
+        "south_african_republic",
+        "sultanate_of_brunei",
+        "sultanate_of_muscat_oman",
+        "sultanate_of_zanzibar",
+        "sweden_norway_union",
+        "swiss_confederation",
+        "taiwan_under_japan",
+        "trucial_states",
+        "united_states_1900",
+        "uruguay_1900",
+        "venezuela_1900"
+      ],
+      "denominator": 151,
+      "missing_ids": [],
+      "percent": 100.0
+    },
+    "event_count": 394,
+    "events_without_native_link": [
       "agadir_compromise",
       "agua_prieta",
       "aguascalientes_convention",
@@ -4675,6 +6470,7 @@
       "yuan_monarchy_cancelled",
       "zapata_killed"
     ],
+    "events_without_opening_link": [],
     "first_day": "1900-01-01",
     "founded_organizations": {
       "organization:gov_beiyang_1912": {
@@ -4728,126 +6524,170 @@
         "option": "proceed"
       }
     },
-    "indirect_only_ids": [
-      "cuba_occupation_1900"
-    ],
+    "indirect_only_ids": [],
     "last_day": "1925-12-30",
-    "missing_ids": [
-      "beylicate_of_tunis",
-      "colony_of_newfoundland",
-      "costa_rica_1900",
-      "cshapes_gw_110",
-      "cshapes_gw_115",
-      "cshapes_gw_120",
-      "cshapes_gw_3",
-      "cshapes_gw_31",
-      "cshapes_gw_338",
-      "cshapes_gw_3461",
-      "cshapes_gw_3462",
-      "cshapes_gw_4",
-      "cshapes_gw_402",
-      "cshapes_gw_404",
-      "cshapes_gw_411",
-      "cshapes_gw_420",
-      "cshapes_gw_430",
-      "cshapes_gw_433",
-      "cshapes_gw_434",
-      "cshapes_gw_437",
-      "cshapes_gw_438",
-      "cshapes_gw_451",
-      "cshapes_gw_452",
-      "cshapes_gw_460",
-      "cshapes_gw_470",
-      "cshapes_gw_4781",
-      "cshapes_gw_4783",
-      "cshapes_gw_4784",
-      "cshapes_gw_481",
-      "cshapes_gw_484",
-      "cshapes_gw_500",
-      "cshapes_gw_501",
-      "cshapes_gw_51",
-      "cshapes_gw_510",
-      "cshapes_gw_52",
-      "cshapes_gw_5200",
-      "cshapes_gw_521",
-      "cshapes_gw_522",
-      "cshapes_gw_53",
-      "cshapes_gw_531",
-      "cshapes_gw_540",
-      "cshapes_gw_541",
-      "cshapes_gw_5518",
-      "cshapes_gw_5519",
-      "cshapes_gw_552",
-      "cshapes_gw_553",
-      "cshapes_gw_561",
-      "cshapes_gw_562",
-      "cshapes_gw_565",
-      "cshapes_gw_570",
-      "cshapes_gw_571",
-      "cshapes_gw_572",
-      "cshapes_gw_580",
-      "cshapes_gw_585",
-      "cshapes_gw_590",
-      "cshapes_gw_6",
-      "cshapes_gw_610",
-      "cshapes_gw_615",
-      "cshapes_gw_625",
-      "cshapes_gw_65",
-      "cshapes_gw_66",
-      "cshapes_gw_780",
-      "cshapes_gw_781",
-      "cshapes_gw_80",
-      "cshapes_gw_811",
-      "cshapes_gw_812",
-      "cshapes_gw_815",
-      "cshapes_gw_821",
-      "cshapes_gw_822",
-      "cshapes_gw_823",
-      "cshapes_gw_824",
-      "cshapes_gw_827",
-      "cshapes_gw_840",
-      "cshapes_gw_850",
-      "cshapes_gw_860",
-      "cshapes_gw_902",
-      "cshapes_gw_906",
-      "cshapes_gw_911",
-      "cshapes_gw_912",
-      "cshapes_gw_930",
-      "cshapes_gw_940",
-      "cshapes_gw_950",
-      "dominican_republic_1900",
-      "ecuador_1900",
-      "el_salvador_1900",
-      "emirate_of_afghanistan",
-      "emirate_of_bukhara",
-      "grand_duchy_of_luxembourg",
-      "guatemala_1900",
-      "haiti_1900",
-      "honduras_1900",
-      "iceland_under_denmark",
-      "khanate_of_khiva",
-      "kingdom_of_bhutan",
-      "kingdom_of_denmark",
-      "kingdom_of_greece",
-      "kingdom_of_nepal",
-      "kingdom_of_portugal",
-      "kingdom_of_romania",
-      "kingdom_of_siam",
-      "kingdom_of_spain",
-      "nicaragua_1900",
-      "paraguay_1900",
-      "principality_of_bulgaria",
-      "principality_of_montenegro",
-      "republic_of_liberia",
-      "sultanate_of_brunei",
-      "sultanate_of_muscat_oman",
-      "swiss_confederation",
-      "taiwan_under_japan",
-      "trucial_states",
-      "uruguay_1900"
-    ],
+    "missing_ids": [],
+    "native": {
+      "covered": 151,
+      "covered_ids": [
+        "argentina_1900",
+        "austria_hungary",
+        "beylicate_of_tunis",
+        "bolivia_1900",
+        "brazil_1900",
+        "british_isles_1900",
+        "chile_1900",
+        "colony_of_newfoundland",
+        "congo_free_state",
+        "costa_rica_1900",
+        "country_fra",
+        "cshapes_gw_110",
+        "cshapes_gw_115",
+        "cshapes_gw_120",
+        "cshapes_gw_3",
+        "cshapes_gw_31",
+        "cshapes_gw_338",
+        "cshapes_gw_3461",
+        "cshapes_gw_3462",
+        "cshapes_gw_4",
+        "cshapes_gw_402",
+        "cshapes_gw_404",
+        "cshapes_gw_411",
+        "cshapes_gw_420",
+        "cshapes_gw_430",
+        "cshapes_gw_433",
+        "cshapes_gw_434",
+        "cshapes_gw_437",
+        "cshapes_gw_438",
+        "cshapes_gw_451",
+        "cshapes_gw_452",
+        "cshapes_gw_460",
+        "cshapes_gw_470",
+        "cshapes_gw_4781",
+        "cshapes_gw_4783",
+        "cshapes_gw_4784",
+        "cshapes_gw_481",
+        "cshapes_gw_484",
+        "cshapes_gw_500",
+        "cshapes_gw_501",
+        "cshapes_gw_51",
+        "cshapes_gw_510",
+        "cshapes_gw_52",
+        "cshapes_gw_5200",
+        "cshapes_gw_521",
+        "cshapes_gw_522",
+        "cshapes_gw_53",
+        "cshapes_gw_531",
+        "cshapes_gw_540",
+        "cshapes_gw_541",
+        "cshapes_gw_5518",
+        "cshapes_gw_5519",
+        "cshapes_gw_552",
+        "cshapes_gw_553",
+        "cshapes_gw_561",
+        "cshapes_gw_562",
+        "cshapes_gw_565",
+        "cshapes_gw_570",
+        "cshapes_gw_571",
+        "cshapes_gw_572",
+        "cshapes_gw_580",
+        "cshapes_gw_585",
+        "cshapes_gw_590",
+        "cshapes_gw_6",
+        "cshapes_gw_610",
+        "cshapes_gw_615",
+        "cshapes_gw_625",
+        "cshapes_gw_65",
+        "cshapes_gw_66",
+        "cshapes_gw_750",
+        "cshapes_gw_780",
+        "cshapes_gw_781",
+        "cshapes_gw_80",
+        "cshapes_gw_811",
+        "cshapes_gw_812",
+        "cshapes_gw_815",
+        "cshapes_gw_821",
+        "cshapes_gw_822",
+        "cshapes_gw_823",
+        "cshapes_gw_824",
+        "cshapes_gw_827",
+        "cshapes_gw_840",
+        "cshapes_gw_850",
+        "cshapes_gw_860",
+        "cshapes_gw_901",
+        "cshapes_gw_902",
+        "cshapes_gw_903",
+        "cshapes_gw_904",
+        "cshapes_gw_905",
+        "cshapes_gw_906",
+        "cshapes_gw_911",
+        "cshapes_gw_912",
+        "cshapes_gw_920",
+        "cshapes_gw_930",
+        "cshapes_gw_940",
+        "cshapes_gw_950",
+        "cuba_occupation_1900",
+        "dominican_republic_1900",
+        "dominion_of_canada",
+        "ecuador_1900",
+        "el_salvador_1900",
+        "emirate_of_afghanistan",
+        "emirate_of_bukhara",
+        "empire_of_japan",
+        "ethiopian_empire",
+        "german_empire",
+        "grand_duchy_of_luxembourg",
+        "guatemala_1900",
+        "haiti_1900",
+        "honduras_1900",
+        "iceland_under_denmark",
+        "khanate_of_khiva",
+        "khedivate_of_egypt",
+        "kingdom_of_belgium",
+        "kingdom_of_bhutan",
+        "kingdom_of_denmark",
+        "kingdom_of_greece",
+        "kingdom_of_italy",
+        "kingdom_of_nepal",
+        "kingdom_of_netherlands",
+        "kingdom_of_portugal",
+        "kingdom_of_romania",
+        "kingdom_of_serbia",
+        "kingdom_of_siam",
+        "kingdom_of_spain",
+        "korean_empire",
+        "mexican_republic",
+        "moroccan_sultanate",
+        "nicaragua_1900",
+        "orange_free_state",
+        "ottoman_empire",
+        "paraguay_1900",
+        "persia_qajar",
+        "peru_1900",
+        "principality_of_bulgaria",
+        "principality_of_montenegro",
+        "qing_empire",
+        "republic_of_colombia_1900",
+        "republic_of_liberia",
+        "russian_empire",
+        "south_african_republic",
+        "sultanate_of_brunei",
+        "sultanate_of_muscat_oman",
+        "sultanate_of_zanzibar",
+        "sweden_norway_union",
+        "swiss_confederation",
+        "taiwan_under_japan",
+        "trucial_states",
+        "united_states_1900",
+        "uruguay_1900",
+        "venezuela_1900"
+      ],
+      "denominator": 151,
+      "missing_ids": [],
+      "percent": 100.0
+    },
     "orphan_ids": {},
-    "percent": 25.83
+    "percent": 100.0
   },
   "wave2_b_ideology": {
     "active_count": 148,
