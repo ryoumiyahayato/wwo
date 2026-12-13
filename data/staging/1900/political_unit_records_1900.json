@@ -1259,6 +1259,31 @@
     },
     {
       "ambiguity_notes": "The relationship and controller are copied from the dated snapshot; legal and effective-control interpretation is not expanded here.",
+      "canonical_controller_entity_id": null,
+      "canonical_subject_entity_id": null,
+      "confidence": "high",
+      "conflict_group": null,
+      "controller_historical_unit_id": "south_african_republic",
+      "date_from": "1895-02-21",
+      "date_to": "1902-08-06",
+      "fact_type": "sovereignty_relationship",
+      "record_id": "1900-relationship-cshapes_gw_572-south_african_republic",
+      "relationship": "protected_territory",
+      "review_status": "STAGED_NOT_RUNTIME",
+      "runtime_authority": false,
+      "snapshot_active": true,
+      "source_author_or_institution": "ETH Zurich International Conflict Research; Schvitz et al.",
+      "source_date": "2022",
+      "source_id": "src-cshapes-2.0",
+      "source_locator": "https://beta.icr.ethz.ch/data/cshapes/",
+      "source_reference": "data/world_map/historical/political_units_1900.json#units.cshapes_gw_572.controller_id",
+      "source_title": "CShapes 2.0 1900-03-12 repository snapshot",
+      "source_type": "historical_gis",
+      "status": "protectorate",
+      "subject_historical_unit_id": "cshapes_gw_572"
+    },
+    {
+      "ambiguity_notes": "The relationship and controller are copied from the dated snapshot; legal and effective-control interpretation is not expanded here.",
       "canonical_controller_entity_id": "country_fra",
       "canonical_subject_entity_id": null,
       "confidence": "high",
@@ -2388,14 +2413,14 @@
   "source_snapshot": {
     "path": "data/world_map/historical/political_units_1900.json",
     "record_count": 151,
-    "sha256": "745c50998b0fb0ada3f88783007377de89657427b4a1091e28ef772014bcb819"
+    "sha256": "092229cfb3b9641e85df3c91c74a0c629297ba0d3b28cfd90030a301af5cc08b"
   },
   "summary": {
     "canonical_match_counts": {
       "EXACT_ID": 5,
       "NO_MATCH": 146
     },
-    "controller_link_count": 95,
+    "controller_link_count": 96,
     "relationship_counts": {
       "administered_territory": 2,
       "belligerent_state": 2,
@@ -2405,19 +2430,18 @@
       "independent_state": 53,
       "military_occupation": 1,
       "protected_state": 2,
-      "protected_territory": 10,
-      "self_governing_dominion": 1,
-      "wartime_local_administration": 1
+      "protected_territory": 11,
+      "self_governing_dominion": 1
     },
     "snapshot_active_count": 151,
     "status_counts": {
       "colony": 1,
       "condominium": 1,
       "contested": 2,
-      "dependency": 78,
+      "dependency": 77,
       "dominion": 1,
       "occupied": 3,
-      "protectorate": 12,
+      "protectorate": 13,
       "sovereign": 53
     },
     "unit_count": 151,
@@ -6209,7 +6233,7 @@
       },
       "confidence": "high",
       "conflict_group": null,
-      "controller_id": null,
+      "controller_id": "south_african_republic",
       "data_quality": "dated_historical_gis",
       "date_from": "1895-02-21",
       "date_to": "1902-08-06",
@@ -6224,7 +6248,7 @@
       "historical_unit_id": "cshapes_gw_572",
       "normalized_name": "swaziland (eswatini)",
       "record_id": "1900-unit-cshapes_gw_572",
-      "relationship": "wartime_local_administration",
+      "relationship": "protected_territory",
       "review_status": "STAGED_NOT_RUNTIME",
       "runtime_authority": false,
       "snapshot_active": true,
@@ -6235,7 +6259,7 @@
       "source_reference": "data/world_map/historical/political_units_1900.json#units.cshapes_gw_572",
       "source_title": "CShapes 2.0 1900-03-12 repository snapshot",
       "source_type": "historical_gis",
-      "status": "dependency"
+      "status": "protectorate"
     },
     {
       "ambiguity_notes": "Historical unit values are copied from the dated repository snapshot; canonical resolution uses exact ID equality only and does not infer a modern match.",
