@@ -504,11 +504,11 @@ impl Landmarks {
     }
 
     /// Reserve existing authored footprints before placing the opening layer.
-    /// A place ID identifies a standalone landmark whose duplicate may be hidden.
-    pub(crate) fn reserve_footprints(&self, mut emit: impl FnMut(Option<usize>, [f64; 2], f64)) {
+    /// A shared anchor is identified by source ID, never by nearest distance.
+    pub(crate) fn reserve_footprints(&self, mut emit: impl FnMut(Option<(usize, &str)>, [f64; 2], f64)) {
         for (place, _, row) in &self.landmarks {
             let [w, d] = row.model_footprint_m.unwrap_or([row.model_base_width_m; 2]);
-            emit(Some(*place), row.anchor(), 0.5 * w.hypot(d));
+            emit(Some((*place, &row.id)), row.anchor(), 0.5 * w.hypot(d));
         }
         for row in self.cities.values().flat_map(|city| &city.models) {
             let radius = self.city_bounds[row.module].iter().map(|(min, max)| {
@@ -517,6 +517,13 @@ impl Landmarks {
             }).fold(0., f64::max);
             emit(None, row.anchor, radius);
         }
+    }
+
+    pub(crate) fn opening_details(&self) -> impl Iterator<Item = ModelKey> + '_ {
+        self.landmarks.iter().filter(|(_, _, row)| row.opening_detail()
+            && row.model_lod_switch_mpp.is_none()).map(|(_, asset, _)| ModelKey {
+                asset: ModelAsset::Landmark(*asset), lod: Lod::Single,
+            })
     }
 
     pub fn focus(&self, place: usize) -> Option<([f64; 2], f64)> {
@@ -575,8 +582,15 @@ impl CityLayout {
 impl Landmark {
     fn anchor(&self) -> [f64; 2] { self.display_lon_lat.unwrap_or(self.geometry.coordinates) }
 
+    fn opening_detail(&self) -> bool {
+        self.id == "landmark:statue_of_liberty_1900" || crate::cold_scene::paired_city(&self.id).is_some()
+    }
+
     fn project(&self, place: usize, asset: usize, date: &str, camera: &Camera, pitch: f64, size: [u32; 2]) -> Option<VisibleModel> {
-        if camera.mpp > self.model_max_mpp
+        // Some 1900 landmark thresholds predate the current camera floor.
+        let max_mpp = if self.opening_detail() { self.model_max_mpp.max(camera::MIN_MPP * 1.5) }
+            else { self.model_max_mpp };
+        if camera.mpp > max_mpp
             || !crate::ui::active(date, &self.valid_from, &self.valid_to) {
             return None;
         }

@@ -982,6 +982,7 @@ struct ModelLayer {
     materials: wgpu::BindGroup,
     depth: Option<([u32; 2], wgpu::TextureView)>,
     residents: HashMap<ModelKey, ResidentModel>,
+    opening_details: HashSet<ModelKey>,
     visible: HashSet<ModelKey>,
     previous_visible: HashSet<ModelKey>,
     pending: HashSet<ModelKey>,
@@ -1061,7 +1062,7 @@ impl ModelLayer {
         let city_overview_pipeline=model_pipeline("city_overview_fragment",Some(wgpu::BlendState::ALPHA_BLENDING));
         let pipeline=model_pipeline("model_fragment",None);
         Self { pipeline, city_overview_pipeline, city_pipeline, opaque_city_pipeline, city_uniforms, city_bindings, city_batches:Vec::new(),city_batch_uniforms:DrawBufferRows::new(),
-            materials, depth: None, residents: HashMap::new(), visible: HashSet::new(), previous_visible: HashSet::new(),
+            materials, depth: None, residents: HashMap::new(), opening_details: HashSet::new(), visible: HashSet::new(), previous_visible: HashSet::new(),
             pending: HashSet::new(), failed: HashSet::new(), events, city_override:None,city_revision:0,
             city_meshes:HashMap::new(),city_loads:None,city_upload_due:false,city_submitted:Vec::new() }
     }
@@ -1118,7 +1119,7 @@ impl ModelLayer {
         }
         self.residents.retain(|key, model| {
             if key.is_city() && self.previous_visible.contains(key) && !self.visible.contains(key) { model.last_drawn = now; }
-            self.visible.contains(key) || key.is_city()
+            self.visible.contains(key) || key.is_city() || self.opening_details.contains(key)
         });
         self.previous_visible.clear();
         self.city_meshes.retain(|key, _| self.visible.contains(key));
@@ -1732,6 +1733,19 @@ impl Renderer {
             RenderTarget::Window(_, config) => config.format,
             RenderTarget::Offscreen(texture) => texture.format(),
         };
+        // Six exact-site close models are already embedded in the legacy catalog.
+        // Keep their geometry resident too. A missing detail never vetoes its kit.
+        if let Some(old) = landmarks {
+            for key in old.opening_details() {
+                if !self.models.residents.contains_key(&key) {
+                    match landmarks::decode(key, None, None) {
+                        Ok(mesh) => self.models.upload(&self.device, key, &mesh),
+                        Err(_) => { self.models.failed.insert(key); continue; }
+                    }
+                }
+                self.models.opening_details.insert(key);
+            }
+        }
         self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
             &self.device, format, &self.cold_meshes, &water, elevation, world, base, tile, landmarks)?);
         Ok(())
@@ -1739,9 +1753,12 @@ impl Renderer {
 
     pub(crate) fn prepare_cold_instances(&mut self, camera: &Camera, size: [u32; 2],
         active: Option<&wwo_map_lab::transport::TransportNetwork>, phase: f64, paused: bool,
-        covered: impl Fn([f64; 2]) -> bool, models: &mut Vec<VisibleModel>) {
+        covered: impl Fn([f64; 2]) -> bool, models: &[VisibleModel]) {
         if let Some(scene) = &mut self.cold_scene {
-            scene.prepare(&self.queue, camera, size, active, phase, paused, covered, models);
+            let residents = &self.models.residents;
+            scene.prepare(&self.queue, camera, size, active, phase, paused, covered,
+                |place| crate::cold_scene::detail_visible(models, place,
+                    |key| residents.get(&key).is_some_and(ResidentModel::mesh_ready)));
         }
     }
 

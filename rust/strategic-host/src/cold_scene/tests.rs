@@ -100,12 +100,17 @@ fn census_tiers_build_deterministically_with_one_core_per_identity() {
     with_catalog(|catalog| {
         let build = || {
             let mut plan = Plan::new(catalog, &AllLand);
-            plan.legacy(Some(29), [2.2945, 48.8584], 75.);
+            plan.legacy(
+                Some((29, "landmark:eiffel_tower_1900")),
+                [2.2945, 48.8584],
+                75.,
+            );
             plan.cities(&Axes::default(), |_| 2).unwrap();
-            assert_eq!(plan.replaced.len(), 1);
-            assert_eq!(plan.replaced[0].0, 29);
+            assert_eq!(plan.paired.len(), 1);
+            let (&slot, &place) = plan.paired.first_key_value().unwrap();
+            assert_eq!(place, 29);
             assert_eq!(
-                plan.instances[plan.replaced[0].1].asset,
+                plan.instances[slot].asset,
                 catalog.get("t1_paris_landmark_core").unwrap()
             );
             let names: BTreeSet<_> = catalog
@@ -197,10 +202,22 @@ fn train_couplers_meet_on_a_bend_and_cars_follow_individual_tangents() {
         assert_eq!(cars, frame(&body, &path, clock.update(22., true)));
         assert_ne!(cars, frame(&body, &path, clock.update(24., false)));
         assert!(cars[0].forward.dot(cars[4].forward) < 0.999);
+        let socket = |car: Pose, side: &str| {
+            let meta = catalog
+                .0
+                .values()
+                .find(|(asset, _)| asset.id == car.asset.id)
+                .unwrap()
+                .1;
+            let [x, y, z]: [f64; 3] =
+                serde_json::from_value(meta["couplers"][side].clone()).unwrap();
+            car.up * EARTH
+                + (car.up.cross(car.forward) * x + car.up * y + car.forward * z) * car.scale
+        };
         for pair in cars.windows(2) {
             let (a, b) = (pair[0], pair[1]);
-            let rear = a.up * EARTH + a.forward * (a.scale * f64::from(a.asset.bounds.min[2]));
-            let front = b.up * EARTH + b.forward * (b.scale * f64::from(b.asset.bounds.max[2]));
+            let rear = socket(a, "rear");
+            let front = socket(b, "front");
             assert!(rear.distance(front) < 0.002);
             assert!(a.up.distance(b.up) * EARTH > 74.);
         }
@@ -265,8 +282,20 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
     }
     with_catalog(|catalog| {
         let mut plan = Plan::new(catalog, &mask);
+        let (world, old) = official_landmarks();
+        let mut footprint_count = 0;
+        old.reserve_footprints(|site, p, r| {
+            footprint_count += 1;
+            plan.legacy(site, p, r)
+        });
         plan.sites(|name| locks(name, [1900, 1, 1])).unwrap();
         plan.cities(&routes.axes, |_| 0).unwrap();
+        println!("QWG + production Landmarks::install: {} source footprints, {} pinned details, {} paired cores, {} / 624 placed city cores, T1..T5 {:?} (district factory boost off)",
+            footprint_count,old.opening_details().count(),plan.paired.len(),plan.placed.iter().sum::<usize>(),plan.placed);
+        assert_eq!(plan.paired.len(), 5);
+        assert_eq!(plan.placed[0], 9);
+        assert!(plan.placed.iter().sum::<usize>() > 550);
+        check_pairs(&plan, &world, &old);
         plan.resources(None).unwrap();
         let mut counts = BTreeMap::new();
         for pose in &plan.instances {
@@ -322,6 +351,119 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
             }
         }
         verify_closure(&mut network, &traffic);
+    });
+}
+
+fn official_landmarks() -> (crate::world::World, Landmarks) {
+    // The registry is populated by production installation, not dummy
+    // landmark identities. No GPU, UI session or external map pages needed.
+    let mut world: crate::world::World =
+        serde_json::from_str(r#"{"places":[],"tiles":[],"polities":[],"admin":[]}"#).unwrap();
+    let old = Landmarks::install(&mut world, None).unwrap();
+    (world, old)
+}
+
+fn check_pairs(plan: &Plan, world: &crate::world::World, old: &Landmarks) {
+    let size = [1280, 720];
+    let mut camera = Camera::new(size);
+    let mut ready = Vec::new();
+    for key in old.opening_details() {
+        assert!(!crate::landmarks::decode(key, None, None)
+            .unwrap()
+            .indices
+            .is_empty());
+        ready.push(key);
+    }
+    assert_eq!(ready.len(), 6);
+    for (&slot, &place) in &plan.paired {
+        let marker = &world.places[place];
+        assert!(paired_city(&marker.id).is_some());
+        camera.axes = camera::frame(marker.coordinates);
+        let pose = plan.instances[slot];
+        assert!(pose.up.distance(radial(marker.coordinates)) * EARTH <= 300.01);
+        for mpp in [camera::MIN_MPP, 40., 110., 155., 250.] {
+            camera.mpp = mpp;
+            let models = old.visible("1900-01-01", &camera, size, false, |_| false);
+            let precise = |p| detail_visible(&models, p, |key| ready.contains(&key));
+            let kit = View::new(&camera, size).matrix(pose).is_some()
+                && show_kit(Some(place), precise, || true);
+            assert_ne!(kit, precise(place), "{} at {mpp}", marker.id);
+            if mpp == camera::MIN_MPP {
+                assert!(precise(place));
+            }
+            if mpp == 250. {
+                assert!(kit);
+            }
+            assert!(show_kit(
+                Some(place),
+                |p| detail_visible(&models, p, |_| false),
+                || true
+            ));
+        }
+    }
+    let liberty = world
+        .places
+        .iter()
+        .position(|p| p.id == "landmark:statue_of_liberty_1900")
+        .unwrap();
+    assert_eq!(world.places[liberty].coordinates, [-74.0445, 40.68925]);
+    assert!(!plan.paired.values().any(|p| *p == liberty));
+    camera.axes = camera::frame(world.places[liberty].coordinates);
+    camera.mpp = camera::MIN_MPP;
+    let models = old.visible("1900-01-01", &camera, size, false, |_| false);
+    assert!(detail_visible(&models, liberty, |k| ready.contains(&k)));
+}
+
+#[test]
+fn official_site_details_win_only_when_visible_and_reserved_for_both_lods() {
+    with_catalog(|catalog| {
+        let (world, old) = official_landmarks();
+        let mut plan = Plan::new(catalog, &AllLand);
+        old.reserve_footprints(|site, p, r| plan.legacy(site, p, r));
+        plan.cities(&Axes::default(), |_| 0).unwrap();
+        assert_eq!(plan.placed[0], 9);
+        assert_eq!(plan.paired.len(), 5);
+        check_pairs(&plan, &world, &old);
+        old.reserve_footprints(|site, anchor, r| {
+            if let Some((place, "landmark:forbidden_city_1900")) = site {
+                for (i, pose) in plan.instances.iter().enumerate() {
+                    if plan.paired.get(&i) == Some(&place) {
+                        continue;
+                    }
+                    let extent = pose.asset.extent();
+                    assert!(
+                        pose.up.distance(radial(anchor)) * EARTH >= r + extent.x.hypot(extent.z)
+                    );
+                }
+            }
+        });
+    });
+}
+
+#[test]
+fn manhattan_draws_skyline_and_bridge_but_not_baked_island_statue() {
+    with_catalog(|catalog| {
+        let meta = catalog.0[MANHATTAN].1;
+        assert!(use_manhattan(meta));
+        let path = meta["file"].as_str().unwrap();
+        let bytes = crate::glb_cold_loader::source_glb("city_kits", path).unwrap();
+        assert_eq!(SKYLINE, [0..196 * 3, 326 * 3..390 * 3]);
+        let mut changed = bytes.to_vec();
+        changed[500] ^= 1;
+        assert!(!verified_manhattan(meta, &changed));
+        let mut other = meta.clone();
+        other["sha256"] = "changed".into();
+        assert!(!verified_manhattan(&other, bytes));
+        let mut fallback = Catalog(catalog.0.clone());
+        fallback.0.remove(MANHATTAN);
+        let mut plan = Plan::new(&fallback, &AllLand);
+        plan.cities(&Axes::default(), |_| 0).unwrap();
+        assert_eq!(plan.placed[0], 9);
+        assert!(plan.instances.iter().any(|p| p.asset
+            == fallback
+                .get("t2_americas_frontier_core_commercial")
+                .unwrap()
+            && p.up.distance(radial([-74.0105, 40.7074])) * EARTH < 1.));
     });
 }
 

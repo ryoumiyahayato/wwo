@@ -22,6 +22,100 @@ mod traffic;
 
 type Geo = [f64; 2];
 
+/// Only matching historical identities may share occupancy at different LODs.
+/// In particular the statue on Bedloe's Island is not a Manhattan anchor.
+pub(crate) fn paired_city(landmark: &str) -> Option<&'static str> {
+    match landmark {
+        "landmark:westminster_clock_tower_1900" => Some("reba:chandler:817"),
+        "landmark:eiffel_tower_1900" => Some("reba:chandler:1081"),
+        "landmark:forbidden_city_1900" => Some("reba:chandler:143"),
+        "landmark:winter_palace_south_front_1900" => Some("reba:chandler:1219"),
+        "landmark:hagia_sophia_1900" => Some("reba:chandler:623"),
+        _ => None,
+    }
+}
+
+pub(crate) fn detail_visible(
+    models: &[crate::landmarks::VisibleModel],
+    place: usize,
+    ready: impl Fn(crate::landmarks::ModelKey) -> bool,
+) -> bool {
+    models.iter().any(|m| {
+        m.place == Some(place)
+            && !m.key.is_city()
+            && m.lod_range[0] < m.lod_range[1]
+            && ready(m.key)
+    })
+}
+
+fn show_kit(
+    pair: Option<usize>,
+    ready: impl Fn(usize) -> bool,
+    covered: impl FnOnce() -> bool,
+) -> bool {
+    match pair {
+        Some(place) => !ready(place),
+        None => !covered(),
+    }
+}
+
+const MANHATTAN: &str = "t1_new_york_landmark_core";
+// Authored components 19..27 form the pedestal, figure, arm and torch
+// (x=77..105.6, z=48..76), between the skyline and the separate bridge.
+// Keep the original single primitive intact: draw these two disjoint ranges.
+const SKYLINE: [Range<u32>; 2] = [0..588, 978..1170];
+
+fn verified_manhattan(meta: &Value, bytes: &[u8]) -> bool {
+    if meta["id"] != MANHATTAN
+        || meta["sha256"] != "592bc48de2bbbe3c1958a19b2dd57272e6c107c361af113f46ce7973fc73b052"
+        || meta["triangle_count"] != 390
+        || bytes.len() != 40380
+    {
+        return false;
+    }
+    // Pin the bytes as well as the manifest. This inexpensive FNV-1a is a
+    // version check, not a substitute for cryptographic pack verification.
+    let fingerprint = bytes.iter().fold(0xcbf29ce484222325u64, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
+    });
+    if fingerprint != 0xeecfd325426428c4 {
+        return false;
+    }
+    let Ok(glb) = gltf::binary::Glb::from_slice(bytes) else {
+        return false;
+    };
+    let Ok(doc) = serde_json::from_slice::<Value>(&glb.json) else {
+        return false;
+    };
+    let parts = &doc["meshes"][0]["extras"]["components"];
+    let expected = [
+        ("box_019", 196),
+        ("frustum_020", 208),
+        ("lathe_021", 220),
+        ("frustum_022", 256),
+        ("frustum_023", 276),
+        ("beam_024", 286),
+        ("frustum_025", 298),
+        ("box_026", 314),
+        ("box_027", 326),
+    ];
+    expected.iter().enumerate().all(|(k, &(name, start))| {
+        let part = &parts[19 + k];
+        part["name"] == name
+            && part["start_triangle"] == start
+            && expected
+                .get(k + 1)
+                .is_none_or(|&(_, next)| part["triangle_count"] == next - start)
+    })
+}
+
+fn use_manhattan(meta: &Value) -> bool {
+    meta["file"]
+        .as_str()
+        .and_then(|path| crate::glb_cold_loader::source_glb("city_kits", path))
+        .is_some_and(|bytes| verified_manhattan(meta, bytes))
+}
+
 fn radial(p: Geo) -> DVec3 {
     DVec3::from_array(camera::frame(p)[2])
 }
@@ -89,6 +183,9 @@ impl<'a> Catalog<'a> {
                 .ok_or_else(|| invalid(pack))?;
             for entry in assets {
                 let key = entry["id"].as_str().ok_or_else(|| invalid(pack))?;
+                if key == MANHATTAN && !use_manhattan(entry) {
+                    continue;
+                }
                 let id = meshes.id(pack, key).ok_or_else(|| invalid(key))?;
                 let bounds = meshes.mesh(id).ok_or_else(|| invalid(key))?.bounds;
                 catalog.0.insert(key, (Asset { id, bounds }, entry));
@@ -244,7 +341,8 @@ impl Clock {
 
 pub(crate) struct Scene {
     fixed: Vec<Pose>,
-    replaced: Vec<(usize, usize)>,
+    paired: BTreeMap<usize, usize>,
+    manhattan: Option<GpuMeshId>,
     clock: Clock,
     traffic: traffic::Traffic,
     opaque: wgpu::RenderPipeline,
@@ -304,7 +402,8 @@ impl Scene {
         Ok(Self {
             fixed,
             traffic,
-            replaced: plan.replaced,
+            paired: plan.paired,
+            manhattan: catalog.0.get(MANHATTAN).map(|(asset, _)| asset.id),
             clock: Clock::default(),
             opaque: pipeline(device, format, false),
             wake: pipeline(device, format, true),
@@ -328,7 +427,7 @@ impl Scene {
         phase: f64,
         paused: bool,
         covered: impl Fn(Geo) -> bool,
-        models: &mut Vec<crate::landmarks::VisibleModel>,
+        precise_visible: impl Fn(usize) -> bool,
     ) {
         let clock = self.clock.update(phase, paused);
         self.rows.clear();
@@ -337,32 +436,26 @@ impl Scene {
             return;
         };
         let view = View::new(camera, size);
-        // Do not paint a second Eiffel Tower, imperial core etc. Preserve the
-        // old hit targets and restore legacy fallback when outside kit LOD.
-        models.retain(|model| {
-            !self.replaced.iter().any(|&(place, index)| {
-                let pose = self.fixed[index];
-                model.place == Some(place)
-                    && !model.key.is_city()
-                    && view.matrix(pose).is_some()
-                    && !covered(camera::geographic(pose.up.to_array()))
-            })
-        });
+        // Never remove an exact model or its hit area. A pair has only one
+        // visible member: use the composite until the detail can actually draw.
         let buckets = &mut self.buckets;
-        let mut stage = |pose: Pose, stationary: bool| {
+        let mut stage = |pose: Pose, stationary: Option<usize>| {
             if let Some(matrix) = view.matrix(pose) {
-                if stationary && covered(camera::geographic(pose.up.to_array())) {
-                    return;
+                if let Some(index) = stationary {
+                    if !show_kit(self.paired.get(&index).copied(), &precise_visible, || {
+                        covered(camera::geographic(pose.up.to_array()))
+                    }) {
+                        return;
+                    }
                 }
                 buckets.get_mut(&pose.asset.id).unwrap().push(matrix);
             }
         };
-        for &pose in &self.fixed {
-            stage(pose, true);
+        for (i, &pose) in self.fixed.iter().enumerate() {
+            stage(pose, Some(i));
         }
         if camera.mpp <= traffic::MAX_MPP {
-            self.traffic
-                .visit(clock, network, |pose| stage(pose, false));
+            self.traffic.visit(clock, network, |pose| stage(pose, None));
         }
         for (&id, part) in &mut self.buckets {
             if part.is_empty() {
@@ -395,7 +488,13 @@ impl Scene {
                 }
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
                 pass.set_index_buffer(mesh.indices.slice(..), ColdMeshes::INDEX_FORMAT);
-                pass.draw_indexed(0..mesh.index_count, 0, range.clone());
+                if Some(*id) == self.manhattan {
+                    for part in SKYLINE {
+                        pass.draw_indexed(part, 0, range.clone());
+                    }
+                } else {
+                    pass.draw_indexed(0..mesh.index_count, 0, range.clone());
+                }
             }
         }
     }

@@ -95,8 +95,9 @@ pub(super) struct Plan<'a> {
     water: &'a dyn Surface,
     occupied: HashMap<[i32; 3], Vec<(DVec3, f64)>>,
     pub(super) instances: Vec<Pose>,
-    pub(super) replaced: Vec<(usize, usize)>,
-    legacy_cores: Vec<(usize, Geo, f64)>,
+    pub(super) paired: BTreeMap<usize, usize>,
+    pub(super) placed: [usize; 5],
+    legacy_cores: BTreeMap<&'static str, (usize, Geo, f64)>,
 }
 
 fn cell(p: DVec3) -> [i32; 3] {
@@ -110,20 +111,19 @@ impl<'a> Plan<'a> {
             water,
             occupied: HashMap::new(),
             instances: Vec::new(),
-            legacy_cores: Vec::new(),
-            replaced: Vec::new(),
+            legacy_cores: BTreeMap::new(),
+            paired: BTreeMap::new(),
+            placed: [0; 5],
         }
     }
-    pub(super) fn legacy(&mut self, place: Option<usize>, p: Geo, r: f64) {
-        if let Some(index) = place.filter(|_| {
-            CORES
-                .iter()
-                .any(|t| radial(t.2).distance(radial(p)) * EARTH < 200.)
-        }) {
-            self.legacy_cores.push((index, p, r));
-        } else {
-            self.reserve(p, r);
+    pub(super) fn legacy(&mut self, place: Option<(usize, &str)>, p: Geo, r: f64) {
+        if let Some((index, id)) = place {
+            if let Some(key) = paired_city(id) {
+                self.legacy_cores.insert(key, (index, p, r));
+                return;
+            }
         }
+        self.reserve(p, r);
     }
 
     // Circumscribed radii are intentionally conservative: no corner can
@@ -249,7 +249,11 @@ impl<'a> Plan<'a> {
     ) -> io::Result<()> {
         for row in opening_cities()? {
             let bespoke = CORES.iter().find(|r| r.0 == row.city_key);
-            let p = bespoke.map_or([row.longitude.unwrap(), row.latitude.unwrap()], |t| t.2);
+            let detail = self.legacy_cores.remove(row.city_key.as_str());
+            let p = detail
+                .map(|(_, anchor, _)| anchor)
+                .or_else(|| bespoke.map(|t| t.2))
+                .unwrap_or([row.longitude.unwrap(), row.latitude.unwrap()]);
             let count = factories(p);
             let tier = if bespoke.is_some() {
                 1
@@ -258,6 +262,10 @@ impl<'a> Plan<'a> {
             };
             let culture = kit(p);
             let core = match (bespoke, tier) {
+                // A changed pack cannot inherit the original Liberty mask.
+                (Some((_, "new_york", _)), _) if !self.catalog.0.contains_key(MANHATTAN) => {
+                    "t2_americas_frontier_core_commercial".into()
+                }
                 (Some((_, name, _)), _) => format!("t1_{name}_landmark_core"),
                 (_, 2) => format!("t2_{culture}_core_civic"),
                 (_, 3) => format!("t3_{culture}_regional_core"),
@@ -288,21 +296,16 @@ impl<'a> Plan<'a> {
             let before = self.instances.len();
             let mpp = [0., MAX_MPP, 175., 120., 85., 63.][tier as usize];
             let located = self.nearby(&core, p, axis, mpp, if tier == 1 { 300. } else { 1550. })?;
-            if bespoke.is_some() {
-                let old = std::mem::take(&mut self.legacy_cores);
-                for (index, anchor, radius) in old {
-                    if radial(anchor).distance(radial(p)) * EARTH < 200. {
-                        if located.is_some() {
-                            self.replaced.push((index, before))
-                        } else {
-                            self.reserve(anchor, radius)
-                        }
-                    } else {
-                        self.legacy_cores.push((index, anchor, radius))
-                    }
+            // Occupy both envelopes before laying out side streets. The
+            // Forbidden City detail is far wider than its overview composite.
+            if let Some((place, anchor, radius)) = detail {
+                self.reserve(anchor, radius);
+                if located.is_some() {
+                    self.paired.insert(before, place);
                 }
             }
             let Some(origin) = located else { continue };
+            self.placed[usize::from(tier - 1)] += 1;
             let (middle, outer) = match tier {
                 1 => (22, 28),
                 2 => (12, 14),
@@ -310,7 +313,13 @@ impl<'a> Plan<'a> {
                 4 => (4, 0),
                 _ => (2, 0),
             };
-            let width = if tier == 1 { 235. } else { 95. };
+            let width = if tier == 1 {
+                detail.map_or(235., |(_, anchor, radius)| {
+                    (radius + radial(anchor).distance(radial(origin)) * EARTH + 95.).max(235.)
+                })
+            } else {
+                95.
+            };
             // Explicit empty plots at the edge of built-up areas. Like every
             // model they need a free footprint, never a coplanar stack.
             let ground = match tier {

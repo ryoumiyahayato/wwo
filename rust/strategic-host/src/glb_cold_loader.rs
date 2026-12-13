@@ -14,6 +14,12 @@ struct Pack {
 }
 include!("glb_cold_catalog.rs");
 
+/// Reuse embedded bytes for startup-only component checks, never a disk path.
+pub(crate) fn source_glb(pack: &str, path: &str) -> Option<&'static [u8]> {
+    PACKS.iter().find(|p| p.id == pack)?.files.iter()
+        .find(|(file, _)| *file == path).map(|(_, bytes)| *bytes)
+}
+
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
