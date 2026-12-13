@@ -34,6 +34,8 @@ mod state;
 mod terrain;
 mod map_timing;
 mod terrain_detail;
+mod cargo_ship_instances;
+mod transport_ribbons;
 mod transport_scene;
 mod transport_ui;
 mod hydrology;
