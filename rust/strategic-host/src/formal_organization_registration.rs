@@ -812,7 +812,7 @@ impl InitialWorld {
             && self.eligible_for_civil_work(org.principal()?)
             && self.ledger.default_account(&self.player)?.available >= investment
             && self.ledger.default_account(firm)?.cash == 0
-            && !self.ledger.personal_receipts(firm).any(|row| row.incoming)).then_some(investment)
+            && !self.ledger.ever_received(firm)).then_some(investment)
     }
 
     pub fn accept_organization_partnership(&mut self, id: &str) -> io::Result<()> {

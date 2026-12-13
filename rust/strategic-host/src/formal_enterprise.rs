@@ -339,6 +339,10 @@ impl Enterprises {
         self.contested_sales.get(winner)?.get(rival)
     }
 
+    pub(crate) fn contested_records(&self) -> impl Iterator<Item = &str> {
+        self.contested_sales.values().flat_map(|sales| sales.values()).map(|s| s.record.as_str())
+    }
+
     pub(crate) fn validate_sales(&self, opening: &EnterpriseOpening, ledger: &Ledger, minute: i64) -> bool {
         self.contested_sales.iter().all(|(winner, rivals)| {
             let Some(winning_site) = opening.sites().find_map(|(f,s)| (f.id == *winner).then_some(s)) else { return false };

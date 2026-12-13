@@ -214,7 +214,7 @@ impl InitialWorld {
         let site = &self.finance.private_credit.sites[borrower];
         let org = self.organization(acquirer).ok_or_else(|| invalid("unknown acquiring organization"))?;
         let peer = self.credit_plant(acquirer).is_ok_and(|p| p.recipe == plant.recipe);
-        let creditor = self.finance.private_credit.loans.values().any(|l| l.order.borrower == borrower && l.order.lender == acquirer);
+        let creditor = self.finance.private_credit.creditor_of(acquirer, borrower);
         if borrower == acquirer || site.status != EnterpriseStatus::Administration || !peer && !creditor
             || case.controlled_sites.iter().any(|id| self.finance.private_credit.sites[id].status != EnterpriseStatus::Closed)
             || self.finance.private_credit.sites.get(acquirer).is_some_and(|s| s.status != EnterpriseStatus::Operating)
@@ -403,9 +403,12 @@ impl InitialWorld {
                 let plant = self.credit_plant(&borrower)?.clone();
                 let pending_payer = self.finance.private_credit.flows.get(&format!("private_credit:acquire:{borrower}"))
                     .map(|payment| payment.from.clone());
+                let credit = &self.finance.private_credit;
+                let lenders: BTreeMap<_,_> = credit.loans.iter().filter(|(_,l)| l.order.borrower == borrower)
+                    .map(|(id,l)| (id, &l.order.lender)).chain(credit.loan_carry.iter().filter_map(|(bank,c)|
+                        c.borrowers.get(&borrower).map(|order| (order,bank)))).collect();
                 let candidates: Vec<_> = self.enterprise_opening.industry.values().filter(|p| p.recipe == plant.recipe)
-                    .map(|p| p.organization()).chain(self.finance.private_credit.loans.values()
-                        .filter(|l| l.order.borrower == borrower).map(|l| l.order.lender.clone()))
+                    .map(|p| p.organization()).chain(lenders.into_values().cloned())
                     .filter(|candidate| pending_payer.as_ref().is_none_or(|payer|
                         self.organization(candidate).and_then(|org| org.account.as_ref()) == Some(payer)))
                     .collect();

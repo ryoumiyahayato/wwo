@@ -1,0 +1,37 @@
+warning: unused import: `historical_places::historical_place_polity`
+  --> src\formal_bootstrap.rs:98:5
+   |
+98 | use historical_places::historical_place_polity;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> src\baseline_runner.rs:201:9
+    |
+201 |     let mut phase_micros = [0_u128; 12];
+    |         ----^^^^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `wwo-map-lab` (lib test) generated 2 warnings (run `cargo fix --lib -p wwo-map-lab --tests` to apply 2 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 0.36s
+     Running unittests src\lib.rs (D:\programs\WWO\.wwo-historical-population-v31-target\debug\build\wwo-map-lab/1528113ae0d0edec\out\wwo_map_lab-1528113ae0d0edec.exe)
+
+running 11 tests
+test formal_bootstrap::freight::tests::finality_transport_freight_purchase_delivery_and_sale_conserve_cash_and_goods_after_restore ... ok
+test formal_ledger::tests::finality_keeps_atomic_claim_and_rebases_money_and_deposits ... ok
+test formal_ledger::tests::finality_window_and_multiple_exceptions_survive_native_replay ... ok
+test formal_population::tests::finality_population_restores_daily_flows_and_named_origins ... ok
+test formal_save::native_io_tests::native_compressed_limit_includes_header_and_complete_frame ... ok
+test formal_save::native_io_tests::native_encodings_preserve_json_and_plain_writes_are_deterministic ... ok
+test formal_save::native_io_tests::native_frame_rejects_truncation_corruption_and_trailing_data ... ok
+test formal_save::native_io_tests::native_headers_remain_bounded_and_validated ... ok
+test formal_save::native_io_tests::native_json_limit_requires_real_eof_for_both_encodings ... ok
+test formal_save::native_io_tests::native_slot_listing_accepts_both_headers_without_reading_world ... ok
+test formal_save::native_io_tests::native_write_limits_preserve_existing_slot_and_remove_temporary_file ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 600 filtered out; finished in 2.22s
+

@@ -25,6 +25,8 @@ pub struct DistrictDecision {
     pub minute: i64,
     pub market: String,
     pub price: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    price_ticks: Option<i64>,
     pub paid: i64,
 }
 #[derive(Default, Deserialize, Serialize)]
@@ -41,6 +43,20 @@ impl DistrictPolicy {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn close_district_history(&mut self, now: i64, live: &mut crate::formal_ledger::Retention) {
+        let book = &mut self.regime.district_policy;
+        book.entries.retain(|id, r| {
+            let payment = format!("district_policy:{id}");
+            if r.minute >= now - crate::formal_ledger::WINDOW || self.ledger.disputed(&payment)
+                || matches!(r.order.action, DistrictAction::PublicOrder { .. })
+                    && now / MINUTES_PER_DAY - r.minute / MINUTES_PER_DAY < 42 {
+                live.ids.insert(payment);
+                true
+            } else { false }
+        });
+        book.last_security.retain(|_, (day, _)| now / MINUTES_PER_DAY - *day < 42);
+    }
+
     pub fn district_decisions(&self) -> impl Iterator<Item = &DistrictDecision> {
         self.regime.district_policy.entries.values()
     }
@@ -134,7 +150,7 @@ impl InitialWorld {
             .clone();
         let unit = book.nodes[&center].unit.clone();
         let market = self.macro_economy.markets()[&unit].id.clone();
-        let (price, cost, kind) = match &order.action {
+        let (price, price_ticks, cost, kind) = match &order.action {
             DistrictAction::GrainRelief { good, quantity_milli } => {
                 if *quantity_milli <= 0 || *quantity_milli > self.macro_economy.relief_limit(&center, good) {
                     return Err(invalid("no distributable staple stock or unmet meals"));
@@ -142,7 +158,7 @@ impl InitialWorld {
                 let (p, c) = self
                     .macro_economy
                     .credit_spot_quote(&unit, &center, good, *quantity_milli)?;
-                (p, c, "purchase")
+                (p, Some(self.macro_economy.local[&center].goods[good].price_ticks()), c, "purchase")
             }
             DistrictAction::PublicOrder { army } => {
                 if state.unrest_bp < 2000 || !self.can_police(&order.government, order.district, army) {
@@ -150,7 +166,7 @@ impl InitialWorld {
                 }
                 // Seven days of extra duty; charge for at most one 500-person detachment.
                 let cost = 7 * self.armies()[army].strength.min(500) as i64;
-                (1, cost, "service_fee")
+                (1, None, cost, "service_fee")
             }
         };
         let payer = self
@@ -187,6 +203,7 @@ impl InitialWorld {
                 minute,
                 market,
                 price,
+                price_ticks,
                 paid: cost,
             },
         );
@@ -200,10 +217,14 @@ impl InitialWorld {
         for (id, r) in &self.regime.district_policy.entries {
             let kind = match &r.order.action {
                 DistrictAction::GrainRelief { good, quantity_milli } => {
+                    use crate::{formal_household::demand::precise_expense, formal_macro::PRICE_SCALE};
+                    let ticks = r.price_ticks.unwrap_or_else(|| r.price.saturating_mul(PRICE_SCALE));
                     if !self.macro_economy.is_staple(good)
                         || !(1..=1_000_000_000).contains(quantity_milli)
                         || r.price <= 0
-                        || (i128::from(r.price) * i128::from(*quantity_milli) + 999) / 1000 != i128::from(r.paid)
+                        || !(PRICE_SCALE..=i64::from(i32::MAX) * PRICE_SCALE).contains(&ticks)
+                        || (ticks + PRICE_SCALE / 2) / PRICE_SCALE != r.price
+                        || precise_expense(*quantity_milli as u64, ticks as u64) != r.paid as u64
                     {
                         return Err(invalid("invalid saved relief invoice"));
                     }
@@ -216,7 +237,7 @@ impl InitialWorld {
                         .is_none_or(|a| a.organization != r.order.government)
                         || !(350..=3500).contains(&r.paid)
                         || r.paid % 7 != 0
-                        || r.price != 1
+                        || r.price != 1 || r.price_ticks.is_some()
                     {
                         return Err(invalid("invalid saved garrison order"));
                     }

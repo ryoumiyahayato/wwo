@@ -197,11 +197,35 @@ pub(super) struct Watch {
 pub(super) struct CrisisBook {
     pub(super) watches: BTreeMap<String, Watch>,
     pub(super) log: Vec<Occurrence>,
+    retired: u64,
     pub(super) technology_seen: BTreeSet<String>,
     pub(super) technology_initialized: bool,
     pub(super) last_day: Option<i64>,
 }
 impl CrisisBook {
+    // One latest observation per monitored scope verifies its cooldown.
+    // The active indices refer to the dense vector, public IDs never change.
+    pub(super) fn close_history(&mut self, day: i64, evidence: &BTreeSet<u64>,
+        ledger: &crate::formal_ledger::Ledger, live: &mut crate::formal_ledger::Retention) {
+        let latest: BTreeMap<_,_> = self.log.iter().map(|r| (r.signal.key(), r.id)).collect();
+        let mut next = 0;
+        self.log.retain(|row| {
+            let key = row.signal.key();
+            let keep = row.resolved_day.is_none_or(|d| d + 60 >= day)
+                || latest[&key] == row.id || evidence.contains(&row.id)
+                || row.signal.kind == CrisisKind::TechFirstBreakthrough
+                || row.choice.as_ref().is_some_and(|c| matches!(c.decision,
+                    Decision::ParliamentaryReform | Decision::Rescue { .. }))
+                || ledger.disputed(&row.reference());
+            if keep {
+                if row.active() { self.watches.get_mut(&key).unwrap().active = Some(next); }
+                if row.choice.is_some() { live.ids.insert(row.reference()); }
+                next += 1;
+            } else { self.retired += 1; }
+            keep
+        });
+    }
+
     pub(super) fn industry_effects(&self, day: i64) -> IndustryEffects<'_> {
         let mut effects = IndustryEffects::default();
         for row in &self.log {
@@ -285,7 +309,7 @@ impl CrisisBook {
         watch.good_days = 0;
         let i = self.log.len();
         self.log.push(Occurrence {
-            id: i as u64 + 1,
+            id: self.retired + i as u64 + 1,
             opened_day: day,
             resolved_day: None,
             response_government: Some(signal.government.clone()),

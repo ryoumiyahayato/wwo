@@ -928,6 +928,14 @@ impl InitialWorld {
         &self.ledger
     }
 
+    pub fn mark_payment_exception(&mut self, id: &str, reason: crate::formal_ledger::Exception) -> io::Result<()> {
+        self.ledger.mark_exception(id, reason)
+    }
+
+    pub fn resolve_payment_exception(&mut self, id: &str, reason: crate::formal_ledger::Exception) -> io::Result<()> {
+        self.ledger.resolve_exception(id, reason)
+    }
+
     pub fn balance(&self) -> Option<Balance<'_>> {
         self.ledger().default_account(&self.player)
     }

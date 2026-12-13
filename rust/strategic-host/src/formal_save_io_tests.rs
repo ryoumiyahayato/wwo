@@ -53,7 +53,7 @@ fn read_bytes(bytes: &[u8], limits: NativeLimits) -> io::Result<Value> {
 }
 
 #[test]
-fn native_encodings_preserve_json_and_compressed_writes_are_deterministic() {
+fn native_encodings_preserve_json_and_plain_writes_are_deterministic() {
     let slot = TestSlot::new();
     let snapshot = json!({
         "history": "saved history 历史".repeat(1024),
@@ -64,19 +64,14 @@ fn native_encodings_preserve_json_and_compressed_writes_are_deterministic() {
     // compressed-file budget (as with the existing 198 MiB year-end save).
     assert_eq!(read_bytes(&legacy, NativeLimits { encoded: 1, ..SMALL_LIMITS }).unwrap(), snapshot);
     write_native_container(&slot.0, &summary(), &snapshot, SMALL_LIMITS).unwrap();
-    let compressed = fs::read(&slot.0).unwrap();
-    let header_end = compressed.iter().position(|&byte| byte == b'\n').unwrap();
-    let (format, _): (String, NativeSlotSummary) = serde_json::from_slice(&compressed[..header_end]).unwrap();
-    assert_eq!(format, NATIVE_ZSTD_FORMAT);
-    assert!(compressed.len() < legacy.len());
-    assert_eq!(read_bytes(&compressed, SMALL_LIMITS).unwrap(), snapshot);
+    assert_eq!(fs::read(&slot.0).unwrap(), legacy);
     let listed = native_slot_summary(&slot.0).unwrap();
     assert_eq!(listed.opening, summary().opening);
     assert_eq!(listed.clock, summary().clock);
     assert_eq!(listed.written_access, Some(false));
 
     write_native_container(&slot.0, &summary(), &snapshot, SMALL_LIMITS).unwrap();
-    assert_eq!(fs::read(&slot.0).unwrap(), compressed);
+    assert_eq!(fs::read(&slot.0).unwrap(), legacy);
 }
 
 #[test]
@@ -99,10 +94,8 @@ fn native_json_limit_requires_real_eof_for_both_encodings() {
 
 #[test]
 fn native_compressed_limit_includes_header_and_complete_frame() {
-    let slot = TestSlot::new();
     let snapshot = json!({"value": "bounded"});
-    write_native_container(&slot.0, &summary(), &snapshot, SMALL_LIMITS).unwrap();
-    let bytes = fs::read(&slot.0).unwrap();
+    let bytes = container(NATIVE_ZSTD_FORMAT, &frame(&serde_json::to_vec(&snapshot).unwrap()));
     let limits = NativeLimits { encoded: bytes.len() as u64, ..SMALL_LIMITS };
     assert_eq!(read_bytes(&bytes, limits).unwrap(), snapshot);
     let error = read_bytes(&bytes, NativeLimits { encoded: limits.encoded - 1, ..limits }).unwrap_err();
@@ -114,9 +107,7 @@ fn native_compressed_limit_includes_header_and_complete_frame() {
 
 #[test]
 fn native_frame_rejects_truncation_corruption_and_trailing_data() {
-    let slot = TestSlot::new();
-    write_native_container(&slot.0, &summary(), &json!({"value": 1}), SMALL_LIMITS).unwrap();
-    let bytes = fs::read(&slot.0).unwrap();
+    let bytes = container(NATIVE_ZSTD_FORMAT, &frame(br#"{"value":1}"#));
     let header_bytes = bytes.iter().position(|&byte| byte == b'\n').unwrap() + 1;
     // The JSON may already be complete when only the frame checksum is missing.
     for length in [header_bytes, header_bytes + 1, bytes.len() - 4, bytes.len() - 1] {
@@ -146,10 +137,9 @@ fn native_write_limits_preserve_existing_slot_and_remove_temporary_file() {
         encoded: original.len() as u64,
         decoded: serde_json::to_vec(&snapshot).unwrap().len() as u64,
     };
-    for (limits, message) in [
-        (NativeLimits { encoded: exact.encoded - 1, ..exact }, "compressed native save is too large"),
-        (NativeLimits { decoded: exact.decoded - 1, ..exact }, "native save JSON is too large"),
-    ] {
+    {
+        let limits = NativeLimits { decoded: exact.decoded - 1, ..exact };
+        let message = "native save JSON is too large";
         let error = write_native_container(&slot.0, &summary(), &snapshot, limits).unwrap_err();
         assert!(error.to_string().contains(message), "{error}");
         assert_eq!(fs::read(&slot.0).unwrap(), original);

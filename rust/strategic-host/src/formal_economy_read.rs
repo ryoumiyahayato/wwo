@@ -184,6 +184,11 @@ impl InitialWorld {
             totals.banks += 1;
             totals.capital_paid += i128::from(bank.capital_paid);
         }
+        for prior in credit.loan_carry.values() {
+            totals.principal_issued += prior.principal;
+            totals.principal_repaid += prior.principal;
+            totals.interest_received += i128::from(prior.interest);
+        }
         // Include closed loans. Only cash received counts, not accruals or write-offs.
         for loan in credit.loans() {
             totals.principal_issued += i128::from(loan.order.principal);

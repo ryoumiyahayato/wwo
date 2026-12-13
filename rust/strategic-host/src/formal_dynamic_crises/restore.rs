@@ -32,8 +32,10 @@ impl InitialWorld {
         let mut technologies = BTreeSet::new();
         let mut expected_payments = BTreeSet::new();
         let mut expected_reforms = BTreeSet::new();
+        let issued = book.retired.checked_add(book.log.len() as u64).filter(|n| *n < u64::MAX).ok_or_else(bad)?;
+        if book.log.last().map_or(0, |r| r.id) != issued { return Err(bad()); }
         for (i, row) in book.log.iter().enumerate() {
-            if row.id != i as u64 + 1
+            if row.id == 0 || i > 0 && row.id <= book.log[i - 1].id
                 || !(1..=day).contains(&row.opened_day)
                 || row
                     .resolved_day

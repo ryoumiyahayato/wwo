@@ -183,6 +183,11 @@ impl InitialWorld {
         }
         let mut loan_totals = BTreeMap::<&str, (i128, i128)>::new();
         let mut lender_cases = BTreeMap::<&str, BTreeSet<&str>>::new();
+        for (bank, prior) in &credit.loan_carry {
+            for borrower in prior.borrowers.keys().filter(|b| recent_cases.contains_key(b.as_str())) {
+                lender_cases.entry(bank).or_default().insert(borrower);
+            }
+        }
         for loan in credit.loans() {
             let lender = loan.order.lender.as_str();
             if !loan.closed {

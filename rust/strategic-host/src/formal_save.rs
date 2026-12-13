@@ -253,18 +253,13 @@ fn write_native_container(path: &Path, summary: &NativeSlotSummary, snapshot: &i
     let temporary = path.with_extension("json.rust-tmp");
     let result = (|| {
         let mut output = io::BufWriter::new(fs::File::create(&temporary)?);
-        let mut encoded = NativeLimit::new(&mut output, limits.encoded, "compressed native save is too large");
         {
-            let mut header = NativeLimit::new(&mut encoded, NATIVE_HEADER_BYTES, "native save header is too large");
-            serde_json::to_writer(&mut header, &(NATIVE_ZSTD_FORMAT, summary))?;
+            let mut header = NativeLimit::new(&mut output, NATIVE_HEADER_BYTES, "native save header is too large");
+            serde_json::to_writer(&mut header, &(NATIVE_FORMAT, summary))?;
             header.write_all(b"\n")?;
         }
-        let mut encoder = zstd::stream::write::Encoder::new(encoded, 3)?;
-        encoder.window_log(NATIVE_WINDOW_LOG)?;
-        encoder.include_checksum(true)?;
-        serde_json::to_writer(NativeLimit::new(&mut encoder, limits.decoded,
+        serde_json::to_writer(NativeLimit::new(&mut output, limits.decoded,
             "native save JSON is too large"), snapshot)?;
-        encoder.finish()?;
         output.flush()?;
         output.get_ref().sync_all()?;
         drop(output);

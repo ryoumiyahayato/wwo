@@ -28,6 +28,10 @@ pub struct ConsumptionAllocation {
 }
 
 impl PersonalHolding {
+    pub(crate) fn live_records(&self) -> impl Iterator<Item = &str> {
+        self.lots.iter().map(|lot| lot.record_id.as_str())
+    }
+
     pub(crate) fn validate(&self, mut valid_lot: impl FnMut(&str) -> bool) -> bool {
         (0..=MAX_AMOUNT).contains(&self.available_milli)
             && (0..=MAX_AMOUNT).contains(&self.consumed_milli)

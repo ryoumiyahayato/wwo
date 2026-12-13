@@ -219,7 +219,7 @@ impl EnterpriseOpening {
     }
 
     pub(crate) fn has_market_subscriptions(ledger: &Ledger) -> bool {
-        ledger.monetary_vouchers().iter().any(|v| v.minute == 0
+        ledger.opening_subscriptions() || ledger.monetary_vouchers().iter().any(|v| v.minute == 0
             && v.id.starts_with("issuance:reserve_conversion:") && v.id.contains(":market_subscription:firm:market_opening_"))
     }
 
@@ -249,7 +249,8 @@ impl EnterpriseOpening {
             let account = plant.account();
             if let Some(saved) = saved {
                 if saved.default_account(&firm).is_none_or(|balance| balance.account_id != account)
-                    || !saved.has_payment(&id, &payer, &account, amount, "equity_issue", center) {
+                    || (saved.payment(&id).is_some() || saved.carried_opening(&account, center, None) != Some(amount))
+                        && !saved.has_payment(&id, &payer, &account, amount, "equity_issue", center) {
                     return Err(invalid(format!("missing or invalid opening subscription for {firm}")));
                 }
             } else {
@@ -267,7 +268,8 @@ impl EnterpriseOpening {
             for (good, quote) in purchases {
                 let purchase = format!("market_material:{firm}:{good}");
                 if let Some(saved) = saved {
-                    if !saved.has_payment(&purchase, &account, &payer, quote.amount_centimes, "goods", center) {
+                    if (saved.payment(&purchase).is_some() || saved.carried_opening(&account, center, Some(good)) != Some(quote.amount_centimes))
+                        && !saved.has_payment(&purchase, &account, &payer, quote.amount_centimes, "goods", center) {
                         return Err(invalid(format!("invalid opening material purchase for {firm}")));
                     }
                 } else {

@@ -381,7 +381,7 @@ impl InitialWorld {
         let bid = terms.bid;
         let unit = self.market_unit_at(&owner.place).ok_or_else(|| invalid("missing merchant market"))?.to_owned();
         let market = self.macro_economy.markets()[&unit].id.clone();
-        let id = self.freight.lots.len() as u64 + 1;
+        let id = self.freight.next_id()?;
         let lot = FreightLot {
             id,
             origin: owner.place.clone(),

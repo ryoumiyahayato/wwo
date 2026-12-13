@@ -64,6 +64,8 @@ impl TradeBar {
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TradeHistory {
+    // Old slots duplicated the catalogue in every catchment.
+    #[serde(default, skip_serializing)]
     catalogue: Vec<String>,
     pending: Vec<Option<TradeBar>>,
     // One ring per catchment. Sparse rows are sorted by catalogue index.
@@ -73,7 +75,7 @@ pub(super) struct TradeHistory {
 impl TradeHistory {
     pub(super) fn new(inputs: &MarketInputs) -> Self {
         Self {
-            catalogue: inputs.commodities.iter().map(|g| g.commodity_id.clone()).collect(),
+            catalogue: Vec::new(),
             pending: vec![None; inputs.commodities.len()],
             days: VecDeque::with_capacity(DAYS),
         }
@@ -111,8 +113,8 @@ impl TradeHistory {
             *self = Self::new(inputs);
             return Ok(0);
         }
-        if self.catalogue.iter().ne(inputs.commodities.iter().map(|g| &g.commodity_id))
-            || self.pending.len() != self.catalogue.len() || self.days.len() > DAYS
+        if !self.catalogue.is_empty() && self.catalogue.iter().ne(inputs.commodities.iter().map(|g| &g.commodity_id))
+            || self.pending.len() != inputs.commodities.len() || self.days.len() > DAYS
             || self.days.len() as i64 > day
             || self.pending.iter().flatten().any(|b| !b.valid())
         {
@@ -126,12 +128,17 @@ impl TradeHistory {
                 return Err(invalid("invalid market settlement candle"));
             }
         }
+        self.catalogue = Vec::new();
         self.days.reserve(DAYS - self.days.len());
         Ok(self.pending.iter().flatten().map(|b| b.last).max().unwrap_or(0))
     }
 }
 
 impl MacroEconomy {
+    pub(crate) fn trade_catalogue(&self) -> Vec<&str> {
+        self.inputs.commodities.iter().map(|g| g.commodity_id.as_str()).collect()
+    }
+
     pub(crate) fn close_trade_day(&mut self, day: i64) {
         for node in self.local.values_mut() { node.history.close(day); }
         self.trade_sequence = 0;

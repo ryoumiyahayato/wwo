@@ -60,6 +60,11 @@ pub struct OrganizationEventDisplay {
 }
 
 impl OrganizationActivity {
+    pub(super) fn work_days(&self) -> impl Iterator<Item = i64> + '_ {
+        self.events.iter().filter(|e| matches!(e.action, OrganizationAction::MaterialRequest | OrganizationAction::MaterialDelivery))
+            .map(|e| e.start_minute / MINUTES_PER_DAY + i64::from(e.action == OrganizationAction::MaterialRequest))
+    }
+
     fn record(&mut self, event: OrganizationEvent) {
         // Keep the latest occurrence of each actual interaction. Receipts, employment and
         // deliveries retain their authoritative histories in their respective components.

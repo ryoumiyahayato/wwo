@@ -4,14 +4,16 @@ use super::{Account, Ledger, PaymentLeg, Receipt, CURRENCY, MAX_AMOUNT, SOURCE};
 use crate::{formal_clock::MINUTES_PER_DAY, formal_save::invalid};
 use std::{collections::BTreeMap, io};
 
-#[derive(Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Position {
     net: i128,
     redeemed_at: i64,
     redeemed: i128,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Positions {
     sellers: BTreeMap<String, Position>,
     advance_minute: i64,

@@ -183,10 +183,22 @@ impl InitialWorld {
                 self.advance_army_day()?;
                 #[cfg(test)] settlement_tests::mark("advance_army_day");
                 self.inspect_dynamic_crises()?;
+                // Newly opened crises carry the signal owner. Reconcile current
+                // jurisdiction at the same boundary as native restoration.
+                self.refresh_crisis_response_governments();
                 #[cfg(test)] settlement_tests::mark("inspect_dynamic_crises");
                 // Include post-checkout dispatches and paid orders, only after the day succeeds.
                 self.macro_economy.close_trade_day(boundary.current_day());
                 #[cfg(test)] settlement_tests::mark("close_trade_day");
+                self.population.close_population_history(boundary.current_day())?;
+                #[cfg(test)]
+                let before = self.ledger.cash_conservation();
+                self.close_receipts(minute)?;
+                #[cfg(test)]
+                {
+                    assert_eq!(before.0 - before.1, 0, "cash before close at {minute}");
+                    assert_eq!(before, self.ledger.cash_conservation(), "cash after close at {minute}");
+                }
                 self.pending_day_start = None;
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 4);

@@ -228,6 +228,26 @@ pub(crate) struct Cashflow {
     #[serde(default)]
     pub external_order: bool,
 }
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SiteCarry {
+    pub batches: i64,
+    pub used: BTreeMap<String, i64>,
+    pub purchased: BTreeMap<String, i64>,
+    pub capacity: i64,
+    pub equipment: i64,
+    pub investments: usize,
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct LoanCarry {
+    pub principal: i128,
+    pub interest: i64,
+    // First order per borrower preserves the original creditor candidate ordering.
+    pub borrowers: BTreeMap<String, String>,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PrivateCredit {
@@ -249,13 +269,17 @@ pub struct PrivateCredit {
     pub(crate) external_orders: BTreeMap<String, String>,
     pub(crate) investments: BTreeMap<String, Investment>,
     pub(crate) production: Vec<Production>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) site_carry: BTreeMap<String, SiteCarry>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) loan_carry: BTreeMap<String, LoanCarry>,
     pub(crate) settled_day: i64,
     #[serde(default)]
     pub(crate) insolvency_review_day: i64,
 }
 impl Default for PrivateCredit {
     fn default() -> Self {
-        Self { liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
+        Self { site_carry: Default::default(), loan_carry: Default::default(), liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
             banks: BTreeMap::new(), loans: BTreeMap::new(), sites: BTreeMap::new(), cases: BTreeMap::new(),
             flows: BTreeMap::new(), external_orders: BTreeMap::new(), investments: BTreeMap::new(), production: Vec::new(), settled_day: 0,
             insolvency_review_day: 0 }
@@ -284,7 +308,59 @@ impl PrivateCredit {
     pub fn loans(&self) -> impl Iterator<Item = &EnterpriseLoan> { self.loans.values() }
     pub fn sites(&self) -> impl Iterator<Item = &FinancedSite> { self.sites.values() }
     pub fn bankruptcies(&self) -> impl Iterator<Item = &BankruptcyCase> { self.cases.values() }
-    pub fn investment_count(&self) -> usize { self.investments.len() }
+    pub fn investment_count(&self) -> usize {
+        self.investments.len() + self.site_carry.values().map(|s| s.investments).sum::<usize>()
+    }
+
+    pub fn creditor_of(&self, bank: &str, borrower: &str) -> bool {
+        self.loan_carry.get(bank).is_some_and(|c| c.borrowers.contains_key(borrower))
+            || self.loans.values().any(|l| l.order.borrower == borrower && l.order.lender == bank)
+    }
+
+    pub(crate) fn close_history(&mut self, cutoff: i64, ledger: &Ledger) {
+        self.production.retain(|p| {
+            if p.day * MINUTES_PER_DAY >= cutoff { return true; }
+            let carry = self.site_carry.entry(p.organization.clone()).or_default();
+            carry.batches += p.batches;
+            for (good, n) in &p.prepaid_used { *carry.used.entry(good.clone()).or_default() += n; }
+            false
+        });
+        let mut closed: BTreeSet<_> = self.loans.iter().filter(|(_,l)| l.closed && l.written_off == 0
+            && l.remaining_principal == 0 && l.paid_interest == l.accrued_interest
+            && !self.cases.contains_key(&l.order.borrower)).map(|(id,_)| id.clone()).collect();
+        for flow in self.flows.values() {
+            if flow.minute >= cutoff || ledger.disputed(&flow.id) || flow.id.starts_with("private_credit:recovery:") {
+                closed.remove(&flow.reference);
+            }
+        }
+        for id in &closed {
+            let loan = self.loans.remove(id).unwrap();
+            let c = self.loan_carry.entry(loan.order.lender).or_default();
+            c.principal += i128::from(loan.paid_principal);
+            c.interest += loan.paid_interest;
+            let first = c.borrowers.entry(loan.order.borrower).or_insert_with(|| id.clone());
+            if id < first { first.clone_from(id); }
+        }
+        self.flows.retain(|_,f| !matches!(f.kind.as_str(), "loan_issue" | "loan_repayment" | "private_loan_interest")
+            || !closed.contains(&f.reference));
+        self.investments.retain(|id, inv| {
+            let payment = format!("private_credit:investment:{id}");
+            if inv.minute >= cutoff || ledger.disputed(&payment) ||
+                self.loans.values().any(|l| l.order.borrower == inv.organization && l.issued_minute == inv.minute) {
+                return true;
+            }
+            let carry = self.site_carry.entry(inv.organization.clone()).or_default();
+            if inv.expansion {
+                carry.capacity += inv.quantity_milli / 1000;
+                carry.equipment += inv.amount;
+            } else {
+                *carry.purchased.entry(inv.commodity.clone()).or_default() += inv.quantity_milli;
+            }
+            carry.investments += 1;
+            self.flows.remove(&payment);
+            false
+        });
+    }
     pub(crate) fn pay(&mut self, ledger: &mut Ledger, suffix: &str, from: &str, to: &str, amount: i64,
         minute: i64, kind: &str, reference: &str) -> io::Result<bool> {
         let id = format!("private_credit:{suffix}");

@@ -4,7 +4,9 @@ use crate::formal_bootstrap::{
     character_actions::{ActionOutcome, CharacterAction},
     finance::private_credit::{BankStatus, BankruptcyCase, EnterpriseStatus, LoanOrder, LoanPurpose},
 };
-use crate::{formal_clock::MINUTES_PER_DAY, formal_enterprise::IndustrialPlant};
+#[cfg(test)]
+use crate::formal_clock::MINUTES_PER_DAY;
+use crate::formal_enterprise::IndustrialPlant;
 use std::io;
 
 pub(crate) struct SupplyMandate {
@@ -21,16 +23,8 @@ impl InitialWorld {
     pub(super) fn uncovered_losses(&self, firm: &str, mut previous: i128, mut current: i128) -> Option<i64> {
         let day = self.clock.current_day();
         let start = day + 1 - 2 * REVIEW_DAYS;
-        for receipt in self.ledger.personal_receipts(firm)
-            .take_while(|r| r.minute / MINUTES_PER_DAY >= start)
-            .filter(|r| r.incoming && r.kind == "production_subsidy")
-        {
-            if receipt.minute / MINUTES_PER_DAY < start + REVIEW_DAYS {
-                previous += i128::from(receipt.amount);
-            } else {
-                current += i128::from(receipt.amount);
-            }
-        }
+        previous += self.ledger.subsidy_result(firm, start, start + REVIEW_DAYS);
+        current += self.ledger.subsidy_result(firm, start + REVIEW_DAYS, day + 1);
         (previous < 0 && current < 0).then(|| (-current).min(i128::from(i64::MAX)) as i64)
     }
 

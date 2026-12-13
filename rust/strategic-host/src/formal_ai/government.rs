@@ -46,7 +46,8 @@ impl InitialWorld {
         if !public {
             let market = &self.macro_economy.markets()[&plant.polity].id;
             self.ledger.posted_amount(&format!("market_subscription:{}", plant.firm()),
-                &format!("account:market_receipts:{market}"), &plant.account(), "equity_issue", center)?;
+                &format!("account:market_receipts:{market}"), &plant.account(), "equity_issue", center)
+                .or_else(|| self.ledger.carried_opening(&plant.account(), center, None))?;
         }
         let government = self.supply_authority(plant)?;
         if public && sponsor != Some(government) || self.political_organization(government).is_none()
@@ -122,9 +123,8 @@ impl InitialWorld {
         }).max();
         let (unrest, district) = district.map_or((0, None), |(u, id)| (u, Some(id)));
         let cash = self.ledger.default_account(owner).map_or(0, |a| a.available);
-        let mut income = 0_i64;
-        let mut expense = 0_i64;
-        let mut interest = 0_i64;
+        let prior = self.ledger.carried_fiscal(owner, now - REVIEW_DAYS * MINUTES_PER_DAY);
+        let (mut income, mut expense, mut interest) = (prior.income, prior.expense, prior.interest);
         for row in self
             .ledger
             .personal_receipts(owner)
@@ -312,7 +312,9 @@ impl InitialWorld {
         if free < 2 || cash <= prior_expense { return Ok(0); }
         let now = self.clock.snapshot().total_minutes;
         let since = now - REVIEW_DAYS * MINUTES_PER_DAY;
-        let mut subsidies = 0_i64;
+        let prior = self.ledger.carried_fiscal(owner, since);
+        if prior.committed { return Ok(0); }
+        let mut subsidies = prior.subsidies;
         for row in self.ledger.personal_receipts(owner).take_while(|r| r.minute > since).filter(|r| !r.incoming) {
             if row.id.starts_with("public_rations:") || row.id.starts_with("public_stock:") || row.kind == "bank_rescue" {
                 return Ok(0);

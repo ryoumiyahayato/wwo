@@ -9,6 +9,36 @@ fn opening() -> Population {
 }
 
 #[test]
+fn finality_population_restores_daily_flows_and_named_origins() -> io::Result<()> {
+    use crate::formal_clock::MINUTES_PER_DAY as D;
+    let mut p = opening();
+    p.record_anonymous_births("a", 2, D)?;
+    p.transfer_unmanaged("a", "b", 4, 0, 2*D)?;
+    p.record_anonymous_deaths("b", 5, 3*D)?;
+    p.move_person(OPENING, "b", 4*D)?;
+    let mut clock = GameClock::default();
+    clock.advance_minutes(10*D)?;
+    let stats = |p: &Population| p.recorded_population_days(Some("b"),clock,31).into_iter()
+        .map(|d| (d.population,d.immigration,d.deaths,d.net())).collect::<Vec<_>>();
+    let before = stats(&p);
+    let revision = p.journal_revision();
+    p.close_population_history(10)?;
+    let loaded = opening().restore_native(serde_json::from_value(serde_json::to_value(p.snapshot())?)?, 10*D)?;
+    assert_eq!(stats(&loaded),before);
+    assert_eq!(loaded.journal_revision(),revision);
+    assert_eq!(loaded.pools,p.pools);
+    assert_eq!(loaded.named,p.named);
+    p.move_person(OPENING, "a", 12*D)?;
+    p.move_person(OPENING, "b", 13*D)?;
+    p.close_population_history(45)?;
+    let loaded = opening().restore_native(p.snapshot(),45*D)?;
+    assert_eq!(loaded.journal_revision(),revision+2);
+    assert_eq!(loaded.pools,p.pools);
+    assert_eq!(loaded.named,p.named);
+    Ok(())
+}
+
+#[test]
 fn daily_population_totals_track_only_changes_across_the_selected_scope() {
     use crate::formal_clock::MINUTES_PER_DAY;
 

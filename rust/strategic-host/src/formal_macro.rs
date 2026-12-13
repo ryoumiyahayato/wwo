@@ -113,6 +113,8 @@ pub struct MacroEconomy {
     trade_positions: BTreeMap<u64, u64>,
     shipment_view: std::sync::OnceLock<Vec<Shipment>>,
     last_arrivals: Vec<Shipment>,
+    // Already delivered. Kept for recourse only, never included in imports.
+    settled_cargo: Vec<Shipment>,
     last_settlement_hour: i64,
     next_shipment: u64,
     stock_revision: u64,
@@ -293,7 +295,7 @@ impl MacroEconomy {
                 wholesale_reserve_audit: None,
             });
         }
-        Self { trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+        Self { trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {
@@ -484,14 +486,16 @@ impl MacroEconomy {
         &self.last_arrivals
     }
 
-    pub(crate) fn restore_arrivals(&mut self, arrivals: Vec<Shipment>, now: i64) -> io::Result<()> {
+    pub fn settled_cargo(&self) -> &[Shipment] { &self.settled_cargo }
+
+    pub(crate) fn restore_arrivals(&mut self, arrivals: Vec<Shipment>, settled: Vec<Shipment>, now: i64) -> io::Result<()> {
         let mut ids = self.shipments.values().map(|row| &row.id).collect::<std::collections::BTreeSet<_>>();
-        for row in &arrivals {
+        for (row, archived) in arrivals.iter().map(|r| (r,false)).chain(settled.iter().map(|r| (r,true))) {
             let sequence = row.id.strip_prefix("formal_shipment:").and_then(|id| id.parse::<u64>().ok());
             let route = self.inputs.routes.iter().find(|route| route.id == row.route_id);
             if !ids.insert(&row.id) || !sequence.is_some_and(|id| (1..self.next_shipment).contains(&id))
                 || row.dispatch_hour < 0 || row.dispatch_hour >= row.arrival_hour
-                || row.arrival_hour < self.last_settlement_hour - HOURS_PER_DAY + 1
+                || archived != (row.arrival_hour <= self.last_settlement_hour - HOURS_PER_DAY)
                 || row.carriage.as_ref().map_or(row.arrival_hour > self.last_settlement_hour, |c| c.held || c.arrival_minute < 0 || c.arrival_minute > now || c.arrival_minute.checked_add(59).map(|n| n / 60) != Some(row.arrival_hour))
                 || !row.units.is_finite() || row.units <= 0.0 || row.value_centimes <= 0
                 || (row.origin == row.destination && !row.internal_transfer()) || !self.markets.contains_key(&row.origin)
@@ -504,6 +508,7 @@ impl MacroEconomy {
             }
         }
         self.last_arrivals = arrivals;
+        self.settled_cargo = settled;
         Ok(())
     }
 
@@ -772,7 +777,17 @@ impl MacroEconomy {
             for row in node.goods.values_mut() { row.imports = 0.; }
         }
         let minute = clock.snapshot().total_minutes;
-        self.last_arrivals.retain(|row| row.arrival_hour > hour - HOURS_PER_DAY);
+        self.last_arrivals.retain(|row| {
+            if row.arrival_hour > hour - HOURS_PER_DAY { return true; }
+            self.settled_cargo.push(row.clone());
+            false
+        });
+        let claims = ledger.disputed_shipments();
+        self.settled_cargo.retain(|row| {
+            let delivered = row.carriage.as_ref().map_or(row.arrival_hour * 60, |c| c.arrival_minute);
+            delivered >= minute - crate::formal_ledger::WINDOW || claims.contains(row.id.as_str())
+        });
+        drop(claims);
         // The transport clock has already delivered and assessed intraday
         // receipts. Include them in this day's supply without posting stock,
         // money or duties again. Midnight arrivals append below.
@@ -844,7 +859,7 @@ impl MacroEconomy {
     }
 
     pub(crate) fn validate_transport(&self, transport: &Operations, ledger: &Ledger) -> io::Result<()> {
-        for shipment in self.shipments.values().chain(&self.last_arrivals) {
+        for shipment in self.shipments.values().chain(&self.last_arrivals).chain(&self.settled_cargo) {
             let Some(c) = &shipment.carriage else { continue };
             let buyer = format!("account:market_receipts:{}", self.markets[&shipment.destination].id);
             let seller = format!("account:market_receipts:{}", self.markets[&shipment.origin].id);
