@@ -113,6 +113,8 @@ impl MacroEconomy {
     fn apply_spot_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64, amount: i64) {
         let quantity = milli as f64 / 1000.;
         let local = self.local.get_mut(center).unwrap();
+        local.history.fill(&mut self.trade_sequence, self.inputs.indexes[good],
+            local.goods[good].unit_price(), quantity);
         local.goods.get_mut(good).unwrap().inventory -= quantity;
         local.record_paid_order(good, quantity);
         Self::update_producer_receipts(&mut self.producer_receipts, local, amount);
@@ -148,6 +150,11 @@ impl MacroEconomy {
         if amount > 0 && !pay(amount)? { return Ok((0, 0)); }
         let local = self.local.get_mut(center).unwrap();
         local.producer_cash -= amount as f64;
+        if amount > 0 {
+            let units = quantity as f64 / 1000.;
+            local.history.fill(&mut self.trade_sequence, self.inputs.indexes[good],
+                amount as f64 / units, units);
+        }
         local.goods.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
         self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
         self.stock_revision += 1;

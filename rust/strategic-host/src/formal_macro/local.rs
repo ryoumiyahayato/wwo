@@ -75,6 +75,8 @@ pub(crate) struct LocalInputs {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LocalMarket {
+    #[serde(default, skip_serializing_if = "history::TradeHistory::is_empty")]
+    pub(super) history: history::TradeHistory,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub relief_food: BTreeMap<String,f64>,
     pub unit: String,
@@ -381,6 +383,7 @@ impl MacroEconomy {
             self.local.insert(
                 id.into(),
                 LocalMarket {
+                    history: history::TradeHistory::new(&self.inputs),
                     relief_food: BTreeMap::new(),
                     unit: unit.into(),
                     goods,
@@ -504,6 +507,11 @@ impl MacroEconomy {
                 return Err(invalid("local and consolidated stock disagree"));
             }
         }
+        let mut sequence = 0;
+        for node in local.values_mut() {
+            sequence = sequence.max(node.history.restore(&self.inputs, self.last_settlement_hour / HOURS_PER_DAY)?);
+        }
+        self.trade_sequence = sequence;
         self.local = local;
         self.rebuild_producer_receipts();
         self.stock_revision += 1;
@@ -569,6 +577,7 @@ impl MacroEconomy {
             let crew = self.industrial_hours.remove(id).unwrap_or(0.);
             let (commission, withholding) = node.settle(
                 catalog,
+                &mut self.trade_sequence,
                 population,
                 &mut rows,
                 &plant,
@@ -784,6 +793,7 @@ impl LocalMarket {
     fn settle(
         &mut self,
         catalog: &MarketInputs,
+        trade_sequence: &mut u64,
         pop: &LocalInputs,
         rows: &mut [CommodityState],
         plant: &BTreeMap<String, i64>,
@@ -858,6 +868,11 @@ impl LocalMarket {
         let dispatched: Vec<_> = rows.iter().map(|row| row.exports).collect();
         let (smallholder_wages, mut input_orders, mut inputs_used, material_gap) =
             self.produce(catalog, pop, rows, &orders, plant_hours, plant_wages);
+        // Workshop inputs clear at the local price. Named plants already posted
+        // their withdrawals at the actual input price, before these books merge.
+        for (i, &units) in inputs_used.iter().enumerate() {
+            if units > 0. { self.history.fill(trade_sequence, i, rows[i].unit_price(), units); }
+        }
         for (id, [ordered, bought]) in material_orders {
             let i = catalog.indexes[&id];
             input_orders[i] += ordered;
@@ -920,6 +935,8 @@ impl LocalMarket {
                 self.material_turnover.insert(g.commodity_id.clone(), inputs_used[i]);
             }
             let [paid, open] = self.funded_household_orders(&g.commodity_id);
+            // Checkout used these exact ticks. clear_price posts tomorrow's quote.
+            if paid > 0. { self.history.fill(trade_sequence, i, row.unit_price(), paid); }
             // The rolling spot rate already buffers stock in previous[i].
             // A past sale cannot act as a fresh funded bid every day.
             let traded = paid + inputs_used[i] + dispatched[i];
@@ -1349,6 +1366,7 @@ mod migration_cash_tests {
 
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
+            history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(),
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), household_remainders: BTreeMap::new(),
@@ -1755,13 +1773,13 @@ mod dynamic_pricing_tests {
                 let mut fixed = rows.clone();
                 fixed[i].set_price(initial[i].unit_price());
                 let mut copy = node.clone();
-                copy.settle(catalog, &inputs, &mut fixed, &BTreeMap::new(), 0., 0., BTreeMap::new(), None).unwrap();
+                copy.settle(catalog, &mut 0, &inputs, &mut fixed, &BTreeMap::new(), 0., 0., BTreeMap::new(), None).unwrap();
                 fixed[i]
             };
             let old_clothing = control(clothes);
             let old_milk = control(milk);
             let prices = [rows[clothes].unit_price(), rows[milk].unit_price()];
-            commission += node.settle(catalog, &inputs, &mut rows, &BTreeMap::new(), 0., 0., BTreeMap::new(), None).unwrap().0;
+            commission += node.settle(catalog, &mut 0, &inputs, &mut rows, &BTreeMap::new(), 0., 0., BTreeMap::new(), None).unwrap().0;
             let [shirt, dairy] = [rows[clothes], rows[milk]];
             restarted |= old_clothing.produced == 0. && shirt.produced > 0. && shirt.consumed > 0.;
             extra_sales += dairy.consumed - old_milk.consumed;

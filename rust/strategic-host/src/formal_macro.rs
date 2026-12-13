@@ -6,6 +6,8 @@ mod catalog;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
 mod local;
+mod history;
+pub use history::{MarketScope, TradeBar};
 pub use local::WholesaleReserveAudit;
 mod crises;
 pub(crate) mod resources;
@@ -102,6 +104,7 @@ pub(crate) struct MarketInputs {
 }
 
 pub struct MacroEconomy {
+    trade_sequence: u64,
     inputs: Arc<MarketInputs>,
     markets: BTreeMap<String, Market>,
     shipments: Vec<Shipment>,
@@ -286,7 +289,7 @@ impl MacroEconomy {
                 wholesale_reserve_audit: None,
             });
         }
-        Self { inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+        Self { trade_sequence: 0, inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {
@@ -556,6 +559,9 @@ impl MacroEconomy {
         let quantity = quantity_milli as f64 / 1000.;
         let paid = pay(amount_centimes)?;
         let node = self.local.get_mut(&stock_center).unwrap();
+        let ticks = node.goods[&commodity_id].price_ticks_at(unit_centimes);
+        node.history.fill(&mut self.trade_sequence, self.inputs.indexes[&commodity_id],
+            ticks as f64 / PRICE_SCALE as f64, quantity);
         node.goods.get_mut(&commodity_id).unwrap().inventory -= quantity;
         node.record_paid_order(&commodity_id, quantity);
         Self::update_producer_receipts(&mut self.producer_receipts, node, amount_centimes);
@@ -613,6 +619,9 @@ impl MacroEconomy {
         })?;
         stock.inventory += quantity_milli as f64 / 1000.;
         market.commodities.get_mut(&good).unwrap().inventory = inventory;
+        let units = quantity_milli as f64 / 1000.;
+        self.local.get_mut(&stock_center).unwrap().history.fill(&mut self.trade_sequence,
+            self.inputs.indexes[&good], amount as f64 / units, units);
         self.stock_revision += 1;
         Ok(amount)
     }
@@ -766,6 +775,7 @@ impl MacroEconomy {
 
     pub(crate) fn finish_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>) -> io::Result<()> {
         self.settle_local_markets(inputs)?;
+        self.close_trade_day(clock.current_day());
         self.last_settlement_hour = clock.current_hour();
         self.stock_revision += 1;
         Ok(())
@@ -1017,6 +1027,9 @@ impl MacroEconomy {
         }
         self.local.get_mut(&destination).unwrap().producer_cash -= value as f64;
         let producer = self.local.get_mut(&source).unwrap();
+        // Record the paid goods once at dispatch. The fare and arrival are not new sales.
+        producer.history.fill(&mut self.trade_sequence, self.inputs.indexes[commodity],
+            value as f64 / units, units);
         if internal {
             producer.producer_cash += value as f64;
             producer.sales += value as f64;
