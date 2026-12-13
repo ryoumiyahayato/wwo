@@ -472,7 +472,9 @@ impl Skin {
             return glyph;
         }
         let target = HUD_FONT_EMS[font];
+        let small_override = font == 0 && ch == '日';
         let packed = std::iter::once(font).chain([0, 1, 2].into_iter().filter(|&f| f != font))
+            .filter(|_| !small_override)
             .find_map(|source| {
                 self.glyphs.get(&(source, ch))
                     .map(|&entry| HudGlyph::at_em(entry, HUD_FONT_EMS[source], target))
