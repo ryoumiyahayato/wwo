@@ -364,7 +364,7 @@ impl MacroEconomy {
         Some((bid.units_per_day, bid.landed_limit))
     }
 
-    /// Ex-works price for an actual processor order against surplus stock. Keep
+    /// Ex-works price for a funded order against surplus stock. Keep
     /// replacement inputs, the workshop wage share of value added and any higher
     /// landed cost. Only the share outside the local spot reserve can be discounted.
     pub(crate) fn surplus_input_ask(&self, center: &str, good: &str, posted: f64, surplus: f64) -> f64 {
@@ -742,6 +742,14 @@ impl MacroEconomy {
         }
         let minute = clock.snapshot().total_minutes;
         self.last_arrivals.retain(|row| row.arrival_hour > hour - HOURS_PER_DAY);
+        // The transport clock has already delivered and assessed intraday
+        // receipts. Include them in this day's supply without posting stock,
+        // money or duties again. Midnight arrivals append below.
+        for row in &self.last_arrivals {
+            let center = self.receiving_market(row);
+            self.local.get_mut(&center).unwrap().goods.get_mut(&row.commodity).unwrap().imports += row.units;
+            self.markets.get_mut(&row.destination).unwrap().commodities.get_mut(&row.commodity).unwrap().imports += row.units;
+        }
         let first_arrival = self.last_arrivals.len();
         self.deliver_legacy_shipments(hour);
         self.settle_transport(transport, ledger, minute)?;
@@ -821,6 +829,7 @@ impl MacroEconomy {
             let buyer = format!("account:market_receipts:{}", self.markets[&shipment.destination].id);
             let refund = transport.unused_fare(c.reservation).unwrap_or(0);
             if transport.traffic(c.reservation) != Some(Traffic::Trade)
+                || plan.route().carrier_account_id.as_deref().is_some_and(|id| !ledger.is_carrier_account(id))
                 || carriage_corridor(plan) != shipment.route_id || plan.route().from != c.from
                 || c.centers.as_ref().map_or_else(|| transport.network().area_node(&shipment.destination),
                     |[_, to]| transport.network().routing_node(to)) != Some(plan.route().to.as_str())
@@ -861,6 +870,18 @@ impl MacroEconomy {
             let row = &mut self.shipments[idx];
             let Some(c) = &mut row.carriage else { idx += 1; continue };
             if transport.completed(c.reservation).is_some() {
+                let plan = transport.plan(c.reservation).expect("completed trade");
+                if let Some(carrier) = plan.route().carrier_account_id.as_deref() {
+                    // The buyer already paid into the transport account. Release
+                    // only this completed reservation's fare, never a held leg.
+                    let buyer = format!("account:market_receipts:{}", self.markets[&row.destination].id);
+                    if !ledger.is_carrier_account(carrier) || !ledger.has_payment(
+                        &format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT,
+                        c.fare_centimes, "freight", &row.id,
+                    ) { return Err(invalid("unfunded macro carrier settlement")); }
+                    ledger.transfer(&format!("carriage-earned:{}", c.reservation),
+                        TRANSPORT_ACCOUNT, carrier, c.fare_centimes, now, "freight", &row.id)?;
+                }
                 transport.finish(c.reservation);
                 let row = self.shipments.remove(idx);
                 self.deliver(row);
@@ -883,6 +904,10 @@ impl MacroEconomy {
                 .ok_or_else(|| invalid("unknown held cargo"))?;
             let slots = FreightMass(item.unit_mass_kg).slots(row.units)?;
             let Ok(plan) = transport.quote_held_trade(c.reservation, &from, &to, modes, slots, now) else { continue };
+            let plan = match &transport.plan(c.reservation).unwrap().route().carrier_account_id {
+                Some(account) => plan.with_carrier_account(account),
+                None => plan,
+            };
             let buyer = &self.markets[&row.destination].id;
             let fare = plan.fare_centimes();
             let receipts_due = Self::producer_receipts_due(&self.producer_receipts, &row.destination);
@@ -943,6 +968,9 @@ impl MacroEconomy {
         ledger: &mut Ledger, hour: i64,
     ) -> io::Result<()> {
         let from = plan.route().from.clone();
+        if plan.route().carrier_account_id.as_deref().is_some_and(|id| !ledger.is_carrier_account(id)) {
+            return Err(invalid("invalid macro carrier account"));
+        }
         let source = stock_markets.as_ref().map_or(&self.markets[origin].id, |ids| &ids[0]).clone();
         if !self.local_good(&source, commodity).is_some_and(|g| units > 0. && g.inventory >= units) {
             return Err(invalid("insufficient stock at dispatch center"));

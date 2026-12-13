@@ -792,6 +792,24 @@ fn market_debug_snapshot_30_days() {
         // Keep freight and cloth visible even when cloth is no longer an extreme price mover.
         let cloth = dispatched().filter(|s| s.commodity == "cotton_cloth");
         let received: f64 = world.macro_economy.local.values().map(|m| m.goods["cotton_cloth"].imports).sum();
+        let arrivals = world.macro_economy.last_arrivals().iter().filter(|s| s.commodity == "cotton_cloth");
+        let delivered = arrivals.clone().map(|s| s.units).sum::<f64>();
+        assert!((received - delivered).abs() < crate::formal_macro::QUANTITY_EPSILON);
+        let longest = cloth.clone().map(|s| s.arrival_hour - s.dispatch_hour).max().unwrap_or_default();
+        let paid_carriers = arrivals.clone().filter(|s| s.carriage.as_ref().is_some_and(|c|
+            world.ledger.payment(&format!("carriage-earned:{}", c.reservation)).is_some())).count();
+        println!("day={day} cloth_arrivals={} cloth_carrier_payouts={paid_carriers} cloth_longest_hours={longest}",
+            arrivals.count());
+        if day == 30 {
+            let mut local = world.macro_economy.local.iter().map(|(id, node)| {
+                let (_, open) = world.macro_economy.commissioned_orders(id, "cotton_cloth");
+                (id, node.goods["cotton_cloth"].inventory, open)
+            }).collect::<Vec<_>>();
+            local.sort_by(|a, b| b.1.total_cmp(&a.1));
+            println!("cloth_largest_stocks (market, stock, open) {:?}", &local[..3]);
+            local.sort_by(|a, b| b.2.total_cmp(&a.2));
+            println!("cloth_largest_gaps (market, stock, open) {:?}", &local[..3]);
+        }
         let export_bids: f64 = world.macro_economy.local.values().filter_map(|m| m.export_bids.get("cotton_cloth")).sum();
         println!("day={day} local_markets={} center_shipments={centers} aggregate_shipments={} cloth_batches={} cloth_dispatched={} cloth_received={received} cloth_export_bids={export_bids} cotton_cloth {:?}",
             world.macro_economy.local.len(), dispatched().count() - centers, cloth.clone().count(),
