@@ -20,6 +20,7 @@ use std::{
 use wwo_map_lab::{
     formal_bootstrap::InitialWorld,
     transport::{
+        geometry::NetworkGeometry,
         models::{ModelLod, TransportModel, TRACK_RAILHEAD_M},
         InterruptionCause, NetworkLayer, NodeKind, Route, TransportMode, TransportNetwork,
     },
@@ -37,6 +38,9 @@ const SEA_RELATION_INK: [u8; 4] = [183, 154, 110, 126];
 const SEA_GEOMETRY: &[u8] = include_bytes!("../../../data/world_map/shipping_geometry.json");
 const CELL_COUNT: usize = 12;
 static DRAW_REVISION: AtomicU64 = AtomicU64::new(0);
+
+#[cfg(test)]
+mod geometry_tests;
 
 #[cfg(test)]
 mod tests {
@@ -76,6 +80,7 @@ mod tests {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GeometryEvidence {
     HistoricalCorridor,
+    EstimatedCorridor,
     EstimatedSeaTrack,
     SeaRelation,
     Schematic,
@@ -106,13 +111,24 @@ struct SeaGeometry {
 }
 
 impl SeaGeometry {
-    fn load(network: &TransportNetwork) -> io::Result<BTreeMap<String, Self>> {
+    fn load(network: &TransportNetwork, opening: &NetworkGeometry) -> io::Result<BTreeMap<String, Self>> {
         let records: Vec<SeaGeometryRecord> = serde_json::from_slice(SEA_GEOMETRY)?;
         let mut corridors = BTreeMap::new();
+        for (id, track) in &opening.tracks {
+            if network.segment(id).is_some_and(|edge| edge.mode == TransportMode::Shipping) {
+                corridors.insert(id.clone(), Self {
+                    kind: SeaGeometryKind::EstimatedTrack,
+                    max_mpp: camera::ENTER,
+                    path: Path::new(track.globe_points()),
+                });
+            }
+        }
+        // Keep only services without audited waypoints (e.g. additional local channels).
         for record in records {
             let invalid = || io::Error::new(io::ErrorKind::InvalidData,
                 format!("invalid sea geometry for {}", record.service));
             let Some(edge) = network.segment(&record.service) else { continue; };
+            if opening.tracks.contains_key(&edge.id) { continue; }
             if edge.mode != TransportMode::Shipping || edge.from != record.from_port || edge.to != record.to_port
                 || !record.max_mpp.is_finite() || record.max_mpp <= 0.
                 || record.points.len() < 2
@@ -137,6 +153,7 @@ impl SeaGeometry {
 }
 
 pub struct TransportScene {
+    backbone: BTreeMap<String, Path>,
     schematic: BTreeMap<String, Path>,
     sea: BTreeMap<String, SeaGeometry>,
     regions: Vec<Region>,
@@ -314,14 +331,14 @@ impl Region {
                     geometry: line,
                     geometry_status,
                 } if geometry_status == "BOUNDED_HISTORICAL_CORRIDOR_REFERENCE" => {
-                    if network.segment(&segment_id).is_none() {
+                    let Some(edge) = network.segment(&segment_id) else {
                         return Err(io::Error::other(format!(
                             "regional geometry has unknown segment {segment_id}"
                         )));
-                    }
+                    };
                     geometry
                         .routes
-                        .insert(segment_id, Path::new(line.coordinates));
+                        .insert(edge.id.clone(), Path::new(line.coordinates));
                 }
                 _ => {}
             }
@@ -460,12 +477,20 @@ fn slice_reference(
 
 impl TransportScene {
     pub fn new(network: &TransportNetwork) -> io::Result<Self> {
+        let opening = network.map_geometry()?;
+        let mut backbone = BTreeMap::new();
         let mut schematic = BTreeMap::new();
         let mut incident: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut rail_pairs: BTreeMap<_, Vec<_>> = BTreeMap::new();
         for edge in network.segments() {
             for id in [&edge.from, &edge.to] {
                 incident.entry(id.clone()).or_default().push(edge.id.clone());
+            }
+            if let Some(track) = opening.tracks.get(&edge.id) {
+                if edge.mode != TransportMode::Shipping {
+                    backbone.insert(edge.id.clone(), Path::new(track.globe_points()));
+                }
+                continue;
             }
             if edge.mode == TransportMode::Rail {
                 let pair = (edge.from.clone().min(edge.to.clone()), edge.from.clone().max(edge.to.clone()));
@@ -493,19 +518,26 @@ impl TransportScene {
         let mut terminals = Vec::new();
         let mut terminal_cells = vec![Vec::new(); CELL_COUNT.pow(3)];
         for node in network.nodes() {
-            if !incident.contains_key(&node.id) {
+            // Area reference points are display anchors, never clickable physical stations.
+            if node.kind == NodeKind::Area || !incident.contains_key(&node.id) {
                 continue;
             }
-            let Some(coords) = network.node_coordinates(&node.id) else {
-                continue;
+            let coords = match opening.station(&node.id) {
+                Some((station, _)) if station != node.id => continue, // no duplicate access marker
+                Some((_, point)) => point,
+                None => {
+                    let Some(point) = network.node_coordinates(&node.id) else { continue; };
+                    point
+                }
             };
             let point = radial(coords);
             terminal_cells[cell_index(point.to_array().map(cell_axis))].push(terminals.len());
             terminals.push(Terminal { id: node.id.clone(), point, kind: node.kind });
         }
         Ok(Self {
+            backbone,
             schematic,
-            sea: SeaGeometry::load(network)?,
+            sea: SeaGeometry::load(network, opening)?,
             terminals,
             terminal_cells,
             incident,
@@ -619,7 +651,9 @@ impl TransportScene {
             .filter_map(|r| r.loaded.as_ref())
             .filter(|r| r.period.contains(date));
         let mut drawn = BTreeSet::new();
-        for (id, path, schematic) in current.clone().flat_map(|r| r.routes.iter())
+        let regional = current.clone().flat_map(|r| r.routes.iter())
+            .filter(|(id, _)| !self.backbone.contains_key(*id));
+        for (id, path, schematic) in self.backbone.iter().chain(regional)
             .map(|(id, path)| (id, path, false))
             .chain(self.schematic.iter().map(|(id, path)| (id, path, true)))
         {
@@ -636,6 +670,12 @@ impl TransportScene {
             let closed = !availability.open || availability.capacity_units == 0;
             let restricted = availability.capacity_units < edge.profile.capacity_units;
             let highlight = highlighted(id);
+            let mapped = self.backbone.contains_key(id);
+            let mut opacity = if mapped && !highlight {
+                let limit = if edge.mode == TransportMode::Rail { 3000. } else { 3800. };
+                route_opacity(camera.mpp, limit, place_filter)
+            } else { 1. };
+            if opacity == 0. { continue; }
             if mode != Mode::Military && camera.mpp <= 1200.
                 && !schematic
             {
@@ -672,10 +712,15 @@ impl TransportScene {
             {
                 continue;
             }
-            if mode == Mode::Political && !highlight && status.is_none() {
-                if !endpoints_cross_jurisdiction(world, &edge.from, &edge.to, date) {
-                    continue;
-                }
+            if mapped && status.is_none() && mode != Mode::Geographic {
+                ink = with_alpha(color, if mode == Mode::Political { 144 } else { 174 });
+            }
+            if mode == Mode::Political && !highlight && status.is_none()
+                && !endpoints_cross_jurisdiction(world, &edge.from, &edge.to, date)
+            {
+                if !mapped { continue; }
+                // Domestic links emerge only at local scale on the political overview.
+                opacity *= route_opacity(camera.mpp, 1500., place_filter);
             }
             if highlight {
                 width += if mode == Mode::Military && military_schematic { 0. }
@@ -685,6 +730,8 @@ impl TransportScene {
             if mode == Mode::Military && military_schematic {
                 ink = with_alpha(ink, 192);
             }
+            ink[3] = (f64::from(ink[3]) * opacity).round() as u8;
+            if ink[3] == 0 { continue; }
             let mut path_hits = VisiblePath { id: id.clone(), fragments: Vec::new(), dash_strokes: schematic.then(Vec::new) };
             draw_path(&mut self.overlay, camera, size, &view_reach, path, width, ink, &mut path_hits);
             if mode == Mode::Economic {
@@ -698,14 +745,16 @@ impl TransportScene {
         for (id, geometry) in &self.sea {
             let path = &geometry.path;
             let highlight = highlighted(id);
-            if (!highlight && camera.mpp > geometry.max_mpp)
+            let opacity = if highlight { 1. } else { route_opacity(camera.mpp, geometry.max_mpp, place_filter) };
+            if opacity == 0.
                 || !view_reach.intersects(path.center, path.radius)
                 || !network.evidence(id).is_some_and(|e| e.applies_on(date))
             {
                 continue;
             }
             let mut path_hits = VisiblePath { id: id.clone(), fragments: Vec::new(), dash_strokes: Some(Vec::new()) };
-            let (width, ink) = if highlight { (1.5, with_alpha(SEA_RELATION_INK, 198)) }
+            let (width, ink) = if highlight { (1.65, SELECTED) }
+                else if geometry.kind == SeaGeometryKind::EstimatedTrack { (1.1, [90, 199, 190, 165]) }
                 else { (0.95, SEA_RELATION_INK) };
             let (width, ink) = if mode == Mode::Economic {
                 match network.segment(id).zip(network.availability(id)) {
@@ -714,6 +763,8 @@ impl TransportScene {
                     _ => (width, ink),
                 }
             } else { (width, ink) };
+            let ink = with_alpha(ink, (f64::from(ink[3]) * opacity).round() as u8);
+            if ink[3] == 0 { continue; }
             draw_path(&mut self.overlay, camera, size, &view_reach, path, width, ink, &mut path_hits);
             if camera.mpp <= 1200. && mode != Mode::Military && geometry.navigation_path().is_some() {
                 self.vehicle_segments.push(id.clone());
@@ -830,6 +881,8 @@ impl TransportScene {
         if let Some(geometry) = self.sea.get(id) {
             if geometry.navigation_path().is_some() { GeometryEvidence::EstimatedSeaTrack }
             else { GeometryEvidence::SeaRelation }
+        } else if self.backbone.contains_key(id) {
+            GeometryEvidence::EstimatedCorridor
         } else if self.previous_view.as_ref().is_some_and(|view| self.reference_path(id, &view.date).is_some()) {
             GeometryEvidence::HistoricalCorridor
         } else if self.schematic.contains_key(id) {
@@ -840,7 +893,8 @@ impl TransportScene {
     }
 
     pub fn sea_relation_visible(&self) -> bool {
-        self.paths.iter().any(|path| self.sea.contains_key(&path.id))
+        self.paths.iter().any(|path| self.sea.get(&path.id)
+            .is_some_and(|geometry| geometry.kind == SeaGeometryKind::ServiceRelation))
     }
 
     pub fn node_corridors(&self, id: &str) -> &[String] {
@@ -848,8 +902,10 @@ impl TransportScene {
     }
 
     fn reference_path(&self, id: &str, date: &str) -> Option<&Path> {
-        self.regions.iter().filter_map(|r| r.loaded.as_ref()).filter(|r| r.period.contains(date))
-            .find_map(|r| r.routes.get(id))
+        self.backbone.get(id).or_else(|| {
+            self.regions.iter().filter_map(|r| r.loaded.as_ref()).filter(|r| r.period.contains(date))
+                .find_map(|r| r.routes.get(id))
+        })
     }
 
     pub fn pick(&self, cursor: [f64; 2]) -> Option<ObjectId> {
@@ -1187,9 +1243,9 @@ impl TransportScene {
                 continue;
             }
             let path = if edge.mode == TransportMode::Shipping {
-                self.sea.get(vehicle.segment_id).and_then(SeaGeometry::navigation_path)
+                self.sea.get(&edge.id).and_then(SeaGeometry::navigation_path)
             } else {
-                self.reference_path(vehicle.segment_id, &view.date)
+                self.reference_path(&edge.id, &view.date)
             };
             let Some(path) = path else {
                 continue;
@@ -1283,6 +1339,12 @@ fn flow_radius(units: u32) -> f32 {
 fn with_alpha(mut color: [u8; 4], alpha: u8) -> [u8; 4] {
     color[3] = alpha;
     color
+}
+
+// Fade before projection: no full-world mesh of overlapping services.
+fn route_opacity(mpp: f64, limit: f64, filter: PlaceFilter) -> f64 {
+    if !matches!(filter, PlaceFilter::Overview | PlaceFilter::Transport) { return 0.; }
+    1. - camera::smooth(limit * 0.4, limit, mpp)
 }
 
 fn mode_ink(mode: TransportMode) -> [u8; 4] {

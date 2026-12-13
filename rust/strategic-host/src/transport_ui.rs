@@ -208,7 +208,7 @@ impl Context<'_> {
         for endpoint in [&edge.from, &edge.to] {
             self.destination(endpoint, format!("运往 {}", self.place(endpoint)), d);
         }
-        let geometry = self.scene.segment_geometry(id);
+        let geometry = self.scene.segment_geometry(&edge.id);
         match geometry {
             GeometryEvidence::EstimatedSeaTrack => d.summary.push("估计航迹".into()),
             GeometryEvidence::SeaRelation => d.summary.push("港口运输关系 · 航迹待核实".into()),
@@ -217,6 +217,7 @@ impl Context<'_> {
         }
         d.details.push(match geometry {
             GeometryEvidence::HistoricalCorridor => "走廊有历史线位资料",
+            GeometryEvidence::EstimatedCorridor => "按历史站点与地理走廊概化，非实测线位",
             GeometryEvidence::EstimatedSeaTrack => "按历史通航走廊估计，参考现有水陆边界",
             GeometryEvidence::SeaRelation => "虚线指示承运关系，具体航道待考证",
             GeometryEvidence::Schematic => "端点示意",
