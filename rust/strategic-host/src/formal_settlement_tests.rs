@@ -193,11 +193,104 @@ fn formal_freight_90_days() -> io::Result<()> {
         assert_eq!(cash - budget, 0, "day {day}");
         Ok(())
     };
+    // Keep diagnostics out of the simulated state and native save.
+    let mut month = BTreeMap::<String, [f64; 5]>::new();
+    let mut quiet = BTreeMap::new();
+    let mut prior = BTreeMap::new();
+    let mut at_42 = BTreeMap::new();
     let mut days = BTreeMap::new();
     for day in 1..=90 {
         advance(&mut world, day)?;
         let snapshot = world.market_debug_snapshot(None)?;
         assert_eq!(snapshot.global.len(), 67);
+        let industry = &snapshot.industry;
+        let mut transition = BTreeMap::<_, usize>::new();
+        let mut shortages = BTreeMap::<_, usize>::new();
+        let mut current = BTreeMap::new();
+        let mut reasons = BTreeMap::<_, usize>::new();
+        let mut cohorts = BTreeMap::<_, usize>::new();
+        for (plant, _) in world.industrial_plants() {
+            let firm = plant.firm();
+            let stop = world.stopped_plant_attributions().get(&firm);
+            let state = stop.map(|s| s.reason);
+            if let Some(a) = stop.and_then(|s| s.assessment.as_ref()) {
+                if state == Some(crate::formal_macro::StopReason::MissingMaterials) {
+                    for m in &a.missing_materials {
+                        *shortages.entry(&m.good).or_default() += 1;
+                    }
+                }
+            }
+            if prior.get(&firm) != Some(&state) {
+                *transition.entry(format!("{:?}->{state:?}", prior.get(&firm))).or_default() += 1;
+            }
+            if day == 52 && at_42.get(&firm) != Some(&state) {
+                *cohorts.entry(format!("{:?}->{state:?}", at_42.get(&firm))).or_default() += 1;
+            }
+            if let Some(stop) = stop {
+                let why = match &stop.assessment {
+                    Some(a) if a.replacement_margin <= 0. => "margin",
+                    Some(a) if a.commissioned_batches == Some(0) => "orders",
+                    Some(a) if a.available_cash.is_some_and(|c| c < a.required_cash) => "cash",
+                    Some(a) if !a.missing_materials.is_empty() => "materials",
+                    _ => "other",
+                };
+                *reasons.entry(format!("{:?}/{why}/{}", stop.reason, plant.recipe)).or_default() += 1;
+            }
+            current.insert(firm, state);
+        }
+        if day == 42 { at_42 = current.clone(); }
+        if day == 52 { eprintln!("COHORT 42-52 {cohorts:?}"); }
+        if matches!(day, 30 | 42 | 47 | 52 | 60 | 90) { eprintln!("CAUSE {day} {reasons:?}"); }
+        prior = current;
+        eprintln!("SHIFT {day} {} {} cash={} {:?} missing={shortages:?} changes={transition:?}",
+            industry.operating, industry.stopped, snapshot.cash.conservation_difference, industry.by_reason);
+        // Floor subsets: no executions for 30 days, also no funded orders,
+        // then the residual stock and never-traded subsets of that intersection.
+        let mut totals = BTreeMap::<_, [usize; 6]>::new();
+        let mut flows = BTreeMap::<_, [f64; 6]>::new();
+        for (center, node) in &world.macro_economy.local {
+            for (id, q) in world.market_debug_local_quotes(center) {
+                let row = &node.goods[&id];
+                let [paid, pending] = node.funded_household_orders(&id);
+                let home = node.funded_daily_orders(&id) - node.paid_order_rate(&id);
+                let f = flows.entry(id.clone()).or_default();
+                for (v, add) in f.iter_mut().zip([home, paid, pending, row.exports, row.demanded]) { *v += add; }
+                let idle = quiet.entry((center.clone(), id.clone())).or_insert(0);
+                *idle = if q.funded_demand <= 1e-9 { *idle + 1 } else { 0 };
+                let counts = totals.entry(id.clone()).or_default();
+                counts[0] += usize::from(q.change_bp == 30000);
+                if q.change_bp != -7500 { continue; }
+                counts[1] += 1;
+                if matches!(day, 30 | 60 | 90) {
+                    let tape = world.macro_economy.daily_trades(crate::formal_macro::MarketScope::Local(center), &id);
+                    if tape.len() >= 30 && tape.iter().rev().take(30).all(|(_, fill)| fill.is_none()) {
+                        counts[2] += 1;
+                        if *idle >= 30 {
+                            counts[3] += 1;
+                            counts[4] += usize::from(q.inventory > 0.);
+                            counts[5] += usize::from(tape.iter().all(|(_, fill)| fill.is_none()));
+                        }
+                    }
+                }
+            }
+        }
+        if day > 60 {
+            for (id, q) in &snapshot.global {
+                let [home, paid, pending, exports, ..] = flows[id];
+                let sum = month.entry(id.clone()).or_default();
+                for (v, add) in sum.iter_mut().zip([q.produced, home, paid, pending, exports]) { *v += add; }
+                if day == 90 { eprintln!("MONTH {id} {sum:?}"); }
+            }
+        }
+        if matches!(day, 1 | 30 | 42 | 52 | 60 | 90) {
+            for (id, q) in &snapshot.global {
+                // Tape includes paid spot withdrawals (e.g. upkeep) omitted from the rolling forecast.
+                let tape = world.macro_economy.daily_trades(crate::formal_macro::MarketScope::Global, id);
+                flows.get_mut(id).unwrap()[5] = tape.last().and_then(|(_, bar)| *bar).map_or(0., |bar| bar.volume);
+                eprintln!("GOOD {day} {id} {:.6} {:.6} {:.6} {:.6} {:.6} {:?} {:?}",
+                    q.produced, q.funded_demand, q.inventory, q.traded, q.unfilled_funded, flows[id], totals[id]);
+            }
+        }
         for (id, q) in &snapshot.global {
             *days.entry(id.clone()).or_insert(0) += i32::from(q.traded > 0.);
         }
