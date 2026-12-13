@@ -116,6 +116,8 @@ impl MacroEconomy {
         local.history.fill(&mut self.trade_sequence, self.inputs.indexes[good],
             local.goods[good].unit_price(), quantity);
         local.goods.get_mut(good).unwrap().inventory -= quantity;
+        #[cfg(test)]
+        super::soak::spot(good, quantity, local.goods[good].price_ticks(), amount);
         local.record_paid_order(good, quantity);
         Self::update_producer_receipts(&mut self.producer_receipts, local, amount);
         let aggregate = self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap();
@@ -149,6 +151,8 @@ impl MacroEconomy {
         // or perpetual liquidation is created for unsellable rounding dust.
         if amount > 0 && !pay(amount)? { return Ok((0, 0)); }
         let local = self.local.get_mut(center).unwrap();
+        #[cfg(test)]
+        super::soak::resale(good, quantity, amount);
         local.producer_cash -= amount as f64;
         if amount > 0 {
             let units = quantity as f64 / 1000.;

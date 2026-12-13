@@ -620,6 +620,8 @@ impl MacroEconomy {
                     node.history.fill(&mut self.trade_sequence, self.inputs.indexes[good],
                         node.goods[good].input_price(), withdrawal as f64 / 1000.);
                 }
+                #[cfg(test)]
+                super::soak::netted(good, withdrawal, node.goods[good].input_price());
                 node.goods.get_mut(good).unwrap().inventory -= amount;
             }
             market.commodities.get_mut(good).unwrap().inventory -= amount;
