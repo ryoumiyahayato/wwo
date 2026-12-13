@@ -824,17 +824,23 @@ struct WaterMetrics {
     land_mid: f32,
     fetch: f32,
     sea_blend: f32,
+    dry4: u32,
+    dry14: u32,
 };
 
-fn sample_water_metrics(pixel: vec2f, shore: Shore) -> WaterMetrics {
-    var dirs = array<vec2f, 8>(
+const BANK_RAYS = array<vec2f, 8>(
         vec2f(1.,0.), vec2f(-1.,0.), vec2f(0.,1.), vec2f(0.,-1.),
         vec2f(.7071,.7071), vec2f(-.7071,.7071), vec2f(.7071,-.7071), vec2f(-.7071,-.7071)
     );
+
+fn sample_water_metrics(pixel: vec2f, shore: Shore) -> WaterMetrics {
+    var dirs = BANK_RAYS;
     var rot_dirs = array<vec2f, 8>(
         vec2f(.9239,.3827), vec2f(-.9239,-.3827), vec2f(-.3827,.9239), vec2f(.3827,-.9239),
         vec2f(.3827,.9239), vec2f(-.9239,.3827), vec2f(.9239,-.3827), vec2f(-.3827,-.9239)
     );
+    var dry4 = 0u;
+    var dry14 = 0u;
     var dry_near = 0.;
     var dry_mid = 0.;
     var dry_far = 0.;
@@ -843,13 +849,17 @@ fn sample_water_metrics(pixel: vec2f, shore: Shore) -> WaterMetrics {
     for (var i = 0u; i < 8u; i += 1u) {
         let s1 = screen_water(pixel + dirs[i] * 4.);
         if s1 != 0u {
-            if (s1 & 2u) == 0u { dry_near += 1.; }
-            else { wet_hits += 1.; if (s1 & 3u) == 2u { marine_hits += 1.; } }
+            if (s1 & 2u) == 0u {
+                dry_near += 1.;
+                if (s1 & 3u) == 1u && water_weight(s1) >= water_weight(shore.sample) { dry4 |= 1u << i; }
+            } else { wet_hits += 1.; if (s1 & 3u) == 2u { marine_hits += 1.; } }
         }
         let s2 = screen_water(pixel + dirs[i] * 14.);
         if s2 != 0u {
-            if (s2 & 2u) == 0u { dry_mid += 1.; }
-            else { wet_hits += 1.; if (s2 & 3u) == 2u { marine_hits += 1.; } }
+            if (s2 & 2u) == 0u {
+                dry_mid += 1.;
+                if (s2 & 3u) == 1u && water_weight(s2) >= water_weight(shore.sample) { dry14 |= 1u << i; }
+            } else { wet_hits += 1.; if (s2 & 3u) == 2u { marine_hits += 1.; } }
         }
         let s3 = screen_water(pixel + rot_dirs[i] * 32.);
         if s3 != 0u {
@@ -862,7 +872,7 @@ fn sample_water_metrics(pixel: vec2f, shore: Shore) -> WaterMetrics {
     let land_far = dry_far * .125;
     let fetch = clamp(1. - (land_near * .35 + land_mid * .35 + land_far * .30), 0., 1.);
     let sea_blend = marine_hits / max(1., wet_hits);
-    return WaterMetrics(land_near, land_mid, fetch, sea_blend);
+    return WaterMetrics(land_near, land_mid, fetch, sea_blend, dry4, dry14);
 }
 
 fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pixel:vec2f) -> vec4f {
@@ -877,7 +887,7 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
     let preserve=smoothstep(640.,2450.,view.viewport.z*EARTH)*smoothstep(.78,.94,base.a);
     let ice=smoothstep(52.,68.,abs(ll.y))
         *smoothstep(.46,.68,min(base.r,base.g))*smoothstep(.80,.98,base.a);
-    var wm = WaterMetrics(0., 0., smoothstep(.35, .95, base.a), select(0., 1., area == 2u));
+    var wm = WaterMetrics(0., 0., smoothstep(.35, .95, base.a), select(0., 1., area == 2u), 0u, 0u);
     if shore.sample != 0u {
         wm = sample_water_metrics(pixel, shore);
     }
@@ -1222,6 +1232,76 @@ fn water_packets(point:vec3f, planes:vec3f, footprint:f32, period:f32, channel:u
     return dot(vec3f(x[channel],y[channel],z[channel])-.5,planes);
 }
 
+// Invert the existing 4/14 px dry-hit masks into a truncated metric
+// distance field. Only coastal pixels march, and each dry ray already has
+// a known bracket. A missing QWG sample, lake or viewport edge is not land.
+fn bank_distance(pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f32) -> f32 {
+    let pitch=max(.3,view.chart_origin.z);
+    var metres=select(1e5,.5*mpp,shore.wet<.999);
+    var rays=BANK_RAYS;
+    var hits=select(wm.dry14,wm.dry4,wm.dry4!=0u);
+    for (; hits!=0u; hits=hits & (hits-1u)) {
+        let ray=rays[firstTrailingBit(hits)];
+        var lo=0u;
+        var hi=select(14u,4u,wm.dry4!=0u);
+        for (var j=0u; j<4u && hi-lo>1u; j++) {
+            let mid=(lo+hi)/2u;
+            let s=screen_water(pixel+ray*f32(mid));
+            if (s&3u)==1u && water_weight(s)>=water_weight(shore.sample) {
+                hi=mid;
+            } else {
+                lo=mid;
+            }
+        }
+        // Midpoint of the two *sampled texels*, not the ray parameter:
+        // diagonal rays may visit the same texel more than once.
+        let bank=.5*(round(ray*f32(lo))+round(ray*f32(hi)));
+        metres=min(metres,length(bank*vec2f(mpp,mpp/pitch)));
+    }
+    return metres;
+}
+
+// x = optical shelf weight; y = fractional surf coverage. This estimates
+// shoaling from QWG distance, not from the currently zero depth argument.
+fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f32) -> vec2f {
+    if (shore.sample&3u)!=2u || mpp>=820. || (wm.dry4==0u && wm.dry14==0u && shore.wet>=.999) {
+        return vec2f(0.);
+    }
+    let distance_m=bank_distance(pixel,shore,wm,mpp);
+    let sea=water_weight(shore.sample)*smoothstep(.20,.94,shore.wet);
+    let shelf_width=min(11.8*mpp,270.+2.*mpp);
+    let shelf=sea*(1.-smoothstep(0.,shelf_width,distance_m))*(1.-smoothstep(155.,820.,mpp));
+    // Both the roll and its ragged front disappear before aliasing at
+    // regional scales. No camera-relative UVs or wall-clock animation.
+    let footprint=mpp/max(.3,view.chart_origin.z);
+    let surf=sea*(1.-smoothstep(39.,150.,footprint))*(1.-smoothstep(12.,147.,distance_m));
+    if surf<=0. {return vec2f(shelf,0.);}
+    let point=world*EARTH;
+    let curl=ground_field(point/254.);
+    let fleck=ground_field(point/116.)*(1.-smoothstep(38.,82.,footprint));
+    // Positive phase velocity in distance space moves the crest landward.
+    let roll=cos(2.*PI*(fract(view.east.w*.080)+distance_m/180.+.21*curl));
+    let broken=smoothstep(-.44,.52,.18+curl*.62+fleck*.82);
+    let foam=surf*(.14+.86*smoothstep(-.76,.88,roll))*(.27+.73*broken);
+    return vec2f(shelf,foam);
+}
+
+fn coastal_pigment(color:vec3f, profile:vec2f, surface:f32, realistic:f32) -> vec3f {
+    let aqua=mix(vec3f(.135,.520,.565),vec3f(.175,.624,.658),realistic);
+    let tinted=mix(color,aqua,.79*surface*profile.x);
+    return mix(tinted,vec3f(.90,.965,.955),profile.y*surface*mix(.66,.79,realistic));
+}
+
+// Older terrain packages still use chart_ocean. Only use QWG on a
+// confirmed marine sample; charts without a resident water mask stay intact.
+fn chart_coastal_water(ll:vec2f, world:vec3f, normal:vec3f, pixel:vec2f, shore:Shore) -> vec3f {
+    let color=chart_ocean(ll,world,normal);
+    let mpp=view.viewport.z*EARTH;
+    if (shore.sample&3u)!=2u || mpp>=820. {return color;}
+    let profile=coastal_profile(world,pixel,shore,sample_water_metrics(pixel,shore),mpp);
+    return coastal_pigment(color,profile,1.-smoothstep(.91355,.99452,abs(world.y)),map_theme().realistic);
+}
+
 fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f32, coverage:f32, mpp:f32, shore:Shore) -> vec3f {
     if coverage <= .04 || mpp > 18000. { return color; }
     let theme = map_theme();
@@ -1240,7 +1320,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
     }
     if surface <= .001 { return base; }
 
-    var wm = WaterMetrics(0., 0., smoothstep(.35, .95, coverage), 1.);
+    var wm = WaterMetrics(0., 0., smoothstep(.35, .95, coverage), 1., 0u, 0u);
     if shore.sample != 0u {
         wm = sample_water_metrics(pixel, shore);
     }
@@ -1309,14 +1389,17 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
             * smoothstep(.10,.92,coverage) * smoothstep(.18,.65,wm.fetch) * coast_detail;
         if theme.realistic > .5 {
             // Natural shoals follow available fetch and water coverage, without
-            // the printed shore keyline. Whitecaps break with the wave normals.
+            // the printed shore keyline.
             let tropical = 1. - smoothstep(24.,62.,abs_lat);
             let shallows = mix(vec3f(.13,.39,.45),vec3f(.16,.56,.54),tropical);
             water_col = mix(water_col,shallows,shoal * .46);
-            let foam_band = wm.land_near * smoothstep(.52,.98,shore.wet) * (1. - shore.wet * .48)
-                * (1. - smoothstep(22.,240.,mpp)) * smoothstep(.20,.70,wm.fetch);
-            let foam_break = clamp(.45 + n_xy.x * .85 + n_xy.y * .55,0.,1.);
-            water_col = mix(water_col,vec3f(.72,.81,.84),foam_band * foam_break * .46);
+            // Retain the old low-contrast ripple on inland water only.
+            if (shore.sample&3u)!=2u {
+                let foam_band = wm.land_near * smoothstep(.52,.98,shore.wet) * (1. - shore.wet * .48)
+                    * (1. - smoothstep(22.,240.,mpp)) * smoothstep(.20,.70,wm.fetch);
+                let foam_break = clamp(.45 + n_xy.x * .85 + n_xy.y * .55,0.,1.);
+                water_col = mix(water_col,vec3f(.72,.81,.84),foam_band * foam_break * .46);
+            }
         } else {
             // Two distinct ink loads: a broad soft wet wash and the sharper
             // dry nib near the bank. Pigment granulation is fixed to the Earth.
@@ -1330,6 +1413,9 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
                 keyline * theme.coast_ink * (.78 + granule * .18));
         }
     }
+
+    let coast=coastal_profile(world,pixel,shore,wm,mpp);
+    water_col=coastal_pigment(water_col,coast,surface,theme.realistic);
 
     let wave_amp = mix(.36, .62, openness) * smoothstep(.35, .95, coverage);
     let n = normalize(vec3f(n_xy * wave_amp, 1.));
@@ -1739,7 +1825,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         color=mix(color,lit_terrain,terrain.a);
         color=mix(color,vec3f(.69,.67,.59),bridges*terrain.a*.82);
     } else {
-        let sea=chart_ocean(ll,normal_world,normal_view);
+        let sea=chart_coastal_water(ll,normal_world,normal_view,pixel,shore);
         let lake=mix(vec3f(.23,.46,.54),solar_ground(vec3f(.23,.46,.54),normal_view),lighting);
         let water=mix(lake,sea,data.a);
         color=mix(color,water,data.b);
