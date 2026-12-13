@@ -46,7 +46,7 @@ impl TradeBar {
         [self.open, self.high, self.low, self.close, self.volume].iter()
             .all(|v| v.is_finite() && *v > 0.)
             && self.low <= self.open.min(self.close) && self.high >= self.open.max(self.close)
-            && self.first > 0 && self.first <= self.last && self.last < u64::MAX
+            && self.first > 0 && self.first <= self.last && self.last <= i64::MAX as u64
             && (self.first != self.last || self.low == self.high)
     }
 
@@ -84,7 +84,7 @@ impl TradeHistory {
     }
 
     pub(super) fn fill(&mut self, seq: &mut u64, index: usize, price: f64, units: f64) {
-        if units <= 0. || price <= 0. { return; }
+        if !units.is_finite() || units <= 0. || !price.is_finite() || price <= 0. { return; }
         *seq += 1;
         let trade = TradeBar { first: *seq, last: *seq, open: price, close: price,
             low: price, high: price, volume: units };
@@ -185,6 +185,49 @@ mod tests {
         book.fill(&mut seq, 0, 11., 1.);
         let combined = book.pending[0].unwrap().merge(b);
         assert_eq!([combined.open, combined.close, combined.volume], [15., 11., 2.]);
+    }
+
+    #[test]
+    fn native_slot_resumes_paid_fills_but_not_rejected_quotes() {
+        use crate::formal_save::{read_native_slot, write_native_slot};
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("united_states_1900").unwrap();
+        let economy = world.macro_economy();
+        let market = economy.markets()[world.player_market_unit().unwrap()].id.clone();
+        let quote = economy.inputs.commodities.iter()
+            .find_map(|g| world.quote_stock(&g.commodity_id, 1).ok()).unwrap();
+        let good = &quote.commodity_id;
+        let local = MarketScope::Local(&quote.stock_center);
+        let index = economy.inputs.indexes[good];
+        let ticks = economy.local[&quote.stock_center].goods[good].price_ticks_at(quote.unit_centimes);
+        let pending = |book: &MacroEconomy| book.local[&quote.stock_center].history.pending[index];
+        assert!(world.buy_quoted_stock(&market, good, 1, quote.unit_centimes + 1).is_err());
+        assert!(pending(world.macro_economy()).is_none());
+        world.buy_quoted_stock(&market, good, 1, quote.unit_centimes).unwrap();
+        let first = pending(world.macro_economy()).unwrap();
+        assert_eq!(first.volume, 0.001);
+        assert_eq!(first.open, ticks as f64 / PRICE_SCALE as f64);
+        assert!(world.macro_economy().daily_trades(local, good).is_empty());
+
+        let dir = std::env::temp_dir().join(format!("wwo-trades-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("midday.json");
+        write_native_slot(&path, &world).unwrap();
+        let resumed = read_native_slot(&path, &bootstrap);
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+        let mut resumed = resumed.unwrap();
+        assert_eq!(pending(resumed.macro_economy()), Some(first));
+        assert_eq!(resumed.macro_economy().trade_sequence, first.last);
+        for game in [&mut world, &mut resumed] {
+            game.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+            let closed = game.macro_economy().daily_trades(local, good);
+            assert_eq!(closed.len(), 1);
+            assert_eq!(closed[0].1.unwrap().open, first.open);
+            assert!(pending(game.macro_economy()).is_none());
+        }
+        assert_eq!(resumed.macro_economy().daily_trades(local, good),
+            world.macro_economy().daily_trades(local, good));
     }
 
     #[test]
