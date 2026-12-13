@@ -102,15 +102,43 @@ struct HeatingSubstitute {
     fuel: String,
     alternative: String,
     units_per_fuel: i64,
+    crop_residue_recovery_bp: u32,
+}
+
+impl HeatingSubstitute {
+    // A dry crop press or mill can burn its own husks. Only the
+    // unrepresented mass left after ALL saleable output is deducted
+    // qualifies. No fuel or by-product is credited to the warehouse.
+    fn covers_heat(&self, catalog: &MarketInputs, feed: usize, units: f64,
+        product: usize, yield_units: f64, fuel: f64) -> bool {
+        let input = &catalog.commodities[feed];
+        let output = &catalog.commodities[product];
+        if !input.category.starts_with("agricultural") || output.category != "processed_food" {
+            return false;
+        }
+        let residue = units * input.unit_mass_kg as f64 - yield_units * output.unit_mass_kg as f64;
+        let dry = residue * self.crop_residue_recovery_bp as f64 / 10_000.;
+        let mass = catalog.commodities[catalog.indexes[&self.alternative]].unit_mass_kg;
+        dry >= fuel * self.units_per_fuel as f64 * mass as f64
+    }
 }
 
 pub(crate) struct MarketInputs {
     heating: Vec<HeatingSubstitute>,
+    milling_grains: Vec<String>,
     countries: BTreeMap<String, CountryInputs>,
     commodities: Vec<Commodity>,
     routes: Vec<TradeRoute>,
     processes: Vec<local::Process>,
     indexes: BTreeMap<String, usize>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct MaterialOrder {
+    ordered: f64,
+    taken: f64,
+    direct: f64,
+    next_batch: f64,
 }
 
 pub struct MacroEconomy {
@@ -126,7 +154,7 @@ pub struct MacroEconomy {
     // Derived from the per-center amounts and reconstructed on load.
     producer_receipts: BTreeMap<String, i128>,
     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
-    industrial_orders: BTreeMap<String,BTreeMap<String,[f64;2]>>,
+    industrial_orders: BTreeMap<String, BTreeMap<String, MaterialOrder>>,
     industrial_bids: BTreeMap<String, BTreeMap<String, IndustrialBid>>,
     industrial_payroll: BTreeMap<String,f64>,
     industrial_hours: BTreeMap<String,f64>,
@@ -1446,6 +1474,7 @@ impl MarketInputs {
             schema_id: String,
             commodities: Vec<Commodity>,
             heating_substitutes: Vec<HeatingSubstitute>,
+            milling_grains: Vec<String>,
         }
         let goods: Goods = serde_json::from_slice(include_bytes!("../../../data/alpha/commodity_market_1900.json"))?;
         if goods.schema_id != "alpha_commodity_market_1900_v1" || goods.commodities.is_empty() {
@@ -1464,14 +1493,21 @@ impl MarketInputs {
         let routes = load_routes(&countries)?;
         let indexes = goods.commodities.iter().enumerate().map(|(i,g)| (g.commodity_id.clone(), i)).collect();
         let processes = local::processes(&goods.commodities, &indexes)?;
+        for grain in &goods.milling_grains {
+            let Some(&i) = indexes.get(grain) else { return Err(invalid("unknown milling grain")); };
+            if goods.commodities[i].category != "agricultural_food" || local::energy(grain) <= 0. {
+                return Err(invalid("invalid milling grain"));
+            }
+        }
         for rule in &goods.heating_substitutes {
             if !indexes.contains_key(&rule.fuel) || !indexes.contains_key(&rule.alternative)
+                || rule.crop_residue_recovery_bp > 10_000
                 || rule.fuel == rule.alternative || !(1..=1000).contains(&rule.units_per_fuel) {
                 return Err(invalid("invalid heating substitution"));
             }
         }
         Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
-            heating: goods.heating_substitutes })
+            heating: goods.heating_substitutes, milling_grains: goods.milling_grains })
     }
 }
 

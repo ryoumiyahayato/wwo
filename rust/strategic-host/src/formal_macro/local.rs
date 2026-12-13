@@ -868,7 +868,7 @@ impl LocalMarket {
         plant: &BTreeMap<String, i64>,
         plant_hours: f64,
         plant_wages: f64,
-        material_orders: BTreeMap<String, [f64; 2]>,
+        material_orders: BTreeMap<String, MaterialOrder>,
         carriage: f64,
         checkout: Option<Checkout<'_>>,
     ) -> io::Result<(f64, f64)> {
@@ -897,19 +897,32 @@ impl LocalMarket {
         // before a whole industrial batch can accumulate. The stock remains
         // in the warehouse, with no withdrawal or income until actually used.
         let mut held = Vec::new();
-        for (id, &[requested, _]) in &material_orders {
+        for (id, book) in &material_orders {
             let i = catalog.indexes[id];
-            let units = requested.min(rows[i].inventory).max(0.);
+            let units = book.next_batch.min(rows[i].inventory).max(0.);
             if units > 0. {
                 rows[i].inventory -= units;
                 held.push((i, units));
             }
         }
         let mut processes = catalog.processes.clone();
+        for process in &mut processes {
+            let [(out, _)] = process.outputs.as_slice() else { continue };
+            if goods[*out].category != "processed_food" { continue; }
+            let Some((feed, qty)) = process.inputs.first_mut() else { continue };
+            if !catalog.milling_grains.contains(&goods[*feed].commodity_id)
+                || rows[*feed].inventory >= *qty { continue; }
+            if let Some(alt) = catalog.milling_grains.iter().map(|g| catalog.indexes[g])
+                .filter(|&i| goods[i].unit_mass_kg == goods[*feed].unit_mass_kg
+                    && rows[i].inventory >= *qty + household[i])
+                .min_by(|&a,&b| rows[a].unit_price().total_cmp(&rows[b].unit_price())) {
+                *feed = alt;
+            }
+        }
         for rule in &catalog.heating {
             let fuel = catalog.indexes[&rule.fuel];
             let alt = catalog.indexes[&rule.alternative];
-            if rows[alt].inventory <= 0. && pop.resources.capacity(alt, 1., None) <= 0. { continue; }
+            let local_alt = rows[alt].inventory > 0. || pop.resources.capacity(alt, 1., None) > 0.;
             for process in &mut processes {
                 // The first ingredient is feedstock. Change only the heat
                 // input, and plan, price and withdraw the same physical kit.
@@ -917,6 +930,14 @@ impl LocalMarket {
                     .map(|n| n+1) else { continue };
                 let qty = process.inputs[i].1;
                 if rows[fuel].inventory >= qty { continue; }
+                if let ([(feed, units), _], [(product, out)]) =
+                    (process.inputs.as_slice(), process.outputs.as_slice()) {
+                    if rule.covers_heat(catalog, *feed, *units, *product, *out, qty) {
+                        process.inputs.remove(i);
+                        continue;
+                    }
+                }
+                if !local_alt { continue; }
                 let replacement = qty * rule.units_per_fuel as f64;
                 process.inputs.remove(i);
                 if let Some((_, q)) = process.inputs.iter_mut().find(|(j,_)| *j == alt) {
@@ -970,7 +991,7 @@ impl LocalMarket {
                         .get(&good.commodity_id)
                         .copied()
                         .unwrap_or(0.)
-                    + material_orders.get(&good.commodity_id).map_or(0., |q| q[0])
+                    + material_orders.get(&good.commodity_id).map_or(0., |q| q.ordered)
             })
             .collect();
         // Carriers already received the fare. Use the same paid volume as
@@ -986,10 +1007,13 @@ impl LocalMarket {
         for (i, &units) in inputs_used.iter().enumerate() {
             if units > 0. { self.history.fill(trade_sequence, i, rows[i].unit_price(), units); }
         }
-        for (id, [ordered, bought]) in material_orders {
+        for (id, book) in material_orders {
             let i = catalog.indexes[&id];
-            input_orders[i] += ordered;
-            inputs_used[i] += bought;
+            input_orders[i] += book.ordered;
+            inputs_used[i] += book.taken;
+            // Direct primary lots were extracted and consumed at source.
+            // Count the output once without adding it to the shelf.
+            rows[i].produced += book.direct;
         }
         // A wage share of realized work plus smallholders' draw on yesterday's sales.
         // Both are funded by the same till that receives today's retail payments.
@@ -1212,9 +1236,9 @@ impl LocalMarket {
             let mut batches = if margin > 0. {
                 orders * (1. + 0.25 * (margin.sqrt() - 1.).clamp(-1., 1.))
             } else { 0. };
-            if !process.inputs.is_empty() || matches!(g.category.as_str(), "mineral_raw" | "energy_raw") {
-                // A mine also faces a finite warehouse target. Account for
-                // existing inventory and named output before allocating labor.
+            if g.category != "local_service" {
+                // Primary crops and processed goods share the same finite
+                // warehouse target. Do not pay to fill it a second time.
                 let remaining = process.outputs.iter().map(|&(j, qty)| {
                     let target = goods[j].target_stock_days.max(1.) * requirements[j];
                     ((target - rows[j].inventory).max(0.)) / qty
@@ -1254,14 +1278,7 @@ impl LocalMarket {
         // to the unstarted fraction of the same plans, in production order.
         let mut finished = vec![0.; plans.len()];
         for retry in [false, true] {
-            let fraction = if retry {
-                if share >= 1. || labor <= 0. { break; }
-                let time = (pop.hours - self.worked_hours).max(0.) / labor;
-                let cash = if payroll > 0. {
-                    (self.producer_cash - plant_wages - wages).max(0.) / payroll
-                } else { 1. };
-                (1. - share).min(time).min(cash)
-            } else { share };
+            let fraction = if retry { 1. - share } else { share };
             if fraction <= 0. { break; }
             for ((process, &(batches, hours)), completed) in processes.iter().zip(&plans).zip(&mut finished) {
                 if batches <= 0. {
@@ -1271,6 +1288,17 @@ impl LocalMarket {
                 for &(i, q) in &process.inputs {
                     if !retry { input_orders[i] += batches * share * q; }
                     actual = actual.min(rows[i].inventory / q);
+                }
+                if retry {
+                    // Failed kits have no claim on unspent wages or hours.
+                    // Recheck both constraints as each feasible line draws.
+                    let value = |items: &[(usize, f64)]| items.iter()
+                        .map(|&(i, q)| q * rows[i].unit_price()).sum::<f64>();
+                    let rate = 0.72 * (value(&process.outputs) - value(&process.inputs)).max(0.);
+                    actual = actual.min((pop.hours - self.worked_hours).max(0.) * batches / hours);
+                    if rate > 0. {
+                        actual = actual.min((self.producer_cash - plant_wages - wages).max(0.) / rate);
+                    }
                 }
                 if process.inputs.is_empty() {
                     let (primary, units) = process.outputs[0];
@@ -1477,7 +1505,11 @@ impl CommodityState {
         };
         // Count unfilled funded bids and sales drawing down a thin shelf.
         // Physical needs without a buyer's funds never bid the quote up.
-        let gap = open_bids + (traded - supply).max(0.);
+        // Reposting yesterday's unfilled book on an empty market does
+        // not discover a higher price. Count new volume and bids confirmed
+        // by actual turnover. Keep the full book for production and freight.
+        let new_volume = (orders - previous).max(0.);
+        let gap = open_bids.min(traded + new_volume) + (traded - supply).max(0.);
         let thin = (orders - covered).max(0.) / (orders + covered + QUANTITY_EPSILON);
         let scarcity = thin * (gap / (orders + QUANTITY_EPSILON));
         let price = self.unit_price();
