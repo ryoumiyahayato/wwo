@@ -367,6 +367,10 @@ def is_dynamic_object(path: str, value: dict[str, Any]) -> bool:
     key = path.rsplit(".", 1)[-1] if path else ""
     if key in DYNAMIC_OBJECT_KEYS:
         return True
+    # Members of a keyed collection are records. A wide record with all-string
+    # fields (e.g. a flag with 20+ metadata fields) is not a second key map.
+    if key == "<key>":
+        return False
     if len(value) >= 20:
         child_types = {json_type(child) for child in value.values()}
         if len(child_types) == 1:
