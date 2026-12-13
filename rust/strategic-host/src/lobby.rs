@@ -4,6 +4,8 @@ use std::{collections::BTreeMap, sync::LazyLock, time::Instant};
 use crate::{camera::Camera, politics::PoliticalVisuals};
 use wwo_map_lab::{display_names as names, formal_bootstrap::OpeningSite};
 
+mod home;
+
 #[derive(Deserialize)]
 pub struct Lobby {
     pub ready:bool,pub selection_ready:bool,pub busy:bool,pub status:String,
@@ -591,34 +593,14 @@ impl Display<'_> {
             self.painting(&mut background,themes.aspect,1.,[0.;2]);
             panels.rect(0.,0.,w,h,[3,5,5,75]);
         }
-        let row=|label,page| (label,Some(action(Command::Page(page))));
         let busy=waiting||state.is_some_and(|s|s.busy);
         let ready=state.is_some_and(|s|s.ready);
         // A single footer owns both the globe hint and status text, never both.
         let status=state.map(|s|s.status.as_str()).filter(|s|!s.is_empty()).unwrap_or(if busy{"正在进入世界。"}else if !ready{"正在读取地图资料。"}else{""});
         let status=if self.feedback.is_empty(){status}else{self.feedback};
         match page {
-            Page::Home=>{
-                let x=48.;let y=(h-326.)*0.5;let width=350.;
-                formal_ui::panel(&mut panels,[x,y,width,326.],[6,14,23,241]);
-                self.skin.text(&mut text,"1900",2,[x+24.,y+27.],width-48.,IVORY);
-                let rows=[("开始",ready.then_some(action(Command::Page(Page::Selection)))),("加载",ready.then_some(action(Command::Page(Page::Load)))),
-                    row("主题管理",Page::Themes),row("设置",Page::Settings),
-                    ("退出",Some(action(Command::Exit)))];
-                for (i,(label,command)) in rows.into_iter().enumerate(){
-                    self.row(&mut panels,&mut text,&mut hits,[x+24.,y+79.+i as f32*40.,width-48.,32.],label,command,false);
-                }
-                self.skin.text(&mut text,crate::build_identity::display(),0,[x+24.,y+285.],width-48.,MUTED);
-                if let Some(status)=state.map(|state|state.status.as_str()).filter(|status|!status.is_empty()) {
-                    let lines=self.skin.wrapped_lines(status,0,width-36.,1.);
-                    let height=18.+lines.len() as f32*17.;
-                    formal_ui::panel(&mut panels,[x,y+334.,width,height],[6,14,23,241]);
-                    for (i,line) in lines.iter().enumerate(){
-                        // wrapped_lines already localizes; diagnostic continuations must stay raw.
-                        self.skin.text_raw(&mut text,line,0,[x+18.,y+341.+i as f32*17.],width-36.,IVORY);
-                    }
-                }
-            }
+            Page::Home => home::draw(self.skin, self.size, self.cursor, ready, status,
+                                    &mut panels, &mut text, &mut hits),
             Page::Selection => {
                 let navigation = view.navigation;
                 let back = [12., 14., 67., 30.];
@@ -721,7 +703,7 @@ impl Display<'_> {
                 }
             }
         }
-        if page != Page::Cloud && view.navigation.departure_cloud.is_none() {
+        if !matches!(page, Page::Home | Page::Cloud) && view.navigation.departure_cloud.is_none() {
             if !status.is_empty() {
                 let width = (w - 24.).clamp(40., 640.);
                 let left = (w - width) * 0.5;
