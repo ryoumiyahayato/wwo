@@ -29,6 +29,7 @@ mod thematic_map;
 mod pop_debug_ui;
 mod politics;
 mod flag_territory;
+mod glb_cold_loader;
 mod render;
 mod state;
 mod terrain;

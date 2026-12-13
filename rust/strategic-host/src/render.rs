@@ -490,6 +490,7 @@ pub struct Renderer {
     city_upload_costs: CityUploadCosts,
     pub frame_acquire_ms:f64,
     models: ModelLayer,
+    cold_meshes: crate::glb_cold_loader::ColdMeshes,
     city_plan: Option<CityPlanGpu>,
     survey_stencil: SurveyStencil,
     city_plan_active: bool,
@@ -1716,6 +1717,8 @@ impl FrameTimer {
 }
 
 impl Renderer {
+    #[allow(dead_code)] // Read-only entry point for world-instance producers.
+    pub fn cold_meshes(&self) -> &crate::glb_cold_loader::ColdMeshes { &self.cold_meshes }
     pub fn start_frame_timing(&mut self) {
         self.frame_timer = self.device.features().contains(FRAME_TIMESTAMP_FEATURES)
             .then(|| FrameTimer::new(&self.device));
@@ -2005,7 +2008,9 @@ impl Renderer {
         }
         let meshes=std::array::from_fn(|_|MeshBuffers::new(&device,65536,32768));
         let models=ModelLayer::new(&device,format,&surface,events);
+        let cold_meshes = crate::glb_cold_loader::ColdMeshes::upload(&device)?;
         Ok(Self{target,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
+                cold_meshes,
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
                 frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,regional_upload:None,palette,flag_poses,fallback,
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
