@@ -168,7 +168,38 @@ fn oil_s(a: f32, b: f32, x: f32) -> f32 {
     return smoothstep(log2(a),log2(b),log2(max(1.,x)));
 }
 
+// The 768 m normal tile is only 30 pixels across at minimum mpp. Its chop
+// (18-96 cycles per tile) is above Nyquist even before mip filtering.
+// Cross-fade to resolved crests; zoom never enters their spatial phase.
+fn close_wave_share(mpp:f32) -> f32 {
+    return 1. - smoothstep(30., 62.5, mpp);
+}
+
+fn close_wave_slope(earth:vec3f) -> vec2f {
+    // Orthonormal directions in Earth space: no UV seam or polar singularity.
+    // Broad modulating packets bend each crest without another texture tap.
+    let axes = mat3x3f(vec3f(.8,.48,.36), vec3f(-.6,.64,.48), vec3f(0.,-.6,.8));
+    let p = (earth * axes) * EARTH;
+    let t = view.east.w;
+    let tau = 2. * PI;
+    let packet = sin(tau * (fract(p / vec3f(1277.,1861.,1531.)) + fract(t * vec3f(.011,-.017,.013))));
+    let phase = fract(p / vec3f(273.,213.,337.)) + fract(t * vec3f(.071,-.083,.053));
+    let crests = cos(tau * phase + packet.yzx * 1.35 + packet.zxy * .72);
+    let slope = axes * (crests * vec3f(.154,.133,.118));
+    return vec2f(dot(slope,view.chart_east.xyz), dot(slope,view.chart_north.xyz));
+}
+
 fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
+    let regional = clamp(view.viewport.w,0.,1.);
+    var ink = vec3f(.12,.20,.23);
+    if regional > 0. {
+        let close = close_wave_share(view.viewport.z * EARTH);
+        if close > 0. {
+            let unfrozen = 1. - smoothstep(.91355,.99452,abs(earth.y));
+            ink *= 1. + dot(close_wave_slope(earth),vec2f(.23,.47)) * close * unfrozen;
+        }
+        if regional >= 1. { return ink; }
+    }
     let theme=map_theme();
     let uv=vec2f(ll.x/360.+.5,clamp(.5-ll.y/180.,.03125,.96875));
     let detail=textureSampleLevel(ocean_material,world_sampler,uv,0.).r;
@@ -190,8 +221,9 @@ fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
     let glint=pow(max(dot(n,half_vector),0.),320.)*incidence*(1.-.88*ice)*theme.sun_glint_strength;
     let grazing=1.-clamp(n.z,0.,1.);
     let rim=pow(grazing,4.2)*mix(.25,1.,smoothstep(0.,.6,incidence))*theme.fresnel_strength;
-    return solar_ground(base,n)*mix(.94,1.06,grazing)+vec3f(.16,.20,.19)*glint
+    let lit=solar_ground(base,n)*mix(.94,1.06,grazing)+vec3f(.16,.20,.19)*glint
         +vec3f(.042,.095,.135)*rim*(1.-ice*.65);
+    return mix(lit,ink,regional);
 }
 fn sky(p: vec2f) -> vec3f {
     let size=vec2f(textureDimensions(galactic_chart));
@@ -1225,7 +1257,8 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
     let swell_w = mix(.58, .26, middle_share) * mix(1., .70, ripple_share)
         * (1. - smoothstep(1400., 16000., mpp)) * smoothstep(.18, .82, openness);
     let mid_w = .42 * middle_share * mix(1., .78, ripple_share) * mix(.38, 1., openness);
-    let fine_w = .34 * ripple_share * mix(.65, 1., openness);
+    let close_w = close_wave_share(mpp) * wm.sea_blend;
+    let fine_w = .34 * ripple_share * mix(.65, 1., openness) * (1. - close_w);
 
     var n_xy = vec2f(0.);
     let tex_side = f32(textureDimensions(ocean_material).x);
@@ -1258,6 +1291,10 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
             + stochastic_surface(ocean_material, rot2 * p3.xz + vec2f(.31,.71) + d3, m3).gb * planes.y
             + stochastic_surface(ocean_material, rot2 * p3.xy + vec2f(.77,.23) + d3, m3).gb * planes.z) * 2. - 1.;
         n_xy += s3 * fine_w;
+    }
+
+    if close_w > 0. {
+        n_xy += close_wave_slope(world) * close_w * mix(.48, 1., openness);
     }
 
     var water_col = base * mix(vec3f(1.), theme.ocean_tint, surface);
@@ -1305,7 +1342,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
     let half_vec = normalize(sun_dir + view_dir);
     let spec_pow = mix(110., 220., openness);
     let glint = pow(max(dot(n, half_vec), 0.), spec_pow) * theme.sun_glint_strength * surface * (.35 + .65 * smoothstep(.75, 1., coverage));
-    let swell_shade = clamp(dot(n, sun_dir) - .85, -.14, .16) * .45 * surface;
+    let swell_shade = clamp(dot(n, sun_dir) - .85, -.14, .16) * mix(.45, .88, close_w) * surface;
     return clamp(water_col * (1. + swell_shade) + vec3f(.86, .91, .93) * (glint * .28), vec3f(0.), vec3f(1.));
 }
 
@@ -1702,7 +1739,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         color=mix(color,lit_terrain,terrain.a);
         color=mix(color,vec3f(.69,.67,.59),bridges*terrain.a*.82);
     } else {
-        let sea=mix(chart_ocean(ll,normal_world,normal_view),vec3f(.12,.20,.23),regional);
+        let sea=chart_ocean(ll,normal_world,normal_view);
         let lake=mix(vec3f(.23,.46,.54),solar_ground(vec3f(.23,.46,.54),normal_view),lighting);
         let water=mix(lake,sea,data.a);
         color=mix(color,water,data.b);
