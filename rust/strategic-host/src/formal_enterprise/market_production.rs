@@ -510,6 +510,8 @@ impl MacroEconomy {
             orders.entry(good.clone()).or_default()[1] += withdrawal as f64 / 1000.;
             let amount = (withdrawal - direct.get(good).copied().unwrap_or_default()) as f64 / 1000.;
             if let Some(node) = self.local.get_mut(center) {
+                #[cfg(test)]
+                super::soak::netted(good, withdrawal, node.goods[good].input_price());
                 node.goods.get_mut(good).unwrap().inventory -= amount;
             }
             market.commodities.get_mut(good).unwrap().inventory -= amount;

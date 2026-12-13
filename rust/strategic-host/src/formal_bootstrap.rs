@@ -39,6 +39,8 @@ pub mod telegraph;
 pub mod dynamic_crises;
 #[path = "formal_save_native.rs"]
 mod save;
+#[cfg(test)]
+pub(crate) mod market_stability_soak;
 mod historical_places;
 pub mod ideology;
 mod opening;

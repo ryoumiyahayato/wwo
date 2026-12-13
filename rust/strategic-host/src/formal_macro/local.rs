@@ -858,6 +858,8 @@ impl LocalMarket {
         let dispatched: Vec<_> = rows.iter().map(|row| row.exports).collect();
         let (smallholder_wages, mut input_orders, mut inputs_used, material_gap) =
             self.produce(catalog, pop, rows, &orders, plant_hours, plant_wages);
+        #[cfg(test)]
+        soak::workshop(goods.iter().map(|g| g.commodity_id.as_str()).zip(&inputs_used));
         for (id, [ordered, bought]) in material_orders {
             let i = catalog.indexes[&id];
             input_orders[i] += ordered;
@@ -1252,6 +1254,8 @@ impl LocalMarket {
             } else {
                 self.household_remainders.insert(id.clone(), next);
             }
+            #[cfg(test)]
+            soak::checkout(id, purchases.by_class[i], fixed_goods[i].price);
             let filled = purchases.bought[i] as f64 / 1000.;
             let pending = purchases.unfilled_funded[i] as f64 / 1000.;
             // Purchases cannot exceed the integer shelf. Multiplying by 1000

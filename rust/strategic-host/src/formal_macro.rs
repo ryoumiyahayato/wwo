@@ -2,6 +2,8 @@
 mod market_production;
 pub use market_production::{MaterialShortfall, PlantAssessment, StopReason, StoppedPlantAttribution};
 pub(crate) use market_production::{IndustrialRun, ShiftCapacity};
+#[cfg(test)]
+use crate::formal_bootstrap::market_stability_soak as soak;
 mod catalog;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
@@ -557,6 +559,8 @@ impl MacroEconomy {
         let paid = pay(amount_centimes)?;
         let node = self.local.get_mut(&stock_center).unwrap();
         node.goods.get_mut(&commodity_id).unwrap().inventory -= quantity;
+        #[cfg(test)]
+        soak::spot(&commodity_id, quantity, node.goods[&commodity_id].price_ticks_at(unit_centimes), amount_centimes);
         node.record_paid_order(&commodity_id, quantity);
         Self::update_producer_receipts(&mut self.producer_receipts, node, amount_centimes);
         state.inventory = (state.inventory-quantity).max(0.);
@@ -611,6 +615,8 @@ impl MacroEconomy {
         market.pay_order(ledger, amount, receipts_due, reference, now, |ledger, market| {
             ledger.pay_market_bid(market, seller, reference, amount, now)
         })?;
+        #[cfg(test)]
+        soak::resale(&good, quantity_milli, amount);
         stock.inventory += quantity_milli as f64 / 1000.;
         market.commodities.get_mut(&good).unwrap().inventory = inventory;
         self.stock_revision += 1;
@@ -1026,6 +1032,8 @@ impl MacroEconomy {
         let good = self.markets.get_mut(origin).unwrap().commodities.get_mut(commodity).unwrap();
         let stock = self.local.get_mut(&source).unwrap().goods.get_mut(commodity).unwrap();
         stock.inventory -= units;
+        #[cfg(test)]
+        soak::dispatch(commodity, units, value);
         stock.exports += units;
         good.inventory = (good.inventory - units).max(0.);
         good.exports += units;
