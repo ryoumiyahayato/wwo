@@ -22,6 +22,13 @@ impl InitialWorld {
             || credit.settled_day != day && !(credit.settled_day == 0 && credit.banks.is_empty() && credit.loans.is_empty() && credit.flows.is_empty()) {
             return Err(invalid("private credit day does not match the native clock"));
         }
+        if credit.site_carry.iter().any(|(id,c)| !credit.sites.contains_key(id) ||
+            !(0..=MAX_AMOUNT).contains(&c.batches) || !(0..=1000).contains(&c.capacity)
+            || !(0..=MAX_AMOUNT).contains(&c.equipment) || c.used.values().chain(c.purchased.values()).any(|n| !(1..=MAX_AMOUNT).contains(n)))
+            || credit.loan_carry.iter().any(|(id,c)| !credit.banks.contains_key(id) || c.principal <= 0
+                || !(0..=MAX_AMOUNT).contains(&c.interest) || c.borrowers.keys().any(|b| !credit.sites.contains_key(b))) {
+            return Err(invalid("invalid private credit carry"));
+        }
         let receipts: BTreeSet<_> = self.ledger.private_credit_receipts().map(|(id, ..)| id).collect();
         if receipts.len() != credit.flows.len() || credit.flows.iter().any(|(id, flow)| {
             id != &flow.id || !receipts.contains(id.as_str()) || !(0..=minute).contains(&flow.minute)
@@ -69,9 +76,10 @@ impl InitialWorld {
                 else if f.from == bank.account { -i128::from(f.amount) } else { 0 }).sum();
             let loss: i128 = credit.loans.values().filter(|l| l.order.lender == *id).map(|l| i128::from(l.written_off)).sum();
             let expected_reserve = if bank.status == BankStatus::Closed { 0 } else { bank.reserve_commitment().min(cash.cash) };
-            if net != i128::from(cash.cash) || cash.reserved != expected_reserve
+            let interest = credit.loan_carry.get(id).map_or(0, |c| i128::from(c.interest));
+            if net + interest != i128::from(cash.cash) || cash.reserved != expected_reserve
                 || i128::from(bank.capital_paid) != inflow("bank_capital") + inflow("bank_rescue")
-                || i128::from(bank.interest_received) != inflow("private_loan_interest")
+                || i128::from(bank.interest_received) != interest + inflow("private_loan_interest")
                 || i128::from(bank.principal_written_off) != loss
                 || i128::from(bank.equity_returned) != outflow("bank_equity_return")
                 || i128::from(bank.deposit_total()) + i128::from(bank.deposit_haircuts)
@@ -163,8 +171,9 @@ impl InitialWorld {
             let plant = self.enterprise_opening.industry.get(&site.firm).ok_or_else(|| invalid("unknown financed plant"))?;
             let operator = self.organization(&site.operator).ok_or_else(|| invalid("unknown asset operator"))?;
             let investments: Vec<_> = credit.investments.values().filter(|i| i.organization == *id).collect();
-            let capacity = plant.daily_capacity + investments.iter().filter(|i| i.expansion).map(|i| i.quantity_milli/1000).sum::<i64>();
-            let equipment = plant.daily_capacity * 10_000 + investments.iter().filter(|i| i.expansion).map(|i| i.amount).sum::<i64>();
+            let prior = credit.site_carry.get(id);
+            let capacity = plant.daily_capacity + prior.map_or(0, |c| c.capacity) + investments.iter().filter(|i| i.expansion).map(|i| i.quantity_milli/1000).sum::<i64>();
+            let equipment = plant.daily_capacity * 10_000 + prior.map_or(0, |c| c.equipment) + investments.iter().filter(|i| i.expansion).map(|i| i.amount).sum::<i64>();
             if id != &plant.organization() || site.site != plant.site() || site.peak_capacity != capacity || site.equipment_value != equipment
                 || !(0..=1_000).contains(&site.daily_capacity) || site.daily_capacity > site.peak_capacity
                 || !(0..=day).contains(&site.enrolled_day) || site.baseline_batches < 0 || site.retained_workers_bp > 10_000
@@ -176,12 +185,14 @@ impl InitialWorld {
             }
             let produced: i64 = credit.production.iter().filter(|p| p.organization == *id).map(|p| p.batches).sum();
             let total = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&site.firm)).copied().unwrap_or(0);
-            if total != site.baseline_batches + produced { return Err(invalid("financed production differs from enterprise batch ledger")); }
+            if total != site.baseline_batches + prior.map_or(0, |c| c.batches) + produced { return Err(invalid("financed production differs from enterprise batch ledger")); }
             for good in plant.inputs.keys() {
                 let bought: i64 = investments.iter().filter(|i| !i.expansion && i.commodity == *good).map(|i| i.quantity_milli).sum();
                 let used: i64 = credit.production.iter().filter(|p| p.organization == *id).map(|p| p.prepaid_used.get(good).copied().unwrap_or(0)).sum();
                 let prepaid = site.prepaid_materials_milli.get(good).copied().unwrap_or(0);
                 let sold = site.disposed_materials_milli.get(good).copied().unwrap_or(0);
+                let bought = bought + prior.and_then(|c| c.purchased.get(good)).copied().unwrap_or(0);
+                let used = used + prior.and_then(|c| c.used.get(good)).copied().unwrap_or(0);
                 if bought != site.purchased_materials_milli.get(good).copied().unwrap_or(0) || prepaid != bought - used || prepaid < 0
                     || sold < 0 || sold > plant.remaining_material_milli(good, total) + prepaid {
                     return Err(invalid("financed material ownership is inconsistent"));

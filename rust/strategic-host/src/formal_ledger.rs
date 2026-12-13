@@ -4,6 +4,10 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 use crate::formal_save::{field, integer, invalid, lookup, map, tagged, typed_int, typed_map};
 
 pub(crate) mod producer_clearing;
+mod finality;
+pub use finality::Exception;
+pub(crate) use finality::{Retention, WINDOW};
+use finality::{Carry, FirmSummary};
 #[path = "formal_enterprise/production_subsidy.rs"]
 mod production_subsidy;
 
@@ -37,9 +41,8 @@ struct Account {
     role: String,
     balance: i64,
     reserved: i64,
-    // Derived from posted operating receipts, indexed by firm and settlement day.
-    operating: BTreeMap<i64, i128>,
     receipts: Vec<usize>,
+    summary: FirmSummary,
 }
 
 type OwnerAccounts = BTreeMap<String, BTreeMap<String, BTreeSet<String>>>;
@@ -124,6 +127,8 @@ impl MonetaryJournal {
 }
 
 pub struct Ledger {
+    carry: Option<Carry>,
+    exceptions: BTreeMap<String, BTreeSet<Exception>>,
     accounts: BTreeMap<String, Account>,
     // Derived from the same postings on live settlement and native replay.
     producer_clearing: producer_clearing::Positions,
@@ -132,8 +137,44 @@ pub struct Ledger {
     last_minute: i64,
     budget: i64,
     money: MonetaryJournal,
-    transactions: Vec<Value>,
+    transactions: Vec<PostedReceipt>,
     regional: Option<RegionalLedger>,
+}
+
+// Store the journal in posting order, independently of the current account
+// balances. Tagged JSON is a wire format, not a runtime payment record.
+#[derive(Debug, PartialEq)]
+struct PostedReceipt {
+    id: Box<str>,
+    from: Box<str>,
+    to: Box<str>,
+    currency: Box<str>,
+    amount: i64,
+    minute: i64,
+    kind: Box<str>,
+    reference: Box<str>,
+    // Imported tagged maps can have a different field order or integer spelling.
+    original: Option<Box<Value>>,
+}
+
+impl PostedReceipt {
+    fn new(r: &Receipt<'_>, kind: &str, reference: &str) -> Self {
+        Self {
+            id: r.id.into(), from: r.from.into(), to: r.to.into(), currency: r.currency.into(),
+            amount: r.amount, minute: r.minute, kind: kind.into(), reference: reference.into(),
+            original: None,
+        }
+    }
+
+    fn receipt(&self) -> Receipt<'_> {
+        Receipt { id: &self.id, from: &self.from, to: &self.to, currency: &self.currency,
+            amount: self.amount, minute: self.minute }
+    }
+
+    fn snapshot(&self) -> Value {
+        self.original.as_deref().cloned()
+            .unwrap_or_else(|| self.receipt().snapshot(&self.kind, &self.reference))
+    }
 }
 
 struct RegionalLedger {
@@ -311,14 +352,12 @@ impl Ledger {
     pub fn personal_receipts(&self, owner: &str) -> impl Iterator<Item = PersonalReceipt<'_>> {
         let account = self.default_account(owner).map(|balance| balance.account_id);
         let indices = account.map_or(&[][..], |id| self.accounts[id].receipts.as_slice());
-        indices.iter().rev().filter_map(move |&index| {
+        indices.iter().rev().map(move |&index| {
             let row = &self.transactions[index];
-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
-            let incoming = Some(receipt.to) == account;
-            Some(PersonalReceipt {
-                id: receipt.id, reference: string(map(row).ok()?, "reference_id").ok()?,
-                incoming, kind: string(map(row).ok()?, "kind").ok()?, minute: receipt.minute, amount: receipt.amount,
-            })
+            PersonalReceipt {
+                id: &row.id, reference: &row.reference, incoming: Some(&*row.to) == account,
+                kind: &row.kind, minute: row.minute, amount: row.amount,
+            }
         })
     }
 
@@ -374,6 +413,7 @@ impl Ledger {
         if voucher.id.trim().is_empty() || self.transaction_indexes.contains_key(&voucher.id)
             || self.money.ids.contains(&voucher.id) || !(1..=MAX_AMOUNT).contains(&amount)
             || !(self.last_minute..=MAX_AMOUNT).contains(&voucher.minute)
+            || self.carry.as_ref().is_some_and(|c| voucher.minute < c.cutoff)
             || voucher.bank.is_some() != (voucher.kind == BankDepositCreation)
         {
             return Err(invalid("invalid or repeated monetary voucher"));
@@ -418,24 +458,21 @@ impl Ledger {
     }
 
     pub(crate) fn private_credit_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, i64, i64)> {
-        self.transactions.iter().filter_map(|row| {
-            let fields = map(row).ok()?;
-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
-            receipt.id.starts_with("private_credit:").then(|| (
-                receipt.id, receipt.from, receipt.to, string(fields, "kind").unwrap(), receipt.minute, receipt.amount))
-        })
+        self.transactions.iter().filter(|r| r.id.starts_with("private_credit:"))
+            .map(|r| (&*r.id, &*r.from, &*r.to, &*r.kind, r.minute, r.amount))
     }
 
     pub(crate) fn has_purchase(&self, owner: &str, record: &str) -> bool {
         let account = self.default_account(owner).map(|balance| balance.account_id);
         self.transaction_indexes.get(&format!("purchase:{record}"))
-            .and_then(|index| Receipt::read(&self.transactions[*index], self.regional.is_some()).ok())
-            .is_some_and(|receipt| Some(receipt.from) == account)
+            .is_some_and(|index| Some(&*self.transactions[*index].from) == account)
     }
 
     pub(crate) fn initialize_people<'a>(endowments: impl IntoIterator<Item = (&'a str, i64)>) -> io::Result<Self> {
         let mut ledger = Self {
             accounts: BTreeMap::new(),
+            carry: None,
+            exceptions: Default::default(),
             producer_clearing: Default::default(),
             owner_accounts: OwnerAccounts::new(),
             transaction_indexes: BTreeMap::new(),
@@ -634,34 +671,26 @@ impl Ledger {
     }
 
     pub(crate) fn debt_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, &str, i64, i64)> {
-        self.transactions.iter().filter_map(|row| {
-            let fields = map(row).ok()?;
-            let kind = string(fields, "kind").ok()?;
-            if !matches!(kind, "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations") { return None; }
-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
-            Some((string(fields, "reference_id").ok()?, kind, receipt.id, receipt.from, receipt.to, receipt.minute, receipt.amount))
-        })
+        self.transactions.iter().filter(|r| matches!(&*r.kind,
+            "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations"))
+            .map(|r| (&*r.reference, &*r.kind, &*r.id, &*r.from, &*r.to, r.minute, r.amount))
     }
 
     pub(crate) fn treasuries(&self) -> impl Iterator<Item = &str> {
         self.accounts.values().filter(|a| a.role == "public_treasury").map(|a| a.owner.as_str())
     }
 
-    pub(crate) fn operating_result(&self, account: &str, since: i64) -> i128 {
-        self.accounts.get(account).map_or(0, |a| a.operating.range(since..).map(|(_, value)| value).sum())
+    pub(crate) fn counter_only(&self, account: &str) -> bool {
+        self.accounts.get(account).is_some_and(|a| !a.summary.non_counter_funding)
     }
 
-    fn index_operating(&mut self, r: &Receipt<'_>, kind: &str) {
-        if !matches!(kind, "purchase" | "goods" | "wage" | "freight" | "freight_sale" | "service_fee" | "lease_rent") { return; }
-        let day = r.minute / crate::formal_clock::MINUTES_PER_DAY;
-        for (id, amount) in [(r.from, -r.amount), (r.to, r.amount)] {
-            if let Some(a) = self.accounts.get_mut(id).filter(|a| a.role == "r1_firm") {
-                // Consecutive-loss reviews need two complete four-week periods.
-                let cutoff = day - 2 * crate::formal_bootstrap::ai::REVIEW_DAYS;
-                while a.operating.first_key_value().is_some_and(|(d, _)| *d <= cutoff) { a.operating.pop_first(); }
-                *a.operating.entry(day).or_default() += i128::from(amount);
-            }
-        }
+    pub(crate) fn retained_for_dividend(&self, account: &str, minute: i64) -> i128 {
+        let a = &self.accounts[account];
+        if a.summary.last_dividend == Some(minute) { 0 } else { a.summary.retained }
+    }
+
+    pub(crate) fn operating_result(&self, account: &str, since: i64) -> i128 {
+        self.accounts.get(account).map_or(0, |a| a.summary.operating.range(since..).map(|(_, value)| value).sum())
     }
 
     pub(crate) fn ensure_transport_account(&mut self) -> io::Result<()> {
@@ -686,15 +715,15 @@ impl Ledger {
 
     pub(crate) fn posted_amount(&self, id: &str, from: &str, to: &str, kind: &str, reference: &str) -> Option<i64> {
         let row = self.transactions.get(*self.transaction_indexes.get(id)?)?;
-        let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
-        let fields = map(row).ok()?;
-        (receipt.from == from && receipt.to == to && receipt.currency == CURRENCY
-            && string(fields, "kind").ok()? == kind && string(fields, "reference_id").ok()? == reference)
-            .then_some(receipt.amount)
+        (&*row.from == from && &*row.to == to && &*row.currency == CURRENCY
+            && &*row.kind == kind && &*row.reference == reference).then_some(row.amount)
     }
 
     pub(crate) fn has_payment(&self, id: &str, from: &str, to: &str, amount: i64, kind: &str, reference: &str) -> bool {
         self.posted_amount(id, from, to, kind, reference) == Some(amount)
+            || kind == "equity_issue" && id.strip_prefix("partnership:") == Some(reference)
+                && self.partnership(id).is_some_and(|(payer, firm, stake, _)|
+                    payer == from && firm == to && *stake == amount)
     }
 
     pub(crate) fn material_receipt_count(&self) -> usize {
@@ -703,7 +732,7 @@ impl Ledger {
     }
 
     pub(crate) fn payment_minute(&self, id: &str) -> Option<i64> {
-        self.payment(id).map(|payment| payment.minute)
+        self.payment(id).map(|payment| payment.minute).or_else(|| self.partnership(id).map(|row| row.3))
     }
 
     pub(crate) fn has_payment_batch(&self, id: &str) -> bool {
@@ -712,12 +741,8 @@ impl Ledger {
 
     pub(crate) fn payment(&self, id: &str) -> Option<LedgerPayment<'_>> {
         let row = &self.transactions[*self.transaction_indexes.get(id)?];
-        let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
         Some(LedgerPayment {
-            id: receipt.id,
-            denomination: receipt.currency,
-            minute: receipt.minute,
-            amount: receipt.amount,
+            id: &row.id, denomination: &row.currency, minute: row.minute, amount: row.amount,
         })
     }
 
@@ -747,17 +772,14 @@ impl Ledger {
     fn post(&mut self, receipt: Receipt<'_>, kind: &str, reference: &str) -> io::Result<()> {
         if let Some(&index) = self.transaction_indexes.get(receipt.id) {
             let old = &self.transactions[index];
-            let fields = map(old)?;
-            if Receipt::read(old, self.regional.is_some())? == receipt
-                && string(fields, "kind")? == kind
-                && string(fields, "reference_id")? == reference
-            {
+            if old.receipt() == receipt && &*old.kind == kind && &*old.reference == reference {
                 return Ok(());
             }
             return Err(invalid("formal transaction ID conflicts with a recorded payment"));
         }
         if receipt.id.is_empty() || self.money.ids.contains(receipt.id) || reference.is_empty() || !valid_kind(kind, self.regional.is_some())
-            || receipt.minute < self.last_minute || !(1..=MAX_AMOUNT).contains(&receipt.amount)
+            || receipt.minute < self.last_minute || self.carry.as_ref().is_some_and(|c| receipt.minute < c.cutoff)
+            || !(1..=MAX_AMOUNT).contains(&receipt.amount)
         {
             return Err(invalid("invalid or out-of-order formal transaction"));
         }
@@ -767,9 +789,13 @@ impl Ledger {
     }
 
     fn index_receipt(&mut self, receipt: &Receipt<'_>, index: usize, kind: &str, reference: &str) {
-        self.accounts.get_mut(receipt.from).unwrap().receipts.push(index);
-        self.accounts.get_mut(receipt.to).unwrap().receipts.push(index);
-        self.index_operating(receipt, kind);
+        for (id, incoming) in [(receipt.from, false), (receipt.to, true)] {
+            let account = self.accounts.get_mut(id).unwrap();
+            account.receipts.push(index);
+            if account.role == "r1_firm" {
+                account.summary.record(receipt, kind, reference, incoming);
+            }
+        }
         self.producer_clearing.record(receipt, kind, reference);
     }
 
@@ -777,7 +803,7 @@ impl Ledger {
         self.index_receipt(&receipt, self.transactions.len(), kind, reference);
         self.transaction_indexes.insert(receipt.id.to_owned(), self.transactions.len());
         self.last_minute = receipt.minute;
-        self.transactions.push(receipt.snapshot(kind, reference));
+        self.transactions.push(PostedReceipt::new(&receipt, kind, reference));
     }
 
     pub fn transfer(
@@ -828,7 +854,8 @@ impl Ledger {
         &mut self, id: &str, legs: &[PaymentLeg<'_>], minute: i64, releases: &BTreeMap<&str, i64>,
     ) -> io::Result<()> {
         let regional = self.regional.as_ref().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
-        if id.is_empty() || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
+        if id.is_empty() || self.carry.as_ref().is_some_and(|c| minute < c.cutoff)
+            || self.retired_order(id) || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
             || legs.iter().any(|leg| !valid_batch_kind(id, leg.kind))
             || (legs.is_empty() && !releases.is_empty()) || !(self.last_minute..=MAX_AMOUNT).contains(&minute)
         {
@@ -885,8 +912,15 @@ impl Ledger {
             ("denomination", json!(CURRENCY)),
             ("scenario_budget", typed_int(self.budget)),
             ("accounts", json!(["array", accounts])),
-            ("transactions", json!(["array", self.transactions])),
+            ("transactions", Value::Array(vec![json!("array"),
+                Value::Array(self.transactions.iter().map(PostedReceipt::snapshot).collect())])),
         ];
+        if let Some(carry) = &self.carry {
+            fields.push(("carried_forward", json!(carry)));
+        }
+        if !self.exceptions.is_empty() {
+            fields.push(("exceptions", json!(self.exceptions)));
+        }
         if let Some((opening, rows)) = self.money.snapshot() {
             fields.push(("opening_base", opening));
             fields.push(("monetary_vouchers", rows));
@@ -912,6 +946,8 @@ impl Ledger {
 
     pub(crate) fn restore(value: &Value, native: bool) -> io::Result<Self> {
         let header = map(value)?;
+        let carry = lookup(header, "carried_forward");
+        let exceptions = lookup(header, "exceptions");
         let reservations = lookup(header, "r1_reservations");
         let budgets = lookup(header, "currency_budgets");
         let batches = lookup(header, "payment_batches");
@@ -919,7 +955,7 @@ impl Ledger {
         let opening = lookup(header, "opening_base");
         if string(header, "schema_id")? != "formal_ledger_state_v1" || string(header, "denomination")? != CURRENCY
             || reservations.is_some() != native || (!native && (budgets.is_some() || batches.is_some()))
-            || header.len() != 5 + usize::from(native) + usize::from(budgets.is_some())
+            || header.len() != 5 + usize::from(carry.is_some()) + usize::from(exceptions.is_some()) + usize::from(native) + usize::from(budgets.is_some())
                 + usize::from(batches.is_some()) + usize::from(vouchers.is_some()) + usize::from(opening.is_some())
         {
             return Err(invalid("invalid ledger snapshot header"));
@@ -967,7 +1003,7 @@ impl Ledger {
                 0
             };
             accounts.insert(id.to_owned(), Account {
-                owner: owner.to_owned(), denomination: currency.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new(), receipts: Vec::new(),
+                owner: owner.to_owned(), denomination: currency.to_owned(), role: role.to_owned(), balance, reserved: 0, receipts: Vec::new(), summary: FirmSummary::default(),
             });
         }
         if sources.values().any(|(id, _)| !accounts.contains_key(id)) { return Err(invalid("missing scenario source account")); }
@@ -978,6 +1014,8 @@ impl Ledger {
         }
         let mut ledger = Self {
             accounts,
+            carry: None,
+            exceptions: Default::default(),
             producer_clearing: Default::default(),
             owner_accounts,
             transaction_indexes: BTreeMap::new(),
@@ -991,6 +1029,10 @@ impl Ledger {
                 payment_batches: BTreeMap::new(),
             }),
         };
+        if let Some(saved) = carry {
+            ledger.restore_carry(serde_json::from_value(saved.clone())?)?;
+        }
+        let cutoff = ledger.carry.as_ref().map_or(0, |c| c.cutoff);
         let mut batch_by_receipt = BTreeMap::new();
         let mut remaining_batches = BTreeMap::new();
         for pair in optional_map(batches)? {
@@ -1031,10 +1073,26 @@ impl Ledger {
             previous_minute = receipt.minute;
             Ok(receipt)
         }).collect::<io::Result<Vec<_>>>()?;
+        if let Some(saved) = exceptions {
+            ledger.exceptions = serde_json::from_value(saved.clone())?;
+            if ledger.exceptions.iter().any(|(id, set)| set.is_empty() || !ledger.transaction_indexes.contains_key(id)) {
+                return Err(invalid("orphaned payment exception"));
+            }
+        }
         let mut index = 0;
         let no_releases = BTreeMap::new();
+        if journal.monetary_vouchers.iter().any(|v| v.minute < cutoff) {
+            return Err(invalid("voucher predates carried balance"));
+        }
         let mut pending = journal.monetary_vouchers.into_iter().peekable();
+        let mut opening_checked = cutoff == 0;
         loop {
+            if !opening_checked && receipts.get(index).is_none_or(|r| r.minute >= cutoff) {
+                if ledger.accounts.values().any(|a| !(0..=MAX_AMOUNT).contains(&a.balance)) {
+                    return Err(invalid("invalid account balance at the posting horizon"));
+                }
+                opening_checked = true;
+            }
             while pending.peek().is_some_and(|v| v.after_payments == index) {
                 ledger.apply_voucher(pending.next().unwrap())?;
             }
@@ -1048,9 +1106,16 @@ impl Ledger {
                 if !same { return Err(invalid("noncontiguous or missing atomic payment legs")); }
                 batch.ids.len()
             } else { 1 };
-            ledger.apply_receipts(&receipts[index..index + count], &no_releases)?;
+            if receipt.minute < cutoff {
+                ledger.replay_exception(&receipts[index..index + count])?;
+            } else {
+                ledger.apply_receipts(&receipts[index..index + count], &no_releases)?;
+            }
             ledger.last_minute = receipt.minute;
             index += count;
+        }
+        if let Some(c) = &ledger.carry {
+            ledger.last_minute = ledger.last_minute.max(c.last_minute);
         }
         if pending.next().is_some() { return Err(invalid("misplaced monetary voucher")); }
         if !remaining_batches.is_empty() { return Err(invalid("missing atomic payment")); }
@@ -1071,9 +1136,19 @@ impl Ledger {
         }
         for (i, (row, receipt)) in transactions.iter().zip(&receipts).enumerate() {
             let fields = map(row)?;
-            ledger.index_receipt(receipt, i, string(fields, "kind")?, string(fields, "reference_id")?);
+            let kind = string(fields, "kind")?;
+            let reference = string(fields, "reference_id")?;
+            if receipt.minute < cutoff {
+                for id in [receipt.from, receipt.to] {
+                    ledger.accounts.get_mut(id).unwrap().receipts.push(i);
+                }
+            } else {
+                ledger.index_receipt(receipt, i, kind, reference);
+            }
+            let mut posted = PostedReceipt::new(receipt, kind, reference);
+            if posted.snapshot() != *row { posted.original = Some(Box::new(row.clone())); }
+            ledger.transactions.push(posted);
         }
-        ledger.transactions = transactions.to_vec();
         Ok(ledger)
     }
 
@@ -1095,15 +1170,12 @@ impl Ledger {
         let mut claims: BTreeMap<_, _> = claims.map(|(id, from, to, maturity, paid)| {
             (id, (from, to, maturity, paid))
         }).collect();
-        for value in &self.transactions {
-            let row = map(value)?;
-            let id = string(row, "reference_id")?;
-            if string(row, "kind")? != "wage" || !id.starts_with("work:") {
-                continue;
-            }
+        for row in &self.transactions {
+            let id = &*row.reference;
+            if &*row.kind != "wage" || !id.starts_with("work:") { continue; }
             let (from, to, maturity, unpaid) = claims.get_mut(id)
                 .ok_or_else(|| invalid("wage payment has no completed work"))?;
-            let receipt = Receipt::read(value, self.regional.is_some())?;
+            let receipt = row.receipt();
             if receipt.from != *from || receipt.to != *to || receipt.minute < *maturity
                 || receipt.minute > through || receipt.amount > *unpaid
             {
@@ -1146,7 +1218,7 @@ impl Ledger {
 
 impl Account {
     fn new(owner: &str, role: &str, balance: i64) -> Self {
-        Self { owner: owner.to_owned(), denomination: CURRENCY.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new(), receipts: Vec::new() }
+        Self { owner: owner.to_owned(), denomination: CURRENCY.to_owned(), role: role.to_owned(), balance, reserved: 0, receipts: Vec::new(), summary: FirmSummary::default() }
     }
 }
 
@@ -1213,6 +1285,75 @@ mod tests {
 
     fn saved_field<'a>(value: &'a mut Value, key: &str) -> &'a mut Value {
         &mut value[1].as_array_mut().unwrap().iter_mut().find(|pair| pair[0] == key).unwrap()[1]
+    }
+
+    #[test]
+    fn finality_window_and_multiple_exceptions_survive_native_replay() -> io::Result<()> {
+        use crate::formal_clock::MINUTES_PER_DAY as D;
+        let mut ledger = Ledger::initialize_people([("person:holder", 100)])?;
+        ledger.open_firm("firm:test", "account:test", 0)?;
+        let firm = "account:test";
+        ledger.transfer("old", HOLDER, firm, 20, D - 1, "purchase", "sale")?;
+        ledger.transfer("case", HOLDER, firm, 5, D - 1, "purchase", "case")?;
+        for reason in [Exception::Dispute, Exception::Freeze, Exception::Arbitration,
+            Exception::Default, Exception::RefundPending, Exception::Detention] {
+            ledger.mark_exception("case", reason)?;
+        }
+        ledger.transfer("edge", HOLDER, firm, 6, D, "purchase", "edge")?;
+        ledger.transfer("recent", firm, HOLDER, 3, 8*D, "dividend", "test")?;
+        ledger.close_history(8*D, Retention::default())?;
+        assert_eq!(ledger.cash_conservation(), (100,100));
+        assert_eq!(ledger.carried_forward(firm), Some(20));
+        assert_eq!(ledger.carried_forward(HOLDER), Some(80));
+        assert!(ledger.payment("old").is_none());
+        for id in ["case","recent","edge"] { assert!(ledger.payment(id).is_some()); }
+        let mut saved = ledger.snapshot();
+        let mut ledger = Ledger::restore(&saved,true)?;
+        assert_eq!(ledger.snapshot(), saved);
+        saved_field(&mut saved, "carried_forward")["balances"][firm] = json!(21);
+        assert!(Ledger::restore(&saved,true).is_err());
+        for reason in [Exception::Freeze, Exception::Arbitration, Exception::Default, Exception::RefundPending, Exception::Detention] {
+            ledger.resolve_exception("case", reason)?;
+        }
+        ledger.close_history(9*D, Retention::default())?;
+        assert!(ledger.payment("case").is_some());
+        assert_eq!(ledger.carried_forward(firm), Some(26));
+        ledger.resolve_exception("case", Exception::Dispute)?;
+        ledger.close_history(16*D, Retention::default())?;
+        assert_eq!(ledger.posting_count(), 0);
+        let ledger = Ledger::restore(&ledger.snapshot(),true)?;
+        assert_eq!(ledger.cash_conservation(), (100,100));
+        assert_eq!(ledger.carried_forward(firm), Some(28));
+        assert_eq!(ledger.retained_for_dividend(firm, 8*D), 0);
+        assert_eq!(ledger.retained_for_dividend(firm, 16*D), 28);
+        assert_eq!(ledger.operating_result(firm,0),31);
+        assert_eq!(ledger.last_minute(),8*D);
+        Ok(())
+    }
+
+    #[test]
+    fn finality_keeps_atomic_claim_and_rebases_money_and_deposits() -> io::Result<()> {
+        let mut ledger = Ledger::initialize_people([("person:holder", 30)])?;
+        ledger.open_private_bank("organization:test")?;
+        ledger.create_bank_deposit("deposit", BANK, HOLDER, 10, 2)?;
+        let leg = |id| PaymentLeg { id, from: HOLDER, to: BANK, amount: 5, kind: "goods", reference: "formal_shipment:1" };
+        ledger.batch_payment("pair",&[leg("first"),leg("second")],3,&BTreeMap::new())?;
+        ledger.mark_exception("second",Exception::Detention)?;
+        ledger.issue_currency("late", HOLDER, 7, WINDOW)?;
+        ledger.reserve("hold", HOLDER, 4)?;
+        ledger.close_history(WINDOW+5, Retention::default())?;
+        let mut ledger = Ledger::restore(&ledger.snapshot(),true)?;
+        assert!(ledger.has_payment_batch("pair") && ledger.payment("first").is_some());
+        assert_eq!(ledger.derived_deposits(BANK),10);
+        assert_eq!(ledger.cash_conservation(),(37,37));
+        ledger.resolve_exception("second",Exception::Detention)?;
+        ledger.close_history(WINDOW+6, Retention::default())?;
+        let ledger = Ledger::restore(&ledger.snapshot(),true)?;
+        assert_eq!(ledger.cash_conservation(),(37,37));
+        assert!(!ledger.has_payment_batch("pair"));
+        assert_eq!(ledger.posting_count(),0);
+        assert_eq!(ledger.default_account("person:holder").unwrap().available,33);
+        Ok(())
     }
 
     #[test]
@@ -1380,6 +1521,8 @@ mod tests {
         for book in [&ledger, &restored] {
             assert_eq!(book.operating_result("account:test", 1), -15);
             assert_eq!(book.operating_result("account:test", 29), -3);
+            assert_eq!(book.retained_for_dividend("account:test", 56 * crate::formal_clock::MINUTES_PER_DAY), -15);
+            assert!(!book.counter_only("account:test"));
         }
     }
 

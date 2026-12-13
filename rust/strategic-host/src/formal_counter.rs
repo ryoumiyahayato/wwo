@@ -8,6 +8,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CounterBook {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    handovers: BTreeMap<String, BTreeSet<String>>,
     closed: BTreeSet<String>,
     orders: BTreeMap<u64, Order>,
     recent: BTreeMap<String, BTreeMap<String, Outcome>>,
@@ -382,6 +384,21 @@ impl InitialWorld {
         self.work_opening.organization(firm).is_some_and(|shop| self.counters.orders.values().any(|o| o.shop == shop))
     }
 
+    pub(super) fn close_counter_history(&mut self, cutoff: i64) {
+        let ledger = &self.ledger;
+        self.counters.recent.retain(|_, customers| {
+            customers.retain(|_, r| r.minute >= cutoff
+                || ledger.disputed(&format!("service:counter:{}", r.order_id))
+                || ledger.disputed(&format!("purchase:personal_life:{}", r.order_id)));
+            !customers.is_empty()
+        });
+        for (firm, day) in ledger.closing_handovers(cutoff) {
+            if let [worker] = self.wages.completed_firm_work(firm, day).as_slice() {
+                self.counters.handovers.entry(firm.into()).or_default().insert(worker.worker.into());
+            }
+        }
+    }
+
     pub(crate) fn counter_handover_workers<'a>(&'a self, firm: &str) -> BTreeSet<&'a str> {
         // Each commission shop has one service position. Attribute an actual fee only
         // when its completed shift identifies the worker unambiguously.
@@ -390,7 +407,7 @@ impl InitialWorld {
             .map(|r| r.minute / MINUTES_PER_DAY).collect::<BTreeSet<_>>().into_iter()
             .filter_map(|day| match self.wages.completed_firm_work(firm, day).as_slice() {
                 [worker] => Some(worker.worker), _ => None,
-            }).collect()
+            }).chain(self.counters.handovers.get(firm).into_iter().flatten().map(String::as_str)).collect()
     }
 
     fn counter_quote(&self, shop: &str, person: &str, good: &str) -> Option<CounterOffer> {

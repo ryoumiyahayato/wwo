@@ -59,6 +59,8 @@ pub struct Agreement {
     pub obligations: Vec<Obligation>,
     pub endorsements: Vec<(String, String)>,
     pub spent_breaches: Vec<(String, u64)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    settled_cash: Option<[i64; 2]>,
 }
 
 impl Agreement {
@@ -124,6 +126,24 @@ pub(super) struct NegotiationBook {
 }
 
 impl NegotiationBook {
+    pub(super) fn close_payments(&mut self, cutoff: i64, ledger: &Ledger, live: &mut crate::formal_ledger::Retention) {
+        for (&id, a) in &mut self.deals {
+            if a.settled_cash.is_some() { continue; }
+            let key = negotiation_reference(id);
+            let open = a.minute >= cutoff || ["offered", "requested"].iter()
+                .any(|side| ledger.disputed(&format!("{key}:{side}")))
+                || a.obligations.iter().any(|p| p.record.status == PromiseStatus::Pending
+                    || p.record.status == PromiseStatus::Defaulted && p.guarantee > 0
+                        && (p.record.terms.due_minute + 1 >= cutoff || ledger.disputed(&p.payout())));
+            if open {
+                live.ids.insert(key.clone()); // includes empty batches
+                live.references.insert(key);
+            } else {
+                a.settled_cash = Some(a.payments());
+            }
+        }
+    }
+
     pub(super) fn is_empty(&self) -> bool { self.deals.is_empty() }
 
     fn insert(&mut self, id: u64, agreement: Agreement) {
@@ -206,7 +226,7 @@ impl InitialWorld {
         let mut agreement = Agreement {
             minute: context.minute, proposer: context.proposer.person, respondent: context.respondent.person,
             offered_cash: 0, requested_cash: 0, obligations: Vec::new(),
-            endorsements: plan.endorsements, spent_breaches: Vec::new(),
+            endorsements: plan.endorsements, spent_breaches: Vec::new(), settled_cash: None,
         };
         for transfer in plan.transfers {
             if transfer.asset != Asset::Cash {

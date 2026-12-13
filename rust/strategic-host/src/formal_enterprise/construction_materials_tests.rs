@@ -211,6 +211,13 @@ fn native_slot_preserves_delivery_and_does_not_buy_again_on_resume() {
     let mut save = restored.snapshot();
     let round_trip = b.restore_native(serde_json::from_value(save.clone()).unwrap()).unwrap();
     assert!(round_trip.snapshot() == save);
+    restored.advance_migrated_domains(8*MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    assert!(restored.ledger.payment(&p.id).is_none());
+    assert!(restored.ledger.payment(&receipt(&p, "steel")).is_none());
+    let compact = restored.snapshot();
+    let resumed = b.restore_native(serde_json::from_value(compact.clone()).unwrap()).unwrap();
+    assert_eq!(resumed.snapshot(), compact);
+    assert_eq!(resumed.delivery_minute(&p), Some(0));
     // A balanced ledger still has to document the required steel delivery.
     let mut damaged = save.clone();
     let rows = damaged["ledger"][1].as_array_mut().unwrap().iter_mut()

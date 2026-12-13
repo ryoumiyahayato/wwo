@@ -64,6 +64,16 @@ impl WageClaims {
 
     pub(crate) fn claims(&self) -> &BTreeMap<String, Claim> { &self.claims }
 
+    pub(crate) fn close_history(&mut self, cutoff: i64, days: &std::collections::BTreeSet<i64>,
+        live: &mut crate::formal_ledger::Retention) {
+        self.claims.retain(|id, c| {
+            if c.paid < c.amount || c.due_day * MINUTES_PER_DAY >= cutoff || days.contains(&c.work_day) {
+                live.references.insert(id.clone());
+            }
+            live.references.contains(id)
+        });
+    }
+
     pub(crate) fn oldest_unpaid_day(&self, person: &str, employer: &str) -> Option<i64> {
         self.claims.values().filter(|claim| claim.worker == person && claim.employer == employer && claim.paid < claim.amount)
             .map(|claim| claim.due_day).min()

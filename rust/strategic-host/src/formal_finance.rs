@@ -136,6 +136,12 @@ pub(super) struct Finance {
     weekly_shortages: Option<rolling_credit::WeeklyShortages>,
     rates: BTreeMap<String, TaxRates>,
     bonds: BTreeMap<String, IssuedBond>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    past_defaults: BTreeMap<String, u16>,
+    // Peace orders remain in diplomacy. Remember which obligations they
+    // discharged so reloading cannot create a second instalment schedule.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    paid_peace: BTreeMap<String, bool>,
     // Assessed at entry. Unpaid duty retains the jurisdiction and rate at entry.
     customs_due: BTreeMap<String, BTreeMap<String, i64>>,
     // Terms come from funded issues and concluded peace orders. Payments and
@@ -270,6 +276,32 @@ impl BondOrder {
 }
 
 impl Finance {
+    pub(super) fn close_debts(&mut self, ledger: &Ledger, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
+        for (reference, _, id, _, _, minute, _) in ledger.debt_receipts() {
+            if minute >= cutoff || ledger.disputed(id) {
+                live.references.insert(reference.to_owned());
+            }
+        }
+        self.debts.retain(|reference, debt| {
+            if self.paid_peace.contains_key(reference) { return true; }
+            if debt.paid != debt.due(debt.maturity_day()) || live.references.contains(reference) {
+                live.references.insert(reference.clone());
+                return true;
+            }
+            if let Some(id) = reference.strip_prefix("bond:") {
+                self.bonds.remove(id);
+                if debt.defaulted {
+                    let n = self.past_defaults.entry(debt.government.clone()).or_default();
+                    *n = (*n + 1).min(20);
+                }
+                false
+            } else {
+                self.paid_peace.insert(reference.clone(), debt.defaulted);
+                true
+            }
+        });
+    }
+
     pub(super) fn record_peace(&mut self, order: &DiplomaticOrder, minute: i64) {
         if let DiplomaticAction::MakePeaceWithReparations { terms, .. } = &order.decision {
             self.debts.insert(
@@ -380,7 +412,7 @@ impl InitialWorld {
     pub fn fiscal_standing(&self, government: &str) -> Option<FiscalStanding> {
         self.political_organization(government)?;
         let mut standing = FiscalStanding {
-            credit_bp: 10_000,
+            credit_bp: 10_000 - 500 * self.finance.past_defaults.get(government).copied().unwrap_or(0),
             under_pressure: false,
         };
         for d in self.finance.debts.values().filter(|d| d.government == government) {
@@ -459,6 +491,16 @@ impl InitialWorld {
         let now = self.clock.snapshot().total_minutes;
         for event in self.diplomatic_events() {
             book.record_peace(&event.order, event.minute);
+        }
+        if book.past_defaults.iter().any(|(g, count)|
+            self.political_organization(g).is_none() || !(1..=20).contains(count)) {
+            return Err(invalid("invalid carried government credit history"));
+        }
+        for (reference, defaulted) in &book.paid_peace {
+            let debt = book.debts.get_mut(reference).filter(|d| d.maturity_day() <= self.clock.current_day())
+                .ok_or_else(|| invalid("unknown or premature settlement of reparations"))?;
+            debt.paid = debt.due(debt.maturity_day());
+            debt.defaulted = *defaulted;
         }
         for (id, issued) in &book.bonds {
             let order = &issued.order;

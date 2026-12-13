@@ -94,18 +94,7 @@ impl Distribution {
         if cap <= 0 { return Ok(()); }
         // Exclude opening subscriptions, borrowings and subsequent capital
         // raises. Past payouts and losses reduce retained profit on replay.
-        let mut retained = 0i128;
-        for r in ledger.personal_receipts(&self.firm) {
-            if r.kind == "dividend" && !r.incoming && r.minute == minute { return Ok(()); }
-            if matches!(r.kind, "goods" | "purchase" | "wage" | "freight" | "freight_sale"
-                | "service_fee" | "lease_rent" | "dividend" | "market_levy" | "import_duty"
-                | "private_loan_interest" | "bond_interest" | "fx_fee" | "transport_fare"
-                | "transport_refund" | "person_travel" | "cargo_refund" | "cargo_damages"
-                | "cargo_extra_freight" | "research" | "war_reparations")
-            {
-                retained += i128::from(if r.incoming { r.amount } else { -r.amount });
-            }
-        }
+        let retained = ledger.retained_for_dividend(&self.account, minute);
         if retained > 0 {
             ledger.pay_private_income(&self.account, &self.center, &self.firm, minute,
                 cap.min(retained) as i64, "dividend")?;

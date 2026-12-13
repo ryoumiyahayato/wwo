@@ -1,0 +1,2579 @@
+diff --git a/src/formal_ai/enterprise_lifecycle.rs b/src/formal_ai/enterprise_lifecycle.rs
+index eb944c73..a45b5932 100644
+--- a/src/formal_ai/enterprise_lifecycle.rs
++++ b/src/formal_ai/enterprise_lifecycle.rs
+@@ -4,7 +4,9 @@ use crate::formal_bootstrap::{
+     character_actions::{ActionOutcome, CharacterAction},
+     finance::private_credit::{BankStatus, BankruptcyCase, EnterpriseStatus, LoanOrder, LoanPurpose},
+ };
+-use crate::{formal_clock::MINUTES_PER_DAY, formal_enterprise::IndustrialPlant};
++#[cfg(test)]
++use crate::formal_clock::MINUTES_PER_DAY;
++use crate::formal_enterprise::IndustrialPlant;
+ use std::io;
+ 
+ pub(crate) struct SupplyMandate {
+@@ -21,16 +23,8 @@ impl InitialWorld {
+     pub(super) fn uncovered_losses(&self, firm: &str, mut previous: i128, mut current: i128) -> Option<i64> {
+         let day = self.clock.current_day();
+         let start = day + 1 - 2 * REVIEW_DAYS;
+-        for receipt in self.ledger.personal_receipts(firm)
+-            .take_while(|r| r.minute / MINUTES_PER_DAY >= start)
+-            .filter(|r| r.incoming && r.kind == "production_subsidy")
+-        {
+-            if receipt.minute / MINUTES_PER_DAY < start + REVIEW_DAYS {
+-                previous += i128::from(receipt.amount);
+-            } else {
+-                current += i128::from(receipt.amount);
+-            }
+-        }
++        previous += self.ledger.subsidy_result(firm, start, start + REVIEW_DAYS);
++        current += self.ledger.subsidy_result(firm, start + REVIEW_DAYS, day + 1);
+         (previous < 0 && current < 0).then(|| (-current).min(i128::from(i64::MAX)) as i64)
+     }
+ 
+diff --git a/src/formal_ai/government.rs b/src/formal_ai/government.rs
+index a4ce608f..72ba419c 100644
+--- a/src/formal_ai/government.rs
++++ b/src/formal_ai/government.rs
+@@ -46,7 +46,8 @@ impl InitialWorld {
+         if !public {
+             let market = &self.macro_economy.markets()[&plant.polity].id;
+             self.ledger.posted_amount(&format!("market_subscription:{}", plant.firm()),
+-                &format!("account:market_receipts:{market}"), &plant.account(), "equity_issue", center)?;
++                &format!("account:market_receipts:{market}"), &plant.account(), "equity_issue", center)
++                .or_else(|| self.ledger.carried_opening(&plant.account(), center, None))?;
+         }
+         let government = self.supply_authority(plant)?;
+         if public && sponsor != Some(government) || self.political_organization(government).is_none()
+@@ -122,9 +123,8 @@ impl InitialWorld {
+         }).max();
+         let (unrest, district) = district.map_or((0, None), |(u, id)| (u, Some(id)));
+         let cash = self.ledger.default_account(owner).map_or(0, |a| a.available);
+-        let mut income = 0_i64;
+-        let mut expense = 0_i64;
+-        let mut interest = 0_i64;
++        let prior = self.ledger.carried_fiscal(owner, now - REVIEW_DAYS * MINUTES_PER_DAY);
++        let (mut income, mut expense, mut interest) = (prior.income, prior.expense, prior.interest);
+         for row in self
+             .ledger
+             .personal_receipts(owner)
+@@ -312,7 +312,9 @@ impl InitialWorld {
+         if free < 2 || cash <= prior_expense { return Ok(0); }
+         let now = self.clock.snapshot().total_minutes;
+         let since = now - REVIEW_DAYS * MINUTES_PER_DAY;
+-        let mut subsidies = 0_i64;
++        let prior = self.ledger.carried_fiscal(owner, since);
++        if prior.committed { return Ok(0); }
++        let mut subsidies = prior.subsidies;
+         for row in self.ledger.personal_receipts(owner).take_while(|r| r.minute > since).filter(|r| !r.incoming) {
+             if row.id.starts_with("public_rations:") || row.id.starts_with("public_stock:") || row.kind == "bank_rescue" {
+                 return Ok(0);
+diff --git a/src/formal_ai/government_procurement.rs b/src/formal_ai/government_procurement.rs
+index fb4c57c3..307125b9 100644
+--- a/src/formal_ai/government_procurement.rs
++++ b/src/formal_ai/government_procurement.rs
+@@ -122,12 +122,15 @@ impl InitialWorld {
+         Ok(())
+     }
+ 
+-    // The saved Ledger already retains every paid lot. Rebuild the stock index
+-    // from its original quantity and exact quote, never from today's spot price.
++    // Carried quantities plus still-itemized purchases at the original quote.
+     pub(in crate::formal_bootstrap) fn restore_government_stores(
+         &self,
+     ) -> io::Result<BTreeMap<String, BTreeMap<String, i64>>> {
+-        let mut stores = BTreeMap::<String, BTreeMap<String, i64>>::new();
++        let mut stores = self.ledger.carried_stores();
++        if stores.iter().any(|(owner, goods)| !self.ledger.treasuries().any(|id| id == owner)
++            || goods.iter().any(|(g,n)| !STORES.contains(&g.as_str()) || !(1..=MAX_AMOUNT).contains(n))) {
++            return Err(invalid("invalid carried government stores"));
++        }
+         let bad = || invalid("invalid government procurement receipt");
+         for owner in self.ledger.treasuries() {
+             for row in self.ledger.personal_receipts(owner).filter(|r| r.id.starts_with("public_stock:")) {
+diff --git a/src/formal_bootstrap.rs b/src/formal_bootstrap.rs
+index 3983d4ad..f330802f 100644
+--- a/src/formal_bootstrap.rs
++++ b/src/formal_bootstrap.rs
+@@ -928,6 +928,14 @@ impl InitialWorld {
+         &self.ledger
+     }
+ 
++    pub fn mark_payment_exception(&mut self, id: &str, reason: crate::formal_ledger::Exception) -> io::Result<()> {
++        self.ledger.mark_exception(id, reason)
++    }
++
++    pub fn resolve_payment_exception(&mut self, id: &str, reason: crate::formal_ledger::Exception) -> io::Result<()> {
++        self.ledger.resolve_exception(id, reason)
++    }
++
+     pub fn balance(&self) -> Option<Balance<'_>> {
+         self.ledger().default_account(&self.player)
+     }
+diff --git a/src/formal_character_actions/execution.rs b/src/formal_character_actions/execution.rs
+index 6cbe6eff..1bfd4e0e 100644
+--- a/src/formal_character_actions/execution.rs
++++ b/src/formal_character_actions/execution.rs
+@@ -352,12 +352,7 @@ impl InitialWorld {
+         let firm = org.firm.as_deref().unwrap();
+         let equity = self.enterprises.equity.get(organization).ok_or_else(|| invalid("enterprise has no share register"))?;
+         // All operating history, not the AI's rolling profit window. Capital is never a profit.
+-        let distributable: i128 = self.ledger.personal_receipts(firm).filter(|r|
+-            matches!(r.kind, "goods" | "purchase" | "wage" | "freight" | "freight_sale" | "service_fee" | "lease_rent" | "dividend"
+-                | "market_levy" | "import_duty" | "bond_interest" | "fx_fee" | "transport_fare" | "transport_refund"
+-                | "person_travel" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight" | "research" | "war_reparations"
+-                | "private_loan_interest"))
+-            .map(|r| if r.incoming { i128::from(r.amount) } else { -i128::from(r.amount) }).sum();
++        let distributable = self.ledger.realized_profit(firm);
+         if amount <= 0 || i128::from(amount) > distributable || self.ledger.default_account(firm).unwrap().available < amount {
+             return Err(invalid("dividend exceeds realized retained profit or available cash"));
+         }
+diff --git a/src/formal_character_actions/intrigue.rs b/src/formal_character_actions/intrigue.rs
+index be5bdc2a..a9def2f4 100644
+--- a/src/formal_character_actions/intrigue.rs
++++ b/src/formal_character_actions/intrigue.rs
+@@ -81,6 +81,13 @@ impl InitialWorld {
+             .ok().map(|_| row.identity.id.clone())).collect()
+     }
+ 
++    pub(in crate::formal_bootstrap) fn referenced_crises(&self) -> BTreeSet<u64> {
++        self.character_actions.records.values().filter_map(|r| match &r.intrigue {
++            Some(IntrigueContext::Evidence { source: LeverageSource::DynamicCrisis { crisis, .. } }) => Some(*crisis),
++            _ => None,
++        }).collect()
++    }
++
+     fn crisis_source_exists(&self, source: &LeverageSource, government: &str, minute: i64) -> bool {
+         let LeverageSource::DynamicCrisis { crisis, kind } = source;
+         *kind != CrisisKind::TechFirstBreakthrough && self.dynamic_crisis_log().iter().any(|row|
+diff --git a/src/formal_counter.rs b/src/formal_counter.rs
+index 1551d56e..da235447 100644
+--- a/src/formal_counter.rs
++++ b/src/formal_counter.rs
+@@ -8,6 +8,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
+ #[derive(Default, Deserialize, Serialize)]
+ #[serde(deny_unknown_fields)]
+ pub(crate) struct CounterBook {
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    handovers: BTreeMap<String, BTreeSet<String>>,
+     closed: BTreeSet<String>,
+     orders: BTreeMap<u64, Order>,
+     recent: BTreeMap<String, BTreeMap<String, Outcome>>,
+@@ -382,6 +384,21 @@ impl InitialWorld {
+         self.work_opening.organization(firm).is_some_and(|shop| self.counters.orders.values().any(|o| o.shop == shop))
+     }
+ 
++    pub(super) fn close_counter_history(&mut self, cutoff: i64) {
++        let ledger = &self.ledger;
++        self.counters.recent.retain(|_, customers| {
++            customers.retain(|_, r| r.minute >= cutoff
++                || ledger.disputed(&format!("service:counter:{}", r.order_id))
++                || ledger.disputed(&format!("purchase:personal_life:{}", r.order_id)));
++            !customers.is_empty()
++        });
++        for (firm, day) in ledger.closing_handovers(cutoff) {
++            if let [worker] = self.wages.completed_firm_work(firm, day).as_slice() {
++                self.counters.handovers.entry(firm.into()).or_default().insert(worker.worker.into());
++            }
++        }
++    }
++
+     pub(crate) fn counter_handover_workers<'a>(&'a self, firm: &str) -> BTreeSet<&'a str> {
+         // Each commission shop has one service position. Attribute an actual fee only
+         // when its completed shift identifies the worker unambiguously.
+@@ -390,7 +407,7 @@ impl InitialWorld {
+             .map(|r| r.minute / MINUTES_PER_DAY).collect::<BTreeSet<_>>().into_iter()
+             .filter_map(|day| match self.wages.completed_firm_work(firm, day).as_slice() {
+                 [worker] => Some(worker.worker), _ => None,
+-            }).collect()
++            }).chain(self.counters.handovers.get(firm).into_iter().flatten().map(String::as_str)).collect()
+     }
+ 
+     fn counter_quote(&self, shop: &str, person: &str, good: &str) -> Option<CounterOffer> {
+diff --git a/src/formal_dynamic_crises.rs b/src/formal_dynamic_crises.rs
+index 4327a14b..3de65ec7 100644
+--- a/src/formal_dynamic_crises.rs
++++ b/src/formal_dynamic_crises.rs
+@@ -197,11 +197,35 @@ pub(super) struct Watch {
+ pub(super) struct CrisisBook {
+     pub(super) watches: BTreeMap<String, Watch>,
+     pub(super) log: Vec<Occurrence>,
++    retired: u64,
+     pub(super) technology_seen: BTreeSet<String>,
+     pub(super) technology_initialized: bool,
+     pub(super) last_day: Option<i64>,
+ }
+ impl CrisisBook {
++    // One latest observation per monitored scope verifies its cooldown.
++    // The active indices refer to the dense vector, public IDs never change.
++    pub(super) fn close_history(&mut self, day: i64, evidence: &BTreeSet<u64>,
++        ledger: &crate::formal_ledger::Ledger, live: &mut crate::formal_ledger::Retention) {
++        let latest: BTreeMap<_,_> = self.log.iter().map(|r| (r.signal.key(), r.id)).collect();
++        let mut next = 0;
++        self.log.retain(|row| {
++            let key = row.signal.key();
++            let keep = row.resolved_day.is_none_or(|d| d + 60 >= day)
++                || latest[&key] == row.id || evidence.contains(&row.id)
++                || row.signal.kind == CrisisKind::TechFirstBreakthrough
++                || row.choice.as_ref().is_some_and(|c| matches!(c.decision,
++                    Decision::ParliamentaryReform | Decision::Rescue { .. }))
++                || ledger.disputed(&row.reference());
++            if keep {
++                if row.active() { self.watches.get_mut(&key).unwrap().active = Some(next); }
++                if row.choice.is_some() { live.ids.insert(row.reference()); }
++                next += 1;
++            } else { self.retired += 1; }
++            keep
++        });
++    }
++
+     pub(super) fn industry_effects(&self, day: i64) -> IndustryEffects<'_> {
+         let mut effects = IndustryEffects::default();
+         for row in &self.log {
+@@ -285,7 +309,7 @@ impl CrisisBook {
+         watch.good_days = 0;
+         let i = self.log.len();
+         self.log.push(Occurrence {
+-            id: i as u64 + 1,
++            id: self.retired + i as u64 + 1,
+             opened_day: day,
+             resolved_day: None,
+             response_government: Some(signal.government.clone()),
+diff --git a/src/formal_dynamic_crises/decisions.rs b/src/formal_dynamic_crises/decisions.rs
+index 6fabb5a3..c9d9c255 100644
+--- a/src/formal_dynamic_crises/decisions.rs
++++ b/src/formal_dynamic_crises/decisions.rs
+@@ -43,10 +43,8 @@ impl InitialWorld {
+     ) -> io::Result<()> {
+         self.refresh_crisis_response_governments();
+         self.refresh_crisis_reform_choices();
+-        let index = usize::try_from(id)
+-            .ok()
+-            .and_then(|i| i.checked_sub(1))
+-            .ok_or_else(|| invalid("unknown crisis"))?;
++        let index = self.dynamic_crises.log.binary_search_by_key(&id, |r| r.id)
++            .map_err(|_| invalid("unknown crisis"))?;
+         let row = self
+             .dynamic_crises
+             .log
+diff --git a/src/formal_dynamic_crises/restore.rs b/src/formal_dynamic_crises/restore.rs
+index 892e98ef..565f9411 100644
+--- a/src/formal_dynamic_crises/restore.rs
++++ b/src/formal_dynamic_crises/restore.rs
+@@ -32,8 +32,10 @@ impl InitialWorld {
+         let mut technologies = BTreeSet::new();
+         let mut expected_payments = BTreeSet::new();
+         let mut expected_reforms = BTreeSet::new();
++        let issued = book.retired.checked_add(book.log.len() as u64).filter(|n| *n < u64::MAX).ok_or_else(bad)?;
++        if book.log.last().map_or(0, |r| r.id) != issued { return Err(bad()); }
+         for (i, row) in book.log.iter().enumerate() {
+-            if row.id != i as u64 + 1
++            if row.id == 0 || i > 0 && row.id <= book.log[i - 1].id
+                 || !(1..=day).contains(&row.opened_day)
+                 || row
+                     .resolved_day
+diff --git a/src/formal_dynamic_crises/sensors.rs b/src/formal_dynamic_crises/sensors.rs
+index c10850a5..ac2134c9 100644
+--- a/src/formal_dynamic_crises/sensors.rs
++++ b/src/formal_dynamic_crises/sensors.rs
+@@ -183,6 +183,11 @@ impl InitialWorld {
+         }
+         let mut loan_totals = BTreeMap::<&str, (i128, i128)>::new();
+         let mut lender_cases = BTreeMap::<&str, BTreeSet<&str>>::new();
++        for (bank, prior) in &credit.loan_carry {
++            for borrower in prior.borrowers.keys().filter(|b| recent_cases.contains_key(b.as_str())) {
++                lender_cases.entry(bank).or_default().insert(borrower);
++            }
++        }
+         for loan in credit.loans() {
+             let lender = loan.order.lender.as_str();
+             if !loan.closed {
+diff --git a/src/formal_economy_read.rs b/src/formal_economy_read.rs
+index b6703b88..4ffbd67f 100644
+--- a/src/formal_economy_read.rs
++++ b/src/formal_economy_read.rs
+@@ -184,6 +184,11 @@ impl InitialWorld {
+             totals.banks += 1;
+             totals.capital_paid += i128::from(bank.capital_paid);
+         }
++        for prior in credit.loan_carry.values() {
++            totals.principal_issued += prior.principal;
++            totals.principal_repaid += prior.principal;
++            totals.interest_received += i128::from(prior.interest);
++        }
+         // Include closed loans. Only cash received counts, not accruals or write-offs.
+         for loan in credit.loans() {
+             totals.principal_issued += i128::from(loan.order.principal);
+diff --git a/src/formal_enterprise.rs b/src/formal_enterprise.rs
+index 5de58aeb..67018b4f 100644
+--- a/src/formal_enterprise.rs
++++ b/src/formal_enterprise.rs
+@@ -339,6 +339,10 @@ impl Enterprises {
+         self.contested_sales.get(winner)?.get(rival)
+     }
+ 
++    pub(crate) fn contested_records(&self) -> impl Iterator<Item = &str> {
++        self.contested_sales.values().flat_map(|sales| sales.values()).map(|s| s.record.as_str())
++    }
++
+     pub(crate) fn validate_sales(&self, opening: &EnterpriseOpening, ledger: &Ledger, minute: i64) -> bool {
+         self.contested_sales.iter().all(|(winner, rivals)| {
+             let Some(winning_site) = opening.sites().find_map(|(f,s)| (f.id == *winner).then_some(s)) else { return false };
+diff --git a/src/formal_enterprise/industry.rs b/src/formal_enterprise/industry.rs
+index 8eeb5ade..66543c09 100644
+--- a/src/formal_enterprise/industry.rs
++++ b/src/formal_enterprise/industry.rs
+@@ -219,7 +219,7 @@ impl EnterpriseOpening {
+     }
+ 
+     pub(crate) fn has_market_subscriptions(ledger: &Ledger) -> bool {
+-        ledger.monetary_vouchers().iter().any(|v| v.minute == 0
++        ledger.opening_subscriptions() || ledger.monetary_vouchers().iter().any(|v| v.minute == 0
+             && v.id.starts_with("issuance:reserve_conversion:") && v.id.contains(":market_subscription:firm:market_opening_"))
+     }
+ 
+@@ -249,7 +249,8 @@ impl EnterpriseOpening {
+             let account = plant.account();
+             if let Some(saved) = saved {
+                 if saved.default_account(&firm).is_none_or(|balance| balance.account_id != account)
+-                    || !saved.has_payment(&id, &payer, &account, amount, "equity_issue", center) {
++                    || (saved.payment(&id).is_some() || saved.carried_opening(&account, center, None) != Some(amount))
++                        && !saved.has_payment(&id, &payer, &account, amount, "equity_issue", center) {
+                     return Err(invalid(format!("missing or invalid opening subscription for {firm}")));
+                 }
+             } else {
+@@ -267,7 +268,8 @@ impl EnterpriseOpening {
+             for (good, quote) in purchases {
+                 let purchase = format!("market_material:{firm}:{good}");
+                 if let Some(saved) = saved {
+-                    if !saved.has_payment(&purchase, &account, &payer, quote.amount_centimes, "goods", center) {
++                    if (saved.payment(&purchase).is_some() || saved.carried_opening(&account, center, Some(good)) != Some(quote.amount_centimes))
++                        && !saved.has_payment(&purchase, &account, &payer, quote.amount_centimes, "goods", center) {
+                         return Err(invalid(format!("invalid opening material purchase for {firm}")));
+                     }
+                 } else {
+diff --git a/src/formal_finance.rs b/src/formal_finance.rs
+index 2cee8b57..4e53d4d4 100644
+--- a/src/formal_finance.rs
++++ b/src/formal_finance.rs
+@@ -136,6 +136,12 @@ pub(super) struct Finance {
+     weekly_shortages: Option<rolling_credit::WeeklyShortages>,
+     rates: BTreeMap<String, TaxRates>,
+     bonds: BTreeMap<String, IssuedBond>,
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    past_defaults: BTreeMap<String, u16>,
++    // Peace orders remain in diplomacy. Remember which obligations they
++    // discharged so reloading cannot create a second instalment schedule.
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    paid_peace: BTreeMap<String, bool>,
+     // Assessed at entry. Unpaid duty retains the jurisdiction and rate at entry.
+     customs_due: BTreeMap<String, BTreeMap<String, i64>>,
+     // Terms come from funded issues and concluded peace orders. Payments and
+@@ -270,6 +276,32 @@ impl BondOrder {
+ }
+ 
+ impl Finance {
++    pub(super) fn close_debts(&mut self, ledger: &Ledger, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
++        for (reference, _, id, _, _, minute, _) in ledger.debt_receipts() {
++            if minute >= cutoff || ledger.disputed(id) {
++                live.references.insert(reference.to_owned());
++            }
++        }
++        self.debts.retain(|reference, debt| {
++            if self.paid_peace.contains_key(reference) { return true; }
++            if debt.paid != debt.due(debt.maturity_day()) || live.references.contains(reference) {
++                live.references.insert(reference.clone());
++                return true;
++            }
++            if let Some(id) = reference.strip_prefix("bond:") {
++                self.bonds.remove(id);
++                if debt.defaulted {
++                    let n = self.past_defaults.entry(debt.government.clone()).or_default();
++                    *n = (*n + 1).min(20);
++                }
++                false
++            } else {
++                self.paid_peace.insert(reference.clone(), debt.defaulted);
++                true
++            }
++        });
++    }
++
+     pub(super) fn record_peace(&mut self, order: &DiplomaticOrder, minute: i64) {
+         if let DiplomaticAction::MakePeaceWithReparations { terms, .. } = &order.decision {
+             self.debts.insert(
+@@ -380,7 +412,7 @@ impl InitialWorld {
+     pub fn fiscal_standing(&self, government: &str) -> Option<FiscalStanding> {
+         self.political_organization(government)?;
+         let mut standing = FiscalStanding {
+-            credit_bp: 10_000,
++            credit_bp: 10_000 - 500 * self.finance.past_defaults.get(government).copied().unwrap_or(0),
+             under_pressure: false,
+         };
+         for d in self.finance.debts.values().filter(|d| d.government == government) {
+@@ -460,6 +492,16 @@ impl InitialWorld {
+         for event in self.diplomatic_events() {
+             book.record_peace(&event.order, event.minute);
+         }
++        if book.past_defaults.iter().any(|(g, count)|
++            self.political_organization(g).is_none() || !(1..=20).contains(count)) {
++            return Err(invalid("invalid carried government credit history"));
++        }
++        for (reference, defaulted) in &book.paid_peace {
++            let debt = book.debts.get_mut(reference).filter(|d| d.maturity_day() <= self.clock.current_day())
++                .ok_or_else(|| invalid("unknown or premature settlement of reparations"))?;
++            debt.paid = debt.due(debt.maturity_day());
++            debt.defaulted = *defaulted;
++        }
+         for (id, issued) in &book.bonds {
+             let order = &issued.order;
+             let government = self
+diff --git a/src/formal_finance/credit_validation.rs b/src/formal_finance/credit_validation.rs
+index 8b17cee5..b99a9eaa 100644
+--- a/src/formal_finance/credit_validation.rs
++++ b/src/formal_finance/credit_validation.rs
+@@ -22,6 +22,13 @@ impl InitialWorld {
+             || credit.settled_day != day && !(credit.settled_day == 0 && credit.banks.is_empty() && credit.loans.is_empty() && credit.flows.is_empty()) {
+             return Err(invalid("private credit day does not match the native clock"));
+         }
++        if credit.site_carry.iter().any(|(id,c)| !credit.sites.contains_key(id) ||
++            !(0..=MAX_AMOUNT).contains(&c.batches) || !(0..=1000).contains(&c.capacity)
++            || !(0..=MAX_AMOUNT).contains(&c.equipment) || c.used.values().chain(c.purchased.values()).any(|n| !(1..=MAX_AMOUNT).contains(n)))
++            || credit.loan_carry.iter().any(|(id,c)| !credit.banks.contains_key(id) || c.principal <= 0
++                || !(0..=MAX_AMOUNT).contains(&c.interest) || c.borrowers.keys().any(|b| !credit.sites.contains_key(b))) {
++            return Err(invalid("invalid private credit carry"));
++        }
+         let receipts: BTreeSet<_> = self.ledger.private_credit_receipts().map(|(id, ..)| id).collect();
+         if receipts.len() != credit.flows.len() || credit.flows.iter().any(|(id, flow)| {
+             id != &flow.id || !receipts.contains(id.as_str()) || !(0..=minute).contains(&flow.minute)
+@@ -69,9 +76,10 @@ impl InitialWorld {
+                 else if f.from == bank.account { -i128::from(f.amount) } else { 0 }).sum();
+             let loss: i128 = credit.loans.values().filter(|l| l.order.lender == *id).map(|l| i128::from(l.written_off)).sum();
+             let expected_reserve = if bank.status == BankStatus::Closed { 0 } else { bank.reserve_commitment().min(cash.cash) };
+-            if net != i128::from(cash.cash) || cash.reserved != expected_reserve
++            let interest = credit.loan_carry.get(id).map_or(0, |c| i128::from(c.interest));
++            if net + interest != i128::from(cash.cash) || cash.reserved != expected_reserve
+                 || i128::from(bank.capital_paid) != inflow("bank_capital") + inflow("bank_rescue")
+-                || i128::from(bank.interest_received) != inflow("private_loan_interest")
++                || i128::from(bank.interest_received) != interest + inflow("private_loan_interest")
+                 || i128::from(bank.principal_written_off) != loss
+                 || i128::from(bank.equity_returned) != outflow("bank_equity_return")
+                 || i128::from(bank.deposit_total()) + i128::from(bank.deposit_haircuts)
+@@ -163,8 +171,9 @@ impl InitialWorld {
+             let plant = self.enterprise_opening.industry.get(&site.firm).ok_or_else(|| invalid("unknown financed plant"))?;
+             let operator = self.organization(&site.operator).ok_or_else(|| invalid("unknown asset operator"))?;
+             let investments: Vec<_> = credit.investments.values().filter(|i| i.organization == *id).collect();
+-            let capacity = plant.daily_capacity + investments.iter().filter(|i| i.expansion).map(|i| i.quantity_milli/1000).sum::<i64>();
+-            let equipment = plant.daily_capacity * 10_000 + investments.iter().filter(|i| i.expansion).map(|i| i.amount).sum::<i64>();
++            let prior = credit.site_carry.get(id);
++            let capacity = plant.daily_capacity + prior.map_or(0, |c| c.capacity) + investments.iter().filter(|i| i.expansion).map(|i| i.quantity_milli/1000).sum::<i64>();
++            let equipment = plant.daily_capacity * 10_000 + prior.map_or(0, |c| c.equipment) + investments.iter().filter(|i| i.expansion).map(|i| i.amount).sum::<i64>();
+             if id != &plant.organization() || site.site != plant.site() || site.peak_capacity != capacity || site.equipment_value != equipment
+                 || !(0..=1_000).contains(&site.daily_capacity) || site.daily_capacity > site.peak_capacity
+                 || !(0..=day).contains(&site.enrolled_day) || site.baseline_batches < 0 || site.retained_workers_bp > 10_000
+@@ -176,12 +185,14 @@ impl InitialWorld {
+             }
+             let produced: i64 = credit.production.iter().filter(|p| p.organization == *id).map(|p| p.batches).sum();
+             let total = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&site.firm)).copied().unwrap_or(0);
+-            if total != site.baseline_batches + produced { return Err(invalid("financed production differs from enterprise batch ledger")); }
++            if total != site.baseline_batches + prior.map_or(0, |c| c.batches) + produced { return Err(invalid("financed production differs from enterprise batch ledger")); }
+             for good in plant.inputs.keys() {
+                 let bought: i64 = investments.iter().filter(|i| !i.expansion && i.commodity == *good).map(|i| i.quantity_milli).sum();
+                 let used: i64 = credit.production.iter().filter(|p| p.organization == *id).map(|p| p.prepaid_used.get(good).copied().unwrap_or(0)).sum();
+                 let prepaid = site.prepaid_materials_milli.get(good).copied().unwrap_or(0);
+                 let sold = site.disposed_materials_milli.get(good).copied().unwrap_or(0);
++                let bought = bought + prior.and_then(|c| c.purchased.get(good)).copied().unwrap_or(0);
++                let used = used + prior.and_then(|c| c.used.get(good)).copied().unwrap_or(0);
+                 if bought != site.purchased_materials_milli.get(good).copied().unwrap_or(0) || prepaid != bought - used || prepaid < 0
+                     || sold < 0 || sold > plant.remaining_material_milli(good, total) + prepaid {
+                     return Err(invalid("financed material ownership is inconsistent"));
+diff --git a/src/formal_finance/credit_world.rs b/src/formal_finance/credit_world.rs
+index 41a5ef15..778e8546 100644
+--- a/src/formal_finance/credit_world.rs
++++ b/src/formal_finance/credit_world.rs
+@@ -214,7 +214,7 @@ impl InitialWorld {
+         let site = &self.finance.private_credit.sites[borrower];
+         let org = self.organization(acquirer).ok_or_else(|| invalid("unknown acquiring organization"))?;
+         let peer = self.credit_plant(acquirer).is_ok_and(|p| p.recipe == plant.recipe);
+-        let creditor = self.finance.private_credit.loans.values().any(|l| l.order.borrower == borrower && l.order.lender == acquirer);
++        let creditor = self.finance.private_credit.creditor_of(acquirer, borrower);
+         if borrower == acquirer || site.status != EnterpriseStatus::Administration || !peer && !creditor
+             || case.controlled_sites.iter().any(|id| self.finance.private_credit.sites[id].status != EnterpriseStatus::Closed)
+             || self.finance.private_credit.sites.get(acquirer).is_some_and(|s| s.status != EnterpriseStatus::Operating)
+@@ -403,9 +403,12 @@ impl InitialWorld {
+                 let plant = self.credit_plant(&borrower)?.clone();
+                 let pending_payer = self.finance.private_credit.flows.get(&format!("private_credit:acquire:{borrower}"))
+                     .map(|payment| payment.from.clone());
++                let credit = &self.finance.private_credit;
++                let lenders: BTreeMap<_,_> = credit.loans.iter().filter(|(_,l)| l.order.borrower == borrower)
++                    .map(|(id,l)| (id, &l.order.lender)).chain(credit.loan_carry.iter().filter_map(|(bank,c)|
++                        c.borrowers.get(&borrower).map(|order| (order,bank)))).collect();
+                 let candidates: Vec<_> = self.enterprise_opening.industry.values().filter(|p| p.recipe == plant.recipe)
+-                    .map(|p| p.organization()).chain(self.finance.private_credit.loans.values()
+-                        .filter(|l| l.order.borrower == borrower).map(|l| l.order.lender.clone()))
++                    .map(|p| p.organization()).chain(lenders.into_values().cloned())
+                     .filter(|candidate| pending_payer.as_ref().is_none_or(|payer|
+                         self.organization(candidate).and_then(|org| org.account.as_ref()) == Some(payer)))
+                     .collect();
+diff --git a/src/formal_finance/private_credit.rs b/src/formal_finance/private_credit.rs
+index 7b567c93..b8463394 100644
+--- a/src/formal_finance/private_credit.rs
++++ b/src/formal_finance/private_credit.rs
+@@ -228,6 +228,26 @@ pub(crate) struct Cashflow {
+     #[serde(default)]
+     pub external_order: bool,
+ }
++#[derive(Clone, Default, Deserialize, Serialize)]
++#[serde(deny_unknown_fields)]
++pub(crate) struct SiteCarry {
++    pub batches: i64,
++    pub used: BTreeMap<String, i64>,
++    pub purchased: BTreeMap<String, i64>,
++    pub capacity: i64,
++    pub equipment: i64,
++    pub investments: usize,
++}
++
++#[derive(Clone, Default, Deserialize, Serialize)]
++#[serde(deny_unknown_fields)]
++pub(crate) struct LoanCarry {
++    pub principal: i128,
++    pub interest: i64,
++    // First order per borrower preserves the original creditor candidate ordering.
++    pub borrowers: BTreeMap<String, String>,
++}
++
+ #[derive(Clone, Deserialize, Serialize)]
+ #[serde(deny_unknown_fields)]
+ pub struct PrivateCredit {
+@@ -249,13 +269,17 @@ pub struct PrivateCredit {
+     pub(crate) external_orders: BTreeMap<String, String>,
+     pub(crate) investments: BTreeMap<String, Investment>,
+     pub(crate) production: Vec<Production>,
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    pub(crate) site_carry: BTreeMap<String, SiteCarry>,
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    pub(crate) loan_carry: BTreeMap<String, LoanCarry>,
+     pub(crate) settled_day: i64,
+     #[serde(default)]
+     pub(crate) insolvency_review_day: i64,
+ }
+ impl Default for PrivateCredit {
+     fn default() -> Self {
+-        Self { liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
++        Self { site_carry: Default::default(), loan_carry: Default::default(), liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
+             banks: BTreeMap::new(), loans: BTreeMap::new(), sites: BTreeMap::new(), cases: BTreeMap::new(),
+             flows: BTreeMap::new(), external_orders: BTreeMap::new(), investments: BTreeMap::new(), production: Vec::new(), settled_day: 0,
+             insolvency_review_day: 0 }
+@@ -284,7 +308,59 @@ impl PrivateCredit {
+     pub fn loans(&self) -> impl Iterator<Item = &EnterpriseLoan> { self.loans.values() }
+     pub fn sites(&self) -> impl Iterator<Item = &FinancedSite> { self.sites.values() }
+     pub fn bankruptcies(&self) -> impl Iterator<Item = &BankruptcyCase> { self.cases.values() }
+-    pub fn investment_count(&self) -> usize { self.investments.len() }
++    pub fn investment_count(&self) -> usize {
++        self.investments.len() + self.site_carry.values().map(|s| s.investments).sum::<usize>()
++    }
++
++    pub fn creditor_of(&self, bank: &str, borrower: &str) -> bool {
++        self.loan_carry.get(bank).is_some_and(|c| c.borrowers.contains_key(borrower))
++            || self.loans.values().any(|l| l.order.borrower == borrower && l.order.lender == bank)
++    }
++
++    pub(crate) fn close_history(&mut self, cutoff: i64, ledger: &Ledger) {
++        self.production.retain(|p| {
++            if p.day * MINUTES_PER_DAY >= cutoff { return true; }
++            let carry = self.site_carry.entry(p.organization.clone()).or_default();
++            carry.batches += p.batches;
++            for (good, n) in &p.prepaid_used { *carry.used.entry(good.clone()).or_default() += n; }
++            false
++        });
++        let mut closed: BTreeSet<_> = self.loans.iter().filter(|(_,l)| l.closed && l.written_off == 0
++            && l.remaining_principal == 0 && l.paid_interest == l.accrued_interest
++            && !self.cases.contains_key(&l.order.borrower)).map(|(id,_)| id.clone()).collect();
++        for flow in self.flows.values() {
++            if flow.minute >= cutoff || ledger.disputed(&flow.id) || flow.id.starts_with("private_credit:recovery:") {
++                closed.remove(&flow.reference);
++            }
++        }
++        for id in &closed {
++            let loan = self.loans.remove(id).unwrap();
++            let c = self.loan_carry.entry(loan.order.lender).or_default();
++            c.principal += i128::from(loan.paid_principal);
++            c.interest += loan.paid_interest;
++            let first = c.borrowers.entry(loan.order.borrower).or_insert_with(|| id.clone());
++            if id < first { first.clone_from(id); }
++        }
++        self.flows.retain(|_,f| !matches!(f.kind.as_str(), "loan_issue" | "loan_repayment" | "private_loan_interest")
++            || !closed.contains(&f.reference));
++        self.investments.retain(|id, inv| {
++            let payment = format!("private_credit:investment:{id}");
++            if inv.minute >= cutoff || ledger.disputed(&payment) ||
++                self.loans.values().any(|l| l.order.borrower == inv.organization && l.issued_minute == inv.minute) {
++                return true;
++            }
++            let carry = self.site_carry.entry(inv.organization.clone()).or_default();
++            if inv.expansion {
++                carry.capacity += inv.quantity_milli / 1000;
++                carry.equipment += inv.amount;
++            } else {
++                *carry.purchased.entry(inv.commodity.clone()).or_default() += inv.quantity_milli;
++            }
++            carry.investments += 1;
++            self.flows.remove(&payment);
++            false
++        });
++    }
+     pub(crate) fn pay(&mut self, ledger: &mut Ledger, suffix: &str, from: &str, to: &str, amount: i64,
+         minute: i64, kind: &str, reference: &str) -> io::Result<bool> {
+         let id = format!("private_credit:{suffix}");
+diff --git a/src/formal_freight.rs b/src/formal_freight.rs
+index a6c28c2c..8b616978 100644
+--- a/src/formal_freight.rs
++++ b/src/formal_freight.rs
+@@ -20,6 +20,8 @@ use std::{
+ #[serde(deny_unknown_fields)]
+ pub(crate) struct FreightBook {
+     lots: BTreeMap<u64, FreightLot>,
++    #[serde(default)]
++    settled: u64,
+     #[serde(skip)]
+     moving: BTreeMap<u64, u64>, // reservation -> lot; rebuilt on restore
+     #[serde(skip)]
+@@ -125,7 +127,61 @@ impl FreightLot {
+     }
+ }
+ 
++impl FreightBook {
++    fn next_id(&self) -> io::Result<u64> {
++        self.settled.checked_add(self.lots.len() as u64).and_then(|n| n.checked_add(1))
++            .ok_or_else(|| invalid("货批编号耗尽。"))
++    }
++}
++
+ impl InitialWorld {
++    pub(super) fn close_receipts(&mut self, now: i64) -> io::Result<()> {
++        use crate::formal_ledger::{Retention, WINDOW};
++        if now <= WINDOW { return Ok(()); }
++        let mut live = Retention::default();
++        self.close_district_history(now, &mut live);
++        self.dynamic_crises.close_history(now / crate::formal_clock::MINUTES_PER_DAY,
++            &self.referenced_crises(), &self.ledger, &mut live);
++        let mut days = self.activity.work_days().collect::<BTreeSet<_>>();
++        for (order, _, delivered) in self.enterprises.material_deliveries() {
++            days.extend([order.day, delivered]);
++        }
++        self.close_counter_history(now - WINDOW);
++        self.ledger.wage_dependencies(now - WINDOW, &mut days, &mut live);
++        self.wages.close_history(now - WINDOW, &days, &mut live);
++        self.finance.close_debts(&self.ledger, now - WINDOW, &mut live);
++        self.finance.private_credit.close_history(now - WINDOW, &self.ledger);
++        live.ids.extend(self.finance.private_credit.flows.keys().cloned());
++        live.references.extend(self.macro_economy.shipments().iter()
++            .chain(self.macro_economy.last_arrivals()).chain(self.macro_economy.settled_cargo()).map(|s| s.id.clone()));
++        live.references.extend(self.holdings.values().flat_map(|goods| goods.values())
++            .flat_map(|holding| holding.live_records()).chain(self.livelihood.live_records()).chain(self.enterprises.contested_records()).map(str::to_owned));
++        live.ids.extend(self.final_fares());
++        live.references.extend(self.transport.reservation_ids().map(|id| format!("transport:{id}")));
++        let ledger = &self.ledger;
++        let retired = &mut self.freight.settled;
++        self.freight.lots.retain(|id, lot| {
++            let mut ids = vec![format!("purchase:{}", lot.purchase_reference()), format!("arbitrage-funding:{id}")];
++            for dispatch in &lot.dispatches {
++                for kind in ["fare", "refund", "carrier"] {
++                    ids.push(format!("transport:{kind}:{}", dispatch.reservation_id));
++                }
++            }
++            if let FreightState::Sold { destination, .. } = &lot.state {
++                let sale = format!("sale:freight-lot:{id}:{destination}");
++                ids.push(sale.clone());
++                if ledger.payment_minute(&sale).is_some_and(|m| m < now - WINDOW)
++                    && !ids.iter().any(|id| ledger.disputed(id)) {
++                    *retired += 1;
++                    return false;
++                }
++            }
++            live.ids.extend(ids);
++            true
++        });
++        self.ledger.close_history(now, live)
++    }
++
+     pub fn freight_lots(&self) -> impl DoubleEndedIterator<Item = &FreightLot> {
+         self.freight.lots.values().filter(|lot| self.can_manage_lot(lot))
+     }
+@@ -194,13 +250,7 @@ impl InitialWorld {
+             .ok_or_else(|| invalid("当前统计市场不存在。"))?
+             .id
+             .clone();
+-        let id = self
+-            .freight
+-            .lots
+-            .last_key_value()
+-            .map_or(0, |(&key, _)| key)
+-            .checked_add(1)
+-            .ok_or_else(|| invalid("货批编号耗尽。"))?;
++        let id = self.freight.next_id()?;
+         let mut lot = FreightLot {
+             id,
+             origin,
+@@ -510,7 +560,8 @@ impl InitialWorld {
+         let mut moving = BTreeMap::new();
+         let mut sales = 0;
+         let mut carrier_payments = 0;
+-        for (index, (&id, lot)) in self.freight.lots.iter().enumerate() {
++        let next = self.freight.next_id()?;
++        for (&id, lot) in &self.freight.lots {
+             let account = self.ledger.default_account(&lot.owner).ok_or_else(|| invalid("货主账户缺失。"))?.account_id;
+             let company = self.work_opening.organization(&lot.owner).and_then(|id| self.organization(id));
+             let mass = self.macro_economy.freight_mass(&lot.good)?;
+@@ -530,7 +581,7 @@ impl InitialWorld {
+                 Some(order) => order.invoice(lot, account, &self.ledger)?,
+                 None => (i128::from(lot.quantity_milli) * i128::from(lot.purchase_unit_price) + 999) / 1000,
+             };
+-            if id != index as u64 + 1
++            if !(1..next).contains(&id)
+                 || lot.id != id
+                 || (!personal_owner && !company.is_some_and(|org| org.is_merchant()
+                     && org.place == lot.origin && org.goods.contains(&lot.good)))
+@@ -856,7 +907,7 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn transport_freight_purchase_delivery_and_sale_conserve_cash_and_goods_after_restore() {
++    fn finality_transport_freight_purchase_delivery_and_sale_conserve_cash_and_goods_after_restore() {
+         let bootstrap = WorldBootstrap::load().unwrap();
+         let mut world = bootstrap.create(FRANCE).unwrap();
+         let before = world.macro_economy.markets()[FRANCE].commodities[GOOD];
+@@ -924,6 +975,21 @@ mod tests {
+                 .cash,
+             fare
+         );
++        use crate::formal_ledger::{Exception, WINDOW};
++        let purchase_price = purchase;
++        let purchase = format!("purchase:{}", world.freight.lots[&id].purchase_reference());
++        let sale = format!("sale:freight-lot:{id}:place:rouen");
++        let minute = world.clock.snapshot().total_minutes;
++        world.ledger.mark_exception(&purchase, Exception::RefundPending).unwrap();
++        world.close_receipts(minute + WINDOW + 1).unwrap();
++        assert!(world.freight.lots.contains_key(&id));
++        assert!(world.ledger.payment(&sale).is_some());
++        world.ledger.resolve_exception(&purchase, Exception::RefundPending).unwrap();
++        world.close_receipts(minute + WINDOW + 1440).unwrap();
++        assert!(!world.freight.lots.contains_key(&id));
++        assert!(world.ledger.payment(&purchase).is_none() && world.ledger.payment(&sale).is_none());
++        assert_eq!(world.freight.next_id().unwrap(), id + 1);
++        assert_eq!(world.balance().unwrap().cash, cash + revenue - purchase_price - fare - missing);
+     }
+ 
+     #[test]
+diff --git a/src/formal_ledger.rs b/src/formal_ledger.rs
+index a283be6a..e6f99c43 100644
+--- a/src/formal_ledger.rs
++++ b/src/formal_ledger.rs
+@@ -4,6 +4,10 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
+ use crate::formal_save::{field, integer, invalid, lookup, map, tagged, typed_int, typed_map};
+ 
+ pub(crate) mod producer_clearing;
++mod finality;
++pub use finality::Exception;
++pub(crate) use finality::{Retention, WINDOW};
++use finality::{Carry, FirmSummary};
+ #[path = "formal_enterprise/production_subsidy.rs"]
+ mod production_subsidy;
+ 
+@@ -37,13 +41,8 @@ struct Account {
+     role: String,
+     balance: i64,
+     reserved: i64,
+-    // Derived from posted operating receipts, indexed by firm and settlement day.
+-    operating: BTreeMap<i64, i128>,
+     receipts: Vec<usize>,
+-    // Whole-history predicates used by the daily shop and distribution reviews.
+-    non_counter_funding: bool,
+-    retained: i128,
+-    last_dividend: Option<i64>,
++    summary: FirmSummary,
+ }
+ 
+ type OwnerAccounts = BTreeMap<String, BTreeMap<String, BTreeSet<String>>>;
+@@ -128,6 +127,8 @@ impl MonetaryJournal {
+ }
+ 
+ pub struct Ledger {
++    carry: Option<Carry>,
++    exceptions: BTreeMap<String, BTreeSet<Exception>>,
+     accounts: BTreeMap<String, Account>,
+     // Derived from the same postings on live settlement and native replay.
+     producer_clearing: producer_clearing::Positions,
+@@ -412,6 +413,7 @@ impl Ledger {
+         if voucher.id.trim().is_empty() || self.transaction_indexes.contains_key(&voucher.id)
+             || self.money.ids.contains(&voucher.id) || !(1..=MAX_AMOUNT).contains(&amount)
+             || !(self.last_minute..=MAX_AMOUNT).contains(&voucher.minute)
++            || self.carry.as_ref().is_some_and(|c| voucher.minute < c.cutoff)
+             || voucher.bank.is_some() != (voucher.kind == BankDepositCreation)
+         {
+             return Err(invalid("invalid or repeated monetary voucher"));
+@@ -469,6 +471,8 @@ impl Ledger {
+     pub(crate) fn initialize_people<'a>(endowments: impl IntoIterator<Item = (&'a str, i64)>) -> io::Result<Self> {
+         let mut ledger = Self {
+             accounts: BTreeMap::new(),
++            carry: None,
++            exceptions: Default::default(),
+             producer_clearing: Default::default(),
+             owner_accounts: OwnerAccounts::new(),
+             transaction_indexes: BTreeMap::new(),
+@@ -677,29 +681,16 @@ impl Ledger {
+     }
+ 
+     pub(crate) fn counter_only(&self, account: &str) -> bool {
+-        self.accounts.get(account).is_some_and(|a| !a.non_counter_funding)
++        self.accounts.get(account).is_some_and(|a| !a.summary.non_counter_funding)
+     }
+ 
+     pub(crate) fn retained_for_dividend(&self, account: &str, minute: i64) -> i128 {
+         let a = &self.accounts[account];
+-        if a.last_dividend == Some(minute) { 0 } else { a.retained }
++        if a.summary.last_dividend == Some(minute) { 0 } else { a.summary.retained }
+     }
+ 
+     pub(crate) fn operating_result(&self, account: &str, since: i64) -> i128 {
+-        self.accounts.get(account).map_or(0, |a| a.operating.range(since..).map(|(_, value)| value).sum())
+-    }
+-
+-    fn index_operating(&mut self, r: &Receipt<'_>, kind: &str) {
+-        if !matches!(kind, "purchase" | "goods" | "wage" | "freight" | "freight_sale" | "service_fee" | "lease_rent") { return; }
+-        let day = r.minute / crate::formal_clock::MINUTES_PER_DAY;
+-        for (id, amount) in [(r.from, -r.amount), (r.to, r.amount)] {
+-            if let Some(a) = self.accounts.get_mut(id).filter(|a| a.role == "r1_firm") {
+-                // Consecutive-loss reviews need two complete four-week periods.
+-                let cutoff = day - 2 * crate::formal_bootstrap::ai::REVIEW_DAYS;
+-                while a.operating.first_key_value().is_some_and(|(d, _)| *d <= cutoff) { a.operating.pop_first(); }
+-                *a.operating.entry(day).or_default() += i128::from(amount);
+-            }
+-        }
++        self.accounts.get(account).map_or(0, |a| a.summary.operating.range(since..).map(|(_, value)| value).sum())
+     }
+ 
+     pub(crate) fn ensure_transport_account(&mut self) -> io::Result<()> {
+@@ -784,7 +775,8 @@ impl Ledger {
+             return Err(invalid("formal transaction ID conflicts with a recorded payment"));
+         }
+         if receipt.id.is_empty() || self.money.ids.contains(receipt.id) || reference.is_empty() || !valid_kind(kind, self.regional.is_some())
+-            || receipt.minute < self.last_minute || !(1..=MAX_AMOUNT).contains(&receipt.amount)
++            || receipt.minute < self.last_minute || self.carry.as_ref().is_some_and(|c| receipt.minute < c.cutoff)
++            || !(1..=MAX_AMOUNT).contains(&receipt.amount)
+         {
+             return Err(invalid("invalid or out-of-order formal transaction"));
+         }
+@@ -794,24 +786,13 @@ impl Ledger {
+     }
+ 
+     fn index_receipt(&mut self, receipt: &Receipt<'_>, index: usize, kind: &str, reference: &str) {
+-        let retained = matches!(kind, "goods" | "purchase" | "wage" | "freight" | "freight_sale"
+-                | "service_fee" | "lease_rent" | "dividend" | "market_levy" | "import_duty"
+-                | "private_loan_interest" | "bond_interest" | "fx_fee" | "transport_fare"
+-                | "transport_refund" | "person_travel" | "cargo_refund" | "cargo_damages"
+-                | "cargo_extra_freight" | "research" | "war_reparations");
+         for (id, incoming) in [(receipt.from, false), (receipt.to, true)] {
+             let account = self.accounts.get_mut(id).unwrap();
+             account.receipts.push(index);
+-            if account.role != "r1_firm" { continue; }
+-            if retained {
+-                account.retained += i128::from(if incoming { receipt.amount } else { -receipt.amount });
++            if account.role == "r1_firm" {
++                account.summary.record(receipt, kind, reference, incoming);
+             }
+-            if !incoming && kind == "dividend" { account.last_dividend = Some(receipt.minute); }
+-            account.non_counter_funding |= if incoming {
+-                kind != "service_fee" || !receipt.id.starts_with("service:counter:")
+-            } else { kind != "wage" };
+         }
+-        self.index_operating(receipt, kind);
+         self.producer_clearing.record(receipt, kind, reference);
+     }
+ 
+@@ -870,7 +851,8 @@ impl Ledger {
+         &mut self, id: &str, legs: &[PaymentLeg<'_>], minute: i64, releases: &BTreeMap<&str, i64>,
+     ) -> io::Result<()> {
+         let regional = self.regional.as_ref().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
+-        if id.is_empty() || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
++        if id.is_empty() || self.carry.as_ref().is_some_and(|c| minute < c.cutoff)
++            || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
+             || legs.iter().any(|leg| !valid_batch_kind(id, leg.kind))
+             || (legs.is_empty() && !releases.is_empty()) || !(self.last_minute..=MAX_AMOUNT).contains(&minute)
+         {
+@@ -930,6 +912,12 @@ impl Ledger {
+             ("transactions", Value::Array(vec![json!("array"),
+                 Value::Array(self.transactions.iter().map(PostedReceipt::snapshot).collect())])),
+         ];
++        if let Some(carry) = &self.carry {
++            fields.push(("carried_forward", json!(carry)));
++        }
++        if !self.exceptions.is_empty() {
++            fields.push(("exceptions", json!(self.exceptions)));
++        }
+         if let Some((opening, rows)) = self.money.snapshot() {
+             fields.push(("opening_base", opening));
+             fields.push(("monetary_vouchers", rows));
+@@ -955,6 +943,8 @@ impl Ledger {
+ 
+     pub(crate) fn restore(value: &Value, native: bool) -> io::Result<Self> {
+         let header = map(value)?;
++        let carry = lookup(header, "carried_forward");
++        let exceptions = lookup(header, "exceptions");
+         let reservations = lookup(header, "r1_reservations");
+         let budgets = lookup(header, "currency_budgets");
+         let batches = lookup(header, "payment_batches");
+@@ -962,7 +952,7 @@ impl Ledger {
+         let opening = lookup(header, "opening_base");
+         if string(header, "schema_id")? != "formal_ledger_state_v1" || string(header, "denomination")? != CURRENCY
+             || reservations.is_some() != native || (!native && (budgets.is_some() || batches.is_some()))
+-            || header.len() != 5 + usize::from(native) + usize::from(budgets.is_some())
++            || header.len() != 5 + usize::from(carry.is_some()) + usize::from(exceptions.is_some()) + usize::from(native) + usize::from(budgets.is_some())
+                 + usize::from(batches.is_some()) + usize::from(vouchers.is_some()) + usize::from(opening.is_some())
+         {
+             return Err(invalid("invalid ledger snapshot header"));
+@@ -1010,8 +1000,7 @@ impl Ledger {
+                 0
+             };
+             accounts.insert(id.to_owned(), Account {
+-                owner: owner.to_owned(), denomination: currency.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new(), receipts: Vec::new(),
+-                non_counter_funding: false, retained: 0, last_dividend: None,
++                owner: owner.to_owned(), denomination: currency.to_owned(), role: role.to_owned(), balance, reserved: 0, receipts: Vec::new(), summary: FirmSummary::default(),
+             });
+         }
+         if sources.values().any(|(id, _)| !accounts.contains_key(id)) { return Err(invalid("missing scenario source account")); }
+@@ -1022,6 +1011,8 @@ impl Ledger {
+         }
+         let mut ledger = Self {
+             accounts,
++            carry: None,
++            exceptions: Default::default(),
+             producer_clearing: Default::default(),
+             owner_accounts,
+             transaction_indexes: BTreeMap::new(),
+@@ -1035,6 +1026,10 @@ impl Ledger {
+                 payment_batches: BTreeMap::new(),
+             }),
+         };
++        if let Some(saved) = carry {
++            ledger.restore_carry(serde_json::from_value(saved.clone())?)?;
++        }
++        let cutoff = ledger.carry.as_ref().map_or(0, |c| c.cutoff);
+         let mut batch_by_receipt = BTreeMap::new();
+         let mut remaining_batches = BTreeMap::new();
+         for pair in optional_map(batches)? {
+@@ -1075,10 +1070,26 @@ impl Ledger {
+             previous_minute = receipt.minute;
+             Ok(receipt)
+         }).collect::<io::Result<Vec<_>>>()?;
++        if let Some(saved) = exceptions {
++            ledger.exceptions = serde_json::from_value(saved.clone())?;
++            if ledger.exceptions.iter().any(|(id, set)| set.is_empty() || !ledger.transaction_indexes.contains_key(id)) {
++                return Err(invalid("orphaned payment exception"));
++            }
++        }
+         let mut index = 0;
+         let no_releases = BTreeMap::new();
++        if journal.monetary_vouchers.iter().any(|v| v.minute < cutoff) {
++            return Err(invalid("voucher predates carried balance"));
++        }
+         let mut pending = journal.monetary_vouchers.into_iter().peekable();
++        let mut opening_checked = cutoff == 0;
+         loop {
++            if !opening_checked && receipts.get(index).is_none_or(|r| r.minute >= cutoff) {
++                if ledger.accounts.values().any(|a| !(0..=MAX_AMOUNT).contains(&a.balance)) {
++                    return Err(invalid("invalid account balance at the posting horizon"));
++                }
++                opening_checked = true;
++            }
+             while pending.peek().is_some_and(|v| v.after_payments == index) {
+                 ledger.apply_voucher(pending.next().unwrap())?;
+             }
+@@ -1092,10 +1103,17 @@ impl Ledger {
+                 if !same { return Err(invalid("noncontiguous or missing atomic payment legs")); }
+                 batch.ids.len()
+             } else { 1 };
+-            ledger.apply_receipts(&receipts[index..index + count], &no_releases)?;
++            if receipt.minute < cutoff {
++                ledger.replay_exception(&receipts[index..index + count])?;
++            } else {
++                ledger.apply_receipts(&receipts[index..index + count], &no_releases)?;
++            }
+             ledger.last_minute = receipt.minute;
+             index += count;
+         }
++        if let Some(c) = &ledger.carry {
++            ledger.last_minute = ledger.last_minute.max(c.last_minute);
++        }
+         if pending.next().is_some() { return Err(invalid("misplaced monetary voucher")); }
+         if !remaining_batches.is_empty() { return Err(invalid("missing atomic payment")); }
+         for pair in optional_map(reservations)? {
+@@ -1117,7 +1135,13 @@ impl Ledger {
+             let fields = map(row)?;
+             let kind = string(fields, "kind")?;
+             let reference = string(fields, "reference_id")?;
+-            ledger.index_receipt(receipt, i, kind, reference);
++            if receipt.minute < cutoff {
++                for id in [receipt.from, receipt.to] {
++                    ledger.accounts.get_mut(id).unwrap().receipts.push(i);
++                }
++            } else {
++                ledger.index_receipt(receipt, i, kind, reference);
++            }
+             let mut posted = PostedReceipt::new(receipt, kind, reference);
+             if posted.snapshot() != *row { posted.original = Some(Box::new(row.clone())); }
+             ledger.transactions.push(posted);
+@@ -1191,8 +1215,7 @@ impl Ledger {
+ 
+ impl Account {
+     fn new(owner: &str, role: &str, balance: i64) -> Self {
+-        Self { owner: owner.to_owned(), denomination: CURRENCY.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new(), receipts: Vec::new(),
+-            non_counter_funding: false, retained: 0, last_dividend: None }
++        Self { owner: owner.to_owned(), denomination: CURRENCY.to_owned(), role: role.to_owned(), balance, reserved: 0, receipts: Vec::new(), summary: FirmSummary::default() }
+     }
+ }
+ 
+@@ -1261,6 +1284,75 @@ mod tests {
+         &mut value[1].as_array_mut().unwrap().iter_mut().find(|pair| pair[0] == key).unwrap()[1]
+     }
+ 
++    #[test]
++    fn finality_window_and_multiple_exceptions_survive_native_replay() -> io::Result<()> {
++        use crate::formal_clock::MINUTES_PER_DAY as D;
++        let mut ledger = Ledger::initialize_people([("person:holder", 100)])?;
++        ledger.open_firm("firm:test", "account:test", 0)?;
++        let firm = "account:test";
++        ledger.transfer("old", HOLDER, firm, 20, D - 1, "purchase", "sale")?;
++        ledger.transfer("case", HOLDER, firm, 5, D - 1, "purchase", "case")?;
++        for reason in [Exception::Dispute, Exception::Freeze, Exception::Arbitration,
++            Exception::Default, Exception::RefundPending, Exception::Detention] {
++            ledger.mark_exception("case", reason)?;
++        }
++        ledger.transfer("edge", HOLDER, firm, 6, D, "purchase", "edge")?;
++        ledger.transfer("recent", firm, HOLDER, 3, 8*D, "dividend", "test")?;
++        ledger.close_history(8*D, Retention::default())?;
++        assert_eq!(ledger.cash_conservation(), (100,100));
++        assert_eq!(ledger.carried_forward(firm), Some(20));
++        assert_eq!(ledger.carried_forward(HOLDER), Some(80));
++        assert!(ledger.payment("old").is_none());
++        for id in ["case","recent","edge"] { assert!(ledger.payment(id).is_some()); }
++        let mut saved = ledger.snapshot();
++        let mut ledger = Ledger::restore(&saved,true)?;
++        assert_eq!(ledger.snapshot(), saved);
++        saved_field(&mut saved, "carried_forward")["balances"][firm] = json!(21);
++        assert!(Ledger::restore(&saved,true).is_err());
++        for reason in [Exception::Freeze, Exception::Arbitration, Exception::Default, Exception::RefundPending, Exception::Detention] {
++            ledger.resolve_exception("case", reason)?;
++        }
++        ledger.close_history(9*D, Retention::default())?;
++        assert!(ledger.payment("case").is_some());
++        assert_eq!(ledger.carried_forward(firm), Some(26));
++        ledger.resolve_exception("case", Exception::Dispute)?;
++        ledger.close_history(16*D, Retention::default())?;
++        assert_eq!(ledger.posting_count(), 0);
++        let ledger = Ledger::restore(&ledger.snapshot(),true)?;
++        assert_eq!(ledger.cash_conservation(), (100,100));
++        assert_eq!(ledger.carried_forward(firm), Some(28));
++        assert_eq!(ledger.retained_for_dividend(firm, 8*D), 0);
++        assert_eq!(ledger.retained_for_dividend(firm, 16*D), 28);
++        assert_eq!(ledger.operating_result(firm,0),31);
++        assert_eq!(ledger.last_minute(),8*D);
++        Ok(())
++    }
++
++    #[test]
++    fn finality_keeps_atomic_claim_and_rebases_money_and_deposits() -> io::Result<()> {
++        let mut ledger = Ledger::initialize_people([("person:holder", 30)])?;
++        ledger.open_private_bank("organization:test")?;
++        ledger.create_bank_deposit("deposit", BANK, HOLDER, 10, 2)?;
++        let leg = |id| PaymentLeg { id, from: HOLDER, to: BANK, amount: 5, kind: "goods", reference: "formal_shipment:1" };
++        ledger.batch_payment("pair",&[leg("first"),leg("second")],3,&BTreeMap::new())?;
++        ledger.mark_exception("second",Exception::Detention)?;
++        ledger.issue_currency("late", HOLDER, 7, WINDOW)?;
++        ledger.reserve("hold", HOLDER, 4)?;
++        ledger.close_history(WINDOW+5, Retention::default())?;
++        let mut ledger = Ledger::restore(&ledger.snapshot(),true)?;
++        assert!(ledger.has_payment_batch("pair") && ledger.payment("first").is_some());
++        assert_eq!(ledger.derived_deposits(BANK),10);
++        assert_eq!(ledger.cash_conservation(),(37,37));
++        ledger.resolve_exception("second",Exception::Detention)?;
++        ledger.close_history(WINDOW+6, Retention::default())?;
++        let ledger = Ledger::restore(&ledger.snapshot(),true)?;
++        assert_eq!(ledger.cash_conservation(),(37,37));
++        assert!(!ledger.has_payment_batch("pair"));
++        assert_eq!(ledger.posting_count(),0);
++        assert_eq!(ledger.default_account("person:holder").unwrap().available,33);
++        Ok(())
++    }
++
+     #[test]
+     fn issuance_and_retirement_reconcile_in_payment_order_and_respect_holds() {
+         let mut book = Ledger::initialize_people([("person:holder", 0)]).unwrap();
+diff --git a/src/formal_ledger/finality.rs b/src/formal_ledger/finality.rs
+new file mode 100644
+index 00000000..413f4aee
+--- /dev/null
++++ b/src/formal_ledger/finality.rs
+@@ -0,0 +1,483 @@
++//! One posting horizon. Before it, only live claims and their atomic siblings
++//! remain individually addressable. They are outside the carried net balance.
++use super::*;
++use crate::formal_bootstrap::ai::REVIEW_DAYS;
++use crate::formal_clock::MINUTES_PER_DAY;
++
++pub(crate) const WINDOW: i64 = 7 * MINUTES_PER_DAY;
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Deserialize, Serialize)]
++#[serde(rename_all = "snake_case")]
++pub enum Exception {
++    Dispute,
++    Detention,
++    Freeze,
++    Default,
++    RefundPending,
++    Arbitration,
++}
++
++#[derive(Default)]
++pub(crate) struct Retention {
++    pub ids: BTreeSet<String>,
++    pub references: BTreeSet<String>,
++}
++
++#[derive(Clone, Default, Deserialize, Serialize)]
++#[serde(deny_unknown_fields)]
++pub(super) struct FirmSummary {
++    pub(super) operating: BTreeMap<i64, i128>,
++    pub(super) non_counter_funding: bool,
++    pub(super) retained: i128,
++    pub(super) last_dividend: Option<i64>,
++    subsidy: BTreeMap<i64, i128>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    opening_capital: Option<(String, i64)>,
++    received: bool,
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    opening_stock: BTreeMap<String, i64>,
++}
++
++impl FirmSummary {
++    pub(super) fn record(&mut self, receipt: &Receipt<'_>, kind: &str, reference: &str, incoming: bool) {
++        self.received |= incoming;
++        let amount = i128::from(if incoming { receipt.amount } else { -receipt.amount });
++        let day = receipt.minute / MINUTES_PER_DAY;
++        if receipt.minute == 0 {
++            if incoming && kind == "equity_issue" && receipt.id.starts_with("market_subscription:") {
++                self.opening_capital = Some((reference.into(), receipt.amount));
++            } else if !incoming && kind == "goods" && receipt.id.starts_with("market_material:") {
++                if let Some((_, good)) = receipt.id.rsplit_once(':') {
++                    self.opening_stock.insert(good.to_owned(), receipt.amount);
++                }
++            }
++        }
++        if matches!(
++            kind,
++            "goods"
++                | "purchase"
++                | "wage"
++                | "freight"
++                | "freight_sale"
++                | "service_fee"
++                | "lease_rent"
++                | "dividend"
++                | "market_levy"
++                | "import_duty"
++                | "private_loan_interest"
++                | "bond_interest"
++                | "fx_fee"
++                | "transport_fare"
++                | "transport_refund"
++                | "person_travel"
++                | "cargo_refund"
++                | "cargo_damages"
++                | "cargo_extra_freight"
++                | "research"
++                | "war_reparations"
++        ) {
++            self.retained += amount;
++        }
++        if !incoming && kind == "dividend" {
++            self.last_dividend = Some(receipt.minute);
++        }
++        self.non_counter_funding |= if incoming {
++            kind != "service_fee" || !receipt.id.starts_with("service:counter:")
++        } else {
++            kind != "wage"
++        };
++        let bucket = if incoming && kind == "production_subsidy" {
++            &mut self.subsidy
++        } else if matches!(
++            kind,
++            "purchase" | "goods" | "wage" | "freight" | "freight_sale" | "service_fee" | "lease_rent"
++        ) {
++            &mut self.operating
++        } else {
++            return;
++        };
++        while bucket.first_key_value().is_some_and(|(d, _)| *d <= day - 2 * REVIEW_DAYS) {
++            bucket.pop_first();
++        }
++        *bucket.entry(day).or_default() += amount;
++    }
++}
++
++#[derive(Default, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub(crate) struct Fiscal {
++    pub income: i64,
++    pub expense: i64,
++    pub interest: i64,
++    pub subsidies: i64,
++    pub committed: bool,
++}
++
++#[derive(Default, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub(super) struct Carry {
++    pub(super) cutoff: i64,
++    pub(super) last_minute: i64,
++    // A signed net: an excluded, disputed inflow can already have been spent.
++    balances: BTreeMap<String, i64>,
++    base: i64,
++    deposits: BTreeMap<String, i64>,
++    subscriptions: bool,
++    firms: BTreeMap<String, FirmSummary>,
++    producers: producer_clearing::Positions,
++    fiscal: BTreeMap<String, BTreeMap<i64, Fiscal>>,
++    stores: BTreeMap<String, BTreeMap<String, i64>>,
++}
++
++impl Ledger {
++    pub fn mark_exception(&mut self, payment: &str, reason: Exception) -> io::Result<()> {
++        if !self.transaction_indexes.contains_key(payment) {
++            return Err(invalid("unknown payment"));
++        }
++        self.exceptions.entry(payment.into()).or_default().insert(reason);
++        Ok(())
++    }
++
++    pub fn resolve_exception(&mut self, payment: &str, reason: Exception) -> io::Result<()> {
++        let set = self.exceptions.get_mut(payment).ok_or_else(|| invalid("unknown case"))?;
++        if !set.remove(&reason) {
++            return Err(invalid("unknown exception"));
++        }
++        if set.is_empty() {
++            self.exceptions.remove(payment);
++        }
++        Ok(())
++    }
++
++    pub(crate) fn closing_handovers(&self, cutoff: i64) -> impl Iterator<Item = (&str, i64)> {
++        let since = self.carry.as_ref().map_or(0, |c| c.cutoff);
++        self.transactions
++            .iter()
++            .filter(move |r| r.minute >= since && r.minute < cutoff && r.id.starts_with("service:counter:"))
++            .map(|r| (self.accounts[&*r.to].owner.as_str(), r.minute / MINUTES_PER_DAY))
++    }
++
++    pub(crate) fn wage_dependencies(&self, cutoff: i64, days: &mut BTreeSet<i64>, live: &mut Retention) {
++        for r in &self.transactions {
++            if r.id.starts_with("service:counter:")
++                && (r.minute >= cutoff
++                    || self.disputed(&r.id)
++                    || self.disputed(&format!("purchase:personal_life:{}", &r.id["service:counter:".len()..])))
++            {
++                days.insert(r.minute / MINUTES_PER_DAY);
++            }
++            if r.reference.starts_with("work:") && (r.minute >= cutoff || self.disputed(&r.id)) {
++                live.references.insert(r.reference.to_string());
++            }
++        }
++    }
++
++    pub(crate) fn disputed_shipments(&self) -> BTreeSet<&str> {
++        self.exceptions.keys().filter_map(|id| {
++            let row = &self.transactions[self.transaction_indexes[id]];
++            row.reference.starts_with("formal_shipment:").then_some(&*row.reference)
++        }).collect()
++    }
++
++    pub fn disputed(&self, id: &str) -> bool {
++        self.exceptions.contains_key(id)
++    }
++
++    pub fn carried_forward(&self, account: &str) -> Option<i64> {
++        self.accounts.get(account)?;
++        Some(self.carry.as_ref().and_then(|c| c.balances.get(account)).copied().unwrap_or(0))
++    }
++
++    pub(crate) fn ever_received(&self, firm: &str) -> bool {
++        self.default_account(firm).is_some_and(|a| self.accounts[a.account_id].summary.received)
++    }
++
++    pub(crate) fn carried_opening(&self, account: &str, center: &str, good: Option<&str>) -> Option<i64> {
++        let summary = self.carry.as_ref()?.firms.get(account)?;
++        let (origin, amount) = summary.opening_capital.as_ref()?;
++        if origin != center { return None; }
++        match good {
++            Some(good) => summary.opening_stock.get(good).copied(),
++            None => Some(*amount),
++        }
++    }
++
++    pub(crate) fn opening_subscriptions(&self) -> bool {
++        self.carry.as_ref().is_some_and(|c| c.subscriptions)
++    }
++
++    pub(crate) fn carried_stores(&self) -> BTreeMap<String, BTreeMap<String, i64>> {
++        self.carry.as_ref().map(|c| c.stores.clone()).unwrap_or_default()
++    }
++
++    pub(crate) fn carried_fiscal(&self, owner: &str, since: i64) -> Fiscal {
++        let mut result = Fiscal::default();
++        if let Some(rows) = self.carry.as_ref().and_then(|c| c.fiscal.get(owner)) {
++            for (_, row) in rows.range((since + 1)..) {
++                result.income += row.income;
++                result.expense += row.expense;
++                result.interest += row.interest;
++                result.subsidies += row.subsidies;
++                result.committed |= row.committed;
++            }
++        }
++        result
++    }
++
++    pub(crate) fn subsidy_result(&self, firm: &str, start: i64, end: i64) -> i128 {
++        self.default_account(firm)
++            .map_or(0, |a| self.accounts[a.account_id].summary.subsidy.range(start..end).map(|(_, v)| v).sum())
++    }
++
++    pub(crate) fn realized_profit(&self, firm: &str) -> i128 {
++        self.default_account(firm).map_or(0, |a| self.accounts[a.account_id].summary.retained)
++    }
++
++    pub(super) fn restore_carry(&mut self, c: Carry) -> io::Result<()> {
++        let bad = || invalid("invalid ledger carry");
++        if !(1..=MAX_AMOUNT).contains(&c.cutoff)
++            || !(0..c.cutoff).contains(&c.last_minute)
++            || self.budget != c.base
++        {
++            return Err(bad());
++        }
++        let mut totals = BTreeMap::<String, i128>::new();
++        for (id, account) in &mut self.accounts {
++            account.balance = c.balances.get(id).copied().unwrap_or_default();
++            *totals.entry(account.denomination.clone()).or_default() += i128::from(account.balance);
++        }
++        if c.balances.keys().any(|id| !self.accounts.contains_key(id)) {
++            return Err(bad());
++        }
++        for (bank, &liability) in &c.deposits {
++            if !(1..=MAX_AMOUNT).contains(&liability)
++                || !self.accounts.get(bank).is_some_and(|a| a.role == "commercial_bank")
++            {
++                return Err(bad());
++            }
++            *totals.entry(CURRENCY.into()).or_default() -= i128::from(liability);
++        }
++        if totals.remove(CURRENCY) != Some(i128::from(c.base)) {
++            return Err(bad());
++        }
++        for pair in optional_map(self.regional.as_ref().and_then(|r| r.currency_budgets.as_ref()))? {
++            if totals.remove(pair[0].as_str().ok_or_else(bad)?) != Some(i128::from(amount(&pair[1])?)) {
++                return Err(bad());
++            }
++        }
++        if !totals.is_empty() {
++            return Err(bad());
++        }
++        for (id, summary) in &c.firms {
++            let account = self.accounts.get_mut(id).filter(|a| a.role == "r1_firm").ok_or_else(bad)?;
++            if summary.last_dividend.is_some_and(|m| !(0..c.cutoff).contains(&m))
++                || [&summary.operating, &summary.subsidy].iter().any(|rows| {
++                    rows.len() > (2 * REVIEW_DAYS) as usize
++                        || rows.keys().any(|d| *d < 0 || *d > c.last_minute / MINUTES_PER_DAY)
++                })
++            {
++                return Err(bad());
++            }
++            account.summary = summary.clone();
++        }
++        self.money.liabilities.clone_from(&c.deposits);
++        self.producer_clearing = c.producers.clone();
++        self.carry = Some(c);
++        Ok(())
++    }
++
++    // The original intervening transfers are final. Only their net remains,
++    // so a pre-window exception cannot be funds-tested in isolation.
++    pub(super) fn replay_exception(&mut self, rows: &[Receipt<'_>]) -> io::Result<()> {
++        for row in rows {
++            for (id, delta) in [(row.from, -row.amount), (row.to, row.amount)] {
++                let a = self
++                    .accounts
++                    .get_mut(id)
++                    .filter(|a| row.from != row.to && a.denomination == row.currency)
++                    .ok_or_else(|| invalid("invalid carried claim account"))?;
++                a.balance = a.balance.checked_add(delta).ok_or_else(|| invalid("carried claim overflow"))?;
++            }
++        }
++        Ok(())
++    }
++
++    pub(crate) fn close_history(&mut self, now: i64, mut live: Retention) -> io::Result<()> {
++        use MonetaryVoucherKind::*;
++        let cutoff = now - WINDOW;
++        if cutoff <= self.carry.as_ref().map_or(0, |c| c.cutoff) {
++            return Ok(());
++        }
++        let carry = self.carry.get_or_insert_with(|| {
++            let base = self.money.opening_base.unwrap_or(self.budget);
++            Carry { base, balances: BTreeMap::from([(SOURCE.to_owned(), base)]), ..Default::default() }
++        });
++        if carry.cutoff == 0 {
++            for pair in optional_map(self.regional.as_ref().and_then(|r| r.currency_budgets.as_ref()))? {
++                let currency = pair[0].as_str().unwrap();
++                carry.balances.insert(format!("account:scenario_currency:{currency}"), amount(&pair[1])?);
++            }
++        }
++        live.ids.extend(self.exceptions.keys().cloned());
++        for id in self.exceptions.keys() {
++            let row = &self.transactions[self.transaction_indexes[id]];
++            if row.reference.starts_with("formal_shipment:") {
++                live.references.insert(row.reference.to_string());
++            }
++        }
++        let end = self.transactions.partition_point(|r| r.minute < cutoff);
++        let mut keep = vec![false; end];
++        for (i, r) in self.transactions[..end].iter().enumerate() {
++            keep[i] =
++                live.ids.contains(&*r.id) || live.references.contains(&*r.reference) || r.requires_contract();
++        }
++        if let Some(regional) = &mut self.regional {
++            regional.payment_batches.retain(|id, batch| {
++                let fields = map(batch).unwrap();
++                if integer(field(fields, "minute").unwrap()).unwrap() >= cutoff {
++                    return true;
++                }
++                // Daily loan service is a single posting across independent
++                // borrowers. Remove paid contracts only after the whole batch
++                // has crossed the horizon, retaining all legs of each live loan.
++                if id.starts_with("private_credit:service:") {
++                    let ids = &mut batch[1]
++                        .as_array_mut()
++                        .unwrap()
++                        .iter_mut()
++                        .find(|pair| pair[0] == "transactions")
++                        .unwrap()[1][1];
++                    ids.as_array_mut().unwrap().retain(|tx| keep[self.transaction_indexes[tx.as_str().unwrap()]]);
++                    return !ids.as_array().unwrap().is_empty();
++                }
++                let ids = tagged(field(fields, "transactions").unwrap(), "array").unwrap();
++                let indices = || ids.iter().map(|v| self.transaction_indexes[v.as_str().unwrap()]);
++                if live.ids.contains(id) || indices().any(|i| keep[i]) {
++                    for i in indices() {
++                        keep[i] = true;
++                    }
++                    true
++                } else {
++                    false
++                }
++            });
++        }
++        let money = &mut self.money;
++        let count = money.monetary_vouchers.partition_point(|v| v.minute < cutoff);
++        for v in money.monetary_vouchers.drain(..count) {
++            money.ids.remove(&v.id);
++            carry.last_minute = carry.last_minute.max(v.minute);
++            carry.subscriptions |= v.minute == 0
++                && v.id.starts_with("issuance:reserve_conversion:")
++                && v.id.contains(":market_subscription:firm:market_opening_");
++            let signed = if v.kind == CurrencyRetirement { -v.amount } else { v.amount };
++            *carry.balances.entry(v.account).or_default() += signed;
++            if v.kind == BankDepositCreation {
++                *carry.deposits.entry(v.bank.unwrap()).or_default() += signed;
++            } else {
++                carry.base += signed;
++            }
++        }
++        money.opening_base = (!money.monetary_vouchers.is_empty()).then_some(carry.base);
++        let removed = keep.iter().filter(|&&retain| !retain).count();
++        for v in &mut money.monetary_vouchers {
++            v.after_payments -= removed;
++        }
++        let mut retained = Vec::with_capacity(self.transactions.len() - removed);
++        for (index, r) in self.transactions.drain(..).enumerate() {
++            if index < end && r.minute >= carry.cutoff {
++                carry.last_minute = carry.last_minute.max(r.minute);
++                for (id, incoming) in [(&*r.from, false), (&*r.to, true)] {
++                    if self.accounts[id].role == "r1_firm" {
++                        carry.firms.entry(id.into()).or_default().record(&r.receipt(), &r.kind, &r.reference, incoming);
++                    }
++                }
++                carry.producers.record(&r.receipt(), &r.kind, &r.reference);
++            }
++            if index >= end || keep[index] {
++                retained.push(r);
++                continue;
++            }
++            *carry.balances.entry(r.from.to_string()).or_default() -= r.amount;
++            *carry.balances.entry(r.to.to_string()).or_default() += r.amount;
++            carry.record_fiscal(&r, &self.accounts);
++            self.transaction_indexes.remove(&*r.id);
++        }
++        carry.cutoff = cutoff;
++        for rows in carry.fiscal.values_mut() {
++            rows.retain(|&m, _| m > now - REVIEW_DAYS * MINUTES_PER_DAY);
++        }
++        self.transactions = retained;
++        for a in self.accounts.values_mut() {
++            a.receipts.clear();
++        }
++        for (i, row) in self.transactions.iter().enumerate() {
++            *self.transaction_indexes.get_mut(&*row.id).unwrap() = i;
++            for id in [&*row.from, &*row.to] {
++                self.accounts.get_mut(id).unwrap().receipts.push(i);
++            }
++        }
++        Ok(())
++    }
++}
++
++impl Carry {
++    fn record_fiscal(&mut self, r: &PostedReceipt, accounts: &BTreeMap<String, Account>) {
++        for (id, incoming) in [(&*r.from, false), (&*r.to, true)] {
++            let a = &accounts[id];
++            if a.role != "public_treasury" {
++                continue;
++            }
++            let row = self.fiscal.entry(a.owner.clone()).or_default().entry(r.minute).or_default();
++            if incoming {
++                if matches!(&*r.kind, "market_levy" | "import_duty") {
++                    row.income += r.amount;
++                }
++            } else {
++                row.expense += r.amount;
++                if &*r.kind == "bond_interest" {
++                    row.interest += r.amount;
++                }
++                if &*r.kind == "production_subsidy" {
++                    row.subsidies += r.amount;
++                }
++                row.committed |= r.id.starts_with("public_rations:")
++                    || r.id.starts_with("public_stock:")
++                    || &*r.kind == "bank_rescue";
++                if r.id.starts_with("public_stock:") {
++                    let good = r.id.rsplit(':').next().unwrap();
++                    let Some(milli) = r.reference.split(':').nth(1).and_then(|v| v.parse::<i64>().ok()) else {
++                        continue;
++                    };
++                    *self.stores.entry(a.owner.clone()).or_default().entry(good.into()).or_default() += milli;
++                }
++            }
++        }
++    }
++}
++
++impl PostedReceipt {
++    // These domains still validate outstanding legal or ownership records by
++    // their original receipt. Fulfilled cargo and ordinary sales are not pins.
++    fn requires_contract(&self) -> bool {
++        let id = &*self.id;
++        id.starts_with("material:")
++            || [
++                "character-action:",
++                "character-subversion:",
++                "purchase:character-press:",
++                "negotiation:",
++                "organization_fund:",
++                "civic_session:",
++                "union_shift:",
++                "construction:",
++                "construction-capital:",
++            ]
++            .iter()
++            .any(|prefix| id.starts_with(prefix))
++            || self.reference.starts_with("organization_")
++            || self.reference.starts_with("wwo:formal_event:")
++            || matches!(&*self.kind, "public_construction" | "equity_issue")
++                && !id.starts_with("market_subscription:")
++    }
++}
+diff --git a/src/formal_ledger/producer_clearing.rs b/src/formal_ledger/producer_clearing.rs
+index 43741462..9efbbad1 100644
+--- a/src/formal_ledger/producer_clearing.rs
++++ b/src/formal_ledger/producer_clearing.rs
+@@ -4,14 +4,16 @@ use super::{Account, Ledger, PaymentLeg, Receipt, CURRENCY, MAX_AMOUNT, SOURCE};
+ use crate::{formal_clock::MINUTES_PER_DAY, formal_save::invalid};
+ use std::{collections::BTreeMap, io};
+ 
+-#[derive(Default)]
++#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
++#[serde(deny_unknown_fields)]
+ struct Position {
+     net: i128,
+     redeemed_at: i64,
+     redeemed: i128,
+ }
+ 
+-#[derive(Default)]
++#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
++#[serde(deny_unknown_fields)]
+ pub(super) struct Positions {
+     sellers: BTreeMap<String, Position>,
+     advance_minute: i64,
+diff --git a/src/formal_livelihood.rs b/src/formal_livelihood.rs
+index 1741f094..0049500c 100644
+--- a/src/formal_livelihood.rs
++++ b/src/formal_livelihood.rs
+@@ -160,6 +160,13 @@ pub(crate) struct Livelihood {
+     people: BTreeMap<String, PersonNeeds>,
+ }
+ 
++impl Livelihood {
++    pub(crate) fn live_records(&self) -> impl Iterator<Item = &str> {
++        self.people.values().flat_map(|p| p.today.iter().chain(p.last_intake.iter().flat_map(|i| &i.portions)))
++            .flat_map(|p| &p.allocations).map(|a| a.purchase_record_id.as_str())
++    }
++}
++
+ #[derive(Default, Deserialize, Serialize)]
+ #[serde(deny_unknown_fields)]
+ struct PersonNeeds {
+diff --git a/src/formal_macro.rs b/src/formal_macro.rs
+index 1926a095..8e277e1e 100644
+--- a/src/formal_macro.rs
++++ b/src/formal_macro.rs
+@@ -113,6 +113,8 @@ pub struct MacroEconomy {
+     trade_positions: BTreeMap<u64, u64>,
+     shipment_view: std::sync::OnceLock<Vec<Shipment>>,
+     last_arrivals: Vec<Shipment>,
++    // Already delivered. Kept for recourse only, never included in imports.
++    settled_cargo: Vec<Shipment>,
+     last_settlement_hour: i64,
+     next_shipment: u64,
+     stock_revision: u64,
+@@ -293,7 +295,7 @@ impl MacroEconomy {
+                 wholesale_reserve_audit: None,
+             });
+         }
+-        Self { trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
++        Self { trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+     }
+ 
+     pub fn markets(&self) -> &BTreeMap<String, Market> {
+@@ -484,14 +486,16 @@ impl MacroEconomy {
+         &self.last_arrivals
+     }
+ 
+-    pub(crate) fn restore_arrivals(&mut self, arrivals: Vec<Shipment>, now: i64) -> io::Result<()> {
++    pub fn settled_cargo(&self) -> &[Shipment] { &self.settled_cargo }
++
++    pub(crate) fn restore_arrivals(&mut self, arrivals: Vec<Shipment>, settled: Vec<Shipment>, now: i64) -> io::Result<()> {
+         let mut ids = self.shipments.values().map(|row| &row.id).collect::<std::collections::BTreeSet<_>>();
+-        for row in &arrivals {
++        for (row, archived) in arrivals.iter().map(|r| (r,false)).chain(settled.iter().map(|r| (r,true))) {
+             let sequence = row.id.strip_prefix("formal_shipment:").and_then(|id| id.parse::<u64>().ok());
+             let route = self.inputs.routes.iter().find(|route| route.id == row.route_id);
+             if !ids.insert(&row.id) || !sequence.is_some_and(|id| (1..self.next_shipment).contains(&id))
+                 || row.dispatch_hour < 0 || row.dispatch_hour >= row.arrival_hour
+-                || row.arrival_hour < self.last_settlement_hour - HOURS_PER_DAY + 1
++                || archived != (row.arrival_hour <= self.last_settlement_hour - HOURS_PER_DAY)
+                 || row.carriage.as_ref().map_or(row.arrival_hour > self.last_settlement_hour, |c| c.held || c.arrival_minute < 0 || c.arrival_minute > now || c.arrival_minute.checked_add(59).map(|n| n / 60) != Some(row.arrival_hour))
+                 || !row.units.is_finite() || row.units <= 0.0 || row.value_centimes <= 0
+                 || (row.origin == row.destination && !row.internal_transfer()) || !self.markets.contains_key(&row.origin)
+@@ -504,6 +508,7 @@ impl MacroEconomy {
+             }
+         }
+         self.last_arrivals = arrivals;
++        self.settled_cargo = settled;
+         Ok(())
+     }
+ 
+@@ -772,7 +777,17 @@ impl MacroEconomy {
+             for row in node.goods.values_mut() { row.imports = 0.; }
+         }
+         let minute = clock.snapshot().total_minutes;
+-        self.last_arrivals.retain(|row| row.arrival_hour > hour - HOURS_PER_DAY);
++        self.last_arrivals.retain(|row| {
++            if row.arrival_hour > hour - HOURS_PER_DAY { return true; }
++            self.settled_cargo.push(row.clone());
++            false
++        });
++        let claims = ledger.disputed_shipments();
++        self.settled_cargo.retain(|row| {
++            let delivered = row.carriage.as_ref().map_or(row.arrival_hour * 60, |c| c.arrival_minute);
++            delivered >= minute - crate::formal_ledger::WINDOW || claims.contains(row.id.as_str())
++        });
++        drop(claims);
+         // The transport clock has already delivered and assessed intraday
+         // receipts. Include them in this day's supply without posting stock,
+         // money or duties again. Midnight arrivals append below.
+@@ -844,7 +859,7 @@ impl MacroEconomy {
+     }
+ 
+     pub(crate) fn validate_transport(&self, transport: &Operations, ledger: &Ledger) -> io::Result<()> {
+-        for shipment in self.shipments.values().chain(&self.last_arrivals) {
++        for shipment in self.shipments.values().chain(&self.last_arrivals).chain(&self.settled_cargo) {
+             let Some(c) = &shipment.carriage else { continue };
+             let buyer = format!("account:market_receipts:{}", self.markets[&shipment.destination].id);
+             let seller = format!("account:market_receipts:{}", self.markets[&shipment.origin].id);
+diff --git a/src/formal_macro/history.rs b/src/formal_macro/history.rs
+index fa0fb80e..d1108d90 100644
+--- a/src/formal_macro/history.rs
++++ b/src/formal_macro/history.rs
+@@ -64,6 +64,8 @@ impl TradeBar {
+ #[derive(Clone, Default, Deserialize, Serialize)]
+ #[serde(deny_unknown_fields)]
+ pub(super) struct TradeHistory {
++    // Old slots duplicated the catalogue in every catchment.
++    #[serde(default, skip_serializing)]
+     catalogue: Vec<String>,
+     pending: Vec<Option<TradeBar>>,
+     // One ring per catchment. Sparse rows are sorted by catalogue index.
+@@ -73,7 +75,7 @@ pub(super) struct TradeHistory {
+ impl TradeHistory {
+     pub(super) fn new(inputs: &MarketInputs) -> Self {
+         Self {
+-            catalogue: inputs.commodities.iter().map(|g| g.commodity_id.clone()).collect(),
++            catalogue: Vec::new(),
+             pending: vec![None; inputs.commodities.len()],
+             days: VecDeque::with_capacity(DAYS),
+         }
+@@ -111,8 +113,8 @@ impl TradeHistory {
+             *self = Self::new(inputs);
+             return Ok(0);
+         }
+-        if self.catalogue.iter().ne(inputs.commodities.iter().map(|g| &g.commodity_id))
+-            || self.pending.len() != self.catalogue.len() || self.days.len() > DAYS
++        if !self.catalogue.is_empty() && self.catalogue.iter().ne(inputs.commodities.iter().map(|g| &g.commodity_id))
++            || self.pending.len() != inputs.commodities.len() || self.days.len() > DAYS
+             || self.days.len() as i64 > day
+             || self.pending.iter().flatten().any(|b| !b.valid())
+         {
+@@ -126,12 +128,17 @@ impl TradeHistory {
+                 return Err(invalid("invalid market settlement candle"));
+             }
+         }
++        self.catalogue = Vec::new();
+         self.days.reserve(DAYS - self.days.len());
+         Ok(self.pending.iter().flatten().map(|b| b.last).max().unwrap_or(0))
+     }
+ }
+ 
+ impl MacroEconomy {
++    pub(crate) fn trade_catalogue(&self) -> Vec<&str> {
++        self.inputs.commodities.iter().map(|g| g.commodity_id.as_str()).collect()
++    }
++
+     pub(crate) fn close_trade_day(&mut self, day: i64) {
+         for node in self.local.values_mut() { node.history.close(day); }
+         self.trade_sequence = 0;
+diff --git a/src/formal_organization_activity.rs b/src/formal_organization_activity.rs
+index 36de327e..5e2bbca0 100644
+--- a/src/formal_organization_activity.rs
++++ b/src/formal_organization_activity.rs
+@@ -60,6 +60,11 @@ pub struct OrganizationEventDisplay {
+ }
+ 
+ impl OrganizationActivity {
++    pub(super) fn work_days(&self) -> impl Iterator<Item = i64> + '_ {
++        self.events.iter().filter(|e| matches!(e.action, OrganizationAction::MaterialRequest | OrganizationAction::MaterialDelivery))
++            .map(|e| e.start_minute / MINUTES_PER_DAY + i64::from(e.action == OrganizationAction::MaterialRequest))
++    }
++
+     fn record(&mut self, event: OrganizationEvent) {
+         // Keep the latest occurrence of each actual interaction. Receipts, employment and
+         // deliveries retain their authoritative histories in their respective components.
+diff --git a/src/formal_organization_registration.rs b/src/formal_organization_registration.rs
+index 6e7348c6..5455b65f 100644
+--- a/src/formal_organization_registration.rs
++++ b/src/formal_organization_registration.rs
+@@ -812,7 +812,7 @@ impl InitialWorld {
+             && self.eligible_for_civil_work(org.principal()?)
+             && self.ledger.default_account(&self.player)?.available >= investment
+             && self.ledger.default_account(firm)?.cash == 0
+-            && !self.ledger.personal_receipts(firm).any(|row| row.incoming)).then_some(investment)
++            && !self.ledger.ever_received(firm)).then_some(investment)
+     }
+ 
+     pub fn accept_organization_partnership(&mut self, id: &str) -> io::Result<()> {
+diff --git a/src/formal_population/native.rs b/src/formal_population/native.rs
+index 2b214fe5..44826584 100644
+--- a/src/formal_population/native.rs
++++ b/src/formal_population/native.rs
+@@ -3,6 +3,9 @@ use crate::{formal_clock::{GameClock, MINUTES_PER_DAY}, formal_save::invalid};
+ use serde::{Deserialize, Serialize};
+ use std::{collections::{BTreeMap, BTreeSet}, io};
+ 
++mod rollup;
++use rollup::Rollup;
++
+ const VERSION: u32 = 1;
+ 
+ #[derive(Clone, Debug, Deserialize, Serialize)]
+@@ -14,10 +17,13 @@ pub(crate) struct PopulationSnapshot {
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     migrated: Option<MigratedPopulation>,
+     journal: Vec<PopulationEvent>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    rollup: Option<Rollup>,
+ }
+ 
+ #[derive(Clone, Default)]
+ pub(super) struct History {
++    rollup: Option<Rollup>,
+     migrated: Option<MigratedPopulation>,
+     journal: Vec<PopulationEvent>,
+     // Derived during application and save replay. Old journals need no new fields.
+@@ -72,7 +78,7 @@ impl RecordedPopulationDay {
+ }
+ 
+ impl Population {
+-    pub fn journal_revision(&self) -> usize { self.history.journal.len() }
++    pub fn journal_revision(&self) -> usize { self.history.journal.len() + self.history.rollup.as_ref().map_or(0, |r| r.events) }
+ 
+     /// Count crossings in (previous close, close], including midnight arrivals.
+     /// Reservations, births, deaths and relocations within the catchment do not cross it.
+@@ -152,6 +158,28 @@ impl Population {
+                 _ => {}
+             }
+         }
++        if let Some(roll) = &self.history.rollup {
++            for (&day, flows) in &roll.migration {
++                if let Some(row) = rows.get_mut((day - first) as usize) {
++                    for (source, destination, n) in flows {
++                        match (in_scope(source), in_scope(destination)) {
++                            (true, false) => row.emigration += n,
++                            (false, true) => row.immigration += n,
++                            _ => {}
++                        }
++                    }
++                }
++            }
++            for (place, days) in &roll.daily {
++                if !in_scope(place) { continue; }
++                for (&day, &(births, deaths)) in days {
++                    if let Some(row) = rows.get_mut((day - first) as usize) {
++                        row.births += births;
++                        row.deaths += deaths;
++                    }
++                }
++            }
++        }
+         let mut population = Some(total);
+         for row in rows.iter_mut().rev() {
+             row.population = population;
+@@ -190,6 +218,7 @@ impl Population {
+             opening_version: self.opening_version(),
+             migrated: self.history.migrated.clone(),
+             journal: self.history.journal.clone(),
++            rollup: self.history.rollup.clone(),
+         }
+     }
+ 
+@@ -229,6 +258,9 @@ impl Population {
+         if let Some(migrated) = snapshot.migrated {
+             self = self.migrate_native(migrated.totals, migrated.deceased.iter().map(String::as_str))?;
+         }
++        if let Some(roll) = snapshot.rollup {
++            self.restore_rollup(roll, minute)?;
++        }
+         for event in snapshot.journal {
+             if event.minute > minute { return Err(invalid("population event is beyond the save clock")); }
+             self.apply_event(event)?;
+diff --git a/src/formal_population/native/rollup.rs b/src/formal_population/native/rollup.rs
+new file mode 100644
+index 00000000..be9db427
+--- /dev/null
++++ b/src/formal_population/native/rollup.rs
+@@ -0,0 +1,205 @@
++//! Background residents are fungible within one source cohort. Keep the
++//! opening definitions authoritative and carry counts, never a second census.
++use super::*;
++
++type PopulationCell = (String, Option<CohortId>);
++type Counts = BTreeMap<PopulationCell, [u64; 3]>;
++
++#[derive(Clone, Debug, Default, Deserialize, Serialize)]
++#[serde(deny_unknown_fields)]
++pub(super) struct Rollup {
++    pub(super) events: usize,
++    // First birth minute per calendar year, preserving simulation cohort origin.
++    births: BTreeMap<i64, (i64, BTreeMap<String, u64>)>,
++    // Deaths, inward transfers and outward transfers. Gross outflow matters
++    // for the surviving share of the opening social distribution.
++    #[serde(with = "cells")]
++    counts: Counts,
++    // Gross departures on intermediate legs of a named person's old moves.
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    intermediate_outflow: BTreeMap<String, u64>,
++    pub(super) migration: BTreeMap<i64, Vec<(String, String, u64)>>,
++    pub(super) daily: BTreeMap<String, BTreeMap<i64, (u64, u64)>>,
++}
++
++mod cells {
++    use super::*;
++    pub(super) fn serialize<S: serde::Serializer>(map: &Counts, s: S) -> Result<S::Ok, S::Error> {
++        s.collect_seq(map.iter())
++    }
++    pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Counts, D::Error> {
++        let rows = Vec::<(PopulationCell, [u64; 3])>::deserialize(d)?;
++        let mut map = Counts::new();
++        for (k, v) in rows {
++            if map.insert(k, v).is_some() {
++                return Err(serde::de::Error::custom("duplicate population cell"));
++            }
++        }
++        Ok(map)
++    }
++}
++
++fn year(minute: i64) -> io::Result<i64> {
++    let mut clock = GameClock::default();
++    clock.advance_minutes(minute)?;
++    Ok(clock.current_date().year)
++}
++
++impl Population {
++    pub(crate) fn close_population_history(&mut self, today: i64) -> io::Result<()> {
++        if today < 2 {
++            return Ok(());
++        }
++        let history = &mut self.history;
++        let roll = history.rollup.get_or_insert_with(Default::default);
++        let mut origins = BTreeMap::new();
++        let mut kept = Vec::new();
++        // Keep one net relocation per person before the 31-day reporting window.
++        // Preserve identity creation and death, including the original minute.
++        let mut routes = BTreeMap::new();
++        for (i, event) in history.journal.iter().enumerate() {
++            if event.minute / MINUTES_PER_DAY >= today - 30 {
++                break;
++            }
++            if let Change::Move { person, destination } = &event.change {
++                let path = routes
++                    .entry(person.clone())
++                    .or_insert_with(|| (i, i, history.named_event_origins[&i].clone(), false));
++                path.1 = i;
++                path.3 = path.2 != *destination;
++            }
++        }
++        for (i, event) in std::mem::take(&mut history.journal).into_iter().enumerate() {
++            let day = event.minute / MINUTES_PER_DAY;
++            match &event.change {
++                Change::Move { person, .. } if day < today - 30 => {
++                    let (first, last, start, moved) = &routes[person];
++                    let source = history.named_event_origins.remove(&i).unwrap();
++                    if (i != *first || !*moved) && history.social_outflow.contains_key(&source) {
++                        *roll.intermediate_outflow.entry(source).or_default() += 1;
++                    }
++                    if i == *last && *moved {
++                        origins.insert(kept.len(), start.clone());
++                        kept.push(event);
++                        continue;
++                    }
++                }
++                Change::AnonymousBirths { unit, members } if day < today - 1 => {
++                    let (_, births) =
++                        roll.births.entry(year(event.minute)?).or_insert_with(|| (event.minute, BTreeMap::new()));
++                    *births.entry(unit.clone()).or_default() += members;
++                    roll.daily.entry(unit.clone()).or_default().entry(day).or_default().0 += members;
++                }
++                Change::AnonymousDeaths { unit, cohort, members } if day < today - 1 => {
++                    roll.counts.entry((unit.clone(), cohort.clone())).or_default()[0] += members;
++                    roll.daily.entry(unit.clone()).or_default().entry(day).or_default().1 += members;
++                }
++                Change::Transfer { source, destination, cohort, members } if day < today - 1 => {
++                    roll.migration.entry(day).or_default().push((source.clone(), destination.clone(), *members));
++                    roll.counts.entry((source.clone(), cohort.clone())).or_default()[2] += members;
++                    roll.counts.entry((destination.clone(), cohort.clone())).or_default()[1] += members;
++                }
++                _ => {
++                    if let Some(origin) = history.named_event_origins.remove(&i) {
++                        origins.insert(kept.len(), origin);
++                    }
++                    kept.push(event);
++                    continue;
++                }
++            }
++            roll.events += 1;
++        }
++        roll.migration.retain(|&day, _| day >= today - 30);
++        roll.daily.retain(|_, days| {
++            days.retain(|&day, _| day >= today - 30);
++            !days.is_empty()
++        });
++        history.named_event_origins = origins;
++        history.journal = kept;
++        if roll.events == 0 {
++            history.rollup = None;
++        }
++        Ok(())
++    }
++
++    fn restore_births(&mut self, unit: &str, members: u64, minute: i64) -> io::Result<()> {
++        self.apply_event(PopulationEvent {
++            minute,
++            change: Change::AnonymousBirths { unit: unit.into(), members },
++        })?;
++        self.history.journal.pop();
++        Ok(())
++    }
++
++    pub(super) fn restore_rollup(&mut self, roll: Rollup, minute: i64) -> io::Result<()> {
++        let today = minute / MINUTES_PER_DAY;
++        let bad = || invalid("invalid population carry");
++        if roll.events == 0
++            || roll.events > usize::MAX / 2
++            || roll.daily.iter().any(|(place, days)| {
++                !self.pools.contains_key(place)
++                    || days.iter().any(|(&day, &(b, d))| {
++                        !(0.max(today - 30)..today).contains(&day) || b > MAX_POPULATION || d > MAX_POPULATION
++                    })
++            })
++        {
++            return Err(bad());
++        }
++        if roll.migration.iter().any(|(&day, rows)| {
++            !(0.max(today - 30)..today).contains(&day)
++                || rows.iter().any(|(from, to, n)| {
++                    self.check_destination(from, to).is_err()
++                        || !self.pools.contains_key(from)
++                        || !(1..=MAX_POPULATION).contains(n)
++                })
++        }) {
++            return Err(bad());
++        }
++        for (&y, (when, births)) in &roll.births {
++            if !(0..today * MINUTES_PER_DAY).contains(when) || year(*when)? != y {
++                return Err(bad());
++            }
++            for (unit, &count) in births {
++                self.restore_births(unit, count, *when)?;
++            }
++        }
++        let mut transfers = BTreeMap::new();
++        for ((unit, cohort), &[_, incoming, outgoing]) in &roll.counts {
++            if !self.pools.contains_key(unit)
++                || cohort.as_ref().is_some_and(|id| !self.cohort_definitions.contains_key(id))
++            {
++                return Err(bad());
++            }
++            *transfers.entry(cohort).or_insert(0i128) += i128::from(incoming) - i128::from(outgoing);
++            if incoming > 0 {
++                self.add_population(unit, incoming)?;
++                if let Some(id) = cohort {
++                    self.add_cohort_members(unit, id, incoming);
++                }
++            }
++        }
++        if transfers.values().any(|&net| net != 0) {
++            return Err(bad());
++        }
++        for ((unit, cohort), &[deaths, _, outgoing]) in &roll.counts {
++            let n = deaths.checked_add(outgoing).ok_or_else(bad)?;
++            if n == 0 {
++                continue;
++            }
++            self.check_background(unit, cohort.as_ref(), n)?;
++            if let Some(id) = cohort {
++                self.remove_cohort_members(unit, id, n);
++            }
++            self.change_total(unit, n, false);
++            self.global_total -= n;
++        }
++        for (unit, &n) in &roll.intermediate_outflow {
++            if !self.pools.contains_key(unit) || n == 0 || n > roll.events as u64 {
++                return Err(bad());
++            }
++            *self.history.social_outflow.entry(unit.clone()).or_default() += n;
++        }
++        self.history.rollup = Some(roll);
++        Ok(())
++    }
++}
+diff --git a/src/formal_population/tests.rs b/src/formal_population/tests.rs
+index 03f3d99f..3d2d2147 100644
+--- a/src/formal_population/tests.rs
++++ b/src/formal_population/tests.rs
+@@ -8,6 +8,36 @@ fn opening() -> Population {
+     population
+ }
+ 
++#[test]
++fn finality_population_restores_daily_flows_and_named_origins() -> io::Result<()> {
++    use crate::formal_clock::MINUTES_PER_DAY as D;
++    let mut p = opening();
++    p.record_anonymous_births("a", 2, D)?;
++    p.transfer_unmanaged("a", "b", 4, 0, 2*D)?;
++    p.record_anonymous_deaths("b", 5, 3*D)?;
++    p.move_person(OPENING, "b", 4*D)?;
++    let mut clock = GameClock::default();
++    clock.advance_minutes(10*D)?;
++    let stats = |p: &Population| p.recorded_population_days(Some("b"),clock,31).into_iter()
++        .map(|d| (d.population,d.immigration,d.deaths,d.net())).collect::<Vec<_>>();
++    let before = stats(&p);
++    let revision = p.journal_revision();
++    p.close_population_history(10)?;
++    let loaded = opening().restore_native(serde_json::from_value(serde_json::to_value(p.snapshot())?)?, 10*D)?;
++    assert_eq!(stats(&loaded),before);
++    assert_eq!(loaded.journal_revision(),revision);
++    assert_eq!(loaded.pools,p.pools);
++    assert_eq!(loaded.named,p.named);
++    p.move_person(OPENING, "a", 12*D)?;
++    p.move_person(OPENING, "b", 13*D)?;
++    p.close_population_history(45)?;
++    let loaded = opening().restore_native(p.snapshot(),45*D)?;
++    assert_eq!(loaded.journal_revision(),revision+2);
++    assert_eq!(loaded.pools,p.pools);
++    assert_eq!(loaded.named,p.named);
++    Ok(())
++}
++
+ #[test]
+ fn daily_population_totals_track_only_changes_across_the_selected_scope() {
+     use crate::formal_clock::MINUTES_PER_DAY;
+diff --git a/src/formal_regime/district_policy.rs b/src/formal_regime/district_policy.rs
+index 649b8ff3..3e4833b4 100644
+--- a/src/formal_regime/district_policy.rs
++++ b/src/formal_regime/district_policy.rs
+@@ -25,6 +25,8 @@ pub struct DistrictDecision {
+     pub minute: i64,
+     pub market: String,
+     pub price: i64,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    price_ticks: Option<i64>,
+     pub paid: i64,
+ }
+ #[derive(Default, Deserialize, Serialize)]
+@@ -41,6 +43,20 @@ impl DistrictPolicy {
+ }
+ 
+ impl InitialWorld {
++    pub(in crate::formal_bootstrap) fn close_district_history(&mut self, now: i64, live: &mut crate::formal_ledger::Retention) {
++        let book = &mut self.regime.district_policy;
++        book.entries.retain(|id, r| {
++            let payment = format!("district_policy:{id}");
++            if r.minute >= now - crate::formal_ledger::WINDOW || self.ledger.disputed(&payment)
++                || matches!(r.order.action, DistrictAction::PublicOrder { .. })
++                    && now / MINUTES_PER_DAY - r.minute / MINUTES_PER_DAY < 42 {
++                live.ids.insert(payment);
++                true
++            } else { false }
++        });
++        book.last_security.retain(|_, (day, _)| now / MINUTES_PER_DAY - *day < 42);
++    }
++
+     pub fn district_decisions(&self) -> impl Iterator<Item = &DistrictDecision> {
+         self.regime.district_policy.entries.values()
+     }
+@@ -134,7 +150,7 @@ impl InitialWorld {
+             .clone();
+         let unit = book.nodes[&center].unit.clone();
+         let market = self.macro_economy.markets()[&unit].id.clone();
+-        let (price, cost, kind) = match &order.action {
++        let (price, price_ticks, cost, kind) = match &order.action {
+             DistrictAction::GrainRelief { good, quantity_milli } => {
+                 if *quantity_milli <= 0 || *quantity_milli > self.macro_economy.relief_limit(&center, good) {
+                     return Err(invalid("no distributable staple stock or unmet meals"));
+@@ -142,7 +158,7 @@ impl InitialWorld {
+                 let (p, c) = self
+                     .macro_economy
+                     .credit_spot_quote(&unit, &center, good, *quantity_milli)?;
+-                (p, c, "purchase")
++                (p, Some(self.macro_economy.local[&center].goods[good].price_ticks()), c, "purchase")
+             }
+             DistrictAction::PublicOrder { army } => {
+                 if state.unrest_bp < 2000 || !self.can_police(&order.government, order.district, army) {
+@@ -150,7 +166,7 @@ impl InitialWorld {
+                 }
+                 // Seven days of extra duty; charge for at most one 500-person detachment.
+                 let cost = 7 * self.armies()[army].strength.min(500) as i64;
+-                (1, cost, "service_fee")
++                (1, None, cost, "service_fee")
+             }
+         };
+         let payer = self
+@@ -187,6 +203,7 @@ impl InitialWorld {
+                 minute,
+                 market,
+                 price,
++                price_ticks,
+                 paid: cost,
+             },
+         );
+@@ -200,10 +217,14 @@ impl InitialWorld {
+         for (id, r) in &self.regime.district_policy.entries {
+             let kind = match &r.order.action {
+                 DistrictAction::GrainRelief { good, quantity_milli } => {
++                    use crate::{formal_household::demand::precise_expense, formal_macro::PRICE_SCALE};
++                    let ticks = r.price_ticks.unwrap_or_else(|| r.price.saturating_mul(PRICE_SCALE));
+                     if !self.macro_economy.is_staple(good)
+                         || !(1..=1_000_000_000).contains(quantity_milli)
+                         || r.price <= 0
+-                        || (i128::from(r.price) * i128::from(*quantity_milli) + 999) / 1000 != i128::from(r.paid)
++                        || !(PRICE_SCALE..=i64::from(i32::MAX) * PRICE_SCALE).contains(&ticks)
++                        || (ticks + PRICE_SCALE / 2) / PRICE_SCALE != r.price
++                        || precise_expense(*quantity_milli as u64, ticks as u64) != r.paid as u64
+                     {
+                         return Err(invalid("invalid saved relief invoice"));
+                     }
+@@ -216,7 +237,7 @@ impl InitialWorld {
+                         .is_none_or(|a| a.organization != r.order.government)
+                         || !(350..=3500).contains(&r.paid)
+                         || r.paid % 7 != 0
+-                        || r.price != 1
++                        || r.price != 1 || r.price_ticks.is_some()
+                     {
+                         return Err(invalid("invalid saved garrison order"));
+                     }
+diff --git a/src/formal_regime/succession.rs b/src/formal_regime/succession.rs
+index cdc33ee6..19e0871b 100644
+--- a/src/formal_regime/succession.rs
++++ b/src/formal_regime/succession.rs
+@@ -79,6 +79,11 @@ pub struct SuccessionBook {
+ }
+ 
+ impl InitialWorld {
++    pub(in crate::formal_bootstrap) fn final_fares(&self) -> impl Iterator<Item=String> + '_ {
++        self.regime.succession.final_journeys.values().filter_map(|j| j.ticket.as_ref())
++            .map(|t| format!("transport:fare:{}", t.reservation))
++    }
++
+     pub fn final_journey(&self, predecessor: &str) -> Option<&FinalJourney> {
+         self.regime.succession.final_journeys.get(predecessor)
+     }
+diff --git a/src/formal_save.rs b/src/formal_save.rs
+index 726b9bc1..6522cc3b 100644
+--- a/src/formal_save.rs
++++ b/src/formal_save.rs
+@@ -253,18 +253,13 @@ fn write_native_container(path: &Path, summary: &NativeSlotSummary, snapshot: &i
+     let temporary = path.with_extension("json.rust-tmp");
+     let result = (|| {
+         let mut output = io::BufWriter::new(fs::File::create(&temporary)?);
+-        let mut encoded = NativeLimit::new(&mut output, limits.encoded, "compressed native save is too large");
+         {
+-            let mut header = NativeLimit::new(&mut encoded, NATIVE_HEADER_BYTES, "native save header is too large");
+-            serde_json::to_writer(&mut header, &(NATIVE_ZSTD_FORMAT, summary))?;
++            let mut header = NativeLimit::new(&mut output, NATIVE_HEADER_BYTES, "native save header is too large");
++            serde_json::to_writer(&mut header, &(NATIVE_FORMAT, summary))?;
+             header.write_all(b"\n")?;
+         }
+-        let mut encoder = zstd::stream::write::Encoder::new(encoded, 3)?;
+-        encoder.window_log(NATIVE_WINDOW_LOG)?;
+-        encoder.include_checksum(true)?;
+-        serde_json::to_writer(NativeLimit::new(&mut encoder, limits.decoded,
++        serde_json::to_writer(NativeLimit::new(&mut output, limits.decoded,
+             "native save JSON is too large"), snapshot)?;
+-        encoder.finish()?;
+         output.flush()?;
+         output.get_ref().sync_all()?;
+         drop(output);
+diff --git a/src/formal_save_io_tests.rs b/src/formal_save_io_tests.rs
+index 39a97f13..41cdb99d 100644
+--- a/src/formal_save_io_tests.rs
++++ b/src/formal_save_io_tests.rs
+@@ -53,7 +53,7 @@ fn read_bytes(bytes: &[u8], limits: NativeLimits) -> io::Result<Value> {
+ }
+ 
+ #[test]
+-fn native_encodings_preserve_json_and_compressed_writes_are_deterministic() {
++fn native_encodings_preserve_json_and_plain_writes_are_deterministic() {
+     let slot = TestSlot::new();
+     let snapshot = json!({
+         "history": "saved history 历史".repeat(1024),
+@@ -64,19 +64,14 @@ fn native_encodings_preserve_json_and_compressed_writes_are_deterministic() {
+     // compressed-file budget (as with the existing 198 MiB year-end save).
+     assert_eq!(read_bytes(&legacy, NativeLimits { encoded: 1, ..SMALL_LIMITS }).unwrap(), snapshot);
+     write_native_container(&slot.0, &summary(), &snapshot, SMALL_LIMITS).unwrap();
+-    let compressed = fs::read(&slot.0).unwrap();
+-    let header_end = compressed.iter().position(|&byte| byte == b'\n').unwrap();
+-    let (format, _): (String, NativeSlotSummary) = serde_json::from_slice(&compressed[..header_end]).unwrap();
+-    assert_eq!(format, NATIVE_ZSTD_FORMAT);
+-    assert!(compressed.len() < legacy.len());
+-    assert_eq!(read_bytes(&compressed, SMALL_LIMITS).unwrap(), snapshot);
++    assert_eq!(fs::read(&slot.0).unwrap(), legacy);
+     let listed = native_slot_summary(&slot.0).unwrap();
+     assert_eq!(listed.opening, summary().opening);
+     assert_eq!(listed.clock, summary().clock);
+     assert_eq!(listed.written_access, Some(false));
+ 
+     write_native_container(&slot.0, &summary(), &snapshot, SMALL_LIMITS).unwrap();
+-    assert_eq!(fs::read(&slot.0).unwrap(), compressed);
++    assert_eq!(fs::read(&slot.0).unwrap(), legacy);
+ }
+ 
+ #[test]
+@@ -99,10 +94,8 @@ fn native_json_limit_requires_real_eof_for_both_encodings() {
+ 
+ #[test]
+ fn native_compressed_limit_includes_header_and_complete_frame() {
+-    let slot = TestSlot::new();
+     let snapshot = json!({"value": "bounded"});
+-    write_native_container(&slot.0, &summary(), &snapshot, SMALL_LIMITS).unwrap();
+-    let bytes = fs::read(&slot.0).unwrap();
++    let bytes = container(NATIVE_ZSTD_FORMAT, &frame(&serde_json::to_vec(&snapshot).unwrap()));
+     let limits = NativeLimits { encoded: bytes.len() as u64, ..SMALL_LIMITS };
+     assert_eq!(read_bytes(&bytes, limits).unwrap(), snapshot);
+     let error = read_bytes(&bytes, NativeLimits { encoded: limits.encoded - 1, ..limits }).unwrap_err();
+@@ -114,9 +107,7 @@ fn native_compressed_limit_includes_header_and_complete_frame() {
+ 
+ #[test]
+ fn native_frame_rejects_truncation_corruption_and_trailing_data() {
+-    let slot = TestSlot::new();
+-    write_native_container(&slot.0, &summary(), &json!({"value": 1}), SMALL_LIMITS).unwrap();
+-    let bytes = fs::read(&slot.0).unwrap();
++    let bytes = container(NATIVE_ZSTD_FORMAT, &frame(br#"{"value":1}"#));
+     let header_bytes = bytes.iter().position(|&byte| byte == b'\n').unwrap() + 1;
+     // The JSON may already be complete when only the frame checksum is missing.
+     for length in [header_bytes, header_bytes + 1, bytes.len() - 4, bytes.len() - 1] {
+@@ -146,10 +137,9 @@ fn native_write_limits_preserve_existing_slot_and_remove_temporary_file() {
+         encoded: original.len() as u64,
+         decoded: serde_json::to_vec(&snapshot).unwrap().len() as u64,
+     };
+-    for (limits, message) in [
+-        (NativeLimits { encoded: exact.encoded - 1, ..exact }, "compressed native save is too large"),
+-        (NativeLimits { decoded: exact.decoded - 1, ..exact }, "native save JSON is too large"),
+-    ] {
++    {
++        let limits = NativeLimits { decoded: exact.decoded - 1, ..exact };
++        let message = "native save JSON is too large";
+         let error = write_native_container(&slot.0, &summary(), &snapshot, limits).unwrap_err();
+         assert!(error.to_string().contains(message), "{error}");
+         assert_eq!(fs::read(&slot.0).unwrap(), original);
+diff --git a/src/formal_save_native.rs b/src/formal_save_native.rs
+index 7ebe6687..a43696f7 100644
+--- a/src/formal_save_native.rs
++++ b/src/formal_save_native.rs
+@@ -49,9 +49,13 @@ pub(crate) struct WorldSnapshot {
+     population: NativePopulation,
+     markets: Value,
+     #[serde(default)]
++    trade_catalogue: Option<Vec<String>>,
++    #[serde(default)]
+     local_markets: Option<BTreeMap<String, crate::formal_macro::LocalMarket>>,
+     #[serde(default)]
+     last_arrivals: Vec<Shipment>,
++    #[serde(default)]
++    settled_cargo: Vec<Shipment>,
+     ledger: Value,
+     character: String,
+     #[serde(default)]
+@@ -100,13 +104,24 @@ enum TravelSnapshot {
+     Legacy(LegacyTravel),
+ }
+ 
+-#[derive(Deserialize)]
+-#[serde(untagged)]
+ enum NativePopulation {
+     Versioned(PopulationSnapshot),
+     Legacy(BTreeMap<String, u64>),
+ }
+ 
++// Deserialize through JSON so integer day keys in the rollup keep JSON's
++// map-key conversion, which serde's untagged intermediate would discard.
++impl<'de> Deserialize<'de> for NativePopulation {
++    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
++        let value = Value::deserialize(d)?;
++        if value.get("journal").is_some() {
++            serde_json::from_value(value).map(Self::Versioned)
++        } else {
++            serde_json::from_value(value).map(Self::Legacy)
++        }.map_err(serde::de::Error::custom)
++    }
++}
++
+ impl InitialWorld {
+     pub(crate) fn snapshot(&self) -> Value {
+         let mut snapshot = serde_json::json!({
+@@ -124,9 +139,11 @@ impl InitialWorld {
+             "counters": self.counters,
+             "clock": self.clock.snapshot(),
+             "population": self.population.snapshot(),
++            "trade_catalogue": self.macro_economy.trade_catalogue(),
+             "local_markets": self.macro_economy.local,
+             "markets": typed_map(self.macro_economy.persistent_fields(self.clock)),
+             "last_arrivals": self.macro_economy.last_arrivals(),
++            "settled_cargo": self.macro_economy.settled_cargo(),
+             "ledger": self.ledger.snapshot(),
+             "character": self.character.save_state().expect("validated character state is serializable"),
+             "runtime_people": self.runtime_people,
+@@ -224,7 +241,7 @@ impl WorldBootstrap {
+             return Err(invalid("population and character death dates differ"));
+         }
+         world.macro_economy = MacroEconomy::restore(Arc::clone(&self.markets), world.population.totals(), &saved.markets, clock)?;
+-        world.macro_economy.restore_arrivals(saved.last_arrivals, clock.snapshot().total_minutes)?;
++        world.macro_economy.restore_arrivals(saved.last_arrivals, saved.settled_cargo, clock.snapshot().total_minutes)?;
+         ledger.ensure_transport_account()?;
+         catalog_migration.open_accounts(&self.enterprise_opening, &mut ledger)?;
+         if saved.enterprises.as_ref().is_none_or(|enterprises| enterprises.industry_batches.is_none()) {
+@@ -398,6 +415,9 @@ impl WorldBootstrap {
+         world.administrative_market_book = None;
+         world.refresh_administrative_markets();
+         world.validate_organization_procurements(saved.local_markets.is_some())?;
++        if saved.trade_catalogue.is_some_and(|ids| ids != world.macro_economy.trade_catalogue()) {
++            return Err(invalid("trade catalogue order differs from the opening"));
++        }
+         if let Some(local) = saved.local_markets {
+             world.macro_economy.restore_local(local, catalog_migration)?;
+             world.refresh_administrative_markets();
+diff --git a/src/formal_settlement_tests.rs b/src/formal_settlement_tests.rs
+index 36e02929..7d53c414 100644
+--- a/src/formal_settlement_tests.rs
++++ b/src/formal_settlement_tests.rs
+@@ -206,7 +206,7 @@ fn formal_map_four_months() -> io::Result<()> {
+     let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").unwrap());
+     let dir = PathBuf::from(std::env::var_os("WWO_PERF_DIR").unwrap());
+     let run = std::env::var("WWO_PERF_RUN").unwrap();
+-    assert!(matches!(run.as_str(), "baseline" | "single" | "multi"));
++    assert!(matches!(run.as_str(), "baseline" | "single" | "multi" | "finality"));
+     let bootstrap = WorldBootstrap::load_from(&data)?;
+     let source = bootstrap.openings().map(|(unit, _)| unit)
+         .find(|unit| OPENINGS.iter().any(|(id, _)| id == unit)).unwrap();
+@@ -251,6 +251,29 @@ fn formal_map_four_months() -> io::Result<()> {
+             eprintln!("workers[quotes,match,dispatch,crisis,labor]={:?}", WORKERS.each_ref().map(|m| m.load(Relaxed).count_ones()));
+             eprintln!("[policies,premiums,offers,quotes,booked]={:?}", COUNTS.take());
+         }
++        if run == "finality" {
++            if sample || day == 15 {
++                let path = dir.join(format!("native-{day}.json"));
++                let start = Instant::now();
++                write_native_slot(&path, &world)?;
++                let save = start.elapsed().as_secs_f64() * 1000.;
++                let bytes = serde_json::to_vec(&world.snapshot())?;
++                let file = fs::read(&path)?;
++                let body = file.splitn(2, |&c| c == b'\n').nth(1).unwrap();
++                assert!(body == bytes, "expected plain JSON body");
++                let start = Instant::now();
++                let loaded = read_native_slot(&path, &bootstrap)?;
++                let load = start.elapsed().as_secs_f64() * 1000.;
++                let again = serde_json::to_vec(&loaded.snapshot())?;
++                if bytes != again {
++                    let at = bytes.iter().zip(&again).position(|(a,b)| a!=b).unwrap_or(bytes.len().min(again.len()));
++                    let context = |v: &[u8]| String::from_utf8_lossy(&v[at.saturating_sub(70)..(at+100).min(v.len())]).into_owned();
++                    panic!("native round trip day={day} at {at}: {} => {}", context(&bytes), context(&again));
++                }
++                eprintln!("native day={day} bytes={} file={} save_ms={save:.3} load_ms={load:.3} equal=true", bytes.len(), file.len());
++            }
++            continue;
++        }
+         if day == 15 && run == "multi" {
+             write_native_slot(&slot, &world)?;
+             fs::write(&original15, serde_json::to_vec(&world.snapshot())?)?;
+@@ -279,6 +302,25 @@ fn formal_map_four_months() -> io::Result<()> {
+     }
+     eprintln!("total ticks95_ms={intra:.3} close_ms={close:.3} sum_ms={:.3}", intra+close);
+     drop(world);
++    if run == "finality" {
++        for half in [15, 60] {
++            let mut replay = read_native_slot(&dir.join(format!("native-{half}.json")), &bootstrap)?;
++            for day in half+1..=half*2 {
++                timed_ticks(&mut replay, 96, false)?;
++                let (cash, base) = replay.ledger.cash_conservation();
++                assert_eq!(cash-base, 0, "replay day {day}");
++            }
++            let expected = fs::read(dir.join(format!("native-{}.json", half*2)))?;
++            let body = expected.splitn(2, |&c| c == b'\n').nth(1).unwrap();
++            let actual = serde_json::to_vec(&replay.snapshot())?;
++            if actual != body {
++                let at = actual.iter().zip(body).position(|(a,b)| a!=b).unwrap_or(actual.len().min(body.len()));
++                eprintln!("replay around {at}: {:?}", String::from_utf8_lossy(&actual[at.saturating_sub(70)..(at+100).min(actual.len())]));
++            }
++            assert!(actual == body, "{half}+{half} drift at {:?}", actual.iter().zip(body).position(|(a,b)| a!=b));
++            eprintln!("native {half}+{half} full snapshot == continuous day {} bytes={} daily_cash=0", half*2, body.len());
++        }
++    }
+     if run == "multi" {
+         let mut restored = read_native_slot(&slot, &bootstrap)?;
+         let original = fs::read(&original15)?;
+diff --git a/src/formal_step.rs b/src/formal_step.rs
+index 83e695ea..d9808f80 100644
+--- a/src/formal_step.rs
++++ b/src/formal_step.rs
+@@ -183,10 +183,22 @@ impl InitialWorld {
+                 self.advance_army_day()?;
+                 #[cfg(test)] settlement_tests::mark("advance_army_day");
+                 self.inspect_dynamic_crises()?;
++                // Newly opened crises carry the signal owner. Reconcile current
++                // jurisdiction at the same boundary as native restoration.
++                self.refresh_crisis_response_governments();
+                 #[cfg(test)] settlement_tests::mark("inspect_dynamic_crises");
+                 // Include post-checkout dispatches and paid orders, only after the day succeeds.
+                 self.macro_economy.close_trade_day(boundary.current_day());
+                 #[cfg(test)] settlement_tests::mark("close_trade_day");
++                self.population.close_population_history(boundary.current_day())?;
++                #[cfg(test)]
++                let before = self.ledger.cash_conservation();
++                self.close_receipts(minute)?;
++                #[cfg(test)]
++                {
++                    assert_eq!(before.0 - before.1, 0, "cash before close at {minute}");
++                    assert_eq!(before, self.ledger.cash_conservation(), "cash after close at {minute}");
++                }
+                 self.pending_day_start = None;
+                 #[cfg(feature = "baseline-profile")]
+                 day_measurement::mark_extra(&mut daily_measure, 4);
+diff --git a/src/formal_stock.rs b/src/formal_stock.rs
+index 03bf1708..33d6ca50 100644
+--- a/src/formal_stock.rs
++++ b/src/formal_stock.rs
+@@ -28,6 +28,10 @@ pub struct ConsumptionAllocation {
+ }
+ 
+ impl PersonalHolding {
++    pub(crate) fn live_records(&self) -> impl Iterator<Item = &str> {
++        self.lots.iter().map(|lot| lot.record_id.as_str())
++    }
++
+     pub(crate) fn validate(&self, mut valid_lot: impl FnMut(&str) -> bool) -> bool {
+         (0..=MAX_AMOUNT).contains(&self.available_milli)
+             && (0..=MAX_AMOUNT).contains(&self.consumed_milli)
+diff --git a/src/formal_trade_arbitrage.rs b/src/formal_trade_arbitrage.rs
+index 746210b4..b9aec0ae 100644
+--- a/src/formal_trade_arbitrage.rs
++++ b/src/formal_trade_arbitrage.rs
+@@ -381,7 +381,7 @@ impl InitialWorld {
+         let bid = terms.bid;
+         let unit = self.market_unit_at(&owner.place).ok_or_else(|| invalid("missing merchant market"))?.to_owned();
+         let market = self.macro_economy.markets()[&unit].id.clone();
+-        let id = self.freight.lots.len() as u64 + 1;
++        let id = self.freight.next_id()?;
+         let lot = FreightLot {
+             id,
+             origin: owner.place.clone(),
+diff --git a/src/formal_ui/gameplay/operations/finance.rs b/src/formal_ui/gameplay/operations/finance.rs
+index 3f52cccd..9c4707e2 100644
+--- a/src/formal_ui/gameplay/operations/finance.rs
++++ b/src/formal_ui/gameplay/operations/finance.rs
+@@ -139,7 +139,7 @@ fn estates(list: &mut List, state: &State, w: &InitialWorld) {
+             let mut candidates = 0;
+             for org in w.organizations().filter(|o| o.id != case.organization && w.organization_can_manage(&o.id, actor(w))) {
+                 let peer = recipe.is_some_and(|recipe| w.industrial_plants().any(|(p, _)| p.organization() == org.id && &p.recipe == recipe));
+-                let creditor = w.private_credit().loans().any(|l| l.order.borrower == case.organization && l.order.lender == org.id);
++                let creditor = w.private_credit().creditor_of(&org.id, &case.organization);
+                 if !(peer || creditor) { continue; }
+                 offer(list, state, format!("由{}收购", org_name(w, &org.id)), "按既有破产估值规则从收购方运营现金支付，接管资产与可保留岗位。不得使用存款或虚构资金。", Request::Acquire(case.organization.clone(), org.id.clone()), true);
+                 candidates += 1;
+diff --git a/src/formal_wages.rs b/src/formal_wages.rs
+index 95aa4250..7c9de11c 100644
+--- a/src/formal_wages.rs
++++ b/src/formal_wages.rs
+@@ -64,6 +64,16 @@ impl WageClaims {
+ 
+     pub(crate) fn claims(&self) -> &BTreeMap<String, Claim> { &self.claims }
+ 
++    pub(crate) fn close_history(&mut self, cutoff: i64, days: &std::collections::BTreeSet<i64>,
++        live: &mut crate::formal_ledger::Retention) {
++        self.claims.retain(|id, c| {
++            if c.paid < c.amount || c.due_day * MINUTES_PER_DAY >= cutoff || days.contains(&c.work_day) {
++                live.references.insert(id.clone());
++            }
++            live.references.contains(id)
++        });
++    }
++
+     pub(crate) fn oldest_unpaid_day(&self, person: &str, employer: &str) -> Option<i64> {
+         self.claims.values().filter(|claim| claim.worker == person && claim.employer == employer && claim.paid < claim.amount)
+             .map(|claim| claim.due_day).min()

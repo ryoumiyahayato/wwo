@@ -9,6 +9,73 @@ fn opening() -> Population {
 }
 
 #[test]
+fn finality_population_restores_daily_flows_and_named_origins() -> io::Result<()> {
+    use crate::formal_clock::MINUTES_PER_DAY as D;
+    let mut p = opening();
+    p.record_anonymous_births("a", 2, D)?;
+    p.transfer_unmanaged("a", "b", 4, 0, 2*D)?;
+    p.record_anonymous_deaths("b", 5, 3*D)?;
+    p.move_person(OPENING, "b", 4*D)?;
+    let mut clock = GameClock::default();
+    clock.advance_minutes(10*D)?;
+    let stats = |p: &Population| p.recorded_population_days(Some("b"),clock,31).into_iter()
+        .map(|d| (d.population,d.immigration,d.deaths,d.net())).collect::<Vec<_>>();
+    let before = stats(&p);
+    let revision = p.journal_revision();
+    p.close_population_history(10)?;
+    let loaded = opening().restore_native(serde_json::from_value(serde_json::to_value(p.snapshot())?)?, 10*D)?;
+    assert_eq!(stats(&loaded),before);
+    assert_eq!(loaded.journal_revision(),revision);
+    assert_eq!(loaded.pools,p.pools);
+    assert_eq!(loaded.named,p.named);
+    p.move_person(OPENING, "a", 12*D)?;
+    p.move_person(OPENING, "b", 13*D)?;
+    p.close_population_history(45)?;
+    let loaded = opening().restore_native(p.snapshot(),45*D)?;
+    assert_eq!(loaded.journal_revision(),revision+2);
+    assert_eq!(loaded.pools,p.pools);
+    assert_eq!(loaded.named,p.named);
+    Ok(())
+}
+
+#[test]
+fn finality_ten_year_pool_base_preserves_ages_transfers_and_fixed_size() -> io::Result<()> {
+    use crate::formal_clock::MINUTES_PER_DAY as D;
+    use crate::formal_save::binary;
+    let world = crate::formal_bootstrap::WorldBootstrap::load()?.create("british_isles_1900")?;
+    let mut initial = opening();
+    initial.opening = world.population().opening.clone();
+    assert!(initial.opening_version().unwrap() >= 2);
+    let mut pop = initial.clone();
+    let mut sizes = Vec::new();
+    for i in 0..=130 {
+        let day = 40 + i*365;
+        let mut clock = GameClock::default();
+        clock.advance_minutes(day*D)?;
+        let year = clock.current_date().year;
+        let id = CohortId::new("simulation_births", year.to_string())?;
+        pop.record_anonymous_births("a", 11, day*D)?;
+        pop.transfer_cohort("a", "b", &id, 3, day*D+1)?;
+        pop.record_cohort_deaths("a", &id, 1, day*D+2)?;
+        pop.close_population_history(day+32)?;
+        pop.fold_oldest(year);
+        assert!(pop.cohorts["a"].len() <= 126);
+        let value = serde_json::to_value(pop.snapshot())?;
+        assert!(value["rollup"].get("births").is_none());
+        assert!(value["rollup"]["counts"].as_array().unwrap().is_empty());
+        if i < 10 { sizes.push(binary::encode(&value)?.len()); }
+        let loaded = initial.clone().restore_native(serde_json::from_value(value)?, (day+32)*D)?;
+        assert_eq!(loaded.cohorts, pop.cohorts);
+        assert_eq!(loaded.pools, pop.pools);
+        assert_eq!(loaded.global_total(), 11 + 10*(i as u64 + 1));
+        pop = loaded;
+    }
+    eprintln!("ten annual pool snapshots (bytes)={sizes:?}");
+    assert!(sizes.iter().all(|&n| n == sizes[0]));
+    Ok(())
+}
+
+#[test]
 fn daily_population_totals_track_only_changes_across_the_selected_scope() {
     use crate::formal_clock::MINUTES_PER_DAY;
 

@@ -348,7 +348,7 @@ pub struct Operations {
     freight_catchments: BTreeMap<String, usize>,
     freight_rates: RwLock<BTreeMap<(usize, u8, bool, Vec<String>), Arc<Vec<Option<FreightAccess>>>>>,
     incoming: Vec<Vec<(usize, usize)>>,
-    trade_event: bool,
+    trade_events: BTreeSet<u64>,
     visible: BTreeSet<u64>,
     events: BTreeSet<(i64, u64)>,
     freight_movement_revision: u64,
@@ -376,7 +376,7 @@ impl Operations {
             for arc in arcs { incoming[arc.to].push((from, arc.segment)); }
         }
         let freight_catchments = Self::freight_catchments(sources, &network);
-        let mut operations = Self { network, freight_technology, state, incoming, trade_event: false, calendars: BTreeMap::new(), bulk_routes: BTreeMap::new(), bulk_trees: BTreeMap::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
+        let mut operations = Self { network, freight_technology, state, incoming, trade_events: BTreeSet::new(), calendars: BTreeMap::new(), bulk_routes: BTreeMap::new(), bulk_trees: BTreeMap::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
         operations.restore_fleet(now)?;
         if operations.state.next_id == 0 {
             return Err(invalid("运输预约编号无效。"));
@@ -750,7 +750,7 @@ impl Operations {
             Status::Scheduled => {
                 self.events.remove(&(reservation.next_event().expect("scheduled departure"), id));
                 reservation.status = Status::Held;
-                if reservation.traffic == Traffic::Trade { self.trade_event = true; }
+                if reservation.traffic == Traffic::Trade { self.trade_events.insert(id); }
             }
             Status::Moving => reservation.stop_at_next = true,
             Status::Returning | Status::Held | Status::Arrived => return Ok(()),
@@ -760,6 +760,7 @@ impl Operations {
     }
 
     pub fn finish(&mut self, id: u64) {
+        self.trade_events.remove(&id);
         self.visible.remove(&id);
         if let Some(reservation) = self.state.reservations.get(&id) {
             let edges: Vec<_> = reservation.plan.route.legs.iter().map(|leg| leg.segment_id.clone()).collect();
@@ -832,7 +833,7 @@ impl Operations {
             r.intercepted_at = returning.then_some(self.now);
             r.stop_at_next = false;
             if let Some(event) = r.next_event() { self.events.insert((event, id)); }
-            if r.traffic == Traffic::Trade && !returning { self.trade_event = true; }
+            if r.traffic == Traffic::Trade && !returning { self.trade_events.insert(id); }
             self.release_unused(id);
             if returning { self.reserve_return_extension(id); }
         }
@@ -852,7 +853,7 @@ impl Operations {
                     // The original leg remains uncompleted. Only now has the
                     // ship physically regained its departure terminal.
                     r.status = Status::Held;
-                    if r.traffic == Traffic::Trade { self.trade_event = true; }
+                    if r.traffic == Traffic::Trade { self.trade_events.insert(id); }
                     self.release_unused(id);
                 } else if r.status == Status::Moving {
                     if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
@@ -869,7 +870,7 @@ impl Operations {
                     r.status = if r.leg == r.plan.windows.len() { Status::Arrived }
                         else if r.stop_at_next || blocked_next { Status::Held } else { Status::Scheduled };
                     r.stop_at_next = false;
-                    if r.traffic == Traffic::Trade && matches!(r.status, Status::Held | Status::Arrived) { self.trade_event = true; }
+                    if r.traffic == Traffic::Trade && matches!(r.status, Status::Held | Status::Arrived) { self.trade_events.insert(id); }
                     self.release_unused(id);
                 }
                 let r = &self.state.reservations[&id];
@@ -889,7 +890,7 @@ impl Operations {
                 } else {
                     let r = self.state.reservations.get_mut(&id).unwrap();
                     r.status = Status::Held;
-                    if r.traffic == Traffic::Trade { self.trade_event = true; }
+                    if r.traffic == Traffic::Trade { self.trade_events.insert(id); }
                     self.release_unused(id);
                 }
             }
@@ -897,8 +898,11 @@ impl Operations {
         self.now = now;
     }
 
-    pub(crate) fn trade_event_pending(&self) -> bool { self.trade_event }
-    pub(crate) fn clear_trade_event(&mut self) { self.trade_event = false; }
+    pub(crate) fn trade_event_pending(&self) -> bool { !self.trade_events.is_empty() }
+    pub(crate) fn trade_events(&self) -> impl Iterator<Item = u64> + '_ {
+        self.trade_events.iter().copied()
+    }
+    pub(crate) fn clear_trade_event(&mut self) { self.trade_events.clear(); }
 
     // Administrative openings also contain settlements outside the station
     // catalogue. Use the same local catchment radius as resource markets.

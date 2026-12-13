@@ -179,7 +179,7 @@ pub struct PolicyReport {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PolicyRecord {
-    minute: i64,
+    pub(super) minute: i64,
     provider: Option<String>,
     ballot: Ballot,
     report: PolicyReport,
@@ -317,7 +317,7 @@ impl Ballot {
     }
 }
 
-fn batch_id(anchor: GovernmentAnchor, day: i64) -> String {
+pub(super) fn batch_id(anchor: GovernmentAnchor, day: i64) -> String {
     format!("civic_session:{}:{day}", anchor.0)
 }
 

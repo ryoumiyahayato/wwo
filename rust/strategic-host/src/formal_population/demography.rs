@@ -413,7 +413,7 @@ impl Population {
             super::households::age_share(age.youngest, age.oldest, 15, 49))
     }
 
-    pub(super) fn cohort_age_at(&self, id: &CohortId, definition: &CohortDefinition, clock: GameClock) -> Option<AgeYears> {
+    pub(crate) fn cohort_age_at(&self, id: &CohortId, definition: &CohortDefinition, clock: GameClock) -> Option<AgeYears> {
         match self.cohort_sources.get(id) {
             Some(source) => source.ages_at(clock),
             None => definition.age_bounds(clock).and_then(|(min, max)| Some(AgeYears {

@@ -101,12 +101,21 @@ impl InitialWorld {
     }
 
     fn publish_market_rows(&mut self, selected: Option<&str>, book: &MarketBook) {
+        use rayon::prelude::*;
         let mut observations = BTreeMap::new();
+        if let Some(good) = selected {
+            for (market, _) in book.districts.values() {
+                let unit = &book.nodes[market].unit;
+                if book.readable.contains(unit) {
+                    observations.entry(unit).or_insert_with(|| self.aggregate_market_observation(unit, good));
+                }
+            }
+        }
         let previous = self.administrative_markets.as_ref();
         let crisis_effects = self.district_crisis_effects();
         let markets = book
             .districts
-            .iter()
+            .par_iter()
             .map(|(&id, (market_id, scope))| {
                 let node = &book.nodes[market_id];
                 let readable = book.readable.contains(&node.unit);
@@ -114,12 +123,7 @@ impl InitialWorld {
                     .filter(|_| readable)
                     .and_then(|good| node.quotes.get(good))
                     .cloned();
-                let observation = selected.filter(|_| readable).and_then(|good| {
-                    observations
-                        .entry(&node.unit)
-                        .or_insert_with(|| self.aggregate_market_observation(&node.unit, good))
-                        .clone()
-                });
+                let observation = observations.get(&node.unit).cloned().flatten();
                 let commodity = match (selected, observation.as_ref()) {
                     (None, _) => CommodityState::Unselected,
                     (Some(good), _) if quote.is_some() => CommodityState::Quoted {

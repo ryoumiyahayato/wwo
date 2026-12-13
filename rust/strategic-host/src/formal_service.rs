@@ -57,6 +57,17 @@ struct CohortAssignment {
 }
 
 impl ServiceRoster {
+    pub(crate) fn merge_cohorts(&mut self, changes: &BTreeMap<CohortId, CohortId>) {
+        for groups in self.cohorts.values_mut() {
+            for (old, new) in changes {
+                if let Some(assignments) = groups.remove(old) {
+                    let target = groups.entry(new.clone()).or_default();
+                    for (unit, n) in assignments { *target.entry(unit).or_default() += n; }
+                    self.cohort_revision += 1;
+                }
+            }
+        }
+    }
     pub(crate) fn cohort_revision(&self) -> u64 { self.cohort_revision }
 
     pub(crate) fn assigned_cohorts<'a>(&'a self, unit: &str, target: &'a ServiceTarget)

@@ -1,6 +1,7 @@
 use super::super::finance::private_credit::BankStatus;
 use super::*;
 use std::borrow::Cow;
+use rayon::prelude::*;
 fn bp(n: f64, d: f64) -> u32 {
     if d > 0. {
         (n / d * 10_000.).clamp(0., u32::MAX as f64) as u32
@@ -63,6 +64,7 @@ impl InitialWorld {
         let crisis_effects = self.district_crisis_effects();
         let mut food_by_center = BTreeMap::new();
         let mut government_by_unit = BTreeMap::new();
+        let mut districts = Vec::with_capacity(book.districts.len());
         for (&district, (center, _scope)) in &book.districts {
             let Some(node) = self.macro_economy.local.get(center) else {
                 continue;
@@ -78,6 +80,12 @@ impl InitialWorld {
             };
             let (stock_days, price_bp) = *food_by_center.entry(center.as_str())
                 .or_insert_with(|| self.macro_economy.crisis_food_metrics(center));
+            districts.push((district, center, node, owner, stock_days, price_bp));
+        }
+        // District indicators are independent. National sums and the sequence of
+        // news, watches and government responses must follow district ID order.
+        let readings: Vec<_> = districts.into_par_iter().map(|(district, center, node, owner, stock_days, price_bp)| {
+            #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::worker(3);
             let (crisis_unrest, ideology_shift) = crisis_effects(district);
             let unrest = (i32::from(node.unrest_bp())
                 + i32::from(self.war_unrest_bp(district))
@@ -102,7 +110,7 @@ impl InitialWorld {
                 firms: firms.get(&district).copied().unwrap_or(0),
                 ..Default::default()
             };
-            out.push(Signal {
+            let famine = Signal {
                 kind: CrisisKind::Famine,
                 scope: Scope::District(district),
                 government: owner.to_owned(),
@@ -120,8 +128,8 @@ impl InitialWorld {
                     && (stock_days >= 4. || indicators.nutrition_bp >= 9500)
                     && price_bp <= 12_000,
                 indicators: indicators.clone(),
-            });
-            out.push(Signal {
+            };
+            let strike = Signal {
                 kind: CrisisKind::GeneralStrike,
                 scope: Scope::District(district),
                 government: owner.to_owned(),
@@ -132,7 +140,12 @@ impl InitialWorld {
                     && (real < 9000 || indicators.labor_actions_14d >= 3),
                 recovered: unrest <= 3500 || (real >= 10_500 && indicators.labor_actions_14d <= 1),
                 indicators,
-            });
+            };
+            (famine, strike, owner, ideology, unrest)
+        }).collect();
+        for (famine, strike, owner, ideology, unrest) in readings {
+            out.push(famine);
+            out.push(strike);
             // Unknown ideology is not invented as zero radicalism.
             if let Some(v) = ideology {
                 let weight = 1.;
@@ -170,6 +183,11 @@ impl InitialWorld {
         }
         let mut loan_totals = BTreeMap::<&str, (i128, i128)>::new();
         let mut lender_cases = BTreeMap::<&str, BTreeSet<&str>>::new();
+        for (bank, prior) in &credit.loan_carry {
+            for borrower in prior.borrowers.keys().filter(|b| recent_cases.contains_key(b.as_str())) {
+                lender_cases.entry(bank).or_default().insert(borrower);
+            }
+        }
         for loan in credit.loans() {
             let lender = loan.order.lender.as_str();
             if !loan.closed {

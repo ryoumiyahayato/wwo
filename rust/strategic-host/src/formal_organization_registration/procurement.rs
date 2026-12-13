@@ -51,6 +51,8 @@ pub struct OrganizationProcurement {
     pub minute: i64,
     pub quote: OrganizationPurchaseQuote,
     pub usage: OrganizationGoodsUse,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    settled_amount: Option<i64>,
 }
 
 impl OrganizationProcurement {
@@ -228,7 +230,7 @@ impl InitialWorld {
         let owner = fund_owner(id);
         let unit = unit.to_owned();
         let minute = self.clock.snapshot().total_minutes;
-        let receipt = OrganizationProcurement { minute, quote, usage };
+        let receipt = OrganizationProcurement { minute, quote, usage, settled_amount: None };
         let reference = receipt.payment_reference(order);
         // Ledger::transfer accepts an identical replay. A second stock withdrawal must never follow it.
         if self.ledger.payment(&format!("purchase:{reference}")).is_some() {
@@ -248,6 +250,17 @@ impl InitialWorld {
         self.organization_members.procurements.iter().filter_map(move |(order, receipt)| {
             (receipt.quote.organization == organization).then_some((order.as_str(), receipt))
         })
+    }
+
+    pub(in crate::formal_bootstrap) fn close_procurements(&mut self, cutoff: i64) {
+        for (order, row) in &mut self.organization_members.procurements {
+            if row.minute < cutoff && row.settled_amount.is_none() {
+                let id = format!("purchase:{}", row.payment_reference(order));
+                if !self.ledger.disputed(&id) {
+                    row.settled_amount = self.ledger.payment(&id).map(|r| r.amount);
+                }
+            }
+        }
     }
 
     /// Compare historical invoices with the Ledger, never with today's price or stock.
@@ -282,15 +295,13 @@ impl InitialWorld {
                 || q.unit_price_ticks < PRICE_SCALE
                 || q.unit_price_ticks.saturating_add(PRICE_SCALE / 2) / PRICE_SCALE != q.unit_centimes
                 || precise_expense(q.quantity_milli as u64, q.unit_price_ticks as u64) != q.amount_centimes as u64
-                || self.ledger.payment_minute(&payment) != Some(receipt.minute)
-                || !self.ledger.has_payment(
-                    &payment,
-                    &fund_account(&q.organization),
-                    seller.account_id,
-                    q.amount_centimes,
-                    "purchase",
-                    &purpose,
-                )
+                || match receipt.settled_amount {
+                    Some(paid) => paid != q.amount_centimes || !self.ledger.before_window(receipt.minute)
+                        || self.ledger.payment(&payment).is_some(),
+                    None => self.ledger.payment_minute(&payment) != Some(receipt.minute)
+                        || !self.ledger.has_payment(&payment, &fund_account(&q.organization),
+                            seller.account_id, q.amount_centimes, "purchase", &purpose),
+                }
                 || !recorded.insert(payment)
             {
                 return Err(invalid("organization purchase differs from market or ledger"));

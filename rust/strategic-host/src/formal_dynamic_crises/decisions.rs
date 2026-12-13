@@ -43,10 +43,8 @@ impl InitialWorld {
     ) -> io::Result<()> {
         self.refresh_crisis_response_governments();
         self.refresh_crisis_reform_choices();
-        let index = usize::try_from(id)
-            .ok()
-            .and_then(|i| i.checked_sub(1))
-            .ok_or_else(|| invalid("unknown crisis"))?;
+        let index = self.dynamic_crises.log.binary_search_by_key(&id, |r| r.id)
+            .map_err(|_| invalid("unknown crisis"))?;
         let row = self
             .dynamic_crises
             .log

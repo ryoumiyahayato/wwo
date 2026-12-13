@@ -159,6 +159,12 @@ impl Operations {
         Ok(())
     }
 
+    pub(crate) fn fleet_receipts(&self) -> impl Iterator<Item = String> + '_ {
+        self.state.fleet.lines.iter().flat_map(|(id, line)| {
+            line.purchases.iter().map(move |p| format!("fleet:{}:{id}", p.day))
+        })
+    }
+
     pub(crate) fn validate_fleet(&self, ledger: &Ledger) -> io::Result<()> {
         let mut retained = 0i128;
         for (id, line) in &self.state.fleet.lines {

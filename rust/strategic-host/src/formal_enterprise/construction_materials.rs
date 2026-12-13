@@ -1,5 +1,5 @@
 //! Construction consumes the complete bill at the job site before work begins.
-//! Ledger batches are the durable delivery record, including the market and quantity.
+//! Completed contracts carry their delivery time and three paid amounts.
 use super::*;
 use crate::formal_ledger::PaymentLeg;
 
@@ -28,6 +28,35 @@ fn reference(center: &str, good: &str, milli: i64) -> String {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn close_construction(&mut self, cutoff: i64,
+        live: &mut crate::formal_ledger::Retention) -> io::Result<()> {
+        let mut settled = Vec::new();
+        for record in self.construction_records() {
+            let p = &record.project;
+            let Some(e) = &record.economy else {
+                live.ids.insert(p.id.clone());
+                continue;
+            };
+            if e.settled.is_some() { continue; }
+            let ids = materials(p.footprint_m2).map(|(good, _)| receipt(p, good));
+            let delivery = self.delivery_minute(p);
+            if matches!(record.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)
+                || e.contract_minute >= cutoff || delivery.is_some_and(|m| m >= cutoff)
+                || self.ledger.disputed(&e.payment_id) || ids.iter().any(|id| self.ledger.disputed(id)) {
+                live.ids.extend([e.payment_id.clone(), batch(p)]);
+                continue;
+            }
+            self.validate_construction_delivery(record)?;
+            if !self.construction_paid(record) { return Err(invalid("unpaid construction at close")); }
+            let materials_paid = ids.map(|id| self.ledger.payment(&id).map_or(0, |r| r.amount));
+            settled.push((p.id.clone(), SettledConstruction { delivery, materials_paid }));
+        }
+        for (id, state) in settled {
+            self.enterprises.construction.0.get_mut(&id).unwrap().economy.as_mut().unwrap().settled = Some(state);
+        }
+        Ok(())
+    }
+
     /// Size an AI proposal before reserving its parcel. Once proposed, the
     /// footprint is fixed and the whole bill must still clear at execution.
     pub(in crate::formal_bootstrap) fn construction_footprint(
@@ -97,6 +126,10 @@ impl InitialWorld {
 
     // One immutable batch commits all three receipts at the same minute.
     pub(super) fn delivery_minute(&self, project: &ConstructionStart) -> Option<i64> {
+        if let Some(s) = self.enterprises.construction.0.get(&project.id)
+            .and_then(|r| r.economy.as_ref()).and_then(|e| e.settled.as_ref()) {
+            return s.delivery;
+        }
         if !self.has_construction_batch(project) { return None; }
         let mut times = materials(project.footprint_m2).into_iter()
             .map(|(good, _)| self.ledger.payment_minute(&receipt(project, good)));
@@ -107,6 +140,22 @@ impl InitialWorld {
     pub(super) fn validate_construction_delivery(&self, record: &ConstructionRecord) -> io::Result<()> {
         let project = &record.project;
         let lots = materials(project.footprint_m2);
+        if let Some(e) = record.economy.as_ref().filter(|e| e.settled.is_some()) {
+            let state = e.settled.as_ref().unwrap();
+            let valid_delivery = match state.delivery {
+                Some(m) => m >= e.contract_minute && self.ledger.before_window(m)
+                    && state.materials_paid.iter().all(|v| (1..=crate::formal_ledger::MAX_AMOUNT).contains(v)),
+                None => state.materials_paid == [0; 3],
+            };
+            if !valid_delivery || matches!(record.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)
+                || self.has_construction_batch(project) || self.ledger.payment(&e.payment_id).is_some()
+                || !(e.payment_id == project.id || e.payment_id == format!("construction-capital:{}", project.id))
+                || self.market_unit_at(&e.place) != Some(&e.plant.polity)
+                || self.ledger.carried_forward(&e.payer).is_none() {
+                return Err(invalid("invalid settled construction"));
+            }
+            return Ok(());
+        }
         if !self.has_construction_batch(project) {
             if lots.iter().any(|(good, _)| self.ledger.payment(&receipt(project, good)).is_some()) {
                 return Err(invalid("unbatched construction delivery"));

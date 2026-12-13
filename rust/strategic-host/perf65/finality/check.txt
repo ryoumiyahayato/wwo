@@ -1,0 +1,196 @@
+   Compiling wwo-map-lab v0.1.0 (D:\programs\WWO\wwo-population-foundation-v32\rust\strategic-host)
+warning: unused import: `historical_places::historical_place_polity`
+  --> src\formal_bootstrap.rs:98:5
+   |
+98 | use historical_places::historical_place_polity;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> src\baseline_runner.rs:201:9
+    |
+201 |     let mut phase_micros = [0_u128; 12];
+    |         ----^^^^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `enlist_named_service`, `discharge_named_service`, and `register_birth` are never used
+    --> src\formal_bootstrap.rs:662:19
+     |
+ 439 | impl InitialWorld {
+     | ----------------- methods in this implementation
+...
+ 662 |     pub(crate) fn enlist_named_service(
+     |                   ^^^^^^^^^^^^^^^^^^^^
+...
+ 676 |     pub(crate) fn discharge_named_service(&mut self, person: &str) -> io::Result<()> {
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^
+...
+1162 |     pub(crate) fn register_birth(&mut self, id: &str, name: String, place: &str) -> io::Result<()> {
+     |                   ^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `finish_settlement` is never used
+   --> src\formal_macro.rs:813:19
+    |
+273 | impl MacroEconomy {
+    | ----------------- method in this implementation
+...
+813 |     pub(crate) fn finish_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>) -> io::Result<()> {
+    |                   ^^^^^^^^^^^^^^^^^
+
+warning: method `process_industrial_materials` is never used
+   --> src\formal_enterprise\market_production.rs:274:19
+    |
+115 | impl MacroEconomy {
+    | ----------------- method in this implementation
+...
+274 |     pub(crate) fn process_industrial_materials(
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `settle_local_markets` is never used
+   --> src\formal_macro\local.rs:607:19
+    |
+281 | impl MacroEconomy {
+    | ----------------- method in this implementation
+...
+607 |     pub(super) fn settle_local_markets(&mut self, inputs: &BTreeMap<String, LocalInputs>) -> io::Result<()> {
+    |                   ^^^^^^^^^^^^^^^^^^^^
+
+warning: methods `alloc_cohort` and `arrive_person` are never used
+   --> src\formal_population\native.rs:323:19
+    |
+ 80 | impl Population {
+    | --------------- methods in this implementation
+...
+323 |     pub(crate) fn alloc_cohort(
+    |                   ^^^^^^^^^^^^
+...
+365 |     pub(crate) fn arrive_person(&mut self, person: &str, unit: &str, minute: i64) -> io::Result<()> {
+    |                   ^^^^^^^^^^^^^
+
+warning: method `enlist_named` is never used
+  --> src\formal_service.rs:93:19
+   |
+59 | impl ServiceRoster {
+   | ------------------ method in this implementation
+...
+93 |     pub(crate) fn enlist_named(&mut self, population: &Population, person: &str, target: ServiceTarget,
+   |                   ^^^^^^^^^^^^
+
+warning: `wwo-map-lab` (lib) generated 8 warnings (run `cargo fix --lib -p wwo-map-lab` to apply 2 suggestions)
+warning: a method with this name may be added to the standard library in the future
+   --> src\city_models.rs:551:25
+    |
+551 |                 if last.is_empty() {
+    |                         ^^^^^^^^
+    |
+    = help: call with fully qualified syntax `std::ops::Range::<Idx>::is_empty(...)` to keep using the current method
+    = warning: once this associated item is added to the standard library, the ambiguity may cause an error or change in behavior!
+    = note: for more information, see issue #48919 <https://github.com/rust-lang/rust/issues/48919>
+    = note: `#[warn(unstable_name_collisions)]` (part of `#[warn(future_incompatible)]`) on by default
+
+warning: field `id` is never read
+   --> src\city_models.rs:285:34
+    |
+285 |     Building { city_id: &'a str, id: BuildingId, role: &'static str },
+    |     --------                     ^^
+    |     |
+    |     field in this variant
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `id` is never read
+   --> src\city_models.rs:286:32
+    |
+286 |     Street { city_id: &'a str, id: &'a str, adjacent: usize },
+    |     ------                     ^^
+    |     |
+    |     field in this variant
+
+warning: method `label` is never used
+  --> src\city_plan.rs:65:19
+   |
+64 | impl BuildingFace {
+   | ----------------- method in this implementation
+65 |     pub(crate) fn label(self) -> &'static str {
+   |                   ^^^^^
+
+warning: field `id` is never read
+   --> src\city_plan.rs:615:16
+    |
+614 | pub(crate) struct FacilitySelection<'a> {
+    |                   ----------------- field in this struct
+615 |     pub(crate) id: &'a str,
+    |                ^^
+
+warning: field `rust_clock` is never read
+  --> src\formal_ui.rs:17:27
+   |
+11 | pub struct Session {
+   |            ------- field in this struct
+...
+17 |     #[serde(default)] pub rust_clock: Option<RustClock>,
+   |                           ^^^^^^^^^^
+
+warning: fields `world` and `tick_ack` are never read
+  --> src\formal_ui.rs:91:9
+   |
+90 | pub struct RustClock {
+   |            --------- fields in this struct
+91 |     pub world: String,
+   |         ^^^^^
+92 |     pub tick_ack: u64,
+   |         ^^^^^^^^
+
+warning: variant `ClockTick` is never constructed
+   --> src\state.rs:311:5
+    |
+308 | pub enum Request<'a> {
+    |          ------- variant in this enum
+...
+311 |     ClockTick { world: &'a str, serial: u64, expected_minute: u64, speed: u32, minutes: i64 },
+    |     ^^^^^^^^^
+
+warning: method `hit_test` is never used
+   --> src\resource_overlay.rs:178:12
+    |
+177 | impl Snapshot {
+    | ------------- method in this implementation
+178 |     pub fn hit_test(&self, [x, y]: [f32; 2]) -> Option<&ResourceHit> {
+    |            ^^^^^^^^
+
+warning: methods `frame`, `geometry`, and `hit_test` are never used
+   --> src\freight_overlay.rs:262:12
+    |
+229 | impl State {
+    | ---------- methods in this implementation
+...
+262 |     pub fn frame(&self) -> &Frame { &self.frame }
+    |            ^^^^^
+263 |     pub fn geometry(&self) -> impl Iterator<Item = &RouteGeometry> { self.geometry.values() }
+    |            ^^^^^^^^
+264 |     pub fn hit_test(&self, cursor: [f64; 2]) -> Option<&Marker> {
+    |            ^^^^^^^^
+
+warning: function `interpolate_path` is never used
+   --> src\freight_overlay.rs:571:8
+    |
+571 | pub fn interpolate_path(points: &[[f64;2]], progress: f64, reversed: bool) -> Option<PathSample> {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: field `source_year` is never read
+   --> src\world.rs:223:9
+    |
+217 | pub struct AdminRegistration {
+    |            ----------------- field in this struct
+...
+223 |     pub source_year: Option<u16>,
+    |         ^^^^^^^^^^^
+
+warning: `wwo-map-lab` (bin "wwo-map-lab") generated 12 warnings
+    Finished `dev` profile [unoptimized] target(s) in 29.31s

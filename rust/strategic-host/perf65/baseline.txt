@@ -1,0 +1,171 @@
+   Compiling wwo-map-lab v0.1.0 (D:\programs\WWO\wwo-population-foundation-v32\rust\strategic-host)
+warning: unused import: `historical_places::historical_place_polity`
+  --> src\formal_bootstrap.rs:98:5
+   |
+98 | use historical_places::historical_place_polity;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> src\baseline_runner.rs:201:9
+    |
+201 |     let mut phase_micros = [0_u128; 12];
+    |         ----^^^^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `wwo-map-lab` (lib test) generated 2 warnings (run `cargo fix --lib -p wwo-map-lab --tests` to apply 2 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 2m 55s
+     Running unittests src\lib.rs (D:\programs\WWO\.wwo-historical-population-v31-target\debug\build\wwo-map-lab/5845dcad1fa122f5\out\wwo_map_lab-5845dcad1fa122f5.exe)
+
+running 1 test
+run=baseline map=D:\programs\WWO\wwo\local-artifacts\strategic-map-phase4\data source=british_isles_1900 regions/markets/factories=(9058, 331, 460)
+day=1 ticks95_ms=1.567 close_ms=703.289 markets=331 factories=460 volume=1938639.2224502477 active=685 ledger=8094 cash=0
+ticks95 refresh=1.353 settle_historical_events=0.103 boundary=0.039 settle_background_migrations=0.019 actions_territory=0.013 passengers=0.013 settle_freight=0.009 transport.advance=0.008 assess_arrivals=0.007 settle_transport=0.005 settle_due_negotiations=0.005
+close dynamic_crisis_signals=270.945 dispatch=85.513 residents=55.457 match=54.659 settle_population_day=50.119 shift_labor=44.107 policy_admin=40.520 government_diplomacy=35.642 ai_enterprises=16.705 shortages=7.516 inspect_dynamic_crises=6.508 industrial_shifts=4.347 local_economic_inputs=4.326 settle_producer_payouts=4.319 place_restock_bids=3.880 livelihood=3.604 people=3.510 support=2.255 priorities=1.758 sort=1.617 begin_settlement=1.564 plan_household_orders=0.890 arbitrage=0.703 close_trade_day=0.639 settle_organization_employment=0.517 research_succession=0.501 actions_territory=0.303 service_factory_assets=0.165 settle_counter_orders=0.163 settle_research_day=0.131 prep_wages=0.087 navy=0.085 advance_army_day=0.059 credit=0.040 refresh=0.033 firms_org=0.028 review_industrial_capital=0.024 settle_civic_closes=0.014 settle_historical_events=0.009 customs_build=0.009 review_background_migration=0.006 price_workshop_shortages=0.006 passengers=0.001 settle_customs=0.001 midnight_transport=0.001 settle_freight=0.001 service_government_debt=0.000 settle_transport=0.000 assess_arrivals=0.000 settle_due_negotiations=0.000
+[policies,premiums,offers,quotes,booked]=[7, 0, 10521, 4186, 685]
+day=1 baseline snapshot bytes=26767706
+day=2 ticks95_ms=44.632 close_ms=787.328 markets=331 factories=460 volume=1863047.4793779238 active=1152 ledger=13611 cash=0
+day=3 ticks95_ms=65.844 close_ms=880.996 markets=331 factories=460 volume=2034467.860692772 active=2284 ledger=23085 cash=0
+day=4 ticks95_ms=172.824 close_ms=851.782 markets=331 factories=460 volume=1925684.2762335285 active=2916 ledger=29880 cash=0
+day=5 ticks95_ms=2165.921 close_ms=1016.076 markets=331 factories=460 volume=1945184.919978231 active=3439 ledger=37759 cash=0
+day=6 ticks95_ms=2460.432 close_ms=1239.525 markets=331 factories=460 volume=1909934.345750879 active=3806 ledger=45097 cash=0
+day=7 ticks95_ms=2534.287 close_ms=1138.999 markets=331 factories=460 volume=1907335.4000087813 active=4007 ledger=52282 cash=0
+day=8 ticks95_ms=2690.386 close_ms=1187.815 markets=331 factories=460 volume=1946955.6796304977 active=4107 ledger=59152 cash=0
+day=9 ticks95_ms=2723.062 close_ms=1155.636 markets=331 factories=460 volume=1843419.5158641518 active=4235 ledger=66071 cash=0
+day=10 ticks95_ms=2856.651 close_ms=1159.782 markets=331 factories=460 volume=1739080.2224105934 active=4408 ledger=72898 cash=0
+day=11 ticks95_ms=2870.657 close_ms=1165.058 markets=331 factories=460 volume=1698065.064350269 active=4529 ledger=79744 cash=0
+day=12 ticks95_ms=2838.266 close_ms=1207.971 markets=331 factories=460 volume=1682867.556214259 active=4591 ledger=86253 cash=0
+day=13 ticks95_ms=2943.277 close_ms=1168.100 markets=331 factories=460 volume=1669379.9149503945 active=4653 ledger=92880 cash=0
+day=14 ticks95_ms=2986.416 close_ms=1202.898 markets=331 factories=460 volume=1637928.5089955963 active=4670 ledger=99436 cash=0
+day=15 ticks95_ms=2999.152 close_ms=1191.975 markets=331 factories=460 volume=1629143.9559540916 active=4740 ledger=105791 cash=0
+day=16 ticks95_ms=3063.001 close_ms=1237.174 markets=331 factories=460 volume=1622447.3818490298 active=4718 ledger=111987 cash=0
+day=17 ticks95_ms=2989.106 close_ms=1182.997 markets=331 factories=460 volume=1624313.954989764 active=4886 ledger=118566 cash=0
+test formal_bootstrap::step::settlement_tests::formal_map_four_months has been running for over 60 seconds
+day=18 ticks95_ms=3122.920 close_ms=1233.064 markets=331 factories=460 volume=1601821.2108285576 active=4951 ledger=124948 cash=0
+day=19 ticks95_ms=3094.317 close_ms=1150.482 markets=331 factories=460 volume=1593171.4372918543 active=4965 ledger=131108 cash=0
+day=20 ticks95_ms=3324.433 close_ms=1190.647 markets=331 factories=460 volume=1589220.4131672059 active=5075 ledger=137367 cash=0
+day=21 ticks95_ms=3172.725 close_ms=1175.203 markets=331 factories=460 volume=1585648.9246562594 active=5097 ledger=143799 cash=0
+day=22 ticks95_ms=3206.369 close_ms=1163.828 markets=331 factories=460 volume=1538336.63082595 active=5077 ledger=150033 cash=0
+day=23 ticks95_ms=3126.366 close_ms=1146.612 markets=331 factories=460 volume=1538497.7563499336 active=5026 ledger=156170 cash=0
+day=24 ticks95_ms=3148.959 close_ms=1105.827 markets=331 factories=461 volume=1534283.1218710023 active=5051 ledger=162379 cash=0
+day=25 ticks95_ms=3140.139 close_ms=1271.911 markets=331 factories=461 volume=1527620.0978270553 active=5031 ledger=168572 cash=0
+day=26 ticks95_ms=3168.005 close_ms=1098.113 markets=331 factories=461 volume=1516472.7723448677 active=5013 ledger=174626 cash=0
+day=27 ticks95_ms=3189.551 close_ms=1318.876 markets=331 factories=461 volume=1511900.0240478634 active=5123 ledger=181056 cash=0
+day=28 ticks95_ms=3265.807 close_ms=1333.741 markets=331 factories=461 volume=1502966.3450014228 active=5174 ledger=187590 cash=0
+day=29 ticks95_ms=3176.320 close_ms=1268.157 markets=331 factories=461 volume=1508155.535865907 active=5149 ledger=193767 cash=0
+day=30 ticks95_ms=3354.064 close_ms=1310.611 markets=331 factories=461 volume=1584767.9441420876 active=5105 ledger=199873 cash=0
+ticks95 settle_freight=2267.709 refresh=782.638 settle_transport=206.458 transport.advance=82.065 settle_background_migrations=5.942 settle_historical_events=4.219 assess_arrivals=3.111 boundary=1.251 actions_territory=0.361 passengers=0.252 settle_due_negotiations=0.075
+close dispatch=322.221 dynamic_crisis_signals=258.314 industrial_shifts=82.788 match=80.608 residents=66.794 policy_admin=61.509 sort=54.865 settle_population_day=52.874 shift_labor=47.713 priorities=37.068 plan_household_orders=31.295 government_diplomacy=29.533 review_background_migration=27.176 review_industrial_capital=27.109 settle_freight=26.906 inspect_dynamic_crises=25.342 place_restock_bids=11.426 shortages=11.105 livelihood=11.057 arbitrage=10.356 support=9.087 settle_producer_payouts=6.067 local_economic_inputs=4.064 people=3.406 begin_settlement=2.931 settle_transport=2.519 price_workshop_shortages=1.361 service_factory_assets=1.300 transport.advance=0.673 research_succession=0.524 settle_customs=0.458 settle_organization_employment=0.359 midnight_transport=0.352 actions_territory=0.338 settle_research_day=0.252 credit=0.235 close_trade_day=0.228 advance_army_day=0.105 boundary=0.060 settle_background_migrations=0.059 settle_historical_events=0.055 assess_arrivals=0.032 refresh=0.025 navy=0.022 customs_build=0.021 prep_wages=0.008 settle_counter_orders=0.007 passengers=0.005 ai_enterprises=0.004 firms_org=0.003 settle_civic_closes=0.001 settle_due_negotiations=0.001 service_government_debt=0.000
+[policies,premiums,offers,quotes,booked]=[1319, 305, 265532, 127212, 702]
+day=30 baseline snapshot bytes=321314849
+day=31 ticks95_ms=3167.740 close_ms=1250.279 markets=331 factories=461 volume=1486708.9185692414 active=5129 ledger=206067 cash=0
+day=32 ticks95_ms=3439.298 close_ms=1252.975 markets=331 factories=461 volume=1574395.038698254 active=5035 ledger=212138 cash=0
+day=33 ticks95_ms=3203.484 close_ms=1281.201 markets=331 factories=462 volume=1571665.6637752429 active=5135 ledger=218476 cash=0
+day=34 ticks95_ms=3354.193 close_ms=1214.172 markets=331 factories=463 volume=1479150.6660635236 active=5112 ledger=224701 cash=0
+day=35 ticks95_ms=3315.693 close_ms=1277.787 markets=331 factories=463 volume=1484742.4701122877 active=5112 ledger=231060 cash=0
+day=36 ticks95_ms=3477.863 close_ms=1264.101 markets=331 factories=463 volume=1560030.2813789265 active=5138 ledger=237411 cash=0
+day=37 ticks95_ms=3439.364 close_ms=1317.621 markets=331 factories=463 volume=1477850.3301292474 active=5196 ledger=243586 cash=0
+day=38 ticks95_ms=3621.962 close_ms=1225.857 markets=331 factories=463 volume=1458138.4431417806 active=5124 ledger=249623 cash=0
+day=39 ticks95_ms=3625.358 close_ms=1319.485 markets=331 factories=463 volume=1457403.8806584943 active=5156 ledger=255801 cash=0
+day=40 ticks95_ms=3304.341 close_ms=1252.419 markets=331 factories=463 volume=1447226.4257426548 active=5100 ledger=261852 cash=0
+day=41 ticks95_ms=3158.785 close_ms=1278.320 markets=331 factories=463 volume=1445795.292406307 active=5096 ledger=267893 cash=0
+day=42 ticks95_ms=3327.617 close_ms=1304.167 markets=331 factories=463 volume=1439250.3359898885 active=5068 ledger=273969 cash=0
+day=43 ticks95_ms=3701.686 close_ms=1295.197 markets=331 factories=463 volume=1442248.4796583995 active=5040 ledger=279931 cash=0
+day=44 ticks95_ms=3308.788 close_ms=1268.545 markets=331 factories=463 volume=1441223.5281840956 active=5030 ledger=285791 cash=0
+day=45 ticks95_ms=3554.964 close_ms=1350.436 markets=331 factories=463 volume=1435882.882810887 active=5043 ledger=291719 cash=0
+day=46 ticks95_ms=3400.991 close_ms=1337.481 markets=331 factories=463 volume=1431320.812370334 active=4975 ledger=297544 cash=0
+day=47 ticks95_ms=3342.182 close_ms=1277.765 markets=331 factories=463 volume=1424813.3776734173 active=5013 ledger=303444 cash=0
+day=48 ticks95_ms=3381.474 close_ms=1273.827 markets=331 factories=463 volume=1476587.9308720457 active=4991 ledger=309157 cash=0
+day=49 ticks95_ms=3138.823 close_ms=1288.912 markets=331 factories=463 volume=1476555.878548051 active=5069 ledger=315143 cash=0
+day=50 ticks95_ms=3624.851 close_ms=1185.486 markets=331 factories=463 volume=1423224.6862260625 active=5064 ledger=320815 cash=0
+day=51 ticks95_ms=3393.850 close_ms=1194.482 markets=331 factories=463 volume=1473209.431398694 active=5022 ledger=326498 cash=0
+day=52 ticks95_ms=3220.698 close_ms=1164.808 markets=331 factories=463 volume=1452918.7925043404 active=5072 ledger=332239 cash=0
+day=53 ticks95_ms=3316.043 close_ms=1196.293 markets=331 factories=463 volume=1407460.069656592 active=5026 ledger=337876 cash=0
+day=54 ticks95_ms=3392.967 close_ms=1173.466 markets=331 factories=463 volume=1408796.6584517777 active=5012 ledger=343496 cash=0
+day=55 ticks95_ms=3383.208 close_ms=1231.218 markets=331 factories=463 volume=1405383.0773167342 active=5040 ledger=349163 cash=0
+day=56 ticks95_ms=3366.149 close_ms=1282.439 markets=331 factories=463 volume=1399268.1675283068 active=5056 ledger=355247 cash=0
+day=57 ticks95_ms=3398.617 close_ms=1244.801 markets=331 factories=463 volume=1397569.6831918743 active=5108 ledger=360974 cash=0
+day=58 ticks95_ms=3528.286 close_ms=1277.271 markets=331 factories=463 volume=1396049.3482288576 active=5088 ledger=366719 cash=0
+day=59 ticks95_ms=3775.381 close_ms=1352.958 markets=331 factories=463 volume=1392644.84222671 active=5065 ledger=372418 cash=0
+day=60 ticks95_ms=3244.203 close_ms=1340.829 markets=331 factories=463 volume=1396316.5879805759 active=5077 ledger=378091 cash=0
+ticks95 settle_freight=2378.890 refresh=558.660 settle_transport=202.153 transport.advance=88.599 settle_background_migrations=6.265 settle_historical_events=4.420 assess_arrivals=3.078 boundary=1.669 actions_territory=0.431 passengers=0.297 settle_due_negotiations=0.091
+close dispatch=361.665 dynamic_crisis_signals=256.812 match=90.109 sort=83.692 residents=74.328 policy_admin=64.651 settle_population_day=59.398 shift_labor=50.961 priorities=42.941 livelihood=28.192 review_background_migration=26.290 government_diplomacy=25.157 settle_freight=24.085 ai_enterprises=22.108 inspect_dynamic_crises=20.898 support=19.014 industrial_shifts=18.434 shortages=12.669 place_restock_bids=11.751 review_industrial_capital=11.266 arbitrage=10.212 settle_producer_payouts=5.495 local_economic_inputs=5.442 begin_settlement=3.190 people=3.080 settle_transport=1.760 price_workshop_shortages=1.504 service_factory_assets=0.921 plan_household_orders=0.906 transport.advance=0.718 research_succession=0.518 settle_customs=0.443 actions_territory=0.442 midnight_transport=0.363 settle_organization_employment=0.315 credit=0.303 close_trade_day=0.230 settle_research_day=0.193 advance_army_day=0.127 boundary=0.117 settle_background_migrations=0.053 settle_historical_events=0.049 assess_arrivals=0.030 navy=0.021 refresh=0.015 settle_counter_orders=0.008 prep_wages=0.006 firms_org=0.003 passengers=0.003 customs_build=0.002 settle_due_negotiations=0.001 settle_civic_closes=0.001 service_government_debt=0.000
+[policies,premiums,offers,quotes,booked]=[1296, 129, 290605, 156636, 655]
+day=60 baseline snapshot bytes=589730567
+day=61 ticks95_ms=3376.274 close_ms=1272.601 markets=331 factories=463 volume=1389154.6091035767 active=5141 ledger=383871 cash=0
+day=62 ticks95_ms=3550.723 close_ms=1232.699 markets=331 factories=463 volume=1396725.2507280544 active=5147 ledger=389606 cash=0
+day=63 ticks95_ms=3562.336 close_ms=1310.340 markets=331 factories=463 volume=1389380.3775958389 active=5128 ledger=395408 cash=0
+day=64 ticks95_ms=3678.590 close_ms=1271.040 markets=331 factories=463 volume=1393152.258962198 active=5126 ledger=401167 cash=0
+day=65 ticks95_ms=3758.825 close_ms=1342.268 markets=331 factories=463 volume=1383896.110902117 active=5176 ledger=406938 cash=0
+day=66 ticks95_ms=3378.521 close_ms=1264.101 markets=331 factories=463 volume=1384333.4781674878 active=5124 ledger=412473 cash=0
+day=67 ticks95_ms=3476.197 close_ms=1274.040 markets=331 factories=463 volume=1379882.0084914006 active=5169 ledger=418168 cash=0
+day=68 ticks95_ms=3692.694 close_ms=1268.095 markets=331 factories=463 volume=1373628.470197273 active=5181 ledger=423895 cash=0
+day=69 ticks95_ms=3723.780 close_ms=1357.107 markets=331 factories=463 volume=1374932.0735475344 active=5221 ledger=429605 cash=0
+day=70 ticks95_ms=3854.734 close_ms=1303.155 markets=331 factories=463 volume=1371050.6589181211 active=5204 ledger=435352 cash=0
+day=71 ticks95_ms=3613.694 close_ms=1256.841 markets=331 factories=463 volume=1372146.3772582537 active=5180 ledger=440924 cash=0
+day=72 ticks95_ms=3707.017 close_ms=1312.924 markets=331 factories=463 volume=1362629.1438026116 active=5255 ledger=446706 cash=0
+day=73 ticks95_ms=3886.560 close_ms=1263.242 markets=331 factories=463 volume=1365030.9647866373 active=5288 ledger=452394 cash=0
+day=74 ticks95_ms=3732.160 close_ms=1265.026 markets=331 factories=463 volume=1369704.0184381285 active=5240 ledger=458184 cash=0
+day=75 ticks95_ms=3922.754 close_ms=1415.093 markets=331 factories=463 volume=1368197.373782344 active=5239 ledger=463884 cash=0
+day=76 ticks95_ms=5132.822 close_ms=1227.626 markets=331 factories=463 volume=1362244.3612251182 active=5239 ledger=469641 cash=0
+day=77 ticks95_ms=3888.370 close_ms=1281.582 markets=331 factories=463 volume=1355162.8034508298 active=5215 ledger=475363 cash=0
+day=78 ticks95_ms=3862.814 close_ms=1265.138 markets=331 factories=463 volume=1359533.27198253 active=5177 ledger=480912 cash=0
+day=79 ticks95_ms=4064.286 close_ms=1373.632 markets=331 factories=463 volume=1361998.4192467458 active=5216 ledger=486587 cash=0
+day=80 ticks95_ms=3669.840 close_ms=1325.296 markets=331 factories=463 volume=1357605.2737095903 active=5178 ledger=492102 cash=0
+day=81 ticks95_ms=3986.024 close_ms=1327.109 markets=331 factories=463 volume=1356534.9080668082 active=5148 ledger=497756 cash=0
+day=82 ticks95_ms=3522.206 close_ms=1325.383 markets=331 factories=463 volume=1354621.2800110418 active=5230 ledger=503432 cash=0
+day=83 ticks95_ms=4099.887 close_ms=1352.298 markets=331 factories=463 volume=1346487.7504095566 active=5187 ledger=509062 cash=0
+day=84 ticks95_ms=4222.199 close_ms=1616.178 markets=331 factories=463 volume=1350057.337216134 active=5245 ledger=514959 cash=0
+day=85 ticks95_ms=3760.138 close_ms=1349.020 markets=331 factories=463 volume=1345599.5692105275 active=5236 ledger=520529 cash=0
+day=86 ticks95_ms=3893.209 close_ms=1434.480 markets=331 factories=463 volume=1349610.873763515 active=5274 ledger=526246 cash=0
+day=87 ticks95_ms=3785.203 close_ms=1266.201 markets=331 factories=463 volume=1355465.3895474065 active=5263 ledger=531963 cash=0
+day=88 ticks95_ms=3562.970 close_ms=3235.268 markets=331 factories=463 volume=1346291.1705035737 active=5275 ledger=537582 cash=0
+day=89 ticks95_ms=4134.692 close_ms=1662.708 markets=331 factories=463 volume=1346459.358344909 active=5201 ledger=543134 cash=0
+day=90 ticks95_ms=4270.972 close_ms=1506.184 markets=331 factories=463 volume=1340952.057845305 active=5181 ledger=548615 cash=0
+ticks95 settle_freight=3010.487 refresh=808.839 settle_transport=295.891 transport.advance=127.549 settle_background_migrations=10.241 settle_historical_events=8.850 assess_arrivals=5.043 boundary=3.192 actions_territory=1.053 passengers=0.691 settle_due_negotiations=0.105
+close dispatch=397.214 dynamic_crisis_signals=272.022 match=102.448 residents=83.637 sort=76.066 policy_admin=73.536 settle_population_day=57.132 shift_labor=55.229 priorities=47.839 government_diplomacy=45.099 settle_freight=37.500 local_economic_inputs=37.276 review_background_migration=36.684 inspect_dynamic_crises=30.491 livelihood=30.024 support=25.860 industrial_shifts=20.891 place_restock_bids=16.457 plan_household_orders=14.312 shortages=12.448 arbitrage=10.488 settle_producer_payouts=5.489 begin_settlement=3.703 settle_transport=3.182 people=3.090 price_workshop_shortages=1.507 transport.advance=1.150 service_factory_assets=0.956 research_succession=0.629 review_industrial_capital=0.598 boundary=0.558 midnight_transport=0.475 settle_customs=0.461 actions_territory=0.385 credit=0.347 settle_organization_employment=0.316 settle_background_migrations=0.273 settle_research_day=0.235 close_trade_day=0.220 advance_army_day=0.138 settle_historical_events=0.111 assess_arrivals=0.062 prep_wages=0.040 navy=0.023 refresh=0.020 customs_build=0.018 passengers=0.008 settle_counter_orders=0.008 firms_org=0.004 ai_enterprises=0.003 settle_due_negotiations=0.001 settle_civic_closes=0.001 service_government_debt=0.000
+[policies,premiums,offers,quotes,booked]=[1302, 173, 280522, 147425, 616]
+day=90 baseline snapshot bytes=853014326
+day=91 ticks95_ms=6772.311 close_ms=3255.921 markets=331 factories=463 volume=1344697.1571432268 active=5202 ledger=554242 cash=0
+day=92 ticks95_ms=8631.839 close_ms=3339.458 markets=331 factories=463 volume=1338945.8478210901 active=5197 ledger=559929 cash=0
+day=93 ticks95_ms=10954.097 close_ms=3526.599 markets=331 factories=464 volume=1330861.3297322474 active=5250 ledger=565502 cash=0
+day=94 ticks95_ms=11160.644 close_ms=3649.120 markets=331 factories=464 volume=1336083.0265787276 active=5207 ledger=571145 cash=0
+day=95 ticks95_ms=7568.829 close_ms=2150.286 markets=331 factories=464 volume=1340572.3269135288 active=5277 ledger=576823 cash=0
+day=96 ticks95_ms=3946.992 close_ms=1336.605 markets=331 factories=464 volume=1333765.5352911842 active=5209 ledger=582378 cash=0
+day=97 ticks95_ms=4110.444 close_ms=1431.395 markets=331 factories=464 volume=1334643.5857699919 active=5255 ledger=588232 cash=0
+day=98 ticks95_ms=4014.631 close_ms=1578.563 markets=331 factories=464 volume=1331902.5369876823 active=5252 ledger=593860 cash=0
+day=99 ticks95_ms=4244.771 close_ms=1373.287 markets=331 factories=464 volume=1332893.3562292226 active=5230 ledger=599443 cash=0
+day=100 ticks95_ms=4288.745 close_ms=1559.682 markets=331 factories=464 volume=1322937.9031450711 active=5213 ledger=604988 cash=0
+day=101 ticks95_ms=4365.550 close_ms=1481.524 markets=331 factories=464 volume=1325722.5847108054 active=5207 ledger=610509 cash=0
+day=102 ticks95_ms=3680.807 close_ms=1393.040 markets=331 factories=464 volume=1321102.749508313 active=5227 ledger=616167 cash=0
+day=103 ticks95_ms=3769.248 close_ms=1417.410 markets=331 factories=464 volume=1325938.1672237637 active=5238 ledger=621841 cash=0
+day=104 ticks95_ms=3513.888 close_ms=1327.878 markets=331 factories=464 volume=1317475.2193497412 active=5322 ledger=627383 cash=0
+day=105 ticks95_ms=3727.767 close_ms=1370.307 markets=331 factories=464 volume=1322146.5896234256 active=5337 ledger=633060 cash=0
+day=106 ticks95_ms=3880.086 close_ms=1232.452 markets=331 factories=464 volume=1316224.763188518 active=5348 ledger=638698 cash=0
+day=107 ticks95_ms=4062.947 close_ms=1395.842 markets=331 factories=464 volume=1319928.933355319 active=5353 ledger=644359 cash=0
+day=108 ticks95_ms=4138.074 close_ms=1290.290 markets=331 factories=464 volume=1326669.2991323543 active=5346 ledger=649915 cash=0
+day=109 ticks95_ms=4317.549 close_ms=1372.597 markets=331 factories=464 volume=1322778.9618656533 active=5354 ledger=655644 cash=0
+day=110 ticks95_ms=4239.918 close_ms=1348.319 markets=331 factories=464 volume=1327315.294283869 active=5406 ledger=661222 cash=0
+day=111 ticks95_ms=4264.399 close_ms=1399.242 markets=331 factories=464 volume=1323283.8759840173 active=5384 ledger=666683 cash=0
+day=112 ticks95_ms=4219.078 close_ms=1397.245 markets=331 factories=464 volume=1325656.7015953264 active=5363 ledger=672199 cash=0
+day=113 ticks95_ms=3868.768 close_ms=1317.267 markets=331 factories=464 volume=1315768.8103096772 active=5341 ledger=677580 cash=0
+day=114 ticks95_ms=4713.729 close_ms=2391.401 markets=331 factories=464 volume=1321152.7760643165 active=5288 ledger=682963 cash=0
+day=115 ticks95_ms=7551.215 close_ms=2051.952 markets=331 factories=464 volume=1317697.1133391457 active=5309 ledger=688599 cash=0
+day=116 ticks95_ms=6608.323 close_ms=1844.792 markets=331 factories=464 volume=1317266.0382097296 active=5339 ledger=694049 cash=0
+day=117 ticks95_ms=6004.271 close_ms=2016.467 markets=331 factories=464 volume=1308324.546094284 active=5351 ledger=699526 cash=0
+day=118 ticks95_ms=6581.137 close_ms=2555.203 markets=331 factories=464 volume=1309544.4284857276 active=5364 ledger=705133 cash=0
+day=119 ticks95_ms=8550.349 close_ms=2247.934 markets=331 factories=464 volume=1306063.8318768388 active=5366 ledger=710783 cash=0
+day=120 ticks95_ms=9111.027 close_ms=2459.673 markets=331 factories=464 volume=1304700.0493477173 active=5374 ledger=716380 cash=0
+ticks95 settle_freight=6026.599 refresh=2173.293 settle_transport=555.575 transport.advance=271.342 settle_background_migrations=36.104 settle_historical_events=24.030 assess_arrivals=12.228 boundary=8.689 actions_territory=3.548 passengers=2.042 settle_due_negotiations=0.190
+close dispatch=644.751 dynamic_crisis_signals=364.267 match=150.588 policy_admin=145.076 shift_labor=143.166 residents=128.501 settle_population_day=112.142 sort=101.320 inspect_dynamic_crises=91.366 local_economic_inputs=78.532 priorities=74.467 support=59.969 settle_freight=59.096 livelihood=57.835 industrial_shifts=49.816 review_background_migration=49.217 government_diplomacy=48.162 place_restock_bids=33.512 shortages=15.014 settle_producer_payouts=10.893 begin_settlement=7.412 arbitrage=5.771 people=5.252 settle_transport=3.422 service_factory_assets=2.910 transport.advance=2.846 research_succession=2.657 actions_territory=1.952 settle_customs=1.908 price_workshop_shortages=1.703 boundary=1.485 settle_research_day=1.049 plan_household_orders=1.043 midnight_transport=0.752 review_industrial_capital=0.666 close_trade_day=0.460 settle_organization_employment=0.405 settle_background_migrations=0.405 credit=0.362 prep_wages=0.278 settle_historical_events=0.193 advance_army_day=0.171 refresh=0.096 assess_arrivals=0.037 navy=0.036 settle_counter_orders=0.026 passengers=0.018 firms_org=0.015 customs_build=0.006 ai_enterprises=0.003 settle_due_negotiations=0.002 service_government_debt=0.001 settle_civic_closes=0.000
+[policies,premiums,offers,quotes,booked]=[1324, 120, 270987, 134223, 644]
+day=120 baseline snapshot bytes=1115817456
+total ticks95_ms=461436.240 close_ms=170687.500 sum_ms=632123.740
+test formal_bootstrap::step::settlement_tests::formal_map_four_months ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 607 filtered out; finished in 1063.09s
+

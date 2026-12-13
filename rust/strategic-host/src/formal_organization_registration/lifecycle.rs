@@ -129,6 +129,24 @@ pub(super) struct CivicRegistry {
 }
 
 impl CivicRegistry {
+    pub(super) fn retain_civic_claims(&self, ledger: &crate::formal_ledger::Ledger, live: &mut crate::formal_ledger::Retention) {
+        for (key, network) in &self.networks {
+            let daily = format!("civic_day:{key}:");
+            let opening = format!("civic_open:{key}:");
+            for chapter in network.live.values() {
+                for person in &chapter.members {
+                    if let Some(r) = ledger.personal_receipts(person).find(|r| !r.incoming
+                        && r.reference == "civic_entry" && (r.id.starts_with(&daily) || r.id.starts_with(&opening))) {
+                        live.ids.insert(r.id.to_owned());
+                    }
+                }
+                if chapter.serial == 1 { live.ids.insert(format!("civic_open:{key}")); }
+                live.ids.insert(format!("civic_day:{key}:{}", chapter.founded));
+            }
+        }
+        live.ids.extend(self.retired.values().map(|r| r.batch.clone()));
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.networks.is_empty() && self.retired.is_empty()
     }

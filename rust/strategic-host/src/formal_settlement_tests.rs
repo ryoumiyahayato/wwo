@@ -3,6 +3,16 @@ use crate::formal_bootstrap::{WorldBootstrap, OPENINGS};
 use crate::formal_save::{read_native_slot, write_native_slot};
 use std::{cell::RefCell, time::Instant, path::PathBuf};
 
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+static WORKERS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
+
+pub(in crate::formal_bootstrap) fn worker(stage: usize) {
+    if let Some(id @ 0..64) = rayon::current_thread_index() {
+        let bit = 1 << id;
+        if WORKERS[stage].load(Relaxed) & bit == 0 { WORKERS[stage].fetch_or(bit, Relaxed); }
+    }
+}
+
 thread_local! {
     static TIMINGS: RefCell<Option<(Instant, Vec<(&'static str, f64)>)>> = const { RefCell::new(None) };
     static COUNTS: RefCell<[usize; 5]> = const { RefCell::new([0; 5]) };
@@ -61,7 +71,6 @@ fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
     let start = Instant::now();
     world.advance_migrated_domains(15, &managed)?;
     let total = start.elapsed().as_secs_f64() * 1000.;
-    mark("refresh");
     assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY);
     assert_eq!(world.macro_economy.last_settlement_hour(), day * 24);
     let (cash, budget) = world.ledger.cash_conservation();
@@ -117,10 +126,33 @@ fn formal_map_settlement_30_days() -> io::Result<()> {
     let mut observed = false;
     for day in 1..=30 {
         trace_day(&mut world, day)?;
-        if day == 15 { write_native_slot(&slot, &world)?; }
+        if day == 15 {
+            write_native_slot(&slot, &world)?;
+            let bytes = std::fs::read(&slot)?;
+            assert!(bytes.starts_with(b"WWOB\x02"));
+            eprintln!("day=15 native WWOB v2 bytes={}", bytes.len());
+        }
         observed |= world.industrial_plants().count() == 461;
+        let industry = world.market_debug_snapshot(None)?.industry;
+        let total = industry.operating + industry.stopped;
+        let mut caps = [0usize; 2];
+        assert_eq!(world.macro_economy.local.len(), 331);
+        for center in world.macro_economy.local.keys() {
+            let quotes = world.market_debug_local_quotes(center);
+            assert_eq!(quotes.len(), 67);
+            for q in quotes.values() {
+                caps[0] += usize::from(q.change_bp == 30000);
+                caps[1] += usize::from(q.change_bp == -7500);
+            }
+        }
+        eprintln!("day={day} operating={}/{} rate={:.2}% +300%={} -75%={}",
+            industry.operating, total, 100. * industry.operating as f64 / total as f64, caps[0], caps[1]);
     }
     assert!(observed, "461 plants not reached during the run");
+    let day30 = slot.with_extension("day30.bin");
+    write_native_slot(&day30, &world)?;
+    let expected_file = std::fs::read(&day30)?;
+    std::fs::remove_file(&day30)?;
     let continuous = serde_json::to_vec(&world.snapshot())?;
     drop(world);
     let loaded = read_native_slot(&slot, &bootstrap);
@@ -146,6 +178,11 @@ fn formal_map_settlement_30_days() -> io::Result<()> {
         let (cash, budget) = world.ledger.cash_conservation();
         assert_eq!(cash - budget, 0, "restored day {day}");
     }
+    write_native_slot(&day30, restored.as_ref().unwrap())?;
+    let resumed_file = std::fs::read(&day30)?;
+    std::fs::remove_file(&day30)?;
+    assert!(expected_file == resumed_file, "15+15 binary native file drift");
+    eprintln!("native 15+15 WWOB v2 full file identical, {} bytes, daily cash difference=0", resumed_file.len());
     let replay = serde_json::to_vec(&restored.unwrap().snapshot())?;
     if replay != continuous {
         let at = replay.iter().zip(&continuous).position(|(x, y)| x != y).unwrap_or(replay.len().min(continuous.len()));
@@ -345,5 +382,175 @@ fn formal_freight_90_days() -> io::Result<()> {
         }
     }
     eprintln!("90 daily cash differences zero");
+    Ok(())
+}
+
+fn timed_ticks(world: &mut InitialWorld, n: usize, sample: bool) -> io::Result<(f64, String)> {
+    let managed = BTreeMap::new();
+    if sample { TIMINGS.set(Some((Instant::now(), Vec::with_capacity(16384)))); }
+    let start = Instant::now();
+    for _ in 0..n { world.advance_migrated_domains(15, &managed)?; }
+    let ms = start.elapsed().as_secs_f64() * 1000.;
+    let mut totals = BTreeMap::new();
+    if let Some((_, stages)) = TIMINGS.take() {
+        for (name, elapsed) in stages { *totals.entry(name).or_insert(0.0_f64) += elapsed; }
+    }
+    let mut rows: Vec<_> = totals.into_iter().collect();
+    rows.sort_by(|a,b| b.1.total_cmp(&a.1));
+    Ok((ms, rows.iter().map(|(k,v)| format!(" {k}={v:.3}")).collect()))
+}
+
+#[test]
+#[ignore = "installed formal map and pre-v2 native JSON slot"]
+fn finality_legacy_json_world() -> io::Result<()> {
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").unwrap());
+    let old = PathBuf::from(std::env::var_os("WWO_LEGACY_SLOT").unwrap());
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let world = read_native_slot(&old, &bootstrap)?;
+    let (actual, budget) = world.ledger.cash_conservation();
+    assert_eq!((world.clock.current_day(), world.macro_economy.local.len(), actual-budget), (120, 331, 0));
+    let dir = PathBuf::from(std::env::var_os("WWO_PERF_DIR").unwrap());
+    let converted = dir.join("legacy-converted.bin");
+    write_native_slot(&converted, &world)?;
+    eprintln!("legacy={} day=120 markets=331 cash=0 converted={}", old.display(), std::fs::metadata(&converted)?.len());
+    let loaded = read_native_slot(&converted, &bootstrap)?;
+    assert!(loaded.snapshot() == world.snapshot(), "legacy migration lost world state");
+    Ok(())
+}
+
+#[test]
+#[ignore = "installed formal map, 120 days of quarter-hour ticks"]
+fn formal_map_four_months() -> io::Result<()> {
+    use crate::formal_macro::MarketScope;
+    use std::fs;
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").unwrap());
+    let dir = PathBuf::from(std::env::var_os("WWO_PERF_DIR").unwrap());
+    let run = std::env::var("WWO_PERF_RUN").unwrap();
+    assert!(matches!(run.as_str(), "baseline" | "single" | "multi" | "finality"));
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let source = bootstrap.openings().map(|(unit, _)| unit)
+        .find(|unit| OPENINGS.iter().any(|(id, _)| id == unit)).unwrap();
+    let mut world = bootstrap.create(source)?;
+    let size = (world.administrative_opening.market_regions.len(), world.macro_economy.local.len(),
+        world.industrial_plants().count());
+    eprintln!("run={run} map={} source={source} regions/markets/factories={size:?}", data.display());
+    assert_eq!(size, (9058, 331, 460));
+    let threads = rayon::current_num_threads();
+    eprintln!("RAYON_NUM_THREADS={:?} rayon_workers={threads}", std::env::var_os("RAYON_NUM_THREADS"));
+    if run == "single" { assert_eq!(threads, 1); }
+    if run == "multi" { assert!(threads > 1 && std::env::var_os("RAYON_NUM_THREADS").is_none()); }
+    let slot = dir.join(format!("native15-{}.json", std::process::id()));
+    let original15 = slot.with_extension("snapshot");
+    let mut intra = 0.;
+    let mut close = 0.;
+    for day in 1..=120 {
+        let sample = matches!(day, 1 | 30 | 60 | 90 | 120);
+        COUNTS.set([0; 5]);
+        if sample { for workers in &WORKERS { workers.store(0, Relaxed); } }
+        let (a, sa) = timed_ticks(&mut world, 95, sample)?;
+        assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY - 15);
+        let (b, sb) = timed_ticks(&mut world, 1, sample)?;
+        intra += a;
+        close += b;
+        assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY);
+        assert_eq!(world.macro_economy.last_settlement_hour(), day * 24);
+        let (cash, budget) = world.ledger.cash_conservation();
+        assert_eq!(cash - budget, 0, "day {day}");
+        let econ = &world.macro_economy;
+        assert_eq!(econ.local.len(), 331);
+        let mut volume = 0.;
+        for good in econ.local.values().next().unwrap().goods.keys() {
+            let bars = econ.daily_trades(MarketScope::Global, good);
+            assert_eq!(bars.last().unwrap().0, day);
+            volume += bars.last().unwrap().1.map_or(0., |bar| bar.volume);
+        }
+        eprintln!("day={day} ticks95_ms={a:.3} close_ms={b:.3} markets={} factories={} volume={volume:?} active={} ledger={} cash={}",
+            econ.local.len(), world.industrial_plants().count(), econ.shipments().len(), world.ledger.posting_count(), cash-budget);
+        if sample {
+            eprintln!("ticks95{sa}\nclose{sb}");
+            eprintln!("workers[quotes,match,dispatch,crisis,labor]={:?}", WORKERS.each_ref().map(|m| m.load(Relaxed).count_ones()));
+            eprintln!("[policies,premiums,offers,quotes,booked]={:?}", COUNTS.take());
+        }
+        if run == "finality" {
+            if sample || day == 15 {
+                let path = dir.join(format!("native-{day}.bin"));
+                let start = Instant::now();
+                write_native_slot(&path, &world)?;
+                let save = start.elapsed().as_secs_f64() * 1000.;
+                let file = fs::read(&path)?;
+                let body = file.splitn(2, |&c| c == b'\n').nth(1).unwrap();
+                assert!(body.starts_with(b"WWOB\x02"));
+                let start = Instant::now();
+                let loaded = read_native_slot(&path, &bootstrap)?;
+                let load = start.elapsed().as_secs_f64() * 1000.;
+                let roundtrip = dir.join("roundtrip.bin");
+                write_native_slot(&roundtrip, &loaded)?;
+                assert!(fs::read(roundtrip)? == file, "binary round trip day={day}");
+                assert!(loaded.snapshot() == world.snapshot(), "snapshot drift day={day}");
+                eprintln!("native day={day} bytes={} file={} save_ms={save:.3} load_ms={load:.3} equal=true", body.len(), file.len());
+            }
+            continue;
+        }
+        if day == 15 && run == "multi" {
+            write_native_slot(&slot, &world)?;
+            fs::write(&original15, serde_json::to_vec(&world.snapshot())?)?;
+        }
+        if sample {
+            let path = dir.join(format!("baseline-{day}.json"));
+            let single = dir.join(format!("single-{day}.json"));
+            let bytes = serde_json::to_vec(&world.snapshot())?;
+            if run == "baseline" {
+                fs::write(path, &bytes)?;
+                eprintln!("day={day} baseline snapshot bytes={}", bytes.len());
+            } else {
+                let expected = fs::read(path)?;
+                let at = expected.iter().zip(&bytes).position(|(a,b)| a != b);
+                assert!(at.is_none() && expected.len() == bytes.len(), "snapshot drift day={day} at={at:?}");
+                eprintln!("day={day} full snapshot == baseline bytes={}", bytes.len());
+                drop(expected);
+                if run == "single" {
+                    fs::write(single, &bytes)?;
+                } else {
+                    assert!(bytes == fs::read(single)?, "single vs multi drift day={day}");
+                    eprintln!("day={day} multi == single bytes={}", bytes.len());
+                }
+            }
+        }
+    }
+    eprintln!("total ticks95_ms={intra:.3} close_ms={close:.3} sum_ms={:.3}", intra+close);
+    drop(world);
+    if run == "finality" {
+        for half in [15, 60] {
+            let mut replay = read_native_slot(&dir.join(format!("native-{half}.bin")), &bootstrap)?;
+            for day in half+1..=half*2 {
+                timed_ticks(&mut replay, 96, false)?;
+                let (cash, base) = replay.ledger.cash_conservation();
+                assert_eq!(cash-base, 0, "replay day {day}");
+            }
+            let expected = fs::read(dir.join(format!("native-{}.bin", half*2)))?;
+            let path = dir.join(format!("resumed-{half}.bin"));
+            write_native_slot(&path, &replay)?;
+            let actual = fs::read(path)?;
+            assert!(actual == expected, "{half}+{half} drift at {:?}", actual.iter().zip(&expected).position(|(a,b)| a!=b));
+            eprintln!("native {half}+{half} full file == continuous day {} bytes={} daily_cash=0", half*2, expected.len());
+        }
+    }
+    if run == "multi" {
+        let mut restored = read_native_slot(&slot, &bootstrap)?;
+        let original = fs::read(&original15)?;
+        assert!(original == serde_json::to_vec(&restored.snapshot())?, "native day 15 round trip");
+        eprintln!("native day 15 full snapshot == before save bytes={}", original.len());
+        drop(original);
+        fs::remove_file(original15)?;
+        for day in 16..=30 {
+            timed_ticks(&mut restored, 96, false)?;
+            let (cash, budget) = restored.ledger.cash_conservation();
+            assert_eq!(cash - budget, 0, "replay day {day}");
+        }
+        let bytes = serde_json::to_vec(&restored.snapshot())?;
+        assert!(bytes == fs::read(dir.join("baseline-30.json"))?, "15+15 drift");
+        eprintln!("native 15+15 full snapshot == continuous day 30 bytes={}", bytes.len());
+        fs::remove_file(slot)?;
+    }
     Ok(())
 }

@@ -1,0 +1,3007 @@
+diff --git a/src/formal_bootstrap.rs b/src/formal_bootstrap.rs
+index f330802f..81a57068 100644
+--- a/src/formal_bootstrap.rs
++++ b/src/formal_bootstrap.rs
+@@ -355,6 +355,7 @@ pub struct RegimentalOpeningStation {
+ }
+ 
+ pub struct InitialWorld {
++    pub(crate) native_opening: Arc<Value>,
+     district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
+     ai_calendar: Arc<ai::Calendar>,
+     technology: tech::TechnologySystem,
+diff --git a/src/formal_bootstrap/opening.rs b/src/formal_bootstrap/opening.rs
+index b6534091..ba3d171d 100644
+--- a/src/formal_bootstrap/opening.rs
++++ b/src/formal_bootstrap/opening.rs
+@@ -459,6 +459,7 @@ impl WorldBootstrap {
+         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
+         let macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
+         let mut world = InitialWorld {
++            native_opening: Arc::new(Value::Null),
+             district_resources: Arc::clone(&self.district_resources),
+             ai_calendar: Arc::clone(&self.ai_calendar),
+             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),
+@@ -544,6 +545,15 @@ impl WorldBootstrap {
+                 market.open_household_cash(&mut world.ledger, &center, &inputs)?;
+             }
+         }
++        if saved_ledger.is_none() {
++            // Prologue choices are dynamic. Compare them to the same neutral
++            // versioned opening that will be available on another machine.
++            world.native_opening = if prologue.is_some() {
++                self.opening_with_controller(source_id, place, None, None, version, office, None)?.native_opening
++            } else {
++                Arc::new(crate::formal_save::delta::prepare(world.snapshot())?)
++            };
++        }
+         Ok(world)
+     }
+ 
+diff --git a/src/formal_character_actions.rs b/src/formal_character_actions.rs
+index 91a9f6f6..25f5dcb8 100644
+--- a/src/formal_character_actions.rs
++++ b/src/formal_character_actions.rs
+@@ -165,6 +165,8 @@ pub struct CharacterActionRecord {
+     pub reason: String,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     intrigue: Option<intrigue::IntrigueContext>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    settled: Option<(i64, i64)>,
+ }
+ impl CharacterActionRecord {
+     fn reference(&self) -> String { format!("character-action:{}", self.id) }
+@@ -186,6 +188,12 @@ pub struct Publication {
+     pub next_issue_minute: i64,
+     pub closed: bool,
+     pub issues: Vec<PublicationIssue>,
++    #[serde(default)]
++    settled_through: i64,
++    #[serde(default)]
++    archived: i64,
++    #[serde(default)]
++    printed: bool,
+ }
+ #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+ #[serde(deny_unknown_fields)]
+@@ -208,9 +216,27 @@ pub struct CivicLeadership { pub leader: String, pub action_id: u64 }
+ pub struct EquityOffer { pub id: u64, pub organization: String, pub seller: String, pub investor: String,
+     pub amount: i64, pub shares_bps: u16, pub minute: i64, pub accepted_action: Option<u64> }
+ 
++impl Publication {
++    pub fn issue_count(&self) -> i64 { self.archived + self.issues.len() as i64 }
++}
++
++#[derive(Default, Deserialize, Serialize)]
++#[serde(deny_unknown_fields)]
++struct ActionBase {
++    cutoff: i64,
++    last_day: i64,
++    people: BTreeMap<String, CharacterResources>,
++    districts: BTreeMap<AdminId, [u16; 5]>,
++    policies: BTreeMap<String, [u16; 5]>,
++    leaders: BTreeMap<String, CivicLeadership>,
++    covert: BTreeMap<String, BTreeSet<String>>,
++}
++
+ #[derive(Default, Deserialize, Serialize)]
+ #[serde(default, deny_unknown_fields)]
+ pub(super) struct CharacterActions {
++    #[serde(skip_serializing_if = "Option::is_none")]
++    base: Option<ActionBase>,
+     pub(super) people: BTreeMap<String, CharacterResources>,
+     pub(super) records: BTreeMap<u64, CharacterActionRecord>,
+     pub(super) publications: BTreeMap<u64, Publication>,
+@@ -260,6 +286,26 @@ fn draw(actor: &str, id: u64, minute: i64) -> u16 {
+ }
+ 
+ impl InitialWorld {
++    pub(super) fn close_action_payments(&mut self, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
++        for r in self.character_actions.records.values_mut() {
++            if r.settled.is_some() { continue; }
++            let fee = r.reference();
++            let principal = if matches!(r.order, CharacterAction::SubvertTroops { .. }) {
++                format!("character-subversion:{}", r.id)
++            } else { format!("character-equity:{}", r.id) };
++            if r.completed_minute.is_none_or(|m| m >= cutoff)
++                || self.ledger.disputed(&fee) || self.ledger.disputed(&principal) {
++                live.ids.extend([fee, principal]);
++                continue;
++            }
++            let capital = self.ledger.payment(&principal).map_or(0, |p| p.amount);
++            r.settled = self.ledger.payment(&fee).map(|p| (p.amount, capital));
++        }
++        for p in self.character_actions.publications.values_mut() {
++            p.settled_through = cutoff;
++        }
++    }
++
+     pub fn character_resources(&self, actor: &str) -> Option<CharacterResources> {
+         self.identities.contains_key(actor).then(|| self.character_actions.people.get(actor).cloned().unwrap_or_default())
+     }
+diff --git a/src/formal_character_actions/execution.rs b/src/formal_character_actions/execution.rs
+index 1bfd4e0e..8a9ffb9f 100644
+--- a/src/formal_character_actions/execution.rs
++++ b/src/formal_character_actions/execution.rs
+@@ -109,7 +109,7 @@ impl InitialWorld {
+         let record = CharacterActionRecord { id, actor: actor.into(), order, place: self.current_place(actor).unwrap().into(),
+             start_minute: start, end_minute: end, completed_minute: None, quote,
+             resources_before: self.character_resources(actor).unwrap(), roll_bps: draw(actor, id, start),
+-            outcome: ActionOutcome::Pending, reason: "行动进行中".into(), intrigue };
++            outcome: ActionOutcome::Pending, reason: "行动进行中".into(), settled: None, intrigue };
+         if self.ledger.default_account(SERVICE).is_none() { self.ledger.open_firm(SERVICE, SERVICE_ACCOUNT, 0)?; }
+         let from = self.ledger.default_account(actor).unwrap().account_id.to_owned();
+         if quote.capital > 0 { self.ledger.reserve(&record.hold(), &from, quote.capital)?; }
+@@ -227,7 +227,7 @@ impl InitialWorld {
+             CharacterAction::FoundPress { organization, district, ideology, underground, paper_milli } => {
+                 self.character_actions.publications.insert(r.id, Publication { action_id: r.id, editor: r.actor.clone(),
+                     organization: organization.clone(), place: r.place.clone(), district: *district, ideology: *ideology,
+-                    underground: *underground, paper_milli: *paper_milli, founded_minute: now, next_issue_minute: now + ISSUE_INTERVAL, closed: false, issues: Vec::new() });
++                    underground: *underground, paper_milli: *paper_milli, founded_minute: now, next_issue_minute: now + ISSUE_INTERVAL, closed: false, issues: Vec::new(), settled_through: 0, archived: 0, printed: false });
+                 self.gain_influence(&r.actor, organization, 300);
+             }
+             CharacterAction::Train { trait_id } => { self.character_actions.people.get_mut(&r.actor).unwrap().traits.insert(*trait_id); }
+@@ -287,7 +287,7 @@ impl InitialWorld {
+         issue.reason = match result { Ok(()) => "已印行并传播".into(), Err(e) => format!("停刊一期：{e}") };
+         let publication = self.character_actions.publications.get_mut(&id).unwrap();
+         publication.next_issue_minute = now + ISSUE_INTERVAL;
+-        let first_public_trace = p.underground && issue.paid > 0 && !p.issues.iter().any(|old| old.paid > 0);
++        let first_public_trace = p.underground && issue.paid > 0 && !p.printed && !p.issues.iter().any(|old| old.paid > 0);
+         let exposure_suspension = p.underground && issue.reason.contains("exposure too high")
+             && !p.issues.last().is_some_and(|old|old.reason.contains("exposure too high"));
+         publication.issues.push(issue);
+diff --git a/src/formal_character_actions/restore.rs b/src/formal_character_actions/restore.rs
+index 9a16c206..81db669a 100644
+--- a/src/formal_character_actions/restore.rs
++++ b/src/formal_character_actions/restore.rs
+@@ -30,7 +30,43 @@ impl InitialWorld {
+         Ok(())
+     }
+ 
++    pub(in crate::formal_bootstrap) fn close_action_history(&mut self, now: i64) -> io::Result<()> {
++        // Crises use fourteen days of organization activity. Keep a full month
++        // for the player, plus original founding, ownership and evidence links.
++        let cutoff = now - 31 * MINUTES_PER_DAY;
++        let book = &self.character_actions;
++        let old = book.base.as_ref().map_or(0, |b| b.cutoff);
++        if cutoff <= old || !(book.records.values().any(|r| r.completed_minute.is_some_and(|m| (old..cutoff).contains(&m)))
++            || book.publications.values().any(|p| p.issues.first().is_some_and(|i| i.minute < cutoff))) {
++            return Ok(());
++        }
++        let mut retained = self.activity.referenced_actions();
++        retained.extend(book.leaders.values().map(|l| l.action_id));
++        let mut base = ActionBase { cutoff, ..Default::default() };
++        self.replay_actions(Some(&mut base))?;
++        let book = &mut self.character_actions;
++        book.base = Some(base);
++        for p in book.publications.values_mut() {
++            let n = p.issues.partition_point(|i| i.minute < cutoff);
++            for issue in p.issues.drain(..n) {
++                p.archived += 1;
++                p.printed |= issue.paid > 0;
++            }
++        }
++        book.records.retain(|id, r| retained.contains(id) || r.settled.is_none()
++            || r.completed_minute.is_none_or(|m| m >= cutoff)
++            || r.outcome == ActionOutcome::Succeeded && matches!(r.order,
++                CharacterAction::FoundPress { .. } | CharacterAction::FoundWorkshop { .. }
++                | CharacterAction::Invest { .. } | CharacterAction::SubvertTroops { .. }
++                | CharacterAction::GatherLeverage { .. } | CharacterAction::Join { covert: true, .. }));
++        Ok(())
++    }
++
+     pub(in crate::formal_bootstrap) fn validate_character_actions(&self) -> io::Result<()> {
++        self.replay_actions(None)
++    }
++
++    fn replay_actions(&self, mut capture: Option<&mut ActionBase>) -> io::Result<()> {
+         let b = &self.character_actions;
+         let now = self.clock.snapshot().total_minutes;
+         let mut pending = BTreeSet::new();
+@@ -72,7 +108,15 @@ impl InitialWorld {
+             let mut quote = ActionQuote::for_traits(&r.order, &r.resources_before); quote.capital = capital;
+             if quote != r.quote { return Err(invalid("saved action terms differ from booked traits and resources")); }
+             let from = self.ledger.default_account(&r.actor).unwrap().account_id;
+-            if !self.ledger.has_payment(&r.reference(), from, SERVICE_ACCOUNT, quote.fee, "service_fee", &r.reference())
++            if let Some((fee, paid)) = r.settled {
++                let expected = if r.outcome == ActionOutcome::Succeeded { capital } else { 0 };
++                if fee != quote.fee || paid != expected || !r.completed_minute.is_some_and(|m| self.ledger.before_window(m))
++                    || self.ledger.payment(&r.reference()).is_some()
++                    || self.ledger.payment(&format!("character-equity:{id}")).is_some()
++                    || self.ledger.payment(&format!("character-subversion:{id}")).is_some() {
++                    return Err(invalid("invalid settled action"));
++                }
++            } else if !self.ledger.has_payment(&r.reference(), from, SERVICE_ACCOUNT, quote.fee, "service_fee", &r.reference())
+                 || self.ledger.payment_minute(&r.reference()) != Some(r.start_minute) {
+                 return Err(invalid("character action lacks its fee receipt"));
+             }
+@@ -95,7 +139,7 @@ impl InitialWorld {
+                     events.push((end, 2, id));
+                 }
+             }
+-            if r.outcome == ActionOutcome::Succeeded && capital > 0 {
++            if r.outcome == ActionOutcome::Succeeded && capital > 0 && r.settled.is_none() {
+                 if let CharacterAction::SubvertTroops { army, .. } = &r.order {
+                     let receipt = format!("character-subversion:{id}");
+                     if !self.ledger.has_payment(&receipt, from, SERVICE_ACCOUNT, capital, "service_fee", army)
+@@ -128,18 +172,25 @@ impl InitialWorld {
+         }
+         for (&id, p) in &b.publications {
+             let r = b.records.get(&id).ok_or_else(|| invalid("publication has no founding action"))?;
+-            if !(1..=1000).contains(&p.paper_milli) || p.action_id != id || p.editor != r.actor || p.place != r.place || r.completed_minute != Some(p.founded_minute)
++            if p.settled_through < 0 || p.settled_through > 0 && !self.ledger.before_window(p.settled_through - 1)
++                || !(1..=1000).contains(&p.paper_milli) || p.action_id != id || p.editor != r.actor || p.place != r.place || r.completed_minute != Some(p.founded_minute)
+                 || r.outcome != ActionOutcome::Succeeded
+                 || r.order != (CharacterAction::FoundPress { organization: p.organization.clone(), district: p.district,
+                     ideology: p.ideology, underground: p.underground, paper_milli: p.paper_milli }) {
+                 return Err(invalid("publication differs from its founding action"));
+             }
++            let archived = b.base.as_ref().map_or(0, |base|
++                (base.cutoff - 1 - p.founded_minute).max(0) / ISSUE_INTERVAL);
++            if !(0..=archived).contains(&p.archived) || (!p.closed && p.archived != archived)
++                || p.archived == 0 && p.printed {
++                return Err(invalid("invalid archived issue count"));
++            }
+             for (i, issue) in p.issues.iter().enumerate() {
+-                if issue.minute != p.founded_minute + (i as i64 + 1) * ISSUE_INTERVAL || issue.minute > now
++                if issue.minute != p.founded_minute + (p.archived + i as i64 + 1) * ISSUE_INTERVAL || issue.minute > now
+                     || issue.reason.is_empty() || issue.reason.len() > 1024 { return Err(invalid("invalid publication chronology")); }
+                 events.push((issue.minute, 3, id));
+             }
+-            if p.next_issue_minute != p.founded_minute + (p.issues.len() as i64 + 1) * ISSUE_INTERVAL
++            if p.next_issue_minute != p.founded_minute + (p.issue_count() + 1) * ISSUE_INTERVAL
+                 || !p.closed && p.next_issue_minute <= now
+                 || p.closed && self.population.unit_for_person(&p.editor).is_some() {
+                 return Err(invalid("invalid publication schedule"));
+@@ -156,12 +207,51 @@ impl InitialWorld {
+         let mut covert = BTreeMap::<String, BTreeSet<String>>::new();
+         let mut last_day = 0;
+         let mut intervals = BTreeMap::<String, i64>::new();
+-        for (minute, event, id) in events {
++        let mut start = 0;
++        if let Some(base) = &b.base {
++            if !self.ledger.before_window(base.cutoff) || !(0..=base.cutoff / MINUTES_PER_DAY).contains(&base.last_day)
++                || base.people.iter().any(|(id, p)| !self.identities.contains_key(id) || p.contacts > BP
++                    || p.exposure > BP || p.reputation > BP || p.influence.values().any(|&n| n > BP))
++                || base.districts.values().chain(base.policies.values()).any(|v| v.iter().map(|&n| u32::from(n)).sum::<u32>() != 10000) {
++                return Err(invalid("invalid character carry"));
++            }
++            start = base.cutoff;
++            last_day = base.last_day;
++            people.clone_from(&base.people);
++            leaders.clone_from(&base.leaders);
++            districts.clone_from(&base.districts);
++            policies.clone_from(&base.policies);
++            covert.clone_from(&base.covert);
++        }
++        // The sentinel captures the state immediately before the new horizon.
++        for (minute, event, id) in events.into_iter().chain([(i64::MAX, 0, 0)]) {
++            if capture.as_ref().is_some_and(|base| minute >= base.cutoff) {
++                let base = capture.take().unwrap();
++                base.last_day = last_day;
++                base.people.clone_from(&people);
++                base.leaders.clone_from(&leaders);
++                base.districts.clone_from(&districts);
++                base.policies.clone_from(&policies);
++                base.covert.clone_from(&covert);
++                return Ok(());
++            }
++            if event == 0 { break; }
++            let r = &b.records[&id];
++            if minute < start {
++                if event == 1 {
++                    if !people.contains_key(&r.actor) { return Err(invalid("missing carried actor")); }
++                    intervals.insert(r.actor.clone(), r.completed_minute.unwrap_or(r.end_minute));
++                }
++                // Only the durable factory and title registers still need rebuilding.
++                if event != 2 || !matches!(r.order, CharacterAction::FoundWorkshop { .. }
++                    | CharacterAction::Invest { .. } | CharacterAction::FoundPress { .. }) { continue; }
++            }
++            if minute >= start {
+             let day = minute / MINUTES_PER_DAY;
+             let recovery = ((day - last_day) * 25).min(10000) as u16;
+             for p in people.values_mut() { p.exposure = p.exposure.saturating_sub(recovery); }
+             last_day = day;
+-            let r = &b.records[&id];
++            }
+             if event == 1 {
+                 let state = people.entry(r.actor.clone()).or_default();
+                 if *state != r.resources_before || state.contacts < r.quote.contacts
+@@ -195,7 +285,8 @@ impl InitialWorld {
+                     }
+                     CharacterAction::FoundPress { organization, .. } => {
+                         if !b.publications.contains_key(&id) { return Err(invalid("missing founded publication")); }
+-                        presses.insert(id); influence(&mut people, &r.actor, organization, 300);
++                        presses.insert(id);
++                        if minute >= start { influence(&mut people, &r.actor, organization, 300); }
+                     }
+                     CharacterAction::Train { trait_id } => { people.get_mut(&r.actor).unwrap().traits.insert(*trait_id); }
+                     CharacterAction::FoundWorkshop { name, recipe, .. } => {
+@@ -226,6 +317,7 @@ impl InitialWorld {
+                         if e.shares[&o.investor] > 5000 { e.manager = o.investor.clone(); }
+                     }
+                 }
++                if minute < start { continue; }
+                 let p = people.get_mut(&r.actor).unwrap(); p.reputation = p.reputation.saturating_add(120).min(BP);
+             } else if event == 3 {
+                 let p = &b.publications[&id];
+@@ -244,8 +336,10 @@ impl InitialWorld {
+                     let target = IDEOLOGIES.iter().position(|&i| i == p.ideology).unwrap();
+                     if issue.paper_milli != p.paper_milli || issue.paid <= 0 || issue.after != after
+                         || issue.shift_bps != after[target] - before[target] || issue.exposure != exposure
+-                        || !self.ledger.has_purchase(&p.editor, &reference)
+-                        || self.ledger.payment(&format!("purchase:{reference}")).is_none_or(|r| r.amount != issue.paid || r.minute != minute) {
++                        || match self.ledger.payment(&format!("purchase:{reference}")) {
++                            Some(r) => !self.ledger.has_purchase(&p.editor, &reference) || r.amount != issue.paid || r.minute != minute,
++                            None => minute >= p.settled_through,
++                        } {
+                         return Err(invalid("printed issue lacks conserved ideology or paid paper"));
+                     }
+                     districts.insert(p.district, after);
+diff --git a/src/formal_character_actions/tests.rs b/src/formal_character_actions/tests.rs
+index 264bf72b..7f8ffc95 100644
+--- a/src/formal_character_actions/tests.rs
++++ b/src/formal_character_actions/tests.rs
+@@ -257,7 +257,7 @@ fn character_publication_pays_the_local_paper_price_and_consumes_stock_once() {
+     let receipts = world.macro_economy.local[&center].receipts_due;
+     let minute = world.clock.snapshot().total_minutes;
+     let before = world.district_ideology_bps(district).unwrap();
+-    let publication = Publication { action_id: 1, editor: actor, organization: organization.into(), place,
++    let publication = Publication { archived: 0, printed: false, settled_through: 0, action_id: 1, editor: actor, organization: organization.into(), place,
+         district, ideology: Ideology::Socialist, underground: false, paper_milli: 4,
+         founded_minute: minute, next_issue_minute: minute + ISSUE_INTERVAL, closed: false, issues: Vec::new() };
+     let mut issue = PublicationIssue { minute, paper_milli: 0, paid: 0, exposure: 0, shift_bps: 0,
+@@ -321,6 +321,10 @@ fn character_actions_clandestine_press_stops_without_money_and_replays_minute_bo
+     let mut corrupt = world.snapshot();
+     corrupt["character_actions"]["publications"][id.to_string()]["issues"][1]["paid"] = json!(0);
+     assert!(bootstrap.restore_native(serde_json::from_value(corrupt).unwrap()).is_err());
++    advance(&mut world, 35 * MINUTES_PER_DAY);
++    let paper = &world.character_actions.publications[&id];
++    assert!(paper.archived >= 2 && paper.issues.len() <= 5);
++    assert_restore(&bootstrap, &world);
+ }
+ 
+ #[test]
+diff --git a/src/formal_enterprise/construction_economy.rs b/src/formal_enterprise/construction_economy.rs
+index 17c91b66..1bacfa87 100644
+--- a/src/formal_enterprise/construction_economy.rs
++++ b/src/formal_enterprise/construction_economy.rs
+@@ -19,6 +19,15 @@ pub(crate) struct ConstructionEconomy {
+     contract_minute: i64,
+     cost: i64,
+     building_minutes: i64,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    settled: Option<SettledConstruction>,
++}
++
++#[derive(Clone, Debug, Deserialize, Serialize)]
++#[serde(deny_unknown_fields)]
++struct SettledConstruction {
++    delivery: Option<i64>,
++    materials_paid: [i64; 3],
+ }
+ 
+ impl ConstructionRecord {
+@@ -104,7 +113,7 @@ impl InitialWorld {
+             None => self.organization(&project.organization).and_then(|o| o.account.as_deref()),
+         }.ok_or_else(|| invalid("construction requires a registered payer"))?;
+         Ok(ConstructionEconomy {
+-            place, plant, payment_id: project.id.clone(), payer: payer.into(),
++            settled: None, place, plant, payment_id: project.id.clone(), payer: payer.into(),
+             contractor: format!("account:market_receipts:{market}"),
+             kind: if government.is_some() { "public_construction" } else { "capital_equipment" }.into(),
+             contract_minute: self.clock.snapshot().total_minutes,
+@@ -116,7 +125,9 @@ impl InitialWorld {
+     }
+ 
+     fn construction_paid(&self, record: &ConstructionRecord) -> bool {
+-        record.economy.as_ref().is_some_and(|e| self.ledger.has_payment(&e.payment_id, &e.payer,
++        record.economy.as_ref().is_some_and(|e| e.settled.is_some()
++            && self.ledger.before_window(e.contract_minute) && self.ledger.payment(&e.payment_id).is_none()
++            || self.ledger.has_payment(&e.payment_id, &e.payer,
+             &e.contractor, e.cost, &e.kind, &record.project.id)
+             && self.ledger.payment_minute(&e.payment_id) == Some(e.contract_minute))
+     }
+diff --git a/src/formal_enterprise/construction_materials.rs b/src/formal_enterprise/construction_materials.rs
+index c33e0897..3bc1fce9 100644
+--- a/src/formal_enterprise/construction_materials.rs
++++ b/src/formal_enterprise/construction_materials.rs
+@@ -1,5 +1,5 @@
+ //! Construction consumes the complete bill at the job site before work begins.
+-//! Ledger batches are the durable delivery record, including the market and quantity.
++//! Completed contracts carry their delivery time and three paid amounts.
+ use super::*;
+ use crate::formal_ledger::PaymentLeg;
+ 
+@@ -28,6 +28,35 @@ fn reference(center: &str, good: &str, milli: i64) -> String {
+ }
+ 
+ impl InitialWorld {
++    pub(in crate::formal_bootstrap) fn close_construction(&mut self, cutoff: i64,
++        live: &mut crate::formal_ledger::Retention) -> io::Result<()> {
++        let mut settled = Vec::new();
++        for record in self.construction_records() {
++            let p = &record.project;
++            let Some(e) = &record.economy else {
++                live.ids.insert(p.id.clone());
++                continue;
++            };
++            if e.settled.is_some() { continue; }
++            let ids = materials(p.footprint_m2).map(|(good, _)| receipt(p, good));
++            let delivery = self.delivery_minute(p);
++            if matches!(record.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)
++                || e.contract_minute >= cutoff || delivery.is_some_and(|m| m >= cutoff)
++                || self.ledger.disputed(&e.payment_id) || ids.iter().any(|id| self.ledger.disputed(id)) {
++                live.ids.extend([e.payment_id.clone(), batch(p)]);
++                continue;
++            }
++            self.validate_construction_delivery(record)?;
++            if !self.construction_paid(record) { return Err(invalid("unpaid construction at close")); }
++            let materials_paid = ids.map(|id| self.ledger.payment(&id).map_or(0, |r| r.amount));
++            settled.push((p.id.clone(), SettledConstruction { delivery, materials_paid }));
++        }
++        for (id, state) in settled {
++            self.enterprises.construction.0.get_mut(&id).unwrap().economy.as_mut().unwrap().settled = Some(state);
++        }
++        Ok(())
++    }
++
+     /// Size an AI proposal before reserving its parcel. Once proposed, the
+     /// footprint is fixed and the whole bill must still clear at execution.
+     pub(in crate::formal_bootstrap) fn construction_footprint(
+@@ -97,6 +126,10 @@ impl InitialWorld {
+ 
+     // One immutable batch commits all three receipts at the same minute.
+     pub(super) fn delivery_minute(&self, project: &ConstructionStart) -> Option<i64> {
++        if let Some(s) = self.enterprises.construction.0.get(&project.id)
++            .and_then(|r| r.economy.as_ref()).and_then(|e| e.settled.as_ref()) {
++            return s.delivery;
++        }
+         if !self.has_construction_batch(project) { return None; }
+         let mut times = materials(project.footprint_m2).into_iter()
+             .map(|(good, _)| self.ledger.payment_minute(&receipt(project, good)));
+@@ -107,6 +140,22 @@ impl InitialWorld {
+     pub(super) fn validate_construction_delivery(&self, record: &ConstructionRecord) -> io::Result<()> {
+         let project = &record.project;
+         let lots = materials(project.footprint_m2);
++        if let Some(e) = record.economy.as_ref().filter(|e| e.settled.is_some()) {
++            let state = e.settled.as_ref().unwrap();
++            let valid_delivery = match state.delivery {
++                Some(m) => m >= e.contract_minute && self.ledger.before_window(m)
++                    && state.materials_paid.iter().all(|v| (1..=crate::formal_ledger::MAX_AMOUNT).contains(v)),
++                None => state.materials_paid == [0; 3],
++            };
++            if !valid_delivery || matches!(record.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)
++                || self.has_construction_batch(project) || self.ledger.payment(&e.payment_id).is_some()
++                || !(e.payment_id == project.id || e.payment_id == format!("construction-capital:{}", project.id))
++                || self.market_unit_at(&e.place) != Some(&e.plant.polity)
++                || self.ledger.carried_forward(&e.payer).is_none() {
++                return Err(invalid("invalid settled construction"));
++            }
++            return Ok(());
++        }
+         if !self.has_construction_batch(project) {
+             if lots.iter().any(|(good, _)| self.ledger.payment(&receipt(project, good)).is_some()) {
+                 return Err(invalid("unbatched construction delivery"));
+diff --git a/src/formal_enterprise/construction_materials_tests.rs b/src/formal_enterprise/construction_materials_tests.rs
+index 09ba10f0..9aacc63e 100644
+--- a/src/formal_enterprise/construction_materials_tests.rs
++++ b/src/formal_enterprise/construction_materials_tests.rs
+@@ -211,6 +211,13 @@ fn native_slot_preserves_delivery_and_does_not_buy_again_on_resume() {
+     let mut save = restored.snapshot();
+     let round_trip = b.restore_native(serde_json::from_value(save.clone()).unwrap()).unwrap();
+     assert!(round_trip.snapshot() == save);
++    restored.advance_migrated_domains(8*MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
++    assert!(restored.ledger.payment(&p.id).is_none());
++    assert!(restored.ledger.payment(&receipt(&p, "steel")).is_none());
++    let compact = restored.snapshot();
++    let resumed = b.restore_native(serde_json::from_value(compact.clone()).unwrap()).unwrap();
++    assert_eq!(resumed.snapshot(), compact);
++    assert_eq!(resumed.delivery_minute(&p), Some(0));
+     // A balanced ledger still has to document the required steel delivery.
+     let mut damaged = save.clone();
+     let rows = damaged["ledger"][1].as_array_mut().unwrap().iter_mut()
+diff --git a/src/formal_enterprise/material.rs b/src/formal_enterprise/material.rs
+index 47d6feb9..adef4367 100644
+--- a/src/formal_enterprise/material.rs
++++ b/src/formal_enterprise/material.rs
+@@ -42,6 +42,8 @@ pub(super) struct Delivery {
+     order: MaterialOrder,
+     quantity: i64,
+     delivered_day: i64,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    paid: Option<i64>,
+ }
+ 
+ impl EnterpriseOpening {
+@@ -193,14 +195,23 @@ impl Enterprises {
+         self.sites.get_mut(&buyer_site.id).unwrap().retail_remaining -= quantity;
+         self.sites.get_mut(&seller_site.id).unwrap().retail_remaining -= quantity;
+         self.interrupted_supply.remove(&order.buyer);
+-        self.deliveries.push(Delivery { order: order.clone(), quantity, delivered_day: day });
++        self.deliveries.push(Delivery { order: order.clone(), quantity, delivered_day: day, paid: None });
+         Ok((quantity, amount))
+     }
+ 
++    pub(crate) fn close_deliveries(&mut self, cutoff: i64, ledger: &Ledger) {
++        for d in &mut self.deliveries {
++            if d.paid.is_none() && d.delivered_day * MINUTES_PER_DAY < cutoff {
++                let id = d.order.reference();
++                if !ledger.disputed(&id) { d.paid = ledger.payment(&id).map(|r| r.amount); }
++            }
++        }
++    }
++
+     pub(crate) fn validate_orders(&self, opening: &EnterpriseOpening, ledger: &Ledger, wages: &WageClaims, day: i64) -> bool {
+         let mut references = std::collections::BTreeSet::new();
+         let mut prior = BTreeMap::new();
+-        self.deliveries.len() == ledger.material_receipt_count() && self.deliveries.iter().all(|delivery| {
++        self.deliveries.iter().filter(|d| d.paid.is_none()).count() == ledger.material_receipt_count() && self.deliveries.iter().all(|delivery| {
+             let order = &delivery.order;
+             if !(1..=day).contains(&order.day) { return false; }
+             let Some((buy, _, sell, _)) = opening.supplier(&order.buyer, order.day) else { return false };
+@@ -217,8 +228,12 @@ impl Enterprises {
+                 && (1..=buy.quantity_limit.min(sell.quantity_limit)).contains(&order.quantity)
+                 && (1..=order.quantity).contains(&delivery.quantity)
+                 && wages.completed_firm_work(&order.buyer, order.day).iter().any(|w| w.worker == order.worker)
+-                && ledger.payment_minute(&reference) == Some(delivery.delivered_day * MINUTES_PER_DAY)
+-                && ledger.has_payment(&reference, from.account_id, to.account_id, delivery.quantity * sell.price, "goods", &reference)
++                && match delivery.paid {
++                    Some(amount) => amount == delivery.quantity * sell.price && ledger.payment(&reference).is_none()
++                        && ledger.before_window(delivery.delivered_day * MINUTES_PER_DAY),
++                    None => ledger.payment_minute(&reference) == Some(delivery.delivered_day * MINUTES_PER_DAY)
++                        && ledger.has_payment(&reference, from.account_id, to.account_id, delivery.quantity * sell.price, "goods", &reference),
++                }
+         }) && self.interrupted_supply.iter().all(|(buyer, failed)| (1..=day).contains(failed)
+             && self.deliveries.iter().any(|d| d.order.buyer == *buyer && d.delivered_day <= *failed)
+             && self.deliveries.iter().all(|d| d.order.buyer != *buyer || d.delivered_day <= *failed))
+diff --git a/src/formal_events.rs b/src/formal_events.rs
+index 8b746b6b..c3cab4d9 100644
+--- a/src/formal_events.rs
++++ b/src/formal_events.rs
+@@ -201,6 +201,8 @@ pub struct Occurrence {
+     pub event: String,
+     pub opened: i64,
+     pub outcome: Option<Outcome>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    paid: Option<i64>,
+ }
+ 
+ #[derive(Debug, Deserialize, Serialize)]
+@@ -550,7 +552,7 @@ impl InitialWorld {
+                 })
+                 && def.matches(self)
+             {
+-                self.historical_events.append(Occurrence { event: def.id.clone(), opened: now, outcome: None });
++                self.historical_events.append(Occurrence { event: def.id.clone(), opened: now, outcome: None, paid: None });
+                 self.report_history(def, None);
+             }
+         }
+@@ -661,6 +663,17 @@ impl InitialWorld {
+ }
+ 
+ impl InitialWorld {
++    pub(super) fn close_event_receipts(&mut self, cutoff: i64) {
++        for row in &mut self.historical_events.log {
++            if row.paid.is_none() && matches!(row.outcome, Some(Outcome::Chosen { at, .. }) if at < cutoff) {
++                let id = format!("purchase:{}", row.reference());
++                if !self.ledger.disputed(&id) {
++                    row.paid = self.ledger.payment(&id).map(|r| r.amount);
++                }
++            }
++        }
++    }
++
+     pub(super) fn restore_historical_events(&mut self, rows: Vec<Occurrence>, ledger: &Value) -> io::Result<()> {
+         let mut book = EventBook::open()?;
+         let now = self.clock.snapshot().total_minutes;
+@@ -720,7 +733,10 @@ impl InitialWorld {
+                             let account = org.account.as_ref().ok_or_else(invalid_row)?;
+                             let market = self.macro_economy.markets().get(&org.unit).ok_or_else(invalid_row)?;
+                             let id = format!("purchase:{reference}");
+-                            if self.ledger.payment_minute(&id) != Some(*at)
++                            if let Some(amount) = row.paid {
++                                if amount <= 0 || amount != *centimes || !self.ledger.before_window(*at)
++                                    || self.ledger.payment(&id).is_some() { return Err(invalid_row()); }
++                            } else if self.ledger.payment_minute(&id) != Some(*at)
+                                 || !self.ledger.has_payment(
+                                     &id,
+                                     account,
+diff --git a/src/formal_freight.rs b/src/formal_freight.rs
+index 8b616978..973085cc 100644
+--- a/src/formal_freight.rs
++++ b/src/formal_freight.rs
+@@ -139,6 +139,15 @@ impl InitialWorld {
+         use crate::formal_ledger::{Retention, WINDOW};
+         if now <= WINDOW { return Ok(()); }
+         let mut live = Retention::default();
++        self.close_action_history(now)?;
++        self.close_construction(now - WINDOW, &mut live)?;
++        self.enterprises.close_deliveries(now - WINDOW, &self.ledger);
++        self.close_procurements(now - WINDOW);
++        self.close_event_receipts(now - WINDOW);
++        self.negotiations.close_payments(now - WINDOW, &self.ledger, &mut live);
++        self.close_action_payments(now - WINDOW, &mut live);
++        self.close_organization_capital(now - WINDOW, &mut live);
++        self.organization_members.retain_current_sessions(&self.ledger, &mut live);
+         self.close_district_history(now, &mut live);
+         self.dynamic_crises.close_history(now / crate::formal_clock::MINUTES_PER_DAY,
+             &self.referenced_crises(), &self.ledger, &mut live);
+diff --git a/src/formal_ledger.rs b/src/formal_ledger.rs
+index e6f99c43..78a913e8 100644
+--- a/src/formal_ledger.rs
++++ b/src/formal_ledger.rs
+@@ -721,6 +721,9 @@ impl Ledger {
+ 
+     pub(crate) fn has_payment(&self, id: &str, from: &str, to: &str, amount: i64, kind: &str, reference: &str) -> bool {
+         self.posted_amount(id, from, to, kind, reference) == Some(amount)
++            || kind == "equity_issue" && id.strip_prefix("partnership:") == Some(reference)
++                && self.partnership(id).is_some_and(|(payer, firm, stake, _)|
++                    payer == from && firm == to && *stake == amount)
+     }
+ 
+     pub(crate) fn material_receipt_count(&self) -> usize {
+@@ -729,7 +732,7 @@ impl Ledger {
+     }
+ 
+     pub(crate) fn payment_minute(&self, id: &str) -> Option<i64> {
+-        self.payment(id).map(|payment| payment.minute)
++        self.payment(id).map(|payment| payment.minute).or_else(|| self.partnership(id).map(|row| row.3))
+     }
+ 
+     pub(crate) fn has_payment_batch(&self, id: &str) -> bool {
+@@ -852,7 +855,7 @@ impl Ledger {
+     ) -> io::Result<()> {
+         let regional = self.regional.as_ref().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
+         if id.is_empty() || self.carry.as_ref().is_some_and(|c| minute < c.cutoff)
+-            || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
++            || self.retired_order(id) || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)
+             || legs.iter().any(|leg| !valid_batch_kind(id, leg.kind))
+             || (legs.is_empty() && !releases.is_empty()) || !(self.last_minute..=MAX_AMOUNT).contains(&minute)
+         {
+diff --git a/src/formal_ledger/finality.rs b/src/formal_ledger/finality.rs
+index 413f4aee..4136fcd4 100644
+--- a/src/formal_ledger/finality.rs
++++ b/src/formal_ledger/finality.rs
+@@ -127,9 +127,29 @@ pub(super) struct Carry {
+     producers: producer_clearing::Positions,
+     fiscal: BTreeMap<String, BTreeMap<i64, Fiscal>>,
+     stores: BTreeMap<String, BTreeMap<String, i64>>,
++    // One founding stake per merchant, plus later paid-in contributions.
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    partnerships: BTreeMap<String, (String, String, i64, i64)>,
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    contributed: BTreeMap<String, i128>,
++    // Arbitrary client order IDs must still reject duplicate settlement.
++    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
++    fund_orders: BTreeSet<String>,
+ }
+ 
+ impl Ledger {
++    pub(crate) fn before_window(&self, minute: i64) -> bool {
++        self.carry.as_ref().is_some_and(|c| (0..c.cutoff).contains(&minute))
++    }
++
++    pub(crate) fn retired_order(&self, id: &str) -> bool {
++        self.carry.as_ref().is_some_and(|c| c.fund_orders.contains(id))
++    }
++
++    pub(crate) fn partnership(&self, id: &str) -> Option<&(String, String, i64, i64)> {
++        self.carry.as_ref()?.partnerships.get(id.strip_prefix("partnership:")?)
++    }
++
+     pub fn mark_exception(&mut self, payment: &str, reason: Exception) -> io::Result<()> {
+         if !self.transaction_indexes.contains_key(payment) {
+             return Err(invalid("unknown payment"));
+@@ -280,6 +300,17 @@ impl Ledger {
+             }
+             account.summary = summary.clone();
+         }
++        for (org, (from, to, capital, minute)) in &c.partnerships {
++            if org.is_empty() || !(0..c.cutoff).contains(minute) || !(1..=MAX_AMOUNT).contains(capital)
++                || !self.accounts.get(from).is_some_and(|a| a.role == PERSONAL_ROLE)
++                || !self.accounts.get(to).is_some_and(|a| a.role == "r1_firm") {
++                return Err(bad());
++            }
++        }
++        if c.contributed.iter().any(|(id, n)| *n <= 0 || !self.accounts.contains_key(id))
++            || c.fund_orders.iter().any(|id| !id.starts_with("organization_fund:")) {
++            return Err(bad());
++        }
+         self.money.liabilities.clone_from(&c.deposits);
+         self.producer_clearing = c.producers.clone();
+         self.carry = Some(c);
+@@ -329,7 +360,7 @@ impl Ledger {
+         let mut keep = vec![false; end];
+         for (i, r) in self.transactions[..end].iter().enumerate() {
+             keep[i] =
+-                live.ids.contains(&*r.id) || live.references.contains(&*r.reference) || r.requires_contract();
++                live.ids.contains(&*r.id) || live.references.contains(&*r.reference);
+         }
+         if let Some(regional) = &mut self.regional {
+             regional.payment_batches.retain(|id, batch| {
+@@ -358,6 +389,7 @@ impl Ledger {
+                     }
+                     true
+                 } else {
++                    if id.starts_with("organization_fund:") { carry.fund_orders.insert(id.clone()); }
+                     false
+                 }
+             });
+@@ -400,6 +432,13 @@ impl Ledger {
+             }
+             *carry.balances.entry(r.from.to_string()).or_default() -= r.amount;
+             *carry.balances.entry(r.to.to_string()).or_default() += r.amount;
++            if &*r.kind == "equity_issue" {
++                if let Some(org) = r.id.strip_prefix("partnership:") {
++                    carry.partnerships.insert(org.into(), (r.from.to_string(), r.to.to_string(), r.amount, r.minute));
++                } else if r.id.starts_with("contribution:") {
++                    *carry.contributed.entry(r.to.to_string()).or_default() += i128::from(r.amount);
++                }
++            }
+             carry.record_fiscal(&r, &self.accounts);
+             self.transaction_indexes.remove(&*r.id);
+         }
+@@ -455,29 +494,3 @@ impl Carry {
+         }
+     }
+ }
+-
+-impl PostedReceipt {
+-    // These domains still validate outstanding legal or ownership records by
+-    // their original receipt. Fulfilled cargo and ordinary sales are not pins.
+-    fn requires_contract(&self) -> bool {
+-        let id = &*self.id;
+-        id.starts_with("material:")
+-            || [
+-                "character-action:",
+-                "character-subversion:",
+-                "purchase:character-press:",
+-                "negotiation:",
+-                "organization_fund:",
+-                "civic_session:",
+-                "union_shift:",
+-                "construction:",
+-                "construction-capital:",
+-            ]
+-            .iter()
+-            .any(|prefix| id.starts_with(prefix))
+-            || self.reference.starts_with("organization_")
+-            || self.reference.starts_with("wwo:formal_event:")
+-            || matches!(&*self.kind, "public_construction" | "equity_issue")
+-                && !id.starts_with("market_subscription:")
+-    }
+-}
+diff --git a/src/formal_migration.rs b/src/formal_migration.rs
+index bee91d4f..70fb7943 100644
+--- a/src/formal_migration.rs
++++ b/src/formal_migration.rs
+@@ -41,6 +41,17 @@ struct MigrationFunds {
+     ledger_backed: bool,
+ }
+ 
++impl MigrationState {
++    pub(super) fn merge_cohorts(&mut self, changes: &BTreeMap<CohortId, CohortId>) {
++        for row in self.pending.values_mut() {
++            if let Some(new) = row.cohort.as_ref().and_then(|id| changes.get(id)) {
++                row.cohort = Some(new.clone());
++                self.revision += 1;
++            }
++        }
++    }
++}
++
+ impl MigrationFunds {
+     fn valid(&self, members: u32) -> bool {
+         self.classes.iter().map(|&n| u128::from(n)).sum::<u128>() == u128::from(members)
+diff --git a/src/formal_negotiation/restore.rs b/src/formal_negotiation/restore.rs
+index d697e75c..c4646f35 100644
+--- a/src/formal_negotiation/restore.rs
++++ b/src/formal_negotiation/restore.rs
+@@ -44,17 +44,28 @@ impl InitialWorld {
+             }
+             let reference = negotiation_reference(id);
+             let accounts = agreement.accounts(&self.ledger)?;
++            if let Some(paid) = agreement.settled_cash {
++                if paid != agreement.payments() || paid.iter().any(|n| !(0..=MAX_AMOUNT).contains(n))
++                    || !self.ledger.before_window(agreement.minute)
++                    || agreement.obligations.iter().any(|p| p.record.status == PromiseStatus::Pending) {
++                    return Err(invalid("invalid settled agreement"));
++                }
++            }
+             let mut payments = Vec::new();
+             for (i, amount) in agreement.payments().into_iter().enumerate() {
+                 if amount == 0 { continue; }
+                 let side = if i == 0 { "offered" } else { "requested" };
+                 let tx = format!("{reference}:{side}");
+-                if !self.ledger.has_payment(&tx, &accounts[i], &accounts[1-i], amount, KIND, &reference) {
++                if agreement.settled_cash.is_some() {
++                    if self.ledger.payment(&tx).is_some() { return Err(invalid("duplicate settled cash")); }
++                } else if !self.ledger.has_payment(&tx, &accounts[i], &accounts[1-i], amount, KIND, &reference) {
+                     return Err(invalid("negotiated cash does not match receipt"));
+                 }
+                 payments.push(tx);
+             }
+-            check_batch(&mut batches, &reference, agreement.minute, &payments, None)?;
++            if agreement.settled_cash.is_none() {
++                check_batch(&mut batches, &reference, agreement.minute, &payments, None)?;
++            }
+             for obligation in &agreement.obligations {
+                 let r = &obligation.record;
+                 let terms = &r.terms;
+@@ -94,7 +105,11 @@ impl InitialWorld {
+                     }
+                 }
+                 if r.status == PromiseStatus::Defaulted {
+-                    if amount > 0 {
++                    if amount > 0 && agreement.settled_cash.is_some() {
++                        if !self.ledger.before_window(due + 1) || self.ledger.payment(&obligation.payout()).is_some() {
++                            return Err(invalid("invalid settled default payment"));
++                        }
++                    } else if amount > 0 {
+                         let tx = obligation.payout();
+                         if !self.ledger.has_payment(&tx, &accounts[i], &accounts[1-i], amount, KIND, &reference) {
+                             return Err(invalid("missing negotiation guarantee payment"));
+diff --git a/src/formal_negotiation/world.rs b/src/formal_negotiation/world.rs
+index 2e217212..4b33e7b7 100644
+--- a/src/formal_negotiation/world.rs
++++ b/src/formal_negotiation/world.rs
+@@ -59,6 +59,8 @@ pub struct Agreement {
+     pub obligations: Vec<Obligation>,
+     pub endorsements: Vec<(String, String)>,
+     pub spent_breaches: Vec<(String, u64)>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    settled_cash: Option<[i64; 2]>,
+ }
+ 
+ impl Agreement {
+@@ -124,6 +126,24 @@ pub(super) struct NegotiationBook {
+ }
+ 
+ impl NegotiationBook {
++    pub(super) fn close_payments(&mut self, cutoff: i64, ledger: &Ledger, live: &mut crate::formal_ledger::Retention) {
++        for (&id, a) in &mut self.deals {
++            if a.settled_cash.is_some() { continue; }
++            let key = negotiation_reference(id);
++            let open = a.minute >= cutoff || ["offered", "requested"].iter()
++                .any(|side| ledger.disputed(&format!("{key}:{side}")))
++                || a.obligations.iter().any(|p| p.record.status == PromiseStatus::Pending
++                    || p.record.status == PromiseStatus::Defaulted && p.guarantee > 0
++                        && (p.record.terms.due_minute + 1 >= cutoff || ledger.disputed(&p.payout())));
++            if open {
++                live.ids.insert(key.clone()); // includes empty batches
++                live.references.insert(key);
++            } else {
++                a.settled_cash = Some(a.payments());
++            }
++        }
++    }
++
+     pub(super) fn is_empty(&self) -> bool { self.deals.is_empty() }
+ 
+     fn insert(&mut self, id: u64, agreement: Agreement) {
+@@ -206,7 +226,7 @@ impl InitialWorld {
+         let mut agreement = Agreement {
+             minute: context.minute, proposer: context.proposer.person, respondent: context.respondent.person,
+             offered_cash: 0, requested_cash: 0, obligations: Vec::new(),
+-            endorsements: plan.endorsements, spent_breaches: Vec::new(),
++            endorsements: plan.endorsements, spent_breaches: Vec::new(), settled_cash: None,
+         };
+         for transfer in plan.transfers {
+             if transfer.asset != Asset::Cash {
+diff --git a/src/formal_negotiation/world_tests.rs b/src/formal_negotiation/world_tests.rs
+index 8ab7db8c..452743ec 100644
+--- a/src/formal_negotiation/world_tests.rs
++++ b/src/formal_negotiation/world_tests.rs
+@@ -95,6 +95,12 @@ fn both_gross_payments_are_posted_once_and_conserve_the_world_ledger() {
+     assert_eq!(world.ledger().cash_conservation(), conservation);
+     assert_eq!(conservation.0, conservation.1);
+     assert_eq!(world.ledger().monetary_vouchers().len(), vouchers);
++    world.advance_migrated_domains(9*1440, &BTreeMap::new()).unwrap();
++    assert!(world.ledger().payment("negotiation:1:offered").is_none());
++    let saved = world.snapshot();
++    let loaded = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
++    assert_eq!(loaded.snapshot(), saved);
++    assert_eq!(loaded.negotiation_agreement(1).unwrap().offered_cash, 80);
+ }
+ 
+ #[test]
+diff --git a/src/formal_organization_activity.rs b/src/formal_organization_activity.rs
+index 5e2bbca0..ed1d7814 100644
+--- a/src/formal_organization_activity.rs
++++ b/src/formal_organization_activity.rs
+@@ -60,6 +60,10 @@ pub struct OrganizationEventDisplay {
+ }
+ 
+ impl OrganizationActivity {
++    pub(super) fn referenced_actions(&self) -> BTreeSet<u64> {
++        self.events.iter().filter_map(|e| e.resources.strip_prefix("character-action:")?.parse().ok()).collect()
++    }
++
+     pub(super) fn work_days(&self) -> impl Iterator<Item = i64> + '_ {
+         self.events.iter().filter(|e| matches!(e.action, OrganizationAction::MaterialRequest | OrganizationAction::MaterialDelivery))
+             .map(|e| e.start_minute / MINUTES_PER_DAY + i64::from(e.action == OrganizationAction::MaterialRequest))
+diff --git a/src/formal_organization_registration.rs b/src/formal_organization_registration.rs
+index 5455b65f..b0bdc382 100644
+--- a/src/formal_organization_registration.rs
++++ b/src/formal_organization_registration.rs
+@@ -143,6 +143,21 @@ impl Organization {
+ }
+ 
+ /// Contracts stay in WorkState and partnership capital stays in the Ledger.
++impl OrganizationMembers {
++    pub(super) fn retain_current_sessions(&self, ledger: &crate::formal_ledger::Ledger, live: &mut crate::formal_ledger::Retention) {
++        self.civic_registry.retain_civic_claims(ledger, live);
++        for (id, union) in &self.labor_unions {
++            if let Some(s) = &union.last_shift { live.ids.insert(format!("union_shift:{id}:{}", s.day)); }
++        }
++        for (id, chamber) in &self.chambers {
++            if let Some(s) = &chamber.last_settlement { live.ids.insert(format!("cartel:{id}:{}", s.day)); }
++        }
++        for (&anchor, record) in &self.assemblies {
++            live.ids.insert(parties::batch_id(anchor, record.minute / crate::formal_clock::MINUTES_PER_DAY));
++        }
++    }
++}
++
+ #[derive(Default, Deserialize, Serialize)]
+ #[serde(deny_unknown_fields)]
+ pub(crate) struct OrganizationMembers {
+@@ -151,6 +166,10 @@ pub(crate) struct OrganizationMembers {
+     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+     capital_transfers: Vec<funds::CapitalTransfer>,
+     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    capital_positions: BTreeMap<String, BTreeMap<String, i64>>,
++    #[serde(default)]
++    settled_transfers: usize,
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+     procurements: BTreeMap<String, OrganizationProcurement>,
+     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+     labor_unions: BTreeMap<String, unions::LaborUnion>,
+@@ -639,7 +658,7 @@ impl InitialWorld {
+                         return Err(invalid("capital payment has no matching subscription or contribution"));
+                     }
+                 }
+-                if subscribed != payer.is_some() { return Err(invalid("firm's capital differs from its subscription")); }
++                if (subscribed || self.ledger.partnership(&subscription).is_some()) != payer.is_some() { return Err(invalid("firm's capital differs from its subscription")); }
+             }
+         }
+         Ok(())
+diff --git a/src/formal_organization_registration/funds.rs b/src/formal_organization_registration/funds.rs
+index b6a15f11..f19eb5d6 100644
+--- a/src/formal_organization_registration/funds.rs
++++ b/src/formal_organization_registration/funds.rs
+@@ -67,7 +67,7 @@ impl InitialWorld {
+     // with the other explicit fund payments, including after a native restore.
+     pub(super) fn fund_order(&self, order: &str) -> io::Result<String> {
+         let id = reference(order)?;
+-        if self.organization_members.procurements.contains_key(order) {
++        if self.organization_members.procurements.contains_key(order) || self.ledger.retired_order(&id) {
+             return Err(invalid("organization order already settled"));
+         }
+         Ok(id)
+@@ -244,18 +244,21 @@ impl CapitalTransfer {
+ 
+ impl InitialWorld {
+     pub(super) fn has_organization_capital(&self, id: &str) -> bool {
+-        self.organization_members.capital_transfers.iter().any(|row| row.trade.buyer == id
++        self.organization_members.capital_positions.keys().any(|firm| self.organization_capital(id, firm) != 0)
++            || self.organization_members.capital_transfers.iter().any(|row| row.trade.buyer == id
+             && self.organization_capital(id, &row.trade.enterprise) != 0)
+     }
+ 
+     pub fn organization_capital(&self, organization: &str, enterprise: &str) -> i64 {
+-        self.organization_members.capital_transfers.iter()
++        self.organization_members.capital_positions.get(enterprise)
++            .and_then(|owners| owners.get(organization)).copied().unwrap_or_default()
++            + self.organization_members.capital_transfers.iter()
+             .map(|row| &row.trade).filter(|trade| trade.enterprise == enterprise)
+             .map(|trade| {
+                 if trade.buyer == organization { trade.units }
+                 else if trade.seller.as_deref() == Some(organization) { -trade.units }
+                 else { 0 }
+-            }).sum()
++            }).sum::<i64>()
+     }
+ 
+     /// A primary issue requires the enterprise's consent. A resale requires
+@@ -283,7 +286,7 @@ impl InitialWorld {
+         }
+         let row = CapitalTransfer { id: self.fund_order(order)?, trade };
+         let (from, to, amount, kind) = row.payment(self)?;
+-        let reference = row.reference(self.organization_members.capital_transfers.len());
++        let reference = row.reference(self.organization_members.settled_transfers + self.organization_members.capital_transfers.len());
+         let leg = PaymentLeg { id: &row.id, from: &from, to: &to, amount, kind, reference: &reference };
+         self.ledger.batch_payment(&row.id, &[leg], self.clock.snapshot().total_minutes, &BTreeMap::new())?;
+         // Nothing fallible follows the single native cash commit.
+@@ -291,16 +294,46 @@ impl InitialWorld {
+         Ok(())
+     }
+ 
++    pub(in crate::formal_bootstrap) fn close_organization_capital(&mut self, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
++        let book = &mut self.organization_members;
++        let count = book.capital_transfers.partition_point(|row|
++            self.ledger.payment_minute(&row.id).is_some_and(|m| m < cutoff));
++        for row in book.capital_transfers.drain(..count) {
++            let trade = row.trade;
++            let owners = book.capital_positions.entry(trade.enterprise).or_default();
++            if let Some(seller) = trade.seller {
++                let units = owners.get_mut(&seller).expect("validated capital sale");
++                *units -= trade.units;
++                if *units == 0 { owners.remove(&seller); }
++            }
++            *owners.entry(trade.buyer).or_default() += trade.units;
++            book.settled_transfers += 1;
++        }
++        live.ids.extend(book.capital_transfers.iter().map(|r| r.id.clone()));
++    }
++
+     pub(super) fn validate_organization_capital(&self) -> io::Result<()> {
+         let mut units = BTreeMap::new();
+         let mut recorded = std::collections::BTreeSet::new();
++        let book = &self.organization_members;
++        if book.settled_transfers > MAX_AMOUNT as usize || (book.settled_transfers == 0) != book.capital_positions.is_empty() {
++            return Err(invalid("invalid settled capital sequence"));
++        }
++        for (firm, owners) in &book.capital_positions {
++            self.enterprise_account(firm)?;
++            if owners.is_empty() { return Err(invalid("empty settled issue")); }
++            for (owner, n) in owners {
++                if self.organization_fund(owner).is_none() { return Err(invalid("missing shareholder account")); }
++                units.insert((firm, owner), amount(*n)?);
++            }
++        }
+         let mut previous = 0;
+         for (index, row) in self.organization_members.capital_transfers.iter().enumerate() {
+             let (from, to, cost, kind) = row.payment(self)?;
+             let minute = self.ledger.payment_minute(&row.id).ok_or_else(|| invalid("missing capital payment"))?;
+             if minute < previous || !row.id.strip_prefix("organization_fund:").is_some_and(local_id)
+                 || !self.ledger.has_payment_batch(&row.id) || !recorded.insert(row.id.as_str())
+-                || !self.ledger.has_payment(&row.id, &from, &to, cost, kind, &row.reference(index))
++                || !self.ledger.has_payment(&row.id, &from, &to, cost, kind, &row.reference(book.settled_transfers + index))
+             {
+                 return Err(invalid("organization capital differs from the native ledger"));
+             }
+@@ -320,7 +353,8 @@ impl InitialWorld {
+         }
+         for id in self.ledger.organization_fund_ids() {
+             if self.ledger.personal_receipts(&fund_owner(id)).any(|r| !r.incoming
+-                && r.reference.starts_with("organization_capital:") && !recorded.contains(r.id))
++                && r.reference.starts_with("organization_capital:") && !recorded.contains(r.id)
++                && !(self.ledger.before_window(r.minute) && self.ledger.disputed(r.id)))
+             {
+                 return Err(invalid("unregistered organization capital payment"));
+             }
+diff --git a/src/formal_organization_registration/funds_tests.rs b/src/formal_organization_registration/funds_tests.rs
+index e29f4ab2..758adef2 100644
+--- a/src/formal_organization_registration/funds_tests.rs
++++ b/src/formal_organization_registration/funds_tests.rs
+@@ -194,6 +194,13 @@ fn capital_subscription_and_resale_move_real_cash_and_only_existing_units() {
+     assert!(restored.snapshot() == saved);
+     assert_eq!((restored.organization_capital(LONDON, SHOP), restored.organization_capital(BERLIN, SHOP)), (8, 4));
+     conserved(&restored, before);
++    world.advance_migrated_domains(9 * crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
++    assert!(world.organization_members.capital_transfers.is_empty());
++    assert!(world.ledger.payment("organization_fund:sale").is_none());
++    let after = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
++    assert_eq!(after.snapshot(), world.snapshot());
++    assert_eq!((after.organization_capital(LONDON, SHOP), after.organization_capital(BERLIN, SHOP)), (8, 4));
++    assert!(world.post_organization_payment("dues", LONDON, &person, 1, Dues).is_err());
+     let sale = &mut saved["organization_members"]["capital_transfers"][1]["trade"];
+     sale["units"] = 6.into();
+     sale["unit_price"] = 2.into();
+diff --git a/src/formal_organization_registration/lifecycle.rs b/src/formal_organization_registration/lifecycle.rs
+index b42dfe80..cda3ceb8 100644
+--- a/src/formal_organization_registration/lifecycle.rs
++++ b/src/formal_organization_registration/lifecycle.rs
+@@ -129,6 +129,24 @@ pub(super) struct CivicRegistry {
+ }
+ 
+ impl CivicRegistry {
++    pub(super) fn retain_civic_claims(&self, ledger: &crate::formal_ledger::Ledger, live: &mut crate::formal_ledger::Retention) {
++        for (key, network) in &self.networks {
++            let daily = format!("civic_day:{key}:");
++            let opening = format!("civic_open:{key}:");
++            for chapter in network.live.values() {
++                for person in &chapter.members {
++                    if let Some(r) = ledger.personal_receipts(person).find(|r| !r.incoming
++                        && r.reference == "civic_entry" && (r.id.starts_with(&daily) || r.id.starts_with(&opening))) {
++                        live.ids.insert(r.id.to_owned());
++                    }
++                }
++                if chapter.serial == 1 { live.ids.insert(format!("civic_open:{key}")); }
++                live.ids.insert(format!("civic_day:{key}:{}", chapter.founded));
++            }
++        }
++        live.ids.extend(self.retired.values().map(|r| r.batch.clone()));
++    }
++
+     pub(super) fn is_empty(&self) -> bool {
+         self.networks.is_empty() && self.retired.is_empty()
+     }
+diff --git a/src/formal_organization_registration/parties.rs b/src/formal_organization_registration/parties.rs
+index ec57bdde..527d0021 100644
+--- a/src/formal_organization_registration/parties.rs
++++ b/src/formal_organization_registration/parties.rs
+@@ -179,7 +179,7 @@ pub struct PolicyReport {
+ #[derive(Deserialize, Serialize)]
+ #[serde(deny_unknown_fields)]
+ pub(super) struct PolicyRecord {
+-    minute: i64,
++    pub(super) minute: i64,
+     provider: Option<String>,
+     ballot: Ballot,
+     report: PolicyReport,
+@@ -317,7 +317,7 @@ impl Ballot {
+     }
+ }
+ 
+-fn batch_id(anchor: GovernmentAnchor, day: i64) -> String {
++pub(super) fn batch_id(anchor: GovernmentAnchor, day: i64) -> String {
+     format!("civic_session:{}:{day}", anchor.0)
+ }
+ 
+diff --git a/src/formal_organization_registration/procurement.rs b/src/formal_organization_registration/procurement.rs
+index dfcfc7c0..be3e9378 100644
+--- a/src/formal_organization_registration/procurement.rs
++++ b/src/formal_organization_registration/procurement.rs
+@@ -51,6 +51,8 @@ pub struct OrganizationProcurement {
+     pub minute: i64,
+     pub quote: OrganizationPurchaseQuote,
+     pub usage: OrganizationGoodsUse,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    settled_amount: Option<i64>,
+ }
+ 
+ impl OrganizationProcurement {
+@@ -228,7 +230,7 @@ impl InitialWorld {
+         let owner = fund_owner(id);
+         let unit = unit.to_owned();
+         let minute = self.clock.snapshot().total_minutes;
+-        let receipt = OrganizationProcurement { minute, quote, usage };
++        let receipt = OrganizationProcurement { minute, quote, usage, settled_amount: None };
+         let reference = receipt.payment_reference(order);
+         // Ledger::transfer accepts an identical replay. A second stock withdrawal must never follow it.
+         if self.ledger.payment(&format!("purchase:{reference}")).is_some() {
+@@ -250,6 +252,17 @@ impl InitialWorld {
+         })
+     }
+ 
++    pub(in crate::formal_bootstrap) fn close_procurements(&mut self, cutoff: i64) {
++        for (order, row) in &mut self.organization_members.procurements {
++            if row.minute < cutoff && row.settled_amount.is_none() {
++                let id = format!("purchase:{}", row.payment_reference(order));
++                if !self.ledger.disputed(&id) {
++                    row.settled_amount = self.ledger.payment(&id).map(|r| r.amount);
++                }
++            }
++        }
++    }
++
+     /// Compare historical invoices with the Ledger, never with today's price or stock.
+     pub(in crate::formal_bootstrap) fn validate_organization_procurements(
+         &self,
+@@ -282,15 +295,13 @@ impl InitialWorld {
+                 || q.unit_price_ticks < PRICE_SCALE
+                 || q.unit_price_ticks.saturating_add(PRICE_SCALE / 2) / PRICE_SCALE != q.unit_centimes
+                 || precise_expense(q.quantity_milli as u64, q.unit_price_ticks as u64) != q.amount_centimes as u64
+-                || self.ledger.payment_minute(&payment) != Some(receipt.minute)
+-                || !self.ledger.has_payment(
+-                    &payment,
+-                    &fund_account(&q.organization),
+-                    seller.account_id,
+-                    q.amount_centimes,
+-                    "purchase",
+-                    &purpose,
+-                )
++                || match receipt.settled_amount {
++                    Some(paid) => paid != q.amount_centimes || !self.ledger.before_window(receipt.minute)
++                        || self.ledger.payment(&payment).is_some(),
++                    None => self.ledger.payment_minute(&payment) != Some(receipt.minute)
++                        || !self.ledger.has_payment(&payment, &fund_account(&q.organization),
++                            seller.account_id, q.amount_centimes, "purchase", &purpose),
++                }
+                 || !recorded.insert(payment)
+             {
+                 return Err(invalid("organization purchase differs from market or ledger"));
+diff --git a/src/formal_population.rs b/src/formal_population.rs
+index 51f7afa9..058d4203 100644
+--- a/src/formal_population.rs
++++ b/src/formal_population.rs
+@@ -386,6 +386,10 @@ impl Population {
+         })
+     }
+ 
++    pub(crate) fn opening_cohort_keys(&self) -> impl Iterator<Item = &CohortId> {
++        self.cohort_definitions.keys().filter(|id| id.source() != "simulation_births")
++    }
++
+     pub fn cohort_members(&self, unit: &str, id: &CohortId) -> Option<u64> {
+         self.cohorts.get(unit)?.get(id).copied()
+     }
+diff --git a/src/formal_population/native.rs b/src/formal_population/native.rs
+index 44826584..8a5339d5 100644
+--- a/src/formal_population/native.rs
++++ b/src/formal_population/native.rs
+@@ -77,6 +77,14 @@ impl RecordedPopulationDay {
+     }
+ }
+ 
++fn simulation_definition(earliest: i64, latest: i64) -> CohortDefinition {
++    CohortDefinition {
++        provenance: CohortProvenance::Simulation,
++        sex: None,
++        birth_years: Some(CohortBirthYears { earliest, latest }),
++    }
++}
++
+ impl Population {
+     pub fn journal_revision(&self) -> usize { self.history.journal.len() + self.history.rollup.as_ref().map_or(0, |r| r.events) }
+ 
+@@ -469,11 +477,7 @@ impl Population {
+                     let year = clock.current_date().year;
+                     let id = CohortId::new("simulation_births", year.to_string())?;
+                     self.add_population(unit, *members)?;
+-                    self.cohort_definitions.entry(id.clone()).or_insert(CohortDefinition {
+-                        provenance: CohortProvenance::Simulation,
+-                        sex: None,
+-                        birth_years: Some(CohortBirthYears { earliest: year, latest: year }),
+-                    });
++                    self.cohort_definitions.entry(id.clone()).or_insert(simulation_definition(year, year));
+                     self.add_cohort_members(unit, &id, *members);
+                 } else {
+                     self.add_population(unit, *members)?;
+diff --git a/src/formal_population/native/rollup.rs b/src/formal_population/native/rollup.rs
+index be9db427..5ae724dd 100644
+--- a/src/formal_population/native/rollup.rs
++++ b/src/formal_population/native/rollup.rs
+@@ -2,6 +2,18 @@
+ //! opening definitions authoritative and carry counts, never a second census.
+ use super::*;
+ 
++// Single-year ages preserve the exact cohort IDs used by labor, fertility,
++// migration and service. The last slot is the open-ended 125+ group.
++const OLDEST: usize = 125;
++const EPOCH: i64 = 1900;
++
++#[derive(Clone, Debug, Default, Deserialize, Serialize)]
++#[serde(deny_unknown_fields)]
++struct PoolBase {
++    ages: Vec<u64>,
++    departures: u64,
++}
++
+ type PopulationCell = (String, Option<CohortId>);
+ type Counts = BTreeMap<PopulationCell, [u64; 3]>;
+ 
+@@ -9,7 +21,12 @@ type Counts = BTreeMap<PopulationCell, [u64; 3]>;
+ #[serde(deny_unknown_fields)]
+ pub(super) struct Rollup {
+     pub(super) events: usize,
+-    // First birth minute per calendar year, preserving simulation cohort origin.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    base_year: Option<i64>,
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
++    pools: BTreeMap<String, PoolBase>,
++    // v1 input. New closes absorb all years into resident counts.
++    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+     births: BTreeMap<i64, (i64, BTreeMap<String, u64>)>,
+     // Deaths, inward transfers and outward transfers. Gross outflow matters
+     // for the surviving share of the opening social distribution.
+@@ -45,11 +62,61 @@ fn year(minute: i64) -> io::Result<i64> {
+     Ok(clock.current_date().year)
+ }
+ 
++fn slot(current: i64, born: i64) -> usize {
++    (current - born).min(OLDEST as i64) as usize
++}
++
++impl Rollup {
++    fn absorb(&mut self, current: i64, classified: bool) -> io::Result<()> {
++        let bad = || invalid("invalid population base");
++        let previous = self.base_year.unwrap_or(current);
++        if previous > current { return Err(bad()); }
++        if classified && current > previous {
++            for pool in self.pools.values_mut() {
++                let old = std::mem::replace(&mut pool.ages, vec![0; OLDEST+1]);
++                for (age, n) in old.into_iter().enumerate() {
++                    pool.ages[slot(current, previous - age as i64)] += n;
++                }
++            }
++        }
++        self.base_year = Some(current);
++        for (born, (_, births)) in std::mem::take(&mut self.births) {
++            for (unit, n) in births {
++                let pool = self.pools.entry(unit).or_default();
++                pool.ages.resize(OLDEST+1, 0);
++                pool.ages[if classified { slot(current, born) } else { 0 }] += n;
++            }
++        }
++        // Source census cells have a fixed catalogue. Only simulation cells
++        // introduce new year keys. Keep their net residents and gross exits.
++        let mut generated = Vec::new();
++        self.counts.retain(|(unit, cohort), counts| {
++            let Some(id) = cohort.as_ref().filter(|id| id.source() == "simulation_births") else {
++                return true;
++            };
++            generated.push((unit.clone(), id.clone(), *counts));
++            false
++        });
++        for (unit, id, [dead, incoming, outgoing]) in generated {
++            let born = id.record().parse::<i64>().map_err(|_| bad())?;
++            let pool = self.pools.entry(unit).or_default();
++            pool.ages.resize(OLDEST+1, 0);
++            let n = &mut pool.ages[slot(current, born)];
++            let removed = dead.checked_add(outgoing).ok_or_else(bad)?;
++            *n = n.checked_add(incoming).and_then(|x| x.checked_sub(removed)).ok_or_else(bad)?;
++            pool.departures = pool.departures.checked_add(removed).ok_or_else(bad)?;
++        }
++        Ok(())
++    }
++}
++
+ impl Population {
+     pub(crate) fn close_population_history(&mut self, today: i64) -> io::Result<()> {
+         if today < 2 {
+             return Ok(());
+         }
++        let current = year(today * MINUTES_PER_DAY)?;
++        let classified = self.opening_version().is_some_and(|v| v >= 2);
+         let history = &mut self.history;
+         let roll = history.rollup.get_or_insert_with(Default::default);
+         let mut origins = BTreeMap::new();
+@@ -109,6 +176,7 @@ impl Population {
+             }
+             roll.events += 1;
+         }
++        roll.absorb(current, classified)?;
+         roll.migration.retain(|&day, _| day >= today - 30);
+         roll.daily.retain(|_, days| {
+             days.retain(|&day, _| day >= today - 30);
+@@ -122,6 +190,45 @@ impl Population {
+         Ok(())
+     }
+ 
++    // Re-key only cohorts passing into the open age group. The caller
++    // applies the same remapping to service and in-flight reservations.
++    pub(crate) fn fold_oldest(&mut self, current: i64) -> BTreeMap<CohortId, CohortId> {
++        let mut changes = BTreeMap::new();
++        let last = current - OLDEST as i64;
++        if last <= EPOCH { return changes; }
++        let oldest = CohortId::new("simulation_births", EPOCH.to_string()).unwrap();
++        self.cohort_definitions.retain(|id, _| {
++            if id.source() == "simulation_births" && id != &oldest
++                && id.record().parse::<i64>().is_ok_and(|y| y <= last) {
++                changes.insert(id.clone(), oldest.clone());
++                return false;
++            }
++            true
++        });
++        if !changes.is_empty() || self.cohort_definitions.contains_key(&oldest) {
++            self.cohort_definitions.insert(oldest.clone(), simulation_definition(EPOCH, last));
++        }
++        if changes.is_empty() { return changes; }
++        for groups in self.cohorts.values_mut() {
++            for id in changes.keys() {
++                if let Some(n) = groups.remove(id) {
++                    *groups.entry(oldest.clone()).or_default() += n;
++                }
++            }
++        }
++        for id in self.named_cohorts.values_mut() {
++            if changes.contains_key(id) { *id = oldest.clone(); }
++        }
++        for event in &mut self.history.journal {
++            match &mut event.change {
++                Change::Materialize { cohort: Some(id), .. } | Change::Transfer { cohort: Some(id), .. }
++                | Change::AnonymousDeaths { cohort: Some(id), .. } if changes.contains_key(id) => *id = oldest.clone(),
++                _ => {}
++            }
++        }
++        changes
++    }
++
+     fn restore_births(&mut self, unit: &str, members: u64, minute: i64) -> io::Result<()> {
+         self.apply_event(PopulationEvent {
+             minute,
+@@ -155,6 +262,35 @@ impl Population {
+         }) {
+             return Err(bad());
+         }
++        if let Some(current) = roll.base_year {
++            let classified = self.opening_version().is_some_and(|v| v >= 2);
++            if !(EPOCH..=year(minute)?).contains(&current) || !roll.births.is_empty()
++                || roll.counts.keys().any(|(_, id)| id.as_ref().is_some_and(|id| id.source()=="simulation_births")) {
++                return Err(bad());
++            }
++            for (unit, pool) in &roll.pools {
++                if !self.pools.contains_key(unit) || pool.ages.len() != OLDEST+1
++                    || pool.departures > (roll.events as u64).saturating_mul(MAX_POPULATION) {
++                    return Err(bad());
++                }
++                for (age, &n) in pool.ages.iter().enumerate() {
++                    if n == 0 { continue; }
++                    let born = current - age as i64;
++                    if born < EPOCH || (!classified && age != 0) { return Err(bad()); }
++                    self.add_population(unit, n)?;
++                    if classified {
++                        let first = if age == OLDEST { EPOCH } else { born };
++                        let id = CohortId::new("simulation_births", first.to_string())?;
++                        self.cohort_definitions.entry(id.clone()).or_insert(simulation_definition(first, born));
++                        self.add_cohort_members(unit, &id, n);
++                    }
++                }
++                if pool.departures > 0 && self.opening.as_ref().is_some_and(|o|
++                    o.social.regions.contains_key(unit) || o.social.aggregate_members.contains(unit)) {
++                    self.history.social_outflow.insert(unit.clone(), pool.departures);
++                }
++            }
++        } else if !roll.pools.is_empty() { return Err(bad()); }
+         for (&y, (when, births)) in &roll.births {
+             if !(0..today * MINUTES_PER_DAY).contains(when) || year(*when)? != y {
+                 return Err(bad());
+diff --git a/src/formal_population/tests.rs b/src/formal_population/tests.rs
+index 3d2d2147..34de264a 100644
+--- a/src/formal_population/tests.rs
++++ b/src/formal_population/tests.rs
+@@ -38,6 +38,43 @@ fn finality_population_restores_daily_flows_and_named_origins() -> io::Result<()
+     Ok(())
+ }
+ 
++#[test]
++fn finality_ten_year_pool_base_preserves_ages_transfers_and_fixed_size() -> io::Result<()> {
++    use crate::formal_clock::MINUTES_PER_DAY as D;
++    use crate::formal_save::binary;
++    let world = crate::formal_bootstrap::WorldBootstrap::load()?.create("british_isles_1900")?;
++    let mut initial = opening();
++    initial.opening = world.population().opening.clone();
++    assert!(initial.opening_version().unwrap() >= 2);
++    let mut pop = initial.clone();
++    let mut sizes = Vec::new();
++    for i in 0..=130 {
++        let day = 40 + i*365;
++        let mut clock = GameClock::default();
++        clock.advance_minutes(day*D)?;
++        let year = clock.current_date().year;
++        let id = CohortId::new("simulation_births", year.to_string())?;
++        pop.record_anonymous_births("a", 11, day*D)?;
++        pop.transfer_cohort("a", "b", &id, 3, day*D+1)?;
++        pop.record_cohort_deaths("a", &id, 1, day*D+2)?;
++        pop.close_population_history(day+32)?;
++        pop.fold_oldest(year);
++        assert!(pop.cohorts["a"].len() <= 126);
++        let value = serde_json::to_value(pop.snapshot())?;
++        assert!(value["rollup"].get("births").is_none());
++        assert!(value["rollup"]["counts"].as_array().unwrap().is_empty());
++        if i < 10 { sizes.push(binary::encode(&value)?.len()); }
++        let loaded = initial.clone().restore_native(serde_json::from_value(value)?, (day+32)*D)?;
++        assert_eq!(loaded.cohorts, pop.cohorts);
++        assert_eq!(loaded.pools, pop.pools);
++        assert_eq!(loaded.global_total(), 11 + 10*(i as u64 + 1));
++        pop = loaded;
++    }
++    eprintln!("ten annual pool snapshots (bytes)={sizes:?}");
++    assert!(sizes.iter().all(|&n| n == sizes[0]));
++    Ok(())
++}
++
+ #[test]
+ fn daily_population_totals_track_only_changes_across_the_selected_scope() {
+     use crate::formal_clock::MINUTES_PER_DAY;
+diff --git a/src/formal_save.rs b/src/formal_save.rs
+index 6522cc3b..c41a9db7 100644
+--- a/src/formal_save.rs
++++ b/src/formal_save.rs
+@@ -14,6 +14,11 @@ use std::{collections::{BTreeMap, BTreeSet}, fs, io::{self, BufRead, BufReader,
+ use wwo_character_core::SocialFacts;
+ 
+ const TRANSFER_FORMAT: &str = "wwo_formal_transfer_v1";
++#[path = "formal_save_binary.rs"]
++pub(crate) mod binary;
++#[path = "formal_save_delta.rs"]
++pub(crate) mod delta;
++const NATIVE_BINARY_FORMAT: &str = "wwo_rust_formal_world_binary_v2";
+ const NATIVE_FORMAT: &str = "wwo_rust_formal_world_v1";
+ const NATIVE_ZSTD_FORMAT: &str = "wwo_rust_formal_world_zstd_v1";
+ const NATIVE_HEADER_BYTES: u64 = 1024;
+@@ -52,11 +57,11 @@ impl NativeSlotSummary {
+ }
+ 
+ #[derive(Clone, Copy)]
+-enum NativeEncoding { Json, Zstd }
++enum NativeEncoding { Binary, Json, Zstd }
+ 
+ impl NativeEncoding {
+     fn format(self) -> &'static str {
+-        match self { Self::Json => NATIVE_FORMAT, Self::Zstd => NATIVE_ZSTD_FORMAT }
++        match self { Self::Binary => NATIVE_BINARY_FORMAT, Self::Json => NATIVE_FORMAT, Self::Zstd => NATIVE_ZSTD_FORMAT }
+     }
+ }
+ 
+@@ -67,7 +72,7 @@ fn native_save_error(path: &Path, stage: &str, format: Option<&str>, opening: Op
+     let mut report = DiagnosticReport::from_error(stage, &error);
+     let mut context = Diagnostic::error(
+         "save.native.read", "save.native", stage, "该存档操作无法完成", &error,
+-    ).with_path(path).with_expected(format!("{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}"));
++    ).with_path(path).with_expected(format!("{NATIVE_BINARY_FORMAT}、{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}"));
+     if let Some(format) = format { context = context.with_actual(format); }
+     if let Some(opening) = opening {
+         context = context.with_record(opening).with_dependency(format!("world.opening -> {opening}"));
+@@ -136,13 +141,15 @@ fn read_native_header(reader: &mut impl BufRead) -> io::Result<(NativeEncoding,
+     if !line.ends_with('\n') {
+         return Err(invalid(format!("invalid native save header: 缺少换行终止符或超过 {NATIVE_HEADER_BYTES} 字节")));
+     }
+-    let (format, summary): (String, NativeSlotSummary) = serde_json::from_str(&line).map_err(|error| {
++    let prefix = line.starts_with("WWOB\x02");
++    let line = line.strip_prefix("WWOB\x02").unwrap_or(&line);
++    let (format, summary): (String, NativeSlotSummary) = serde_json::from_str(line).map_err(|error| {
+         // A malformed summary can still contain a readable format/opening. Keep
+         // those identities without treating a partially decoded header as valid.
+-        let header = serde_json::from_str::<Value>(&line).ok();
++        let header = serde_json::from_str::<Value>(line).ok();
+         let mut diagnostic = Diagnostic::error("save.native.header", "save.native", "save.header",
+             "该存档头部无法读取", error)
+-            .with_expected(format!("{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}，含有效的开局与时间摘要"));
++            .with_expected(format!("{NATIVE_BINARY_FORMAT}、{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}，含有效的开局与时间摘要"));
+         if let Some(format) = header.as_ref().and_then(|value| value.get(0)).and_then(Value::as_str) {
+             diagnostic = diagnostic.with_actual(format);
+         }
+@@ -154,15 +161,17 @@ fn read_native_header(reader: &mut impl BufRead) -> io::Result<(NativeEncoding,
+         diagnostic.into_io()
+     })?;
+     let encoding = match format.as_str() {
++        NATIVE_BINARY_FORMAT => NativeEncoding::Binary,
+         NATIVE_FORMAT => NativeEncoding::Json,
+         NATIVE_ZSTD_FORMAT => NativeEncoding::Zstd,
+         _ => return Err(Diagnostic::error(
+             "save.native.format", "save.native", "save.header", "当前程序无法读取该存档格式",
+             "invalid native save header: unsupported format",
+         ).with_record(summary.opening.clone()).with_actual(format)
+-            .with_expected(format!("{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}")).into_io()),
++            .with_expected(format!("{NATIVE_BINARY_FORMAT}、{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}")).into_io()),
+     };
+-    Ok((encoding, summary, line.len() as u64))
++    if prefix != matches!(encoding, NativeEncoding::Binary) { return Err(invalid("native magic/version mismatch")); }
++    Ok((encoding, summary, line.len() as u64 + if prefix { 5 } else { 0 }))
+ }
+ 
+ pub fn native_slot_summary(path: &Path) -> io::Result<NativeSlotSummary> {
+@@ -170,7 +179,7 @@ pub fn native_slot_summary(path: &Path) -> io::Result<NativeSlotSummary> {
+ }
+ 
+ pub fn native_slot_summary_with_format(path: &Path) -> io::Result<(NativeSlotSummary, &'static str)> {
+-    // Slot listing reads only the small header, for either body encoding.
++    // Slot listing reads only the small header, for all body encodings.
+     let file = fs::File::open(path).map_err(|error| {
+         if error.kind() == io::ErrorKind::NotFound { error }
+         else { native_save_error(path, "save.header", None, None, error) }
+@@ -194,15 +203,19 @@ pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<I
+         .map_err(|error| native_save_error(path, "save.header", None, None, error))?;
+     let load = || -> io::Result<InitialWorld> {
+     let maximum = match encoding {
+-        NativeEncoding::Json => NATIVE_LIMITS.decoded + header_bytes,
++        NativeEncoding::Binary | NativeEncoding::Json => NATIVE_LIMITS.decoded + header_bytes,
+         NativeEncoding::Zstd => NATIVE_LIMITS.encoded,
+     };
+     if length > maximum {
+         return Err(invalid("native save is too large"));
+     }
+     let clock = summary.validate()?;
+-    let saved: WorldSnapshot = read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?;
+-    let world = bootstrap.restore_native_with_access(saved, Some(summary.written_access.unwrap_or(true)))?;
++    let world = if matches!(encoding, NativeEncoding::Binary) {
++        delta::load(read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?, bootstrap, &summary)?
++    } else {
++        let saved: WorldSnapshot = read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?;
++        bootstrap.restore_native_with_access(saved, Some(summary.written_access.unwrap_or(true)))?
++    };
+     if world.clock() != clock || world.opening_source() != summary.opening {
+         return Err(invalid("native slot header and world do not match"));
+     }
+@@ -217,6 +230,13 @@ fn read_native_body<T: DeserializeOwned>(reader: impl Read, encoding: NativeEnco
+     header_bytes: u64, limits: NativeLimits) -> io::Result<T>
+ {
+     match encoding {
++        NativeEncoding::Binary => {
++            let mut bytes = Vec::new();
++            NativeLimit::new(reader, limits.decoded, "binary native save is too large").read_to_end(&mut bytes)?;
++            let value = binary::decode(&bytes, NATIVE_LIMITS.decoded)?;
++            drop(bytes);
++            Ok(serde_json::from_value(value)?)
++        }
+         NativeEncoding::Json => Ok(serde_json::from_reader(NativeLimit::new(
+             reader, limits.decoded, "native save JSON is too large"))?),
+         NativeEncoding::Zstd => {
+@@ -244,10 +264,10 @@ pub fn write_native_slot(path: &Path, world: &InitialWorld) -> io::Result<()> {
+         clock: world.clock().snapshot(),
+         written_access: Some(world.can_read_opening_language()),
+     };
+-    write_native_container(path, &summary, &world.snapshot(), NATIVE_LIMITS)
++    write_native_container(path, &summary, &delta::pack(world)?, NATIVE_LIMITS)
+ }
+ 
+-fn write_native_container(path: &Path, summary: &NativeSlotSummary, snapshot: &impl Serialize,
++fn write_native_container(path: &Path, summary: &NativeSlotSummary, snapshot: &Value,
+     limits: NativeLimits) -> io::Result<()>
+ {
+     let temporary = path.with_extension("json.rust-tmp");
+@@ -255,11 +275,12 @@ fn write_native_container(path: &Path, summary: &NativeSlotSummary, snapshot: &i
+         let mut output = io::BufWriter::new(fs::File::create(&temporary)?);
+         {
+             let mut header = NativeLimit::new(&mut output, NATIVE_HEADER_BYTES, "native save header is too large");
+-            serde_json::to_writer(&mut header, &(NATIVE_FORMAT, summary))?;
++            header.write_all(b"WWOB\x02")?;
++            serde_json::to_writer(&mut header, &(NATIVE_BINARY_FORMAT, summary))?;
+             header.write_all(b"\n")?;
+         }
+-        serde_json::to_writer(NativeLimit::new(&mut output, limits.decoded,
+-            "native save JSON is too large"), snapshot)?;
++        NativeLimit::new(&mut output, limits.decoded, "binary native save is too large")
++            .write_all(&binary::encode(snapshot)?)?;
+         output.flush()?;
+         output.get_ref().sync_all()?;
+         drop(output);
+diff --git a/src/formal_save_binary.rs b/src/formal_save_binary.rs
+new file mode 100644
+index 00000000..344739b2
+--- /dev/null
++++ b/src/formal_save_binary.rs
+@@ -0,0 +1,656 @@
++//! Binary v2 for the serde value model used by native snapshots. Slot-local
++//! symbol and field-layout IDs are allocated in traversal order. No table is
++//! iterated to produce output. Legacy Variant maps retain their pair order.
++use super::{invalid, Value};
++use std::{collections::HashMap, io};
++
++const MAGIC: &[u8] = b"WWOB\x02";
++const NULL: u8 = 0;
++const FALSE: u8 = 1;
++const TRUE: u8 = 2;
++const POSITIVE: u8 = 3;
++const NEGATIVE: u8 = 4;
++const REAL: u8 = 5;
++const STRING: u8 = 6;
++const ARRAY: u8 = 7;
++const OBJECT: u8 = 8;
++const VARIANT_MAP: u8 = 9;
++const VARIANT_INT: u8 = 10;
++const FIXED_COUNTS: u8 = 11;
++const BARS: u8 = 12;
++const VARIANT_FLOAT: u8 = 13;
++const EMPTY_SLOTS: u8 = 14;
++const COUNTS: u8 = 15;
++const RECEIPT: u8 = 16;
++const POOL_DEATHS: u8 = 17;
++const DIRECTED_LEG: u8 = 18;
++const REVERSE_LEG: u8 = 19;
++const POSTING: [&str; 9] = [
++    "transaction_id",
++    "from_account_id",
++    "to_account_id",
++    "denomination",
++    "amount",
++    "effective_minute",
++    "kind",
++    "reference_id",
++    "basis",
++];
++const BASIS: &str = "GENERATED_SIMULATION_ASSUMPTION";
++const SMALL: u8 = 32;
++const DEPTH: usize = 128;
++
++fn malformed() -> io::Error {
++    invalid("invalid binary native save")
++}
++
++pub(crate) fn encode(snapshot: &Value) -> io::Result<Vec<u8>> {
++    let mut writer = Encoder {
++        bytes: MAGIC.to_vec(),
++        ..Default::default()
++    };
++    writer.value(snapshot, DEPTH)?;
++    Ok(writer.bytes)
++}
++
++#[derive(Default)]
++struct Encoder<'a> {
++    bytes: Vec<u8>,
++    symbols: HashMap<&'a str, usize>,
++    layouts: HashMap<Vec<&'a str>, usize>,
++}
++
++impl<'a> Encoder<'a> {
++    fn number(&mut self, mut n: u64) {
++        while n >= 128 {
++            self.bytes.push(n as u8 | 128);
++            n >>= 7;
++        }
++        self.bytes.push(n as u8);
++    }
++
++    // An index equal to the next free index introduces a definition.
++    fn symbol(&mut self, s: &'a str) {
++        let next = self.symbols.len();
++        let id = *self.symbols.entry(s).or_insert(next);
++        self.number(id as u64);
++        if id == next {
++            // Structured IDs share their namespace, catalogue components
++            // and numeric ordinals even when the full transaction ID is new.
++            if s.contains(':') {
++                self.number(2 * s.split(':').count() as u64 + 1);
++                for part in s.split(':') {
++                    if let Ok(n) = part.parse::<u64>() {
++                        if n < u64::MAX && n.to_string() == part {
++                            self.number(n + 1);
++                            continue;
++                        }
++                    }
++                    self.number(0);
++                    self.symbol(part);
++                }
++            } else {
++                self.number(2 * s.len() as u64);
++                self.bytes.extend_from_slice(s.as_bytes());
++            }
++        }
++    }
++
++    fn layout(&mut self, names: Vec<&'a str>) {
++        if let Some(&id) = self.layouts.get(&names) {
++            self.number(id as u64);
++            return;
++        }
++        let next = self.layouts.len();
++        self.number(next as u64);
++        self.number(names.len() as u64);
++        for &key in &names {
++            self.symbol(key);
++        }
++        self.layouts.insert(names, next);
++    }
++
++    // A trade row is [catalogue index, [first, open, volume, optional OHLC]].
++    // A price is in millionths of a centime; zero is the escape for
++    // binary64. Only use a scaled integer if the inverse is bit-exact.
++    fn price(&mut self, value: &Value) -> Option<()> {
++        if !value.is_f64() {
++            return None;
++        }
++        let n = value.as_f64()?;
++        let micro = (n * 1_000_000.).round() as u32;
++        if micro > 0 && micro as f64 / 1_000_000. == n {
++            self.bytes.extend(micro.to_le_bytes());
++        } else {
++            self.bytes.extend(0u32.to_le_bytes());
++            self.bytes.extend(n.to_le_bytes());
++        }
++        Some(())
++    }
++
++    fn bars(&mut self, items: &[Value]) -> Option<()> {
++        if items.is_empty() {
++            return None;
++        }
++        let mut next = 0;
++        self.bytes.push(BARS);
++        self.number(items.len() as u64);
++        for row in items {
++            let [index, bar] = row.as_array()?.as_slice() else {
++                return None;
++            };
++            let [first, open, volume, rest] = bar.as_array()?.as_slice() else {
++                return None;
++            };
++            let lots = volume.as_f64()?;
++            if !volume.is_f64() || lots <= 0. {
++                return None;
++            }
++            let milli = (lots * 1000.).round() as u64;
++            let exact = milli as f64 / 1000. == lots;
++            let mut last = None;
++            let mut same = false;
++            if !rest.is_null() {
++                let [seq, high, low, close] = rest.as_array()?.as_slice() else {
++                    return None;
++                };
++                same = [high, low, close].iter().all(|&n| n == open);
++                last = Some((seq.as_u64()?, [high, low, close]));
++            }
++            let flags = u64::from(!exact)
++                + if same {
++                    2
++                } else if last.is_some() {
++                    4
++                } else {
++                    0
++                };
++            let slot = index.as_u64()?;
++            self.number(slot.checked_sub(next)?.checked_mul(8)? + flags);
++            next = slot.checked_add(1)?;
++            self.number(first.as_u64()?);
++            self.price(open)?;
++            if exact {
++                self.number(milli);
++            } else {
++                self.bytes.extend(lots.to_le_bytes());
++            }
++            if let Some((seq, prices)) = last {
++                self.number(seq);
++                if !same {
++                    for n in prices {
++                        self.price(n)?;
++                    }
++                }
++            }
++        }
++        Some(())
++    }
++
++    fn value(&mut self, v: &'a Value, depth: usize) -> io::Result<()> {
++        let child = depth.checked_sub(1).ok_or_else(malformed)?;
++        match v {
++            Value::Null => self.bytes.push(NULL),
++            Value::Bool(b) => self.bytes.push(if *b { TRUE } else { FALSE }),
++            Value::Number(n) => {
++                if let Some(u) = n.as_u64() {
++                    if u <= u64::from(u8::MAX - SMALL) {
++                        self.bytes.push(SMALL + u as u8);
++                    } else {
++                        self.bytes.push(POSITIVE);
++                        self.number(u);
++                    }
++                } else if let Some(i) = n.as_i64() {
++                    self.bytes.push(NEGATIVE);
++                    self.number(!i as u64);
++                } else {
++                    self.bytes.push(REAL);
++                    self.bytes
++                        .extend_from_slice(&n.as_f64().ok_or_else(malformed)?.to_le_bytes());
++                }
++            }
++            Value::String(s) => {
++                self.bytes.push(STRING);
++                self.symbol(s);
++            }
++            Value::Object(map) => {
++                // Ordinary demographic postings have a versioned cohort
++                // index (0 on disk reserves the unclassified pool).
++                if map.len() == 2 {
++                    if let (Some(minute), Some(change)) = (v["minute"].as_u64(), v["change"].as_object()) {
++                        let row = &v["change"];
++                        if change.len() == 4 && row["kind"] == "anonymous_deaths" && change.contains_key("cohort") {
++                            if let (Some(unit), Some(count)) = (row["unit"].as_str(), row["members"].as_u64()) {
++                                let idx = if row["cohort"].is_null() {
++                                    Some(0)
++                                } else {
++                                    row["cohort"].as_u64().and_then(|n| n.checked_add(1))
++                                };
++                                if let Some(idx) = idx {
++                                    self.bytes.push(POOL_DEATHS);
++                                    self.symbol(unit);
++                                    self.number(idx);
++                                    self.number(count);
++                                    self.number(minute);
++                                    return Ok(());
++                                }
++                            }
++                        }
++                    }
++                }
++                self.bytes.push(OBJECT);
++                self.layout(map.keys().map(String::as_str).collect());
++                for field in map.values() {
++                    self.value(field, child)?;
++                }
++            }
++            // A pool has exactly 126 ages. Omit empty bit planes, never
++            // allocate year records. Precision depends on counts, not dates.
++            Value::Array(items) if items.len() == 126 && items.iter().all(Value::is_u64) => {
++                let mut planes = [0u128; 64];
++                let mut used = 0u64;
++                for (age, n) in items.iter().enumerate() {
++                    let mut bits = n.as_u64().unwrap();
++                    used |= bits;
++                    while bits != 0 {
++                        planes[bits.trailing_zeros() as usize] |= 1u128 << age;
++                        bits &= bits - 1;
++                    }
++                }
++                self.bytes.push(FIXED_COUNTS);
++                self.number(used);
++                for plane in planes.into_iter().filter(|&p| p != 0) {
++                    self.bytes.extend(plane.to_le_bytes());
++                }
++            }
++            Value::Array(items) if items.len() == 3 && items.iter().all(Value::is_u64) => {
++                self.bytes.push(COUNTS);
++                let mut mask = 0;
++                for (i, n) in items.iter().enumerate() {
++                    if n.as_u64() != Some(0) {
++                        mask |= 1 << i;
++                    }
++                }
++                self.bytes.push(mask);
++                for n in items.iter().filter_map(Value::as_u64).filter(|&v| v != 0) {
++                    self.number(n);
++                }
++            }
++            Value::Array(items) if items.len() > 2 && items.iter().all(Value::is_null) => {
++                self.bytes.push(EMPTY_SLOTS);
++                self.number(items.len() as u64);
++            }
++            Value::Array(items) => {
++                if items.first().is_some_and(|v| v[0].is_u64() && v[1].is_array()) {
++                    let before = self.bytes.len();
++                    if self.bars(items).is_some() {
++                        return Ok(());
++                    }
++                    self.bytes.truncate(before);
++                }
++                if items.len() == 3 && items[0] == "variant_bytes" && items[1] == 3 {
++                    if let Ok(n) = super::number(v) {
++                        if crate::legacy_variant::encode_number(n) == *v {
++                            self.bytes.push(VARIANT_FLOAT);
++                            self.bytes.extend(n.to_le_bytes());
++                            return Ok(());
++                        }
++                    }
++                }
++                if let [Value::String(tag), payload] = items.as_slice() {
++                    if let Value::Bool(reverse) = payload {
++                        self.bytes.push(if *reverse { REVERSE_LEG } else { DIRECTED_LEG });
++                        self.symbol(tag);
++                        return Ok(());
++                    }
++                    if let ("int", Value::String(s)) = (tag.as_str(), payload) {
++                        if let Ok(i) = s.parse::<i64>() {
++                            if i.to_string() == *s {
++                                self.bytes.push(VARIANT_INT);
++                                self.number(((i << 1) ^ (i >> 63)) as u64);
++                                return Ok(());
++                            }
++                        }
++                    }
++                    if let ("map", Value::Array(pairs)) = (tag.as_str(), payload) {
++                        // The normal settlement window has fixed denomination
++                        // and basis. Exceptional rows use the general schema.
++                        if pairs.len() == POSTING.len()
++                            && pairs
++                                .iter()
++                                .zip(POSTING)
++                                .all(|(p, key)| p.as_array().is_some_and(|a| a.len() == 2 && a[0] == key))
++                            && pairs[3][1] == super::CURRENCY
++                            && pairs[8][1] == BASIS
++                            && [0, 1, 2, 6, 7].iter().all(|&i: &usize| pairs[i][1].is_string())
++                        {
++                            self.bytes.push(RECEIPT);
++                            for i in [0, 1, 2, 6, 7] {
++                                self.symbol(pairs[i][1].as_str().unwrap());
++                            }
++                            self.value(&pairs[4][1], child)?;
++                            self.value(&pairs[5][1], child)?;
++                            return Ok(());
++                        }
++                        if pairs
++                            .iter()
++                            .all(|p| p.as_array().is_some_and(|a| a.len() == 2 && a[0].is_string()))
++                        {
++                            self.bytes.push(VARIANT_MAP);
++                            self.layout(pairs.iter().map(|p| p[0].as_str().unwrap()).collect());
++                            for pair in pairs {
++                                self.value(&pair[1], child)?;
++                            }
++                            return Ok(());
++                        }
++                    }
++                }
++                self.bytes.push(ARRAY);
++                self.number(items.len() as u64);
++                for item in items {
++                    self.value(item, child)?;
++                }
++            }
++        }
++        Ok(())
++    }
++}
++
++pub(super) fn decode(bytes: &[u8], budget: u64) -> io::Result<Value> {
++    let mut reader = Decoder {
++        input: bytes.strip_prefix(MAGIC).ok_or_else(malformed)?,
++        budget,
++        symbols: Vec::new(),
++        layouts: Vec::new(),
++    };
++    let value = reader.value(DEPTH)?;
++    if !reader.input.is_empty() {
++        return Err(invalid("trailing data after binary native save"));
++    }
++    Ok(value)
++}
++
++struct Decoder<'a> {
++    input: &'a [u8],
++    budget: u64,
++    symbols: Vec<String>,
++    layouts: Vec<Vec<usize>>,
++}
++
++impl<'a> Decoder<'a> {
++    // Bound both physical input and repeated symbols. Never reserve a buffer
++    // from an untrusted count before consuming the corresponding input.
++    fn charge(&mut self, bytes: usize) -> io::Result<()> {
++        self.budget = self
++            .budget
++            .checked_sub(bytes as u64)
++            .ok_or_else(|| invalid("binary native save exceeds value limit"))?;
++        Ok(())
++    }
++
++    fn take(&mut self, n: usize) -> io::Result<&'a [u8]> {
++        let (data, rest) = self.input.split_at_checked(n).ok_or_else(malformed)?;
++        self.input = rest;
++        Ok(data)
++    }
++
++    fn number(&mut self) -> io::Result<u64> {
++        let mut n = 0;
++        for shift in (0..64).step_by(7) {
++            let b = self.take(1)?[0];
++            if shift == 63 && b > 1 || shift > 0 && b == 0 {
++                return Err(malformed());
++            }
++            n |= u64::from(b & 127) << shift;
++            if b < 128 {
++                return Ok(n);
++            }
++        }
++        Err(malformed())
++    }
++
++    fn index(&mut self) -> io::Result<usize> {
++        usize::try_from(self.number()?).map_err(|_| malformed())
++    }
++
++    fn symbol(&mut self, component: bool) -> io::Result<usize> {
++        let id = self.index()?;
++        if id == self.symbols.len() {
++            let code = self.index()?;
++            let size = code >> 1;
++            if code & 1 == 0 {
++                self.charge(size)?;
++                let s = std::str::from_utf8(self.take(size)?).map_err(|_| malformed())?;
++                self.symbols.push(s.to_owned());
++            } else {
++                if component || size < 2 {
++                    return Err(malformed());
++                }
++                self.symbols.push(String::new());
++                let mut s = String::new();
++                for i in 0..size {
++                    if i > 0 {
++                        s.push(':');
++                    }
++                    let n = self.number()?;
++                    if n > 0 {
++                        self.charge(21)?;
++                        s.push_str(&(n - 1).to_string());
++                    } else {
++                        let part = self.symbol(true)?;
++                        if part == id || self.symbols[part].contains(':') {
++                            return Err(malformed());
++                        }
++                        self.charge(self.symbols[part].len() + 1)?;
++                        s.push_str(&self.symbols[part]);
++                    }
++                }
++                self.symbols[id] = s;
++            }
++        }
++        if id >= self.symbols.len() {
++            return Err(malformed());
++        }
++        Ok(id)
++    }
++
++    fn layout(&mut self) -> io::Result<usize> {
++        let id = self.index()?;
++        if id == self.layouts.len() {
++            let n = self.index()?;
++            let mut keys = Vec::new();
++            for _ in 0..n {
++                keys.push(self.symbol(false)?);
++            }
++            self.layouts.push(keys);
++        }
++        self.layouts.get(id).ok_or_else(malformed)?;
++        Ok(id)
++    }
++
++    fn price(&mut self) -> io::Result<f64> {
++        let micro = u32::from_le_bytes(self.take(4)?.try_into().unwrap());
++        if micro > 0 {
++            return Ok(f64::from(micro) / 1_000_000.);
++        }
++        let n = f64::from_le_bytes(self.take(8)?.try_into().unwrap());
++        if !n.is_finite() {
++            return Err(malformed());
++        }
++        Ok(n)
++    }
++
++    fn value(&mut self, depth: usize) -> io::Result<Value> {
++        let child = depth.checked_sub(1).ok_or_else(malformed)?;
++        self.charge(1)?;
++        let tag = self.take(1)?[0];
++        Ok(match tag {
++            NULL => Value::Null,
++            TRUE | FALSE => Value::Bool(tag == TRUE),
++            SMALL..=255 => Value::from(tag - SMALL),
++            POSITIVE => Value::from(self.number()?),
++            NEGATIVE => Value::from(!i64::try_from(self.number()?).map_err(|_| malformed())?),
++            REAL => {
++                let f = f64::from_le_bytes(self.take(8)?.try_into().unwrap());
++                Value::Number(serde_json::Number::from_f64(f).ok_or_else(malformed)?)
++            }
++            STRING => {
++                let id = self.symbol(false)?;
++                self.charge(self.symbols[id].len())?;
++                Value::String(self.symbols[id].clone())
++            }
++            VARIANT_FLOAT => {
++                let n = f64::from_le_bytes(self.take(8)?.try_into().unwrap());
++                if !n.is_finite() {
++                    return Err(malformed());
++                }
++                crate::legacy_variant::encode_number(n)
++            }
++            EMPTY_SLOTS => {
++                let n = self.index()?;
++                if n > 65536 {
++                    return Err(malformed());
++                }
++                self.charge(n)?;
++                Value::Array(vec![Value::Null; n])
++            }
++            COUNTS => {
++                let mask = self.take(1)?[0];
++                if mask > 7 {
++                    return Err(malformed());
++                }
++                let mut amounts = [0u64; 3];
++                for (i, n) in amounts.iter_mut().enumerate() {
++                    if mask & (1 << i) != 0 {
++                        *n = self.number()?;
++                    }
++                }
++                Value::Array(amounts.map(Value::from).into())
++            }
++            FIXED_COUNTS => {
++                self.charge(126 * 8)?;
++                let mut values = [0u64; 126];
++                let mut used = self.number()?;
++                while used != 0 {
++                    let mut plane = u128::from_le_bytes(self.take(16)?.try_into().unwrap());
++                    if plane >> 126 != 0 || plane == 0 {
++                        return Err(malformed());
++                    }
++                    while plane != 0 {
++                        values[plane.trailing_zeros() as usize] |= 1 << used.trailing_zeros();
++                        plane &= plane - 1;
++                    }
++                    used &= used - 1;
++                }
++                Value::Array(values.map(Value::from).into())
++            }
++            BARS => {
++                let mut next = 0u64;
++                let n = self.index()?;
++                let mut rows = Vec::new();
++                for _ in 0..n {
++                    self.charge(32)?;
++                    let key = self.number()?;
++                    let first = self.number()?;
++                    let slot = next.checked_add(key >> 3).ok_or_else(malformed)?;
++                    next = slot.checked_add(1).ok_or_else(malformed)?;
++                    let open = self.price()?;
++                    let volume = if key & 1 == 0 {
++                        self.number()? as f64 / 1000.
++                    } else {
++                        f64::from_le_bytes(self.take(8)?.try_into().unwrap())
++                    };
++                    if !volume.is_finite() {
++                        return Err(malformed());
++                    }
++                    let tail = match key & 6 {
++                        0 => Value::Null,
++                        2 => Value::Array(vec![self.number()?.into(), open.into(), open.into(), open.into()]),
++                        4 => Value::Array(vec![
++                            self.number()?.into(),
++                            self.price()?.into(),
++                            self.price()?.into(),
++                            self.price()?.into(),
++                        ]),
++                        _ => return Err(malformed()),
++                    };
++                    rows.push(Value::Array(vec![
++                        slot.into(),
++                        Value::Array(vec![first.into(), open.into(), volume.into(), tail]),
++                    ]));
++                }
++                Value::Array(rows)
++            }
++            ARRAY => {
++                let n = self.index()?;
++                let mut items = Vec::new();
++                for _ in 0..n {
++                    items.push(self.value(child)?);
++                }
++                Value::Array(items)
++            }
++            POOL_DEATHS => {
++                let id = self.symbol(false)?;
++                self.charge(96 + self.symbols[id].len())?;
++                let cohort = self.number()?.checked_sub(1);
++                let count = self.number()?;
++                let minute = self.number()?;
++                serde_json::json!({"minute":minute, "change":{"kind":"anonymous_deaths",
++                    "unit":self.symbols[id],"cohort":cohort, "members":count}})
++            }
++            DIRECTED_LEG | REVERSE_LEG => {
++                let i = self.symbol(false)?;
++                self.charge(self.symbols[i].len())?;
++                Value::Array(vec![
++                    Value::String(self.symbols[i].clone()),
++                    Value::Bool(tag != DIRECTED_LEG),
++                ])
++            }
++            RECEIPT => {
++                self.charge(210)?;
++                let mut fields = [const { Value::Null }; 9];
++                for i in [0, 1, 2, 6, 7] {
++                    let id = self.symbol(false)?;
++                    self.charge(self.symbols[id].len())?;
++                    fields[i] = Value::String(self.symbols[id].clone());
++                }
++                fields[3] = Value::from(super::CURRENCY);
++                fields[8] = Value::from(BASIS);
++                fields[4] = self.value(child)?;
++                fields[5] = self.value(child)?;
++                let pairs = POSTING
++                    .into_iter()
++                    .zip(fields)
++                    .map(|(k, v)| Value::Array(vec![k.into(), v]))
++                    .collect();
++                Value::Array(vec!["map".into(), Value::Array(pairs)])
++            }
++            OBJECT | VARIANT_MAP => {
++                let id = self.layout()?;
++                let mut map = serde_json::Map::new();
++                let mut pairs = Vec::new();
++                for i in 0..self.layouts[id].len() {
++                    let key = self.layouts[id][i];
++                    self.charge(self.symbols[key].len())?;
++                    let field = self.value(child)?;
++                    let key = self.symbols[key].as_str();
++                    if tag == VARIANT_MAP {
++                        pairs.push(Value::Array(vec![Value::from(key), field]));
++                    } else if map.insert(key.to_owned(), field).is_some() {
++                        return Err(malformed());
++                    }
++                }
++                if tag == OBJECT {
++                    Value::Object(map)
++                } else {
++                    Value::Array(vec![Value::from("map"), Value::Array(pairs)])
++                }
++            }
++            VARIANT_INT => {
++                let n = self.number()?;
++                super::typed_int((n >> 1) as i64 ^ -((n & 1) as i64))
++            }
++            _ => return Err(malformed()),
++        })
++    }
++}
+diff --git a/src/formal_save_delta.rs b/src/formal_save_delta.rs
+new file mode 100644
+index 00000000..b91e5754
+--- /dev/null
++++ b/src/formal_save_delta.rs
+@@ -0,0 +1,420 @@
++//! The neutral world is the schema for one opening. No patch depends on
++//! another save, an in-memory session, or a previous day's ordering.
++use super::*;
++use crate::transport::{RouteLeg, TransportNetwork};
++
++fn bad() -> io::Error {
++    invalid("invalid opening-relative native save")
++}
++
++// For an existing object, absent keys mean unchanged. A deleted key requires
++// an explicit replacement. An equal-length array can use integer positions.
++// Other trees (including newly created tables) are encoded directly.
++fn changes(value: &mut Value, base: &Value) -> bool {
++    if value == base {
++        return false;
++    }
++    match (value, base) {
++        (Value::Object(now), Value::Object(old)) if old.keys().all(|k| now.contains_key(k)) => {
++            now.retain(|k, v| old.get(k).is_none_or(|b| changes(v, b)));
++        }
++        (v, Value::Object(_)) => *v = Value::Array(vec![v.take()]),
++        (v, Value::Array(old)) if v.as_array().is_some_and(|a| a.len() == old.len()) => {
++            let mut changed = serde_json::Map::new();
++            for (i, (item, original)) in v.as_array_mut().unwrap().iter_mut().zip(old).enumerate() {
++                if changes(item, original) {
++                    changed.insert(i.to_string(), item.take());
++                }
++            }
++            *v = Value::Object(changed);
++        }
++        (v, Value::Array(_)) if v.is_object() => *v = json!({"replace": v.take()}),
++        _ => {}
++    }
++    true
++}
++
++fn expand(patch: Value, base: &Value) -> io::Result<Value> {
++    match (patch, base) {
++        (Value::Object(mut now), Value::Object(old)) => {
++            for (k, original) in old {
++                if let Some(v) = now.get_mut(k) {
++                    *v = expand(v.take(), original)?;
++                } else {
++                    now.insert(k.clone(), original.clone());
++                }
++            }
++            Ok(Value::Object(now))
++        }
++        (Value::Array(mut a), Value::Object(_)) if a.len() == 1 => Ok(a.pop().unwrap()),
++        (_, Value::Object(_)) => Err(bad()),
++        (Value::Object(mut now), Value::Array(_)) if now.len() == 1 && now.contains_key("replace") => {
++            Ok(now.remove("replace").unwrap())
++        }
++        (Value::Object(now), Value::Array(old)) => {
++            let mut rows = old.clone();
++            for (key, update) in now {
++                let i = key.parse::<usize>().map_err(|_| bad())?;
++                if i.to_string() != key {
++                    return Err(bad());
++                }
++                *rows.get_mut(i).ok_or_else(bad)? = expand(update, old.get(i).ok_or_else(bad)?)?;
++            }
++            Ok(Value::Array(rows))
++        }
++        (other, _) => Ok(other),
++    }
++}
++
++// In a normal timetable the next leg starts when the previous one ends.
++// A gap records its actual start time; a special duration keeps both ends.
++// The timetable never needs to be replanned at load time.
++fn schedule(reservation: &mut Value, loading: bool) -> io::Result<()> {
++    let plan = reservation
++        .get_mut("plan")
++        .and_then(Value::as_object_mut)
++        .ok_or_else(bad)?;
++    let mut minute = plan.get("departure").and_then(Value::as_i64).ok_or_else(bad)?;
++    let legs = plan
++        .get("route")
++        .and_then(|route| route["legs"].as_array())
++        .ok_or_else(bad)?;
++    let mut overrides = serde_json::Map::new();
++    let mut windows = Vec::new();
++    if loading {
++        if let Some(value) = plan.get("windows") {
++            overrides = value.as_object().ok_or_else(bad)?.clone();
++        }
++    } else if plan
++        .get("windows")
++        .and_then(Value::as_array)
++        .is_none_or(|a| a.len() != legs.len())
++    {
++        return Err(bad());
++    }
++    for (i, leg) in legs.iter().enumerate() {
++        let duration = leg["profile"]["travel_minutes"].as_i64().ok_or_else(bad)?;
++        let key = i.to_string();
++        if loading {
++            let (start, end) = match overrides.remove(&key) {
++                Some(Value::Array(a)) if a.len() == 2 => {
++                    (a[0].as_i64().ok_or_else(bad)?, a[1].as_i64().ok_or_else(bad)?)
++                }
++                other => {
++                    let start = match other {
++                        Some(v) => v.as_i64().ok_or_else(bad)?,
++                        None => minute,
++                    };
++                    (start, start.checked_add(duration).ok_or_else(bad)?)
++                }
++            };
++            windows.push(json!({"starts":start,"ends":end}));
++            minute = end;
++        } else {
++            let window = &plan["windows"][i];
++            let start = window["starts"].as_i64().ok_or_else(bad)?;
++            let end = window["ends"].as_i64().ok_or_else(bad)?;
++            if start.checked_add(duration) != Some(end) {
++                overrides.insert(key, json!([start, end]));
++            } else if start != minute {
++                overrides.insert(key, Value::from(start));
++            }
++            minute = end;
++        }
++    }
++    if loading {
++        if !overrides.is_empty() {
++            return Err(bad());
++        }
++        plan.insert("windows".into(), Value::Array(windows));
++    } else if overrides.is_empty() {
++        plan.remove("windows");
++    } else {
++        plan.insert("windows".into(), Value::Object(overrides));
++    }
++    Ok(())
++}
++
++// Quotes can differ from today's network. Only inherit fields which exactly
++// match the catalogued segment, including direction and the quoted profile.
++fn route_legs(snapshot: &mut Value, network: &TransportNetwork, loading: bool) -> io::Result<()> {
++    let Some(book) = snapshot
++        .pointer_mut("/transport/reservations")
++        .and_then(Value::as_object_mut)
++    else {
++        return Ok(());
++    };
++    for reservation in book.values_mut() {
++        if !loading {
++            schedule(reservation, false)?;
++        }
++        let legs = reservation
++            .pointer_mut("/plan/route/legs")
++            .and_then(Value::as_array_mut)
++            .ok_or_else(bad)?;
++        for leg in legs {
++            if loading && leg.is_object() {
++                continue;
++            }
++            let id = if loading { &leg[0] } else { &leg["segment_id"] }
++                .as_str()
++                .ok_or_else(bad)?;
++            let Some(edge) = network.segment(id) else {
++                if loading {
++                    return Err(bad());
++                }
++                continue;
++            };
++            let reverse = if loading {
++                leg[1].as_bool().ok_or_else(bad)?
++            } else {
++                leg["from"] == edge.to
++            };
++            let (from, to) = if reverse {
++                (&edge.to, &edge.from)
++            } else {
++                (&edge.from, &edge.to)
++            };
++            let template = serde_json::to_value(RouteLeg {
++                segment_id: edge.id.clone(),
++                from: from.clone(),
++                to: to.clone(),
++                mode: edge.mode,
++                profile: edge.profile,
++                prototype_only: edge.prototype_only,
++            })?;
++            if loading {
++                *leg = match leg.as_array().map(Vec::len) {
++                    Some(2) => template,
++                    Some(3) => expand(leg[2].take(), &template)?,
++                    _ => return Err(bad()),
++                };
++            } else {
++                let mut row = vec![Value::from(edge.id.as_str()), Value::from(reverse)];
++                if changes(leg, &template) {
++                    row.push(leg.take());
++                }
++                *leg = Value::Array(row);
++            }
++        }
++        if loading {
++            schedule(reservation, true)?;
++        }
++    }
++    Ok(())
++}
++
++// The opening census is ordered by (source, record), regardless of later
++// residence or a zero remaining headcount. Never index generated cohorts.
++fn census(snapshot: &mut Value, population: &Population, loading: bool) -> io::Result<()> {
++    let ids: Vec<_> = population.opening_cohort_keys().collect();
++    let convert = |v: &mut Value| -> io::Result<()> {
++        if loading {
++            if let Some(i) = v.as_u64() {
++                *v = serde_json::to_value(ids.get(usize::try_from(i).map_err(|_| bad())?).ok_or_else(bad)?)?;
++            }
++        } else if let (Some(source), Some(record)) = (v["source"].as_str(), v["record"].as_str()) {
++            if let Ok(i) = ids.binary_search_by(|id| (id.source(), id.record()).cmp(&(source, record))) {
++                *v = Value::from(i);
++            }
++        }
++        Ok(())
++    };
++    if let Some(rows) = snapshot
++        .pointer_mut("/population/rollup/counts")
++        .and_then(Value::as_array_mut)
++    {
++        for row in rows {
++            convert(row.pointer_mut("/0/1").ok_or_else(bad)?)?;
++        }
++    }
++    if let Some(rows) = snapshot
++        .pointer_mut("/population/journal")
++        .and_then(Value::as_array_mut)
++    {
++        for row in rows {
++            if let Some(v) = row.pointer_mut("/change/cohort") {
++                convert(v)?;
++            }
++        }
++    }
++    Ok(())
++}
++
++// One atomic payment typically occupies a consecutive range of the ordered
++// postings. Derive the minute and transaction IDs from that range. Split or
++// encumbered batches continue to carry their explicit membership.
++fn batches(fields: &mut serde_json::Map<String, Value>, loading: bool) -> io::Result<()> {
++    let Some(mut batches) = fields.remove("payment_batches") else {
++        return Ok(());
++    };
++    let rows = fields
++        .get("transactions")
++        .and_then(|v| v[1].as_array())
++        .ok_or_else(bad)?;
++    let indices = if loading {
++        BTreeMap::new()
++    } else {
++        rows.iter()
++            .enumerate()
++            .filter_map(|(i, r)| Some((r[1][0][1].as_str()?, i)))
++            .collect()
++    };
++    let mut total = 0;
++    for pair in batches.get_mut(1).and_then(Value::as_array_mut).ok_or_else(bad)? {
++        let val = pair.get_mut(1).ok_or_else(bad)?;
++        if loading {
++            if !val[0].is_u64() {
++                continue;
++            }
++            let (first, n): (usize, usize) = serde_json::from_value(val.take())?;
++            if n == 0 || n > rows.len() - total {
++                return Err(bad());
++            }
++            total += n;
++            let range = rows.get(first..first.checked_add(n).ok_or_else(bad)?).ok_or_else(bad)?;
++            let ids = range.iter().map(|r| r[1][0][1].clone()).collect::<Vec<_>>();
++            *val = json!([
++                "map",
++                [
++                    ["transactions", ["array", ids]],
++                    ["releases", ["map", []]],
++                    ["minute", range[0][1][5][1]]
++                ]
++            ]);
++        } else {
++            let f = &val[1];
++            if f.as_array().is_none_or(|a| a.len() != 3)
++                || f[0][0] != "transactions"
++                || f[0][1][0] != "array"
++                || f[1][0] != "releases"
++                || f[1][1][0] != "map"
++                || f[1][1][1].as_array().is_none_or(|a| !a.is_empty())
++                || f[2][0] != "minute"
++            {
++                continue;
++            }
++            let Some(ids) = f[0][1][1].as_array() else {
++                continue;
++            };
++            let Some(&first) = ids.first().and_then(Value::as_str).and_then(|s| indices.get(s)) else {
++                continue;
++            };
++            if f[2][1] == rows[first][1][5][1]
++                && ids
++                    .iter()
++                    .enumerate()
++                    .all(|(i, id)| rows.get(first + i).is_some_and(|r| r[1][0][1] == *id))
++            {
++                *val = json!([first, ids.len()]);
++            }
++        }
++    }
++    fields.insert("payment_batches".into(), batches);
++    Ok(())
++}
++
++// Variant maps preserve pair order. Separate the top-level order from
++// values so that adding the first carry or removing a batch cannot force
++// every opening account and its owner metadata back onto disk.
++pub(crate) fn prepare(mut value: Value) -> io::Result<Value> {
++    value["character"] = serde_json::from_str(value["character"].as_str().ok_or_else(bad)?)?;
++    let mut fields = serde_json::Map::new();
++    let mut order = Vec::new();
++    for pair in value["ledger"][1].as_array_mut().ok_or_else(bad)? {
++        let key = pair[0].as_str().ok_or_else(bad)?.to_owned();
++        let mut data = pair[1].take();
++        if key == "accounts" {
++            let mut accounts = serde_json::Map::new();
++            for row in data[1].as_array_mut().ok_or_else(bad)? {
++                let id = row[1][0][1].as_str().ok_or_else(bad)?.to_owned();
++                accounts.insert(id, row.take());
++            }
++            data = Value::Object(accounts);
++        }
++        order.push(Value::String(key.clone()));
++        fields.insert(key, data);
++    }
++    batches(&mut fields, false)?;
++    value["ledger"] = Value::Object(fields);
++    value["ledger_order"] = Value::Array(order);
++    Ok(value)
++}
++
++fn restore_fields(value: &mut Value) -> io::Result<()> {
++    value["character"] = Value::String(serde_json::to_string(&value["character"])?);
++    let order = value
++        .as_object_mut()
++        .ok_or_else(bad)?
++        .remove("ledger_order")
++        .ok_or_else(bad)?;
++    let fields = value.get_mut("ledger").and_then(Value::as_object_mut).ok_or_else(bad)?;
++    batches(fields, true)?;
++    let mut pairs = Vec::new();
++    for name in order.as_array().ok_or_else(bad)? {
++        let key = name.as_str().ok_or_else(bad)?;
++        let mut data = fields.remove(key).ok_or_else(bad)?;
++        if key == "accounts" {
++            let Value::Object(map) = data else {
++                return Err(bad());
++            };
++            let mut rows = Vec::with_capacity(map.len());
++            for (id, row) in map {
++                if row[1][0][1] != id {
++                    return Err(bad());
++                }
++                rows.push(row);
++            }
++            data = Value::Array(vec!["array".into(), Value::Array(rows)]);
++        }
++        pairs.push(Value::Array(vec![name.clone(), data]));
++    }
++    if !fields.is_empty() {
++        return Err(bad());
++    }
++    value["ledger"] = Value::Array(vec!["map".into(), Value::Array(pairs)]);
++    Ok(())
++}
++
++pub(super) fn pack(world: &InitialWorld) -> io::Result<Value> {
++    let mut snapshot = prepare(world.snapshot())?;
++    let place = snapshot["opening_place"].clone();
++    let version = snapshot["population"]["opening_version"].clone();
++    let office = snapshot.get("opening_appointment").is_some();
++    route_legs(&mut snapshot, world.transport(), false)?;
++    census(&mut snapshot, world.population(), false)?;
++    if !changes(&mut snapshot, &world.native_opening) {
++        snapshot = Value::Object(Default::default());
++    }
++    Ok(Value::Array(vec![place, version, Value::Bool(office), snapshot]))
++}
++
++pub(super) fn load(
++    mut body: Value,
++    bootstrap: &WorldBootstrap,
++    header: &NativeSlotSummary,
++) -> io::Result<InitialWorld> {
++    if body.as_array().is_none_or(|v| v.len() != 4) {
++        return Err(bad());
++    }
++    let place: Option<String> = serde_json::from_value(body[0].take())?;
++    let version: Option<u32> = serde_json::from_value(body[1].take())?;
++    let office = body[2].as_bool().ok_or_else(bad)?;
++    let opening = bootstrap.native_opening_for_slot(&header.opening, place.as_deref(), version, office)?;
++    let mut snapshot = expand(body[3].take(), &opening.native_opening)?;
++    if snapshot["opening_place"].as_str() != place.as_deref()
++        || snapshot["population"]["opening_version"] != json!(version)
++        || snapshot.get("opening_appointment").is_some() != office
++    {
++        return Err(bad());
++    }
++    route_legs(&mut snapshot, opening.transport(), true)?;
++    census(&mut snapshot, opening.population(), true)?;
++    restore_fields(&mut snapshot)?;
++    let base = opening.native_opening;
++    bootstrap.restore_using_opening(
++        serde_json::from_value(snapshot)?,
++        Some(header.written_access.unwrap_or(true)),
++        Some(base),
++    )
++}
+diff --git a/src/formal_save_io_tests.rs b/src/formal_save_io_tests.rs
+index 41cdb99d..9ebe4126 100644
+--- a/src/formal_save_io_tests.rs
++++ b/src/formal_save_io_tests.rs
+@@ -53,7 +53,7 @@ fn read_bytes(bytes: &[u8], limits: NativeLimits) -> io::Result<Value> {
+ }
+ 
+ #[test]
+-fn native_encodings_preserve_json_and_plain_writes_are_deterministic() {
++fn native_encodings_preserve_json_and_binary_writes_are_deterministic() {
+     let slot = TestSlot::new();
+     let snapshot = json!({
+         "history": "saved history 历史".repeat(1024),
+@@ -64,14 +64,17 @@ fn native_encodings_preserve_json_and_plain_writes_are_deterministic() {
+     // compressed-file budget (as with the existing 198 MiB year-end save).
+     assert_eq!(read_bytes(&legacy, NativeLimits { encoded: 1, ..SMALL_LIMITS }).unwrap(), snapshot);
+     write_native_container(&slot.0, &summary(), &snapshot, SMALL_LIMITS).unwrap();
+-    assert_eq!(fs::read(&slot.0).unwrap(), legacy);
++    let binary = fs::read(&slot.0).unwrap();
++    assert_eq!(read_bytes(&binary, SMALL_LIMITS).unwrap(), snapshot);
++    assert_eq!(native_slot_summary_with_format(&slot.0).unwrap().1, NATIVE_BINARY_FORMAT);
++    assert!(binary.windows(5).any(|w| w == b"WWOB\x02"));
+     let listed = native_slot_summary(&slot.0).unwrap();
+     assert_eq!(listed.opening, summary().opening);
+     assert_eq!(listed.clock, summary().clock);
+     assert_eq!(listed.written_access, Some(false));
+ 
+     write_native_container(&slot.0, &summary(), &snapshot, SMALL_LIMITS).unwrap();
+-    assert_eq!(fs::read(&slot.0).unwrap(), legacy);
++    assert_eq!(fs::read(&slot.0).unwrap(), binary);
+ }
+ 
+ #[test]
+@@ -135,11 +138,11 @@ fn native_write_limits_preserve_existing_slot_and_remove_temporary_file() {
+     let original = fs::read(&slot.0).unwrap();
+     let exact = NativeLimits {
+         encoded: original.len() as u64,
+-        decoded: serde_json::to_vec(&snapshot).unwrap().len() as u64,
++        decoded: binary::encode(&snapshot).unwrap().len() as u64,
+     };
+     {
+         let limits = NativeLimits { decoded: exact.decoded - 1, ..exact };
+-        let message = "native save JSON is too large";
++        let message = "binary native save is too large";
+         let error = write_native_container(&slot.0, &summary(), &snapshot, limits).unwrap_err();
+         assert!(error.to_string().contains(message), "{error}");
+         assert_eq!(fs::read(&slot.0).unwrap(), original);
+@@ -151,12 +154,51 @@ fn native_write_limits_preserve_existing_slot_and_remove_temporary_file() {
+ }
+ 
+ #[test]
+-fn native_slot_listing_accepts_both_headers_without_reading_world() {
++fn binary_layouts_and_malformed_input() {
++    let row = json!({"repeated_field_name": ["map", [["id", ["int", "-52"]], ["active", true]]], "v": -0.0});
++    let value = Value::Array(vec![row; 1000]);
++    let bytes = binary::encode(&value).unwrap();
++    assert_eq!(bytes.windows(19).filter(|w| *w == b"repeated_field_name").count(), 1);
++    let loaded = binary::decode(&bytes, SMALL_LIMITS.decoded).unwrap();
++    assert_eq!(serde_json::to_vec(&loaded).unwrap(), serde_json::to_vec(&value).unwrap());
++    assert!(binary::decode(&bytes, 10).is_err());
++    assert!(binary::decode(&bytes[..bytes.len()-1], SMALL_LIMITS.decoded).is_err());
++    for tail in [&[0, 0][..], &[6, 1], &[8, 2], &[7, 255, 0], &[7, 255], &[6, 0, 1, 255]] {
++        assert!(binary::decode(&[b"WWOB\x02", tail].concat(), SMALL_LIMITS.decoded).is_err());
++    }
++}
++
++#[test]
++fn binary_sparse_rows_preserve_prices_counts_and_global_symbols() {
++    let mut ages = vec![0u64;126];
++    ages[0] = 19;
++    ages[125] = u64::MAX;
++    let row = json!({
++        "series": [[1, [124, 156.199537, 5.617, null]], [29,[126, 111.0, 0.00000003, [132,112.0,109.0,110.0]]],
++            [54, [835, 0.00000011, 0.012345678, [837, 5291.08707, 0.00000002, 14.123456]]]],
++        "post": {"minute": 1440, "change": {"kind":"anonymous_deaths","unit":"center_45","cohort":0,"members":1}},
++        "legs": [["sea:003",true],["rail:local",false]],
++        "account": "account:market_receipts:market:legacy_aggregate:center_45",
++        "route": "sea:003", "market:legacy_aggregate:center_45": [false, null],
++        "age_totals": ages, "counts": [12,0,0], "other": [0,0,0],
++        "batch": ["organization_fund:abc:0", "organization_fund:abc:1"]
++    });
++    let data = Value::Array(vec![row; 12]);
++    let bytes = binary::encode(&data).unwrap();
++    assert_eq!(bytes.windows(9).filter(|s| *s == b"center_45").count(), 1);
++    let read = binary::decode(&bytes, SMALL_LIMITS.decoded).unwrap();
++    assert_eq!(serde_json::to_vec(&read).unwrap(), serde_json::to_vec(&data).unwrap());
++    assert_eq!(binary::encode(&read).unwrap(), bytes);
++}
++
++#[test]
++fn native_slot_listing_accepts_all_headers_without_reading_world() {
+     let slot = TestSlot::new();
+     let mut old_summary = summary();
+     old_summary.written_access = None;
+-    for format in [NATIVE_FORMAT, NATIVE_ZSTD_FORMAT] {
+-        let mut bytes = serde_json::to_vec(&(format, &old_summary)).unwrap();
++    for format in [NATIVE_BINARY_FORMAT, NATIVE_FORMAT, NATIVE_ZSTD_FORMAT] {
++        let mut bytes = if format == NATIVE_BINARY_FORMAT { b"WWOB\x02".to_vec() } else { Vec::new() };
++        serde_json::to_writer(&mut bytes, &(format, &old_summary)).unwrap();
+         bytes.extend_from_slice(b"\nbody is deliberately absent or invalid");
+         fs::write(&slot.0, &bytes).unwrap();
+         let listed = native_slot_summary(&slot.0).unwrap();
+diff --git a/src/formal_save_native.rs b/src/formal_save_native.rs
+index a43696f7..086acd3f 100644
+--- a/src/formal_save_native.rs
++++ b/src/formal_save_native.rs
+@@ -186,6 +186,16 @@ impl WorldBootstrap {
+     }
+ 
+     pub(crate) fn restore_native_with_access(&self, saved: WorldSnapshot, written_access: Option<bool>) -> io::Result<InitialWorld> {
++        self.restore_using_opening(saved, written_access, None)
++    }
++
++    pub(crate) fn native_opening_for_slot(&self, source: &str, place: Option<&str>,
++        version: Option<u32>, office: bool) -> io::Result<InitialWorld> {
++        self.opening_with_controller(source, place, None, None, version, office, None)
++    }
++
++    pub(crate) fn restore_using_opening(&self, saved: WorldSnapshot, written_access: Option<bool>,
++        base: Option<Arc<Value>>) -> io::Result<InitialWorld> {
+         let version = match &saved.population {
+             NativePopulation::Versioned(snapshot) => snapshot.opening_version,
+             NativePopulation::Legacy(_) => None,
+@@ -199,6 +209,11 @@ impl WorldBootstrap {
+         let mut ledger = Ledger::restore(&saved.ledger, true)?;
+         let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
+             saved.opening_appointment.is_some(), Some(&ledger))?;
++        world.native_opening = match base {
++            Some(value) => value,
++            None => self.native_opening_for_slot(&saved.opening, saved.opening_place.as_deref(), version,
++                saved.opening_appointment.is_some())?.native_opening,
++        };
+         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
+         if let Some(members) = &saved.organization_members {
+             world.restore_organization_jobs(members)?;
+diff --git a/src/formal_service.rs b/src/formal_service.rs
+index c00e5e80..ba92b171 100644
+--- a/src/formal_service.rs
++++ b/src/formal_service.rs
+@@ -57,6 +57,17 @@ struct CohortAssignment {
+ }
+ 
+ impl ServiceRoster {
++    pub(crate) fn merge_cohorts(&mut self, changes: &BTreeMap<CohortId, CohortId>) {
++        for groups in self.cohorts.values_mut() {
++            for (old, new) in changes {
++                if let Some(assignments) = groups.remove(old) {
++                    let target = groups.entry(new.clone()).or_default();
++                    for (unit, n) in assignments { *target.entry(unit).or_default() += n; }
++                    self.cohort_revision += 1;
++                }
++            }
++        }
++    }
+     pub(crate) fn cohort_revision(&self) -> u64 { self.cohort_revision }
+ 
+     pub(crate) fn assigned_cohorts<'a>(&'a self, unit: &str, target: &'a ServiceTarget)
+diff --git a/src/formal_settlement_tests.rs b/src/formal_settlement_tests.rs
+index 7d53c414..b8290ea4 100644
+--- a/src/formal_settlement_tests.rs
++++ b/src/formal_settlement_tests.rs
+@@ -198,6 +198,24 @@ fn timed_ticks(world: &mut InitialWorld, n: usize, sample: bool) -> io::Result<(
+     Ok((ms, rows.iter().map(|(k,v)| format!(" {k}={v:.3}")).collect()))
+ }
+ 
++#[test]
++#[ignore = "installed formal map and pre-v2 native JSON slot"]
++fn finality_legacy_json_world() -> io::Result<()> {
++    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").unwrap());
++    let old = PathBuf::from(std::env::var_os("WWO_LEGACY_SLOT").unwrap());
++    let bootstrap = WorldBootstrap::load_from(&data)?;
++    let world = read_native_slot(&old, &bootstrap)?;
++    let (actual, budget) = world.ledger.cash_conservation();
++    assert_eq!((world.clock.current_day(), world.macro_economy.local.len(), actual-budget), (120, 331, 0));
++    let dir = PathBuf::from(std::env::var_os("WWO_PERF_DIR").unwrap());
++    let converted = dir.join("legacy-converted.bin");
++    write_native_slot(&converted, &world)?;
++    eprintln!("legacy={} day=120 markets=331 cash=0 converted={}", old.display(), std::fs::metadata(&converted)?.len());
++    let loaded = read_native_slot(&converted, &bootstrap)?;
++    assert!(loaded.snapshot() == world.snapshot(), "legacy migration lost world state");
++    Ok(())
++}
++
+ #[test]
+ #[ignore = "installed formal map, 120 days of quarter-hour ticks"]
+ fn formal_map_four_months() -> io::Result<()> {
+@@ -253,24 +271,21 @@ fn formal_map_four_months() -> io::Result<()> {
+         }
+         if run == "finality" {
+             if sample || day == 15 {
+-                let path = dir.join(format!("native-{day}.json"));
++                let path = dir.join(format!("native-{day}.bin"));
+                 let start = Instant::now();
+                 write_native_slot(&path, &world)?;
+                 let save = start.elapsed().as_secs_f64() * 1000.;
+-                let bytes = serde_json::to_vec(&world.snapshot())?;
+                 let file = fs::read(&path)?;
+                 let body = file.splitn(2, |&c| c == b'\n').nth(1).unwrap();
+-                assert!(body == bytes, "expected plain JSON body");
++                assert!(body.starts_with(b"WWOB\x02"));
+                 let start = Instant::now();
+                 let loaded = read_native_slot(&path, &bootstrap)?;
+                 let load = start.elapsed().as_secs_f64() * 1000.;
+-                let again = serde_json::to_vec(&loaded.snapshot())?;
+-                if bytes != again {
+-                    let at = bytes.iter().zip(&again).position(|(a,b)| a!=b).unwrap_or(bytes.len().min(again.len()));
+-                    let context = |v: &[u8]| String::from_utf8_lossy(&v[at.saturating_sub(70)..(at+100).min(v.len())]).into_owned();
+-                    panic!("native round trip day={day} at {at}: {} => {}", context(&bytes), context(&again));
+-                }
+-                eprintln!("native day={day} bytes={} file={} save_ms={save:.3} load_ms={load:.3} equal=true", bytes.len(), file.len());
++                let roundtrip = dir.join("roundtrip.bin");
++                write_native_slot(&roundtrip, &loaded)?;
++                assert!(fs::read(roundtrip)? == file, "binary round trip day={day}");
++                assert!(loaded.snapshot() == world.snapshot(), "snapshot drift day={day}");
++                eprintln!("native day={day} bytes={} file={} save_ms={save:.3} load_ms={load:.3} equal=true", body.len(), file.len());
+             }
+             continue;
+         }
+@@ -304,21 +319,18 @@ fn formal_map_four_months() -> io::Result<()> {
+     drop(world);
+     if run == "finality" {
+         for half in [15, 60] {
+-            let mut replay = read_native_slot(&dir.join(format!("native-{half}.json")), &bootstrap)?;
++            let mut replay = read_native_slot(&dir.join(format!("native-{half}.bin")), &bootstrap)?;
+             for day in half+1..=half*2 {
+                 timed_ticks(&mut replay, 96, false)?;
+                 let (cash, base) = replay.ledger.cash_conservation();
+                 assert_eq!(cash-base, 0, "replay day {day}");
+             }
+-            let expected = fs::read(dir.join(format!("native-{}.json", half*2)))?;
+-            let body = expected.splitn(2, |&c| c == b'\n').nth(1).unwrap();
+-            let actual = serde_json::to_vec(&replay.snapshot())?;
+-            if actual != body {
+-                let at = actual.iter().zip(body).position(|(a,b)| a!=b).unwrap_or(actual.len().min(body.len()));
+-                eprintln!("replay around {at}: {:?}", String::from_utf8_lossy(&actual[at.saturating_sub(70)..(at+100).min(actual.len())]));
+-            }
+-            assert!(actual == body, "{half}+{half} drift at {:?}", actual.iter().zip(body).position(|(a,b)| a!=b));
+-            eprintln!("native {half}+{half} full snapshot == continuous day {} bytes={} daily_cash=0", half*2, body.len());
++            let expected = fs::read(dir.join(format!("native-{}.bin", half*2)))?;
++            let path = dir.join(format!("resumed-{half}.bin"));
++            write_native_slot(&path, &replay)?;
++            let actual = fs::read(path)?;
++            assert!(actual == expected, "{half}+{half} drift at {:?}", actual.iter().zip(&expected).position(|(a,b)| a!=b));
++            eprintln!("native {half}+{half} full file == continuous day {} bytes={} daily_cash=0", half*2, expected.len());
+         }
+     }
+     if run == "multi" {
+diff --git a/src/formal_step.rs b/src/formal_step.rs
+index d9808f80..12e2c1a7 100644
+--- a/src/formal_step.rs
++++ b/src/formal_step.rs
+@@ -191,6 +191,11 @@ impl InitialWorld {
+                 self.macro_economy.close_trade_day(boundary.current_day());
+                 #[cfg(test)] settlement_tests::mark("close_trade_day");
+                 self.population.close_population_history(boundary.current_day())?;
++                let merged = self.population.fold_oldest(boundary.current_date().year);
++                if !merged.is_empty() {
++                    self.service.merge_cohorts(&merged);
++                    self.migration.merge_cohorts(&merged);
++                }
+                 #[cfg(test)]
+                 let before = self.ledger.cash_conservation();
+                 self.close_receipts(minute)?;
+diff --git a/src/formal_ui/gameplay/operations/actions.rs b/src/formal_ui/gameplay/operations/actions.rs
+index 88d5a3a5..2fd5ea77 100644
+--- a/src/formal_ui/gameplay/operations/actions.rs
++++ b/src/formal_ui/gameplay/operations/actions.rs
+@@ -61,7 +61,7 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld)
+         character_offer(list, state, w, "秘密办报", CharacterAction::FoundPress { organization: id.into(), district, ideology: ideology(state.ideology), underground: true, paper_milli: 100 });
+     } else { list.disabled("秘密办报", "人物须位于已登记政区"); }
+     for paper in w.publications().filter(|p| p.editor == actor(w) && !p.closed) {
+-        list.text(format!("在办报刊：已出 {} 期 · 下期 {}", paper.issues.len(), super::super::pages::instant(paper.next_issue_minute)));
++        list.text(format!("在办报刊：已出 {} 期 · 下期 {}", paper.issue_count(), super::super::pages::instant(paper.next_issue_minute)));
+         list.note(format!("每期用纸 {:.3} 单位，须从市场实购", paper.paper_milli as f64 / 1000.));
+     }
+ }

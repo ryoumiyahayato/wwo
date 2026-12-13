@@ -81,6 +81,13 @@ impl InitialWorld {
             .ok().map(|_| row.identity.id.clone())).collect()
     }
 
+    pub(in crate::formal_bootstrap) fn referenced_crises(&self) -> BTreeSet<u64> {
+        self.character_actions.records.values().filter_map(|r| match &r.intrigue {
+            Some(IntrigueContext::Evidence { source: LeverageSource::DynamicCrisis { crisis, .. } }) => Some(*crisis),
+            _ => None,
+        }).collect()
+    }
+
     fn crisis_source_exists(&self, source: &LeverageSource, government: &str, minute: i64) -> bool {
         let LeverageSource::DynamicCrisis { crisis, kind } = source;
         *kind != CrisisKind::TechFirstBreakthrough && self.dynamic_crisis_log().iter().any(|row|

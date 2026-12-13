@@ -160,6 +160,13 @@ pub(crate) struct Livelihood {
     people: BTreeMap<String, PersonNeeds>,
 }
 
+impl Livelihood {
+    pub(crate) fn live_records(&self) -> impl Iterator<Item = &str> {
+        self.people.values().flat_map(|p| p.today.iter().chain(p.last_intake.iter().flat_map(|i| &i.portions)))
+            .flat_map(|p| &p.allocations).map(|a| a.purchase_record_id.as_str())
+    }
+}
+
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct PersonNeeds {

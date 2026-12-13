@@ -30,7 +30,43 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(in crate::formal_bootstrap) fn close_action_history(&mut self, now: i64) -> io::Result<()> {
+        // Crises use fourteen days of organization activity. Keep a full month
+        // for the player, plus original founding, ownership and evidence links.
+        let cutoff = now - 31 * MINUTES_PER_DAY;
+        let book = &self.character_actions;
+        let old = book.base.as_ref().map_or(0, |b| b.cutoff);
+        if cutoff <= old || !(book.records.values().any(|r| r.completed_minute.is_some_and(|m| (old..cutoff).contains(&m)))
+            || book.publications.values().any(|p| p.issues.first().is_some_and(|i| i.minute < cutoff))) {
+            return Ok(());
+        }
+        let mut retained = self.activity.referenced_actions();
+        retained.extend(book.leaders.values().map(|l| l.action_id));
+        let mut base = ActionBase { cutoff, ..Default::default() };
+        self.replay_actions(Some(&mut base))?;
+        let book = &mut self.character_actions;
+        book.base = Some(base);
+        for p in book.publications.values_mut() {
+            let n = p.issues.partition_point(|i| i.minute < cutoff);
+            for issue in p.issues.drain(..n) {
+                p.archived += 1;
+                p.printed |= issue.paid > 0;
+            }
+        }
+        book.records.retain(|id, r| retained.contains(id) || r.settled.is_none()
+            || r.completed_minute.is_none_or(|m| m >= cutoff)
+            || r.outcome == ActionOutcome::Succeeded && matches!(r.order,
+                CharacterAction::FoundPress { .. } | CharacterAction::FoundWorkshop { .. }
+                | CharacterAction::Invest { .. } | CharacterAction::SubvertTroops { .. }
+                | CharacterAction::GatherLeverage { .. } | CharacterAction::Join { covert: true, .. }));
+        Ok(())
+    }
+
     pub(in crate::formal_bootstrap) fn validate_character_actions(&self) -> io::Result<()> {
+        self.replay_actions(None)
+    }
+
+    fn replay_actions(&self, mut capture: Option<&mut ActionBase>) -> io::Result<()> {
         let b = &self.character_actions;
         let now = self.clock.snapshot().total_minutes;
         let mut pending = BTreeSet::new();
@@ -72,7 +108,15 @@ impl InitialWorld {
             let mut quote = ActionQuote::for_traits(&r.order, &r.resources_before); quote.capital = capital;
             if quote != r.quote { return Err(invalid("saved action terms differ from booked traits and resources")); }
             let from = self.ledger.default_account(&r.actor).unwrap().account_id;
-            if !self.ledger.has_payment(&r.reference(), from, SERVICE_ACCOUNT, quote.fee, "service_fee", &r.reference())
+            if let Some((fee, paid)) = r.settled {
+                let expected = if r.outcome == ActionOutcome::Succeeded { capital } else { 0 };
+                if fee != quote.fee || paid != expected || !r.completed_minute.is_some_and(|m| self.ledger.before_window(m))
+                    || self.ledger.payment(&r.reference()).is_some()
+                    || self.ledger.payment(&format!("character-equity:{id}")).is_some()
+                    || self.ledger.payment(&format!("character-subversion:{id}")).is_some() {
+                    return Err(invalid("invalid settled action"));
+                }
+            } else if !self.ledger.has_payment(&r.reference(), from, SERVICE_ACCOUNT, quote.fee, "service_fee", &r.reference())
                 || self.ledger.payment_minute(&r.reference()) != Some(r.start_minute) {
                 return Err(invalid("character action lacks its fee receipt"));
             }
@@ -95,7 +139,7 @@ impl InitialWorld {
                     events.push((end, 2, id));
                 }
             }
-            if r.outcome == ActionOutcome::Succeeded && capital > 0 {
+            if r.outcome == ActionOutcome::Succeeded && capital > 0 && r.settled.is_none() {
                 if let CharacterAction::SubvertTroops { army, .. } = &r.order {
                     let receipt = format!("character-subversion:{id}");
                     if !self.ledger.has_payment(&receipt, from, SERVICE_ACCOUNT, capital, "service_fee", army)
@@ -128,18 +172,25 @@ impl InitialWorld {
         }
         for (&id, p) in &b.publications {
             let r = b.records.get(&id).ok_or_else(|| invalid("publication has no founding action"))?;
-            if !(1..=1000).contains(&p.paper_milli) || p.action_id != id || p.editor != r.actor || p.place != r.place || r.completed_minute != Some(p.founded_minute)
+            if p.settled_through < 0 || p.settled_through > 0 && !self.ledger.before_window(p.settled_through - 1)
+                || !(1..=1000).contains(&p.paper_milli) || p.action_id != id || p.editor != r.actor || p.place != r.place || r.completed_minute != Some(p.founded_minute)
                 || r.outcome != ActionOutcome::Succeeded
                 || r.order != (CharacterAction::FoundPress { organization: p.organization.clone(), district: p.district,
                     ideology: p.ideology, underground: p.underground, paper_milli: p.paper_milli }) {
                 return Err(invalid("publication differs from its founding action"));
             }
+            let archived = b.base.as_ref().map_or(0, |base|
+                (base.cutoff - 1 - p.founded_minute).max(0) / ISSUE_INTERVAL);
+            if !(0..=archived).contains(&p.archived) || (!p.closed && p.archived != archived)
+                || p.archived == 0 && p.printed {
+                return Err(invalid("invalid archived issue count"));
+            }
             for (i, issue) in p.issues.iter().enumerate() {
-                if issue.minute != p.founded_minute + (i as i64 + 1) * ISSUE_INTERVAL || issue.minute > now
+                if issue.minute != p.founded_minute + (p.archived + i as i64 + 1) * ISSUE_INTERVAL || issue.minute > now
                     || issue.reason.is_empty() || issue.reason.len() > 1024 { return Err(invalid("invalid publication chronology")); }
                 events.push((issue.minute, 3, id));
             }
-            if p.next_issue_minute != p.founded_minute + (p.issues.len() as i64 + 1) * ISSUE_INTERVAL
+            if p.next_issue_minute != p.founded_minute + (p.issue_count() + 1) * ISSUE_INTERVAL
                 || !p.closed && p.next_issue_minute <= now
                 || p.closed && self.population.unit_for_person(&p.editor).is_some() {
                 return Err(invalid("invalid publication schedule"));
@@ -156,12 +207,51 @@ impl InitialWorld {
         let mut covert = BTreeMap::<String, BTreeSet<String>>::new();
         let mut last_day = 0;
         let mut intervals = BTreeMap::<String, i64>::new();
-        for (minute, event, id) in events {
+        let mut start = 0;
+        if let Some(base) = &b.base {
+            if !self.ledger.before_window(base.cutoff) || !(0..=base.cutoff / MINUTES_PER_DAY).contains(&base.last_day)
+                || base.people.iter().any(|(id, p)| !self.identities.contains_key(id) || p.contacts > BP
+                    || p.exposure > BP || p.reputation > BP || p.influence.values().any(|&n| n > BP))
+                || base.districts.values().chain(base.policies.values()).any(|v| v.iter().map(|&n| u32::from(n)).sum::<u32>() != 10000) {
+                return Err(invalid("invalid character carry"));
+            }
+            start = base.cutoff;
+            last_day = base.last_day;
+            people.clone_from(&base.people);
+            leaders.clone_from(&base.leaders);
+            districts.clone_from(&base.districts);
+            policies.clone_from(&base.policies);
+            covert.clone_from(&base.covert);
+        }
+        // The sentinel captures the state immediately before the new horizon.
+        for (minute, event, id) in events.into_iter().chain([(i64::MAX, 0, 0)]) {
+            if capture.as_ref().is_some_and(|base| minute >= base.cutoff) {
+                let base = capture.take().unwrap();
+                base.last_day = last_day;
+                base.people.clone_from(&people);
+                base.leaders.clone_from(&leaders);
+                base.districts.clone_from(&districts);
+                base.policies.clone_from(&policies);
+                base.covert.clone_from(&covert);
+                return Ok(());
+            }
+            if event == 0 { break; }
+            let r = &b.records[&id];
+            if minute < start {
+                if event == 1 {
+                    if !people.contains_key(&r.actor) { return Err(invalid("missing carried actor")); }
+                    intervals.insert(r.actor.clone(), r.completed_minute.unwrap_or(r.end_minute));
+                }
+                // Only the durable factory and title registers still need rebuilding.
+                if event != 2 || !matches!(r.order, CharacterAction::FoundWorkshop { .. }
+                    | CharacterAction::Invest { .. } | CharacterAction::FoundPress { .. }) { continue; }
+            }
+            if minute >= start {
             let day = minute / MINUTES_PER_DAY;
             let recovery = ((day - last_day) * 25).min(10000) as u16;
             for p in people.values_mut() { p.exposure = p.exposure.saturating_sub(recovery); }
             last_day = day;
-            let r = &b.records[&id];
+            }
             if event == 1 {
                 let state = people.entry(r.actor.clone()).or_default();
                 if *state != r.resources_before || state.contacts < r.quote.contacts
@@ -195,7 +285,8 @@ impl InitialWorld {
                     }
                     CharacterAction::FoundPress { organization, .. } => {
                         if !b.publications.contains_key(&id) { return Err(invalid("missing founded publication")); }
-                        presses.insert(id); influence(&mut people, &r.actor, organization, 300);
+                        presses.insert(id);
+                        if minute >= start { influence(&mut people, &r.actor, organization, 300); }
                     }
                     CharacterAction::Train { trait_id } => { people.get_mut(&r.actor).unwrap().traits.insert(*trait_id); }
                     CharacterAction::FoundWorkshop { name, recipe, .. } => {
@@ -226,6 +317,7 @@ impl InitialWorld {
                         if e.shares[&o.investor] > 5000 { e.manager = o.investor.clone(); }
                     }
                 }
+                if minute < start { continue; }
                 let p = people.get_mut(&r.actor).unwrap(); p.reputation = p.reputation.saturating_add(120).min(BP);
             } else if event == 3 {
                 let p = &b.publications[&id];
@@ -244,8 +336,10 @@ impl InitialWorld {
                     let target = IDEOLOGIES.iter().position(|&i| i == p.ideology).unwrap();
                     if issue.paper_milli != p.paper_milli || issue.paid <= 0 || issue.after != after
                         || issue.shift_bps != after[target] - before[target] || issue.exposure != exposure
-                        || !self.ledger.has_purchase(&p.editor, &reference)
-                        || self.ledger.payment(&format!("purchase:{reference}")).is_none_or(|r| r.amount != issue.paid || r.minute != minute) {
+                        || match self.ledger.payment(&format!("purchase:{reference}")) {
+                            Some(r) => !self.ledger.has_purchase(&p.editor, &reference) || r.amount != issue.paid || r.minute != minute,
+                            None => minute >= p.settled_through,
+                        } {
                         return Err(invalid("printed issue lacks conserved ideology or paid paper"));
                     }
                     districts.insert(p.district, after);

@@ -201,6 +201,8 @@ pub struct Occurrence {
     pub event: String,
     pub opened: i64,
     pub outcome: Option<Outcome>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    paid: Option<i64>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -550,7 +552,7 @@ impl InitialWorld {
                 })
                 && def.matches(self)
             {
-                self.historical_events.append(Occurrence { event: def.id.clone(), opened: now, outcome: None });
+                self.historical_events.append(Occurrence { event: def.id.clone(), opened: now, outcome: None, paid: None });
                 self.report_history(def, None);
             }
         }
@@ -661,6 +663,17 @@ impl InitialWorld {
 }
 
 impl InitialWorld {
+    pub(super) fn close_event_receipts(&mut self, cutoff: i64) {
+        for row in &mut self.historical_events.log {
+            if row.paid.is_none() && matches!(row.outcome, Some(Outcome::Chosen { at, .. }) if at < cutoff) {
+                let id = format!("purchase:{}", row.reference());
+                if !self.ledger.disputed(&id) {
+                    row.paid = self.ledger.payment(&id).map(|r| r.amount);
+                }
+            }
+        }
+    }
+
     pub(super) fn restore_historical_events(&mut self, rows: Vec<Occurrence>, ledger: &Value) -> io::Result<()> {
         let mut book = EventBook::open()?;
         let now = self.clock.snapshot().total_minutes;
@@ -720,7 +733,10 @@ impl InitialWorld {
                             let account = org.account.as_ref().ok_or_else(invalid_row)?;
                             let market = self.macro_economy.markets().get(&org.unit).ok_or_else(invalid_row)?;
                             let id = format!("purchase:{reference}");
-                            if self.ledger.payment_minute(&id) != Some(*at)
+                            if let Some(amount) = row.paid {
+                                if amount <= 0 || amount != *centimes || !self.ledger.before_window(*at)
+                                    || self.ledger.payment(&id).is_some() { return Err(invalid_row()); }
+                            } else if self.ledger.payment_minute(&id) != Some(*at)
                                 || !self.ledger.has_payment(
                                     &id,
                                     account,

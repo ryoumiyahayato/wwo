@@ -79,6 +79,11 @@ pub struct SuccessionBook {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn final_fares(&self) -> impl Iterator<Item=String> + '_ {
+        self.regime.succession.final_journeys.values().filter_map(|j| j.ticket.as_ref())
+            .map(|t| format!("transport:fare:{}", t.reservation))
+    }
+
     pub fn final_journey(&self, predecessor: &str) -> Option<&FinalJourney> {
         self.regime.succession.final_journeys.get(predecessor)
     }
