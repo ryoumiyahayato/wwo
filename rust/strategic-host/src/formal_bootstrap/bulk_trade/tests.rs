@@ -193,14 +193,14 @@ fn competing_buyers(w: &mut InitialWorld, good: &str, surplus: f64) -> Vec<Offer
 }
 
 #[test]
-fn funded_shortages_take_the_last_exportable_tonne_before_higher_margins() {
+fn net_price_beats_shorter_cover_for_the_last_exportable_tonne() {
     let bootstrap = three_continent_bootstrap();
     for good in ["cotton_cloth", "raw_cotton", "coal", "rice"] {
         let mut w = bootstrap.create("german_empire").unwrap();
         let offers = competing_buyers(&mut w, good, 1.);
         let source = offers[0].origin.stock.clone();
-        let buyer = w.market_unit_at(BERLIN).unwrap().to_owned();
-        let target = w.stock_center(&buyer, BERLIN);
+        let buyer = w.market_unit_at(TOKYO).unwrap().to_owned();
+        let target = w.stock_center(&buyer, TOKYO);
         let capital = w.macro_economy.local[&target].producer_cash;
         let reserve = w.macro_economy.markets()[&buyer].gold_reserve_units;
         let cash = w.macro_economy.trade_budget(&buyer, &w.ledger) - reserve.floor() as i64;
@@ -211,7 +211,7 @@ fn funded_shortages_take_the_last_exportable_tonne_before_higher_margins() {
         assert_eq!(w.macro_economy.shipments().len(), 1, "{good}");
         assert_eq!(inbound, w.bulk_inbound());
         assert_eq!(w.macro_economy.local[&source].goods[good].inventory, 2.);
-        assert_eq!(w.macro_economy.local[&target].goods[good].inventory, 0.1);
+        assert_eq!(w.macro_economy.local[&target].goods[good].inventory, 1.);
         assert_eq!(inbound.get(&(target.clone(), good.into())), Some(&1.));
         let row = w.trade_shipments().next().unwrap();
         let value = row.goods_payment.unwrap().amount;
@@ -233,6 +233,91 @@ fn funded_shortages_take_the_last_exportable_tonne_before_higher_margins() {
         let expected = budget + i128::from(value + draw);
         assert_eq!(w.ledger.cash_conservation(), (expected, expected));
     }
+}
+
+#[test]
+fn net_price_uses_the_paid_slot_and_duty_before_ranking() {
+    let mut w = three_continent_bootstrap().create("german_empire").unwrap();
+    let mut offers = competing_buyers(&mut w, "cotton_cloth", 1.);
+    let mut costs = Vec::new();
+    for o in &offers {
+        let route = w.transport.bulk_route(&o.origin.place, &o.destination.place, o.modes).unwrap();
+        let mass = w.macro_economy.freight_mass(&o.good).unwrap();
+        let plan = w.transport.quote_bulk(&route, mass.slots(1.).unwrap(), 0, MINUTES_PER_DAY - 1).unwrap();
+        costs.push(plan.fare_centimes() + o.duties(10));
+    }
+    assert_ne!(costs[0], costs[1]);
+    let cheap = usize::from(costs[0] > costs[1]);
+    let winner = offers[cheap].destination.stock.clone();
+    for (i, offer) in offers.iter_mut().enumerate() {
+        let bid = 10_000. + if i == cheap { 0. } else { 0.5 };
+        offer.margin += bid - offer.bid;
+        offer.bid = bid;
+    }
+    let inbound = w.dispatch_center_offers(offers).unwrap();
+    assert_eq!(inbound[&(winner, "cotton_cloth".into())], 1.);
+}
+
+#[test]
+fn freight_capacity_investment_needs_free_earnings_and_physical_equipment() -> io::Result<()> {
+    use crate::formal_ledger::TRANSPORT_ACCOUNT;
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("united_states_1900")?;
+    let edge = "rail_paris_rouen";
+    let (from, to) = ("place:paris", "place:rouen");
+    let supplier = w.stock_center(w.market_unit_at(from).unwrap(), from);
+    w.macro_economy.set_test_local_inventory(&supplier, "machinery", 10.);
+    w.macro_economy.set_test_local_inventory(&supplier, "railway_equipment", 0.);
+    let capacity = w.transport.service_capacity(edge, from).unwrap().cargo_limit;
+    w.ledger.ensure_transport_account()?;
+    let payer = w.ledger.cash_accounts().max_by_key(|(_,_,cash)| *cash).unwrap().0.to_owned();
+    let before = w.ledger.cash_conservation();
+    let mut pending = Vec::new();
+    let mut start = 0;
+    for day in 1..=8 {
+        let now = day * MINUTES_PER_DAY;
+        while start < now {
+            let plan = w.transport.quote_service(from, to, ModeSet::only(TransportMode::Rail),
+                capacity, start, Traffic::Trade)?;
+            let fare = plan.fare_centimes();
+            start = plan.arrival_minute();
+            let id = w.transport.reserve_trade(plan)?;
+            w.ledger.transfer(&format!("carriage:{id}"), &payer, TRANSPORT_ACCOUNT, fare,
+                (day-1)*MINUTES_PER_DAY, "freight", edge)?;
+            pending.push(id);
+        }
+        w.transport.advance(now);
+        pending.retain(|&id| {
+            if w.transport.completed(id).is_none() { return true; }
+            w.transport.earn_line_fare(id, &supplier);
+            w.transport.finish(id);
+            false
+        });
+        let balance = w.ledger.default_account("service:formal_transport").unwrap().available;
+        if day == 7 { w.ledger.reserve("test:fleet", TRANSPORT_ACCOUNT, balance)?; }
+        w.transport.review_fleet(now, &mut w.macro_economy, &mut w.ledger)?;
+        if day == 7 { w.ledger.release("test:fleet", balance)?; }
+        let limit = w.transport.service_capacity(edge, from).unwrap().cargo_limit;
+        if day < 8 { assert_eq!(limit, capacity); } else { assert!(limit > capacity); }
+        assert_eq!(w.ledger.cash_conservation(), before);
+    }
+    assert!(w.macro_economy.local[&supplier].goods["machinery"].inventory < 10.);
+    w.transport.validate_fleet(&w.ledger)?;
+    let expanded = w.transport.service_capacity(edge, from).unwrap().cargo_limit;
+    let state = serde_json::from_slice(&serde_json::to_vec(w.transport.state())?)?;
+    // Use the same booked technology as a native load, including pre-existing trains.
+    let tech = w.booked_transport_technology(std::iter::empty());
+    w.transport = crate::transport::operations::Operations::restore_with_freight_technology(
+        b.sources(), 8 * MINUTES_PER_DAY, state, tech)?;
+    w.refresh_transport_technology();
+    assert_eq!(w.transport.service_capacity(edge, from).unwrap().cargo_limit, expanded);
+    for day in 9..=23 {
+        w.transport.advance(day * MINUTES_PER_DAY);
+        w.transport.review_fleet(day * MINUTES_PER_DAY, &mut w.macro_economy, &mut w.ledger)?;
+    }
+    assert_eq!(w.transport.service_capacity(edge, from).unwrap().cargo_limit, expanded - 1);
+    assert_eq!(w.ledger.cash_conservation(), before);
+    Ok(())
 }
 
 #[test]
@@ -264,8 +349,8 @@ fn inbound_cloth_counts_toward_cover_without_becoming_shelf_stock() {
     let offers = competing_buyers(&mut w, good, 1.);
     w.dispatch_center_offers(offers).unwrap();
     assert_eq!(w.macro_economy.shipments().len(), 1);
-    // A second tonne becomes available before arrival. Berlin now has 1.1
-    // days committed, so Tokyo (one day) has the shorter remaining cover.
+    // Tokyo's higher net bid is now covered for the spot window.
+    // Its long-term stock target must not displace Berlin's current order.
     let offers = competing_buyers(&mut w, good, 1.);
     let inbound = w.dispatch_center_offers(offers).unwrap();
     assert_eq!(w.macro_economy.shipments().len(), 2);
@@ -385,6 +470,10 @@ fn freight_lot_shrinks_to_fit_duties_without_charging_for_quotes() {
     let fees = lot.landed - lot.value;
     let exact = LotLimit { budget: fees, capital: 100., ..limit };
     assert_eq!(exact.quote(&w, &path, |value| offer.duties(value)).unwrap().unwrap().units, 1.);
+    let fractional = LotLimit { amount: 0.117_f64.next_down(), whole_units: false, ..limit };
+    let partial = fractional.quote(&w, &path, |value| offer.duties(value)).unwrap().unwrap();
+    assert_eq!(partial.units, 0.116);
+    assert!(partial.units <= fractional.amount);
     let insufficient = LotLimit { budget: fees - 1, ..limit };
     assert!(insufficient.quote(&w, &path, |value| offer.duties(value)).unwrap().is_none());
     let unfunded = LotLimit { capital: 99., ..limit };

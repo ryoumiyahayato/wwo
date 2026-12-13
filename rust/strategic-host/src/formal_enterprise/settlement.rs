@@ -172,6 +172,12 @@ impl InitialWorld {
             // A funded mandate can reopen an AI stop. A player's stop, an
             // inactive operator and credit suspension still take precedence.
             let stopped = stopped && mandate.is_none();
+            // A funded order can arrive between capital reviews. Allow
+            // one trial batch for the original AI operator under the same
+            // recovery conditions. Only actual production reopens the site.
+            let trial = stopped && operator == plant.organization()
+                && self.industrial_opportunity(plant, &crisis)
+                    .is_some_and(|s| s.margin > 0. && s.gap > 0. && s.can_restart);
             let autonomous = review && !self.player_directs(&operator)
                 && !self.enterprises.equity.contains_key(&operator)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm)
@@ -204,6 +210,8 @@ impl InitialWorld {
                 .expect("registered industrial labor pool");
             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
             let inputs = local.get_mut(&center).expect("industrial market");
+            let alternative = self.macro_economy.shift_recipe(plant, &center, prior, Some(&inputs.resources));
+            let plant = alternative.as_ref().unwrap_or(plant);
             let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
             let technology = &inputs.technology;
             let organization_bonus = crisis.industry_bonus(&operator);
@@ -283,7 +291,7 @@ impl InitialWorld {
                 prior,
                 shift,
                 wage_bp,
-                !stopped,
+                !stopped || trial,
                 mandate.as_ref(),
                 Some((inputs, remaining)),
                 &mut self.ledger,
@@ -311,7 +319,10 @@ impl InitialWorld {
                     0
                 }
             };
-            if stopped { continue; }
+            if stopped {
+                if completed == 0 { continue; }
+                self.enterprises.stopped.remove(&firm);
+            }
             if let Some(state) = credit {
                 state.employed = completed * crew;
                 if completed > 0 { state.staffed_positions = state.employed; }

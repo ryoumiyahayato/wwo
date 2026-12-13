@@ -35,6 +35,8 @@ impl InitialWorld {
             .get(&plant.organization())
             .map(|s| plant.financed(s, completed));
         let plant = financed.as_ref().unwrap_or(plant);
+        let alternative = self.macro_economy.shift_recipe(plant, &center, completed, None);
+        let plant = alternative.as_ref().unwrap_or(plant);
         let mut gap = 0.0_f64;
         let mut premium = 0.0_f64;
         let mut revenue = 0.;

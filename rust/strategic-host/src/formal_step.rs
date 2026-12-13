@@ -315,6 +315,7 @@ impl InitialWorld {
         )?;
         let mut local = self.local_economic_inputs(&managed);
         #[cfg(test)] settlement_tests::mark("arrivals_inputs");
+        self.observe_replacement_costs();
         self.settle_factory_shifts(boundary, &mut local)?;
         #[cfg(test)] settlement_tests::mark("factories");
         self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger)?;

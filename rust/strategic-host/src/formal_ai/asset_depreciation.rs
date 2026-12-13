@@ -211,6 +211,24 @@ fn purchase_upkeep(
     if ledger.has_payment_batch(&prefix) {
         return Ok(false);
     }
+    // A failed all-or-nothing checkout used to leave no upstream order.
+    // Only solicit missing goods if the operator can afford the complete
+    // kit at today's prices. No payment, service or wear reset on a bid.
+    let mut room = budget as u64;
+    let mut missing = Vec::new();
+    for (good, per_line) in UPKEEP {
+        let milli = lines * per_line;
+        let stock = node.goods[good];
+        let cost = crate::formal_household::demand::precise_expense(milli as u64, stock.price_ticks() as u64);
+        if cost > room { return Ok(false); }
+        room -= cost;
+        let short = milli - (stock.inventory * 1000.).floor() as i64;
+        if short > 0 { missing.push((good, short)); }
+    }
+    if !missing.is_empty() {
+        market.request_upkeep(center, missing);
+        return Ok(false);
+    }
     let mut lots = Vec::with_capacity(UPKEEP.len());
     for (good, per_line) in UPKEEP {
         let milli = lines * per_line;

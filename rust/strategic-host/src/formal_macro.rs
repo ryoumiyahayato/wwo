@@ -95,12 +95,51 @@ struct TradeRoute {
     duration_hours: i64,
 }
 
+// Scenario heat equivalents in catalogue units. Only auxiliary heat is
+// interchangeable. Never replace a feedstock or transform warehouse stock.
+#[derive(Deserialize)]
+struct HeatingSubstitute {
+    fuel: String,
+    alternative: String,
+    units_per_fuel: i64,
+    crop_residue_recovery_bp: u32,
+}
+
+impl HeatingSubstitute {
+    // A dry crop press or mill can burn its own husks. Only the
+    // unrepresented mass left after ALL saleable output is deducted
+    // qualifies. No fuel or by-product is credited to the warehouse.
+    fn covers_heat(&self, catalog: &MarketInputs, feed: usize, units: f64,
+        product: usize, yield_units: f64, fuel: f64) -> bool {
+        let input = &catalog.commodities[feed];
+        let output = &catalog.commodities[product];
+        if !input.category.starts_with("agricultural") || output.category != "processed_food" {
+            return false;
+        }
+        let residue = units * input.unit_mass_kg as f64 - yield_units * output.unit_mass_kg as f64;
+        let dry = residue * self.crop_residue_recovery_bp as f64 / 10_000.;
+        let mass = catalog.commodities[catalog.indexes[&self.alternative]].unit_mass_kg;
+        dry >= fuel * self.units_per_fuel as f64 * mass as f64
+    }
+}
+
 pub(crate) struct MarketInputs {
+    heating: Vec<HeatingSubstitute>,
+    milling_grains: Vec<String>,
     countries: BTreeMap<String, CountryInputs>,
     commodities: Vec<Commodity>,
     routes: Vec<TradeRoute>,
     processes: Vec<local::Process>,
     indexes: BTreeMap<String, usize>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct MaterialOrder {
+    ordered: f64,
+    taken: f64,
+    direct: f64,
+    next_batch: f64,
+    replacement_cost: f64,
 }
 
 pub struct MacroEconomy {
@@ -116,7 +155,7 @@ pub struct MacroEconomy {
     // Derived from the per-center amounts and reconstructed on load.
     producer_receipts: BTreeMap<String, i128>,
     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
-    industrial_orders: BTreeMap<String,BTreeMap<String,[f64;2]>>,
+    industrial_orders: BTreeMap<String, BTreeMap<String, MaterialOrder>>,
     industrial_bids: BTreeMap<String, BTreeMap<String, IndustrialBid>>,
     industrial_payroll: BTreeMap<String,f64>,
     industrial_hours: BTreeMap<String,f64>,
@@ -362,6 +401,15 @@ impl MacroEconomy {
         self.inputs.indexes.get(good).map(|&index| self.inputs.commodities[index].target_stock_days)
     }
 
+    pub(crate) fn note_replacement_cost(&mut self, center: String, good: String, cost: f64) {
+        // Day-local observation. Never use an unaffordable offer above
+        // the scenario ceiling to justify a new bid or a market price.
+        if cost <= 4. * self.inputs.commodities[self.inputs.indexes[&good]].base_price_centimes as f64 {
+            self.industrial_orders.entry(center).or_default().entry(good)
+                .or_default().replacement_cost = cost;
+        }
+    }
+
     pub(crate) fn industrial_freight_bid(&self, center: &str, good: &str) -> Option<(f64, f64)> {
         let bid = self.industrial_bids.get(center)?.get(good)?;
         Some((bid.units_per_day, bid.landed_limit))
@@ -381,7 +429,14 @@ impl MacroEconomy {
             Some(recipe.inputs.iter().map(|i| node.goods[&i.commodity_id].input_price() * i.units)
                 .sum::<f64>() / out.units)
         });
-        let Some(inputs) = costs.next() else { return posted };
+        let inputs = match costs.next() {
+            Some(cost) => cost,
+            // Raw suppliers also have a wage bill but no purchased
+            // ingredients. Discount only real surplus, never forecast output.
+            None if self.inputs.processes.iter().any(|p|
+                p.primary_hours(self.inputs.indexes[good]).is_some()) => 0.,
+            None => return posted,
+        };
         // A mixed output or an ambiguous recipe has no unique replacement cost.
         if costs.next().is_some() || inputs >= posted { return posted; }
         let floor = (inputs + 0.72 * (posted - inputs)).max(stock.landed_unit_cost.unwrap_or_default());
@@ -818,7 +873,45 @@ impl MacroEconomy {
         self.shipments.iter().filter_map(|s| s.carriage.as_ref().map(|c| c.reservation))
     }
 
+    // Equipment is sourced at an actual freight terminal. Scenario assumption:
+    // 100 kg of capital goods per additional tonne of directional capacity.
+    pub(crate) fn buy_freight_equipment(&mut self, center: &str, capacity: u32, available: i64,
+        ledger: &mut Ledger, now: i64, receipt: &str) -> io::Result<Option<(u32, String, String, i64)>> {
+        let Some(node) = self.local.get(center) else { return Ok(None) };
+        let unit = node.unit.clone();
+        let market = self.markets[&unit].id.clone();
+        let equipment = self.inputs.commodities.iter()
+            .filter(|g| g.category == "capital_good" && g.unit_mass_kg > 0)
+            .filter_map(|g| {
+                // Buy a smaller tranche when the till or stock cannot cover all slots.
+                let id = &g.commodity_id;
+                let kg = i64::from(g.unit_mass_kg);
+                let mut low = 0;
+                let mut high = capacity;
+                let mut best = None;
+                while low < high {
+                    let slots = low + (high - low).div_ceil(2);
+                    let milli = (i64::from(slots) * 100_000 + kg - 1) / kg;
+                    let price = self.construction_input_quote(&unit, center, id, milli).ok();
+                    if let Some(cost) = price.filter(|&c| c > 0 && c <= available.min(MAX_AMOUNT - node.receipts_due)) {
+                        best = Some((std::cmp::Reverse(slots), cost, id.clone(), milli));
+                        low = slots;
+                    } else {
+                        high = slots - 1;
+                    }
+                }
+                best
+            }).min();
+        let Some((std::cmp::Reverse(slots), cost, good, milli)) = equipment else { return Ok(None) };
+        ledger.ensure_market_seller(&market)?;
+        let account = format!("account:market_receipts:{market}");
+        self.credit_purchase(&unit, center, &good, milli, |amount|
+            ledger.transfer(receipt, TRANSPORT_ACCOUNT, &account, amount, now, "capital_equipment", &good))?;
+        Ok(Some((slots, market, good, cost)))
+    }
+
     pub(crate) fn validate_transport(&self, transport: &Operations, ledger: &Ledger) -> io::Result<()> {
+        transport.validate_fleet(ledger)?;
         for shipment in self.shipments.iter().chain(&self.last_arrivals) {
             let Some(c) = &shipment.carriage else { continue };
             let buyer = format!("account:market_receipts:{}", self.markets[&shipment.destination].id);
@@ -885,16 +978,18 @@ impl MacroEconomy {
             if result.is_err() || transport.completed(c.reservation).is_none() { return false; }
             result = (|| -> io::Result<()> {
                 let plan = transport.plan(c.reservation).expect("completed trade");
+                let buyer = format!("account:market_receipts:{}", markets[&row.destination].id);
+                if !ledger.has_payment(&format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT,
+                    c.fare_centimes, "freight", &row.id) {
+                    return Err(invalid("unfunded macro carrier settlement"));
+                }
                 if let Some(carrier) = plan.route().carrier_account_id.as_deref() {
-                    // The buyer already paid into the transport account. Release
-                    // only this completed reservation's fare, never a held leg.
-                    let buyer = format!("account:market_receipts:{}", markets[&row.destination].id);
-                    if !ledger.is_carrier_account(carrier) || !ledger.has_payment(
-                        &format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT,
-                        c.fare_centimes, "freight", &row.id,
-                    ) { return Err(invalid("unfunded macro carrier settlement")); }
+                    if !ledger.is_carrier_account(carrier) { return Err(invalid("invalid carrier")); }
                     ledger.transfer(&format!("carriage-earned:{}", c.reservation),
                         TRANSPORT_ACCOUNT, carrier, c.fare_centimes, now, "freight", &row.id)?;
+                } else {
+                    let supplier = c.stock_markets.as_ref().map_or(&markets[&row.origin].id, |pair| &pair[0]);
+                    transport.earn_line_fare(c.reservation, supplier);
                 }
                 transport.finish(c.reservation);
                 Ok(())
@@ -1078,7 +1173,7 @@ impl CommodityState {
         ticks.saturating_add(fraction).max(PRICE_SCALE)
     }
 
-    fn input_price(self) -> f64 {
+    pub(crate) fn input_price(self) -> f64 {
         self.landed_unit_cost.filter(|_| self.inventory > QUANTITY_EPSILON)
             .unwrap_or_else(|| self.unit_price()).max(self.unit_price())
     }
@@ -1395,6 +1490,8 @@ impl MarketInputs {
         struct Goods {
             schema_id: String,
             commodities: Vec<Commodity>,
+            heating_substitutes: Vec<HeatingSubstitute>,
+            milling_grains: Vec<String>,
         }
         let goods: Goods = serde_json::from_slice(include_bytes!("../../../data/alpha/commodity_market_1900.json"))?;
         if goods.schema_id != "alpha_commodity_market_1900_v1" || goods.commodities.is_empty() {
@@ -1413,7 +1510,21 @@ impl MarketInputs {
         let routes = load_routes(&countries)?;
         let indexes = goods.commodities.iter().enumerate().map(|(i,g)| (g.commodity_id.clone(), i)).collect();
         let processes = local::processes(&goods.commodities, &indexes)?;
-        Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes })
+        for grain in &goods.milling_grains {
+            let Some(&i) = indexes.get(grain) else { return Err(invalid("unknown milling grain")); };
+            if goods.commodities[i].category != "agricultural_food" || local::energy(grain) <= 0. {
+                return Err(invalid("invalid milling grain"));
+            }
+        }
+        for rule in &goods.heating_substitutes {
+            if !indexes.contains_key(&rule.fuel) || !indexes.contains_key(&rule.alternative)
+                || rule.crop_residue_recovery_bp > 10_000
+                || rule.fuel == rule.alternative || !(1..=1000).contains(&rule.units_per_fuel) {
+                return Err(invalid("invalid heating substitution"));
+            }
+        }
+        Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
+            heating: goods.heating_substitutes, milling_grains: goods.milling_grains })
     }
 }
 

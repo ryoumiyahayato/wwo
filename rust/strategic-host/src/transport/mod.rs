@@ -196,6 +196,7 @@ pub struct TransportNetwork {
     segment_ids: HashMap<String, usize>,
     outgoing: Vec<Vec<Arc>>,
     availability: Vec<SegmentAvailability>,
+    pub(super) freight_slots: Vec<i32>,
     cache: VecDeque<routing::CacheEntry>,
     cache_limit: usize,
 }
@@ -294,6 +295,7 @@ impl TransportNetwork {
             availability_revision: 0,
             nodes,
             node_ids,
+            freight_slots: vec![0; segments.len()],
             segments,
             segment_ids,
             outgoing,
