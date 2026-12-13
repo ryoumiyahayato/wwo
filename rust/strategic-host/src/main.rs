@@ -40,6 +40,7 @@ mod hydrology;
 mod landscape;
 mod landscape_cover;
 mod landscape_models;
+mod forest_cluster_mesh;
 mod timeline;
 mod ui;
 mod resource_map;
