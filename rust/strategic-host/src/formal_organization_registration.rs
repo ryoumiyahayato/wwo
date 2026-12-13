@@ -860,7 +860,7 @@ mod tests {
         let bootstrap = WorldBootstrap::load().unwrap();
         let world = bootstrap.create("country_fra").unwrap();
         let civic: Vec<_> = world.organizations().filter(|o| o.kind.is_civic()).collect();
-        assert!((180..=260).contains(&civic.len()));
+        assert!((180..=400).contains(&civic.len()));
         let source: serde_json::Value = serde_json::from_slice(include_bytes!(
             "../../../data/world_map/historical/political_units_1900.json")).unwrap();
         let sovereigns: BTreeSet<_> = source["units"].as_array().unwrap().iter().filter(|p|

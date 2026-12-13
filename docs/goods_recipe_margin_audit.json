@@ -1,37 +1,25 @@
 {
   "counts": {
-    "catalogue_site_recipes": 29,
+    "catalogue_site_recipes": 36,
     "commodities": 67,
     "districts": 8722,
     "historical_firms": 72,
     "historical_recipes": 21,
     "markets": 230,
     "markets_with_historical_firms": 34,
-    "markets_without_districts": 5,
+    "markets_without_districts": 0,
     "polities": 151,
     "population": 1595074246,
-    "population_without_districts": 3764056,
-    "production_sites": 49,
-    "recipe_inputs": 37,
+    "population_without_districts": 0,
+    "production_sites": 56,
+    "recipe_inputs": 41,
     "recipes": 48
   },
   "gaps": {
-    "all_goods_blocked_at_base_prices": [
-      "butter",
-      "candles_matches",
-      "cigars",
-      "paper",
-      "paper_pulp",
-      "perfume_cosmetics",
-      "preserved_food",
-      "soap",
-      "vegetable_oil"
-    ],
-    "inputs_blocked_at_base_prices": [
-      "paper_pulp",
-      "vegetable_oil"
-    ],
+    "all_goods_blocked_at_base_prices": [],
+    "inputs_blocked_at_base_prices": [],
     "inputs_with_zero_produced_before_first_settlement": [
+      "cement",
       "coal",
       "coke",
       "copper",
@@ -44,6 +32,7 @@
       "hides",
       "industrial_chemicals",
       "iron_ore",
+      "jute",
       "limestone",
       "livestock",
       "lumber",
@@ -51,11 +40,13 @@
       "maize",
       "meat",
       "milk",
+      "natural_rubber",
       "nitrates",
       "oilseeds",
       "paper_pulp",
       "phosphate_guano",
       "pig_iron",
+      "railway_equipment",
       "raw_cotton",
       "raw_silk",
       "salt",
@@ -70,72 +61,56 @@
       "wool",
       "wool_cloth"
     ],
-    "inputs_without_any_listed_site_or_district": [
-      "paper_pulp",
-      "silk_goods",
-      "vegetable_oil"
-    ],
-    "inputs_without_catalogue_line_or_district": [
-      "copper",
-      "industrial_chemicals",
-      "meat",
-      "paper_pulp",
-      "silk_goods",
-      "vegetable_oil"
-    ],
+    "inputs_without_any_listed_site_or_district": [],
+    "inputs_without_catalogue_line_or_district": [],
     "inputs_without_catalogue_opening_line": [
-      "copper",
       "copper_ore",
       "crude_petroleum",
-      "industrial_chemicals",
+      "jute",
       "limestone",
       "maize",
-      "meat",
+      "natural_rubber",
       "nitrates",
       "oilseeds",
-      "paper_pulp",
       "phosphate_guano",
       "raw_cotton",
       "raw_silk",
       "salt",
-      "silk_goods",
       "sugar",
       "sulfur",
       "tobacco",
-      "vegetable_oil",
       "wool"
     ],
     "inputs_without_catalogue_site": [
-      "copper",
       "copper_ore",
       "crude_petroleum",
-      "industrial_chemicals",
+      "jute",
       "limestone",
       "maize",
-      "meat",
+      "natural_rubber",
       "nitrates",
       "oilseeds",
-      "paper_pulp",
       "phosphate_guano",
       "raw_cotton",
       "raw_silk",
       "salt",
-      "silk_goods",
       "sugar",
       "sulfur",
       "tobacco",
-      "vegetable_oil",
       "wool"
     ],
     "inputs_without_historical_firm": [
+      "cement",
       "coke",
       "copper_ore",
       "fish",
+      "jute",
       "limestone",
       "livestock",
       "lumber",
       "maize",
       "milk",
+      "natural_rubber",
       "nitrates",
       "oilseeds",
       "paper_pulp",
@@ -150,6 +125,7 @@
       "wool"
     ],
     "inputs_without_historical_firm_or_district": [
+      "cement",
       "coke",
       "lumber",
       "milk",
@@ -158,6 +134,7 @@
       "vegetable_oil"
     ],
     "inputs_without_named_or_seed_route_or_district": [
+      "cement",
       "coke",
       "lumber",
       "milk",
@@ -165,7 +142,9 @@
       "silk_goods"
     ],
     "inputs_without_recipe": [
+      "jute",
       "limestone",
+      "natural_rubber",
       "nitrates",
       "oilseeds",
       "phosphate_guano",
@@ -177,6 +156,7 @@
       "wool"
     ],
     "inputs_without_resource_district": [
+      "cement",
       "coke",
       "copper",
       "cotton_cloth",
@@ -190,6 +170,7 @@
       "milk",
       "paper_pulp",
       "pig_iron",
+      "railway_equipment",
       "silk_goods",
       "steel",
       "vegetable_oil",
@@ -197,22 +178,15 @@
     ],
     "orphan_outputs_by_catalogue_demand": [
       "ammunition",
-      "cement",
-      "railway_equipment",
       "rye",
       "small_arms"
     ],
     "orphan_recipe_outputs": [
       "ammunition",
-      "cement",
       "freight_service",
-      "railway_equipment",
       "small_arms"
     ],
-    "orphan_resource_only_goods": [
-      "jute",
-      "natural_rubber"
-    ],
+    "orphan_resource_only_goods": [],
     "unreachable_inputs": []
   },
   "goods": {
@@ -270,7 +244,7 @@
         "margarine_works"
       ],
       "reachable": true,
-      "reachable_at_positive_gross": false,
+      "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 0,
       "resource_markets": 0,
@@ -290,7 +264,7 @@
         "match_and_candle_works"
       ],
       "reachable": true,
-      "reachable_at_positive_gross": false,
+      "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 0,
       "resource_markets": 0,
@@ -311,13 +285,16 @@
       ],
       "reachable": true,
       "reachable_at_positive_gross": true,
-      "required_by": [],
+      "required_by": [
+        "freight_network",
+        "thermal_power"
+      ],
       "resource_districts": 0,
       "resource_markets": 0,
       "smallholder_fallback": false
     },
     "cigars": {
-      "base_price_centimes": 2400,
+      "base_price_centimes": 4110,
       "capacity_milli_per_day": 0,
       "catalogue_opening_line": false,
       "catalogue_site_count": 0,
@@ -330,7 +307,7 @@
         "cigar_rolling"
       ],
       "reachable": true,
-      "reachable_at_positive_gross": false,
+      "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 0,
       "resource_markets": 0,
@@ -358,7 +335,7 @@
     },
     "coal": {
       "base_price_centimes": 85,
-      "capacity_milli_per_day": 1260000000,
+      "capacity_milli_per_day": 2321100000,
       "catalogue_opening_line": true,
       "catalogue_site_count": 2,
       "historical_firm_count": 1,
@@ -396,8 +373,8 @@
         "thermal_power",
         "wool_mill"
       ],
-      "resource_districts": 14,
-      "resource_markets": 12,
+      "resource_districts": 64,
+      "resource_markets": 32,
       "smallholder_fallback": false
     },
     "cocoa": {
@@ -415,7 +392,7 @@
       "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 2437,
-      "resource_markets": 87,
+      "resource_markets": 88,
       "smallholder_fallback": true
     },
     "coffee": {
@@ -433,7 +410,7 @@
       "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 3205,
-      "resource_markets": 114,
+      "resource_markets": 115,
       "smallholder_fallback": true
     },
     "coke": {
@@ -462,8 +439,8 @@
     "copper": {
       "base_price_centimes": 980,
       "capacity_milli_per_day": 0,
-      "catalogue_opening_line": false,
-      "catalogue_site_count": 0,
+      "catalogue_opening_line": true,
+      "catalogue_site_count": 1,
       "historical_firm_count": 2,
       "household_tier": "affluent",
       "market_seed_recipes": [],
@@ -485,7 +462,7 @@
     },
     "copper_ore": {
       "base_price_centimes": 180,
-      "capacity_milli_per_day": 42000000,
+      "capacity_milli_per_day": 65460000,
       "catalogue_opening_line": false,
       "catalogue_site_count": 0,
       "historical_firm_count": 0,
@@ -503,8 +480,8 @@
       "required_by": [
         "copper_smelter"
       ],
-      "resource_districts": 7,
-      "resource_markets": 7,
+      "resource_districts": 25,
+      "resource_markets": 17,
       "smallholder_fallback": false
     },
     "cotton_cloth": {
@@ -533,7 +510,7 @@
     },
     "crude_petroleum": {
       "base_price_centimes": 130,
-      "capacity_milli_per_day": 118980000,
+      "capacity_milli_per_day": 143190000,
       "catalogue_opening_line": false,
       "catalogue_site_count": 0,
       "historical_firm_count": 1,
@@ -549,8 +526,8 @@
       "required_by": [
         "oil_refinery"
       ],
-      "resource_districts": 9,
-      "resource_markets": 8,
+      "resource_districts": 26,
+      "resource_markets": 16,
       "smallholder_fallback": false
     },
     "electricity_service": {
@@ -632,7 +609,7 @@
         "preserving"
       ],
       "resource_districts": 2334,
-      "resource_markets": 173,
+      "resource_markets": 174,
       "smallholder_fallback": false
     },
     "flour": {
@@ -707,7 +684,7 @@
       "base_price_centimes": 440,
       "capacity_milli_per_day": 0,
       "catalogue_opening_line": true,
-      "catalogue_site_count": 2,
+      "catalogue_site_count": 3,
       "historical_firm_count": 1,
       "household_tier": null,
       "market_seed_recipes": [],
@@ -729,8 +706,8 @@
     "industrial_chemicals": {
       "base_price_centimes": 680,
       "capacity_milli_per_day": 0,
-      "catalogue_opening_line": false,
-      "catalogue_site_count": 0,
+      "catalogue_opening_line": true,
+      "catalogue_site_count": 1,
       "historical_firm_count": 4,
       "household_tier": null,
       "market_seed_recipes": [],
@@ -757,7 +734,7 @@
     },
     "iron_ore": {
       "base_price_centimes": 70,
-      "capacity_milli_per_day": 240000000,
+      "capacity_milli_per_day": 382350000,
       "catalogue_opening_line": true,
       "catalogue_site_count": 2,
       "historical_firm_count": 1,
@@ -775,8 +752,8 @@
       "required_by": [
         "blast_furnace"
       ],
-      "resource_districts": 8,
-      "resource_markets": 8,
+      "resource_districts": 31,
+      "resource_markets": 20,
       "smallholder_fallback": false
     },
     "jewelry_watches": {
@@ -812,9 +789,11 @@
       "produced_by": [],
       "reachable": true,
       "reachable_at_positive_gross": true,
-      "required_by": [],
+      "required_by": [
+        "cement_works"
+      ],
       "resource_districts": 1005,
-      "resource_markets": 30,
+      "resource_markets": 31,
       "smallholder_fallback": true
     },
     "kerosene": {
@@ -859,7 +838,7 @@
     },
     "limestone": {
       "base_price_centimes": 38,
-      "capacity_milli_per_day": 20000000,
+      "capacity_milli_per_day": 53000000,
       "catalogue_opening_line": false,
       "catalogue_site_count": 0,
       "historical_firm_count": 0,
@@ -876,13 +855,9 @@
         "glassworks",
         "steelworks"
       ],
-      "resource_districts": 1,
-      "resource_markets": 1,
-      "smallholder_fallback": true,
-      "sole_district": {
-        "admin_id": 476,
-        "market_id": "market:legacy_aggregate:british_isles_1900"
-      }
+      "resource_districts": 22,
+      "resource_markets": 18,
+      "smallholder_fallback": true
     },
     "livestock": {
       "base_price_centimes": 850,
@@ -903,7 +878,7 @@
         "meat_processing"
       ],
       "resource_districts": 5779,
-      "resource_markets": 201,
+      "resource_markets": 206,
       "smallholder_fallback": false
     },
     "lumber": {
@@ -972,14 +947,14 @@
         "distillery"
       ],
       "resource_districts": 6508,
-      "resource_markets": 198,
+      "resource_markets": 202,
       "smallholder_fallback": false
     },
     "meat": {
       "base_price_centimes": 520,
       "capacity_milli_per_day": 0,
-      "catalogue_opening_line": false,
-      "catalogue_site_count": 0,
+      "catalogue_opening_line": true,
+      "catalogue_site_count": 1,
       "historical_firm_count": 1,
       "household_tier": "ordinary",
       "market_seed_recipes": [],
@@ -1021,7 +996,7 @@
     },
     "natural_rubber": {
       "base_price_centimes": 1550,
-      "capacity_milli_per_day": 49922171,
+      "capacity_milli_per_day": 50017415,
       "catalogue_opening_line": false,
       "catalogue_site_count": 0,
       "historical_firm_count": 0,
@@ -1032,14 +1007,16 @@
       "produced_by": [],
       "reachable": true,
       "reachable_at_positive_gross": true,
-      "required_by": [],
-      "resource_districts": 366,
-      "resource_markets": 23,
+      "required_by": [
+        "machine_works"
+      ],
+      "resource_districts": 376,
+      "resource_markets": 28,
       "smallholder_fallback": true
     },
     "nitrates": {
       "base_price_centimes": 360,
-      "capacity_milli_per_day": 4500000,
+      "capacity_milli_per_day": 5895000,
       "catalogue_opening_line": false,
       "catalogue_site_count": 0,
       "historical_firm_count": 0,
@@ -1054,13 +1031,9 @@
         "ammunition_factory",
         "chemical_works"
       ],
-      "resource_districts": 1,
-      "resource_markets": 1,
-      "smallholder_fallback": true,
-      "sole_district": {
-        "admin_id": 2396,
-        "market_id": "market:legacy_aggregate:chile_1900"
-      }
+      "resource_districts": 3,
+      "resource_markets": 2,
+      "smallholder_fallback": true
     },
     "oilseeds": {
       "base_price_centimes": 180,
@@ -1079,7 +1052,7 @@
         "oil_press"
       ],
       "resource_districts": 7893,
-      "resource_markets": 223,
+      "resource_markets": 228,
       "smallholder_fallback": true
     },
     "paper": {
@@ -1096,17 +1069,17 @@
         "paper_mill"
       ],
       "reachable": true,
-      "reachable_at_positive_gross": false,
+      "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 0,
       "resource_markets": 0,
       "smallholder_fallback": false
     },
     "paper_pulp": {
-      "base_price_centimes": 240,
+      "base_price_centimes": 350,
       "capacity_milli_per_day": 0,
-      "catalogue_opening_line": false,
-      "catalogue_site_count": 0,
+      "catalogue_opening_line": true,
+      "catalogue_site_count": 1,
       "historical_firm_count": 0,
       "household_tier": null,
       "market_seed_recipes": [],
@@ -1116,7 +1089,7 @@
         "pulp_mill"
       ],
       "reachable": true,
-      "reachable_at_positive_gross": false,
+      "reachable_at_positive_gross": true,
       "required_by": [
         "paper_mill"
       ],
@@ -1138,7 +1111,7 @@
         "perfumery"
       ],
       "reachable": true,
-      "reachable_at_positive_gross": false,
+      "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 0,
       "resource_markets": 0,
@@ -1146,7 +1119,7 @@
     },
     "phosphate_guano": {
       "base_price_centimes": 210,
-      "capacity_milli_per_day": 52500000,
+      "capacity_milli_per_day": 53742500,
       "catalogue_opening_line": false,
       "catalogue_site_count": 0,
       "historical_firm_count": 0,
@@ -1160,12 +1133,12 @@
       "required_by": [
         "chemical_works"
       ],
-      "resource_districts": 15,
-      "resource_markets": 9,
+      "resource_districts": 20,
+      "resource_markets": 12,
       "smallholder_fallback": true
     },
     "pig_iron": {
-      "base_price_centimes": 240,
+      "base_price_centimes": 260,
       "capacity_milli_per_day": 0,
       "catalogue_opening_line": true,
       "catalogue_site_count": 2,
@@ -1223,11 +1196,11 @@
       "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 5176,
-      "resource_markets": 162,
+      "resource_markets": 166,
       "smallholder_fallback": false
     },
     "preserved_food": {
-      "base_price_centimes": 460,
+      "base_price_centimes": 610,
       "capacity_milli_per_day": 0,
       "catalogue_opening_line": true,
       "catalogue_site_count": 1,
@@ -1240,7 +1213,7 @@
         "preserving"
       ],
       "reachable": true,
-      "reachable_at_positive_gross": false,
+      "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 0,
       "resource_markets": 0,
@@ -1261,14 +1234,14 @@
       "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 7893,
-      "resource_markets": 223,
+      "resource_markets": 228,
       "smallholder_fallback": true
     },
     "railway_equipment": {
       "base_price_centimes": 9200,
       "capacity_milli_per_day": 0,
-      "catalogue_opening_line": false,
-      "catalogue_site_count": 0,
+      "catalogue_opening_line": true,
+      "catalogue_site_count": 1,
       "historical_firm_count": 7,
       "household_tier": null,
       "market_seed_recipes": [],
@@ -1279,7 +1252,9 @@
       ],
       "reachable": true,
       "reachable_at_positive_gross": true,
-      "required_by": [],
+      "required_by": [
+        "freight_network"
+      ],
       "resource_districts": 0,
       "resource_markets": 0,
       "smallholder_fallback": false
@@ -1305,12 +1280,12 @@
         "cotton_mill"
       ],
       "resource_districts": 4430,
-      "resource_markets": 165,
+      "resource_markets": 168,
       "smallholder_fallback": false
     },
     "raw_silk": {
       "base_price_centimes": 2600,
-      "capacity_milli_per_day": 30785270,
+      "capacity_milli_per_day": 30787020,
       "catalogue_opening_line": false,
       "catalogue_site_count": 0,
       "historical_firm_count": 0,
@@ -1324,8 +1299,8 @@
       "required_by": [
         "silk_weaving"
       ],
-      "resource_districts": 1232,
-      "resource_markets": 43,
+      "resource_districts": 1246,
+      "resource_markets": 51,
       "smallholder_fallback": true
     },
     "rice": {
@@ -1343,7 +1318,7 @@
       "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 5329,
-      "resource_markets": 177,
+      "resource_markets": 181,
       "smallholder_fallback": true
     },
     "rye": {
@@ -1363,12 +1338,12 @@
       "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 3876,
-      "resource_markets": 105,
+      "resource_markets": 107,
       "smallholder_fallback": false
     },
     "salt": {
       "base_price_centimes": 55,
-      "capacity_milli_per_day": 90124930,
+      "capacity_milli_per_day": 112819930,
       "catalogue_opening_line": false,
       "catalogue_site_count": 0,
       "historical_firm_count": 0,
@@ -1383,15 +1358,15 @@
         "meat_processing",
         "preserving"
       ],
-      "resource_districts": 1972,
-      "resource_markets": 152,
+      "resource_districts": 1996,
+      "resource_markets": 158,
       "smallholder_fallback": true
     },
     "silk_goods": {
       "base_price_centimes": 2200,
       "capacity_milli_per_day": 0,
-      "catalogue_opening_line": false,
-      "catalogue_site_count": 0,
+      "catalogue_opening_line": true,
+      "catalogue_site_count": 1,
       "historical_firm_count": 0,
       "household_tier": "affluent",
       "market_seed_recipes": [],
@@ -1430,7 +1405,7 @@
       "smallholder_fallback": false
     },
     "soap": {
-      "base_price_centimes": 520,
+      "base_price_centimes": 700,
       "capacity_milli_per_day": 0,
       "catalogue_opening_line": true,
       "catalogue_site_count": 1,
@@ -1443,7 +1418,7 @@
         "soap_works"
       ],
       "reachable": true,
-      "reachable_at_positive_gross": false,
+      "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 0,
       "resource_markets": 0,
@@ -1492,12 +1467,12 @@
         "distillery"
       ],
       "resource_districts": 7893,
-      "resource_markets": 223,
+      "resource_markets": 228,
       "smallholder_fallback": true
     },
     "sulfur": {
       "base_price_centimes": 250,
-      "capacity_milli_per_day": 14400000,
+      "capacity_milli_per_day": 16146000,
       "catalogue_opening_line": false,
       "catalogue_site_count": 0,
       "historical_firm_count": 0,
@@ -1511,8 +1486,8 @@
       "required_by": [
         "chemical_works"
       ],
-      "resource_districts": 8,
-      "resource_markets": 4,
+      "resource_districts": 19,
+      "resource_markets": 10,
       "smallholder_fallback": true
     },
     "tea": {
@@ -1530,12 +1505,12 @@
       "reachable_at_positive_gross": true,
       "required_by": [],
       "resource_districts": 997,
-      "resource_markets": 30,
+      "resource_markets": 31,
       "smallholder_fallback": true
     },
     "timber": {
       "base_price_centimes": 95,
-      "capacity_milli_per_day": 8892684905,
+      "capacity_milli_per_day": 8892984905,
       "catalogue_opening_line": true,
       "catalogue_site_count": 2,
       "historical_firm_count": 1,
@@ -1553,8 +1528,8 @@
         "pulp_mill",
         "sawmill"
       ],
-      "resource_districts": 3919,
-      "resource_markets": 180,
+      "resource_districts": 3922,
+      "resource_markets": 183,
       "smallholder_fallback": false
     },
     "tobacco": {
@@ -1574,14 +1549,14 @@
         "cigar_rolling"
       ],
       "resource_districts": 4652,
-      "resource_markets": 165,
+      "resource_markets": 168,
       "smallholder_fallback": true
     },
     "vegetable_oil": {
-      "base_price_centimes": 440,
+      "base_price_centimes": 530,
       "capacity_milli_per_day": 0,
-      "catalogue_opening_line": false,
-      "catalogue_site_count": 0,
+      "catalogue_opening_line": true,
+      "catalogue_site_count": 1,
       "historical_firm_count": 0,
       "household_tier": "survival",
       "market_seed_recipes": [
@@ -1593,7 +1568,7 @@
         "oil_press"
       ],
       "reachable": true,
-      "reachable_at_positive_gross": false,
+      "reachable_at_positive_gross": true,
       "required_by": [
         "margarine_works",
         "match_and_candle_works",
@@ -1623,12 +1598,12 @@
         "flour_mill"
       ],
       "resource_districts": 4689,
-      "resource_markets": 140,
+      "resource_markets": 144,
       "smallholder_fallback": false
     },
     "wool": {
       "base_price_centimes": 720,
-      "capacity_milli_per_day": 154129783,
+      "capacity_milli_per_day": 154209783,
       "catalogue_opening_line": false,
       "catalogue_site_count": 0,
       "historical_firm_count": 0,
@@ -1642,8 +1617,8 @@
       "required_by": [
         "wool_mill"
       ],
-      "resource_districts": 5941,
-      "resource_markets": 203,
+      "resource_districts": 5943,
+      "resource_markets": 209,
       "smallholder_fallback": true
     },
     "wool_cloth": {
@@ -1672,403 +1647,8 @@
       "smallholder_fallback": false
     }
   },
-  "markets_without_districts": [
-    {
-      "assignment_counts": {
-        "domestic": 58,
-        "nearest": 3
-      },
-      "district_count": 0,
-      "market_id": "market:center:hub:argentina_1900:rosario",
-      "nearest_district": {
-        "admin_id": 1509,
-        "assigned_to": "market:center:place:buenos_aires",
-        "distance_deg": 1.883259,
-        "lon_lat": [
-          -58.449,
-          -33.25
-        ],
-        "region": "modern_admin1_fallback:ARG-1309",
-        "rule": "nearest",
-        "winner_distance_deg": 1.354855
-      },
-      "polity": "argentina_1900",
-      "polity_districts": 61,
-      "polity_name_zh": "阿根廷共和国",
-      "population": 1078542,
-      "reason": "无普查直绑或上级分配。最近区县 1509 距 1.8833°。半径内共 1 个，最近区县距 buenos_aires 仅 1.3549°。",
-      "recipient_counts": {
-        "market:center:place:buenos_aires": 3,
-        "market:legacy_aggregate:argentina_1900": 58
-      },
-      "recommendation": "核对圣菲省 ARG-1310 对应的 1512。按普查范围将核实的子区县挂到 ar_central_chaco_comparable，保留布宜诺斯艾利斯的 1509。",
-      "resident_pools": {
-        "ar_central_chaco_comparable": 1078542
-      },
-      "review_districts": [
-        {
-          "admin_id": 1512,
-          "assigned_to": "market:legacy_aggregate:argentina_1900",
-          "distance_deg": 3.889619,
-          "lon_lat": [
-            -60.859,
-            -29.063
-          ],
-          "region": "modern_admin1_fallback:ARG-1310:argentina_1900",
-          "rule": "domestic"
-        }
-      ],
-      "station_lon_lat": [
-        -60.668253,
-        -32.949184
-      ],
-      "within_two_degrees": [
-        {
-          "admin_id": 1509,
-          "assigned_to": "market:center:place:buenos_aires",
-          "distance_deg": 1.883259,
-          "lon_lat": [
-            -58.449,
-            -33.25
-          ],
-          "region": "modern_admin1_fallback:ARG-1309",
-          "rule": "nearest",
-          "winner_distance_deg": 1.354855
-        }
-      ]
-    },
-    {
-      "assignment_counts": {
-        "domestic": 168,
-        "nearest": 17
-      },
-      "district_count": 0,
-      "market_id": "market:center:hub:cshapes_gw_750:benares",
-      "nearest_district": {
-        "admin_id": 4438,
-        "assigned_to": "market:center:hub:cshapes_gw_750:allahabad",
-        "distance_deg": 1.998349,
-        "lon_lat": [
-          80.832,
-          24.992
-        ],
-        "region": "modern_admin1_fallback:IND-3253:cshapes_gw_750",
-        "rule": "nearest",
-        "winner_distance_deg": 1.022004
-      },
-      "polity": "cshapes_gw_750",
-      "polity_districts": 185,
-      "polity_name_zh": "英属印度",
-      "population": 891144,
-      "reason": "无普查直绑或上级分配。最近区县 4438 距 1.9983°。半径内共 1 个，最近区县距 allahabad 仅 1.0220°。",
-      "recipient_counts": {
-        "market:center:hub:cshapes_gw_750:allahabad": 1,
-        "market:center:hub:cshapes_gw_750:bombay": 3,
-        "market:center:hub:cshapes_gw_750:karachi": 1,
-        "market:center:hub:cshapes_gw_750:lucknow": 6,
-        "market:center:place:kolkata": 6,
-        "market:legacy_aggregate:cshapes_gw_750": 168
-      },
-      "recommendation": "按贝拿勒斯普查边界拆分 4438 的东部并绑定 raj_agra_benares。保留阿拉哈巴德的份额，避免整区转走其唯一区县。",
-      "resident_pools": {
-        "raj_agra_benares": 891144
-      },
-      "review_districts": [
-        {
-          "admin_id": 4438,
-          "assigned_to": "market:center:hub:cshapes_gw_750:allahabad",
-          "distance_deg": 1.998349,
-          "lon_lat": [
-            80.832,
-            24.992
-          ],
-          "region": "modern_admin1_fallback:IND-3253:cshapes_gw_750",
-          "rule": "nearest",
-          "winner_distance_deg": 1.022004
-        }
-      ],
-      "station_lon_lat": [
-        83.01041,
-        25.31668
-      ],
-      "within_two_degrees": [
-        {
-          "admin_id": 4438,
-          "assigned_to": "market:center:hub:cshapes_gw_750:allahabad",
-          "distance_deg": 1.998349,
-          "lon_lat": [
-            80.832,
-            24.992
-          ],
-          "region": "modern_admin1_fallback:IND-3253:cshapes_gw_750",
-          "rule": "nearest",
-          "winner_distance_deg": 1.022004
-        }
-      ]
-    },
-    {
-      "assignment_counts": {
-        "census": 11,
-        "domestic": 63,
-        "nearest": 53
-      },
-      "district_count": 0,
-      "market_id": "market:center:hub:united_states_1900:omaha",
-      "nearest_district": {
-        "admin_id": 9648,
-        "assigned_to": "market:legacy_aggregate:united_states_1900",
-        "distance_deg": 2.080051,
-        "lon_lat": [
-          -93.39,
-          41.938
-        ],
-        "region": "administrative_region:newberry_us_ia_state",
-        "rule": "domestic"
-      },
-      "polity": "united_states_1900",
-      "polity_districts": 127,
-      "polity_name_zh": "美利坚合众国",
-      "population": 102527,
-      "reason": "无普查直绑或上级分配。最近区县 9648 距 2.0801°，超出 2°。",
-      "recipient_counts": {
-        "market:center:hub:united_states_1900:baltimore": 5,
-        "market:center:hub:united_states_1900:boston": 10,
-        "market:center:hub:united_states_1900:buffalo": 2,
-        "market:center:hub:united_states_1900:chicago": 5,
-        "market:center:hub:united_states_1900:denver": 3,
-        "market:center:hub:united_states_1900:detroit": 2,
-        "market:center:hub:united_states_1900:memphis": 2,
-        "market:center:hub:united_states_1900:new_orleans": 6,
-        "market:center:hub:united_states_1900:philadelphia": 2,
-        "market:center:hub:united_states_1900:salt_lake_city": 3,
-        "market:center:hub:united_states_1900:san_francisco": 1,
-        "market:center:hub:united_states_1900:st_louis": 2,
-        "market:center:place:new_york": 7,
-        "market:center:place:washington": 4,
-        "market:legacy_aggregate:united_states_1900": 73
-      },
-      "recommendation": "在内布拉斯加州 9666 内核对奥马哈市界。只将市域份额绑定 us_city_nebraska_omaha，保留州内其余人口和资源，排除最近的艾奥瓦州。",
-      "resident_pools": {
-        "us_city_nebraska_omaha": 102527
-      },
-      "review_districts": [
-        {
-          "admin_id": 9666,
-          "assigned_to": "market:legacy_aggregate:united_states_1900",
-          "distance_deg": 3.010103,
-          "lon_lat": [
-            -99.681,
-            42.501
-          ],
-          "region": "administrative_region:newberry_us_ne_state",
-          "rule": "domestic"
-        }
-      ],
-      "station_lon_lat": [
-        -96.00999,
-        41.240001
-      ],
-      "within_two_degrees": []
-    },
-    {
-      "assignment_counts": {
-        "nearest": 28
-      },
-      "district_count": 0,
-      "market_id": "market:legacy_aggregate:kingdom_of_belgium",
-      "polity": "kingdom_of_belgium",
-      "polity_districts": 28,
-      "polity_name_zh": "比利时王国",
-      "population": 1642142,
-      "reason": "4 个普查分区未绑定城市，居民留在国内市场。辖内 28 个区县全归 2° 内最近城市。",
-      "recipient_counts": {
-        "market:center:place:antwerp": 5,
-        "market:center:place:brussels": 17,
-        "market:center:place:ghent": 2,
-        "market:center:place:kortrijk": 3,
-        "market:center:place:tournai": 1
-      },
-      "recommendation": "按列日、林堡、卢森堡、那慕尔四省边界分别核对 1747、1749、1734、1730 及边界碎片。用 census_regions 绑定到各省 be_census_* 人口池。",
-      "resident_pools": {
-        "be_census_liege": 829360,
-        "be_census_limburg": 241952,
-        "be_census_luxembourg": 221158,
-        "be_census_namur": 349672
-      },
-      "review_districts": [
-        {
-          "admin_id": 1747,
-          "assigned_to": "market:center:place:brussels",
-          "lon_lat": [
-            6.037,
-            50.243
-          ],
-          "region": "modern_admin1_fallback:BEL-3481:kingdom_of_belgium",
-          "rule": "nearest",
-          "winner_distance_deg": 1.23109
-        },
-        {
-          "admin_id": 1749,
-          "assigned_to": "market:center:place:antwerp",
-          "lon_lat": [
-            5.405,
-            50.977
-          ],
-          "region": "modern_admin1_fallback:BEL-3:kingdom_of_belgium",
-          "rule": "nearest",
-          "winner_distance_deg": 0.674604
-        },
-        {
-          "admin_id": 1734,
-          "assigned_to": "market:center:place:brussels",
-          "lon_lat": [
-            5.496,
-            49.97
-          ],
-          "region": "modern_admin1_fallback:BEL-3477:kingdom_of_belgium",
-          "rule": "nearest",
-          "winner_distance_deg": 1.143094
-        },
-        {
-          "admin_id": 1730,
-          "assigned_to": "market:center:place:brussels",
-          "lon_lat": [
-            4.839,
-            50.501
-          ],
-          "region": "modern_admin1_fallback:BEL-3476:kingdom_of_belgium",
-          "rule": "nearest",
-          "winner_distance_deg": 0.46623
-        }
-      ],
-      "station_lon_lat": null
-    },
-    {
-      "assignment_counts": {
-        "nearest": 10
-      },
-      "district_count": 0,
-      "market_id": "market:legacy_aggregate:sultanate_of_zanzibar",
-      "polity": "sultanate_of_zanzibar",
-      "polity_districts": 10,
-      "polity_name_zh": "桑给巴尔苏丹国",
-      "population": 49701,
-      "reason": "1 个普查分区未绑定城市，居民留在国内市场。辖内 10 个区县全归 2° 内最近城市。",
-      "recipient_counts": {
-        "market:center:hub:sultanate_of_zanzibar:zanzibar_city": 10
-      },
-      "recommendation": "核对奔巴岛 TZA-3380/3381 的 8621–8624。在 census_regions 下归入 zanzibar_pemba，乌古贾岛仍归桑给巴尔城。",
-      "resident_pools": {
-        "zanzibar_pemba": 49701
-      },
-      "review_districts": [
-        {
-          "admin_id": 8621,
-          "assigned_to": "market:center:hub:sultanate_of_zanzibar:zanzibar_city",
-          "lon_lat": [
-            39.707,
-            -5.013
-          ],
-          "region": "modern_admin1_fallback:TZA-3380",
-          "rule": "nearest",
-          "winner_distance_deg": 1.261233
-        },
-        {
-          "admin_id": 8622,
-          "assigned_to": "market:center:hub:sultanate_of_zanzibar:zanzibar_city",
-          "lon_lat": [
-            39.776,
-            -5.148
-          ],
-          "region": "modern_admin1_fallback:TZA-3380:sultanate_of_zanzibar",
-          "rule": "nearest",
-          "winner_distance_deg": 1.171282
-        },
-        {
-          "admin_id": 8623,
-          "assigned_to": "market:center:hub:sultanate_of_zanzibar:zanzibar_city",
-          "lon_lat": [
-            39.827,
-            -5.219
-          ],
-          "region": "modern_admin1_fallback:TZA-3381",
-          "rule": "nearest",
-          "winner_distance_deg": 1.137277
-        },
-        {
-          "admin_id": 8624,
-          "assigned_to": "market:center:hub:sultanate_of_zanzibar:zanzibar_city",
-          "lon_lat": [
-            39.796,
-            -5.373
-          ],
-          "region": "modern_admin1_fallback:TZA-3381:sultanate_of_zanzibar",
-          "rule": "nearest",
-          "winner_distance_deg": 0.993597
-        }
-      ],
-      "station_lon_lat": null
-    }
-  ],
-  "price_effects": {
-    "blast_furnace": {
-      "base_price": 240,
-      "commodity": "pig_iron",
-      "downstream": {
-        "steelworks": {
-          "extra_cost_centimes": 8.0,
-          "gross_centimes": 926.0,
-          "gross_margin_pct": 29.101194,
-          "min_output_price_for_positive_after_wage_centimes": 329
-        }
-      },
-      "scenario_price": 241
-    },
-    "oil_press": {
-      "base_price": 440,
-      "commodity": "vegetable_oil",
-      "downstream": {
-        "margarine_works": {
-          "extra_cost_centimes": 47.52,
-          "gross_centimes": 189.88,
-          "gross_margin_pct": 29.66875,
-          "min_output_price_for_positive_after_wage_centimes": 486
-        },
-        "match_and_candle_works": {
-          "extra_cost_centimes": 37.8,
-          "gross_centimes": 90.95,
-          "gross_margin_pct": 19.351064,
-          "min_output_price_for_positive_after_wage_centimes": 409
-        },
-        "perfumery": {
-          "extra_cost_centimes": 3.24,
-          "gross_centimes": 2421.56,
-          "gross_margin_pct": 96.8624,
-          "min_output_price_for_positive_after_wage_centimes": 85
-        },
-        "soap_works": {
-          "extra_cost_centimes": 162.0,
-          "gross_centimes": -175.0,
-          "gross_margin_pct": -10.516827,
-          "min_output_price_for_positive_after_wage_centimes": 620
-        }
-      },
-      "scenario_price": 494
-    },
-    "pulp_mill": {
-      "base_price": 240,
-      "commodity": "paper_pulp",
-      "downstream": {
-        "paper_mill": {
-          "extra_cost_centimes": 400.0,
-          "gross_centimes": 949.5,
-          "gross_margin_pct": 34.805718,
-          "min_output_price_for_positive_after_wage_centimes": 436
-        }
-      },
-      "scenario_price": 320
-    }
-  },
+  "markets_without_districts": [],
+  "price_effects": {},
   "production_sites": {
     "dawnbay_bakery": {
       "capacity_batches_per_day": 30,
@@ -2098,8 +1678,8 @@
     },
     "dawnbay_freight": {
       "capacity_batches_per_day": 15,
-      "gross_centimes_per_batch": 2494.0,
-      "gross_margin_pct": 92.37037,
+      "gross_centimes_per_batch": 2469.35,
+      "gross_margin_pct": 91.457407,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "freight_network",
@@ -2109,10 +1689,23 @@
       "worker_batch_limit": 18,
       "workers_capacity": 12000
     },
+    "dawnbay_oil": {
+      "capacity_batches_per_day": 14,
+      "gross_centimes_per_batch": 230.5,
+      "gross_margin_pct": 13.590802,
+      "opening_line": true,
+      "opening_operating_bp": 9000,
+      "recipe_id": "oil_press",
+      "region_id": "region:loran_dawnbay",
+      "risk": "positive",
+      "site_id": "dawnbay_oil",
+      "worker_batch_limit": 16,
+      "workers_capacity": 8000
+    },
     "dawnbay_power": {
       "capacity_batches_per_day": 8,
-      "gross_centimes_per_batch": 2950.0,
-      "gross_margin_pct": 87.407407,
+      "gross_centimes_per_batch": 2943.75,
+      "gross_margin_pct": 87.222222,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "thermal_power",
@@ -2124,34 +1717,34 @@
     },
     "dawnbay_preserving": {
       "capacity_batches_per_day": 9,
-      "gross_centimes_per_batch": -309.0,
-      "gross_margin_pct": -14.603025,
+      "gross_centimes_per_batch": 381.0,
+      "gross_margin_pct": 13.578047,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "preserving",
       "region_id": "region:loran_dawnbay",
-      "risk": "negative",
+      "risk": "positive",
       "site_id": "dawnbay_preserving",
       "worker_batch_limit": 12,
       "workers_capacity": 9000
     },
     "dawnbay_soap": {
       "capacity_batches_per_day": 10,
-      "gross_centimes_per_batch": -13.0,
-      "gross_margin_pct": -0.78125,
+      "gross_centimes_per_batch": 293.0,
+      "gross_margin_pct": 13.080357,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "soap_works",
       "region_id": "region:loran_dawnbay",
-      "risk": "negative",
+      "risk": "positive",
       "site_id": "dawnbay_soap",
       "worker_batch_limit": 14,
       "workers_capacity": 6500
     },
     "eastlake_cement": {
       "capacity_batches_per_day": 14,
-      "gross_centimes_per_batch": 365.0,
-      "gross_margin_pct": 36.5,
+      "gross_centimes_per_batch": 354.6,
+      "gross_margin_pct": 35.46,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "cement_works",
@@ -2176,8 +1769,8 @@
     },
     "eastlake_freight": {
       "capacity_batches_per_day": 18,
-      "gross_centimes_per_batch": 2494.0,
-      "gross_margin_pct": 92.37037,
+      "gross_centimes_per_batch": 2469.35,
+      "gross_margin_pct": 91.457407,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "freight_network",
@@ -2199,6 +1792,19 @@
       "site_id": "eastlake_glass",
       "worker_batch_limit": 12,
       "workers_capacity": 8500
+    },
+    "eastlake_pulp": {
+      "capacity_batches_per_day": 23,
+      "gross_centimes_per_batch": 215.0,
+      "gross_margin_pct": 15.357143,
+      "opening_line": true,
+      "opening_operating_bp": 9000,
+      "recipe_id": "pulp_mill",
+      "region_id": "region:vesta_eastlake",
+      "risk": "positive",
+      "site_id": "eastlake_pulp",
+      "worker_batch_limit": 24,
+      "workers_capacity": 16000
     },
     "eastlake_sawmill": {
       "capacity_batches_per_day": 14,
@@ -2239,6 +1845,19 @@
       "worker_batch_limit": 6,
       "workers_capacity": 6500
     },
+    "forgeplain_chemicals": {
+      "capacity_batches_per_day": 6,
+      "gross_centimes_per_batch": 1675.0,
+      "gross_margin_pct": 49.264706,
+      "opening_line": true,
+      "opening_operating_bp": 9000,
+      "recipe_id": "chemical_works",
+      "region_id": "region:loran_forgeplain",
+      "risk": "positive",
+      "site_id": "forgeplain_chemicals",
+      "worker_batch_limit": 6,
+      "workers_capacity": 6000
+    },
     "forgeplain_coal": {
       "capacity_batches_per_day": 30,
       "gross_centimes_per_batch": 2125.0,
@@ -2265,15 +1884,28 @@
       "worker_batch_limit": 21,
       "workers_capacity": 14000
     },
+    "forgeplain_copper": {
+      "capacity_batches_per_day": 3,
+      "gross_centimes_per_batch": 774.0,
+      "gross_margin_pct": 28.206997,
+      "opening_line": true,
+      "opening_operating_bp": 9000,
+      "recipe_id": "copper_smelter",
+      "region_id": "region:loran_forgeplain",
+      "risk": "positive",
+      "site_id": "forgeplain_copper",
+      "worker_batch_limit": 3,
+      "workers_capacity": 3000
+    },
     "forgeplain_furnace": {
       "capacity_batches_per_day": 12,
-      "gross_centimes_per_batch": 134.0,
-      "gross_margin_pct": 6.979167,
+      "gross_centimes_per_batch": 294.0,
+      "gross_margin_pct": 14.134615,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "blast_furnace",
       "region_id": "region:loran_forgeplain",
-      "risk": "thin",
+      "risk": "positive",
       "site_id": "forgeplain_furnace",
       "worker_batch_limit": 18,
       "workers_capacity": 18000
@@ -2293,8 +1925,8 @@
     },
     "forgeplain_power": {
       "capacity_batches_per_day": 10,
-      "gross_centimes_per_batch": 2950.0,
-      "gross_margin_pct": 87.407407,
+      "gross_centimes_per_batch": 2943.75,
+      "gross_margin_pct": 87.222222,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "thermal_power",
@@ -2306,8 +1938,8 @@
     },
     "forgeplain_steel": {
       "capacity_batches_per_day": 10,
-      "gross_centimes_per_batch": 934.0,
-      "gross_margin_pct": 29.352608,
+      "gross_centimes_per_batch": 774.0,
+      "gross_margin_pct": 24.324324,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "steelworks",
@@ -2319,8 +1951,8 @@
     },
     "northstar_freight": {
       "capacity_batches_per_day": 8,
-      "gross_centimes_per_batch": 2494.0,
-      "gross_margin_pct": 92.37037,
+      "gross_centimes_per_batch": 2469.35,
+      "gross_margin_pct": 91.457407,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "freight_network",
@@ -2436,13 +2068,13 @@
     },
     "redhill_furnace": {
       "capacity_batches_per_day": 14,
-      "gross_centimes_per_batch": 134.0,
-      "gross_margin_pct": 6.979167,
+      "gross_centimes_per_batch": 294.0,
+      "gross_margin_pct": 14.134615,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "blast_furnace",
       "region_id": "region:vesta_redhill",
-      "risk": "thin",
+      "risk": "positive",
       "site_id": "redhill_furnace",
       "worker_batch_limit": 20,
       "workers_capacity": 20000
@@ -2462,8 +2094,8 @@
     },
     "redhill_machines": {
       "capacity_batches_per_day": 9,
-      "gross_centimes_per_batch": 973.5,
-      "gross_margin_pct": 37.442308,
+      "gross_centimes_per_batch": 896.0,
+      "gross_margin_pct": 34.461538,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "machine_works",
@@ -2475,8 +2107,8 @@
     },
     "redhill_power": {
       "capacity_batches_per_day": 12,
-      "gross_centimes_per_batch": 2950.0,
-      "gross_margin_pct": 87.407407,
+      "gross_centimes_per_batch": 2943.75,
+      "gross_margin_pct": 87.222222,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "thermal_power",
@@ -2486,10 +2118,23 @@
       "worker_batch_limit": 11,
       "workers_capacity": 8500
     },
+    "redhill_railway": {
+      "capacity_batches_per_day": 2,
+      "gross_centimes_per_batch": 2120.0,
+      "gross_margin_pct": 23.043478,
+      "opening_line": true,
+      "opening_operating_bp": 9000,
+      "recipe_id": "railway_works",
+      "region_id": "region:vesta_redhill",
+      "risk": "positive",
+      "site_id": "redhill_railway",
+      "worker_batch_limit": 2,
+      "workers_capacity": 4000
+    },
     "redhill_steel": {
       "capacity_batches_per_day": 12,
-      "gross_centimes_per_batch": 934.0,
-      "gross_margin_pct": 29.352608,
+      "gross_centimes_per_batch": 774.0,
+      "gross_margin_pct": 24.324324,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "steelworks",
@@ -2527,8 +2172,8 @@
     },
     "riverback_freight": {
       "capacity_batches_per_day": 12,
-      "gross_centimes_per_batch": 2494.0,
-      "gross_margin_pct": 92.37037,
+      "gross_centimes_per_batch": 2469.35,
+      "gross_margin_pct": 91.457407,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "freight_network",
@@ -2540,8 +2185,8 @@
     },
     "riverback_machines": {
       "capacity_batches_per_day": 8,
-      "gross_centimes_per_batch": 973.5,
-      "gross_margin_pct": 37.442308,
+      "gross_centimes_per_batch": 896.0,
+      "gross_margin_pct": 34.461538,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "machine_works",
@@ -2553,8 +2198,8 @@
     },
     "riverback_paper": {
       "capacity_batches_per_day": 8,
-      "gross_centimes_per_batch": 1349.5,
-      "gross_margin_pct": 49.468475,
+      "gross_centimes_per_batch": 799.5,
+      "gross_margin_pct": 29.307185,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "paper_mill",
@@ -2566,8 +2211,8 @@
     },
     "riverback_power": {
       "capacity_batches_per_day": 7,
-      "gross_centimes_per_batch": 2950.0,
-      "gross_margin_pct": 87.407407,
+      "gross_centimes_per_batch": 2943.75,
+      "gross_margin_pct": 87.222222,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "thermal_power",
@@ -2618,8 +2263,8 @@
     },
     "silverfield_paper": {
       "capacity_batches_per_day": 10,
-      "gross_centimes_per_batch": 1349.5,
-      "gross_margin_pct": 49.468475,
+      "gross_centimes_per_batch": 799.5,
+      "gross_margin_pct": 29.307185,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "paper_mill",
@@ -2631,8 +2276,8 @@
     },
     "silverfield_power": {
       "capacity_batches_per_day": 8,
-      "gross_centimes_per_batch": 2950.0,
-      "gross_margin_pct": 87.407407,
+      "gross_centimes_per_batch": 2943.75,
+      "gross_margin_pct": 87.222222,
       "opening_line": true,
       "opening_operating_bp": 9000,
       "recipe_id": "thermal_power",
@@ -2641,6 +2286,19 @@
       "site_id": "silverfield_power",
       "worker_batch_limit": 8,
       "workers_capacity": 6500
+    },
+    "silverfield_silk": {
+      "capacity_batches_per_day": 2,
+      "gross_centimes_per_batch": 1810.0,
+      "gross_margin_pct": 82.272727,
+      "opening_line": true,
+      "opening_operating_bp": 9000,
+      "recipe_id": "silk_weaving",
+      "region_id": "region:vesta_silverfield",
+      "risk": "positive",
+      "site_id": "silverfield_silk",
+      "worker_batch_limit": 2,
+      "workers_capacity": 400
     },
     "southridge_livestock": {
       "capacity_batches_per_day": 14,
@@ -2654,6 +2312,19 @@
       "site_id": "southridge_livestock",
       "worker_batch_limit": 22,
       "workers_capacity": 22000
+    },
+    "southridge_meat": {
+      "capacity_batches_per_day": 4,
+      "gross_centimes_per_batch": 5731.0,
+      "gross_margin_pct": 86.938714,
+      "opening_line": true,
+      "opening_operating_bp": 9000,
+      "recipe_id": "meat_processing",
+      "region_id": "region:loran_southridge",
+      "risk": "positive",
+      "site_id": "southridge_meat",
+      "worker_batch_limit": 4,
+      "workers_capacity": 3200
     },
     "southridge_potatoes": {
       "capacity_batches_per_day": 22,
@@ -2802,13 +2473,13 @@
       "workers_per_batch": 650
     },
     "blast_furnace": {
-      "after_wage_centimes": -4.24,
+      "after_wage_centimes": 82.32,
       "catalogue_sites": [
         "forgeplain_furnace",
         "redhill_furnace"
       ],
-      "gross_centimes": 134.0,
-      "gross_margin_pct": 6.979167,
+      "gross_centimes": 294.0,
+      "gross_margin_pct": 14.134615,
       "historical_firms": [
         "firm:hanyang_iron_works"
       ],
@@ -2821,43 +2492,46 @@
       "min_output_price_for_positive_after_wage_centimes": 241,
       "name_zh": "高炉炼铁",
       "opening_selection": null,
-      "output_centimes": 1920.0,
+      "output_centimes": 2080.0,
       "outputs_milli": {
         "pig_iron": 8000
       },
-      "reference_wage_centimes": 138.24,
+      "reference_wage_centimes": 211.68,
       "resource_key": null,
-      "risk": "thin",
+      "risk": "positive",
       "workers_per_batch": 1000
     },
     "cement_works": {
-      "after_wage_centimes": 102.2,
+      "after_wage_centimes": 99.288,
       "catalogue_sites": [
         "eastlake_cement"
       ],
-      "gross_centimes": 365.0,
-      "gross_margin_pct": 36.5,
+      "gross_centimes": 354.6,
+      "gross_margin_pct": 35.46,
       "historical_firms": [],
-      "input_centimes": 635.0,
+      "input_centimes": 645.4,
       "inputs_milli": {
         "coal": 3000,
+        "jute": 40,
         "limestone": 10000
       },
-      "min_output_price_for_positive_after_wage_centimes": 86,
+      "min_output_price_for_positive_after_wage_centimes": 87,
       "name_zh": "水泥厂",
       "opening_selection": null,
       "output_centimes": 1000.0,
       "outputs_milli": {
         "cement": 8000
       },
-      "reference_wage_centimes": 262.8,
+      "reference_wage_centimes": 255.312,
       "resource_key": null,
       "risk": "positive",
       "workers_per_batch": 750
     },
     "chemical_works": {
       "after_wage_centimes": 469.0,
-      "catalogue_sites": [],
+      "catalogue_sites": [
+        "forgeplain_chemicals"
+      ],
       "gross_centimes": 1675.0,
       "gross_margin_pct": 49.264706,
       "historical_firms": [
@@ -2884,10 +2558,10 @@
       "workers_per_batch": 900
     },
     "cigar_rolling": {
-      "after_wage_centimes": -1344.8,
+      "after_wage_centimes": 150.64,
       "catalogue_sites": [],
-      "gross_centimes": -1172.0,
-      "gross_margin_pct": -48.833333,
+      "gross_centimes": 538.0,
+      "gross_margin_pct": 13.090024,
       "historical_firms": [],
       "input_centimes": 3572.0,
       "inputs_milli": {
@@ -2896,13 +2570,13 @@
       "min_output_price_for_positive_after_wage_centimes": 3850,
       "name_zh": "雪茄卷制作坊",
       "opening_selection": null,
-      "output_centimes": 2400.0,
+      "output_centimes": 4110.0,
       "outputs_milli": {
         "cigars": 1000
       },
-      "reference_wage_centimes": 172.8,
+      "reference_wage_centimes": 387.36,
       "resource_key": null,
-      "risk": "negative",
+      "risk": "positive",
       "workers_per_batch": 90
     },
     "clothing_factory": {
@@ -3003,7 +2677,9 @@
     },
     "copper_smelter": {
       "after_wage_centimes": 216.72,
-      "catalogue_sites": [],
+      "catalogue_sites": [
+        "forgeplain_copper"
+      ],
       "gross_centimes": 774.0,
       "gross_margin_pct": 28.206997,
       "historical_firms": [
@@ -3316,15 +2992,15 @@
       "workers_per_batch": 450
     },
     "freight_network": {
-      "after_wage_centimes": 698.32,
+      "after_wage_centimes": 691.418,
       "catalogue_sites": [
         "dawnbay_freight",
         "eastlake_freight",
         "northstar_freight",
         "riverback_freight"
       ],
-      "gross_centimes": 2494.0,
-      "gross_margin_pct": 92.37037,
+      "gross_centimes": 2469.35,
+      "gross_margin_pct": 91.457407,
       "historical_firms": [
         "firm:buenos_aires_great_southern",
         "firm:canadian_pacific",
@@ -3341,19 +3017,21 @@
         "firm:suez_canal_company",
         "firm:union_steamship_nz"
       ],
-      "input_centimes": 206.0,
+      "input_centimes": 230.65,
       "inputs_milli": {
+        "cement": 50,
         "coal": 2000,
-        "lumber": 200
+        "lumber": 200,
+        "railway_equipment": 2
       },
-      "min_output_price_for_positive_after_wage_centimes": 8,
+      "min_output_price_for_positive_after_wage_centimes": 9,
       "name_zh": "货运企业",
       "opening_selection": null,
       "output_centimes": 2700.0,
       "outputs_milli": {
         "freight_service": 30000
       },
-      "reference_wage_centimes": 1795.68,
+      "reference_wage_centimes": 1777.932,
       "resource_key": null,
       "risk": "positive",
       "workers_per_batch": 650
@@ -3412,13 +3090,13 @@
       "workers_per_batch": 850
     },
     "machine_works": {
-      "after_wage_centimes": 272.58,
+      "after_wage_centimes": 250.88,
       "catalogue_sites": [
         "redhill_machines",
         "riverback_machines"
       ],
-      "gross_centimes": 973.5,
-      "gross_margin_pct": 37.442308,
+      "gross_centimes": 896.0,
+      "gross_margin_pct": 34.461538,
       "historical_firms": [
         "firm:foochoo_arsenal",
         "firm:ishikawajima",
@@ -3426,73 +3104,76 @@
         "firm:siemens_halske",
         "firm:sulzer"
       ],
-      "input_centimes": 1626.5,
+      "input_centimes": 1704.0,
       "inputs_milli": {
         "coal": 500,
         "copper": 300,
+        "natural_rubber": 50,
         "steel": 3000
       },
-      "min_output_price_for_positive_after_wage_centimes": 1753,
+      "min_output_price_for_positive_after_wage_centimes": 1837,
       "name_zh": "机械厂",
       "opening_selection": null,
       "output_centimes": 2600.0,
       "outputs_milli": {
         "machinery": 1000
       },
-      "reference_wage_centimes": 700.92,
+      "reference_wage_centimes": 645.12,
       "resource_key": null,
       "risk": "positive",
       "workers_per_batch": 1200
     },
     "margarine_works": {
-      "after_wage_centimes": 66.472,
+      "after_wage_centimes": 44.296,
       "catalogue_sites": [],
-      "gross_centimes": 237.4,
-      "gross_margin_pct": 37.09375,
+      "gross_centimes": 158.2,
+      "gross_margin_pct": 24.71875,
       "historical_firms": [],
-      "input_centimes": 402.6,
+      "input_centimes": 481.8,
       "inputs_milli": {
         "milk": 140,
         "vegetable_oil": 880
       },
-      "min_output_price_for_positive_after_wage_centimes": 434,
+      "min_output_price_for_positive_after_wage_centimes": 520,
       "name_zh": "人造奶油厂",
       "opening_selection": null,
       "output_centimes": 640.0,
       "outputs_milli": {
         "butter": 1000
       },
-      "reference_wage_centimes": 170.928,
+      "reference_wage_centimes": 113.904,
       "resource_key": null,
       "risk": "positive",
       "workers_per_batch": 220
     },
     "match_and_candle_works": {
-      "after_wage_centimes": 36.05,
+      "after_wage_centimes": 18.41,
       "catalogue_sites": [],
-      "gross_centimes": 128.75,
-      "gross_margin_pct": 27.393617,
+      "gross_centimes": 65.75,
+      "gross_margin_pct": 13.989362,
       "historical_firms": [],
-      "input_centimes": 341.25,
+      "input_centimes": 404.25,
       "inputs_milli": {
         "timber": 350,
         "vegetable_oil": 700
       },
-      "min_output_price_for_positive_after_wage_centimes": 368,
+      "min_output_price_for_positive_after_wage_centimes": 436,
       "name_zh": "灯烛火柴作坊",
       "opening_selection": null,
       "output_centimes": 470.0,
       "outputs_milli": {
         "candles_matches": 1000
       },
-      "reference_wage_centimes": 92.7,
+      "reference_wage_centimes": 47.34,
       "resource_key": null,
       "risk": "positive",
       "workers_per_batch": 70
     },
     "meat_processing": {
       "after_wage_centimes": 1604.68,
-      "catalogue_sites": [],
+      "catalogue_sites": [
+        "southridge_meat"
+      ],
       "gross_centimes": 5731.0,
       "gross_margin_pct": 86.938714,
       "historical_firms": [
@@ -3517,10 +3198,12 @@
       "workers_per_batch": 700
     },
     "oil_press": {
-      "after_wage_centimes": -158.876,
-      "catalogue_sites": [],
-      "gross_centimes": -57.5,
-      "gross_margin_pct": -4.083807,
+      "after_wage_centimes": 64.54,
+      "catalogue_sites": [
+        "dawnbay_oil"
+      ],
+      "gross_centimes": 230.5,
+      "gross_margin_pct": 13.590802,
       "historical_firms": [],
       "input_centimes": 1465.5,
       "inputs_milli": {
@@ -3530,13 +3213,13 @@
       "min_output_price_for_positive_after_wage_centimes": 494,
       "name_zh": "榨油厂",
       "opening_selection": "processor",
-      "output_centimes": 1408.0,
+      "output_centimes": 1696.0,
       "outputs_milli": {
         "vegetable_oil": 3200
       },
-      "reference_wage_centimes": 101.376,
+      "reference_wage_centimes": 165.96,
       "resource_key": null,
-      "risk": "negative",
+      "risk": "positive",
       "workers_per_batch": 500
     },
     "oil_refinery": {
@@ -3589,63 +3272,63 @@
       "workers_per_batch": 680
     },
     "paper_mill": {
-      "after_wage_centimes": 377.86,
+      "after_wage_centimes": 223.86,
       "catalogue_sites": [
         "riverback_paper",
         "silverfield_paper"
       ],
-      "gross_centimes": 1349.5,
-      "gross_margin_pct": 49.468475,
+      "gross_centimes": 799.5,
+      "gross_margin_pct": 29.307185,
       "historical_firms": [],
-      "input_centimes": 1378.5,
+      "input_centimes": 1928.5,
       "inputs_milli": {
         "coal": 500,
         "industrial_chemicals": 200,
         "paper_pulp": 5000
       },
-      "min_output_price_for_positive_after_wage_centimes": 338,
+      "min_output_price_for_positive_after_wage_centimes": 473,
       "name_zh": "造纸厂",
       "opening_selection": null,
       "output_centimes": 2728.0,
       "outputs_milli": {
         "paper": 4400
       },
-      "reference_wage_centimes": 971.64,
+      "reference_wage_centimes": 575.64,
       "resource_key": null,
       "risk": "positive",
       "workers_per_batch": 700
     },
     "perfumery": {
-      "after_wage_centimes": 678.944,
+      "after_wage_centimes": 677.432,
       "catalogue_sites": [],
-      "gross_centimes": 2424.8,
-      "gross_margin_pct": 96.992,
+      "gross_centimes": 2419.4,
+      "gross_margin_pct": 96.776,
       "historical_firms": [],
-      "input_centimes": 75.2,
+      "input_centimes": 80.6,
       "inputs_milli": {
         "glass": 40,
         "industrial_chemicals": 40,
         "vegetable_oil": 60
       },
-      "min_output_price_for_positive_after_wage_centimes": 82,
+      "min_output_price_for_positive_after_wage_centimes": 87,
       "name_zh": "香水与化妆品作坊",
       "opening_selection": null,
       "output_centimes": 2500.0,
       "outputs_milli": {
         "perfume_cosmetics": 1000
       },
-      "reference_wage_centimes": 1745.856,
+      "reference_wage_centimes": 1741.968,
       "resource_key": null,
       "risk": "positive",
       "workers_per_batch": 155
     },
     "preserving": {
-      "after_wage_centimes": -461.352,
+      "after_wage_centimes": 106.68,
       "catalogue_sites": [
         "dawnbay_preserving"
       ],
-      "gross_centimes": -309.0,
-      "gross_margin_pct": -14.603025,
+      "gross_centimes": 381.0,
+      "gross_margin_pct": 13.578047,
       "historical_firms": [],
       "input_centimes": 2425.0,
       "inputs_milli": {
@@ -3657,20 +3340,22 @@
       "min_output_price_for_positive_after_wage_centimes": 569,
       "name_zh": "食品罐藏厂",
       "opening_selection": null,
-      "output_centimes": 2116.0,
+      "output_centimes": 2806.0,
       "outputs_milli": {
         "preserved_food": 4600
       },
-      "reference_wage_centimes": 152.352,
+      "reference_wage_centimes": 274.32,
       "resource_key": null,
-      "risk": "negative",
+      "risk": "positive",
       "workers_per_batch": 750
     },
     "pulp_mill": {
-      "after_wage_centimes": -294.12,
-      "catalogue_sites": [],
-      "gross_centimes": -225.0,
-      "gross_margin_pct": -23.4375,
+      "after_wage_centimes": 60.2,
+      "catalogue_sites": [
+        "eastlake_pulp"
+      ],
+      "gross_centimes": 215.0,
+      "gross_margin_pct": 15.357143,
       "historical_firms": [],
       "input_centimes": 1185.0,
       "inputs_milli": {
@@ -3681,18 +3366,20 @@
       "min_output_price_for_positive_after_wage_centimes": 320,
       "name_zh": "纸浆厂",
       "opening_selection": null,
-      "output_centimes": 960.0,
+      "output_centimes": 1400.0,
       "outputs_milli": {
         "paper_pulp": 4000
       },
-      "reference_wage_centimes": 69.12,
+      "reference_wage_centimes": 154.8,
       "resource_key": null,
-      "risk": "negative",
+      "risk": "positive",
       "workers_per_batch": 650
     },
     "railway_works": {
       "after_wage_centimes": 593.6,
-      "catalogue_sites": [],
+      "catalogue_sites": [
+        "redhill_railway"
+      ],
       "gross_centimes": 2120.0,
       "gross_margin_pct": 23.043478,
       "historical_firms": [
@@ -3750,7 +3437,9 @@
     },
     "silk_weaving": {
       "after_wage_centimes": 506.8,
-      "catalogue_sites": [],
+      "catalogue_sites": [
+        "silverfield_silk"
+      ],
       "gross_centimes": 1810.0,
       "gross_margin_pct": 82.272727,
       "historical_firms": [],
@@ -3771,41 +3460,41 @@
       "workers_per_batch": 150
     },
     "soap_works": {
-      "after_wage_centimes": -132.808,
+      "after_wage_centimes": 82.04,
       "catalogue_sites": [
         "dawnbay_soap"
       ],
-      "gross_centimes": -13.0,
-      "gross_margin_pct": -0.78125,
+      "gross_centimes": 293.0,
+      "gross_margin_pct": 13.080357,
       "historical_firms": [
         "firm:lever_brothers"
       ],
-      "input_centimes": 1677.0,
+      "input_centimes": 1947.0,
       "inputs_milli": {
         "coal": 200,
         "industrial_chemicals": 500,
         "vegetable_oil": 3000
       },
-      "min_output_price_for_positive_after_wage_centimes": 565,
+      "min_output_price_for_positive_after_wage_centimes": 656,
       "name_zh": "肥皂厂",
       "opening_selection": null,
-      "output_centimes": 1664.0,
+      "output_centimes": 2240.0,
       "outputs_milli": {
         "soap": 3200
       },
-      "reference_wage_centimes": 119.808,
+      "reference_wage_centimes": 210.96,
       "resource_key": null,
-      "risk": "negative",
+      "risk": "positive",
       "workers_per_batch": 450
     },
     "steelworks": {
-      "after_wage_centimes": 261.52,
+      "after_wage_centimes": 216.72,
       "catalogue_sites": [
         "forgeplain_steel",
         "redhill_steel"
       ],
-      "gross_centimes": 934.0,
-      "gross_margin_pct": 29.352608,
+      "gross_centimes": 774.0,
+      "gross_margin_pct": 24.324324,
       "historical_firms": [
         "firm:bethlehem_steel",
         "firm:carnegie_steel",
@@ -3817,20 +3506,20 @@
         "firm:thyssen_deutscher_kaiser",
         "firm:vickers_sons_maxim"
       ],
-      "input_centimes": 2248.0,
+      "input_centimes": 2408.0,
       "inputs_milli": {
         "coke": 2000,
         "limestone": 1000,
         "pig_iron": 8000
       },
-      "min_output_price_for_positive_after_wage_centimes": 328,
+      "min_output_price_for_positive_after_wage_centimes": 351,
       "name_zh": "钢铁厂",
       "opening_selection": null,
       "output_centimes": 3182.0,
       "outputs_milli": {
         "steel": 7400
       },
-      "reference_wage_centimes": 672.48,
+      "reference_wage_centimes": 557.28,
       "resource_key": null,
       "risk": "positive",
       "workers_per_batch": 1200
@@ -3861,7 +3550,7 @@
       "workers_per_batch": 650
     },
     "thermal_power": {
-      "after_wage_centimes": 826.0,
+      "after_wage_centimes": 824.25,
       "catalogue_sites": [
         "dawnbay_power",
         "forgeplain_power",
@@ -3869,11 +3558,12 @@
         "riverback_power",
         "silverfield_power"
       ],
-      "gross_centimes": 2950.0,
-      "gross_margin_pct": 87.407407,
+      "gross_centimes": 2943.75,
+      "gross_margin_pct": 87.222222,
       "historical_firms": [],
-      "input_centimes": 425.0,
+      "input_centimes": 431.25,
       "inputs_milli": {
+        "cement": 50,
         "coal": 5000
       },
       "min_output_price_for_positive_after_wage_centimes": 11,
@@ -3883,7 +3573,7 @@
       "outputs_milli": {
         "electricity_service": 45000
       },
-      "reference_wage_centimes": 2124.0,
+      "reference_wage_centimes": 2119.5,
       "resource_key": null,
       "risk": "positive",
       "workers_per_batch": 750
@@ -3968,28 +3658,13 @@
     }
   },
   "risk": {
-    "negative": [
-      "cigar_rolling",
-      "oil_press",
-      "preserving",
-      "pulp_mill",
-      "soap_works"
-    ],
-    "negative_after_reference_wage": [
-      "blast_furnace",
-      "cigar_rolling",
-      "oil_press",
-      "preserving",
-      "pulp_mill",
-      "soap_works"
-    ],
-    "thin": [
-      "blast_furnace"
-    ]
+    "negative": [],
+    "negative_after_reference_wage": [],
+    "thin": []
   },
   "scope": {
     "amounts": "每批目录数量以千分之一单位计。金额为生丁，联产品按基价合计。毛利率分母为产值。",
-    "catalogue_reference": "c94b051a",
+    "catalogue_reference": "data/alpha/commodity_market_1900.json",
     "graph": "全球静态供给。无配方商品按小农流程取正资源上限。加工须全部原料可达，联产品可择一来源。忽略运输、库存、资金和工时。",
     "market_reference": "c61783d2",
     "markets": "无可选行政地图。普查直绑、上级、同政体两度内最近居民城市、国内市场依次分配。",
@@ -4003,15 +3678,10 @@
   "stop_comparison": {
     "base_only_hypothesis": {
       "condition": "仅考虑历史厂与市场增设厂，假设全部负利润均由目录基价和参考工资解释。",
-      "minimum_seed_losses_required": 32
+      "minimum_seed_losses_required": 34
     },
-    "exposed_historical_firms": {
-      "firm:hanyang_iron_works": "blast_furnace",
-      "firm:lever_brothers": "soap_works"
-    },
-    "exposed_seed_recipes": [
-      "oil_press"
-    ],
+    "exposed_historical_firms": {},
+    "exposed_seed_recipes": [],
     "observed": null,
     "reported_negative_margin": 34,
     "reported_plants": 398,

@@ -39,7 +39,7 @@ class OpeningFlags(unittest.TestCase):
         by_id={u['id']:u for u in units}
         for name in ('kingdom_of_bhutan','sweden_norway_union','austria_hungary'):
             self.assertEqual(by_id[name]['flag_id'],audit.ABSENT)
-        self.assertEqual(by_id['cshapes_gw_572']['controller_id'],'')
+        self.assertEqual(by_id['cshapes_gw_572']['controller_id'],'south_african_republic')
         for name,key in {'qing_empire':'qing_1889','russian_empire':'russia_1896','german_empire':'german_empire_1867',
                          'empire_of_japan':'japan_1870','ottoman_empire':'ottoman_1844','khedivate_of_egypt':'egypt_1882',
                          'sultanate_of_brunei':'brunei_yellow_pre1906','dominion_of_canada':'canada_red_ensign_1892'}.items():

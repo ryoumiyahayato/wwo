@@ -125,13 +125,13 @@ impl IdeologyCatalog {
         if file.schema_version != 1 || file.snapshot_date != "1900-01-01" {
             return Err(invalid("unsupported ideology snapshot or schema"));
         }
-        let sovereigns = sovereign_ids()?;
+        let polities = registered_polity_ids()?;
         let registry: BTreeMap<String, u16> = serde_json::from_slice(REGISTRY)?;
         let sources = file.metadata.get("sources").and_then(serde_json::Value::as_object)
             .ok_or_else(|| invalid("ideology metadata has no sources"))?;
         let check = |row: &Row| -> io::Result<()> {
-            if !sovereigns.contains(&row.polity_id) {
-                return Err(invalid(format!("unknown/non-sovereign ideology polity: {}", row.polity_id)));
+            if !polities.contains(&row.polity_id) {
+                return Err(invalid(format!("unknown ideology polity: {}", row.polity_id)));
             }
             if row.name_zh.trim().is_empty() || row.rationale.trim().is_empty()
                 || row.source_ids.is_empty() || row.source_ids.iter().any(|s| !sources.contains_key(s))
@@ -147,8 +147,8 @@ impl IdeologyCatalog {
                 return Err(invalid(format!("invalid/duplicate ideology baseline: {}", row.polity_id)));
             }
         }
-        if defaults.len() != 53 || defaults.keys().cloned().collect::<BTreeSet<_>>() != sovereigns {
-            return Err(invalid("ideology baselines must cover exactly the 53 active sovereigns"));
+        if defaults.len() != 151 || defaults.keys().cloned().collect::<BTreeSet<_>>() != polities {
+            return Err(invalid("ideology baselines must cover exactly the 151 registered polities"));
         }
         let mut overrides = BTreeMap::new();
         for row in file.district_overrides {
@@ -172,15 +172,13 @@ fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
 
-fn sovereign_ids() -> io::Result<BTreeSet<String>> {
+fn registered_polity_ids() -> io::Result<BTreeSet<String>> {
     #[derive(Deserialize)]
-    struct Polity { id: String, relationship: String, valid_from: String, valid_to: String }
+    struct Polity { id: String }
     #[derive(Deserialize)]
     struct PoliticalFile { units: Vec<Polity> }
     let file: PoliticalFile = serde_json::from_slice(POLITIES)?;
-    Ok(file.units.into_iter().filter(|p| p.relationship == "independent_state"
-        && p.valid_from.as_str() <= "1900-01-01" && p.valid_to.as_str() >= "1900-01-01")
-        .map(|p| p.id).collect())
+    Ok(file.units.into_iter().map(|p| p.id).collect())
 }
 
 #[cfg(test)]
@@ -201,12 +199,12 @@ mod tests {
     }
 
     #[test]
-    fn ideology_all_53_sovereigns_have_conserved_nonnegative_baselines() {
+    fn ideology_all_151_polities_have_conserved_nonnegative_baselines() {
         let catalog = IdeologyCatalog::load().unwrap();
-        let sovereigns = sovereign_ids().unwrap();
-        assert_eq!(sovereigns.len(), 53);
-        assert_eq!(catalog.polity_ids().collect::<BTreeSet<_>>(), sovereigns.iter().map(String::as_str).collect());
-        for polity in sovereigns {
+        let polities = registered_polity_ids().unwrap();
+        assert_eq!(polities.len(), 151);
+        assert_eq!(catalog.polity_ids().collect::<BTreeSet<_>>(), polities.iter().map(String::as_str).collect());
+        for polity in polities {
             let row = catalog.query(&polity, "").unwrap();
             assert_eq!(row.match_level, MatchLevel::PolityDefault);
             assert_eq!(row.distribution.basis_points().iter().map(|&v| u32::from(v)).sum::<u32>(), TOTAL_BPS);
@@ -260,7 +258,7 @@ mod tests {
         // A registered district with no override also falls back.
         assert_eq!(catalog.query("country_fra", "administrative_region:france_ain"), Some(french));
         assert_eq!(catalog.query("unknown", ireland), None);
-        assert_eq!(catalog.query("dominion_of_canada", ""), None);
+        assert_eq!(catalog.query("dominion_of_canada", "").unwrap().match_level, MatchLevel::PolityDefault);
     }
 
     #[test]
@@ -280,7 +278,7 @@ mod tests {
         assert!(changed(|v| v["polity_defaults"][0]["polity_id"] = json!("not_a_polity")).is_err());
         assert!(changed(|v| v["district_overrides"][1] = v["district_overrides"][0].clone()).is_err());
         assert!(changed(|v| v["district_overrides"][0]["district_id"] = json!("invented_district")).is_err());
-        assert!(changed(|v| v["district_overrides"][0]["polity_id"] = json!("dominion_of_canada")).is_err());
+        assert!(changed(|v| v["district_overrides"][0]["polity_id"] = json!("unregistered_polity")).is_err());
         assert!(changed(|v| v["snapshot_date"] = json!("1901-01-01")).is_err());
     }
 
