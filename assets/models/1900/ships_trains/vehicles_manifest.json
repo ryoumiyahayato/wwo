@@ -1,0 +1,950 @@
+{
+  "schema": "wwo.vehicles_manifest.v1",
+  "kit": "wwo-1900-ships-trains-v1",
+  "version": "1.0.0",
+  "coordinate_system": {
+    "handedness": "right",
+    "up": "+Y",
+    "forward": "+Z",
+    "unit": "meter",
+    "scale": [
+      1,
+      1,
+      1
+    ],
+    "node_transform": "identity; all geometry baked"
+  },
+  "generation": {
+    "deterministic": true,
+    "randomness": "none",
+    "geometry_dependencies": "Python standard library",
+    "entry_point": "scripts/generate_vehicles.py",
+    "source_modules": [
+      "mesh_core.py",
+      "ships.py",
+      "trains.py"
+    ]
+  },
+  "cold_load": {
+    "required": true,
+    "phase": "startup_before_world_tick",
+    "resident_asset_count": 8,
+    "files": [
+      "models/cargo_steamer_1900.glb",
+      "models/ocean_liner_1900.glb",
+      "models/traditional_sail_junk_1900.glb",
+      "models/predreadnought_battleship_1900.glb",
+      "models/ship_wake_plane.glb",
+      "models/steam_locomotive_1900.glb",
+      "models/freight_coal_car_1900.glb",
+      "models/freight_boxcar_1900.glb"
+    ],
+    "external_dependencies": [],
+    "textures": 0,
+    "texture_bytes": 0,
+    "runtime_file_io": false,
+    "runtime_hot_load": false,
+    "geometry_glb_bytes": 172500,
+    "geometry_buffer_bytes": 145904,
+    "geometry_buffer_bytes_scope": "packed vertex/index payload only; excludes alignment, per-instance data and driver overhead",
+    "runtime_policy": "Read every listed GLB once at startup, upload permanent geometry buffers, cache mesh IDs. During play update per-instance transforms/visibility only.",
+    "documentation_only": [
+      "preview_ships_and_trains.png",
+      "scripts/",
+      "fonts/",
+      "README.md",
+      "validation_report.json",
+      "validation_report.md",
+      "blender_import_report.json"
+    ]
+  },
+  "geometry_layout": {
+    "topology": "TRIANGLE_LIST",
+    "vertex_stride_bytes": 28,
+    "attributes": [
+      {
+        "semantic": "POSITION",
+        "format": "float32x3",
+        "offset_bytes": 0
+      },
+      {
+        "semantic": "NORMAL",
+        "format": "float32x3",
+        "offset_bytes": 12
+      },
+      {
+        "semantic": "COLOR_0",
+        "format": "unorm8x4",
+        "offset_bytes": 24,
+        "colour_space": "linear RGB; linear alpha"
+      }
+    ],
+    "indices": "uint16",
+    "front_face": "CCW",
+    "back_face_culling": true,
+    "extensions_required": [],
+    "normals": "flat, geometric, outward per closed component; wake +Y",
+    "skins": 0,
+    "animations": 0,
+    "morph_targets": 0,
+    "uv_sets": 0
+  },
+  "train_coupling": {
+    "coupler_height_m": 1.05,
+    "nominal_width_m": 3.1,
+    "rail_datum": "lowest wheel contact = y=0; world track transform supplies rail-head height",
+    "spacing_rule": "distance = abs(leading.rear.z) + trailing.front.z; zero extra straight gap",
+    "pairwise_center_spacing_m": [
+      {
+        "leading": "steam_locomotive_1900",
+        "trailing": "steam_locomotive_1900",
+        "center_distance_m": 20.0,
+        "straight_body_clearance_m": 0.94
+      },
+      {
+        "leading": "steam_locomotive_1900",
+        "trailing": "freight_coal_car_1900",
+        "center_distance_m": 14.75,
+        "straight_body_clearance_m": 1.36
+      },
+      {
+        "leading": "steam_locomotive_1900",
+        "trailing": "freight_boxcar_1900",
+        "center_distance_m": 15.2,
+        "straight_body_clearance_m": 1.34
+      },
+      {
+        "leading": "freight_coal_car_1900",
+        "trailing": "steam_locomotive_1900",
+        "center_distance_m": 14.75,
+        "straight_body_clearance_m": 0.78
+      },
+      {
+        "leading": "freight_coal_car_1900",
+        "trailing": "freight_coal_car_1900",
+        "center_distance_m": 9.5,
+        "straight_body_clearance_m": 1.2
+      },
+      {
+        "leading": "freight_coal_car_1900",
+        "trailing": "freight_boxcar_1900",
+        "center_distance_m": 9.95,
+        "straight_body_clearance_m": 1.18
+      },
+      {
+        "leading": "freight_boxcar_1900",
+        "trailing": "steam_locomotive_1900",
+        "center_distance_m": 15.2,
+        "straight_body_clearance_m": 0.76
+      },
+      {
+        "leading": "freight_boxcar_1900",
+        "trailing": "freight_coal_car_1900",
+        "center_distance_m": 9.95,
+        "straight_body_clearance_m": 1.18
+      },
+      {
+        "leading": "freight_boxcar_1900",
+        "trailing": "freight_boxcar_1900",
+        "center_distance_m": 10.4,
+        "straight_body_clearance_m": 1.16
+      }
+    ],
+    "example_consist": {
+      "ids": [
+        "steam_locomotive_1900",
+        "freight_coal_car_1900",
+        "freight_boxcar_1900"
+      ],
+      "local_centers_m": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          -14.75
+        ],
+        [
+          0,
+          0,
+          -24.7
+        ]
+      ],
+      "socket_error_m": [
+        0,
+        0
+      ],
+      "straight_body_clearance_m": [
+        1.36,
+        1.18
+      ]
+    },
+    "path_rule": "Sample each rigid car separately at its own track arc length; build a right-handed tangent frame. The locomotive and tender remain one rigid mesh.",
+    "curve_limit": "Sharp curves require curvature-aware spacing or swept-body clearance; 70 m is only an initial visual tuning radius, not a universal clearance guarantee."
+  },
+  "totals": {
+    "assets": 8,
+    "triangles": 2272,
+    "vertices": 4724,
+    "strict_size_limit_bytes": 2000000
+  },
+  "assets": [
+    {
+      "id": "cargo_steamer_1900",
+      "filename": "cargo_steamer_1900.glb",
+      "name_zh": "远洋蒸汽货轮",
+      "name_en": "Ocean-going cargo steamer",
+      "category": "ship",
+      "waterline_y_m": 0.0,
+      "draft_skirt_m": 0.5,
+      "smoke_emitters": [
+        {
+          "id": "cargo_funnel",
+          "position_m": [
+            0.0,
+            17.4,
+            -4.451
+          ],
+          "direction": [
+            0.0,
+            0.9984909228570086,
+            -0.05491700075713547
+          ]
+        }
+      ],
+      "stern_attachment_m": [
+        0,
+        0,
+        -48.0
+      ],
+      "notes": [
+        "黑灰船壳、砖红水线、白色中置桥楼、前后货舱与吊杆、黑黄烟囱。",
+        "The hull closes at y=-0.5 m; deck and topsides are above the y=0 waterline."
+      ],
+      "triangles": 284,
+      "vertices": 606,
+      "aabb": {
+        "min": [
+          -7.5,
+          -0.5,
+          -48.0
+        ],
+        "max": [
+          7.5,
+          20.0,
+          48.0
+        ],
+        "size": [
+          15.0,
+          20.5,
+          96.0
+        ]
+      },
+      "file_size_bytes": 21944,
+      "gpu_geometry_bytes": 18672,
+      "components": 18,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "unit": "meter",
+      "recommended_scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rigid": true,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "sha256": "ab69e2186e57390b169c45d07b8ab4db843c74c087bbb6fbbdc9a60477dc8ebb",
+      "wake_instance": {
+        "asset": "ship_wake_plane",
+        "local_translation_m": [
+          0,
+          0,
+          -48.0
+        ],
+        "uniform_scale": 1.0,
+        "local_forward": "+Z",
+        "surface_offset_m": 0.035,
+        "surface_offset_is_runtime_transform": true
+      }
+    },
+    {
+      "id": "ocean_liner_1900",
+      "filename": "ocean_liner_1900.glb",
+      "name_zh": "跨大西洋四烟囱邮轮",
+      "name_en": "Four-funnel Atlantic liner",
+      "category": "ship",
+      "waterline_y_m": 0.0,
+      "draft_skirt_m": 0.5,
+      "smoke_emitters": [
+        {
+          "id": "liner_funnel_1",
+          "position_m": [
+            0.0,
+            29.8,
+            46.25
+          ],
+          "direction": [
+            0.0,
+            0.9903417466743302,
+            -0.13864784453440623
+          ]
+        },
+        {
+          "id": "liner_funnel_2",
+          "position_m": [
+            0.0,
+            29.8,
+            16.25
+          ],
+          "direction": [
+            0.0,
+            0.9903417466743302,
+            -0.13864784453440623
+          ]
+        },
+        {
+          "id": "liner_funnel_3",
+          "position_m": [
+            0.0,
+            29.8,
+            -13.75
+          ],
+          "direction": [
+            0.0,
+            0.9903417466743302,
+            -0.13864784453440623
+          ]
+        },
+        {
+          "id": "liner_funnel_4",
+          "position_m": [
+            0.0,
+            29.8,
+            -43.75
+          ],
+          "direction": [
+            0.0,
+            0.9903417466743302,
+            -0.13864784453440623
+          ]
+        }
+      ],
+      "stern_attachment_m": [
+        0,
+        0,
+        -105.0
+      ],
+      "notes": [
+        "修长深色船体、多层白色客舱、四根向船尾倾斜的红黑烟囱。",
+        "Generic circa-1900 silhouette, not a surveyed replica of a named historical vessel."
+      ],
+      "triangles": 348,
+      "vertices": 755,
+      "aabb": {
+        "min": [
+          -12.5,
+          -0.5,
+          -105.0
+        ],
+        "max": [
+          12.5,
+          29.8,
+          105.0
+        ],
+        "size": [
+          25.0,
+          30.3,
+          210.0
+        ]
+      },
+      "file_size_bytes": 26488,
+      "gpu_geometry_bytes": 23228,
+      "components": 17,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "unit": "meter",
+      "recommended_scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rigid": true,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "sha256": "dbd9a1ac03f4d31ef041ff903fbb2f2bd9aeed4b4a6e96cf715e977a1f1e8ccd",
+      "wake_instance": {
+        "asset": "ship_wake_plane",
+        "local_translation_m": [
+          0,
+          0,
+          -105.0
+        ],
+        "uniform_scale": 1.0,
+        "local_forward": "+Z",
+        "surface_offset_m": 0.035,
+        "surface_offset_is_runtime_transform": true
+      }
+    },
+    {
+      "id": "traditional_sail_junk_1900",
+      "filename": "traditional_sail_junk_1900.glb",
+      "name_zh": "传统近海帆船 / 福船",
+      "name_en": "Traditional coastal junk",
+      "category": "ship",
+      "waterline_y_m": 0.0,
+      "draft_skirt_m": 0.5,
+      "smoke_emitters": [],
+      "stern_attachment_m": [
+        0,
+        0,
+        -16.0
+      ],
+      "notes": [
+        "木质船壳、高艉楼、双桅带竹帆骨的暖色帆面。帆为薄封闭刚体。",
+        "Representative traditional coastal silhouette; region assignment is left to the game."
+      ],
+      "triangles": 264,
+      "vertices": 557,
+      "aabb": {
+        "min": [
+          -4.35,
+          -0.5,
+          -16.0
+        ],
+        "max": [
+          4.35,
+          19.4,
+          16.0
+        ],
+        "size": [
+          8.7,
+          19.9,
+          32.0
+        ]
+      },
+      "file_size_bytes": 20632,
+      "gpu_geometry_bytes": 17180,
+      "components": 18,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "unit": "meter",
+      "recommended_scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rigid": true,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "sha256": "79400acba3b3614253688193f2f5b0f1e645a19f34a8c6528aa4070b346ebcbe",
+      "wake_instance": {
+        "asset": "ship_wake_plane",
+        "local_translation_m": [
+          0,
+          0,
+          -16.0
+        ],
+        "uniform_scale": 0.45,
+        "local_forward": "+Z",
+        "surface_offset_m": 0.035,
+        "surface_offset_is_runtime_transform": true
+      }
+    },
+    {
+      "id": "predreadnought_battleship_1900",
+      "filename": "predreadnought_battleship_1900.glb",
+      "name_zh": "前无畏铁甲战舰",
+      "name_en": "Pre-dreadnought battleship",
+      "category": "ship",
+      "waterline_y_m": 0.0,
+      "draft_skirt_m": 0.5,
+      "smoke_emitters": [
+        {
+          "id": "battleship_funnel_1",
+          "position_m": [
+            0.0,
+            15.5,
+            3.745
+          ],
+          "direction": [
+            0.0,
+            0.9995503035223668,
+            -0.029986509105671005
+          ]
+        },
+        {
+          "id": "battleship_funnel_2",
+          "position_m": [
+            0.0,
+            15.5,
+            -9.255
+          ],
+          "direction": [
+            0.0,
+            0.9995503035223668,
+            -0.029986509105671005
+          ]
+        }
+      ],
+      "stern_attachment_m": [
+        0,
+        0,
+        -56.0
+      ],
+      "notes": [
+        "低矮装甲船体、撞角舰首、前后双联主炮、双烟囱及前后战斗桅杆。",
+        "Rigid turret/barrel geometry: whole-ship movement only; no skeletal animation."
+      ],
+      "triangles": 342,
+      "vertices": 768,
+      "aabb": {
+        "min": [
+          -11.5,
+          -0.5,
+          -56.0
+        ],
+        "max": [
+          11.5,
+          23.2,
+          62.0
+        ],
+        "size": [
+          23.0,
+          23.7,
+          118.0
+        ]
+      },
+      "file_size_bytes": 27316,
+      "gpu_geometry_bytes": 23556,
+      "components": 21,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "unit": "meter",
+      "recommended_scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rigid": true,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "sha256": "40f8e6e2c8aae7373bcf1ba6027912b213d65ae4eead46ba7c0f7ee59278af44",
+      "wake_instance": {
+        "asset": "ship_wake_plane",
+        "local_translation_m": [
+          0,
+          0,
+          -56.0
+        ],
+        "uniform_scale": 1.0,
+        "local_forward": "+Z",
+        "surface_offset_m": 0.035,
+        "surface_offset_is_runtime_transform": true
+      }
+    },
+    {
+      "id": "ship_wake_plane",
+      "filename": "ship_wake_plane.glb",
+      "name_zh": "分离式 V 字海面尾流",
+      "name_en": "Separate V-shaped ship wake",
+      "category": "wake",
+      "surface_y_m": 0.0,
+      "smoke_emitters": [],
+      "attachment_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "trailing_direction": [
+        0,
+        0,
+        -1
+      ],
+      "recommended_surface_offset_m": 0.03,
+      "notes": [
+        "唯一开放面片资产；上表面法线 +Y，COLOR_0 alpha 沿宽度与长度渐隐。",
+        "Attach at the ship stern; apply runtime sea-height displacement and a small surface offset.",
+        "GLB material alphaMode=BLEND. Disable depth writes for the wake pass; keep depth testing."
+      ],
+      "triangles": 60,
+      "vertices": 86,
+      "aabb": {
+        "min": [
+          -7.6,
+          0.0,
+          -22.0
+        ],
+        "max": [
+          7.6,
+          0.0,
+          -0.0
+        ],
+        "size": [
+          15.2,
+          0.0,
+          22.0
+        ]
+      },
+      "file_size_bytes": 4212,
+      "gpu_geometry_bytes": 2768,
+      "components": 2,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "unit": "meter",
+      "recommended_scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rigid": true,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "sha256": "4e9333ae094570cfe0d8a1d64d2447887dd67141a5760745e0f5b309537bf8e7",
+      "transparent_render_state": {
+        "alpha_mode": "BLEND",
+        "blend": "SRC_ALPHA, ONE_MINUS_SRC_ALPHA",
+        "depth_test": true,
+        "depth_write": false,
+        "draw_after_opaque": true,
+        "cull_mode": "back",
+        "recommended_surface_offset_m": 0.035
+      }
+    },
+    {
+      "id": "steam_locomotive_1900",
+      "filename": "steam_locomotive_1900.glb",
+      "name_zh": "1900 蒸汽货运机车（含煤水车）",
+      "name_en": "Steam locomotive + rigid tender",
+      "category": "train",
+      "rail_contact_y_m": 0.0,
+      "nominal_width_m": 3.1,
+      "wheel_outer_width_m": 1.96,
+      "coupler_height_m": 1.05,
+      "couplers": {
+        "front": [
+          0.0,
+          1.05,
+          10.0
+        ],
+        "rear": [
+          0.0,
+          1.05,
+          -10.0
+        ]
+      },
+      "recommended_same_type_center_spacing_m": 20.0,
+      "wheel_contacts_m": [
+        [
+          -0.85,
+          0.0,
+          -7.8
+        ],
+        [
+          0.85,
+          0.0,
+          -7.8
+        ],
+        [
+          -0.85,
+          0.0,
+          -3.65
+        ],
+        [
+          0.85,
+          0.0,
+          -3.65
+        ],
+        [
+          -0.85,
+          0.0,
+          1.25
+        ],
+        [
+          0.85,
+          0.0,
+          1.25
+        ],
+        [
+          -0.85,
+          0.0,
+          3.45
+        ],
+        [
+          0.85,
+          0.0,
+          3.45
+        ],
+        [
+          -0.85,
+          0.0,
+          5.65
+        ],
+        [
+          0.85,
+          0.0,
+          5.65
+        ]
+      ],
+      "smoke_emitters": [
+        {
+          "id": "main_stack",
+          "position_m": [
+            0.0,
+            4.64,
+            6.96
+          ],
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        }
+      ],
+      "notes": [
+        "Each item is a single rigid mesh with identity transform.",
+        "Wheel contact datum y=0; adapt track rail-head placement in the host.",
+        "Couplers are attachment sockets; follow track arc length per car.",
+        "Wheel gauge is a stylized visual choice, not a physical rail specification.",
+        "Tender is fixed to the locomotive as requested; no independent pivot.",
+        "70 m curve radius is an advisory starting point, not a clearance guarantee.",
+        "Use the locomotive whole-body length in swept-clearance checks."
+      ],
+      "body_z_range_m": [
+        -9.24,
+        9.82
+      ],
+      "width_reference": "3.10 m overall cab and tender width; wheel outer width 1.96 m.",
+      "advisory_curve_radius_m": 70.0,
+      "triangles": 350,
+      "vertices": 730,
+      "aabb": {
+        "min": [
+          -1.55,
+          0.0,
+          -10.0
+        ],
+        "max": [
+          1.55,
+          4.64,
+          10.0
+        ],
+        "size": [
+          3.1,
+          4.64,
+          20.0
+        ]
+      },
+      "file_size_bytes": 26224,
+      "gpu_geometry_bytes": 22540,
+      "components": 21,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "unit": "meter",
+      "recommended_scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rigid": true,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "sha256": "cbc627cdf57830f38cb724a65b98a0bd4e477105162d73a28d80a193733e0cb6"
+    },
+    {
+      "id": "freight_coal_car_1900",
+      "filename": "freight_coal_car_1900.glb",
+      "name_zh": "敞口矿煤货车厢",
+      "name_en": "Open coal / ore wagon",
+      "category": "train",
+      "rail_contact_y_m": 0.0,
+      "nominal_width_m": 3.1,
+      "wheel_outer_width_m": 1.96,
+      "coupler_height_m": 1.05,
+      "couplers": {
+        "front": [
+          0.0,
+          1.05,
+          4.75
+        ],
+        "rear": [
+          0.0,
+          1.05,
+          -4.75
+        ]
+      },
+      "recommended_same_type_center_spacing_m": 9.5,
+      "wheel_contacts_m": [
+        [
+          -0.85,
+          0.0,
+          -2.8
+        ],
+        [
+          0.85,
+          0.0,
+          -2.8
+        ],
+        [
+          -0.85,
+          0.0,
+          2.8
+        ],
+        [
+          0.85,
+          0.0,
+          2.8
+        ]
+      ],
+      "smoke_emitters": [],
+      "notes": [
+        "Each item is a single rigid mesh with identity transform.",
+        "Wheel contact datum y=0; adapt track rail-head placement in the host.",
+        "Couplers are attachment sockets; follow track arc length per car.",
+        "Wheel gauge is a stylized visual choice, not a physical rail specification."
+      ],
+      "body_z_range_m": [
+        -4.15,
+        4.15
+      ],
+      "width_reference": "3.10 m including exterior wall stiffeners; bin walls 3.00 m; wheel outer width 1.96 m.",
+      "triangles": 288,
+      "vertices": 568,
+      "aabb": {
+        "min": [
+          -1.55,
+          0.0,
+          -4.75
+        ],
+        "max": [
+          1.55,
+          3.19,
+          4.75
+        ],
+        "size": [
+          3.1,
+          3.19,
+          9.5
+        ]
+      },
+      "file_size_bytes": 21360,
+      "gpu_geometry_bytes": 17632,
+      "components": 22,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "unit": "meter",
+      "recommended_scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rigid": true,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "sha256": "a119beac3b9742372c3eae58e6083bda9cb63172c7a0c7e7d527271283f26028"
+    },
+    {
+      "id": "freight_boxcar_1900",
+      "filename": "freight_boxcar_1900.glb",
+      "name_zh": "工业品／粮食棚车厢",
+      "name_en": "Timber and iron freight boxcar",
+      "category": "train",
+      "rail_contact_y_m": 0.0,
+      "nominal_width_m": 3.1,
+      "wheel_outer_width_m": 1.96,
+      "coupler_height_m": 1.05,
+      "couplers": {
+        "front": [
+          0.0,
+          1.05,
+          5.2
+        ],
+        "rear": [
+          0.0,
+          1.05,
+          -5.2
+        ]
+      },
+      "recommended_same_type_center_spacing_m": 10.4,
+      "wheel_contacts_m": [
+        [
+          -0.85,
+          0.0,
+          -3.1
+        ],
+        [
+          0.85,
+          0.0,
+          -3.1
+        ],
+        [
+          -0.85,
+          0.0,
+          3.1
+        ],
+        [
+          0.85,
+          0.0,
+          3.1
+        ]
+      ],
+      "smoke_emitters": [],
+      "notes": [
+        "Each item is a single rigid mesh with identity transform.",
+        "Wheel contact datum y=0; adapt track rail-head placement in the host.",
+        "Couplers are attachment sockets; follow track arc length per car.",
+        "Wheel gauge is a stylized visual choice, not a physical rail specification."
+      ],
+      "body_z_range_m": [
+        -4.62,
+        4.62
+      ],
+      "width_reference": "3.10 m arched-roof overall width; main body 3.00 m; wheel outer width 1.96 m.",
+      "triangles": 336,
+      "vertices": 654,
+      "aabb": {
+        "min": [
+          -1.55,
+          0.0,
+          -5.2
+        ],
+        "max": [
+          1.55,
+          4.06,
+          5.2
+        ],
+        "size": [
+          3.1,
+          4.06,
+          10.4
+        ]
+      },
+      "file_size_bytes": 24324,
+      "gpu_geometry_bytes": 20328,
+      "components": 25,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "unit": "meter",
+      "recommended_scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rigid": true,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "sha256": "77d08af8399b0077944c39590badc724aefddbf81afc27d9d46aa18b3bdcdc2c"
+    }
+  ]
+}

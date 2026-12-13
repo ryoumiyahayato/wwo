@@ -1,0 +1,798 @@
+{
+  "schema_version": "1.0",
+  "pack_id": "wwo-1900-resources-forts-v1",
+  "title": "WWO 1900 Resources & Strategic Chokepoints",
+  "authoring": "original procedural, stylized historical silhouettes; no site survey replicas",
+  "coordinate_system": {
+    "handedness": "right",
+    "up": "+Y",
+    "front": "+Z",
+    "unit": "metre",
+    "ground_plane_y": 0.0,
+    "skirt_min_y": -0.5
+  },
+  "geometry": {
+    "format": "glTF 2.0 GLB",
+    "triangle_budget_per_asset": [
+      60,
+      380
+    ],
+    "attributes": [
+      "POSITION",
+      "NORMAL",
+      "COLOR_0"
+    ],
+    "index_type": "UNSIGNED_SHORT",
+    "color_encoding": "RGBA8 normalized, LINEAR RGB; authored sRGB converted at export",
+    "primitive_topology": "TRIANGLES",
+    "front_face": "CCW",
+    "double_sided": false,
+    "meshes_per_asset": 1,
+    "primitives_per_asset": 1,
+    "materials_per_asset": 1,
+    "rigid_static": true,
+    "textures": false,
+    "external_dependencies": false,
+    "vertex_buffer_bytes_per_vertex": 28,
+    "topology": "closed component assembly; intersecting construction components permitted"
+  },
+  "loading_contract": {
+    "load_phase": "application_startup_only",
+    "preload_all_assets": true,
+    "gpu_residency": "all meshes, palette/material constants and indices stay resident",
+    "runtime_disk_io": false,
+    "runtime_network_io": false,
+    "runtime_asset_streaming": false,
+    "runtime_mesh_generation": false,
+    "external_textures": false,
+    "runtime_instances": "GPU-resident mesh ID + transform + optional instance tint",
+    "draw_grouping": "group visible instances by mesh ID; share the same vertex-colour shader/material",
+    "cpu_geometry_after_upload": "may discard after successful initial GPU upload",
+    "startup_failure": "fail preload or choose an already resident fallback; never lazy-load a missing mesh",
+    "device_recovery": "outside normal frame execution; perform an explicit reinitialization phase",
+    "integration_status": "asset contract only; WWO engine code has not been modified"
+  },
+  "history_and_placement": {
+    "date_style": "circa 1900, with per-site availability conditions",
+    "suez": {
+      "lock_gate_asset_allowed": false,
+      "reason": "Suez is a sea-level canal without locks; use a separately designed sea-level canal/port landmark."
+    },
+    "kiel": {
+      "operational_from_year": 1895,
+      "lock_type": "early mitre-gate lock silhouette; not the later large sliding-gate chambers"
+    },
+    "panama": {
+      "operational_from_date": "1914-08-15",
+      "operational_in_1900": false,
+      "placement_rule": "only unlock the completed-lock silhouette when the scenario reaches operational completion; no completed locks in a strict 1900 start"
+    }
+  },
+  "references": [
+    {
+      "title": "glTF 2.0 Specification",
+      "url": "https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html"
+    },
+    {
+      "title": "Suez Canal Authority: Importance & Advantages",
+      "url": "https://www.suezcanal.gov.eg/English/About/WhySuezCanal/Pages/ImportanceAndAdvantages.aspx"
+    },
+    {
+      "title": "Kiel Canal history",
+      "url": "https://kielcanal.de/history/"
+    },
+    {
+      "title": "Panama Canal Authority: opening on August 15, 1914",
+      "url": "https://pancanal.com/en/history-in-pictures-107-years-of-the-panama-canal/"
+    }
+  ],
+  "totals": {
+    "asset_count": 10,
+    "triangles": 3264,
+    "glb_bytes": 247700,
+    "gpu_geometry_bytes": 212168,
+    "size_limit_bytes": 2500000
+  },
+  "assets": [
+    {
+      "id": "oil_derrick_1900",
+      "name_zh": "木质石油钻井架群",
+      "name_en": "Timber oil derricks",
+      "category": "resource",
+      "commodity_tags": [
+        "crude_oil"
+      ],
+      "geopolitical_tags": [
+        "oilfield",
+        "extractive_industry"
+      ],
+      "recommended_scale": {
+        "mode": "uniform",
+        "min": 0.8,
+        "default": 1.0,
+        "max": 1.35
+      },
+      "notes": [
+        "Two open timber derricks, a low riveted oil tank and a barrel store; no modern pumpjack.",
+        "Generic 1900-era map landmark, not a site survey.",
+        "Uniform positive instance scale only; terrain datum is y=0."
+      ],
+      "file": "oil_derrick_1900.glb",
+      "file_size_bytes": 31588,
+      "sha256": "4df99dcfcfd31e77ae703f29bc778a0b82829887e842d98fdacb5fa115ec4f62",
+      "triangle_count": 380,
+      "vertex_count": 876,
+      "index_count": 1140,
+      "gpu_vertex_bytes": 24528,
+      "gpu_index_bytes": 2280,
+      "gpu_buffer_bytes": 26808,
+      "aabb_m": {
+        "min": [
+          -13.0,
+          -0.5,
+          -10.5
+        ],
+        "max": [
+          13.0,
+          20.0,
+          10.5
+        ],
+        "size": [
+          26.0,
+          20.5,
+          21.0
+        ]
+      },
+      "component_count": 40,
+      "skirt_component_count": 1,
+      "gpu_mesh_id": 0,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.5,
+      "front_axis": "+Z",
+      "placement_contract": {
+        "anchor": "asset origin on local ground datum y=0",
+        "yaw_rotation_allowed": true,
+        "negative_scale_allowed": false,
+        "normal_transform": "inverse transpose of instance model matrix; normalize",
+        "resource_lookup": "map descriptive tags to actual WWO commodity/site IDs before startup",
+        "terrain_contact": "0.5 m model-space skirt; use a prepared site/terrain foundation for larger local relief"
+      }
+    },
+    {
+      "id": "coal_iron_mine_1900",
+      "name_zh": "煤铁矿提升井架",
+      "name_en": "Coal / iron headframe",
+      "category": "resource",
+      "commodity_tags": [
+        "coal",
+        "iron_ore"
+      ],
+      "geopolitical_tags": [
+        "mining_basin",
+        "heavy_industry"
+      ],
+      "recommended_scale": {
+        "mode": "uniform",
+        "min": 0.8,
+        "default": 1.0,
+        "max": 1.35
+      },
+      "notes": [
+        "A-frame headgear with two hollow, spoked winding wheels, sorting house and dark spoil heaps.",
+        "Generic 1900-era map landmark, not a site survey.",
+        "Uniform positive instance scale only; terrain datum is y=0."
+      ],
+      "file": "coal_iron_mine_1900.glb",
+      "file_size_bytes": 27332,
+      "sha256": "abb41349753454bafec77f276f7177f1846aa52eae3b90668c665b7aa4405ed9",
+      "triangle_count": 324,
+      "vertex_count": 780,
+      "index_count": 972,
+      "gpu_vertex_bytes": 21840,
+      "gpu_index_bytes": 1944,
+      "gpu_buffer_bytes": 23784,
+      "aabb_m": {
+        "min": [
+          -14.0,
+          -0.5,
+          -10.5
+        ],
+        "max": [
+          14.0,
+          15.600000381469727,
+          10.5
+        ],
+        "size": [
+          28.0,
+          16.100000381469727,
+          21.0
+        ]
+      },
+      "component_count": 25,
+      "skirt_component_count": 1,
+      "gpu_mesh_id": 1,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.5,
+      "front_axis": "+Z",
+      "placement_contract": {
+        "anchor": "asset origin on local ground datum y=0",
+        "yaw_rotation_allowed": true,
+        "negative_scale_allowed": false,
+        "normal_transform": "inverse transpose of instance model matrix; normalize",
+        "resource_lookup": "map descriptive tags to actual WWO commodity/site IDs before startup",
+        "terrain_contact": "0.5 m model-space skirt; use a prepared site/terrain foundation for larger local relief"
+      }
+    },
+    {
+      "id": "steel_blast_furnace_1900",
+      "name_zh": "重工业炼铁高炉群",
+      "name_en": "Blast furnace works",
+      "category": "resource",
+      "commodity_tags": [
+        "pig_iron",
+        "steel",
+        "coal",
+        "iron_ore"
+      ],
+      "geopolitical_tags": [
+        "steelworks",
+        "industrial_heartland"
+      ],
+      "recommended_scale": {
+        "mode": "uniform",
+        "min": 0.8,
+        "default": 1.0,
+        "max": 1.35
+      },
+      "notes": [
+        "Octagonal blast furnace, three hot-blast stoves, tall brick chimney, casting shed and charging incline.",
+        "Generic 1900-era map landmark, not a site survey.",
+        "Uniform positive instance scale only; terrain datum is y=0."
+      ],
+      "file": "steel_blast_furnace_1900.glb",
+      "file_size_bytes": 22876,
+      "sha256": "4a50b7bc8ac568b8a21aab7e9c91db2dc90833da5f95566e9b44687609108277",
+      "triangle_count": 316,
+      "vertex_count": 652,
+      "index_count": 948,
+      "gpu_vertex_bytes": 18256,
+      "gpu_index_bytes": 1896,
+      "gpu_buffer_bytes": 20152,
+      "aabb_m": {
+        "min": [
+          -15.0,
+          -0.5,
+          -11.5
+        ],
+        "max": [
+          15.0,
+          22.350000381469727,
+          11.5
+        ],
+        "size": [
+          30.0,
+          22.850000381469727,
+          23.0
+        ]
+      },
+      "component_count": 16,
+      "skirt_component_count": 1,
+      "gpu_mesh_id": 2,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.5,
+      "front_axis": "+Z",
+      "placement_contract": {
+        "anchor": "asset origin on local ground datum y=0",
+        "yaw_rotation_allowed": true,
+        "negative_scale_allowed": false,
+        "normal_transform": "inverse transpose of instance model matrix; normalize",
+        "resource_lookup": "map descriptive tags to actual WWO commodity/site IDs before startup",
+        "terrain_contact": "0.5 m model-space skirt; use a prepared site/terrain foundation for larger local relief"
+      }
+    },
+    {
+      "id": "plantation_estate_1900",
+      "name_zh": "种植园仓房与晒场",
+      "name_en": "Plantation estate",
+      "category": "resource",
+      "commodity_tags": [
+        "raw_cotton",
+        "coffee",
+        "tea",
+        "natural_rubber"
+      ],
+      "geopolitical_tags": [
+        "plantation_region",
+        "tropical_agriculture",
+        "subtropical_agriculture"
+      ],
+      "recommended_scale": {
+        "mode": "uniform",
+        "min": 0.8,
+        "default": 1.0,
+        "max": 1.35
+      },
+      "notes": [
+        "Veranda-fronted warehouse, long drying shed and drying beds; crop-neutral generic estate.",
+        "Generic 1900-era map landmark, not a site survey.",
+        "Uniform positive instance scale only; terrain datum is y=0."
+      ],
+      "file": "plantation_estate_1900.glb",
+      "file_size_bytes": 17844,
+      "sha256": "ba38265a161560370ed2f698a3d5a2a0a8d72548f093c4b8897f6bea44d8df1c",
+      "triangle_count": 244,
+      "vertex_count": 480,
+      "index_count": 732,
+      "gpu_vertex_bytes": 13440,
+      "gpu_index_bytes": 1464,
+      "gpu_buffer_bytes": 14904,
+      "aabb_m": {
+        "min": [
+          -15.5,
+          -0.5,
+          -12.5
+        ],
+        "max": [
+          15.5,
+          7.150000095367432,
+          12.5
+        ],
+        "size": [
+          31.0,
+          7.650000095367432,
+          25.0
+        ]
+      },
+      "component_count": 19,
+      "skirt_component_count": 1,
+      "gpu_mesh_id": 3,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.5,
+      "front_axis": "+Z",
+      "placement_contract": {
+        "anchor": "asset origin on local ground datum y=0",
+        "yaw_rotation_allowed": true,
+        "negative_scale_allowed": false,
+        "normal_transform": "inverse transpose of instance model matrix; normalize",
+        "resource_lookup": "map descriptive tags to actual WWO commodity/site IDs before startup",
+        "terrain_contact": "0.5 m model-space skirt; use a prepared site/terrain foundation for larger local relief"
+      }
+    },
+    {
+      "id": "timber_sawmill_1900",
+      "name_zh": "伐木场与锯木厂",
+      "name_en": "Logging yard / sawmill",
+      "category": "resource",
+      "commodity_tags": [
+        "timber",
+        "lumber"
+      ],
+      "geopolitical_tags": [
+        "forest_region",
+        "sawmilling"
+      ],
+      "recommended_scale": {
+        "mode": "uniform",
+        "min": 0.8,
+        "default": 1.0,
+        "max": 1.35
+      },
+      "notes": [
+        "Gabled timber sawmill, six logs stacked 3-2-1, a loose log and three squared lumber bundles.",
+        "Generic 1900-era map landmark, not a site survey.",
+        "Uniform positive instance scale only; terrain datum is y=0."
+      ],
+      "file": "timber_sawmill_1900.glb",
+      "file_size_bytes": 17684,
+      "sha256": "ad3ed6f15cfd67f168f58d76823db52ea40cc46fb9a8ffb09d3a6b1cf68ac17b",
+      "triangle_count": 256,
+      "vertex_count": 480,
+      "index_count": 768,
+      "gpu_vertex_bytes": 13440,
+      "gpu_index_bytes": 1536,
+      "gpu_buffer_bytes": 14976,
+      "aabb_m": {
+        "min": [
+          -13.5,
+          -0.5,
+          -11.0
+        ],
+        "max": [
+          13.5,
+          9.300000190734863,
+          11.0
+        ],
+        "size": [
+          27.0,
+          9.800000190734863,
+          22.0
+        ]
+      },
+      "component_count": 16,
+      "skirt_component_count": 1,
+      "gpu_mesh_id": 4,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.5,
+      "front_axis": "+Z",
+      "placement_contract": {
+        "anchor": "asset origin on local ground datum y=0",
+        "yaw_rotation_allowed": true,
+        "negative_scale_allowed": false,
+        "normal_transform": "inverse transpose of instance model matrix; normalize",
+        "resource_lookup": "map descriptive tags to actual WWO commodity/site IDs before startup",
+        "terrain_contact": "0.5 m model-space skirt; use a prepared site/terrain foundation for larger local relief"
+      }
+    },
+    {
+      "id": "grain_elevator_1900",
+      "name_zh": "粮仓与谷物筒仓群",
+      "name_en": "Grain elevator complex",
+      "category": "resource",
+      "commodity_tags": [
+        "wheat",
+        "maize",
+        "rye",
+        "grain"
+      ],
+      "geopolitical_tags": [
+        "grain_belt",
+        "bulk_export",
+        "rail_grain_terminal"
+      ],
+      "recommended_scale": {
+        "mode": "uniform",
+        "min": 0.8,
+        "default": 1.0,
+        "max": 1.35
+      },
+      "notes": [
+        "Tall timber elevator, six low-sided early concrete silos, overhead distribution and loading galleries.",
+        "Generic 1900-era map landmark, not a site survey.",
+        "Uniform positive instance scale only; terrain datum is y=0."
+      ],
+      "file": "grain_elevator_1900.glb",
+      "file_size_bytes": 23896,
+      "sha256": "87bc702924f8592c755fe8444dc93419110b017d2ebd930ebf143bd6e960c95c",
+      "triangle_count": 328,
+      "vertex_count": 662,
+      "index_count": 984,
+      "gpu_vertex_bytes": 18536,
+      "gpu_index_bytes": 1968,
+      "gpu_buffer_bytes": 20504,
+      "aabb_m": {
+        "min": [
+          -14.5,
+          -0.5,
+          -12.0
+        ],
+        "max": [
+          14.5,
+          21.200000762939453,
+          12.0
+        ],
+        "size": [
+          29.0,
+          21.700000762939453,
+          24.0
+        ]
+      },
+      "component_count": 24,
+      "skirt_component_count": 1,
+      "gpu_mesh_id": 5,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.5,
+      "front_axis": "+Z",
+      "placement_contract": {
+        "anchor": "asset origin on local ground datum y=0",
+        "yaw_rotation_allowed": true,
+        "negative_scale_allowed": false,
+        "normal_transform": "inverse transpose of instance model matrix; normalize",
+        "resource_lookup": "map descriptive tags to actual WWO commodity/site IDs before startup",
+        "terrain_contact": "0.5 m model-space skirt; use a prepared site/terrain foundation for larger local relief"
+      }
+    },
+    {
+      "id": "coastal_star_fortress_1900",
+      "name_zh": "海岸星形要塞与重炮台",
+      "name_en": "Coastal star fortress",
+      "category": "strategic",
+      "commodity_tags": [],
+      "geopolitical_tags": [
+        "coastal_defence",
+        "naval_chokepoint",
+        "fortified_harbour"
+      ],
+      "recommended_scale": {
+        "mode": "uniform",
+        "min": 0.7,
+        "default": 1.0,
+        "max": 2.0
+      },
+      "example_regions": [
+        "Gibraltar",
+        "Port Arthur",
+        "Singapore",
+        "Malta",
+        "Aden"
+      ],
+      "placement": {
+        "terrain": "coastal_land",
+        "front_axis": "+Z",
+        "orient_front_toward": "sea_or_harbour_approach",
+        "anchor_y_m": 0.0
+      },
+      "notes": [
+        "A generic masonry star-fort / coastal-gun composite; no named fortress is reconstructed.",
+        "Low poly static gun barrels are part of the mesh; no turret animation or firing effects.",
+        "Six-point skirt follows the fort silhouette; the courtyard remains visibly below the parapet."
+      ],
+      "file": "coastal_star_fortress_1900.glb",
+      "file_size_bytes": 23440,
+      "sha256": "474d811217e890b6949deeaa990ee0763a27dc9ba4b9f724285ca70f3eb25bcc",
+      "triangle_count": 356,
+      "vertex_count": 676,
+      "index_count": 1068,
+      "gpu_vertex_bytes": 18928,
+      "gpu_index_bytes": 2136,
+      "gpu_buffer_bytes": 21064,
+      "aabb_m": {
+        "min": [
+          -15.588457107543945,
+          -0.5,
+          -18.0
+        ],
+        "max": [
+          15.588457107543945,
+          9.699999809265137,
+          18.0
+        ],
+        "size": [
+          31.17691421508789,
+          10.199999809265137,
+          36.0
+        ]
+      },
+      "component_count": 11,
+      "skirt_component_count": 1,
+      "gpu_mesh_id": 6,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.5,
+      "front_axis": "+Z",
+      "placement_contract": {
+        "anchor": "asset origin on local ground datum y=0",
+        "yaw_rotation_allowed": true,
+        "negative_scale_allowed": false,
+        "normal_transform": "inverse transpose of instance model matrix; normalize",
+        "resource_lookup": "map descriptive tags to actual WWO commodity/site IDs before startup",
+        "terrain_contact": "0.5 m model-space skirt; use a prepared site/terrain foundation for larger local relief"
+      }
+    },
+    {
+      "id": "naval_drydock_base_1900",
+      "name_zh": "海军军港与干船坞",
+      "name_en": "Naval drydock base",
+      "category": "strategic",
+      "commodity_tags": [
+        "coal"
+      ],
+      "geopolitical_tags": [
+        "naval_base",
+        "drydock",
+        "fleet_maintenance",
+        "coaling_station"
+      ],
+      "recommended_scale": {
+        "mode": "uniform",
+        "min": 0.7,
+        "default": 1.0,
+        "max": 2.4
+      },
+      "placement": {
+        "terrain": "prepared_coast",
+        "front_axis": "+Z",
+        "orient_front_toward": "harbour_water",
+        "anchor_y_m": 0.0,
+        "dock_floor_y_m": 0.0,
+        "quay_top_y_m": 4.0
+      },
+      "notes": [
+        "The drydock is recessed relative to its 4 m raised quays; all authored geometry remains above the -0.5 m skirt limit.",
+        "This is a raised coast module; terrain must not cover its open dock chamber.",
+        "No ship or water surface is included. The caisson is static and the crane has no animated rig."
+      ],
+      "file": "naval_drydock_base_1900.glb",
+      "file_size_bytes": 26236,
+      "sha256": "4b3d9083ee8691793862567d7ff3f134934a4a73bd2d376f71969769c608d6bf",
+      "triangle_count": 346,
+      "vertex_count": 718,
+      "index_count": 1038,
+      "gpu_vertex_bytes": 20104,
+      "gpu_index_bytes": 2076,
+      "gpu_buffer_bytes": 22180,
+      "aabb_m": {
+        "min": [
+          -15.079999923706055,
+          -0.5,
+          -22.079999923706055
+        ],
+        "max": [
+          20.280000686645508,
+          18.0,
+          22.079999923706055
+        ],
+        "size": [
+          35.36000061035156,
+          18.5,
+          44.15999984741211
+        ]
+      },
+      "component_count": 31,
+      "skirt_component_count": 5,
+      "gpu_mesh_id": 7,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.5,
+      "front_axis": "+Z",
+      "placement_contract": {
+        "anchor": "asset origin on local ground datum y=0",
+        "yaw_rotation_allowed": true,
+        "negative_scale_allowed": false,
+        "normal_transform": "inverse transpose of instance model matrix; normalize",
+        "resource_lookup": "map descriptive tags to actual WWO commodity/site IDs before startup",
+        "terrain_contact": "0.5 m model-space skirt; use a prepared site/terrain foundation for larger local relief"
+      }
+    },
+    {
+      "id": "canal_lock_gate_1900",
+      "name_zh": "大型运河船闸与航标",
+      "name_en": "Canal lock and navigation beacon",
+      "category": "strategic",
+      "commodity_tags": [],
+      "geopolitical_tags": [
+        "canal",
+        "lock",
+        "shipping_chokepoint",
+        "navigation_beacon"
+      ],
+      "recommended_scale": {
+        "mode": "uniform",
+        "min": 0.65,
+        "default": 1.0,
+        "max": 2.5
+      },
+      "example_regions": [
+        "Kiel Canal locks",
+        "Panama Canal locks after 1914"
+      ],
+      "placement": {
+        "terrain": "prepared_lock_channel",
+        "channel_axis": "Z",
+        "chamber_clear_width_m": 12.0,
+        "anchor_y_m": 0.0,
+        "gate_state": "closed_static"
+      },
+      "historical_constraints": {
+        "suez": "Exclude lock geometry: the Suez Canal is a sea-level canal without locks.",
+        "panama_1900": "Do not place this completed-lock mesh in a strict 1900 start. Unlock only after canal completion, historically 1914-08-15.",
+        "kiel": "A functioning lock-canal archetype in 1900; this mesh is not an exact survey of its lock dimensions."
+      },
+      "notes": [
+        "No opaque foundation slab crosses the water channel: the two banks have independent skirts.",
+        "The two gate pairs are static closed mitre gates. Route simulation and water level belong to the host game.",
+        "Suez should use a separately selected sea-level channel/beacon symbol, not this lock assembly."
+      ],
+      "file": "canal_lock_gate_1900.glb",
+      "file_size_bytes": 27568,
+      "sha256": "501c57f5ebce1176f97c00dd1136f7d89514a9fbb96b62c21cf9c4690056f2cd",
+      "triangle_count": 350,
+      "vertex_count": 754,
+      "index_count": 1050,
+      "gpu_vertex_bytes": 21112,
+      "gpu_index_bytes": 2100,
+      "gpu_buffer_bytes": 23212,
+      "aabb_m": {
+        "min": [
+          -10.079999923706055,
+          -0.5,
+          -26.149999618530273
+        ],
+        "max": [
+          10.079999923706055,
+          15.050000190734863,
+          26.149999618530273
+        ],
+        "size": [
+          20.15999984741211,
+          15.550000190734863,
+          52.29999923706055
+        ]
+      },
+      "component_count": 31,
+      "skirt_component_count": 2,
+      "gpu_mesh_id": 8,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.5,
+      "front_axis": "+Z",
+      "placement_contract": {
+        "anchor": "asset origin on local ground datum y=0",
+        "yaw_rotation_allowed": true,
+        "negative_scale_allowed": false,
+        "normal_transform": "inverse transpose of instance model matrix; normalize",
+        "resource_lookup": "map descriptive tags to actual WWO commodity/site IDs before startup",
+        "terrain_contact": "0.5 m model-space skirt; use a prepared site/terrain foundation for larger local relief"
+      }
+    },
+    {
+      "id": "grand_railway_bridge_1900",
+      "name_zh": "钢桁架跨河铁路大桥",
+      "name_en": "Grand steel railway bridge",
+      "category": "strategic",
+      "commodity_tags": [],
+      "geopolitical_tags": [
+        "railway",
+        "river_crossing",
+        "strategic_transport"
+      ],
+      "recommended_scale": {
+        "mode": "uniform",
+        "min": 0.7,
+        "default": 1.0,
+        "max": 2.5
+      },
+      "placement": {
+        "terrain": "river_or_valley",
+        "span_axis": "X",
+        "anchor_y_m": 0.0,
+        "deck_top_y_m": 8.2,
+        "support_center_x_m": [
+          -17,
+          17
+        ]
+      },
+      "notes": [
+        "A generic riveted-era through-truss silhouette; individual rivets and railway sleepers are omitted to retain the strict triangle budget.",
+        "Each stone pier has its own -0.5 m skirt; the span has no ground slab or invisible terrain filler.",
+        "Pier anchor elevations must be selected by the host. A uniform instance transform does not independently fit unequal bank elevations."
+      ],
+      "file": "grand_railway_bridge_1900.glb",
+      "file_size_bytes": 29236,
+      "sha256": "0662eb72447a190797e4cacd401aee9acaa591f92802a52e9651afbb87fb686c",
+      "triangle_count": 364,
+      "vertex_count": 800,
+      "index_count": 1092,
+      "gpu_vertex_bytes": 22400,
+      "gpu_index_bytes": 2184,
+      "gpu_buffer_bytes": 24584,
+      "aabb_m": {
+        "min": [
+          -25.2962589263916,
+          -0.5,
+          -5.079999923706055
+        ],
+        "max": [
+          25.2962589263916,
+          17.424999237060547,
+          5.079999923706055
+        ],
+        "size": [
+          50.5925178527832,
+          17.924999237060547,
+          10.15999984741211
+        ]
+      },
+      "component_count": 37,
+      "skirt_component_count": 2,
+      "gpu_mesh_id": 9,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.5,
+      "front_axis": "+Z",
+      "placement_contract": {
+        "anchor": "asset origin on local ground datum y=0",
+        "yaw_rotation_allowed": true,
+        "negative_scale_allowed": false,
+        "normal_transform": "inverse transpose of instance model matrix; normalize",
+        "resource_lookup": "map descriptive tags to actual WWO commodity/site IDs before startup",
+        "terrain_contact": "0.5 m model-space skirt; use a prepared site/terrain foundation for larger local relief"
+      }
+    }
+  ]
+}

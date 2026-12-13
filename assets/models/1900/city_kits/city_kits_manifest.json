@@ -1,0 +1,4787 @@
+{
+  "schema": "wwo.city_kits_manifest.v1",
+  "pack_id": "wwo-1900-city-kits-v1",
+  "historical_epoch": "circa 1900",
+  "asset_count": 92,
+  "units": "metres",
+  "coordinate_system": "right-handed Y-up; +Z forward",
+  "ground_y_m": 0,
+  "skirt_depth_m": 0.5,
+  "tier_policy": {
+    "T1": "8 bespoke landmark cores plus reusable 3-ring layouts",
+    "T2": "6 cultural families; 2 core, 3 mid, 2 outer assets per family",
+    "T3": "1 regional core per culture; reuse T2 mid/outer assets in outer band",
+    "T4": "2 compact single-core assets per culture",
+    "T5": "2 sparse single-core assets per culture",
+    "GLOBAL": "12 universal forest, farm, transport, industrial and ground modules"
+  },
+  "cultures": {
+    "western_europe": {
+      "name_en": "Western Europe",
+      "name_zh": "西欧"
+    },
+    "eastern_europe": {
+      "name_en": "Eastern Europe / Russia",
+      "name_zh": "东欧／俄罗斯"
+    },
+    "east_asia": {
+      "name_en": "East Asia",
+      "name_zh": "东亚"
+    },
+    "islamic_mena": {
+      "name_en": "Islamic / MENA",
+      "name_zh": "伊斯兰／中东"
+    },
+    "south_southeast_asia": {
+      "name_en": "South & Southeast Asia",
+      "name_zh": "南亚／东南亚"
+    },
+    "americas_frontier": {
+      "name_en": "Americas / Frontier",
+      "name_zh": "美洲"
+    }
+  },
+  "startup_contract": {
+    "load_phase": "startup_cold_load_only",
+    "load_all_assets": true,
+    "runtime_file_io": false,
+    "runtime_network_io": false,
+    "runtime_hot_loading": false,
+    "external_textures": false,
+    "runtime_behavior": "resident mesh table plus positive instance transforms, visibility and draw commands",
+    "attributes": {
+      "POSITION": "float32x3",
+      "NORMAL": "float32x3",
+      "COLOR_0": "unorm8x4 linear"
+    },
+    "indices": "uint16",
+    "single_material_compatible": true,
+    "release_cpu_geometry_after_upload": true,
+    "geometry_buffer_bytes_unaligned": 1242720,
+    "geometry_buffer_bytes_if_vertex_stride_32": 1408416,
+    "exclude_from_gpu_budget": "driver alignment, instance buffers, culling buffers and rendering targets"
+  },
+  "totals": {
+    "triangles": 13808,
+    "glb_file_bytes": 1501412,
+    "vertex_bytes": 1159872,
+    "index_bytes": 82848,
+    "geometry_gpu_bytes": 1242720
+  },
+  "assets": [
+    {
+      "id": "global_coal_mine_headframe",
+      "name_en": "Coal mine winding headframe",
+      "name_zh": "煤矿井架与煤堆",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "mine",
+      "climate": "all",
+      "triangle_count": 166,
+      "vertex_count": 498,
+      "file_size_bytes": 18216,
+      "gpu_vertex_bytes": 13944,
+      "gpu_index_bytes": 996,
+      "bounds_m": {
+        "min": [
+          -25.5,
+          -0.5,
+          -18.5
+        ],
+        "max": [
+          25.0,
+          39.0,
+          21.19615
+        ],
+        "size": [
+          50.5,
+          39.5,
+          39.69615
+        ]
+      },
+      "file": "models/GLOBAL/global_coal_mine_headframe.glb",
+      "sha256": "f7d57640c6aefb4a6c7da246f0c6878714281307ac651a6f8b5f91d308b5b4d4",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 39.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 180,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "global_farmstead_barn",
+      "name_en": "Farmhouse and granary cluster",
+      "name_zh": "农舍与谷仓簇",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "farm",
+      "climate": "all",
+      "triangle_count": 136,
+      "vertex_count": 408,
+      "file_size_bytes": 14820,
+      "gpu_vertex_bytes": 11424,
+      "gpu_index_bytes": 816,
+      "bounds_m": {
+        "min": [
+          -22.5,
+          -0.5,
+          -22.77128
+        ],
+        "max": [
+          24.5,
+          13.0,
+          22.5
+        ],
+        "size": [
+          47.0,
+          13.5,
+          45.27128
+        ]
+      },
+      "file": "models/GLOBAL/global_farmstead_barn.glb",
+      "sha256": "730798a384011715c37dc364f5d613026bce0000597f8f0cdd3ba3c69a8b68b0",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 13.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 172,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "global_forest_broadleaf",
+      "name_en": "Temperate broadleaf grove",
+      "name_zh": "温带阔叶林簇",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "forest",
+      "climate": "temperate",
+      "triangle_count": 180,
+      "vertex_count": 540,
+      "file_size_bytes": 18228,
+      "gpu_vertex_bytes": 15120,
+      "gpu_index_bytes": 1080,
+      "bounds_m": {
+        "min": [
+          -13.8,
+          -0.5,
+          -11.02295
+        ],
+        "max": [
+          11.8,
+          18.0,
+          13.02295
+        ],
+        "size": [
+          25.6,
+          18.5,
+          24.04589
+        ]
+      },
+      "file": "models/GLOBAL/global_forest_broadleaf.glb",
+      "sha256": "1ba0de9c5c076536840f884acde82c18ad8e7c28bd5aeb2a40524e5ef3be6403",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 18.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 428,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "global_forest_conifer",
+      "name_en": "Boreal conifer grove",
+      "name_zh": "寒温带针叶林簇",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "forest",
+      "climate": "boreal_temperate",
+      "triangle_count": 144,
+      "vertex_count": 432,
+      "file_size_bytes": 15788,
+      "gpu_vertex_bytes": 12096,
+      "gpu_index_bytes": 864,
+      "bounds_m": {
+        "min": [
+          -11.96,
+          -0.5,
+          -10.19156
+        ],
+        "max": [
+          13.52,
+          22.0,
+          10.81051
+        ],
+        "size": [
+          25.48,
+          22.5,
+          21.00207
+        ]
+      },
+      "file": "models/GLOBAL/global_forest_conifer.glb",
+      "sha256": "4161ba776d329d403527b8d97f99255c944c480bd37c19c2863def8d5d71ce55",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 22.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 469,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "global_forest_tropical",
+      "name_en": "Tropical palm and rainforest grove",
+      "name_zh": "热带棕榈与雨林簇",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "forest",
+      "climate": "tropical",
+      "triangle_count": 184,
+      "vertex_count": 552,
+      "file_size_bytes": 19816,
+      "gpu_vertex_bytes": 15456,
+      "gpu_index_bytes": 1104,
+      "bounds_m": {
+        "min": [
+          -15.0,
+          -0.5,
+          -9.06218
+        ],
+        "max": [
+          15.0,
+          21.6,
+          16.8245
+        ],
+        "size": [
+          30.0,
+          22.1,
+          25.88667
+        ]
+      },
+      "file": "models/GLOBAL/global_forest_tropical.glb",
+      "sha256": "a1065e0a30069630b58f61bf312a5192e5e6abb1fbddf63b6f5f6caa3f3adcf0",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 21.6,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 364,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "global_ground_cobblestone",
+      "name_en": "Cobblestone civic ground",
+      "name_zh": "石铺广场地砖",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "ground_tile",
+      "climate": "all",
+      "triangle_count": 192,
+      "vertex_count": 576,
+      "file_size_bytes": 20400,
+      "gpu_vertex_bytes": 16128,
+      "gpu_index_bytes": 1152,
+      "bounds_m": {
+        "min": [
+          -32.0,
+          -0.5,
+          -32.0
+        ],
+        "max": [
+          32.0,
+          0.0,
+          32.0
+        ],
+        "size": [
+          64.0,
+          0.5,
+          64.0
+        ]
+      },
+      "file": "models/GLOBAL/global_ground_cobblestone.glb",
+      "sha256": "ae2144220f661a0fbd04eae0f07c99cea5b5b64de94e7934b49b4ea6ba9dee3f",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 0.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 244.140625,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "global_ground_farmland",
+      "name_en": "Furrowed agricultural ground",
+      "name_zh": "垄作农田地砖",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "ground_tile",
+      "climate": "all",
+      "triangle_count": 216,
+      "vertex_count": 648,
+      "file_size_bytes": 22804,
+      "gpu_vertex_bytes": 18144,
+      "gpu_index_bytes": 1296,
+      "bounds_m": {
+        "min": [
+          -32.0,
+          -0.5,
+          -32.0
+        ],
+        "max": [
+          32.0,
+          0.0,
+          32.0
+        ],
+        "size": [
+          64.0,
+          0.5,
+          64.0
+        ]
+      },
+      "file": "models/GLOBAL/global_ground_farmland.glb",
+      "sha256": "72ca2bef8c1c39a35fde5150b9e0232141034c3f08fcb81aea11f7cf4f427385",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 0.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 244.140625,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "global_ground_meadow",
+      "name_en": "Meadow and forest floor",
+      "name_zh": "草甸与林地地砖",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "ground_tile",
+      "climate": "all",
+      "triangle_count": 192,
+      "vertex_count": 576,
+      "file_size_bytes": 20392,
+      "gpu_vertex_bytes": 16128,
+      "gpu_index_bytes": 1152,
+      "bounds_m": {
+        "min": [
+          -32.0,
+          -0.5,
+          -32.0
+        ],
+        "max": [
+          32.0,
+          0.0,
+          32.0
+        ],
+        "size": [
+          64.0,
+          0.5,
+          64.0
+        ]
+      },
+      "file": "models/GLOBAL/global_ground_meadow.glb",
+      "sha256": "f52f3605ea47e4cdbed07839d8ceee54ff543afa61fb0daebb2cc9cc17a88ac3",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 0.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 244.140625,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "global_ground_packed_earth",
+      "name_en": "Packed-earth transition ground",
+      "name_zh": "夯土地城乡过渡地砖",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "ground_tile",
+      "climate": "all",
+      "triangle_count": 192,
+      "vertex_count": 576,
+      "file_size_bytes": 20404,
+      "gpu_vertex_bytes": 16128,
+      "gpu_index_bytes": 1152,
+      "bounds_m": {
+        "min": [
+          -32.0,
+          -0.5,
+          -32.0
+        ],
+        "max": [
+          32.0,
+          0.0,
+          32.0
+        ],
+        "size": [
+          64.0,
+          0.5,
+          64.0
+        ]
+      },
+      "file": "models/GLOBAL/global_ground_packed_earth.glb",
+      "sha256": "95c5593138fdfd3c76cc6016e684a69a8b375479ea4125c6e7b39c62c9f22dd5",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 0.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 244.140625,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "global_ground_quay_paving",
+      "name_en": "Heavy quay paving",
+      "name_zh": "港区石铺地砖",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "ground_tile",
+      "climate": "all",
+      "triangle_count": 192,
+      "vertex_count": 576,
+      "file_size_bytes": 20400,
+      "gpu_vertex_bytes": 16128,
+      "gpu_index_bytes": 1152,
+      "bounds_m": {
+        "min": [
+          -32.0,
+          -0.5,
+          -32.0
+        ],
+        "max": [
+          32.0,
+          0.0,
+          32.0
+        ],
+        "size": [
+          64.0,
+          0.5,
+          64.0
+        ]
+      },
+      "file": "models/GLOBAL/global_ground_quay_paving.glb",
+      "sha256": "8d95cefce506b3453a2045bbacce2a39db87dd3dd32efec72f61d70107212c2b",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 0.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 244.140625,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "global_standard_rail_station",
+      "name_en": "Standard railway station",
+      "name_zh": "标准铁路站房",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "railway",
+      "climate": "all",
+      "triangle_count": 166,
+      "vertex_count": 498,
+      "file_size_bytes": 17960,
+      "gpu_vertex_bytes": 13944,
+      "gpu_index_bytes": 996,
+      "bounds_m": {
+        "min": [
+          -34.0,
+          -0.5,
+          -31.5
+        ],
+        "max": [
+          34.0,
+          19.0,
+          9.5
+        ],
+        "size": [
+          68.0,
+          19.5,
+          41.0
+        ]
+      },
+      "file": "models/GLOBAL/global_standard_rail_station.glb",
+      "sha256": "f80321ca4d71ebbcb2a8f5d6ce0e276133148d557e5faaeed29930bea939fb44",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 19.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 137,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "global_stone_quay_crane",
+      "name_en": "Stone quay and steam crane",
+      "name_zh": "石砌码头与蒸汽起重机",
+      "tier": "GLOBAL",
+      "ring": "outer",
+      "culture": "global",
+      "city": "generic",
+      "role": "port",
+      "climate": "all",
+      "triangle_count": 148,
+      "vertex_count": 444,
+      "file_size_bytes": 16176,
+      "gpu_vertex_bytes": 12432,
+      "gpu_index_bytes": 888,
+      "bounds_m": {
+        "min": [
+          -42.0,
+          -0.5,
+          -21.5
+        ],
+        "max": [
+          42.0,
+          30.87313,
+          34.0
+        ],
+        "size": [
+          84.0,
+          31.37313,
+          55.5
+        ]
+      },
+      "file": "models/GLOBAL/global_stone_quay_crane.glb",
+      "sha256": "19a51409ebe69b6bd942525c854d48fe616448f141835f6bb3db4ca5869a580e",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 30.87313,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 90,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t1_new_york_landmark_core",
+      "name_en": "New York: Early Manhattan & Liberty",
+      "name_zh": "纽约：早期曼哈顿与自由女神",
+      "tier": "T1",
+      "ring": "core",
+      "culture": "americas_frontier",
+      "city": "new_york",
+      "role": "landmark_core",
+      "notes": "Park Row-era 119 m twin-cupola skyline, Liberty silhouette and open bridge tower. Excludes post-1900 Art Deco skyscrapers.",
+      "triangle_count": 390,
+      "vertex_count": 1170,
+      "file_size_bytes": 40380,
+      "gpu_vertex_bytes": 32760,
+      "gpu_index_bytes": 2340,
+      "bounds_m": {
+        "min": [
+          -106.0,
+          -0.5,
+          -62.0
+        ],
+        "max": [
+          109.5,
+          119.0,
+          78.2
+        ],
+        "size": [
+          215.5,
+          119.5,
+          140.2
+        ]
+      },
+      "file": "models/T1/t1_new_york_landmark_core.glb",
+      "sha256": "592bc48de2bbbe3c1958a19b2dd57272e6c107c361af113f46ce7973fc73b052",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 119.0,
+      "recommended_scale_range": [
+        1,
+        1
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 1,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t1_beijing_landmark_core",
+      "name_en": "Beijing: Imperial Halls & Arrow Gate",
+      "name_zh": "北京：紫禁城金瓦殿与箭楼",
+      "tier": "T1",
+      "ring": "core",
+      "culture": "east_asia",
+      "city": "beijing",
+      "role": "landmark_core",
+      "notes": "Gold double-eave imperial halls, red walls and open arrow-tower gateway. Landmark cluster peaks at 42 m.",
+      "triangle_count": 344,
+      "vertex_count": 1032,
+      "file_size_bytes": 36128,
+      "gpu_vertex_bytes": 28896,
+      "gpu_index_bytes": 2064,
+      "bounds_m": {
+        "min": [
+          -115.5,
+          -0.5,
+          -102.7
+        ],
+        "max": [
+          115.5,
+          42.0,
+          81.0
+        ],
+        "size": [
+          231.0,
+          42.5,
+          183.7
+        ]
+      },
+      "file": "models/T1/t1_beijing_landmark_core.glb",
+      "sha256": "bebacc1533b86f9b242851245085a227ecc3e008321cc54c904271b49166909b",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 42.0,
+      "recommended_scale_range": [
+        1,
+        1
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 1,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t1_tokyo_landmark_core",
+      "name_en": "Tokyo: Meiji Civic Quarter & Harbour",
+      "name_zh": "东京：明治官厅与传统港区",
+      "tier": "T1",
+      "ring": "core",
+      "culture": "east_asia",
+      "city": "tokyo",
+      "role": "landmark_core",
+      "notes": "Meiji brick-and-stone civic roofs reach 44 m, paired with timber tile roofs and masonry harbour. No modern Diet building or Tokyo Tower.",
+      "triangle_count": 354,
+      "vertex_count": 1062,
+      "file_size_bytes": 36976,
+      "gpu_vertex_bytes": 29736,
+      "gpu_index_bytes": 2124,
+      "bounds_m": {
+        "min": [
+          -80.5,
+          -0.5,
+          -41.0
+        ],
+        "max": [
+          122.7,
+          44.0,
+          71.2
+        ],
+        "size": [
+          203.2,
+          44.5,
+          112.2
+        ]
+      },
+      "file": "models/T1/t1_tokyo_landmark_core.glb",
+      "sha256": "afb79146644e7710cf7166405a59709c91a60fee89cba3192f9d8e15b27b2840",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 44.0,
+      "recommended_scale_range": [
+        1,
+        1
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 1,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t1_central_east_imperial_landmark_core",
+      "name_en": "Vienna / St Petersburg: Imperial Composite",
+      "name_zh": "维也纳／圣彼得堡：帝国宫殿与教堂",
+      "tier": "T1",
+      "ring": "core",
+      "culture": "eastern_europe",
+      "city": "central_east_imperial",
+      "role": "landmark_core",
+      "notes": "Deliberately shared imperial composition rather than a specific building replica; palace cupola and three onion-dome cathedral towers, peak 96 m.",
+      "triangle_count": 378,
+      "vertex_count": 1134,
+      "file_size_bytes": 37980,
+      "gpu_vertex_bytes": 31752,
+      "gpu_index_bytes": 2268,
+      "bounds_m": {
+        "min": [
+          -95.7,
+          -0.5,
+          -48.5
+        ],
+        "max": [
+          117.6,
+          96.0,
+          79.2
+        ],
+        "size": [
+          213.3,
+          96.5,
+          127.7
+        ]
+      },
+      "file": "models/T1/t1_central_east_imperial_landmark_core.glb",
+      "sha256": "fccbf18753ee57c6b8950db6dab456abdfe9353e18ac0ee09ac9e2dcbb2b0177",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 96.0,
+      "recommended_scale_range": [
+        1,
+        1
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 1,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t1_constantinople_landmark_core",
+      "name_en": "Constantinople: Dome & Four Minarets",
+      "name_zh": "君士坦丁堡：巨型穹顶与四宣礼塔",
+      "tier": "T1",
+      "ring": "core",
+      "culture": "islamic_mena",
+      "city": "constantinople",
+      "role": "landmark_core",
+      "notes": "Ottoman central dome, two semi-domes, open portico court and four 68 m minarets; stylized historical skyline.",
+      "triangle_count": 444,
+      "vertex_count": 1332,
+      "file_size_bytes": 44460,
+      "gpu_vertex_bytes": 37296,
+      "gpu_index_bytes": 2664,
+      "bounds_m": {
+        "min": [
+          -60.0,
+          -0.5,
+          -64.89711
+        ],
+        "max": [
+          60.0,
+          68.0,
+          102.7
+        ],
+        "size": [
+          120.0,
+          68.5,
+          167.59711
+        ]
+      },
+      "file": "models/T1/t1_constantinople_landmark_core.glb",
+      "sha256": "617ee66deb12ffe754bf7e24d7283b796a0ab10d33db196a357459b33401a0c3",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 68.0,
+      "recommended_scale_range": [
+        1,
+        1
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 1,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t1_berlin_landmark_core",
+      "name_en": "Berlin: Imperial Reichstag & Gate",
+      "name_zh": "柏林：帝国议会与勃兰登堡门",
+      "tier": "T1",
+      "ring": "core",
+      "culture": "western_europe",
+      "city": "berlin",
+      "role": "landmark_core",
+      "notes": "Original-style opaque imperial cupola reaches 76 m; six-column gate and Prussian red-brick industry. No modern glass dome.",
+      "triangle_count": 388,
+      "vertex_count": 1164,
+      "file_size_bytes": 40124,
+      "gpu_vertex_bytes": 32592,
+      "gpu_index_bytes": 2328,
+      "bounds_m": {
+        "min": [
+          -71.5,
+          -0.5,
+          -58.0
+        ],
+        "max": [
+          99.0,
+          76.0,
+          73.5
+        ],
+        "size": [
+          170.5,
+          76.5,
+          131.5
+        ]
+      },
+      "file": "models/T1/t1_berlin_landmark_core.glb",
+      "sha256": "c5fa100b7bff9741afbb595263ec86ad9dafb6caf349b1ca97822a6ec0db2297",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 76.0,
+      "recommended_scale_range": [
+        1,
+        1
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 1,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t1_london_landmark_core",
+      "name_en": "London: Westminster & Thames Docks",
+      "name_zh": "伦敦：威斯敏斯特与泰晤士港仓",
+      "tier": "T1",
+      "ring": "core",
+      "culture": "western_europe",
+      "city": "london",
+      "role": "landmark_core",
+      "notes": "Clock tower rises to 96 m. Compact Gothic parliament and masonry warehouses; skyline silhouette, not a survey reconstruction.",
+      "triangle_count": 376,
+      "vertex_count": 1128,
+      "file_size_bytes": 39292,
+      "gpu_vertex_bytes": 31584,
+      "gpu_index_bytes": 2256,
+      "bounds_m": {
+        "min": [
+          -71.0,
+          -0.5,
+          -60.0
+        ],
+        "max": [
+          66.0,
+          96.0,
+          84.2
+        ],
+        "size": [
+          137.0,
+          96.5,
+          144.2
+        ]
+      },
+      "file": "models/T1/t1_london_landmark_core.glb",
+      "sha256": "5844fdbd42135c3248a19a756eee921e689e5a234ae0b225d844df6df8e4f883",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 96.0,
+      "recommended_scale_range": [
+        1,
+        1
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 1,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t1_paris_landmark_core",
+      "name_en": "Paris: Eiffel & Haussmann Blocks",
+      "name_zh": "巴黎：埃菲尔与奥斯曼街区",
+      "tier": "T1",
+      "ring": "core",
+      "culture": "western_europe",
+      "city": "paris",
+      "role": "landmark_core",
+      "notes": "Eiffel top is 300 m with open structural legs and 57/115/276 m platforms; four radial mansard street fragments.",
+      "triangle_count": 410,
+      "vertex_count": 1230,
+      "file_size_bytes": 43032,
+      "gpu_vertex_bytes": 34440,
+      "gpu_index_bytes": 2460,
+      "bounds_m": {
+        "min": [
+          -125.5,
+          -0.5,
+          -127.5
+        ],
+        "max": [
+          125.5,
+          300.0,
+          126.5
+        ],
+        "size": [
+          251.0,
+          300.5,
+          254.0
+        ]
+      },
+      "file": "models/T1/t1_paris_landmark_core.glb",
+      "sha256": "256740357c74c9b8a28d239b50cf172ac4903e5349fac86c512085169f6f10b8",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 300.0,
+      "recommended_scale_range": [
+        1,
+        1
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 1,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_americas_frontier_core_civic",
+      "name_en": "Americas / Frontier · Metropolitan civic ensemble",
+      "name_zh": "美洲 · 大都市市政地标组",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "core_civic",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 152,
+      "vertex_count": 456,
+      "file_size_bytes": 16612,
+      "gpu_vertex_bytes": 12768,
+      "gpu_index_bytes": 912,
+      "bounds_m": {
+        "min": [
+          -32.7,
+          -0.5,
+          -15.0
+        ],
+        "max": [
+          32.7,
+          54.0,
+          14.2
+        ],
+        "size": [
+          65.4,
+          54.5,
+          29.2
+        ]
+      },
+      "file": "models/T2/t2_americas_frontier_core_civic.glb",
+      "sha256": "c5dc33ad443b90ff83120608ee0fda86f3dfc7a3276ce3715aef0caf163993ea",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 54.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 182,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_americas_frontier_core_commercial",
+      "name_en": "Americas / Frontier · Dense commercial quarter",
+      "name_zh": "美洲 · 高密商业核心街区",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "core_commercial",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 170,
+      "vertex_count": 510,
+      "file_size_bytes": 18404,
+      "gpu_vertex_bytes": 14280,
+      "gpu_index_bytes": 1020,
+      "bounds_m": {
+        "min": [
+          -29.49,
+          -0.5,
+          -15.9
+        ],
+        "max": [
+          34.42,
+          38.0,
+          15.9
+        ],
+        "size": [
+          63.91,
+          38.5,
+          31.8
+        ]
+      },
+      "file": "models/T2/t2_americas_frontier_core_commercial.glb",
+      "sha256": "a32740c8cb5e16815ce7c2aa2ae7eec7c2128e4a701e5f7e1bb054407cbd8b31",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 38.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 174,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_americas_frontier_factory",
+      "name_en": "Americas / Frontier · Sawtooth mill and chimney",
+      "name_zh": "美洲 · 锯齿顶工厂与烟囱",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "factory",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 120,
+      "vertex_count": 360,
+      "file_size_bytes": 13276,
+      "gpu_vertex_bytes": 10080,
+      "gpu_index_bytes": 720,
+      "bounds_m": {
+        "min": [
+          -27.5,
+          -0.5,
+          -21.5
+        ],
+        "max": [
+          28.49,
+          29.0,
+          15.48
+        ],
+        "size": [
+          55.99,
+          29.5,
+          36.98
+        ]
+      },
+      "file": "models/T2/t2_americas_frontier_factory.glb",
+      "sha256": "8cf556623bb944b1f6a9220e3f9d12d58ba95880fb41be2101a19879bf78443a",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 29.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 174,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_americas_frontier_neighborhood",
+      "name_en": "Americas / Frontier · Middle-ring urban neighborhood",
+      "name_zh": "美洲 · 中环传统住宅街区",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "neighborhood",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 192,
+      "vertex_count": 576,
+      "file_size_bytes": 20736,
+      "gpu_vertex_bytes": 16128,
+      "gpu_index_bytes": 1152,
+      "bounds_m": {
+        "min": [
+          -25.885,
+          -0.5,
+          -18.95
+        ],
+        "max": [
+          26.42,
+          18.75,
+          20.89
+        ],
+        "size": [
+          52.305,
+          19.25,
+          39.84
+        ]
+      },
+      "file": "models/T2/t2_americas_frontier_neighborhood.glb",
+      "sha256": "c7ce3f953f3177db97ef0708a705ebc5fce8b0635385279c418c7f68cdd58d5a",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 18.75,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 174,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_americas_frontier_railway_station",
+      "name_en": "Americas / Frontier · Railway passenger and train sheds",
+      "name_zh": "美洲 · 铁路站房与列车棚",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "railway_station",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 116,
+      "vertex_count": 348,
+      "file_size_bytes": 13016,
+      "gpu_vertex_bytes": 9744,
+      "gpu_index_bytes": 696,
+      "bounds_m": {
+        "min": [
+          -24.0,
+          -0.5,
+          -16.36
+        ],
+        "max": [
+          24.0,
+          18.275,
+          24.0
+        ],
+        "size": [
+          48.0,
+          18.775,
+          40.36
+        ]
+      },
+      "file": "models/T2/t2_americas_frontier_railway_station.glb",
+      "sha256": "03803547236bd7572b12d2baa9efadb6de320cd358f608220c48b7de5e53ce01",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 18.275,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 185,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_americas_frontier_suburb",
+      "name_en": "Americas / Frontier · Porous suburban gardens",
+      "name_zh": "美洲 · 疏朗郊区花园住宅",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "suburb",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 84,
+      "vertex_count": 252,
+      "file_size_bytes": 9780,
+      "gpu_vertex_bytes": 7056,
+      "gpu_index_bytes": 504,
+      "bounds_m": {
+        "min": [
+          -25.0,
+          -0.5,
+          -16.36
+        ],
+        "max": [
+          18.3,
+          8.995,
+          20.36
+        ],
+        "size": [
+          43.3,
+          9.495,
+          36.72
+        ]
+      },
+      "file": "models/T2/t2_americas_frontier_suburb.glb",
+      "sha256": "47b44c66e59e8d9c781cbbe2de12f4b5b69b07fdec87f906522a77a5ce1454cc",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 8.995,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 215,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_americas_frontier_workshop",
+      "name_en": "Americas / Frontier · Edge workshops and stores",
+      "name_zh": "美洲 · 近郊工坊与小仓库",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "workshop",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 80,
+      "vertex_count": 240,
+      "file_size_bytes": 9300,
+      "gpu_vertex_bytes": 6720,
+      "gpu_index_bytes": 480,
+      "bounds_m": {
+        "min": [
+          -20.7,
+          -0.5,
+          -17.0
+        ],
+        "max": [
+          21.0,
+          10.5,
+          13.89
+        ],
+        "size": [
+          41.7,
+          11.0,
+          30.89
+        ]
+      },
+      "file": "models/T2/t2_americas_frontier_workshop.glb",
+      "sha256": "13537278d1df1d9dc3e2ef48d061ebd83998657cc0b6fa5567a4707b462143e0",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 10.5,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 252,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_east_asia_core_civic",
+      "name_en": "East Asia · Metropolitan civic ensemble",
+      "name_zh": "东亚 · 大都市市政地标组",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "core_civic",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 184,
+      "vertex_count": 552,
+      "file_size_bytes": 19872,
+      "gpu_vertex_bytes": 15456,
+      "gpu_index_bytes": 1104,
+      "bounds_m": {
+        "min": [
+          -33.5,
+          -0.5,
+          -20.2
+        ],
+        "max": [
+          33.5,
+          30.0,
+          20.0
+        ],
+        "size": [
+          67.0,
+          30.5,
+          40.2
+        ]
+      },
+      "file": "models/T2/t2_east_asia_core_civic.glb",
+      "sha256": "8e59fb96edc10669122cbc7697f92cd48bdbe0315d6683688d7a1d19f9435164",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 30.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 141,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_east_asia_core_commercial",
+      "name_en": "East Asia · Dense commercial quarter",
+      "name_zh": "东亚 · 高密商业核心街区",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "core_commercial",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 180,
+      "vertex_count": 540,
+      "file_size_bytes": 19544,
+      "gpu_vertex_bytes": 15120,
+      "gpu_index_bytes": 1080,
+      "bounds_m": {
+        "min": [
+          -30.44,
+          -0.5,
+          -25.8
+        ],
+        "max": [
+          30.44,
+          28.0,
+          27.2
+        ],
+        "size": [
+          60.88,
+          28.5,
+          53.0
+        ]
+      },
+      "file": "models/T2/t2_east_asia_core_commercial.glb",
+      "sha256": "2e791150ccfeab1e1ee01d99e4c0eec8e1abe7ef81beaf1028d913b38f0a487b",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 28.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 122,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_east_asia_factory",
+      "name_en": "East Asia · Sawtooth mill and chimney",
+      "name_zh": "东亚 · 锯齿顶工厂与烟囱",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "factory",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 132,
+      "vertex_count": 396,
+      "file_size_bytes": 14440,
+      "gpu_vertex_bytes": 11088,
+      "gpu_index_bytes": 792,
+      "bounds_m": {
+        "min": [
+          -27.5,
+          -0.5,
+          -21.5
+        ],
+        "max": [
+          29.68,
+          23.0,
+          16.6
+        ],
+        "size": [
+          57.18,
+          23.5,
+          38.1
+        ]
+      },
+      "file": "models/T2/t2_east_asia_factory.glb",
+      "sha256": "0bd196803c73a7ab07f20221bc61f325c80c018e600cc3d593da8053368fe8ac",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 23.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 167,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_east_asia_neighborhood",
+      "name_en": "East Asia · Middle-ring urban neighborhood",
+      "name_zh": "东亚 · 中环传统住宅街区",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "neighborhood",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 192,
+      "vertex_count": 576,
+      "file_size_bytes": 20716,
+      "gpu_vertex_bytes": 16128,
+      "gpu_index_bytes": 1152,
+      "bounds_m": {
+        "min": [
+          -26.82,
+          -0.5,
+          -20.0
+        ],
+        "max": [
+          27.44,
+          19.0,
+          21.8
+        ],
+        "size": [
+          54.26,
+          19.5,
+          41.8
+        ]
+      },
+      "file": "models/T2/t2_east_asia_neighborhood.glb",
+      "sha256": "4dac87cbaae017b67888bda2cb4d89a927aa7538e7180e3a542b7b66e618aaaf",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 19.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 163,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_east_asia_railway_station",
+      "name_en": "East Asia · Railway passenger and train sheds",
+      "name_zh": "东亚 · 铁路站房与列车棚",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "railway_station",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 128,
+      "vertex_count": 384,
+      "file_size_bytes": 14200,
+      "gpu_vertex_bytes": 10752,
+      "gpu_index_bytes": 768,
+      "bounds_m": {
+        "min": [
+          -24.5,
+          -0.5,
+          -17.2
+        ],
+        "max": [
+          24.5,
+          18.5,
+          24.0
+        ],
+        "size": [
+          49.0,
+          19.0,
+          41.2
+        ]
+      },
+      "file": "models/T2/t2_east_asia_railway_station.glb",
+      "sha256": "03f6c4ebe8f09b6be350944d7e973231b46e062a3e55660bdce22569f6137eac",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 18.5,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 179,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_east_asia_suburb",
+      "name_en": "East Asia · Porous suburban gardens",
+      "name_zh": "东亚 · 疏朗郊区花园住宅",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "suburb",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 120,
+      "vertex_count": 360,
+      "file_size_bytes": 13344,
+      "gpu_vertex_bytes": 10080,
+      "gpu_index_bytes": 720,
+      "bounds_m": {
+        "min": [
+          -25.0,
+          -0.5,
+          -17.2
+        ],
+        "max": [
+          19.0,
+          9.66,
+          21.2
+        ],
+        "size": [
+          44.0,
+          10.16,
+          38.4
+        ]
+      },
+      "file": "models/T2/t2_east_asia_suburb.glb",
+      "sha256": "b1d1309a6e36d52f72caa4d7870da9a481d7eb5493ec036ea2e7a7bdd5da81df",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 9.66,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 205,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_east_asia_workshop",
+      "name_en": "East Asia · Edge workshops and stores",
+      "name_zh": "东亚 · 近郊工坊与小仓库",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "workshop",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 104,
+      "vertex_count": 312,
+      "file_size_bytes": 11660,
+      "gpu_vertex_bytes": 8736,
+      "gpu_index_bytes": 624,
+      "bounds_m": {
+        "min": [
+          -22.4,
+          -0.5,
+          -17.0
+        ],
+        "max": [
+          21.68,
+          10.5,
+          14.8
+        ],
+        "size": [
+          44.08,
+          11.0,
+          31.8
+        ]
+      },
+      "file": "models/T2/t2_east_asia_workshop.glb",
+      "sha256": "602bf43063a11671c610b5cbed64812a3d6f6e06191882df11306b4707f8819b",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 10.5,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 236,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_eastern_europe_core_civic",
+      "name_en": "Eastern Europe · Metropolitan civic ensemble",
+      "name_zh": "东欧 / 俄 · 大都市市政地标组",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "core_civic",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 170,
+      "vertex_count": 510,
+      "file_size_bytes": 18000,
+      "gpu_vertex_bytes": 14280,
+      "gpu_index_bytes": 1020,
+      "bounds_m": {
+        "min": [
+          -33.8,
+          -0.5,
+          -16.5
+        ],
+        "max": [
+          33.8,
+          54.0,
+          13.2
+        ],
+        "size": [
+          67.6,
+          54.5,
+          29.7
+        ]
+      },
+      "file": "models/T2/t2_eastern_europe_core_civic.glb",
+      "sha256": "4e47316a946651a82f9aa1f308f36db41cd8ec9703a9bfa992be1309f2d4f7b1",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 54.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 175,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_eastern_europe_core_commercial",
+      "name_en": "Eastern Europe · Dense commercial quarter",
+      "name_zh": "东欧 / 俄 · 高密商业核心街区",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "core_commercial",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 134,
+      "vertex_count": 402,
+      "file_size_bytes": 14528,
+      "gpu_vertex_bytes": 11256,
+      "gpu_index_bytes": 804,
+      "bounds_m": {
+        "min": [
+          -33.9,
+          -0.5,
+          -17.95
+        ],
+        "max": [
+          33.9,
+          39.0,
+          25.6
+        ],
+        "size": [
+          67.8,
+          39.5,
+          43.55
+        ]
+      },
+      "file": "models/T2/t2_eastern_europe_core_commercial.glb",
+      "sha256": "16f1d2d16d78e176989e27fbcc0abce1b251e727f372df97c492cb313baf23c2",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 39.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 131,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_eastern_europe_factory",
+      "name_en": "Eastern Europe · Sawtooth mill and chimney",
+      "name_zh": "东欧 / 俄 · 锯齿顶工厂与烟囱",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "factory",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 120,
+      "vertex_count": 360,
+      "file_size_bytes": 13264,
+      "gpu_vertex_bytes": 10080,
+      "gpu_index_bytes": 720,
+      "bounds_m": {
+        "min": [
+          -27.5,
+          -0.5,
+          -21.5
+        ],
+        "max": [
+          28.7,
+          29.0,
+          15.8
+        ],
+        "size": [
+          56.2,
+          29.5,
+          37.3
+        ]
+      },
+      "file": "models/T2/t2_eastern_europe_factory.glb",
+      "sha256": "33ac8c5621825be5287604c22eedcde6145addd53c36a7049d9fd16d5119517f",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 29.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 173,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_eastern_europe_neighborhood",
+      "name_en": "Eastern Europe · Middle-ring urban neighborhood",
+      "name_zh": "东欧 / 俄 · 中环传统住宅街区",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "neighborhood",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 120,
+      "vertex_count": 360,
+      "file_size_bytes": 13488,
+      "gpu_vertex_bytes": 10080,
+      "gpu_index_bytes": 720,
+      "bounds_m": {
+        "min": [
+          -26.05,
+          -0.5,
+          -19.25
+        ],
+        "max": [
+          26.6,
+          19.0,
+          21.15
+        ],
+        "size": [
+          52.65,
+          19.5,
+          40.4
+        ]
+      },
+      "file": "models/T2/t2_eastern_europe_neighborhood.glb",
+      "sha256": "9ec5f90f5c21b6c8a2052e2dd64a81891a6c95a1fd15918de2aab6335320ebba",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 19.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 171,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_eastern_europe_railway_station",
+      "name_en": "Eastern Europe · Railway passenger and train sheds",
+      "name_zh": "东欧 / 俄 · 铁路站房与列车棚",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "railway_station",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 104,
+      "vertex_count": 312,
+      "file_size_bytes": 11792,
+      "gpu_vertex_bytes": 8736,
+      "gpu_index_bytes": 624,
+      "bounds_m": {
+        "min": [
+          -24.5,
+          -0.5,
+          -16.6
+        ],
+        "max": [
+          24.5,
+          18.5,
+          24.0
+        ],
+        "size": [
+          49.0,
+          19.0,
+          40.6
+        ]
+      },
+      "file": "models/T2/t2_eastern_europe_railway_station.glb",
+      "sha256": "d8aa6a591bd3e320d722485db0f651299d2515333f0c112800ece6e22e3c215f",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 18.5,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 181,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_eastern_europe_suburb",
+      "name_en": "Eastern Europe · Porous suburban gardens",
+      "name_zh": "东欧 / 俄 · 疏朗郊区花园住宅",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "suburb",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 84,
+      "vertex_count": 252,
+      "file_size_bytes": 9748,
+      "gpu_vertex_bytes": 7056,
+      "gpu_index_bytes": 504,
+      "bounds_m": {
+        "min": [
+          -25.0,
+          -0.5,
+          -16.6
+        ],
+        "max": [
+          18.5,
+          9.66,
+          20.6
+        ],
+        "size": [
+          43.5,
+          10.16,
+          37.2
+        ]
+      },
+      "file": "models/T2/t2_eastern_europe_suburb.glb",
+      "sha256": "9f9d39de47104d954a414df96eb9e10141caa5c53cb433c64e84ac9db5cfc7d1",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 9.66,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 212,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_eastern_europe_workshop",
+      "name_en": "Eastern Europe · Edge workshops and stores",
+      "name_zh": "东欧 / 俄 · 近郊工坊与小仓库",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "workshop",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 80,
+      "vertex_count": 240,
+      "file_size_bytes": 9268,
+      "gpu_vertex_bytes": 6720,
+      "gpu_index_bytes": 480,
+      "bounds_m": {
+        "min": [
+          -21.0,
+          -0.5,
+          -17.0
+        ],
+        "max": [
+          21.0,
+          10.5,
+          14.15
+        ],
+        "size": [
+          42.0,
+          11.0,
+          31.15
+        ]
+      },
+      "file": "models/T2/t2_eastern_europe_workshop.glb",
+      "sha256": "6505d2e749110df7f3c036469ee958eef1ad757a004039bfcafaab386d61bd34",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 10.5,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 249,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_islamic_mena_core_civic",
+      "name_en": "Islamic / MENA · Metropolitan civic ensemble",
+      "name_zh": "伊斯兰 / 中东 · 大都市市政地标组",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "core_civic",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 202,
+      "vertex_count": 606,
+      "file_size_bytes": 20780,
+      "gpu_vertex_bytes": 16968,
+      "gpu_index_bytes": 1212,
+      "bounds_m": {
+        "min": [
+          -28.8,
+          -0.5,
+          -25.58179
+        ],
+        "max": [
+          27.9,
+          44.0,
+          23.0
+        ],
+        "size": [
+          56.7,
+          44.5,
+          48.58179
+        ]
+      },
+      "file": "models/T2/t2_islamic_mena_core_civic.glb",
+      "sha256": "630b6ceb60588e59f2f871d3111015b15c7006b0af3f4a3d0f80300e89321d80",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 44.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 139,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_islamic_mena_core_commercial",
+      "name_en": "Islamic / MENA · Dense commercial quarter",
+      "name_zh": "伊斯兰 / 中东 · 高密商业核心街区",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "core_commercial",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 166,
+      "vertex_count": 498,
+      "file_size_bytes": 17640,
+      "gpu_vertex_bytes": 13944,
+      "gpu_index_bytes": 996,
+      "bounds_m": {
+        "min": [
+          -29.8,
+          -0.5,
+          -24.72
+        ],
+        "max": [
+          29.8,
+          25.0,
+          24.24
+        ],
+        "size": [
+          59.6,
+          25.5,
+          48.96
+        ]
+      },
+      "file": "models/T2/t2_islamic_mena_core_commercial.glb",
+      "sha256": "7b3d6cb3886c41aa7db0263b816663693afa33b68176c6823a9de1ad0d860edb",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 25.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 133,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_islamic_mena_factory",
+      "name_en": "Islamic / MENA · Sawtooth mill and chimney",
+      "name_zh": "伊斯兰 / 中东 · 锯齿顶工厂与烟囱",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "factory",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 124,
+      "vertex_count": 372,
+      "file_size_bytes": 13608,
+      "gpu_vertex_bytes": 10416,
+      "gpu_index_bytes": 744,
+      "bounds_m": {
+        "min": [
+          -27.5,
+          -0.5,
+          -21.5
+        ],
+        "max": [
+          28.28,
+          24.0,
+          15.32
+        ],
+        "size": [
+          55.78,
+          24.5,
+          36.82
+        ]
+      },
+      "file": "models/T2/t2_islamic_mena_factory.glb",
+      "sha256": "d4bce34c39e01446a02451fe2eec3fa6d6b22003af6254d7d57dae9af7f0f169",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 24.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 175,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_islamic_mena_neighborhood",
+      "name_en": "Islamic / MENA · Middle-ring urban neighborhood",
+      "name_zh": "伊斯兰 / 中东 · 中环传统住宅街区",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "neighborhood",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 144,
+      "vertex_count": 432,
+      "file_size_bytes": 15668,
+      "gpu_vertex_bytes": 12096,
+      "gpu_index_bytes": 864,
+      "bounds_m": {
+        "min": [
+          -25.72,
+          -0.5,
+          -18.8
+        ],
+        "max": [
+          26.24,
+          15.0,
+          20.76
+        ],
+        "size": [
+          51.96,
+          15.5,
+          39.56
+        ]
+      },
+      "file": "models/T2/t2_islamic_mena_neighborhood.glb",
+      "sha256": "5f658aaf123f90f77f38787a0aa83ba15a0ea17d69539a5c5f61b39c12ab01ec",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 15.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 176,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_islamic_mena_railway_station",
+      "name_en": "Islamic / MENA · Railway passenger and train sheds",
+      "name_zh": "伊斯兰 / 中东 · 铁路站房与列车棚",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "railway_station",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 116,
+      "vertex_count": 348,
+      "file_size_bytes": 12884,
+      "gpu_vertex_bytes": 9744,
+      "gpu_index_bytes": 696,
+      "bounds_m": {
+        "min": [
+          -24.0,
+          -0.5,
+          -16.24
+        ],
+        "max": [
+          24.0,
+          14.9,
+          24.0
+        ],
+        "size": [
+          48.0,
+          15.4,
+          40.24
+        ]
+      },
+      "file": "models/T2/t2_islamic_mena_railway_station.glb",
+      "sha256": "65ca846f2f993a2c188f87525f6e0d7853c97bdd7c2ab523888f74d6f6eefc4a",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 14.9,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 185,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_islamic_mena_suburb",
+      "name_en": "Islamic / MENA · Porous suburban gardens",
+      "name_zh": "伊斯兰 / 中东 · 疏朗郊区花园住宅",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "suburb",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 96,
+      "vertex_count": 288,
+      "file_size_bytes": 10844,
+      "gpu_vertex_bytes": 8064,
+      "gpu_index_bytes": 576,
+      "bounds_m": {
+        "min": [
+          -25.0,
+          -0.5,
+          -16.24
+        ],
+        "max": [
+          18.2,
+          7.532,
+          20.24
+        ],
+        "size": [
+          43.2,
+          8.032,
+          36.48
+        ]
+      },
+      "file": "models/T2/t2_islamic_mena_suburb.glb",
+      "sha256": "63a6ef0b6d090d44d6ed4ed408f5daa4e096d1566743f730b746d5f2574b93c1",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 7.532,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 217,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_islamic_mena_workshop",
+      "name_en": "Islamic / MENA · Edge workshops and stores",
+      "name_zh": "伊斯兰 / 中东 · 近郊工坊与小仓库",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "workshop",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 88,
+      "vertex_count": 264,
+      "file_size_bytes": 9988,
+      "gpu_vertex_bytes": 7392,
+      "gpu_index_bytes": 528,
+      "bounds_m": {
+        "min": [
+          -20.4,
+          -0.5,
+          -17.0
+        ],
+        "max": [
+          21.0,
+          10.5,
+          13.76
+        ],
+        "size": [
+          41.4,
+          11.0,
+          30.76
+        ]
+      },
+      "file": "models/T2/t2_islamic_mena_workshop.glb",
+      "sha256": "6adda35e47805d1a006108fd982e4cd8771f5d8c1a0e37dcd73ee66d79cee71f",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 10.5,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 254,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_south_southeast_asia_core_civic",
+      "name_en": "South / Southeast Asia · Metropolitan civic ensemble",
+      "name_zh": "南亚 / 东南亚 · 大都市市政地标组",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "core_civic",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 174,
+      "vertex_count": 522,
+      "file_size_bytes": 18992,
+      "gpu_vertex_bytes": 14616,
+      "gpu_index_bytes": 1044,
+      "bounds_m": {
+        "min": [
+          -32.75,
+          -0.5,
+          -16.0
+        ],
+        "max": [
+          32.75,
+          46.0,
+          17.6
+        ],
+        "size": [
+          65.5,
+          46.5,
+          33.6
+        ]
+      },
+      "file": "models/T2/t2_south_southeast_asia_core_civic.glb",
+      "sha256": "972ea80bd02e6490d92e60fa85b04543044297c1420e307f0bdd27c552723144",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 46.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 164,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_south_southeast_asia_core_commercial",
+      "name_en": "South / Southeast Asia · Dense commercial quarter",
+      "name_zh": "南亚 / 东南亚 · 高密商业核心街区",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "core_commercial",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 140,
+      "vertex_count": 420,
+      "file_size_bytes": 15724,
+      "gpu_vertex_bytes": 11760,
+      "gpu_index_bytes": 840,
+      "bounds_m": {
+        "min": [
+          -31.1,
+          -0.5,
+          -22.6
+        ],
+        "max": [
+          31.1,
+          24.35,
+          28.8
+        ],
+        "size": [
+          62.2,
+          24.85,
+          51.4
+        ]
+      },
+      "file": "models/T2/t2_south_southeast_asia_core_commercial.glb",
+      "sha256": "37edc0a9bf52849852de581fb1b91d2b9fe91c4258c1d25f7694843e5a20f30a",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 24.35,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 123,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_south_southeast_asia_factory",
+      "name_en": "South / Southeast Asia · Sawtooth mill and chimney",
+      "name_zh": "南亚 / 东南亚 · 锯齿顶工厂与烟囱",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "factory",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 120,
+      "vertex_count": 360,
+      "file_size_bytes": 13264,
+      "gpu_vertex_bytes": 10080,
+      "gpu_index_bytes": 720,
+      "bounds_m": {
+        "min": [
+          -27.5,
+          -0.5,
+          -21.5
+        ],
+        "max": [
+          30.1,
+          26.0,
+          16.6
+        ],
+        "size": [
+          57.6,
+          26.5,
+          38.1
+        ]
+      },
+      "file": "models/T2/t2_south_southeast_asia_factory.glb",
+      "sha256": "dfba7893118b205c8b0aac0090201b499a236b1628b8bbd1178379ecc82d3c5e",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 26.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 166,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_south_southeast_asia_neighborhood",
+      "name_en": "South / Southeast Asia · Middle-ring urban neighborhood",
+      "name_zh": "南亚 / 东南亚 · 中环传统住宅街区",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "neighborhood",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 192,
+      "vertex_count": 576,
+      "file_size_bytes": 20712,
+      "gpu_vertex_bytes": 16128,
+      "gpu_index_bytes": 1152,
+      "bounds_m": {
+        "min": [
+          -27.15,
+          -0.5,
+          -20.0
+        ],
+        "max": [
+          27.8,
+          19.0,
+          21.8
+        ],
+        "size": [
+          54.95,
+          19.5,
+          41.8
+        ]
+      },
+      "file": "models/T2/t2_south_southeast_asia_neighborhood.glb",
+      "sha256": "47fcedea8d0f8dd15fc84eb4ade2c159a931717433d22f7226712b3abcd08109",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 19.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 161,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_south_southeast_asia_railway_station",
+      "name_en": "South / Southeast Asia · Railway passenger and train sheds",
+      "name_zh": "南亚 / 东南亚 · 铁路站房与列车棚",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "railway_station",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 112,
+      "vertex_count": 336,
+      "file_size_bytes": 12664,
+      "gpu_vertex_bytes": 9408,
+      "gpu_index_bytes": 672,
+      "bounds_m": {
+        "min": [
+          -24.0,
+          -0.5,
+          -17.2
+        ],
+        "max": [
+          24.0,
+          19.715,
+          24.0
+        ],
+        "size": [
+          48.0,
+          20.215,
+          41.2
+        ]
+      },
+      "file": "models/T2/t2_south_southeast_asia_railway_station.glb",
+      "sha256": "30b9fe2c548bc3e8a8c88a1ec779b0daa3717bad9b9054ed248332c6bc7eec6b",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 19.715,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 182,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_south_southeast_asia_suburb",
+      "name_en": "South / Southeast Asia · Porous suburban gardens",
+      "name_zh": "南亚 / 东南亚 · 疏朗郊区花园住宅",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "suburb",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 120,
+      "vertex_count": 360,
+      "file_size_bytes": 13364,
+      "gpu_vertex_bytes": 10080,
+      "gpu_index_bytes": 720,
+      "bounds_m": {
+        "min": [
+          -25.0,
+          -0.5,
+          -17.2
+        ],
+        "max": [
+          19.0,
+          9.66,
+          21.2
+        ],
+        "size": [
+          44.0,
+          10.16,
+          38.4
+        ]
+      },
+      "file": "models/T2/t2_south_southeast_asia_suburb.glb",
+      "sha256": "2669f69e76a077bf08a18269c25e59393c5a3f9e239748c2d2499bd5a201b868",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 9.66,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 205,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_south_southeast_asia_workshop",
+      "name_en": "South / Southeast Asia · Edge workshops and stores",
+      "name_zh": "南亚 / 东南亚 · 近郊工坊与小仓库",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "workshop",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 104,
+      "vertex_count": 312,
+      "file_size_bytes": 11684,
+      "gpu_vertex_bytes": 8736,
+      "gpu_index_bytes": 624,
+      "bounds_m": {
+        "min": [
+          -23.0,
+          -0.5,
+          -17.0
+        ],
+        "max": [
+          22.1,
+          10.5,
+          14.8
+        ],
+        "size": [
+          45.1,
+          11.0,
+          31.8
+        ]
+      },
+      "file": "models/T2/t2_south_southeast_asia_workshop.glb",
+      "sha256": "fef6c7fa39c5e61083e7da949f5c3f7cd5a752407d1dce2487ab3e9f97b929ce",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 10.5,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 232,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_western_europe_core_civic",
+      "name_en": "Western Europe · Metropolitan civic ensemble",
+      "name_zh": "西欧 · 大都市市政地标组",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "core_civic",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 134,
+      "vertex_count": 402,
+      "file_size_bytes": 14864,
+      "gpu_vertex_bytes": 11256,
+      "gpu_index_bytes": 804,
+      "bounds_m": {
+        "min": [
+          -34.0,
+          -0.5,
+          -15.5
+        ],
+        "max": [
+          34.0,
+          48.0,
+          12.88
+        ],
+        "size": [
+          68.0,
+          48.5,
+          28.38
+        ]
+      },
+      "file": "models/T2/t2_western_europe_core_civic.glb",
+      "sha256": "3b8b445c72c2b4477adac6654674b88f117f9543361c062be51f45643af7bd04",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 48.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 180,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_western_europe_core_commercial",
+      "name_en": "Western Europe · Dense commercial quarter",
+      "name_zh": "西欧 · 高密商业核心街区",
+      "tier": "T2",
+      "ring": "core",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "core_commercial",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 152,
+      "vertex_count": 456,
+      "file_size_bytes": 16640,
+      "gpu_vertex_bytes": 12768,
+      "gpu_index_bytes": 912,
+      "bounds_m": {
+        "min": [
+          -33.72,
+          -0.5,
+          -22.56
+        ],
+        "max": [
+          33.72,
+          32.0,
+          25.02
+        ],
+        "size": [
+          67.44,
+          32.5,
+          47.58
+        ]
+      },
+      "file": "models/T2/t2_western_europe_core_commercial.glb",
+      "sha256": "e0c35cfef9ba3fd6ae0ee969082fa8ebc8f74680a49948a50d60e1844fa19b14",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 32.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 123,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_western_europe_factory",
+      "name_en": "Western Europe · Sawtooth mill and chimney",
+      "name_zh": "西欧 · 锯齿顶工厂与烟囱",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "factory",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 132,
+      "vertex_count": 396,
+      "file_size_bytes": 14472,
+      "gpu_vertex_bytes": 11088,
+      "gpu_index_bytes": 792,
+      "bounds_m": {
+        "min": [
+          -27.5,
+          -0.5,
+          -21.5
+        ],
+        "max": [
+          28.56,
+          28.0,
+          15.64
+        ],
+        "size": [
+          56.06,
+          28.5,
+          37.14
+        ]
+      },
+      "file": "models/T2/t2_western_europe_factory.glb",
+      "sha256": "01b7bbec407c11829ad18874bec7bc04b04c15d52d1e84dd7ebafdbdb58d9fb4",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 28.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 173,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_western_europe_neighborhood",
+      "name_en": "Western Europe · Middle-ring urban neighborhood",
+      "name_zh": "西欧 · 中环传统住宅街区",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "neighborhood",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 192,
+      "vertex_count": 576,
+      "file_size_bytes": 20824,
+      "gpu_vertex_bytes": 16128,
+      "gpu_index_bytes": 1152,
+      "bounds_m": {
+        "min": [
+          -25.94,
+          -0.5,
+          -19.1
+        ],
+        "max": [
+          26.48,
+          19.0,
+          21.02
+        ],
+        "size": [
+          52.42,
+          19.5,
+          40.12
+        ]
+      },
+      "file": "models/T2/t2_western_europe_neighborhood.glb",
+      "sha256": "44edbffc2babd36a198506264f2f551db5a4966cebf95077269b56246a4b58bd",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 19.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 173,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_western_europe_railway_station",
+      "name_en": "Western Europe · Railway passenger and train sheds",
+      "name_zh": "西欧 · 铁路站房与列车棚",
+      "tier": "T2",
+      "ring": "mid",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "railway_station",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 128,
+      "vertex_count": 384,
+      "file_size_bytes": 14208,
+      "gpu_vertex_bytes": 10752,
+      "gpu_index_bytes": 768,
+      "bounds_m": {
+        "min": [
+          -24.5,
+          -0.5,
+          -16.48
+        ],
+        "max": [
+          24.5,
+          18.5,
+          24.0
+        ],
+        "size": [
+          49.0,
+          19.0,
+          40.48
+        ]
+      },
+      "file": "models/T2/t2_western_europe_railway_station.glb",
+      "sha256": "4930e640c764c974cf8b649e78ccfdd31e4b9e3342113477bc925d42d4e66133",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 18.5,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 181,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_western_europe_suburb",
+      "name_en": "Western Europe · Porous suburban gardens",
+      "name_zh": "西欧 · 疏朗郊区花园住宅",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "suburb",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 120,
+      "vertex_count": 360,
+      "file_size_bytes": 13404,
+      "gpu_vertex_bytes": 10080,
+      "gpu_index_bytes": 720,
+      "bounds_m": {
+        "min": [
+          -25.0,
+          -0.5,
+          -16.48
+        ],
+        "max": [
+          18.4,
+          9.66,
+          20.48
+        ],
+        "size": [
+          43.4,
+          10.16,
+          36.96
+        ]
+      },
+      "file": "models/T2/t2_western_europe_suburb.glb",
+      "sha256": "dab034c084680320134413e124967b86666bc5d90abdc006adf6d7bbbe068684",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 9.66,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 214,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t2_western_europe_workshop",
+      "name_en": "Western Europe · Edge workshops and stores",
+      "name_zh": "西欧 · 近郊工坊与小仓库",
+      "tier": "T2",
+      "ring": "outer",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "workshop",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 104,
+      "vertex_count": 312,
+      "file_size_bytes": 11700,
+      "gpu_vertex_bytes": 8736,
+      "gpu_index_bytes": 624,
+      "bounds_m": {
+        "min": [
+          -20.8,
+          -0.5,
+          -17.0
+        ],
+        "max": [
+          21.0,
+          10.5,
+          14.02
+        ],
+        "size": [
+          41.8,
+          11.0,
+          31.02
+        ]
+      },
+      "file": "models/T2/t2_western_europe_workshop.glb",
+      "sha256": "03316e523495ca029ae34ef4e6656e91474f5b2582a6badfa566f53e94373fb9",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 10.5,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 251,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t3_americas_frontier_regional_core",
+      "name_en": "Americas / Frontier · Regional civic and market center",
+      "name_zh": "美洲 · 区域地标与集市核心",
+      "tier": "T3",
+      "ring": "core",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "regional_core",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 96,
+      "vertex_count": 288,
+      "file_size_bytes": 10980,
+      "gpu_vertex_bytes": 8064,
+      "gpu_index_bytes": 576,
+      "bounds_m": {
+        "min": [
+          -23.095,
+          -0.5,
+          -16.5
+        ],
+        "max": [
+          24.235,
+          31.0,
+          14.66
+        ],
+        "size": [
+          47.33,
+          31.5,
+          31.16
+        ]
+      },
+      "file": "models/T3/t3_americas_frontier_regional_core.glb",
+      "sha256": "2e673fc1c22ae95b732df9c30a8226d5db1063acf9aa10f0f170c26d95aadcf2",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 31.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 227,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t3_east_asia_regional_core",
+      "name_en": "East Asia · Regional civic and market center",
+      "name_zh": "东亚 · 区域地标与集市核心",
+      "tier": "T3",
+      "ring": "core",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "regional_core",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 160,
+      "vertex_count": 480,
+      "file_size_bytes": 17440,
+      "gpu_vertex_bytes": 13440,
+      "gpu_index_bytes": 960,
+      "bounds_m": {
+        "min": [
+          -26.2,
+          -0.5,
+          -18.0
+        ],
+        "max": [
+          26.2,
+          22.0,
+          15.8
+        ],
+        "size": [
+          52.4,
+          22.5,
+          33.8
+        ]
+      },
+      "file": "models/T3/t3_east_asia_regional_core.glb",
+      "sha256": "295238c2827208a16e45a4311690bc1ba6007465e65818a1db244a8f566147f8",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 22.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 197,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t3_eastern_europe_regional_core",
+      "name_en": "Eastern Europe · Regional civic and market center",
+      "name_zh": "东欧 / 俄 · 区域地标与集市核心",
+      "tier": "T3",
+      "ring": "core",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "regional_core",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 114,
+      "vertex_count": 342,
+      "file_size_bytes": 12468,
+      "gpu_vertex_bytes": 9576,
+      "gpu_index_bytes": 684,
+      "bounds_m": {
+        "min": [
+          -26.6,
+          -0.5,
+          -8.5
+        ],
+        "max": [
+          26.6,
+          31.0,
+          12.5
+        ],
+        "size": [
+          53.2,
+          31.5,
+          21.0
+        ]
+      },
+      "file": "models/T3/t3_eastern_europe_regional_core.glb",
+      "sha256": "5b0c11ac3a28dc8836c5c71a8f6a9fa2ca853d663c5faaef50dcca94f1401fd5",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 31.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 270,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t3_islamic_mena_regional_core",
+      "name_en": "Islamic / MENA · Regional civic and market center",
+      "name_zh": "伊斯兰 / 中东 · 区域地标与集市核心",
+      "tier": "T3",
+      "ring": "core",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "regional_core",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 106,
+      "vertex_count": 318,
+      "file_size_bytes": 11664,
+      "gpu_vertex_bytes": 8904,
+      "gpu_index_bytes": 636,
+      "bounds_m": {
+        "min": [
+          -20.94164,
+          -0.5,
+          -16.0
+        ],
+        "max": [
+          22.68,
+          29.0,
+          14.3923
+        ],
+        "size": [
+          43.62164,
+          29.5,
+          30.3923
+        ]
+      },
+      "file": "models/T3/t3_islamic_mena_regional_core.glb",
+      "sha256": "8bd095e57d39e7387edbc8448e9f76999748bb6d91ff3752e12d317c477e91ae",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 29.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 246,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t3_south_southeast_asia_regional_core",
+      "name_en": "South / Southeast Asia · Regional civic and market center",
+      "name_zh": "南亚 / 东南亚 · 区域地标与集市核心",
+      "tier": "T3",
+      "ring": "core",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "regional_core",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 98,
+      "vertex_count": 294,
+      "file_size_bytes": 11352,
+      "gpu_vertex_bytes": 8232,
+      "gpu_index_bytes": 588,
+      "bounds_m": {
+        "min": [
+          -26.75,
+          -0.5,
+          -11.4
+        ],
+        "max": [
+          26.75,
+          29.0,
+          17.4
+        ],
+        "size": [
+          53.5,
+          29.5,
+          28.8
+        ]
+      },
+      "file": "models/T3/t3_south_southeast_asia_regional_core.glb",
+      "sha256": "a3cccdf4e2c2302c4c56ffb821b8f2866413299eea07b59c2652a2362977e4c3",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 29.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 217,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t3_western_europe_regional_core",
+      "name_en": "Western Europe · Regional civic and market center",
+      "name_zh": "西欧 · 区域地标与集市核心",
+      "tier": "T3",
+      "ring": "core",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "regional_core",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 116,
+      "vertex_count": 348,
+      "file_size_bytes": 13108,
+      "gpu_vertex_bytes": 9744,
+      "gpu_index_bytes": 696,
+      "bounds_m": {
+        "min": [
+          -30.02,
+          -0.5,
+          -8.75
+        ],
+        "max": [
+          30.02,
+          28.0,
+          14.26
+        ],
+        "size": [
+          60.04,
+          28.5,
+          23.01
+        ]
+      },
+      "file": "models/T3/t3_western_europe_regional_core.glb",
+      "sha256": "96d6b6e8a9be238101195c49aa032778b1e7b05ec4833fc9646916b1acc0b372",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 28.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 230,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T3"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_americas_frontier_civic_square",
+      "name_en": "Americas / Frontier · Small civic market square",
+      "name_zh": "美洲 · 小型市政集市广场",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "civic_square",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 112,
+      "vertex_count": 336,
+      "file_size_bytes": 12540,
+      "gpu_vertex_bytes": 9408,
+      "gpu_index_bytes": 672,
+      "bounds_m": {
+        "min": [
+          -19.0,
+          -0.5,
+          -12.5
+        ],
+        "max": [
+          19.0,
+          14.971,
+          16.42
+        ],
+        "size": [
+          38.0,
+          15.471,
+          28.92
+        ]
+      },
+      "file": "models/T4/t4_americas_frontier_civic_square.glb",
+      "sha256": "f4fd42b253fa2161c000667c7d8caa416e31763a6950b80450f15e88878c86ac",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 14.971,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 283,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_americas_frontier_compact_block",
+      "name_en": "Americas / Frontier · Compact local street block",
+      "name_zh": "美洲 · 紧凑传统民居街块",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "compact_block",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 128,
+      "vertex_count": 384,
+      "file_size_bytes": 14276,
+      "gpu_vertex_bytes": 10752,
+      "gpu_index_bytes": 768,
+      "bounds_m": {
+        "min": [
+          -18.42,
+          -0.5,
+          -15.42
+        ],
+        "max": [
+          19.49,
+          13.61,
+          19.36
+        ],
+        "size": [
+          37.91,
+          14.11,
+          34.78
+        ]
+      },
+      "file": "models/T4/t4_americas_frontier_compact_block.glb",
+      "sha256": "51a128fcefef4c6a39d0da678b94160a6bfbebddf258c0b7e96ce2eb4bd3df7a",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 13.61,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 248,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_east_asia_civic_square",
+      "name_en": "East Asia · Small civic market square",
+      "name_zh": "东亚 · 小型市政集市广场",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "civic_square",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 112,
+      "vertex_count": 336,
+      "file_size_bytes": 12516,
+      "gpu_vertex_bytes": 9408,
+      "gpu_index_bytes": 672,
+      "bounds_m": {
+        "min": [
+          -19.0,
+          -0.5,
+          -12.5
+        ],
+        "max": [
+          19.0,
+          17.5,
+          17.0
+        ],
+        "size": [
+          38.0,
+          18.0,
+          29.5
+        ]
+      },
+      "file": "models/T4/t4_east_asia_civic_square.glb",
+      "sha256": "239c96abf6469e57357f4293fc1c017c7be5f9238a1004ffe32deb570a707389",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 17.5,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 280,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_east_asia_compact_block",
+      "name_en": "East Asia · Compact local street block",
+      "name_zh": "东亚 · 紧凑传统民居街块",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "compact_block",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 128,
+      "vertex_count": 384,
+      "file_size_bytes": 14212,
+      "gpu_vertex_bytes": 10752,
+      "gpu_index_bytes": 768,
+      "bounds_m": {
+        "min": [
+          -19.54,
+          -0.5,
+          -16.4
+        ],
+        "max": [
+          20.68,
+          13.8,
+          20.2
+        ],
+        "size": [
+          40.22,
+          14.3,
+          36.6
+        ]
+      },
+      "file": "models/T4/t4_east_asia_compact_block.glb",
+      "sha256": "78917880fcfaddbe5308bc80c8f6d403f140d88690c1052571ce66eb939f02a2",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 13.8,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 229,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_eastern_europe_civic_square",
+      "name_en": "Eastern Europe · Small civic market square",
+      "name_zh": "东欧 / 俄 · 小型市政集市广场",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "civic_square",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 134,
+      "vertex_count": 402,
+      "file_size_bytes": 14400,
+      "gpu_vertex_bytes": 11256,
+      "gpu_index_bytes": 804,
+      "bounds_m": {
+        "min": [
+          -19.0,
+          -0.5,
+          -12.5
+        ],
+        "max": [
+          19.0,
+          20.0,
+          16.25
+        ],
+        "size": [
+          38.0,
+          20.5,
+          28.75
+        ]
+      },
+      "file": "models/T4/t4_eastern_europe_civic_square.glb",
+      "sha256": "6f5b6f4ae391ee5c1f56403aa8055d22e5e85fadecb3e583a310eb501affa53f",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 20.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 285,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_eastern_europe_compact_block",
+      "name_en": "Eastern Europe · Compact local street block",
+      "name_zh": "东欧 / 俄 · 紧凑传统民居街块",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "compact_block",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 80,
+      "vertex_count": 240,
+      "file_size_bytes": 9420,
+      "gpu_vertex_bytes": 6720,
+      "gpu_index_bytes": 480,
+      "bounds_m": {
+        "min": [
+          -18.6,
+          -0.5,
+          -15.7
+        ],
+        "max": [
+          19.7,
+          13.8,
+          19.6
+        ],
+        "size": [
+          38.3,
+          14.3,
+          35.3
+        ]
+      },
+      "file": "models/T4/t4_eastern_europe_compact_block.glb",
+      "sha256": "9711dd270d56d1df04d85244fe11917fd977c785273bbc1cd2a3bb4fe1dce1b2",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 13.8,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 244,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_islamic_mena_civic_square",
+      "name_en": "Islamic / MENA · Small civic market square",
+      "name_zh": "伊斯兰 / 中东 · 小型市政集市广场",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "civic_square",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 130,
+      "vertex_count": 390,
+      "file_size_bytes": 14036,
+      "gpu_vertex_bytes": 10920,
+      "gpu_index_bytes": 780,
+      "bounds_m": {
+        "min": [
+          -19.0,
+          -0.5,
+          -12.5
+        ],
+        "max": [
+          19.5,
+          16.0,
+          16.76
+        ],
+        "size": [
+          38.5,
+          16.5,
+          29.26
+        ]
+      },
+      "file": "models/T4/t4_islamic_mena_civic_square.glb",
+      "sha256": "2c10558940e083d7228871951aeeb8070d5e70cf5322a7ffcd86267a5695856b",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 16.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 278,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_islamic_mena_compact_block",
+      "name_en": "Islamic / MENA · Compact local street block",
+      "name_zh": "伊斯兰 / 中东 · 紧凑传统民居街块",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "compact_block",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 96,
+      "vertex_count": 288,
+      "file_size_bytes": 10876,
+      "gpu_vertex_bytes": 8064,
+      "gpu_index_bytes": 576,
+      "bounds_m": {
+        "min": [
+          -18.24,
+          -0.5,
+          -15.28
+        ],
+        "max": [
+          19.28,
+          10.76,
+          19.24
+        ],
+        "size": [
+          37.52,
+          11.26,
+          34.52
+        ]
+      },
+      "file": "models/T4/t4_islamic_mena_compact_block.glb",
+      "sha256": "a588c87162770fe3a0bdd46fd266302ba06b42e25cf0b4ba185d6e4ae4d7600c",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 10.76,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 252,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_south_southeast_asia_civic_square",
+      "name_en": "South / Southeast Asia · Small civic market square",
+      "name_zh": "南亚 / 东南亚 · 小型市政集市广场",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "civic_square",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 94,
+      "vertex_count": 282,
+      "file_size_bytes": 10824,
+      "gpu_vertex_bytes": 7896,
+      "gpu_index_bytes": 564,
+      "bounds_m": {
+        "min": [
+          -19.0,
+          -0.5,
+          -12.5
+        ],
+        "max": [
+          19.0,
+          18.0,
+          18.0
+        ],
+        "size": [
+          38.0,
+          18.5,
+          30.5
+        ]
+      },
+      "file": "models/T4/t4_south_southeast_asia_civic_square.glb",
+      "sha256": "990e467574d2a3d21ec2f1f7c4059ad00b93997ee3c6f9f7baddd833901352ad",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 18.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 273,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_south_southeast_asia_compact_block",
+      "name_en": "South / Southeast Asia · Compact local street block",
+      "name_zh": "南亚 / 东南亚 · 紧凑传统民居街块",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "compact_block",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 128,
+      "vertex_count": 384,
+      "file_size_bytes": 14212,
+      "gpu_vertex_bytes": 10752,
+      "gpu_index_bytes": 768,
+      "bounds_m": {
+        "min": [
+          -20.05,
+          -0.5,
+          -16.4
+        ],
+        "max": [
+          21.1,
+          13.8,
+          20.2
+        ],
+        "size": [
+          41.15,
+          14.3,
+          36.6
+        ]
+      },
+      "file": "models/T4/t4_south_southeast_asia_compact_block.glb",
+      "sha256": "4d6013691ae7e843df13782a9c7ac285f544c9267b1e1758fcbd9ed04a3ac0ef",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 13.8,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 225,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_western_europe_civic_square",
+      "name_en": "Western Europe · Small civic market square",
+      "name_zh": "西欧 · 小型市政集市广场",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "civic_square",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 112,
+      "vertex_count": 336,
+      "file_size_bytes": 12532,
+      "gpu_vertex_bytes": 9408,
+      "gpu_index_bytes": 672,
+      "bounds_m": {
+        "min": [
+          -19.0,
+          -0.5,
+          -12.5
+        ],
+        "max": [
+          19.0,
+          18.0,
+          15.56
+        ],
+        "size": [
+          38.0,
+          18.5,
+          28.06
+        ]
+      },
+      "file": "models/T4/t4_western_europe_civic_square.glb",
+      "sha256": "090a79663644f0a15c4a0c8fd342c085388ff5d03d5a4c592566f2b65c0ba9b4",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 18.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 290,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t4_western_europe_compact_block",
+      "name_en": "Western Europe · Compact local street block",
+      "name_zh": "西欧 · 紧凑传统民居街块",
+      "tier": "T4",
+      "ring": "core",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "compact_block",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 128,
+      "vertex_count": 384,
+      "file_size_bytes": 14264,
+      "gpu_vertex_bytes": 10752,
+      "gpu_index_bytes": 768,
+      "bounds_m": {
+        "min": [
+          -18.48,
+          -0.5,
+          -15.56
+        ],
+        "max": [
+          19.56,
+          13.8,
+          19.48
+        ],
+        "size": [
+          38.04,
+          14.3,
+          35.04
+        ]
+      },
+      "file": "models/T4/t4_western_europe_compact_block.glb",
+      "sha256": "9e74cb597eb1802accca404075c10fdf4c845274d1a401890be2b5674214179c",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 13.8,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 246,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T4"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_americas_frontier_rural_hub",
+      "name_en": "Americas / Frontier · Rural faith, market or granary hub",
+      "name_zh": "美洲 · 乡村教堂集市粮仓",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "rural_hub",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 70,
+      "vertex_count": 210,
+      "file_size_bytes": 8276,
+      "gpu_vertex_bytes": 5880,
+      "gpu_index_bytes": 420,
+      "bounds_m": {
+        "min": [
+          -13.0,
+          -0.5,
+          -12.3
+        ],
+        "max": [
+          18.35,
+          9.0,
+          12.0
+        ],
+        "size": [
+          31.35,
+          9.5,
+          24.3
+        ]
+      },
+      "file": "models/T5/t5_americas_frontier_rural_hub.glb",
+      "sha256": "a192b3fe1860df09e86a3bdfa914fc8b61705fb1eee9211544694ee7f9e28072",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 9.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 369,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_americas_frontier_sparse_homes",
+      "name_en": "Americas / Frontier · Scattered village homes",
+      "name_zh": "美洲 · 低矮稀疏村居簇",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "americas_frontier",
+      "city": "generic",
+      "role": "sparse_homes",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 60,
+      "vertex_count": 180,
+      "file_size_bytes": 7404,
+      "gpu_vertex_bytes": 5040,
+      "gpu_index_bytes": 360,
+      "bounds_m": {
+        "min": [
+          -15.815,
+          -0.5,
+          -11.83
+        ],
+        "max": [
+          17.3,
+          6.0395,
+          18.77
+        ],
+        "size": [
+          33.115,
+          6.5395,
+          30.6
+        ]
+      },
+      "file": "models/T5/t5_americas_frontier_sparse_homes.glb",
+      "sha256": "24aca549ef4c1bb7001f49e8774dd4ae645557367ca367035320a94bc74b81c5",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 6.0395,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 302,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_east_asia_rural_hub",
+      "name_en": "East Asia · Rural faith, market or granary hub",
+      "name_zh": "东亚 · 乡村教堂集市粮仓",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "rural_hub",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 76,
+      "vertex_count": 228,
+      "file_size_bytes": 8896,
+      "gpu_vertex_bytes": 6384,
+      "gpu_index_bytes": 456,
+      "bounds_m": {
+        "min": [
+          -14.3,
+          -0.5,
+          -10.0
+        ],
+        "max": [
+          19.2,
+          7.8,
+          11.0
+        ],
+        "size": [
+          33.5,
+          8.3,
+          21.0
+        ]
+      },
+      "file": "models/T5/t5_east_asia_rural_hub.glb",
+      "sha256": "102d70eb6eba2a9106016eb563169647f19f105b9bee42571a0dbf94c3ab83e7",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 7.8,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 386,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_east_asia_sparse_homes",
+      "name_en": "East Asia · Scattered village homes",
+      "name_zh": "东亚 · 低矮稀疏村居簇",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "east_asia",
+      "city": "generic",
+      "role": "sparse_homes",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 96,
+      "vertex_count": 288,
+      "file_size_bytes": 11004,
+      "gpu_vertex_bytes": 8064,
+      "gpu_index_bytes": 576,
+      "bounds_m": {
+        "min": [
+          -16.58,
+          -0.5,
+          -12.6
+        ],
+        "max": [
+          18.0,
+          6.486,
+          19.4
+        ],
+        "size": [
+          34.58,
+          6.986,
+          32.0
+        ]
+      },
+      "file": "models/T5/t5_east_asia_sparse_homes.glb",
+      "sha256": "d46c1f222d2a50548be27ce5a26f2fbc72baa8d12e8fe2cfb0ab898f0bf64545",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 6.486,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 283,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_eastern_europe_rural_hub",
+      "name_en": "Eastern Europe · Rural faith, market or granary hub",
+      "name_zh": "东欧 / 俄 · 乡村教堂集市粮仓",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "rural_hub",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 68,
+      "vertex_count": 204,
+      "file_size_bytes": 7968,
+      "gpu_vertex_bytes": 5712,
+      "gpu_index_bytes": 408,
+      "bounds_m": {
+        "min": [
+          -11.0,
+          -0.5,
+          -6.0
+        ],
+        "max": [
+          18.05,
+          10.7,
+          11.6
+        ],
+        "size": [
+          29.05,
+          11.2,
+          17.6
+        ]
+      },
+      "file": "models/T5/t5_eastern_europe_rural_hub.glb",
+      "sha256": "75936cc37bf83d08cbdc945183a21be42870b76651ac705a335bca9677fc3e51",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 10.7,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 477,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_eastern_europe_sparse_homes",
+      "name_en": "Eastern Europe · Scattered village homes",
+      "name_zh": "东欧 / 俄 · 低矮稀疏村居簇",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "eastern_europe",
+      "city": "generic",
+      "role": "sparse_homes",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 60,
+      "vertex_count": 180,
+      "file_size_bytes": 7380,
+      "gpu_vertex_bytes": 5040,
+      "gpu_index_bytes": 360,
+      "bounds_m": {
+        "min": [
+          -15.95,
+          -0.5,
+          -12.05
+        ],
+        "max": [
+          17.5,
+          6.486,
+          18.95
+        ],
+        "size": [
+          33.45,
+          6.986,
+          31.0
+        ]
+      },
+      "file": "models/T5/t5_eastern_europe_sparse_homes.glb",
+      "sha256": "1c491f7b3bc21032257cd2d0227254a8aaa5569f0d28809e71e52c1ea96c3f9a",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 6.486,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 297,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_islamic_mena_rural_hub",
+      "name_en": "Islamic / MENA · Rural faith, market or granary hub",
+      "name_zh": "伊斯兰 / 中东 · 乡村教堂集市粮仓",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "rural_hub",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 82,
+      "vertex_count": 246,
+      "file_size_bytes": 9208,
+      "gpu_vertex_bytes": 6888,
+      "gpu_index_bytes": 492,
+      "bounds_m": {
+        "min": [
+          -11.5,
+          -0.5,
+          -12.0
+        ],
+        "max": [
+          18.2,
+          10.0,
+          10.76
+        ],
+        "size": [
+          29.7,
+          10.5,
+          22.76
+        ]
+      },
+      "file": "models/T5/t5_islamic_mena_rural_hub.glb",
+      "sha256": "6ba5876b43085e6801698ff6426ba7e17ee5b78224ebe96d7c303342772b548c",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 10.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 400,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_islamic_mena_sparse_homes",
+      "name_en": "Islamic / MENA · Scattered village homes",
+      "name_zh": "伊斯兰 / 中东 · 低矮稀疏村居簇",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "islamic_mena",
+      "city": "generic",
+      "role": "sparse_homes",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 72,
+      "vertex_count": 216,
+      "file_size_bytes": 8460,
+      "gpu_vertex_bytes": 6048,
+      "gpu_index_bytes": 432,
+      "bounds_m": {
+        "min": [
+          -15.68,
+          -0.5,
+          -11.72
+        ],
+        "max": [
+          17.2,
+          5.1,
+          18.68
+        ],
+        "size": [
+          32.88,
+          5.6,
+          30.4
+        ]
+      },
+      "file": "models/T5/t5_islamic_mena_sparse_homes.glb",
+      "sha256": "2219e264e23dfe10826ad50834cee30b36de5b1ba48296a2fa42dbf93d99224b",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 5.1,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 305,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_south_southeast_asia_rural_hub",
+      "name_en": "South / Southeast Asia · Rural faith, market or granary hub",
+      "name_zh": "南亚 / 东南亚 · 乡村教堂集市粮仓",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "rural_hub",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 72,
+      "vertex_count": 216,
+      "file_size_bytes": 8572,
+      "gpu_vertex_bytes": 6048,
+      "gpu_index_bytes": 432,
+      "bounds_m": {
+        "min": [
+          -15.1,
+          -0.5,
+          -12.5
+        ],
+        "max": [
+          17.85,
+          7.413,
+          12.2
+        ],
+        "size": [
+          32.95,
+          7.913,
+          24.7
+        ]
+      },
+      "file": "models/T5/t5_south_southeast_asia_rural_hub.glb",
+      "sha256": "23155ce168d498d04097c85188ef58f6701c9a8b6a0da298fe04b657143ed108",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 7.413,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 352,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_south_southeast_asia_sparse_homes",
+      "name_en": "South / Southeast Asia · Scattered village homes",
+      "name_zh": "南亚 / 东南亚 · 低矮稀疏村居簇",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "south_southeast_asia",
+      "city": "generic",
+      "role": "sparse_homes",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 96,
+      "vertex_count": 288,
+      "file_size_bytes": 10996,
+      "gpu_vertex_bytes": 8064,
+      "gpu_index_bytes": 576,
+      "bounds_m": {
+        "min": [
+          -16.85,
+          -0.5,
+          -12.6
+        ],
+        "max": [
+          18.0,
+          6.486,
+          19.4
+        ],
+        "size": [
+          34.85,
+          6.986,
+          32.0
+        ]
+      },
+      "file": "models/T5/t5_south_southeast_asia_sparse_homes.glb",
+      "sha256": "51ecc597d167489f537727ddb04cb96ba2b03f9288bca7778d4d5dc9c6e92058",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 6.486,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 281,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_western_europe_rural_hub",
+      "name_en": "Western Europe · Rural faith, market or granary hub",
+      "name_zh": "西欧 · 乡村教堂集市粮仓",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "rural_hub",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 70,
+      "vertex_count": 210,
+      "file_size_bytes": 8396,
+      "gpu_vertex_bytes": 5880,
+      "gpu_index_bytes": 420,
+      "bounds_m": {
+        "min": [
+          -10.5,
+          -0.5,
+          -8.4
+        ],
+        "max": [
+          16.4,
+          11.0,
+          11.5
+        ],
+        "size": [
+          26.9,
+          11.5,
+          19.9
+        ]
+      },
+      "file": "models/T5/t5_western_europe_rural_hub.glb",
+      "sha256": "cceaf9fe18e58b34e4aae055c8d917e783cc2b5eaffc88b4f9dd3beeb4960d4f",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 11.0,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 467,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    },
+    {
+      "id": "t5_western_europe_sparse_homes",
+      "name_en": "Western Europe · Scattered village homes",
+      "name_zh": "西欧 · 低矮稀疏村居簇",
+      "tier": "T5",
+      "ring": "core",
+      "culture": "western_europe",
+      "city": "generic",
+      "role": "sparse_homes",
+      "notes": "Original procedural c.1900 archetype; culture is a broad art-direction family, not a claim of uniform architecture.",
+      "triangle_count": 96,
+      "vertex_count": 288,
+      "file_size_bytes": 11040,
+      "gpu_vertex_bytes": 8064,
+      "gpu_index_bytes": 576,
+      "bounds_m": {
+        "min": [
+          -15.86,
+          -0.5,
+          -11.94
+        ],
+        "max": [
+          17.4,
+          6.486,
+          18.86
+        ],
+        "size": [
+          33.26,
+          6.986,
+          30.8
+        ]
+      },
+      "file": "models/T5/t5_western_europe_sparse_homes.glb",
+      "sha256": "6adb38fa4efdedcb4085e6171637398d7bd097096bf17dd6a70fcc6bd8864195",
+      "ground_contact_y_m": 0,
+      "skirt_depth_m": 0.5,
+      "height_above_ground_m": 6.486,
+      "recommended_scale_range": [
+        0.85,
+        1.15
+      ],
+      "scale_mode": "xz_only_preserve_y",
+      "recommended_vertical_scale": 1,
+      "recommended_density_per_km2": 299,
+      "density_note": "Instances per occupied square kilometre of the relevant band; placement collision checks still required.",
+      "compatible_tiers": [
+        "T5"
+      ],
+      "material_palette": "WWO_vertex_palette_linear_RGBA8"
+    }
+  ]
+}
