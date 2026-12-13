@@ -139,6 +139,7 @@ struct MaterialOrder {
     taken: f64,
     direct: f64,
     next_batch: f64,
+    replacement_cost: f64,
 }
 
 pub struct MacroEconomy {
@@ -398,6 +399,15 @@ impl MacroEconomy {
     #[cfg(test)]
     pub(crate) fn target_stock_days(&self, good: &str) -> Option<f64> {
         self.inputs.indexes.get(good).map(|&index| self.inputs.commodities[index].target_stock_days)
+    }
+
+    pub(crate) fn note_replacement_cost(&mut self, center: String, good: String, cost: f64) {
+        // Day-local observation. Never use an unaffordable offer above
+        // the scenario ceiling to justify a new bid or a market price.
+        if cost <= 4. * self.inputs.commodities[self.inputs.indexes[&good]].base_price_centimes as f64 {
+            self.industrial_orders.entry(center).or_default().entry(good)
+                .or_default().replacement_cost = cost;
+        }
     }
 
     pub(crate) fn industrial_freight_bid(&self, center: &str, good: &str) -> Option<(f64, f64)> {

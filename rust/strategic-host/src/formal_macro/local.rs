@@ -1015,8 +1015,10 @@ impl LocalMarket {
         for (i, &units) in inputs_used.iter().enumerate() {
             if units > 0. { self.history.fill(trade_sequence, i, rows[i].unit_price(), units); }
         }
+        let mut import_quotes = vec![0.; goods.len()];
         for (id, book) in material_orders {
             let i = catalog.indexes[&id];
+            import_quotes[i] = book.replacement_cost;
             input_orders[i] += book.ordered;
             inputs_used[i] += book.taken;
             // Direct primary lots were extracted and consumed at source.
@@ -1088,7 +1090,13 @@ impl LocalMarket {
             let traded = paid + inputs_used[i] + dispatched[i];
             let open_bids = open + (input_orders[i] - inputs_used[i]).max(0.)
                 + self.export_bids.get(&g.commodity_id).copied().unwrap_or_default();
-            row.clear_price(g, traded, open_bids, previous[i], material_gap[i].unwrap_or_default());
+            let mut gap = material_gap[i].unwrap_or_default();
+            // Only a currently funded shortage may respond to a physical
+            // seller. Apply the same markup and bounds as local input costs.
+            if open_bids > 0. && import_quotes[i] > row.unit_price() {
+                gap = gap.max(1. - row.unit_price() / import_quotes[i]);
+            }
+            row.clear_price(g, traded, open_bids, previous[i], gap);
         }
         let fulfillment = |[bought, needed]: [f64; 2]| {
             if needed > 0. {
