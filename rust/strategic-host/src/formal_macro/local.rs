@@ -648,7 +648,11 @@ impl MacroEconomy {
                 self.industrial_payroll.remove(id).unwrap_or(0.),
                 self.industrial_orders.remove(id).unwrap_or_default())
         }).collect();
+        #[cfg(test)]
+        let recording = soak::recording();
         let results: Vec<_> = jobs.into_par_iter().map(|(id, node, plant, crew, wages, orders)| {
+            #[cfg(test)]
+            let audit = recording.then(soak::LocalTape::begin);
             let mut rows: Vec<_> = catalog.commodities.iter()
                 .map(|g| node.goods[&g.commodity_id]).collect();
             let mut fills = Vec::with_capacity(rows.len() * 2);
@@ -660,11 +664,19 @@ impl MacroEconomy {
                     ledger, center: id, minute: *minute, spent: &mut spent,
                 }),
             );
+            #[cfg(test)]
+            let result = (result, audit.map(soak::LocalTape::finish));
             (id, node, rows, fills, spent, result)
         }).collect();
         // Indexed collection preserves BTreeMap center order, including the
         // original floating point sum, rebate and working capital order.
         for (id, node, rows, fills, spent, result) in results {
+            #[cfg(test)]
+            let result = {
+                let (result, audit) = result;
+                if let Some(tape) = audit { tape.publish(); }
+                result
+            };
             let population = &inputs[id];
             let market = self.markets.get_mut(&node.unit).unwrap();
             let (commission, withholding) = result?;

@@ -65,6 +65,37 @@ impl Sales {
     }
 }
 
+pub(crate) fn recording() -> bool {
+    TAPE.with_borrow(Option::is_some)
+}
+
+// A local job only records workshop usage and one checkout per good. Keep
+// its observations separate from any enclosing tape on the same worker.
+pub(crate) struct LocalTape(Option<Tape>);
+
+impl LocalTape {
+    pub(crate) fn begin() -> Self {
+        Self(TAPE.replace(Some(Tape::new())))
+    }
+
+    pub(crate) fn finish(self) -> Self {
+        Self(TAPE.replace(self.0))
+    }
+
+    pub(crate) fn publish(self) {
+        for (id, local) in self.0.unwrap() {
+            observe(&id, |row| {
+                row.internal += local.internal;
+                if local.household > 0. {
+                    row.fill(local.household, local.lowest.unwrap(), Some(local.household_centimes));
+                    row.household += local.household;
+                    row.household_centimes += local.household_centimes;
+                }
+            });
+        }
+    }
+}
+
 fn observe(id: &str, record: impl FnOnce(&mut Sales)) {
     TAPE.with_borrow_mut(|slot| {
         if let Some(rows) = slot {

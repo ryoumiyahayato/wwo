@@ -521,6 +521,37 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires a Vulkan device for the full 1900 cold upload"]
+    fn cold_upload_resides_on_device_for_all_110_models() {
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::VULKAN,
+            ..Default::default()
+        });
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            ..Default::default()
+        })).expect("Vulkan adapter");
+        let (device, _queue) = pollster::block_on(adapter.request_device(
+            &wgpu::DeviceDescriptor::default(), None,
+        )).unwrap();
+        let resident = ColdMeshes::upload(&device).unwrap();
+        assert_eq!(resident.meshes.len(), 110);
+        let mut counts = BTreeMap::new();
+        let mut indices = 0usize;
+        for mesh in resident.meshes.values() {
+            assert!(mesh.vertices.size() > 0 && mesh.vertices.usage().contains(wgpu::BufferUsages::VERTEX));
+            assert!(mesh.indices.size() >= u64::from(mesh.index_count) * 2);
+            assert!(mesh.indices.usage().contains(wgpu::BufferUsages::INDEX));
+            *counts.entry(mesh.pack.as_str()).or_insert(0usize) += 1;
+            indices += mesh.index_count as usize;
+        }
+        assert_eq!((counts["ships_trains"], counts["resources_forts"], counts["city_kits"]), (8, 10, 92));
+        assert_eq!(indices, 19_344 * 3);
+        eprintln!("Vulkan {} resident={} packs={counts:?} triangles={}",
+            adapter.get_info().name, resident.meshes.len(), indices / 3);
+    }
+
+    #[test]
     fn durable_ids_do_not_depend_on_pack_order() {
         let mut identities = BTreeMap::new();
         visit_catalog(PACKS, |id, label, _, _| {
