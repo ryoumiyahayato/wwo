@@ -113,6 +113,43 @@ impl super::MarketInputs {
 }
 
 impl MacroEconomy {
+    pub(crate) fn request_upkeep(&mut self, center: &str, missing: Vec<(&str, i64)>) {
+        let orders = self.industrial_orders.entry(center.to_owned()).or_default();
+        for (id, milli) in missing {
+            orders.entry(id.to_owned()).or_default()[0] += milli as f64 / 1000.;
+        }
+    }
+
+    /// Choose the shift's actual bill of materials before quoting wages,
+    /// replacement margin or freight. The plant and its prepaid lots stay intact.
+    pub(crate) fn alternate_heat(&self, plant: &IndustrialPlant, center: &str, prior: i64,
+        resources: Option<&super::resources::ResourceDay>) -> Option<IndustrialPlant> {
+        let node = self.local.get(center)?;
+        let recipe = crate::formal_population::workforce::production_recipe(&plant.recipe)?;
+        for rule in &self.inputs.heating {
+            if !recipe.inputs.iter().skip(1).any(|i| i.commodity_id == rule.fuel)
+                || plant.remaining_material_milli(&rule.fuel, prior) > 0
+                || plant.remaining_material_milli(&rule.alternative, prior) > 0 {
+                continue;
+            }
+            let Some(&qty) = plant.inputs.get(&rule.fuel) else { continue };
+            if node.goods[&rule.fuel].inventory * 1000. >= qty as f64 { continue; }
+            let alt = &rule.alternative;
+            let required = qty.checked_mul(rule.units_per_fuel)?
+                .checked_add(plant.inputs.get(alt).copied().unwrap_or_default())?;
+            let short = required as f64 / 1000. - node.goods[alt].inventory;
+            if short > 0. && !resources.is_some_and(|r| {
+                self.inputs.primary_labor(&self.inputs.countries[&node.unit], Default::default(), alt)
+                    .is_some_and(|(i,h)| r.capacity(i, h, None) >= short)
+            }) { continue; }
+            let mut line = plant.clone();
+            line.inputs.remove(&rule.fuel);
+            line.inputs.insert(alt.clone(), required);
+            return Some(line);
+        }
+        None
+    }
+
     pub(crate) fn agricultural_recipe(&self, id: &str) -> bool {
         crate::formal_population::workforce::production_recipe(id)
             .and_then(|r| r.outputs.first())

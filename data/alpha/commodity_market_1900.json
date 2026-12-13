@@ -3,6 +3,9 @@
   "schema_id": "alpha_commodity_market_1900_v1",
   "calibration_year": 1900,
   "calibration_notice_zh": "消费率与价格是以1900年前后统计资料约束的游戏校准值，不是所有国家和阶层的统一历史真值。包装、机械配件和设施维护按批次折算耗材。用量与目录设施产能均为游戏估计。",
+  "heating_substitutes": [
+    { "fuel": "coal", "alternative": "timber", "units_per_fuel": 2 }
+  ],
   "policies": {
     "population_unit": 1000000,
     "basis_points": 10000,

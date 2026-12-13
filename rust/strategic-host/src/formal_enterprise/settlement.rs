@@ -204,6 +204,8 @@ impl InitialWorld {
                 .expect("registered industrial labor pool");
             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
             let inputs = local.get_mut(&center).expect("industrial market");
+            let alternative = self.macro_economy.alternate_heat(plant, &center, prior, Some(&inputs.resources));
+            let plant = alternative.as_ref().unwrap_or(plant);
             let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
             let technology = &inputs.technology;
             let organization_bonus = crisis.industry_bonus(&operator);

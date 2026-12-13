@@ -95,7 +95,17 @@ struct TradeRoute {
     duration_hours: i64,
 }
 
+// Scenario heat equivalents in catalogue units. Only auxiliary heat is
+// interchangeable. Never replace a feedstock or transform warehouse stock.
+#[derive(Deserialize)]
+struct HeatingSubstitute {
+    fuel: String,
+    alternative: String,
+    units_per_fuel: i64,
+}
+
 pub(crate) struct MarketInputs {
+    heating: Vec<HeatingSubstitute>,
     countries: BTreeMap<String, CountryInputs>,
     commodities: Vec<Commodity>,
     routes: Vec<TradeRoute>,
@@ -1435,6 +1445,7 @@ impl MarketInputs {
         struct Goods {
             schema_id: String,
             commodities: Vec<Commodity>,
+            heating_substitutes: Vec<HeatingSubstitute>,
         }
         let goods: Goods = serde_json::from_slice(include_bytes!("../../../data/alpha/commodity_market_1900.json"))?;
         if goods.schema_id != "alpha_commodity_market_1900_v1" || goods.commodities.is_empty() {
@@ -1453,7 +1464,14 @@ impl MarketInputs {
         let routes = load_routes(&countries)?;
         let indexes = goods.commodities.iter().enumerate().map(|(i,g)| (g.commodity_id.clone(), i)).collect();
         let processes = local::processes(&goods.commodities, &indexes)?;
-        Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes })
+        for rule in &goods.heating_substitutes {
+            if !indexes.contains_key(&rule.fuel) || !indexes.contains_key(&rule.alternative)
+                || rule.fuel == rule.alternative || !(1..=1000).contains(&rule.units_per_fuel) {
+                return Err(invalid("invalid heating substitution"));
+            }
+        }
+        Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
+            heating: goods.heating_substitutes })
     }
 }
 
