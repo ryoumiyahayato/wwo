@@ -288,7 +288,12 @@ impl InitialWorld {
                     .or_else(|| self.sources.dated_place_jurisdiction(p))
                     .or_else(|| self.market_unit_at(p))
             })
-            .or_else(|| district.and_then(|r| r.polity()))
+            .or_else(|| {
+                // Display-only map authorities remain district locations. Only
+                // registered polities can supply the dispatch's polity filter.
+                let id = district?.polity()?.trim_start_matches("state:");
+                self.sources.polities().get(id).map(|p| p.id.as_str())
+            })
             .map(|p| p.trim_start_matches("state:").to_owned());
         if let Some(p) = &local {
             unique(&mut polities, p.clone());

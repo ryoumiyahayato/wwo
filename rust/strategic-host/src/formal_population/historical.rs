@@ -76,13 +76,31 @@ pub fn population_archive(unit: &str) -> io::Result<Option<PopulationArchive>> {
 
 pub(super) struct PopulationCatalogue {
     directory: PathBuf,
+    administrative_parents: OnceLock<io::Result<BTreeMap<String, Vec<String>>>>,
     sources: OnceLock<io::Result<Vec<Value>>>,
     traits: OnceLock<io::Result<(Vec<Value>, Vec<Value>)>>,
 }
 
 impl PopulationCatalogue {
     pub(super) fn new(directory: PathBuf) -> Self {
-        Self { directory, sources: OnceLock::new(), traits: OnceLock::new() }
+        Self { directory, administrative_parents: OnceLock::new(), sources: OnceLock::new(), traits: OnceLock::new() }
+    }
+
+    pub(crate) fn administrative_parents(&self, id: &str) -> io::Result<&[String]> {
+        let index = self.administrative_parents.get_or_init(|| {
+            let mut parents = BTreeMap::new();
+            for row in catalogue_rows(self.open("geography_1900.jsonl.gz")?) {
+                let row = row?;
+                if row["catalogue"] != "administrative_identity" { continue; }
+                let Some(key) = row["id"].as_str() else { continue; };
+                let shared = row["shared_opening_ids"].as_array().filter(|ids| ids.len() == 1)
+                    .and_then(|ids| ids[0].as_str());
+                let links: Vec<_> = shared.into_iter().chain(row["parent"].as_str()).map(str::to_owned).collect();
+                if !links.is_empty() { parents.insert(key.to_owned(), links); }
+            }
+            Ok(parents)
+        }).as_ref().map_err(|e| io::Error::new(e.kind(), e.to_string()))?;
+        Ok(index.get(id).map_or(&[], Vec::as_slice))
     }
 
     pub(super) fn default_location() -> io::Result<Self> {

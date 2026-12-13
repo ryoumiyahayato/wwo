@@ -318,9 +318,7 @@ impl InitialWorld {
         self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger)?;
         #[cfg(test)] settlement_tests::mark("residents");
         self.assess_arrivals(first_arrival)?;
-        if boundary.current_day() % 30 == 0 {
-            self.settle_population_month(boundary, managed_population, &local)?;
-        }
+        self.settle_population_day(boundary, managed_population, &local)?;
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 4);
         #[cfg(test)] settlement_tests::mark("assessment_month");

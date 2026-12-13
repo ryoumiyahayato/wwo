@@ -1,6 +1,18 @@
 use super::{GameClock, InitialWorld};
 use std::{collections::BTreeMap, io};
 
+// Native slots already carry one fraction per residence pool and cause.
+// Only excess famine mortality is a monthly shock in the scenario.
+fn daily_vitals(exposure: u64, monthly: [f64; 3], carry: &mut [f64; 3], day: i64) -> [u64; 3] {
+    std::array::from_fn(|i| {
+        if i == 2 && day % 30 != 0 { return 0; }
+        let rate = if i == 2 { monthly[i] } else { monthly[i] / 30. };
+        let expected = exposure as f64 * rate + carry[i];
+        carry[i] = expected.fract();
+        expected.floor() as u64
+    })
+}
+
 impl InitialWorld {
     pub(super) fn local_economic_inputs(
         &mut self,
@@ -86,13 +98,14 @@ impl InitialWorld {
         inputs
     }
 
-    pub(super) fn settle_population_month(
+    pub(super) fn settle_population_day(
         &mut self,
         boundary: GameClock,
         protected: &BTreeMap<String, u64>,
         inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>,
     ) -> io::Result<()> {
         let minute = boundary.snapshot().total_minutes;
+        let day = boundary.current_day();
         let book = self.administrative_market_book.as_ref().unwrap();
         for (pool, center) in &book.pool_markets {
             let node = &self.macro_economy.local[center];
@@ -117,7 +130,7 @@ impl InitialWorld {
                 .collect();
             groups.push((None, unclassified));
             let available: u64 = groups.iter().map(|(_, n)| n).sum();
-            let exposure = available.saturating_sub(external) as f64;
+            let exposure = available.saturating_sub(external);
             // Monthly scenario rates. Persistent undernutrition suppresses births and elevates mortality.
             let health = 1. + inputs[center].technology.health;
             let rates = [
@@ -136,18 +149,16 @@ impl InitialWorld {
                 .demographic_remainders
                 .entry(pool.clone())
                 .or_default();
-            let [births, natural, famine] = std::array::from_fn(|i| {
-                let expected = exposure * rates[i] + carry[i];
-                carry[i] = expected.fract();
-                expected.floor() as u64
-            });
-            let deaths = (natural + famine).min(exposure as u64);
-            // Cumulative apportionment preserves the death count and protected cohort assignments.
+            let [births, natural, famine] = daily_vitals(exposure, rates, carry, day);
+            let deaths = (natural + famine).min(exposure);
+            // Rotate the rounding point through [0, available) so that a small
+            // daily loss does not always fall on the last (often newborn) cohort.
+            let offset = (u128::from((day as u64).reverse_bits()) * u128::from(available)) >> 64;
             let mut covered = 0u64;
             let mut removed = 0u64;
             for (id, n) in groups {
                 covered += n;
-                let target = (u128::from(deaths) * u128::from(covered)
+                let target = ((u128::from(deaths) * u128::from(covered) + offset)
                     / u128::from(available.max(1))) as u64;
                 let loss = target - removed;
                 if loss > 0 {
@@ -185,6 +196,77 @@ mod tests {
         formal_macro::resources::Catchment,
     };
     use std::sync::Arc;
+
+    #[test]
+    fn daily_vitals_preserve_scenario_rates_and_fractional_balances() {
+        let monthly = [0.14 * 0.23 * 30. / 365., 0.023 * 30. / 365., 0.035];
+        let initial = [0.27, 0.83, 0.5];
+        for residents in [37, 76_123_456] {
+            let mut carry = initial;
+            let mut counts = [0u64; 3];
+            for day in 1..=365 {
+                let delta = daily_vitals(residents, monthly, &mut carry, day);
+                if day % 30 != 0 { assert_eq!(delta[2], 0); }
+                for i in 0..3 {
+                    counts[i] += delta[i];
+                    assert!((0. ..1.).contains(&carry[i]));
+                    if day % 30 == 0 || day == 365 {
+                        let periods = if i == 2 { (day / 30) as f64 } else { day as f64 / 30. };
+                        let expected = initial[i] + residents as f64 * monthly[i] * periods;
+                        assert_eq!(counts[i], expected.floor() as u64);
+                        assert!((carry[i] - expected.fract()).abs() < 1e-7);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn daily_vitals_match_f7_and_native_continuation() {
+        use crate::{formal_bootstrap::WorldBootstrap, formal_clock::MINUTES_PER_DAY, formal_save};
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("united_states_1900").unwrap();
+        let scopes = [Some("united_states_1900"), None, Some("qing_empire")];
+        let totals = |world: &InitialWorld| scopes.map(|scope|
+            scope.map_or_else(|| world.population.global_total(), |id| world.population.population_total(id).unwrap()));
+        let mut previous = totals(&world);
+        let mut restored = None;
+        let managed = BTreeMap::new();
+        for day in 1..=15 {
+            world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
+            assert_eq!(world.clock.current_day(), day);
+            let current = totals(&world);
+            for (i, scope) in scopes.iter().enumerate() {
+                let rows = world.population.recorded_population_days(*scope, world.clock, 14);
+                let row = rows.last().unwrap();
+                assert_eq!(row.population, Some(current[i]));
+                assert_eq!(previous[i].checked_add_signed(row.net()), row.population);
+                assert!(row.births > 0 && row.deaths > 0);
+                println!("day={day} {:02}-{:02} {} births={} deaths={} in={} out={} net={:+} total={}",
+                    row.date.month, row.date.day, scope.unwrap_or("world"), row.births, row.deaths,
+                    row.immigration, row.emigration, row.net(), current[i]);
+            }
+            previous = current;
+            if day == 14 {
+                let path = std::env::temp_dir().join(format!("wwo-daily-vitals-{}.json", std::process::id()));
+                formal_save::write_native_slot(&path, &world).unwrap();
+                let saved = formal_save::read_native_slot(&path, &bootstrap);
+                std::fs::remove_file(path).unwrap();
+                restored = Some(saved.unwrap());
+            } else if let Some(loaded) = &mut restored {
+                loaded.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
+            }
+            if let Some(loaded) = &restored {
+                assert_eq!(loaded.clock, world.clock);
+                assert!(loaded.population.resident_pools().eq(world.population.resident_pools()));
+                assert!(serde_json::to_vec(&world.population.snapshot()).unwrap()
+                    == serde_json::to_vec(&loaded.population.snapshot()).unwrap());
+                for (id, market) in &world.macro_economy.local {
+                    assert_eq!(market.demographic_remainders, loaded.macro_economy.local[id].demographic_remainders);
+                }
+            }
+        }
+    }
 
     #[test]
     fn contested_district_removes_its_labor_once_from_resource_and_total_hours() {

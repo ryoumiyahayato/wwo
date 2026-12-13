@@ -15,9 +15,9 @@ pub(crate) struct LabelTerritory {
     // Pairs of nearby globe points along the major and minor axes.
     pub probes: [[V3; 2]; 2],
     pub spans: Point,
-    pub aspect: f64,
+    pub area_km2: f64,
     pub clearance: f64,
-    pub strips: [Point; 3],
+    pub parallel: [V3; 2],
 }
 
 #[derive(Deserialize)]
@@ -214,18 +214,21 @@ impl Component {
             let [lo, hi] = self.extent(axis);
             hi - lo
         });
-        let aspect = spans[0] / spans[1].max(1e-6);
         let (interior, clearance) = self.interior(water)?;
         let origin = self.plane.vector(interior);
         let probes = axes.map(|[dx, dy]| [-1., 1.].map(|side| self.plane.vector([
             interior[0] + side * dx * PROBE_KM * 0.5,
             interior[1] + side * dy * PROBE_KM * 0.5,
         ])));
-        let strips = [0.35, 0.62, 0.86].map(|fraction| {
-            let half_width = clearance * fraction;
-            [self.strip_length(interior, axes, half_width), half_width]
-        });
-        Some(LabelTerritory { anchor: origin, probes, spans, aspect, clearance, strips })
+        // Use a short piece of the local parallel for curvature, independent
+        // of which end of the covariance axis points east.
+        let [lon, lat] = geographic(origin);
+        let radius = RADIUS * lat.to_radians().cos().max(1e-6);
+        let arc = (0.25 * spans[0] / radius).to_degrees().min(35.);
+        let parallel = [-arc, arc].map(|offset| frame([lon + offset, lat])[2]);
+        Some(LabelTerritory {
+            anchor: origin, probes, spans, area_km2: self.moments.area, clearance, parallel,
+        })
     }
 
     fn extent(&self, axis: Point) -> Point {
@@ -278,21 +281,6 @@ impl Component {
         best.map(|cell| (cell.point, cell.distance))
     }
 
-    fn strip_length(&self, origin: Point, axes: [Point; 2], half_width: f64) -> f64 {
-        self.boundary.iter().filter_map(|edge| {
-            let [[x, y], [u, v]] = edge.map(|[x, y]| axes.map(|axis| component([x - origin[0], y - origin[1]], axis)));
-            let (lo, hi) = if (v - y).abs() < 1e-10 {
-                if y.abs() > half_width { return None; }
-                (0., 1.)
-            } else {
-                let a = (-half_width - y) / (v - y);
-                let b = (half_width - y) / (v - y);
-                (a.min(b).max(0.), a.max(b).min(1.))
-            };
-            if lo > hi { return None; }
-            Some((x + (u - x) * lo).abs().min((x + (u - x) * hi).abs()))
-        }).fold(f64::INFINITY, f64::min)
-    }
 }
 
 fn component([a, b]: Point, [x, y]: Point) -> f64 { a * x + b * y }

@@ -67,7 +67,8 @@ impl WorldBootstrap {
         let mut world = WorldSources {
             polities, places: Arc::clone(&map.places), routes: Arc::clone(&map.routes),
             place_population_units, polity_population_bindings: polity_units,
-            population_name_aliases, dated_place_jurisdictions: crate::transport::opening_place_jurisdictions()?,
+            population_name_aliases, district_census: BTreeMap::new(),
+            dated_place_jurisdictions: crate::transport::opening_place_jurisdictions()?,
             population_income, historical_population: None, people: BTreeMap::new(), regimental_opening_stations,
         };
         let load_opening = |version| {
@@ -145,6 +146,15 @@ impl WorldBootstrap {
         }).collect();
         let districts = serde_json::from_slice(include_bytes!("../../../../data/world_map/historical/admin_id_registry.json"))?;
         let district_resources = Arc::new(crate::formal_macro::resources::ResourceOpening::load(&markets, &districts)?);
+        // by_region joins the atlas registry and the explicit census_districts crosswalk.
+        // Keep the reverse link only for unambiguous census accounts.
+        let mut ambiguous = BTreeSet::new();
+        for (pool, &district) in &district_resources.by_region {
+            if !districts.contains_key(pool) && world.district_census.insert(district, pool.clone()).is_some() {
+                ambiguous.insert(district);
+            }
+        }
+        world.district_census.retain(|id, _| !ambiguous.contains(id));
         enterprise_opening.load_industry(&districts, &administrative_opening, &markets, |polity, pool| {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
                 .any(|(id, parent, _)| id == pool && parent == polity))

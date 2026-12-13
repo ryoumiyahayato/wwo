@@ -14,7 +14,7 @@ const OUTLINE: [Point; 8] = [
     [-1., -1.], [1., -1.], [-1., 1.], [1., 1.],
 ];
 const INK: [u8; 4] = [13, 16, 19, 255];
-const MIN_SCALE: f32 = 0.50;
+const MIN_SCALE: f32 = 0.78;
 const MAX_SCALE: f32 = 6.0;
 const FALLBACK_MAX_SCALE: f32 = 3.55;
 
@@ -57,31 +57,24 @@ impl Layout {
 pub(super) fn layout(
     skin: &Skin, name: &str, center: Point, territory: Option<&LabelTerritory>, projection: &PointProjection,
 ) -> Option<Layout> {
-    let (mut axis, room, size) = match territory {
-        Some(territory) => {
-            let (axis, room, size) = projected_territory(territory, projection)?;
-            (axis, Some(room), size)
-        }
-        None => ([1., 0.], None, 0.),
+    let shape = match territory {
+        Some(territory) => projected_territory(territory, projection)?,
+        None => Projected { room: [f32::INFINITY; 2], size: 0., slope: 0., curvature: 0. },
     };
+    let size = shape.size;
     let name = skin.country_label_text(name);
     let name = name.trim().split('\n').next()?;
     let cjk_name = name.chars().any(cjk);
-    let upright = axis[1].abs() >= 0.28 && cjk_name;
-    if upright && axis[1] < 0. { axis = axis.map(|value| -value); }
-    let normal = [-axis[1], axis[0]];
 
-    // Use both projected axes so a long, narrow territory does not get the scale of a broad one.
     let weight = (size / 380.).powf(0.75);
     let wide = ((size - 140.) / 300.).clamp(0., 1.);
     let large = wide * wide * (3. - 2. * wide);
-    let font_scale = if room.is_some() {
-        (0.62 + 2.55 * weight + 2.15 * large).clamp(0.64, MAX_SCALE)
+    let font_scale = if territory.is_some() {
+        (0.68 + 2.55 * weight + 2.15 * large).clamp(MIN_SCALE, MAX_SCALE)
     } else {
         0.86
     };
-    let min_tracking = if upright { 0.80 } else { 0. };
-    let tracking = min_tracking + (0.40 + 2.35 * weight).min(3.35);
+    let tracking = (0.40 + 2.35 * weight).min(3.35);
     let extra_tracking = 1.45 * large;
     let glyphs = |large_raster| name.chars().map(|character| {
         let use_kai = cjk(character) || cjk_name && (character.is_whitespace() || character.is_ascii_punctuation());
@@ -97,15 +90,13 @@ pub(super) fn layout(
     }).collect::<Option<Vec<_>>>();
 
     let fit = |[lo, hi]: [Point; 2]| {
-        let Some(room) = room else { return font_scale; };
-        let size = [hi[0] - lo[0], hi[1] - lo[1]];
-        room.iter().map(|&[w, h]| ((w - 1.6) * 2. / size[0]).min((h - 1.6) * 2. / size[1]))
-            .fold(0., f32::max).min(font_scale)
+        let [w, h] = shape.room;
+        (w / (hi[0] - lo[0])).min(h / (hi[1] - lo[1])).min(font_scale)
     };
     let fit_glyphs = |glyphs: &[LabelGlyph]| {
         let shape = |tracking| {
-            let quads = typeset(glyphs, axis, normal, upright, tracking);
-            let bounds = bounds_in(&quads, axis, normal)?;
+            let quads = typeset(glyphs, tracking);
+            let bounds = bounds(&quads)?;
             Some((quads, bounds, fit(bounds)))
         };
         let mut fitted = shape(tracking + extra_tracking)?;
@@ -114,105 +105,184 @@ pub(super) fn layout(
             // Keep the added tracking only if it leaves nearly the same room for the glyphs.
             if fitted.2 < base.2 * 0.97 { fitted = base; }
         }
-        if fitted.2 < 0.68 { shape(min_tracking) } else { Some(fitted) }
+        if fitted.2 < MIN_SCALE { shape(0.) } else { Some(fitted) }
     };
-    let (mut quads, mut bounds, mut scale) = fit_glyphs(&glyphs(false)?)?;
+    let (mut quads, mut extent, mut scale) = fit_glyphs(&glyphs(false)?)?;
     if scale > fonts::STANDARD_MAX_SCALE {
         if let Some(sharp) = glyphs(true).and_then(|glyphs| fit_glyphs(&glyphs)) {
-            (quads, bounds, scale) = sharp;
+            (quads, extent, scale) = sharp;
         } else {
             // A missing outline or full atlas keeps the previous size limit.
             scale = scale.min(FALLBACK_MAX_SCALE);
         }
     }
     if scale < MIN_SCALE { return None; }
-    let [lo, hi] = bounds;
-    let midpoint: Point = std::array::from_fn(|i| ((lo[0] + hi[0]) * axis[i] + (lo[1] + hi[1]) * normal[i]) * 0.5);
+    let [lo, hi] = extent;
+    let mid = [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5];
+    let width = (hi[0] - lo[0]) * scale;
+    // Limit the tangent even on the limb of the globe. Only the baseline
+    // moves vertically. Glyphs remain upright in increasing screen x.
+    let bend = (shape.curvature * width).clamp(-0.18, 0.18) / width;
     for quad in &mut quads {
-        quad.points = quad.points.map(|point| std::array::from_fn(|i| center[i] + (point[i] - midpoint[i]) * scale));
+        let x = ((quad.points[0][0] + quad.points[1][0]) * 0.5 - mid[0]) * scale;
+        let dy = x * (shape.slope + bend * x);
+        quad.points = quad.points.map(|[u, v]| [
+            center[0] + (u - mid[0]) * scale, center[1] + (v - mid[1]) * scale + dy,
+        ]);
     }
-    let [lo, hi] = bounds_in(&quads, [1., 0.], [0., 1.])?;
+    let [lo, hi] = bounds(&quads)?;
     let area = [lo[0] - 4., lo[1] - 3., hi[0] - lo[0] + 8., hi[1] - lo[1] + 6.];
     Some(Layout { area, quads })
 }
 
-fn projected_territory(territory: &LabelTerritory, projection: &PointProjection)
-    -> Option<(Point, [Point; 3], f32)>
-{
+struct Projected {
+    room: Point,
+    size: f32,
+    slope: f32,
+    curvature: f32,
+}
+
+fn projected_territory(territory: &LabelTerritory, projection: &PointProjection) -> Option<Projected> {
     let measure = |[a, b]: [V3; 2]| -> Option<Point> {
         let (a, b) = (projection.project(a)?, projection.project(b)?);
         Some(std::array::from_fn(|i| ((b[i] - a[i]) / PROBE_KM) as f32))
     };
     let along = measure(territory.probes[0])?;
     let across = measure(territory.probes[1])?;
-    let along_scale = along[0].hypot(along[1]);
-    if along_scale <= 1e-5 { return None; }
-    let aligned = territory.aspect >= 1.45;
-    let mut axis = if aligned { along.map(|value| value / along_scale) } else { [1., 0.] };
-    // Choose the screen-readable half-turn. The sign of an eigenvector is arbitrary.
-    if axis[0] < 0. { axis = axis.map(|value| -value); }
-    let perpendicular = [along[1] / along_scale, -along[0] / along_scale];
-    let across_scale = dot(across, perpendicular).abs();
-    let shear = dot(across, along).abs() / along_scale;
-    let room = if aligned {
-        territory.strips.map(|[half_length, half_width]| {
-            [(half_length as f32 * along_scale - half_width as f32 * shear) * 0.88,
-             half_width as f32 * across_scale * 0.88]
-        })
-    } else {
-        // The smallest singular value maps the interior disk to a conservative
-        // screen-space radius. Wide names can use more of the disk's diameter.
-        let trace = along_scale * along_scale + dot(across, across);
-        let determinant = along_scale * across_scale;
-        let max_scale = ((trace + (trace * trace - 4. * determinant * determinant).max(0.).sqrt()) * 0.5).sqrt();
-        let radius = territory.clearance as f32 * determinant / max_scale;
-        [[0.94, 0.31], [0.84, 0.50], [0.68, 0.68]].map(|[w, h]| [w * radius, h * radius])
+    // The local projection determinant converts equal-area km² to pixels².
+    // Both axis signs cancel, including when the globe has been rotated.
+    let det = (along[0] * across[1] - along[1] * across[0]).abs();
+    let size = (territory.area_km2 as f32 * det).sqrt();
+    let a = along.map(|v| v * territory.spans[0] as f32);
+    let b = across.map(|v| v * territory.spans[1] as f32);
+    let width = a[0].hypot(b[0]);
+    let height = a[1].hypot(b[1]);
+    if width < 1. || height < 1. || size < 1. { return None; }
+    let diameter = 2. * territory.clearance as f32 * det.sqrt();
+    let room = [
+        (0.80 * width).min(1.35 * size + diameter),
+        (0.65 * height).min(0.35 * size + 0.5 * diameter),
+    ];
+    let slope = ((a[0] * a[1] + b[0] * b[1]) / (width * width + height * height)).clamp(-0.14, 0.14);
+    let [west, east] = territory.parallel.map(|p| projection.project(p));
+    let curvature = match (west, east) {
+        (Some(w), Some(e)) => {
+            let center = projection.project(territory.anchor)?;
+            let dx = (e[0] - w[0]) * 0.5;
+            let dy = (e[1] - w[1]) * 0.5;
+            (((e[1] + w[1]) * 0.5 - center[1]) / (dx * dx + dy * dy).max(1.)) as f32
+        }
+        _ => 0.,
     };
-    let major = territory.spans[0] as f32 * along_scale;
-    let minor = territory.spans[1] as f32 * across_scale;
-    Some((axis, room, (major * minor).sqrt()))
+    Some(Projected { room, size, slope, curvature })
 }
 
-fn typeset(glyphs: &[LabelGlyph], axis: Point, normal: Point, upright: bool, tracking: f32) -> Vec<Quad> {
+fn typeset(glyphs: &[LabelGlyph], tracking: f32) -> Vec<Quad> {
     let mut pen = 0.;
     let mut quads = Vec::with_capacity(glyphs.len());
+    let mut previous = f32::NEG_INFINITY;
     for glyph in glyphs {
-        let whitespace = glyph.character.is_whitespace();
-        let [x, y, w, h] = glyph.bounds;
-        let advance = if upright && !whitespace {
-            glyph.advance.max(15.).max(w * axis[0].abs() + h * axis[1].abs())
-        } else {
-            glyph.advance
-        };
-        if !whitespace {
-            let points = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(|[u, v]| {
-                if upright {
-                    let position = pen + advance * 0.5;
-                    [axis[0] * position + u - x - w * 0.5, axis[1] * position + v - y - h * 0.5]
-                } else {
-                    [axis[0] * (pen + u) + normal[0] * v, axis[1] * (pen + u) + normal[1] * v]
-                }
-            });
+        if !glyph.character.is_whitespace() {
+            let [x, y, w, h] = glyph.bounds;
+            let center = (pen + x + w * 0.5).max(previous + 1.);
+            previous = center;
+            let left = center - w * 0.5;
+            let points = [[left, y], [left + w, y], [left + w, y + h], [left, y + h]];
             quads.push(Quad { points, uv: glyph.uv, dedicated: glyph.dedicated });
         }
-        pen += advance + tracking;
+        pen += glyph.advance.max(0.) + tracking;
     }
     quads
 }
 
-fn bounds_in(quads: &[Quad], axis: Point, normal: Point) -> Option<[Point; 2]> {
+fn bounds(quads: &[Quad]) -> Option<[Point; 2]> {
     if quads.is_empty() { return None; }
     Some(quads.iter().flat_map(|quad| quad.points)
-        .map(|point| [dot(point, axis), dot(point, normal)])
         .fold([[f32::INFINITY; 2], [f32::NEG_INFINITY; 2]], |[lo, hi], [u, v]| {
             [[lo[0].min(u), lo[1].min(v)], [hi[0].max(u), hi[1].max(v)]]
         }))
 }
 
-fn dot([a, b]: Point, [x, y]: Point) -> f32 { a * x + b * y }
-
 fn cjk(ch: char) -> bool {
     matches!(ch, '\u{2e80}'..='\u{2fff}' | '\u{3040}'..='\u{30ff}' | '\u{3100}'..='\u{31ff}'
         | '\u{3400}'..='\u{9fff}' | '\u{ac00}'..='\u{d7af}' | '\u{f900}'..='\u{faff}'
         | '\u{20000}'..='\u{323af}')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{camera::{Camera, geographic}, world::World};
+
+    #[test]
+    fn map_labels_axis_sign_cannot_reverse_the_baseline() {
+        let size = [1280, 720];
+        let camera = Camera::new(size);
+        let projection = camera.point_projection(size);
+        let [east, north, anchor] = camera.axes;
+        let probes = [0.9_f64, 0.9 + std::f64::consts::FRAC_PI_2].map(|angle| {
+            let (s, c) = angle.sin_cos();
+            [-1., 1.].map(|sign| std::array::from_fn(|i| {
+                anchor[i] + sign * (c * east[i] + s * north[i]) * PROBE_KM * 500. / crate::camera::EARTH
+            }))
+        });
+        let mut territory = LabelTerritory {
+            anchor, probes, spans: [5000., 1600.], clearance: 620., area_km2: 5_000_000.,
+            parallel: [anchor; 2],
+        };
+        let a = projected_territory(&territory, &projection).unwrap();
+        territory.probes[0].reverse();
+        let b = projected_territory(&territory, &projection).unwrap();
+        assert_eq!(a.room, b.room);
+        assert_eq!(a.slope, b.slope);
+        assert!(a.slope < 0. && a.slope >= -0.14);
+        assert!(a.room[0] > 80.);
+    }
+
+    #[test]
+    #[ignore = "requires WWO_DATA_DIR with the released map, water geometry and HUD"]
+    fn map_labels_released_territories_read_left_to_right() {
+        let data = std::path::PathBuf::from(std::env::var_os("WWO_DATA_DIR").unwrap());
+        let mut world = World::open(&data.join("maps").join(crate::map_release::VERSION).join("world.json")).unwrap();
+        let water = data.join("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg");
+        world.init_country_labels(Some(&water));
+        let skin = Skin::open(&data).unwrap();
+        let size = [1280, 720];
+        let mut camera = Camera::new(size);
+        let mut large = 0;
+        let mut checked = 0;
+        for (polity, shape) in world.polities.iter().zip(&world.country_labels) {
+            let Some(shape) = shape else { continue; };
+            let name = skin.country_name(polity);
+            let [lon, lat] = geographic(shape.anchor);
+            for delta in [0., -55., 55.] {
+                camera.focus_at([lon + delta, lat], Camera::overview(size), [0.; 2], size);
+                let projection = camera.point_projection(size);
+                let center = projection.project(shape.anchor).unwrap().map(|x| x as f32);
+                let result = layout(&skin, name, center, Some(shape), &projection);
+                if matches!(polity.id.as_str(),
+                    "russian_empire" | "dominion_of_canada" | "united_states_1900" | "qing_empire")
+                {
+                    let label = result.as_ref().unwrap_or_else(|| panic!("{name} at {delta}"));
+                    let [_, _, w, h] = label.area;
+                    let glyph_height = label.quads.iter().map(|q| q.points[2][1] - q.points[0][1])
+                        .fold(0_f32, f32::max);
+                    assert!(glyph_height >= 14. && w > h, "{name} at {delta}: {w} × {h}, {glyph_height}");
+                    if delta == 0. {
+                        let projected = projected_territory(shape, &projection).unwrap();
+                        assert_ne!(projected.curvature, 0.);
+                        println!("{name} {w:.1} × {h:.1} px, glyph height {glyph_height:.1} px");
+                        large += 1;
+                    }
+                }
+                if let Some(label) = result {
+                    let x = |q: &Quad| (q.points[0][0] + q.points[1][0]) * 0.5;
+                    assert!(label.quads.windows(2).all(|q| x(&q[0]) < x(&q[1])), "{name} at {delta}");
+                    checked += 1;
+                }
+            }
+        }
+        assert_eq!(large, 4);
+        println!("checked {checked} visible label layouts");
+    }
 }

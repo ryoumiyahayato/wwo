@@ -13,6 +13,30 @@ use crate::{
 use std::collections::BTreeMap;
 
 #[test]
+#[ignore = "requires WWO_DATA_DIR with the released regional atlas"]
+fn map_population_dispatch_uses_registered_district_polities() {
+    let mut world = crate::formal_bootstrap::WorldBootstrap::load().unwrap()
+        .create("united_states_1900").unwrap();
+    for registered in [false, true] {
+        let (district, id) = world.administrative_opening.market_regions.iter().find_map(|(&d, area)| {
+            let id = area.polity()?.trim_start_matches("state:");
+            (world.sources.polities().contains_key(id) == registered).then(|| (d, id.to_owned()))
+        }).unwrap();
+        let attribution = Attribution {
+            districts: vec![district], place_label: Some("本埠".into()), ..Default::default()
+        };
+        world.publish(Section::Society, Importance::Brief, attribution,
+            "地方来电".into(), "本埠来电已收。".into());
+        let row = world.telegraph.rows.back().unwrap();
+        assert_eq!(row.districts, [district]);
+        assert!(row.locations.iter().any(|p| Some(p.as_str()) == world.administrative_opening.region_id(district)));
+        assert_eq!(row.polity.as_deref(), registered.then_some(id.as_str()));
+        assert_eq!(row.polities.contains(&id), registered);
+    }
+    assert!(world.telegraph.diagnostics(&world).is_empty());
+}
+
+#[test]
 fn bounded_archive_filters_and_native_roundtrip() {
     let b = three_continent_bootstrap();
     let mut w = b.create("german_empire").unwrap();

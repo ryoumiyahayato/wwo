@@ -283,6 +283,21 @@ impl Population {
         self.opening.as_ref()?.unit_at(place)
     }
 
+    pub(crate) fn administrative_parent(&self, district: &str) -> io::Result<Option<&str>> {
+        let Some(opening) = &self.opening else { return Ok(None); };
+        let mut next = district;
+        let mut seen = std::collections::BTreeSet::new();
+        while seen.insert(next) {
+            let links = opening.catalogue.administrative_parents(next)?;
+            for parent in links {
+                if self.population_total(parent).is_some() { return Ok(Some(parent)); }
+            }
+            let Some(parent) = links.last() else { break; };
+            next = parent;
+        }
+        Ok(None)
+    }
+
     pub(crate) fn residence_parent(&self, unit: &str) -> Option<&str> {
         let (id, _) = self.totals.get_key_value(unit).or_else(|| self.standalone.get_key_value(unit))?;
         if self.opening.as_ref().is_some_and(|opening| opening.estimate(unit).is_some_and(|estimate| estimate.research_unlocated_balance.is_none())
