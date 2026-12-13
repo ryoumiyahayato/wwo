@@ -193,8 +193,22 @@ impl InitialWorld {
         totals
     }
 
+    /// F6 requests just the selected catchment. Use the same funded-order
+    /// denominator as the domestic book, independently of the execution tape.
+    pub fn market_debug_local_quotes(&self, center: &str) -> BTreeMap<String, MarketDebugQuote> {
+        let economy = &self.macro_economy;
+        let Some(node) = economy.local.get(center) else { return BTreeMap::new(); };
+        node.goods.iter().filter_map(|(good, row)| {
+            let base = economy.crisis_base_price(good)?;
+            let (turnover, open) = economy.commissioned_orders(center, good);
+            let volume = MarketVolume { inventory: row.inventory, produced: row.produced,
+                traded: turnover - node.paid_order_rate(good), open };
+            Some((good.clone(), volume.quote(row.unit_price(), base)))
+        }).collect()
+    }
+
     /// Caller supplies a previous reading from the same timeline. Without one
-    /// net change is unknown. The world stores no monitor history.
+    /// net change is unknown.
     pub fn market_debug_snapshot(&self, baseline: Option<&MarketDebugCash>) -> io::Result<MarketDebugSnapshot> {
         self.ensure_no_incomplete_day()?;
         let cash = self.market_debug_cash()?;

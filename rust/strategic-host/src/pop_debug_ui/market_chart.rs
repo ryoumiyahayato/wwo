@@ -1,0 +1,615 @@
+use super::*;
+use std::{cell::OnceCell, cmp::Ordering};
+use wwo_map_lab::{
+    display_names::entity_or,
+    formal_clock::GameClock,
+    formal_macro::{MarketScope, TradeBar},
+};
+
+pub(super) fn bounds([w, h]: [u32; 2]) -> [f32; 4] {
+    let (w, h) = (w as f32, h as f32);
+    let width = (w - 36.).clamp(0., 1140.);
+    let top = if h >= 800. { 100. } else { 52. };
+    [(w - width) * 0.5, top, width, (h - top - 96.).max(0.)]
+}
+
+#[derive(Default)]
+enum Scope {
+    #[default]
+    World,
+    Polity(String),
+    Center(String, String),
+}
+
+impl Scope {
+    fn key(&self) -> MarketScope<'_> {
+        match self {
+            Self::World => MarketScope::Global,
+            Self::Polity(unit) => MarketScope::Domestic(unit),
+            Self::Center(id, _) => MarketScope::Local(id),
+        }
+    }
+
+    fn label(&self, world: &InitialWorld, english: bool) -> String {
+        let polity = |unit: &str| {
+            let original = world.sources().polities().get(unit).map_or(unit, |p| &p.name_zh);
+            entity_or("political_units", unit, original, english)
+        };
+        match self {
+            Self::World => if english { "Global" } else { "全球" }.into(),
+            Self::Polity(unit) => polity(unit),
+            Self::Center(id, unit) => {
+                let place = id.strip_prefix("market:center:")
+                    .map(|id| world.place_display_name(id, english))
+                    .unwrap_or(if english { "Core" } else { "本区" });
+                format!("{} / {place}", polity(unit))
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Sort { #[default] Name, Move, Gap }
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Period { #[default] Day, Week, Month }
+
+const PERIODS: [(Period, Words); 3] = [
+    (Period::Day, ("日线", "Day")), (Period::Week, ("周线", "Week")), (Period::Month, ("月线", "Month")),
+];
+
+struct Quote {
+    product: usize,
+    name: String,
+    price: f64,
+    change: i64,
+    gap: Option<f64>,
+    base: i64,
+}
+
+#[derive(Default)]
+pub(super) struct Chart {
+    scope: Scope,
+    sort: Sort,
+    descending: bool,
+    period: Period,
+    offset: usize,
+    selected_day: Option<i64>,
+    rows: OnceCell<Vec<Quote>>,
+    bars: OnceCell<Vec<Candle>>,
+}
+
+impl Chart {
+    pub(super) fn invalidate(&mut self) {
+        self.rows.take();
+        self.bars.take();
+    }
+
+    fn reset_window(&mut self) {
+        self.offset = 0;
+        self.selected_day = None;
+        self.bars.take();
+    }
+
+    fn sort_rows(&self, rows: &mut [Quote]) {
+        rows.sort_by(|a, b| {
+            let order = match self.sort {
+                Sort::Name => a.name.cmp(&b.name),
+                Sort::Move => a.change.cmp(&b.change),
+                Sort::Gap => match (a.gap, b.gap) {
+                    (Some(a), Some(b)) => a.total_cmp(&b),
+                    (None, Some(_)) => return Ordering::Greater,
+                    (Some(_), None) => return Ordering::Less,
+                    _ => Ordering::Equal,
+                },
+            };
+            (if self.descending { order.reverse() } else { order })
+                .then_with(|| a.name.cmp(&b.name)).then(a.product.cmp(&b.product))
+        });
+    }
+
+    fn quotes(&self, data: &MarketReport, products: &[String], world: &InitialWorld, english: bool) -> &[Quote] {
+        self.rows.get_or_init(|| {
+            let local;
+            let book = match &self.scope {
+                Scope::World => &data.global,
+                Scope::Polity(unit) => &data.domestic[unit],
+                Scope::Center(id, _) => {
+                    local = world.market_debug_local_quotes(id);
+                    &local
+                }
+            };
+            let mut rows = products.iter().enumerate().filter_map(|(product, id)| {
+                let q = book.get(id)?;
+                let label = world.macro_economy().commodity_info(id).map_or(id.as_str(), |v| v.0);
+                Some(Quote { product, name: entity_or("commodities", id, label, english),
+                    price: q.price_centimes, change: q.change_bp, gap: unfilled_share(q),
+                    base: q.base_price_centimes })
+            }).collect::<Vec<_>>();
+            self.sort_rows(&mut rows);
+            rows
+        })
+    }
+}
+
+struct Candle {
+    start: i64,
+    end: i64,
+    bar: Option<TradeBar>,
+}
+
+fn candles(days: &[(i64, Option<TradeBar>)], period: Period) -> Vec<Candle> {
+    let mut result = Vec::<Candle>::new();
+    let mut last = None;
+    for &(day, trade) in days {
+        let key = match period {
+            Period::Day => day,
+            Period::Week => day / 7, // Epoch is Monday.
+            Period::Month => {
+                let mut clock = GameClock::default();
+                clock.advance_minutes(day * MINUTES_PER_DAY).unwrap();
+                let date = clock.current_date();
+                date.year * 12 + i64::from(date.month)
+            }
+        };
+        if last != Some(key) {
+            result.push(Candle { start: day, end: day, bar: trade });
+            last = Some(key);
+        } else {
+            let candle = result.last_mut().unwrap();
+            candle.end = day;
+            if let Some(next) = trade {
+                if let Some(b) = &mut candle.bar {
+                    b.high = b.high.max(next.high);
+                    b.low = b.low.min(next.low);
+                    b.close = next.close;
+                    b.volume += next.volume;
+                } else {
+                    candle.bar = Some(next);
+                }
+            }
+        }
+    }
+    result
+}
+
+const COLUMNS: [f32; 4] = [0.34, 0.20, 0.23, 0.23];
+const SCOPES: [Words; 4] = [("全球", "Global"), ("国内", "Domestic"), ("本地", "Local"), ("排行", "Top")];
+
+struct Layout {
+    list: [f32; 4],
+    plot: [f32; 4],
+    tools: [[f32; 4]; 4],
+    periods: [[f32; 4]; 3],
+    arrows: [[f32; 4]; 2],
+}
+
+impl Layout {
+    fn new([x, y, w, h]: [f32; 4]) -> Self {
+        let left = (w * 0.40).floor();
+        let right = x + left + 12.;
+        let width = w - left - 12.;
+        let toolbar = y + 60.;
+        let top = toolbar + 31.;
+        let height = (y + h - top).max(0.);
+        Self {
+            list: [x, top, left, height],
+            plot: [right, top, width, height],
+            tools: std::array::from_fn(|i| section_rect(x, toolbar, left, i, 4)),
+            periods: std::array::from_fn(|i| section_rect(right, toolbar, (width - 76.).min(270.), i, 3)),
+            arrows: [[x + w - 70., toolbar, 33., 27.], [x + w - 35., toolbar, 33., 27.]],
+        }
+    }
+
+    fn window(&self, count: usize, offset: usize) -> std::ops::Range<usize> {
+        let capacity = ((self.plot[2] - 90.) / 9.).floor().max(1.) as usize;
+        let end = count - offset.min(count.saturating_sub(capacity));
+        end.saturating_sub(capacity)..end
+    }
+}
+
+fn row_at([x, y, w, h]: [f32; 4], p: [f64; 2], scroll: usize, len: usize) -> Option<usize> {
+    let visible = ((h - ROW_H) / ROW_H).floor().max(0.) as usize;
+    if !inside([x, y + ROW_H, w, visible as f32 * ROW_H], p) { return None; }
+    let i = scroll.min(len.saturating_sub(visible)) + ((p[1] as f32 - y - ROW_H) / ROW_H) as usize;
+    (i < len).then_some(i)
+}
+
+impl Panel {
+    fn open_scope(&mut self, scope: Scope) {
+        self.market.chart.scope = scope;
+        self.market.chart.rows.take();
+        self.market.chart.reset_window();
+        self.market.section = MarketSection::Goods;
+        self.scroll = 0;
+    }
+
+    pub(super) fn click_quotes(&mut self, area: [f32; 4], p: [f64; 2]) {
+        let [x, y, w, h] = area;
+        let table = [x, y + 83., w, h - 83.];
+        let market = &mut self.market;
+        let count = market.products.len();
+        if count == 0 { return; }
+        let chart = &mut market.chart;
+        match market.section {
+            MarketSection::Local | MarketSection::Domestic => {
+                let [back, next] = product_arrows(x, y, w);
+                if inside(back, p) || inside(next, p) {
+                    let step = if inside(back, p) { count - 1 } else { 1 };
+                    market.product = (market.product + step) % count;
+                    chart.reset_window();
+                    return;
+                }
+                let Some(Ok(data)) = &market.reading else { return; };
+                let scope = if market.section == MarketSection::Local {
+                    let Some(i) = row_at(table, p, self.scroll, data.locals.len()) else { return; };
+                    let (id, unit) = &data.locals[i];
+                    Scope::Center(id.clone(), unit.clone())
+                } else {
+                    let Some(i) = row_at(table, p, self.scroll, data.domestic.len()) else { return; };
+                    Scope::Polity(data.domestic.keys().nth(i).unwrap().clone())
+                };
+                self.open_scope(scope);
+            }
+            MarketSection::Ranking => {
+                let Some(Ok(data)) = &market.reading else { return; };
+                if let Some(i) = row_at(table, p, self.scroll, data.goods.len()) {
+                    if let Ok(product) = market.products.binary_search(&data.goods[i].id) {
+                        market.product = product;
+                        self.open_scope(Scope::World);
+                    }
+                }
+            }
+            MarketSection::Goods => {
+                let layout = Layout::new(area);
+                if let Some(i) = layout.tools.iter().position(|&rect| inside(rect, p)) {
+                    if i == 0 { self.open_scope(Scope::World); return; }
+                    market.section = [MarketSection::Goods, MarketSection::Domestic,
+                        MarketSection::Local, MarketSection::Ranking][i];
+                    self.scroll = 0;
+                    return;
+                }
+                if let Some(i) = layout.periods.iter().position(|&rect| inside(rect, p)) {
+                    chart.period = PERIODS[i].0;
+                    chart.reset_window();
+                    return;
+                }
+                let [x, y, width, _] = layout.list;
+                if inside([x, y, width, ROW_H], p) {
+                    let frac = (p[0] as f32 - x) / (width - 7.);
+                    let key = if frac < COLUMNS[0] { Sort::Name }
+                        else if frac < COLUMNS[0] + COLUMNS[1] { return; }
+                        else if frac < 1. - COLUMNS[3] { Sort::Move } else { Sort::Gap };
+                    chart.descending = if chart.sort == key { !chart.descending } else { key != Sort::Name };
+                    chart.sort = key;
+                    chart.rows.take();
+                    self.scroll = 0;
+                    return;
+                }
+                if let Some(rows) = chart.rows.get() {
+                    if let Some(i) = row_at(layout.list, p, self.scroll, rows.len()) {
+                        market.product = rows[i].product;
+                        chart.reset_window();
+                        return;
+                    }
+                }
+                let Some(bars) = chart.bars.get() else { return; };
+                let range = layout.window(bars.len(), chart.offset);
+                if range.is_empty() { return; }
+                let stride = range.len().saturating_sub(1).max(1);
+                if inside(layout.arrows[0], p) || inside(layout.arrows[1], p) {
+                    chart.offset = if inside(layout.arrows[0], p) {
+                        (bars.len() - range.end + stride).min(bars.len() - range.len())
+                    } else { (bars.len() - range.end).saturating_sub(stride) };
+                    chart.selected_day = None;
+                } else {
+                    let [x, y, w, h] = layout.plot;
+                    if inside([x + 6., y + 50., w - 90., h - 50.], p) {
+                        let i = ((p[0] as f32 - x - 6.) / (w - 90.) * range.len() as f32) as usize;
+                        chart.selected_day = bars[range].get(i).map(|b| b.start);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Panel {
+    pub(super) fn draw_quotes(&self, ui: &mut Surface<'_>, area: [f32; 4], world: &InitialWorld,
+        data: &MarketReport) {
+        if area[2] < 400. || area[3] < 175. {
+            ui.label(("请放大窗口", "Enlarge window"), [area[0], area[1] + 60., area[2], 22.], MUTED);
+            return;
+        }
+        let layout = Layout::new(area);
+        let market = &self.market;
+        let chart = &market.chart;
+        let active_scope = match chart.scope { Scope::World => 0, Scope::Polity(_) => 1, Scope::Center(..) => 2 };
+        for (i, label) in SCOPES.into_iter().enumerate() {
+            ui.button(label, layout.tools[i], active_scope == i);
+        }
+        for (i, (period, label)) in PERIODS.into_iter().enumerate() {
+            ui.button(label, layout.periods[i], chart.period == period);
+        }
+
+        let rows = chart.quotes(data, &market.products, world, ui.skin.english());
+        let [x, y, w, h] = layout.list;
+        let visible = ((h - ROW_H) / ROW_H).floor() as usize;
+        let limit = rows.len().saturating_sub(visible);
+        let first = self.scroll.min(limit);
+        self.max_scroll.set(limit);
+        let labels = [
+            format!("{} {}", ui.word(("商品", "Name")), rows.len()),
+            ui.word(("报价", "Quote")).into(),
+            ui.word(("涨跌幅", "Move")).into(),
+            ui.word(("缺口", "Gap")).into(),
+        ];
+        ui.row(&labels, &COLUMNS, [x, y, w - 7., ROW_H], true);
+        let column = match chart.sort { Sort::Name => 0, Sort::Move => 2, Sort::Gap => 3 };
+        let arrow_x = x + (w - 7.) * COLUMNS[..=column].iter().sum::<f32>() - 10.;
+        let arrow_y = y + ROW_H * 0.5;
+        let d = if chart.descending { 3. } else { -3. };
+        ui.fill.shape(&[[arrow_x - 4., arrow_y - d], [arrow_x + 4., arrow_y - d], [arrow_x, arrow_y + d]], GOLD);
+        for (i, row) in rows.iter().skip(first).take(visible).enumerate() {
+            let top = y + (i + 1) as f32 * ROW_H;
+            let cells = [row.name.clone(), format!("{:.2}", row.price),
+                format!("{:+.2}%", row.change as f64 / 100.),
+                row.gap.map_or_else(|| "—".to_owned(), |gap| format!("{:.2}%", gap * 100.))];
+            ui.row(&cells, &COLUMNS, [x, top, w - 7., ROW_H], false);
+            if row.product == market.product {
+                ui.fill.rect(x, top, 3., ROW_H - 1., GOLD);
+                ui.fill.rect(x + 3., top, w - 10., ROW_H - 1., [222, 189, 123, 28]);
+            }
+        }
+        if limit > 0 {
+            let track = visible as f32 * ROW_H;
+            let thumb = (track * visible as f32 / rows.len() as f32).max(13.);
+            ui.fill.rect(x + w - 4., y + ROW_H, 3., track, LINE);
+            ui.fill.rect(x + w - 4., y + ROW_H + (track - thumb) * first as f32 / limit as f32, 3., thumb, GOLD);
+        }
+        let Some(row) = rows.iter().find(|r| r.product == market.product) else { return; };
+        let id = &market.products[row.product];
+        let economy = world.macro_economy();
+        let unit = economy.commodity_info(id).map_or("", |v| v.2);
+        let bars = chart.bars.get_or_init(|| candles(&economy.daily_trades(chart.scope.key(), id), chart.period));
+        let window = layout.window(bars.len(), chart.offset);
+        ui.button(("<", "<"), layout.arrows[0], window.start > 0);
+        ui.button((">", ">"), layout.arrows[1], window.end < bars.len());
+        let [x, y, w, h] = layout.plot;
+        let title = format!("{}  ·  {}  ·  {} / {}    {} {}",
+            chart.scope.label(world, ui.skin.english()), row.name, ui.word(("生丁", "c")), unit,
+            ui.word(("目录基价", "Base")), row.base);
+        ui.market_note(&title, [x, y + 3., w, 21.], GOLD);
+        if h < 220. {
+            ui.label(("请放大窗口", "Enlarge window"), [x, y + 30., w, 20.], MUTED);
+            return;
+        }
+        draw_candles(ui, layout.plot, &bars[window], chart.selected_day, unit);
+    }
+}
+
+fn price(v: f64) -> String {
+    let s = format!("{v:.6}");
+    s.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
+fn date_label(day: i64) -> String {
+    let mut clock = GameClock::default();
+    clock.advance_minutes(day * MINUTES_PER_DAY).unwrap();
+    let date = clock.current_date();
+    format!("{}-{:02}-{:02}", date.year, date.month, date.day)
+}
+
+fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle],
+    selected: Option<i64>, unit: &str) {
+    let left = x + 6.;
+    let width = w - 90.;
+    let top = y + 53.;
+    let bottom = y + h - 24.;
+    let height = bottom - top;
+    let split = top + height * 0.72;
+    let mut traded = candles.iter().filter_map(|c| c.bar);
+    let Some(first) = traded.next() else {
+        ui.fill.rect(x, top, w, height, ROW);
+        let message = if candles.is_empty() { ("尚无日结记录", "No settled days yet") }
+            else { ("所选区间无成交", "No trades in this window") };
+        ui.center(ui.word(message), [x, top + height * 0.45, w, 20.], MUTED);
+        return;
+    };
+    let current = candles.iter().find(|c| Some(c.start) == selected).unwrap_or_else(|| candles.last().unwrap());
+    let mut label = date_label(current.start);
+    if current.end > current.start { label += &format!(" - {}", date_label(current.end)); }
+    let detail = match current.bar {
+        Some(bar) => format!("{label}   {} {}   {} {}   {} {}   {} {}   {} {} {unit}",
+            ui.word(("开", "O")), price(bar.open), ui.word(("高", "H")), price(bar.high),
+            ui.word(("低", "L")), price(bar.low), ui.word(("收", "C")), price(bar.close),
+            ui.word(("量", "V")), magnitude(bar.volume, ui.skin)),
+        None => format!("{label}   {}", ui.word(("无成交", "No trade"))),
+    };
+    ui.market_note(&detail, [x, y + 26., w, 21.], INK);
+
+    let (mut high, mut low, mut volume) = (first.high, first.low, first.volume);
+    for b in traded {
+        high = high.max(b.high);
+        low = low.min(b.low);
+        volume = volume.max(b.volume);
+    }
+    // A minimum 2% price range prevents tick rounding from looking like a crash.
+    let reference = first.open;
+    let span = (high - low).max(reference * 0.02);
+    let center = (high + low) / 2.;
+    let price_y = |p: f64| top + (split - top) * (0.5 - ((p - center) / span) as f32 * 0.84);
+    let step = width / candles.len() as f32;
+    let body = (step * 0.62).clamp(2., 19.);
+    ui.fill.rect(x, top, w, height, ROW);
+    for i in 0..=4 {
+        ui.fill.rect(left, top + (split - top) * i as f32 / 4., width, 1., LINE);
+    }
+    let axis = left + width + 4.;
+    let axis_label = |ui: &mut Surface<'_>, label, value, at, color| {
+        ui.market_note(&format!("{} {}", ui.word(label), price(value)), [axis, at, 76., 18.], color);
+    };
+    axis_label(ui, ("高", "H"), high, top + 1., INK);
+    axis_label(ui, ("首开", "O"), reference, (top + split) * 0.5 - 9., GOLD);
+    axis_label(ui, ("低", "L"), low, split - 19., INK);
+    ui.market_note(ui.word(("成交量", "Volume")), [axis, split + 2., 76., 18.], MUTED);
+    ui.market_note(&magnitude(volume, ui.skin), [axis, bottom - 18., 76., 18.], INK);
+    let mut dash = left;
+    while dash < left + width {
+        ui.fill.rect(dash, price_y(reference), (left + width - dash).min(5.), 1., GOLD);
+        dash += 9.;
+    }
+
+    let mut last_close = None;
+    let (mut mark_high, mut mark_low) = (true, true);
+    for (i, candle) in candles.iter().enumerate() {
+        let cx = left + (i as f32 + 0.5) * step;
+        if candle.start == current.start {
+            ui.fill.rect(cx - 0.5, top, 1., height, [222, 189, 123, 130]);
+        }
+        let Some(b) = candle.bar else { last_close = None; continue; };
+        let (open, close) = (price_y(b.open), price_y(b.close));
+        let color = match b.close.total_cmp(&b.open) {
+            Ordering::Greater => ALERT,
+            Ordering::Less => BALANCED,
+            Ordering::Equal => MUTED,
+        };
+        let wick = price_y(b.high);
+        ui.fill.rect(cx - 0.65, wick, 1.3, (price_y(b.low) - wick).max(1.), color);
+        ui.fill.rect(cx - body * 0.5, open.min(close), body, (open - close).abs().max(1.8), color);
+        if mark_high && b.high == high {
+            ui.fill.shape(&[[cx - 3., wick - 7.], [cx + 3., wick - 7.], [cx, wick - 2.]], INK);
+            mark_high = false;
+        }
+        if mark_low && b.low == low {
+            let end = price_y(low);
+            ui.fill.shape(&[[cx - 3., end + 7.], [cx + 3., end + 7.], [cx, end + 3.]], INK);
+            mark_low = false;
+        }
+        let bar = (bottom - split - 5.) * (b.volume / volume) as f32;
+        ui.fill.rect(cx - body * 0.5, bottom - bar, body, bar, color);
+        if let Some(prev) = last_close { ui.fill.line(prev, [cx, close], 1.6, BLUE); }
+        ui.fill.rect(cx - 1.6, close - 1.6, 3.2, 3.2, INK);
+        last_close = Some([cx, close]);
+    }
+    ui.text(&date_label(candles[0].start), [x, bottom + 3., w / 2., 20.], MUTED);
+    ui.right(&date_label(candles.last().unwrap().end), [x + w / 2., bottom + 3., w / 2. - 3., 20.], MUTED);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wwo_map_lab::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn calendar_buckets_keep_wicks_gaps_and_volume() {
+        // Jan 28 (Sunday) through Feb 1, including a session with no trades.
+        let bar = |price: f64, units: f64| -> Option<TradeBar> {
+            Some(serde_json::from_value(serde_json::json!([1, price, units, null])).unwrap())
+        };
+        let days = [(27, bar(15., 2.)), (28, bar(20., 3.)), (29, None),
+            (30, bar(4., 7.)), (31, bar(16., 11.))];
+        let daily = candles(&days, Period::Day);
+        assert_eq!(daily.len(), 5);
+        assert!(daily[2].bar.is_none());
+        let weeks = candles(&days, Period::Week);
+        assert_eq!(weeks.len(), 2);
+        assert_eq!((weeks[1].start, weeks[1].end), (28, 31));
+        let b = weeks[1].bar.unwrap();
+        assert_eq!([b.open, b.high, b.low, b.close, b.volume], [20., 20., 4., 16., 21.]);
+        let months = candles(&days, Period::Month);
+        assert_eq!(months.len(), 2);
+        let b = months[0].bar.unwrap();
+        assert_eq!([b.open, b.high, b.low, b.close, b.volume], [15., 20., 4., 4., 12.]);
+        assert_eq!(date_label(months[1].start), "1900-02-01");
+        assert_eq!(months[1].bar, days[4].1);
+        assert!(candles(&days[2..3], Period::Week)[0].bar.is_none());
+    }
+
+    #[test]
+    #[ignore = "requires an installed HUD atlas in WWO_DATA_DIR"]
+    fn settled_directory_selects_all_goods_and_draws_real_bars() {
+        let data = std::path::PathBuf::from(std::env::var_os("WWO_DATA_DIR").unwrap());
+        let skin = Skin::open(&data).unwrap();
+        let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let mut panel = Panel::for_session(false);
+        panel.switch_page(Page::Market);
+        panel.refresh_market(&world);
+        let size = [1280, 720];
+        let area @ [x, y, w, _] = panel.body(size);
+        let layout = Layout::new(area);
+        let draw = |panel: &Panel| {
+            let (mut fill, mut text) = (Mesh::default(), Mesh::default());
+            panel.draw(size, &skin, &mut fill, &mut text, Some(&world));
+            assert!(!text.vertices.is_empty());
+            assert!(fill.vertices.iter().all(|v| v.position.iter().all(|p| p.is_finite())));
+            fill
+        };
+        let midpoint = |[x, y, w, h]: [f32; 4]| [(x + w * 0.5) as f64, (y + h * 0.5) as f64];
+        panel.click_control(size, midpoint(section_rect(x, y, w, 2, 4)));
+        draw(&panel);
+        let rows = panel.market.chart.rows.get().unwrap();
+        assert_eq!(rows.len(), 67);
+        assert!(rows.windows(2).all(|w| w[0].name <= w[1].name));
+        let products: Vec<_> = rows.iter().map(|r| r.product).collect();
+        let [left, top, width, _] = layout.list;
+        for (i, &product) in products.iter().enumerate() {
+            panel.scroll = i.min(panel.max_scroll.get());
+            let row = top + ROW_H * (1 + i - panel.scroll) as f32;
+            panel.click_control(size, midpoint([left, row, width, ROW_H]));
+            assert_eq!(panel.market.product, product);
+        }
+        for (col, key) in [(0.65, Sort::Move), (0.88, Sort::Gap), (0.1, Sort::Name)] {
+            panel.click_control(size, [(left + col * width) as f64, (top + 5.) as f64]);
+            draw(&panel);
+            assert!(panel.market.chart.sort == key);
+            assert!(panel.market.chart.rows.get().unwrap().windows(2).all(|w| match key {
+                Sort::Move => w[0].change >= w[1].change,
+                Sort::Gap => w[0].gap >= w[1].gap,
+                Sort::Name => w[0].name <= w[1].name,
+            }));
+        }
+        let product = panel.market.products.iter().position(|id| id == "milk").unwrap();
+        let i = products.iter().position(|&p| p == product).unwrap();
+        panel.scroll = i.min(panel.max_scroll.get());
+        let row = top + ROW_H * (1 + i - panel.scroll) as f32;
+        panel.click_control(size, midpoint([left, row, width, ROW_H]));
+        let expected = world.macro_economy().daily_trades(MarketScope::Global, "milk")[0].1.unwrap();
+        for (i, (period, _)) in PERIODS.iter().enumerate() {
+            panel.click_control(size, midpoint(layout.periods[i]));
+            let mesh = draw(&panel);
+            assert!(panel.market.chart.period == *period);
+            assert_eq!(panel.market.chart.bars.get().unwrap()[0].bar, Some(expected));
+            // A single closing session centers both the body and the full height volume column.
+            let [px, py, pw, ph] = layout.plot;
+            let cx = px + 6. + (pw - 90.) * 0.5;
+            let marks: Vec<_> = mesh.vertices.windows(4)
+                .filter(|quad| [ALERT, BALANCED, MUTED].contains(&quad[0].color)
+                    && quad.iter().all(|v| v.color == quad[0].color)
+                    && quad[0].position[0] < quad[1].position[0]
+                    && quad[0].position[1] == quad[1].position[1]
+                    && (quad[0].position[0] + quad[2].position[0] - 2. * cx).abs() < 0.01)
+                .collect();
+            assert_eq!(marks.len(), 3);
+            assert!((marks[2][2].position[1] - (py + ph - 24.)).abs() < 0.01);
+            panel.click_control(size, [cx as f64, (py + 75.) as f64]);
+            assert_eq!(panel.market.chart.selected_day, Some(1));
+        }
+        for i in [1, 2] {
+            panel.click_control(size, midpoint(layout.tools[i]));
+            draw(&panel);
+            panel.scroll_by(isize::MAX);
+            let local = i == 2;
+            let (id, unit, _) = observer_rows(&world, local).last().unwrap();
+            let visible = ((area[3] - 83. - ROW_H) / ROW_H).floor();
+            panel.click_control(size, midpoint([x, y + 83. + visible * ROW_H, w, ROW_H]));
+            draw(&panel);
+            let key = if local { MarketScope::Local(id) } else { MarketScope::Domestic(unit) };
+            assert_eq!(panel.market.chart.scope.key(), key);
+            assert_eq!(panel.market.chart.rows.get().unwrap().len(), 67);
+            assert_eq!(panel.market.chart.bars.get().unwrap()[0].bar, world.macro_economy().daily_trades(key, "milk")[0].1);
+        }
+    }
+}

@@ -778,15 +778,15 @@ impl Display<'_> {
         if let Some(slot) = self.flags {
             let flag_area = [x + 16., y + 14.5, 60., 30.];
             let fade = nav.previous_country.map_or(1., |(_, at)| (at.elapsed().as_secs_f32() / 0.3).clamp(0., 1.));
-            let idle_wave = nav.last_input.elapsed().as_secs_f32() < 2.;
-            if self.hud.reduce_opening_motion || (fade >= 1. && !idle_wave) {
+            if self.hud.reduce_opening_motion {
                 flags.flag(flag_area, slot);
             } else {
-                let elapsed = nav.last_animation.saturating_duration_since(nav.last_input).as_secs_f32();
+                // Settle smoothly before the existing two-second redraw window ends.
+                let motion = ((2. - nav.last_input.elapsed().as_secs_f32()) / 0.4).clamp(0., 1.);
                 if let Some((index, _)) = nav.previous_country.filter(|_| fade < 1.) {
-                    flags.flag_wave(flag_area, view.visuals.record(index).flag, elapsed, (1. - fade) * 255.);
+                    flags.flag_wave(flag_area, view.visuals.record(index).flag, motion, (1. - fade) * 255.);
                 }
-                flags.flag_wave(flag_area, slot, elapsed, fade * 255.);
+                flags.flag_wave(flag_area, slot, motion, fade * 255.);
             }
         }
         let say = |zh, en| self.skin.choose(zh, en);

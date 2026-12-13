@@ -173,6 +173,8 @@ impl InitialWorld {
                 self.advance_army_day()?;
                 self.inspect_dynamic_crises()?;
                 #[cfg(test)] settlement_tests::mark("army_crisis");
+                // Include post-checkout dispatches and paid orders, only after the day succeeds.
+                self.macro_economy.close_trade_day(boundary.current_day());
                 self.pending_day_start = None;
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 4);
