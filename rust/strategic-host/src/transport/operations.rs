@@ -393,6 +393,25 @@ impl TransportNetwork {
     }
 }
 
+/// An exclusive, validated timetable slot. Dropping it consumes neither an
+/// ID nor line capacity. The borrow prevents the calendar changing before commit.
+#[must_use]
+pub(crate) struct PendingBooking<'a> {
+    operations: &'a mut Operations,
+    plan: Plan,
+    traffic: Traffic,
+    status: Status,
+}
+
+impl PendingBooking<'_> {
+    pub(crate) fn id(&self) -> u64 { self.operations.state.next_id }
+    pub(crate) fn plan(&self) -> &Plan { &self.plan }
+
+    pub(crate) fn commit(self) -> u64 {
+        self.operations.insert(self.plan, self.traffic, self.status)
+    }
+}
+
 impl Operations {
     pub fn restore(sources: &WorldSources, now: i64, state: OperationsState) -> io::Result<Self> {
         Self::restore_with_freight_technology(sources, now, state, Vec::new())
@@ -659,7 +678,7 @@ impl Operations {
         {
             return Err(invalid("旧存档的在途预约无效。"));
         }
-        self.insert(plan, Traffic::Passenger, Status::Moving)
+        Ok(self.pending(plan, Traffic::Passenger, Status::Moving)?.commit())
     }
 
     fn schedule(&self, mut route: Route, load: u32, departure: i64, traffic: Traffic, latest: i64, naval_origin: Option<&str>) -> io::Result<Plan> {
@@ -716,10 +735,16 @@ impl Operations {
     pub fn reserve_freight(&mut self, plan: Plan) -> io::Result<u64> { self.book(plan, Traffic::PlayerFreight) }
 
     pub fn reserve_migration(&mut self, plan: Plan) -> io::Result<u64> { self.book(plan, Traffic::Migration) }
+    pub(crate) fn prepare_trade(&mut self, plan: Plan) -> io::Result<PendingBooking<'_>> { self.prepare(plan, Traffic::Trade) }
+    #[cfg(test)]
     pub(crate) fn reserve_trade(&mut self, plan: Plan) -> io::Result<u64> { self.book(plan, Traffic::Trade) }
     pub fn reserve_priority_freight(&mut self, plan: Plan) -> io::Result<u64> { self.book(plan, Traffic::PriorityFreight) }
 
     fn book(&mut self, plan: Plan, traffic: Traffic) -> io::Result<u64> {
+        Ok(self.prepare(plan, traffic)?.commit())
+    }
+
+    fn prepare(&mut self, plan: Plan, traffic: Traffic) -> io::Result<PendingBooking<'_>> {
         self.validate_plan(&plan)?;
         if self.network.has_naval_restrictions() {
             let blocked = self.network.blocked_for_trip(plan.naval_origin(), &plan.route.to);
@@ -732,12 +757,17 @@ impl Operations {
             }
         }
         let status = if plan.windows[0].starts == self.now { Status::Moving } else { Status::Scheduled };
-        self.insert(plan, traffic, status)
+        self.pending(plan, traffic, status)
     }
 
-    fn insert(&mut self, plan: Plan, traffic: Traffic, status: Status) -> io::Result<u64> {
+    fn pending(&mut self, plan: Plan, traffic: Traffic, status: Status) -> io::Result<PendingBooking<'_>> {
+        if self.state.next_id == u64::MAX { return Err(invalid("运输预约编号已用尽。")); }
+        Ok(PendingBooking { operations: self, plan, traffic, status })
+    }
+
+    fn insert(&mut self, plan: Plan, traffic: Traffic, status: Status) -> u64 {
         let id = self.state.next_id;
-        self.state.next_id = id.checked_add(1).ok_or_else(|| invalid("运输预约编号已用尽。"))?;
+        self.state.next_id += 1;
         for (index, leg) in plan.route.legs.iter().enumerate() {
             self.occupied.entry(leg.segment_id.clone()).or_default().push((id, index));
             let class = self.booking_class(&leg.segment_id, &leg.from, traffic);
@@ -751,7 +781,7 @@ impl Operations {
         if let Some(event) = reservation.next_event() { self.events.insert((event, id)); }
         if status.aboard() { Self::adjust_aboard(&self.network, &mut self.aboard, &reservation, true); }
         self.state.reservations.insert(id, reservation);
-        Ok(id)
+        id
     }
 
     pub(crate) fn remaining_modes(&self, id: u64) -> impl Iterator<Item = TransportMode> + '_ {

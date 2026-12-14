@@ -345,6 +345,16 @@ impl WorldBootstrap {
         world.homes = saved.homes;
         world.validate_freight()?;
         world.macro_economy.validate_transport(&world.transport, &world.ledger)?;
+        for row in world.macro_economy.shipment_rows().chain(world.macro_economy.last_arrivals())
+            .chain(world.macro_economy.settled_cargo()) {
+            if let crate::formal_macro::SettlementMode::InternalReference(terms) = row.settlement() {
+                for party in [&terms.seller, &terms.buyer] {
+                    if world.market_firm(party.organization())? != *party {
+                        return Err(invalid("invalid internal trade party"));
+                    }
+                }
+            }
+        }
         world.armies = saved.armies;
         if let Some(navy) = saved.navy { world.navy = navy; }
         world.service = ServiceRoster::restore(saved.service, &world.population, |target|

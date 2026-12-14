@@ -3,6 +3,7 @@ use super::*;
 use rayon::prelude::*;
 use std::collections::BTreeSet;
 use crate::formal_population::workforce::production_recipes;
+use crate::formal_bootstrap::market_party::LocalPopulation;
 use crate::formal_ledger::producer_clearing::PlantInvoice;
 
 mod carryover;
@@ -681,7 +682,7 @@ impl MacroEconomy {
             let market = self.markets.get_mut(&node.unit).unwrap();
             let (commission, withholding) = result?;
             if let Some((ledger, minute)) = &mut payment {
-                ledger.pay_household_orders(id, &market.id, *minute, spent)?;
+                ledger.pay_household_orders(LocalPopulation { center: id }, &market.id, *minute, spent)?;
                 node.close_retail_income(ledger, id, &market.id, *minute)?;
             }
             for (i, price, units) in fills {
@@ -1493,7 +1494,7 @@ impl LocalMarket {
             Some(Checkout::Planned { spent, .. }) => *spent = spending,
             #[cfg(test)]
             Some(Checkout::Direct { ledger, center, market, minute }) =>
-                ledger.pay_household_orders(center, market, minute, spending)?,
+                ledger.pay_household_orders(LocalPopulation { center }, market, minute, spending)?,
             None => {}
         }
         self.funded_household.clear();
@@ -1716,7 +1717,7 @@ mod migration_cash_tests {
         let saved = ledger.snapshot();
         assert!(market.open_household_cash(&mut ledger, "town", &pop).is_err());
         assert_eq!(ledger.snapshot(), saved);
-        ledger.pay_household_orders("town", "market", 1, [10, 0, 0, 0, 0]).unwrap();
+        ledger.pay_household_orders(LocalPopulation { center: "town" }, "market", 1, [10, 0, 0, 0, 0]).unwrap();
         assert!(ledger.open_household_accounts("other", [1; 5]).is_err());
         assert_eq!(ledger.cash_conservation(), (1440, 1440));
     }

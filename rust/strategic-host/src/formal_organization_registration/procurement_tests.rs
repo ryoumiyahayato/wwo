@@ -47,7 +47,7 @@ fn trade(
     q: OrganizationPurchaseQuote,
     usage: OrganizationGoodsUse,
 ) {
-    let unit = world.organization(&q.organization).unwrap().unit.clone();
+    let unit = world.organization(q.organization.as_str()).unwrap().unit.clone();
     let local = &world.macro_economy.local[&q.stock_center];
     let aggregate = &world.macro_economy.markets()[&unit];
     assert_eq!(q.market, aggregate.id);
@@ -56,7 +56,7 @@ fn trade(
     let total = aggregate.commodities[&q.commodity].inventory;
     let due = local.receipts_due;
     let seller = world.ledger.market_cash(&q.market);
-    let buyer = world.organization_fund(&q.organization).unwrap().cash;
+    let buyer = world.organization_fund(q.organization.as_str()).unwrap().cash;
     let before = world.ledger.cash_conservation();
     let paid = world.procure_organization_goods(order, &[actor], q.clone(), usage.clone()).unwrap();
     assert_eq!(paid.quote, q);
@@ -68,7 +68,7 @@ fn trade(
     assert_eq!(world.macro_economy.markets()[&unit].commodities[&q.commodity].inventory, total - quantity);
     assert_eq!(local.receipts_due, due + q.amount_centimes);
     assert_eq!(world.ledger.market_cash(&q.market), seller + q.amount_centimes);
-    assert_eq!(world.organization_fund(&q.organization).unwrap().cash, buyer - q.amount_centimes);
+    assert_eq!(world.organization_fund(q.organization.as_str()).unwrap().cash, buyer - q.amount_centimes);
     assert!(world
         .ledger
         .personal_receipts(&q.market)

@@ -2,7 +2,7 @@
 #[path = "formal_trade_arbitrage.rs"]
 mod trade_arbitrage;
 
-use super::InitialWorld;
+use super::{InitialWorld, market_party::FreightOwner};
 use crate::{
     formal_bootstrap::bulk_trade::TradePolicy,
     formal_character,
@@ -220,7 +220,7 @@ impl InitialWorld {
         quantity_milli: i64,
         quoted_unit_price: i64,
     ) -> io::Result<u64> {
-        self.buy_owned_freight(self.player.clone(), good, quantity_milli, quoted_unit_price)
+        self.buy_owned_freight(FreightOwner::Person(self.player.clone()), good, quantity_milli, quoted_unit_price)
     }
 
     pub fn organization_freight_offer(&self, shop: &str, good: &str, quantity_milli: Option<i64>) -> Option<(i64, i64, i64)> {
@@ -235,17 +235,18 @@ impl InitialWorld {
         let qty = quantity_milli.unwrap_or_else(|| (1000 + price - 1) / price);
         self.macro_economy.freight_mass(good).ok()?.slots_milli(qty).ok()?;
         let amount = self.retail_quote_at(unit, &center, good, qty).ok()?.amount_centimes;
-        (self.ledger.default_account(org.firm.as_deref()?)?.available >= amount).then_some((qty, price, amount))
+        let party = self.market_firm(&self.market_org_id(shop).ok()?).ok()?;
+        (self.ledger.default_account(&party.firm)?.available >= amount).then_some((qty, price, amount))
     }
 
     pub fn buy_organization_freight(&mut self, shop: &str, good: &str, quantity_milli: i64, price: i64) -> io::Result<u64> {
         let (qty, current, _) = self.organization_freight_offer(shop, good, Some(quantity_milli)).ok_or_else(|| invalid("企业当前无法现场购货。"))?;
         if current != price { return Err(invalid("购货报价已变动。")); }
-        let firm = self.organization(shop).and_then(|org| org.firm.clone()).expect("quoted enterprise");
-        self.buy_owned_freight(firm, good, qty, price)
+        let party = self.market_firm(&self.market_org_id(shop)?)?;
+        self.buy_owned_freight(FreightOwner::Organization(party), good, qty, price)
     }
 
-    fn buy_owned_freight(&mut self, owner: String, good: &str, quantity_milli: i64, quoted_unit_price: i64) -> io::Result<u64> {
+    fn buy_owned_freight(&mut self, owner: FreightOwner, good: &str, quantity_milli: i64, quoted_unit_price: i64) -> io::Result<u64> {
         if !self.player_alive() || self.passenger_in_transit() {
             return Err(invalid("人物当前无法在场办理购货。"));
         }
@@ -264,7 +265,7 @@ impl InitialWorld {
         let mut lot = FreightLot {
             id,
             origin,
-            owner,
+            owner: owner.ledger_owner(),
             good: good.into(),
             quantity_milli,
             purchase_unit_price: quoted_unit_price,
@@ -545,10 +546,15 @@ impl InitialWorld {
         let center = self.stock_center(&unit, &destination);
         let mut bid = self.freight_bid_at(&unit, &center, &lot.good, lot.quantity_milli)?;
         bid.amount_centimes = value;
+        let seller = if self.work_opening.organization(&lot.owner).is_some() {
+            FreightOwner::Organization(self.market_firm_by_alias(&lot.owner)?)
+        } else {
+            FreightOwner::Person(lot.owner.clone())
+        };
         let revenue = self.macro_economy.receive_player_freight(
             &unit, bid,
             quoted_unit_price,
-            &mut self.ledger, &lot.owner, &reference, self.clock.snapshot().total_minutes,
+            &mut self.ledger, &seller.ledger_owner(), &reference, self.clock.snapshot().total_minutes,
         )?;
         let net = revenue - lot.purchase_centimes - lot.freight_centimes;
         self.record_duties(&unit, duties);
@@ -574,6 +580,7 @@ impl InitialWorld {
         for (&id, lot) in &self.freight.lots {
             let account = self.ledger.default_account(&lot.owner).ok_or_else(|| invalid("货主账户缺失。"))?.account_id;
             let company = self.work_opening.organization(&lot.owner).and_then(|id| self.organization(id));
+            if company.is_some() { self.market_firm_by_alias(&lot.owner)?; }
             let mass = self.macro_economy.freight_mass(&lot.good)?;
             if !(1..=MAX_AMOUNT).contains(&lot.quantity_milli) { return Err(invalid("invalid saved freight quantity")); }
             let unit = self.market_unit_at(&lot.origin)
@@ -602,7 +609,7 @@ impl InitialWorld {
                 || !self.ledger.has_payment(
                     &receipt,
                     account,
-                    &format!("account:market_receipts:{}", market.id),
+                    &Ledger::market_account_id(&market.id),
                     lot.purchase_centimes,
                     "purchase",
                     &reference,
@@ -714,7 +721,7 @@ impl InitialWorld {
                         && buyer.is_some_and(|market| {
                             self.ledger.has_payment(
                                 &format!("sale:{sale_ref}"),
-                                &format!("account:market_receipts:{}", market.id),
+                                &Ledger::market_account_id(&market.id),
                                 account,
                                 *revenue_centimes,
                                 "freight_sale",
@@ -730,7 +737,7 @@ impl InitialWorld {
                 // reserve is idempotent only for the same account and amount.
                 // Missing holds must fail restore, never be silently recreated.
                 let before = self.ledger.market_cash(&buyer.id);
-                self.ledger.reserve(&key, &format!("account:market_receipts:{}", buyer.id), amount)?;
+                self.ledger.reserve(&key, &Ledger::market_account_id(&buyer.id), amount)?;
                 if before != self.ledger.market_cash(&buyer.id) {
                     return Err(invalid("在途货批缺少市场收购准备金。"));
                 }
