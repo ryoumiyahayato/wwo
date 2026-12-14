@@ -72,6 +72,48 @@ impl MacroEconomy {
 
     pub(super) fn salvage_goods(&mut self, row: &Shipment, station: &str, transport: &Operations,
         ledger: &mut Ledger, now: i64) -> io::Result<()> {
+        self.salvage_goods_to(row, station, transport, ledger, now, None)
+    }
+
+    pub(crate) fn last_allocation_id(&self) -> &str {
+        &self.shipments.last_key_value().expect("just dispatched").1.id
+    }
+
+    /// A command allocation is the only non-commercial shipment without
+    /// a seller or a payable. Its immutable lot ID survives re-booking.
+    pub(crate) fn army_lot(&self, lot: &str) -> Option<&Shipment> {
+        let key = lot.strip_prefix("formal_shipment:")?.parse::<u64>().ok()?;
+        self.shipments.get(&key).filter(|row| row.id == lot && row.value_centimes == 0
+            && matches!(row.settlement(), SettlementMode::DirectAllocation))
+    }
+
+    pub(crate) fn collect_army_lot(&mut self, lot: &str, station: &str,
+        transport: &mut Operations, ledger: &mut Ledger, now: i64, store: &mut i64) -> io::Result<()> {
+        let row = self.army_lot(lot).ok_or_else(|| invalid("unknown allocation"))?.clone();
+        let carriage = row.carriage.as_ref().filter(|c| !c.returning)
+            .ok_or_else(|| invalid("no inbound allocation"))?;
+        let id = carriage.reservation;
+        if transport.held(id).or_else(|| transport.completed(id)) != Some(station)
+            || self.trade_positions.get(&id).and_then(|key| self.shipments.get(key)) != Some(&row) {
+            return Err(invalid("allocation is not at this station"));
+        }
+        self.salvage_goods_to(&row, station, transport, ledger, now, Some(store))?;
+        self.close_detention(self.trade_positions[&id], transport);
+        Ok(())
+    }
+
+    fn salvage_goods_to(&mut self, row: &Shipment, station: &str, transport: &Operations,
+        ledger: &mut Ledger, now: i64, store: Option<&mut i64>) -> io::Result<()> {
+        if let Some(receiver) = store {
+            let milli = (row.units * 1000.).round() as i64;
+            if !matches!(row.settlement(), SettlementMode::DirectAllocation)
+                || milli <= 0 || milli as f64 / 1000. != row.units {
+                return Err(invalid("inexact non-cash allotment"));
+            }
+            *receiver = receiver.checked_add(milli).filter(|n| *n <= crate::formal_ledger::MAX_AMOUNT)
+                .ok_or_else(|| invalid("allotment store overflow"))?;
+            return Ok(());
+        }
         let Some(unit) = transport.freight_unit(station).filter(|u| self.markets.contains_key(*u)) else {
             self.write_off(row, 0, true);
             return Ok(());

@@ -11,6 +11,10 @@ use crate::{
     transport::{operations::{Plan, Traffic}, ModeSet},
 };
 use serde::{Deserialize, Serialize};
+use super::{army::{StrategicArmy, MILITARY_GOODS}, market_party::OrgId,
+    regime::DistrictAction, organization_diplomacy::Conflict, MINUTES_PER_DAY};
+use crate::{administrative::{AdminId, AdminStateTable, MilitaryConcession},
+    military_grid::MilitaryCell, org_core::{Amendment, Percent}};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io,
@@ -20,6 +24,14 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub(crate) struct FreightBook {
     lots: BTreeMap<u64, FreightLot>,
+    // Only explicitly addressed allocations. Untagged direct transfers,
+    // personal consignments and commercial lots never enter this book.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    army_orders: BTreeMap<String, ArmyOrder>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    delivered: BTreeMap<String, BTreeMap<String, i64>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    missed: BTreeMap<String, BTreeMap<String, (i64, i64)>>,
     #[serde(default)]
     settled: u64,
     #[serde(skip)]
@@ -425,6 +437,7 @@ impl InitialWorld {
     }
 
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
+        if !self.freight.army_orders.is_empty() { self.settle_army_allocations()?; }
         if self.freight.moving.is_empty() { return Ok(()); }
         // Transit alone needs no customs lookup. Re-evaluate every completed
         // delivery (including previously blocked ones) against this instant.
@@ -1220,5 +1233,375 @@ mod tests {
             .quote_freight(id, "place:le_havre", ModeSet::ALL)
             .unwrap();
         assert_eq!(onward.route().from, "place:london");
+    }
+}
+
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields)]
+struct ArmyOrder {
+    receiver: String,
+    government: String,
+    district: AdminId,
+    good: String,
+    milli: i64,
+}
+
+impl ArmyOrder {
+    fn matches(&self, lot: &crate::formal_macro::Shipment) -> bool {
+        self.good == lot.commodity && MILITARY_GOODS.contains(&self.good.as_str())
+            && (1..=MAX_AMOUNT).contains(&self.milli) && self.milli as f64 / 1000. == lot.units
+            && (lot.units * 1000.).round() as i64 == self.milli
+    }
+}
+
+impl InitialWorld {
+    pub fn military_counter_public(&self, unit: &StrategicArmy) -> bool {
+        self.military_organization(&unit.organization).is_some_and(|o| o.charter().openness.get() >= 50)
+    }
+
+    pub fn announce_army_uprising(&mut self, army: &str) -> io::Result<()> {
+        let unit = self.armies().get(army)
+            .filter(|a| a.strength > 0 && self.player_directs(a.organization.as_str()))
+            .ok_or_else(|| invalid("only a serving military commander can announce an uprising"))?;
+        let org = unit.organization.clone();
+        self.armies.military_organizations.amend(&org, Amendment::Openness(Percent::new(100)?))
+    }
+
+    pub fn dispatch_player_army_allocation(&mut self, army: &str, from: &str, to: &str,
+        good: &str, milli: i64) -> io::Result<()> {
+        if !self.armies().get(army).is_some_and(|a| self.player_commands_government(&a.government)) {
+            return Err(invalid("no authority to allocate this government's stock"));
+        }
+        self.dispatch_army_allocation(army, from, to, good, milli)
+    }
+
+    /// An organization command. Acquire the same service, permits and
+    /// physical stock as any other direct transfer, then address that lot.
+    pub(crate) fn dispatch_army_allocation(&mut self, army: &str, from: &str, to: &str,
+        good: &str, milli: i64) -> io::Result<()> {
+        let receiver = self.armies().get(army).filter(|a| a.strength > 0
+            && self.military_counter_public(a) && !self.army_unavailable_for_land(army))
+            .ok_or_else(|| invalid("not an active public recipient"))?;
+        let district = self.deployed_district(receiver).ok_or_else(|| invalid("recipient not deployed"))?;
+        let controls = |p: &str| self.administrative_opening.places.get(p)
+            .and_then(|&id| self.administration().get(id))
+            .and_then(|r| r.controlling_government_org_id.as_ref()) == Some(&receiver.government);
+        if !controls(from) || !controls(to) || self.administrative_opening.places.get(to) != Some(&district)
+            || !MILITARY_GOODS.contains(&good) || !(1..=MAX_AMOUNT).contains(&milli)
+            || ((milli as f64 / 1000.) * 1000.).round() as i64 != milli {
+            return Err(invalid("invalid military allocation endpoints or quantity"));
+        }
+        let order = ArmyOrder { receiver: army.into(), government: receiver.government.clone(),
+            district, good: good.into(), milli };
+        self.dispatch_allocation(from, to, good, milli)?;
+        let id = self.macro_economy.last_allocation_id().to_owned();
+        self.freight.army_orders.insert(id, order);
+        Ok(())
+    }
+
+    fn assigned_recipient(&self, order: &ArmyOrder) -> bool {
+        self.armies().get(&order.receiver).is_some_and(|a| a.strength > 0 && a.government == order.government
+            && self.military_counter_public(a) && !self.army_unavailable_for_land(&order.receiver)
+            && self.deployed_district(a) == Some(order.district))
+    }
+
+    pub(crate) fn in_transit_army_milli(&self, army: &str, good: &str) -> i64 {
+        self.freight.army_orders.iter().filter(|(id, o)| o.receiver == army && o.good == good
+            && self.assigned_recipient(o)
+            && self.macro_economy.army_lot(id).is_some_and(|lot| lot.carriage.as_ref().is_some_and(|c| !c.returning)))
+            .fold(0i64, |sum, (_,o)| sum.saturating_add(o.milli))
+    }
+
+    pub(crate) fn take_army_allocation(&mut self, army: &str, good: &str, limit: i64) -> i64 {
+        let Some(stock) = self.freight.delivered.get_mut(army) else { return 0 };
+        let Some(q) = stock.get_mut(good) else { return 0 };
+        let issued = limit.max(0).min(*q);
+        *q -= issued;
+        if *q == 0 { stock.remove(good); }
+        if stock.is_empty() { self.freight.delivered.remove(army); }
+        issued
+    }
+
+    pub(crate) fn missed_army_milli(&self, army: &str, good: &str) -> i64 {
+        self.freight.missed.get(army).and_then(|m| m.get(good))
+            .filter(|(day,_)| *day >= self.clock.current_day()).map_or(0, |(_,n)| *n)
+    }
+
+    /// No synthetic shortage: only a missing good actually required at issue matters.
+    pub(crate) fn military_allocation_shortfall(&self, army: &str) -> bool {
+        self.armies().get(army).is_some_and(|a| a.ordnance.last_demand_milli.iter().any(|(good, &need)|
+            need > a.ordnance.last_bought_milli.get(good).copied().unwrap_or_default()
+                && (self.missed_army_milli(army,good) > 0 || self.in_transit_army_milli(army,good) > 0)))
+    }
+
+    fn underground_recipient(&self, district: AdminId, sender: &str) -> Option<&str> {
+        let row = self.administration().get(district)?;
+        let mut largest = None;
+        let mut strength = 0u128;
+        for (id, unit) in self.armies() {
+            if unit.strength == 0 || id == sender || unit.destination.is_some()
+                || self.army_unavailable_for_land(id)
+                || !self.military_organization(&unit.organization).is_some_and(|o| o.charter().openness.get() < 50)
+                || self.deployed_district(unit) != Some(district) { continue; }
+            strength += u128::from(unit.strength);
+            if largest.is_none_or(|(_, n)| unit.strength > n) { largest = Some((id.as_str(), unit.strength)); }
+        }
+        let recipient = largest?.0;
+        let guard = self.district_decisions().filter_map(|d| {
+            let DistrictAction::PublicOrder { army } = &d.order.action else { return None };
+            if d.order.district != district || !(0..7).contains(&(self.clock.current_day() - d.minute / MINUTES_PER_DAY))
+                || !self.can_garrison(&d.order.government,district,army)
+                || !self.military_counter_public(&self.armies()[army]) { return None; }
+            Some(army)
+        }).collect::<BTreeSet<_>>().into_iter().map(|army| u128::from(self.armies()[army].strength.min(500))).sum::<u128>();
+        // Integer comparisons keep the game deterministic on every platform.
+        (guard * 10_000 < strength * (10_000 + u128::from(row.unrest_bp))).then_some(recipient)
+    }
+
+
+    fn settle_army_allocations(&mut self) -> io::Result<()> {
+        let lots: Vec<_> = self.freight.army_orders.keys().cloned().collect();
+        let minute = self.clock.snapshot().total_minutes;
+        for id in lots {
+            let order = &self.freight.army_orders[&id];
+            let Some(lot) = self.macro_economy.army_lot(&id) else {
+                self.freight.army_orders.remove(&id);
+                continue;
+            };
+            if !order.matches(lot) { return Err(invalid("allocation manifest differs from shipment")); }
+            let freight = lot.carriage.as_ref().ok_or_else(|| invalid("missing allocation carriage"))?;
+            if freight.returning || !self.assigned_recipient(order) {
+                // A moved or surrendered unit cannot teleport goods. Ordinary
+                // market arrival/return is now solely responsible for the lot.
+                self.freight.army_orders.remove(&id);
+                continue;
+            }
+            let reservation = freight.reservation;
+            let at = |node: &str| self.administrative_opening.station_district(self.transport.network(), node);
+            if let Some(vehicle) = self.transport.active_vehicle(reservation) {
+                if at(vehicle.to).and_then(|d| self.underground_recipient(d, &order.receiver)).is_some() {
+                    // Stop means *next station*. Neither the last station nor an
+                    // anticipated one can take custody of a moving shipment.
+                    self.transport.stop(reservation)?;
+                }
+                continue;
+            }
+            if self.transport.moving(reservation) { continue; }
+            let Some(node) = self.transport.location(reservation) else { continue; };
+            if node == freight.from { continue; }
+            let arrived = self.transport.completed(reservation).is_some();
+            let station = node.to_owned();
+            let district = at(node);
+            let captured = district.and_then(|d| self.underground_recipient(d, &order.receiver)).map(str::to_owned);
+            let taker = if let Some(unit) = &captured {
+                self.transport.stop(reservation)?;
+                unit
+            } else if arrived && district == Some(order.district) {
+                &order.receiver
+            } else {
+                if arrived { self.freight.army_orders.remove(&id); }
+                continue;
+            };
+            let mut stock = self.freight.delivered.get(taker).and_then(|m| m.get(&order.good)).copied().unwrap_or(0);
+            self.macro_economy.collect_army_lot(&id, &station, &mut self.transport, &mut self.ledger, minute, &mut stock)?;
+            self.freight.delivered.entry(taker.clone()).or_default().insert(order.good.clone(), stock);
+            if captured.is_some() {
+                // Only the next procurement issue observes the failed receipt;
+                // unrelated goods and later market purchases are not blocked.
+                let day = self.clock.current_day() + i64::from(minute % MINUTES_PER_DAY != 0);
+                let miss = self.freight.missed.entry(order.receiver.clone()).or_default()
+                    .entry(order.good.clone()).or_insert((day, 0));
+                if miss.0 != day { *miss = (day,0); }
+                miss.1 = miss.1.saturating_add(order.milli).min(MAX_AMOUNT);
+            }
+            self.freight.army_orders.remove(&id);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn registration_allows_recruitment(&self, district: AdminId) -> bool {
+        self.administration().get(district).is_some_and(|row| !row.occupation_restricts_recruitment())
+    }
+
+    pub(crate) fn occupation_tax_share_bp(&self, district: AdminId) -> u16 {
+        let Some(row) = self.administration().get(district) else { return 0 };
+        if !row.occupation_restricts_recruitment() { return 10_000; }
+        let faction = row.controlling_government_org_id.as_deref()
+            .and_then(|government| self.market_org_id(government).ok())
+            .and_then(|government| self.armies.military_organizations.live(&government).ok())
+            .and_then(|government| government.resident_faction());
+        row.collectible_share_bp(faction)
+    }
+
+    fn reserve_cell(&self, id: &str) -> io::Result<(AdminId, MilitaryCell)> {
+        let parcel = &self.military_reserve_uses().find(|(key, row)| *key == id && row.released.is_none())
+            .ok_or_else(|| invalid("inactive military reserve"))?.1.parcel;
+        let district = self.military_reserve_district(&parcel.city_id)?;
+        let points = super::enterprise_construction::allocated_reserve_points(
+            &self.enterprise_opening.city_models, &BTreeSet::from([parcel.city_id.as_str()]))?;
+        let cell = points.into_iter().find(|(key, _)| key == parcel).and_then(|(_,p)| MilitaryCell::at(p, 5))
+            .ok_or_else(|| invalid("reserve has no located five-kilometre parcel"))?;
+        Ok((district,cell))
+    }
+
+    fn is_at_war(&self, host: &str, foreign: &str) -> bool {
+        self.bilateral_relation(host,foreign).is_some_and(|r| r.conflict == Conflict::War)
+    }
+
+    pub fn grant_military_concession(&mut self, reserve: &str, branch: &OrgId) -> io::Result<()> {
+        let (district,cell) = self.reserve_cell(reserve)?;
+        let host = self.administration().get(district).and_then(|r| r.controlling_government_org_id.as_deref())
+            .filter(|g| self.player_commands_government(g)).ok_or_else(|| invalid("host authority required"))?;
+        let foreign = self.military_organization(branch).and_then(|o| o.parent())
+            .map(OrgId::as_str).filter(|g| *g != host && self.diplomatic_actor(g) && !self.is_at_war(host,g))
+            .ok_or_else(|| invalid("an active foreign branch at peace is required"))?;
+        let lease = MilitaryConcession { reserve: reserve.into(), cell,
+            host: host.into(), foreign: foreign.into(), branch: branch.clone() };
+        if !AdminStateTable::grant_concession(&mut self.administrative_state, district, lease) {
+            return Err(invalid("lease conflicts with the reserve or control of this district"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn validate_concession_entry(&self, mover: &str, next: [f64;2]) -> io::Result<()> {
+        if self.military_reserve_uses().next().is_none() { return Ok(()); }
+        let cell = MilitaryCell::at(next,5).ok_or_else(|| invalid("invalid reserve position"))?;
+        if self.administration().concessions().any(|(_,l)| l.cell == cell &&
+            !l.permits(mover, cell, self.is_at_war(&l.host, &l.foreign))) {
+            return Err(invalid("进入外国军用租界须先进入战争状态"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn validate_military_freight(&self) -> io::Result<()> {
+        for (id, order) in &self.freight.army_orders {
+            if !self.armies().contains_key(&order.receiver) || self.administration().get(order.district).is_none()
+                || !self.macro_economy.army_lot(id).is_some_and(|lot| order.matches(lot)
+                    && lot.carriage.as_ref().is_some_and(|c| !c.returning)) {
+                return Err(invalid("invalid saved military allocation"));
+            }
+        }
+        let valid = |id:&str, g:&str, n:i64| self.armies().contains_key(id)
+            && MILITARY_GOODS.contains(&g) && (1..=MAX_AMOUNT).contains(&n);
+        if self.freight.delivered.iter().any(|(id,m)| m.is_empty() || m.iter().any(|(g,&n)| !valid(id,g,n)))
+            || self.freight.missed.iter().any(|(id,m)| m.is_empty()
+                || m.iter().any(|(g,&(d,n))| !valid(id,g,n) || !(0..=self.clock.current_day()+1).contains(&d))) {
+            return Err(invalid("invalid saved unit stores"));
+        }
+        let mut leased = BTreeSet::new();
+        for (district, lease) in self.administration().concessions() {
+            if !leased.insert(lease.cell) || self.reserve_cell(&lease.reserve)? != (district, lease.cell)
+                || self.military_organization(&lease.branch).and_then(|o| o.parent()).map(OrgId::as_str) != Some(&lease.foreign) {
+                return Err(invalid("invalid saved foreign military concession"));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod p75_army_freight {
+    use super::*;
+    use crate::{administrative::Occupation,
+        formal_bootstrap::bulk_trade::tests::three_continent_bootstrap};
+    use std::sync::Arc;
+
+    const FRONT: &str = "army:front";
+    const HIDDEN: &str = "army:underground";
+    const FROM: &str = "place:berlin";
+    const TO: &str = "place:new_york";
+    const GOOD: &str = "steel";
+
+    fn opening() -> InitialWorld {
+        let b = three_continent_bootstrap();
+        let mut w = b.create("united_states_1900").unwrap();
+        let owner = "organization:gov_united_states_1900";
+        for army in [FRONT, HIDDEN] {
+            w.recruit_army(army,owner,TO,if army == FRONT {300} else {100},25).unwrap();
+        }
+        let origin = w.administrative_opening.places[FROM];
+        Arc::make_mut(&mut w.administrative_state).set_control(origin,owner,Occupation::Unoccupied);
+        let source = w.stock_center(w.market_unit_at(FROM).unwrap(),FROM);
+        w.macro_economy.set_test_local_inventory(&source, GOOD, 100.);
+        w
+    }
+
+    fn openness(w: &mut InitialWorld, pct: u8) {
+        let id = w.armies()[HIDDEN].organization.clone();
+        w.armies.military_organizations.amend(&id,Amendment::Openness(Percent::new(pct).unwrap())).unwrap();
+    }
+
+    #[test]
+    fn p75_openness_reprojects_immediately_and_only_paid_present_guards_count() {
+        let mut w = opening();
+        let deployed = w.deployed_district(&w.armies()[HIDDEN]).unwrap();
+        for pct in [49, 50, 5, 100] {
+            openness(&mut w, pct);
+            assert_eq!(w.military_counter_public(&w.armies()[HIDDEN]), pct >= 50);
+            assert_eq!(w.underground_recipient(deployed, FRONT), (pct < 50).then_some(HIDDEN));
+        }
+        openness(&mut w,5);
+        let owner = w.armies()[FRONT].government.clone();
+        let mut records = w.administrative_opening.records(w.administration());
+        records.iter_mut().find(|r| r.admin_id == deployed).unwrap().state.unrest_bp = 2500;
+        w.administrative_state = Arc::new(w.administrative_opening.merge(w.administration(), records).unwrap());
+        w.apply_district_order(crate::formal_bootstrap::regime::DistrictOrder {
+            id: "guard_test".into(), district: deployed, government: owner,
+            action: DistrictAction::PublicOrder {army:FRONT.into()}
+        }).unwrap();
+        assert_eq!(w.underground_recipient(deployed, FRONT),None);
+        // A historical payment alone cannot provide a garrison.
+        w.armies.units.get_mut(FRONT).unwrap().destination = Some(w.armies()[HIDDEN].cell);
+        assert_eq!(w.underground_recipient(deployed, FRONT),Some(HIDDEN));
+    }
+
+    #[test]
+    fn p75_direct_allocation_transfers_once_with_real_goods_without_cash() {
+        let mut w = opening();
+        let source = w.stock_center(w.market_unit_at(FROM).unwrap(),FROM);
+        let target = w.stock_center(w.market_unit_at(TO).unwrap(),TO);
+        let stock = |w:&InitialWorld, key: &str| w.macro_economy.local_good(key,GOOD).unwrap().inventory;
+        let balance = w.ledger.cash_conservation();
+        assert_eq!(balance.0, balance.1);
+        let initial = stock(&w,&target);
+        assert!(w.dispatch_army_allocation(FRONT,FROM,TO,"sugar",1000).is_err());
+        assert!(w.dispatch_army_allocation(FRONT,TO,FROM,GOOD,1000).is_err());
+        for (n, open, winner) in [(1,5,HIDDEN), (2,100,FRONT)] {
+            openness(&mut w,open);
+            w.dispatch_army_allocation(FRONT,FROM,TO,GOOD,1000).unwrap();
+            assert_eq!(stock(&w,&source), 100.-f64::from(n));
+            assert_eq!(w.in_transit_army_milli(FRONT,GOOD),1000);
+            w.validate_military_freight().unwrap();
+            let c = w.macro_economy.shipments().last().unwrap().carriage.as_ref().unwrap();
+            let (id, arrival) = (c.reservation,c.arrival_minute);
+            assert_eq!(w.take_army_allocation(winner,GOOD,1000),0);
+            w.transport.advance(arrival);
+            w.settle_freight().unwrap();
+            w.settle_freight().unwrap();
+            w.macro_economy.settle_transport(&mut w.transport,&mut w.ledger,arrival).unwrap();
+            assert!(w.transport.plan(id).is_none());
+            assert_eq!(w.in_transit_army_milli(FRONT,GOOD),0);
+            assert_eq!(stock(&w,&target),initial);
+            assert_eq!(w.ledger.cash_conservation(),balance);
+            w.freight = serde_json::from_slice(&serde_json::to_vec(&w.freight).unwrap()).unwrap();
+            w.validate_military_freight().unwrap();
+            assert_eq!(w.take_army_allocation(winner,GOOD,400),400);
+            assert_eq!(w.take_army_allocation(winner,GOOD,1000),600);
+            assert_eq!(w.take_army_allocation(winner,GOOD,1000),0);
+            if winner == HIDDEN {
+                assert_eq!(w.missed_army_milli(FRONT,GOOD),1000);
+                assert_eq!(w.take_army_allocation(FRONT,GOOD,1000),0);
+            }
+        }
+        // A direct transfer without a military recipient is never diverted.
+        openness(&mut w,5);
+        w.dispatch_allocation(FROM,TO,GOOD,1000).unwrap();
+        let arrival=w.macro_economy.shipments().last().unwrap().carriage.as_ref().unwrap().arrival_minute;
+        w.transport.advance(arrival);
+        w.settle_freight().unwrap();
+        w.macro_economy.settle_transport(&mut w.transport,&mut w.ledger,arrival).unwrap();
+        assert_eq!(stock(&w,&target),initial+1.);
+        assert_eq!(w.take_army_allocation(HIDDEN,GOOD,1000),0);
+        assert_eq!(w.ledger.cash_conservation(),balance);
     }
 }
