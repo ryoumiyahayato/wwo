@@ -248,7 +248,7 @@ impl InitialWorld {
     /// The existing tactical controller selects units on the friendly side only.
     pub fn player_commands_land_battle(&self) -> bool {
         self.land_battle_in_progress() && (
-            self.battle_army(LandTeam::Friendly).is_some_and(|army| self.player_directs(&army.organization))
+            self.battle_army(LandTeam::Friendly).is_some_and(|army| self.player_directs(&army.government))
             || self.land_battle_record().and_then(WorldLandBattle::active_parties).is_some_and(
                 |(attacker, defender, attacking_team, _, _)| self.player_directs(
                     if attacking_team == LandTeam::Friendly { attacker } else { defender },
@@ -409,7 +409,7 @@ impl InitialWorld {
         } else {
             self.battle_army(LandTeam::Friendly).zip(self.battle_army(LandTeam::Opposing)).map(|(a,b)| {
                 (self.administrative_opening.district_at(state.cell().center_lon_lat()), None,
-                    a.organization.clone(), b.organization.clone(), outcome == LandBattleOutcome::FriendlyVictory)
+                    a.government.clone(), b.government.clone(), outcome == LandBattleOutcome::FriendlyVictory)
             })
         };
         if let Some((district,objective,a,b,won)) = parties {
@@ -424,7 +424,7 @@ impl InitialWorld {
         let parties = self.land_battle_record().and_then(WorldLandBattle::active_parties);
         [LandTeam::Friendly, LandTeam::Opposing].map(|team| {
             let army = self.battle_army(team);
-            let owner = army.map(|army| army.organization.as_str()).or_else(|| {
+            let owner = army.map(|army| army.government.as_str()).or_else(|| {
                 parties.map(|(attacker, defender, attacking_team, _, _)| {
                     if team == attacking_team { attacker } else { defender }
                 })

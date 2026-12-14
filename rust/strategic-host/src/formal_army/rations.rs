@@ -136,7 +136,7 @@ impl InitialWorld {
                 .filter(|n| (1..=MAX_AMOUNT).contains(n))
                 .ok_or_else(|| invalid("invalid army ration requirement"))?;
         let mut issue = RationIssue {
-            payer: army.organization.clone(),
+            payer: army.government.clone(),
             personnel,
             required_milli,
             linked: !sources.is_empty(),

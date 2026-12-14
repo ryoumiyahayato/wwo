@@ -3,7 +3,7 @@ use crate::{formal_clock::MINUTES_PER_DAY, formal_ledger::MAX_AMOUNT};
 
 const REORGANIZATION: i64 = 30 * MINUTES_PER_DAY;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Status {
     Active,
     Reorganizing { since: i64, price: i64 },

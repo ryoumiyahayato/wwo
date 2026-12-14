@@ -2,7 +2,7 @@ use super::*;
 
 /// Signed modifiers in percentage points. Keep only the active multiplier
 /// on a faction. Leader-specific effects disappear with the seat.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Traits {
     pub greed: Percent,
     pub zeal: Percent,
@@ -26,14 +26,14 @@ impl Traits {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Leader {
     Temporary { serial: u64, traits: Traits },
     Historical { person: String, traits: Traits },
     Player,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Seats([Option<Leader>; 4]);
 
 pub struct HistoricalCandidate<'a> {

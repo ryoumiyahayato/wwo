@@ -1,31 +1,31 @@
 use super::*;
 use crate::formal_macro::{Agreement, SettlementMode};
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Power {
     Capital,
     Members,
     Command,
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Succession {
     Inheritance,
     Election,
     Appointment,
 }
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SocialLaw {
     pub max_daily_hours: Option<u8>,
     pub minimum_work_age: Option<u8>,
     pub social_security: Option<Percent>,
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Distribution {
     Dividends,
     ProfitSharing,
     Budget { law: Option<SocialLaw> },
 }
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Charter {
     pub power: Power,
     pub succession: Succession,

@@ -111,7 +111,7 @@ impl InitialWorld {
             let army = &self.armies.units[id];
             let rations = if army.condition.wounded > 0 {
                 let sources = sites.procurement_sources(self, army);
-                let payer = self.ledger.treasury_account(&army.organization)?;
+                let payer = self.ledger.treasury_account(&army.government)?;
                 Some(self.issue_land_rations(id, &sources, &payer)?)
             } else { None };
             let issue = &mut self.armies.units.get_mut(id).unwrap().ordnance;
@@ -122,7 +122,7 @@ impl InitialWorld {
             issue.close_field_issue();
             return Ok(());
         }
-        let owner = self.armies.units[id].organization.clone();
+        let owner = self.armies.units[id].government.clone();
         let war = self.active_opponent(&owner).is_some() && !self.armies.units[id].ordnance.peacetime;
         let mut demand = self.armies.units[id].daily_military_demand(war);
         let consumables = demand.clone();

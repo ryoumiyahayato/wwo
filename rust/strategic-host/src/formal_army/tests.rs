@@ -205,7 +205,8 @@ fn march_crosses_clipped_bands_and_date_line_one_cell_per_day() {
     for (start, end) in [([179.93, 2.], [-179.93, 2.]), ([5.93, 2.], [6.07, 2.])] {
         let goal = MilitaryCell::at(end, 5).unwrap();
         let mut army = StrategicArmy {
-            organization: String::new(),
+            organization: OrgId::legacy_army(),
+            government: String::new(),
             recruiting_place: String::new(),
             district: AdminId::from_pixel(1).unwrap(),
             pool: String::new(),
@@ -964,4 +965,31 @@ fn staff_fort_is_local_to_the_defender_and_does_not_grant_phantom_cover() {
     assert_eq!(w.armies()[w.staff_force(LandTeam::Friendly).unwrap()].strength, 113);
     assert_eq!(w.armies()[w.staff_force(LandTeam::Opposing).unwrap()].strength, 79);
     assert_ne!(w.land_battle().unwrap().report(LandTeam::Friendly).operational, 113);
+}
+
+#[test]
+fn military_wiring_uses_stable_org_and_reports_only_posted_tactical_loss() {
+    let b = opening();
+    let mut w = b.create("british_isles_1900").unwrap();
+    let (place, government, _, size) = CASES[0];
+    let id = "army:p75_notice";
+    w.recruit_army(id, government, place, 200, size).unwrap();
+    let unit = w.armies()[id].organization.clone();
+    assert_eq!(unit.as_str(), id);
+    assert_eq!(w.armies()[id].government, government);
+    assert_eq!(w.military_organization(&unit).unwrap().kind(), crate::org_core::Kind::MilitaryUnit);
+    assert_eq!(w.recent_tactical_losses().count(), 0);
+    assert!(w.record_tactical_losses(id, 201, 0).is_err());
+    assert_eq!(w.recent_tactical_losses().count(), 0);
+    w.record_tactical_losses(id, 20, 5).unwrap();
+    let event = w.recent_tactical_losses().next().unwrap();
+    assert_eq!(event.unit, unit);
+    assert_eq!(event.initial_strength, 200);
+    assert_eq!(event.killed + event.wounded, 20);
+    assert_eq!(event.captured, 5);
+    assert_eq!(w.armies()[id].strength, 175);
+    let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    assert_eq!(restored.armies()[id].organization, unit);
+    assert!(restored.military_organization(&unit).is_some());
+    assert_eq!(restored.recent_tactical_losses().count(), 0);
 }

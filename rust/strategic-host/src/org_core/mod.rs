@@ -16,7 +16,7 @@ pub use demands::*;
 pub use finance::*;
 pub use leaders::*;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Percent(u8);
 
 impl Percent {
@@ -32,7 +32,7 @@ impl Percent {
 }
 
 /// Population occupations and county/town/village units have no organization kind.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     CentralGovernment,
     ProvincialGovernment,
@@ -52,7 +52,7 @@ impl Kind {
 
 /// The identity doubles as the asset reference. Only registered firms need
 /// a legacy ledger alias. No inventories, personal records or balances here.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Holdings {
     Organization(OrgId),
     Firm(MarketFirm),
@@ -77,20 +77,21 @@ impl Holdings {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Owner {
     Independent,
     Parent { org: OrgId, control: Percent },
     Person(String),
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Faction {
     pub control: Percent,
     pub discontent: Percent,
     pub traits: Traits,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Org {
     holdings: Holdings,
     kind: Kind,
@@ -205,7 +206,7 @@ impl Org {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Organizations {
     serial: u64,
     rows: BTreeMap<String, Org>,
@@ -314,6 +315,20 @@ impl Organizations {
         self.live(id)?;
         self.row(id).set_discontent(slot, value)
     }
+    /// Change military command without moving ownership of its ledger assets.
+    pub(crate) fn reparent_military(&mut self, unit: &OrgId, government: &OrgId) -> io::Result<()> {
+        if self.live(unit)?.kind != Kind::MilitaryUnit || !self.live(government)?.kind.government() {
+            return Err(invalid("invalid military command link"));
+        }
+        self.check_link(unit, government)?;
+        let treasury = self.live(government)?.treasury.clone();
+        let row = self.row(unit);
+        let control = match row.owner { Owner::Parent { control, .. } => control, _ => Percent(100) };
+        row.owner = Owner::Parent { org: government.clone(), control };
+        row.treasury = treasury;
+        Ok(())
+    }
+
     pub fn set_parent_control(&mut self, id: &OrgId, value: Percent) -> io::Result<()> {
         self.live(id)?;
         self.row(id).set_parent_control(value)

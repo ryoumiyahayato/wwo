@@ -12,10 +12,10 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
 
 fn army(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
     let selected = state.selected[Panel::Forces.index()].as_deref();
-    let Some((id, unit)) = selected.and_then(|id| w.armies().get(id).filter(|a| w.player_commands_government(&a.organization)).map(|a| (id, a))) else {
+    let Some((id, unit)) = selected.and_then(|id| w.armies().get(id).filter(|a| w.player_commands_government(&a.government)).map(|a| (id, a))) else {
         list.heading("可指挥军团");
         let mut count = 0;
-        for (i, (id, unit)) in w.armies().iter().enumerate().filter(|(_, (_, a))| w.player_commands_government(&a.organization)) {
+        for (i, (id, unit)) in w.armies().iter().enumerate().filter(|(_, (_, a))| w.player_commands_government(&a.government)) {
             offer(list, state, format!("军团 {} · {} · {} 人", i + 1, district_name(map, unit.district), unit.strength), "", Request::Select(Panel::Forces, id.clone()), false);
             count += 1;
         }
@@ -32,7 +32,7 @@ fn army(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
         }
         return;
     }
-    list.heading(format!("{} · {}", org_name(w, &unit.organization), district_name(map, unit.district)));
+    list.heading(format!("{} · {}", org_name(w, &unit.government), district_name(map, unit.district)));
     if unit.strength > 0 {
         list.tabs(vec![
             ("军团列表".into(), super::super::Control::Operations(Control::Tab(Panel::Forces, 0)), false),
@@ -94,7 +94,7 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
             list.heading("选择搭载军团");
             button(list, "返回舰队", Control::Cancel);
             let mut count = 0;
-            for (i, (army_id, army)) in w.armies().iter().enumerate().filter(|(_, (_, a))| a.organization == fleet.government && a.strength > 0) {
+            for (i, (army_id, army)) in w.armies().iter().enumerate().filter(|(_, (_, a))| a.government == fleet.government && a.strength > 0) {
                 offer(list, state, format!("搭载军团 {} · {} 人", i + 1, army.strength), "", Request::LandingArmy(army_id.clone()), false);
                 count += 1;
             }

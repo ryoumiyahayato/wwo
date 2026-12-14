@@ -441,6 +441,7 @@ impl WorldBootstrap {
         world.validate_navy()?;
         world.refresh_naval_access()?;
         world.restore_army_supply()?;
+        world.migrate_legacy_army_organizations()?;
         world.validate_armies()?;
         // Weekly industrial credit observations reference local market centers.
         // Rebuild and restore those markets before validating the finance book.

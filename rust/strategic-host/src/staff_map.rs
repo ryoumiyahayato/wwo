@@ -43,7 +43,7 @@ impl View<'_> {
             .then_some([x as f32, y as f32])
     }
     fn permitted(&self, a: &StrategicArmy) -> bool {
-        self.readable || self.world.player_commands_government(&a.organization)
+        self.readable || self.world.player_commands_government(&a.government)
     }
 }
 
@@ -240,7 +240,7 @@ impl Layer {
             let slot = v
                 .world
                 .government_scaffolds()
-                .find(|g| g.organization == a.organization)
+                .find(|g| g.organization == a.government)
                 .and_then(|g| flag(&g.polity));
             counter(
                 &mut base,

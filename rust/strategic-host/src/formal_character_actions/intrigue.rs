@@ -137,7 +137,7 @@ impl InitialWorld {
         let district = self.character_location(actor).and_then(|location| location.admin_id)
             .ok_or_else(|| invalid("策反须身处目标驻军政区"))?;
         if army.strength == 0 || self.deployed_district(army) != Some(district)
-            || !self.bilateral_relation(government, &army.organization).is_some_and(|pair| pair.conflict == Conflict::War)
+            || !self.bilateral_relation(government, &army.government).is_some_and(|pair| pair.conflict == Conflict::War)
             || army.destination.is_some() || self.armies.engaged(id) || self.armies.pending.iter().any(|pending| pending == id)
             || self.amphibious_landings().values().any(|landing| landing.army == id) {
             return Err(invalid("须为本地敌对驻军，且未行军、交战、候战或参与海军运输"));
@@ -159,7 +159,7 @@ impl InitialWorld {
             CharacterAction::GatherLeverage { government } => Some(IntrigueContext::Evidence { source: self.gatherable_leverage(actor, government)? }),
             CharacterAction::SubvertTroops { army, government, .. } => {
                 let target = &self.armies()[army];
-                Some(IntrigueContext::Garrison { from: target.organization.clone(), pool: target.pool.clone(),
+                Some(IntrigueContext::Garrison { from: target.government.clone(), pool: target.pool.clone(),
                     strength: target.strength, wounded: target.condition.wounded,
                     district: self.deployed_district(target).ok_or_else(|| invalid("目标驻军位置不明"))?,
                     office_history: self.office_history_count(government).ok_or_else(|| invalid("接收政府任职记录不明"))?,
@@ -185,7 +185,7 @@ impl InitialWorld {
             (CharacterAction::SubvertTroops { army, government, .. }, Some(IntrigueContext::Garrison {
                 from, pool, strength, wounded, district, .. })) => {
                 let target = &self.armies()[army];
-                if target.organization != *from || target.pool != *pool || target.strength != *strength
+                if target.government != *from || target.pool != *pool || target.strength != *strength
                     || target.condition.wounded != *wounded || self.deployed_district(target) != Some(*district) {
                     return Err(invalid("原目标效忠、位置或编制已经变化，策反终止"));
                 }
@@ -194,11 +194,13 @@ impl InitialWorld {
                 let from_account = self.ledger.default_account(&record.actor).ok_or_else(|| invalid("行动人账户不存在"))?.account_id.to_owned();
                 let reference = format!("character-subversion:{}", record.id);
                 let hold = record.hold();
+                let military_parent = self.market_org_id(government)?;
                 self.ledger.batch_payment(&reference, &[PaymentLeg { id: &reference, from: &from_account,
                     to: SERVICE_ACCOUNT, amount: record.quote.capital, kind: "service_fee", reference: army }], now,
                     &BTreeMap::from([(hold.as_str(), record.quote.capital)]))?;
                 // Service reservations and carried equipment stay with the same
                 // army ID. No residents, soldiers, supplies or treasury cash are minted.
+                self.armies.change_parent(&prepared.organization, &military_parent)?;
                 self.armies.units.insert(army.clone(), prepared);
                 self.armies.pending.retain(|id| id != army);
                 self.administrative_market_book = None;
@@ -317,7 +319,7 @@ impl InitialWorld {
             }
         }
         if dossiers.len() != self.character_actions.leverage.len() || loyalties.iter().any(|(id, (owner, _))|
-            self.armies().get(*id).is_none_or(|army| army.organization != *owner)) {
+            self.armies().get(*id).is_none_or(|army| army.government != *owner)) {
             return Err(invalid("个人资料或军团效忠与已结算行动不符"));
         }
         Ok(())

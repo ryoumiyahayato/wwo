@@ -152,7 +152,7 @@ impl InitialWorld {
                     LandTeam::Friendly => LandTeam::Opposing,
                     LandTeam::Opposing => LandTeam::Friendly,
                 };
-                (self.staff_force(defender) == Some(id) && a.organization == owner)
+                (self.staff_force(defender) == Some(id) && a.government == owner)
                     .then_some((cell, district))
             });
         result.defending_objective = target.is_some();
@@ -184,7 +184,7 @@ impl InitialWorld {
                 .get(here)
                 .and_then(|state| state.controlling_government_org_id.as_deref())
             {
-                Some(owner) if owner == a.organization => {
+                Some(owner) if owner == a.government => {
                     fort = Some(true);
                     break;
                 }

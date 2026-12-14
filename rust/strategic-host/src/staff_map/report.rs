@@ -103,8 +103,8 @@ fn force(
     let country = v
         .world
         .government_scaffolds()
-        .find(|g| g.organization == a.organization)
-        .map_or(a.organization.as_str(), |g| {
+        .find(|g| g.organization == a.government)
+        .map_or(a.government.as_str(), |g| {
             v.skin.choose(g.name.as_str(), g.polity.as_str())
         });
     let Some(facts) = cache.read(v, id, a) else {
@@ -214,7 +214,7 @@ fn force(
     ));
     let deaths = v
         .world
-        .war_exhaustion(&a.organization)
+        .war_exhaustion(&a.government)
         .map_or_else(|| "—".to_owned(), |e| e.deaths.to_string());
     row(format!(
         "{} {}   {} {}   {} {}",

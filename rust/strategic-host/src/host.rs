@@ -755,7 +755,7 @@ impl Host {
                 let world = self.written_world()?;
                 Some((world, world.armies().get(id)?))
             }) {
-                let organization = world.organization_display_name(&army.organization, self.skin.english());
+                let organization = world.organization_display_name(&army.government, self.skin.english());
                 let label = self.skin.choose("军团", "army");
                 let people = self.skin.choose("人", "troops");
                 message.push_str(&format!("  {organization} · {label} ({} {people})", army.strength));
@@ -1392,7 +1392,7 @@ impl Host {
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
             catalogue.plan_mesh(&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
         let render_time = wwo_map_lab::runtime_perf::span("wgpu_render");
-        if let Some((_, _, layers, _)) = &self.published_desk { journal.extend(layers.iter().cloned()); }
+        if let Some((_, _, layers, _)) = &self.published_desk { journal.extend(layers.iter().map(|(mesh, ink)| (crate::overlay::Mesh { vertices: mesh.vertices.clone(), indices: mesh.indices.clone() }, *ink))); }
         let rendered = renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)?;
         drop(render_time);

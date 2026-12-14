@@ -302,7 +302,7 @@ impl<'a> Roster<'a> {
         let sides = [LandTeam::Friendly, LandTeam::Opposing].map(|team| {
             world.staff_contact().filter(|b| b.id == record.id)?;
             world.armies().get(world.staff_force(team)?)
-                .filter(|a| readable || world.player_commands_government(&a.organization))
+                .filter(|a| readable || world.player_commands_government(&a.government))
         });
         Self { exercise: record.battle.outcome.is_none() && world.staff_contact().is_none(), sides }
     }

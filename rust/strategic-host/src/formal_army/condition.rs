@@ -83,6 +83,21 @@ impl StrategicArmy {
     }
 }
 
+/// A read-only notification posted after a tactical loss settles. The stocks
+/// listed here are only the amounts that the existing settlement removed.
+#[derive(Clone, Debug)]
+pub struct TacticalLoss {
+    pub minute: i64,
+    pub unit: OrgId,
+    pub district: AdminId,
+    pub cell: MilitaryCell,
+    pub initial_strength: u64,
+    pub killed: u64,
+    pub wounded: u64,
+    pub captured: u64,
+    pub equipment_removed_milli: BTreeMap<String, i64>,
+}
+
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn restore_army_supply(&mut self) -> io::Result<()> {
         let legacy: Vec<_> = self
@@ -108,7 +123,7 @@ impl InitialWorld {
     }
 
     pub(super) fn settle_army_condition(&mut self, id: &str, supplied: bool) -> io::Result<()> {
-        let owner = &self.armies.units[id].organization;
+        let owner = &self.armies.units[id].government;
         let medical = self
             .technology_modifier_basis_points(owner, Modifier::MilitaryMedicalSupport)
             .unwrap_or(0);
@@ -193,7 +208,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn battle_wound_terms(&self, id: &str) -> (u64, u16) {
         let army = &self.armies.units[id];
         let medical = self
-            .technology_modifier_basis_points(&army.organization, Modifier::MilitaryMedicalSupport)
+            .technology_modifier_basis_points(&army.government, Modifier::MilitaryMedicalSupport)
             .unwrap_or(0);
         // In the game half of disabled personnel survive before medical modifiers.
         ((5_000 + medical).min(u64::from(FULL)), army.condition.wound_credit)
@@ -209,6 +224,9 @@ impl InitialWorld {
         if casualties.checked_add(captured).is_none_or(|n| n > self.armies.units[id].strength) {
             return Err(invalid("battle losses exceed active personnel"));
         }
+        let before = &self.armies.units[id];
+        let initial_strength = before.strength;
+        let equipment_before = before.ordnance.equipment_milli.clone();
         let (wounded, credit) = ArmyCondition::battle_wounds(casualties, self.battle_wound_terms(id));
         self.record_army_deaths(id, casualties - wounded)?;
         let army = self.armies.units.get_mut(id).unwrap();
@@ -217,6 +235,22 @@ impl InitialWorld {
         army.condition.captured += captured;
         army.condition.wound_credit = credit;
         army.resize_composition();
+        if casualties > 0 || captured > 0 {
+            let equipment_removed_milli = equipment_before.into_iter().filter_map(|(id, before)| {
+                let after = army.ordnance.equipment_milli.get(&id).copied().unwrap_or(0);
+                (before > after).then(|| (id, before - after))
+            }).collect();
+            let event = TacticalLoss {
+                minute: self.clock.snapshot().total_minutes,
+                unit: army.organization.clone(),
+                district: army.district,
+                cell: army.cell,
+                initial_strength,
+                killed: casualties - wounded,
+                wounded, captured, equipment_removed_milli,
+            };
+            self.armies.on_tactical_loss(event);
+        }
         Ok(())
     }
 
@@ -256,7 +290,7 @@ impl InitialWorld {
         for value in army.ordnance.equipment_milli.values_mut() {
             *value = (i128::from(*value) * i128::from(army.strength) / i128::from(initial_strength.max(1))) as i64;
         }
-        let country = self.armies.war.countries.entry(army.organization.clone()).or_default();
+        let country = self.armies.war.countries.entry(army.government.clone()).or_default();
         country.deaths = country.deaths.saturating_add(lost);
         country.pending_deaths = country.pending_deaths.saturating_add(lost);
         let district = self.armies.war.districts.entry(army.district).or_default();

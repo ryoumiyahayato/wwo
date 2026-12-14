@@ -420,8 +420,8 @@ impl SupplySearch<'_> {
 impl Sites {
     pub(super) fn procurement_sources(&self, world: &InitialWorld, army: &StrategicArmy) -> Vec<(String, String, bool)> {
         let Some(cell) = MilitaryCell::at(army.point, 5) else { return Vec::new() };
-        let search = SupplySearch { sites: self, world, owner: &army.organization,
-            enemies: world.armies().iter().filter(|(id,a)| !world.army_unavailable_for_land(id) && a.strength > 0 && world.at_war(&army.organization, &a.organization)).map(|(_,a)| a.cell).collect() };
+        let search = SupplySearch { sites: self, world, owner: &army.government,
+            enemies: world.armies().iter().filter(|(id,a)| !world.army_unavailable_for_land(id) && a.strength > 0 && world.at_war(&army.government, &a.government)).map(|(_,a)| a.cell).collect() };
         let district = self.supply.station_cells.get(&cell).copied().flatten()
             .or_else(|| world.administrative_opening.district_at(army.point))
             .or_else(|| self.supply_cells.get(&cell).copied().flatten());
@@ -431,7 +431,7 @@ impl Sites {
         // Each source must itself be reachable: connectivity to an unrelated harbour
         // cannot authorize withdrawal from a remote national stockpile.
         for (place, &d) in &world.administrative_opening.places {
-            if search.controller(d) != Some(&army.organization) { continue; }
+            if search.controller(d) != Some(&army.government) { continue; }
             let Some(point) = world.place_coordinates(place) else { continue };
             let Some(source_cell) = MilitaryCell::at(point, 5) else { continue };
             let Some(unit) = world.market_unit_at(place) else { continue };
@@ -463,11 +463,11 @@ impl Sites {
         let search = SupplySearch {
             sites: self,
             world,
-            owner: &army.organization,
+            owner: &army.government,
             enemies: world
                 .armies()
                 .iter()
-                .filter(|(id,a)| exclude != Some(id.as_str()) && !world.army_unavailable_for_land(id) && a.strength > 0 && world.at_war(&army.organization, &a.organization))
+                .filter(|(id,a)| exclude != Some(id.as_str()) && !world.army_unavailable_for_land(id) && a.strength > 0 && world.at_war(&army.government, &a.government))
                 .map(|(_,a)| a.cell)
                 .collect(),
         };
@@ -495,7 +495,7 @@ impl Sites {
             })
         };
         let capital = world
-            .political_organization(&army.organization)
+            .political_organization(&army.government)
             .and_then(|o| o.opening_polity_id.as_deref())
             .and_then(|p| p.strip_prefix("state:"))
             .and_then(|p| world.transport.network().capital_node(p))

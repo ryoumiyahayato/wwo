@@ -144,7 +144,7 @@ impl InitialWorld {
             .armies
             .units
             .get(army_id)
-            .filter(|a| a.organization == owner && a.strength > 0 && !self.armies.engaged(army_id))
+            .filter(|a| a.government == owner && a.strength > 0 && !self.armies.engaged(army_id))
             .ok_or_else(|| invalid("army unavailable"))?;
         let members = a.strength + a.condition.wounded;
         let origin_point = from
@@ -542,7 +542,7 @@ impl InitialWorld {
                 return Err(invalid("landing references unknown fleet"));
             };
             if id != &l.id
-                || a.organization != l.government
+                || a.government != l.government
                 || f.government != l.government
                 || !c.ports.contains_key(&l.origin_port_id)
                 || !c.ports.contains_key(l.target.port())

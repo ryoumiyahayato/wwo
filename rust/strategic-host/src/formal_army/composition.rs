@@ -56,7 +56,7 @@ impl InitialWorld {
     }
     /// Reorganize existing personnel. Equipment must still be bought with treasury cash.
     pub fn set_army_composition(&mut self, owner: &str, id: &str, composition: ArmyComposition) -> io::Result<()> {
-        let army = self.armies.units.get(id).filter(|a| a.organization == owner)
+        let army = self.armies.units.get(id).filter(|a| a.government == owner)
             .ok_or_else(|| invalid("organization does not command this army"))?;
         if self.political_successor(owner).is_some() || self.armies.engaged(id) || self.army_unavailable_for_land(id)
             || composition.total() != Some(army.strength) || composition.armor > 0 && !self.armor_available(owner) {
