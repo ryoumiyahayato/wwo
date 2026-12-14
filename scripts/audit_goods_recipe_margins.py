@@ -607,10 +607,11 @@ def audit(stops=None):
     return evaluate(read(path, parse_float=Decimal), market_inputs(), path.relative_to(ROOT).as_posix(), stops)
 
 
-def evaluate(catalogue, geography, catalogue_reference, stops=None, *, expected_sites=56):
+def evaluate(catalogue, geography, catalogue_reference, stops=None, *, expected_sites=56, historical=None):
     """Evaluate current or historical recipes, sites, prices and census assignments."""
     tiers = read(DATA / "alpha/household_demand_1900.json")["commodities"]
-    historical = read(HISTORY / "industrial_enterprises_1900.json")
+    if historical is None:
+        historical = read(HISTORY / "industrial_enterprises_1900.json")
     require(historical["date"] == DATE, "Unexpected enterprise opening date")
     totals, polities, resources, districts, registry = geography
     goods = index(catalogue["commodities"], "commodity_id")

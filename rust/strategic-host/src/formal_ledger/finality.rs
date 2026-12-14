@@ -1,0 +1,578 @@
+//! One posting horizon. Before it, only live claims and their atomic siblings
+//! remain individually addressable. They are outside the carried net balance.
+use super::*;
+use crate::formal_bootstrap::ai::REVIEW_DAYS;
+use crate::formal_clock::MINUTES_PER_DAY;
+
+pub(crate) const WINDOW: i64 = 7 * MINUTES_PER_DAY;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Exception {
+    Dispute,
+    Detention,
+    Freeze,
+    Default,
+    RefundPending,
+    Arbitration,
+}
+
+#[derive(Default)]
+pub(crate) struct Retention {
+    opening: Option<Opening>,
+    batches: Option<ExpiredBatches>,
+    // Membership only. Ledger order always comes from the journal.
+    pub ids: std::collections::HashSet<String>,
+    pub references: std::collections::HashSet<String>,
+}
+
+struct ExpiredBatches {
+    cutoff: i64,
+    end: usize,
+    rows: Vec<(String, Vec<usize>)>,
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct FirmSummary {
+    pub(super) operating: BTreeMap<i64, i128>,
+    pub(super) non_counter_funding: bool,
+    pub(super) retained: i128,
+    pub(super) last_dividend: Option<i64>,
+    subsidy: BTreeMap<i64, i128>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    opening_capital: Option<(String, i64)>,
+    received: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    opening_stock: BTreeMap<String, i64>,
+}
+
+impl FirmSummary {
+    pub(super) fn record(&mut self, receipt: &Receipt<'_>, kind: &str, reference: &str, incoming: bool) {
+        self.received |= incoming;
+        let amount = i128::from(if incoming { receipt.amount } else { -receipt.amount });
+        let day = receipt.minute / MINUTES_PER_DAY;
+        if receipt.minute == 0 {
+            if incoming && kind == "equity_issue" && receipt.id.starts_with("market_subscription:") {
+                self.opening_capital = Some((reference.into(), receipt.amount));
+            } else if !incoming && kind == "goods" && receipt.id.starts_with("market_material:") {
+                if let Some((_, good)) = receipt.id.rsplit_once(':') {
+                    self.opening_stock.insert(good.to_owned(), receipt.amount);
+                }
+            }
+        }
+        if matches!(
+            kind,
+            "goods"
+                | "purchase"
+                | "wage"
+                | "freight"
+                | "freight_sale"
+                | "service_fee"
+                | "lease_rent"
+                | "dividend"
+                | "market_levy"
+                | "import_duty"
+                | "private_loan_interest"
+                | "bond_interest"
+                | "fx_fee"
+                | "transport_fare"
+                | "transport_refund"
+                | "person_travel"
+                | "cargo_refund"
+                | "cargo_damages"
+                | "cargo_extra_freight"
+                | "research"
+                | "war_reparations"
+        ) {
+            self.retained += amount;
+        }
+        if !incoming && kind == "dividend" {
+            self.last_dividend = Some(receipt.minute);
+        }
+        self.non_counter_funding |= if incoming {
+            kind != "service_fee" || !receipt.id.starts_with("service:counter:")
+        } else {
+            kind != "wage"
+        };
+        let bucket = if incoming && kind == "production_subsidy" {
+            &mut self.subsidy
+        } else if matches!(
+            kind,
+            "purchase" | "goods" | "wage" | "freight" | "freight_sale" | "service_fee" | "lease_rent"
+        ) {
+            &mut self.operating
+        } else {
+            return;
+        };
+        while bucket.first_key_value().is_some_and(|(d, _)| *d <= day - 2 * REVIEW_DAYS) {
+            bucket.pop_first();
+        }
+        *bucket.entry(day).or_default() += amount;
+    }
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Fiscal {
+    pub income: i64,
+    pub expense: i64,
+    pub interest: i64,
+    pub subsidies: i64,
+    pub committed: bool,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Carry {
+    pub(super) cutoff: i64,
+    pub(super) last_minute: i64,
+    // A signed net: an excluded, disputed inflow can already have been spent.
+    balances: BTreeMap<String, i64>,
+    base: i64,
+    deposits: BTreeMap<String, i64>,
+    subscriptions: bool,
+    firms: BTreeMap<String, FirmSummary>,
+    producers: producer_clearing::Positions,
+    fiscal: BTreeMap<String, BTreeMap<i64, Fiscal>>,
+    stores: BTreeMap<String, BTreeMap<String, i64>>,
+    // One founding stake per merchant, plus later paid-in contributions.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    partnerships: BTreeMap<String, (String, String, i64, i64)>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    contributed: BTreeMap<String, i128>,
+    // Arbitrary client order IDs must still reject duplicate settlement.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    fund_orders: BTreeSet<String>,
+}
+
+// Summary of the immutable prefix leaving the seven-day window.
+// Disputes can still keep individual rows live. Only close_history decides
+// retention and posts the resulting cash balances.
+struct Opening {
+    previous: i64,
+    cutoff: i64,
+    end: usize,
+    firms: BTreeMap<String, FirmSummary>,
+    producers: producer_clearing::Positions,
+    roles: BTreeMap<String, bool>,
+}
+
+impl Ledger {
+    // The journal and payment batches are append-only between closes. Once
+    // last_minute reaches the cutoff, even an empty new batch cannot expire.
+    pub(crate) fn prepare_expired_batches(&self, now: i64, live: &mut Retention) {
+        let cutoff = now - WINDOW;
+        if cutoff <= self.carry.as_ref().map_or(0, |c| c.cutoff) || self.last_minute < cutoff { return; }
+        live.batches = Some(self.expired_batches(cutoff));
+    }
+
+    fn expired_batches(&self, cutoff: i64) -> ExpiredBatches {
+        let end = self.transactions.partition_point(|r| r.minute < cutoff);
+        let rows = self.regional.iter().flat_map(|r| &r.payment_batches).filter_map(|(id, batch)| {
+            let fields = map(batch).unwrap();
+            if integer(field(fields, "minute").unwrap()).unwrap() >= cutoff { return None; }
+            let ids = tagged(field(fields, "transactions").unwrap(), "array").unwrap();
+            Some((id.clone(), ids.iter().map(|v| self.transaction_indexes[v.as_str().unwrap()]).collect()))
+        }).collect();
+        ExpiredBatches { cutoff, end, rows }
+    }
+
+    pub(crate) fn prepare_receipt_history(&self, now: i64) -> Retention {
+        let cutoff = now - WINDOW;
+        let previous = self.carry.as_ref().map_or(0, |c| c.cutoff);
+        if cutoff <= previous { return Retention::default(); }
+        let start = self.transactions.partition_point(|r| r.minute < previous);
+        let end = self.transactions.partition_point(|r| r.minute < cutoff);
+        let prefix = &self.transactions[start..end];
+        let ((firms, roles), producers) = rayon::join(|| {
+            let mut firms = self.carry.as_ref().map(|c| c.firms.clone()).unwrap_or_default();
+            let mut roles = BTreeMap::new();
+            for r in prefix {
+                for (id, incoming) in [(&*r.from, false), (&*r.to, true)] {
+                    let firm = *roles.entry(id).or_insert_with(|| self.accounts[id].role == "r1_firm");
+                    if firm {
+                        firms.entry(id.into()).or_default().record(&r.receipt(), &r.kind, &r.reference, incoming);
+                    }
+                }
+            }
+            (firms, roles.into_iter().map(|(id, firm)| (id.to_owned(), firm)).collect())
+        }, || {
+            let mut producers = self.carry.as_ref().map(|c| c.producers.clone()).unwrap_or_default();
+            for r in prefix { producers.record(&r.receipt(), &r.kind, &r.reference); }
+            producers
+        });
+        Retention { opening: Some(Opening { previous, cutoff, end, firms, producers, roles }), ..Default::default() }
+    }
+
+    pub(crate) fn before_window(&self, minute: i64) -> bool {
+        self.carry.as_ref().is_some_and(|c| (0..c.cutoff).contains(&minute))
+    }
+
+    pub(crate) fn retired_order(&self, id: &str) -> bool {
+        self.carry.as_ref().is_some_and(|c| c.fund_orders.contains(id))
+    }
+
+    pub(crate) fn partnership(&self, id: &str) -> Option<&(String, String, i64, i64)> {
+        self.carry.as_ref()?.partnerships.get(id.strip_prefix("partnership:")?)
+    }
+
+    pub fn mark_exception(&mut self, payment: &str, reason: Exception) -> io::Result<()> {
+        if !self.transaction_indexes.contains_key(payment) {
+            return Err(invalid("unknown payment"));
+        }
+        self.exceptions.entry(payment.into()).or_default().insert(reason);
+        Ok(())
+    }
+
+    pub fn resolve_exception(&mut self, payment: &str, reason: Exception) -> io::Result<()> {
+        let set = self.exceptions.get_mut(payment).ok_or_else(|| invalid("unknown case"))?;
+        if !set.remove(&reason) {
+            return Err(invalid("unknown exception"));
+        }
+        if set.is_empty() {
+            self.exceptions.remove(payment);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn closing_handovers(&self, cutoff: i64) -> impl Iterator<Item = (&str, i64)> {
+        let since = self.carry.as_ref().map_or(0, |c| c.cutoff);
+        self.transactions
+            .iter()
+            .filter(move |r| r.minute >= since && r.minute < cutoff && r.id.starts_with("service:counter:"))
+            .map(|r| (self.accounts[&*r.to].owner.as_str(), r.minute / MINUTES_PER_DAY))
+    }
+
+    // Journal rows are append-only between closes. Disputes are live at close.
+    pub(crate) fn wage_candidates(&self) -> (usize, Vec<usize>) {
+        use rayon::prelude::*;
+        let rows = self.transactions.par_iter().enumerate().with_min_len(1024)
+            .filter_map(|(i,r)| (r.id.starts_with("service:counter:") ||
+                r.reference.starts_with("work:")).then_some(i)).collect();
+        (self.transactions.len(), rows)
+    }
+
+    pub(crate) fn wage_dependencies(&self, cutoff: i64, days: &mut BTreeSet<i64>, live: &mut Retention,
+        candidates: Option<(usize, Vec<usize>)>) {
+        let (start, rows) = candidates.unwrap_or_default();
+        for i in rows.into_iter().chain(start..self.transactions.len()) {
+            let r = &self.transactions[i];
+            if r.id.starts_with("service:counter:")
+                && (r.minute >= cutoff
+                    || self.disputed(&r.id)
+                    || self.disputed(&format!("purchase:personal_life:{}", &r.id["service:counter:".len()..])))
+            {
+                days.insert(r.minute / MINUTES_PER_DAY);
+            }
+            if r.reference.starts_with("work:") && (r.minute >= cutoff || self.disputed(&r.id)) {
+                live.references.insert(r.reference.to_string());
+            }
+        }
+    }
+
+    pub(crate) fn disputed_shipments(&self) -> BTreeSet<&str> {
+        self.exceptions.keys().filter_map(|id| {
+            let row = &self.transactions[self.transaction_indexes[id]];
+            row.reference.starts_with("formal_shipment:").then_some(&*row.reference)
+        }).collect()
+    }
+
+    pub fn disputed(&self, id: &str) -> bool {
+        self.exceptions.contains_key(id)
+    }
+
+    pub fn carried_forward(&self, account: &str) -> Option<i64> {
+        self.accounts.get(account)?;
+        Some(self.carry.as_ref().and_then(|c| c.balances.get(account)).copied().unwrap_or(0))
+    }
+
+    pub(crate) fn ever_received(&self, firm: &str) -> bool {
+        self.default_account(firm).is_some_and(|a| self.accounts[a.account_id].summary.received)
+    }
+
+    pub(crate) fn carried_opening(&self, account: &str, center: &str, good: Option<&str>) -> Option<i64> {
+        let summary = self.carry.as_ref()?.firms.get(account)?;
+        let (origin, amount) = summary.opening_capital.as_ref()?;
+        if origin != center { return None; }
+        match good {
+            Some(good) => summary.opening_stock.get(good).copied(),
+            None => Some(*amount),
+        }
+    }
+
+    pub(crate) fn opening_subscriptions(&self) -> bool {
+        self.carry.as_ref().is_some_and(|c| c.subscriptions)
+    }
+
+    pub(crate) fn carried_stores(&self) -> BTreeMap<String, BTreeMap<String, i64>> {
+        self.carry.as_ref().map(|c| c.stores.clone()).unwrap_or_default()
+    }
+
+    pub(crate) fn carried_fiscal(&self, owner: &str, since: i64) -> Fiscal {
+        let mut result = Fiscal::default();
+        if let Some(rows) = self.carry.as_ref().and_then(|c| c.fiscal.get(owner)) {
+            for (_, row) in rows.range((since + 1)..) {
+                result.income += row.income;
+                result.expense += row.expense;
+                result.interest += row.interest;
+                result.subsidies += row.subsidies;
+                result.committed |= row.committed;
+            }
+        }
+        result
+    }
+
+    pub(crate) fn subsidy_result(&self, firm: &str, start: i64, end: i64) -> i128 {
+        self.default_account(firm)
+            .map_or(0, |a| self.accounts[a.account_id].summary.subsidy.range(start..end).map(|(_, v)| v).sum())
+    }
+
+    pub(crate) fn realized_profit(&self, firm: &str) -> i128 {
+        self.default_account(firm).map_or(0, |a| self.accounts[a.account_id].summary.retained)
+    }
+
+    pub(super) fn restore_carry(&mut self, c: Carry) -> io::Result<()> {
+        let bad = || invalid("invalid ledger carry");
+        if !(1..=MAX_AMOUNT).contains(&c.cutoff)
+            || !(0..c.cutoff).contains(&c.last_minute)
+            || self.budget != c.base
+        {
+            return Err(bad());
+        }
+        let mut totals = BTreeMap::<String, i128>::new();
+        for (id, account) in &mut self.accounts {
+            account.balance = c.balances.get(id).copied().unwrap_or_default();
+            *totals.entry(account.denomination.clone()).or_default() += i128::from(account.balance);
+        }
+        if c.balances.keys().any(|id| !self.accounts.contains_key(id)) {
+            return Err(bad());
+        }
+        for (bank, &liability) in &c.deposits {
+            if !(1..=MAX_AMOUNT).contains(&liability)
+                || !self.accounts.get(bank).is_some_and(|a| a.role == "commercial_bank")
+            {
+                return Err(bad());
+            }
+            *totals.entry(CURRENCY.into()).or_default() -= i128::from(liability);
+        }
+        if totals.remove(CURRENCY) != Some(i128::from(c.base)) {
+            return Err(bad());
+        }
+        for pair in optional_map(self.regional.as_ref().and_then(|r| r.currency_budgets.as_ref()))? {
+            if totals.remove(pair[0].as_str().ok_or_else(bad)?) != Some(i128::from(amount(&pair[1])?)) {
+                return Err(bad());
+            }
+        }
+        if !totals.is_empty() {
+            return Err(bad());
+        }
+        for (id, summary) in &c.firms {
+            let account = self.accounts.get_mut(id).filter(|a| a.role == "r1_firm").ok_or_else(bad)?;
+            if summary.last_dividend.is_some_and(|m| !(0..c.cutoff).contains(&m))
+                || [&summary.operating, &summary.subsidy].iter().any(|rows| {
+                    rows.len() > (2 * REVIEW_DAYS) as usize
+                        || rows.keys().any(|d| *d < 0 || *d > c.last_minute / MINUTES_PER_DAY)
+                })
+            {
+                return Err(bad());
+            }
+            account.summary = summary.clone();
+        }
+        for (org, (from, to, capital, minute)) in &c.partnerships {
+            if org.is_empty() || !(0..c.cutoff).contains(minute) || !(1..=MAX_AMOUNT).contains(capital)
+                || !self.accounts.get(from).is_some_and(|a| a.role == PERSONAL_ROLE)
+                || !self.accounts.get(to).is_some_and(|a| a.role == "r1_firm") {
+                return Err(bad());
+            }
+        }
+        if c.contributed.iter().any(|(id, n)| *n <= 0 || !self.accounts.contains_key(id))
+            || c.fund_orders.iter().any(|id| !id.starts_with("organization_fund:")) {
+            return Err(bad());
+        }
+        self.money.liabilities.clone_from(&c.deposits);
+        self.producer_clearing = c.producers.clone();
+        self.carry = Some(c);
+        Ok(())
+    }
+
+    // The original intervening transfers are final. Only their net remains,
+    // so a pre-window exception cannot be funds-tested in isolation.
+    pub(super) fn replay_exception(&mut self, rows: &[Receipt<'_>]) -> io::Result<()> {
+        for row in rows {
+            for (id, delta) in [(row.from, -row.amount), (row.to, row.amount)] {
+                let a = self
+                    .accounts
+                    .get_mut(id)
+                    .filter(|a| row.from != row.to && a.denomination == row.currency)
+                    .ok_or_else(|| invalid("invalid carried claim account"))?;
+                a.balance = a.balance.checked_add(delta).ok_or_else(|| invalid("carried claim overflow"))?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn close_history(&mut self, now: i64, mut live: Retention) -> io::Result<()> {
+        use MonetaryVoucherKind::*;
+        let cutoff = now - WINDOW;
+        if cutoff <= self.carry.as_ref().map_or(0, |c| c.cutoff) {
+            return Ok(());
+        }
+        let end = self.transactions.partition_point(|r| r.minute < cutoff);
+        let batches = live.batches.take().filter(|p| p.cutoff == cutoff && p.end == end)
+            .unwrap_or_else(|| self.expired_batches(cutoff));
+        let carry = self.carry.get_or_insert_with(|| {
+            let base = self.money.opening_base.unwrap_or(self.budget);
+            Carry { base, balances: BTreeMap::from([(SOURCE.to_owned(), base)]), ..Default::default() }
+        });
+        if carry.cutoff == 0 {
+            for pair in optional_map(self.regional.as_ref().and_then(|r| r.currency_budgets.as_ref()))? {
+                let currency = pair[0].as_str().unwrap();
+                carry.balances.insert(format!("account:scenario_currency:{currency}"), amount(&pair[1])?);
+            }
+        }
+        live.ids.extend(self.exceptions.keys().cloned());
+        for id in self.exceptions.keys() {
+            let row = &self.transactions[self.transaction_indexes[id]];
+            if row.reference.starts_with("formal_shipment:") {
+                live.references.insert(row.reference.to_string());
+            }
+        }
+        let prepared = live.opening.take().filter(|p| p.previous == carry.cutoff && p.cutoff == cutoff
+            && p.end == end && p.roles.iter().all(|(id, firm)| self.accounts.get(id)
+                .is_some_and(|a| (a.role == "r1_firm") == *firm)));
+        let summarized = prepared.is_some();
+        if let Some(prefix) = prepared {
+            carry.firms = prefix.firms;
+            carry.producers = prefix.producers;
+        }
+        use rayon::prelude::*;
+        let mut keep: Vec<_> = self.transactions[..end].par_iter().with_min_len(256)
+            .map(|r| live.ids.contains(&*r.id) || live.references.contains(&*r.reference)).collect();
+        if let Some(regional) = &mut self.regional {
+            for (id, indices) in batches.rows {
+                // One private credit payment can cover independent borrowers.
+                // Decide retention only now, with today's exceptions and references.
+                if id.starts_with("private_credit:service:") {
+                    let batch = regional.payment_batches.get_mut(&id).unwrap();
+                    let ids = batch[1].as_array_mut().unwrap().iter_mut()
+                        .find(|pair| pair[0] == "transactions").unwrap()[1][1].as_array_mut().unwrap();
+                    let mut rows = indices.into_iter();
+                    ids.retain(|_| keep[rows.next().unwrap()]);
+                    if !ids.is_empty() { continue; }
+                } else if live.ids.contains(&id) || indices.iter().any(|&i| keep[i]) {
+                    for i in indices { keep[i] = true; }
+                    continue;
+                }
+                regional.payment_batches.remove(&id);
+                if id.starts_with("organization_fund:") { carry.fund_orders.insert(id); }
+            }
+        }
+        let money = &mut self.money;
+        let count = money.monetary_vouchers.partition_point(|v| v.minute < cutoff);
+        for v in money.monetary_vouchers.drain(..count) {
+            money.ids.remove(&v.id);
+            carry.last_minute = carry.last_minute.max(v.minute);
+            carry.subscriptions |= v.minute == 0
+                && v.id.starts_with("issuance:reserve_conversion:")
+                && v.id.contains(":market_subscription:firm:market_opening_");
+            let signed = if v.kind == CurrencyRetirement { -v.amount } else { v.amount };
+            *carry.balances.entry(v.account).or_default() += signed;
+            if v.kind == BankDepositCreation {
+                *carry.deposits.entry(v.bank.unwrap()).or_default() += signed;
+            } else {
+                carry.base += signed;
+            }
+        }
+        money.opening_base = (!money.monetary_vouchers.is_empty()).then_some(carry.base);
+        let removed = keep.iter().filter(|&&retain| !retain).count();
+        for v in &mut money.monetary_vouchers {
+            v.after_payments -= removed;
+        }
+        let mut remap = vec![usize::MAX; self.transactions.len()];
+        let mut retained = Vec::with_capacity(self.transactions.len() - removed);
+        for (index, r) in self.transactions.drain(..).enumerate() {
+            if index < end && r.minute >= carry.cutoff {
+                carry.last_minute = carry.last_minute.max(r.minute);
+            }
+            if !summarized && index < end && r.minute >= carry.cutoff {
+                for (id, incoming) in [(&*r.from, false), (&*r.to, true)] {
+                    if self.accounts[id].role == "r1_firm" {
+                        carry.firms.entry(id.into()).or_default().record(&r.receipt(), &r.kind, &r.reference, incoming);
+                    }
+                }
+                carry.producers.record(&r.receipt(), &r.kind, &r.reference);
+            }
+            if index >= end || keep[index] {
+                remap[index] = retained.len();
+                retained.push(r);
+                continue;
+            }
+            *carry.balances.entry(r.from.to_string()).or_default() -= r.amount;
+            *carry.balances.entry(r.to.to_string()).or_default() += r.amount;
+            if &*r.kind == "equity_issue" {
+                if let Some(org) = r.id.strip_prefix("partnership:") {
+                    carry.partnerships.insert(org.into(), (r.from.to_string(), r.to.to_string(), r.amount, r.minute));
+                } else if r.id.starts_with("contribution:") {
+                    *carry.contributed.entry(r.to.to_string()).or_default() += i128::from(r.amount);
+                }
+            }
+            carry.record_fiscal(&r, &self.accounts);
+            self.transaction_indexes.remove(&*r.id);
+        }
+        carry.cutoff = cutoff;
+        for rows in carry.fiscal.values_mut() {
+            rows.retain(|&m, _| m > now - REVIEW_DAYS * MINUTES_PER_DAY);
+        }
+        self.transactions = retained;
+        // Preserve both account order and receipt order without re-searching
+        // three string-keyed maps for every surviving transaction.
+        let accounts = &mut self.accounts;
+        let indexes = &mut self.transaction_indexes;
+        rayon::join(
+            || for i in indexes.values_mut() { *i = remap[*i]; },
+            || for a in accounts.values_mut() {
+                a.receipts.retain_mut(|i| {
+                    *i = remap[*i];
+                    *i != usize::MAX
+                });
+            },
+        );
+        Ok(())
+    }
+}
+
+impl Carry {
+    fn record_fiscal(&mut self, r: &PostedReceipt, accounts: &BTreeMap<String, Account>) {
+        for (id, incoming) in [(&*r.from, false), (&*r.to, true)] {
+            let a = &accounts[id];
+            if a.role != "public_treasury" {
+                continue;
+            }
+            let row = self.fiscal.entry(a.owner.clone()).or_default().entry(r.minute).or_default();
+            if incoming {
+                if matches!(&*r.kind, "market_levy" | "import_duty") {
+                    row.income += r.amount;
+                }
+            } else {
+                row.expense += r.amount;
+                if &*r.kind == "bond_interest" {
+                    row.interest += r.amount;
+                }
+                if &*r.kind == "production_subsidy" {
+                    row.subsidies += r.amount;
+                }
+                row.committed |= r.id.starts_with("public_rations:")
+                    || r.id.starts_with("public_stock:")
+                    || &*r.kind == "bank_rescue";
+                if r.id.starts_with("public_stock:") {
+                    let good = r.id.rsplit(':').next().unwrap();
+                    let Some(milli) = r.reference.split(':').nth(1).and_then(|v| v.parse::<i64>().ok()) else {
+                        continue;
+                    };
+                    *self.stores.entry(a.owner.clone()).or_default().entry(good.into()).or_default() += milli;
+                }
+            }
+        }
+    }
+}

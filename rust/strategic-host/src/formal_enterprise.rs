@@ -1,3 +1,4 @@
+use crate::formal_bootstrap::market_party::MarketFirm;
 use crate::{diagnostics::Diagnostic, formal_bootstrap::ConstructionBook, formal_ledger::Ledger, formal_save::invalid, formal_wages::WageClaims};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io, path::PathBuf};
@@ -121,11 +122,12 @@ struct SiteStock {
 }
 
 pub struct BreadOffer<'a> {
+    pub seller: MarketFirm,
     pub site: &'a str,
     pub firm: &'a str,
     pub quantity: i64,
     pub price: i64,
-    rival_firms: Vec<&'a str>,
+    rival_firms: Vec<MarketFirm>,
 }
 
 impl EnterpriseOpening {
@@ -297,19 +299,22 @@ impl Enterprises {
         }
     }
 
-    pub(crate) fn bread_offer<'a>(&self, opening: &'a EnterpriseOpening, place: &str, amount: i64) -> Option<BreadOffer<'a>> {
+    pub(crate) fn bread_offer<'a>(&self, opening: &'a EnterpriseOpening, place: &str, amount: i64,
+        resolve: impl Fn(&str) -> Option<MarketFirm>) -> Option<BreadOffer<'a>> {
         let mut offers = opening.sites().filter(|(_, site)| site.place_id == place).filter_map(|(firm, site)| {
             let stock = self.sites.get(&site.id)?;
             let available = (quantity(&site.stock, "bread") + stock.batches * quantity(&site.activities[0].outputs, "bread") - stock.sold)
                 .min(stock.retail_remaining);
-            (available >= amount).then(|| BreadOffer {
+            if available < amount { return None; }
+            Some(BreadOffer {
+                seller: resolve(&firm.id)?,
                 site: &site.id, firm: &firm.id, quantity: available, price: site.prices["bread"], rival_firms: Vec::new(),
             })
         }).collect::<Vec<_>>();
         offers.sort_unstable_by_key(|offer| (offer.price, offer.site));
         let mut contenders = offers.into_iter();
         let mut chosen = contenders.next()?;
-        chosen.rival_firms = contenders.map(|offer| offer.firm).collect();
+        chosen.rival_firms = contenders.map(|offer| offer.seller).collect();
         Some(chosen)
     }
 
@@ -319,7 +324,8 @@ impl Enterprises {
     ) -> io::Result<i64> {
         if !(1..=offer.quantity).contains(&requested) { return Err(invalid("bread stock changed")); }
         let buyer = ledger.default_account(buyer).ok_or_else(|| invalid("buyer lacks a personal account"))?;
-        let seller = ledger.default_account(offer.firm).ok_or_else(|| invalid("firm has no settlement account"))?;
+        let seller = ledger.default_account(&offer.seller.firm).filter(|a| a.account_id == offer.seller.account)
+            .ok_or_else(|| invalid("firm has no settlement account"))?;
         let from = buyer.account_id.to_owned();
         let to = seller.account_id.to_owned();
         let price = offer.price * requested;
@@ -328,7 +334,7 @@ impl Enterprises {
         stock.sold += requested;
         stock.retail_remaining -= requested;
         for rival in offer.rival_firms {
-            self.contested_sales.entry(offer.firm.into()).or_default().insert(rival.into(), ContestedSale {
+            self.contested_sales.entry(offer.seller.firm.clone()).or_default().insert(rival.firm, ContestedSale {
                 buyer_account: from.clone(), record: record.into(), amount: price, minute,
             });
         }
@@ -337,6 +343,10 @@ impl Enterprises {
 
     pub(crate) fn contested_sale(&self, winner: &str, rival: &str) -> Option<&ContestedSale> {
         self.contested_sales.get(winner)?.get(rival)
+    }
+
+    pub(crate) fn contested_records(&self) -> impl Iterator<Item = &str> {
+        self.contested_sales.values().flat_map(|sales| sales.values()).map(|s| s.record.as_str())
     }
 
     pub(crate) fn validate_sales(&self, opening: &EnterpriseOpening, ledger: &Ledger, minute: i64) -> bool {

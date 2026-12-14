@@ -36,9 +36,8 @@ pub(crate) const MAX_POPULATION: u64 = 9_007_199_254_740_991;
 pub struct Subsistence {
     /// Gross local staple harvest, before any use or sale.
     pub produced_kg: f64,
-    /// New output still available locally after recorded uses. The market
-    /// pools vintages, so this charges withdrawals to new output first.
-    /// It is not evidence of food actually eaten at home.
+    /// Legacy field name. Actual smallholder meals retained at harvest,
+    /// before workshop withdrawals and cash purchases.
     pub available_to_retain_kg: f64,
 }
 
@@ -384,6 +383,10 @@ impl Population {
             let classified: u64 = self.cohorts.get(unit).into_iter().flat_map(|rows| rows.values()).sum();
             pool - self.pool_named_counts.get(unit).copied().unwrap_or(0) - classified
         })
+    }
+
+    pub(crate) fn opening_cohort_keys(&self) -> impl Iterator<Item = &CohortId> {
+        self.cohort_definitions.keys().filter(|id| id.source() != "simulation_births")
     }
 
     pub fn cohort_members(&self, unit: &str, id: &CohortId) -> Option<u64> {

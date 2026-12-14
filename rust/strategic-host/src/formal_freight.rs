@@ -2,7 +2,7 @@
 #[path = "formal_trade_arbitrage.rs"]
 mod trade_arbitrage;
 
-use super::InitialWorld;
+use super::{InitialWorld, market_party::FreightOwner};
 use crate::{
     formal_bootstrap::bulk_trade::TradePolicy,
     formal_character,
@@ -20,6 +20,8 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub(crate) struct FreightBook {
     lots: BTreeMap<u64, FreightLot>,
+    #[serde(default)]
+    settled: u64,
     #[serde(skip)]
     moving: BTreeMap<u64, u64>, // reservation -> lot; rebuilt on restore
     #[serde(skip)]
@@ -125,7 +127,71 @@ impl FreightLot {
     }
 }
 
+impl FreightBook {
+    fn next_id(&self) -> io::Result<u64> {
+        self.settled.checked_add(self.lots.len() as u64).and_then(|n| n.checked_add(1))
+            .ok_or_else(|| invalid("货批编号耗尽。"))
+    }
+}
+
 impl InitialWorld {
+    pub(super) fn close_receipts(&mut self, now: i64) -> io::Result<()> {
+        use crate::formal_ledger::WINDOW;
+        if now <= WINDOW { return Ok(()); }
+        let mut live = self.intraday.receipts.take().unwrap_or_default();
+        self.close_action_history(now)?;
+        self.close_construction(now - WINDOW, &mut live)?;
+        self.enterprises.close_deliveries(now - WINDOW, &self.ledger);
+        self.close_procurements(now - WINDOW);
+        self.close_event_receipts(now - WINDOW);
+        self.negotiations.close_payments(now - WINDOW, &self.ledger, &mut live);
+        self.close_action_payments(now - WINDOW, &mut live);
+        self.close_organization_capital(now - WINDOW, &mut live);
+        self.organization_members.retain_current_sessions(&self.ledger, &mut live);
+        self.close_district_history(now, &mut live);
+        self.dynamic_crises.close_history(now / crate::formal_clock::MINUTES_PER_DAY,
+            &self.referenced_crises(), &self.ledger, &mut live);
+        let mut days = self.activity.work_days().collect::<BTreeSet<_>>();
+        for (order, _, delivered) in self.enterprises.material_deliveries() {
+            days.extend([order.day, delivered]);
+        }
+        self.close_counter_history(now - WINDOW);
+        self.ledger.wage_dependencies(now - WINDOW, &mut days, &mut live, self.intraday.wages.take());
+        self.wages.close_history(now - WINDOW, &days, &mut live);
+        self.finance.close_debts(&self.ledger, now - WINDOW, &mut live);
+        self.finance.private_credit.close_history(now - WINDOW, &self.ledger);
+        live.ids.extend(self.finance.private_credit.flows.keys().cloned());
+        live.references.extend(self.macro_economy.shipment_rows()
+            .chain(self.macro_economy.last_arrivals()).chain(self.macro_economy.settled_cargo()).map(|s| s.id.clone()));
+        live.references.extend(self.holdings.values().flat_map(|goods| goods.values())
+            .flat_map(|holding| holding.live_records()).chain(self.livelihood.live_records()).chain(self.enterprises.contested_records()).map(str::to_owned));
+        live.ids.extend(self.final_fares());
+        live.ids.extend(self.transport.fleet_receipts());
+        live.references.extend(self.transport.reservation_ids().map(|id| format!("transport:{id}")));
+        let ledger = &self.ledger;
+        let retired = &mut self.freight.settled;
+        self.freight.lots.retain(|id, lot| {
+            let mut ids = vec![format!("purchase:{}", lot.purchase_reference()), format!("arbitrage-funding:{id}")];
+            for dispatch in &lot.dispatches {
+                for kind in ["fare", "refund", "carrier"] {
+                    ids.push(format!("transport:{kind}:{}", dispatch.reservation_id));
+                }
+            }
+            if let FreightState::Sold { destination, .. } = &lot.state {
+                let sale = format!("sale:freight-lot:{id}:{destination}");
+                ids.push(sale.clone());
+                if ledger.payment_minute(&sale).is_some_and(|m| m < now - WINDOW)
+                    && !ids.iter().any(|id| ledger.disputed(id)) {
+                    *retired += 1;
+                    return false;
+                }
+            }
+            live.ids.extend(ids);
+            true
+        });
+        self.ledger.close_history(now, live)
+    }
+
     pub fn freight_lots(&self) -> impl DoubleEndedIterator<Item = &FreightLot> {
         self.freight.lots.values().filter(|lot| self.can_manage_lot(lot))
     }
@@ -154,7 +220,7 @@ impl InitialWorld {
         quantity_milli: i64,
         quoted_unit_price: i64,
     ) -> io::Result<u64> {
-        self.buy_owned_freight(self.player.clone(), good, quantity_milli, quoted_unit_price)
+        self.buy_owned_freight(FreightOwner::Person(self.player.clone()), good, quantity_milli, quoted_unit_price)
     }
 
     pub fn organization_freight_offer(&self, shop: &str, good: &str, quantity_milli: Option<i64>) -> Option<(i64, i64, i64)> {
@@ -169,17 +235,18 @@ impl InitialWorld {
         let qty = quantity_milli.unwrap_or_else(|| (1000 + price - 1) / price);
         self.macro_economy.freight_mass(good).ok()?.slots_milli(qty).ok()?;
         let amount = self.retail_quote_at(unit, &center, good, qty).ok()?.amount_centimes;
-        (self.ledger.default_account(org.firm.as_deref()?)?.available >= amount).then_some((qty, price, amount))
+        let party = self.market_firm(&self.market_org_id(shop).ok()?).ok()?;
+        (self.ledger.default_account(&party.firm)?.available >= amount).then_some((qty, price, amount))
     }
 
     pub fn buy_organization_freight(&mut self, shop: &str, good: &str, quantity_milli: i64, price: i64) -> io::Result<u64> {
         let (qty, current, _) = self.organization_freight_offer(shop, good, Some(quantity_milli)).ok_or_else(|| invalid("企业当前无法现场购货。"))?;
         if current != price { return Err(invalid("购货报价已变动。")); }
-        let firm = self.organization(shop).and_then(|org| org.firm.clone()).expect("quoted enterprise");
-        self.buy_owned_freight(firm, good, qty, price)
+        let party = self.market_firm(&self.market_org_id(shop)?)?;
+        self.buy_owned_freight(FreightOwner::Organization(party), good, qty, price)
     }
 
-    fn buy_owned_freight(&mut self, owner: String, good: &str, quantity_milli: i64, quoted_unit_price: i64) -> io::Result<u64> {
+    fn buy_owned_freight(&mut self, owner: FreightOwner, good: &str, quantity_milli: i64, quoted_unit_price: i64) -> io::Result<u64> {
         if !self.player_alive() || self.passenger_in_transit() {
             return Err(invalid("人物当前无法在场办理购货。"));
         }
@@ -194,17 +261,11 @@ impl InitialWorld {
             .ok_or_else(|| invalid("当前统计市场不存在。"))?
             .id
             .clone();
-        let id = self
-            .freight
-            .lots
-            .last_key_value()
-            .map_or(0, |(&key, _)| key)
-            .checked_add(1)
-            .ok_or_else(|| invalid("货批编号耗尽。"))?;
+        let id = self.freight.next_id()?;
         let mut lot = FreightLot {
             id,
             origin,
-            owner,
+            owner: owner.ledger_owner(),
             good: good.into(),
             quantity_milli,
             purchase_unit_price: quoted_unit_price,
@@ -365,7 +426,9 @@ impl InitialWorld {
 
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
         if self.freight.moving.is_empty() { return Ok(()); }
-        let policy = self.trade_policy();
+        // Transit alone needs no customs lookup. Re-evaluate every completed
+        // delivery (including previously blocked ones) against this instant.
+        let policy = std::cell::OnceCell::new();
         let stopped: Vec<_> = self
             .freight
             .moving
@@ -380,7 +443,7 @@ impl InitialWorld {
                         // that is the destination: keep custody until delivery is allowed.
                         // A blockade does not retroactively restrict a sea leg already
                         // completed before it took effect, when only inland travel remained.
-                        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, &policy)
+                        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, policy.get_or_init(|| self.trade_policy()))
                             .is_some_and(|modes| plan.route().legs.last().is_some_and(|leg| modes.contains(leg.mode)))
                     })
                     .map(|place| (reservation, lot, place.to_owned(), None))
@@ -439,7 +502,8 @@ impl InitialWorld {
             self.transport.finish(reservation_id);
             if lot.auto_sale_pending() {
                 self.freight.awaiting_bid.insert(id);
-                self.try_arbitrage_sale(id, &policy)?;
+                let current = policy.get_or_init(|| self.trade_policy());
+                self.try_arbitrage_sale(id, current)?;
             }
         }
         Ok(())
@@ -482,10 +546,15 @@ impl InitialWorld {
         let center = self.stock_center(&unit, &destination);
         let mut bid = self.freight_bid_at(&unit, &center, &lot.good, lot.quantity_milli)?;
         bid.amount_centimes = value;
+        let seller = if self.work_opening.organization(&lot.owner).is_some() {
+            FreightOwner::Organization(self.market_firm_by_alias(&lot.owner)?)
+        } else {
+            FreightOwner::Person(lot.owner.clone())
+        };
         let revenue = self.macro_economy.receive_player_freight(
             &unit, bid,
             quoted_unit_price,
-            &mut self.ledger, &lot.owner, &reference, self.clock.snapshot().total_minutes,
+            &mut self.ledger, &seller.ledger_owner(), &reference, self.clock.snapshot().total_minutes,
         )?;
         let net = revenue - lot.purchase_centimes - lot.freight_centimes;
         self.record_duties(&unit, duties);
@@ -507,9 +576,11 @@ impl InitialWorld {
         let mut moving = BTreeMap::new();
         let mut sales = 0;
         let mut carrier_payments = 0;
-        for (index, (&id, lot)) in self.freight.lots.iter().enumerate() {
+        let next = self.freight.next_id()?;
+        for (&id, lot) in &self.freight.lots {
             let account = self.ledger.default_account(&lot.owner).ok_or_else(|| invalid("货主账户缺失。"))?.account_id;
             let company = self.work_opening.organization(&lot.owner).and_then(|id| self.organization(id));
+            if company.is_some() { self.market_firm_by_alias(&lot.owner)?; }
             let mass = self.macro_economy.freight_mass(&lot.good)?;
             if !(1..=MAX_AMOUNT).contains(&lot.quantity_milli) { return Err(invalid("invalid saved freight quantity")); }
             let unit = self.market_unit_at(&lot.origin)
@@ -527,7 +598,7 @@ impl InitialWorld {
                 Some(order) => order.invoice(lot, account, &self.ledger)?,
                 None => (i128::from(lot.quantity_milli) * i128::from(lot.purchase_unit_price) + 999) / 1000,
             };
-            if id != index as u64 + 1
+            if !(1..next).contains(&id)
                 || lot.id != id
                 || (!personal_owner && !company.is_some_and(|org| org.is_merchant()
                     && org.place == lot.origin && org.goods.contains(&lot.good)))
@@ -538,7 +609,7 @@ impl InitialWorld {
                 || !self.ledger.has_payment(
                     &receipt,
                     account,
-                    &format!("account:market_receipts:{}", market.id),
+                    &Ledger::market_account_id(&market.id),
                     lot.purchase_centimes,
                     "purchase",
                     &reference,
@@ -650,7 +721,7 @@ impl InitialWorld {
                         && buyer.is_some_and(|market| {
                             self.ledger.has_payment(
                                 &format!("sale:{sale_ref}"),
-                                &format!("account:market_receipts:{}", market.id),
+                                &Ledger::market_account_id(&market.id),
                                 account,
                                 *revenue_centimes,
                                 "freight_sale",
@@ -666,7 +737,7 @@ impl InitialWorld {
                 // reserve is idempotent only for the same account and amount.
                 // Missing holds must fail restore, never be silently recreated.
                 let before = self.ledger.market_cash(&buyer.id);
-                self.ledger.reserve(&key, &format!("account:market_receipts:{}", buyer.id), amount)?;
+                self.ledger.reserve(&key, &Ledger::market_account_id(&buyer.id), amount)?;
                 if before != self.ledger.market_cash(&buyer.id) {
                     return Err(invalid("在途货批缺少市场收购准备金。"));
                 }
@@ -853,7 +924,7 @@ mod tests {
     }
 
     #[test]
-    fn transport_freight_purchase_delivery_and_sale_conserve_cash_and_goods_after_restore() {
+    fn finality_transport_freight_purchase_delivery_and_sale_conserve_cash_and_goods_after_restore() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create(FRANCE).unwrap();
         let before = world.macro_economy.markets()[FRANCE].commodities[GOOD];
@@ -921,6 +992,21 @@ mod tests {
                 .cash,
             fare
         );
+        use crate::formal_ledger::{Exception, WINDOW};
+        let purchase_price = purchase;
+        let purchase = format!("purchase:{}", world.freight.lots[&id].purchase_reference());
+        let sale = format!("sale:freight-lot:{id}:place:rouen");
+        let minute = world.clock.snapshot().total_minutes;
+        world.ledger.mark_exception(&purchase, Exception::RefundPending).unwrap();
+        world.close_receipts(minute + WINDOW + 1).unwrap();
+        assert!(world.freight.lots.contains_key(&id));
+        assert!(world.ledger.payment(&sale).is_some());
+        world.ledger.resolve_exception(&purchase, Exception::RefundPending).unwrap();
+        world.close_receipts(minute + WINDOW + 1440).unwrap();
+        assert!(!world.freight.lots.contains_key(&id));
+        assert!(world.ledger.payment(&purchase).is_none() && world.ledger.payment(&sale).is_none());
+        assert_eq!(world.freight.next_id().unwrap(), id + 1);
+        assert_eq!(world.balance().unwrap().cash, cash + revenue - purchase_price - fare - missing);
     }
 
     #[test]

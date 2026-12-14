@@ -49,15 +49,23 @@ pub(crate) struct WorldSnapshot {
     population: NativePopulation,
     markets: Value,
     #[serde(default)]
+    trade_catalogue: Option<Vec<String>>,
+    #[serde(default)]
+    market_quotes: Option<market_quotes::Archive>,
+    #[serde(default)]
     local_markets: Option<BTreeMap<String, crate::formal_macro::LocalMarket>>,
     #[serde(default)]
     last_arrivals: Vec<Shipment>,
+    #[serde(default)]
+    settled_cargo: Vec<Shipment>,
     ledger: Value,
     character: String,
     #[serde(default)]
     runtime_people: BTreeMap<String, RuntimePerson>,
+    #[serde(default)]
     holdings: BTreeMap<String, BTreeMap<String, PersonalHolding>>,
     next_living_record: u64,
+    #[serde(default)]
     settled_purchase_requests: BTreeMap<String, BTreeSet<String>>,
     work: WorkState,
     wages: BTreeMap<String, Claim>,
@@ -100,11 +108,22 @@ enum TravelSnapshot {
     Legacy(LegacyTravel),
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
 enum NativePopulation {
     Versioned(PopulationSnapshot),
     Legacy(BTreeMap<String, u64>),
+}
+
+// Deserialize through JSON so integer day keys in the rollup keep JSON's
+// map-key conversion, which serde's untagged intermediate would discard.
+impl<'de> Deserialize<'de> for NativePopulation {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let value = Value::deserialize(d)?;
+        if value.get("journal").is_some() {
+            serde_json::from_value(value).map(Self::Versioned)
+        } else {
+            serde_json::from_value(value).map(Self::Legacy)
+        }.map_err(serde::de::Error::custom)
+    }
 }
 
 impl InitialWorld {
@@ -124,9 +143,11 @@ impl InitialWorld {
             "counters": self.counters,
             "clock": self.clock.snapshot(),
             "population": self.population.snapshot(),
+            "trade_catalogue": self.macro_economy.trade_catalogue(),
             "local_markets": self.macro_economy.local,
             "markets": typed_map(self.macro_economy.persistent_fields(self.clock)),
             "last_arrivals": self.macro_economy.last_arrivals(),
+            "settled_cargo": self.macro_economy.settled_cargo(),
             "ledger": self.ledger.snapshot(),
             "character": self.character.save_state().expect("validated character state is serializable"),
             "runtime_people": self.runtime_people,
@@ -150,6 +171,9 @@ impl InitialWorld {
             "navy": self.navy,
             "land_battle_history": self.land_battle_history,
         });
+        if !self.market_quotes.is_empty() {
+            snapshot["market_quotes"] = serde_json::json!(&self.market_quotes);
+        }
         snapshot["regime"] = serde_json::json!(&self.regime);
         if !self.negotiations.is_empty() {
             snapshot["negotiations"] = serde_json::json!(&self.negotiations);
@@ -169,6 +193,16 @@ impl WorldBootstrap {
     }
 
     pub(crate) fn restore_native_with_access(&self, saved: WorldSnapshot, written_access: Option<bool>) -> io::Result<InitialWorld> {
+        self.restore_using_opening(saved, written_access, None)
+    }
+
+    pub(crate) fn native_opening_for_slot(&self, source: &str, place: Option<&str>,
+        version: Option<u32>, office: bool) -> io::Result<InitialWorld> {
+        self.opening_with_controller(source, place, None, None, version, office, None)
+    }
+
+    pub(crate) fn restore_using_opening(&self, saved: WorldSnapshot, written_access: Option<bool>,
+        base: Option<Arc<Value>>) -> io::Result<InitialWorld> {
         let version = match &saved.population {
             NativePopulation::Versioned(snapshot) => snapshot.opening_version,
             NativePopulation::Legacy(_) => None,
@@ -182,6 +216,11 @@ impl WorldBootstrap {
         let mut ledger = Ledger::restore(&saved.ledger, true)?;
         let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
             saved.opening_appointment.is_some(), Some(&ledger))?;
+        world.native_opening = match base {
+            Some(value) => value,
+            None => self.native_opening_for_slot(&saved.opening, saved.opening_place.as_deref(), version,
+                saved.opening_appointment.is_some())?.native_opening,
+        };
         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
         if let Some(members) = &saved.organization_members {
             world.restore_organization_jobs(members)?;
@@ -224,7 +263,7 @@ impl WorldBootstrap {
             return Err(invalid("population and character death dates differ"));
         }
         world.macro_economy = MacroEconomy::restore(Arc::clone(&self.markets), world.population.totals(), &saved.markets, clock)?;
-        world.macro_economy.restore_arrivals(saved.last_arrivals, clock.snapshot().total_minutes)?;
+        world.macro_economy.restore_arrivals(saved.last_arrivals, saved.settled_cargo, clock.snapshot().total_minutes)?;
         ledger.ensure_transport_account()?;
         catalog_migration.open_accounts(&self.enterprise_opening, &mut ledger)?;
         if saved.enterprises.as_ref().is_none_or(|enterprises| enterprises.industry_batches.is_none()) {
@@ -311,6 +350,16 @@ impl WorldBootstrap {
         world.homes = saved.homes;
         world.validate_freight()?;
         world.macro_economy.validate_transport(&world.transport, &world.ledger)?;
+        for row in world.macro_economy.shipment_rows().chain(world.macro_economy.last_arrivals())
+            .chain(world.macro_economy.settled_cargo()) {
+            if let crate::formal_macro::SettlementMode::InternalReference(terms) = row.settlement() {
+                for party in [&terms.seller, &terms.buyer] {
+                    if world.market_firm(party.organization())? != *party {
+                        return Err(invalid("invalid internal trade party"));
+                    }
+                }
+            }
+        }
         world.armies = saved.armies;
         if let Some(navy) = saved.navy { world.navy = navy; }
         world.service = ServiceRoster::restore(saved.service, &world.population, |target|
@@ -398,12 +447,19 @@ impl WorldBootstrap {
         world.administrative_market_book = None;
         world.refresh_administrative_markets();
         world.validate_organization_procurements(saved.local_markets.is_some())?;
+        if saved.market_quotes.is_some() && saved.trade_catalogue.is_none() {
+            return Err(invalid("market quote catalogue missing"));
+        }
+        if saved.trade_catalogue.is_some_and(|ids| ids != world.macro_economy.trade_catalogue()) {
+            return Err(invalid("trade catalogue order differs from the opening"));
+        }
         if let Some(local) = saved.local_markets {
             world.macro_economy.restore_local(local, catalog_migration)?;
             world.refresh_administrative_markets();
         }
         world.restore_finance(saved.finance)?;
         world.validate_private_credit()?;
+        world.restore_personal_pledges()?;
         world.restore_district_policy()?;
         world.validate_organization_activity()?;
         world.validate_enterprise_construction()?;
@@ -436,7 +492,14 @@ impl WorldBootstrap {
         world.restore_negotiations(saved.negotiations, &saved.ledger)?;
         world.telegraph = saved.world_telegraph;
         world.restore_armistice_expiration_dispatches()?;
-        world.refresh_administrative_markets();
+        if let Some(archive) = saved.market_quotes {
+            archive.validate(&world)?;
+            world.market_quotes = archive;
+            world.refresh_administrative_markets();
+        } else {
+            // Legacy slots have no observations before the restored time.
+            world.sync_market_quotes();
+        }
         Ok(world)
     }
 }

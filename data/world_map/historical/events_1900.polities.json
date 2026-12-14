@@ -1,0 +1,1446 @@
+{
+  "scope": "历史检索索引，event_id 指向 events_1900.json；polity_ids 是 1900 经济名册空间或参与方。仅补充回查，不作触发条件、领土或资金效果，不将 1900 政权外推到后来年份。未另附 supporting_url 的依据见原事件标题、叙述和 source。",
+  "links": [
+    {
+      "event_id": "us_census_enumeration",
+      "polity_ids": [
+        "united_states_1900"
+      ]
+    },
+    {
+      "event_id": "boxer_local_restraint",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "boxer_legation_siege",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "boxer_war_edict",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "boxer_southeast_compact",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "boxer_beijing_fall",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "boxer_court_flight",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "australian_federation",
+      "polity_ids": [
+        "cshapes_gw_901",
+        "cshapes_gw_902",
+        "cshapes_gw_903",
+        "cshapes_gw_904",
+        "cshapes_gw_905",
+        "cshapes_gw_906"
+      ],
+      "basis": "联邦和两次全国公投回查六个组成殖民地，不以单个殖民地代替澳大利亚。",
+      "supporting_url": "https://www.nma.gov.au/defining-moments/resources/federation"
+    },
+    {
+      "event_id": "qing_reform_office",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "pacific_cable",
+      "polity_ids": [
+        "cshapes_gw_950",
+        "cshapes_gw_920"
+      ]
+    },
+    {
+      "event_id": "dire_dawa_train",
+      "polity_ids": [
+        "cshapes_gw_522",
+        "ethiopian_empire"
+      ]
+    },
+    {
+      "event_id": "venezuela_protocols",
+      "polity_ids": [
+        "venezuela_1900",
+        "british_isles_1900",
+        "german_empire",
+        "kingdom_of_italy"
+      ]
+    },
+    {
+      "event_id": "japan_russia_negotiations",
+      "polity_ids": [
+        "empire_of_japan",
+        "russian_empire",
+        "korean_empire",
+        "qing_empire"
+      ]
+    },
+    {
+      "event_id": "qing_school_regulations",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "herero_resistance",
+      "polity_ids": [
+        "cshapes_gw_565",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "rj_yalu",
+      "polity_ids": [
+        "empire_of_japan",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "waterberg_displacement",
+      "polity_ids": [
+        "cshapes_gw_565",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "rj_liaoyang",
+      "polity_ids": [
+        "empire_of_japan",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "roosevelt_corollary",
+      "polity_ids": [
+        "united_states_1900"
+      ]
+    },
+    {
+      "event_id": "port_arthur_surrender",
+      "polity_ids": [
+        "empire_of_japan",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "mukden_battle",
+      "polity_ids": [
+        "empire_of_japan",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "tsushima",
+      "polity_ids": [
+        "empire_of_japan",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "potemkin_mutiny",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "maji_maji",
+      "polity_ids": [
+        "cshapes_gw_510"
+      ],
+      "basis": "事件发生在德属东非；原有圈存仍属于桑给巴尔。"
+    },
+    {
+      "event_id": "portsmouth_negotiations",
+      "polity_ids": [
+        "empire_of_japan",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "tongmenghui",
+      "polity_ids": [
+        "qing_empire",
+        "empire_of_japan"
+      ]
+    },
+    {
+      "event_id": "hibiya_riot",
+      "polity_ids": [
+        "empire_of_japan"
+      ]
+    },
+    {
+      "event_id": "eulsa_treaty",
+      "polity_ids": [
+        "korean_empire",
+        "empire_of_japan"
+      ]
+    },
+    {
+      "event_id": "moscow_uprising_1905",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "algeciras_settlement",
+      "polity_ids": [
+        "moroccan_sultanate",
+        "kingdom_of_spain"
+      ],
+      "basis": "阿尔赫西拉斯会议处理摩洛哥问题，西班牙是会址所在国。",
+      "supporting_url": "https://history.state.gov/historicaldocuments/frus1906p2/d570"
+    },
+    {
+      "event_id": "duma_dissolution",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "qing_constitution_promise",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "rio_blanco_strike",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "hague_korean_envoys",
+      "polity_ids": [
+        "korean_empire",
+        "kingdom_of_netherlands"
+      ]
+    },
+    {
+      "event_id": "june_third_law",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "korean_army_disbanded",
+      "polity_ids": [
+        "korean_empire",
+        "empire_of_japan"
+      ]
+    },
+    {
+      "event_id": "anglo_russian_convention",
+      "polity_ids": [
+        "british_isles_1900",
+        "russian_empire",
+        "persia_qajar",
+        "emirate_of_afghanistan"
+      ]
+    },
+    {
+      "event_id": "philippine_assembly",
+      "polity_ids": [
+        "cshapes_gw_840",
+        "united_states_1900"
+      ]
+    },
+    {
+      "event_id": "hague_conference",
+      "polity_ids": [
+        "kingdom_of_netherlands",
+        "ecuador_1900",
+        "paraguay_1900",
+        "guatemala_1900",
+        "el_salvador_1900",
+        "nicaragua_1900",
+        "uruguay_1900",
+        "haiti_1900",
+        "dominican_republic_1900",
+        "kingdom_of_denmark",
+        "kingdom_of_greece",
+        "kingdom_of_portugal",
+        "principality_of_montenegro",
+        "grand_duchy_of_luxembourg",
+        "kingdom_of_siam"
+      ],
+      "basis": "按会议地点及会上《和平解决国际争端公约》序言中列名的部分代表方回查，不等于各国已批准。",
+      "supporting_url": "https://avalon.law.yale.edu/19th_century/pacific.asp"
+    },
+    {
+      "event_id": "budi_utomo",
+      "polity_ids": [
+        "cshapes_gw_850"
+      ]
+    },
+    {
+      "event_id": "qing_constitution_outline",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "yogyakarta_congress",
+      "polity_ids": [
+        "cshapes_gw_850"
+      ]
+    },
+    {
+      "event_id": "bosnian_annexation",
+      "polity_ids": [
+        "cshapes_gw_3461",
+        "cshapes_gw_3462",
+        "austria_hungary",
+        "kingdom_of_serbia"
+      ],
+      "basis": "1908 年吞并危机涉及两个原占领区；不在此执行领土转移。"
+    },
+    {
+      "event_id": "bosnian_crisis_settlement",
+      "polity_ids": [
+        "cshapes_gw_3461",
+        "cshapes_gw_3462",
+        "austria_hungary",
+        "kingdom_of_serbia"
+      ],
+      "basis": "1908 年吞并危机涉及两个原占领区；不在此执行领土转移。"
+    },
+    {
+      "event_id": "qing_parliament_petitions",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "south_african_union",
+      "polity_ids": [
+        "cshapes_gw_561",
+        "cshapes_gw_562",
+        "south_african_republic",
+        "orange_free_state"
+      ],
+      "basis": "开普与纳塔尔、原德兰士瓦共和国和奥兰治自由邦对应的是联邦四省的开局地域，不表示两共和国仍在执政。"
+    },
+    {
+      "event_id": "huanghuagang",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "qing_royal_cabinet",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "sichuan_rail_crisis",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "italo_turkish_war",
+      "polity_ids": [
+        "kingdom_of_italy",
+        "ottoman_empire"
+      ]
+    },
+    {
+      "event_id": "agadir_compromise",
+      "polity_ids": [
+        "country_fra",
+        "german_empire",
+        "moroccan_sultanate"
+      ]
+    },
+    {
+      "event_id": "madero_inauguration",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "plan_ayala",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "nanjing_capture",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "qing_abdication",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "republic_provisional_constitution",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "balkan_league",
+      "polity_ids": [
+        "kingdom_of_serbia",
+        "principality_of_bulgaria",
+        "ottoman_empire"
+      ]
+    },
+    {
+      "event_id": "fez_treaty",
+      "polity_ids": [
+        "country_fra",
+        "moroccan_sultanate"
+      ]
+    },
+    {
+      "event_id": "lena_goldfields",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "first_balkan_war",
+      "polity_ids": [
+        "principality_of_montenegro",
+        "kingdom_of_serbia",
+        "principality_of_bulgaria",
+        "kingdom_of_greece",
+        "ottoman_empire"
+      ]
+    },
+    {
+      "event_id": "tragic_ten_days",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "song_jiaoren_crisis",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "plan_guadalupe",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "london_balkan_treaty",
+      "polity_ids": [
+        "principality_of_montenegro",
+        "kingdom_of_serbia",
+        "principality_of_bulgaria",
+        "kingdom_of_greece",
+        "ottoman_empire"
+      ]
+    },
+    {
+      "event_id": "second_balkan_war",
+      "polity_ids": [
+        "principality_of_bulgaria",
+        "kingdom_of_serbia",
+        "kingdom_of_greece"
+      ]
+    },
+    {
+      "event_id": "second_revolution",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "bucharest_treaty",
+      "polity_ids": [
+        "kingdom_of_romania",
+        "kingdom_of_serbia",
+        "kingdom_of_greece",
+        "principality_of_bulgaria",
+        "principality_of_montenegro"
+      ],
+      "basis": "按 1913 年条约列名的五个缔约方回查。",
+      "supporting_url": "https://alger50.org/rdm/images/documents/1913_bucharest_treaty.pdf#page=2"
+    },
+    {
+      "event_id": "veracruz_intervention",
+      "polity_ids": [
+        "mexican_republic",
+        "united_states_1900"
+      ]
+    },
+    {
+      "event_id": "blank_cheque",
+      "polity_ids": [
+        "german_empire",
+        "austria_hungary"
+      ]
+    },
+    {
+      "event_id": "huerta_resigns",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "austria_serbia_war",
+      "polity_ids": [
+        "austria_hungary",
+        "kingdom_of_serbia"
+      ],
+      "basis": "七月危机中的奥塞双方，含反事实调停分支，不把模拟选择当作史实。"
+    },
+    {
+      "event_id": "july_mediation",
+      "polity_ids": [
+        "austria_hungary",
+        "kingdom_of_serbia"
+      ],
+      "basis": "七月危机中的奥塞双方，含反事实调停分支，不把模拟选择当作史实。"
+    },
+    {
+      "event_id": "russian_mobilization",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "germany_russia_war",
+      "polity_ids": [
+        "german_empire",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "july_conference",
+      "polity_ids": [
+        "austria_hungary",
+        "kingdom_of_serbia"
+      ],
+      "basis": "七月危机中的奥塞双方，含反事实调停分支，不把模拟选择当作史实。"
+    },
+    {
+      "event_id": "belgium_invasion",
+      "polity_ids": [
+        "german_empire",
+        "kingdom_of_belgium",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "tannenberg",
+      "polity_ids": [
+        "german_empire",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "qingdao_siege",
+      "polity_ids": [
+        "empire_of_japan",
+        "german_empire",
+        "qing_empire"
+      ]
+    },
+    {
+      "event_id": "marne",
+      "polity_ids": [
+        "country_fra",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "bita_paka",
+      "polity_ids": [
+        "cshapes_gw_912",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "aguascalientes_convention",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "first_ypres",
+      "polity_ids": [
+        "kingdom_of_belgium",
+        "british_isles_1900",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "ottoman_black_sea",
+      "polity_ids": [
+        "ottoman_empire",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "coronel",
+      "polity_ids": [
+        "german_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "tanga",
+      "polity_ids": [
+        "cshapes_gw_510",
+        "cshapes_gw_750",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "qingdao_surrender",
+      "polity_ids": [
+        "empire_of_japan",
+        "german_empire",
+        "qing_empire"
+      ]
+    },
+    {
+      "event_id": "basra",
+      "polity_ids": [
+        "cshapes_gw_750",
+        "ottoman_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "falklands_battle",
+      "polity_ids": [
+        "german_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "sarikamish",
+      "polity_ids": [
+        "ottoman_empire",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "convention_land_branch",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "celaya",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "gallipoli_landings",
+      "polity_ids": [
+        "ottoman_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "gorlice_tarnow",
+      "polity_ids": [
+        "german_empire",
+        "austria_hungary",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "lusitania",
+      "polity_ids": [
+        "british_isles_1900",
+        "german_empire",
+        "united_states_1900"
+      ]
+    },
+    {
+      "event_id": "italy_enters_war",
+      "polity_ids": [
+        "kingdom_of_italy",
+        "austria_hungary"
+      ]
+    },
+    {
+      "event_id": "haiti_occupation",
+      "polity_ids": [
+        "haiti_1900",
+        "united_states_1900"
+      ]
+    },
+    {
+      "event_id": "russian_war_strain",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "serbian_retreat",
+      "polity_ids": [
+        "kingdom_of_serbia",
+        "austria_hungary",
+        "principality_of_bulgaria",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "yuan_monarchy",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "national_protection",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "gallipoli_evacuation",
+      "polity_ids": [
+        "ottoman_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "verdun",
+      "polity_ids": [
+        "country_fra",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "punitive_expedition",
+      "polity_ids": [
+        "mexican_republic",
+        "united_states_1900"
+      ]
+    },
+    {
+      "event_id": "yuan_monarchy_cancelled",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "kut_surrender",
+      "polity_ids": [
+        "cshapes_gw_750",
+        "ottoman_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "jutland",
+      "polity_ids": [
+        "german_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "brusilov",
+      "polity_ids": [
+        "russian_empire",
+        "austria_hungary"
+      ]
+    },
+    {
+      "event_id": "yuan_death_succession",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "arab_revolt",
+      "polity_ids": [
+        "ottoman_empire"
+      ]
+    },
+    {
+      "event_id": "somme",
+      "polity_ids": [
+        "country_fra",
+        "british_isles_1900",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "australian_conscription",
+      "polity_ids": [
+        "cshapes_gw_901",
+        "cshapes_gw_902",
+        "cshapes_gw_903",
+        "cshapes_gw_904",
+        "cshapes_gw_905",
+        "cshapes_gw_906"
+      ],
+      "basis": "联邦和两次全国公投回查六个组成殖民地，不以单个殖民地代替澳大利亚。",
+      "supporting_url": "https://www.nma.gov.au/defining-moments/resources/federation"
+    },
+    {
+      "event_id": "dominican_occupation",
+      "polity_ids": [
+        "dominican_republic_1900",
+        "united_states_1900"
+      ]
+    },
+    {
+      "event_id": "lucknow_pact",
+      "polity_ids": [
+        "cshapes_gw_750"
+      ]
+    },
+    {
+      "event_id": "unrestricted_submarines",
+      "polity_ids": [
+        "united_states_1900",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "mexican_constitution",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "february_revolution",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "baghdad_fall",
+      "polity_ids": [
+        "ottoman_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "us_enters_war",
+      "polity_ids": [
+        "united_states_1900",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "april_theses",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "manchu_restoration",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "republic_restored",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "july_days",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "passchendaele",
+      "polity_ids": [
+        "kingdom_of_belgium",
+        "british_isles_1900",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "constitutional_protection",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "kornilov_affair",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "caporetto",
+      "polity_ids": [
+        "kingdom_of_italy",
+        "austria_hungary",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "provisional_constituent_branch",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "jerusalem",
+      "polity_ids": [
+        "ottoman_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "australian_second_referendum",
+      "polity_ids": [
+        "cshapes_gw_901",
+        "cshapes_gw_902",
+        "cshapes_gw_903",
+        "cshapes_gw_904",
+        "cshapes_gw_905",
+        "cshapes_gw_906"
+      ],
+      "basis": "联邦和两次全国公投回查六个组成殖民地，不以单个殖民地代替澳大利亚。",
+      "supporting_url": "https://www.nma.gov.au/defining-moments/resources/federation"
+    },
+    {
+      "event_id": "constituent_assembly",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "provisional_peace_branch",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "brest_litovsk",
+      "polity_ids": [
+        "german_empire",
+        "russian_empire"
+      ]
+    },
+    {
+      "event_id": "german_spring_offensive",
+      "polity_ids": [
+        "country_fra",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "czechoslovak_legion",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "cordoba_reform",
+      "polity_ids": [
+        "argentina_1900"
+      ]
+    },
+    {
+      "event_id": "romanov_execution",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "hundred_days",
+      "polity_ids": [
+        "country_fra",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "vardar_offensive",
+      "polity_ids": [
+        "principality_of_bulgaria",
+        "kingdom_of_greece"
+      ]
+    },
+    {
+      "event_id": "megiddo",
+      "polity_ids": [
+        "ottoman_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "vittorio_veneto",
+      "polity_ids": [
+        "kingdom_of_italy",
+        "austria_hungary"
+      ]
+    },
+    {
+      "event_id": "mudros_armistice",
+      "polity_ids": [
+        "ottoman_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "kiel_mutiny",
+      "polity_ids": [
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "samoa_influenza",
+      "polity_ids": [
+        "cshapes_gw_920"
+      ],
+      "basis": "按疫情传播和新西兰占领当局的检疫责任关联，新西兰不作萨摩亚的替代地理编码。"
+    },
+    {
+      "event_id": "german_armistice",
+      "polity_ids": [
+        "country_fra",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "kolchak_coup",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "east_africa_armistice",
+      "polity_ids": [
+        "german_empire",
+        "cshapes_gw_510"
+      ],
+      "basis": "德属东非部队的停战，不把原驻地视为签降地点。"
+    },
+    {
+      "event_id": "argentina_tragic_week",
+      "polity_ids": [
+        "argentina_1900"
+      ]
+    },
+    {
+      "event_id": "paris_conference",
+      "polity_ids": [
+        "country_fra",
+        "united_states_1900",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "korea_march_first",
+      "polity_ids": [
+        "korean_empire",
+        "empire_of_japan"
+      ]
+    },
+    {
+      "event_id": "egypt_1919",
+      "polity_ids": [
+        "khedivate_of_egypt",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "zapata_killed",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "korean_provisional_government",
+      "polity_ids": [
+        "korean_empire",
+        "qing_empire"
+      ]
+    },
+    {
+      "event_id": "amritsar",
+      "polity_ids": [
+        "cshapes_gw_750"
+      ]
+    },
+    {
+      "event_id": "may_fourth",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "denikin_advance",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "saint_germain",
+      "polity_ids": [
+        "austria_hungary"
+      ],
+      "basis": "奥地利的前身索引，非条约签署时的国家名。"
+    },
+    {
+      "event_id": "league_of_nations",
+      "polity_ids": [
+        "swiss_confederation"
+      ],
+      "basis": "日内瓦为国际联盟所在地，不以瑞士代表所有会员国。"
+    },
+    {
+      "event_id": "agua_prieta",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "sevres",
+      "polity_ids": [
+        "ottoman_empire"
+      ],
+      "basis": "按 1900 年奥斯曼帝国的前身索引。"
+    },
+    {
+      "event_id": "non_cooperation",
+      "polity_ids": [
+        "cshapes_gw_750"
+      ]
+    },
+    {
+      "event_id": "wrangel_crimea",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "obregon_inauguration",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "pacific_mandates",
+      "polity_ids": [
+        "cshapes_gw_912",
+        "german_empire"
+      ]
+    },
+    {
+      "event_id": "kronstadt",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "new_economic_policy",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "london_reparations",
+      "polity_ids": [
+        "german_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "annual",
+      "polity_ids": [
+        "moroccan_sultanate",
+        "kingdom_of_spain"
+      ]
+    },
+    {
+      "event_id": "ccp_first_congress",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "washington_conference",
+      "polity_ids": [
+        "united_states_1900",
+        "british_isles_1900",
+        "empire_of_japan",
+        "country_fra",
+        "kingdom_of_italy"
+      ]
+    },
+    {
+      "event_id": "shandong_restitution",
+      "polity_ids": [
+        "qing_empire",
+        "empire_of_japan"
+      ]
+    },
+    {
+      "event_id": "chauri_chaura",
+      "polity_ids": [
+        "cshapes_gw_750"
+      ]
+    },
+    {
+      "event_id": "washington_naval_treaty",
+      "polity_ids": [
+        "united_states_1900",
+        "british_isles_1900",
+        "empire_of_japan",
+        "country_fra",
+        "kingdom_of_italy"
+      ]
+    },
+    {
+      "event_id": "egypt_independence",
+      "polity_ids": [
+        "khedivate_of_egypt",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "copacabana_revolt",
+      "polity_ids": [
+        "brazil_1900"
+      ]
+    },
+    {
+      "event_id": "vladivostok_1922",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "ussr_foundation",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "swaraj_party",
+      "polity_ids": [
+        "cshapes_gw_750"
+      ]
+    },
+    {
+      "event_id": "ruhr_occupation",
+      "polity_ids": [
+        "german_empire",
+        "country_fra",
+        "kingdom_of_belgium"
+      ]
+    },
+    {
+      "event_id": "egypt_constitution",
+      "polity_ids": [
+        "khedivate_of_egypt",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "lausanne",
+      "polity_ids": [
+        "ottoman_empire"
+      ],
+      "basis": "按 1900 年奥斯曼帝国的前身索引。"
+    },
+    {
+      "event_id": "bucareli",
+      "polity_ids": [
+        "mexican_republic",
+        "united_states_1900"
+      ]
+    },
+    {
+      "event_id": "first_united_front",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "lenin_death",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "soviet_constitution",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    },
+    {
+      "event_id": "sao_paulo_revolt",
+      "polity_ids": [
+        "brazil_1900"
+      ]
+    },
+    {
+      "event_id": "dawes_plan",
+      "polity_ids": [
+        "german_empire",
+        "british_isles_1900"
+      ]
+    },
+    {
+      "event_id": "chile_military_1924",
+      "polity_ids": [
+        "chile_1900"
+      ]
+    },
+    {
+      "event_id": "dominican_withdrawal",
+      "polity_ids": [
+        "dominican_republic_1900",
+        "united_states_1900"
+      ]
+    },
+    {
+      "event_id": "calles_inauguration",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "rif_war_1925",
+      "polity_ids": [
+        "moroccan_sultanate",
+        "country_fra",
+        "kingdom_of_spain"
+      ]
+    },
+    {
+      "event_id": "may_thirtieth",
+      "polity_ids": [
+        "qing_empire"
+      ],
+      "basis": "以 1900 年中国地域为检索键；不表示清政府延续执政。"
+    },
+    {
+      "event_id": "syria_revolt",
+      "polity_ids": [
+        "country_fra",
+        "ottoman_empire"
+      ],
+      "basis": "法国委任统治及叙利亚在开局时的历史地理归属。"
+    },
+    {
+      "event_id": "bank_mexico",
+      "polity_ids": [
+        "mexican_republic"
+      ]
+    },
+    {
+      "event_id": "alhucemas",
+      "polity_ids": [
+        "moroccan_sultanate",
+        "kingdom_of_spain"
+      ]
+    },
+    {
+      "event_id": "chile_constitution",
+      "polity_ids": [
+        "chile_1900"
+      ]
+    },
+    {
+      "event_id": "locarno",
+      "polity_ids": [
+        "german_empire",
+        "country_fra",
+        "kingdom_of_belgium",
+        "british_isles_1900",
+        "kingdom_of_italy"
+      ]
+    },
+    {
+      "event_id": "soviet_congress_1925",
+      "polity_ids": [
+        "russian_empire"
+      ],
+      "basis": "按俄国历史空间和前身索引，不等于苏联边界、法统或现时政权。"
+    }
+  ]
+}

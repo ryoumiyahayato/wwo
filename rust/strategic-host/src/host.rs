@@ -67,6 +67,23 @@ impl SelectedMilitaryCell {
 }
 struct Focus {start:Instant, camera:Camera, target:[f64;2], mpp:f64}
 struct CountryClick {polity:usize,point:[f64;2],deadline:Instant}
+
+fn observer_flag_polity(area: Option<usize>, click: Option<&CountryClick>, selected: Option<Object>) -> Option<usize> {
+    // Country clicks wait for a possible double-click. The HUD can respond immediately.
+    area.or_else(|| click.map(|c| c.polity))
+        .or_else(|| match selected { Some(Object::Polity(i)) => Some(i), _ => None })
+}
+
+#[test]
+fn observer_flag_follows_country_click_and_population_selection() {
+    let click = CountryClick { polity: 2, point: [0., 0.], deadline: Instant::now() };
+    let previous = Some(Object::Polity(1));
+    assert_eq!(observer_flag_polity(None, None, previous), Some(1));
+    assert_eq!(observer_flag_polity(None, Some(&click), previous), Some(2));
+    assert_eq!(observer_flag_polity(Some(3), None, previous), Some(3));
+    assert_eq!(observer_flag_polity(None, None, Some(Object::Place(1))), None);
+}
+
 struct Host {
     natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<HostEvent>)>,
     events:winit::event_loop::EventLoopProxy<HostEvent>,
@@ -104,6 +121,7 @@ struct Host {
     loading_fade:Option<Instant>,loading_status:String,
     debug:bool,perf_at:Instant,perf_frames:u32,perf:Diagnostics,
     population_debug:Option<pop_debug_ui::Panel>,
+    published_desk: Option<(formal_ui::gameplay::Drawer, [u32; 2], Vec<(crate::overlay::Mesh, ui::Ink)>, Vec<ui::Hit>)>,
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
@@ -341,7 +359,7 @@ impl Host {
             opening_nav: lobby::Selection::default(),
             lobby_page:lobby::Page::Home,lobby_country,lobby_request:false,country_directory:lobby::Directory::default(),
             bridge_wait:Instant::now(),seen_lobby_busy:false,departure_requested:false,
-            loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,
+            loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,published_desk:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_present:started,employment,market_focus_serial:0,
             military_pick:None,last_camera_input:None,sim_deferred_since:None,
@@ -355,6 +373,11 @@ impl Host {
         let changes_thematic=crate::thematic_map::changes_metrics(&request);
         #[cfg(windows)]
         if let Some(native)=&mut self.config.native {
+            // Native inspection only selects the local drawer. The bridge still needs its request.
+            if matches!(request, Request::Inspect { .. }) {
+                self.dirty = true;
+                return;
+            }
             self.transport_detail=None;
             let had_session=self.state.session.is_some();
             let revision=native.revision;
@@ -673,6 +696,13 @@ impl Host {
         let id=&self.state.session.as_ref().filter(|s| !s.observer)?.polity;
         let id=id.strip_prefix("state:").unwrap_or(id);
         self.world.polities.iter().position(|p|p.id==id)
+    }
+    fn native_session_active(&self) -> bool {
+        #[cfg(windows)]
+        if let Some(native) = &self.config.native {
+            return native.settling_day() || native.active_world().is_some();
+        }
+        false
     }
     fn written_world(&self) -> Option<&wwo_map_lab::formal_bootstrap::InitialWorld> {
         #[cfg(windows)]
@@ -1083,7 +1113,14 @@ impl Host {
         if let Some(model)=&self.state.timeline {source=format!("SIMULATION   {} / {}",model.sites[self.site].label,model.at(self.site).label());}
         let (econ_label,econ_legend)=self.state.legend(self.hud.english,fixed_administrative);
         let search=self.search_results();
-        let flag_index=if self.in_lobby(){Some(self.lobby_country)}else{self.player_polity()};
+        let flag_index = if self.in_lobby() {
+            Some(self.lobby_country)
+        } else if self.observing() {
+            observer_flag_polity(self.population_debug.as_ref().and_then(|panel| panel.observer_polity),
+                self.country_click.as_ref(), self.selected)
+        } else {
+            self.player_polity()
+        };
         let flags=flag_index.map(|i|self.visuals.record(i)).filter(|v|v.active(&date)).map(|v|v.flag);
         let country=self.country.map(|panel|{
             let flag=self.visuals.record(panel.polity);
@@ -1201,14 +1238,31 @@ impl Host {
             },|ll| self.renderer.as_ref()?.political_water_at(ll));
         } else { self.staff_map.hide(); }
         if !loading && !self.in_lobby() && self.gameplay_visible() {
-            if let Some(world) = written_world {
+            let drawer = self.hud.desk.drawer;
+            let current = self.published_desk.as_ref().is_some_and(|(page, size, ..)| *page == drawer && *size == self.size);
+            if written_world.is_some() || !current {
+                let start = hits.len();
                 let (mut surface,mut text)=(crate::overlay::Mesh::default(),crate::overlay::Mesh::default());
-                formal.gameplay(&self.world,world,&self.thematic,&mut surface,&mut text,&mut hits);
-                journal.extend([(surface,ui::Ink::Solid),(text,ui::Ink::HudText)]);
+                if let Some(world) = written_world {
+                    formal.gameplay(&self.world,world,&self.thematic,&mut surface,&mut text,&mut hits);
+                } else if let formal_ui::gameplay::Drawer::Region(i) = drawer {
+                    let name = self.world.admin.get(i).filter(|_| may_read || self.home_map_object(home, Object::Administration(i)))
+                        .map(|r| self.skin.division_name(r));
+                    formal.pending_region(name, &mut surface, &mut text, &mut hits);
+                }
+                self.published_desk = Some((drawer, self.size,
+                    vec![(surface,ui::Ink::Solid),(text,ui::Ink::HudText)], hits[start..].to_vec()));
+            } else if let Some((.., published)) = &self.published_desk {
+                hits.extend_from_slice(published);
             }
+        } else {
+            self.published_desk = None;
         }
         if let Some(panel)=self.population_debug.as_ref().filter(|_|!loading&&!self.in_lobby()) {
             let (layers,text)=meshes.split_at_mut(12);
+            let _draw = wwo_map_lab::runtime_perf::span(if panel.page == pop_debug_ui::Page::Market {
+                "ui_f6_draw"
+            } else { "ui_f7_draw" });
             panel.draw(self.size,&self.skin,&mut layers[11].0,&mut text[0].0,written_world);
         }
         if let Some((_,status))=&self.screenshot_status {
@@ -1337,8 +1391,12 @@ impl Host {
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
             catalogue.plan_mesh(&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
-        if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
-            (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)? {
+        let render_time = wwo_map_lab::runtime_perf::span("wgpu_render");
+        if let Some((_, _, layers, _)) = &self.published_desk { journal.extend(layers.iter().cloned()); }
+        let rendered = renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
+            (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)?;
+        drop(render_time);
+        if let Some(result) = rendered {
             #[cfg(windows)]
             if !loading && self.config.native.is_some() {
                 crate::desktop_start::notify_program_update("ready");

@@ -8,7 +8,7 @@
       "purpose": "Existing commodity fixture; outside this source-gap candidate batch.",
       "schema_id": "alpha_commodity_market_1900_v1",
       "schema_version": null,
-      "sha256": "e8a8437cabaca888e84d9ef0f1b476f35d27f9e384091e4161327dd51e612da5",
+      "sha256": "a3b951f2ff3212cdb419d8034272f473d41e40bd8489fa108255af61b53c4f01",
       "source_class": "historical_fixture",
       "top_level_keys": [
         "calibration_notice_zh",
@@ -25,9 +25,9 @@
       ],
       "top_level_list_counts": {
         "commodities": 67,
-        "production_sites": 49,
+        "production_sites": 56,
         "recipes": 48,
-        "source_groups": 4
+        "source_groups": 6
       }
     },
     {
@@ -91,7 +91,7 @@
       "purpose": "Existing compact estimated transport rows; no new route facts added.",
       "schema_id": "historical_transport_network_1900_compact_tables_v1",
       "schema_version": null,
-      "sha256": "b22253a18949ce8cc5d7c03efe5f51cbecbaeeb809ab6d2a3fc6ed93fc235b19",
+      "sha256": "530a1a46a7cfc7b49db7c509de9900cd4051a96fe66e051477dbb574a2453be4",
       "source_class": "estimated_historical_fixture",
       "top_level_keys": [
         "domestic_field_order",
@@ -108,15 +108,15 @@
       ],
       "top_level_list_counts": {
         "domestic_field_order": 10,
-        "domestic_gateway_names_zh": 50,
-        "domestic_rows": 50,
+        "domestic_gateway_names_zh": 151,
+        "domestic_rows": 151,
         "maritime_field_order": 9,
-        "maritime_names_zh": 58,
-        "maritime_rows": 58,
+        "maritime_names_zh": 172,
+        "maritime_rows": 172,
         "river_field_order": 5,
-        "river_hub_names_zh": 13,
-        "river_names_zh": 13,
-        "river_rows": 13
+        "river_hub_names_zh": 16,
+        "river_names_zh": 16,
+        "river_rows": 16
       }
     },
     {
@@ -152,17 +152,18 @@
       "purpose": "Existing compact estimated economy rows; no new numeric facts added.",
       "schema_id": "historical_world_economy_1900_compact_country_table_v1",
       "schema_version": null,
-      "sha256": "37d17b31ac91a9d6304b4c4db991b2828f788fd35f45a60f5865377338d79b9f",
+      "sha256": "4efeb6808d77e1cbc511cb781dade0f5eca1d060c9d1ff26f0ff4432cedbfc38",
       "source_class": "estimated_historical_fixture",
       "top_level_keys": [
         "common_methods",
         "field_order",
+        "population_allocations",
         "rows",
         "schema_id"
       ],
       "top_level_list_counts": {
         "field_order": 36,
-        "rows": 61
+        "rows": 151
       }
     },
     {
@@ -230,7 +231,7 @@
       "purpose": "Current port records; not historical facts.",
       "schema_id": null,
       "schema_version": 2,
-      "sha256": "fe9005c3face2a67031fdbb63825f439f298306216f207c45c7c16817377d470",
+      "sha256": "e1a7e2e2fc898eb015df7b1638d7190ca16df3119d90553d6d57d41e5779cd8b",
       "source_class": "current_prototype",
       "top_level_keys": [
         "catalogue_note",

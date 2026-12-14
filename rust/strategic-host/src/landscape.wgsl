@@ -483,10 +483,25 @@ fn farm_use(cover: vec2f, parcel_key: f32, fallback: f32) -> f32 {
     return mix(fallback,arable,smoothstep(.24,.73,open));
 }
 
+// Draw broad cultivation bands rather than literal, sub-pixel plough lines.
+// Soil palette and width vary gently by thermal proxy (latitude/elevation).
+// Mapping comes from the regional crop channel, not a climate model.
+fn field_row_ink(within: vec2f, span: vec2f, grade: f32, warm: f32,
+                confidence: f32, seed: f32, footprint: f32) -> vec3f {
+    let pitch = mix(132.,214.,warm);
+    let resolved = 1.-smoothstep(pitch*.16,pitch*.40,footprint);
+    let strength = confidence*resolved*(1.-smoothstep(.10,.30,grade));
+    if strength <= .001 { return vec3f(0.); }
+    let transverse = select(within.y*span.y,within.x*span.x,span.x>span.y);
+    let phase = 2.*PI*(transverse/pitch+seed);
+    let shelves = .78*cos(phase)+.22*cos(phase*2.+.9);
+    let pigment = mix(vec3f(.034,.035,.027),vec3f(.047,.040,.026),warm);
+    return pigment*shelves*strength;
+}
 // The reach ends at a transverse divide. Approaches on opposing sides
 // of that divide belong to different holdings and need not meet end to end.
 fn farm_holding(base: vec3f, axis: vec2f, mpp: f32, region: FarmRegion, site: FarmContact,
-                texels: mat2x2<f32>) -> vec3f {
+                texels: mat2x2<f32>, warm: f32) -> vec3f {
     let reach = field_interval(axis.y/(region.holding.y*2.),.67,1277u);
     let reach_key = bitcast<u32>(i32(reach.index))*28571u;
     let approach = (landscape_random(reach_key+4513u)-.5)*1.45;
@@ -550,6 +565,16 @@ fn farm_holding(base: vec3f, axis: vec2f, mpp: f32, region: FarmRegion, site: Fa
     }
     color = mix(color,mix(summer,soil,field_use),
         detail*interior*.63);
+    if site.page.regional_slot>=0 && mpp<86. {
+        // Only classified arable ground can receive the row ink. Root the
+        // evidence at this existing parcel/paint sample, not the camera.
+        let observed = farm_ground_sample(site.page,vec2f(0.));
+        let support = smoothstep(.15,.50,observed.x)
+            * smoothstep(.34,.72,observed.x/max(.001,observed.x+observed.y));
+        let pitch_gate = min(1.,min(span.x,span.y)/310.);
+        color += field_row_ink(within,span,site.exposed,warm,
+            support*grouping*interior*pitch_gate,rotation,mpp);
+    }
     let inside = field_margin(inner,1.1,mpp)*(1.-smoothstep(6.,18.,mpp))*interior;
     color = mix(color,vec3f(.462,.503,.338),inside*.40);
 
@@ -601,6 +626,7 @@ fn cultivated_fields(base: vec3f, ll: vec2f, world: vec3f, mpp: f32, height: f32
 
     // Every site uses the same world-space holding lattice. Terrain shape
     // and observed cover steer it; country coordinates do not select layouts.
+    let warm = 1.-smoothstep(17.,51.,abs(ll.y)+max(0.,height)*.013);
     let region = FarmRegion(vec2f(1860.,1440.),vec2f(5.,2.),.16);
     let bent = vec2f(1.3,-1.4)*height+site.shift;
     let latitude_scale = max(.16,cos(radians(ll.y)));
@@ -618,15 +644,15 @@ fn cultivated_fields(base: vec3f, ll: vec2f, world: vec3f, mpp: f32, height: f32
     var ink = vec3f(0.);
     if weights.x > 0. {
         let basis = field_texel_basis(e.yz,n.yz,sample_size);
-        ink += farm_holding(base,farm_axis(metres.yz,bent),mpp,region,site,basis)*weights.x;
+        ink += farm_holding(base,farm_axis(metres.yz,bent),mpp,region,site,basis,warm)*weights.x;
     }
     if weights.y > 0. {
         let basis = field_texel_basis(e.zx,n.zx,sample_size);
-        ink += farm_holding(base,farm_axis(metres.zx,bent),mpp,region,site,basis)*weights.y;
+        ink += farm_holding(base,farm_axis(metres.zx,bent),mpp,region,site,basis,warm)*weights.y;
     }
     if weights.z > 0. {
         let basis = field_texel_basis(e.xy,n.xy,sample_size);
-        ink += farm_holding(base,farm_axis(metres.xy,bent),mpp,region,site,basis)*weights.z;
+        ink += farm_holding(base,farm_axis(metres.xy,bent),mpp,region,site,basis,warm)*weights.z;
     }
     return mix(base,ink/dot(weights,vec3f(1.)),visible);
 }

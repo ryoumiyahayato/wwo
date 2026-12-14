@@ -24,7 +24,7 @@ fn wave1_b_catalogue_ids_and_topology() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let world = bootstrap.create("empire_of_japan").unwrap();
     let defs = catalogue().unwrap();
-    assert!((250..=300).contains(&defs.len()));
+    assert!(defs.len() >= 394, "incomplete Wave 1-B catalogue");
     let admin: BTreeSet<_> = admin_registry().values().copied().collect();
     let mut new_orgs = BTreeSet::new();
     for def in defs.values() {
@@ -94,6 +94,47 @@ fn wave1_b_catalogue_ids_and_topology() {
     let (mut active, mut done) = (BTreeSet::new(), BTreeSet::new());
     for id in defs.keys() { visit(id, defs, &mut active, &mut done); }
     assert_eq!(done.len(), defs.len());
+}
+
+#[test]
+fn wave1_b_native_loads_394_events_and_covers_opening_polities() {
+    let world = WorldBootstrap::load().unwrap().create("empire_of_japan").unwrap();
+    let source: Value = serde_json::from_slice(include_bytes!(
+        "../../../data/world_map/historical/events_1900.json"
+    )).unwrap();
+    let rows = source["events"].as_array().unwrap();
+    assert_eq!(world.historical_events.defs.len(), rows.len());
+    assert!(world.historical_event_reference_diagnostics().is_empty());
+
+    // Catalogue coverage, not day-one occurrences. Do not count search-only links.
+    let mut governments = BTreeSet::new();
+    let mut markets = BTreeSet::new();
+    for row in rows {
+        let id = row["id"].as_str().unwrap();
+        let def = world.historical_event_definition(id).unwrap_or_else(|| panic!("missing event {id}"));
+        assert_eq!(def.id, id);
+        for condition in &def.conditions {
+            match condition {
+                Condition::OrganizationActive { id } | Condition::Controller { government: Some(id), .. } => {
+                    governments.insert(id.as_str());
+                }
+                _ => {}
+            }
+        }
+        for option in &def.options {
+            if let Effect::MarketReserve { unit, .. } = &option.effect {
+                markets.insert(unit.as_str());
+            }
+        }
+    }
+
+    let opening: Vec<_> = world.government_scaffolds()
+        .filter(|row| row.valid_on(super::super::START_DATE)).collect();
+    assert_eq!(opening.len(), 148);
+    for row in opening {
+        assert!(governments.contains(row.organization.as_str()) || markets.contains(row.polity.as_str()),
+            "no native event link for {}", row.polity);
+    }
 }
 
 fn fixture() -> WorldBootstrap {

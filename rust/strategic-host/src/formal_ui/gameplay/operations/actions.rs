@@ -61,7 +61,7 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) 
         character_offer(list, state, w, "秘密办报", CharacterAction::FoundPress { organization: id.into(), district, ideology: ideology(state.ideology), underground: true, paper_milli: 100 });
     } else { list.disabled("秘密办报", "人物须位于已登记政区"); }
     for paper in w.publications().filter(|p| p.editor == actor(w) && !p.closed) {
-        list.text(format!("在办报刊：已出 {} 期 · 下期 {}", paper.issues.len(), super::super::pages::instant(paper.next_issue_minute)));
+        list.text(format!("在办报刊：已出 {} 期 · 下期 {}", paper.issue_count(), super::super::pages::instant(paper.next_issue_minute)));
         list.note(format!("每期用纸 {:.3} 单位，须从市场实购", paper.paper_milli as f64 / 1000.));
     }
 }

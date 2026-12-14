@@ -1,0 +1,1724 @@
+diff --git a/rust/strategic-host/Cargo.toml b/rust/strategic-host/Cargo.toml
+index 5e5ead3c..b1f98bc2 100644
+--- a/rust/strategic-host/Cargo.toml
++++ b/rust/strategic-host/Cargo.toml
+@@ -25,6 +25,7 @@ tiny-skia = { version = "=0.11.4", default-features = false, features = ["std"]
+ ttf-parser = "=0.25.1"
+ wwo-character-core = { path = "../character-core" }
+ zstd = { version = "0.13", default-features = false }
++rayon = "1.11"
+ 
+ [build-dependencies]
+ png = "0.17"
+diff --git a/rust/strategic-host/src/formal_bootstrap/administration.rs b/rust/strategic-host/src/formal_bootstrap/administration.rs
+index bc59e9c8..735e5037 100644
+--- a/rust/strategic-host/src/formal_bootstrap/administration.rs
++++ b/rust/strategic-host/src/formal_bootstrap/administration.rs
+@@ -101,12 +101,21 @@ impl InitialWorld {
+     }
+ 
+     fn publish_market_rows(&mut self, selected: Option<&str>, book: &MarketBook) {
++        use rayon::prelude::*;
+         let mut observations = BTreeMap::new();
++        if let Some(good) = selected {
++            for (market, _) in book.districts.values() {
++                let unit = &book.nodes[market].unit;
++                if book.readable.contains(unit) {
++                    observations.entry(unit).or_insert_with(|| self.aggregate_market_observation(unit, good));
++                }
++            }
++        }
+         let previous = self.administrative_markets.as_ref();
+         let crisis_effects = self.district_crisis_effects();
+         let markets = book
+             .districts
+-            .iter()
++            .par_iter()
+             .map(|(&id, (market_id, scope))| {
+                 let node = &book.nodes[market_id];
+                 let readable = book.readable.contains(&node.unit);
+@@ -114,12 +123,7 @@ impl InitialWorld {
+                     .filter(|_| readable)
+                     .and_then(|good| node.quotes.get(good))
+                     .cloned();
+-                let observation = selected.filter(|_| readable).and_then(|good| {
+-                    observations
+-                        .entry(&node.unit)
+-                        .or_insert_with(|| self.aggregate_market_observation(&node.unit, good))
+-                        .clone()
+-                });
++                let observation = observations.get(&node.unit).cloned().flatten();
+                 let commodity = match (selected, observation.as_ref()) {
+                     (None, _) => CommodityState::Unselected,
+                     (Some(good), _) if quote.is_some() => CommodityState::Quoted {
+diff --git a/rust/strategic-host/src/formal_bootstrap/administration/markets.rs b/rust/strategic-host/src/formal_bootstrap/administration/markets.rs
+index 8ff2a979..4a07e6c3 100644
+--- a/rust/strategic-host/src/formal_bootstrap/administration/markets.rs
++++ b/rust/strategic-host/src/formal_bootstrap/administration/markets.rs
+@@ -3,6 +3,7 @@ use crate::diagnostics::Diagnostic;
+ use crate::formal_clock::MINUTES_PER_DAY;
+ use crate::formal_population::households::NeedPeriod;
+ use crate::transport::NodeKind;
++use rayon::prelude::*;
+ use std::{
+     collections::{BTreeMap, BTreeSet},
+     sync::Arc,
+@@ -448,8 +449,8 @@ impl MarketBook {
+     fn refresh_premiums(&mut self, world: &InitialWorld, goods: &BTreeSet<&str>) -> bool {
+         let premiums = super::super::bulk_trade::arrival_premiums(world, self, &self.policy, goods);
+         let economy = &world.macro_economy;
+-        let mut changed = false;
+-        for (center, node) in &mut self.nodes {
++        self.nodes.par_iter_mut().map(|(center, node)| {
++            #[cfg(test)] super::super::step::settlement_tests::worker(0);
+             let stock = &economy.local[center].goods;
+             let mut repriced = false;
+             for &id in goods {
+@@ -473,11 +474,11 @@ impl MarketBook {
+                     }
+                 }
+                 let index = price_index(cost, base);
+-                changed |= node.index != index;
++                let changed = node.index != index;
+                 node.index = index;
+-            }
+-        }
+-        changed
++                changed
++            } else { false }
++        }).reduce(|| false, |a, b| a | b)
+     }
+ 
+     fn current_population_stamp(world: &InitialWorld) -> (i64, bool, bool, usize, u64, u64) {
+@@ -496,14 +497,12 @@ impl MarketBook {
+         for node in self.nodes.values_mut() {
+             node.population = MarketPopulation::default();
+         }
+-        for (pool, residents) in world.population.resident_pools() {
+-            let Some(market_id) = self.pool_markets.get(pool) else {
+-                continue;
+-            };
+-            if residents == 0 {
+-                continue;
+-            }
+-            let population = &mut self.nodes.get_mut(market_id).unwrap().population;
++        // Keep census order for every floating-point contribution to the basket.
++        let pools: Vec<_> = world.population.resident_pools()
++            .filter(|(_, residents)| *residents != 0)
++            .filter_map(|(pool, residents)| Some((pool, residents, self.pool_markets.get(pool)?)))
++            .collect();
++        let contributions: Vec<_> = pools.into_par_iter().map(|(pool, residents, market_id)| {
+             let (hours, needs) = world.population.market_household_inputs(
+                 pool,
+                 residents,
+@@ -512,7 +511,11 @@ impl MarketBook {
+                 |id| world.service.cohort_serving(pool, id) + world.migration_reserved_cohort(pool,Some(id)),
+                 |id| economy.household_catalogue_rate(id),
+             );
+-            for (count, n) in population.classes.iter_mut().zip(world.population.market_classes(pool, residents)) { *count += n; }
++            (pool, residents, market_id, hours, needs, world.population.market_classes(pool, residents))
++        }).collect();
++        for (pool, residents, market_id, hours, needs, classes) in contributions {
++            let population = &mut self.nodes.get_mut(market_id).unwrap().population;
++            for (count, n) in population.classes.iter_mut().zip(classes) { *count += n; }
+             population.residents += residents;
+             population.background += residents - world.population.named_in_pool(pool);
+             population.annual_civilian_labor_hours += hours;
+@@ -636,7 +639,7 @@ impl MarketBook {
+                 price_index(cost, base_cost).map(|index| (unit.clone(), index))
+             })
+             .collect();
+-        for (center, node) in &mut self.nodes {
++        self.nodes.par_iter_mut().for_each(|(center, node)| {
+             node.index = None;
+             let settled = &economy.local[center];
+             let population = &mut node.population;
+@@ -662,7 +665,7 @@ impl MarketBook {
+                 }
+             }
+             node.index = price_index(cost, base_cost);
+-        }
++        });
+         self.policy = Arc::new(world.trade_policy());
+         self.restricted = Self::has_restrictions(world, &self.policy);
+         if self.restricted {
+diff --git a/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs b/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs
+index 51c86eec..6eb48fca 100644
+--- a/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs
++++ b/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs
+@@ -6,6 +6,7 @@ use crate::{
+     formal_macro::{FreightMass, PRICE_SCALE, QUANTITY_EPSILON, SPOT_DAYS},
+     transport::{ModeSet, operations::{BulkRoute, Plan}},
+ };
++use rayon::prelude::*;
+ use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}, io, sync::Arc};
+ 
+ type Inbound = BTreeMap<(String, String), f64>;
+@@ -94,8 +95,12 @@ impl InitialWorld {
+         }
+         // Aggregate fallback has no more precise contracting government. Its route
+         // must be open to the represented jurisdictions. Located centers use their own controller.
+-        for unit in self.macro_economy.markets().keys() {
++        let units: Vec<_> = self.macro_economy.markets().keys().collect();
++        let jurisdictions: Vec<_> = units.into_par_iter().map(|unit| {
+             let owners: Vec<_> = self.customs_shares(unit, None).into_keys().flatten().collect();
++            (unit, owners)
++        }).collect();
++        for (unit, owners) in jurisdictions {
+             if let Some(place) = self.transport.network().area_node(unit) {
+                 policy.owners.entry(place.into()).or_insert_with(|| owners.clone());
+             }
+@@ -119,9 +124,8 @@ impl InitialWorld {
+         // when the last restriction has just been lifted.
+         self.hold_restricted_freight(policy)?;
+         if policy.is_empty() { return Ok(()); }
+-        for row in self.macro_economy.shipments() {
++        for row in self.macro_economy.fulfillable_shipments() {
+             let Some(c) = &row.carriage else { continue };
+-            if c.held { continue; }
+             let modes = policy.modes(&row.origin, &row.destination, c.centers.as_ref());
+             if modes.is_none_or(|modes| self.transport.remaining_modes(c.reservation).any(|mode| !modes.contains(mode))) {
+                 self.transport.stop(c.reservation)?;
+@@ -205,7 +209,7 @@ impl InitialWorld {
+         #[cfg(test)] super::step::settlement_tests::count(2, offers.len());
+         let carriers = self.bulk_carriers();
+         // Reserve the calendar for funded spot orders before longer-term buffers.
+-        offers.sort_by(|a,b| b.margin.total_cmp(&a.margin)
++        offers.par_sort_by(|a,b| b.margin.total_cmp(&a.margin)
+             .then_with(|| (&a.destination.place, &a.good, &a.origin.place).cmp(&(&b.destination.place, &b.good, &b.origin.place))));
+         // Indices belong to this immutable clearing book only. Each balance
+         // is shared by all suppliers and both passes of the auction.
+@@ -218,9 +222,8 @@ impl InitialWorld {
+         let soon = self.bulk_inbound_by(self.clock.snapshot().total_minutes + horizon);
+         // Only the shortfall in the spot buffer can jump the queue. Otherwise a
+         // single empty warehouse could take its entire multi-month target first.
+-        let mut urgent = Vec::new();
+         for offer in &offers {
+-            let row = demand[offer.target].get_or_insert_with(|| {
++            demand[offer.target].get_or_insert_with(|| {
+                 let buyer = &self.macro_economy.local[&offer.destination.stock];
+                 let target = (offer.destination.stock.clone(), offer.good.clone());
+                 let (_, open) = self.macro_economy.commodity_orders(&offer.destination.stock, &offer.good);
+@@ -233,8 +236,11 @@ impl InitialWorld {
+                     capital: buyer.producer_cash,
+                 }
+             });
++        }
++        let mut urgent: Vec<_> = offers.par_iter().filter_map(|offer| {
++            let row = demand[offer.target].as_ref().unwrap();
+             let (daily, stock, incoming) = (row.daily, row.stock, row.incoming);
+-            if daily <= 0. { continue; }
++            if daily <= 0. { return None; }
+             // A faster supplier can fill today's gap ahead of a distant shipment.
+             // Every existing contract still counts against the total order.
+             let timely = if offer.minutes <= horizon as u64 {
+@@ -243,20 +249,20 @@ impl InitialWorld {
+             let spot_need = (SPOT_DAYS * daily - stock + incoming - timely).min(offer.need);
+             let lot = (spot_need - incoming).min(offer.supply).min(offer.route_units)
+                 .min(row.capital / offer.ask).floor();
+-            if lot < 1. { continue; }
++            if lot < 1. { return None; }
+             // The live freight rate is already in margin. Estimate customs for
+             // this lot only; actual timetable, fare and duties are checked below.
+             let value = (lot * offer.ask).ceil() as i64;
+             let margin = offer.margin - offer.duties(value) as f64 / lot;
+-            if margin <= 0. { continue; }
++            if margin <= 0. { return None; }
+             let unfilled = (row.open - timely).max(0.);
+             // At equal cover, unblock more paid demand per minute of line use.
+-            urgent.push(SpotOrder {
++            Some(SpotOrder {
+                 offer, need: spot_need, cover: (stock + timely) / daily, margin,
+                 fill_per_minute: unfilled.min(lot) * offer.bid / offer.minutes.max(1) as f64,
+-            });
+-        }
+-        urgent.sort_by(|a, b| (b.fill_per_minute > 0.).cmp(&(a.fill_per_minute > 0.))
++            })
++        }).collect();
++        urgent.par_sort_by(|a, b| (b.fill_per_minute > 0.).cmp(&(a.fill_per_minute > 0.))
+             .then_with(|| a.cover.total_cmp(&b.cover))
+             .then_with(|| b.fill_per_minute.total_cmp(&a.fill_per_minute))
+             .then_with(|| b.margin.total_cmp(&a.margin)));
+@@ -264,31 +270,69 @@ impl InitialWorld {
+         #[cfg(test)] super::step::settlement_tests::mark("priorities");
+         let mut paths = vec![DispatchPath::default(); offers.iter().map(|o| o.pair + 1).max().unwrap_or_default()];
+         let mut budgets = BTreeMap::new();
+-        for (offer, need, unfilled) in spot.chain(offers.iter().map(|o| (o, o.need, false))) {
+-            let row = demand[offer.target].as_mut().unwrap();
+-            let amount = (offer.supply - used[offer.source]).min(need - row.incoming);
+-            if amount < 1.0 { continue; }
+-            let path = &mut paths[offer.pair];
+-            if path.full && !unfilled { continue; }
+-            let amount = amount.min(self.macro_economy.local[&offer.origin.stock].goods[&offer.good].inventory);
+-            if amount < 1. { continue; }
+-            let budget = *budgets.entry(offer.destination.unit.as_str())
+-                .or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.unit, &self.ledger));
+-            let capital = self.macro_economy.local[&offer.destination.stock].producer_cash.floor();
+-            if capital < offer.ask || budget <= 0 { continue; }
+-            let (mass, _, _) = self.macro_economy.freight_terms(&offer.good).expect("freight offer");
+-            let limit = LotLimit { mass, amount, ask: offer.ask, capital, budget, whole_units: true };
+-            #[cfg(test)] super::step::settlement_tests::count(3, 1);
+-            let Some(Lot { units, value, plan, .. }) = offer.quote_stock(self, limit, unfilled, path)? else { continue };
+-            #[cfg(test)] super::step::settlement_tests::count(4, 1);
+-            let plan = assign_carrier(plan, &carriers);
+-            self.macro_economy.book_trade(&offer.origin.unit, &offer.destination.unit, &offer.good, units, value,
+-                plan, Some([offer.origin.place.clone(), offer.destination.place.clone()]), Some([offer.origin.stock.clone(), offer.destination.stock.clone()]), &mut self.transport, &mut self.ledger, self.clock.current_hour())?;
+-            budgets.remove(offer.destination.unit.as_str());
+-            budgets.remove(offer.origin.unit.as_str());
+-            used[offer.source] += units;
+-            row.incoming += units;
+-            ordered.insert((offer.destination.stock.clone(), offer.good.clone()), row.incoming);
++        // Quote a bounded window against one immutable calendar. Commit in auction
++        // order. A booking invalidates quotes touching either wallet / stock or
++        // any shared track, including quotes that failed. Retry those inline.
++        let mut queue = spot.chain(offers.iter().map(|o| (o, o.need, false))).peekable();
++        while queue.peek().is_some() {
++            let mut batch = Vec::new();
++            for (offer, need, unfilled) in queue.by_ref().take(4096) {
++                let row = demand[offer.target].as_ref().unwrap();
++                let amount = (offer.supply - used[offer.source]).min(need - row.incoming);
++                // Available supply and outstanding demand can only decrease.
++                let path = &mut paths[offer.pair];
++                if amount < 1. || (path.full && !unfilled) { continue; }
++                if path.fastest.is_none() {
++                    path.fastest = self.transport.bulk_route(&offer.origin.place, &offer.destination.place, offer.modes);
++                }
++                let budget = *budgets.entry(offer.destination.unit.as_str())
++                    .or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.unit, &self.ledger));
++                batch.push((offer, need, unfilled, amount, budget));
++            }
++            let quotes: Vec<_> = batch.par_iter().with_min_len(32).map(|&(offer, _, unfilled, amount, budget)| {
++                let path = paths[offer.pair].fastest.as_ref()?;
++                if unfilled { return None; } // may require a wider route
++                let limit = offer.limit(self, amount, budget)?;
++                let mut full = false;
++                #[cfg(test)] super::step::settlement_tests::worker(2);
++                let lot = offer.quote_path(self, &limit, path, &mut full);
++                Some((lot, full))
++            }).collect();
++            let mut touched = BTreeSet::new();
++            let mut occupied = BTreeSet::new();
++            for ((offer, need, unfilled, _, _), prepared) in batch.into_iter().zip(quotes) {
++                let row = demand[offer.target].as_mut().unwrap();
++                let path = &mut paths[offer.pair];
++                if path.full && !unfilled { continue; }
++                let result = if let Some((lot, full)) = prepared.filter(|_| {
++                    !touched.contains(offer.origin.unit.as_str()) && !touched.contains(offer.destination.unit.as_str())
++                        && path.fastest.as_ref().unwrap().route.legs.iter().all(|leg| !occupied.contains(&leg.segment_id))
++                }) {
++                    path.full = full;
++                    lot?
++                } else {
++                    let amount = (offer.supply - used[offer.source]).min(need - row.incoming);
++                    if amount < 1. { continue; }
++                    let budget = *budgets.entry(offer.destination.unit.as_str())
++                        .or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.unit, &self.ledger));
++                    let Some(limit) = offer.limit(self, amount, budget) else { continue };
++                    offer.quote_stock(self, limit, unfilled, path)?
++                };
++                #[cfg(test)] super::step::settlement_tests::count(3, 1);
++                let Some(Lot { units, value, plan, .. }) = result else { continue };
++                #[cfg(test)] super::step::settlement_tests::count(4, 1);
++                touched.insert(offer.origin.unit.as_str());
++                touched.insert(offer.destination.unit.as_str());
++                occupied.extend(plan.route().legs.iter().map(|leg| leg.segment_id.clone()));
++                let plan = assign_carrier(plan, &carriers);
++                self.macro_economy.book_trade(&offer.origin.unit, &offer.destination.unit, &offer.good, units, value,
++                    plan, Some([offer.origin.place.clone(), offer.destination.place.clone()]), Some([offer.origin.stock.clone(), offer.destination.stock.clone()]), &mut self.transport, &mut self.ledger, self.clock.current_hour())?;
++                budgets.remove(offer.destination.unit.as_str());
++                budgets.remove(offer.origin.unit.as_str());
++                used[offer.source] += units;
++                row.incoming += units;
++                ordered.insert((offer.destination.stock.clone(), offer.good.clone()), row.incoming);
++            }
+         }
+         Ok(ordered)
+     }
+@@ -479,18 +523,28 @@ struct DispatchPath {
+ }
+ 
+ impl Offer {
++    fn limit(&self, world: &InitialWorld, amount: f64, budget: i64) -> Option<LotLimit> {
++        let amount = amount.min(world.macro_economy.local[&self.origin.stock].goods[&self.good].inventory);
++        if amount < 1. { return None; }
++        let capital = world.macro_economy.local[&self.destination.stock].producer_cash.floor();
++        if capital < self.ask || budget <= 0 { return None; }
++        let (mass, _, _) = world.macro_economy.freight_terms(&self.good).expect("freight offer");
++        Some(LotLimit { mass, amount, ask: self.ask, capital, budget, whole_units: true })
++    }
++
++    fn quote_path(&self, world: &InitialWorld, limit: &LotLimit, route: &BulkRoute, full: &mut bool) -> io::Result<Option<Lot>> {
++        if *full { return Ok(None); }
++        let now = world.clock.snapshot().total_minutes;
++        let lot = limit.quote_departure(world, route, now, |value| self.duties(value), full)?;
++        Ok(lot.filter(|lot| (lot.landed as f64) < self.bid * lot.units))
++    }
++
+     fn quote_stock(&self, world: &mut InitialWorld, limit: LotLimit, unfilled: bool, cache: &mut DispatchPath) -> io::Result<Option<Lot>> {
+         if cache.fastest.is_none() {
+             cache.fastest = world.transport.bulk_route(&self.origin.place, &self.destination.place, self.modes);
+         }
+         let Some(path) = cache.fastest.as_ref() else { return Ok(None) };
+-        let quote = |world: &InitialWorld, route: &BulkRoute, full: &mut bool| -> io::Result<Option<Lot>> {
+-            if *full { return Ok(None); }
+-            let now = world.clock.snapshot().total_minutes;
+-            let lot = limit.quote_departure(world, route, now, |value| self.duties(value), full)?;
+-            Ok(lot.filter(|lot| (lot.landed as f64) < self.bid * lot.units))
+-        };
+-        let fastest = quote(world, path, &mut cache.full)?;
++        let fastest = self.quote_path(world, &limit, path, &mut cache.full)?;
+         // Search once above the narrowest leg, not once for each possible
+         // order size. Both paths must clear real slots, capital and customs.
+         let units = limit.amount.min(limit.capital / limit.ask).floor();
+@@ -501,7 +555,7 @@ impl Offer {
+             cache.wider_full = cache.wider.is_none();
+         }
+         let Some(wider) = &cache.wider else { return Ok(fastest) };
+-        let Some(lot) = quote(world, wider, &mut cache.wider_full)? else { return Ok(fastest) };
++        let Some(lot) = self.quote_path(world, &limit, wider, &mut cache.wider_full)? else { return Ok(fastest) };
+         let throughput = |lot: &Lot| lot.units / (lot.plan.arrival_minute() - lot.plan.departure_minute()).max(1) as f64;
+         if fastest.as_ref().is_some_and(|first| throughput(first) >= throughput(&lot)) { return Ok(fastest); }
+         Ok(Some(lot))
+@@ -559,7 +613,11 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+     let net = world.transport.network();
+     let current = current_goods.map(|goods| world.macro_economy.district_commodities()
+         .filter(|good| goods.contains(good.id)).collect::<Vec<_>>());
+-    let centers: Vec<_> = book.nodes.iter().filter_map(|(key, node)| {
++    // Keep the BTreeMap order through parallel filtering. Single-product
++    // retail reads are small, so group adjacent centers into one job.
++    let nodes: Vec<_> = book.nodes.iter().collect();
++    let chunk = if only_target.is_some() { 64 } else { 8 };
++    let centers: Vec<_> = nodes.into_par_iter().with_min_len(chunk).filter_map(|(key, node)| {
+         // Residents without a finer census binding keep their existing domestic
+         // quote and dispatch through the statistical market's registered area station.
+         let place = key.strip_prefix("market:center:").or_else(|| net.area_node(&node.unit))?;
+@@ -593,27 +651,36 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+     let quote = |center: &str, good: &str, displayed| {
+         world.macro_economy.local[center].goods[good].price_ticks_at(displayed) as f64 / PRICE_SCALE as f64
+     };
+-    let mut sellers = BTreeMap::<_, Vec<_>>::new();
+-    for (index, (key, place, route, node, quotes)) in centers.iter().enumerate() {
+-        for (good, q) in quotes {
+-            let Some((_, days, liquidity)) = world.macro_economy.freight_terms(good) else { continue };
+-            let daily = demand(key, good, q.demand_units_per_day);
+-            let reserve = if funded_only { export_reserve(daily, q.production_units_per_day, days) }
+-                else { SPOT_DAYS * daily };
+-            let supply = (q.allocated_stock_units - reserve).min(liquidity);
+-            let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
+-                && (q.production_units_per_day > 0.
+-                    || named_outputs.contains(&(*key, *good))
+-                    || world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i)));
+-            if supply >= 1.0 || potential {
+-                let ask = quote(key, good, q.unit_centimes);
+-                let wholesale = if funded_only {
+-                    world.macro_economy.surplus_input_ask(key, good, ask, supply)
+-                } else { ask };
+-                sellers.entry(*good).or_default().push((index, *place, *route,
+-                    ask, wholesale, supply.max(0.), potential));
++    // Build the supply curve in parallel, then append suppliers in center ID
++    // order. Equal delivered prices keep the first supplier in that order.
++    let supply_rows: Vec<_> = centers.par_chunks(chunk).enumerate().map(|(group, slice)| {
++        let mut rows = Vec::new();
++        for (offset, (key, place, route, node, quotes)) in slice.iter().enumerate() {
++            let index = group * chunk + offset;
++            for (good, q) in quotes {
++                let Some((_, days, liquidity)) = world.macro_economy.freight_terms(good) else { continue };
++                let daily = demand(key, good, q.demand_units_per_day);
++                let reserve = if funded_only { export_reserve(daily, q.production_units_per_day, days) }
++                    else { SPOT_DAYS * daily };
++                let supply = (q.allocated_stock_units - reserve).min(liquidity);
++                let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
++                    && (q.production_units_per_day > 0.
++                        || named_outputs.contains(&(*key, *good))
++                        || world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i)));
++                if supply >= 1.0 || potential {
++                    let ask = quote(key, good, q.unit_centimes);
++                    let wholesale = if funded_only {
++                        world.macro_economy.surplus_input_ask(key, good, ask, supply)
++                    } else { ask };
++                    rows.push((*good, (index, *place, *route, ask, wholesale, supply.max(0.), potential)));
++                }
+             }
+         }
++        rows
++    }).collect();
++    let mut sellers = BTreeMap::<_, Vec<_>>::new();
++    for (good, row) in supply_rows.into_iter().flatten() {
++        sellers.entry(good).or_default().push(row);
+     }
+     let origin_sensitive = net.has_naval_restrictions();
+     let embargo_only = orders.is_none() && bids.is_none() && !origin_sensitive && net.restrictions().next().is_none();
+@@ -625,9 +692,21 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+         })).collect()
+     };
+     let inbound = (funded_only && premiums.is_none()).then(|| world.bulk_inbound());
+-    for (target_index, (key, to, destination, _, quotes)) in centers.iter().enumerate() {
+-        if only_target.is_some_and(|target| target != *key) { continue; }
+-        if embargo_only && !policy.embargo_target(to) { continue; }
++    // Each destination sees the same immutable pre-auction book. Keep local
++    // seller ties and append results in the original center ID order.
++    let want_orders = orders.is_some();
++    let want_bids = bids.is_some();
++    let want_premiums = premiums.is_some();
++    let match_target = |target_index: usize| {
++        let (key, to, destination, _, quotes) = &centers[target_index];
++        let mut orders = want_orders.then(Vec::new);
++        let mut bids = want_bids.then(Vec::new);
++        let mut premiums = want_premiums.then(Premiums::new);
++        if only_target.is_some_and(|target| target != *key)
++            || embargo_only && !policy.embargo_target(to) {
++            return (orders, bids, premiums);
++        }
++        #[cfg(test)] if want_orders { super::step::settlement_tests::worker(1); }
+         // A quote book is immutable for this pass. Share the reverse search
+         // across goods, but keep origin-specific access under a blockade.
+         let rates = |modes, nominal| world.transport.freight_rates(*destination, modes, nominal);
+@@ -710,7 +789,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+                 };
+                 if available && industrial.is_none_or(|(quantity, _)| quantity < restock)
+                     && local_price - wholesale - mass.tonnes(1.) * rate.fare as f64 > 0. {
+-                    if let Some(list) = orders.as_deref_mut() {
++                    if let Some(list) = orders.as_mut() {
+                         list.push(offer(wholesale, local_price, restock));
+                     }
+                 }
+@@ -733,16 +812,16 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+                     if supply < 1. { continue; }
+                     let price = if is_restock { wholesale } else { ask };
+                     if price + mass.tonnes(1.) * rate.fare as f64 >= bid { continue; }
+-                    if let Some(list) = orders.as_deref_mut() {
++                    if let Some(list) = orders.as_mut() {
+                         list.push(offer(price, bid, quantity));
+                     }
+                 }
+             }
+-            if let (Some((_, offer)), Some(list)) = (best, bids.as_deref_mut()) {
++            if let (Some((_, offer)), Some(list)) = (best, bids.as_mut()) {
+                 list.push(offer);
+             }
+             if normal_saving > open_saving {
+-                if let Some(changes) = premiums.as_deref_mut() {
++                if let Some(changes) = premiums.as_mut() {
+                     // A missing low-cost replenishment matters in proportion to the missing stock buffer.
+                     let shortage = ((target - q.allocated_stock_units) / target).clamp(0., 1.);
+                     let premium = ((normal_saving - open_saving) * shortage).ceil() as i64;
+@@ -750,5 +829,19 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+                 }
+             }
+         }
++        (orders, bids, premiums)
++    };
++    let results: Vec<_> = if only_target.is_some() {
++        centers.iter().position(|(key, ..)| Some(*key) == only_target)
++            .map(match_target).into_iter().collect()
++    } else {
++        (0..centers.len()).into_par_iter().with_min_len(4).map(match_target).collect()
++    };
++    for (sales, restocks, changes) in results {
++        if let (Some(out), Some(rows)) = (orders.as_mut(), sales) { out.extend(rows); }
++        if let (Some(out), Some(rows)) = (bids.as_mut(), restocks) { out.extend(rows); }
++        if let (Some(out), Some(rows)) = (premiums.as_mut(), changes) {
++            for (center, goods) in rows { out.entry(center).or_default().extend(goods); }
++        }
+     }
+ }
+diff --git a/rust/strategic-host/src/formal_bootstrap/economic_population.rs b/rust/strategic-host/src/formal_bootstrap/economic_population.rs
+index 1a13fcf0..96ed91a1 100644
+--- a/rust/strategic-host/src/formal_bootstrap/economic_population.rs
++++ b/rust/strategic-host/src/formal_bootstrap/economic_population.rs
+@@ -1,4 +1,5 @@
+ use super::{GameClock, InitialWorld};
++use rayon::prelude::*;
+ use std::{collections::BTreeMap, io};
+ 
+ // Native slots already carry one fraction per residence pool and cause.
+@@ -33,7 +34,7 @@ impl InitialWorld {
+         let crisis = self.dynamic_crises.industry_effects(self.clock.current_day());
+         let inputs = book
+             .nodes
+-            .iter()
++            .par_iter()
+             .map(|(id, node)| {
+                 let shares = self.customs_shares(&node.unit, id.strip_prefix("market:center:"));
+                 let count = shares.values().sum::<i64>().max(1) as f64;
+@@ -107,7 +108,10 @@ impl InitialWorld {
+         let minute = boundary.snapshot().total_minutes;
+         let day = boundary.current_day();
+         let book = self.administrative_market_book.as_ref().unwrap();
+-        for (pool, center) in &book.pool_markets {
++        // Births and deaths only change membership in their own pool. Compute
++        // exposure and cohort rounding independently, then post in census order.
++        let pools: Vec<_> = book.pool_markets.iter().collect();
++        let changes: Vec<_> = pools.into_par_iter().map(|(pool, center)| {
+             let node = &self.macro_economy.local[center];
+             let external = protected.get(&node.unit).copied().unwrap_or(0);
+             let unclassified = self
+@@ -141,47 +145,41 @@ impl InitialWorld {
+                 0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health
+                     * if self.crisis_famine_at(center) {1.25} else {1.},
+             ];
+-            let carry = self
+-                .macro_economy
+-                .local
+-                .get_mut(center)
+-                .unwrap()
+-                .demographic_remainders
+-                .entry(pool.clone())
+-                .or_default();
+-            let [births, natural, famine] = daily_vitals(exposure, rates, carry, day);
++            let mut carry = node.demographic_remainders.get(pool).copied().unwrap_or_default();
++            let [births, natural, famine] = daily_vitals(exposure, rates, &mut carry, day);
+             let deaths = (natural + famine).min(exposure);
+             // Rotate the rounding point through [0, available) so that a small
+             // daily loss does not always fall on the last (often newborn) cohort.
+             let offset = (u128::from((day as u64).reverse_bits()) * u128::from(available)) >> 64;
+             let mut covered = 0u64;
+             let mut removed = 0u64;
++            let mut losses = Vec::new();
+             for (id, n) in groups {
+                 covered += n;
+                 let target = ((u128::from(deaths) * u128::from(covered) + offset)
+                     / u128::from(available.max(1))) as u64;
+                 let loss = target - removed;
+                 if loss > 0 {
+-                    match id {
+-                        Some(id) => self
+-                            .population
+-                            .record_cohort_deaths(pool, &id, loss, minute)?,
+-                        None => self
+-                            .population
+-                            .record_anonymous_deaths(pool, loss, minute)?,
+-                    }
++                    losses.push((id, loss));
+                     removed += loss;
+                 }
+             }
++            (pool, center, carry, losses, births, deaths.saturating_sub(natural))
++        }).collect();
++        for (pool, center, carry, losses, births, famine) in changes {
++            let node = self.macro_economy.local.get_mut(center).unwrap();
++            node.demographic_remainders.insert(pool.clone(), carry);
++            for (id, loss) in losses {
++                match id {
++                    Some(id) => self.population.record_cohort_deaths(pool, &id, loss, minute)?,
++                    None => self.population.record_anonymous_deaths(pool, loss, minute)?,
++                }
++            }
+             if births > 0 {
+                 self.population
+                     .record_anonymous_births(pool, births, minute)?;
+             }
+-            self.macro_economy
+-                .local
+-                .get_mut(center)
+-                .unwrap()
+-                .famine_deaths += deaths.saturating_sub(natural);
++            node.famine_deaths += famine;
+         }
+         Ok(())
+     }
+diff --git a/rust/strategic-host/src/formal_dynamic_crises/sensors.rs b/rust/strategic-host/src/formal_dynamic_crises/sensors.rs
+index c091006d..c10850a5 100644
+--- a/rust/strategic-host/src/formal_dynamic_crises/sensors.rs
++++ b/rust/strategic-host/src/formal_dynamic_crises/sensors.rs
+@@ -1,6 +1,7 @@
+ use super::super::finance::private_credit::BankStatus;
+ use super::*;
+ use std::borrow::Cow;
++use rayon::prelude::*;
+ fn bp(n: f64, d: f64) -> u32 {
+     if d > 0. {
+         (n / d * 10_000.).clamp(0., u32::MAX as f64) as u32
+@@ -63,6 +64,7 @@ impl InitialWorld {
+         let crisis_effects = self.district_crisis_effects();
+         let mut food_by_center = BTreeMap::new();
+         let mut government_by_unit = BTreeMap::new();
++        let mut districts = Vec::with_capacity(book.districts.len());
+         for (&district, (center, _scope)) in &book.districts {
+             let Some(node) = self.macro_economy.local.get(center) else {
+                 continue;
+@@ -78,6 +80,12 @@ impl InitialWorld {
+             };
+             let (stock_days, price_bp) = *food_by_center.entry(center.as_str())
+                 .or_insert_with(|| self.macro_economy.crisis_food_metrics(center));
++            districts.push((district, center, node, owner, stock_days, price_bp));
++        }
++        // District indicators are independent. National sums and the sequence of
++        // news, watches and government responses must follow district ID order.
++        let readings: Vec<_> = districts.into_par_iter().map(|(district, center, node, owner, stock_days, price_bp)| {
++            #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::worker(3);
+             let (crisis_unrest, ideology_shift) = crisis_effects(district);
+             let unrest = (i32::from(node.unrest_bp())
+                 + i32::from(self.war_unrest_bp(district))
+@@ -102,7 +110,7 @@ impl InitialWorld {
+                 firms: firms.get(&district).copied().unwrap_or(0),
+                 ..Default::default()
+             };
+-            out.push(Signal {
++            let famine = Signal {
+                 kind: CrisisKind::Famine,
+                 scope: Scope::District(district),
+                 government: owner.to_owned(),
+@@ -120,8 +128,8 @@ impl InitialWorld {
+                     && (stock_days >= 4. || indicators.nutrition_bp >= 9500)
+                     && price_bp <= 12_000,
+                 indicators: indicators.clone(),
+-            });
+-            out.push(Signal {
++            };
++            let strike = Signal {
+                 kind: CrisisKind::GeneralStrike,
+                 scope: Scope::District(district),
+                 government: owner.to_owned(),
+@@ -132,7 +140,12 @@ impl InitialWorld {
+                     && (real < 9000 || indicators.labor_actions_14d >= 3),
+                 recovered: unrest <= 3500 || (real >= 10_500 && indicators.labor_actions_14d <= 1),
+                 indicators,
+-            });
++            };
++            (famine, strike, owner, ideology, unrest)
++        }).collect();
++        for (famine, strike, owner, ideology, unrest) in readings {
++            out.push(famine);
++            out.push(strike);
+             // Unknown ideology is not invented as zero radicalism.
+             if let Some(v) = ideology {
+                 let weight = 1.;
+diff --git a/rust/strategic-host/src/formal_enterprise/private_distribution.rs b/rust/strategic-host/src/formal_enterprise/private_distribution.rs
+index 22145b56..01240363 100644
+--- a/rust/strategic-host/src/formal_enterprise/private_distribution.rs
++++ b/rust/strategic-host/src/formal_enterprise/private_distribution.rs
+@@ -94,18 +94,7 @@ impl Distribution {
+         if cap <= 0 { return Ok(()); }
+         // Exclude opening subscriptions, borrowings and subsequent capital
+         // raises. Past payouts and losses reduce retained profit on replay.
+-        let mut retained = 0i128;
+-        for r in ledger.personal_receipts(&self.firm) {
+-            if r.kind == "dividend" && !r.incoming && r.minute == minute { return Ok(()); }
+-            if matches!(r.kind, "goods" | "purchase" | "wage" | "freight" | "freight_sale"
+-                | "service_fee" | "lease_rent" | "dividend" | "market_levy" | "import_duty"
+-                | "private_loan_interest" | "bond_interest" | "fx_fee" | "transport_fare"
+-                | "transport_refund" | "person_travel" | "cargo_refund" | "cargo_damages"
+-                | "cargo_extra_freight" | "research" | "war_reparations")
+-            {
+-                retained += i128::from(if r.incoming { r.amount } else { -r.amount });
+-            }
+-        }
++        let retained = ledger.retained_for_dividend(&self.account, minute);
+         if retained > 0 {
+             ledger.pay_private_income(&self.account, &self.center, &self.firm, minute,
+                 cap.min(retained) as i64, "dividend")?;
+diff --git a/rust/strategic-host/src/formal_enterprise/settlement.rs b/rust/strategic-host/src/formal_enterprise/settlement.rs
+index eb4cd749..520a3d8f 100644
+--- a/rust/strategic-host/src/formal_enterprise/settlement.rs
++++ b/rust/strategic-host/src/formal_enterprise/settlement.rs
+@@ -12,9 +12,10 @@ impl InitialWorld {
+     // the census order and round only after summing each hiring pool.
+     fn shift_labor(&self, boundary: GameClock) -> BTreeMap<String, (i64, i64, i64)> {
+         use crate::formal_population::households::age_share;
+-        let mut pools = BTreeMap::new();
+-        let mut totals = BTreeMap::<&str, (u64, u64, u64, f64)>::new();
+-        for (id, _) in self.population.resident_pools() {
++        use rayon::prelude::*;
++        let pools: Vec<_> = self.population.resident_pools().collect();
++        let supply: Vec<_> = pools.into_par_iter().map(|(id, _)| {
++            #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::worker(4);
+             let mut scopes = vec![id];
+             let geography = self.population.opening_geography(id);
+             let subtotal = geography.iter().rev().nth(1).map(|&(scope, _)| scope);
+@@ -23,28 +24,31 @@ impl InitialWorld {
+                     scopes.push(scope);
+                 }
+             }
+-            let unknown = self.population.unclassified(id).expect("known residence");
+-            let reserved = self.migration_reserved_at(id);
+-            for &scope in &scopes {
+-                let group = totals.entry(scope).or_default();
+-                group.1 += unknown;
+-                group.2 += reserved;
+-            }
+-            pools.insert(id, scopes);
+-        }
+-        let structure = self.population.structure_for_inspection(None, boundary, false).expect("world workforce");
+-        for cohort in structure.cohorts {
+-            let free = cohort.members
+-                .saturating_sub(self.service.cohort_serving(cohort.unit_id, cohort.id))
+-                .saturating_sub(self.migration_reserved_cohort(cohort.unit_id, Some(cohort.id)));
+-            for &scope in &pools[cohort.unit_id] {
+-                let group = totals.get_mut(scope).unwrap();
+-                let Some(ages) = cohort.age_years else { group.1 += free; continue; };
++            let mut unknown = self.population.unclassified(id).expect("known residence");
++            let mut adults = 0;
++            let mut fractions = Vec::new();
++            for (cohort, definition, members) in self.population.cohorts_in(id) {
++                let free = members.saturating_sub(self.service.cohort_serving(id, cohort))
++                    .saturating_sub(self.migration_reserved_cohort(id, Some(cohort)));
++                let Some(ages) = self.population.cohort_age_at(cohort, definition, boundary)
++                    else { unknown += free; continue; };
+                 if ages.youngest >= 18 && ages.oldest.is_some_and(|max| max <= 64) {
+-                    group.0 += free;
++                    adults += free;
+                 }
+                 let share = age_share(ages.youngest, ages.oldest, 18, 64);
+-                if share > 0. && share < 1. { group.3 += share * free as f64; }
++                if share > 0. && share < 1. { fractions.push(share * free as f64); }
++            }
++            (scopes, adults, unknown, self.migration_reserved_at(id), fractions)
++        }).collect();
++        let mut totals = BTreeMap::<&str, (u64, u64, u64, f64)>::new();
++        for (scopes, adults, unknown, reserved, fractions) in supply {
++            for scope in scopes {
++                let group = totals.entry(scope).or_default();
++                group.0 += adults;
++                group.1 += unknown;
++                group.2 += reserved;
++                // Do not round or pre-sum a pool's fractional recruits.
++                for &fraction in &fractions { group.3 += fraction; }
+             }
+         }
+         totals.into_iter().map(|(scope, (adults, unknown, reserved, recruitable))|
+diff --git a/rust/strategic-host/src/formal_freight.rs b/rust/strategic-host/src/formal_freight.rs
+index ac78e9e9..a6c28c2c 100644
+--- a/rust/strategic-host/src/formal_freight.rs
++++ b/rust/strategic-host/src/formal_freight.rs
+@@ -365,7 +365,9 @@ impl InitialWorld {
+ 
+     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
+         if self.freight.moving.is_empty() { return Ok(()); }
+-        let policy = self.trade_policy();
++        // Transit alone needs no customs lookup. Re-evaluate every completed
++        // delivery (including previously blocked ones) against this instant.
++        let policy = std::cell::OnceCell::new();
+         let stopped: Vec<_> = self
+             .freight
+             .moving
+@@ -380,7 +382,7 @@ impl InitialWorld {
+                         // that is the destination: keep custody until delivery is allowed.
+                         // A blockade does not retroactively restrict a sea leg already
+                         // completed before it took effect, when only inland travel remained.
+-                        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, &policy)
++                        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, policy.get_or_init(|| self.trade_policy()))
+                             .is_some_and(|modes| plan.route().legs.last().is_some_and(|leg| modes.contains(leg.mode)))
+                     })
+                     .map(|place| (reservation, lot, place.to_owned(), None))
+@@ -439,7 +441,8 @@ impl InitialWorld {
+             self.transport.finish(reservation_id);
+             if lot.auto_sale_pending() {
+                 self.freight.awaiting_bid.insert(id);
+-                self.try_arbitrage_sale(id, &policy)?;
++                let current = policy.get_or_init(|| self.trade_policy());
++                self.try_arbitrage_sale(id, current)?;
+             }
+         }
+         Ok(())
+diff --git a/rust/strategic-host/src/formal_ledger.rs b/rust/strategic-host/src/formal_ledger.rs
+index c9eb815e..a283be6a 100644
+--- a/rust/strategic-host/src/formal_ledger.rs
++++ b/rust/strategic-host/src/formal_ledger.rs
+@@ -40,6 +40,10 @@ struct Account {
+     // Derived from posted operating receipts, indexed by firm and settlement day.
+     operating: BTreeMap<i64, i128>,
+     receipts: Vec<usize>,
++    // Whole-history predicates used by the daily shop and distribution reviews.
++    non_counter_funding: bool,
++    retained: i128,
++    last_dividend: Option<i64>,
+ }
+ 
+ type OwnerAccounts = BTreeMap<String, BTreeMap<String, BTreeSet<String>>>;
+@@ -132,10 +136,46 @@ pub struct Ledger {
+     last_minute: i64,
+     budget: i64,
+     money: MonetaryJournal,
+-    transactions: Vec<Value>,
++    transactions: Vec<PostedReceipt>,
+     regional: Option<RegionalLedger>,
+ }
+ 
++// Store the journal in posting order, independently of the current account
++// balances. Tagged JSON is a wire format, not a runtime payment record.
++#[derive(Debug, PartialEq)]
++struct PostedReceipt {
++    id: Box<str>,
++    from: Box<str>,
++    to: Box<str>,
++    currency: Box<str>,
++    amount: i64,
++    minute: i64,
++    kind: Box<str>,
++    reference: Box<str>,
++    // Imported tagged maps can have a different field order or integer spelling.
++    original: Option<Box<Value>>,
++}
++
++impl PostedReceipt {
++    fn new(r: &Receipt<'_>, kind: &str, reference: &str) -> Self {
++        Self {
++            id: r.id.into(), from: r.from.into(), to: r.to.into(), currency: r.currency.into(),
++            amount: r.amount, minute: r.minute, kind: kind.into(), reference: reference.into(),
++            original: None,
++        }
++    }
++
++    fn receipt(&self) -> Receipt<'_> {
++        Receipt { id: &self.id, from: &self.from, to: &self.to, currency: &self.currency,
++            amount: self.amount, minute: self.minute }
++    }
++
++    fn snapshot(&self) -> Value {
++        self.original.as_deref().cloned()
++            .unwrap_or_else(|| self.receipt().snapshot(&self.kind, &self.reference))
++    }
++}
++
+ struct RegionalLedger {
+     reservations: BTreeMap<String, Reservation>,
+     currency_budgets: Option<Value>,
+@@ -311,14 +351,12 @@ impl Ledger {
+     pub fn personal_receipts(&self, owner: &str) -> impl Iterator<Item = PersonalReceipt<'_>> {
+         let account = self.default_account(owner).map(|balance| balance.account_id);
+         let indices = account.map_or(&[][..], |id| self.accounts[id].receipts.as_slice());
+-        indices.iter().rev().filter_map(move |&index| {
++        indices.iter().rev().map(move |&index| {
+             let row = &self.transactions[index];
+-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
+-            let incoming = Some(receipt.to) == account;
+-            Some(PersonalReceipt {
+-                id: receipt.id, reference: string(map(row).ok()?, "reference_id").ok()?,
+-                incoming, kind: string(map(row).ok()?, "kind").ok()?, minute: receipt.minute, amount: receipt.amount,
+-            })
++            PersonalReceipt {
++                id: &row.id, reference: &row.reference, incoming: Some(&*row.to) == account,
++                kind: &row.kind, minute: row.minute, amount: row.amount,
++            }
+         })
+     }
+ 
+@@ -418,19 +456,14 @@ impl Ledger {
+     }
+ 
+     pub(crate) fn private_credit_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, i64, i64)> {
+-        self.transactions.iter().filter_map(|row| {
+-            let fields = map(row).ok()?;
+-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
+-            receipt.id.starts_with("private_credit:").then(|| (
+-                receipt.id, receipt.from, receipt.to, string(fields, "kind").unwrap(), receipt.minute, receipt.amount))
+-        })
++        self.transactions.iter().filter(|r| r.id.starts_with("private_credit:"))
++            .map(|r| (&*r.id, &*r.from, &*r.to, &*r.kind, r.minute, r.amount))
+     }
+ 
+     pub(crate) fn has_purchase(&self, owner: &str, record: &str) -> bool {
+         let account = self.default_account(owner).map(|balance| balance.account_id);
+         self.transaction_indexes.get(&format!("purchase:{record}"))
+-            .and_then(|index| Receipt::read(&self.transactions[*index], self.regional.is_some()).ok())
+-            .is_some_and(|receipt| Some(receipt.from) == account)
++            .is_some_and(|index| Some(&*self.transactions[*index].from) == account)
+     }
+ 
+     pub(crate) fn initialize_people<'a>(endowments: impl IntoIterator<Item = (&'a str, i64)>) -> io::Result<Self> {
+@@ -634,19 +667,24 @@ impl Ledger {
+     }
+ 
+     pub(crate) fn debt_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, &str, i64, i64)> {
+-        self.transactions.iter().filter_map(|row| {
+-            let fields = map(row).ok()?;
+-            let kind = string(fields, "kind").ok()?;
+-            if !matches!(kind, "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations") { return None; }
+-            let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
+-            Some((string(fields, "reference_id").ok()?, kind, receipt.id, receipt.from, receipt.to, receipt.minute, receipt.amount))
+-        })
++        self.transactions.iter().filter(|r| matches!(&*r.kind,
++            "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations"))
++            .map(|r| (&*r.reference, &*r.kind, &*r.id, &*r.from, &*r.to, r.minute, r.amount))
+     }
+ 
+     pub(crate) fn treasuries(&self) -> impl Iterator<Item = &str> {
+         self.accounts.values().filter(|a| a.role == "public_treasury").map(|a| a.owner.as_str())
+     }
+ 
++    pub(crate) fn counter_only(&self, account: &str) -> bool {
++        self.accounts.get(account).is_some_and(|a| !a.non_counter_funding)
++    }
++
++    pub(crate) fn retained_for_dividend(&self, account: &str, minute: i64) -> i128 {
++        let a = &self.accounts[account];
++        if a.last_dividend == Some(minute) { 0 } else { a.retained }
++    }
++
+     pub(crate) fn operating_result(&self, account: &str, since: i64) -> i128 {
+         self.accounts.get(account).map_or(0, |a| a.operating.range(since..).map(|(_, value)| value).sum())
+     }
+@@ -686,11 +724,8 @@ impl Ledger {
+ 
+     pub(crate) fn posted_amount(&self, id: &str, from: &str, to: &str, kind: &str, reference: &str) -> Option<i64> {
+         let row = self.transactions.get(*self.transaction_indexes.get(id)?)?;
+-        let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
+-        let fields = map(row).ok()?;
+-        (receipt.from == from && receipt.to == to && receipt.currency == CURRENCY
+-            && string(fields, "kind").ok()? == kind && string(fields, "reference_id").ok()? == reference)
+-            .then_some(receipt.amount)
++        (&*row.from == from && &*row.to == to && &*row.currency == CURRENCY
++            && &*row.kind == kind && &*row.reference == reference).then_some(row.amount)
+     }
+ 
+     pub(crate) fn has_payment(&self, id: &str, from: &str, to: &str, amount: i64, kind: &str, reference: &str) -> bool {
+@@ -712,12 +747,8 @@ impl Ledger {
+ 
+     pub(crate) fn payment(&self, id: &str) -> Option<LedgerPayment<'_>> {
+         let row = &self.transactions[*self.transaction_indexes.get(id)?];
+-        let receipt = Receipt::read(row, self.regional.is_some()).ok()?;
+         Some(LedgerPayment {
+-            id: receipt.id,
+-            denomination: receipt.currency,
+-            minute: receipt.minute,
+-            amount: receipt.amount,
++            id: &row.id, denomination: &row.currency, minute: row.minute, amount: row.amount,
+         })
+     }
+ 
+@@ -747,11 +778,7 @@ impl Ledger {
+     fn post(&mut self, receipt: Receipt<'_>, kind: &str, reference: &str) -> io::Result<()> {
+         if let Some(&index) = self.transaction_indexes.get(receipt.id) {
+             let old = &self.transactions[index];
+-            let fields = map(old)?;
+-            if Receipt::read(old, self.regional.is_some())? == receipt
+-                && string(fields, "kind")? == kind
+-                && string(fields, "reference_id")? == reference
+-            {
++            if old.receipt() == receipt && &*old.kind == kind && &*old.reference == reference {
+                 return Ok(());
+             }
+             return Err(invalid("formal transaction ID conflicts with a recorded payment"));
+@@ -767,8 +794,23 @@ impl Ledger {
+     }
+ 
+     fn index_receipt(&mut self, receipt: &Receipt<'_>, index: usize, kind: &str, reference: &str) {
+-        self.accounts.get_mut(receipt.from).unwrap().receipts.push(index);
+-        self.accounts.get_mut(receipt.to).unwrap().receipts.push(index);
++        let retained = matches!(kind, "goods" | "purchase" | "wage" | "freight" | "freight_sale"
++                | "service_fee" | "lease_rent" | "dividend" | "market_levy" | "import_duty"
++                | "private_loan_interest" | "bond_interest" | "fx_fee" | "transport_fare"
++                | "transport_refund" | "person_travel" | "cargo_refund" | "cargo_damages"
++                | "cargo_extra_freight" | "research" | "war_reparations");
++        for (id, incoming) in [(receipt.from, false), (receipt.to, true)] {
++            let account = self.accounts.get_mut(id).unwrap();
++            account.receipts.push(index);
++            if account.role != "r1_firm" { continue; }
++            if retained {
++                account.retained += i128::from(if incoming { receipt.amount } else { -receipt.amount });
++            }
++            if !incoming && kind == "dividend" { account.last_dividend = Some(receipt.minute); }
++            account.non_counter_funding |= if incoming {
++                kind != "service_fee" || !receipt.id.starts_with("service:counter:")
++            } else { kind != "wage" };
++        }
+         self.index_operating(receipt, kind);
+         self.producer_clearing.record(receipt, kind, reference);
+     }
+@@ -777,7 +819,7 @@ impl Ledger {
+         self.index_receipt(&receipt, self.transactions.len(), kind, reference);
+         self.transaction_indexes.insert(receipt.id.to_owned(), self.transactions.len());
+         self.last_minute = receipt.minute;
+-        self.transactions.push(receipt.snapshot(kind, reference));
++        self.transactions.push(PostedReceipt::new(&receipt, kind, reference));
+     }
+ 
+     pub fn transfer(
+@@ -885,7 +927,8 @@ impl Ledger {
+             ("denomination", json!(CURRENCY)),
+             ("scenario_budget", typed_int(self.budget)),
+             ("accounts", json!(["array", accounts])),
+-            ("transactions", json!(["array", self.transactions])),
++            ("transactions", Value::Array(vec![json!("array"),
++                Value::Array(self.transactions.iter().map(PostedReceipt::snapshot).collect())])),
+         ];
+         if let Some((opening, rows)) = self.money.snapshot() {
+             fields.push(("opening_base", opening));
+@@ -968,6 +1011,7 @@ impl Ledger {
+             };
+             accounts.insert(id.to_owned(), Account {
+                 owner: owner.to_owned(), denomination: currency.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new(), receipts: Vec::new(),
++                non_counter_funding: false, retained: 0, last_dividend: None,
+             });
+         }
+         if sources.values().any(|(id, _)| !accounts.contains_key(id)) { return Err(invalid("missing scenario source account")); }
+@@ -1071,9 +1115,13 @@ impl Ledger {
+         }
+         for (i, (row, receipt)) in transactions.iter().zip(&receipts).enumerate() {
+             let fields = map(row)?;
+-            ledger.index_receipt(receipt, i, string(fields, "kind")?, string(fields, "reference_id")?);
++            let kind = string(fields, "kind")?;
++            let reference = string(fields, "reference_id")?;
++            ledger.index_receipt(receipt, i, kind, reference);
++            let mut posted = PostedReceipt::new(receipt, kind, reference);
++            if posted.snapshot() != *row { posted.original = Some(Box::new(row.clone())); }
++            ledger.transactions.push(posted);
+         }
+-        ledger.transactions = transactions.to_vec();
+         Ok(ledger)
+     }
+ 
+@@ -1095,15 +1143,12 @@ impl Ledger {
+         let mut claims: BTreeMap<_, _> = claims.map(|(id, from, to, maturity, paid)| {
+             (id, (from, to, maturity, paid))
+         }).collect();
+-        for value in &self.transactions {
+-            let row = map(value)?;
+-            let id = string(row, "reference_id")?;
+-            if string(row, "kind")? != "wage" || !id.starts_with("work:") {
+-                continue;
+-            }
++        for row in &self.transactions {
++            let id = &*row.reference;
++            if &*row.kind != "wage" || !id.starts_with("work:") { continue; }
+             let (from, to, maturity, unpaid) = claims.get_mut(id)
+                 .ok_or_else(|| invalid("wage payment has no completed work"))?;
+-            let receipt = Receipt::read(value, self.regional.is_some())?;
++            let receipt = row.receipt();
+             if receipt.from != *from || receipt.to != *to || receipt.minute < *maturity
+                 || receipt.minute > through || receipt.amount > *unpaid
+             {
+@@ -1146,7 +1191,8 @@ impl Ledger {
+ 
+ impl Account {
+     fn new(owner: &str, role: &str, balance: i64) -> Self {
+-        Self { owner: owner.to_owned(), denomination: CURRENCY.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new(), receipts: Vec::new() }
++        Self { owner: owner.to_owned(), denomination: CURRENCY.to_owned(), role: role.to_owned(), balance, reserved: 0, operating: BTreeMap::new(), receipts: Vec::new(),
++            non_counter_funding: false, retained: 0, last_dividend: None }
+     }
+ }
+ 
+@@ -1380,6 +1426,8 @@ mod tests {
+         for book in [&ledger, &restored] {
+             assert_eq!(book.operating_result("account:test", 1), -15);
+             assert_eq!(book.operating_result("account:test", 29), -3);
++            assert_eq!(book.retained_for_dividend("account:test", 56 * crate::formal_clock::MINUTES_PER_DAY), -15);
++            assert!(!book.counter_only("account:test"));
+         }
+     }
+ 
+diff --git a/rust/strategic-host/src/formal_macro.rs b/rust/strategic-host/src/formal_macro.rs
+index a00641d5..1926a095 100644
+--- a/rust/strategic-host/src/formal_macro.rs
++++ b/rust/strategic-host/src/formal_macro.rs
+@@ -107,7 +107,11 @@ pub struct MacroEconomy {
+     trade_sequence: u64,
+     inputs: Arc<MarketInputs>,
+     markets: BTreeMap<String, Market>,
+-    shipments: Vec<Shipment>,
++    // Keys are booking positions, not reservation IDs: a reroute must not
++    // change delivery order. The public slice is materialized only on demand.
++    shipments: BTreeMap<u64, Shipment>,
++    trade_positions: BTreeMap<u64, u64>,
++    shipment_view: std::sync::OnceLock<Vec<Shipment>>,
+     last_arrivals: Vec<Shipment>,
+     last_settlement_hour: i64,
+     next_shipment: u64,
+@@ -231,7 +235,7 @@ pub struct MarketFoodSettlement {
+     pub conditional_energy_in_removed_stock: Option<FoodEnergyEstimate>,
+ }
+ 
+-#[derive(Debug, Deserialize, PartialEq, Serialize)]
++#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+ #[serde(deny_unknown_fields)]
+ pub struct Shipment {
+     pub id: String,
+@@ -247,7 +251,7 @@ pub struct Shipment {
+     pub carriage: Option<TradeCarriage>,
+ }
+ 
+-#[derive(Debug, Deserialize, PartialEq, Serialize)]
++#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+ #[serde(deny_unknown_fields)]
+ pub struct TradeCarriage {
+     pub reservation: u64,
+@@ -289,7 +293,7 @@ impl MacroEconomy {
+                 wholesale_reserve_audit: None,
+             });
+         }
+-        Self { trade_sequence: 0, inputs, markets, shipments: Vec::new(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
++        Self { trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+     }
+ 
+     pub fn markets(&self) -> &BTreeMap<String, Market> {
+@@ -451,12 +455,27 @@ impl MacroEconomy {
+     }
+ 
+     pub fn shipments(&self) -> &[Shipment] {
+-        &self.shipments
++        self.shipment_view.get_or_init(|| self.shipments.values().cloned().collect())
++    }
++
++    fn insert_shipment(&mut self, position: u64, shipment: Shipment) {
++        if let Some(c) = &shipment.carriage {
++            self.trade_positions.insert(c.reservation, position);
++        }
++        self.shipment_view.take();
++        self.shipments.insert(position, shipment);
++    }
++
++    fn changed_shipments(&self, transport: &Operations) -> Vec<u64> {
++        let mut changed: Vec<_> = transport.trade_events()
++            .filter_map(|id| self.trade_positions.get(&id).copied()).collect();
++        changed.sort_unstable();
++        changed
+     }
+ 
+     /// Paid cargo in custody still belongs to the buyer, but cannot cover a new shortage.
+     pub(crate) fn fulfillable_shipments(&self) -> impl Iterator<Item = &Shipment> {
+-        self.shipments.iter().filter(|shipment| {
++        self.shipments.values().filter(|shipment| {
+             shipment.carriage.as_ref().is_none_or(|carriage| !carriage.held)
+         })
+     }
+@@ -466,7 +485,7 @@ impl MacroEconomy {
+     }
+ 
+     pub(crate) fn restore_arrivals(&mut self, arrivals: Vec<Shipment>, now: i64) -> io::Result<()> {
+-        let mut ids = self.shipments.iter().map(|row| &row.id).collect::<std::collections::BTreeSet<_>>();
++        let mut ids = self.shipments.values().map(|row| &row.id).collect::<std::collections::BTreeSet<_>>();
+         for row in &arrivals {
+             let sequence = row.id.strip_prefix("formal_shipment:").and_then(|id| id.parse::<u64>().ok());
+             let route = self.inputs.routes.iter().find(|route| route.id == row.route_id);
+@@ -688,7 +707,10 @@ impl MacroEconomy {
+             {
+                 return Err(invalid("invalid saved macro shipment"));
+             }
+-            economy.shipments.push(shipment);
++            if shipment.carriage.as_ref().is_some_and(|c| economy.trade_positions.contains_key(&c.reservation)) {
++                return Err(invalid("duplicate cargo reservation"));
++            }
++            economy.insert_shipment(economy.shipments.len() as u64, shipment);
+         }
+         Ok(economy)
+     }
+@@ -699,7 +721,7 @@ impl MacroEconomy {
+         let markets = self.markets.iter().map(|(unit, market)| {
+             (market.id.as_str(), market.snapshot(unit, self.last_settlement_hour))
+         });
+-        let shipments = self.shipments.iter().map(Shipment::snapshot).collect::<Vec<_>>();
++        let shipments = self.shipments.values().map(Shipment::snapshot).collect::<Vec<_>>();
+         let last_day = if self.last_settlement_hour == 0 { -1 } else { self.last_settlement_hour / HOURS_PER_DAY };
+         [
+             ("schema_id", json!("formal_world_economy_state_v6")),
+@@ -782,8 +804,11 @@ impl MacroEconomy {
+     }
+ 
+     fn deliver_legacy_shipments(&mut self, hour: i64) {
+-        let arrived: Vec<_> = self.shipments.extract_if(.., |row| row.carriage.is_none() && row.arrival_hour <= hour).collect();
+-        for shipment in arrived { self.deliver(shipment); }
++        if self.shipments.len() == self.trade_positions.len() { return; }
++        let arrived: Vec<_> = self.shipments.extract_if(.., |_, row|
++            row.carriage.is_none() && row.arrival_hour <= hour).collect();
++        if !arrived.is_empty() { self.shipment_view.take(); }
++        for (_, shipment) in arrived { self.deliver(shipment); }
+     }
+ 
+     pub(crate) fn receiving_market(&self, shipment: &Shipment) -> String {
+@@ -815,11 +840,11 @@ impl MacroEconomy {
+     }
+ 
+     pub(crate) fn reservation_ids(&self) -> impl Iterator<Item = u64> + '_ {
+-        self.shipments.iter().filter_map(|s| s.carriage.as_ref().map(|c| c.reservation))
++        self.shipments.values().filter_map(|s| s.carriage.as_ref().map(|c| c.reservation))
+     }
+ 
+     pub(crate) fn validate_transport(&self, transport: &Operations, ledger: &Ledger) -> io::Result<()> {
+-        for shipment in self.shipments.iter().chain(&self.last_arrivals) {
++        for shipment in self.shipments.values().chain(&self.last_arrivals) {
+             let Some(c) = &shipment.carriage else { continue };
+             let buyer = format!("account:market_receipts:{}", self.markets[&shipment.destination].id);
+             let seller = format!("account:market_receipts:{}", self.markets[&shipment.origin].id);
+@@ -833,7 +858,7 @@ impl MacroEconomy {
+                 || c.arrival_minute.checked_add(59).map(|m| m / 60) != Some(shipment.arrival_hour)
+             { return Err(invalid("macro shipment conflicts with recorded goods or freight payment")); }
+         }
+-        for shipment in &self.shipments {
++        for shipment in self.shipments.values() {
+             let Some(c) = &shipment.carriage else { continue };
+             let plan = transport.plan(c.reservation).ok_or_else(|| invalid("macro freight reservation missing"))?;
+             let buyer = format!("account:market_receipts:{}", self.markets[&shipment.destination].id);
+@@ -856,8 +881,9 @@ impl MacroEconomy {
+     /// before local inventories and finance have been restored.
+     pub(crate) fn settle_held_transport(&mut self, transport: &Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+         if !transport.trade_event_pending() { return Ok(()); }
+-        for row in &mut self.shipments {
+-            let Some(c) = &mut row.carriage else { continue };
++        for position in self.changed_shipments(transport) {
++            let row = self.shipments.get_mut(&position).unwrap();
++            let c = row.carriage.as_mut().unwrap();
+             if !c.held && transport.held(c.reservation).is_some() {
+                 let refund = transport.unused_fare(c.reservation).unwrap_or(0);
+                 if refund > 0 {
+@@ -865,6 +891,7 @@ impl MacroEconomy {
+                     ledger.transfer(&format!("held-refund:{}", c.reservation), TRANSPORT_ACCOUNT,
+                         &account, refund, now, "cargo_refund", &row.id)?;
+                 }
++                self.shipment_view.take();
+                 c.held = true;
+                 self.stock_revision += 1;
+             }
+@@ -875,41 +902,37 @@ impl MacroEconomy {
+     pub(crate) fn settle_transport(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+         if !transport.trade_event_pending() { return Ok(()); }
+         self.settle_held_transport(transport, ledger, now)?;
+-        // Compact survivors once. Removing every arrival separately shifted
+-        // the entire remaining queue for each shipment. Keep booking order,
+-        // including the already-paid prefix if a later payment fails.
+-        let mut result = Ok(());
+-        let markets = &self.markets;
+-        let arrivals: Vec<_> = self.shipments.extract_if(.., |row| {
+-            let Some(c) = &row.carriage else { return false; };
+-            if result.is_err() || transport.completed(c.reservation).is_none() { return false; }
+-            result = (|| -> io::Result<()> {
+-                let plan = transport.plan(c.reservation).expect("completed trade");
+-                if let Some(carrier) = plan.route().carrier_account_id.as_deref() {
+-                    // The buyer already paid into the transport account. Release
+-                    // only this completed reservation's fare, never a held leg.
+-                    let buyer = format!("account:market_receipts:{}", markets[&row.destination].id);
+-                    if !ledger.is_carrier_account(carrier) || !ledger.has_payment(
+-                        &format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT,
+-                        c.fare_centimes, "freight", &row.id,
+-                    ) { return Err(invalid("unfunded macro carrier settlement")); }
+-                    ledger.transfer(&format!("carriage-earned:{}", c.reservation),
+-                        TRANSPORT_ACCOUNT, carrier, c.fare_centimes, now, "freight", &row.id)?;
+-                }
+-                transport.finish(c.reservation);
+-                Ok(())
+-            })();
+-            result.is_ok()
+-        }).collect();
+-        for row in arrivals { self.deliver(row); }
+-        result?;
++        // Refunds precede deliveries. Commit the same successful prefix on
++        // payment errors and keep undelivered reservations available to retry.
++        for position in self.changed_shipments(transport) {
++            let row = &self.shipments[&position];
++            let c = row.carriage.as_ref().unwrap();
++            if transport.completed(c.reservation).is_none() { continue; }
++            let plan = transport.plan(c.reservation).expect("completed trade");
++            if let Some(carrier) = plan.route().carrier_account_id.as_deref() {
++                // The buyer already paid into the transport account. Release
++                // only this completed reservation's fare, never a held leg.
++                let buyer = format!("account:market_receipts:{}", self.markets[&row.destination].id);
++                if !ledger.is_carrier_account(carrier) || !ledger.has_payment(
++                    &format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT,
++                    c.fare_centimes, "freight", &row.id,
++                ) { return Err(invalid("unfunded macro carrier settlement")); }
++                ledger.transfer(&format!("carriage-earned:{}", c.reservation),
++                    TRANSPORT_ACCOUNT, carrier, c.fare_centimes, now, "freight", &row.id)?;
++            }
++            transport.finish(c.reservation);
++            self.trade_positions.remove(&c.reservation);
++            self.shipment_view.take();
++            let shipment = self.shipments.remove(&position).unwrap();
++            self.deliver(shipment);
++        }
+         transport.clear_trade_event();
+         Ok(())
+     }
+ 
+     pub(crate) fn retry_held(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64,
+         policy: &crate::formal_bootstrap::bulk_trade::TradePolicy) -> io::Result<()> {
+-        for row in &mut self.shipments {
++        for (&position, row) in &mut self.shipments {
+             let Some(c) = row.carriage.as_mut().filter(|c| c.held) else { continue };
+             let from = transport.held(c.reservation).expect("held cargo station").to_owned();
+             let to = transport.plan(c.reservation).expect("held reservation").route().to.clone();
+@@ -940,6 +963,9 @@ impl MacroEconomy {
+                 return Err(error);
+             }
+             transport.finish(c.reservation);
++            self.shipment_view.take();
++            self.trade_positions.remove(&c.reservation);
++            self.trade_positions.insert(id, position);
+             *c = TradeCarriage { stock_markets: c.stock_markets.take(), centers: c.centers.take(), reservation: id, from, fare_centimes: fare, arrival_minute: arrival, held: false, mass_slots: Some(slots) };
+             row.route_id = route_id;
+             row.arrival_hour = (arrival + 59) / 60;
+@@ -1046,7 +1072,7 @@ impl MacroEconomy {
+         stock.exports += units;
+         good.inventory = (good.inventory - units).max(0.);
+         good.exports += units;
+-        self.shipments.push(Shipment {
++        self.insert_shipment(self.next_shipment, Shipment {
+             id, origin: origin.to_owned(), destination: receiver.to_owned(), commodity: commodity.to_owned(),
+             units, value_centimes: value, dispatch_hour: hour, arrival_hour: (arrival + 59) / 60,
+             route_id,
+diff --git a/rust/strategic-host/src/formal_macro/local.rs b/rust/strategic-host/src/formal_macro/local.rs
+index 05b93f2f..e1c1a907 100644
+--- a/rust/strategic-host/src/formal_macro/local.rs
++++ b/rust/strategic-host/src/formal_macro/local.rs
+@@ -1,16 +1,16 @@
+ //! Physical stocks are owned by catchments. The domestic book is their consolidated report.
+ use super::*;
++use rayon::prelude::*;
+ use std::collections::BTreeSet;
+ use crate::formal_population::workforce::production_recipes;
+ use crate::formal_ledger::producer_clearing::PlantInvoice;
+ 
+ mod carryover;
+ 
+-struct Checkout<'a> {
+-    ledger: &'a mut Ledger,
+-    center: &'a str,
+-    market: &'a str,
+-    minute: i64,
++enum Checkout<'a> {
++    Planned { ledger: &'a Ledger, center: &'a str, minute: i64, spent: &'a mut [i64; 5] },
++    #[cfg(test)]
++    Direct { ledger: &'a mut Ledger, center: &'a str, market: &'a str, minute: i64 },
+ }
+ 
+ /// One market's local settlement, in millionths of a centime. Order payments
+@@ -631,33 +631,42 @@ impl MacroEconomy {
+             }
+         }
+         let mut prices = BTreeMap::<(&str, usize), f64>::new();
+-        for (id, node) in &mut self.local {
+-            let population = &inputs[id];
+-            let market = self.markets.get_mut(&node.unit).unwrap();
+-            let plant = self.industrial_output_milli.remove(id).unwrap_or_default();
+-            let mut rows: Vec<_> = catalog
+-                .commodities
+-                .iter()
+-                .map(|g| node.goods[&g.commodity_id])
+-                .collect();
+-            let crew = self.industrial_hours.remove(id).unwrap_or(0.);
+-            let (commission, withholding) = node.settle(
+-                catalog,
+-                &mut self.trade_sequence,
+-                population,
+-                &mut rows,
+-                &plant,
+-                crew,
++        // A center owns its five wallets. Other centers' checkouts can touch
++        // the common collector, never these wallets. Compute against the same
++        // read-only ledger and defer all shared writes, including tape IDs.
++        let jobs: Vec<_> = self.local.iter_mut().map(|(id, node)| {
++            (id, node, self.industrial_output_milli.remove(id).unwrap_or_default(),
++                self.industrial_hours.remove(id).unwrap_or(0.),
+                 self.industrial_payroll.remove(id).unwrap_or(0.),
+-                self.industrial_orders.remove(id).unwrap_or_default(),
++                self.industrial_orders.remove(id).unwrap_or_default())
++        }).collect();
++        let results: Vec<_> = jobs.into_par_iter().map(|(id, node, plant, crew, wages, orders)| {
++            let mut rows: Vec<_> = catalog.commodities.iter()
++                .map(|g| node.goods[&g.commodity_id]).collect();
++            let mut fills = Vec::with_capacity(rows.len() * 2);
++            let mut spent = [0; 5];
++            let result = node.settle(
++                catalog, &mut fills, &inputs[id], &mut rows, &plant, crew, wages, orders,
+                 fares.get(id).copied().unwrap_or_default(),
+-                payment.as_mut().map(|(ledger, minute)| Checkout {
+-                    ledger, center: id, market: &market.id, minute: *minute,
++                payment.as_ref().map(|(ledger, minute)| Checkout::Planned {
++                    ledger, center: id, minute: *minute, spent: &mut spent,
+                 }),
+-            )?;
++            );
++            (id, node, rows, fills, spent, result)
++        }).collect();
++        // Indexed collection preserves BTreeMap center order, including the
++        // original floating point sum, rebate and working capital order.
++        for (id, node, rows, fills, spent, result) in results {
++            let population = &inputs[id];
++            let market = self.markets.get_mut(&node.unit).unwrap();
++            let (commission, withholding) = result?;
+             if let Some((ledger, minute)) = &mut payment {
++                ledger.pay_household_orders(id, &market.id, *minute, spent)?;
+                 node.close_retail_income(ledger, id, &market.id, *minute)?;
+             }
++            for (i, price, units) in fills {
++                node.history.fill(&mut self.trade_sequence, i, price, units);
++            }
+             // Surplus wholesale float returns to the producers who supplied this market.
+             let reserve_target = 7. * node.sales;
+             let rebate = commission.min((market.gold_reserve_units - reserve_target).max(0.));
+@@ -860,7 +869,7 @@ impl LocalMarket {
+     fn settle(
+         &mut self,
+         catalog: &MarketInputs,
+-        trade_sequence: &mut u64,
++        fills: &mut Vec<(usize, f64, f64)>,
+         pop: &LocalInputs,
+         rows: &mut [CommodityState],
+         plant: &BTreeMap<String, i64>,
+@@ -944,7 +953,7 @@ impl LocalMarket {
+         // Workshop inputs clear at the local price. Named plants already posted
+         // their withdrawals at the actual input price, before these books merge.
+         for (i, &units) in inputs_used.iter().enumerate() {
+-            if units > 0. { self.history.fill(trade_sequence, i, rows[i].unit_price(), units); }
++            if units > 0. { fills.push((i, rows[i].unit_price(), units)); }
+         }
+         for (id, [ordered, bought]) in material_orders {
+             let i = catalog.indexes[&id];
+@@ -1009,7 +1018,7 @@ impl LocalMarket {
+             }
+             let [paid, open] = self.funded_household_orders(&g.commodity_id);
+             // Checkout used these exact ticks. clear_price posts tomorrow's quote.
+-            if paid > 0. { self.history.fill(trade_sequence, i, row.unit_price(), paid); }
++            if paid > 0. { fills.push((i, row.unit_price(), paid)); }
+             // The rolling spot rate already buffers stock in previous[i].
+             // A past sale cannot act as a fresh funded bid every day.
+             let traded = paid + inputs_used[i] + dispatched[i];
+@@ -1272,8 +1281,14 @@ impl LocalMarket {
+         proprietor_income: f64,
+         checkout: Option<Checkout<'_>>,
+     ) -> io::Result<(Vec<f64>, Vec<f64>, f64)> {
+-        let wallets = checkout.as_ref().map(|book|
+-            book.ledger.household_wallets(book.center, book.minute)).transpose()?;
++        let wallets = match &checkout {
++            Some(Checkout::Planned { ledger, center, minute, .. }) =>
++                Some(ledger.household_wallets(center, *minute)?),
++            #[cfg(test)]
++            Some(Checkout::Direct { ledger, center, minute, .. }) =>
++                Some(ledger.household_wallets(center, *minute)?),
++            None => None,
++        };
+         let mut accounts = self.class_accounts.unwrap_or_else(|| shares.map(|share|
+             ClassAccount { cash: share * self.household_cash, ..Default::default() }));
+         let wages_by_class = [1., 0.85, 1.8, 1.5, 1.];
+@@ -1336,13 +1351,17 @@ impl LocalMarket {
+         });
+         let (purchases, basic) = demand::settle_precise(&fixed_goods, &mut stock, &mut fixed_accounts,
+             |i, c, factor| carryover::order(&mut remainders[i][c], class_needs[c][i], factor));
+-        if let Some(book) = checkout {
+-            book.ledger.pay_household_orders(book.center, book.market, book.minute,
+-                fixed_accounts.map(|a| a.spending as i64))?;
++        let spending = fixed_accounts.map(|a| a.spending as i64);
++        match checkout {
++            Some(Checkout::Planned { spent, .. }) => *spent = spending,
++            #[cfg(test)]
++            Some(Checkout::Direct { ledger, center, market, minute }) =>
++                ledger.pay_household_orders(center, market, minute, spending)?,
++            None => {}
+         }
+         self.funded_household.clear();
+         for (i, row) in rows.iter_mut().enumerate() {
+-            // Commit the carry only after the entire checkout has posted.
++            // Carry and spending belong to the same local checkout.
+             let id = &goods[i].commodity_id;
+             let next = carryover::settle(remainders[i], purchases.by_class[i]);
+             if next == [0; 5] {
+@@ -1486,7 +1505,7 @@ mod migration_cash_tests {
+         let needs = [111. * 1.55 / 365_000., 85. * 0.010 / 1000., 0.00125, 0.00008];
+         let checkout = |market: &mut LocalMarket, stock: &mut [CommodityState], ledger: &mut Ledger, day| {
+             market.settle_class_purchases(&goods, stock, &needs, [0., 0., 0., 1., 0.],
+-                [0.; 5], 0., 0., Some(Checkout { ledger, center: "town", market: "market",
++                [0.; 5], 0., 0., Some(Checkout::Direct { ledger, center: "town", market: "market",
+                     minute: day * MINUTES_PER_DAY }))
+         };
+         let mut spent = 0;
+@@ -1555,7 +1574,7 @@ mod migration_cash_tests {
+         let checkout = |node: &mut LocalMarket, rows: &mut [CommodityState], ledger: &mut Ledger, minute| {
+             node.settle_class_purchases(std::slice::from_ref(&coal), rows, &[1.],
+                 [1., 0., 0., 0., 0.], [10., 0., 0., 0., 0.], 100., 0.,
+-                Some(Checkout { ledger, center: "town", market: "market", minute }))
++                Some(Checkout::Direct { ledger, center: "town", market: "market", minute }))
+         };
+         market.income = 10_000.;
+         assert_eq!(checkout(&mut market, &mut stock, &mut ledger, 1).unwrap().2, 0.);
+@@ -1856,13 +1875,13 @@ mod dynamic_pricing_tests {
+                 let mut fixed = rows.clone();
+                 fixed[i].set_price(initial[i].unit_price());
+                 let mut copy = node.clone();
+-                copy.settle(catalog, &mut 0, &inputs, &mut fixed, &BTreeMap::new(), 0., 0., BTreeMap::new(), 0., None).unwrap();
++                copy.settle(catalog, &mut Vec::new(), &inputs, &mut fixed, &BTreeMap::new(), 0., 0., BTreeMap::new(), 0., None).unwrap();
+                 fixed[i]
+             };
+             let old_clothing = control(clothes);
+             let old_milk = control(milk);
+             let prices = [rows[clothes].unit_price(), rows[milk].unit_price()];
+-            commission += node.settle(catalog, &mut 0, &inputs, &mut rows, &BTreeMap::new(), 0., 0., BTreeMap::new(), 0., None).unwrap().0;
++            commission += node.settle(catalog, &mut Vec::new(), &inputs, &mut rows, &BTreeMap::new(), 0., 0., BTreeMap::new(), 0., None).unwrap().0;
+             let [shirt, dairy] = [rows[clothes], rows[milk]];
+             restarted |= old_clothing.produced == 0. && shirt.produced > 0. && shirt.consumed > 0.;
+             extra_sales += dairy.consumed - old_milk.consumed;
+diff --git a/rust/strategic-host/src/formal_population/demography.rs b/rust/strategic-host/src/formal_population/demography.rs
+index 0346e086..9de9ff9b 100644
+--- a/rust/strategic-host/src/formal_population/demography.rs
++++ b/rust/strategic-host/src/formal_population/demography.rs
+@@ -413,7 +413,7 @@ impl Population {
+             super::households::age_share(age.youngest, age.oldest, 15, 49))
+     }
+ 
+-    pub(super) fn cohort_age_at(&self, id: &CohortId, definition: &CohortDefinition, clock: GameClock) -> Option<AgeYears> {
++    pub(crate) fn cohort_age_at(&self, id: &CohortId, definition: &CohortDefinition, clock: GameClock) -> Option<AgeYears> {
+         match self.cohort_sources.get(id) {
+             Some(source) => source.ages_at(clock),
+             None => definition.age_bounds(clock).and_then(|(min, max)| Some(AgeYears {
+diff --git a/rust/strategic-host/src/formal_settlement_tests.rs b/rust/strategic-host/src/formal_settlement_tests.rs
+index f798eed2..36e02929 100644
+--- a/rust/strategic-host/src/formal_settlement_tests.rs
++++ b/rust/strategic-host/src/formal_settlement_tests.rs
+@@ -3,6 +3,16 @@ use crate::formal_bootstrap::{WorldBootstrap, OPENINGS};
+ use crate::formal_save::{read_native_slot, write_native_slot};
+ use std::{cell::RefCell, time::Instant, path::PathBuf};
+ 
++use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
++static WORKERS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
++
++pub(in crate::formal_bootstrap) fn worker(stage: usize) {
++    if let Some(id @ 0..64) = rayon::current_thread_index() {
++        let bit = 1 << id;
++        if WORKERS[stage].load(Relaxed) & bit == 0 { WORKERS[stage].fetch_or(bit, Relaxed); }
++    }
++}
++
+ thread_local! {
+     static TIMINGS: RefCell<Option<(Instant, Vec<(&'static str, f64)>)>> = const { RefCell::new(None) };
+     static COUNTS: RefCell<[usize; 5]> = const { RefCell::new([0; 5]) };
+@@ -205,12 +215,18 @@ fn formal_map_four_months() -> io::Result<()> {
+         world.industrial_plants().count());
+     eprintln!("run={run} map={} source={source} regions/markets/factories={size:?}", data.display());
+     assert_eq!(size, (9058, 331, 460));
++    let threads = rayon::current_num_threads();
++    eprintln!("RAYON_NUM_THREADS={:?} rayon_workers={threads}", std::env::var_os("RAYON_NUM_THREADS"));
++    if run == "single" { assert_eq!(threads, 1); }
++    if run == "multi" { assert!(threads > 1 && std::env::var_os("RAYON_NUM_THREADS").is_none()); }
+     let slot = dir.join(format!("native15-{}.json", std::process::id()));
++    let original15 = slot.with_extension("snapshot");
+     let mut intra = 0.;
+     let mut close = 0.;
+     for day in 1..=120 {
+         let sample = matches!(day, 1 | 30 | 60 | 90 | 120);
+         COUNTS.set([0; 5]);
++        if sample { for workers in &WORKERS { workers.store(0, Relaxed); } }
+         let (a, sa) = timed_ticks(&mut world, 95, sample)?;
+         assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY - 15);
+         let (b, sb) = timed_ticks(&mut world, 1, sample)?;
+@@ -232,9 +248,13 @@ fn formal_map_four_months() -> io::Result<()> {
+             econ.local.len(), world.industrial_plants().count(), econ.shipments().len(), world.ledger.posting_count(), cash-budget);
+         if sample {
+             eprintln!("ticks95{sa}\nclose{sb}");
++            eprintln!("workers[quotes,match,dispatch,crisis,labor]={:?}", WORKERS.each_ref().map(|m| m.load(Relaxed).count_ones()));
+             eprintln!("[policies,premiums,offers,quotes,booked]={:?}", COUNTS.take());
+         }
+-        if day == 15 && run == "multi" { write_native_slot(&slot, &world)?; }
++        if day == 15 && run == "multi" {
++            write_native_slot(&slot, &world)?;
++            fs::write(&original15, serde_json::to_vec(&world.snapshot())?)?;
++        }
+         if sample {
+             let path = dir.join(format!("baseline-{day}.json"));
+             let single = dir.join(format!("single-{day}.json"));
+@@ -261,6 +281,11 @@ fn formal_map_four_months() -> io::Result<()> {
+     drop(world);
+     if run == "multi" {
+         let mut restored = read_native_slot(&slot, &bootstrap)?;
++        let original = fs::read(&original15)?;
++        assert!(original == serde_json::to_vec(&restored.snapshot())?, "native day 15 round trip");
++        eprintln!("native day 15 full snapshot == before save bytes={}", original.len());
++        drop(original);
++        fs::remove_file(original15)?;
+         for day in 16..=30 {
+             timed_ticks(&mut restored, 96, false)?;
+             let (cash, budget) = restored.ledger.cash_conservation();
+diff --git a/rust/strategic-host/src/formal_work.rs b/rust/strategic-host/src/formal_work.rs
+index 2e4abbf3..676f7875 100644
+--- a/rust/strategic-host/src/formal_work.rs
++++ b/rust/strategic-host/src/formal_work.rs
+@@ -146,11 +146,8 @@ impl WorkOpening {
+         // capital. A held balance, partner subscription or previous cargo
+         // disqualifies the firm, including after native save/restore.
+         self.regional_employer(firm)
+-            && ledger.default_account(firm).is_some_and(|balance| balance.cash == 0)
+-            && ledger.personal_receipts(firm).all(|r| {
+-                (r.incoming && r.kind == "service_fee" && r.id.starts_with("service:counter:"))
+-                    || (!r.incoming && r.kind == "wage")
+-            })
++            && ledger.default_account(firm).is_some_and(|balance|
++                balance.cash == 0 && ledger.counter_only(balance.account_id))
+     }
+ 
+     pub(crate) fn ensure_regional_accounts(&self, ledger: &mut Ledger) -> io::Result<()> {
+diff --git a/rust/strategic-host/src/transport/operations.rs b/rust/strategic-host/src/transport/operations.rs
+index d42cec7d..1ffaff53 100644
+--- a/rust/strategic-host/src/transport/operations.rs
++++ b/rust/strategic-host/src/transport/operations.rs
+@@ -345,7 +345,7 @@ pub struct Operations {
+     freight_catchments: BTreeMap<String, usize>,
+     freight_rates: RwLock<BTreeMap<(usize, u8, bool, Vec<String>), Arc<Vec<Option<FreightAccess>>>>>,
+     incoming: Vec<Vec<(usize, usize)>>,
+-    trade_event: bool,
++    trade_events: BTreeSet<u64>,
+     visible: BTreeSet<u64>,
+     events: BTreeSet<(i64, u64)>,
+     freight_movement_revision: u64,
+@@ -373,7 +373,7 @@ impl Operations {
+             for arc in arcs { incoming[arc.to].push((from, arc.segment)); }
+         }
+         let freight_catchments = Self::freight_catchments(sources, &network);
+-        let mut operations = Self { network, freight_technology, state, incoming, trade_event: false, calendars: BTreeMap::new(), bulk_routes: BTreeMap::new(), bulk_trees: BTreeMap::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
++        let mut operations = Self { network, freight_technology, state, incoming, trade_events: BTreeSet::new(), calendars: BTreeMap::new(), bulk_routes: BTreeMap::new(), bulk_trees: BTreeMap::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
+         if operations.state.next_id == 0 {
+             return Err(invalid("运输预约编号无效。"));
+         }
+@@ -746,7 +746,7 @@ impl Operations {
+             Status::Scheduled => {
+                 self.events.remove(&(reservation.next_event().expect("scheduled departure"), id));
+                 reservation.status = Status::Held;
+-                if reservation.traffic == Traffic::Trade { self.trade_event = true; }
++                if reservation.traffic == Traffic::Trade { self.trade_events.insert(id); }
+             }
+             Status::Moving => reservation.stop_at_next = true,
+             Status::Returning | Status::Held | Status::Arrived => return Ok(()),
+@@ -756,6 +756,7 @@ impl Operations {
+     }
+ 
+     pub fn finish(&mut self, id: u64) {
++        self.trade_events.remove(&id);
+         self.visible.remove(&id);
+         if let Some(reservation) = self.state.reservations.get(&id) {
+             let edges: Vec<_> = reservation.plan.route.legs.iter().map(|leg| leg.segment_id.clone()).collect();
+@@ -828,7 +829,7 @@ impl Operations {
+             r.intercepted_at = returning.then_some(self.now);
+             r.stop_at_next = false;
+             if let Some(event) = r.next_event() { self.events.insert((event, id)); }
+-            if r.traffic == Traffic::Trade && !returning { self.trade_event = true; }
++            if r.traffic == Traffic::Trade && !returning { self.trade_events.insert(id); }
+             self.release_unused(id);
+             if returning { self.reserve_return_extension(id); }
+         }
+@@ -848,7 +849,7 @@ impl Operations {
+                     // The original leg remains uncompleted. Only now has the
+                     // ship physically regained its departure terminal.
+                     r.status = Status::Held;
+-                    if r.traffic == Traffic::Trade { self.trade_event = true; }
++                    if r.traffic == Traffic::Trade { self.trade_events.insert(id); }
+                     self.release_unused(id);
+                 } else if r.status == Status::Moving {
+                     if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
+@@ -862,7 +863,7 @@ impl Operations {
+                     r.status = if r.leg == r.plan.windows.len() { Status::Arrived }
+                         else if r.stop_at_next || blocked_next { Status::Held } else { Status::Scheduled };
+                     r.stop_at_next = false;
+-                    if r.traffic == Traffic::Trade && matches!(r.status, Status::Held | Status::Arrived) { self.trade_event = true; }
++                    if r.traffic == Traffic::Trade && matches!(r.status, Status::Held | Status::Arrived) { self.trade_events.insert(id); }
+                     self.release_unused(id);
+                 }
+                 let r = &self.state.reservations[&id];
+@@ -882,7 +883,7 @@ impl Operations {
+                 } else {
+                     let r = self.state.reservations.get_mut(&id).unwrap();
+                     r.status = Status::Held;
+-                    if r.traffic == Traffic::Trade { self.trade_event = true; }
++                    if r.traffic == Traffic::Trade { self.trade_events.insert(id); }
+                     self.release_unused(id);
+                 }
+             }
+@@ -890,8 +891,11 @@ impl Operations {
+         self.now = now;
+     }
+ 
+-    pub(crate) fn trade_event_pending(&self) -> bool { self.trade_event }
+-    pub(crate) fn clear_trade_event(&mut self) { self.trade_event = false; }
++    pub(crate) fn trade_event_pending(&self) -> bool { !self.trade_events.is_empty() }
++    pub(crate) fn trade_events(&self) -> impl Iterator<Item = u64> + '_ {
++        self.trade_events.iter().copied()
++    }
++    pub(crate) fn clear_trade_event(&mut self) { self.trade_events.clear(); }
+ 
+     // Administrative openings also contain settlements outside the station
+     // catalogue. Use the same local catchment radius as resource markets.

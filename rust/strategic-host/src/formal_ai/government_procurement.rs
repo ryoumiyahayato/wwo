@@ -122,12 +122,15 @@ impl InitialWorld {
         Ok(())
     }
 
-    // The saved Ledger already retains every paid lot. Rebuild the stock index
-    // from its original quantity and exact quote, never from today's spot price.
+    // Carried quantities plus still-itemized purchases at the original quote.
     pub(in crate::formal_bootstrap) fn restore_government_stores(
         &self,
     ) -> io::Result<BTreeMap<String, BTreeMap<String, i64>>> {
-        let mut stores = BTreeMap::<String, BTreeMap<String, i64>>::new();
+        let mut stores = self.ledger.carried_stores();
+        if stores.iter().any(|(owner, goods)| !self.ledger.treasuries().any(|id| id == owner)
+            || goods.iter().any(|(g,n)| !STORES.contains(&g.as_str()) || !(1..=MAX_AMOUNT).contains(n))) {
+            return Err(invalid("invalid carried government stores"));
+        }
         let bad = || invalid("invalid government procurement receipt");
         for owner in self.ledger.treasuries() {
             for row in self.ledger.personal_receipts(owner).filter(|r| r.id.starts_with("public_stock:")) {

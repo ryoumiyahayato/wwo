@@ -1,0 +1,618 @@
+//! Resident catalog for the supplied rigid, vertex-coloured 1900 meshes.
+//! The renderer calls this only when it creates a device. These assets are not
+//! part of the existing camera/visibility-driven landmark streamer.
+use bytemuck::{Pod, Zeroable};
+use gltf::accessor::{DataType, Dimensions};
+use serde_json::Value;
+use std::{collections::BTreeMap, io};
+use wgpu::util::DeviceExt;
+
+struct Pack {
+    id: &'static str,
+    manifest: &'static [u8],
+    files: &'static [(&'static str, &'static [u8])],
+}
+include!("glb_cold_catalog.rs");
+
+fn invalid(message: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, message.into())
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct PackVertex {
+    pub position: [f32; 3],
+    pub normal: [f32; 3],
+    pub color: [u8; 4],
+}
+impl PackVertex {
+    pub const ATTRIBUTES: [wgpu::VertexAttribute; 3] =
+        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Unorm8x4];
+    pub fn layout() -> wgpu::VertexBufferLayout<'static> {
+        wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<Self>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &Self::ATTRIBUTES,
+        }
+    }
+}
+
+/// Stable across pack reordering and city-kit additions. A collision is an
+/// intake error, never an alias for a different mesh.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct GpuMeshId(pub u32);
+fn mesh_id(pack: &str, asset: &str) -> GpuMeshId {
+    let hash = pack
+        .bytes()
+        .chain([b'/'])
+        .chain(asset.bytes())
+        .fold(0x811c_9dc5_u32, |hash, byte| {
+            (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
+        });
+    GpuMeshId(hash)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MeshBounds {
+    pub min: [f32; 3],
+    pub max: [f32; 3],
+}
+
+struct CpuMesh {
+    vertices: Vec<PackVertex>,
+    indices: Vec<u16>,
+    bounds: MeshBounds,
+    alpha_blend: bool,
+}
+
+pub struct ResidentMesh {
+    pub vertices: wgpu::Buffer,
+    pub indices: wgpu::Buffer,
+    pub index_count: u32,
+    pub bounds: MeshBounds,
+    pub alpha_blend: bool,
+    pack: String,
+    metadata: Value,
+}
+
+pub struct ColdMeshes {
+    meshes: BTreeMap<GpuMeshId, ResidentMesh>,
+    manifests: BTreeMap<&'static str, Value>,
+}
+impl ColdMeshes {
+    pub const INDEX_FORMAT: wgpu::IndexFormat = wgpu::IndexFormat::Uint16;
+
+    pub fn upload(device: &wgpu::Device) -> io::Result<Self> {
+        let mut meshes = BTreeMap::new();
+        let manifests = visit_catalog(PACKS, |id, label, meta, mesh| {
+            let upload = |contents, usage| {
+                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some(label),
+                    contents,
+                    usage,
+                })
+            };
+            let vertices = upload(
+                bytemuck::cast_slice(&mesh.vertices),
+                wgpu::BufferUsages::VERTEX,
+            );
+            let indices = upload(
+                bytemuck::cast_slice(&mesh.indices),
+                wgpu::BufferUsages::INDEX,
+            );
+            meshes.insert(
+                id,
+                ResidentMesh {
+                    vertices,
+                    indices,
+                    index_count: mesh.indices.len() as u32,
+                    bounds: mesh.bounds,
+                    alpha_blend: mesh.alpha_blend,
+                    pack: label
+                        .split_once('/')
+                        .expect("catalog label includes pack")
+                        .0
+                        .to_owned(),
+                    metadata: meta.clone(),
+                },
+            );
+            Ok(())
+        })?;
+        Ok(Self { meshes, manifests })
+    }
+
+    pub fn id(&self, pack: &str, asset: &str) -> Option<GpuMeshId> {
+        let id = mesh_id(pack, asset);
+        let mesh = self.meshes.get(&id)?;
+        (mesh.pack == pack && mesh.metadata["id"].as_str() == Some(asset)).then_some(id)
+    }
+
+    pub fn mesh(&self, id: GpuMeshId) -> Option<&ResidentMesh> {
+        self.meshes.get(&id)
+    }
+
+    pub fn manifest(&self, pack: &str) -> Option<&Value> {
+        self.manifests.get(pack)
+    }
+
+    pub fn asset_metadata(&self, id: GpuMeshId) -> Option<&Value> {
+        Some(&self.mesh(id)?.metadata)
+    }
+
+    /// Gate the lock instance, not the preload. Unknown sites fail closed.
+    pub fn canal_lock_at(&self, site: &str, date: [u16; 3]) -> Option<GpuMeshId> {
+        let rules = &self.manifest("resources_forts")?["history_and_placement"];
+        if !lock_allowed(rules, site, date) {
+            return None;
+        }
+        self.id("resources_forts", "canal_lock_gate_1900")
+    }
+}
+
+fn lock_allowed(rules: &Value, site: &str, [year, month, day]: [u16; 3]) -> bool {
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return false;
+    }
+    match site {
+        "suez" => false,
+        "kiel" => rules["kiel"]["operational_from_year"]
+            .as_u64()
+            .is_some_and(|first| u64::from(year) >= first),
+        "panama" => rules["panama"]["operational_from_date"]
+            .as_str()
+            .is_some_and(|first| {
+                let mut d = first.split('-').map(str::parse::<u16>);
+                matches!((d.next(), d.next(), d.next(), d.next()),
+                (Some(Ok(y)), Some(Ok(m)), Some(Ok(day0)), None)
+                    if [year, month, day] >= [y, m, day0])
+            }),
+        _ => false,
+    }
+}
+
+fn visit_catalog(
+    packs: &[Pack],
+    mut consume: impl FnMut(GpuMeshId, &str, &Value, CpuMesh) -> io::Result<()>,
+) -> io::Result<BTreeMap<&'static str, Value>> {
+    let mut manifests = BTreeMap::new();
+    let mut ids = BTreeMap::new();
+    for pack in packs {
+        let manifest: Value = serde_json::from_slice(pack.manifest).map_err(io::Error::other)?;
+        let assets = manifest["assets"]
+            .as_array()
+            .ok_or_else(|| invalid("missing assets"))?;
+        let mut files: BTreeMap<_, _> = pack.files.iter().copied().collect();
+        if files.len() != pack.files.len() || files.len() != assets.len() {
+            return Err(invalid(format!("{}: embedded file list mismatch", pack.id)));
+        }
+        for meta in assets {
+            let asset = meta["id"]
+                .as_str()
+                .filter(|id| !id.is_empty())
+                .ok_or_else(|| invalid("missing asset ID"))?;
+            let id = mesh_id(pack.id, asset);
+            let label = format!("{}/{}", pack.id, asset);
+            if ids.insert(id, label.clone()).is_some() {
+                return Err(invalid(format!("{label}: duplicate mesh ID")));
+            }
+            let path = if let Some(file) = meta["filename"].as_str() {
+                format!("models/{file}")
+            } else {
+                meta["file"]
+                    .as_str()
+                    .ok_or_else(|| invalid("missing asset file"))?
+                    .to_owned()
+            };
+            let bytes = files
+                .remove(path.as_str())
+                .ok_or_else(|| invalid(format!("{label}: missing embedded asset {path}")))?;
+            let mesh = decode(bytes)
+                .and_then(|mesh| {
+                    validate_manifest(meta, bytes.len(), &mesh)?;
+                    Ok(mesh)
+                })
+                .map_err(|err| invalid(format!("{label}: {err}")))?;
+            consume(id, &label, meta, mesh)?;
+        }
+        if manifests.insert(pack.id, manifest).is_some() {
+            return Err(invalid("duplicate pack ID"));
+        }
+    }
+    Ok(manifests)
+}
+
+fn size(meta: &Value, primary: &str, alternate: &str) -> Option<usize> {
+    usize::try_from(
+        meta[primary]
+            .as_u64()
+            .or_else(|| meta[alternate].as_u64())?,
+    )
+    .ok()
+}
+
+fn close(a: f32, b: f64) -> bool {
+    b.is_finite() && (f64::from(a) - b).abs() <= 0.0001
+}
+
+fn validate_manifest(meta: &Value, length: usize, mesh: &CpuMesh) -> io::Result<()> {
+    if size(meta, "file_size_bytes", "file_size_bytes") != Some(length)
+        || size(meta, "vertex_count", "vertices") != Some(mesh.vertices.len())
+        || size(meta, "triangle_count", "triangles") != Some(mesh.indices.len() / 3)
+        || meta["index_count"]
+            .as_u64()
+            .is_some_and(|n| n != mesh.indices.len() as u64)
+    {
+        return Err(invalid(
+            "file, vertex, index or triangle count disagrees with manifest",
+        ));
+    }
+    let bounds = ["bounds_m", "aabb_m", "aabb"]
+        .into_iter()
+        .find_map(|key| meta.get(key))
+        .ok_or_else(|| invalid("missing manifest AABB"))?;
+    for (key, xyz) in [
+        ("min", mesh.bounds.min),
+        ("max", mesh.bounds.max),
+        (
+            "size",
+            std::array::from_fn(|k| mesh.bounds.max[k] - mesh.bounds.min[k]),
+        ),
+    ] {
+        let matches = bounds[key].as_array().is_some_and(|values| {
+            values.len() == 3
+                && xyz
+                    .iter()
+                    .zip(values)
+                    .all(|(&a, b)| b.as_f64().is_some_and(|b| close(a, b)))
+        });
+        if !matches {
+            return Err(invalid(format!(
+                "manifest AABB {key} disagrees with geometry"
+            )));
+        }
+    }
+    let ground = meta["ground_datum_y_m"]
+        .as_f64()
+        .or_else(|| meta["ground_contact_y_m"].as_f64())
+        .or_else(|| meta["waterline_y_m"].as_f64())
+        .unwrap_or(0.0);
+    let skirt = meta["skirt_bottom_y_m"]
+        .as_f64()
+        .or_else(|| {
+            meta["skirt_depth_m"]
+                .as_f64()
+                .or_else(|| meta["draft_skirt_m"].as_f64())
+                .map(|depth| ground - depth)
+        })
+        .unwrap_or(ground);
+    if skirt > ground || !close(mesh.bounds.min[1], skirt) || f64::from(mesh.bounds.max[1]) < ground
+    {
+        return Err(invalid(
+            "skirt or ground/water plane disagrees with manifest",
+        ));
+    }
+    Ok(())
+}
+
+/// A fixed-size accessor reader. Bounds are checked against the buffer view,
+/// not just against the enclosing GLB. Interleaved and planar views both work.
+fn values<const N: usize>(
+    accessor: gltf::Accessor<'_>,
+    bin: &[u8],
+    ty: DataType,
+    dims: Dimensions,
+    normalized: bool,
+) -> io::Result<Vec<[u8; N]>> {
+    if accessor.data_type() != ty
+        || accessor.dimensions() != dims
+        || accessor.normalized() != normalized
+        || accessor.sparse().is_some()
+    {
+        return Err(invalid("unsupported vertex/index accessor layout"));
+    }
+    let view = accessor
+        .view()
+        .ok_or_else(|| invalid("missing accessor view"))?;
+    let stride = view.stride().unwrap_or(N);
+    let start = accessor.offset();
+    let count = accessor.count();
+    let bytes = bin
+        .get(
+            view.offset()
+                ..view
+                    .offset()
+                    .checked_add(view.length())
+                    .ok_or_else(|| invalid("overflowing buffer view"))?,
+        )
+        .ok_or_else(|| invalid("buffer view out of range"))?;
+    let end = count
+        .checked_sub(1)
+        .and_then(|x| x.checked_mul(stride))
+        .and_then(|x| x.checked_add(start))
+        .and_then(|x| x.checked_add(N));
+    if stride < N || view.buffer().index() != 0 || end.is_none_or(|end| end > bytes.len()) {
+        return Err(invalid("accessor out of bounds"));
+    }
+    Ok((0..count)
+        .map(|i| {
+            let pos = start + i * stride;
+            let mut value = [0; N];
+            value.copy_from_slice(&bytes[pos..pos + N]);
+            value
+        })
+        .collect())
+}
+fn vec3(bytes: [u8; 12]) -> [f32; 3] {
+    std::array::from_fn(|i| {
+        let j = i * 4;
+        f32::from_le_bytes([bytes[j], bytes[j + 1], bytes[j + 2], bytes[j + 3]])
+    })
+}
+
+fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
+    use gltf::{
+        buffer::Source,
+        material::AlphaMode,
+        mesh::{Mode, Semantic},
+    };
+    let container = gltf::binary::Glb::from_slice(bytes).map_err(io::Error::other)?;
+    if container.header.version != 2 || container.header.length as usize != bytes.len() {
+        return Err(invalid("invalid GLB version or size"));
+    }
+    let glb = gltf::Gltf::from_slice(&container.json).map_err(io::Error::other)?;
+    let bin = container
+        .bin
+        .as_deref()
+        .ok_or_else(|| invalid("no GLB BIN chunk"))?;
+    let mut buffers = glb.buffers();
+    let buffer = buffers
+        .next()
+        .ok_or_else(|| invalid("no geometry buffer"))?;
+    if buffers.next().is_some()
+        || !matches!(buffer.source(), Source::Bin)
+        || bin
+            .len()
+            .checked_sub(buffer.length())
+            .is_none_or(|padding| padding > 3)
+        || glb.textures().next().is_some()
+        || glb.images().next().is_some()
+        || glb.skins().next().is_some()
+        || glb.animations().next().is_some()
+        || glb.extensions_required().next().is_some()
+        || glb.nodes().len() != 1
+        || glb.meshes().len() != 1
+        || glb.materials().len() != 1
+        || glb.scenes().len() != 1
+    {
+        return Err(invalid("GLB is not a self-contained single rigid mesh"));
+    }
+    let scene = glb
+        .default_scene()
+        .ok_or_else(|| invalid("GLB has no default scene"))?;
+    let mut nodes = scene.nodes();
+    let node = nodes
+        .next()
+        .ok_or_else(|| invalid("GLB has no root node"))?;
+    if nodes.next().is_some()
+        || node.children().next().is_some()
+        || node.transform().matrix() != glam::Mat4::IDENTITY.to_cols_array_2d()
+    {
+        return Err(invalid("expected a baked identity root"));
+    }
+    let mesh = node
+        .mesh()
+        .ok_or_else(|| invalid("GLB has no linked mesh"))?;
+    let mut primitives = mesh.primitives();
+    let primitive = primitives
+        .next()
+        .ok_or_else(|| invalid("GLB mesh is empty"))?;
+    let material = primitive.material();
+    if primitives.next().is_some()
+        || primitive.mode() != Mode::Triangles
+        || primitive.attributes().count() != 3
+        || primitive.morph_targets().next().is_some()
+        || material.index().is_none()
+        || material.double_sided()
+        || material.alpha_mode() == AlphaMode::Mask
+        || material.pbr_metallic_roughness().base_color_factor() != [1.0; 4]
+    {
+        return Err(invalid("expected one vertex-colour triangle primitive"));
+    }
+    let attr = |sem| {
+        primitive
+            .get(&sem)
+            .ok_or_else(|| invalid("missing mesh attribute"))
+    };
+    let index = primitive
+        .indices()
+        .ok_or_else(|| invalid("missing uint16 indices"))?;
+    let bin = &bin[..buffer.length()];
+    let positions = values::<12>(
+        attr(Semantic::Positions)?,
+        bin,
+        DataType::F32,
+        Dimensions::Vec3,
+        false,
+    )?;
+    let normals = values::<12>(
+        attr(Semantic::Normals)?,
+        bin,
+        DataType::F32,
+        Dimensions::Vec3,
+        false,
+    )?;
+    let colors = values::<4>(
+        attr(Semantic::Colors(0))?,
+        bin,
+        DataType::U8,
+        Dimensions::Vec4,
+        true,
+    )?;
+    let indices: Vec<_> = values::<2>(index, bin, DataType::U16, Dimensions::Scalar, false)?
+        .into_iter()
+        .map(u16::from_le_bytes)
+        .collect();
+    if positions.len() != normals.len()
+        || positions.len() != colors.len()
+        || positions.len() > (usize::from(u16::MAX) + 1)
+        || indices.len() % 3 != 0
+        || indices.iter().any(|&i| usize::from(i) >= positions.len())
+    {
+        return Err(invalid("invalid vertex or triangle count"));
+    }
+    let mut bounds = MeshBounds {
+        min: [f32::INFINITY; 3],
+        max: [f32::NEG_INFINITY; 3],
+    };
+    let mut vertices = Vec::with_capacity(positions.len());
+    for ((position, normal), color) in positions.into_iter().zip(normals).zip(colors) {
+        let position = vec3(position);
+        let normal = vec3(normal);
+        if position.iter().chain(&normal).any(|v| !v.is_finite())
+            || (glam::Vec3::from_array(normal).length_squared() - 1.0).abs() > 0.01
+        {
+            return Err(invalid("non-finite position or non-unit normal"));
+        }
+        for (i, value) in position.into_iter().enumerate() {
+            bounds.min[i] = bounds.min[i].min(value);
+            bounds.max[i] = bounds.max[i].max(value);
+        }
+        vertices.push(PackVertex {
+            position,
+            normal,
+            color,
+        });
+    }
+    Ok(CpuMesh {
+        vertices,
+        indices,
+        bounds,
+        alpha_blend: material.alpha_mode() == AlphaMode::Blend,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_original_models_match_manifest_and_resident_layout() {
+        let mut triangles = 0;
+        let mut counts = BTreeMap::new();
+        let mut gpu_bytes = 0;
+        visit_catalog(PACKS, |_, label, _, mesh| {
+            let pack = label.split_once('/').unwrap().0;
+            *counts.entry(pack.to_owned()).or_insert(0) += 1;
+            triangles += mesh.indices.len() / 3;
+            gpu_bytes += std::mem::size_of_val(mesh.vertices.as_slice())
+                + std::mem::size_of_val(mesh.indices.as_slice());
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(counts["ships_trains"], 8);
+        assert_eq!(counts["resources_forts"], 10);
+        let city = counts.get("city_kits").copied().unwrap_or(0);
+        assert!(matches!(city, 0 | 92));
+        assert_eq!(triangles, 5536 + if city == 92 { 13808 } else { 0 });
+        assert_eq!(gpu_bytes, 358_072 + if city == 92 { 1_242_720 } else { 0 });
+        assert_eq!(PackVertex::layout().array_stride, 28);
+        assert_eq!(PackVertex::layout().attributes[2].offset, 24);
+        assert_eq!(ColdMeshes::INDEX_FORMAT, wgpu::IndexFormat::Uint16);
+    }
+
+    #[test]
+    #[ignore = "requires a Vulkan device for the full 1900 cold upload"]
+    fn cold_upload_resides_on_device_for_all_110_models() {
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::VULKAN,
+            ..Default::default()
+        });
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            ..Default::default()
+        })).expect("Vulkan adapter");
+        let (device, _queue) = pollster::block_on(adapter.request_device(
+            &wgpu::DeviceDescriptor::default(), None,
+        )).unwrap();
+        let resident = ColdMeshes::upload(&device).unwrap();
+        assert_eq!(resident.meshes.len(), 110);
+        let mut counts = BTreeMap::new();
+        let mut indices = 0usize;
+        for mesh in resident.meshes.values() {
+            assert!(mesh.vertices.size() > 0 && mesh.vertices.usage().contains(wgpu::BufferUsages::VERTEX));
+            assert!(mesh.indices.size() >= u64::from(mesh.index_count) * 2);
+            assert!(mesh.indices.usage().contains(wgpu::BufferUsages::INDEX));
+            *counts.entry(mesh.pack.as_str()).or_insert(0usize) += 1;
+            indices += mesh.index_count as usize;
+        }
+        assert_eq!((counts["ships_trains"], counts["resources_forts"], counts["city_kits"]), (8, 10, 92));
+        assert_eq!(indices, 19_344 * 3);
+        eprintln!("Vulkan {} resident={} packs={counts:?} triangles={}",
+            adapter.get_info().name, resident.meshes.len(), indices / 3);
+    }
+
+    #[test]
+    fn durable_ids_do_not_depend_on_pack_order() {
+        let mut identities = BTreeMap::new();
+        visit_catalog(PACKS, |id, label, _, _| {
+            identities.insert(label.to_owned(), id);
+            Ok(())
+        })
+        .unwrap();
+        for pack in PACKS.iter().rev() {
+            visit_catalog(std::slice::from_ref(pack), |id, label, _, _| {
+                assert_eq!(identities.remove(label), Some(id));
+                Ok(())
+            })
+            .unwrap();
+        }
+        assert!(identities.is_empty());
+    }
+
+    #[test]
+    fn historical_lock_rules_and_attachments_survive_intake() {
+        let packs = visit_catalog(PACKS, |_, _, _, _| Ok(())).unwrap();
+        let rules = &packs["resources_forts"]["history_and_placement"];
+        assert!(!lock_allowed(rules, "panama", [1900, 1, 1]));
+        assert!(!lock_allowed(rules, "panama", [1914, 8, 14]));
+        assert!(lock_allowed(rules, "panama", [1914, 8, 15]));
+        assert!(!lock_allowed(rules, "suez", [2000, 1, 1]));
+        assert!(lock_allowed(rules, "kiel", [1900, 1, 1]));
+        assert!(!lock_allowed(rules, "unknown", [2000, 1, 1]));
+        let vehicles = &packs["ships_trains"];
+        let assets = vehicles["assets"].as_array().unwrap();
+        let model = |id| {
+            assets
+                .iter()
+                .find(|row| row["id"].as_str() == Some(id))
+                .unwrap()
+        };
+        let ship = model("cargo_steamer_1900");
+        assert_eq!(ship["wake_instance"]["asset"], "ship_wake_plane");
+        assert_eq!(ship["smoke_emitters"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            model("steam_locomotive_1900")["couplers"]["rear"][2].as_f64(),
+            Some(-10.0)
+        );
+        assert_eq!(
+            vehicles["train_coupling"]["pairwise_center_spacing_m"]
+                .as_array()
+                .unwrap()
+                .len(),
+            9
+        );
+    }
+
+    #[test]
+    fn rejects_truncated_glb_and_wrong_manifest_size_or_skirt() {
+        let pack = &PACKS[0];
+        let original = pack.files[0].1;
+        assert!(decode(&original[..original.len() - 1]).is_err());
+        let mesh = decode(original).unwrap();
+        let catalog: Value = serde_json::from_slice(pack.manifest).unwrap();
+        let mut row = catalog["assets"][0].clone();
+        assert!(validate_manifest(&row, original.len() + 1, &mesh).is_err());
+        row["draft_skirt_m"] = Value::from(2.0);
+        assert!(validate_manifest(&row, original.len(), &mesh).is_err());
+    }
+}

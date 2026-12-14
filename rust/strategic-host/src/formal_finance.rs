@@ -13,6 +13,8 @@ const BP: i64 = 10_000;
 
 #[path = "formal_finance/private_credit.rs"]
 pub mod private_credit;
+#[path = "formal_finance/personal_market.rs"]
+pub mod personal_market;
 #[path = "formal_finance/bankruptcy.rs"]
 mod bankruptcy;
 #[path = "formal_finance/credit_world.rs"]
@@ -136,6 +138,12 @@ pub(super) struct Finance {
     weekly_shortages: Option<rolling_credit::WeeklyShortages>,
     rates: BTreeMap<String, TaxRates>,
     bonds: BTreeMap<String, IssuedBond>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    past_defaults: BTreeMap<String, u16>,
+    // Peace orders remain in diplomacy. Remember which obligations they
+    // discharged so reloading cannot create a second instalment schedule.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    paid_peace: BTreeMap<String, bool>,
     // Assessed at entry. Unpaid duty retains the jurisdiction and rate at entry.
     customs_due: BTreeMap<String, BTreeMap<String, i64>>,
     // Terms come from funded issues and concluded peace orders. Payments and
@@ -217,8 +225,15 @@ pub(super) struct CustomsEndpoint {
 }
 
 impl CustomsEndpoint {
+    pub(super) fn uniform_rate(&self, source: &Self, domestic: bool) -> Option<u16> {
+        if self.total == 0 || source.total == 0 || domestic && !(self.located && source.located) { return Some(0); }
+        if self.shares.len() != 1 || source.shares.len() != 1 { return None; }
+        let (owner, &(_, rate)) = self.shares.first_key_value().unwrap();
+        Some(if source.known == 0 || source.shares.contains_key(owner) { 0 } else { rate })
+    }
+
     pub(super) fn duty_from(&self, source: &Self, domestic: bool, value: i64) -> i64 {
-        if self.total == 0 || source.total == 0 || domestic && !(self.located && source.located) { return 0; }
+        if let Some(rate) = self.uniform_rate(source, domestic) { return Self::duty(value, rate); }
         self.shares.iter().map(|(owner, &(share, rate))| {
             if rate == 0 { return 0; }
             let foreign = source.known - source.shares.get(owner).map_or(0, |(n, _)| *n);
@@ -270,6 +285,32 @@ impl BondOrder {
 }
 
 impl Finance {
+    pub(super) fn close_debts(&mut self, ledger: &Ledger, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
+        for (reference, _, id, _, _, minute, _) in ledger.debt_receipts() {
+            if minute >= cutoff || ledger.disputed(id) {
+                live.references.insert(reference.to_owned());
+            }
+        }
+        self.debts.retain(|reference, debt| {
+            if self.paid_peace.contains_key(reference) { return true; }
+            if debt.paid != debt.due(debt.maturity_day()) || live.references.contains(reference) {
+                live.references.insert(reference.clone());
+                return true;
+            }
+            if let Some(id) = reference.strip_prefix("bond:") {
+                self.bonds.remove(id);
+                if debt.defaulted {
+                    let n = self.past_defaults.entry(debt.government.clone()).or_default();
+                    *n = (*n + 1).min(20);
+                }
+                false
+            } else {
+                self.paid_peace.insert(reference.clone(), debt.defaulted);
+                true
+            }
+        });
+    }
+
     pub(super) fn record_peace(&mut self, order: &DiplomaticOrder, minute: i64) {
         if let DiplomaticAction::MakePeaceWithReparations { terms, .. } = &order.decision {
             self.debts.insert(
@@ -380,7 +421,7 @@ impl InitialWorld {
     pub fn fiscal_standing(&self, government: &str) -> Option<FiscalStanding> {
         self.political_organization(government)?;
         let mut standing = FiscalStanding {
-            credit_bp: 10_000,
+            credit_bp: 10_000 - 500 * self.finance.past_defaults.get(government).copied().unwrap_or(0),
             under_pressure: false,
         };
         for d in self.finance.debts.values().filter(|d| d.government == government) {
@@ -459,6 +500,16 @@ impl InitialWorld {
         let now = self.clock.snapshot().total_minutes;
         for event in self.diplomatic_events() {
             book.record_peace(&event.order, event.minute);
+        }
+        if book.past_defaults.iter().any(|(g, count)|
+            self.political_organization(g).is_none() || !(1..=20).contains(count)) {
+            return Err(invalid("invalid carried government credit history"));
+        }
+        for (reference, defaulted) in &book.paid_peace {
+            let debt = book.debts.get_mut(reference).filter(|d| d.maturity_day() <= self.clock.current_day())
+                .ok_or_else(|| invalid("unknown or premature settlement of reparations"))?;
+            debt.paid = debt.due(debt.maturity_day());
+            debt.defaulted = *defaulted;
         }
         for (id, issued) in &book.bonds {
             let order = &issued.order;
@@ -630,11 +681,17 @@ impl InitialWorld {
     // Cache the controllers and rates, preserving both fractional rounding
     // steps for mixed jurisdictions. Settlement still assesses the actual lot.
     pub(super) fn customs_endpoint(&self, unit: &str, place: &str) -> CustomsEndpoint {
+        self.cached_customs_endpoint(unit, place, &mut BTreeMap::new())
+    }
+
+    pub(super) fn cached_customs_endpoint(&self, unit: &str, place: &str,
+        rates: &mut BTreeMap<String, u16>) -> CustomsEndpoint {
         let shares = self.customs_shares(unit, Some(place));
         let total = shares.values().sum();
         let known = total - shares.get(&None).copied().unwrap_or(0);
         let shares = shares.into_iter().map(|(owner, n)| {
-            let rate = owner.as_deref().and_then(|id| self.tax_rates(id)).map_or(0, |rates| rates.import_bp);
+            let rate = owner.as_ref().map_or(0, |id| *rates.entry(id.clone())
+                .or_insert_with(|| self.tax_rates(id).map_or(0, |rates| rates.import_bp)));
             (owner, (n, rate))
         }).collect();
         CustomsEndpoint { shares, total, known, located: self.administrative_opening.places.contains_key(place) }
@@ -729,11 +786,14 @@ impl InitialWorld {
     pub(super) fn assess_arrivals(&mut self, first: usize) -> io::Result<()> {
         for i in first..self.macro_economy.last_arrivals().len() {
             let row = &self.macro_economy.last_arrivals()[i];
+            if matches!(row.settlement(), crate::formal_macro::SettlementMode::DirectAllocation) { continue; }
             let places = row.carriage.as_ref().and_then(|c| c.centers.as_ref()).map(|[a,b]| (a.as_str(), b.as_str()));
             let dues = self.import_duties(&row.origin, &row.destination, places, row.value_centimes);
             if !dues.is_empty() {
                 let destination = row.destination.clone();
+                let duty = dues.iter().map(|(_, value)| *value).sum::<i64>();
                 let balances = self.assessed_balances(&destination, dues)?;
+                self.macro_economy.capitalize_duty(i, duty);
                 self.record_duties(&destination, balances);
             }
         }

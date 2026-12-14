@@ -257,7 +257,7 @@ fn character_publication_pays_the_local_paper_price_and_consumes_stock_once() {
     let receipts = world.macro_economy.local[&center].receipts_due;
     let minute = world.clock.snapshot().total_minutes;
     let before = world.district_ideology_bps(district).unwrap();
-    let publication = Publication { action_id: 1, editor: actor, organization: organization.into(), place,
+    let publication = Publication { archived: 0, printed: false, settled_through: 0, action_id: 1, editor: actor, organization: organization.into(), place,
         district, ideology: Ideology::Socialist, underground: false, paper_milli: 4,
         founded_minute: minute, next_issue_minute: minute + ISSUE_INTERVAL, closed: false, issues: Vec::new() };
     let mut issue = PublicationIssue { minute, paper_milli: 0, paid: 0, exposure: 0, shift_bps: 0,
@@ -321,6 +321,10 @@ fn character_actions_clandestine_press_stops_without_money_and_replays_minute_bo
     let mut corrupt = world.snapshot();
     corrupt["character_actions"]["publications"][id.to_string()]["issues"][1]["paid"] = json!(0);
     assert!(bootstrap.restore_native(serde_json::from_value(corrupt).unwrap()).is_err());
+    advance(&mut world, 35 * MINUTES_PER_DAY);
+    let paper = &world.character_actions.publications[&id];
+    assert!(paper.archived >= 2 && paper.issues.len() <= 5);
+    assert_restore(&bootstrap, &world);
 }
 
 #[test]

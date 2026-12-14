@@ -3,6 +3,9 @@ use crate::{formal_clock::{GameClock, MINUTES_PER_DAY}, formal_save::invalid};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 
+mod rollup;
+use rollup::Rollup;
+
 const VERSION: u32 = 1;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -14,10 +17,15 @@ pub(crate) struct PopulationSnapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     migrated: Option<MigratedPopulation>,
     journal: Vec<PopulationEvent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rollup: Option<Rollup>,
 }
 
 #[derive(Clone, Default)]
 pub(super) struct History {
+    // Derived from the immutable, expired prefix. Never written to a slot.
+    pruning: Option<rollup::Pruning>,
+    rollup: Option<Rollup>,
     migrated: Option<MigratedPopulation>,
     journal: Vec<PopulationEvent>,
     // Derived during application and save replay. Old journals need no new fields.
@@ -71,8 +79,16 @@ impl RecordedPopulationDay {
     }
 }
 
+fn simulation_definition(earliest: i64, latest: i64) -> CohortDefinition {
+    CohortDefinition {
+        provenance: CohortProvenance::Simulation,
+        sex: None,
+        birth_years: Some(CohortBirthYears { earliest, latest }),
+    }
+}
+
 impl Population {
-    pub fn journal_revision(&self) -> usize { self.history.journal.len() }
+    pub fn journal_revision(&self) -> usize { self.history.journal.len() + self.history.rollup.as_ref().map_or(0, |r| r.events) }
 
     /// Count crossings in (previous close, close], including midnight arrivals.
     /// Reservations, births, deaths and relocations within the catchment do not cross it.
@@ -152,6 +168,28 @@ impl Population {
                 _ => {}
             }
         }
+        if let Some(roll) = &self.history.rollup {
+            for (&day, flows) in &roll.migration {
+                if let Some(row) = rows.get_mut((day - first) as usize) {
+                    for (source, destination, n) in flows {
+                        match (in_scope(source), in_scope(destination)) {
+                            (true, false) => row.emigration += n,
+                            (false, true) => row.immigration += n,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            for (place, days) in &roll.daily {
+                if !in_scope(place) { continue; }
+                for (&day, &(births, deaths)) in days {
+                    if let Some(row) = rows.get_mut((day - first) as usize) {
+                        row.births += births;
+                        row.deaths += deaths;
+                    }
+                }
+            }
+        }
         let mut population = Some(total);
         for row in rows.iter_mut().rev() {
             row.population = population;
@@ -190,6 +228,7 @@ impl Population {
             opening_version: self.opening_version(),
             migrated: self.history.migrated.clone(),
             journal: self.history.journal.clone(),
+            rollup: self.history.rollup.clone(),
         }
     }
 
@@ -228,6 +267,9 @@ impl Population {
         }
         if let Some(migrated) = snapshot.migrated {
             self = self.migrate_native(migrated.totals, migrated.deceased.iter().map(String::as_str))?;
+        }
+        if let Some(roll) = snapshot.rollup {
+            self.restore_rollup(roll, minute)?;
         }
         for event in snapshot.journal {
             if event.minute > minute { return Err(invalid("population event is beyond the save clock")); }
@@ -437,11 +479,7 @@ impl Population {
                     let year = clock.current_date().year;
                     let id = CohortId::new("simulation_births", year.to_string())?;
                     self.add_population(unit, *members)?;
-                    self.cohort_definitions.entry(id.clone()).or_insert(CohortDefinition {
-                        provenance: CohortProvenance::Simulation,
-                        sex: None,
-                        birth_years: Some(CohortBirthYears { earliest: year, latest: year }),
-                    });
+                    self.cohort_definitions.entry(id.clone()).or_insert(simulation_definition(year, year));
                     self.add_cohort_members(unit, &id, *members);
                 } else {
                     self.add_population(unit, *members)?;

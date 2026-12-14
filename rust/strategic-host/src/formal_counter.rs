@@ -8,6 +8,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CounterBook {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    handovers: BTreeMap<String, BTreeSet<String>>,
     closed: BTreeSet<String>,
     orders: BTreeMap<u64, Order>,
     recent: BTreeMap<String, BTreeMap<String, Outcome>>,
@@ -40,7 +42,7 @@ mod tests {
     fn posted_coal_price(world: &mut InitialWorld, price: i64) -> String {
         let center = world.stock_center(LONDON, "place:london");
         world.macro_economy.set_test_local_inventory(&center, "coal", 1.0);
-        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().price_centimes = price;
+        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().set_price(price as f64);
         let quote = world.administrative_market_book.as_mut().unwrap().nodes.get_mut(&center).unwrap()
             .quotes.get_mut("coal").unwrap();
         let quote = std::sync::Arc::make_mut(quote);
@@ -220,7 +222,7 @@ mod tests {
 
         // Isolate handover from demand-based scheduling: place the existing worker on
         // a one-hour shift with no queued orders, then take the only new order halfway through.
-        assert!(world.counters.orders.values().all(|order| order.shop != SHOP));
+        assert!(world.counters.orders.values().all(|order| order.shop.as_str() != SHOP));
         let worker = world.player.clone();
         let place = world.current_place(&worker).unwrap().to_owned();
         world.work.book(&world.work_opening, &worker, Some(&place), world.clock()).unwrap();
@@ -327,7 +329,7 @@ mod tests {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Order {
-    shop: String,
+    shop: super::market_party::OrgId,
     customer: String,
     good: String,
     quantity_milli: i64,
@@ -379,7 +381,22 @@ impl InitialWorld {
     }
 
     pub(crate) fn merchant_needs_worker(&self, firm: &str) -> bool {
-        self.work_opening.organization(firm).is_some_and(|shop| self.counters.orders.values().any(|o| o.shop == shop))
+        self.work_opening.organization(firm).is_some_and(|shop| self.counters.orders.values().any(|o| o.shop.as_str() == shop))
+    }
+
+    pub(super) fn close_counter_history(&mut self, cutoff: i64) {
+        let ledger = &self.ledger;
+        self.counters.recent.retain(|_, customers| {
+            customers.retain(|_, r| r.minute >= cutoff
+                || ledger.disputed(&format!("service:counter:{}", r.order_id))
+                || ledger.disputed(&format!("purchase:personal_life:{}", r.order_id)));
+            !customers.is_empty()
+        });
+        for (firm, day) in ledger.closing_handovers(cutoff) {
+            if let [worker] = self.wages.completed_firm_work(firm, day).as_slice() {
+                self.counters.handovers.entry(firm.into()).or_default().insert(worker.worker.into());
+            }
+        }
     }
 
     pub(crate) fn counter_handover_workers<'a>(&'a self, firm: &str) -> BTreeSet<&'a str> {
@@ -390,7 +407,7 @@ impl InitialWorld {
             .map(|r| r.minute / MINUTES_PER_DAY).collect::<BTreeSet<_>>().into_iter()
             .filter_map(|day| match self.wages.completed_firm_work(firm, day).as_slice() {
                 [worker] => Some(worker.worker), _ => None,
-            }).collect()
+            }).chain(self.counters.handovers.get(firm).into_iter().flatten().map(String::as_str)).collect()
     }
 
     fn counter_quote(&self, shop: &str, person: &str, good: &str) -> Option<CounterOffer> {
@@ -422,9 +439,10 @@ impl InitialWorld {
         let id = self.next_living_record;
         if id >= crate::formal_ledger::MAX_AMOUNT as u64 { return Err(invalid("订货编号已耗尽。")); }
         let account = self.ledger.default_account(person).ok_or_else(|| invalid("订货人缺少账户。"))?.account_id.to_owned();
+        let shop = self.market_org_id(shop)?;
         self.ledger.reserve(&format!("counter:{id}"), &account, total)?;
         self.next_living_record += 1;
-        self.counters.orders.insert(id, Order { shop: shop.into(), customer: person.into(), good: good.into(),
+        self.counters.orders.insert(id, Order { shop, customer: person.into(), good: good.into(),
             quantity_milli: offer.quantity_milli, maximum_goods: offer.goods_centimes,
             service_fee: offer.service_centimes, placed: self.clock.snapshot().total_minutes });
         Ok(total)
@@ -435,9 +453,9 @@ impl InitialWorld {
         let insider = self.player_organization_role(shop).is_some();
         if !insider && self.player_current_place() != Some(&org.place) { return None; }
         let open = if self.counter_open(shop) { "接单中" } else { "暂停新订单" };
-        let waiting = self.counters.orders.values().filter(|o| o.shop == shop && (insider || o.customer == self.player)).count();
+        let waiting = self.counters.orders.values().filter(|o| o.shop.as_str() == shop && (insider || o.customer == self.player)).count();
         let mut status = format!("{open} · 待交付 {waiting}");
-        if let Some(order) = self.counters.orders.values().find(|o| o.shop == shop && o.customer == self.player) {
+        if let Some(order) = self.counters.orders.values().find(|o| o.shop.as_str() == shop && o.customer == self.player) {
             let good = self.macro_economy.commodity_info(&order.good)?.0;
             status.push_str(&format!(" · 已订{good}，预留 {}，第 {} 天前交付", order.maximum_goods + order.service_fee,
                 order.placed / MINUTES_PER_DAY + 2));
@@ -456,9 +474,9 @@ impl InitialWorld {
     }
 
     fn hand_over(&mut self, id: u64, order: &Order, minute: i64) -> io::Result<i64> {
-        let org = self.organization(&order.shop).ok_or_else(|| invalid("商号不存在。"))?;
+        let org = self.organization(order.shop.as_str()).ok_or_else(|| invalid("商号不存在。"))?;
         if self.current_place(&order.customer) != Some(&org.place) { return Err(invalid("订货人未在交货地。")); }
-        let firm = org.firm.clone().ok_or_else(|| invalid("缺少结算企业。"))?;
+        let firm = self.market_firm(&order.shop)?.firm;
         let unit = org.unit.clone();
         let market = &self.macro_economy.markets()[&unit];
         let market_id = market.id.clone();
@@ -485,8 +503,8 @@ impl InitialWorld {
         let minute = boundary.snapshot().total_minutes;
         let mut hours = BTreeMap::new();
         for (id, order) in std::mem::take(&mut self.counters.orders) {
-            let shifts = hours.entry(order.shop.clone()).or_insert_with(|| {
-                let firm = self.organization(&order.shop).and_then(|org| org.firm.as_deref()).expect("registered merchant");
+            let shifts = hours.entry(order.shop.as_str().to_owned()).or_insert_with(|| {
+                let firm = self.organization(order.shop.as_str()).and_then(|org| org.firm.as_deref()).expect("registered merchant");
                 let mut shifts: Vec<_> = self.wages.completed_firm_work(firm, day).into_iter().filter_map(|work| {
                     let start = self.work.booking(work.worker)?;
                     Some((start, start + work.hours * 60))
@@ -510,7 +528,7 @@ impl InitialWorld {
                     CounterSettlement::Released { reason: err.to_string() }
                 }
             };
-            self.counters.recent.entry(order.shop).or_default().insert(order.customer, Outcome {
+            self.counters.recent.entry(order.shop.into_string()).or_default().insert(order.customer, Outcome {
                 order_id: id, placed: order.placed, minute, good: order.good,
                 maximum_goods: order.maximum_goods, service_fee: order.service_fee, settlement,
             });
@@ -523,6 +541,12 @@ impl InitialWorld {
         // invalidate catchments. Refresh once before quoting for all households.
         if self.administrative_market_book.is_none() || self.macro_economy.last_settlement_hour() == 0 {
             self.refresh_administrative_markets();
+        }
+        // Diplomacy can change after auction close. Refresh the matching
+        // policy once before the first shopper, retaining live shelf reads.
+        if let Some(mut book) = self.administrative_market_book.take() {
+            book.prepare_retail_policy(self);
+            self.administrative_market_book = Some(book);
         }
         let day = self.clock.current_day();
         let minute = self.clock.snapshot().total_minutes;
@@ -596,7 +620,7 @@ impl InitialWorld {
         let mut customers = BTreeSet::new();
         let minute = self.clock.snapshot().total_minutes;
         for (&id, order) in &self.counters.orders {
-            let org = self.organization(&order.shop).filter(|org| org.is_merchant() && org.goods.contains(&order.good))
+            let org = self.organization(order.shop.as_str()).filter(|org| org.is_merchant() && org.goods.contains(&order.good))
                 .ok_or_else(|| invalid("柜台订单缺少商号或经营商品。"))?;
             let account = self.ledger.default_account(&order.customer).ok_or_else(|| invalid("柜台订单缺少付款账户。"))?;
             let job = self.work_opening.entry_job(&org.jobs[0]).ok_or_else(|| invalid("柜台岗位不存在。"))?;

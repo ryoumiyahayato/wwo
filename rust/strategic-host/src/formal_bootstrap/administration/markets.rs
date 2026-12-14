@@ -3,6 +3,7 @@ use crate::diagnostics::Diagnostic;
 use crate::formal_clock::MINUTES_PER_DAY;
 use crate::formal_population::households::NeedPeriod;
 use crate::transport::NodeKind;
+use rayon::prelude::*;
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -36,7 +37,7 @@ pub(in crate::formal_bootstrap) struct Node {
     pub(in crate::formal_bootstrap) population: MarketPopulation,
     pub(in crate::formal_bootstrap) resources: crate::formal_macro::resources::CatchmentSlots,
     pub(in crate::formal_bootstrap) quotes: BTreeMap<String, Arc<DistrictMarketQuote>>,
-    pub(super) index: Option<i64>,
+    pub(in crate::formal_bootstrap) index: Option<i64>,
 }
 
 impl Node {
@@ -64,7 +65,11 @@ pub(in crate::formal_bootstrap) struct MarketBook {
     stamp: Option<Stamp>,
     arrivals: usize,
     policy: Arc<TradePolicy>,
+    // Retain the quote book's stamp separately. A treaty change does
+    // not make yesterday's quantities current.
+    policy_stamp: Option<(i64, u64, usize, usize)>,
     restricted: bool,
+    pub(super) quote_view: Option<(String, i64)>,
 }
 
 #[derive(Clone, Copy)]
@@ -375,7 +380,9 @@ impl MarketBook {
             stamp: None,
             arrivals: 0,
             policy: Arc::default(),
+            policy_stamp: None,
             restricted: false,
+            quote_view: None,
         }
     }
 
@@ -448,8 +455,8 @@ impl MarketBook {
     fn refresh_premiums(&mut self, world: &InitialWorld, goods: &BTreeSet<&str>) -> bool {
         let premiums = super::super::bulk_trade::arrival_premiums(world, self, &self.policy, goods);
         let economy = &world.macro_economy;
-        let mut changed = false;
-        for (center, node) in &mut self.nodes {
+        self.nodes.par_iter_mut().map(|(center, node)| {
+            #[cfg(test)] super::super::step::settlement_tests::worker(0);
             let stock = &economy.local[center].goods;
             let mut repriced = false;
             for &id in goods {
@@ -473,11 +480,11 @@ impl MarketBook {
                     }
                 }
                 let index = price_index(cost, base);
-                changed |= node.index != index;
+                let changed = node.index != index;
                 node.index = index;
-            }
-        }
-        changed
+                changed
+            } else { false }
+        }).reduce(|| false, |a, b| a | b)
     }
 
     fn current_population_stamp(world: &InitialWorld) -> (i64, bool, bool, usize, u64, u64) {
@@ -496,14 +503,12 @@ impl MarketBook {
         for node in self.nodes.values_mut() {
             node.population = MarketPopulation::default();
         }
-        for (pool, residents) in world.population.resident_pools() {
-            let Some(market_id) = self.pool_markets.get(pool) else {
-                continue;
-            };
-            if residents == 0 {
-                continue;
-            }
-            let population = &mut self.nodes.get_mut(market_id).unwrap().population;
+        // Keep census order for every floating-point contribution to the basket.
+        let pools: Vec<_> = world.population.resident_pools()
+            .filter(|(_, residents)| *residents != 0)
+            .filter_map(|(pool, residents)| Some((pool, residents, self.pool_markets.get(pool)?)))
+            .collect();
+        let contributions: Vec<_> = pools.into_par_iter().map(|(pool, residents, market_id)| {
             let (hours, needs) = world.population.market_household_inputs(
                 pool,
                 residents,
@@ -512,22 +517,37 @@ impl MarketBook {
                 |id| world.service.cohort_serving(pool, id) + world.migration_reserved_cohort(pool,Some(id)),
                 |id| economy.household_catalogue_rate(id),
             );
-            for (count, n) in population.classes.iter_mut().zip(world.population.market_classes(pool, residents)) { *count += n; }
-            population.residents += residents;
-            population.background += residents - world.population.named_in_pool(pool);
-            population.annual_civilian_labor_hours += hours;
-            if let Some(&district)=self.pool_districts.get(pool) { *population.district_hours.entry(district).or_default() += hours; }
-            for need in needs {
-                let Some(good) = need.commodity_id else {
-                    continue;
-                };
-                let daily = match need.period {
-                    NeedPeriod::Day => need.quantity,
-                    NeedPeriod::Year => need.quantity / 365.0,
-                    NeedPeriod::Occupancy => continue,
-                };
-                *population.household_demand.entry(good).or_default() += daily;
+            (pool, residents, market_id, hours, needs, world.population.market_classes(pool, residents))
+        }).collect();
+        // Only additions to the same market share a floating-point accumulator.
+        // Group in census order before folding the markets independently.
+        let mut grouped = BTreeMap::new();
+        for (pool, residents, market_id, hours, needs, classes) in contributions {
+            grouped.entry(market_id).or_insert_with(Vec::new).push((pool, residents, hours, needs, classes));
+        }
+        let districts = &self.pool_districts;
+        let populations: Vec<_> = grouped.into_par_iter().map(|(market, rows)| {
+            let mut population = MarketPopulation::default();
+            for (pool, residents, hours, needs, classes) in rows {
+                for (count, n) in population.classes.iter_mut().zip(classes) { *count += n; }
+                population.residents += residents;
+                population.background += residents - world.population.named_in_pool(pool);
+                population.annual_civilian_labor_hours += hours;
+                if let Some(&district) = districts.get(pool) { *population.district_hours.entry(district).or_default() += hours; }
+                for need in needs {
+                    let Some(good) = need.commodity_id else { continue };
+                    let daily = match need.period {
+                        NeedPeriod::Day => need.quantity,
+                        NeedPeriod::Year => need.quantity / 365.0,
+                        NeedPeriod::Occupancy => continue,
+                    };
+                    *population.household_demand.entry(good).or_default() += daily;
+                }
             }
+            (market, population)
+        }).collect();
+        for (market, population) in populations {
+            self.nodes.get_mut(market).unwrap().population = population;
         }
         for (source, destination, members) in world.market_migrations() {
             if self.pool_markets.get(source) == self.pool_markets.get(destination) {
@@ -547,7 +567,7 @@ impl MarketBook {
         }
     }
 
-    /// The same price inputs serve the published map and an immediate transaction.
+    /// Resolve execution terms from the current market book, never from a delivered report.
     /// A stale display cache never becomes the transaction's price authority.
     pub(in crate::formal_bootstrap) fn current_quote(&self, world: &InitialWorld, center: &str, id: &str) -> Option<DistrictMarketQuote> {
         // After the first settlement, pricing and trade premiums use the local
@@ -576,9 +596,7 @@ impl MarketBook {
             // all those purchases, including on the monthly census boundary.
             let stamp = Self::current_stamp(world);
             let fresh;
-            let policy_key = |(day, _, _, _, _, network, diplomacy, territory): Stamp|
-                (day, network, diplomacy, territory);
-            let policy = if self.stamp.map(policy_key) == Some(policy_key(stamp)) {
+            let policy = if self.policy_stamp == Some(Self::policy_key(stamp)) {
                 if !self.restricted { return Some(quote); }
                 self.policy.as_ref()
             } else {
@@ -599,11 +617,12 @@ impl MarketBook {
         let row = settled.goods.get(good.id)?;
         let population = &node.population;
         let stock = row.inventory;
-        let demand = if economy.last_settlement_hour() == 0 {
-            population.household_demand.get(good.id).copied()
-                .unwrap_or(good.demand_per_resident * population.residents as f64)
-        } else { row.demanded } + settled.input_orders.get(good.id).copied().unwrap_or(0.) + settled.paid_order_rate(good.id);
-        let production = row.produced;
+        let (demand, production) = if economy.last_settlement_hour() == 0 {
+            let opening = population.household_demand.get(good.id).copied()
+                .unwrap_or(good.demand_per_resident * population.residents as f64);
+            (opening + settled.input_orders.get(good.id).copied().unwrap_or_default()
+                + settled.paid_order_rate(good.id), row.produced)
+        } else { settled.public_flows(good.id) };
         let (price, unmet) = if economy.last_settlement_hour() == 0 {
             good.price(demand, production, stock)
         } else { (row.price_centimes, row.unmet) };
@@ -621,6 +640,19 @@ impl MarketBook {
         !policy.is_empty() || net.has_naval_restrictions() || net.restrictions().next().is_some()
     }
 
+    fn policy_key((day, _, _, _, _, network, diplomacy, territory): Stamp) -> (i64, u64, usize, usize) {
+        (day, network, diplomacy, territory)
+    }
+
+    pub(in crate::formal_bootstrap) fn prepare_retail_policy(&mut self, world: &InitialWorld) {
+        let stamp = Self::policy_key(Self::current_stamp(world));
+        if self.policy_stamp != Some(stamp) {
+            self.policy = Arc::new(world.trade_policy());
+            self.restricted = Self::has_restrictions(world, &self.policy);
+            self.policy_stamp = Some(stamp);
+        }
+    }
+
     fn recalculate(&mut self, world: &InitialWorld) {
         self.collect_population(world);
         let economy = &world.macro_economy;
@@ -636,7 +668,7 @@ impl MarketBook {
                 price_index(cost, base_cost).map(|index| (unit.clone(), index))
             })
             .collect();
-        for (center, node) in &mut self.nodes {
+        self.nodes.par_iter_mut().for_each(|(center, node)| {
             node.index = None;
             let settled = &economy.local[center];
             let population = &mut node.population;
@@ -662,8 +694,9 @@ impl MarketBook {
                 }
             }
             node.index = price_index(cost, base_cost);
-        }
+        });
         self.policy = Arc::new(world.trade_policy());
+        self.policy_stamp = Some(Self::policy_key(Self::current_stamp(world)));
         self.restricted = Self::has_restrictions(world, &self.policy);
         if self.restricted {
             let mut premiums = BTreeMap::new();
@@ -817,7 +850,9 @@ mod tests {
         let book = world.administrative_market_book.as_mut().unwrap();
         book.nodes.get_mut(&center).unwrap().population.household_demand.insert("coal", 10.);
         book.stamp = None;
-        world.refresh_administrative_markets();
+        // Publish the fixture as the opening report before either purchase.
+        world.market_quotes = Default::default();
+        world.sync_market_quotes();
         let inputs = world.local_market_quote(unit, &center, "coal").unwrap();
         assert_eq!((inputs.demand_units_per_day, inputs.production_units_per_day, inputs.allocated_stock_units), (10., 0., 10.));
         let national = world.macro_economy.markets()[unit].commodities["coal"].price_centimes;
@@ -827,8 +862,10 @@ mod tests {
         assert_eq!(world.buy_quoted_stock(&market, "coal", 5000, 115).unwrap(), 575);
         // No UI refresh or tick intervenes after this inventory change.
         assert_eq!(world.administrative_market_book.as_ref().unwrap().nodes[&center].quotes["coal"].unit_centimes, 115);
+        let live = world.local_market_quote(unit, &center, "coal").unwrap();
+        assert_eq!((live.allocated_stock_units, live.unit_centimes), (5., 138));
         let offer = world.market_opportunities("coal").into_iter().find(|offer| offer.unit == unit).unwrap();
-        assert_eq!((offer.stock, offer.ask), (5000, Some(138)));
+        assert_eq!((offer.stock, offer.ask), (10_000, Some(115)));
         assert!(world.buy_quoted_stock(&market, "coal", 5000, 115).is_err());
         assert_eq!(world.buy_quoted_stock(&market, "coal", 5000, 138).unwrap(), 690);
         assert_eq!(world.macro_economy.local[&center].goods["coal"].inventory, 0.);

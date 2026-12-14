@@ -51,7 +51,7 @@ impl VehicleKind {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum GeometryEvidence { HistoricalCorridor, EstimatedSeaTrack, ServiceRelation, RegisteredEndpoints }
+pub enum GeometryEvidence { HistoricalCorridor, EstimatedCorridor, EstimatedSeaTrack, ServiceRelation, RegisteredEndpoints }
 
 #[derive(Serialize)]
 pub struct RouteGeometry {
@@ -398,6 +398,7 @@ fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, nam
         // Only current moving freight legs: no future-leg copies or nested scans
         // over the entire shipment list for every transport segment.
         for row in world.economic_transport_on(id) {
+            let id = edge.id.as_str();
             if !seen.insert(row.reservation_id) { continue; }
             if good.is_some() && !metadata.contains_key(&row.reservation_id) { continue; }
             snapshot.moving_count += 1;
@@ -443,18 +444,26 @@ fn capture(world: &InitialWorld, geometry: &BTreeMap<String, RouteGeometry>, nam
 #[derive(Deserialize)]
 struct SeaRecord { service: String, from_port: String, to_port: String, kind: String, points: Vec<[f64; 2]> }
 
-fn load_geometry(network: &TransportNetwork) -> io::Result<BTreeMap<String, RouteGeometry>> {
+pub(crate) fn load_geometry(network: &TransportNetwork) -> io::Result<BTreeMap<String, RouteGeometry>> {
+    let opening = network.map_geometry()?;
     let sea: Vec<SeaRecord> = serde_json::from_slice(include_bytes!("../../../data/world_map/shipping_geometry.json"))?;
     let mut geometries = BTreeMap::new();
     for edge in network.segments().filter(|edge| VehicleKind::for_mode(edge.mode).is_some()) {
-        let (Some(a), Some(b)) = (network.node_coordinates(&edge.from), network.node_coordinates(&edge.to)) else { continue; };
-        let points = vec![a,b];
+        let (points, evidence) = if let Some(track) = opening.tracks.get(&edge.id) {
+            let evidence = if edge.mode == TransportMode::Shipping { GeometryEvidence::EstimatedSeaTrack }
+                else { GeometryEvidence::EstimatedCorridor };
+            (track.globe_points().collect(), evidence)
+        } else {
+            let (Some(a), Some(b)) = (network.node_coordinates(&edge.from), network.node_coordinates(&edge.to)) else { continue; };
+            (vec![a, b], GeometryEvidence::RegisteredEndpoints)
+        };
         let Some(path) = Polyline::new(&points) else { continue; };
         geometries.insert(edge.id.clone(), RouteGeometry { segment_id: edge.id.clone(), from: edge.from.clone(), to: edge.to.clone(),
-            mode: edge.mode, evidence: GeometryEvidence::RegisteredEndpoints, points, path, historical: None });
+            mode: edge.mode, evidence, points, path, historical: None });
     }
     for row in sea {
         let Some(edge) = network.segment(&row.service) else { continue; };
+        if opening.tracks.contains_key(&edge.id) { continue; }
         if edge.mode != TransportMode::Shipping || edge.from != row.from_port || edge.to != row.to_port {
             return Err(io::Error::other(format!("shipping geometry does not match registered segment {}", row.service)));
         }
@@ -481,12 +490,15 @@ fn load_geometry(network: &TransportNetwork) -> io::Result<BTreeMap<String, Rout
             match value["kind"].as_str() {
                 Some("corridor") => {
                     if let Some(path) = value["segment_id"].as_str().and_then(|id| geometries.get_mut(id)) {
-                        replace_corridor(path, points, valid_from, valid_to);
+                        if !opening.tracks.contains_key(&path.segment_id) {
+                            replace_corridor(path, points, valid_from, valid_to);
+                        }
                     }
                 }
                 Some("rail") => {
                     let Ok(places) = serde_json::from_value::<Vec<String>>(value["places"].clone()) else { continue; };
-                    for path in geometries.values_mut().filter(|path| path.mode == TransportMode::Rail) {
+                    for path in geometries.values_mut().filter(|path|
+                        path.mode == TransportMode::Rail && !opening.tracks.contains_key(&path.segment_id)) {
                         if let Some(slice) = slice_corridor(&places, &points, [&path.from, &path.to], [path.points[0], *path.points.last().unwrap()]) {
                             replace_corridor(path, slice, valid_from, valid_to);
                         }

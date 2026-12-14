@@ -76,8 +76,9 @@ class WorldDataValidatorTests(unittest.TestCase):
             "historical/qing_admin2_reference.json",
             "shipping_geometry.json",
         })
-        self.assertEqual(len(source_paths), 12430)
-        self.assertEqual(len(admitted_paths), 12427)
+        self.assertEqual(len(source_paths), 12431)
+        self.assertEqual(len(admitted_paths), 12428)
+        self.assertIn("historical/civic_organizations_1900.supplement.json", admitted_paths)
         self.assertFalse(admitted_paths & rejected_paths)
         self.assertEqual(admitted_paths | rejected_paths, source_paths)
         self.assertEqual(self.result["inventory"]["file_count"], len(admitted_paths))

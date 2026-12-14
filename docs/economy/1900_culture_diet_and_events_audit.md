@@ -1,13 +1,16 @@
 # 1900 年饮食提案与事件、意识形态覆盖审计
 
-基点 `20f0950b`。按 [政治名册](../../data/world_map/historical/political_units_1900.json) 的 `id` 与[经济表](../../data/alpha/historical_world_economy_1900/countries_compact.json) 的 `entity_id` 对齐。共 151 个单位，1,595,074,246 人。人口取经济表的 `population_value`。计数按 ID 去重，覆盖率按单位等权。[JSON 明细](1900_culture_diet_and_events_audit.json)含全部单位及各自的事件、覆写和空白 ID。
+基点 `38ff2cda`。按 [政治名册](../../data/world_map/historical/political_units_1900.json) 的 `id` 与[经济表](../../data/alpha/historical_world_economy_1900/countries_compact.json) 的 `entity_id` 对齐。共 151 个单位，1,595,074,246 人。人口取经济表的 `population_value`。计数按 ID 去重，覆盖率按单位等权。[JSON 明细](1900_culture_diet_and_events_audit.json)含全部单位及各自的事件、覆写和空白 ID。
 
 开局日 1900-01-01 有效 148 个。东北罗得西亚、西北罗得西亚和南罗得西亚的有效期从 1 月 29 日开始。三者都保留在经济分母内。
 
 | 统计项 | 覆盖 | 覆盖率 | 空白 |
 |---|---:|---:|---:|
-| 事件直接引用政府或市场 | 38/151 | 25.17% | 113 |
-| 事件含可回查的开局关联 | 39/151 | 25.83% | 112 |
+| 事件扩充前：原生字段 | 39/151 | 25.83% | 112 |
+| 事件直接引用政府或市场 | 151/151 | 100.00% | 0 |
+| 事件原生字段含政区等回查 | 151/151 | 100.00% | 0 |
+| 事件原生字段：仅开局有效单位 | 148/148 | 100.00% | 0 |
+| 事件含人工历史索引 | 151/151 | 100.00% | 0 |
 | 意识形态政体默认值 | 151/151 | 100.00% | 0 |
 
 按开局关联口径，事件与意识形态同时缺失的政体有 0 个。
@@ -211,142 +214,35 @@
 
 ## 事件与意识形态
 
-[Wave 1-B](../../data/world_map/historical/events_1900.json) 共 300 条事件，窗口从 1900-01-01 至 1925-12-30。统计全部条件和备选效果，未模拟触发或选择。
+[Wave 1-B](../../data/world_map/historical/events_1900.json) 共 394 条事件，窗口从 1900-01-01 至 1925-12-30。统计全部条件和备选效果，未模拟触发或选择。
 
-- 政府组织涉及 26 个单位，市场圈存涉及 32 个。去重后 38 个。采购组织按实际 ID 归类。
-- 按[政区注册表](../../data/world_map/historical/admin_id_registry.json)追到开局归属的有 12 个，按开局商号和任职人物分别追到 5 和 2 个。政区回退键取末尾政体 ID。合并后只增加古巴军事占领区（`cuba_occupation_1900`）。
-- 189 条事件没有可回查的开局单位。`chosen` 只连接前置选项。标题、地点和背景不自动赋予覆盖。例如 `haiti_occupation` 提到海地，只有前置事件和记录效果。`maji_maji` 发生在德属东非，圈存指向桑给巴尔。
+- 扩充前政府或市场直连 38 个，计入政区等共 39 个，其中年初有效 39 个。原先缺少事件的 112 个单位均在新增事件的原生字段中查到。西属西非和西属几内亚的旧市场 ID 只到 6 月 26 日，法西划界以签约前核图为响应窗口；三条罗得西亚记录仅用于 1 月 29 日后的事件。
+- 政府组织涉及 51 个单位，市场圈存涉及 125 个。去重后 151 个。采购组织按实际 ID 归类。
+- 按[政区注册表](../../data/world_map/historical/admin_id_registry.json)追到开局归属的有 12 个，按开局商号和任职人物分别追到 5 和 2 个。政区回退键取末尾政体 ID。
+- 保留原有 300 条事件及顺序、条件、全部选项，新增 94 条。原始目录以规范化 SHA-256 校验。新增事件各自的 `source` 链接为背景史料；年度报表按所统计的年度编排，响应窗口不是刊行日期。选项、金额和期限是游戏设定，默认记录不扣款。
+- [独立历史索引](../../data/world_map/historical/events_1900.polities.json) 收录 197 条事件、374 组事件与政体关联，补齐原缺关联事件 189/189。原生字段没有开局关联的事件仍有 189 条；含索引后为 0 条。
+- 索引以 `event_id`、`polity_ids` 连接原文所指的地区、当事方或历史前身，不是 Rust 触发器。例如 `haiti_occupation` 可按海地查询而不新增资金效果，`maji_maji` 关联德属东非，原圈存仍在桑给巴尔。不把标题匹配、选项前置关系或宗主国身份当作属地覆盖。
+- 原生字段以政府、市场、政区、商号或任职人物回查；只靠历史索引覆盖 0 个单位。开局有效只限定政体分母，并非要求所有事件在元旦触发。统计口径及原空白名单见 JSON 的 `wave1_b_events.baseline`、`native`、`active_native` 与 `by_polity`。
 - 领土选项定义 10 个后建组织，见 JSON 的 `founded_organizations`。按定义解析引用，不增加 1900 分母。检查市场、组织、人物、政区、采购商品、事件选项和[事件链清单](../../tools/world_data/wave1_b_chains.json)引用。引用存在不保证分支可达。
 
 [Wave 2-B](../../data/world_map/historical/ideologies_1900.json) 有 151 条政体默认值。开局日有效名册覆盖 148/148，另有 3 条预设供稍后生效的单位使用。开局 53 个独立政体中缺 0 个。64 条政区覆写归属 9 个单位。按本政体的默认值计覆盖，覆写和宗主国均不能补足缺行。检查政体、覆写归属、政区和来源 ID。
 
-**运行限制**　本表统计数据覆盖。[Rust 加载器](../../rust/strategic-host/src/formal_bootstrap/ideology.rs)仅接受开局 53 个独立政体，会拒绝整份扩充后的目录。原有政体的查询也受影响。
+**运行限制**　本表仅验证数据与 Python 口径。[Rust 事件测试](../../rust/strategic-host/src/formal_event_chain_tests.rs#L27)仍断言最多 300 条，扩容后须另行同步测试；本分支未改动 Rust 或运行 Cargo。[Rust 加载器](../../rust/strategic-host/src/formal_bootstrap/ideology.rs)仅接受开局 53 个独立政体，会拒绝整份扩充后的目录。原有政体的查询也受影响。
 
 - 事件孤儿 ID 或归属异常共 0 项。
 - 意识形态孤儿 ID 或归属异常共 0 项。
 
 ### 空白政体清单
 
-下列三组互斥。各项完整清单另见 JSON 中相应的 `missing_ids`。在 `Other` 内，事件空白 87 个，意识形态空白 0 个。
+下列三组互斥。各项完整清单另见 JSON 中相应的 `missing_ids`。在 `Other` 内，事件空白 0 个，意识形态空白 0 个。
 
 #### 两项均空白（0）
 
 无。
 
-#### 仅事件空白（112）
+#### 仅事件空白（0）
 
-- 突尼斯贝伊国 `beylicate_of_tunis`
-- 纽芬兰殖民地 `colony_of_newfoundland`
-- 哥斯达黎加共和国 `costa_rica_1900`
-- 英属圭亚那 `cshapes_gw_110`
-- 荷属圭亚那 `cshapes_gw_115`
-- 法属圭亚那 `cshapes_gw_120`
-- 阿拉斯加领地 `cshapes_gw_3`
-- 巴哈马 `cshapes_gw_31`
-- 马耳他殖民地 `cshapes_gw_338`
-- 波斯尼亚占领区 `cshapes_gw_3461`
-- 黑塞哥维那占领区 `cshapes_gw_3462`
-- 夏威夷领地 `cshapes_gw_4`
-- 佛得角 `cshapes_gw_402`
-- 葡属几内亚 `cshapes_gw_404`
-- 西属几内亚 `cshapes_gw_411`
-- 冈比亚殖民地 `cshapes_gw_420`
-- 法属西非内陆领地 `cshapes_gw_430`
-- 塞内加尔 `cshapes_gw_433`
-- 达荷美 `cshapes_gw_434`
-- 象牙海岸 `cshapes_gw_437`
-- 法属几内亚 `cshapes_gw_438`
-- 塞拉利昂殖民地 `cshapes_gw_451`
-- 黄金海岸殖民地 `cshapes_gw_452`
-- 德属多哥兰 `cshapes_gw_460`
-- 德属喀麦隆 `cshapes_gw_470`
-- 拉各斯殖民地 `cshapes_gw_4781`
-- 南尼日利亚保护国 `cshapes_gw_4783`
-- 北尼日利亚保护国 `cshapes_gw_4784`
-- 加蓬 `cshapes_gw_481`
-- 法属刚果 `cshapes_gw_484`
-- 乌干达保护国 `cshapes_gw_500`
-- 东非保护国 `cshapes_gw_501`
-- 牙买加 `cshapes_gw_51`
-- 德属东非 `cshapes_gw_510`
-- 特立尼达和多巴哥 `cshapes_gw_52`
-- 意属索马里兰 `cshapes_gw_5200`
-- 英属索马里兰 `cshapes_gw_521`
-- 法属索马里海岸 `cshapes_gw_522`
-- 巴巴多斯 `cshapes_gw_53`
-- 厄立特里亚殖民地 `cshapes_gw_531`
-- 葡属安哥拉 `cshapes_gw_540`
-- 葡属莫桑比克 `cshapes_gw_541`
-- 东北罗得西亚 `cshapes_gw_5518`
-- 西北罗得西亚 `cshapes_gw_5519`
-- 南罗得西亚 `cshapes_gw_552`
-- 尼亚萨兰 `cshapes_gw_553`
-- 开普殖民地 `cshapes_gw_561`
-- 纳塔尔殖民地 `cshapes_gw_562`
-- 德属西南非洲 `cshapes_gw_565`
-- 巴苏陀兰 `cshapes_gw_570`
-- 贝专纳兰 `cshapes_gw_571`
-- 斯威士兰 `cshapes_gw_572`
-- 法属马达加斯加 `cshapes_gw_580`
-- 留尼汪 `cshapes_gw_585`
-- 毛里求斯殖民地 `cshapes_gw_590`
-- 波多黎各 `cshapes_gw_6`
-- 西属西非 `cshapes_gw_610`
-- 法属阿尔及利亚 `cshapes_gw_615`
-- 英埃苏丹 `cshapes_gw_625`
-- 瓜德罗普 `cshapes_gw_65`
-- 马提尼克 `cshapes_gw_66`
-- 英属锡兰 `cshapes_gw_780`
-- 马尔代夫苏丹国 `cshapes_gw_781`
-- 英属洪都拉斯 `cshapes_gw_80`
-- 柬埔寨保护国 `cshapes_gw_811`
-- 老挝保护国 `cshapes_gw_812`
-- 法属印度支那越南诸保护地 `cshapes_gw_815`
-- 马来联邦 `cshapes_gw_821`
-- 马来属邦 `cshapes_gw_822`
-- 北婆罗洲 `cshapes_gw_823`
-- 砂拉越王国 `cshapes_gw_824`
-- 海峡殖民地 `cshapes_gw_827`
-- 菲律宾群岛 `cshapes_gw_840`
-- 荷属东印度 `cshapes_gw_850`
-- 葡属帝汶 `cshapes_gw_860`
-- 西澳大利亚殖民地 `cshapes_gw_902`
-- 塔斯马尼亚殖民地 `cshapes_gw_906`
-- 英属新几内亚 `cshapes_gw_911`
-- 德属新几内亚 `cshapes_gw_912`
-- 法属新喀里多尼亚 `cshapes_gw_930`
-- 英属所罗门群岛 `cshapes_gw_940`
-- 斐济殖民地 `cshapes_gw_950`
-- 多米尼加共和国 `dominican_republic_1900`
-- 厄瓜多尔共和国 `ecuador_1900`
-- 萨尔瓦多共和国 `el_salvador_1900`
-- 阿富汗酋长国 `emirate_of_afghanistan`
-- 布哈拉酋长国 `emirate_of_bukhara`
-- 卢森堡大公国 `grand_duchy_of_luxembourg`
-- 危地马拉共和国 `guatemala_1900`
-- 海地共和国 `haiti_1900`
-- 洪都拉斯共和国 `honduras_1900`
-- 冰岛 `iceland_under_denmark`
-- 希瓦汗国 `khanate_of_khiva`
-- 不丹王国 `kingdom_of_bhutan`
-- 丹麦王国 `kingdom_of_denmark`
-- 希腊王国 `kingdom_of_greece`
-- 尼泊尔王国 `kingdom_of_nepal`
-- 葡萄牙王国 `kingdom_of_portugal`
-- 罗马尼亚王国 `kingdom_of_romania`
-- 暹罗王国 `kingdom_of_siam`
-- 西班牙王国 `kingdom_of_spain`
-- 尼加拉瓜共和国 `nicaragua_1900`
-- 巴拉圭共和国 `paraguay_1900`
-- 保加利亚公国 `principality_of_bulgaria`
-- 黑山公国 `principality_of_montenegro`
-- 利比里亚共和国 `republic_of_liberia`
-- 文莱苏丹国 `sultanate_of_brunei`
-- 马斯喀特和阿曼苏丹国 `sultanate_of_muscat_oman`
-- 瑞士联邦 `swiss_confederation`
-- 日治台湾 `taiwan_under_japan`
-- 特鲁西尔诸酋长国 `trucial_states`
-- 乌拉圭东岸共和国 `uruguay_1900`
+无。
 
 #### 仅意识形态空白（0）
 
@@ -359,6 +255,13 @@
 ```text
 python tools/audit_1900_culture_diet_and_events.py
 python -B tools/test_audit_1900_culture_diet_and_events.py
+```
+
+另用已安装 jsonschema 的 Python 运行原始事件与索引校验：
+
+```text
+python -B tools/audit_wave1_b.py
+python -B tools/test_wave1_b_events.py
 ```
 
 - [AF] 《剑桥世界食物史》撒哈拉以南非洲

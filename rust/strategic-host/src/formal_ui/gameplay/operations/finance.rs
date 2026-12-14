@@ -139,7 +139,7 @@ fn estates(list: &mut List, state: &State, w: &InitialWorld) {
             let mut candidates = 0;
             for org in w.organizations().filter(|o| o.id != case.organization && w.organization_can_manage(&o.id, actor(w))) {
                 let peer = recipe.is_some_and(|recipe| w.industrial_plants().any(|(p, _)| p.organization() == org.id && &p.recipe == recipe));
-                let creditor = w.private_credit().loans().any(|l| l.order.borrower == case.organization && l.order.lender == org.id);
+                let creditor = w.private_credit().creditor_of(&org.id, &case.organization);
                 if !(peer || creditor) { continue; }
                 offer(list, state, format!("由{}收购", org_name(w, &org.id)), "按既有破产估值规则从收购方运营现金支付，接管资产与可保留岗位。不得使用存款或虚构资金。", Request::Acquire(case.organization.clone(), org.id.clone()), true);
                 candidates += 1;

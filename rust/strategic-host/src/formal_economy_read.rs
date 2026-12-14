@@ -184,6 +184,11 @@ impl InitialWorld {
             totals.banks += 1;
             totals.capital_paid += i128::from(bank.capital_paid);
         }
+        for prior in credit.loan_carry.values() {
+            totals.principal_issued += prior.principal;
+            totals.principal_repaid += prior.principal;
+            totals.interest_received += i128::from(prior.interest);
+        }
         // Include closed loans. Only cash received counts, not accruals or write-offs.
         for loan in credit.loans() {
             totals.principal_issued += i128::from(loan.order.principal);
@@ -400,7 +405,7 @@ impl InitialWorld {
 
     pub fn administrative_price_index(&self, id: AdminId) -> Option<i64> {
         self.administrative_market_population(id)?;
-        self.administration().get(id)?.price_index_bp
+        self.player_price_index(&self.administrative_market_book()?.districts.get(&id)?.0)
     }
 
     /// Population of the district's market catchment, counting each resident once.
@@ -416,7 +421,8 @@ impl InitialWorld {
         let (market_id, _) = book.districts.get(&id)?;
         let node = &book.nodes[market_id];
         if !self.can_read_polity_record(&node.unit) { return None; }
-        book.current_quote(self, market_id, good)
+        let q = self.market_quote_snapshot(&self.player_quote_center()?, market_id, good)?;
+        Some(q.district(self.macro_economy.commodity_info(good)?.2))
     }
 
     pub fn market_opportunities<'a>(&'a self, good: &str) -> Vec<MarketOpportunity<'a>> {
@@ -436,6 +442,7 @@ impl InitialWorld {
             return sites.into_values().collect();
         }
         if !economy.purchasable(good) { return Vec::new(); }
+        let Some(observer) = self.player_quote_center() else { return Vec::new(); };
         let network = self.transport.network();
         economy.markets().keys().filter_map(|unit| {
             if !self.can_read_polity_record(unit) { return None; }
@@ -443,18 +450,14 @@ impl InitialWorld {
             let place = if local { self.player_current_place() } else { network.area_node(unit) }?;
             let point = self.place_coordinates(place)?;
             let center = self.stock_center(unit, place);
-            let row = economy.local_good(&center, good)?;
-            let stock = (row.inventory * 1000.).floor() as i64;
-            let quote = self.local_market_quote(unit, &center, good).ok()?;
-            let ask = (stock > 0).then(|| economy.retail_quote(unit, &center, good, stock.min(1000), quote.unit_centimes).ok())
-                .flatten().map(|q| q.unit_centimes);
+            let row = self.market_quote_snapshot(&observer, &center, good)?;
+            let stock = row.stock_milli();
+            let ask = (!row.out_of_stock()).then_some(row.unit_centimes);
             let carrier = self.transport.has_cargo_service(place);
-            let bid = economy.freight_bid(unit, &center, good, 1000, quote.unit_centimes).ok()
-                .filter(|bid| economy.bid_budget(unit, good, &self.ledger) >= bid.amount_centimes)
-                .map(|bid| bid.unit_centimes);
+            let bid = row.bid_funded.then_some(row.unit_centimes);
             if (!local && !carrier) || (ask.is_none() && bid.is_none()) { return None; }
             Some(MarketOpportunity { place, point, unit, ask, bid, stock,
-                production: row.produced, demand: row.demanded, carrier, pending_order: 0 })
+                production: row.production, demand: row.demand, carrier, pending_order: 0 })
         }).collect()
     }
     pub fn transport_vehicle(&self, reservation: u64) -> Option<ActiveVehicle<'_>> {
@@ -1019,8 +1022,16 @@ fn rural_market_population_audit() {
         let moved = if connected { 8 } else { 0 };
         assert_eq!((report.migration.incoming, report.migration.outgoing), (moved, 0));
         assert_eq!(report.migration.net(), -other.migration.net());
-        assert_eq!([r, c, total], [rural + moved, city - moved, region]);
-        assert_eq!(world.population.global_total(), global);
+        // Daily births and deaths are booked before the migration close.
+        // Reconcile the exact migration delta independently of natural growth.
+        let without_vitals = |scope, count: u64| {
+            let days = world.population.recorded_population_days(scope, world.clock, 1);
+            let today = days.last().unwrap();
+            count + today.deaths - today.births
+        };
+        assert_eq!([without_vitals(Some(RURAL), r), without_vitals(Some(CITY), c),
+            without_vitals(Some(UNIT), total)], [rural + moved, city - moved, region]);
+        assert_eq!(without_vitals(None, world.population.global_total()), global);
         assert_eq!(report.cash.spent_centimes,
             market.class_accounts.unwrap().iter().map(|a| a.spending as u64).sum::<u64>());
         assert!(report.subsistence.available_to_retain_kg <= report.subsistence.produced_kg);

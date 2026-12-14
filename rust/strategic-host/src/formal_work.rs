@@ -146,11 +146,8 @@ impl WorkOpening {
         // capital. A held balance, partner subscription or previous cargo
         // disqualifies the firm, including after native save/restore.
         self.regional_employer(firm)
-            && ledger.default_account(firm).is_some_and(|balance| balance.cash == 0)
-            && ledger.personal_receipts(firm).all(|r| {
-                (r.incoming && r.kind == "service_fee" && r.id.starts_with("service:counter:"))
-                    || (!r.incoming && r.kind == "wage")
-            })
+            && ledger.default_account(firm).is_some_and(|balance|
+                balance.cash == 0 && ledger.counter_only(balance.account_id))
     }
 
     pub(crate) fn ensure_regional_accounts(&self, ledger: &mut Ledger) -> io::Result<()> {

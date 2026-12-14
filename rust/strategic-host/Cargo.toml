@@ -25,6 +25,7 @@ tiny-skia = { version = "=0.11.4", default-features = false, features = ["std"] 
 ttf-parser = "=0.25.1"
 wwo-character-core = { path = "../character-core" }
 zstd = { version = "0.13", default-features = false }
+rayon = "1.11"
 
 [build-dependencies]
 png = "0.17"

@@ -1,0 +1,403 @@
+//! Paid freight equipment changes the cargo allowance, never the track,
+//! quay, passenger allocation or a signed route profile.
+use super::*;
+use crate::{
+    formal_clock::MINUTES_PER_DAY,
+    formal_ledger::{Ledger, MAX_AMOUNT, TRANSPORT_ACCOUNT},
+    formal_macro::MacroEconomy,
+};
+
+#[derive(Default, Serialize, Deserialize)]
+pub(super) struct Fleet {
+    through: i64,
+    lines: BTreeMap<String, Line>,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct Line {
+    // Actual carriage since the last review, including short trips between ticks.
+    slot_minutes: BTreeMap<String, u64>,
+    busy: u8,
+    idle: u8,
+    retained: i64,
+    supplier: String,
+    retired: u32,
+    purchases: Vec<Purchase>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Purchase {
+    day: i64,
+    slots: u32,
+    market: String,
+    good: String,
+    cost: i64,
+}
+
+fn eligible(mode: TransportMode) -> bool {
+    matches!(
+        mode,
+        TransportMode::Shipping | TransportMode::Rail | TransportMode::InlandWaterway
+    )
+}
+
+impl Fleet {
+    pub(super) fn empty(&self) -> bool {
+        self.lines.is_empty() && self.through == 0
+    }
+
+    fn record(&mut self, plan: &Plan, i: usize, until: i64) {
+        let leg = &plan.route.legs[i];
+        if !eligible(leg.mode) {
+            return;
+        }
+        let start = plan.windows[i].starts.max(self.through);
+        if until <= start {
+            return;
+        }
+        let line = self.lines.entry(leg.segment_id.clone()).or_default();
+        let work = line.slot_minutes.entry(leg.from.clone()).or_default();
+        *work = work.saturating_add((until - start) as u64 * u64::from(plan.load));
+    }
+
+    pub(super) fn completed_leg(&mut self, plan: &Plan, i: usize) {
+        self.record(plan, i, plan.windows[i].ends);
+    }
+}
+
+impl TransportNetwork {
+    pub(in crate::transport) fn freight_limits(
+        &self,
+        index: usize,
+        nominal: u32,
+        bonus: u64,
+    ) -> ServiceCapacity {
+        let mut limits = ServiceCapacity::with_freight_technology(nominal, bonus);
+        limits.cargo_limit = limits
+            .cargo_limit
+            .saturating_add_signed(self.freight_slots[index])
+            .clamp(1, nominal);
+        limits.service_limit = limits.service_limit.max(limits.cargo_limit);
+        limits
+    }
+}
+
+impl Operations {
+    // Only the line's own completed contracts can fund equipment. Named
+    // agents get their full fare elsewhere. No passenger or refundable cash.
+    pub(crate) fn earn_line_fare(&mut self, id: u64, supplier: &str) {
+        let trip = &self.state.reservations[&id];
+        let plan = &trip.plan;
+        if trip.status != Status::Arrived
+            || trip.traffic != Traffic::Trade
+            || plan.route.carrier_account_id.is_some()
+        {
+            return;
+        }
+        for (i, leg) in plan.route.legs.iter().enumerate() {
+            if !eligible(leg.mode) {
+                continue;
+            }
+            let line = self
+                .state
+                .fleet
+                .lines
+                .entry(leg.segment_id.clone())
+                .or_default();
+            // Scenario assumption: keep three quarters for operation and renewal.
+            line.retained = line
+                .retained
+                .saturating_add(plan.leg_fare(i) / 4)
+                .min(MAX_AMOUNT);
+            line.supplier = supplier.to_owned();
+        }
+    }
+
+    pub(super) fn restore_fleet(&mut self, now: i64) -> io::Result<()> {
+        let fleet = &self.state.fleet;
+        if !(0..=now).contains(&fleet.through) || fleet.through % MINUTES_PER_DAY != 0 {
+            return Err(invalid("invalid freight review time"));
+        }
+        for (id, line) in &fleet.lines {
+            let Some(&i) = self.network.segment_ids.get(id) else {
+                return Err(invalid("unknown freight line"));
+            };
+            let edge = &self.network.segments[i];
+            let n = edge.profile.capacity_units;
+            let base = ServiceCapacity::nominal(n).cargo_limit;
+            let mut delta = -i64::from(line.retired);
+            let mut last = 0;
+            for p in &line.purchases {
+                if p.day < last + 7
+                    || p.day > fleet.through / MINUTES_PER_DAY
+                    || p.slots == 0
+                    || p.slots > n.div_ceil(20)
+                    || !(1..=MAX_AMOUNT).contains(&p.cost)
+                {
+                    return Err(invalid("invalid freight investment"));
+                }
+                last = p.day;
+                delta += i64::from(p.slots);
+            }
+            if !eligible(edge.mode)
+                || i64::from(line.retired) > fleet.through / MINUTES_PER_DAY / 14
+                || (line.busy > 0 && line.idle > 0)
+                || delta < -i64::from(base / 2)
+                || delta > i64::from(n - base)
+                || !(0..=MAX_AMOUNT).contains(&line.retained)
+                || line.busy > 7
+                || line.idle > 14
+                || line
+                    .slot_minutes
+                    .keys()
+                    .any(|key| key != &edge.from && key != &edge.to)
+            {
+                return Err(invalid("invalid freight fleet"));
+            }
+            self.network.freight_slots[i] = delta as i32;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn fleet_receipts(&self) -> impl Iterator<Item = String> + '_ {
+        self.state.fleet.lines.iter().flat_map(|(id, line)| {
+            line.purchases.iter().map(move |p| format!("fleet:{}:{id}", p.day))
+        })
+    }
+
+    pub(crate) fn validate_fleet(&self, ledger: &Ledger) -> io::Result<()> {
+        let mut retained = 0i128;
+        for (id, line) in &self.state.fleet.lines {
+            retained += i128::from(line.retained);
+            for p in &line.purchases {
+                let receipt = format!("fleet:{}:{id}", p.day);
+                if !ledger.has_payment(
+                    &receipt,
+                    TRANSPORT_ACCOUNT,
+                    &format!("account:market_receipts:{}", p.market),
+                    p.cost,
+                    "capital_equipment",
+                    &p.good,
+                ) || ledger.payment_minute(&receipt) != Some(p.day * MINUTES_PER_DAY)
+                {
+                    return Err(invalid("missing freight equipment payment"));
+                }
+            }
+        }
+        if retained
+            > i128::from(
+                ledger
+                    .default_account("service:formal_transport")
+                    .map_or(0, |a| a.cash),
+            )
+        {
+            return Err(invalid("unfunded freight earnings"));
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fleet_totals(&self) -> (usize, u64, i64) {
+        self.state
+            .fleet
+            .lines
+            .values()
+            .fold((0, 0, 0), |(up, down, paid), l| {
+                (
+                    up + l.purchases.len(),
+                    down + u64::from(l.retired),
+                    paid + l.purchases.iter().map(|p| p.cost).sum::<i64>(),
+                )
+            })
+    }
+
+    // Equipment and directional technology determine supply. Reservations
+    // keep accruing until midnight and are read only during the live review.
+    pub(crate) fn prepare_fleet_limits(&mut self) {
+        use rayon::prelude::*;
+        if !self.fleet_limits.is_empty() { return; }
+        self.fleet_limits = self.network.segments.par_iter().enumerate().map(|(i, edge)| {
+            if !eligible(edge.mode) { return [0; 2]; }
+            [&edge.from, &edge.to].map(|from| {
+                let node = self.network.node_ids[from];
+                let bonus = self.freight_technology.get(node).copied().unwrap_or_default();
+                self.network.freight_limits(i, edge.profile.capacity_units, bonus).cargo_limit
+            })
+        }).collect();
+    }
+
+    pub(crate) fn review_fleet(
+        &mut self,
+        now: i64,
+        economy: &mut MacroEconomy,
+        ledger: &mut Ledger,
+    ) -> io::Result<()> {
+        self.prepare_fleet_limits();
+        let fleet = &mut self.state.fleet;
+        if now <= fleet.through || now % MINUTES_PER_DAY != 0 {
+            return Ok(());
+        }
+        // Count idle days from opening, including lines with no previous booking.
+        if fleet.through == 0 {
+            for edge in self.network.segments.iter().filter(|e| eligible(e.mode)) {
+                fleet.lines.entry(edge.id.clone()).or_default();
+            }
+        }
+        for r in self
+            .state
+            .reservations
+            .values()
+            .filter(|r| r.freight && r.status == Status::Moving)
+        {
+            fleet.record(&r.plan, r.leg, now);
+        }
+        fleet.through = now;
+        let day = now / MINUTES_PER_DAY;
+        let mut changed = Vec::new();
+        for (id, line) in &mut fleet.lines {
+            let i = self.network.segment_ids[id];
+            let edge = &self.network.segments[i];
+            let n = edge.profile.capacity_units;
+            let base = ServiceCapacity::nominal(n).cargo_limit;
+            let delta = self.network.freight_slots[i];
+            let work = std::mem::take(&mut line.slot_minutes);
+            if !self.network.availability[i].supports(n) {
+                continue;
+            }
+            let mut load = 0.0_f64;
+            let mut used = 0.;
+            let mut room = 0;
+            for (from, cargo) in [&edge.from, &edge.to].into_iter().zip(self.fleet_limits[i]) {
+                if from == &edge.to && !edge.bidirectional {
+                    continue;
+                }
+                let slots =
+                    work.get(from).copied().unwrap_or_default() as f64 / MINUTES_PER_DAY as f64;
+                used += slots;
+                load = load.max(slots / f64::from(cargo));
+                if slots > 0. {
+                    room = room.max(n - cargo);
+                }
+            }
+            load = load.max(used / f64::from(n));
+            // Development assumptions: a week above 85% justifies a 5% tranche.
+            // Fourteen empty days cannot cover depreciation. Never invalidate
+            // existing reservations or retire the last half of the opening fleet.
+            line.busy = if load >= 0.85 {
+                (line.busy + 1).min(7)
+            } else {
+                0
+            };
+            line.idle = if used == 0. {
+                (line.idle + 1).min(14)
+            } else {
+                0
+            };
+            if line.idle == 14 && delta > -((base / 2) as i32) && !self.occupied.contains_key(id) {
+                self.network.freight_slots[i] -= 1;
+                line.retired += 1;
+                // Old receipts remain cash but no longer justify new investment.
+                line.retained = 0;
+                line.idle = 0;
+                changed.push(i);
+            }
+            if line.busy < 7 || room == 0 || line.retained == 0 {
+                continue;
+            }
+            let slots = room.min(n.div_ceil(20));
+            let cash = ledger
+                .default_account("service:formal_transport")
+                .map_or(0, |a| a.available);
+            let Some((slots, market, good, cost)) = economy.buy_freight_equipment(
+                &line.supplier,
+                slots,
+                line.retained.min(cash),
+                ledger,
+                now,
+                &format!("fleet:{day}:{id}"),
+            )?
+            else {
+                continue;
+            };
+            line.retained -= cost;
+            line.purchases.push(Purchase {
+                day,
+                slots,
+                market,
+                good,
+                cost,
+            });
+            self.network.freight_slots[i] += slots as i32;
+            line.busy = 0;
+            changed.push(i);
+        }
+        if !changed.is_empty() {
+            let previous = changed.into_iter().map(|i| (i, self.fleet_limits[i])).collect();
+            self.refresh_cargo_limits(previous);
+        }
+        Ok(())
+    }
+
+    // Fleet purchases/retirements and transport research both change cargo
+    // limits, never fares, travel time or the one-slot graph.
+    pub(super) fn refresh_cargo_limits(&mut self, changed: Vec<(usize, [u32; 2])>) {
+        use rayon::prelude::*;
+        self.network.cache.clear();
+        self.fleet_limits.clear();
+        self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
+        if changed.is_empty() { return; }
+        let network = &self.network;
+        let technology = &self.freight_technology;
+        let mut dirty = vec![false; network.segments.len()];
+        let mut changes = Vec::new();
+        for (i, limits) in changed {
+            dirty[i] = true;
+            let edge = &network.segments[i];
+            let a = network.node_ids[&edge.from];
+            let b = network.node_ids[&edge.to];
+            for ((from, to), old) in [(a, b), (b, a)].into_iter().zip(limits) {
+                if from == b && !edge.bidirectional { continue; }
+                let bonus = technology.get(from).copied().unwrap_or_default();
+                let new = network.freight_limits(i, edge.profile.capacity_units, bonus).cargo_limit;
+                let access = network.availability[i];
+                if access.open && old != new {
+                    changes.push((i, from, to, old.min(access.capacity_units), new.min(access.capacity_units)));
+                }
+            }
+        }
+        // Removing a non-parent arc preserves the chosen tree. An added arc
+        // must be checked even for cached misses. Invalidate ties as well.
+        self.bulk_trees.retain(|&(_, load), tree| load == 1 || !changes.iter().any(|&(i, from, to, old, new)| {
+            if old >= load && new < load {
+                tree.0[to].parent == from && tree.0[to].edge == i
+            } else if old < load && new >= load {
+                let minutes = tree.0[from].minutes;
+                minutes != u64::MAX && minutes + u64::from(network.segments[i].profile.travel_minutes) <= tree.0[to].minutes
+            } else { false }
+        }));
+        let trees = &self.bulk_trees;
+        let restricted = network.has_naval_restrictions();
+        self.bulk_routes.retain(|&(start, _, modes, load), path| {
+            if restricted || modes != ModeSet::ALL.0 || load == 0 { return false; }
+            if load != 1 && !trees.contains_key(&(start, load)) { return false; }
+            if let Some(route) = path {
+                if route.lines.iter().any(|&i| dirty[i]) {
+                    let ceiling = Self::bulk_ceiling(network, technology, &route.lines, &route.departures);
+                    if ceiling != route.ceiling { Arc::make_mut(route).ceiling = ceiling; }
+                }
+            }
+            true
+        });
+        self.freight_rates.get_mut().unwrap().par_iter_mut().for_each(|(key, tree)| {
+            let rates = Arc::make_mut(&mut tree.rates);
+            for &(from, next, edge) in &tree.edges {
+                let n = network.segments[edge].profile.capacity_units;
+                let line = if key.2 { n } else { network.availability[edge].capacity_units };
+                let bonus = technology.get(from).copied().unwrap_or_default();
+                let cargo = network.freight_limits(edge, n, bonus).cargo_limit;
+                let downstream = rates[next].as_ref().map_or(u32::MAX, |r| r.slots);
+                rates[from].as_mut().unwrap().slots = downstream.min(line).min(cargo);
+            }
+        });
+    }
+}

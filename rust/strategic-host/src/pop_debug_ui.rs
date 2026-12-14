@@ -1,6 +1,6 @@
 use crate::{formal_ui::Skin, overlay::Mesh};
 use serde_json::Value;
-use std::{cell::Cell, cmp::Reverse, collections::BTreeMap};
+use std::{cell::{Cell, RefCell}, cmp::Reverse, collections::BTreeMap};
 use wwo_map_lab::{
     formal_bootstrap::{
         economy_read::{MarketCashPools, MarketDebugCash, MarketDebugCredit, MarketDebugIndustry,
@@ -20,6 +20,7 @@ type Words = (&'static str, &'static str);
 type Color = [u8; 4];
 
 mod market_chart;
+mod population_chart;
 
 const PANEL: Color = [15, 25, 32, 255];
 const ROW: Color = [23, 35, 43, 255];
@@ -31,8 +32,6 @@ const TEAL: Color = [98, 185, 170, 255];
 const BALANCED: Color = [111, 212, 142, 255];
 const ALERT: Color = [255, 124, 111, 255];
 const BLUE: Color = [106, 155, 201, 255];
-const MISSING: Color = [91, 106, 116, 255];
-const PALETTE: [Color; 4] = [TEAL, GOLD, BLUE, [189, 132, 154, 255]];
 const ROW_H: f32 = 25.;
 const TOP: f32 = 78.;
 const FOOTER: f32 = 27.;
@@ -93,6 +92,11 @@ impl Group {
             "male" => skin.choose("男性", "Male"),
             "female" => skin.choose("女性", "Female"),
             "Urban" => skin.choose("城市", "Urban"),
+            "Agriculture" => skin.choose("农业", &self.name),
+            "Mining class" => skin.choose("采矿业", &self.name),
+            "Manufacturing and mechanical class" => skin.choose("制造与机械业", &self.name),
+            "Transport" => skin.choose("运输业", &self.name),
+            "Tertiary sector (commerce and services)" => skin.choose("商业与服务业", &self.name),
             "Rural" => skin.choose("农村", "Rural"),
             "Manual and service households" => skin.choose("体力与服务业家庭", "Manual and service households"),
             "Smallholder and self-employed households" => skin.choose("小农与自营家庭", "Smallholder and self-employed households"),
@@ -164,9 +168,9 @@ impl Structure {
             Group { name: "male".into(), count: sex[0], unknown: false },
             Group { name: "female".into(), count: sex[1], unknown: false },
             Group { name: String::new(), count: total - sex[0] - sex[1], unknown: true },
-        ]));
+        ], total));
         for (dimension, _) in DIMENSIONS.into_iter().skip(2) {
-            let mut distribution = Distribution::new(groups_for(social, dimension, total));
+            let mut distribution = Distribution::new(groups_for(social, dimension, total), total);
             distribution.modelled = social.and_then(|s| s.dimensions.get(dimension)).map_or(0, |s| s.modelled_residents);
             result.by_dimension.insert(dimension, distribution);
         }
@@ -218,14 +222,14 @@ impl Structure {
 
 struct Distribution {
     groups: Vec<Group>,
-    other: u64,
+    slices: Vec<population_chart::Slice>,
     modelled: u64,
 }
 
 impl Distribution {
-    fn new(groups: Vec<Group>) -> Self {
-        let other = groups.iter().filter(|group| !group.unknown).skip(3).map(|group| group.count).sum();
-        Self { groups, other, modelled: 0 }
+    fn new(groups: Vec<Group>, total: u64) -> Self {
+        let slices = population_chart::pie_slices(&groups, total);
+        Self { groups, slices, modelled: 0 }
     }
 }
 
@@ -435,6 +439,24 @@ fn stop_label(reason: StopReason) -> Words {
     }
 }
 
+fn market_name(id: &str, original: &str, english: bool) -> String {
+    if !english {
+        let short = match id {
+            "glass" => "玻璃",
+            "porcelain_fine_glass" => "瓷器与精玻璃",
+            "kerosene" => "煤油",
+            "leather_goods" => "皮革鞋具",
+            "cigars" => "雪茄烟草",
+            "perfume_cosmetics" => "香水化妆品",
+            "fine_wine_spirits" => "高档酒类",
+            "preserved_food" => "罐头与腌食",
+            _ => return wwo_map_lab::display_names::entity_or("commodities", id, original, false),
+        };
+        return short.into();
+    }
+    wwo_map_lab::display_names::entity_or("commodities", id, original, true)
+}
+
 impl MarketReport {
     fn new(sample: MarketDebugSnapshot, world: &InitialWorld) -> Self {
         let economy = world.macro_economy();
@@ -451,7 +473,7 @@ impl MarketReport {
             markets: sample.markets.len(), cash: sample.cash, net_change: sample.net_change,
             credit: CreditReport::new(&sample.credit, &sample.cash.pools),
             industry, stops, goods: ranked_goods(&sample.global, |id| {
-                economy.commodity_info(id).map_or(id, |(name, _, _)| name).to_owned()
+                market_name(id, economy.commodity_info(id).map_or(id, |(name, _, _)| name), false)
             }),
             global: sample.global, domestic: sample.markets,
             locals: world.observer_local_markets().map(|(id, unit, _)| (id.into(), unit.into())).collect(),
@@ -499,8 +521,19 @@ fn observer_rows(world: &InitialWorld, local: bool) -> Box<dyn ExactSizeIterator
     }
 }
 
+#[derive(Default)]
+struct PanelFrame {
+    fill: Mesh,
+    text: Mesh,
+}
+
+type PanelUpdate = Box<dyn FnOnce(&mut Panel) + Send>;
+
 pub struct Panel {
+    pending: Option<std::sync::mpsc::Receiver<PanelUpdate>>,
     observer: bool,
+    pub observer_polity: Option<usize>,
+    frame: RefCell<PanelFrame>,
     pub input: String,
     pub query: String,
     pub scroll: usize,
@@ -511,7 +544,7 @@ pub struct Panel {
     structure: Structure,
     needs: Needs,
     days: Vec<RecordedPopulationDay>,
-    population_range: Option<(u64, u64)>,
+    pub(crate) chart_cursor: Option<[f64; 2]>,
     dimension: usize,
     class: usize,
     mobility_open: bool,
@@ -523,11 +556,13 @@ pub struct Panel {
 impl Default for Panel {
     fn default() -> Self {
         Self {
-            observer: false, input: String::new(), query: "world".into(), scroll: 0, page: Page::Overview,
+            pending: None, observer: false, observer_polity: None, frame: RefCell::default(),
+            input: String::new(), query: "world".into(), scroll: 0, page: Page::Overview,
             place_name: None, revision: None, overview: Overview::default(),
             structure: Structure::default(), needs: Needs::default(), days: Vec::new(),
-            population_range: None,
-            dimension: 0, class: 0, mobility_open: false, failed: false, max_scroll: Cell::new(0),
+            chart_cursor: None,
+            dimension: DIMENSIONS.iter().position(|&(key, _)| key == "class").unwrap_or(0),
+            class: 0, mobility_open: false, failed: false, max_scroll: Cell::new(0),
             market: MarketMonitor::default(),
         }
     }
@@ -543,10 +578,91 @@ impl Panel {
     }
 
     pub fn switch_page(&mut self, page: Page) {
+        self.pending = None;
+        self.revision = None;
         self.page = page;
+        self.chart_cursor = None;
         self.scroll = 0;
         self.input.clear();
         self.market = MarketMonitor::default();
+    }
+
+    pub fn request_market(&mut self) {
+        self.pending = None;
+        self.market.day = None;
+    }
+
+    pub fn publish_read(&mut self) -> bool {
+        let Some(rx) = &self.pending else { return false };
+        let result = rx.try_recv();
+        if matches!(result, Err(std::sync::mpsc::TryRecvError::Empty)) { return false; }
+        self.pending = None;
+        if let Ok(update) = result { update(self); } else { self.set_error(); }
+        true
+    }
+
+    // Keep the last published report responsive. Changing location or page
+    // drops its receiver, so an old reply cannot replace a newer selection.
+    pub fn prepare_read(&mut self, world: &InitialWorld) -> Option<impl FnOnce(&InitialWorld) + Send + 'static> {
+        let page = self.page;
+        if self.pending.is_some() || if page == Page::Market { !self.market_due(world) }
+            else { self.revision == Some((world.clock().current_day(), world.population().journal_revision())) }
+        { return None; }
+        let (send, recv) = std::sync::mpsc::channel::<PanelUpdate>();
+        self.pending = Some(recv);
+        let query = self.query.clone();
+        let place_name = self.place_name.clone();
+        let baseline = self.market.baseline;
+        Some(move |world: &InitialWorld| {
+            let mut panel = Panel { page, place_name, ..Default::default() };
+            if page == Page::Market {
+                panel.market.baseline = baseline;
+                panel.refresh_market(world);
+                let MarketMonitor { day, reading, baseline, products, .. } = panel.market;
+                let _ = send.send(Box::new(move |current| {
+                    current.market.day = day;
+                    current.market.baseline = baseline;
+                    current.market.reading = reading;
+                    if current.market.products.is_empty() { current.market.products = products; }
+                    current.market.chart.invalidate();
+                }));
+                return;
+            }
+            let population = world.population();
+            let clock = world.clock();
+            panel.revision = Some((clock.current_day(), population.journal_revision()));
+            match world.inspect_population_brief(&query) {
+                Ok(report) => {
+                    let social = (report.population_total.is_some() && matches!(panel.page,
+                        Page::Structure | Page::Needs))
+                        .then(|| population.social_distribution(report.account_id)).flatten();
+                    let needs = (panel.page == Page::Needs)
+                        .then(|| world.population_household_needs_with_social(&report, social.as_ref())).flatten();
+                    let labour = (panel.page == Page::Structure).then(|| {
+                        report.structure.as_ref().map(|structure| {
+                            population.labor_supply(report.account_id, structure, social.as_ref())
+                        })
+                    }).flatten();
+                    let days = if panel.page == Page::Changes && report.population_total.is_some() {
+                        population.recorded_population_days(report.account_id, clock, 14)
+                    } else {
+                        Vec::new()
+                    };
+                    panel.set_report(&report, social.as_ref(), needs.as_ref(), labour.as_ref(), world.macro_economy(), days);
+                }
+                Err(_) => panel.set_error(),
+            }
+            let Panel { overview, revision, structure, needs, days, failed, .. } = panel;
+            let _ = send.send(Box::new(move |current| {
+                current.overview = overview;
+                current.revision = revision;
+                current.structure = structure;
+                current.needs = needs;
+                current.days = days;
+                current.failed = failed;
+                current.class = current.class.min(current.needs.classes.len());
+            }));
+        })
     }
 
     pub fn market_due(&self, world: &InitialWorld) -> bool {
@@ -598,9 +714,6 @@ impl Panel {
             self.needs = needs.map(|needs| Needs::from_report(needs, social, market)).unwrap_or_default();
             self.class = self.class.min(self.needs.classes.len());
         }
-        self.population_range = days.iter().filter_map(|day| day.population).fold(None, |range, value| {
-            Some(range.map_or((value, value), |(min, max): (u64, u64)| (min.min(value), max.max(value))))
-        });
         self.days = days;
         self.failed = false;
     }
@@ -609,6 +722,16 @@ impl Panel {
         self.failed = true;
         self.overview = Overview::default();
         self.scroll = 0;
+    }
+
+    // Coalesce clicks while the settlement thread owns the world. The published
+    // report and rendered frame stay intact until the next successful read.
+    pub fn defer_query(&mut self, query: String, clear_input: bool) {
+        self.pending = None;
+        if self.query != query { self.reset_location(); }
+        self.query = query;
+        self.revision = None;
+        if clear_input { self.input.clear(); }
     }
 
     fn panel_bounds(&self, size: [u32; 2]) -> [f32; 4] {
@@ -670,7 +793,7 @@ impl Panel {
                     self.scroll = 0;
                 }
             }
-            Page::Changes if inside([x, y + 112., w, 28.], point) => {
+            Page::Changes if inside(population_chart::mobility_button(self.body(size)), point) => {
                 self.mobility_open = !self.mobility_open;
                 self.scroll = 0;
             }
@@ -698,6 +821,23 @@ impl Panel {
 
     pub fn draw(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh,
         world: Option<&InitialWorld>) {
+        // Only retain this panel's two layers. Never borrow the worker's world
+        // or cache the map, clock, other HUD layers or the global market matrix.
+        let mut frame = self.frame.borrow_mut();
+        if let Some(world) = world {
+            let PanelFrame { fill, text } = &mut *frame;
+            fill.vertices.clear();
+            fill.indices.clear();
+            text.vertices.clear();
+            text.indices.clear();
+            self.draw_live(size, skin, fill, text, world);
+        }
+        background.append(&frame.fill);
+        text.append(&frame.text);
+    }
+
+    fn draw_live(&self, size: [u32; 2], skin: &Skin, background: &mut Mesh, text: &mut Mesh,
+        world: &InitialWorld) {
         let [x, y, w, h] = self.panel_bounds(size);
         if w < 240. || h < 150. { return; }
         let mut ui = Surface { skin, fill: background, text, market: self.page == Page::Market };
@@ -753,7 +893,7 @@ impl Panel {
         }
     }
 
-    fn draw_market(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], world: Option<&InitialWorld>) {
+    fn draw_market(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], world: &InitialWorld) {
         self.max_scroll.set(0);
         if h < 55. { return; }
         let sections = self.market_sections();
@@ -791,7 +931,6 @@ impl Panel {
         let skin = ui.skin;
         match self.market.section {
             MarketSection::Domestic | MarketSection::Local => {
-                let Some(world) = world else { return; };
                 let Some(good) = self.market.products.get(self.market.product) else { return; };
                 let local = self.market.section == MarketSection::Local;
                 // Borrow only the current product on visible rows. No ledger scan
@@ -799,7 +938,7 @@ impl Panel {
                 let markets = observer_rows(world, local);
                 let count = markets.len();
                 let (label, _, unit) = world.macro_economy().commodity_info(good).unwrap_or((good, "", ""));
-                let item = wwo_map_lab::display_names::entity_or("commodities", good, label, skin.english());
+                let item = market_name(good, label, skin.english());
                 let area = if local { ("本地市场", "Local") } else { ("政体", "Polities") };
                 let caption = format!("{} {count}  ·  {item} ({unit})  ·  {}/{}  ·  {}",
                     ui.word(area), self.market.product + 1, self.market.products.len(),
@@ -860,7 +999,7 @@ impl Panel {
                     &[0.52, 0.23, 0.25], data.stops.len(), rows);
             }
             MarketSection::Goods => {
-                if let Some(world) = world { self.draw_quotes(ui, [x, y, w, h], world, data); }
+                self.draw_quotes(ui, [x, y, w, h], world, data);
             }
             MarketSection::Ranking => {
                 ui.market_note(ui.word(("涨跌各前 3（对比目录基价） · 缺口前 10（未成交量 / 有资金需求）",
@@ -973,7 +1112,8 @@ impl Panel {
                 [x, start, w, 18.], MUTED);
             start + 20.
         } else { start };
-        let chart = (h - 180.).clamp(72., 150.);
+        let chart = if self.dimension == 0 { (h - 180.).clamp(72., 150.) }
+            else { (h - 180.).clamp(116., 158.).min((y + h - start).max(0.)) };
         let table_y = start + chart + 6.;
         let table_h = (y + h - table_y).max(0.);
         if self.dimension == 0 {
@@ -987,7 +1127,7 @@ impl Panel {
                     number(counts[2]), share(counts.iter().sum(), total)]);
             self.table(ui, [x, table_y, w, table_h], &headers, &widths, self.structure.age.len() + 1, rows);
         } else if let Some(distribution) = self.structure.by_dimension.get(DIMENSIONS[self.dimension].0) {
-            self.draw_pie(ui, [x, start, w, chart], distribution, total);
+            population_chart::draw_pie(ui, [x, start, w, chart], distribution, total);
             let headers = [("类别", "Category"), ("人数", "Residents"), ("比例", "Share")];
             let widths = [0.58, 0.25, 0.17];
             let groups = &distribution.groups;
@@ -1022,40 +1162,6 @@ impl Panel {
             ui.fill.rect(axis - pad - width(values[0]), top, width(values[0]), (span - 2.).max(1.), TEAL);
             ui.fill.rect(axis + pad, top, width(values[1]), (span - 2.).max(1.), GOLD);
             ui.center(label, [axis - pad, top - 2., 2. * pad, span], MUTED);
-        }
-    }
-
-    fn draw_pie(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], distribution: &Distribution, total: u64) {
-        ui.fill.rect(x, y, w, h, ROW);
-        if total == 0 { return; }
-        let groups = &distribution.groups;
-        let known = groups.iter().filter(|group| !group.unknown && group.count > 0);
-        let mut slices: Vec<_> = known.take(3).enumerate()
-            .map(|(i, group)| (group.label(ui.skin), group.count, PALETTE[i])).collect();
-        if distribution.other > 0 { slices.push((ui.word(("其他", "Other")), distribution.other, PALETTE[3])); }
-        if let Some(group) = groups.iter().find(|group| group.unknown && group.count > 0) {
-            slices.push((group.label(ui.skin), group.count, MISSING));
-        }
-        let r = (h / 2. - 8.).max(1.);
-        let center = [x + r + 16., y + h / 2.];
-        let mut angle = -std::f32::consts::FRAC_PI_2;
-        let spacing = (h / slices.len().max(1) as f32).min(22.);
-        for (i, (name, count, color)) in slices.into_iter().enumerate() {
-            let sweep = std::f32::consts::TAU * count as f32 / total as f32;
-            let steps = ((sweep * 10.).ceil() as usize).max(2);
-            let mut points = Vec::with_capacity(steps + 2);
-            points.push(center);
-            points.extend((0..=steps).map(|j| {
-                let a = angle + sweep * j as f32 / steps as f32;
-                [center[0] + r * a.cos(), center[1] + r * a.sin()]
-            }));
-            ui.fill.shape(&points, color);
-            angle += sweep;
-            let left = x + 2. * r + 30.;
-            let top = y + 5. + i as f32 * spacing;
-            ui.fill.rect(left, top + 7., 8., 8., color);
-            ui.text(name, [left + 13., top, w - (left - x) - 78., spacing], INK);
-            ui.right(&share(count, total), [x + w - 66., top, 55., spacing], MUTED);
         }
     }
 
@@ -1102,51 +1208,23 @@ impl Panel {
     }
 
     fn draw_changes(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
-        ui.fill.rect(x, y, w, 106., ROW);
-        ui.label(("总人口 · 最近 14 日", "Total population · last 14 days"), [x + 8., y + 3., w - 16., 17.], MUTED);
-        if let Some((min, max)) = self.population_range {
-            let plot = [x + 112., y + 25., (w - 126.).max(0.), 56.];
-            ui.label(("日期", "Date"), [x + 8., y + 86., 68., 17.], MUTED);
-            ui.right(&number(max), [x + 3., y + 21., 101., 17.], MUTED);
-            if min != max { ui.right(&number(min), [x + 3., y + 65., 101., 17.], MUTED); }
-            for offset in [0., 28., 56.] {
-                ui.fill.line([plot[0], plot[1] + offset], [plot[0] + plot[2], plot[1] + offset], 1., LINE);
-            }
-            let position = |i: usize, value: u64| [
-                plot[0] + if self.days.len() == 1 { plot[2] / 2. }
-                    else { plot[2] * i as f32 / (self.days.len() - 1) as f32 },
-                plot[1] + if max == min { plot[3] / 2. }
-                    else { plot[3] * (max - value) as f32 / (max - min) as f32 },
-            ];
-            let mut previous = None;
-            for (i, day) in self.days.iter().enumerate() {
-                let current = day.population.map(|value| position(i, value));
-                if let Some(point) = current {
-                    if let Some(before) = previous { ui.fill.line(before, point, 2.0, TEAL); }
-                    ui.fill.rect(point[0] - 2., point[1] - 2., 4., 4., TEAL);
-                }
-                previous = current;
-            }
-            if let Some(first) = self.days.first() {
-                ui.text(&short_date(first), [plot[0], y + 86., 55., 17.], MUTED);
-            }
-            if let Some(last) = self.days.last().filter(|_| self.days.len() > 1) {
-                ui.right(&short_date(last), [x + w - 65., y + 86., 55., 17.], MUTED);
-            }
-        } else {
-            ui.label(("当地人口未分配", "Local population unallocated"), [x + 9., y + 42., w - 18., 20.], MUTED);
-        }
+        let button = population_chart::mobility_button([x, y, w, h]);
+        population_chart::draw_trends(ui, [x, y, w, button[1] - y - 5.], &self.days, self.chart_cursor);
+        self.max_scroll.set(0);
+        if button[1] + button[3] > y + h { return; }
         ui.button(if self.mobility_open { ("−  阶层流动", "−  Class mobility") }
-            else { ("+  阶层流动", "+  Class mobility") }, [x, y + 112., w, 28.], false);
-        let mut top = y + 145.;
-        if self.mobility_open {
+            else { ("+  阶层流动", "+  Class mobility") }, button, false);
+        let mut top = button[1] + 33.;
+        if self.mobility_open && top + 52. <= y + h {
             let headers = [("原阶层", "From class"), ("新阶层", "To class"), ("人数", "Residents")];
             ui.row(&headers.map(|label| ui.word(label).to_owned()), &[0.38, 0.38, 0.24], [x, top, w, 23.], true);
             top += 24.;
             ui.label(("阶层流动未统计", "Class mobility unmeasured"), [x + 7., top, w - 14., 23.], MUTED);
             top += 28.;
         }
-        ui.label(("底账已记录事件  ·  — 无可用统计", "Ledger events  ·  — unavailable"), [x + 4., top, w - 8., 20.], MUTED);
+        if top + 20. > y + h { return; }
+        ui.label(("底账事件  ·  缺日不连线  ·  — 无统计", "Ledger events  ·  Gaps not interpolated  ·  — unavailable"),
+            [x + 4., top, w - 8., 20.], MUTED);
         top += 23.;
         let headers = [("日期", "Date"), ("出生", "Births"), ("死亡", "Deaths"), ("迁入", "In"),
             ("迁出", "Out"), ("记录净变", "Recorded net")];
@@ -1388,6 +1466,60 @@ pub(crate) fn verify_observer_monitor(panel: &mut Panel, world: &InitialWorld, d
 mod market_debug_tests {
     use super::*;
     use wwo_map_lab::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn short_names_are_display_only() {
+        for (id, label) in [("glass", "玻璃"), ("porcelain_fine_glass", "瓷器与精玻璃"),
+            ("kerosene", "煤油"), ("leather_goods", "皮革鞋具"), ("cigars", "雪茄烟草")] {
+            assert_eq!(market_name(id, "", false), label);
+            assert_eq!(market_name(id, "", true), wwo_map_lab::display_names::entity_or("commodities", id, "", true));
+        }
+    }
+
+    #[test]
+    #[ignore = "requires an installed HUD atlas in WWO_DATA_DIR"]
+    fn settlement_replays_complete_panel_layers_and_retains_last_query() {
+        let data = std::path::PathBuf::from(std::env::var_os("WWO_DATA_DIR").unwrap());
+        let skin = Skin::open(&data).unwrap();
+        let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &Default::default()).unwrap();
+        let mut panel = Panel::for_session(true);
+        let draw = |panel: &Panel, world: Option<&InitialWorld>| {
+            let mut meshes = [Mesh::default(), Mesh::default()];
+            let [fill, text] = &mut meshes;
+            panel.draw([1280, 720], &skin, fill, text, world);
+            meshes
+        };
+        let replay = |panel: &Panel, live: [Mesh; 2]| {
+            for (a, b) in live.iter().zip(draw(panel, None)) {
+                assert!(!a.indices.is_empty());
+                assert_eq!(a.indices, b.indices);
+                assert!(bytemuck::cast_slice::<_, u8>(&a.vertices) == bytemuck::cast_slice::<_, u8>(&b.vertices));
+            }
+        };
+        panel.switch_page(Page::Market);
+        panel.refresh_market(&world);
+        for section in MARKET_SECTIONS.iter().map(|s| s.0).chain([MarketSection::Ranking]) {
+            panel.market.section = section;
+            replay(&panel, draw(&panel, Some(&world)));
+        }
+        panel.switch_page(Page::Overview);
+        let report = world.inspect_population_brief("world").unwrap();
+        panel.set_report(&report, None, None, None, world.macro_economy(), vec![]);
+        panel.revision = Some((world.clock().current_day(), world.population().journal_revision()));
+        let live = draw(&panel, Some(&world));
+        panel.defer_query("united_states_1900".into(), true);
+        panel.defer_query("russian_empire".into(), true);
+        replay(&panel, live);
+        assert_eq!(panel.overview.current, report.population_total);
+        assert!(panel.revision.is_none() && !panel.failed);
+        assert_eq!(panel.query, "russian_empire");
+        let query = panel.query.clone();
+        let region = world.inspect_population_brief(&query).unwrap();
+        panel.set_report(&region, None, None, None, world.macro_economy(), vec![]);
+        assert!(panel.overview.current.is_some() && panel.overview.current != report.population_total);
+        replay(&panel, draw(&panel, Some(&world)));
+    }
 
     #[test]
     fn observer_f6_directory_navigation_and_f7_tabs_do_not_leak_into_play() {

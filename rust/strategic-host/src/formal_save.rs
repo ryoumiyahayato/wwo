@@ -14,6 +14,11 @@ use std::{collections::{BTreeMap, BTreeSet}, fs, io::{self, BufRead, BufReader, 
 use wwo_character_core::SocialFacts;
 
 const TRANSFER_FORMAT: &str = "wwo_formal_transfer_v1";
+#[path = "formal_save_binary.rs"]
+pub(crate) mod binary;
+#[path = "formal_save_delta.rs"]
+pub(crate) mod delta;
+const NATIVE_BINARY_FORMAT: &str = "wwo_rust_formal_world_binary_v2";
 const NATIVE_FORMAT: &str = "wwo_rust_formal_world_v1";
 const NATIVE_ZSTD_FORMAT: &str = "wwo_rust_formal_world_zstd_v1";
 const NATIVE_HEADER_BYTES: u64 = 1024;
@@ -52,11 +57,11 @@ impl NativeSlotSummary {
 }
 
 #[derive(Clone, Copy)]
-enum NativeEncoding { Json, Zstd }
+enum NativeEncoding { Binary, Json, Zstd }
 
 impl NativeEncoding {
     fn format(self) -> &'static str {
-        match self { Self::Json => NATIVE_FORMAT, Self::Zstd => NATIVE_ZSTD_FORMAT }
+        match self { Self::Binary => NATIVE_BINARY_FORMAT, Self::Json => NATIVE_FORMAT, Self::Zstd => NATIVE_ZSTD_FORMAT }
     }
 }
 
@@ -67,7 +72,7 @@ fn native_save_error(path: &Path, stage: &str, format: Option<&str>, opening: Op
     let mut report = DiagnosticReport::from_error(stage, &error);
     let mut context = Diagnostic::error(
         "save.native.read", "save.native", stage, "该存档操作无法完成", &error,
-    ).with_path(path).with_expected(format!("{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}"));
+    ).with_path(path).with_expected(format!("{NATIVE_BINARY_FORMAT}、{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}"));
     if let Some(format) = format { context = context.with_actual(format); }
     if let Some(opening) = opening {
         context = context.with_record(opening).with_dependency(format!("world.opening -> {opening}"));
@@ -136,13 +141,15 @@ fn read_native_header(reader: &mut impl BufRead) -> io::Result<(NativeEncoding, 
     if !line.ends_with('\n') {
         return Err(invalid(format!("invalid native save header: 缺少换行终止符或超过 {NATIVE_HEADER_BYTES} 字节")));
     }
-    let (format, summary): (String, NativeSlotSummary) = serde_json::from_str(&line).map_err(|error| {
+    let prefix = line.starts_with("WWOB\x02");
+    let line = line.strip_prefix("WWOB\x02").unwrap_or(&line);
+    let (format, summary): (String, NativeSlotSummary) = serde_json::from_str(line).map_err(|error| {
         // A malformed summary can still contain a readable format/opening. Keep
         // those identities without treating a partially decoded header as valid.
-        let header = serde_json::from_str::<Value>(&line).ok();
+        let header = serde_json::from_str::<Value>(line).ok();
         let mut diagnostic = Diagnostic::error("save.native.header", "save.native", "save.header",
             "该存档头部无法读取", error)
-            .with_expected(format!("{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}，含有效的开局与时间摘要"));
+            .with_expected(format!("{NATIVE_BINARY_FORMAT}、{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}，含有效的开局与时间摘要"));
         if let Some(format) = header.as_ref().and_then(|value| value.get(0)).and_then(Value::as_str) {
             diagnostic = diagnostic.with_actual(format);
         }
@@ -154,15 +161,17 @@ fn read_native_header(reader: &mut impl BufRead) -> io::Result<(NativeEncoding, 
         diagnostic.into_io()
     })?;
     let encoding = match format.as_str() {
+        NATIVE_BINARY_FORMAT => NativeEncoding::Binary,
         NATIVE_FORMAT => NativeEncoding::Json,
         NATIVE_ZSTD_FORMAT => NativeEncoding::Zstd,
         _ => return Err(Diagnostic::error(
             "save.native.format", "save.native", "save.header", "当前程序无法读取该存档格式",
             "invalid native save header: unsupported format",
         ).with_record(summary.opening.clone()).with_actual(format)
-            .with_expected(format!("{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}")).into_io()),
+            .with_expected(format!("{NATIVE_BINARY_FORMAT}、{NATIVE_FORMAT} 或 {NATIVE_ZSTD_FORMAT}")).into_io()),
     };
-    Ok((encoding, summary, line.len() as u64))
+    if prefix != matches!(encoding, NativeEncoding::Binary) { return Err(invalid("native magic/version mismatch")); }
+    Ok((encoding, summary, line.len() as u64 + if prefix { 5 } else { 0 }))
 }
 
 pub fn native_slot_summary(path: &Path) -> io::Result<NativeSlotSummary> {
@@ -170,7 +179,7 @@ pub fn native_slot_summary(path: &Path) -> io::Result<NativeSlotSummary> {
 }
 
 pub fn native_slot_summary_with_format(path: &Path) -> io::Result<(NativeSlotSummary, &'static str)> {
-    // Slot listing reads only the small header, for either body encoding.
+    // Slot listing reads only the small header, for all body encodings.
     let file = fs::File::open(path).map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound { error }
         else { native_save_error(path, "save.header", None, None, error) }
@@ -194,15 +203,19 @@ pub fn read_native_slot(path: &Path, bootstrap: &WorldBootstrap) -> io::Result<I
         .map_err(|error| native_save_error(path, "save.header", None, None, error))?;
     let load = || -> io::Result<InitialWorld> {
     let maximum = match encoding {
-        NativeEncoding::Json => NATIVE_LIMITS.decoded + header_bytes,
+        NativeEncoding::Binary | NativeEncoding::Json => NATIVE_LIMITS.decoded + header_bytes,
         NativeEncoding::Zstd => NATIVE_LIMITS.encoded,
     };
     if length > maximum {
         return Err(invalid("native save is too large"));
     }
     let clock = summary.validate()?;
-    let saved: WorldSnapshot = read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?;
-    let world = bootstrap.restore_native_with_access(saved, Some(summary.written_access.unwrap_or(true)))?;
+    let world = if matches!(encoding, NativeEncoding::Binary) {
+        delta::load(read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?, bootstrap, &summary)?
+    } else {
+        let saved: WorldSnapshot = read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?;
+        bootstrap.restore_native_with_access(saved, Some(summary.written_access.unwrap_or(true)))?
+    };
     if world.clock() != clock || world.opening_source() != summary.opening {
         return Err(invalid("native slot header and world do not match"));
     }
@@ -217,6 +230,13 @@ fn read_native_body<T: DeserializeOwned>(reader: impl Read, encoding: NativeEnco
     header_bytes: u64, limits: NativeLimits) -> io::Result<T>
 {
     match encoding {
+        NativeEncoding::Binary => {
+            let mut bytes = Vec::new();
+            NativeLimit::new(reader, limits.decoded, "binary native save is too large").read_to_end(&mut bytes)?;
+            let value = binary::decode(&bytes, NATIVE_LIMITS.decoded)?;
+            drop(bytes);
+            Ok(serde_json::from_value(value)?)
+        }
         NativeEncoding::Json => Ok(serde_json::from_reader(NativeLimit::new(
             reader, limits.decoded, "native save JSON is too large"))?),
         NativeEncoding::Zstd => {
@@ -244,27 +264,23 @@ pub fn write_native_slot(path: &Path, world: &InitialWorld) -> io::Result<()> {
         clock: world.clock().snapshot(),
         written_access: Some(world.can_read_opening_language()),
     };
-    write_native_container(path, &summary, &world.snapshot(), NATIVE_LIMITS)
+    write_native_container(path, &summary, &delta::pack(world)?, NATIVE_LIMITS)
 }
 
-fn write_native_container(path: &Path, summary: &NativeSlotSummary, snapshot: &impl Serialize,
+fn write_native_container(path: &Path, summary: &NativeSlotSummary, snapshot: &Value,
     limits: NativeLimits) -> io::Result<()>
 {
     let temporary = path.with_extension("json.rust-tmp");
     let result = (|| {
         let mut output = io::BufWriter::new(fs::File::create(&temporary)?);
-        let mut encoded = NativeLimit::new(&mut output, limits.encoded, "compressed native save is too large");
         {
-            let mut header = NativeLimit::new(&mut encoded, NATIVE_HEADER_BYTES, "native save header is too large");
-            serde_json::to_writer(&mut header, &(NATIVE_ZSTD_FORMAT, summary))?;
+            let mut header = NativeLimit::new(&mut output, NATIVE_HEADER_BYTES, "native save header is too large");
+            header.write_all(b"WWOB\x02")?;
+            serde_json::to_writer(&mut header, &(NATIVE_BINARY_FORMAT, summary))?;
             header.write_all(b"\n")?;
         }
-        let mut encoder = zstd::stream::write::Encoder::new(encoded, 3)?;
-        encoder.window_log(NATIVE_WINDOW_LOG)?;
-        encoder.include_checksum(true)?;
-        serde_json::to_writer(NativeLimit::new(&mut encoder, limits.decoded,
-            "native save JSON is too large"), snapshot)?;
-        encoder.finish()?;
+        NativeLimit::new(&mut output, limits.decoded, "binary native save is too large")
+            .write_all(&binary::encode(snapshot)?)?;
         output.flush()?;
         output.get_ref().sync_all()?;
         drop(output);

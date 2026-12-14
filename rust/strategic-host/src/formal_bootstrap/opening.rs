@@ -305,6 +305,7 @@ impl WorldBootstrap {
         world.settle_organization_employment()?;
         world.open_historical_events();
         world.initialize_crisis_technology();
+        world.sync_market_quotes();
         Ok(world)
     }
 
@@ -459,6 +460,7 @@ impl WorldBootstrap {
         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
         let macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
         let mut world = InitialWorld {
+            native_opening: Arc::new(Value::Null),
             district_resources: Arc::clone(&self.district_resources),
             ai_calendar: Arc::clone(&self.ai_calendar),
             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),
@@ -466,6 +468,7 @@ impl WorldBootstrap {
             administrative_state: Arc::clone(&self.administrative_opening.initial),
             administrative_markets: None,
             administrative_market_book: None,
+            market_quotes: Default::default(),
             organization_directory: Arc::clone(&self.organization_directory),
             organization_members: OrganizationMembers::default(),
             regime: Default::default(),
@@ -482,6 +485,7 @@ impl WorldBootstrap {
             sources: Arc::clone(sources),
             clock: GameClock::default(),
             pending_day_start: None,
+            intraday: Default::default(),
             player,
             player_origin,
             opening_source: source_id.to_owned(),
@@ -543,6 +547,15 @@ impl WorldBootstrap {
                     .ok_or_else(|| invalid("missing opening household market"))?;
                 market.open_household_cash(&mut world.ledger, &center, &inputs)?;
             }
+        }
+        if saved_ledger.is_none() {
+            // Prologue choices are dynamic. Compare them to the same neutral
+            // versioned opening that will be available on another machine.
+            world.native_opening = if prologue.is_some() {
+                self.opening_with_controller(source_id, place, None, None, version, office, None)?.native_opening
+            } else {
+                Arc::new(crate::formal_save::delta::prepare(world.snapshot())?)
+            };
         }
         Ok(world)
     }

@@ -6,6 +6,7 @@ use std::io;
 
 pub mod map_data;
 mod historical;
+pub use historical::geometry;
 mod profile_history;
 pub(crate) use historical::opening_place_jurisdictions;
 pub use historical::{DomesticStatistics, MapIdentity, MapIdentityKind, NetworkLayer, NodeCoverage, SegmentEvidence};
@@ -196,6 +197,7 @@ pub struct TransportNetwork {
     segment_ids: HashMap<String, usize>,
     outgoing: Vec<Vec<Arc>>,
     availability: Vec<SegmentAvailability>,
+    pub(super) freight_slots: Vec<i32>,
     cache: VecDeque<routing::CacheEntry>,
     cache_limit: usize,
 }
@@ -294,6 +296,7 @@ impl TransportNetwork {
             availability_revision: 0,
             nodes,
             node_ids,
+            freight_slots: vec![0; segments.len()],
             segments,
             segment_ids,
             outgoing,
@@ -310,6 +313,7 @@ impl TransportNetwork {
     pub fn has_sea_blockade(&self, owner: &str) -> bool { self.sea_blockades.get(owner).is_some_and(|s| !s.is_empty()) }
     pub(crate) fn has_naval_restrictions(&self) -> bool { self.sea_blockades.values().any(|edges| !edges.is_empty()) }
     fn blocked_for_trip(&self, from: &str, to: &str) -> BTreeSet<String> {
+        if !self.has_naval_restrictions() { return BTreeSet::new(); }
         [from, to].into_iter().flat_map(|p| self.sea_owners.get(self.routing_node(p).unwrap_or(p)).into_iter().flatten())
             .filter_map(|o| self.sea_blockades.get(o)).flatten().cloned().collect()
     }

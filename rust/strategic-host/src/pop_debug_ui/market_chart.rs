@@ -122,7 +122,7 @@ impl Chart {
             let mut rows = products.iter().enumerate().filter_map(|(product, id)| {
                 let q = book.get(id)?;
                 let label = world.macro_economy().commodity_info(id).map_or(id.as_str(), |v| v.0);
-                Some(Quote { product, name: entity_or("commodities", id, label, english),
+                Some(Quote { product, name: market_name(id, label, english),
                     price: q.price_centimes, change: q.change_bp, gap: unfilled_share(q),
                     base: q.base_price_centimes })
             }).collect::<Vec<_>>();
@@ -132,13 +132,31 @@ impl Chart {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Prices {
+    open: f64,
+    high: f64,
+    low: f64,
+    close: f64,
+}
+
+fn session_prices(trade: TradeBar, scope: MarketScope<'_>) -> Option<Prices> {
+    if matches!(scope, MarketScope::Local(_)) {
+        let TradeBar { open, high, low, close, .. } = trade;
+        return Some(Prices { open, high, low, close });
+    }
+    let price = trade.vwap()?;
+    Some(Prices { open: price, high: price, low: price, close: price })
+}
+
 struct Candle {
     start: i64,
     end: i64,
-    bar: Option<TradeBar>,
+    bar: Option<Prices>,
+    volume: f64,
 }
 
-fn candles(days: &[(i64, Option<TradeBar>)], period: Period) -> Vec<Candle> {
+fn candles(days: &[(i64, Option<TradeBar>)], period: Period, scope: MarketScope<'_>) -> Vec<Candle> {
     let mut result = Vec::<Candle>::new();
     let mut last = None;
     for &(day, trade) in days {
@@ -153,21 +171,25 @@ fn candles(days: &[(i64, Option<TradeBar>)], period: Period) -> Vec<Candle> {
             }
         };
         if last != Some(key) {
-            result.push(Candle { start: day, end: day, bar: trade });
+            result.push(Candle { start: day, end: day, bar: None, volume: 0. });
             last = Some(key);
-        } else {
-            let candle = result.last_mut().unwrap();
-            candle.end = day;
-            if let Some(next) = trade {
-                if let Some(b) = &mut candle.bar {
-                    b.high = b.high.max(next.high);
-                    b.low = b.low.min(next.low);
-                    b.close = next.close;
-                    b.volume += next.volume;
-                } else {
-                    candle.bar = Some(next);
-                }
-            }
+        }
+        let candle = result.last_mut().unwrap();
+        candle.end = day;
+        let Some(trade) = trade else { continue; };
+        let first = candle.volume == 0.;
+        candle.volume += trade.volume;
+        // An unknown legacy VWAP invalidates the period's prices, never its volume.
+        let Some(next) = session_prices(trade, scope) else {
+            candle.bar = None;
+            continue;
+        };
+        if first {
+            candle.bar = Some(next);
+        } else if let Some(b) = &mut candle.bar {
+            b.high = b.high.max(next.high);
+            b.low = b.low.min(next.low);
+            b.close = next.close;
         }
     }
     result
@@ -372,12 +394,15 @@ impl Panel {
         let id = &market.products[row.product];
         let economy = world.macro_economy();
         let unit = economy.commodity_info(id).map_or("", |v| v.2);
-        let bars = chart.bars.get_or_init(|| candles(&economy.daily_trades(chart.scope.key(), id), chart.period));
+        let scope = chart.scope.key();
+        let aggregate = !matches!(scope, MarketScope::Local(_));
+        let bars = chart.bars.get_or_init(|| candles(&economy.daily_trades(scope, id), chart.period, scope));
         let window = layout.window(bars.len(), chart.offset);
         ui.button(("<", "<"), layout.arrows[0], window.start > 0);
         ui.button((">", ">"), layout.arrows[1], window.end < bars.len());
         let [x, y, w, h] = layout.plot;
-        let title = format!("{}  ·  {}  ·  {} / {}    {} {}",
+        let basis = if aggregate { "VWAP" } else { "OHLC" };
+        let title = format!("{basis}  ·  {}  ·  {}  ·  {} / {}    {} {}",
             chart.scope.label(world, ui.skin.english()), row.name, ui.word(("生丁", "c")), unit,
             ui.word(("目录基价", "Base")), row.base);
         ui.market_note(&title, [x, y + 3., w, 21.], GOLD);
@@ -385,7 +410,7 @@ impl Panel {
             ui.label(("请放大窗口", "Enlarge window"), [x, y + 30., w, 20.], MUTED);
             return;
         }
-        draw_candles(ui, layout.plot, &bars[window], chart.selected_day, unit);
+        draw_candles(ui, layout.plot, &bars[window], chart.selected_day, unit, aggregate && chart.period == Period::Day);
     }
 }
 
@@ -402,16 +427,16 @@ fn date_label(day: i64) -> String {
 }
 
 fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle],
-    selected: Option<i64>, unit: &str) {
+    selected: Option<i64>, unit: &str, vwap_line: bool) {
     let left = x + 6.;
     let width = w - 90.;
     let top = y + 53.;
     let bottom = y + h - 24.;
     let height = bottom - top;
     let split = top + height * 0.72;
-    let mut traded = candles.iter().filter_map(|c| c.bar);
-    let Some(first) = traded.next() else {
-        ui.fill.rect(x, top, w, height, ROW);
+    let volume = candles.iter().map(|c| c.volume).fold(0., f64::max);
+    ui.fill.rect(x, top, w, height, ROW);
+    if volume == 0. {
         let message = if candles.is_empty() { ("尚无日结记录", "No settled days yet") }
             else { ("所选区间无成交", "No trades in this window") };
         ui.center(ui.word(message), [x, top + height * 0.45, w, 20.], MUTED);
@@ -421,40 +446,59 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     let mut label = date_label(current.start);
     if current.end > current.start { label += &format!(" - {}", date_label(current.end)); }
     let detail = match current.bar {
+        Some(bar) if vwap_line => format!("{label}   VWAP {}   {} {} {unit}", price(bar.close),
+            ui.word(("量", "V")), magnitude(current.volume, ui.skin)),
         Some(bar) => format!("{label}   {} {}   {} {}   {} {}   {} {}   {} {} {unit}",
             ui.word(("开", "O")), price(bar.open), ui.word(("高", "H")), price(bar.high),
             ui.word(("低", "L")), price(bar.low), ui.word(("收", "C")), price(bar.close),
-            ui.word(("量", "V")), magnitude(bar.volume, ui.skin)),
+            ui.word(("量", "V")), magnitude(current.volume, ui.skin)),
+        None if current.volume > 0. => format!("{label}   {}   {} {} {unit}",
+            ui.word(("缺成交额", "Turnover unavailable")), ui.word(("量", "V")), magnitude(current.volume, ui.skin)),
         None => format!("{label}   {}", ui.word(("无成交", "No trade"))),
     };
     ui.market_note(&detail, [x, y + 26., w, 21.], INK);
 
-    let (mut high, mut low, mut volume) = (first.high, first.low, first.volume);
+    let step = width / candles.len() as f32;
+    let body = (step * 0.62).clamp(2., 19.);
+    let axis = left + width + 4.;
+    ui.market_note(ui.word(("成交量", "Volume")), [axis, split + 2., 76., 18.], MUTED);
+    ui.market_note(&magnitude(volume, ui.skin), [axis, bottom - 18., 76., 18.], INK);
+    for (i, candle) in candles.iter().enumerate() {
+        let cx = left + (i as f32 + 0.5) * step;
+        if candle.start == current.start {
+            ui.fill.rect(cx - 0.5, top, 1., height, [222, 189, 123, 130]);
+        }
+        if candle.volume > 0. {
+            let bar = (bottom - split - 5.) * (candle.volume / volume) as f32;
+            ui.fill.rect(cx - body * 0.5, bottom - bar, body, bar, candle.color());
+        }
+    }
+    ui.text(&date_label(candles[0].start), [x, bottom + 3., w / 2., 20.], MUTED);
+    ui.right(&date_label(candles.last().unwrap().end), [x + w / 2., bottom + 3., w / 2. - 3., 20.], MUTED);
+    let mut traded = candles.iter().filter_map(|c| c.bar);
+    let Some(first) = traded.next() else {
+        ui.center(ui.word(("缺成交额", "Turnover unavailable")), [x, top + height * 0.35, w, 20.], MUTED);
+        return;
+    };
+    let (mut high, mut low) = (first.high, first.low);
     for b in traded {
         high = high.max(b.high);
         low = low.min(b.low);
-        volume = volume.max(b.volume);
     }
     // A minimum 2% price range prevents tick rounding from looking like a crash.
     let reference = first.open;
     let span = (high - low).max(reference * 0.02);
     let center = (high + low) / 2.;
     let price_y = |p: f64| top + (split - top) * (0.5 - ((p - center) / span) as f32 * 0.84);
-    let step = width / candles.len() as f32;
-    let body = (step * 0.62).clamp(2., 19.);
-    ui.fill.rect(x, top, w, height, ROW);
     for i in 0..=4 {
         ui.fill.rect(left, top + (split - top) * i as f32 / 4., width, 1., LINE);
     }
-    let axis = left + width + 4.;
     let axis_label = |ui: &mut Surface<'_>, label, value, at, color| {
         ui.market_note(&format!("{} {}", ui.word(label), price(value)), [axis, at, 76., 18.], color);
     };
     axis_label(ui, ("高", "H"), high, top + 1., INK);
-    axis_label(ui, ("首开", "O"), reference, (top + split) * 0.5 - 9., GOLD);
+    axis_label(ui, if vwap_line { ("首日", "First") } else { ("首开", "O") }, reference, (top + split) * 0.5 - 9., GOLD);
     axis_label(ui, ("低", "L"), low, split - 19., INK);
-    ui.market_note(ui.word(("成交量", "Volume")), [axis, split + 2., 76., 18.], MUTED);
-    ui.market_note(&magnitude(volume, ui.skin), [axis, bottom - 18., 76., 18.], INK);
     let mut dash = left;
     while dash < left + width {
         ui.fill.rect(dash, price_y(reference), (left + width - dash).min(5.), 1., GOLD);
@@ -465,19 +509,14 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     let (mut mark_high, mut mark_low) = (true, true);
     for (i, candle) in candles.iter().enumerate() {
         let cx = left + (i as f32 + 0.5) * step;
-        if candle.start == current.start {
-            ui.fill.rect(cx - 0.5, top, 1., height, [222, 189, 123, 130]);
-        }
         let Some(b) = candle.bar else { last_close = None; continue; };
         let (open, close) = (price_y(b.open), price_y(b.close));
-        let color = match b.close.total_cmp(&b.open) {
-            Ordering::Greater => ALERT,
-            Ordering::Less => BALANCED,
-            Ordering::Equal => MUTED,
-        };
         let wick = price_y(b.high);
-        ui.fill.rect(cx - 0.65, wick, 1.3, (price_y(b.low) - wick).max(1.), color);
-        ui.fill.rect(cx - body * 0.5, open.min(close), body, (open - close).abs().max(1.8), color);
+        if !vwap_line {
+            let color = candle.color();
+            ui.fill.rect(cx - 0.65, wick, 1.3, (price_y(b.low) - wick).max(1.), color);
+            ui.fill.rect(cx - body * 0.5, open.min(close), body, (open - close).abs().max(1.8), color);
+        }
         if mark_high && b.high == high {
             ui.fill.shape(&[[cx - 3., wick - 7.], [cx + 3., wick - 7.], [cx, wick - 2.]], INK);
             mark_high = false;
@@ -487,14 +526,20 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
             ui.fill.shape(&[[cx - 3., end + 7.], [cx + 3., end + 7.], [cx, end + 3.]], INK);
             mark_low = false;
         }
-        let bar = (bottom - split - 5.) * (b.volume / volume) as f32;
-        ui.fill.rect(cx - body * 0.5, bottom - bar, body, bar, color);
         if let Some(prev) = last_close { ui.fill.line(prev, [cx, close], 1.6, BLUE); }
         ui.fill.rect(cx - 1.6, close - 1.6, 3.2, 3.2, INK);
         last_close = Some([cx, close]);
     }
-    ui.text(&date_label(candles[0].start), [x, bottom + 3., w / 2., 20.], MUTED);
-    ui.right(&date_label(candles.last().unwrap().end), [x + w / 2., bottom + 3., w / 2. - 3., 20.], MUTED);
+}
+
+impl Candle {
+    fn color(&self) -> Color {
+        match self.bar {
+            Some(b) if b.close > b.open => ALERT,
+            Some(b) if b.close < b.open => BALANCED,
+            _ => MUTED,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -510,21 +555,44 @@ mod tests {
         };
         let days = [(27, bar(15., 2.)), (28, bar(20., 3.)), (29, None),
             (30, bar(4., 7.)), (31, bar(16., 11.))];
-        let daily = candles(&days, Period::Day);
+        let scope = MarketScope::Local("center");
+        let daily = candles(&days, Period::Day, scope);
         assert_eq!(daily.len(), 5);
         assert!(daily[2].bar.is_none());
-        let weeks = candles(&days, Period::Week);
+        let weeks = candles(&days, Period::Week, scope);
         assert_eq!(weeks.len(), 2);
         assert_eq!((weeks[1].start, weeks[1].end), (28, 31));
         let b = weeks[1].bar.unwrap();
-        assert_eq!([b.open, b.high, b.low, b.close, b.volume], [20., 20., 4., 16., 21.]);
-        let months = candles(&days, Period::Month);
+        assert_eq!([b.open, b.high, b.low, b.close, weeks[1].volume], [20., 20., 4., 16., 21.]);
+        let months = candles(&days, Period::Month, scope);
         assert_eq!(months.len(), 2);
         let b = months[0].bar.unwrap();
-        assert_eq!([b.open, b.high, b.low, b.close, b.volume], [15., 20., 4., 4., 12.]);
+        assert_eq!([b.open, b.high, b.low, b.close, months[0].volume], [15., 20., 4., 4., 12.]);
         assert_eq!(date_label(months[1].start), "1900-02-01");
-        assert_eq!(months[1].bar, days[4].1);
-        assert!(candles(&days[2..3], Period::Week)[0].bar.is_none());
+        assert_eq!(months[1].bar, daily[4].bar);
+        assert!(candles(&days[2..3], Period::Week, scope)[0].bar.is_none());
+    }
+
+    #[test]
+    fn regional_spread_never_becomes_an_aggregate_wick() {
+        let bar = |s| Some(serde_json::from_str::<TradeBar>(s).unwrap());
+        let days = [(1, bar("[1,10,10,[2,100,10,100],190]")), (2, None),
+            (3, bar("[1,100,3,[2,100,10,10],210]")), (4, bar("[1,30,1,null]"))];
+        let local = candles(&days, Period::Day, MarketScope::Local("center"));
+        assert_eq!(local[0].bar, Some(Prices { open: 10., high: 100., low: 10., close: 100. }));
+        for scope in [MarketScope::Global, MarketScope::Domestic("unit")] {
+            let daily = candles(&days, Period::Day, scope);
+            assert_eq!(daily[0].bar, Some(Prices { open: 19., high: 19., low: 19., close: 19. }));
+            assert!(daily[1].bar.is_none() && daily[1].volume == 0.);
+            for period in [Period::Week, Period::Month] {
+                let bars = candles(&days, period, scope);
+                assert_eq!(bars[0].bar, Some(Prices { open: 19., high: 70., low: 19., close: 30. }));
+                assert_eq!(bars[0].volume, 14.);
+                let old = [(1, bar("[1,10,10,[2,100,10,100]]")), days[3]];
+                let missing = candles(&old, period, scope);
+                assert!(missing[0].bar.is_none() && missing[0].volume == 11.);
+            }
+        }
     }
 
     #[test]
@@ -581,8 +649,10 @@ mod tests {
             panel.click_control(size, midpoint(layout.periods[i]));
             let mesh = draw(&panel);
             assert!(panel.market.chart.period == *period);
-            assert_eq!(panel.market.chart.bars.get().unwrap()[0].bar, Some(expected));
-            // A single closing session centers both the body and the full height volume column.
+            let candle = &panel.market.chart.bars.get().unwrap()[0];
+            assert_eq!(candle.bar.unwrap().close, expected.vwap().unwrap());
+            assert_eq!(candle.volume, expected.volume);
+            // Daily VWAP has no wick or body. All periods retain the volume column.
             let [px, py, pw, ph] = layout.plot;
             let cx = px + 6. + (pw - 90.) * 0.5;
             let marks: Vec<_> = mesh.vertices.windows(4)
@@ -592,8 +662,8 @@ mod tests {
                     && quad[0].position[1] == quad[1].position[1]
                     && (quad[0].position[0] + quad[2].position[0] - 2. * cx).abs() < 0.01)
                 .collect();
-            assert_eq!(marks.len(), 3);
-            assert!((marks[2][2].position[1] - (py + ph - 24.)).abs() < 0.01);
+            assert_eq!(marks.len(), if *period == Period::Day { 1 } else { 3 });
+            assert!((marks[0][2].position[1] - (py + ph - 24.)).abs() < 0.01);
             panel.click_control(size, [cx as f64, (py + 75.) as f64]);
             assert_eq!(panel.market.chart.selected_day, Some(1));
         }
@@ -609,7 +679,8 @@ mod tests {
             let key = if local { MarketScope::Local(id) } else { MarketScope::Domestic(unit) };
             assert_eq!(panel.market.chart.scope.key(), key);
             assert_eq!(panel.market.chart.rows.get().unwrap().len(), 67);
-            assert_eq!(panel.market.chart.bars.get().unwrap()[0].bar, world.macro_economy().daily_trades(key, "milk")[0].1);
+            let trade = world.macro_economy().daily_trades(key, "milk")[0].1;
+            assert_eq!(panel.market.chart.bars.get().unwrap()[0].bar, trade.and_then(|b| session_prices(b, key)));
         }
     }
 }

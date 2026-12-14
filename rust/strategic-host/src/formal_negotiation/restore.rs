@@ -44,17 +44,28 @@ impl InitialWorld {
             }
             let reference = negotiation_reference(id);
             let accounts = agreement.accounts(&self.ledger)?;
+            if let Some(paid) = agreement.settled_cash {
+                if paid != agreement.payments() || paid.iter().any(|n| !(0..=MAX_AMOUNT).contains(n))
+                    || !self.ledger.before_window(agreement.minute)
+                    || agreement.obligations.iter().any(|p| p.record.status == PromiseStatus::Pending) {
+                    return Err(invalid("invalid settled agreement"));
+                }
+            }
             let mut payments = Vec::new();
             for (i, amount) in agreement.payments().into_iter().enumerate() {
                 if amount == 0 { continue; }
                 let side = if i == 0 { "offered" } else { "requested" };
                 let tx = format!("{reference}:{side}");
-                if !self.ledger.has_payment(&tx, &accounts[i], &accounts[1-i], amount, KIND, &reference) {
+                if agreement.settled_cash.is_some() {
+                    if self.ledger.payment(&tx).is_some() { return Err(invalid("duplicate settled cash")); }
+                } else if !self.ledger.has_payment(&tx, &accounts[i], &accounts[1-i], amount, KIND, &reference) {
                     return Err(invalid("negotiated cash does not match receipt"));
                 }
                 payments.push(tx);
             }
-            check_batch(&mut batches, &reference, agreement.minute, &payments, None)?;
+            if agreement.settled_cash.is_none() {
+                check_batch(&mut batches, &reference, agreement.minute, &payments, None)?;
+            }
             for obligation in &agreement.obligations {
                 let r = &obligation.record;
                 let terms = &r.terms;
@@ -94,7 +105,11 @@ impl InitialWorld {
                     }
                 }
                 if r.status == PromiseStatus::Defaulted {
-                    if amount > 0 {
+                    if amount > 0 && agreement.settled_cash.is_some() {
+                        if !self.ledger.before_window(due + 1) || self.ledger.payment(&obligation.payout()).is_some() {
+                            return Err(invalid("invalid settled default payment"));
+                        }
+                    } else if amount > 0 {
                         let tx = obligation.payout();
                         if !self.ledger.has_payment(&tx, &accounts[i], &accounts[1-i], amount, KIND, &reference) {
                             return Err(invalid("missing negotiation guarantee payment"));

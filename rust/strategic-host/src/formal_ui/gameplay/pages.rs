@@ -111,7 +111,7 @@ impl Display<'_> {
                 let name = names::entity_or("commodities", good,
                     world.macro_economy().commodity_info(good).map_or("", |v| v.0), self.skin.english());
                 list.text(format!("{name}   {} 生丁/{}", q.unit_centimes, q.unit));
-                list.note(format!("有效至 {}", instant(q.valid_until_minute)));
+                list.note(format!("采集于 {}", instant(q.observed_minute)));
                 count += 1;
                 if count == 3 {
                     break;
@@ -198,16 +198,17 @@ impl Display<'_> {
         } else {
             w.player_current_place().and_then(|p| w.market_unit_at(p))
         };
-        let Some(m) = unit.and_then(|id| w.macro_economy().markets().get(id)) else {
+        let Some((market_unit, m)) = unit.and_then(|id| w.macro_economy().markets().get_key_value(id)) else {
             list.note("没有正式国内市场账户");
             return;
         };
         list.text(format!("贸易差额   {:+} 生丁", m.trade_balance_centimes));
         list.text(format!("关税收入   {} 生丁", m.tariff_revenue_centimes));
         list.heading("国内市场报价");
-        for (id, c) in &m.commodities {
+        for id in m.commodities.keys() {
+            let Some(q) = w.player_market_quote(market_unit, id) else { continue; };
             if let Some((name, _, unit)) = w.macro_economy().commodity_info(id) {
-                list.text(format!("{}   {} 生丁/{unit}", names::entity_or("commodities", id, name, self.skin.english()), c.price_centimes));
+                list.text(format!("{}   {} 生丁/{unit}", names::entity_or("commodities", id, name, self.skin.english()), q.unit_centimes));
             }
         }
     }

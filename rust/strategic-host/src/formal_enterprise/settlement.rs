@@ -12,9 +12,10 @@ impl InitialWorld {
     // the census order and round only after summing each hiring pool.
     fn shift_labor(&self, boundary: GameClock) -> BTreeMap<String, (i64, i64, i64)> {
         use crate::formal_population::households::age_share;
-        let mut pools = BTreeMap::new();
-        let mut totals = BTreeMap::<&str, (u64, u64, u64, f64)>::new();
-        for (id, _) in self.population.resident_pools() {
+        use rayon::prelude::*;
+        let pools: Vec<_> = self.population.resident_pools().collect();
+        let supply: Vec<_> = pools.into_par_iter().map(|(id, _)| {
+            #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::worker(4);
             let mut scopes = vec![id];
             let geography = self.population.opening_geography(id);
             let subtotal = geography.iter().rev().nth(1).map(|&(scope, _)| scope);
@@ -23,28 +24,31 @@ impl InitialWorld {
                     scopes.push(scope);
                 }
             }
-            let unknown = self.population.unclassified(id).expect("known residence");
-            let reserved = self.migration_reserved_at(id);
-            for &scope in &scopes {
-                let group = totals.entry(scope).or_default();
-                group.1 += unknown;
-                group.2 += reserved;
-            }
-            pools.insert(id, scopes);
-        }
-        let structure = self.population.structure_for_inspection(None, boundary, false).expect("world workforce");
-        for cohort in structure.cohorts {
-            let free = cohort.members
-                .saturating_sub(self.service.cohort_serving(cohort.unit_id, cohort.id))
-                .saturating_sub(self.migration_reserved_cohort(cohort.unit_id, Some(cohort.id)));
-            for &scope in &pools[cohort.unit_id] {
-                let group = totals.get_mut(scope).unwrap();
-                let Some(ages) = cohort.age_years else { group.1 += free; continue; };
+            let mut unknown = self.population.unclassified(id).expect("known residence");
+            let mut adults = 0;
+            let mut fractions = Vec::new();
+            for (cohort, definition, members) in self.population.cohorts_in(id) {
+                let free = members.saturating_sub(self.service.cohort_serving(id, cohort))
+                    .saturating_sub(self.migration_reserved_cohort(id, Some(cohort)));
+                let Some(ages) = self.population.cohort_age_at(cohort, definition, boundary)
+                    else { unknown += free; continue; };
                 if ages.youngest >= 18 && ages.oldest.is_some_and(|max| max <= 64) {
-                    group.0 += free;
+                    adults += free;
                 }
                 let share = age_share(ages.youngest, ages.oldest, 18, 64);
-                if share > 0. && share < 1. { group.3 += share * free as f64; }
+                if share > 0. && share < 1. { fractions.push(share * free as f64); }
+            }
+            (scopes, adults, unknown, self.migration_reserved_at(id), fractions)
+        }).collect();
+        let mut totals = BTreeMap::<&str, (u64, u64, u64, f64)>::new();
+        for (scopes, adults, unknown, reserved, fractions) in supply {
+            for scope in scopes {
+                let group = totals.entry(scope).or_default();
+                group.0 += adults;
+                group.1 += unknown;
+                group.2 += reserved;
+                // Do not round or pre-sum a pool's fractional recruits.
+                for &fraction in &fractions { group.3 += fraction; }
             }
         }
         totals.into_iter().map(|(scope, (adults, unknown, reserved, recruitable))|
@@ -124,6 +128,7 @@ impl InitialWorld {
             .map(|(id, node)| (id.clone(), node.hours))
             .collect();
         let mut labor = self.shift_labor(boundary);
+        crate::formal_bootstrap::step::mark("shift_labor");
         // Reservations remain residents at the origin until arrival. They are
         // absent from its workforce even when another pool supplies market hours.
         let mut shifts = Vec::new();
@@ -172,6 +177,13 @@ impl InitialWorld {
             // A funded mandate can reopen an AI stop. A player's stop, an
             // inactive operator and credit suspension still take precedence.
             let stopped = stopped && mandate.is_none();
+            // A funded order can arrive between capital reviews. Allow
+            // one trial batch for the original AI operator. The shift below
+            // checks net margin with today's productive crew, not the nominal
+            // headcount used in capital reviews. Only production reopens it.
+            let trial = stopped && operator == plant.organization()
+                && self.industrial_opportunity(plant, &crisis)
+                    .is_some_and(|s| s.gap > 0. && s.can_restart);
             let autonomous = review && !self.player_directs(&operator)
                 && !self.enterprises.equity.contains_key(&operator)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm)
@@ -204,6 +216,8 @@ impl InitialWorld {
                 .expect("registered industrial labor pool");
             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
             let inputs = local.get_mut(&center).expect("industrial market");
+            let alternative = self.macro_economy.shift_recipe(plant, &center, prior, Some(&inputs.resources));
+            let plant = alternative.as_ref().unwrap_or(plant);
             let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
             let technology = &inputs.technology;
             let organization_bonus = crisis.industry_bonus(&operator);
@@ -283,7 +297,7 @@ impl InitialWorld {
                 prior,
                 shift,
                 wage_bp,
-                !stopped,
+                !stopped || trial,
                 mandate.as_ref(),
                 Some((inputs, remaining)),
                 &mut self.ledger,
@@ -311,7 +325,10 @@ impl InitialWorld {
                     0
                 }
             };
-            if stopped { continue; }
+            if stopped {
+                if completed == 0 { continue; }
+                self.enterprises.stopped.remove(&firm);
+            }
             if let Some(state) = credit {
                 state.employed = completed * crew;
                 if completed > 0 { state.staffed_positions = state.employed; }
@@ -364,13 +381,16 @@ impl InitialWorld {
                 self.enterprises.industry_batches.as_mut().unwrap().insert(firm, prior + completed);
             }
         }
+        crate::formal_bootstrap::step::mark("industrial_shifts");
         self.macro_economy.settle_producer_payouts(
             &mut self.ledger, boundary.snapshot().total_minutes, invoices,
         )?;
+        crate::formal_bootstrap::step::mark("settle_producer_payouts");
         for payment in distributions {
             payment.settle(&mut self.ledger, boundary.snapshot().total_minutes)?;
         }
         self.macro_economy.price_workshop_shortages();
+        crate::formal_bootstrap::step::mark("price_workshop_shortages");
         Ok(())
     }
 }

@@ -29,17 +29,21 @@ mod thematic_map;
 mod pop_debug_ui;
 mod politics;
 mod flag_territory;
+mod glb_cold_loader;
 mod render;
 mod state;
 mod terrain;
 mod map_timing;
 mod terrain_detail;
+mod cargo_ship_instances;
+mod transport_ribbons;
 mod transport_scene;
 mod transport_ui;
 mod hydrology;
 mod landscape;
 mod landscape_cover;
 mod landscape_models;
+mod forest_cluster_mesh;
 mod timeline;
 mod ui;
 mod resource_map;
@@ -133,6 +137,10 @@ fn main() {
         } else {
             None
         };
+        #[cfg(windows)]
+        if !std::env::args_os().any(|arg| matches!(arg.to_str(), Some("--offscreen" | "--smoke" | "--audit-output" | "--background"))) {
+            wwo_map_lab::runtime_perf::start_gui()?;
+        }
         host::run()
     };
     if let Err(e)=result(){

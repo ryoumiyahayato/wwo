@@ -489,21 +489,46 @@ fn opening_v42_danish_regions_close_to_the_domestic_census_control() {
 
 #[test]
 fn city_lookup_preserves_dated_census_with_separate_live_parent() {
-    let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let world = bootstrap.create("country_fra").unwrap();
     let new_york = world.inspect_population_brief("place:new_york").unwrap();
     assert_eq!(new_york.account_id, Some("us_city_new_york_new_york"));
-    assert_eq!(new_york.population_total, Some(3_437_202));
+    // The June enumeration is evidence. January accounts apportion the economic
+    // roster's 75,434,505 residents over the v44 US weights (75,454,976).
+    let weights = bootstrap.population_assets.source_weights(new_york.opening_version.unwrap(), "united_states_1900");
+    assert_eq!(weights.values().sum::<u64>(), 75_454_976);
+    assert_eq!(weights[new_york.account_id.unwrap()], 3_437_202);
+    let evidence = world.inspect_population(new_york.account_id.unwrap()).unwrap().archive.unwrap();
+    for source in ["us_twelfth_census_vol1", "us_census_gibson_urban"] {
+        let census = evidence.dated_population.iter().find(|row| {
+            row["unit_id"] == "us_city_new_york_new_york" && row["date"] == "1900-06-01"
+                && row["source_id"] == source
+        }).unwrap();
+        assert_eq!(census["population_value"], 3_437_202);
+    }
+    assert_eq!(world.population().population_total("united_states_1900"), Some(75_434_505));
+    assert_eq!(new_york.population_total, Some(3_436_270));
     assert_eq!(new_york.parent_id, Some("us_state_new_york"));
-    assert_eq!(new_york.opening.unwrap().population_value, 3_437_202);
+    let opening = new_york.opening.unwrap();
+    assert_eq!(opening.source_id, "countries_compact");
+    assert_eq!(opening.reference_date(), Some("1900-01-01"));
+    assert_eq!(opening.population_value, 3_436_270);
     let state = world.inspect_population("us_state_new_york").unwrap();
-    assert_eq!(state.population_total, Some(7_216_546));
-    assert_eq!(state.children.iter().map(|unit| unit.population_total).sum::<u64>(), 7_216_546);
+    assert_eq!(state.children.iter().map(|unit| weights[unit.unit_id]).sum::<u64>(), 7_216_546);
+    assert_eq!(state.population_total, Some(7_214_589));
+    assert_eq!(state.children.iter().map(|unit| unit.population_total).sum::<u64>(), 7_214_589);
+    assert_eq!(state.children.iter().find(|unit| Some(unit.unit_id) == new_york.account_id)
+        .unwrap().population_total, 3_436_270);
     let population = world.population();
     let paris = world.inspect_population_brief("place:paris").unwrap();
-    assert_eq!(paris.population_total, Some(2_670_538));
+    let paris_archive = world.inspect_population(paris.account_id.unwrap()).unwrap().archive.unwrap();
+    assert!(paris_archive.dated_population.iter().any(|row| row["source_id"] == "insee_sgf_censuses"
+        && row["date"] == "1900-01-01" && row["population_value"] == 2_670_538));
+    assert_eq!(paris.population_total, Some(2_695_184));
     assert_eq!(paris.parent_id, Some("administrative_region:france_seine"));
     let needs = world.population_household_needs(&new_york).unwrap();
-    assert_eq!(needs.by_class.iter().map(|group| group.residents).sum::<u64>(), 3_437_202);
+    assert_eq!(needs.residents, 3_436_270);
+    assert_eq!(needs.by_class.iter().map(|group| group.residents).sum::<u64>(), 3_436_270);
     let bread = needs.needs.iter().find(|row| row.id == "bread").unwrap();
     let class_bread: f64 = needs.by_class.iter().flat_map(|group| &group.needs)
         .filter(|row| row.id == "bread").map(|row| row.quantity).sum();

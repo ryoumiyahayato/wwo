@@ -4,14 +4,16 @@ use super::{Account, Ledger, PaymentLeg, Receipt, CURRENCY, MAX_AMOUNT, SOURCE};
 use crate::{formal_clock::MINUTES_PER_DAY, formal_save::invalid};
 use std::{collections::BTreeMap, io};
 
-#[derive(Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Position {
     net: i128,
     redeemed_at: i64,
     redeemed: i128,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Positions {
     sellers: BTreeMap<String, Position>,
     advance_minute: i64,
@@ -75,7 +77,7 @@ impl PlantInvoice {
         // Existing plant payments convert statistical working cash. Only the
         // uncovered part still needs conversion. Keep one original goods receipt.
         ledger.pay_with_market_reserve(market, self.surplus - funded, &self.reference, minute, |ledger, _| {
-            ledger.transfer(&self.reference, &format!("account:market_receipts:{market}"),
+            ledger.transfer(&self.reference, &Ledger::market_account_id(market),
                 &self.account, self.surplus, minute, "goods", &self.site)
         })
     }
@@ -173,7 +175,7 @@ impl Ledger {
         for (owner, account) in owners.iter().zip(&accounts) {
             self.validate_cohort(owner, account)?;
         }
-        let market_account = format!("account:market_receipts:{market}");
+        let market_account = Ledger::market_account_id(market);
         let new_market = !self.accounts.contains_key(&market_account);
         if working_cash > 0 { self.ensure_market_seller(market)?; }
         let mut created = Vec::new();
@@ -208,6 +210,7 @@ impl Ledger {
 
 #[cfg(test)]
 mod tests {
+    use crate::formal_bootstrap::market_party::LocalPopulation;
     use super::*;
     use crate::formal_ledger::SOURCE_OWNER;
 
@@ -280,7 +283,7 @@ mod tests {
 
         // Actual retail posts once at checkout. Its redemption funds tomorrow's
         // invoice, with no second withdrawal from the worker.
-        restored.pay_household_orders(CENTER, MARKET, 2 * DAY, [99, 0, 0, 0, 0]).unwrap();
+        restored.pay_household_orders(LocalPopulation { center: CENTER }, MARKET, 2 * DAY, [99, 0, 0, 0, 0]).unwrap();
         let next = [99, 0, 0, 0, 0];
         let budget = restored.producer_budgets(3 * DAY)[CENTER];
         assert_eq!(budget, 198);
@@ -302,7 +305,7 @@ mod tests {
         ledger.settle_producer_income(CENTER, MARKET, minute, 300, claims, &[]).unwrap();
         let close = |l: &mut Ledger| l.settle_retail_income(CENTER, MARKET, minute, [0, 100, 0, 20, 0]);
         assert_eq!(close(&mut ledger).unwrap(), [0; 5]);
-        ledger.pay_household_orders(CENTER, MARKET, minute, [60, 0, 0, 0, 0]).unwrap();
+        ledger.pay_household_orders(LocalPopulation { center: CENTER }, MARKET, minute, [60, 0, 0, 0, 0]).unwrap();
         assert_eq!(close(&mut ledger).unwrap(), [0, 50, 0, 10, 0]);
         assert_eq!(cash(&ledger, SOURCE_OWNER), 200);
         assert_eq!(cash(&ledger, &households::owner(CENTER, 0)), 240);

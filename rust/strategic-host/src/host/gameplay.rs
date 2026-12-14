@@ -132,7 +132,7 @@ impl Host {
     }
 
     pub(super) fn gameplay_visible(&self) -> bool {
-        !self.observing() && self.written_world().is_some() && self.hud.page == Page::Map && self.hud.menu == Menu::None
+        !self.observing() && self.native_session_active() && self.hud.page == Page::Map && self.hud.menu == Menu::None
             && !self.hud.messages && self.country.is_none() && self.search.is_none() && !self.details
             && !self.hud.market_map && self.population_debug.is_none()
     }

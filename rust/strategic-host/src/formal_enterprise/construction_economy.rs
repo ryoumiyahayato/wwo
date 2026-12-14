@@ -19,6 +19,15 @@ pub(crate) struct ConstructionEconomy {
     contract_minute: i64,
     cost: i64,
     building_minutes: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    settled: Option<SettledConstruction>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct SettledConstruction {
+    delivery: Option<i64>,
+    materials_paid: [i64; 3],
 }
 
 impl ConstructionRecord {
@@ -104,7 +113,7 @@ impl InitialWorld {
             None => self.organization(&project.organization).and_then(|o| o.account.as_deref()),
         }.ok_or_else(|| invalid("construction requires a registered payer"))?;
         Ok(ConstructionEconomy {
-            place, plant, payment_id: project.id.clone(), payer: payer.into(),
+            settled: None, place, plant, payment_id: project.id.clone(), payer: payer.into(),
             contractor: format!("account:market_receipts:{market}"),
             kind: if government.is_some() { "public_construction" } else { "capital_equipment" }.into(),
             contract_minute: self.clock.snapshot().total_minutes,
@@ -116,7 +125,9 @@ impl InitialWorld {
     }
 
     fn construction_paid(&self, record: &ConstructionRecord) -> bool {
-        record.economy.as_ref().is_some_and(|e| self.ledger.has_payment(&e.payment_id, &e.payer,
+        record.economy.as_ref().is_some_and(|e| e.settled.is_some()
+            && self.ledger.before_window(e.contract_minute) && self.ledger.payment(&e.payment_id).is_none()
+            || self.ledger.has_payment(&e.payment_id, &e.payer,
             &e.contractor, e.cost, &e.kind, &record.project.id)
             && self.ledger.payment_minute(&e.payment_id) == Some(e.contract_minute))
     }

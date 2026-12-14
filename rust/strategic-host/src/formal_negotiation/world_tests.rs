@@ -95,6 +95,12 @@ fn both_gross_payments_are_posted_once_and_conserve_the_world_ledger() {
     assert_eq!(world.ledger().cash_conservation(), conservation);
     assert_eq!(conservation.0, conservation.1);
     assert_eq!(world.ledger().monetary_vouchers().len(), vouchers);
+    world.advance_migrated_domains(9*1440, &BTreeMap::new()).unwrap();
+    assert!(world.ledger().payment("negotiation:1:offered").is_none());
+    let saved = world.snapshot();
+    let loaded = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
+    assert_eq!(loaded.snapshot(), saved);
+    assert_eq!(loaded.negotiation_agreement(1).unwrap().offered_cash, 80);
 }
 
 #[test]

@@ -15,7 +15,7 @@ from tools import world_data_coverage_audit as audit  # noqa: E402
 def test_full_world_map_coverage_is_valid_and_complete() -> None:
     manifest = audit.build_manifest(ROOT)
     assert manifest["validation"]["valid"], manifest["validation"]["errors"]
-    assert manifest["file_count"] == 12430
+    assert manifest["file_count"] == 12431
     assert manifest["total_file_size_bytes"] > 49_000_000
     assert len(manifest["runtime_loader_paths"]) == 17
     assert manifest["runtime_supporting_paths"] == [
@@ -26,7 +26,9 @@ def test_full_world_map_coverage_is_valid_and_complete() -> None:
     assert manifest["categories"]["runtime_supporting"]["file_count"] == 2
     assert manifest["categories"]["city_detail_country_shard"]["file_count"] == 143
     assert manifest["categories"]["city_detail_region_shard"]["file_count"] == 13
-    assert manifest["categories"]["historical"]["file_count"] == 12253
+    assert manifest["categories"]["historical"]["file_count"] == 12254
+    assert any(item["path"] == "historical/civic_organizations_1900.supplement.json"
+               and item["category"] == "historical" for item in manifest["files"])
     assert all(item["parse_status"] == "ok" for item in manifest["files"])
     assert "uncategorized" not in manifest["categories"]
 

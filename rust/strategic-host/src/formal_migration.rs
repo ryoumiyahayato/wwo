@@ -41,6 +41,17 @@ struct MigrationFunds {
     ledger_backed: bool,
 }
 
+impl MigrationState {
+    pub(super) fn merge_cohorts(&mut self, changes: &BTreeMap<CohortId, CohortId>) {
+        for row in self.pending.values_mut() {
+            if let Some(new) = row.cohort.as_ref().and_then(|id| changes.get(id)) {
+                row.cohort = Some(new.clone());
+                self.revision += 1;
+            }
+        }
+    }
+}
+
 impl MigrationFunds {
     fn valid(&self, members: u32) -> bool {
         self.classes.iter().map(|&n| u128::from(n)).sum::<u128>() == u128::from(members)
@@ -462,6 +473,26 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn migration_links(&self) -> BTreeMap<String, BTreeSet<String>> {
+        let mut destinations: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let network = self.transport.network();
+        for segment in network.segments() {
+            if !network.availability(&segment.id).is_some_and(|access| access.open) { continue; }
+            let Some((from, to)) = network.unit_at(&segment.from).zip(network.unit_at(&segment.to)) else { continue; };
+            destinations.entry(from.to_owned()).or_default().insert(to.to_owned());
+            if segment.bidirectional {
+                destinations.entry(to.to_owned()).or_default().insert(from.to_owned());
+            }
+        }
+        destinations
+    }
+
+    pub(super) fn prepare_migration_links(&mut self, day: i64) {
+        if day % REVIEW_DAYS == 0 || day % 7 == 0 {
+            self.intraday.migration_links = Some((self.transport.network().availability_revision(), self.migration_links()));
+        }
+    }
+
     pub(super) fn review_background_migration(&mut self, externally_managed: &BTreeMap<String, u64>) {
         let now = self.clock.snapshot().total_minutes;
         let held: Vec<_> = self.migration.pending.iter().filter_map(|(source, row)| {
@@ -484,26 +515,23 @@ impl InitialWorld {
 
         let regular = self.clock.current_day() % REVIEW_DAYS == 0;
         if !regular && self.clock.current_day() % 7 != 0 { return; }
-        let mut destinations: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        let network = self.transport.network();
-        for segment in network.segments() {
-            if !network.availability(&segment.id).is_some_and(|access| access.open) { continue; }
-            let Some((from, to)) = network.unit_at(&segment.from).zip(network.unit_at(&segment.to)) else { continue; };
-            destinations.entry(from.to_owned()).or_default().insert(to.to_owned());
-            if segment.bidirectional {
-                destinations.entry(to.to_owned()).or_default().insert(from.to_owned());
-            }
-        }
-        let units: BTreeMap<_, _> = self.population.totals().keys().map(|root| {
+        use rayon::prelude::*;
+        let destinations = self.intraday.migration_links.take()
+            .filter(|(revision, _)| *revision == self.transport.network().availability_revision())
+            .map_or_else(|| self.migration_links(), |(_, links)| links);
+        let roots = self.population.totals().keys().collect::<Vec<_>>();
+        let units: BTreeMap<_, _> = roots.into_par_iter().map(|root| {
             (root.clone(), self.connected_migration_units(root))
         }).collect();
-        for (source_root, targets) in destinations {
-            let Some(sources) = units.get(&source_root) else { continue; };
-            let mut targets = targets;
+        // Booking changes cash and seats, but not the settled income,
+        // nutrition or station topology used to rank destinations.
+        let groups = destinations.into_iter().collect::<Vec<_>>();
+        let ranked = groups.par_iter().map(|(source_root, neighbors)| {
+            let mut targets = neighbors.clone();
             targets.insert(source_root.clone());
             let destinations: Vec<_> = targets.iter().filter_map(|root| units.get(root)).flatten().collect();
-            for source in sources {
-                if self.migration.pending.contains_key(source) { continue; }
+            units.get(source_root).into_iter().flatten().filter_map(|source| {
+                if self.migration.pending.contains_key(source) { return None; }
                 let conditions = |pool: &str| {
                     let book = self.administrative_market_book.as_ref()?;
                     let center = book.pool_markets.get(pool)?;
@@ -511,12 +539,12 @@ impl InitialWorld {
                     let residents = book.nodes[center].population.residents.max(1);
                     Some((market.income / residents as f64, market.nutrition))
                 };
-                let Some((income, nutrition)) = conditions(source) else { continue };
+                let (income, nutrition) = conditions(source)?;
                 let hungry = nutrition < 0.8;
-                if !regular && !hungry { continue; }
+                if !regular && !hungry { return None; }
                 let source_station = self.migration_node(source);
                 let mut targets: Vec<_> = destinations.iter().copied().filter_map(|target| {
-                    if self.migration_node(target) == source_station || (!hungry && self.population.parent_unit(target) == Some(&source_root)) { return None; }
+                    if self.migration_node(target) == source_station || (!hungry && self.population.parent_unit(target) == Some(source_root.as_str())) { return None; }
                     let (pay,food) = conditions(target)?;
                     ((pay > income*1.25 && food>=nutrition-0.05) || (hungry && food>nutrition+0.1))
                         .then_some((food*pay, target))
@@ -524,7 +552,12 @@ impl InitialWorld {
                 targets.sort_by(|a,b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
                 let mut stations = BTreeSet::new();
                 let targets: Vec<_> = targets.into_iter().map(|(_,target)| target).filter(|t| stations.insert(self.migration_node(t))).collect();
-                if targets.is_empty() { continue; }
+                if targets.is_empty() { return None; }
+                Some((source, targets, nutrition, hungry))
+            }).collect::<Vec<_>>()
+        }).collect::<Vec<_>>();
+        for ((source_root, _), rows) in groups.into_iter().zip(ranked) {
+            for (source, targets, nutrition, hungry) in rows {
                 let batch_limit = u64::from(MAX_BATCH_MEMBERS) + ((0.8-nutrition).max(0.)*32.).round() as u64;
                 // A root-level external responsibility has no leaf breakdown. Preserve it in
                 // each candidate pool so a dispatch cannot draw residents assigned to it.

@@ -17,6 +17,11 @@ import re
 
 from jsonschema import Draft202012Validator, FormatChecker
 
+if __package__:
+    from .wave1_b_links import BASE_COUNT, check_originals, checked_links
+else:
+    from wave1_b_links import BASE_COUNT, check_originals, checked_links
+
 ROOT = Path(__file__).resolve().parents[1]
 HIST = Path('data/world_map/historical')
 OUT = Path('local-artifacts/world-data-audit/wave1')
@@ -134,7 +139,7 @@ def registries(root=ROOT):
                 markets=markets, goods=goods)
 
 
-def validate(doc, registry, schema, manifest):
+def validate(doc, registry, schema, manifest, *, links=None):
     errors = []
     for error in Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(doc):
         errors.append('schema ' + '/'.join(map(str, error.absolute_path)) + ': ' + error.message[:180])
@@ -282,10 +287,18 @@ def validate(doc, registry, schema, manifest):
     missing_years = [str(y) for y in range(1900, 1926) if not by_year[str(y)]]
     if missing_years:
         errors.append('empty years: ' + ', '.join(missing_years))
-    if not 250 <= len(events) <= 300:
-        errors.append('event count outside 250..300')
+    # The old size ceiling is superseded by a stronger original-content check.
+    try:
+        check_originals(doc)
+        if links is not None:
+            context = checked_links(links, events, registry['markets'])
+            checked['context_event'] = len(context)
+            checked['context_polity'] = sum(map(len, context.values()))
+    except ValueError as exc:
+        errors.append(str(exc))
     fx_counts = Counter(o['effect']['type'] for e in events.values() for o in e['options'])
     return dict(errors=errors, schema_passed=True, events=len(events),
+                added_events=len(events) - BASE_COUNT,
                 options=sum(len(e['options']) for e in events.values()),
                 chain_references=sum(len(p) for p in parents.values()),
                 unique_edges=sum(len(c) for c in children.values()),
@@ -413,7 +426,8 @@ def main():
     args=parser.parse_args()
     doc=read(HIST/'events_1900.json')
     manifest=read('tools/world_data/wave1_b_chains.json')
-    report=validate(doc,registries(),read(HIST/'events_1900.schema.json'),manifest)
+    report=validate(doc, registries(), read(HIST/'events_1900.schema.json'), manifest,
+                    links=read(HIST/'events_1900.polities.json'))
     report['parser_contract']=parser_contract()
     report['validation_scope']='Catalogue schema, IDs, DAG, option satisfiability and dates; Rust tests are separate.'
     args.output.mkdir(parents=True,exist_ok=True)

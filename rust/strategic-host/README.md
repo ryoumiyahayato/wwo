@@ -111,7 +111,7 @@ python tools/build_natural_terrain.py --surveyed-lake-candidate "$baseline/water
 
 [特质数据](../../data/character/player_traits_v0_2.json) 来自修订稿。第一批 14 项可通过序章或正式学习取得，作用于学习、工作和健康等事件。善辩、亲善、多疑、审慎、果断、商历、任职、军旅为 `NOT_WIRED`，人物界面不提供。多疑、审慎、果断及军旅的公式和服役登记已在人物库实现。
 
-继续使用 `wwo_rust_formal_world_v1` 和 `formal_character_state_v1`。缺少序章字段的旧档保留原出生日期、健康、经历与账本，并沿用可阅读的界面。新档保存预约、识字进度、已结算来源和已代读公告。在病伤或衰老结算中死亡后，同步更新人物身份、人口归属和雇佣状态，存留已入账财产与正当欠薪。
+继续兼容 `wwo_rust_formal_world_v1` 和 `formal_character_state_v1`。缺少序章字段的旧档保留原出生日期、健康、经历与账本，并沿用可阅读的界面。新档保存预约、识字进度、已结算来源和已代读公告。在病伤或衰老结算中死亡后，同步更新人物身份、人口归属和雇佣状态，存留已入账财产与正当欠薪。
 
 Windows 游玩验证使用法国开局。选择不识字的 25 岁贫寒学徒，确认日期和公告被遮蔽。预约教师代读后，只有课堂公告可读。原生手动档在退出后恢复代读记录。完成三次识字课后，法语信息和日期恢复可读。全局地图验收为 `NOT_RUN`。
 
@@ -137,7 +137,7 @@ Windows 游玩验证使用法国开局。选择不识字的 25 岁贫寒学徒�
 
 `formal_save.rs` 管理原生槽位。`formal_save_native.rs` 装配世界快照，按保存的人口版本还原开局底账和跨领域引用。报价和路线选中属于界面会话。已确认的预约、货批、支付和人物所在地随档恢复。
 
-新写入的原生档使用 `wwo_rust_formal_world_zstd_v1`：首行仍为可独立读取的槽位摘要，正文为现有世界快照 JSON 的 zstd 无损压缩，附带帧校验。读取继续兼容 `wwo_rust_formal_world_v1` 未压缩档，账本、人口及其他领域的快照格式保持不变。压缩文件上限为 128 MiB，解压正文及旧档 JSON 正文上限为 256 MiB，压缩窗口上限为 8 MiB，首行上限为 1 KiB。写入同样检查限额，完整结束压缩、同步临时文件后才原子替换槽位；超限或写入失败保留已有槽位。
+新写入的原生档为 `wwo_rust_formal_world_binary_v2`。文件头以 `WWOB` 和版本字节 `02` 开始，随后是可单独读取的槽位摘要和换行。正文使用无压缩的二进制编码，详见[存档格式与实测](perf65/compact/README.md)。读取保留旧版明文 `wwo_rust_formal_world_v1` 和旧版 `wwo_rust_formal_world_zstd_v1`。旧压缩文件上限 128 MiB，压缩窗口上限 8 MiB。正文上限 512 MiB，首行上限 1 KiB。写入先同步临时文件，再原子替换槽位。超限或写入失败保留已有槽位。
 
 后续正式军队从人口服役归属接人，部署与补给归战略军事。政治组织沿用组织身份，政治权属由正式世界提供。教育和医疗机构归组织及服务活动，效果写入人物。亲缘和继承归家庭，统计归属与资金分别经人口和账本更新。现有开局和演习的覆盖范围见[宿主运行核实](../../docs/RUST_HOST_RUNTIME_REVIEW.md)。
 
@@ -155,11 +155,33 @@ Windows 游玩验证使用法国开局。选择不识字的 25 岁贫寒学徒�
 
 `wwo-formal-state inspect-population-structure <world|region:Asia|unit-id>` 查询历史结构资料台账。`inspect-age-range <world|unit-id> <min> <max> [<native-save>]` 查询年龄范围和正式服役扣减。`inspect-market-livelihood <unit-id> [<native-save>]` 并列报告人口需要、宏观食品现货、模型供需和实扣库存。v5 起使用 v4 的经济校准基数计算开局库存和模拟产量。米和马铃薯的实扣库存另附条件热值。群体支付能力和实际摄入保持未知。`inspect-intake <native-save> <person-id>` 查询自动购粮的报价与成交、实际扣库和可换算的能量。`inspect-food-history [<case-id>]` 查询历史住户食品账本。岗位、企业配方、现有生计系统的每日 1 千克主食阈值、客运速度及名额属于模拟假设。[能量参数](../../data/historical_population_1900/PHYSIOLOGICAL_NEEDS.md)
 
+### 市场真值与延迟行情
+
+[行情接口](src/formal_bootstrap/market_quotes.rs)由 `InitialWorld` 提供。开局和成功日结后各发布一次，跨多天推进逐日发布。盘中读取按世界分钟判断到达时间，不重算报价。撮合、定价、现场核价、账本和 Debug 继续使用真实市场。
+
+| 调用 | 用途 |
+|---|---|
+| `market_center_at(place)` | 把地点转为正式市场 ID。交易所使用其登记地点确定观察点。 |
+| `market_quote_delay_minutes(observer, source)` | 查询两个市场间的传递分钟数。同节点为 0。 |
+| `market_quote_snapshot(observer, source, good)` | 交易所按授权的观察节点查询指定来源，返回 `Option<&MarketQuoteSnapshot>`。调用方负责绑定观察点和组织权限。 |
+| `player_market_quote(unit, good)` | F7 按市场所属经济单元和商品读取。沿用人物读写能力和所在地，外地取已登记的区域站。 |
+| `administrative_market_quote(id, good)` | 政区按中心市场显示。采集时间为 `observed_minute`。 |
+
+异地传递时间按球面距离除以 250 公里/小时，向上取整到小时，最少一小时。速度是开发假设。铁路跳数和电报覆盖尚未接入。只取采集时间不晚于「当前分钟 − 延迟」的最新一批。无坐标、无对应报价或尚未到达时返回 `None`。
+
+`unit_centimes` 为每单位生丁价。`change_bp` 相对上次发布，100 基点为 1%。`volume` 是最近已结算交易日的实成交量。无成交为 0，缺少成交记录为 `None`。首报无涨跌幅。`out_of_stock()` 表示库存不足千分之一单位。`bid_funded` 表示发布时买方有资金收购一个单位。下单仍须重新核价。
+
+原生 WWOB v2 使用可选字段 `market_quotes` 保存最近五批，按节点和原有商品目录索引。旧档缺字段时从读档时刻发布首批，不补造早期行情。
+
+**本地实测（2026-12-14）**　正式英国开局，9,058 个政区、331 个市场，Rayon 8 线程。运行 `formal_map_settlement_30_days`，每 15 分钟推进一次。90 天逐日现金差额均为 0。第 15 天存读档后续跑 15 天，与连续运行到第 30 天的 WWOB 文件（25,634,757 字节）及完整世界快照（136,485,208 字节）分别逐字节相同。
+
+在同一次推演的 90 个日结中，用既有阶段计时记录 `quote_snapshots`。平均 1.2741 ms，P95 为 1.6914 ms，最大 2.4583 ms（第 76 天）。含快照的日结平均 834.1602 ms，扣除快照阶段后为 832.8861 ms。此增量只计采集与历史轮换，不含界面绘制和存档写盘。伦敦观测纽约和东京的到达延迟分别为 23 和 39 小时。
+
 ### 正式地图交通
 
 在运输页选择本人或可发运货批后，直接点击地图上的城市或港口更新报价。浏览地图时，地点卡上的「运往此处」打开运输页并带入目的地。搜索和分类目录也可选目的地。货批从实际存放地点发运。确认后按正式报价扣款并登记预约。
 
-经济图的商品页支持在地图点选和搜索已知交易地点。市场报价使用正式库存、产量、需求、收购资金及承运状态。外地市场用已登记的交通节点定位，市场的统计库存以正式市场为单位。企业零售和可见订单读取正式企业记录。
+经济图的商品页支持在地图点选和搜索已知交易地点。报价、库存、产量、需求和收购资金状态取自已送达的中心市场快照。承运状态按当前交通服务判断。企业零售和可见订单读取正式企业记录。
 
 英吉利海峡的勒阿弗尔—伦敦服务保留为海运联系。1900 年航时用 370 公里估算和 20 公里／小时的模拟速度，约 18 小时 30 分钟。附加 0–6 小时为一个半日潮的约半周期等待估计。潮流会换向，吃水和浅滩限制进出港。1890 年航区资料记载，吃水超过约 20 英尺的蒸汽船常需在低潮两侧等待。旧预约保留原时刻。[1890 年泰晤士河口航行资料](https://www.nature.com/articles/041539a0.pdf) · [英国海道测量局潮流图集](https://www.admiralty.co.uk/publications/miscellaneous-tidal-publications/admiralty-tidal-stream-atlases)
 
@@ -385,7 +407,7 @@ Z7 水文按复杂度加密。QWG 含边界的单元、Natural Earth 的岸线�
 
 新工坊按标准工业配方的 1/100 批次/日加工，原料向上取整、产品向下取整；无免费库存或劳动力，仍受正式市场需求、材料、工时与工资结算约束。`offer_character_equity` 要求当前所有者明确同意指定投资人、资本和股份，`Invest` 完成后把预留资本划入企业。旧式合伙没有明确股比时拒绝推断股份，保留其原有权利。`enterprise_equity` 记录股份与经营者，`distribute_character_dividend` 仅能分配已实现留存收益，不能把投入资本当利润。
 
-原生存档沿用 `wwo_rust_formal_world_v1`，新增 `character_actions`、`enterprises.workshops/equity` 均有 serde 缺省值。恢复时校验行动时序、冻结资本、费用收据、股份、报刊和思潮历史；旧存档无需补字段。
+原生存档兼容 `wwo_rust_formal_world_v1`，新增 `character_actions`、`enterprises.workshops/equity` 均有 serde 缺省值。恢复时校验行动时序、冻结资本、费用收据、股份、报刊和思潮历史；旧存档无需补字段。
 
 验收数据由 `character_actions_180_day_lifecycle_exports_real_metrics` 测试输出：设置 `WWO_WAVE4_EXPORT` 为绝对输出目录，然后运行该测试；`python tools/world_data/plot_wave4_a.py` 将 `local-artifacts/world-data-audit/wave4/wave4_a_metrics.json` 绘制为两张 PNG。巴黎贫寒工人和伦敦 NPC 使用真实开局资金与市场，包含随机失败、第 45/90 天读档续跑；图表展示后端推演，不代表前端实机验收。
 

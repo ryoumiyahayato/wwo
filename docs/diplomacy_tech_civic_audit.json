@@ -6,7 +6,8 @@
     "data/world_map/historical/tech_tree_1900.json",
     "data/world_map/historical/civic_organizations_1900.json",
     "data/world_map/historical/government_offices_1900.json",
-    "data/world_map/historical/admin_id_registry.json"
+    "data/world_map/historical/admin_id_registry.json",
+    "data/presentation/arabia_political_map_regions_1900.json"
   ],
   "roster": {
     "snapshot_date": "1900-03-12",
@@ -423,114 +424,24 @@
     "covered_sovereigns": 53
   },
   "civic": {
-    "covered_count": 58,
-    "coverage_pct": 38.41,
-    "blank_count": 93,
+    "covered_count": 148,
+    "coverage_pct": 98.01,
+    "blank_count": 3,
     "blank_ids": [
-      "beylicate_of_tunis",
-      "colony_of_newfoundland",
-      "cshapes_gw_110",
-      "cshapes_gw_115",
-      "cshapes_gw_120",
-      "cshapes_gw_3",
-      "cshapes_gw_31",
-      "cshapes_gw_338",
-      "cshapes_gw_3461",
-      "cshapes_gw_3462",
-      "cshapes_gw_4",
-      "cshapes_gw_402",
-      "cshapes_gw_404",
-      "cshapes_gw_411",
-      "cshapes_gw_420",
-      "cshapes_gw_430",
-      "cshapes_gw_433",
-      "cshapes_gw_434",
-      "cshapes_gw_437",
-      "cshapes_gw_438",
-      "cshapes_gw_451",
-      "cshapes_gw_452",
-      "cshapes_gw_460",
-      "cshapes_gw_470",
-      "cshapes_gw_4781",
-      "cshapes_gw_4783",
-      "cshapes_gw_4784",
-      "cshapes_gw_481",
-      "cshapes_gw_484",
-      "cshapes_gw_500",
-      "cshapes_gw_501",
-      "cshapes_gw_51",
-      "cshapes_gw_510",
-      "cshapes_gw_52",
-      "cshapes_gw_5200",
-      "cshapes_gw_521",
-      "cshapes_gw_522",
-      "cshapes_gw_53",
-      "cshapes_gw_531",
-      "cshapes_gw_540",
-      "cshapes_gw_541",
       "cshapes_gw_5518",
       "cshapes_gw_5519",
-      "cshapes_gw_552",
-      "cshapes_gw_553",
-      "cshapes_gw_561",
-      "cshapes_gw_562",
-      "cshapes_gw_565",
-      "cshapes_gw_570",
-      "cshapes_gw_571",
-      "cshapes_gw_572",
-      "cshapes_gw_580",
-      "cshapes_gw_585",
-      "cshapes_gw_590",
-      "cshapes_gw_6",
-      "cshapes_gw_610",
-      "cshapes_gw_615",
-      "cshapes_gw_625",
-      "cshapes_gw_65",
-      "cshapes_gw_66",
-      "cshapes_gw_780",
-      "cshapes_gw_781",
-      "cshapes_gw_80",
-      "cshapes_gw_811",
-      "cshapes_gw_812",
-      "cshapes_gw_815",
-      "cshapes_gw_821",
-      "cshapes_gw_822",
-      "cshapes_gw_823",
-      "cshapes_gw_824",
-      "cshapes_gw_827",
-      "cshapes_gw_840",
-      "cshapes_gw_850",
-      "cshapes_gw_860",
-      "cshapes_gw_902",
-      "cshapes_gw_903",
-      "cshapes_gw_905",
-      "cshapes_gw_906",
-      "cshapes_gw_911",
-      "cshapes_gw_912",
-      "cshapes_gw_930",
-      "cshapes_gw_940",
-      "cshapes_gw_950",
-      "cuba_occupation_1900",
-      "emirate_of_bukhara",
-      "iceland_under_denmark",
-      "khanate_of_khiva",
-      "khedivate_of_egypt",
-      "orange_free_state",
-      "south_african_republic",
-      "sultanate_of_brunei",
-      "taiwan_under_japan",
-      "trucial_states"
+      "cshapes_gw_552"
     ],
     "orphan_count": 0,
     "orphan_entries": [],
     "invalid_count": 0,
     "invalid_entries": [],
-    "record_count": 206,
-    "valid_count": 206,
+    "record_count": 296,
+    "valid_count": 296,
     "mapping_consistent": true,
     "distribution": {
-      "0": 93,
-      "1": 15,
+      "0": 3,
+      "1": 105,
       "2": 16,
       "3": 7,
       "4": 7,
@@ -546,97 +457,9 @@
     "covered_sovereigns": 53
   },
   "all_three_blank_ids": [
-    "beylicate_of_tunis",
-    "colony_of_newfoundland",
-    "cshapes_gw_110",
-    "cshapes_gw_115",
-    "cshapes_gw_120",
-    "cshapes_gw_3",
-    "cshapes_gw_31",
-    "cshapes_gw_338",
-    "cshapes_gw_3461",
-    "cshapes_gw_3462",
-    "cshapes_gw_4",
-    "cshapes_gw_402",
-    "cshapes_gw_404",
-    "cshapes_gw_411",
-    "cshapes_gw_420",
-    "cshapes_gw_430",
-    "cshapes_gw_433",
-    "cshapes_gw_434",
-    "cshapes_gw_437",
-    "cshapes_gw_438",
-    "cshapes_gw_451",
-    "cshapes_gw_452",
-    "cshapes_gw_460",
-    "cshapes_gw_470",
-    "cshapes_gw_4781",
-    "cshapes_gw_4783",
-    "cshapes_gw_4784",
-    "cshapes_gw_481",
-    "cshapes_gw_484",
-    "cshapes_gw_500",
-    "cshapes_gw_501",
-    "cshapes_gw_51",
-    "cshapes_gw_510",
-    "cshapes_gw_52",
-    "cshapes_gw_5200",
-    "cshapes_gw_521",
-    "cshapes_gw_522",
-    "cshapes_gw_53",
-    "cshapes_gw_531",
-    "cshapes_gw_540",
-    "cshapes_gw_541",
     "cshapes_gw_5518",
     "cshapes_gw_5519",
-    "cshapes_gw_552",
-    "cshapes_gw_553",
-    "cshapes_gw_561",
-    "cshapes_gw_562",
-    "cshapes_gw_565",
-    "cshapes_gw_570",
-    "cshapes_gw_571",
-    "cshapes_gw_572",
-    "cshapes_gw_580",
-    "cshapes_gw_585",
-    "cshapes_gw_590",
-    "cshapes_gw_6",
-    "cshapes_gw_610",
-    "cshapes_gw_615",
-    "cshapes_gw_625",
-    "cshapes_gw_65",
-    "cshapes_gw_66",
-    "cshapes_gw_780",
-    "cshapes_gw_781",
-    "cshapes_gw_80",
-    "cshapes_gw_811",
-    "cshapes_gw_812",
-    "cshapes_gw_815",
-    "cshapes_gw_821",
-    "cshapes_gw_822",
-    "cshapes_gw_823",
-    "cshapes_gw_824",
-    "cshapes_gw_827",
-    "cshapes_gw_840",
-    "cshapes_gw_850",
-    "cshapes_gw_860",
-    "cshapes_gw_902",
-    "cshapes_gw_903",
-    "cshapes_gw_905",
-    "cshapes_gw_906",
-    "cshapes_gw_911",
-    "cshapes_gw_912",
-    "cshapes_gw_930",
-    "cshapes_gw_940",
-    "cshapes_gw_950",
-    "cuba_occupation_1900",
-    "emirate_of_bukhara",
-    "iceland_under_denmark",
-    "khanate_of_khiva",
-    "khedivate_of_egypt",
-    "sultanate_of_brunei",
-    "taiwan_under_japan",
-    "trucial_states"
+    "cshapes_gw_552"
   ],
   "polities": {
     "argentina_1900": {
@@ -667,7 +490,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "bolivia_1900": {
       "name_zh": "玻利维亚共和国",
@@ -717,7 +540,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "congo_free_state": {
       "name_zh": "刚果自由邦",
@@ -757,7 +580,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_115": {
       "name_zh": "荷属圭亚那",
@@ -767,7 +590,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_120": {
       "name_zh": "法属圭亚那",
@@ -777,7 +600,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_3": {
       "name_zh": "阿拉斯加领地",
@@ -787,7 +610,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_31": {
       "name_zh": "巴哈马",
@@ -797,7 +620,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_338": {
       "name_zh": "马耳他殖民地",
@@ -807,7 +630,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_3461": {
       "name_zh": "波斯尼亚占领区",
@@ -817,7 +640,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_3462": {
       "name_zh": "黑塞哥维那占领区",
@@ -827,7 +650,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_4": {
       "name_zh": "夏威夷领地",
@@ -837,7 +660,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_402": {
       "name_zh": "佛得角",
@@ -847,7 +670,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_404": {
       "name_zh": "葡属几内亚",
@@ -857,7 +680,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_411": {
       "name_zh": "西属几内亚",
@@ -867,7 +690,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_420": {
       "name_zh": "冈比亚殖民地",
@@ -877,7 +700,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_430": {
       "name_zh": "法属西非内陆领地",
@@ -887,7 +710,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_433": {
       "name_zh": "塞内加尔",
@@ -897,7 +720,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_434": {
       "name_zh": "达荷美",
@@ -907,7 +730,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_437": {
       "name_zh": "象牙海岸",
@@ -917,7 +740,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_438": {
       "name_zh": "法属几内亚",
@@ -927,7 +750,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_451": {
       "name_zh": "塞拉利昂殖民地",
@@ -937,7 +760,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_452": {
       "name_zh": "黄金海岸殖民地",
@@ -947,7 +770,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_460": {
       "name_zh": "德属多哥兰",
@@ -957,7 +780,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_470": {
       "name_zh": "德属喀麦隆",
@@ -967,7 +790,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_4781": {
       "name_zh": "拉各斯殖民地",
@@ -977,7 +800,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_4783": {
       "name_zh": "南尼日利亚保护国",
@@ -987,7 +810,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_4784": {
       "name_zh": "北尼日利亚保护国",
@@ -997,7 +820,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_481": {
       "name_zh": "加蓬",
@@ -1007,7 +830,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_484": {
       "name_zh": "法属刚果",
@@ -1017,7 +840,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_500": {
       "name_zh": "乌干达保护国",
@@ -1027,7 +850,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_501": {
       "name_zh": "东非保护国",
@@ -1037,7 +860,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_51": {
       "name_zh": "牙买加",
@@ -1047,7 +870,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_510": {
       "name_zh": "德属东非",
@@ -1057,7 +880,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_52": {
       "name_zh": "特立尼达和多巴哥",
@@ -1067,7 +890,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_5200": {
       "name_zh": "意属索马里兰",
@@ -1077,7 +900,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_521": {
       "name_zh": "英属索马里兰",
@@ -1087,7 +910,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_522": {
       "name_zh": "法属索马里海岸",
@@ -1097,7 +920,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_53": {
       "name_zh": "巴巴多斯",
@@ -1107,7 +930,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_531": {
       "name_zh": "厄立特里亚殖民地",
@@ -1117,7 +940,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_540": {
       "name_zh": "葡属安哥拉",
@@ -1127,7 +950,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_541": {
       "name_zh": "葡属莫桑比克",
@@ -1137,7 +960,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_5518": {
       "name_zh": "东北罗得西亚",
@@ -1177,7 +1000,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_561": {
       "name_zh": "开普殖民地",
@@ -1187,7 +1010,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_562": {
       "name_zh": "纳塔尔殖民地",
@@ -1197,7 +1020,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_565": {
       "name_zh": "德属西南非洲",
@@ -1207,7 +1030,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_570": {
       "name_zh": "巴苏陀兰",
@@ -1217,7 +1040,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_571": {
       "name_zh": "贝专纳兰",
@@ -1227,7 +1050,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_572": {
       "name_zh": "斯威士兰",
@@ -1237,7 +1060,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_580": {
       "name_zh": "法属马达加斯加",
@@ -1247,7 +1070,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_585": {
       "name_zh": "留尼汪",
@@ -1257,7 +1080,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_590": {
       "name_zh": "毛里求斯殖民地",
@@ -1267,7 +1090,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_6": {
       "name_zh": "波多黎各",
@@ -1277,7 +1100,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_610": {
       "name_zh": "西属西非",
@@ -1287,7 +1110,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_615": {
       "name_zh": "法属阿尔及利亚",
@@ -1297,7 +1120,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_625": {
       "name_zh": "英埃苏丹",
@@ -1307,7 +1130,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_65": {
       "name_zh": "瓜德罗普",
@@ -1317,7 +1140,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_66": {
       "name_zh": "马提尼克",
@@ -1327,7 +1150,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_750": {
       "name_zh": "英属印度",
@@ -1347,7 +1170,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_781": {
       "name_zh": "马尔代夫苏丹国",
@@ -1357,7 +1180,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_80": {
       "name_zh": "英属洪都拉斯",
@@ -1367,7 +1190,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_811": {
       "name_zh": "柬埔寨保护国",
@@ -1377,7 +1200,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_812": {
       "name_zh": "老挝保护国",
@@ -1387,7 +1210,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_815": {
       "name_zh": "法属印度支那越南诸保护地",
@@ -1397,7 +1220,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_821": {
       "name_zh": "马来联邦",
@@ -1407,7 +1230,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_822": {
       "name_zh": "马来属邦",
@@ -1417,7 +1240,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_823": {
       "name_zh": "北婆罗洲",
@@ -1427,7 +1250,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_824": {
       "name_zh": "砂拉越王国",
@@ -1437,7 +1260,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_827": {
       "name_zh": "海峡殖民地",
@@ -1447,7 +1270,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_840": {
       "name_zh": "菲律宾群岛",
@@ -1457,7 +1280,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_850": {
       "name_zh": "荷属东印度",
@@ -1467,7 +1290,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_860": {
       "name_zh": "葡属帝汶",
@@ -1477,7 +1300,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_901": {
       "name_zh": "新南威尔士殖民地",
@@ -1497,7 +1320,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_903": {
       "name_zh": "南澳大利亚殖民地",
@@ -1507,7 +1330,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_904": {
       "name_zh": "维多利亚殖民地",
@@ -1527,7 +1350,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_906": {
       "name_zh": "塔斯马尼亚殖民地",
@@ -1537,7 +1360,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_911": {
       "name_zh": "英属新几内亚",
@@ -1547,7 +1370,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_912": {
       "name_zh": "德属新几内亚",
@@ -1557,7 +1380,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_920": {
       "name_zh": "新西兰殖民地",
@@ -1577,7 +1400,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_940": {
       "name_zh": "英属所罗门群岛",
@@ -1587,7 +1410,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cshapes_gw_950": {
       "name_zh": "斐济殖民地",
@@ -1597,7 +1420,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "cuba_occupation_1900": {
       "name_zh": "古巴军事占领区",
@@ -1607,7 +1430,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "dominican_republic_1900": {
       "name_zh": "多米尼加共和国",
@@ -1667,7 +1490,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "empire_of_japan": {
       "name_zh": "大日本帝国",
@@ -1747,7 +1570,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "khanate_of_khiva": {
       "name_zh": "希瓦汗国",
@@ -1757,7 +1580,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "khedivate_of_egypt": {
       "name_zh": "埃及赫迪夫国",
@@ -1767,7 +1590,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "kingdom_of_belgium": {
       "name_zh": "比利时王国",
@@ -1937,7 +1760,7 @@
       "diplomacy_records": 2,
       "tech_unlocked": 3,
       "tech_agenda": 9,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "ottoman_empire": {
       "name_zh": "奥斯曼帝国",
@@ -2047,7 +1870,7 @@
       "diplomacy_records": 2,
       "tech_unlocked": 5,
       "tech_agenda": 9,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "sultanate_of_brunei": {
       "name_zh": "文莱苏丹国",
@@ -2057,7 +1880,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "sultanate_of_muscat_oman": {
       "name_zh": "马斯喀特和阿曼苏丹国",
@@ -2107,7 +1930,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "trucial_states": {
       "name_zh": "特鲁西尔诸酋长国",
@@ -2117,7 +1940,7 @@
       "diplomacy_records": 0,
       "tech_unlocked": null,
       "tech_agenda": null,
-      "civic_organizations": 0
+      "civic_organizations": 1
     },
     "united_states_1900": {
       "name_zh": "美利坚合众国",

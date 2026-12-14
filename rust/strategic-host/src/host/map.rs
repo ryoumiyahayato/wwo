@@ -18,6 +18,7 @@ impl Host {
         match object {Object::Place(i)=>self.world.places[i].id.clone(),Object::Polity(i)=>self.world.polities[i].map_id(),Object::Administration(i)=>self.world.admin[i].id.clone()}
     }
     pub(super) fn select(&mut self,object:Option<Object>) {
+        let _click = wwo_map_lab::runtime_perf::span("region_click");
         self.select_transport(None);
         self.country=None;
         self.details=false;

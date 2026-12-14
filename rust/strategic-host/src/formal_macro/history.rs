@@ -20,32 +20,44 @@ pub struct TradeBar {
     pub low: f64,
     pub close: f64,
     pub volume: f64,
+    // Missing only for multi-price sessions written before turnover was recorded.
+    turnover: Option<f64>,
     first: u64,
     last: u64,
 }
 
 // Most goods clear once. Store their price and sequence only once, losslessly.
-type StoredBar = (u64, f64, f64, Option<(u64, f64, f64, f64)>);
+#[derive(Serialize, Deserialize)]
+struct StoredBar(u64, f64, f64, Option<(u64, f64, f64, f64)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")] Option<f64>);
 
 impl From<TradeBar> for StoredBar {
     fn from(b: TradeBar) -> Self {
-        (b.first, b.open, b.volume,
-            (b.first != b.last).then_some((b.last, b.high, b.low, b.close)))
+        StoredBar(b.first, b.open, b.volume,
+            (b.first != b.last).then_some((b.last, b.high, b.low, b.close)),
+            if b.first == b.last { None } else { b.turnover })
     }
 }
 
 impl From<StoredBar> for TradeBar {
-    fn from((first, open, volume, rest): StoredBar) -> Self {
+    fn from(StoredBar(first, open, volume, rest, turnover): StoredBar) -> Self {
         let (last, high, low, close) = rest.unwrap_or((first, open, open, open));
-        Self { first, last, open, high, low, close, volume }
+        let turnover = turnover.or_else(|| (low == high).then(|| open * volume));
+        Self { first, last, open, high, low, close, volume, turnover }
     }
 }
 
 impl TradeBar {
+    pub fn vwap(self) -> Option<f64> {
+        self.turnover.map(|amount| amount / self.volume)
+    }
+
     fn valid(self) -> bool {
         [self.open, self.high, self.low, self.close, self.volume].iter()
             .all(|v| v.is_finite() && *v > 0.)
             && self.low <= self.open.min(self.close) && self.high >= self.open.max(self.close)
+            && self.vwap().is_none_or(|v| v.is_finite() && v > 0.
+                && v >= self.low * (1. - 1e-10) && v <= self.high * (1. + 1e-10))
             && self.first > 0 && self.first <= self.last && self.last <= i64::MAX as u64
             && (self.first != self.last || self.low == self.high)
     }
@@ -57,6 +69,7 @@ impl TradeBar {
             close: if self.last > other.last { self.close } else { other.close },
             high: self.high.max(other.high), low: self.low.min(other.low),
             volume: self.volume + other.volume,
+            turnover: self.turnover.zip(other.turnover).map(|(a, b)| a + b),
         }
     }
 }
@@ -64,6 +77,8 @@ impl TradeBar {
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TradeHistory {
+    // Old slots duplicated the catalogue in every catchment.
+    #[serde(default, skip_serializing)]
     catalogue: Vec<String>,
     pending: Vec<Option<TradeBar>>,
     // One ring per catchment. Sparse rows are sorted by catalogue index.
@@ -73,7 +88,7 @@ pub(super) struct TradeHistory {
 impl TradeHistory {
     pub(super) fn new(inputs: &MarketInputs) -> Self {
         Self {
-            catalogue: inputs.commodities.iter().map(|g| g.commodity_id.clone()).collect(),
+            catalogue: Vec::new(),
             pending: vec![None; inputs.commodities.len()],
             days: VecDeque::with_capacity(DAYS),
         }
@@ -87,9 +102,14 @@ impl TradeHistory {
         if !units.is_finite() || units <= 0. || !price.is_finite() || price <= 0. { return; }
         *seq += 1;
         let trade = TradeBar { first: *seq, last: *seq, open: price, close: price,
-            low: price, high: price, volume: units };
+            low: price, high: price, volume: units, turnover: Some(price * units) };
         let slot = &mut self.pending[index];
         *slot = Some(slot.map_or(trade, |bar| bar.merge(trade)));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn pending_volume(&self, index: usize) -> f64 {
+        self.pending.get(index).and_then(Option::as_ref).map_or(0., |bar| bar.volume)
     }
 
     fn close(&mut self, day: i64) {
@@ -111,8 +131,8 @@ impl TradeHistory {
             *self = Self::new(inputs);
             return Ok(0);
         }
-        if self.catalogue.iter().ne(inputs.commodities.iter().map(|g| &g.commodity_id))
-            || self.pending.len() != self.catalogue.len() || self.days.len() > DAYS
+        if !self.catalogue.is_empty() && self.catalogue.iter().ne(inputs.commodities.iter().map(|g| &g.commodity_id))
+            || self.pending.len() != inputs.commodities.len() || self.days.len() > DAYS
             || self.days.len() as i64 > day
             || self.pending.iter().flatten().any(|b| !b.valid())
         {
@@ -126,12 +146,29 @@ impl TradeHistory {
                 return Err(invalid("invalid market settlement candle"));
             }
         }
+        self.catalogue = Vec::new();
         self.days.reserve(DAYS - self.days.len());
         Ok(self.pending.iter().flatten().map(|b| b.last).max().unwrap_or(0))
     }
 }
 
+impl LocalMarket {
+    /// Catalogue indices on the last closed tape, without constructing a price series.
+    pub(crate) fn closed_volumes(&self, day: i64) -> Option<impl Iterator<Item = (usize, f64)> + '_> {
+        let (date, rows) = self.history.days.back()?;
+        (*date == day).then(|| rows.iter().map(|(i, bar)| (*i, bar.volume)))
+    }
+}
+
 impl MacroEconomy {
+    pub(crate) fn trade_index(&self, good: &str) -> Option<usize> {
+        self.inputs.indexes.get(good).copied()
+    }
+
+    pub(crate) fn trade_catalogue(&self) -> Vec<&str> {
+        self.inputs.commodities.iter().map(|g| g.commodity_id.as_str()).collect()
+    }
+
     pub(crate) fn close_trade_day(&mut self, day: i64) {
         for node in self.local.values_mut() { node.history.close(day); }
         self.trade_sequence = 0;
@@ -165,6 +202,27 @@ impl MacroEconomy {
 mod tests {
     use super::*;
     use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn vwap_uses_every_fill_and_does_not_guess_legacy_weights() {
+        let mut book = TradeHistory { pending: vec![None; 2], ..Default::default() };
+        let mut seq = 0;
+        book.fill(&mut seq, 0, 10., 3.);
+        book.fill(&mut seq, 1, 80., 1.);
+        book.fill(&mut seq, 0, 20., 2.);
+        let first = book.pending[0].unwrap();
+        let second = book.pending[1].unwrap();
+        assert_eq!(first.vwap(), Some(14.));
+        assert_eq!(first.merge(second).vwap(), Some(25.));
+        fn decode(s: &str) -> TradeBar { serde_json::from_str(s).unwrap() }
+        assert_eq!(decode(&serde_json::to_string(&first).unwrap()), first);
+        assert_eq!(decode("[1,10,3,null]").vwap(), Some(10.));
+        assert_eq!(decode("[1,10,3,[2,10,10,10]]").vwap(), Some(10.));
+        let old = decode("[1,10,5,[3,20,10,20]]");
+        assert_eq!(old.merge(second).vwap(), None);
+        assert_eq!(decode(&serde_json::to_string(&old).unwrap()), old);
+        assert!(!decode("[1,10,5,[3,20,10,20],500]").valid());
+    }
 
     #[test]
     fn ring_keeps_extremes_execution_order_and_empty_sessions() {

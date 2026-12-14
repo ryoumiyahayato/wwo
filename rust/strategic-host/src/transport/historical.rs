@@ -1,4 +1,6 @@
 //! Country statistics describe aggregate access. Named corridors supply rail edges.
+pub mod geometry;
+
 use super::{
     NodeKind, SegmentProfile, TransportMode, TransportNetwork, TransportNode, TransportSegment,
 };
@@ -165,6 +167,7 @@ impl MapIdentity {
 
 #[derive(Default)]
 pub(super) struct Catalogue {
+    map_geometry: std::sync::OnceLock<geometry::NetworkGeometry>,
     nodes: BTreeMap<String, NodeRecord>,
     map_identities: BTreeMap<String, MapIdentity>,
     map_targets: BTreeMap<String, String>,

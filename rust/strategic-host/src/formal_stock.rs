@@ -9,6 +9,9 @@ use crate::formal_ledger::MAX_AMOUNT;
 #[serde(deny_unknown_fields)]
 pub(crate) struct PersonalHolding {
     available_milli: i64,
+    // A lien is not a second inventory. Rebuilt from open contracts on restore.
+    #[serde(skip)]
+    pub(crate) pledged_milli: i64,
     consumed_milli: i64,
     lots: VecDeque<PurchaseLot>,
 }
@@ -28,6 +31,10 @@ pub struct ConsumptionAllocation {
 }
 
 impl PersonalHolding {
+    pub(crate) fn live_records(&self) -> impl Iterator<Item = &str> {
+        self.lots.iter().map(|lot| lot.record_id.as_str())
+    }
+
     pub(crate) fn validate(&self, mut valid_lot: impl FnMut(&str) -> bool) -> bool {
         (0..=MAX_AMOUNT).contains(&self.available_milli)
             && (0..=MAX_AMOUNT).contains(&self.consumed_milli)
@@ -38,7 +45,7 @@ impl PersonalHolding {
     }
 
     pub(crate) fn available(&self) -> i64 {
-        self.available_milli
+        self.available_milli - self.pledged_milli
     }
 
     pub(crate) fn check_purchase(&self, quantity_milli: i64) -> io::Result<()> {
@@ -54,9 +61,17 @@ impl PersonalHolding {
     }
 
     pub(crate) fn consume(&mut self, quantity_milli: i64) -> io::Result<Vec<ConsumptionAllocation>> {
-        if !(1..=self.available_milli.min(MAX_AMOUNT - self.consumed_milli)).contains(&quantity_milli) {
+        if !(1..=self.available().min(MAX_AMOUNT - self.consumed_milli)).contains(&quantity_milli) {
             return Err(invalid("personal stock or consumption bounds would be exceeded"));
         }
+        self.consumed_milli += quantity_milli;
+        Ok(self.withdraw(quantity_milli))
+    }
+
+    // Buyer and seller have already committed payment. Removing a sold lot
+    // must not feed its former owner or increase cumulative consumption.
+    pub(crate) fn withdraw(&mut self, quantity_milli: i64) -> Vec<ConsumptionAllocation> {
+        debug_assert!((1..=self.available()).contains(&quantity_milli));
         let mut remaining = quantity_milli;
         let mut allocations = Vec::new();
         while remaining > 0 {
@@ -70,8 +85,7 @@ impl PersonalHolding {
             }
         }
         self.available_milli -= quantity_milli;
-        self.consumed_milli += quantity_milli;
-        Ok(allocations)
+        allocations
     }
 }
 

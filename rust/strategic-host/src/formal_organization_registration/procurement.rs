@@ -21,7 +21,7 @@ mod tests;
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct OrganizationPurchaseQuote {
-    pub organization: String,
+    pub organization: crate::formal_bootstrap::market_party::OrgId,
     pub place: String,
     /// The local center supplies the stock. Its domestic market collects the payment.
     pub stock_center: String,
@@ -51,6 +51,8 @@ pub struct OrganizationProcurement {
     pub minute: i64,
     pub quote: OrganizationPurchaseQuote,
     pub usage: OrganizationGoodsUse,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    settled_amount: Option<i64>,
 }
 
 impl OrganizationProcurement {
@@ -142,14 +144,14 @@ impl InitialWorld {
             return Err(invalid("organization purchase exceeds market receipt limit"));
         }
         let quote = OrganizationPurchaseQuote {
-            organization: id.into(),
+            organization: self.market_org_id(id)?,
             place: place.into(),
             stock_center: center,
             market: market.id.clone(),
             commodity: good.into(),
             quantity_milli: milli,
             unit_centimes: offer.unit_centimes,
-            unit_price_ticks: local.goods[good].price_ticks_at(offer.unit_centimes),
+            unit_price_ticks: local.goods[good].ask_ticks_at(offer.unit_centimes),
             amount_centimes: offer.amount_centimes,
         };
         Ok((unit, quote, offer))
@@ -216,7 +218,7 @@ impl InitialWorld {
         if self.ledger.has_payment_batch(&key) || self.ledger.payment(&key).is_some() {
             return Err(invalid("organization order already settled"));
         }
-        let id = &quote.organization;
+        let id = quote.organization.as_str();
         self.authorize_procurement(id, approvers, &usage)?;
         let (unit, current, offer) = self.organization_offer(id, &quote.commodity, quote.quantity_milli)?;
         if quote != current {
@@ -228,7 +230,7 @@ impl InitialWorld {
         let owner = fund_owner(id);
         let unit = unit.to_owned();
         let minute = self.clock.snapshot().total_minutes;
-        let receipt = OrganizationProcurement { minute, quote, usage };
+        let receipt = OrganizationProcurement { minute, quote, usage, settled_amount: None };
         let reference = receipt.payment_reference(order);
         // Ledger::transfer accepts an identical replay. A second stock withdrawal must never follow it.
         if self.ledger.payment(&format!("purchase:{reference}")).is_some() {
@@ -246,8 +248,19 @@ impl InitialWorld {
         organization: &'a str,
     ) -> impl Iterator<Item = (&'a str, &'a OrganizationProcurement)> {
         self.organization_members.procurements.iter().filter_map(move |(order, receipt)| {
-            (receipt.quote.organization == organization).then_some((order.as_str(), receipt))
+            (receipt.quote.organization.as_str() == organization).then_some((order.as_str(), receipt))
         })
+    }
+
+    pub(in crate::formal_bootstrap) fn close_procurements(&mut self, cutoff: i64) {
+        for (order, row) in &mut self.organization_members.procurements {
+            if row.minute < cutoff && row.settled_amount.is_none() {
+                let id = format!("purchase:{}", row.payment_reference(order));
+                if !self.ledger.disputed(&id) {
+                    row.settled_amount = self.ledger.payment(&id).map(|r| r.amount);
+                }
+            }
+        }
     }
 
     /// Compare historical invoices with the Ledger, never with today's price or stock.
@@ -259,19 +272,19 @@ impl InitialWorld {
         for (order, receipt) in &self.organization_members.procurements {
             let key = reference(order)?;
             let q = &receipt.quote;
-            let (unit, place, center) = self.procurement_location(&q.organization)?;
+            let (unit, place, center) = self.procurement_location(q.organization.as_str())?;
             let market = &self.macro_economy.markets()[unit];
             let seller = self
                 .ledger
                 .default_account(&market.id)
-                .filter(|a| a.account_id == format!("account:market_receipts:{}", market.id))
+                .filter(|a| a.account_id == crate::formal_ledger::Ledger::market_account_id(&market.id))
                 .ok_or_else(|| invalid("missing organization market receipt account"))?;
             let purpose = receipt.payment_reference(order);
             let payment = format!("purchase:{purpose}");
             if !has_local_markets
                 || self.ledger.has_payment_batch(&key)
                 || self.ledger.payment(&key).is_some()
-                || self.organization_fund(&q.organization).is_none()
+                || self.organization_fund(q.organization.as_str()).is_none()
                 || place != q.place
                 || center != q.stock_center
                 || market.id != q.market
@@ -282,15 +295,13 @@ impl InitialWorld {
                 || q.unit_price_ticks < PRICE_SCALE
                 || q.unit_price_ticks.saturating_add(PRICE_SCALE / 2) / PRICE_SCALE != q.unit_centimes
                 || precise_expense(q.quantity_milli as u64, q.unit_price_ticks as u64) != q.amount_centimes as u64
-                || self.ledger.payment_minute(&payment) != Some(receipt.minute)
-                || !self.ledger.has_payment(
-                    &payment,
-                    &fund_account(&q.organization),
-                    seller.account_id,
-                    q.amount_centimes,
-                    "purchase",
-                    &purpose,
-                )
+                || match receipt.settled_amount {
+                    Some(paid) => paid != q.amount_centimes || !self.ledger.before_window(receipt.minute)
+                        || self.ledger.payment(&payment).is_some(),
+                    None => self.ledger.payment_minute(&payment) != Some(receipt.minute)
+                        || !self.ledger.has_payment(&payment, &fund_account(q.organization.as_str()),
+                            seller.account_id, q.amount_centimes, "purchase", &purpose),
+                }
                 || !recorded.insert(payment)
             {
                 return Err(invalid("organization purchase differs from market or ledger"));
