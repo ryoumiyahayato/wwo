@@ -1,5 +1,4 @@
-//! One inspection of a strategic army. No new save fields, board generation,
-//! procurement or transfer: unreserved food is never an issue receipt.
+//! Read-only inspection. Unreserved market stock is never an issue receipt.
 use super::{parcel_index, GameParcel, Sites};
 use crate::{
     formal_bootstrap::{
@@ -13,9 +12,10 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct StaffReadings {
-    /// Today's remaining, recorded food issues / recorded food demand.
-    /// This branch only procures industrial goods, so an absent record is not 0%.
+    /// Today's actual food issues / recorded demand. No route is distinct
+    /// from a valid route that could supply zero food.
     pub field_rations_bp: Option<u16>,
+    pub ration_path_missing: bool,
     /// Uncommitted food on the exact procurement routes / one day of staple needs.
     /// An availability ceiling, not an allocation, purchase or affordability claim.
     pub reachable_food_bp: Option<u16>,
@@ -35,6 +35,11 @@ fn issued(o: &ArmyOrdnance, day: i64) -> Option<u16> {
     if o.last_day != Some(day) {
         return None;
     }
+    if let Some(r) = &o.rations {
+        return if r.linked { coverage(r.issued_milli() as u128, r.required_milli as u128) } else { None };
+    }
+    // Read only explicit recorded issues in the older inventory-shaped contract;
+    // industrial-only saves have no staple demand and remain unreported.
     let sum = |stores: &std::collections::BTreeMap<String, i64>| {
         STAPLES
             .iter()
@@ -93,6 +98,8 @@ impl InitialWorld {
         }
         let mut result = StaffReadings {
             field_rations_bp: issued(&a.ordnance, self.clock.current_day()),
+            ration_path_missing: a.ordnance.last_day == Some(self.clock.current_day())
+                && a.ordnance.rations.as_ref().is_some_and(|r| !r.linked),
             ..Default::default()
         };
         let cache = &self.armies.cache;
@@ -132,7 +139,8 @@ impl InitialWorld {
             }
             result.reachable_food_bp = coverage(
                 stock,
-                u128::from(a.strength) * self.staple_weight_target() as u128,
+                (u128::from(a.strength) + u128::from(a.condition.wounded))
+                    * self.staple_weight_target() as u128,
             );
         }
 

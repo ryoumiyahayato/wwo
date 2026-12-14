@@ -713,6 +713,9 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
     }
 }
 
+#[path = "ration_tests.rs"]
+mod ration_tests;
+
 #[path = "wave5_tests.rs"]
 mod wave5;
 
@@ -772,7 +775,10 @@ fn military_market_procurement_and_demobilization_over_60_days() {
             w.clock, w.population.totals(), &managed, &mut w.transport, &mut w.ledger,
         ).unwrap();
         let local = w.local_economic_inputs(&managed);
-        w.macro_economy.finish_settlement(w.clock, &local).unwrap();
+        // This is a live bootstrap, not a standalone price fixture. Settle
+        // resident wallets through the same ledger used by the world step.
+        w.macro_economy.finish_resident_settlement(w.clock, &local, &mut w.ledger).unwrap();
+        w.macro_economy.close_trade_day(w.clock.current_day());
         // A trailing market rate decays after peace. Only a new paid lot can raise it.
         ammo_rate = (ammo_rate * 6. + ammo_sold as f64 / 1000.) / 7.;
         if ammo_rate < 0.001 { ammo_rate = 0.; }
@@ -813,6 +819,17 @@ fn military_market_procurement_and_demobilization_over_60_days() {
             assert_eq!(receipt.is_some(), sold > 0);
             invoices += receipt.unwrap_or(0);
             volume[phase] += sold;
+        }
+        // Still reconcile every industrial invoice above. The only other
+        // debit now allowed is a separately posted and itemised staple issue.
+        if let Some(rations) = &issue.rations {
+            for lot in &rations.lots {
+                assert_eq!(lot.center, center);
+                let receipt = w.ledger.posted_amount(&lot.key(id, day), &treasury, &receipts,
+                    "purchase", &rations.reference(id, lot)).unwrap();
+                assert_eq!(receipt, lot.paid);
+                invoices += receipt;
+            }
         }
         assert_eq!(paid, invoices);
         equipment = issue.equipment_milli.clone();

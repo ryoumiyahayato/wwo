@@ -181,7 +181,11 @@ fn force(
     row(format!(
         "{} {}   {} {}",
         l("随军口粮满足率", "Field rations"),
-        bp(facts.field_rations_bp, l("未记账", "unrecorded")),
+        bp(facts.field_rations_bp, if facts.ration_path_missing {
+            l("未接入粮源", "no supply route")
+        } else {
+            l("当日待发", "pending issue")
+        }),
         l("一日粮源覆盖（未预留）", "1-day stores (unreserved)"),
         bp(facts.reachable_food_bp, l("待核", "pending"))
     ));

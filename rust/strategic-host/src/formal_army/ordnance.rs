@@ -22,6 +22,10 @@ pub struct ArmyOrdnance {
     /// equipment are never debited by a tactical settlement.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub field_stores_milli: BTreeMap<String, i64>,
+    /// Daily staple issues are consumed on distribution, never part of field stores.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rations: Option<RationIssue>,
+    /// Total paid by this unit on last_day, including staple purchases.
     pub last_spending: i64,
     pub mobilized: bool,
     pub peacetime: bool,
@@ -32,7 +36,7 @@ impl Default for ArmyOrdnance {
     fn default() -> Self {
         Self { equipment_milli: BTreeMap::new(), equipment_bp: 0, ammunition_bp: 0, maintenance_bp: 0,
             rail_supported: false, last_day: None, last_demand_milli: BTreeMap::new(), last_bought_milli: BTreeMap::new(),
-            field_stores_milli: BTreeMap::new(), last_spending: 0, mobilized: false, peacetime: false, demobilized: 0, march_credit: 0 }
+            field_stores_milli: BTreeMap::new(), rations: None, last_spending: 0, mobilized: false, peacetime: false, demobilized: 0, march_credit: 0 }
     }
 }
 impl ArmyOrdnance {
@@ -104,9 +108,16 @@ impl InitialWorld {
         let day = self.clock.current_day();
         if self.armies.units[id].ordnance.last_day == Some(day) { return Ok(()); }
         if self.armies.units[id].strength == 0 {
+            let army = &self.armies.units[id];
+            let rations = if army.condition.wounded > 0 {
+                let sources = sites.procurement_sources(self, army);
+                let payer = self.ledger.treasury_account(&army.organization)?;
+                Some(self.issue_land_rations(id, &sources, &payer)?)
+            } else { None };
             let issue = &mut self.armies.units.get_mut(id).unwrap().ordnance;
             issue.last_day = Some(day);
-            issue.last_spending = 0;
+            issue.last_spending = rations.as_ref().map_or(0, RationIssue::spending);
+            issue.rations = rations;
             issue.last_bought_milli.clear();
             issue.close_field_issue();
             return Ok(());
@@ -135,7 +146,7 @@ impl InitialWorld {
         let opening_cash = self.ledger.default_account(&owner).unwrap().available;
         let mut bought = BTreeMap::<String,i64>::new();
         let mut spending = 0i64;
-        for (source, center, _) in sources {
+        for (source, center, _) in sources.iter().cloned() {
             let market = self.macro_economy.markets()[&source].id.clone();
             for (good, requested) in &demand {
                 let left = *requested - bought.get(good).copied().unwrap_or(0);
@@ -163,7 +174,12 @@ impl InitialWorld {
                 *bought.entry(good.clone()).or_default() += n;
             }
         }
+        // Keep existing commitments ahead of new spending. No duplicate
+        // routing search, no direct access to a national pool or free rations.
+        let rations = self.issue_land_rations(id, &sources, &payer)?;
+        spending += rations.spending();
         let army = self.armies.units.get_mut(id).unwrap();
+        army.ordnance.rations = Some(rations);
         let mut ammo = 10_000u16;
         let mut maintenance = 10_000u16;
         army.ordnance.field_stores_milli.clear();

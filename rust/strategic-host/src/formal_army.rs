@@ -25,6 +25,9 @@ pub use condition::ArmyCondition;
 mod composition;
 #[path = "formal_army/ordnance.rs"]
 mod ordnance;
+#[path = "formal_army/rations.rs"]
+mod rations;
+pub use rations::{RationIssue, RationLot};
 #[path = "formal_army/exhaustion.rs"]
 mod exhaustion;
 pub use composition::ArmyComposition;
@@ -848,6 +851,7 @@ impl InitialWorld {
                 || !a.condition.valid()
                 || a.composition.is_some_and(|c| c.total() != Some(a.strength) || c.armor > 0 && !self.armor_available(&a.organization))
                 || !a.ordnance.valid(self.clock.current_day())
+                || a.ordnance.rations.as_ref().is_some_and(|r| !r.valid(self, id, &a.ordnance))
                 || matches!(a.supply, ArmySupply::HomeDistrict | ArmySupply::InField)
                 || self.political_organization(&a.organization).is_none()
                 || self.army_recruitment_site(&a.recruiting_place) != Some((a.district, &a.pool))
