@@ -70,7 +70,8 @@ fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
     assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY - 15);
     let measure = matches!(day, 1 | 2 | 7 | 13 | 15 | 22 | 26 | 28 | 30 | 60 | 90);
     COUNTS.set([0; 5]);
-    if measure { TIMINGS.set(Some((Instant::now(), Vec::with_capacity(24)))); }
+    // The slowest close can fall outside the market snapshot sample.
+    TIMINGS.set(Some((Instant::now(), Vec::with_capacity(256))));
     let start = Instant::now();
     world.advance_migrated_domains(15, &managed)?;
     let total = start.elapsed().as_secs_f64() * 1000.;
@@ -201,6 +202,9 @@ fn formal_map_settlement_30_days() -> io::Result<()> {
     eprintln!("native 15+15 full snapshot identical, {} bytes", replay.len());
     drop((expected_file, resumed_file, replay, continuous));
     for day in 31..=90 { trace_day(restored.as_mut().unwrap(), day)?; }
+    if let Some(path) = std::env::var_os("WWO_DAY90_OUTPUT") {
+        write_native_slot(&PathBuf::from(path), restored.as_ref().unwrap())?;
+    }
     Ok(())
 }
 
