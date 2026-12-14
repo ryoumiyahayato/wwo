@@ -1102,7 +1102,7 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
     book.nodes.retain(|key, _| key == &source || buyers.contains(&key));
     let mut offers = vec![];
     let mut bids = vec![];
-    match_quotes(&w, &book, &w.trade_policy(), Some(&BTreeSet::from([good])), None, Some(&mut offers), None, Some(&mut bids));
+    match_quotes(&w, &book, &w.trade_policy(), Some(&BTreeSet::from([good])), None, Some(&mut offers), None, Some(&mut bids), None);
     assert!(bids.is_empty(), "new output must cover the full posted price");
     let inbound = w.dispatch_center_offers(offers).unwrap();
     assert_eq!(inbound.len(), 2);

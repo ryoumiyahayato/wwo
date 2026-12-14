@@ -63,7 +63,7 @@ impl Plan {
         let duration = i64::from(leg.profile.travel_minutes);
         let wait = (self.windows[index].starts - ready).clamp(0, duration);
         // Queueing increases the booking quote up to 25% of that leg's base rate.
-        let supplement = if self.congestion_tariff && duration > 0 {
+        let supplement = if self.congestion_tariff && duration > 0 && wait > 0 {
             (i128::from(base) * i128::from(wait) / (4 * i128::from(duration))) as i64
         } else { 0 };
         base.saturating_add(supplement)
@@ -298,6 +298,7 @@ impl CapacityCalendar {
     }
 }
 
+#[derive(Clone)]
 pub(crate) struct BulkRoute {
     pub route: Arc<Route>,
     pub(crate) lines: Vec<usize>,
@@ -308,12 +309,22 @@ pub(crate) struct BulkRoute {
 // One predecessor tree serves all ordinary one-slot probes from this station.
 // Match the reverse freight quotation: minimize posted fare first and
 // transit minutes second. Passenger journey planning is independent.
-struct BulkTree(Vec<Option<(usize, usize)>>);
+struct BulkTree(Vec<BulkNode>);
+
+// Keep the wider-path distance in the same space as the old optional
+// predecessor pair. No predecessor for the root or unreachable stations.
+#[derive(Clone, Copy)]
+struct BulkNode {
+    parent: usize,
+    edge: usize,
+    minutes: u64,
+}
 
 impl BulkTree {
     fn build(net: &TransportNetwork, start: usize, technology: &[u64], load: u32) -> Self {
         use std::{cmp::Reverse, collections::BinaryHeap};
-        let mut parents = vec![None; net.nodes.len()];
+        let mut nodes = vec![BulkNode { parent: usize::MAX, edge: usize::MAX, minutes: u64::MAX }; net.nodes.len()];
+        nodes[start].minutes = 0;
         let mut costs = vec![(u64::MAX, u64::MAX); net.nodes.len()];
         costs[start] = (0, 0);
         let mut queue = BinaryHeap::from([Reverse(((0_u64, 0_u64), start))]);
@@ -329,29 +340,27 @@ impl BulkTree {
                     || !net.availability[arc.segment].supports(load)
                     || net.freight_limits(arc.segment, edge.profile.capacity_units,
                         technology.get(node).copied().unwrap_or(0)).class_limit(Traffic::Trade) < load { continue; }
-                parents[arc.to] = Some((node, arc.segment));
+                nodes[arc.to] = BulkNode { parent: node, edge: arc.segment, minutes: next.1 };
                 costs[arc.to] = next;
                 queue.push(Reverse((next, arc.to)));
             }
         }
-        Self(parents)
+        Self(nodes)
     }
 
-    fn route(&self, net: &TransportNetwork, start: usize, end: usize) -> Option<Route> {
-        let from = &net.nodes[start].id;
+    fn path(&self, net: &TransportNetwork, start: usize, end: usize) -> Option<Vec<(usize, usize, usize)>> {
         let to = &net.nodes[end].id;
         if start == end || net.outgoing[end].is_empty() && net.catalogue.known(to) { return None; }
         let mut path = Vec::new();
         let mut node = end;
         while node != start {
-            let (previous, segment) = self.0[node]?;
-            path.push((previous, segment, node));
-            node = previous;
+            let step = self.0[node];
+            if step.parent == usize::MAX { return None; }
+            path.push((step.parent, step.edge, node));
+            node = step.parent;
         }
         path.reverse();
-        Some(net.describe(&TransportRequest {
-            from: from.clone(), to: to.clone(), allowed_modes: ModeSet::ALL, capacity_units: 1,
-        }, &path))
+        Some(path)
     }
 }
 
@@ -494,13 +503,18 @@ impl Operations {
 
     pub(crate) fn set_freight_technology(&mut self, modifiers: Vec<u64>) {
         if self.freight_technology != modifiers {
+            let net = &self.network;
+            let previous = &self.freight_technology;
+            let changed = net.segments.iter().enumerate().filter_map(|(i, edge)| {
+                let nodes = [net.node_ids[&edge.from], net.node_ids[&edge.to]];
+                if nodes.iter().all(|&node| previous.get(node) == modifiers.get(node)) { return None; }
+                Some((i, nodes.map(|node| {
+                    let bonus = previous.get(node).copied().unwrap_or_default();
+                    net.freight_limits(i, edge.profile.capacity_units, bonus).cargo_limit
+                })))
+            }).collect();
             self.freight_technology = modifiers;
-            self.fleet_limits.clear();
-            self.network.cache.clear();
-            self.bulk_routes.clear();
-            self.bulk_trees.clear();
-            self.freight_rates.get_mut().unwrap().clear();
-            self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
+            self.refresh_cargo_limits(changed);
         }
     }
 
@@ -598,25 +612,51 @@ impl Operations {
     pub(crate) fn station_route(&mut self, start: usize, end: usize, modes: ModeSet, load: u32) -> Option<Arc<BulkRoute>> {
         let key = (start, end, modes.0, load);
         if let Some(route) = self.bulk_routes.get(&key) { return route.clone(); }
-        let route = if load >= 1 && modes.0 == ModeSet::ALL.0 && !self.network.has_naval_restrictions() {
+        let result = if load >= 1 && modes.0 == ModeSet::ALL.0 && !self.network.has_naval_restrictions() {
             let tree = self.bulk_trees.entry((start, load))
                 .or_insert_with(|| BulkTree::build(&self.network, start, &self.freight_technology, load));
-            tree.route(&self.network, start, end)
+            tree.path(&self.network, start, end).map(|path| {
+                let net = &self.network;
+                let mut route = net.describe(&TransportRequest {
+                    from: net.nodes[start].id.clone(), to: net.nodes[end].id.clone(),
+                    allowed_modes: modes, capacity_units: load,
+                }, &path);
+                let lines: Vec<_> = path.iter().map(|&(_, i, _)| i).collect();
+                let departures: Vec<_> = path.iter().map(|&(node, _, _)| node).collect();
+                let ceiling = Self::bulk_ceiling(net, &self.freight_technology, &lines, &departures);
+                let mut capacity = u32::MAX;
+                for (leg, &i) in route.legs.iter_mut().zip(&lines) {
+                    leg.profile = net.segments[i].profile;
+                    capacity = capacity.min(leg.profile.capacity_units);
+                }
+                route.capacity_units = Some(capacity);
+                Arc::new(BulkRoute { route: Arc::new(route), lines, departures, ceiling })
+            })
         } else {
             let from = self.network.nodes[start].id.clone();
             let to = self.network.nodes[end].id.clone();
             self.network.route_for_service(&TransportRequest { from, to,
                 allowed_modes: modes, capacity_units: load }, Some(Traffic::Trade), &self.freight_technology).ok()
-        };
-        let result = route.filter(|route| !route.legs.is_empty()).map(|mut route| {
+            .filter(|route| !route.legs.is_empty()).map(|mut route| {
                 let ceiling = self.route_load_limit(&route, Traffic::Trade);
                 self.nominal_profiles(&mut route);
                 let lines = route.legs.iter().map(|leg| self.network.segment_ids[&leg.segment_id]).collect();
                 let departures = route.legs.iter().map(|leg| self.network.node_ids[&leg.from]).collect();
                 Arc::new(BulkRoute { route: Arc::new(route), lines, departures, ceiling })
-            });
+            })
+        };
         self.bulk_routes.insert(key, result.clone());
         result
+    }
+
+    // Match route_load_limit before nominal_profiles restores the signed profile.
+    fn bulk_ceiling(net: &TransportNetwork, technology: &[u64], lines: &[usize], departures: &[usize]) -> u32 {
+        lines.iter().zip(departures).map(|(&i, &from)| {
+            let access = net.availability[i];
+            if !access.open { return 0; }
+            let bonus = technology.get(from).copied().unwrap_or_default();
+            net.freight_limits(i, access.capacity_units, bonus).cargo_limit
+        }).min().unwrap_or_default()
     }
 
     pub(crate) fn quote_bulk(&self, path: &BulkRoute, load: u32, now: i64, latest: i64) -> io::Result<Plan> {
@@ -1386,6 +1426,39 @@ mod tests {
     const FORMER_ACCESS: &str = "access:empire_of_japan:hub:empire_of_japan:yokohama";
     const FORMER_FROM: &str = "area:empire_of_japan";
     const FORMER_TO: &str = "hub:empire_of_japan:yokohama";
+
+    #[test]
+    fn bulk_technology_refresh_matches_cold_routes_in_both_directions() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut ops = Operations::restore(bootstrap.sources(), 0, OperationsState::default()).unwrap();
+        let a = ops.network.node_ids["place:paris"];
+        let b = ops.network.node_ids["place:rouen"];
+        let n = ops.service_capacity("rail_paris_rouen", "place:paris").unwrap().cargo_limit;
+        let read = |ops: &mut Operations| {
+            let mut routes = Vec::new();
+            for (start, end) in [(a, b), (b, a)] {
+                let rate = ops.freight_rates(end, ModeSet::ALL, false)[start].map(|r| (r.fare, r.minutes, r.slots));
+                for load in [1, n, n + 1] {
+                    let path = ops.station_route(start, end, ModeSet::ALL, load)
+                        .map(|p| (Arc::clone(&p.route), p.ceiling));
+                    routes.push((rate, path));
+                }
+            }
+            routes
+        };
+        let original = read(&mut ops);
+        for bonus in [10_000, 0] {
+            let mut modifiers = vec![0; ops.network.nodes.len()];
+            modifiers[a] = bonus;
+            ops.set_freight_technology(modifiers);
+            let refreshed = read(&mut ops);
+            ops.bulk_trees.clear();
+            ops.bulk_routes.clear();
+            ops.freight_rates.get_mut().unwrap().clear();
+            assert_eq!(refreshed, read(&mut ops));
+            assert_eq!(refreshed == original, bonus == 0);
+        }
+    }
 
     fn former_service_bookings(ops: &Operations, departure: i64, bookings: &[(u32, Traffic, bool)]) -> OperationsState {
         let former = ops.network.catalogue.former_profiles[FORMER_ACCESS].iter()

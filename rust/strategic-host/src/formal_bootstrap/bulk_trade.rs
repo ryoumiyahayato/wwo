@@ -173,7 +173,7 @@ impl InitialWorld {
                 (orders > stock.inventory && orders > stock.produced).then_some(id.as_str())
             })
         }).collect::<BTreeSet<_>>();
-        let quotes = match_quotes(self, book, &self.trade_policy(), Some(&goods), None, None, None, None);
+        let quotes = match_quotes(self, book, &self.trade_policy(), Some(&goods), None, None, None, None, None);
         for (center, good, cost) in quotes {
             self.macro_economy.note_replacement_cost(center, good, cost);
         }
@@ -190,16 +190,16 @@ impl InitialWorld {
         let mut offers = Vec::new();
         let mut bids = Vec::new();
         let mut center_units = BTreeSet::new();
+        let ordered = self.bulk_inbound();
         if let Some(book) = self.administrative_market_book() {
             for (key, _) in book.districts.values() {
                 let node = &book.nodes[key];
                 if !node.quotes.is_empty() { center_units.insert(node.unit.clone()); }
             }
-            match_centers(self, book, &policy, Some(&mut offers), None, Some(&mut bids));
+            match_quotes(self, book, &policy, None, None, Some(&mut offers), None, Some(&mut bids), Some(&ordered));
         }
         // Both passes draw on the same warehouse orders and transport calendar.
         super::step::mark("match");
-        let ordered = self.bulk_inbound();
         self.aggregate_offers(&policy, &center_units, &ordered, &mut offers);
         let inbound = self.clear_offers(offers, ordered)?;
         super::step::mark("dispatch");
@@ -261,14 +261,23 @@ impl InitialWorld {
         // A catchment and its fallback station share the same stock and incoming cargo.
         let horizon = (SPOT_DAYS * MINUTES_PER_DAY as f64) as i64;
         let soon = self.bulk_inbound_by(self.clock.snapshot().total_minutes + horizon);
-        let mut used = vec![0.; offers.iter().map(|o| o.source.max(o.target) + 1).max().unwrap_or_default()];
+        let (stocks, pairs) = offers.iter().fold((0, 0), |(stocks, pairs), o|
+            (stocks.max(o.source.max(o.target) + 1), pairs.max(o.pair + 1)));
+        let mut used = vec![0.; stocks];
         let mut incoming = vec![0.; used.len()];
+        // Same stock indices as used/incoming. These are snapshots of the live
+        // books, refreshed from the authoritative posting after every sale.
+        let n = self.macro_economy.local.len();
+        let mut inventory = vec![None; used.len()];
+        let mut capital: Vec<_> = self.macro_economy.local.values().map(|m| m.producer_cash.floor()).collect();
         let mut targets = vec![None; used.len()];
         let mut queue = Vec::with_capacity(offers.len());
         // The heap compares (spot, netback, lower ask, original index),
         // equivalent to stable sorting all offers by ask before insertion.
         super::step::mark("prepare_auction");
         for (index, offer) in offers.iter().enumerate() {
+            inventory[offer.source].get_or_insert_with(||
+                self.macro_economy.local[&offer.origin.stock].goods[offer.good.as_str()].inventory);
             let (daily, stock, timely) = *targets[offer.target].get_or_insert_with(|| {
                 let buyer = &self.macro_economy.local[&offer.destination.stock];
                 let key = (offer.destination.stock.clone(), offer.good.as_ref().clone());
@@ -296,7 +305,7 @@ impl InitialWorld {
         queue.par_sort_unstable();
         let mut queue = Auction { initial: queue, revised: BinaryHeap::new() };
         super::step::mark("priorities");
-        let mut paths = vec![DispatchPath::default(); offers.iter().map(|o| o.pair + 1).max().unwrap_or_default()];
+        let mut paths = vec![DispatchPath::default(); pairs];
         let mut budgets = vec![None; self.macro_economy.local.len()];
         // Prepare primary quotes against one calendar. Merge repriced candidates
         // back into the live heap before taking the next item in the window.
@@ -304,7 +313,7 @@ impl InitialWorld {
         while queue.peek().is_some() {
             let start = std::time::Instant::now();
             super::step::checkpoint()?;
-            let mut batch = Vec::new();
+            let mut batch = Vec::with_capacity(4096);
             for _ in 0..4096 {
                 let Some(candidate) = queue.pop() else { break };
                 let offer = &offers[candidate.index];
@@ -323,7 +332,8 @@ impl InitialWorld {
             phases[0] += start.elapsed();
             let start = std::time::Instant::now();
             let limits: Vec<_> = batch.par_iter().with_min_len(32).map(|(candidate, amount, budget)| {
-                offers[candidate.index].limit(self, *amount, *budget)
+                let offer = &offers[candidate.index];
+                offer.limit(inventory[offer.source].unwrap(), capital[offer.target % n], *amount, *budget)
             }).collect();
             let wide: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).filter_map(|((candidate, ..), limit)| {
                 if !candidate.spot { return None; }
@@ -396,7 +406,7 @@ impl InitialWorld {
                     let amount = (offer.supply - used[offer.source]).min(candidate.need - incoming[offer.target]);
                     let budget = *budgets[offer.destination.account]
                         .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.unit, &self.ledger));
-                    let Some(limit) = offer.limit(self, amount, budget) else { continue };
+                    let Some(limit) = offer.limit(inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget) else { continue };
                     offer.quote_stock(self, limit, candidate.spot, path)?
                 };
                 #[cfg(test)] super::step::settlement_tests::count(3, 1);
@@ -423,6 +433,10 @@ impl InitialWorld {
                     &mut self.transport, &mut self.ledger, self.clock.current_hour())?;
                 budgets[offer.destination.account] = None;
                 budgets[offer.origin.account] = None;
+                let seller = &self.macro_economy.local[&offer.origin.stock];
+                inventory[offer.source] = Some(seller.goods[offer.good.as_str()].inventory);
+                capital[offer.source % n] = seller.producer_cash.floor();
+                capital[offer.target % n] = self.macro_economy.local[&offer.destination.stock].producer_cash.floor();
                 used[offer.source] += units;
                 incoming[offer.target] += units;
                 ordered.insert((offer.destination.stock.clone(), offer.good.as_ref().clone()), incoming[offer.target]);
@@ -573,7 +587,7 @@ impl LotLimit {
         // Binary search can visit the same whole-slot load many times.
         // The calendar is immutable for the duration of this quotation.
         let mut last: Option<(u32, Option<Plan>)> = None;
-        let mut quote = |units: f64| -> io::Result<Option<Lot>> {
+        let mut quote = |units: f64, take_plan: bool| -> io::Result<Option<Lot>> {
             if *full || units > limit { return Ok(None); }
             let value = (units * self.ask).ceil() as i64;
             if value as f64 > self.capital || value > MAX_AMOUNT { return Ok(None); }
@@ -591,17 +605,19 @@ impl LotLimit {
             // Duties are assessed and paid through the ledger on arrival.
             let fees = plan.fare_centimes().saturating_add(duties(value));
             let landed = value.saturating_add(fees);
-            Ok((fees <= self.budget && landed <= MAX_AMOUNT).then(|| Lot { units, value, landed, plan: plan.clone() }))
+            if fees > self.budget || landed > MAX_AMOUNT { return Ok(None); }
+            let plan = if take_plan { last.take().unwrap().1.unwrap() } else { plan.clone() };
+            Ok(Some(Lot { units, value, landed, plan }))
         };
-        if let Some(lot) = quote(desired)? { return Ok(Some(lot)); }
+        if let Some(lot) = quote(desired, true)? { return Ok(Some(lot)); }
         if high <= 1 { return Ok(None); }
         // A full connection can rule out every load for this departure day.
-        let Some(smallest) = quote(1. / scale)? else { return Ok(None) };
+        let Some(smallest) = quote(1. / scale, false)? else { return Ok(None) };
         let mut low = 1;
         let mut best = Some(smallest);
         while high > low + 1 {
             let mid = low + (high - low) / 2;
-            if let Some(lot) = quote(mid as f64 / scale)? {
+            if let Some(lot) = quote(mid as f64 / scale, false)? {
                 low = mid;
                 best = Some(lot);
             } else {
@@ -655,10 +671,9 @@ impl Offer {
         can_pay_freight(amount, self.ask, self.bid, self.mass, self.fare_floor, self.duty_bp)
     }
 
-    fn limit(&self, world: &InitialWorld, amount: f64, budget: i64) -> Option<LotLimit> {
-        let amount = amount.min(world.macro_economy.local[&self.origin.stock].goods[self.good.as_str()].inventory);
+    fn limit(&self, inventory: f64, capital: f64, amount: f64, budget: i64) -> Option<LotLimit> {
+        let amount = amount.min(inventory);
         if !self.can_cover_fare(amount) { return None; }
-        let capital = world.macro_economy.local[&self.destination.stock].producer_cash.floor();
         if capital < 1. || budget <= 0 { return None; }
         Some(LotLimit { mass: self.mass, amount, ask: self.ask, capital, budget, whole_units: false })
     }
@@ -723,7 +738,7 @@ fn export_reserve(daily: f64, produced: f64, days: f64) -> f64 {
 pub(super) fn match_centers(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     orders: Option<&mut Vec<Offer>>, premiums: Option<&mut Premiums>, bids: Option<&mut Vec<Offer>>,
 ) {
-    match_quotes(world, book, policy, None, None, orders, premiums, bids);
+    match_quotes(world, book, policy, None, None, orders, premiums, bids, None);
 }
 
 pub(super) fn current_premium(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy, center: &str, good: &str) -> i64 {
@@ -733,7 +748,7 @@ pub(super) fn current_premium(world: &InitialWorld, book: &MarketBook, policy: &
         && !place.is_some_and(|place| policy.embargo_target(place)) { return 0; }
     #[cfg(test)] super::step::settlement_tests::count(1, 1);
     let mut premiums = BTreeMap::new();
-    match_quotes(world, book, policy, Some(&BTreeSet::from([good])), Some(center), None, Some(&mut premiums), None);
+    match_quotes(world, book, policy, Some(&BTreeSet::from([good])), Some(center), None, Some(&mut premiums), None, None);
     premiums.get(center).and_then(|goods| goods.get(good)).copied().unwrap_or(0)
 }
 
@@ -742,13 +757,14 @@ pub(super) fn arrival_premiums(world: &InitialWorld, book: &MarketBook, policy: 
     let mut premiums = BTreeMap::new();
     // A new supplier can change opportunity cost at every destination,
     // including destinations which had a premium before this delivery.
-    match_quotes(world, book, policy, Some(goods), None, None, Some(&mut premiums), None);
+    match_quotes(world, book, policy, Some(goods), None, None, Some(&mut premiums), None, None);
     premiums
 }
 
 fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     current_goods: Option<&BTreeSet<&str>>, only_target: Option<&str>,
     mut orders: Option<&mut Vec<Offer>>, mut premiums: Option<&mut Premiums>, mut bids: Option<&mut Vec<Offer>>,
+    existing_inbound: Option<&Inbound>,
 ) -> Vec<(String, String, f64)> {
     let mut replacement_quotes = Vec::new();
     let pricing = orders.is_none() && premiums.is_none() && bids.is_none();
@@ -873,7 +889,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             customs: world.cached_customs_endpoint(&node.unit, place, rates),
         })).collect()
     };
-    let inbound = (funded_only && premiums.is_none()).then(|| world.bulk_inbound());
+    let inbound = (funded_only && premiums.is_none()).then(|| existing_inbound
+        .map(Cow::Borrowed).unwrap_or_else(|| Cow::Owned(world.bulk_inbound())));
     // Each destination sees the same immutable pre-auction book. Keep local
     // seller ties and append results in the original center ID order.
     let want_orders = orders.is_some();
@@ -1056,6 +1073,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     } else {
         (0..centers.len()).into_par_iter().with_min_len(4).map(match_target).collect()
     };
+    if let Some(out) = orders.as_mut() {
+        out.reserve(results.iter().filter_map(|r| r.0.as_ref()).map(Vec::len).sum());
+    }
     for (sales, restocks, changes, replacements) in results {
         replacement_quotes.extend(replacements);
         if let (Some(out), Some(rows)) = (orders.as_mut(), sales) { out.extend(rows); }

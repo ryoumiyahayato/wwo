@@ -332,49 +332,72 @@ impl Operations {
             changed.push(i);
         }
         if !changed.is_empty() {
-            self.network.cache.clear();
-            // A route can gain a better alternative even when none of its
-            // own lines changed. Retire every tree crossing a changed load
-            // threshold, and every materialized itinerary with a stale ceiling.
-            let mut dirty = vec![false; self.network.segments.len()];
-            let mut thresholds = BTreeMap::<u32, i64>::new();
-            for i in changed {
-                dirty[i] = true;
-                let edge = &self.network.segments[i];
-                for (from, old) in [&edge.from, &edge.to].into_iter().zip(self.fleet_limits[i]) {
-                    let new = self.directional_limits(&edge.id, from, edge.profile.capacity_units).cargo_limit;
-                    if old != new {
-                        *thresholds.entry(old.min(new)).or_default() += 1;
-                        *thresholds.entry(old.max(new)).or_default() -= 1;
-                    }
-                }
-            }
-            let mut count = 0;
-            for delta in thresholds.values_mut() {
-                count += *delta;
-                *delta = count;
-            }
-            let valid = |load: u32| load == 1 || thresholds.range(..load).next_back().is_none_or(|(_, n)| *n == 0);
-            self.bulk_trees.retain(|&(_, load), _| valid(load));
-            self.bulk_routes.retain(|key, path| valid(key.3)
-                && path.as_ref().is_none_or(|p| !p.lines.iter().any(|&i| dirty[i])));
-            self.fleet_limits.clear();
-            use rayon::prelude::*;
-            let network = &self.network;
-            let technology = &self.freight_technology;
-            self.freight_rates.get_mut().unwrap().par_iter_mut().for_each(|(key, tree)| {
-                let rates = Arc::make_mut(&mut tree.rates);
-                for &(from, next, edge) in &tree.edges {
-                    let n = network.segments[edge].profile.capacity_units;
-                    let line = if key.2 { n } else { network.availability[edge].capacity_units };
-                    let bonus = technology.get(from).copied().unwrap_or_default();
-                    let cargo = network.freight_limits(edge, n, bonus).cargo_limit;
-                    let downstream = rates[next].as_ref().map_or(u32::MAX, |r| r.slots);
-                    rates[from].as_mut().unwrap().slots = downstream.min(line).min(cargo);
-                }
-            });
-            self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
+            let previous = changed.into_iter().map(|i| (i, self.fleet_limits[i])).collect();
+            self.refresh_cargo_limits(previous);
         }
         Ok(())
+    }
+
+    // Fleet purchases/retirements and transport research both change cargo
+    // limits, never fares, travel time or the one-slot graph.
+    pub(super) fn refresh_cargo_limits(&mut self, changed: Vec<(usize, [u32; 2])>) {
+        use rayon::prelude::*;
+        self.network.cache.clear();
+        self.fleet_limits.clear();
+        self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
+        if changed.is_empty() { return; }
+        let network = &self.network;
+        let technology = &self.freight_technology;
+        let mut dirty = vec![false; network.segments.len()];
+        let mut changes = Vec::new();
+        for (i, limits) in changed {
+            dirty[i] = true;
+            let edge = &network.segments[i];
+            let a = network.node_ids[&edge.from];
+            let b = network.node_ids[&edge.to];
+            for ((from, to), old) in [(a, b), (b, a)].into_iter().zip(limits) {
+                if from == b && !edge.bidirectional { continue; }
+                let bonus = technology.get(from).copied().unwrap_or_default();
+                let new = network.freight_limits(i, edge.profile.capacity_units, bonus).cargo_limit;
+                let access = network.availability[i];
+                if access.open && old != new {
+                    changes.push((i, from, to, old.min(access.capacity_units), new.min(access.capacity_units)));
+                }
+            }
+        }
+        // Removing a non-parent arc preserves the chosen tree. An added arc
+        // must be checked even for cached misses. Invalidate ties as well.
+        self.bulk_trees.retain(|&(_, load), tree| load == 1 || !changes.iter().any(|&(i, from, to, old, new)| {
+            if old >= load && new < load {
+                tree.0[to].parent == from && tree.0[to].edge == i
+            } else if old < load && new >= load {
+                let minutes = tree.0[from].minutes;
+                minutes != u64::MAX && minutes + u64::from(network.segments[i].profile.travel_minutes) <= tree.0[to].minutes
+            } else { false }
+        }));
+        let trees = &self.bulk_trees;
+        let restricted = network.has_naval_restrictions();
+        self.bulk_routes.retain(|&(start, _, modes, load), path| {
+            if restricted || modes != ModeSet::ALL.0 || load == 0 { return false; }
+            if load != 1 && !trees.contains_key(&(start, load)) { return false; }
+            if let Some(route) = path {
+                if route.lines.iter().any(|&i| dirty[i]) {
+                    let ceiling = Self::bulk_ceiling(network, technology, &route.lines, &route.departures);
+                    if ceiling != route.ceiling { Arc::make_mut(route).ceiling = ceiling; }
+                }
+            }
+            true
+        });
+        self.freight_rates.get_mut().unwrap().par_iter_mut().for_each(|(key, tree)| {
+            let rates = Arc::make_mut(&mut tree.rates);
+            for &(from, next, edge) in &tree.edges {
+                let n = network.segments[edge].profile.capacity_units;
+                let line = if key.2 { n } else { network.availability[edge].capacity_units };
+                let bonus = technology.get(from).copied().unwrap_or_default();
+                let cargo = network.freight_limits(edge, n, bonus).cargo_limit;
+                let downstream = rates[next].as_ref().map_or(u32::MAX, |r| r.slots);
+                rates[from].as_mut().unwrap().slots = downstream.min(line).min(cargo);
+            }
+        });
     }
 }

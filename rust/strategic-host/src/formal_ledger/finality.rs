@@ -20,8 +20,16 @@ pub enum Exception {
 #[derive(Default)]
 pub(crate) struct Retention {
     opening: Option<Opening>,
-    pub ids: BTreeSet<String>,
-    pub references: BTreeSet<String>,
+    batches: Option<ExpiredBatches>,
+    // Membership only. Ledger order always comes from the journal.
+    pub ids: std::collections::HashSet<String>,
+    pub references: std::collections::HashSet<String>,
+}
+
+struct ExpiredBatches {
+    cutoff: i64,
+    end: usize,
+    rows: Vec<(String, Vec<usize>)>,
 }
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -151,6 +159,25 @@ struct Opening {
 }
 
 impl Ledger {
+    // The journal and payment batches are append-only between closes. Once
+    // last_minute reaches the cutoff, even an empty new batch cannot expire.
+    pub(crate) fn prepare_expired_batches(&self, now: i64, live: &mut Retention) {
+        let cutoff = now - WINDOW;
+        if cutoff <= self.carry.as_ref().map_or(0, |c| c.cutoff) || self.last_minute < cutoff { return; }
+        live.batches = Some(self.expired_batches(cutoff));
+    }
+
+    fn expired_batches(&self, cutoff: i64) -> ExpiredBatches {
+        let end = self.transactions.partition_point(|r| r.minute < cutoff);
+        let rows = self.regional.iter().flat_map(|r| &r.payment_batches).filter_map(|(id, batch)| {
+            let fields = map(batch).unwrap();
+            if integer(field(fields, "minute").unwrap()).unwrap() >= cutoff { return None; }
+            let ids = tagged(field(fields, "transactions").unwrap(), "array").unwrap();
+            Some((id.clone(), ids.iter().map(|v| self.transaction_indexes[v.as_str().unwrap()]).collect()))
+        }).collect();
+        ExpiredBatches { cutoff, end, rows }
+    }
+
     pub(crate) fn prepare_receipt_history(&self, now: i64) -> Retention {
         let cutoff = now - WINDOW;
         let previous = self.carry.as_ref().map_or(0, |c| c.cutoff);
@@ -391,6 +418,9 @@ impl Ledger {
         if cutoff <= self.carry.as_ref().map_or(0, |c| c.cutoff) {
             return Ok(());
         }
+        let end = self.transactions.partition_point(|r| r.minute < cutoff);
+        let batches = live.batches.take().filter(|p| p.cutoff == cutoff && p.end == end)
+            .unwrap_or_else(|| self.expired_batches(cutoff));
         let carry = self.carry.get_or_insert_with(|| {
             let base = self.money.opening_base.unwrap_or(self.budget);
             Carry { base, balances: BTreeMap::from([(SOURCE.to_owned(), base)]), ..Default::default() }
@@ -408,7 +438,6 @@ impl Ledger {
                 live.references.insert(row.reference.to_string());
             }
         }
-        let end = self.transactions.partition_point(|r| r.minute < cutoff);
         let prepared = live.opening.take().filter(|p| p.previous == carry.cutoff && p.cutoff == cutoff
             && p.end == end && p.roles.iter().all(|(id, firm)| self.accounts.get(id)
                 .is_some_and(|a| (a.role == "r1_firm") == *firm)));
@@ -421,36 +450,23 @@ impl Ledger {
         let mut keep: Vec<_> = self.transactions[..end].par_iter().with_min_len(256)
             .map(|r| live.ids.contains(&*r.id) || live.references.contains(&*r.reference)).collect();
         if let Some(regional) = &mut self.regional {
-            regional.payment_batches.retain(|id, batch| {
-                let fields = map(batch).unwrap();
-                if integer(field(fields, "minute").unwrap()).unwrap() >= cutoff {
-                    return true;
-                }
-                // Daily loan service is a single posting across independent
-                // borrowers. Remove paid contracts only after the whole batch
-                // has crossed the horizon, retaining all legs of each live loan.
+            for (id, indices) in batches.rows {
+                // One private credit payment can cover independent borrowers.
+                // Decide retention only now, with today's exceptions and references.
                 if id.starts_with("private_credit:service:") {
-                    let ids = &mut batch[1]
-                        .as_array_mut()
-                        .unwrap()
-                        .iter_mut()
-                        .find(|pair| pair[0] == "transactions")
-                        .unwrap()[1][1];
-                    ids.as_array_mut().unwrap().retain(|tx| keep[self.transaction_indexes[tx.as_str().unwrap()]]);
-                    return !ids.as_array().unwrap().is_empty();
+                    let batch = regional.payment_batches.get_mut(&id).unwrap();
+                    let ids = batch[1].as_array_mut().unwrap().iter_mut()
+                        .find(|pair| pair[0] == "transactions").unwrap()[1][1].as_array_mut().unwrap();
+                    let mut rows = indices.into_iter();
+                    ids.retain(|_| keep[rows.next().unwrap()]);
+                    if !ids.is_empty() { continue; }
+                } else if live.ids.contains(&id) || indices.iter().any(|&i| keep[i]) {
+                    for i in indices { keep[i] = true; }
+                    continue;
                 }
-                let ids = tagged(field(fields, "transactions").unwrap(), "array").unwrap();
-                let indices = || ids.iter().map(|v| self.transaction_indexes[v.as_str().unwrap()]);
-                if live.ids.contains(id) || indices().any(|i| keep[i]) {
-                    for i in indices() {
-                        keep[i] = true;
-                    }
-                    true
-                } else {
-                    if id.starts_with("organization_fund:") { carry.fund_orders.insert(id.clone()); }
-                    false
-                }
-            });
+                regional.payment_batches.remove(&id);
+                if id.starts_with("organization_fund:") { carry.fund_orders.insert(id); }
+            }
         }
         let money = &mut self.money;
         let count = money.monetary_vouchers.partition_point(|v| v.minute < cutoff);

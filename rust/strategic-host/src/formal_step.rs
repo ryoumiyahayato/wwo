@@ -199,6 +199,11 @@ impl InitialWorld {
                 self.intraday.receipts = Some(self.ledger.prepare_receipt_history((hour / 24 + 1) * MINUTES_PER_DAY));
                 mark("prepare_receipt_history");
             }
+            22 => {
+                let live = self.intraday.receipts.get_or_insert_with(Default::default);
+                self.ledger.prepare_expired_batches((hour / 24 + 1) * MINUTES_PER_DAY, live);
+                mark("prepare_expired_batches");
+            }
             _ => {}
         }
         Ok(())

@@ -517,24 +517,35 @@ impl MarketBook {
             );
             (pool, residents, market_id, hours, needs, world.population.market_classes(pool, residents))
         }).collect();
+        // Only additions to the same market share a floating-point accumulator.
+        // Group in census order before folding the markets independently.
+        let mut grouped = BTreeMap::new();
         for (pool, residents, market_id, hours, needs, classes) in contributions {
-            let population = &mut self.nodes.get_mut(market_id).unwrap().population;
-            for (count, n) in population.classes.iter_mut().zip(classes) { *count += n; }
-            population.residents += residents;
-            population.background += residents - world.population.named_in_pool(pool);
-            population.annual_civilian_labor_hours += hours;
-            if let Some(&district)=self.pool_districts.get(pool) { *population.district_hours.entry(district).or_default() += hours; }
-            for need in needs {
-                let Some(good) = need.commodity_id else {
-                    continue;
-                };
-                let daily = match need.period {
-                    NeedPeriod::Day => need.quantity,
-                    NeedPeriod::Year => need.quantity / 365.0,
-                    NeedPeriod::Occupancy => continue,
-                };
-                *population.household_demand.entry(good).or_default() += daily;
+            grouped.entry(market_id).or_insert_with(Vec::new).push((pool, residents, hours, needs, classes));
+        }
+        let districts = &self.pool_districts;
+        let populations: Vec<_> = grouped.into_par_iter().map(|(market, rows)| {
+            let mut population = MarketPopulation::default();
+            for (pool, residents, hours, needs, classes) in rows {
+                for (count, n) in population.classes.iter_mut().zip(classes) { *count += n; }
+                population.residents += residents;
+                population.background += residents - world.population.named_in_pool(pool);
+                population.annual_civilian_labor_hours += hours;
+                if let Some(&district) = districts.get(pool) { *population.district_hours.entry(district).or_default() += hours; }
+                for need in needs {
+                    let Some(good) = need.commodity_id else { continue };
+                    let daily = match need.period {
+                        NeedPeriod::Day => need.quantity,
+                        NeedPeriod::Year => need.quantity / 365.0,
+                        NeedPeriod::Occupancy => continue,
+                    };
+                    *population.household_demand.entry(good).or_default() += daily;
+                }
             }
+            (market, population)
+        }).collect();
+        for (market, population) in populations {
+            self.nodes.get_mut(market).unwrap().population = population;
         }
         for (source, destination, members) in world.market_migrations() {
             if self.pool_markets.get(source) == self.pool_markets.get(destination) {

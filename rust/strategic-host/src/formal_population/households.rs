@@ -13,10 +13,10 @@ pub enum NeedPeriod { Day, Year, Occupancy }
 pub enum NeedTier { Survival, Ordinary, Improvement }
 
 #[derive(Clone, Serialize)]
-pub struct HouseholdNeed {
+pub struct HouseholdNeed<Unit = String> {
     pub id: &'static str,
     pub commodity_id: Option<&'static str>,
-    pub unit: String,
+    pub unit: Unit,
     pub period: NeedPeriod,
     pub tier: NeedTier,
     pub quantity: f64,
@@ -90,7 +90,7 @@ impl Population {
         reserved_unclassified: u64,
         serving: impl Fn(&super::CohortId) -> u64,
         catalogue: impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
-    ) -> (u64, Vec<HouseholdNeed>) {
+    ) -> (u64, Vec<HouseholdNeed<&'a str>>) {
         let mut people = Residents { total: residents, ..Residents::default() };
         let mut civilian_adults = 0.0;
         let mut unknown_reserved = reserved_unclassified;
@@ -160,7 +160,10 @@ impl Population {
                 base.entry(row.id).and_modify(|total| {
                     total.quantity += row.quantity;
                     total.eligible_people += row.eligible_people;
-                }).or_insert(row);
+                }).or_insert_with(|| HouseholdNeed {
+                    id: row.id, commodity_id: row.commodity_id, unit: row.unit.to_owned(),
+                    period: row.period, tier: row.tier, quantity: row.quantity, eligible_people: row.eligible_people,
+                });
             }
         }
         let mut needs: Vec<_> = base.into_values().collect();
@@ -232,7 +235,7 @@ fn household_class_factor(class: &str, tier: NeedTier) -> f64 {
 fn regional_basket<'a>(
     region: Region, urban: bool, people: &Residents, (work, restricted): (f64, f64),
     catalogue: &impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
-) -> Vec<HouseholdNeed> {
+) -> Vec<HouseholdNeed<&'a str>> {
     use NeedPeriod::*;
     use NeedTier::*;
     let total = people.total as f64;
@@ -254,7 +257,9 @@ fn regional_basket<'a>(
         Region::LatinAmerica | Region::Mediterranean => 0.40,
         _ => 0.85,
     };
-    let mut rows = Vec::new();
+    // The daily market fold consumes these rows before the catalogue changes.
+    // Only the public household report needs owned unit labels.
+    let mut rows = Vec::with_capacity(48);
     let mut commodity = |id, period, tier, physical, mass| {
         if let Some(good) = catalogue(id) {
             let quantity = if mass {
@@ -262,7 +267,7 @@ fn regional_basket<'a>(
                 physical / f64::from(good.mass_kg)
             } else { physical };
             if quantity > 0. {
-                rows.push(HouseholdNeed { id, commodity_id: Some(id), unit: good.unit.into(),
+                rows.push(HouseholdNeed { id, commodity_id: Some(id), unit: good.unit,
                     period, tier, quantity, eligible_people: people.total });
             }
         }
@@ -314,8 +319,8 @@ fn regional_basket<'a>(
     let school_age = people.age_dist[1];
     let adults = people.age_dist[3] + people.age_dist[4];
     let household_size = if urban { 4.7 } else { 5.6 };
-    let mut service = |id, unit: &str, period, tier, quantity, eligible| {
-        rows.push(HouseholdNeed { id, commodity_id: None, unit: unit.into(), period, tier, quantity,
+    let mut service = |id, unit: &'static str, period, tier, quantity, eligible| {
+        rows.push(HouseholdNeed { id, commodity_id: None, unit, period, tier, quantity,
             eligible_people: eligible });
     };
     service("domestic_water", "L", Day, Survival, (10. + urban_factor * 4.) * total, people.total);
