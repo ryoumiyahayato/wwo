@@ -406,3 +406,44 @@ mod tests {
             wgpu::naga::valid::Capabilities::all()).validate(&module).unwrap();
     }
 }
+
+/// A filter under the existing economic page, or an annotation in the two
+/// supported military grids. It is not another primary map or a palette mode.
+pub(crate) fn resource_pass(
+    mode: Mode, resources: Option<&crate::resource_map::State>, grid_km: Option<u8>,
+) -> Option<wwo_map_lab::resource_layers::map_projection::Pass> {
+    use wwo_map_lab::resource_layers::map_projection::Pass;
+    match (mode,grid_km) {
+        (Mode::Economic,_) => resources?.resource_filter().map(Pass::Economic),
+        (Mode::Military,Some(grid @ (25 | 5))) => Some(Pass::Military(grid)),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod p74_routing {
+    use super::*;
+    use crate::resource_map::{Command as ResourceCommand,State as Resources};
+    use wwo_map_lab::resource_layers::{contract::ResourceLayerKind as Kind, map_projection::Pass};
+
+    #[test]
+    fn resource_pages_never_capture_political_geographic_or_inactive_grids() {
+        let mut resources = Resources::default();
+        resources.command(ResourceCommand::Generalized(Some(Kind::NaturalBase)),None);
+        assert_eq!(resource_pass(Mode::Economic,Some(&resources),None),None);
+        resources.command(ResourceCommand::Toggle,None);
+        assert_eq!(resource_pass(Mode::Economic,Some(&resources),None),Some(Pass::Economic(Some(Kind::NaturalBase))));
+        for mode in [Mode::Political, Mode::Geographic] {
+            assert!(resource_pass(mode,Some(&resources),Some(5)).is_none());
+        }
+        for grid in [1,5,25,50] {
+            assert_eq!(resource_pass(Mode::Military,None,Some(grid)),
+                matches!(grid,5|25).then_some(Pass::Military(grid)));
+        }
+        resources.command(ResourceCommand::Strategic(None),None);
+        assert_eq!(resource_pass(Mode::Economic,Some(&resources),None),None);
+        resources.command(ResourceCommand::Generalized(None),None);
+        resources.command(ResourceCommand::Toggle,None);
+        assert!(resource_pass(Mode::Economic,Some(&resources),None).is_none());
+    }
+}

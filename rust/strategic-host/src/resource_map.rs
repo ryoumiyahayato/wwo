@@ -6,6 +6,11 @@ use wwo_map_lab::resource_geography::{
     Resource, ResourceType,
 };
 
+use wwo_map_lab::resource_layers::{
+    contract::{ResourceAnchor, ResourceEntry, ResourceLayerKind},
+    map_projection::{self, Observer, Pass, Projection, Zoom},
+};
+
 use crate::{
     camera::Camera,
     formal_ui::{Display, Menu, Page},
@@ -25,6 +30,7 @@ const DARK: [u8; 4] = [13, 23, 31, 250];
 pub enum Command {
     Toggle,
     Strategic(Option<ResourceKind>),
+    Generalized(Option<ResourceLayerKind>),
     Categories,
     Category(Category),
     Kind(ResourceType),
@@ -38,6 +44,7 @@ pub enum Command {
 pub struct State {
     pub open: bool,
     strategic: Option<Option<ResourceKind>>,
+    generalized: Option<Option<ResourceLayerKind>>,
     overlay: RefCell<Option<CachedOverlay>>,
     category_offset: usize,
     category: Option<Category>,
@@ -88,9 +95,25 @@ impl State {
         Some(Ref::map(self.overlay.borrow(), |cached| &cached.as_ref().unwrap().snapshot))
     }
 
+    pub(crate) fn resource_filter(&self) -> Option<Option<ResourceLayerKind>> {
+        self.open.then_some(self.generalized).flatten()
+    }
+
     pub fn command(&mut self, command: Command, polity: Option<usize>) {
         self.overlay.get_mut().take();
+        if !matches!(command, Command::Toggle | Command::Generalized(_)) {
+            self.generalized = None;
+        }
         match command {
+            Command::Generalized(filter) => {
+                self.generalized = Some(filter);
+                self.strategic = None;
+                self.category = None;
+                self.kind = None;
+                self.agriculture = None;
+                self.crop = None;
+                self.selected = None;
+            }
             Command::Toggle => self.open = !self.open,
             Command::Strategic(filter) => {
                 self.strategic = Some(filter);
@@ -145,7 +168,7 @@ impl State {
     }
 
     pub fn scroll_categories(&mut self, size: [u32; 2], point: [f64; 2], steps: f64) -> bool {
-        if !self.open || self.category.is_some() || self.strategic.is_some() { return false; }
+        if !self.open || self.category.is_some() || self.strategic.is_some() || self.generalized.is_some() { return false; }
         let (drawer, visible) = category_drawer(size);
         if !crate::lobby::contains(drawer, point) { return false; }
         let max = Category::ALL.len()-visible;
@@ -172,7 +195,7 @@ impl State {
 }
 
 pub fn available(mode: Mode, page: Page, menu: Menu, market_map: bool, transport: bool) -> bool {
-    matches!(mode, Mode::Geographic | Mode::Economic) && page == Page::Map
+    mode == Mode::Economic && page == Page::Map
         && menu == Menu::None && !market_map && !transport
 }
 
@@ -368,7 +391,7 @@ pub fn draw_layer(state: &State, camera: &Camera, size: [u32; 2], year: i32, map
     if let Some(category) = state.category {
         let areas = Directory::opening().areas_in_view(category, view(camera,size), year);
         let selected = |record: &Resource| matches!(state.selected, Some(Selection::Site(site,_)) if site.resource_id==record.resource_id);
-        for record in areas {
+        for record in areas.filter(|site| resource_overlay::published_site(site, year)) {
             draw_area(map,camera,size,record,state.kind==Some(record.resource_type),selected(record));
         }
     }
@@ -397,7 +420,8 @@ pub fn draw_layer(state: &State, camera: &Camera, size: [u32; 2], year: i32, map
         site.evidence_status == Evidence::Confirmed,
         site.kind == EntityKind::Working,
     );
-    for record in Directory::opening().in_view(kind, view(camera, size), year) {
+    for record in Directory::opening().in_view(kind, view(camera, size), year)
+        .filter(|site| resource_overlay::published_site(site, year)) {
         let Some([x, y]) = project(camera, record.geometry.anchor(), size) else { continue; };
         if x < 0. || y < 56. || x > size[0] as f32 || y > size[1].saturating_sub(53) as f32 { continue; }
         let key = ((x / span) as i32, (y / span) as i32);
@@ -459,6 +483,37 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         formal.row(panel, text, hits, area, name, Some(Action::Resources(action)), active);
     label(text, skin.choose("资源分布", "Resources"), 8., INK);
     command([x + w - 74., y + 7., 62., 25.], skin.choose("关闭", "Close"), Command::Toggle, false, panel, text, hits);
+    if let Some(filter) = state.generalized {
+        use ResourceLayerKind::*;
+        command([x + 12., y + 41., w - 24., 25.], skin.choose("广义资源总览", "Resource layers"),
+            Command::Generalized(None), filter.is_none(), panel, text, hits);
+        let column = (w - 29.) * 0.5;
+        for (i, (kind, names)) in [
+            (NaturalBase, ["自然底盘","Land"]),
+            (UndergroundDeposit, ["地下矿藏","Mines"]),
+            (PublicAndPrivateStock, ["公开与私仓","Stocks"]),
+            (InTransitAndDetained, ["在途与滞留","Transit"]),
+            (PrivateHoards, ["民间窖藏","Hoards"]),
+            (UnclearedBattlefield, ["未扫战场","Salvage"]),
+            (LostTreasureAndWreck, ["遗宝与沉船","Wrecks"]),
+            (RuinsHeritageAndSoftFactors, ["废墟与人文","Heritage"]),
+        ].into_iter().enumerate() {
+            let left = x + 12. + (column + 5.) * (i % 2) as f32;
+            let top = y + 73. + (i / 2) as f32 * 29.;
+            command([left,top,column,25.],&title(names),Command::Generalized(Some(kind)),
+                filter == Some(kind),panel,text,hits);
+        }
+        command([x + 12., y + 194., w - 24., 25.],skin.choose("战略资源总览","Strategic overview"),
+            Command::Strategic(None),false,panel,text,hits);
+        label(text,skin.choose("外省估算仅显示区域密度", "Regional estimates: density only"),228.,SUBTLE);
+        if h >= 284. {
+            label(text,skin.choose("金：在采 · 铜：已探明 · 叉：废弃", "Gold: active / copper: known / ×: former"),250.,SUBTLE);
+        }
+        if h >= 306. {
+            label(text,skin.choose("！：滞留货 · 交叉与环：遗留物","! Detained / crossed ring: salvage"),272.,SUBTLE);
+        }
+        return;
+    }
     if let Some(filter) = state.strategic {
         command([x + 12., y + 41., w - 24., 25.], skin.choose("战略资源总览", "Strategic overview"),
             Command::Strategic(None), filter.is_none(), panel, text, hits);
@@ -470,7 +525,9 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 Command::Strategic(Some(kind)), filter == Some(kind), panel, text, hits);
             panel.rect(left + column - 8., top + 7., 3., 11., kind.color());
         }
-        command([x + 12., y + 194., w - 24., 25.], skin.choose("详细资源目录", "Detailed catalogue"),
+        command([x + 12., y + 194., column, 25.], skin.choose("广义资源", "Layers"),
+            Command::Generalized(None), false, panel, text, hits);
+        command([x + 17. + column, y + 194., column, 25.], skin.choose("详细资源目录", "Catalogue"),
             Command::Categories, false, panel, text, hits);
         label(text, skin.choose("色块：土地覆盖 · 图标：产区", "Land cover / resource anchors"), 228., SUBTLE);
         if h >= 290. {
@@ -612,13 +669,13 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     if grid.is_some() {
         lines.push(skin.choose("1900 年估算 · 原始网格 0.25°", "1900 estimate · 0.25° source cells").into());
         lines.push(skin.choose("深灰：0% · 透明：无资料", "Gray: 0% · Clear: no data").into());
-    } else if Directory::opening().in_view(kind, Bounds::WORLD, year).next().is_some() {
+    } else if Directory::opening().in_view(kind, Bounds::WORLD, year).any(|site| resource_overlay::published_site(site,year)) {
         if kind.category() == Category::Renewable {
             lines.push(skin.choose("空心：区域或汇集点", "Hollow: district or cluster").into());
             lines.push(skin.choose("金色：已开发 · 蓝色：待核实", "Gold: developed · Blue: unverified").into());
         } else {
             lines.push(skin.choose("空心：矿区、矿床或汇集点", "Hollow: district, deposit or cluster").into());
-            lines.push(skin.choose("金色：开采 · 棕色：已知 · 蓝色：待核实", "Gold: active · Brown: known · Blue: unverified").into());
+            lines.push(skin.choose("金色：开采 · 棕色：已知", "Gold: active · Brown: known").into());
         }
         lines.push(skin.choose("空白：未核实", "Blank: unverified").into());
     } else {
@@ -626,7 +683,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     }
     let mut owner = None;
     match &state.selected {
-        Some(Selection::Site(site, polity)) if site.valid_from <= year && year < site.valid_to => {
+        Some(Selection::Site(site, polity)) if resource_overlay::published_site(site,year) => {
             owner = *polity;
             lines.push(skin.choose(site.name_zh.as_deref().unwrap_or(&site.name), &site.name).into());
             let status = match site.development_status {
@@ -682,5 +739,72 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         if dy + 20. > h { break; }
         label(text, &line, dy, SUBTLE);
         dy += 22.;
+    }
+}
+
+/// Render hook for the economic page and the military 25/5 km annotation pass.
+/// Admin/Place anchors use the host's verified gazetteer. No fallbacks to a
+/// parent site, live market, camera centre or nearest visible point.
+pub(crate) fn draw_projection(
+    pass: Pass, viewer: &Observer<'_>, rows: &[ResourceEntry], camera: &Camera,
+    size: [u32; 2], map: &mut Mesh,
+    mut resolve: impl FnMut(&ResourceAnchor) -> Option<[f64;2]>,
+) -> Projection {
+    let Some(zoom) = Zoom::from_mpp(camera.mpp) else {
+        return Projection {zoom: Zoom::kilometres(2.).unwrap(), markers: Vec::new(), regions: Vec::new()};
+    };
+    let frame = map_projection::project(viewer, pass, rows, zoom, size, |anchor| {
+        let geo = match anchor {
+            ResourceAnchor::Cell25(c) | ResourceAnchor::Cell5(c) => c.center_lon_lat(),
+            ResourceAnchor::GeoCoord(point) => *point,
+            ResourceAnchor::Admin(_) | ResourceAnchor::Place(_) => resolve(anchor)?,
+        };
+        if !ResourceAnchor::GeoCoord(geo).is_valid() { return None; }
+        let [x,y] = camera.project(geo,size)?.map(|v| v as f32);
+        (y >= 55. && y < size[1].saturating_sub(51) as f32).then_some([x,y])
+    });
+    resource_overlay::draw_projected(&frame,map);
+    frame
+}
+
+#[cfg(test)]
+mod p74_render {
+    use super::*;
+    use wwo_map_lab::resource_layers::contract::{
+        ResourceVisibility, AccessRequirement, ResourceSummary, ResourceStatus,
+    };
+
+    #[test]
+    fn hidden_points_have_no_mesh_or_hover_and_cannot_trigger_resolver() {
+        let size = [1280,720];
+        let mut camera = Camera::new(size);
+        camera.focus([15.,48.],300.,size);
+        let mut mesh = Mesh::default();
+        let mut item = ResourceEntry {
+            id: "stash".into(), anchor: ResourceAnchor::Place("private".into()),
+            kind: ResourceLayerKind::PrivateHoards, stacks: Vec::new(),
+            status: ResourceStatus::Frozen, decay:None, visibility:ResourceVisibility::SecretIntel,
+            access:AccessRequirement::Intel("hoard:2:dossier:6".into()),
+            regional_admin:None, observed_minute:None,
+            hover:ResourceSummary {title:"closed".into(),detail:None},
+        };
+        let viewer = Observer::public(0);
+        let hidden = draw_projection(Pass::Economic(None),&viewer,std::slice::from_ref(&item),
+            &camera,size,&mut mesh,|_| panic!("resolved hidden site"));
+        assert!(hidden.markers.is_empty() && hidden.regions.is_empty());
+        assert!(mesh.vertices.is_empty() && mesh.indices.is_empty());
+        item.kind = ResourceLayerKind::UndergroundDeposit;
+        item.visibility = ResourceVisibility::Public;
+        item.access = AccessRequirement::None;
+        for status in [ResourceStatus::Working,ResourceStatus::Discovered,ResourceStatus::Former] {
+            item.status = status;
+            let mut symbol = Mesh::default();
+            let visible = draw_projection(Pass::Economic(None),&viewer,std::slice::from_ref(&item),
+                &camera,size,&mut symbol,|_| Some([15.,48.]));
+            assert_eq!(visible.markers.len(),1);
+            assert!(visible.hit_test(visible.markers[0].at).is_some());
+            assert!(!symbol.vertices.is_empty() && symbol.vertices.len() < 100);
+            assert!(symbol.indices.iter().all(|&i| (i as usize) < symbol.vertices.len()));
+        }
     }
 }
