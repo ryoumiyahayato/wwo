@@ -754,15 +754,16 @@ mod tests {
         let mut w = b.create("united_states_1900").unwrap();
         let merchants = w.freight_merchants();
         let mut wholesale = std::collections::BTreeSet::new();
+        let mut funded = 0;
         let mut dispatch_days = 0;
         let mut sold = 0;
         // Allow up to one review period for long voyages and repeat
         // dispatch. Leave prices, stock, registration and endowments alone.
         for day in 1..=crate::formal_bootstrap::ai::REVIEW_DAYS {
-            let before = w.freight.lots.len();
+            let before = w.freight.next_id().unwrap();
             advance(&mut w, crate::formal_clock::MINUTES_PER_DAY);
             assert_eq!(w.clock.current_day(), day);
-            let sent = w.freight.lots.len() - before;
+            let sent = w.freight.next_id().unwrap() - before;
             dispatch_days += usize::from(sent > 0);
             // Only registered goods may belong to a shop. Track wholesale
             // deliveries separately, including goods outside shop catalogues.
@@ -773,31 +774,34 @@ mod tests {
                     }
                 }
             }
+            // Check the advance on dispatch day, before paid receipts age out.
+            for m in &merchants {
+                let id = format!("merchant-opening:{}", m.party.firm);
+                let Some(payment) = w.ledger.payment(&id) else { continue };
+                if payment.minute != w.clock.snapshot().total_minutes { continue; }
+                let payer = w.ledger.default_account(CLEARING).unwrap().account_id;
+                assert!(w.ledger.has_payment(
+                    &id, payer, &m.party.account, payment.amount, "employer_reserve", &center(&w, &m.place),
+                ));
+                let (_, lot) = w.freight.lots.range(before..).find(|(_, lot)| lot.owner() == m.party.firm).unwrap();
+                assert_eq!(payment.amount, lot.purchase_centimes + lot.dispatches[0].fare_centimes);
+                assert_eq!(lot.dispatches[0].mass_slots, Some(1));
+                assert!(!w.work_opening.unfunded_regional_shop(&m.party.firm, &w.ledger));
+                funded += 1;
+            }
             let (purchases, sales, carriers) = w.ledger.freight_transaction_counts();
             assert_eq!(purchases, w.freight.lots.len());
             assert!(carriers >= sales);
+            // Retired lots were sold and no longer have a sale in the live ledger.
+            let sales = sales + w.freight.settled as usize;
             let (cash, base) = w.ledger.cash_conservation();
             eprintln!("day={day} sent={sent} sold={} delta={}", sales - sold, cash - base);
             sold = sales;
-            if sold >= 3 && dispatch_days >= 3 {
+            if sold >= 3 && dispatch_days >= 3 && funded > 0 {
                 break;
             }
         }
         w.validate_freight().unwrap();
-        let mut funded = 0;
-        for m in &merchants {
-            let id = format!("merchant-opening:{}", m.party.firm);
-            let Some(payment) = w.ledger.payment(&id) else { continue };
-            let payer = w.ledger.default_account(CLEARING).unwrap().account_id;
-            assert!(w.ledger.has_payment(
-                &id, payer, &m.party.account, payment.amount, "employer_reserve", &center(&w, &m.place),
-            ));
-            let lot = w.freight.lots.values().find(|lot| lot.owner() == m.party.firm).unwrap();
-            assert_eq!(payment.amount, lot.purchase_centimes + lot.dispatches[0].fare_centimes);
-            assert_eq!(lot.dispatches[0].mass_slots, Some(1));
-            assert!(!w.work_opening.unfunded_regional_shop(&m.party.firm, &w.ledger));
-            funded += 1;
-        }
         let goods: std::collections::BTreeSet<_> = w.freight.lots.values().filter_map(|lot| {
             let FreightState::Sold { destination, .. } = &lot.state else { return None };
             assert!(lot.arbitrage.is_some());
