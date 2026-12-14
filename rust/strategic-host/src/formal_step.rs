@@ -254,7 +254,8 @@ impl InitialWorld {
         managed_population: &BTreeMap<String, u64>,
     ) -> io::Result<()> {
         u32::try_from(target.current_day()).map_err(|_| invalid("unsupported formal character date"))?;
-        if target.current_day() != self.clock.current_day() {
+        let crossed_day = target.current_day() != self.clock.current_day();
+        if crossed_day {
             self.macro_economy.check_responsibility(self.population.totals(), &self.managed_residents(managed_population)?)?;
         }
         let through = target.snapshot().total_minutes;
@@ -376,13 +377,13 @@ impl InitialWorld {
                 }
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 4);
+                #[cfg(feature = "baseline-profile")]
+                let mut refresh_measure = day_measurement::start_extra();
+                self.sync_market_quotes();
+                #[cfg(feature = "baseline-profile")]
+                day_measurement::mark_extra(&mut refresh_measure, 5);
                 if !already_fighting && self.land_battle_in_progress() {
                     // Return at contact. The next host tick uses the battle clock.
-                    #[cfg(feature = "baseline-profile")]
-                    let mut refresh_measure = day_measurement::start_extra();
-                    self.refresh_administrative_markets();
-                    #[cfg(feature = "baseline-profile")]
-                    day_measurement::mark_extra(&mut refresh_measure, 5);
                     return Ok(());
                 }
             }
@@ -390,8 +391,10 @@ impl InitialWorld {
         self.clock = target;
         #[cfg(feature = "baseline-profile")]
         let mut refresh_measure = day_measurement::start_extra();
-        self.refresh_administrative_markets();
-        mark("refresh");
+        if !crossed_day || through % MINUTES_PER_DAY != 0 {
+            self.refresh_administrative_markets();
+            mark("refresh");
+        }
         #[cfg(feature = "baseline-profile")]
         day_measurement::mark_extra(&mut refresh_measure, 5);
         Ok(())

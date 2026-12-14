@@ -689,6 +689,18 @@ impl MacroEconomy {
             stock_center: center.into(), commodity_id: good.into(), quantity_milli })
     }
 
+    /// Share the two ledger reads across all indicative one-unit bids at this node.
+    pub(crate) fn quote_budgets(&self, unit: &str, ledger: &Ledger) -> Vec<i64> {
+        let market = &self.markets[unit];
+        let due = Self::producer_receipts_due(&self.producer_receipts, unit);
+        let cash = market.available_cash(ledger, due);
+        let trade = market.available_trade_budget(ledger, due);
+        self.inputs.commodities.iter().map(|c| {
+            let state = &market.commodities[&c.commodity_id];
+            if state.unmet > 0. || state.inventory < state.demanded * c.target_stock_days { trade } else { cash }
+        }).collect()
+    }
+
     pub(crate) fn bid_budget(&self, unit: &str, good: &str, ledger: &Ledger) -> i64 {
         let market = &self.markets[unit];
         let state = market.commodities[good];

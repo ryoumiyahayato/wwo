@@ -147,7 +147,19 @@ impl TradeHistory {
     }
 }
 
+impl LocalMarket {
+    /// Catalogue indices on the last closed tape, without constructing a price series.
+    pub(crate) fn closed_volumes(&self, day: i64) -> Option<impl Iterator<Item = (usize, f64)> + '_> {
+        let (date, rows) = self.history.days.back()?;
+        (*date == day).then(|| rows.iter().map(|(i, bar)| (*i, bar.volume)))
+    }
+}
+
 impl MacroEconomy {
+    pub(crate) fn trade_index(&self, good: &str) -> Option<usize> {
+        self.inputs.indexes.get(good).copied()
+    }
+
     pub(crate) fn trade_catalogue(&self) -> Vec<&str> {
         self.inputs.commodities.iter().map(|g| g.commodity_id.as_str()).collect()
     }

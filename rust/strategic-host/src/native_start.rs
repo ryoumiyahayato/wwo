@@ -765,8 +765,8 @@ impl NativeSession {
                 let is_offer = verb == "offer";
                 if is_offer && (id != page.good || site != market.id) { return Ok(()); }
                 if !is_offer && page.quote.is_none() { return Ok(()); }
-                let Some(row) = market.commodities.get(&page.good) else { return Ok(()); };
-                let quantity = if is_offer { ((row.inventory * 1000.).floor() as i64).clamp(1, 1000) }
+                let Some(row) = world.player_market_quote(&page.unit, &page.good) else { return Ok(()); };
+                let quantity = if is_offer { row.stock_milli().clamp(1, 1000) }
                     else { i64::try_from(quantity).unwrap_or(0) };
                 let quoted = if world.market_unit_for_person(&world.player().id) == Some(page.unit.as_str()) {
                     world.quote_stock(&page.good, quantity).map_err(|error| error.to_string())
@@ -1442,11 +1442,13 @@ impl MarketPage {
         let minute = world.clock().snapshot().total_minutes;
         let mut book = Vec::new();
         let mut catalog = Vec::new();
-        for (id, goods) in &market.commodities {
+        for id in market.commodities.keys() {
             let (name, category, unit) = economy.commodity_info(id).unwrap();
-            let item = json!({"id":id,"label":names::entity_or("commodities", id, name, false),"price":goods.price_centimes.to_string(),
-                              "quantity":format!("{} {unit}",crate::market_ui::format_quantity((goods.inventory * 1000.).floor() as i64,1000))});
-            if economy.purchasable(id) && goods.inventory > 0.0 { book.push(item.clone()); }
+            let quote = world.player_market_quote(&self.unit, id);
+            let item = json!({"id":id,"label":names::entity_or("commodities", id, name, false),
+                "price":quote.map_or_else(|| "—".into(), |q| q.unit_centimes.to_string()),
+                "quantity":quote.map_or_else(|| "—".into(), |q| format!("{} {unit}", crate::market_ui::format_quantity(q.stock_milli(), 1000)))});
+            if economy.purchasable(id) && quote.is_some_and(|q| !q.out_of_stock()) { book.push(item.clone()); }
             let matches_group = match self.group.as_str() {
                 "谷物、薯类与干豆" => category == "agricultural_food",
                 "工业制品" => category.starts_with("industrial"),
@@ -1478,11 +1480,12 @@ impl MarketPage {
                 "name":employer_label(world, offer.firm),"price":offer.price,"stock":offer.quantity,
                 "affordable":world.balance().is_some_and(|cash| cash.available >= offer.price)
             }));
-        let offers = market.commodities.get(&self.good).filter(|_| local && shown.is_some_and(|r| r.ask.is_some())).map(|row| {
+        let published = world.player_market_quote(&self.unit, &self.good);
+        let offers = published.filter(|_| local && shown.is_some_and(|r| r.ask.is_some())).map(|row| {
             let (_, _, unit) = info.unwrap();
             json!([{"good":self.good,"commodity":self.good,"site":market.id,"place":place,
-                    "seller":"当地市场","price":row.price_centimes.to_string(),
-                    "currency":"模拟货币","unit":unit,"available":(row.inventory*1000.).floor() as i64}])
+                    "seller":"当地市场","price":row.unit_centimes.to_string(),
+                    "currency":"模拟货币","unit":unit,"available":row.stock_milli()}])
         }).unwrap_or_else(|| json!([]));
         let quote = self.quote.as_ref().map(|row| json!({
             "token":row.token,"accepted":row.amount.is_ok(),"commodity":self.good,"site":market.id,
@@ -1521,8 +1524,8 @@ impl MarketPage {
                     economy.commodity_info(&shipment.commodity).map_or("", |(name,_,_)| name), false)),
                 "details":details})
         }).collect();
-        let chart = market.commodities.get(&self.good).map(|row| json!([{"minute":minute,
-            "value":if self.chart == "supply" {row.inventory} else {row.price_centimes as f64}}])).unwrap_or_else(|| json!([]));
+        let chart = published.map(|row| json!([{"minute":row.observed_minute,
+            "value":if self.chart == "supply" {row.inventory} else {row.unit_centimes as f64}}])).unwrap_or_else(|| json!([]));
         let orders: Vec<_> = world.firm_material_orders((self.scope != "international").then_some(self.unit.as_str()))
             .map(|row| {
                 let paid = row.goods_payment.as_ref();

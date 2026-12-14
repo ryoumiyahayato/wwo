@@ -37,7 +37,7 @@ pub(in crate::formal_bootstrap) struct Node {
     pub(in crate::formal_bootstrap) population: MarketPopulation,
     pub(in crate::formal_bootstrap) resources: crate::formal_macro::resources::CatchmentSlots,
     pub(in crate::formal_bootstrap) quotes: BTreeMap<String, Arc<DistrictMarketQuote>>,
-    pub(super) index: Option<i64>,
+    pub(in crate::formal_bootstrap) index: Option<i64>,
 }
 
 impl Node {
@@ -69,6 +69,7 @@ pub(in crate::formal_bootstrap) struct MarketBook {
     // not make yesterday's quantities current.
     policy_stamp: Option<(i64, u64, usize, usize)>,
     restricted: bool,
+    pub(super) quote_view: Option<(String, i64)>,
 }
 
 #[derive(Clone, Copy)]
@@ -381,6 +382,7 @@ impl MarketBook {
             policy: Arc::default(),
             policy_stamp: None,
             restricted: false,
+            quote_view: None,
         }
     }
 
@@ -565,7 +567,7 @@ impl MarketBook {
         }
     }
 
-    /// The same price inputs serve the published map and an immediate transaction.
+    /// Resolve execution terms from the current market book, never from a delivered report.
     /// A stale display cache never becomes the transaction's price authority.
     pub(in crate::formal_bootstrap) fn current_quote(&self, world: &InitialWorld, center: &str, id: &str) -> Option<DistrictMarketQuote> {
         // After the first settlement, pricing and trade premiums use the local
@@ -847,7 +849,9 @@ mod tests {
         let book = world.administrative_market_book.as_mut().unwrap();
         book.nodes.get_mut(&center).unwrap().population.household_demand.insert("coal", 10.);
         book.stamp = None;
-        world.refresh_administrative_markets();
+        // Publish the fixture as the opening report before either purchase.
+        world.market_quotes = Default::default();
+        world.sync_market_quotes();
         let inputs = world.local_market_quote(unit, &center, "coal").unwrap();
         assert_eq!((inputs.demand_units_per_day, inputs.production_units_per_day, inputs.allocated_stock_units), (10., 0., 10.));
         let national = world.macro_economy.markets()[unit].commodities["coal"].price_centimes;
@@ -857,8 +861,10 @@ mod tests {
         assert_eq!(world.buy_quoted_stock(&market, "coal", 5000, 115).unwrap(), 575);
         // No UI refresh or tick intervenes after this inventory change.
         assert_eq!(world.administrative_market_book.as_ref().unwrap().nodes[&center].quotes["coal"].unit_centimes, 115);
+        let live = world.local_market_quote(unit, &center, "coal").unwrap();
+        assert_eq!((live.allocated_stock_units, live.unit_centimes), (5., 138));
         let offer = world.market_opportunities("coal").into_iter().find(|offer| offer.unit == unit).unwrap();
-        assert_eq!((offer.stock, offer.ask), (5000, Some(138)));
+        assert_eq!((offer.stock, offer.ask), (10_000, Some(115)));
         assert!(world.buy_quoted_stock(&market, "coal", 5000, 115).is_err());
         assert_eq!(world.buy_quoted_stock(&market, "coal", 5000, 138).unwrap(), 690);
         assert_eq!(world.macro_economy.local[&center].goods["coal"].inventory, 0.);
