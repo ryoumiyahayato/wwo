@@ -352,7 +352,8 @@ impl MacroEconomy {
         super::local::joint_limit(plant.outputs.iter().map(|(id, q)| {
             let (paid, open) = self.commissioned_orders(center, id);
             let stock = node.goods[id];
-            let target = (paid + open) * self.target_stock_days(id).unwrap_or_default().max(1.);
+            let days = self.inputs.indexes.get(id).map(|&i| self.inputs.commodities[i].target_stock_days);
+            let target = (paid + open) * days.unwrap_or_default().max(1.);
             (*q as f64 / 1000., stock.unit_price(), stock.inventory + self.committed_output(center, id), target)
         }), wages + materials).floor() as i64
     }
