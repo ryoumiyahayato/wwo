@@ -762,7 +762,7 @@ fn market_industry_opening_and_restore() {
         assert!(balance.cash > 0);
         let mut amount = balance.cash;
         for good in plant.inputs.keys() {
-            let milli = plant.remaining_material_milli(good, 0);
+            let milli = plant.remaining_material_milli(good);
             let stock = original.local[center].goods[good];
             let withdrawn = stock.inventory - world.macro_economy.local[center].goods[good].inventory;
             assert!((withdrawn * 1000. - milli as f64).abs() < 1e-6);

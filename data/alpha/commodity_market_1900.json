@@ -465,7 +465,7 @@
       "target_stock_days": 80,
       "international_liquidity_units": 85000,
       "storage_priority": 6,
-      "historical_note": "麻袋、绳索和包装材料原料。水泥厂按周转麻袋的补充量折算黄麻投入。"
+      "historical_note": "麻袋、绳索和包装材料原料。水泥和纸品每吨折算周转包装补料5千克，货运每单位折算麻袋和绳索补料2千克。"
     },
     {
       "commodity_id": "hides",
@@ -570,7 +570,7 @@
       "trade_class": "global_bulk",
       "unit_name_zh": "吨",
       "unit_mass_kg": 1000,
-      "base_price_centimes": 430,
+      "base_price_centimes": 570,
       "base_daily_units_per_million": 0,
       "income_elasticity_bp": 250,
       "spoilage_bp_per_day": 0,
@@ -801,7 +801,7 @@
       "target_stock_days": 0,
       "international_liquidity_units": 0,
       "storage_priority": 9,
-      "historical_note": "铁路、河运、海运和公路的合并运输服务。"
+      "historical_note": "铁路、河运、海运和公路的合并运输服务。线路、桥梁和装卸设施维护按每百吨公里补充钢材0.8千克，车辆另计。"
     },
     {
       "commodity_id": "cotton_cloth",
@@ -954,7 +954,7 @@
       "trade_class": "international_specialty",
       "unit_name_zh": "标准机组",
       "unit_mass_kg": 3500,
-      "base_price_centimes": 2600,
+      "base_price_centimes": 3550,
       "base_daily_units_per_million": 0,
       "income_elasticity_bp": 1400,
       "spoilage_bp_per_day": 0,
@@ -970,7 +970,7 @@
       "trade_class": "international_specialty",
       "unit_name_zh": "标准车组",
       "unit_mass_kg": 18000,
-      "base_price_centimes": 9200,
+      "base_price_centimes": 14500,
       "base_daily_units_per_million": 0,
       "income_elasticity_bp": 1500,
       "spoilage_bp_per_day": 0,
@@ -1573,6 +1573,10 @@
         {
           "commodity_id": "coal",
           "units": 0.5
+        },
+        {
+          "commodity_id": "jute",
+          "units": 0.022
         }
       ],
       "outputs": [
@@ -1911,6 +1915,14 @@
         {
           "commodity_id": "railway_equipment",
           "units": 0.002
+        },
+        {
+          "commodity_id": "steel",
+          "units": 0.024
+        },
+        {
+          "commodity_id": "jute",
+          "units": 0.06
         }
       ],
       "outputs": [

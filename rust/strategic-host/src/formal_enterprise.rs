@@ -76,6 +76,10 @@ pub(crate) struct Enterprises {
     pub(crate) equity: BTreeMap<String, EnterpriseEquity>,
     #[serde(default)]
     pub(crate) industry_batches: Option<BTreeMap<String, i64>>,
+    /// Unused opening lots by firm and commodity. None only in pre-P72 slots.
+    /// Financed purchases remain in the credit book, with their own receipts.
+    #[serde(default)]
+    pub(crate) industry_materials_milli: Option<BTreeMap<String, BTreeMap<String, i64>>>,
     /// Physical service follows the original site even if its operator changes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) industry_wear: BTreeMap<String, crate::formal_bootstrap::ai::asset_depreciation::AssetWear>,
@@ -207,7 +211,8 @@ impl Enterprises {
     }
 
     pub(crate) fn initialize(opening: &EnterpriseOpening, day: i64) -> Self {
-        Self { settled_day: day, industry_batches: Some(BTreeMap::new()), sites: opening.sites().map(|(_, site)| (site.id.clone(), SiteStock::default())).collect(),
+        Self { settled_day: day, industry_batches: Some(BTreeMap::new()),
+            industry_materials_milli: Some(BTreeMap::new()), sites: opening.sites().map(|(_, site)| (site.id.clone(), SiteStock::default())).collect(),
             ..Self::default() }
     }
 

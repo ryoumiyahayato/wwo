@@ -61,10 +61,9 @@ impl InitialWorld {
             .ok_or_else(|| invalid("unknown liquidation owner"))?;
         let to = self.ledger.default_account(&estate_site.firm)
             .ok_or_else(|| invalid("liquidation estate has no account"))?.account_id.to_owned();
-        let prior = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&plant.firm())).copied().unwrap_or(0);
         if site.status == EnterpriseStatus::Closed {
             if disposed_quantity != i128::from(equipment_quantity) || disposed_book != i128::from(equipment_value)
-                || plant.inputs.keys().any(|good| plant.remaining_material_milli(good, prior)
+                || plant.inputs.keys().any(|good| self.enterprises.opening_balance(&plant, good)
                     + site.prepaid_materials_milli.get(good).copied().unwrap_or(0)
                     > site.disposed_materials_milli.get(good).copied().unwrap_or(0)) {
                 return Err(invalid("closed asset still owns undisposed property"));
@@ -78,7 +77,7 @@ impl InitialWorld {
         let mut complete = true;
         for good in plant.inputs.keys() {
             let site = &self.finance.private_credit.sites[asset];
-            let offered = (plant.remaining_material_milli(good, prior)
+            let offered = (self.enterprises.opening_balance(&plant, good)
                 + site.prepaid_materials_milli.get(good).copied().unwrap_or(0)
                 - site.disposed_materials_milli.get(good).copied().unwrap_or(0)).max(0);
             if offered == 0 { continue; }

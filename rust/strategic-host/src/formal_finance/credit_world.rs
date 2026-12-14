@@ -232,9 +232,8 @@ impl InitialWorld {
             return Err(invalid("estate already holds another acquirer's purchase payment"));
         }
         let center = self.credit_center(&plant)?;
-        let batches = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&plant.firm())).copied().unwrap_or(0);
         let inventory: i128 = plant.inputs.keys().map(|good| {
-            let quantity = plant.remaining_material_milli(good, batches)
+            let quantity = self.enterprises.opening_balance(&plant, good)
                 + site.prepaid_materials_milli.get(good).copied().unwrap_or(0);
             i128::from(quantity) * i128::from(self.macro_economy.local[&center].goods[good].price_centimes) * 7 / 10_000
         }).sum();

@@ -112,7 +112,7 @@ impl InitialWorld {
         let Proposal { expand, income, firm, shift } = proposal;
         let plant = &self.enterprise_opening.industry[&firm];
         let borrower = plant.organization();
-        let Some(&completed) = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&firm)) else { return Ok(()) };
+        let Some(_) = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&firm)) else { return Ok(()) };
         let site = self.private_credit().sites.get(&borrower);
         let equipment = site.map_or(plant.daily_capacity * EQUIPMENT_PER_BATCH, |s| s.equipment_value);
         let crisis = self.dynamic_crises.industry_effects(day);
@@ -145,8 +145,7 @@ impl InitialWorld {
         let Some((limit, lender)) = best else { return Ok(()) };
         // The spot quote uses opening stock, so include all unconsumed
         // purchases and the currently installed capacity on repeat visits.
-        let financed = site.map(|s| plant.financed(s, completed));
-        let plant = financed.as_ref().unwrap_or(plant);
+        let plant = &plant.shift_stock(self.enterprises.material_stock(&firm), site);
         let quote = if plant.inputs.is_empty() {
             // Extraction has no material order. Its resource limit was
             // checked by industrial_opportunity, including the extra line.
@@ -157,7 +156,7 @@ impl InitialWorld {
             })
         } else {
             self.macro_economy.first_credit_purchase(
-                plant, &signal.center, completed, shift, crisis.wage_bp(plant.district_id), cash, limit,
+                plant, &signal.center, shift, crisis.wage_bp(plant.district_id), cash, limit,
             )
         };
         let Some((purpose, good, milli, principal)) = quote else { return Ok(()) };

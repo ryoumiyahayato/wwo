@@ -188,7 +188,7 @@ impl InitialWorld {
                 && !self.enterprises.equity.contains_key(&operator)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm)
                 && operator == plant.organization();
-            let credit = self.finance.private_credit.sites.get_mut(&plant.organization());
+            let mut credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
                 if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
                     | super::finance::private_credit::EnterpriseStatus::Acquired) {
@@ -196,11 +196,11 @@ impl InitialWorld {
                     continue;
                 }
             }
-            let mut financed = credit.as_ref().map(|state| plant.financed(state, prior));
-            if let (Some(plant), Some(account)) = (&mut financed, settlement_account) {
-                plant.set_settlement_account(account);
+            let mut line = plant.shift_stock(self.enterprises.material_stock(&firm), credit.as_deref());
+            if let (Some(_), Some(account)) = (&credit, settlement_account) {
+                line.set_settlement_account(account);
             }
-            let plant = financed.as_ref().unwrap_or(plant);
+            let plant = &line;
             if self.administrative_state
                     .get(plant.district_id)
                     .is_some_and(|s| s.contested)
@@ -216,7 +216,7 @@ impl InitialWorld {
                 .expect("registered industrial labor pool");
             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
             let inputs = local.get_mut(&center).expect("industrial market");
-            let alternative = self.macro_economy.shift_recipe(plant, &center, prior, Some(&inputs.resources));
+            let alternative = self.macro_economy.shift_recipe(plant, &center, Some(&inputs.resources));
             let plant = alternative.as_ref().unwrap_or(plant);
             let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
             let technology = &inputs.technology;
@@ -294,7 +294,6 @@ impl InitialWorld {
             let run = self.macro_economy.process_industrial_materials_with_wages(
                 plant,
                 &center,
-                prior,
                 shift,
                 wage_bp,
                 !stopped || trial,
@@ -317,7 +316,7 @@ impl InitialWorld {
                             assert!(quote.replacement_margin > 0. || mandate.is_some());
                         }
                         if reason == StopReason::SubsidySuspended { assert!(mandate.is_some()); }
-                        self.macro_economy.assert_stop_quote(plant, prior, wage_bp, base_bp, mandate.as_ref(), quote);
+                        self.macro_economy.assert_stop_quote(plant, wage_bp, base_bp, mandate.as_ref(), quote);
                     }
                     self.enterprises.industry_daily_stops.insert(firm.clone(), StoppedPlantAttribution {
                         day, reason, assessment,
@@ -329,16 +328,17 @@ impl InitialWorld {
                 if completed == 0 { continue; }
                 self.enterprises.stopped.remove(&firm);
             }
+            let prepaid_used = if completed > 0 {
+                let mut empty = BTreeMap::new();
+                let stock = if original.initial_materials().is_empty() { &mut empty } else {
+                    self.enterprises.industry_materials_milli.get_or_insert_with(BTreeMap::new)
+                        .entry(firm.clone()).or_insert_with(|| original.initial_materials().clone())
+                };
+                plant.withdraw_prepaid(completed, stock, credit.as_deref_mut().map(|s| &mut s.prepaid_materials_milli))
+            } else { BTreeMap::new() };
             if let Some(state) = credit {
                 state.employed = completed * crew;
                 if completed > 0 { state.staffed_positions = state.employed; }
-                let mut prepaid_used = BTreeMap::new();
-                for (good, per_batch) in &original.inputs {
-                    let stock = state.prepaid_materials_milli.entry(good.clone()).or_default();
-                    let used = (completed * per_batch - original.remaining_material_milli(good, prior)).max(0).min(*stock);
-                    *stock -= used;
-                    if used > 0 { prepaid_used.insert(good.clone(), used); }
-                }
                 if completed > 0 {
                     self.finance.private_credit.production.push(super::finance::private_credit::Production {
                         day: boundary.current_day(), organization: original.organization(), batches: completed,

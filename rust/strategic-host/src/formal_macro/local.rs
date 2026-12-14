@@ -257,6 +257,16 @@ pub(super) struct Process {
 }
 
 impl Process {
+    // Dairy and slaughter draw on the same daily pasture and district labor.
+    // One herd lot supports either the catalogue milk yield or the meat line.
+    fn resource(&self, catalog: &MarketInputs) -> (usize, f64) {
+        if self.recipe == Some("farm_livestock") {
+            (catalog.indexes["livestock"], 1.)
+        } else {
+            self.outputs[0]
+        }
+    }
+
     pub(super) fn primary_hours(&self, index: usize) -> Option<f64> {
         let [(product, units)] = self.outputs.as_slice() else { return None };
         (self.inputs.is_empty() && *product == index).then(|| self.hours / units)
@@ -284,9 +294,19 @@ pub(super) fn processes(
                     })
                     .collect()
             };
-        let outputs = rows(&r.outputs)?;
+        let mut outputs = rows(&r.outputs)?;
         for &(i, _) in &outputs {
             covered[i] = true;
+        }
+        if r.recipe_id == "farm_livestock" {
+            let milk = outputs.iter().position(|&(i, _)| goods[i].commodity_id == "milk")
+                .ok_or_else(|| invalid("missing dairy yield"))?;
+            recipes.push(Process {
+                recipe: Some(r.recipe_id.as_str()),
+                inputs: vec![],
+                outputs: vec![outputs.remove(milk)],
+                hours: r.workers_per_batch as f64 * 8.,
+            });
         }
         recipes.push(Process {
             recipe: Some(r.recipe_id.as_str()),
@@ -297,11 +317,9 @@ pub(super) fn processes(
     }
     // Untabled smallholder activities are estimated at the farm-wheat recipe's
     // base value added per worker-hour. No input-free substitute for a listed recipe.
-    let wheat_index = production_recipes()
-        .iter()
-        .position(|recipe| recipe.recipe_id == "farm_wheat")
+    let wheat = recipes.iter()
+        .find(|process| process.recipe == Some("farm_wheat"))
         .ok_or_else(|| invalid("missing reference wheat activity"))?;
-    let wheat = &recipes[wheat_index];
     let hourly = wheat
         .outputs
         .iter()
@@ -1188,6 +1206,9 @@ impl LocalMarket {
                 paid + pending + (inputs - used).max(0.) + self.paid_order_rate(id)
             })
             .collect();
+        // Yesterday's closing receipts fund this checkout. They were already
+        // reported as income yesterday and must not enter today's report twice.
+        let carried = self.class_accounts.unwrap_or_default().map(|a| a.closing_income.unwrap_or(0));
         let (effective, consumed, spending) = self.settle_class_purchases(
             goods,
             rows,
@@ -1199,6 +1220,10 @@ impl LocalMarket {
             proprietor_income,
             checkout,
         )?;
+        for (account, credit) in self.class_accounts.as_mut().unwrap().iter_mut().zip(carried) {
+            account.income -= credit as f64;
+            self.income -= credit as f64;
+        }
         for (i, units) in held { rows[i].inventory += units; }
         self.relief_food.retain(|_,q|*q>0.);
         self.input_orders.clear();
@@ -1425,13 +1450,17 @@ impl LocalMarket {
                 // Primary crops and processed goods share the same finite
                 // warehouse target. Do not pay to fill it a second time.
                 let remaining = process.outputs.iter().map(|&(j, qty)| {
-                    let target = goods[j].target_stock_days.max(1.) * requirements[j];
-                    ((target - rows[j].inventory).max(0.)) / qty
+                    // Fractional workshops share the shelf with named plants.
+                    // Avoid replenishing months of equipment after one order.
+                    let days = if market_production::weekly_restock(&goods[j].commodity_id) {
+                        7.
+                    } else { goods[j].target_stock_days.max(1.) };
+                    ((days * requirements[j] - rows[j].inventory).max(0.)) / qty
                 }).fold(0., f64::max);
                 batches = batches.min(remaining);
             }
             if process.inputs.is_empty() {
-                let (primary, units) = process.outputs[0];
+                let (primary, units) = process.resource(catalog);
                 batches = batches.min(
                     resources.capacity(primary, process.hours / (capacity * units), None) / units,
                 );
@@ -1492,7 +1521,7 @@ impl LocalMarket {
                     }
                 }
                 if process.inputs.is_empty() {
-                    let (primary, units) = process.outputs[0];
+                    let (primary, units) = process.resource(catalog);
                     actual =
                         resources.extract(primary, actual * units, hours / (batches * units), None)
                             / units;
@@ -1546,6 +1575,8 @@ impl LocalMarket {
             if credit == 0 { continue; }
             account.cash += credit as f64;
             account.closing_income = Some(credit);
+            account.income += credit as f64;
+            self.income += credit as f64;
             *account.unpaid_income.as_mut().unwrap() -= credit as f64;
         }
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
@@ -1738,7 +1769,10 @@ impl CommodityState {
         } else {
             open_bids.min(traded * horizon + new_volume)
         };
-        let gap = confirmed + (traded - supply).max(0.);
+        // A day's fresh production may just replace sales while leaving
+        // shelves below target. Only actual trades confirm this restock bid.
+        let restock = (traded - covered).max(0.) / horizon;
+        let gap = confirmed + (traded - supply).max(restock);
         let thin = (orders - covered).max(0.) / (orders + covered + QUANTITY_EPSILON);
         let scarcity = thin * (gap / (orders + QUANTITY_EPSILON));
         let price = self.unit_price();
@@ -1747,7 +1781,15 @@ impl CommodityState {
         // output value, funded bids can close a quarter of the relative gap,
         // subject to the same daily ceiling. Cost alone cannot force a sale.
         let markup = NORMAL_STEP * (base / price).min(1.) + 0.25 * material_gap;
-        let change = (scarcity * markup - NORMAL_STEP * overhang).clamp(-NORMAL_STEP, MAX_MARKUP);
+        // A large shipment can leave a scarcity premium long after local
+        // demand subsides. When sales confirm more than a week of stock,
+        // release up to a quarter of that premium, never on a silent book.
+        let markdown = if traded > 0. && market_production::weekly_restock(&good.commodity_id) {
+            let surplus = (self.inventory - horizon * turnover).max(0.);
+            let weight = surplus / (self.inventory + QUANTITY_EPSILON);
+            0.25 * weight * (1. - base / price).max(0.)
+        } else { 0. };
+        let change = (scarcity * markup - (NORMAL_STEP * overhang).max(markdown)).clamp(-NORMAL_STEP, MAX_MARKUP);
         let floor = (base / 4.).max(1.).min(price);
         let ceiling = (base * 4.).min(i32::MAX as f64).max(price);
         let next = (price * (1. + change)).clamp(floor, ceiling);

@@ -31,7 +31,7 @@ pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
     crew: i64, base_bp: u16, labor: i64, capacity: i64, recruiting: bool, free_cash: i64) -> u16 {
     if free_cash <= 0 || (!recruiting && labor >= capacity) { return base_bp; }
     let orders = plant.outputs.iter().map(|(id, units)| {
-        (economy.commissioning_shortfall(center, id) * 1000. / *units as f64).ceil() as i64
+        economy.commission_batches(center, id, *units)
     }).max().unwrap_or_default();
     // An opening capacity allowance by itself is not a funded job.
     let requested = orders.min(capacity);

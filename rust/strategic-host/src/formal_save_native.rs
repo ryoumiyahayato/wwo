@@ -332,6 +332,12 @@ impl WorldBootstrap {
             .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change);
         world.restore_territory(saved.admin_state, battle_changes())?;
         world.restore_constructed_enterprises()?;
+        if world.enterprises.industry_materials_milli.is_none() {
+            let stocks = world.industrial_plants().filter(|(_, n)| *n > 0)
+                .map(|(plant, n)| (plant.firm(), plant.legacy_materials(n)))
+                .filter(|(_, stock)| !stock.is_empty()).collect();
+            world.enterprises.industry_materials_milli = Some(stocks);
+        }
         world.restore_registered_collectives()?;
         world.restore_research(saved.technology)?;
         let booked_technology = world.booked_transport_technology(battle_changes());

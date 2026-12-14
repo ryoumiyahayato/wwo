@@ -80,7 +80,7 @@ fn designated_supply_reopens_at_capped_price_with_exact_treasury_compensation() 
     for ((plant, center, policy), (treasury, cash, till, wage)) in plants.iter().zip(balances) {
         let firm = plant.firm();
         let reference = plant.production_payment_reference(MINUTES_PER_DAY);
-        let purchased = 1000 - plant.remaining_material_milli("wheat", 0);
+        let purchased = 1000 - plant.remaining_material_milli("wheat");
         let loss = 300 * purchased / 1000 + wage - 167;
         let payer = world.ledger.default_account(&policy.government).unwrap();
         assert_eq!(treasury - payer.cash, loss);

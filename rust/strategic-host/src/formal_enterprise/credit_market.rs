@@ -12,7 +12,7 @@ impl MacroEconomy {
     /// plant's normal four-week input and payroll budget liquid. Only a gap
     /// after that contribution can be financed.
     pub(crate) fn first_credit_purchase(
-        &self, plant: &IndustrialPlant, center: &str, completed: i64, shift: i64,
+        &self, plant: &IndustrialPlant, center: &str, shift: i64,
         wage_bp: u16, cash: i64, limit: i64,
     ) -> Option<(LoanPurpose, String, i64, i64)> {
         let local = self.local.get(center)?;
@@ -27,7 +27,7 @@ impl MacroEconomy {
             && excess_demand && !plant.inputs.is_empty();
         for (good, qty) in &plant.inputs {
             cost += self.industrial_input_price(center, good) * *qty as f64 / 1000.;
-            let stock = plant.remaining_material_milli(good, completed)
+            let stock = plant.remaining_material_milli(good)
                 .saturating_add((local.goods.get(good)?.inventory * 1000.).floor() as i64);
             can_expand &= stock >= *qty * (shift + 1);
         }
@@ -46,7 +46,7 @@ impl MacroEconomy {
         // Replenish up to one week of actual throughput. Count opening stock
         // before bidding and buy only whole batch requirements available locally.
         plant.inputs.iter().filter_map(|(good, qty)| {
-            let stock = plant.remaining_material_milli(good, completed);
+            let stock = plant.remaining_material_milli(good);
             let price = local.goods.get(good)?.price_ticks();
             let affordable = i128::from(limit + contribution) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
                 / i128::from(price);

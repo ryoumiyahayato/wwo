@@ -205,9 +205,8 @@ impl InitialWorld {
                 }
             }
             if site.status == EnterpriseStatus::Closed {
-                let batches = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&site.firm)).copied().unwrap_or(0);
                 if disposed != quantity || book != i128::from(site.equipment_value)
-                    || plant.inputs.keys().any(|g| plant.remaining_material_milli(g, batches)
+                    || plant.inputs.keys().any(|g| self.enterprises.opening_balance(&plant, g)
                         + site.prepaid_materials_milli.get(g).copied().unwrap_or(0)
                         != site.disposed_materials_milli.get(g).copied().unwrap_or(0)) {
                     return Err(invalid("closed estate still holds undisposed plant assets"));

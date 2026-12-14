@@ -228,10 +228,32 @@ fn class_income_bid_price_and_native_legacy() {
     let mut poor = bootstrap.create("german_empire").unwrap();
     let centers =
         [BERLIN, TOKYO, NEW_YORK].map(|p| rich.stock_center(rich.market_unit_at(p).unwrap(), p));
+    // Live checkout reads the five ledger wallets. Changing only the local
+    // cash mirror leaves both fixtures with identical purchasing power.
+    let set_savings = |w: &mut InitialWorld, id: &str, per_person: f64| {
+        let node = w.macro_economy.local.get_mut(id).unwrap();
+        let minute = w.clock.snapshot().total_minutes;
+        let wallets = w.ledger.household_wallets(id, minute).unwrap();
+        let target = (per_person * node.residents_served).round() as i64;
+        let mut total = 0;
+        for (c, wallet) in wallets.iter().enumerate() {
+            let account = format!("account:cohort:producers:{id}:{c}");
+            let voucher = format!("test:savings:{id}:{c}:{minute}");
+            let amount = (target as f64 * wallet.cash as f64 / node.household_cash.max(1.)).round() as i64;
+            if amount > wallet.cash {
+                w.ledger.issue_currency(&voucher, &account, amount - wallet.cash, minute).unwrap();
+            } else if amount < wallet.cash {
+                w.ledger.retire_currency(&voucher, &account, wallet.cash - amount, minute).unwrap();
+            }
+            node.class_accounts.as_mut().unwrap()[c].cash = amount as f64;
+            total += amount;
+        }
+        node.household_cash = total as f64;
+    };
     for (w, wealth) in [(&mut rich, 100.), (&mut poor, 0.)] {
         for id in &centers {
+            set_savings(w, id, wealth);
             let node = w.macro_economy.local.get_mut(id).unwrap();
-            node.household_cash = wealth * node.residents_served;
             node.producer_cash = node.residents_served * 10.;
             // Identical physical survival stocks. Only the producer receipts and family savings differ.
             for good in [
@@ -337,6 +359,7 @@ fn class_income_bid_price_and_native_legacy() {
         assert!(legacy.macro_economy.local[id].class_accounts.is_some());
     }
     for id in &centers {
+        set_savings(&mut rich, id, 0.);
         let n = rich.macro_economy.local.get_mut(id).unwrap();
         n.sales = 0.;
         n.household_cash = 0.;

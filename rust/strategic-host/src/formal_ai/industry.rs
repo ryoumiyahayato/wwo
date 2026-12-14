@@ -22,20 +22,10 @@ impl InitialWorld {
         let center = self.credit_center(plant).ok()?;
         let local = self.macro_economy.local.get(&center)?;
         let domestic = &self.macro_economy.markets().get(&plant.polity)?.commodities;
-        let completed = self
-            .enterprises
-            .industry_batches
-            .as_ref()?
-            .get(&plant.firm())
-            .copied()
-            .unwrap_or(0);
-        let financed = self
-            .private_credit()
-            .sites
-            .get(&plant.organization())
-            .map(|s| plant.financed(s, completed));
-        let plant = financed.as_ref().unwrap_or(plant);
-        let alternative = self.macro_economy.shift_recipe(plant, &center, completed, None);
+        let line = plant.shift_stock(self.enterprises.material_stock(&plant.firm()),
+            self.private_credit().sites.get(&plant.organization()));
+        let plant = &line;
+        let alternative = self.macro_economy.shift_recipe(plant, &center, None);
         let plant = alternative.as_ref().unwrap_or(plant);
         let mut gap = 0.0_f64;
         let mut premium = 0.0_f64;
@@ -56,7 +46,9 @@ impl InitialWorld {
             let row = local.goods.get(good)?;
             let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
             let orders = turnover + open;
-            let missing = self.macro_economy.commissioning_shortfall(&center, good);
+            let missing = if self.macro_economy.commission_batches(&center, good, *qty) > 0 {
+                self.macro_economy.commissioning_shortfall(&center, good)
+            } else { 0. };
             gap = gap.max((missing / orders.max(1.)).clamp(0., 1.));
             premium = premium.max(row.unit_price() / domestic.get(good)?.unit_price() - 1.);
             glut &= missing <= 0.;
@@ -65,23 +57,22 @@ impl InitialWorld {
             value += sales;
         }
         if plant.inputs.is_empty() {
-            let primary = &crate::formal_population::workforce::production_recipe(&plant.recipe)?
-                .outputs
-                .first()?
-                .commodity_id;
-            let good = self.macro_economy.commodity_index(primary)?;
-            let required = (plant.outputs[primary] * (1 + plant.daily_capacity)) as u64;
+            let primary = crate::formal_population::workforce::production_recipe(&plant.recipe)?
+                .outputs.first()?;
+            let good = self.macro_economy.commodity_index(&primary.commodity_id)?;
+            let per_batch = (primary.units * 1000.).round() as u64;
+            let required = per_batch * (1 + plant.daily_capacity) as u64;
             can_restart &= self.district_resources.districts.get(&plant.district_id)
-                .is_some_and(|d| d.supports_working_capacity(good, plant.outputs[primary] as u64));
+                .is_some_and(|d| d.supports_working_capacity(good, per_batch));
             feasible &= self.district_resources.districts.get(&plant.district_id)
                 .is_some_and(|d| d.supports_working_capacity(good, required));
         }
         for (good, qty) in &plant.inputs {
             let row = local.goods.get(good)?;
-            let stock = row.inventory * 1000. + plant.remaining_material_milli(good, completed) as f64;
+            let stock = row.inventory * 1000. + plant.remaining_material_milli(good) as f64;
             can_restart &= stock >= *qty as f64;
             feasible &= stock >= *qty as f64 * (plant.daily_capacity + 1) as f64;
-            let prepaid = plant.remaining_material_milli(good, completed) as f64;
+            let prepaid = plant.remaining_material_milli(good) as f64;
             let price = self.macro_economy.industrial_input_price(&center, good);
             working_cost += price * (batches * *qty as f64 - prepaid).max(0.) / 1000.;
             value -= price * *qty as f64 / 1000.;

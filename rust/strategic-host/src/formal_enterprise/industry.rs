@@ -72,25 +72,62 @@ impl IndustrialPlant {
         } else { format!("plant:{}:{minute}", self.account()) }
     }
 
-    pub(crate) fn financed(&self, state: &crate::formal_bootstrap::finance::private_credit::FinancedSite, prior: i64) -> Self {
-        let mut plant = self.clone();
-        plant.daily_capacity = state.daily_capacity;
-        plant.settlement_account = Some(state.settlement_account.clone());
-        for (good, per_batch) in &self.inputs {
-            let remaining = self.remaining_material_milli(good, prior)
-                + state.prepaid_materials_milli.get(good).copied().unwrap_or(0)
-                - state.disposed_materials_milli.get(good).copied().unwrap_or(0);
-            plant.opening_stock_milli.insert(good.clone(), prior.saturating_mul(*per_batch).saturating_add(remaining.max(0)));
-        }
-        plant
+    pub(crate) fn initial_materials(&self) -> &BTreeMap<String, i64> {
+        &self.opening_stock_milli
     }
 
-    pub fn remaining_material_milli(&self, good: &str, completed_batches: i64) -> i64 {
-        let reserved = self.opening_stock_milli.get(good).copied().unwrap_or(0);
-        let per_batch = self.inputs.get(good).copied().unwrap_or(0);
-        reserved
-            .saturating_sub(completed_batches.saturating_mul(per_batch))
-            .max(0)
+    pub fn remaining_material_milli(&self, good: &str) -> i64 {
+        self.opening_stock_milli.get(good).copied().unwrap_or_default()
+    }
+
+    // The old format recorded only completed batches. Freeze its estimate
+    // once on import, before applying any alternative bill of materials.
+    pub(crate) fn legacy_materials(&self, batches: i64) -> BTreeMap<String, i64> {
+        self.opening_stock_milli.iter().map(|(id, &qty)| {
+            let used = batches.saturating_mul(self.inputs.get(id).copied().unwrap_or_default());
+            (id.clone(), qty.saturating_sub(used).max(0))
+        }).collect()
+    }
+
+    pub(crate) fn shift_stock(&self, balances: Option<&BTreeMap<String, i64>>,
+        credit: Option<&crate::formal_bootstrap::finance::private_credit::FinancedSite>) -> Self {
+        let mut line = self.clone();
+        if let Some(stock) = balances {
+            line.opening_stock_milli.clone_from(stock);
+        }
+        if let Some(site) = credit {
+            line.daily_capacity = site.daily_capacity;
+            line.set_settlement_account(site.settlement_account.clone());
+            for (id, qty) in &site.prepaid_materials_milli {
+                *line.opening_stock_milli.entry(id.clone()).or_default() += qty;
+            }
+            for (id, qty) in &site.disposed_materials_milli {
+                if let Some(left) = line.opening_stock_milli.get_mut(id) {
+                    *left = (*left - qty).max(0);
+                }
+            }
+        }
+        line
+    }
+
+    /// Draw only the inputs of the executed shift, opening lots first.
+    pub(crate) fn withdraw_prepaid(&self, batches: i64, opening: &mut BTreeMap<String, i64>,
+        mut financed: Option<&mut BTreeMap<String, i64>>) -> BTreeMap<String, i64> {
+        let mut used = BTreeMap::new();
+        for (id, per_batch) in &self.inputs {
+            let mut need = batches * per_batch;
+            if let Some(left) = opening.get_mut(id) {
+                let take = need.min(*left);
+                *left -= take;
+                need -= take;
+            }
+            if let Some(left) = financed.as_deref_mut().and_then(|stock| stock.get_mut(id)) {
+                let take = need.min(*left);
+                *left -= take;
+                if take > 0 { used.insert(id.clone(), take); }
+            }
+        }
+        used
     }
 }
 
@@ -379,6 +416,15 @@ impl EnterpriseOpening {
 }
 
 impl Enterprises {
+    pub(crate) fn material_stock(&self, firm: &str) -> Option<&BTreeMap<String, i64>> {
+        self.industry_materials_milli.as_ref()?.get(firm)
+    }
+
+    pub(crate) fn opening_balance(&self, plant: &IndustrialPlant, good: &str) -> i64 {
+        self.material_stock(&plant.firm()).map_or_else(|| plant.remaining_material_milli(good),
+            |stock| stock.get(good).copied().unwrap_or_default())
+    }
+
     pub(super) fn industry_diagnostics(&self, opening: &EnterpriseOpening, day: i64,
         credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> Vec<Diagnostic> {
         let mut errors = Vec::new();
@@ -386,6 +432,16 @@ impl Enterprises {
         let rows = self.industry_batches.as_ref().unwrap_or(&empty);
         if self.industry_batches.is_none() {
             errors.push(enterprise_error("enterprises", "industry_batches", "工业累计生产记录缺失"));
+        }
+        if let Some(stocks) = &self.industry_materials_milli {
+            for (firm, stock) in stocks {
+                let plant = opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant))
+                    .or_else(|| self.construction.plant(firm));
+                if !rows.contains_key(firm) || plant.is_none_or(|p| stock.len() != p.opening_stock_milli.len()
+                    || stock.iter().any(|(id, qty)| p.opening_stock_milli.get(id).is_none_or(|cap| !(0..=*cap).contains(qty)))) {
+                    errors.push(enterprise_error(firm, "industry_materials_milli", "厂内预付料归属、品种或余额无效"));
+                }
+            }
         }
         for (field, records) in [("industry_batches", rows), ("industry_daily_batches", &self.industry_daily_batches),
             ("industry_staffed_positions", &self.industry_staffed_positions),
@@ -397,6 +453,9 @@ impl Enterprises {
                     errors.push(enterprise_error(firm, field, "生产记录引用的企业未登记").with_dependency(firm));
                     continue;
                 };
+                if field == "industry_batches" && !plant.opening_stock_milli.is_empty() && self.material_stock(firm).is_none() {
+                    errors.push(enterprise_error(firm, "industry_materials_milli", "已生产的企业缺少预付料余额"));
+                }
                 let capacity = credit.sites().find(|site| site.firm == *firm).map_or(plant.daily_capacity, |site| site.peak_capacity);
                 let limit = match field {
                     "industry_daily_batches" => {

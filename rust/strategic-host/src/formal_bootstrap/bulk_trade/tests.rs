@@ -1107,7 +1107,7 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
     let inbound = w.dispatch_center_offers(offers).unwrap();
     assert_eq!(inbound.len(), 2);
     let sent: f64 = inbound.values().sum();
-    assert_eq!(w.macro_economy.local[&source].goods[good].inventory, 100. - sent);
+    assert!((w.macro_economy.local[&source].goods[good].inventory - (100. - sent)).abs() <= 1e-12);
     let mut arrivals = BTreeMap::<i64, Vec<_>>::new();
     for order in w.trade_shipments() {
         let row = order.shipment;

@@ -201,7 +201,7 @@ impl InitialWorld {
                 let bought = bought + prior.and_then(|c| c.purchased.get(good)).copied().unwrap_or(0);
                 let used = used + prior.and_then(|c| c.used.get(good)).copied().unwrap_or(0);
                 if bought != site.purchased_materials_milli.get(good).copied().unwrap_or(0) || prepaid != bought - used || prepaid < 0
-                    || sold < 0 || sold > plant.remaining_material_milli(good, total) + prepaid {
+                    || sold < 0 || sold > self.enterprises.opening_balance(&plant, good) + prepaid {
                     return Err(invalid("financed material ownership is inconsistent"));
                 }
             }

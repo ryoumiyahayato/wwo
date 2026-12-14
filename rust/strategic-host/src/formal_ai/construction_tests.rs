@@ -103,7 +103,7 @@ fn ai_cross_district_construction_completes_and_produces_at_destination() {
     assert_eq!(plant.daily_capacity, 2);
     assert!(plant.workers_per_batch > 0);
     assert_eq!(world.ledger.default_account(&plant.firm()).unwrap().cash, 0);
-    assert!(plant.inputs.keys().all(|good| plant.remaining_material_milli(good, 0) == 0));
+    assert!(plant.inputs.keys().all(|good| plant.remaining_material_milli(good) == 0));
 
     // Isolate the actual production close with available local inputs, solvent
     // wholesale demand and the destination's real resident labor pool.

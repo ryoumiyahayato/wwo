@@ -996,8 +996,8 @@ mod tests {
             }
             for (good, per_batch) in &plant.inputs {
                 let required = batches * per_batch;
-                let opening = plant.remaining_material_milli(good, 0);
-                let used = opening - plant.remaining_material_milli(good, batches);
+                let opening = plant.remaining_material_milli(good);
+                let used = opening - world.enterprises.opening_balance(plant, good);
                 if plant.is_market_opening() {
                     // Seeded plants prepay only selected inputs. Spot purchases
                     // enter settled turnover alongside other producers' orders.
