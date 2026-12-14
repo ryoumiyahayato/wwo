@@ -198,7 +198,7 @@ fn valid_point([lon, lat]: [f64; 2]) -> bool {
     (-180.0..=180.0).contains(&lon) && (-90.0..=90.0).contains(&lat)
 }
 
-pub(super) fn distance_km([lon_a, lat_a]: [f64; 2], [lon_b, lat_b]: [f64; 2]) -> f64 {
+pub(crate) fn distance_km([lon_a, lat_a]: [f64; 2], [lon_b, lat_b]: [f64; 2]) -> f64 {
     let half_latitude = (lat_b - lat_a).to_radians() * 0.5;
     let half_longitude = (lon_b - lon_a).to_radians() * 0.5;
     let haversine = half_latitude.sin().powi(2)

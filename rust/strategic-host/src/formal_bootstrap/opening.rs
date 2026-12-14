@@ -305,6 +305,7 @@ impl WorldBootstrap {
         world.settle_organization_employment()?;
         world.open_historical_events();
         world.initialize_crisis_technology();
+        world.sync_market_quotes();
         Ok(world)
     }
 
@@ -467,6 +468,7 @@ impl WorldBootstrap {
             administrative_state: Arc::clone(&self.administrative_opening.initial),
             administrative_markets: None,
             administrative_market_book: None,
+            market_quotes: Default::default(),
             organization_directory: Arc::clone(&self.organization_directory),
             organization_members: OrganizationMembers::default(),
             regime: Default::default(),

@@ -1,0 +1,336 @@
+//! Published quotes only. Execution and debug projections never consult this archive.
+use super::{
+    administration::MarketBook, invalid, GameClock, InitialWorld, Ledger, MacroEconomy, MINUTES_PER_DAY,
+    MINUTES_PER_HOUR,
+};
+use crate::{administrative::DistrictMarketQuote, formal_macro::PRICE_SCALE, transport::map_data::distance_km};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    io,
+};
+
+// Development assumption. Even antipodal reports arrive within 81 hours.
+// Keep the four prior closes and today's publication.
+const KM_PER_HOUR: f64 = 250.;
+const CAPACITY: usize = 5;
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarketQuoteSnapshot {
+    pub observed_minute: i64,
+    pub unit_centimes: i64,
+    /// Relative to the previous publication. None on first coverage.
+    pub change_bp: Option<i64>,
+    /// Executed units in the last closed session. None before the first close.
+    pub volume: Option<f64>,
+    pub inventory: f64,
+    pub production: f64,
+    pub demand: f64,
+    pub unmet: f64,
+    pub price_index_bp: i64,
+    pub bid_funded: bool,
+}
+
+impl MarketQuoteSnapshot {
+    pub fn stock_milli(&self) -> i64 {
+        (self.inventory * 1000.).floor() as i64
+    }
+    pub fn out_of_stock(&self) -> bool {
+        self.stock_milli() == 0
+    }
+
+    pub(super) fn district(&self, unit: &str) -> DistrictMarketQuote {
+        DistrictMarketQuote {
+            observed_minute: self.observed_minute,
+            valid_until_minute: (self.observed_minute / MINUTES_PER_DAY + 1) * MINUTES_PER_DAY,
+            unit: unit.into(),
+            unit_centimes: self.unit_centimes,
+            price_index_bp: self.price_index_bp,
+            allocated_stock_units: self.inventory,
+            production_units_per_day: self.production,
+            demand_units_per_day: self.demand,
+            unmet_units_per_day: self.unmet,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NodeQuotes {
+    index_bp: Option<i64>,
+    // Same catalogue indices as the trade tape and native trade_catalogue.
+    goods: Vec<Option<MarketQuoteSnapshot>>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Publication {
+    minute: i64,
+    nodes: BTreeMap<String, NodeQuotes>,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+pub(super) struct Archive(VecDeque<Publication>);
+
+impl Archive {
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub(super) fn validate(&self, world: &InitialWorld) -> io::Result<()> {
+        let now = world.clock.snapshot().total_minutes;
+        let economy = &world.macro_economy;
+        let size = economy.trade_catalogue().len();
+        let mut last = -1;
+        if self.is_empty() || self.0.len() > CAPACITY {
+            return Err(invalid("invalid quote archive size"));
+        }
+        for frame in &self.0 {
+            if frame.minute <= last || frame.minute > now || frame.nodes.keys().ne(economy.local.keys()) {
+                return Err(invalid("invalid quote publication date or market"));
+            }
+            for node in frame.nodes.values() {
+                if node.goods.len() != size
+                    || node.goods.iter().flatten().any(|q| {
+                        q.observed_minute != frame.minute
+                            || q.unit_centimes <= 0
+                            || [q.inventory, q.production, q.demand, q.unmet, q.volume.unwrap_or_default()]
+                                .iter()
+                                .any(|v| !v.is_finite() || *v < 0.)
+                    })
+                {
+                    return Err(invalid("invalid market quote snapshot"));
+                }
+            }
+            last = frame.minute;
+        }
+        Ok(())
+    }
+
+    pub(super) fn capture(
+        &mut self,
+        clock: GameClock,
+        book: &MarketBook,
+        economy: &MacroEconomy,
+        ledger: &Ledger,
+    ) {
+        let minute = clock.snapshot().total_minutes;
+        let previous = self.0.back();
+        if previous.is_some_and(|p| p.minute >= minute) {
+            return;
+        }
+        let day = clock.current_day();
+        let nodes = book
+            .nodes
+            .par_iter()
+            .map(|(center, node)| {
+                let local = &economy.local[center];
+                let prior = previous.and_then(|frame| frame.nodes.get(center));
+                let budgets = economy.quote_budgets(&node.unit, ledger);
+                let mut goods = vec![None; budgets.len()];
+                let volumes = local.closed_volumes(day);
+                for (id, q) in &node.quotes {
+                    let i = economy.trade_index(id).expect("quoted catalogue good");
+                    let price = q.unit_centimes;
+                    let change_bp = prior.and_then(|p| p.goods[i]).map(|old| {
+                        ((price - old.unit_centimes) as f64 * 10_000. / old.unit_centimes as f64).round() as i64
+                    });
+                    let amount = local.goods[id].price_ticks_at(price) / PRICE_SCALE;
+                    goods[i] = Some(MarketQuoteSnapshot {
+                        observed_minute: minute,
+                        unit_centimes: price,
+                        change_bp,
+                        volume: volumes.as_ref().map(|_| 0.),
+                        inventory: q.allocated_stock_units,
+                        production: q.production_units_per_day,
+                        demand: q.demand_units_per_day,
+                        unmet: q.unmet_units_per_day,
+                        price_index_bp: q.price_index_bp,
+                        bid_funded: budgets[i] >= amount,
+                    });
+                }
+                if let Some(rows) = volumes {
+                    for (i, volume) in rows {
+                        if let Some(q) = &mut goods[i] {
+                            q.volume = Some(volume);
+                        }
+                    }
+                }
+                (center.clone(), NodeQuotes { index_bp: node.index, goods })
+            })
+            .collect();
+        if self.0.len() == CAPACITY {
+            self.0.pop_front();
+        }
+        self.0.push_back(Publication { minute, nodes });
+    }
+
+    fn at(&self, cutoff: i64, source: &str) -> Option<&NodeQuotes> {
+        self.0.iter().rev().find(|frame| frame.minute <= cutoff)?.nodes.get(source)
+    }
+}
+
+impl InitialWorld {
+    /// Publish after opening or a successful close. Intraday delivery uses GameClock at read time.
+    pub(super) fn sync_market_quotes(&mut self) {
+        let selected = self.administrative_state.commodity_id().map(str::to_owned);
+        self.publish_market_status(selected.as_deref(), true);
+    }
+
+    /// Resolve a place to its catchment, including markets without a named city.
+    pub fn market_center_at(&self, place: &str) -> Option<String> {
+        let unit = self.market_unit_at(place)?;
+        Some(self.stock_center(unit, place))
+    }
+
+    pub fn market_quote_delay_minutes(&self, observer: &str, source: &str) -> Option<i64> {
+        let point = |center: &str| {
+            let market = self.macro_economy.local.get(center)?;
+            let place = center
+                .strip_prefix("market:center:")
+                .or_else(|| self.transport.network().area_node(&market.unit))?;
+            self.place_coordinates(place)
+        };
+        if observer == source {
+            return self.macro_economy.local.get(source).map(|_| 0);
+        }
+        let km = distance_km(point(observer)?, point(source)?);
+        km.is_finite().then(|| ((km / KM_PER_HOUR).ceil() as i64).max(1) * MINUTES_PER_HOUR)
+    }
+
+    fn delivered(&self, observer: &str, source: &str) -> Option<&NodeQuotes> {
+        let delay = self.market_quote_delay_minutes(observer, source)?;
+        self.market_quotes.at(self.clock.snapshot().total_minutes - delay, source)
+    }
+
+    /// For an exchange or other authorized observer. Both arguments are market IDs.
+    pub fn market_quote_snapshot(&self, observer: &str, source: &str, good: &str) -> Option<&MarketQuoteSnapshot> {
+        let i = self.macro_economy.trade_index(good)?;
+        self.delivered(observer, source)?.goods[i].as_ref()
+    }
+
+    pub(super) fn player_quote_center(&self) -> Option<String> {
+        self.market_center_at(self.player_current_place()?)
+    }
+
+    pub(super) fn player_price_index(&self, source: &str) -> Option<i64> {
+        self.delivered(&self.player_quote_center()?, source)?.index_bp
+    }
+
+    /// The same source selection as the trading opportunities list.
+    pub fn player_market_quote(&self, unit: &str, good: &str) -> Option<&MarketQuoteSnapshot> {
+        if !self.can_read_polity_record(unit) {
+            return None;
+        }
+        let observer = self.player_quote_center()?;
+        if self.market_unit_for_person(&self.player) == Some(unit) {
+            return self.market_quote_snapshot(&observer, &observer, good);
+        }
+        self.macro_economy.markets().get(unit)?;
+        let source = self.stock_center(unit, self.transport.network().area_node(unit)?);
+        self.market_quote_snapshot(&observer, &source, good)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formal_bootstrap::WorldBootstrap;
+    use crate::formal_macro::MarketScope;
+    use wwo_character_core::{Education, Family, Prologue, Temperament, Youth};
+
+    #[test]
+    fn quote_publication_and_delivery() -> io::Result<()> {
+        let bootstrap = match std::env::var_os("WWO_FORMAL_MAP_DATA") {
+            Some(path) => WorldBootstrap::load_from(std::path::Path::new(&path))?,
+            None => WorldBootstrap::load()?,
+        };
+        let mut world = bootstrap.create_at_with_prologue(
+            "british_isles_1900",
+            "place:london",
+            Prologue {
+                age: 20,
+                family: Family::Ordinary,
+                education: Education::ReadingLessons,
+                youth: Youth::Labor,
+                temperament: Temperament::Practice,
+            },
+            None,
+        )?;
+        let london = world.market_center_at("place:london").unwrap();
+        let ny = world.market_center_at("place:new_york").unwrap();
+        let tokyo = world.market_center_at("place:tokyo").unwrap();
+        let delay = world.market_quote_delay_minutes(&london, &ny).unwrap();
+        let longer = world.market_quote_delay_minutes(&london, &tokyo).unwrap();
+        eprintln!("observer={london} source={ny} minutes={delay} source={tokyo} minutes={longer}");
+        assert!(delay > 0 && delay < MINUTES_PER_DAY && longer > MINUTES_PER_DAY);
+        let good = "coal";
+        let read =
+            |w: &InitialWorld, from: &str, source: &str| w.market_quote_snapshot(from, source, good).copied();
+        let original = read(&world, &ny, &ny).unwrap();
+        world.select_administrative_commodity(good);
+        let district = world.administrative_opening.places.get("place:new_york").copied();
+        if let Some(id) = district {
+            assert!(world.administrative_market_quote(id, good).is_none());
+            assert!(world.administration().get(id).unwrap().market_quote.is_none());
+        }
+        assert_eq!((original.observed_minute, original.volume, original.change_bp), (0, None, None));
+        assert!(read(&world, &london, &ny).is_none());
+        assert!(read(&world, &london, "unknown").is_none());
+        assert!(world.market_quote_snapshot(&london, &london, "unknown").is_none());
+        world.advance_migrated_domains(delay - 1, &BTreeMap::new())?;
+        assert!(read(&world, &london, &ny).is_none());
+        world.advance_migrated_domains(1, &BTreeMap::new())?;
+        assert_eq!(read(&world, &london, &ny), Some(original));
+        if let Some(id) = district {
+            assert_eq!(world.administrative_market_quote(id, good).unwrap().unit_centimes, original.unit_centimes);
+            assert_eq!(world.administration().get(id).unwrap().market_quote.as_ref().unwrap().observed_minute, 0);
+        }
+        world.advance_migrated_domains(MINUTES_PER_DAY - delay, &BTreeMap::new())?;
+        let closed = read(&world, &ny, &ny).unwrap();
+        assert_eq!(closed.observed_minute, MINUTES_PER_DAY);
+        let bars = world.macro_economy.daily_trades(MarketScope::Local(&ny), good);
+        assert_eq!(closed.volume, Some(bars[0].1.map_or(0., |bar| bar.volume)));
+        assert_eq!(
+            closed.change_bp,
+            Some(
+                ((closed.unit_centimes - original.unit_centimes) as f64 * 10_000. / original.unit_centimes as f64)
+                    .round() as i64
+            )
+        );
+        assert_eq!(read(&world, &london, &ny), Some(original));
+        assert!(read(&world, &london, &tokyo).is_none());
+        let before = world.snapshot();
+        let restored = bootstrap.restore_native(serde_json::from_value(before.clone())?)?;
+        assert_eq!(read(&restored, &london, &ny), Some(original));
+        assert_eq!(read(&restored, &ny, &ny), Some(closed));
+        assert!(world.snapshot() == before);
+        world.advance_migrated_domains(delay, &BTreeMap::new())?;
+        assert_eq!(read(&world, &london, &ny), Some(closed));
+        assert_eq!(read(&world, &london, &tokyo).unwrap().observed_minute, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn quote_publication_is_read_only() -> io::Result<()> {
+        let bootstrap = WorldBootstrap::load()?;
+        let mut world = bootstrap.create("british_isles_1900")?;
+        let center = world.market_center_at("place:london").unwrap();
+        let good = "coal";
+        let published = *world.market_quote_snapshot(&center, &center, good).unwrap();
+        let mut saved = world.snapshot();
+        saved.as_object_mut().unwrap().remove("market_quotes");
+        let legacy = bootstrap.restore_native(serde_json::from_value(saved)?)?;
+        assert_eq!(legacy.market_quote_snapshot(&center, &center, good), Some(&published));
+        let stock = if published.out_of_stock() { 1. } else { 0. };
+        world.macro_economy.set_test_local_inventory(&center, good, stock);
+        world.refresh_administrative_markets();
+        assert_eq!(world.market_debug_local_quotes(&center)[good].inventory, stock);
+        assert_eq!(world.market_quote_snapshot(&center, &center, good), Some(&published));
+        world.market_quotes.0.back_mut().unwrap().minute = 1;
+        assert!(world.market_quotes.validate(&world).is_err());
+        Ok(())
+    }
+}

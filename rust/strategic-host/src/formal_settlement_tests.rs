@@ -70,7 +70,7 @@ fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
     assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY - 15);
     let measure = matches!(day, 1 | 2 | 7 | 13 | 15 | 22 | 26 | 28 | 30 | 60 | 90);
     COUNTS.set([0; 5]);
-    if measure { TIMINGS.set(Some((Instant::now(), Vec::with_capacity(24)))); }
+    TIMINGS.set(Some((Instant::now(), Vec::with_capacity(64))));
     let start = Instant::now();
     world.advance_migrated_domains(15, &managed)?;
     let total = start.elapsed().as_secs_f64() * 1000.;
@@ -82,7 +82,10 @@ fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
     if matches!(day, 1 | 30 | 60 | 90) {
         eprintln!("day={day} hourly_ms={hours:.3?} day_ms={:.3} 23:45_ms={total:.3}", other_ticks + total);
     }
-    let stages = TIMINGS.take().map(|(_, rows)| rows.iter().map(|(id, ms)| format!(" {id}={ms:.3}")).collect::<String>()).unwrap_or_default();
+    let timings = TIMINGS.take();
+    let quotes = timings.as_ref().unwrap().1.iter().find(|(name, _)| *name == "quote_snapshots").unwrap().1;
+    eprintln!("day={day} close_excluding_quotes_ms={:.4} quote_increment_ms={quotes:.4}", total - quotes);
+    let stages = timings.filter(|_| measure).map(|(_, rows)| rows.iter().map(|(id, ms)| format!(" {id}={ms:.3}")).collect::<String>()).unwrap_or_default();
     eprintln!("day={day} 23:45_ms={total:.3} other_ticks_ms={other_ticks:.3} plants={} shipments={} ledger={} cash={}{}",
         world.industrial_plants().count(), world.macro_economy.shipments().len(), world.ledger.posting_count(), cash - budget, stages);
     if measure || day == 12 {

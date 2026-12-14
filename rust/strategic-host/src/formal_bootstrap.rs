@@ -60,6 +60,7 @@ mod travel_live;
 pub mod freight;
 #[path = "formal_economy_read.rs"]
 pub mod economy_read;
+pub mod market_quotes;
 #[path = "thematic_overlays.rs"]
 pub mod thematic_overlays;
 #[path = "formal_migration.rs"]
@@ -365,6 +366,7 @@ pub struct InitialWorld {
     administrative_state: Arc<AdminStateTable>,
     administrative_markets: Option<BTreeMap<AdminId, Arc<MarketStatus>>>,
     administrative_market_book: Option<administration::MarketBook>,
+    market_quotes: market_quotes::Archive,
     organization_directory: Arc<OrganizationDirectory>,
     organization_members: OrganizationMembers,
     regime: regime::RegimeState,
