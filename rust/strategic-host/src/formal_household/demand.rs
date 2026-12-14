@@ -152,7 +152,9 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
                     basic[c] = basic[c].saturating_add(expense(orders[i][c], g.price));
                 }
             }
-            if !discretionary { result.demand[i] = orders[i].iter().copied().fold(0, u64::saturating_add); }
+            // The initial budget split is provisional. A shortage on one line
+            // can release cash for another line in the same basket.
+            result.demand[i] = orders[i].iter().copied().fold(0, u64::saturating_add);
         }
         // Missing necessities must not reserve cash. Cap each buyer's offer at
         // physical stock, but do not allot that stock until the orders are funded.
@@ -183,7 +185,6 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
                 } else {
                     mul_div(offered[i][c], budgets[c], costs[c].max(1))
                 });
-                if discretionary && !refill { result.demand[i] = wanted.iter().copied().fold(0, u64::saturating_add); }
                 let funded = std::array::from_fn(|c| {
                     let bought = result.by_class[i][c];
                     let paid = expense(bought, g.price);
@@ -203,9 +204,6 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
                     result.by_class[i][c] += q;
                     stock[i] -= q;
                 }
-                // Unfunded basic needs remain visible; discretionary demand
-                // still counts funded orders, including any additional purchases.
-                if discretionary { result.demand[i] = result.demand[i].max(result.bought[i]); }
             }
         }
         for (i, row) in orders.iter().enumerate() {
@@ -391,6 +389,22 @@ mod tests {
         assert_eq!(stock, [1000, 0, 1000]);
         assert_eq!(accounts[0], Account { cash: 0, income: 0, spending: 100 });
     }
+    #[test]
+    fn p69_funded_remainder_cannot_exceed_physical_shortage() {
+        let goods = [Good { tier: Tier::Ordinary, staple: false, price: 100, reference_price: 100 }; 2];
+        let mut accounts = [Account::default(); 5];
+        accounts[0] = Account { cash: 100, income: 100, spending: 0 };
+        let (p, _) = clear(&goods, &mut [250, 0], &mut accounts, 1,
+            |_, c, _| if c == 0 { 1000 } else { 0 });
+        assert_eq!(p.demand, [1000, 1000]);
+        assert_eq!(p.bought, [250, 0]);
+        assert_eq!(p.unfilled_funded, [750, 0]);
+        assert_eq!(accounts[0].cash, 75);
+        for i in 0..2 {
+            assert!(p.unfilled_funded[i] <= p.demand[i] - p.bought[i]);
+        }
+    }
+
     #[test]
     fn a_physical_shortage_leaves_a_separately_funded_ordinary_order() {
         let goods = [

@@ -1022,8 +1022,16 @@ fn rural_market_population_audit() {
         let moved = if connected { 8 } else { 0 };
         assert_eq!((report.migration.incoming, report.migration.outgoing), (moved, 0));
         assert_eq!(report.migration.net(), -other.migration.net());
-        assert_eq!([r, c, total], [rural + moved, city - moved, region]);
-        assert_eq!(world.population.global_total(), global);
+        // Daily births and deaths are booked before the migration close.
+        // Reconcile the exact migration delta independently of natural growth.
+        let without_vitals = |scope, count: u64| {
+            let days = world.population.recorded_population_days(scope, world.clock, 1);
+            let today = days.last().unwrap();
+            count + today.deaths - today.births
+        };
+        assert_eq!([without_vitals(Some(RURAL), r), without_vitals(Some(CITY), c),
+            without_vitals(Some(UNIT), total)], [rural + moved, city - moved, region]);
+        assert_eq!(without_vitals(None, world.population.global_total()), global);
         assert_eq!(report.cash.spent_centimes,
             market.class_accounts.unwrap().iter().map(|a| a.spending as u64).sum::<u64>());
         assert!(report.subsistence.available_to_retain_kg <= report.subsistence.produced_kg);

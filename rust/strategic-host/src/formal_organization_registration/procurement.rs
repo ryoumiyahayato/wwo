@@ -151,7 +151,7 @@ impl InitialWorld {
             commodity: good.into(),
             quantity_milli: milli,
             unit_centimes: offer.unit_centimes,
-            unit_price_ticks: local.goods[good].price_ticks_at(offer.unit_centimes),
+            unit_price_ticks: local.goods[good].ask_ticks_at(offer.unit_centimes),
             amount_centimes: offer.amount_centimes,
         };
         Ok((unit, quote, offer))

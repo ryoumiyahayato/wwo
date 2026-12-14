@@ -36,9 +36,8 @@ pub(crate) const MAX_POPULATION: u64 = 9_007_199_254_740_991;
 pub struct Subsistence {
     /// Gross local staple harvest, before any use or sale.
     pub produced_kg: f64,
-    /// New output still available locally after recorded uses. The market
-    /// pools vintages, so this charges withdrawals to new output first.
-    /// It is not evidence of food actually eaten at home.
+    /// Legacy field name. Actual smallholder meals retained at harvest,
+    /// before workshop withdrawals and cash purchases.
     pub available_to_retain_kg: f64,
 }
 

@@ -617,11 +617,12 @@ impl MarketBook {
         let row = settled.goods.get(good.id)?;
         let population = &node.population;
         let stock = row.inventory;
-        let demand = if economy.last_settlement_hour() == 0 {
-            population.household_demand.get(good.id).copied()
-                .unwrap_or(good.demand_per_resident * population.residents as f64)
-        } else { row.demanded } + settled.input_orders.get(good.id).copied().unwrap_or(0.) + settled.paid_order_rate(good.id);
-        let production = row.produced;
+        let (demand, production) = if economy.last_settlement_hour() == 0 {
+            let opening = population.household_demand.get(good.id).copied()
+                .unwrap_or(good.demand_per_resident * population.residents as f64);
+            (opening + settled.input_orders.get(good.id).copied().unwrap_or_default()
+                + settled.paid_order_rate(good.id), row.produced)
+        } else { settled.public_flows(good.id) };
         let (price, unmet) = if economy.last_settlement_hour() == 0 {
             good.price(demand, production, stock)
         } else { (row.price_centimes, row.unmet) };

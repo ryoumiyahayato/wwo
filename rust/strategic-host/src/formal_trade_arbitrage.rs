@@ -322,7 +322,7 @@ impl InitialWorld {
                 supply = surplus;
             }
         }
-        let ticks = stock.price_ticks_at(price);
+        let ticks = stock.ask_ticks_at(price);
         let bid_ticks = self.macro_economy.local[&to_stock].goods[good].price_ticks_at(sale.unit_centimes);
         if ticks >= bid_ticks {
             return None;

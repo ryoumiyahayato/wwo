@@ -418,6 +418,68 @@ mod tests {
         assert_eq!(limited.available_labor_hours(), 0.);
     }
 
+    fn wheat_market(limit: f64, meals: f64) -> (MacroEconomy, BTreeMap<String, LocalInputs>) {
+        let unit = "german_empire";
+        let country = CountryInputs {
+            income: 2200, confidence: 10_000, agriculture: 100, industry: 100, minerals: [70; 5],
+        };
+        let catalog = Arc::new(MarketInputs::load(BTreeMap::from([(unit.into(), country)])).unwrap());
+        let mut economy = MacroEconomy::initialize(Arc::clone(&catalog), &BTreeMap::from([(unit.into(), 3000)]));
+        economy.open_local(std::iter::once(("local", unit, 3000)));
+        let slots = Arc::new(Catchment::from(vec![district(1, 1., &[(catalog.indexes["wheat"], limit)])]));
+        let node = economy.local.get_mut("local").unwrap();
+        for row in node.goods.values_mut() { row.inventory = 0.; }
+        node.producer_cash = 100_000.;
+        node.household_cash = 10_000.;
+        let pop = LocalInputs {
+            hours: 100_000., people: 3000., classes: [0., 1., 0., 0., 0.],
+            resources: ResourceDay::new(&slots, 100_000, 1., &BTreeMap::new(), |_| true),
+            reserved_household_cash: [0.; 5], basket: BTreeMap::from([("wheat", meals)]),
+            technology: Productivity::default(),
+        };
+        (economy, BTreeMap::from([("local".into(), pop)]))
+    }
+
+    #[test]
+    fn p69_harvest_feeds_smallholders_before_cash_checkout() {
+        for (limit, kept, shortage) in [(0.5, 0.5, 0.5), (10., 1., 0.)] {
+            let (mut economy, pop) = wheat_market(limit, 1.);
+            economy.settle_local_markets(&pop).unwrap();
+            let node = &economy.local["local"];
+            let row = node.goods["wheat"];
+            let (meals, cash) = economy.household_flows("local").unwrap();
+            assert_eq!(meals.available_to_retain_kg, kept * 1000.);
+            assert_eq!(row.consumed, kept);
+            assert_eq!(row.unmet, shortage);
+            assert_eq!(row.inventory, row.produced - kept);
+            assert_eq!(node.public_flows("wheat"), (shortage, row.inventory));
+            if shortage == 0. { assert!(row.inventory > 0.); }
+            assert_eq!(node.funded_household_orders("wheat"), [0., shortage]);
+            assert_eq!((cash.spent_centimes, cash.food_grams), (0, 0));
+        }
+    }
+
+    #[test]
+    fn p69_mill_withdrawal_consumes_stock_without_a_wheat_trade() {
+        let (mut economy, pop) = wheat_market(0., 0.);
+        let node = economy.local.get_mut("local").unwrap();
+        node.goods.get_mut("wheat").unwrap().inventory = 20.;
+        node.goods.get_mut("coal").unwrap().inventory = 10.;
+        node.goods.get_mut("flour").unwrap().set_price(500.);
+        node.set_test_factory_order("flour", 1.);
+        let price = node.goods["wheat"].price_ticks();
+        economy.settle_local_markets(&pop).unwrap();
+        economy.close_trade_day(1);
+        let node = &economy.local["local"];
+        let used = node.material_turnover["wheat"];
+        assert!(used > 0. && node.goods["flour"].produced > 0.);
+        assert_eq!(node.goods["wheat"].inventory, 20. - used);
+        assert_eq!(node.goods["wheat"].price_ticks(), price);
+        assert_eq!(node.public_flows("wheat"), (0., 0.));
+        assert_eq!(economy.daily_trades(crate::formal_macro::MarketScope::Local("local"), "wheat"),
+            vec![(1, None)]);
+    }
+
     #[test]
     fn scarce_raw_materials_gain_output_after_repricing_with_the_same_shift_and_cash() {
         const UNIT: &str = "german_empire";

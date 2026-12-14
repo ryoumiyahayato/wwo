@@ -251,6 +251,9 @@ pub struct CommodityState {
     pub price_centimes: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     precise_price: Option<i64>,
+    /// Local sale ceiling. Never used as the next public closing price.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ask_cap_centimes: Option<i64>,
     /// Observed cost of received stock, including booked freight.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     landed_unit_cost: Option<f64>,
@@ -625,7 +628,7 @@ impl MacroEconomy {
         if price <= 0 || !(1..=MAX_AMOUNT).contains(&quantity) {
             return Err(invalid("invalid local purchase price or quantity"));
         }
-        let amount_centimes = stock.quote_at(quantity, stock.price_ticks_at(price))?;
+        let amount_centimes = stock.quote_at(quantity, stock.ask_ticks_at(price))?;
         Ok(RetailQuote { unit_centimes: price, amount_centimes,
             stock_center: center.into(), commodity_id: good.into(), quantity_milli: quantity })
     }
@@ -660,12 +663,12 @@ impl MacroEconomy {
         let quantity = quantity_milli as f64 / 1000.;
         let paid = pay(amount_centimes)?;
         let node = self.local.get_mut(&stock_center).unwrap();
-        let ticks = node.goods[&commodity_id].price_ticks_at(unit_centimes);
+        let ticks = node.goods[&commodity_id].ask_ticks_at(unit_centimes);
         node.history.fill(&mut self.trade_sequence, self.inputs.indexes[&commodity_id],
             ticks as f64 / PRICE_SCALE as f64, quantity);
         node.goods.get_mut(&commodity_id).unwrap().inventory -= quantity;
         #[cfg(test)]
-        soak::spot(&commodity_id, quantity, node.goods[&commodity_id].price_ticks_at(unit_centimes), amount_centimes);
+        soak::spot(&commodity_id, quantity, ticks, amount_centimes);
         node.record_paid_order(&commodity_id, quantity);
         Self::update_producer_receipts(&mut self.producer_receipts, node, amount_centimes);
         state.inventory = (state.inventory-quantity).max(0.);
@@ -984,7 +987,11 @@ impl MacroEconomy {
     // All fallible work is complete. A single withdrawal creates a single in-transit lot.
     fn release_stock(&mut self, source: &str, shipment: Shipment) {
         let units = shipment.units;
-        let stock = self.local.get_mut(source).unwrap().goods.get_mut(&shipment.commodity).unwrap();
+        let node = self.local.get_mut(source).unwrap();
+        if !shipment.settlement().public() {
+            *node.private_exports.entry(shipment.commodity.clone()).or_default() += units;
+        }
+        let stock = node.goods.get_mut(&shipment.commodity).unwrap();
         stock.inventory -= units;
         stock.exports += units;
         let good = self.markets.get_mut(&shipment.origin).unwrap().commodities.get_mut(&shipment.commodity).unwrap();
@@ -1211,6 +1218,15 @@ impl CommodityState {
         ticks.saturating_add(fraction).max(PRICE_SCALE)
     }
 
+    pub(crate) fn ask_ticks_at(self, quoted_centimes: i64) -> i64 {
+        let ticks = self.price_ticks_at(quoted_centimes);
+        self.ask_cap_centimes.map_or(ticks, |cap| ticks.min(cap * PRICE_SCALE))
+    }
+
+    fn ask_ticks(self) -> i64 {
+        self.ask_ticks_at(self.price_centimes)
+    }
+
     pub(crate) fn input_price(self) -> f64 {
         self.landed_unit_cost.filter(|_| self.inventory > QUANTITY_EPSILON)
             .unwrap_or_else(|| self.unit_price()).max(self.unit_price())
@@ -1227,7 +1243,7 @@ impl CommodityState {
     }
 
     fn quote(self, quantity_milli: i64) -> io::Result<i64> {
-        self.quote_at(quantity_milli, self.price_ticks())
+        self.quote_at(quantity_milli, self.ask_ticks())
     }
 
     fn quote_at(self, quantity_milli: i64, price_ticks: i64) -> io::Result<i64> {
@@ -1336,6 +1352,7 @@ impl Market {
                 inventory: nonnegative(inventory, id)?,
                 price_centimes: integer(field(prices, id)?)?,
                 precise_price: None,
+                ask_cap_centimes: None,
                 landed_unit_cost: None,
                 demanded: nonnegative(metric, "demand")?,
                 produced: nonnegative(metric, "produced")?,

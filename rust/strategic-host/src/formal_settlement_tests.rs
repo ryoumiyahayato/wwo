@@ -33,6 +33,10 @@ pub(in crate::formal_bootstrap) fn mark(stage: &'static str) {
 }
 
 fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
+    use crate::formal_bootstrap::market_stability_soak;
+    let opening: Vec<_> = world.macro_economy.local.values()
+        .flat_map(|node| node.goods.values().map(|row| row.price_ticks())).collect();
+    market_stability_soak::begin_market_day(world, day);
     if day == 1 {
         let book = world.administrative_market_book().unwrap();
         let network = world.transport.network();
@@ -84,6 +88,7 @@ fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
         eprintln!("day={day} hourly_ms={hours:.3?} day_ms={:.3} 23:45_ms={total:.3}", other_ticks + total);
     }
     let timings = TIMINGS.take();
+    market_stability_soak::report_market_day(world, day, &opening);
     let quotes = timings.as_ref().unwrap().1.iter().find(|(name, _)| *name == "quote_snapshots").unwrap().1;
     eprintln!("day={day} close_excluding_quotes_ms={:.4} quote_increment_ms={quotes:.4}", total - quotes);
     let stages = timings.map(|(_, rows)| rows.iter().map(|(id, ms)| format!(" {id}={ms:.3}")).collect::<String>()).unwrap_or_default();

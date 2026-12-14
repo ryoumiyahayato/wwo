@@ -107,6 +107,11 @@ impl TradeHistory {
         *slot = Some(slot.map_or(trade, |bar| bar.merge(trade)));
     }
 
+    #[cfg(test)]
+    pub(crate) fn pending_volume(&self, index: usize) -> f64 {
+        self.pending.get(index).and_then(Option::as_ref).map_or(0., |bar| bar.volume)
+    }
+
     fn close(&mut self, day: i64) {
         let mut rows = if self.days.len() == DAYS {
             self.days.pop_front().unwrap().1

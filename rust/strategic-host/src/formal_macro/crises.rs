@@ -117,42 +117,21 @@ impl MacroEconomy {
             .or_default() += quantity;
         Ok(if requisition { 0 } else { amount })
     }
-    pub(crate) fn cap_crisis_price(&mut self, unit: &str, good: &str, cap: i64) {
-        // A ceiling is a policy on executable asks, not a national price target.
-        // Rebuild the same population-weighted quote as settle_local_markets:
-        // clipping the old mean hides cheaper centers and overstates input costs.
-        let cap = cap.max(1);
-        let mut weighted = 0.;
-        let mut people = 0.;
+    pub(crate) fn set_crisis_caps(&mut self, caps: &BTreeMap<(&str, &str), i64>) -> bool {
+        // A covered sale executes at the lower ask. Unsold stock and
+        // unregulated transactions retain the prevailing market quote.
         let mut changed = false;
-        for n in self.local.values_mut().filter(|n| n.unit == unit) {
-            if let Some(g) = n.goods.get_mut(good) {
-                if g.unit_price() > cap as f64 {
-                    g.set_price(cap as f64);
+        for node in self.local.values_mut() {
+            for (good, stock) in &mut node.goods {
+                let cap = caps.get(&(node.unit.as_str(), good.as_str())).copied();
+                if stock.ask_cap_centimes != cap {
+                    stock.ask_cap_centimes = cap;
                     changed = true;
                 }
-                weighted += g.unit_price() * n.residents_served;
-                people += n.residents_served;
             }
         }
-        if let Some(g) = self
-            .markets
-            .get_mut(unit)
-            .and_then(|m| m.commodities.get_mut(good))
-        {
-            let next = if people > 0. {
-                (weighted / people).round() as i64
-            } else {
-                g.price_centimes.min(cap)
-            };
-            if g.price_centimes != next {
-                g.price_centimes = next;
-                changed = true;
-            }
-        }
-        if changed {
-            self.stock_revision += 1;
-        }
+        if changed { self.stock_revision += 1; }
+        changed
     }
 }
 
@@ -498,14 +477,28 @@ mod tests {
         stock.set_price(100.25);
         assert_eq!(stock.price_centimes, 100);
         assert_eq!(stock.quote(1000).unwrap(), 101);
-        economy.cap_crisis_price(UNIT, "coal", 100);
+        let benchmark = economy.markets[UNIT].commodities["coal"].price_centimes;
+        let caps = BTreeMap::from([((UNIT, "coal"), 100)]);
+        assert!(economy.set_crisis_caps(&caps));
         assert_eq!(
             economy.local["local"].goods["coal"].quote(1000).unwrap(),
             100
         );
-        assert_eq!(economy.markets[UNIT].commodities["coal"].price_centimes, 90);
+        assert_eq!(economy.local["local"].goods["coal"].unit_price(), 100.25);
+        assert_eq!(economy.markets[UNIT].commodities["coal"].price_centimes, benchmark);
+        assert_eq!(economy.local["peer"].goods["coal"].quote(1000).unwrap(), 85);
         let revision = economy.stock_revision();
-        economy.cap_crisis_price(UNIT, "coal", 100);
+        assert!(!economy.set_crisis_caps(&caps));
         assert_eq!(economy.stock_revision(), revision);
+        let (_, invoice) = economy.credit_purchase(UNIT, "local", "coal", 1000, |cost| {
+            assert_eq!(cost, 100);
+            Ok(())
+        }).unwrap();
+        assert_eq!(invoice, 100);
+        economy.close_trade_day(1);
+        let bar = economy.daily_trades(MarketScope::Local("local"), "coal")[0].1.unwrap();
+        assert_eq!((bar.close, bar.volume), (100., 1.));
+        assert!(economy.set_crisis_caps(&BTreeMap::new()));
+        assert_eq!(economy.local["local"].goods["coal"].quote(1000).unwrap(), 101);
     }
 }

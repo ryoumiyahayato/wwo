@@ -598,9 +598,8 @@ impl MacroEconomy {
                 }
                 self.local.get_mut(center).unwrap().producer_cash -= surplus as f64;
             }
-            if let Some(policy) = mandate {
-                self.local.get_mut(center).unwrap().goods.get_mut(&policy.good).unwrap().set_price(policy.price);
-            }
+            // The mandate prices only the settled batches above. Public
+            // clearing starts from the last local close.
         }
         if let Some((inputs, remaining, resources)) = delivery {
             inputs.resources = resources;
@@ -762,6 +761,33 @@ mod tests {
         check(&mut market, InsufficientWorkingCash, 1);
         market.local.get_mut(&center).unwrap().goods.get_mut("cotton_cloth").unwrap().set_price(1.);
         check(&mut market, NegativeMargin, 1);
+    }
+
+    #[test]
+    fn p69_mandate_prices_only_the_covered_batch() {
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let (plant, _) = world.industrial_plants().find(|(p, _)| p.firm() == "firm:amoskeag").unwrap();
+        let mut economy = MacroEconomy::initialize(
+            world.macro_economy().inputs.clone(), world.population().totals(),
+        );
+        let unit = &plant.polity;
+        let center = economy.markets[unit].id.clone();
+        economy.open_local(std::iter::once((center.as_str(), unit.as_str(), world.population().totals()[unit])));
+        let mut ledger = crate::formal_ledger::Ledger::initialize_people([]).unwrap();
+        ledger.open_firm(&plant.firm(), &plant.account(), 0).unwrap();
+        let good = "cotton_cloth";
+        let price = economy.local[&center].goods[good].unit_price();
+        let policy = SupplyMandate { good: good.into(), government: unit.clone(),
+            price: price * 2., budget: 0, batches: 1 };
+        let shift = ShiftCapacity { batches: 2, crew: plant.workers_per_batch, labor_batches: 2, blocked_by: None };
+        let mut invoices = Vec::new();
+        let run = economy.process_industrial_materials_with_wages(plant, &center, 0, shift,
+            10_000, true, Some(&policy), None, &mut ledger, 1440, Some((&mut invoices, 10_000))).unwrap();
+        assert!(matches!(run, IndustrialRun::Produced(1)));
+        let sale = (plant.outputs[good] as f64 * policy.price / 1000.).round() as i64;
+        let wage = economy.industrial_wage_bill(plant, &center, plant.workers_per_batch, 10_000);
+        assert_eq!(invoices[0].surplus, sale - wage.round() as i64);
+        assert_eq!(economy.local[&center].goods[good].unit_price(), price);
     }
 
     #[test]

@@ -26,6 +26,68 @@ const OPENING: &str = "united_states_1900"; // same idle opening as market_healt
 // Daily sales are not recoverable from a post-clear quote. Observe completed fills before
 // repricing instead. No changes to inputs or return values; unrelated tests have no tape.
 type Tape = BTreeMap<String, Sales>;
+
+// Reconcile the public tape to the independent invoiced/spot observations
+// in the existing formal-map run. Keep the observer out of native state.
+pub(crate) fn begin_market_day(world: &InitialWorld, day: i64) {
+    let mut tape = Tape::new();
+    // Opening purchases can already be pending when the first tick starts.
+    if day == 1 {
+        let economy = world.macro_economy();
+        for (i, id) in economy.trade_catalogue().into_iter().enumerate() {
+            let units = economy.local.values().map(|node| node.opening_volume(i)).sum::<f64>();
+            if units > 0. { tape.entry(id.to_owned()).or_default().units = units; }
+        }
+    }
+    TAPE.replace(Some(tape));
+}
+
+pub(crate) fn report_market_day(world: &InitialWorld, day: i64, opening: &[i64]) {
+    let tape = TAPE.take().unwrap();
+    let economy = world.macro_economy();
+    let catalogue = economy.trade_catalogue();
+    let mut volumes = vec![0.; catalogue.len()];
+    let mut gaps = BTreeMap::<&str, f64>::new();
+    let mut both = 0;
+    let mut drops = 0;
+    let mut local_inversions = 0;
+    let mut prices = opening.iter();
+    for node in economy.local.values() {
+        for (i, units) in node.closed_volumes(day).unwrap() { volumes[i] += units; }
+        for (id, row) in &node.goods {
+            let prior = *prices.next().unwrap() as f64;
+            drops += usize::from((row.price_ticks() as f64) < prior * (0.96 - 1e-7));
+            let [paid, pending] = node.funded_household_orders(id);
+            if matches!(id.as_str(), "wheat" | "rye" | "maize" | "rice" | "potatoes" | "pulses")
+                && row.produced > 0. && paid > 0. { both += 1; }
+            *gaps.entry(id).or_default() += pending - row.unmet;
+            local_inversions += usize::from(pending > row.unmet + 1e-7);
+        }
+    }
+    let inversions = gaps.values().filter(|&&q| q > 1e-7).count();
+    let mut internal_only = 0;
+    let mut smallholder = 0;
+    let mut unmatched = 0;
+    let mut leaked = 0;
+    let mut sample = [0.; 6];
+    for (i, id) in catalogue.into_iter().enumerate() {
+        let empty = Sales::default();
+        let s = tape.get(id).unwrap_or(&empty);
+        if matches!(id, "wheat" | "rye" | "maize" | "rice" | "potatoes" | "pulses") {
+            smallholder += s.smallholder;
+        }
+        let excess = volumes[i] - s.units;
+        let internal = if excess > 0.0001 && (excess - s.internal).abs() < 0.0001 { excess } else { 0. };
+        leaked += usize::from(internal > 0.);
+        unmatched += usize::from(excess.abs() > 0.0001 && internal == 0.);
+        internal_only += usize::from(internal > 0. && s.units == 0.);
+        if let Some(k) = ["jute", "livestock", "hides"].iter().position(|&key| key == id) {
+            sample[2*k] = internal;
+            sample[2*k+1] = volumes[i];
+        }
+    }
+    eprintln!("market day={day} both={both} drops={drops} inverted={inversions} local={local_inversions} leaked={leaked} only={internal_only} smallholder={smallholder} unmatched={unmatched} samples={sample:?}");
+}
 thread_local! {
     static TAPE: RefCell<Option<Tape>> = const { RefCell::new(None) };
 }
@@ -45,6 +107,7 @@ struct Sales {
     resale: f64,
     factory: f64,
     internal: f64,
+    smallholder: usize,
 }
 
 impl Sales {
@@ -86,6 +149,7 @@ impl LocalTape {
         for (id, local) in self.0.unwrap() {
             observe(&id, |row| {
                 row.internal += local.internal;
+                row.smallholder += local.smallholder;
                 if local.household > 0. {
                     row.fill(local.household, local.lowest.unwrap(), Some(local.household_centimes));
                     row.household += local.household;
@@ -102,6 +166,10 @@ fn observe(id: &str, record: impl FnOnce(&mut Sales)) {
             record(rows.entry(id.to_owned()).or_default());
         }
     });
+}
+
+pub(crate) fn smallholder_purchase(id: &str) {
+    observe(id, |row| row.smallholder += 1);
 }
 
 pub(crate) fn checkout(id: &str, classes: [u64; 5], ticks: u64) {
