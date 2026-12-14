@@ -165,15 +165,18 @@ impl InitialWorld {
             let Exposure { groups, mothers, available } = cached.unwrap_or_else(|| self.pool_exposure(pool, boundary));
             let exposure = available.saturating_sub(external);
             // Monthly scenario rates. Persistent undernutrition suppresses births and elevates mortality.
-            let health = 1. + inputs[center].technology.health;
-            let rates = [
-                0.14 * mothers / available.max(1) as f64 * 30. / 365.
-                    * node.nutrition
-                    * node.satisfaction.sqrt(),
-                0.023 * 30. / 365. / health,
-                0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health
-                    * if self.crisis_famine_at(center) {1.25} else {1.},
-            ];
+            let rates = book.local_rates(pool, center, exposure, |center| {
+                let node = &self.macro_economy.local[center];
+                let health = 1. + inputs[center].technology.health;
+                [
+                    0.14 * mothers / available.max(1) as f64 * 30. / 365.
+                        * node.nutrition
+                        * node.satisfaction.sqrt(),
+                    0.023 * 30. / 365. / health,
+                    0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health
+                        * if self.crisis_famine_at(center) {1.25} else {1.},
+                ]
+            });
             let mut carry = node.demographic_remainders.get(pool).copied().unwrap_or_default();
             let [births, natural, famine] = daily_vitals(exposure, rates, &mut carry, day);
             let deaths = (natural + famine).min(exposure);

@@ -1,0 +1,703 @@
+//! Opening geography only. The census owns people and household identities; the
+//! atlas owns district slots. Join the two once, in their common economic unit.
+use super::*;
+
+type DistrictMarkets = BTreeMap<AdminId, (String, Arc<MarketScope>)>;
+type Centers = BTreeMap<AdminId, String>;
+type Shares = BTreeMap<String, Vec<(String, u64)>>;
+
+// Read only the physical areas and the historical label crosswalk. Neither
+// regional headcounts nor balances are taken from this reference: the loaded
+// census (including later disaggregations) alone supplies those values.
+#[derive(Default)]
+struct Sources {
+    areas: BTreeMap<AdminId, (f64, f64)>,
+    historical: BTreeMap<String, String>,
+}
+
+fn sources() -> &'static Sources {
+    use serde::Deserialize;
+    use std::sync::OnceLock;
+    #[derive(Deserialize)]
+    struct Areas {
+        districts: Vec<(AdminId, String, f64, f64, f64, f64, f64, f64)>,
+    }
+    #[derive(Deserialize)]
+    struct Countries {
+        countries: Vec<Country>,
+    }
+    #[derive(Deserialize)]
+    struct Country {
+        entity_id: String,
+        units: Vec<String>,
+    }
+    #[derive(Deserialize)]
+    struct Catalogue {
+        groups: Vec<Group>,
+    }
+    #[derive(Deserialize)]
+    struct Group {
+        unit_id: String,
+        units: Vec<Row>,
+        #[serde(default)]
+        statistical_aggregates: Vec<Row>,
+    }
+    #[derive(Deserialize)]
+    struct Row {
+        unit_id: String,
+        wwo_admin_label: Option<String>,
+    }
+    static CACHE: OnceLock<Sources> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        let mut source = Sources::default();
+        let area: Areas = serde_json::from_slice(include_bytes!(
+            "../../../../../../data/world_map/historical/district_resources_1900.json"
+        ))
+        .expect("validated regional land registry");
+        for (id, _, _, _, crops, forest, pasture, coast) in area.districts {
+            source.areas.insert(id, (crops, crops + forest + pasture + coast));
+        }
+        let countries: Countries = serde_json::from_slice(include_bytes!(
+            "../../../../../../data/world_map/historical/historical_admin1_1900.json"
+        ))
+        .expect("historical administrative names");
+        let mut index = BTreeMap::new();
+        for country in countries.countries {
+            for (i, name) in country.units.into_iter().enumerate() {
+                index.insert(format!("{}:label:{}", country.entity_id, i + 1), name);
+            }
+        }
+        // The current manifest inherits these dated geographic labels through
+        // the v43 reference. Only join an actual member of that same root.
+        let reference: Catalogue = serde_json::from_slice(include_bytes!(
+            "../../../../../../data/historical_population_1900/opening_v43.json"
+        ))
+        .expect("historical administrative label keys");
+        for group in reference.groups {
+            for row in group.units.into_iter().chain(group.statistical_aggregates) {
+                let Some(id) = row.wwo_admin_label else { continue };
+                if id
+                    .split_once(":label:")
+                    .is_some_and(|(root, _)| root == group.unit_id)
+                {
+                    if let Some(name) = index.get(&id) {
+                        source.historical.insert(row.unit_id, label(name));
+                    }
+                }
+            }
+        }
+        source
+    })
+}
+
+fn usable(id: AdminId) -> bool {
+    sources().areas.get(&id).is_some_and(|&(_, land)| land > 0.)
+}
+
+fn routed(world: &InitialWorld, unit: &str, place: &str) -> bool {
+    world.transport.freight_station(place).is_some() && world.transport.freight_unit(place) == Some(unit)
+}
+
+// An administrative point and a historical freight hub can be two names for
+// one city. Keep both node IDs (stock, shipments), but only one physical owner.
+fn sites<'a>(
+    world: &InitialWorld,
+    nodes: &'a BTreeMap<String, Node>,
+    unit: &str,
+) -> BTreeMap<&'a str, [f64; 2]> {
+    let net = world.transport.network();
+    let mut points = BTreeMap::new();
+    for (id, node) in nodes {
+        if node.unit != unit {
+            continue;
+        }
+        let Some(place) = id.strip_prefix("market:center:") else {
+            continue;
+        };
+        let Some(point) = world.place_coordinates(place) else {
+            continue;
+        };
+        if !routed(world, unit, place) {
+            continue;
+        }
+        let route = net.routing_node(place).unwrap_or(place);
+        let best = points.entry(route).or_insert((id.as_str(), point));
+        if place.starts_with("place:") && !best.0.starts_with("market:center:place:") {
+            *best = (id, point);
+        }
+    }
+    points.into_values().collect()
+}
+
+fn locate(
+    world: &InitialWorld,
+    unit: &str,
+    ids: &[AdminId],
+    sites: &BTreeMap<&str, [f64; 2]>,
+    centers: &mut Centers,
+) {
+    let domestic = &world.macro_economy.markets()[unit].id;
+    let rural_route = world
+        .transport
+        .network()
+        .area_node(unit)
+        .is_some_and(|p| routed(world, unit, p));
+    let slots = &world.district_resources.districts;
+    // Same angular radius as source-only market catchments. A remote area
+    // uses its real area station rather than donating all farms to a capital.
+    let radius = 1_f64.to_radians().sin().powi(2);
+    let atlas = &world.administrative_opening;
+    for &id in ids {
+        // A district's explicit census parent and a registered local station
+        // together outrank the atlas' alphabetical tie-break. This picks a
+        // service market, not an estimate of the station town's population.
+        if let Some(parent) = slots[&id].parent.as_deref() {
+            let mut exact = sites.keys().copied().filter(|center| {
+                let place = center.strip_prefix("market:center:").unwrap();
+                atlas.places.get(place) == Some(&id) && world.population.partition_at(place) == Some(parent)
+            });
+            if let (Some(center), None) = (exact.next(), exact.next()) {
+                #[cfg(test)]
+                if centers[&id] != center {
+                    eprintln!(
+                        "P73 CROSSWALK district={} pool={parent} old={} new={center}",
+                        id.index(),
+                        centers[&id]
+                    );
+                }
+                centers.insert(id, center.to_owned());
+                continue;
+            }
+        }
+        // Keep the atlas' chosen local city when the same district registers
+        // several towns. A centroid is not better evidence than that binding.
+        if sites.contains_key(centers[&id].as_str())
+            && centers[&id]
+                .strip_prefix("market:center:")
+                .and_then(|p| atlas.places.get(p))
+                == Some(&id)
+        {
+            continue;
+        }
+        let point = slots[&id].point;
+        let nearest = sites
+            .iter()
+            .map(|(&center, &p)| {
+                let registered = center
+                    .strip_prefix("market:center:")
+                    .and_then(|place| atlas.places.get(place))
+                    == Some(&id);
+                (!registered, distance_order(point, p), center)
+            })
+            .min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(b.2)));
+        let center = nearest
+            .filter(|(outside, d, _)| !*outside || !rural_route || *d <= radius)
+            .map_or(domestic.as_str(), |(_, _, center)| center);
+        centers.insert(id, center.to_owned());
+    }
+    // Two registered towns may be in the same coarse polygon. A neighbouring,
+    // unanchored district within normal reach may supply the second catchment.
+    // Never duplicate a slot or evict another town from its only district.
+    let mut counts = BTreeMap::<String, usize>::new();
+    for id in ids {
+        *counts.entry(centers[id].clone()).or_default() += 1;
+    }
+    for (&center, &p) in sites {
+        if counts.contains_key(center) {
+            continue;
+        }
+        let nearest = ids
+            .iter()
+            .filter_map(|id| {
+                let old = &centers[id];
+                if counts[old] <= 1 || !usable(*id) {
+                    return None;
+                }
+                if old
+                    .strip_prefix("market:center:")
+                    .and_then(|place| atlas.places.get(place))
+                    == Some(id)
+                {
+                    return None;
+                }
+                let d = distance_order(slots[id].point, p);
+                (d <= radius).then_some((*id, d))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((id, _)) = nearest {
+            let old = centers.insert(id, center.to_owned()).unwrap();
+            *counts.get_mut(&old).unwrap() -= 1;
+            counts.insert(center.to_owned(), 1);
+        }
+    }
+}
+
+fn label(name: &str) -> String {
+    name.trim()
+        .to_lowercase()
+        .trim_end_matches(" province")
+        .chars()
+        .filter(|ch| ch.is_alphanumeric())
+        .collect()
+}
+
+#[derive(Default)]
+struct Crosswalk {
+    keys: BTreeMap<String, BTreeSet<AdminId>>,
+    labels: BTreeMap<String, BTreeSet<AdminId>>,
+    registered: BTreeSet<AdminId>,
+}
+
+impl Crosswalk {
+    fn build(world: &InitialWorld, ids: &[AdminId]) -> Self {
+        let mut map = Self::default();
+        let opening = &world.administrative_opening;
+        map.registered.extend(ids);
+        for &id in ids {
+            let slot = &world.district_resources.districts[&id];
+            let region = opening.region_id(id);
+            let parent = region.and_then(|key| world.population.administrative_parent(key).ok().flatten());
+            for key in [
+                region,
+                slot.parent.as_deref(),
+                parent,
+                world.sources.district_census.get(&id).map(String::as_str),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                map.keys.entry(key.into()).or_default().insert(id);
+            }
+            for name in [
+                opening.market_regions.get(&id).map(|r| r.name.as_str()),
+                region.and_then(|r| crate::display_names::entity_ref("admin1", r, true)),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                map.labels.entry(label(name)).or_default().insert(id);
+            }
+        }
+        map
+    }
+
+    fn key(&self, world: &InitialWorld, key: &str) -> Option<Vec<AdminId>> {
+        if let Some(ids) = self.keys.get(key) {
+            return Some(ids.iter().copied().collect());
+        }
+        let &id = world.district_resources.by_region.get(key)?;
+        self.registered.contains(&id).then_some(vec![id])
+    }
+
+    fn territory(&self, world: &InitialWorld, pool: &str, unit: &str) -> Option<Vec<AdminId>> {
+        if pool == unit {
+            return None;
+        }
+        if let Some(ids) = self.key(world, pool) {
+            return Some(ids);
+        }
+        // A named city within a statistical province is a separate observed
+        // leaf. The remainder of that province uses the statistical parent.
+        let net = world.transport.network();
+        let explicit: Vec<_> = world
+            .administrative_opening
+            .places
+            .iter()
+            .filter_map(|(place, &id)| {
+                (self.registered.contains(&id)
+                    && (world.population.partition_at(place) == Some(pool)
+                        || net.population_at(place) == Some(pool)))
+                .then_some(id)
+            })
+            .collect();
+        if !explicit.is_empty() {
+            return Some(explicit);
+        }
+        let path = world.population.opening_geography(pool);
+        for &(key, _) in path.iter().rev().skip(1) {
+            if let Some(ids) = self.key(world, key) {
+                return Some(ids);
+            }
+        }
+        for &(key, _) in path.iter().rev() {
+            if let Some(ids) = sources()
+                .historical
+                .get(key)
+                .and_then(|name| self.labels.get(name))
+            {
+                // A historical district can contain several registered cities.
+                // Use their actual adjacent cells, not duplicated land records.
+                return Some(ids.iter().copied().collect());
+            }
+        }
+        // Only match within this unit and only when the name is unambiguous.
+        for &(_, name) in path.iter().rev() {
+            if let Some(ids) = self.labels.get(&label(name)).filter(|ids| ids.len() == 1) {
+                return Some(ids.iter().copied().collect());
+            }
+        }
+        None
+    }
+}
+
+// Integer area weights, not synthetic persons. A non-arable fishing, mining
+// or pastoral catchment retains its recorded physical endowment.
+fn weights(ids: &[AdminId], centers: &Centers) -> Vec<(String, u64)> {
+    let mut areas = BTreeMap::<&str, (f64, f64)>::new();
+    for &id in ids {
+        let (crop, land) = sources().areas[&id];
+        let area = areas.entry(&centers[&id]).or_default();
+        area.0 += crop;
+        area.1 += land;
+    }
+    let mut shares: Vec<_> = areas
+        .into_iter()
+        .filter_map(|(id, (crop, land))| {
+            let measure = if crop > 0. { crop } else { land };
+            let area = (measure * 100.).round() as u64;
+            (area > 0).then(|| (id.to_owned(), area))
+        })
+        .collect();
+    shares.sort_by_key(|(_, area)| *area);
+    shares
+}
+
+pub(super) fn align(
+    world: &InitialWorld,
+    nodes: &BTreeMap<String, Node>,
+    districts: &mut DistrictMarkets,
+    centers: &mut Centers,
+    primary: &mut BTreeMap<String, String>,
+    fixed: &mut BTreeMap<String, AdminId>,
+) -> Shares {
+    let mut shares = Shares::new();
+    let mut grouped = BTreeMap::<&str, Vec<AdminId>>::new();
+    for (&id, center) in centers.iter() {
+        grouped.entry(&nodes[center].unit).or_default().push(id);
+    }
+    let mut pools = BTreeMap::<&str, Vec<(&str, u64)>>::new();
+    for (pool, n) in world.population.resident_pools() {
+        if let Some(unit) = world.market_unit_for_population(pool) {
+            let count = world.population.admitted_opening(pool).map_or(n, |estimate| {
+                if pool == unit && world.population.residence_parent(pool).is_none() {
+                    0
+                } else {
+                    estimate
+                        .research_unlocated_balance
+                        .unwrap_or(estimate.population_value)
+                }
+            });
+            pools.entry(unit).or_default().push((pool, count));
+        }
+    }
+    for (unit, ids) in grouped {
+        let Some(rows) = pools.get(unit) else {
+            continue;
+        };
+        let city = sites(world, nodes, unit);
+        locate(world, unit, &ids, &city, centers);
+        let map = Crosswalk::build(world, &ids);
+        let mut served = BTreeSet::new();
+        let mut observed = BTreeSet::new();
+        let mut plan = Vec::new();
+        for &(pool, n) in rows {
+            let mut territory = map.territory(world, pool, unit);
+            // Explicitly registered municipal leaves have priority over a
+            // province-wide label; an area's default node is never a town.
+            if pool != unit && map.key(world, pool).is_none() {
+                let net = world.transport.network();
+                let station = net
+                    .population_node(pool)
+                    .and_then(|p| net.routing_node(p))
+                    .filter(|&p| {
+                        net.population_at(p) == Some(pool)
+                            && net.node(p).is_some_and(|x| x.kind == NodeKind::City)
+                    });
+                if let Some(route) = station {
+                    if let Some((&center, &point)) = city.iter().find(|(s, _)| {
+                        s.strip_prefix("market:center:").and_then(|p| net.routing_node(p)) == Some(route)
+                    }) {
+                        let local = ids
+                            .iter()
+                            .filter(|id| centers[*id] == center && usable(**id))
+                            .map(|&id| {
+                                (
+                                    id,
+                                    distance_order(world.district_resources.districts[&id].point, point),
+                                )
+                            })
+                            .min_by(|a, b| a.1.total_cmp(&b.1));
+                        if let Some((id, _)) = local {
+                            territory = Some(vec![id]);
+                        }
+                    }
+                }
+            }
+            if n > 0 {
+                if let Some(districts) = &territory {
+                    observed.extend(districts.iter().copied());
+                }
+            }
+            plan.push((pool, n, territory));
+        }
+        // Multiple registered towns can share one historical polygon. Their
+        // adjacent unclaimed physical cells participate in that same province;
+        // never double-count a parcel or swallow another census observation.
+        let mut adjacent = BTreeSet::new();
+        for (pool, _, territory) in &mut plan {
+            let Some(cells) = territory else {
+                continue;
+            };
+            if !world
+                .population
+                .opening_geography(pool)
+                .iter()
+                .any(|(id, _)| sources().historical.contains_key(*id))
+            {
+                continue;
+            }
+            let siblings: BTreeSet<_> = city
+                .keys()
+                .copied()
+                .filter(|center| {
+                    center
+                        .strip_prefix("market:center:")
+                        .and_then(|p| world.administrative_opening.places.get(p))
+                        .is_some_and(|id| cells.contains(id))
+                })
+                .collect();
+            if siblings.len() < 2 {
+                continue;
+            }
+            for &id in &ids {
+                if !observed.contains(&id) && siblings.contains(centers[&id].as_str()) {
+                    cells.push(id);
+                    adjacent.insert(id);
+                }
+            }
+        }
+        observed.extend(adjacent);
+        // A residual population is not a second national census. Prefer the
+        // as-yet unclaimed land of the unit. No state- or city-specific rule.
+        let residual: Vec<_> = ids.iter().copied().filter(|id| !observed.contains(id)).collect();
+        let mut fallback = weights(&residual, centers);
+        let share = |rows: &[(String, u64)]| rows.iter().map(|(_, w)| u128::from(*w)).sum::<u128>();
+        let total = rows.iter().map(|(_, n)| u128::from(*n)).sum::<u128>();
+        let unplaced = plan
+            .iter()
+            .filter(|(_, _, land)| land.is_none())
+            .map(|(_, n, _)| u128::from(*n))
+            .sum::<u128>();
+        let entire = weights(&ids, centers);
+        // A tiny unclaimed sliver is not evidence that all unlocated residents
+        // live there. Fall back to the complete in-country support footprint.
+        if fallback.is_empty() || share(&fallback) * total < share(&entire) * unplaced {
+            fallback = entire;
+        }
+        for (pool, n, territory) in plan {
+            let mut row = territory
+                .as_deref()
+                .map(|ids| weights(ids, centers))
+                .unwrap_or_default();
+            let net = world.transport.network();
+            let station = net
+                .population_node(pool)
+                .and_then(|id| net.routing_node(id))
+                .filter(|&id| {
+                    net.unit_at(id) == Some(unit) && net.node(id).is_some_and(|x| x.kind == NodeKind::City)
+                });
+            if row.is_empty() && pool != unit {
+                if let Some(point) = station.and_then(|p| world.place_coordinates(p)) {
+                    if let Some((id, _)) = ids
+                        .iter()
+                        .filter_map(|id| {
+                            let slot = &world.district_resources.districts[id];
+                            usable(*id).then_some((id, distance_order(slot.point, point)))
+                        })
+                        .min_by(|a, b| a.1.total_cmp(&b.1))
+                    {
+                        row.push((centers[id].clone(), 1));
+                    }
+                }
+            }
+            if row.is_empty() {
+                row.clone_from(&fallback);
+            }
+            let Some((main, _)) = row.last() else {
+                continue;
+            };
+            primary.insert(pool.to_owned(), main.clone());
+            // Keep exact pre-existing district assignments only. A provincial
+            // representative must not lock all its workers to a single site.
+            if row.len() > 1 || fixed.get(pool).is_some_and(|id| centers.get(id) != Some(main)) {
+                fixed.remove(pool);
+            }
+            if n > 0 {
+                served.extend(row.iter().map(|(id, _)| id.clone()));
+            }
+            if row.len() > 1 {
+                shares.insert(pool.to_owned(), row);
+            }
+        }
+        // If the census is exhaustive, genuinely uninhabited land can still
+        // supply a neighbouring inhabited market. Keep all original stock IDs.
+        let domestic = &world.macro_economy.markets()[unit].id;
+        for &id in &ids {
+            let current = &centers[&id];
+            if served.contains(current) || served.is_empty() {
+                continue;
+            }
+            let point = world.district_resources.districts[&id].point;
+            let nearby = served
+                .iter()
+                .filter_map(|s| {
+                    let p = city.get(s.as_str())?;
+                    Some((s, distance_order(point, *p)))
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1));
+            let to = nearby
+                .filter(|(_, d)| !served.contains(domestic) || *d <= 1_f64.to_radians().sin().powi(2))
+                .map(|(s, _)| s)
+                .or_else(|| served.get(domestic))
+                .or_else(|| served.first())
+                .unwrap();
+            centers.insert(id, to.clone());
+        }
+        for id in ids {
+            let center = &centers[&id];
+            let place = center.strip_prefix("market:center:").map(str::to_owned);
+            let level = if place.is_none() {
+                MarketLevel::Domestic
+            } else if place
+                .as_ref()
+                .and_then(|p| world.administrative_opening.places.get(p))
+                == Some(&id)
+            {
+                MarketLevel::District
+            } else {
+                MarketLevel::Regional
+            };
+            districts.insert(
+                id,
+                (
+                    center.clone(),
+                    Arc::new(MarketScope {
+                        level,
+                        center_place: place,
+                        domestic_market_id: domestic.clone(),
+                    }),
+                ),
+            );
+        }
+    }
+    shares
+}
+
+// Prefix differences retain every last resident and hour. All products are
+// widened before division; the largest cell is last to receive the remainder.
+fn portion(n: u64, weight: u64, sum: u64) -> u64 {
+    (u128::from(n) * u128::from(weight) / u128::from(sum.max(1))) as u64
+}
+
+impl MarketBook {
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn p73_land(id: AdminId) -> (f64, f64) {
+        sources().areas[&id]
+    }
+
+    /// Read the same local scenario rates the unsplit census pool would see.
+    /// Aggregate before daily rounding: the source pool still has exactly one
+    /// exposure, carry, cohort posting and journal identity.
+    pub(in crate::formal_bootstrap) fn local_rates(
+        &self,
+        pool: &str,
+        primary: &String,
+        exposure: u64,
+        sample: impl Fn(&str) -> [f64; 3],
+    ) -> [f64; 3] {
+        if exposure == 0 || !self.pool_shares.contains_key(pool) {
+            return sample(primary);
+        }
+        let mut rates = [0.; 3];
+        for (center, n) in self.portions(pool, primary, exposure) {
+            if n == 0 {
+                continue;
+            }
+            let fraction = n as f64 / exposure as f64;
+            for (sum, local) in rates.iter_mut().zip(sample(center)) {
+                *sum += fraction * local;
+            }
+        }
+        rates
+    }
+
+    pub(in crate::formal_bootstrap) fn portions<'a>(
+        &'a self,
+        pool: &str,
+        primary: &'a String,
+        n: u64,
+    ) -> Vec<(&'a String, u64)> {
+        let Some(row) = self.pool_shares.get(pool) else {
+            return vec![(primary, n)];
+        };
+        let sum = row.iter().map(|(_, w)| w).sum();
+        let mut prefix = 0;
+        let mut previous = 0;
+        row.iter()
+            .map(|(center, w)| {
+                prefix += w;
+                let end = portion(n, prefix, sum);
+                let slice = end - previous;
+                previous = end;
+                (center, slice)
+            })
+            .collect()
+    }
+}
+
+// Consume exactly a row's share of the remaining class totals. This preserves
+// both margins: every class count and every market's assigned head count.
+pub(super) fn split_classes(classes: &mut [u64; 5], take: u64) -> [u64; 5] {
+    let total = classes.iter().sum();
+    let mut prefix = 0;
+    let mut previous = 0;
+    std::array::from_fn(|i| {
+        prefix += classes[i];
+        let end = portion(take, prefix, total);
+        let slice = end - previous;
+        classes[i] -= slice;
+        previous = end;
+        slice
+    })
+}
+
+pub(super) fn pro_rata(n: u64, before: u64, after: u64, sum: u64) -> u64 {
+    portion(n, after, sum) - portion(n, before, sum)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn p73_alignment_apportionment_preserves_both_margins() {
+        for classes in [[7, 5, 3, 2, 1], [0, 0, 0, 0, 3], [900_000_000, 6, 4, 1, 1]] {
+            let n = classes.iter().sum::<u64>();
+            let mut left = classes;
+            let mut sums = [0; 5];
+            let mut hours = 0;
+            let mut before = 0;
+            for end in [n / 7, n / 3, n / 2, n] {
+                let part = split_classes(&mut left, end - before);
+                assert_eq!(part.iter().sum::<u64>(), end - before);
+                for i in 0..5 {
+                    sums[i] += part[i];
+                }
+                hours += pro_rata(u64::MAX, before, end, n);
+                before = end;
+            }
+            assert_eq!(sums, classes);
+            assert_eq!(hours, u64::MAX);
+        }
+    }
+}

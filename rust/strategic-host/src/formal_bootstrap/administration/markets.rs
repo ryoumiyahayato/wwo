@@ -12,6 +12,8 @@ use std::{
 use super::InitialWorld;
 use super::super::bulk_trade::TradePolicy;
 
+mod alignment;
+
 type Stamp = (i64, usize, u64, u64, u64, u64, usize, usize);
 
 #[derive(Clone, Default)]
@@ -60,6 +62,9 @@ pub(in crate::formal_bootstrap) struct MarketBook {
     pub(super) readable: BTreeSet<String>,
     pub(super) domestic_prices: BTreeMap<String, i64>,
     pub(in crate::formal_bootstrap) pool_markets: BTreeMap<String, String>,
+    // Only broad census pools have multiple shares. Original pool IDs remain
+    // authoritative for named residents, migration, cohorts and native saves.
+    pool_shares: BTreeMap<String, Vec<(String, u64)>>,
     pool_districts: BTreeMap<String,AdminId>,
     population_stamp: Option<(i64, bool, bool, usize, u64, u64)>,
     stamp: Option<Stamp>,
@@ -310,14 +315,13 @@ impl MarketBook {
             }
             pool_markets.insert(pool.to_owned(), center);
         }
-        // A nearby city is only a geographic anchor, not evidence that a
-        // census pool lives there. If it has no resident-pool binding, use the
-        // domestic catchment that actually holds the unlocated population for
-        // both the district's resources and its published economic facts.
-        // Keep the old node: native saves may still own stock or shipments there.
+        let slots = &world.district_resources.districts;
+        let installed = !slots.is_empty() && slots.keys().all(|id| opening.market_regions.contains_key(id));
+        // Keep the legacy fallback for mapless openings and partial atlases:
+        // an incomplete set of map districts cannot replace real coverage.
         let population_centers: BTreeSet<_> = pool_markets.values().cloned().collect();
         for (center, scope) in districts.values_mut() {
-            if population_centers.contains(center) {
+            if installed || population_centers.contains(center) {
                 continue;
             }
             let domestic = &economy[&nodes[center].unit].id;
@@ -365,6 +369,15 @@ impl MarketBook {
             });
             if let Some(center) = center { resource_centers.insert(id,center.clone()); district_slots.entry(center.clone()).or_default().push(Arc::clone(slot)); }
         }
+        let mut pool_shares = BTreeMap::new();
+        if installed {
+            pool_shares = alignment::align(world, &nodes, &mut districts, &mut resource_centers,
+                &mut pool_markets, &mut census_districts);
+            district_slots.clear();
+            for (&id, center) in &resource_centers {
+                district_slots.entry(center.clone()).or_default().push(Arc::clone(&slots[&id]));
+            }
+        }
         for (center, resources) in district_slots {
             nodes.get_mut(&center).expect("district resource market").resources = Arc::new(resources.into());
         }
@@ -373,6 +386,7 @@ impl MarketBook {
             resource_centers,
             nodes,
             pool_markets,
+            pool_shares,
             pool_districts:census_districts,
             readable: BTreeSet::new(),
             domestic_prices: BTreeMap::new(),
@@ -522,16 +536,28 @@ impl MarketBook {
         // Only additions to the same market share a floating-point accumulator.
         // Group in census order before folding the markets independently.
         let mut grouped = BTreeMap::new();
-        for (pool, residents, market_id, hours, needs, classes) in contributions {
-            grouped.entry(market_id).or_insert_with(Vec::new).push((pool, residents, hours, needs, classes));
+        for (pool, residents, market_id, hours, needs, classes) in &contributions {
+            let mut classes = *classes;
+            let named = world.population.named_in_pool(pool);
+            let mut before = 0;
+            for (center, background) in self.portions(pool, market_id, residents - named) {
+                let n = background + if center == *market_id { named } else { 0 };
+                if n == 0 { continue; }
+                let labor = alignment::pro_rata(*hours, before, before + n, *residents);
+                let counts = alignment::split_classes(&mut classes, n);
+                let ratio = n as f64 / *residents as f64;
+                grouped.entry(center).or_insert_with(Vec::new)
+                    .push((*pool, n, labor, needs, counts, background, ratio));
+                before += n;
+            }
         }
         let districts = &self.pool_districts;
         let populations: Vec<_> = grouped.into_par_iter().map(|(market, rows)| {
             let mut population = MarketPopulation::default();
-            for (pool, residents, hours, needs, classes) in rows {
+            for (pool, residents, hours, needs, classes, background, ratio) in rows {
                 for (count, n) in population.classes.iter_mut().zip(classes) { *count += n; }
                 population.residents += residents;
-                population.background += residents - world.population.named_in_pool(pool);
+                population.background += background;
                 population.annual_civilian_labor_hours += hours;
                 if let Some(&district) = districts.get(pool) { *population.district_hours.entry(district).or_default() += hours; }
                 for need in needs {
@@ -541,13 +567,13 @@ impl MarketBook {
                         NeedPeriod::Year => need.quantity / 365.0,
                         NeedPeriod::Occupancy => continue,
                     };
-                    *population.household_demand.entry(good).or_default() += daily;
+                    *population.household_demand.entry(good).or_default() += daily * ratio;
                 }
             }
-            (market, population)
+            (market.clone(), population)
         }).collect();
         for (market, population) in populations {
-            self.nodes.get_mut(market).unwrap().population = population;
+            self.nodes.get_mut(&market).unwrap().population = population;
         }
         for (source, destination, members) in world.market_migrations() {
             if self.pool_markets.get(source) == self.pool_markets.get(destination) {
