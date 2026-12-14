@@ -985,6 +985,91 @@ fn atlas_elevation_ink(height: f32, grade: f32, mpp: f32, interval: f32) -> f32 
     return antialias * support;
 }
 
+// The 80 px ruler spans 10 km at 125 m/px. The minimum scale is 25.5 m/px.
+fn closeup_weight(mpp: f32) -> f32 {
+    return 1. - smoothstep(25.5,125.,mpp);
+}
+
+// First and negative second derivatives of cover_spline. The 4x4 stencil
+// stays in the DEM gutter at tile boundaries, including the antimeridian.
+fn height_derivative(t: f32) -> vec4f {
+    return .5 * vec4f(-(1.-t)*(1.-t),3.*t*t-4.*t,1.+2.*t-3.*t*t,t*t);
+}
+
+fn height_convexity(t: f32) -> vec4f {
+    return vec4f(t-1.,2.-3.*t,3.*t-1.,-t);
+}
+
+fn closeup_form(page: LandscapePage, latitude: f32) -> vec3f {
+    let p = page.texel - .5;
+    let cell = vec2i(floor(p)) - vec2i(1);
+    let t = fract(p);
+    var rows: mat4x4f;
+    for (var i = 0; i < 4; i++) {
+        let q = cell + vec2i(0,i);
+        rows[i] = vec4f(landscape_height_texel(q,page.slot),
+                        landscape_height_texel(q+vec2i(1,0),page.slot),
+                        landscape_height_texel(q+vec2i(2,0),page.slot),
+                        landscape_height_texel(q+vec2i(3,0),page.slot));
+    }
+    let east = rows * cover_spline(t.y);
+    let south = cover_spline(t.x) * rows;
+    let span = (PI*EARTH)/f32(256u<<7u) * vec2f(max(.12,cos(radians(latitude))),1.);
+    let slope = vec2f(dot(east,height_derivative(t.x)),-dot(south,height_derivative(t.y))) / span;
+    let bend = vec2f(dot(east,height_convexity(t.x)),dot(south,height_convexity(t.y))) / span;
+    return vec3f(slope,bend.x + bend.y);
+}
+
+fn closeup_surface(color: vec3f, world: vec3f, land: LandCover, form: vec3f,
+                   height: f32, mpp: f32, rock_normal: vec2f, realistic: f32) -> vec3f {
+    // Exaggerate the vertical component in the DEM tangent frame only.
+    // Leave the chart and the ground positions of all overlays unchanged.
+    let grade = length(form.xy);
+    let mountain = smoothstep(.038,.32,grade);
+    let crest = smoothstep(.045,.55,form.z);
+    let hollow = smoothstep(.055,.49,-form.z);
+    let up = normalize(vec3f(-form.xy * mix(1.65,2.65,mountain),1.));
+    let sun = normalize(LANDSCAPE_SUN);
+    let incidence = dot(up,sun);
+    let light = smoothstep(.48,.99,incidence);
+    let shade = 1.-smoothstep(-.28,.57,incidence);
+    // The natural theme already receives a full diffuse pass.
+    let diffuse = clamp(incidence-sun.z,-.54,.4) * mix(.67,.27,realistic);
+    let tint = vec3f(.065,.021,-.037)*light + vec3f(-.077,-.015,.112)*shade;
+    let rim = crest * smoothstep(.04,.82,incidence);
+    var lit = color * (1. + diffuse + tint*mountain - .13*hollow)
+        + vec3f(.097,.089,.068)*rim + vec3f(.013,.023,.041)*shade;
+
+    // Fixed ground wavelengths keep detail in place when zooming. The finer
+    // octave drops out before a period projects to less than two pixels.
+    let stone = max(smoothstep(.19,.56,grade),land.bare*smoothstep(900.,2600.,height));
+    let meadow = (land.grass+land.crop)*(1.-smoothstep(.11,.32,grade));
+    if max(max(stone,land.snow),meadow) > .001 {
+        let p = world * (EARTH/252.);
+        let grain = ground_field(p);
+        var fleck = 0.;
+        if mpp < 56. {
+            fleck = ground_field(p.zxy*2.23+vec3f(7.1,3.4,8.2)) * (1.-smoothstep(29.,56.,mpp));
+        }
+        let soil = grain + .65*fleck;
+        lit += meadow * soil * mix(vec3f(.074,.087,.039),vec3f(.113,.083,.042),land.crop);
+
+        // Break exposed faces along elevation bands and leave snow in
+        // concavities. The observed snow fraction anchors the transition.
+        let strata = sin(height*.038 + grain*3.2) * (1.-smoothstep(32.,80.,grade*mpp));
+        let fracture = .18*soil + .047*strata + .13*dot(rock_normal,sun.xy);
+        let face = stone * (1.-land.forest) * (1.-land.snow*.79);
+        lit *= 1. + face*fracture;
+        let edge = 4.*land.snow*(1.-land.snow);
+        let drift = edge * clamp(.31*soil + .12*hollow - .14*mountain,-.24,.24);
+        lit += vec3f(.49,.51,.55)*drift + vec3f(.041,.048,.059)*land.snow*soil;
+    }
+    // Roll off only positive light on pale snow to keep the crest texture.
+    let gain = lit-color;
+    let headroom = 1.-smoothstep(vec3f(.69),vec3f(1.),color);
+    return clamp(color + min(gain,vec3f(0.)) + max(gain,vec3f(0.))*headroom,vec3f(0.),vec3f(1.));
+}
+
 fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
                 slope: vec2f, height: f32, fine: LandscapeLayer, water: f32, mpp: f32,
                 unrecorded: f32, ground_gain: f32) -> vec3f {
@@ -1044,6 +1129,8 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
         let hedge = vec3f(.366,.442,.302);
         cultivation = mix(CROP_GROUND,mix(cultivation,hedge,perimeter * .72),holding);
     }
+    let near_gain = closeup_weight(mpp)*fine.weight*(1.-smoothstep(.02,.28,water))
+        * (1.-smoothstep(.035,.44,land.urban));
     let grade = length(slope);
     let top3 = select_top3_biomes(land, grade, height, abs(ll.y), water);
     let idx = top3.idx;
@@ -1079,6 +1166,12 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
     let damp = smoothstep(.04,.50,land.damp);
     let substrate = max(.72,land.regional);
     var detail_slope = slope;
+    var form = vec3f(slope,0.);
+    if near_gain > 0. {
+        form = closeup_form(fine.page,ll.y);
+        // Retain the direction of the wider hillslope on narrow spurs.
+        form = vec3f(mix(form.xy,slope,.19),form.z);
+    }
     let fine_detail = fine.weight * (1. - smoothstep(25.,54.,mpp));
     if fine_detail > 0. {
         detail_slope = mix(slope,landscape_slope(fine.page,ll.y,.48,7u),.72 * fine_detail);
@@ -1109,6 +1202,10 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
             * (1. - smoothstep(340.,760.,mpp)) * (1. - land.snow * .36);
         paint *= 1.-contours*ground_gain;
         paint = mix(paint,paint*vec3f(.73,.86,.82),damp*scan_support*.36);
+        if near_gain > 0. {
+            let ink = paint + (cultivation-CROP_GROUND)*.49;
+            paint = mix(paint,closeup_surface(ink,world,land,form,height,mpp,pbr_nxy,0.),near_gain*ground_gain);
+        }
         return clamp(mix(base,paint,oil_dry(water)),vec3f(0.),vec3f(1.));
     }
 
@@ -1141,6 +1238,10 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
     var lit = albedo * (1. + clamp(relief,-.36,.31)) * ao;
     lit = mix(lit,lit * .78,damp * material_support * .39);
     lit = mix(lit,vec3f(.62,.75,.86),grazing) + vec3f(1.,.97,.92) * specular;
+    if near_gain > 0. {
+        let ink = lit + (cultivation-CROP_GROUND)*.32;
+        lit = mix(lit,closeup_surface(ink,world,land,form,height,mpp,pbr_nxy,1.),near_gain);
+    }
     return clamp(lit,vec3f(0.),vec3f(1.));
 
 }
