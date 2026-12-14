@@ -433,7 +433,7 @@ impl Operations {
         }
         for (&id, reservation) in &operations.state.reservations {
             if reservation.traffic.visible() { operations.visible.insert(id); }
-            operations.validate_plan_profiles(&reservation.plan, true)?;
+            operations.validate_plan_profiles(&reservation.plan, true, None)?;
             let count = reservation.plan.windows.len();
             let interception_valid = if let Some(intercepted) = reservation.intercepted_at {
                 reservation.plan.windows.get(reservation.leg).is_some_and(|w|
@@ -708,7 +708,7 @@ impl Operations {
             windows.push(Window { starts, ends: at });
         }
         let plan = Plan { route, naval_origin: naval_origin.map(str::to_owned), load, departure, windows, congestion_tariff: true, service_limits: true };
-        self.validate_plan(&plan)?;
+        self.validate_plan_profiles(&plan, false, path)?;
         Ok(plan)
     }
 
@@ -1327,10 +1327,10 @@ impl Operations {
     }
 
     fn validate_plan(&self, plan: &Plan) -> io::Result<()> {
-        self.validate_plan_profiles(plan, false)
+        self.validate_plan_profiles(plan, false, None)
     }
 
-    fn validate_plan_profiles(&self, plan: &Plan, restoring: bool) -> io::Result<()> {
+    fn validate_plan_profiles(&self, plan: &Plan, restoring: bool, path: Option<&BulkRoute>) -> io::Result<()> {
         let route = &plan.route;
         if plan.load == 0 || plan.departure < 0 || route.from == route.to || route.legs.is_empty()
             || plan.naval_origin.as_ref().is_some_and(|p|self.network.routing_node(p).is_none())
@@ -1341,8 +1341,12 @@ impl Operations {
         let mut from = route.from.as_str();
         let mut at = plan.departure;
         let mut totals = (0_u64, 0_u64, 0_u64, u32::MAX);
-        for (leg, window) in route.legs.iter().zip(&plan.windows) {
-            let segment = self.network.segment(&leg.segment_id).ok_or_else(|| invalid("运输路线的线路不存在。"))?;
+        for (i, (leg, window)) in route.legs.iter().zip(&plan.windows).enumerate() {
+            let segment = if let Some(path) = path {
+                self.network.segments.get(path.lines[i]).filter(|s| s.id == leg.segment_id)
+            } else {
+                self.network.segment(&leg.segment_id)
+            }.ok_or_else(|| invalid("运输路线的线路不存在。"))?;
             let direction = segment.from == leg.from && segment.to == leg.to
                 || segment.bidirectional && segment.to == leg.from && segment.from == leg.to;
             let current = leg.profile == segment.profile && leg.prototype_only == segment.prototype_only;

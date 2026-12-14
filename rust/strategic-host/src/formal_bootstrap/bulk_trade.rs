@@ -496,6 +496,7 @@ impl InitialWorld {
                         source: offset + a, target: offset + b, pair: first + b * n + a,
                         aggregate: true, origin: Arc::clone(origin), destination: Arc::clone(destination),
                         good: Arc::new(good.clone()), mass, modes, ask, bid, margin, supply, need,
+                        duty_bp: destination.customs.uniform_rate(&origin.customs, false),
                         fare_floor: rate.fare, minutes: rate.minutes, route_units: mass.units_fitting(rate.slots),
                     });
                 }
@@ -625,7 +626,7 @@ pub(super) struct Offer {
     source: usize, target: usize, pair: usize, aggregate: bool,
     origin: Arc<Endpoint>, destination: Arc<Endpoint>, good: Arc<String>, mass: FreightMass,
     modes: ModeSet, ask: f64, bid: f64, margin: f64, supply: f64, need: f64,
-    fare_floor: u64, minutes: u64, route_units: f64,
+    duty_bp: Option<u16>, fare_floor: u64, minutes: u64, route_units: f64,
 }
 
 #[derive(Default, Clone)]
@@ -636,10 +637,22 @@ struct DispatchPath {
     wider_full: bool,
 }
 
+// Profit before timetable congestion is bounded by an affine spread
+// minus fare * max(1, tonnes). Its maximum lies at zero, one full slot
+// or the offered amount. Use zero duty as a lower bound for split customs.
+// Allow a centime for rounded-down duties and slack for floating-point error.
+fn can_pay_freight(amount: f64, ask: f64, bid: f64, mass: FreightMass, fare: u64, bp: Option<u16>) -> bool {
+    if amount < 0.001 { return false; }
+    let fare = fare as f64;
+    let slack = 2. + 16. * f64::EPSILON * ((bid + ask) * amount + fare);
+    let spread = bid - ask - ask * f64::from(bp.unwrap_or(0)) / 10_000.;
+    let first = spread.max(0.) * amount.min(mass.units_fitting(1));
+    first + slack >= fare || spread * amount + slack >= fare * mass.tonnes(amount).max(1.)
+}
+
 impl Offer {
     fn can_cover_fare(&self, amount: f64) -> bool {
-        // Leave a centime of slack on both sides of the floating-point comparison.
-        amount >= 0.001 && self.bid * amount + 1. >= self.ask * amount + self.fare_floor as f64 - 1.
+        can_pay_freight(amount, self.ask, self.bid, self.mass, self.fare_floor, self.duty_bp)
     }
 
     fn limit(&self, world: &InitialWorld, amount: f64, budget: i64) -> Option<LotLimit> {
@@ -653,7 +666,7 @@ impl Offer {
     fn quote_path(&self, world: &InitialWorld, limit: &LotLimit, route: &BulkRoute, full: &mut bool) -> io::Result<Option<Lot>> {
         if *full { return Ok(None); }
         let units = limit.amount.min(limit.capital / limit.ask).min(limit.mass.units_fitting(route.ceiling));
-        if self.bid * units + 1. < self.ask * units + route.route.cost_units as f64 - 1. { return Ok(None); }
+        if !can_pay_freight(units, self.ask, self.bid, self.mass, route.route.cost_units, self.duty_bp) { return Ok(None); }
         let now = world.clock.snapshot().total_minutes;
         let lot = limit.quote_departure(world, route, now, |value| self.duties(value), full)?;
         Ok(lot.filter(|lot| (lot.landed as f64) < self.bid * lot.units))
@@ -688,6 +701,7 @@ impl Offer {
     }
 
     fn duties(&self, value: i64) -> i64 {
+        if let Some(rate) = self.duty_bp { return super::finance::CustomsEndpoint::duty(value, rate); }
         self.destination.customs.duty_from(&self.origin.customs, self.origin.unit == self.destination.unit, value)
     }
 }
@@ -881,6 +895,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
         let rates = |modes, nominal| world.transport.freight_rates(*destination, modes, nominal);
         let mut live = None;
         let mut by_source = vec![None; centers.len()];
+        let mut duty_rates = vec![None; centers.len()];
         let mut nominal = None;
         for (good, q) in quotes {
             let Some(sources) = sellers.get(good) else { continue };
@@ -955,12 +970,16 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 if want_premiums { open_saving = open_saving.max(saving(rate)); }
                 if !pricing && orders.is_none() && bids.is_none() { continue; }
                 let route_units = mass.units_fitting(rate.slots);
+                let duty_bp = *duty_rates[index].get_or_insert_with(|| {
+                    endpoints[target_index].customs.uniform_rate(&endpoints[index].customs,
+                        endpoints[index].unit == endpoints[target_index].unit)
+                });
                 let offer = |price, bid, quantity| Offer {
                     source: offset + center_indices[index], target: offset + center_indices[target_index], aggregate: false, pair: target_index * centers.len() + index,
                     origin: Arc::clone(&endpoints[index]), destination: Arc::clone(&endpoints[target_index]),
                     good: Arc::clone(order_good.as_ref().unwrap()), mass, modes, ask: price, bid,
                     margin: bid - price - mass.tonnes(1.) * rate.fare as f64, supply, need: quantity,
-                    fare_floor: rate.fare, minutes: rate.minutes, route_units,
+                    duty_bp, fare_floor: rate.fare, minutes: rate.minutes, route_units,
                 };
                 // An empty shelf may have no local price discovery. Keep
                 // the cheapest indicative landed offer for actual surplus.
@@ -982,7 +1001,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 let viable = |price: f64, bid: f64, quantity: f64| {
                     if inbound.is_none() { return true; }
                     let units = supply.min(quantity - incoming);
-                    units >= 0.001 && bid * units + 1. >= price * units + rate.fare as f64 - 1.
+                    can_pay_freight(units, price, bid, mass, rate.fare, duty_bp)
                 };
                 if available && viable(wholesale, local_price, restock) && (!ordinary || wholesale < ask) && industrial.is_none_or(|(quantity, _)| quantity < restock)
                     && local_price - wholesale - mass.tonnes(1.) * rate.fare as f64 > 0. {

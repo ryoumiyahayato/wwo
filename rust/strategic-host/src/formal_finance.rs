@@ -225,13 +225,15 @@ pub(super) struct CustomsEndpoint {
 }
 
 impl CustomsEndpoint {
+    pub(super) fn uniform_rate(&self, source: &Self, domestic: bool) -> Option<u16> {
+        if self.total == 0 || source.total == 0 || domestic && !(self.located && source.located) { return Some(0); }
+        if self.shares.len() != 1 || source.shares.len() != 1 { return None; }
+        let (owner, &(_, rate)) = self.shares.first_key_value().unwrap();
+        Some(if source.known == 0 || source.shares.contains_key(owner) { 0 } else { rate })
+    }
+
     pub(super) fn duty_from(&self, source: &Self, domestic: bool, value: i64) -> i64 {
-        if self.total == 0 || source.total == 0 || domestic && !(self.located && source.located) { return 0; }
-        if self.shares.len() == 1 && source.shares.len() == 1 {
-            let (owner, &(_, rate)) = self.shares.first_key_value().unwrap();
-            if rate == 0 || source.known == 0 || source.shares.contains_key(owner) { return 0; }
-            return Self::duty(value, rate);
-        }
+        if let Some(rate) = self.uniform_rate(source, domestic) { return Self::duty(value, rate); }
         self.shares.iter().map(|(owner, &(share, rate))| {
             if rate == 0 { return 0; }
             let foreign = source.known - source.shares.get(owner).map_or(0, |(n, _)| *n);
