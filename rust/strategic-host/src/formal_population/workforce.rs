@@ -359,3 +359,63 @@ fn us_crop_yield(recipe: &str, workers: u64) -> Option<CropYield> {
         assumed_hectares_per_worker, conditional_tonnes_per_harvest:
             tonnes_per_hectare * assumed_hectares_per_worker * workers as f64 })
 }
+
+/// Outside the numerical cohort ledger the census only has marginal counts.
+/// A resident listed under both classifications must not be counted twice.
+/// Unknown literacy is not evidence of illiteracy; completed observations
+/// bound the heavy-personnel share, while the shared skilled pool caps numbers.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct ServiceSkills {
+    pub(crate) literate: Option<(u64, u64)>,
+    pub(crate) skilled: u64,
+}
+
+impl ServiceSkills {
+    pub(crate) fn maximum(self, strength: u64, already_serving: u64) -> u64 {
+        let eligible = self.literate.map_or(strength, |(count, known)| {
+            (u128::from(strength) * u128::from(count) / u128::from(known.max(1))) as u64
+        });
+        eligible.min(self.skilled.saturating_sub(already_serving))
+    }
+}
+
+impl Population {
+    pub(crate) fn service_skills(&self, pool: &str, clock: crate::formal_clock::GameClock) -> Option<ServiceSkills> {
+        let population = self.structure(Some(pool), clock)?;
+        let social = self.social_distribution(Some(pool))?;
+        let mut read = 0_u64;
+        let mut known = 0_u64;
+        for classes in social.dimensions.get("literacy")?.by_classification.values() {
+            for (&name,&amount) in classes {
+                match name {
+                    "Able to read" | "able_to_read" | "Can read and write" | "Literate" |
+                    "Read" | "Read and write" | "Read only" | "Sabem ler e escrever" |
+                    "Saben leer y escribir" => read = read.checked_add(amount)?,
+                    "Illiterate" | "Can neither read nor write" | "unable_to_read" |
+                    "Neither read nor write, 12 and older" | "Não sabem ler nem escrever" |
+                    "No saben leer ni escribir" => (),
+                    // Under-age children and ambiguous residuals do not describe the adult pool.
+                    _ => continue,
+                }
+                known = known.checked_add(amount)?;
+            }
+        }
+        let sector = self.labor_supply(Some(pool), &population, Some(&social));
+        let skilled = sector.sectors.iter()
+            .filter(|s| matches!(s.id, "manufacturing" | "construction" | "transport"))
+            .map(|s| s.workers).sum::<u64>();
+        Some(ServiceSkills { literate: (known > 0).then_some((read, known)), skilled })
+    }
+}
+
+#[test]
+fn p75_grid_literacy_and_remaining_skilled_workers_are_independent_caps() {
+    let illiterate=ServiceSkills { literate:Some((0,100)), skilled:300 };
+    assert_eq!(illiterate.maximum(200,0),0);
+    let partial=ServiceSkills { literate:Some((20,100)), skilled:100 };
+    assert_eq!(partial.maximum(200,0),40);
+    assert_eq!(partial.maximum(200,85),15);
+    assert_eq!(partial.maximum(200,101),0);
+    let unknown=ServiceSkills { literate:None, skilled:20 };
+    assert_eq!(unknown.maximum(200,1),19);
+}
