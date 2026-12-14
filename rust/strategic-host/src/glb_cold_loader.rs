@@ -14,6 +14,12 @@ struct Pack {
 }
 include!("glb_cold_catalog.rs");
 
+/// Reuse embedded bytes for startup-only component checks, never a disk path.
+pub(crate) fn source_glb(pack: &str, path: &str) -> Option<&'static [u8]> {
+    PACKS.iter().find(|p| p.id == pack)?.files.iter()
+        .find(|(file, _)| *file == path).map(|(_, bytes)| *bytes)
+}
+
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
@@ -127,6 +133,10 @@ impl ColdMeshes {
         (mesh.pack == pack && mesh.metadata["id"].as_str() == Some(asset)).then_some(id)
     }
 
+    pub(crate) fn is_vehicle(&self,id:GpuMeshId) -> bool {
+        self.meshes.get(&id).is_some_and(|m| m.pack=="ships_trains")
+    }
+
     pub fn mesh(&self, id: GpuMeshId) -> Option<&ResidentMesh> {
         self.meshes.get(&id)
     }
@@ -149,7 +159,7 @@ impl ColdMeshes {
     }
 }
 
-fn lock_allowed(rules: &Value, site: &str, [year, month, day]: [u16; 3]) -> bool {
+pub(crate) fn lock_allowed(rules: &Value, site: &str, [year, month, day]: [u16; 3]) -> bool {
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return false;
     }
@@ -489,6 +499,17 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
         bounds,
         alpha_blend: material.alpha_mode() == AlphaMode::Blend,
     })
+}
+
+/// CPU counterpart of the resident metadata table for scene tests without a device.
+#[cfg(test)]
+pub(crate) fn scene_fixture() -> Vec<(GpuMeshId, MeshBounds, Value)> {
+    let mut rows = Vec::new();
+    visit_catalog(PACKS, |id, _, meta, mesh| {
+        rows.push((id, mesh.bounds, meta.clone()));
+        Ok(())
+    }).unwrap();
+    rows
 }
 
 #[cfg(test)]

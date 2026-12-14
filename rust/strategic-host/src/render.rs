@@ -494,6 +494,9 @@ pub struct Renderer {
     pub frame_acquire_ms:f64,
     models: ModelLayer,
     cold_meshes: crate::glb_cold_loader::ColdMeshes,
+    cold_upload_ms: f64,
+    cold_shore: Option<wwo_map_lab::water_geometry::WaterGeometry>,
+    cold_scene: Option<crate::cold_scene::Scene>,
     city_plan: Option<CityPlanGpu>,
     survey_stencil: SurveyStencil,
     city_plan_active: bool,
@@ -983,6 +986,7 @@ struct ModelLayer {
     materials: wgpu::BindGroup,
     depth: Option<([u32; 2], wgpu::TextureView)>,
     residents: HashMap<ModelKey, ResidentModel>,
+    opening_details: HashSet<ModelKey>,
     visible: HashSet<ModelKey>,
     previous_visible: HashSet<ModelKey>,
     pending: HashSet<ModelKey>,
@@ -1062,7 +1066,7 @@ impl ModelLayer {
         let city_overview_pipeline=model_pipeline("city_overview_fragment",Some(wgpu::BlendState::ALPHA_BLENDING));
         let pipeline=model_pipeline("model_fragment",None);
         Self { pipeline, city_overview_pipeline, city_pipeline, opaque_city_pipeline, city_uniforms, city_bindings, city_batches:Vec::new(),city_batch_uniforms:DrawBufferRows::new(),
-            materials, depth: None, residents: HashMap::new(), visible: HashSet::new(), previous_visible: HashSet::new(),
+            materials, depth: None, residents: HashMap::new(), opening_details: HashSet::new(), visible: HashSet::new(), previous_visible: HashSet::new(),
             pending: HashSet::new(), failed: HashSet::new(), events, city_override:None,city_revision:0,
             city_meshes:HashMap::new(),city_loads:None,city_upload_due:false,city_submitted:Vec::new() }
     }
@@ -1087,7 +1091,7 @@ impl ModelLayer {
             });
             self.city_upload_due |= released_streaming_bytes;
         }
-        let expired = self.residents.iter().filter(|(key, resident)| key.is_city() && !self.visible.contains(key)
+        let expired = self.residents.iter().filter(|(key, resident)| key.is_city() && !self.opening_details.contains(key) && !self.visible.contains(key)
             && now.saturating_duration_since(resident.last_drawn) >= city_models::PAGE_RETENTION)
             .map(|(&key, _)| key).collect::<Vec<_>>();
         let buffers = expired.into_iter().filter_map(|key| self.residents.remove(&key))
@@ -1105,7 +1109,7 @@ impl ModelLayer {
     }
 
     fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, size: [u32; 2], models: &[VisibleModel],
-        mpp:f32, uploads:&mut CityUploads)
+        mpp:f32, uploads:&mut CityUploads, cold:Option<&crate::cold_scene::Scene>)
     {
         let now = Instant::now();
         self.city_batches.clear();
@@ -1119,7 +1123,7 @@ impl ModelLayer {
         }
         self.residents.retain(|key, model| {
             if key.is_city() && self.previous_visible.contains(key) && !self.visible.contains(key) { model.last_drawn = now; }
-            self.visible.contains(key) || key.is_city()
+            self.visible.contains(key) || key.is_city() || self.opening_details.contains(key)
         });
         self.previous_visible.clear();
         self.city_meshes.retain(|key, _| self.visible.contains(key));
@@ -1127,7 +1131,7 @@ impl ModelLayer {
             resident.transforms.begin_frame();
             resident.transforms.dirty = !key.is_city();
         }
-        if models.is_empty() {
+        if models.is_empty() && !cold.is_some_and(crate::cold_scene::Scene::visible) {
             self.depth = None;
             return;
         }
@@ -1199,7 +1203,8 @@ impl ModelLayer {
             uploads.write_draw_buffer(queue, &self.city_uniforms, bytemuck::cast_slice(self.city_batch_uniforms.visible()));
         }
         let mut city_jobs = self.pending.iter().filter(|key| key.is_city()).count() + self.city_meshes.len();
-        for &key in &self.visible {
+        // A missing key in the resident map must never trigger a zoom-time decode.
+        for &key in self.visible.iter().take_while(|_| cold.is_none()) {
             if self.residents.get(&key).is_some_and(ResidentModel::mesh_ready) || (key.is_city() && city_jobs >= 6)
                 || key.is_city_page() || self.city_meshes.contains_key(&key)
                 || self.failed.contains(&key) || !self.pending.insert(key) {continue;}
@@ -1333,9 +1338,10 @@ impl ModelLayer {
         }
     }
 
-    fn draw(&self, encoder: &mut wgpu::CommandEncoder, image: &wgpu::TextureView) {
+    fn draw(&self, encoder: &mut wgpu::CommandEncoder, image: &wgpu::TextureView,
+        cold: Option<&crate::cold_scene::Scene>, meshes: &crate::glb_cold_loader::ColdMeshes) {
         let Some((_, depth)) = &self.depth else { return; };
-        if self.residents.is_empty() { return; }
+        if self.residents.is_empty() && cold.is_none() { return; }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("WWO static models"), color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: image, resolve_target: None,
@@ -1379,6 +1385,7 @@ impl ModelLayer {
                 }
             }
         }
+        if let Some(scene) = cold { scene.draw_visible_instances(&mut pass, meshes); }
     }
 }
 
@@ -1722,6 +1729,45 @@ impl FrameTimer {
 impl Renderer {
     #[allow(dead_code)] // Read-only entry point for world-instance producers.
     pub fn cold_meshes(&self) -> &crate::glb_cold_loader::ColdMeshes { &self.cold_meshes }
+    pub(crate) fn pin_map_models(&mut self, landmarks: &crate::landmarks::Landmarks) -> io::Result<()> {
+        let start = Instant::now();
+        for key in landmarks.opening_models() {
+            if self.models.opening_details.insert(key) {
+                let mesh = landmarks::decode(key,None,None)?;
+                self.models.upload(&self.device,key,&mesh);
+            }
+        }
+        self.cold_upload_ms += start.elapsed().as_secs_f64()*1000.;
+        Ok(())
+    }
+
+    pub(crate) fn has_cold_scene(&self) -> bool { self.cold_scene.is_some() }
+
+    pub(crate) fn startup_cold_upload(&mut self, world: &wwo_map_lab::formal_bootstrap::InitialWorld,
+        base: &Page, tile: &Tile, landmarks: Option<&crate::landmarks::Landmarks>,
+        ) -> io::Result<()> {
+        // A legacy map without QWG cannot prove a footprint is on land.
+        let Some(water) = self.cold_shore.take() else { return Ok(()); };
+        let format = match &self.target {
+            RenderTarget::Window(_, config) => config.format,
+            RenderTarget::Offscreen(texture) => texture.format(),
+        };
+        self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
+            &self.device, format, &self.cold_meshes, &water, world, base, tile, landmarks)?);
+        Ok(())
+    }
+
+    pub(crate) fn prepare_cold_instances(&mut self, camera: &Camera, size: [u32; 2],
+        active: Option<&wwo_map_lab::transport::TransportNetwork>, phase: f64, paused: bool,
+        covered: impl Fn([f64; 2]) -> bool, models: &[VisibleModel]) {
+        if let Some(scene) = &mut self.cold_scene {
+            let residents = &self.models.residents;
+            scene.prepare(&self.queue, camera, size, active, phase, paused, covered,
+                |place| crate::cold_scene::detail_visible(models, place,
+                    |key| residents.get(&key).is_some_and(ResidentModel::mesh_ready)));
+        }
+    }
+
     pub fn start_frame_timing(&mut self) {
         self.frame_timer = self.device.features().contains(FRAME_TIMESTAMP_FEATURES)
             .then(|| FrameTimer::new(&self.device));
@@ -2011,9 +2057,12 @@ impl Renderer {
         }
         let meshes=std::array::from_fn(|_|MeshBuffers::new(&device,65536,32768));
         let models=ModelLayer::new(&device,format,&surface,events);
+        let started = Instant::now();
         let cold_meshes = crate::glb_cold_loader::ColdMeshes::upload(&device)?;
+        let cold_upload_ms = started.elapsed().as_secs_f64()*1000.;
+        let cold_shore = water_source.as_deref().map(wwo_map_lab::water_geometry::WaterGeometry::open).transpose()?;
         Ok(Self{target,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
-                cold_meshes,
+                cold_meshes, cold_upload_ms, cold_shore, cold_scene: None,
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
                 frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,regional_upload:None,palette,flag_poses,fallback,
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
@@ -2332,6 +2381,8 @@ impl Renderer {
     pub fn terrain_status(&self) -> Option<serde_json::Value> {
         self.terrain.as_ref().map(|terrain|{
             let mut status=terrain.status();
+            status["cold_mesh_upload_ms"]=self.cold_upload_ms.into();
+            status["cold_scene"]=self.cold_scene.as_ref().map(crate::cold_scene::Scene::status).into();
             status["landscape_chunks"]=self.landscape.as_ref().map_or(0,Landscape::visible_chunks).into();
             status["landscape_cached_chunks"]=self.landscape.as_ref().map_or(0,Landscape::cached_chunks).into();
             status["landscape_built_chunks"]=self.landscape.as_ref().map_or(0,Landscape::built_chunks).into();
@@ -2690,7 +2741,8 @@ impl Renderer {
         crate::map_timing::stage_end("city_palette_transport_prep",city_start);
         let model_start=crate::map_timing::timer();
         if map_frame {
-            self.models.prepare(&self.device,&self.queue,[w,h],models,camera.mpp as f32,&mut city_uploads);
+            let cold = self.cold_scene.as_ref().filter(|_| show_map);
+            self.models.prepare(&self.device,&self.queue,[w,h],models,camera.mpp as f32,&mut city_uploads,cold);
         } else { self.models.idle(now); }
         crate::map_timing::stage_end("model_prepare",model_start);
         let upload_start=crate::map_timing::timer();
@@ -2885,7 +2937,8 @@ impl Renderer {
                 if draw_economy {self.transport_economy.as_ref().unwrap().1.draw(&mut pass);}
                 if draw_vehicles {self.transport_vehicles.as_ref().unwrap().draw(&mut pass);}
             }
-            self.models.draw(&mut encoder, &image);
+            let cold = self.cold_scene.as_ref().filter(|scene| show_map && scene.visible());
+            self.models.draw(&mut encoder, &image, cold, &self.cold_meshes);
         }
         {
             let load = if audit_overview && !show_map {

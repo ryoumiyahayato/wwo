@@ -1128,6 +1128,8 @@ impl Host {
         let transport_route = None;
         if let Some(world)=transport_world {
             if self.transport_scene.is_none() {
+                self.renderer.as_mut().unwrap().startup_cold_upload(world,self.base.as_ref().unwrap(),
+                    &self.world.tiles[0],self.landmarks.as_ref())?;
                 self.transport_scene=Some(transport_scene::TransportScene::new(world.transport())?);
             }
             self.transport_scene.as_mut().unwrap().update_map(&self.camera,self.size,&date,self.mode,self.hud.place_filter(self.mode),world,
@@ -1277,14 +1279,15 @@ impl Host {
         }).collect();
         let geographic_detail=self.mode==Mode::Geographic || (!self.in_lobby() && self.camera.mpp<360.);
         let show_city_plan=!loading&&!self.in_lobby();
+        let resident_map=self.renderer.as_ref().is_some_and(Renderer::has_cold_scene);
         if let Some(catalogue)=&mut self.city_models {
             catalogue.begin_view_query();
             if !show_city_plan { catalogue.idle_plans(); }
-            if !show_city_plan || !geographic_detail || self.landmarks.is_none() { catalogue.idle_pages(); }
+            if resident_map || !show_city_plan || !geographic_detail || self.landmarks.is_none() { catalogue.idle_pages(); }
         }
         let mut models=if loading||self.in_lobby() {Vec::new()} else if let Some(landmarks)=&self.landmarks {
             let mut models=Vec::new();
-            if let Some(catalogue)=self.city_models.as_mut().filter(|_|geographic_detail) {
+            if let Some(catalogue)=self.city_models.as_mut().filter(|_|geographic_detail && !resident_map) {
                 models=catalogue.visible(&self.camera,self.size,landmarks,&self.events,|[lon,lat]| {
                     pages.iter().filter(|(_,tile,_,_)| {
                         let [west,south,east,north]=tile.core;
@@ -1310,6 +1313,10 @@ impl Host {
                 area:model.screen_bounds,action:Action::Select(Object::Place(place)),
             })
         }).chain(hits).collect();
+        let city_models=&self.city_models;
+        renderer.prepare_cold_instances(&self.camera,self.size,
+            written_world.filter(|_|show_city_plan).map(|w|w.transport()),self.water_phase,!sim_running,
+            |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)),&models);
         let vehicle_markers;
         let transport=if let (Some(world),Some(scene))=(transport_world,self.transport_scene.as_mut()) {
             if self.debug && !show_transport_detail && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None

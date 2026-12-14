@@ -715,12 +715,16 @@ impl ApplicationHandler<HostEvent> for Host {
                     }
                 }
             }else{None};
-            let renderer=if let Some(window)=&window {
+            let mut renderer=if let Some(window)=&window {
                 pollster::block_on(Renderer::new(window.clone(),atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),detail,self.events.clone(),self.config.observe.is_some(),&self.config.root))?
             } else {
                 let sample=self.config.terrain_close_sample.as_deref().map(render::CloseSample::read).transpose()?;
                 pollster::block_on(Renderer::new_offscreen(self.size,atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),sample,detail,self.events.clone(),self.config.audit_output.is_some(),&self.config.root))?
             };
+            #[cfg(windows)]
+            if self.config.native.is_some() {
+                if let Some(old) = &self.landmarks { renderer.pin_map_models(old)?; }
+            }
             let (pixels, texture) = self.base_pixels.take().ok_or("world overview already uploaded")?;
             #[cfg(windows)]
             if self.config.native.is_some() && !self.config.background {
