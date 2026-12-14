@@ -28,6 +28,8 @@ const SIDE: [LandTeam; 2] = [LandTeam::Friendly, LandTeam::Opposing];
 
 pub(crate) struct View<'a> {
     pub world: &'a InitialWorld,
+    pub places: &'a [crate::world::Place],
+    pub date: &'a str,
     pub camera: &'a Camera,
     pub size: [u32; 2],
     pub skin: &'a Skin,
@@ -57,6 +59,7 @@ pub(crate) struct Layer {
     hits: Vec<(Rect, Target)>,
     selected: Option<Target>,
     panel: Option<Rect>,
+    readings: report::Cache,
 }
 
 #[derive(Clone, Copy)]
@@ -135,6 +138,7 @@ fn place([x, y]: [f32; 2], lod: Lod, size: [u32; 2], blocked: &[Rect]) -> Option
 impl Layer {
     pub fn hide(&mut self) {
         self.hits.clear();
+        self.readings.clear();
         self.selected = None;
         self.panel = None;
     }
@@ -154,9 +158,11 @@ impl Layer {
             }
         }
         if let Some((_, target)) = self.hits.iter().rev().find(|(r, _)| contains(*r, p)) {
+            self.readings.clear();
             self.selected = Some(target.clone());
             return true;
         }
+        self.readings.clear();
         self.selected = None;
         self.panel = None;
         false
@@ -255,8 +261,9 @@ impl Layer {
             .as_ref()
             .filter(|t| self.hits.iter().any(|(_, found)| found == *t))
         {
-            self.panel = report::draw(&v, target, journal);
+            self.panel = report::draw(&v, target, journal, &mut self.readings);
         } else {
+            self.readings.clear();
             self.selected = None;
         }
     }
@@ -299,6 +306,12 @@ fn emblem(c: ArmyComposition) -> Emblem {
         }
     }
     kinds[largest]
+}
+
+// A tactical marker represents a group, never a vehicle count.
+pub(crate) fn tactical_mark(mesh: &mut Mesh, point: [f32; 2], tint: Color, composition: ArmyComposition) {
+    circle(mesh, point, 9., 16, tint);
+    mark(mesh, point, 6., emblem(composition));
 }
 
 fn circle(m: &mut Mesh, [x, y]: [f32; 2], r: f32, n: usize, c: Color) {

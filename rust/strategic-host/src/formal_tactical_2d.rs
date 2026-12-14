@@ -14,6 +14,12 @@ use std::{
     io,
 };
 
+// Read-only inspection uses the same pre-rounding loss divisor, not
+// a second set of defence rules or a new fort bonus.
+pub(crate) fn cover_divisor(ground: GameParcel) -> u128 {
+    if ground.provides_cover() { 2 } else { 1 }
+}
+
 const TEAMS: [LandTeam; 2] = [LandTeam::Friendly, LandTeam::Opposing];
 
 fn index(team: LandTeam) -> usize {
@@ -305,7 +311,7 @@ impl TacticalBattle {
         }
         let terrain = self.tile(i).terrain(self.tile(1 - i));
         let power = force.composition.modifiers(force.rail).firepower_bp(terrain);
-        let cover = if self.tile(1 - i).ground.provides_cover() { 2 } else { 1 };
+        let cover = cover_divisor(self.tile(1 - i).ground);
         let effect = u128::from(side.surviving)
             * u128::from(power)
             * u128::from(force.readiness_bp)

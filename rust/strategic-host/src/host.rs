@@ -1192,7 +1192,7 @@ impl Host {
         let mut hits=hits;
         let mut journal = Vec::new();
         if let Some(world)=transport_world.filter(|_| self.staff_visible()) {
-            let staff=crate::staff_map::View{world,camera:&self.camera,size:self.size,skin:&self.skin,
+            let staff=crate::staff_map::View{world,places:&self.world.places,date:&date,camera:&self.camera,size:self.size,skin:&self.skin,
                 phase:self.water_phase as f32,readable:may_read};
             self.staff_map.draw(staff,&hits,&mut meshes[0].0,&mut journal,|id|{
                 let i=self.world.polities.iter().position(|p|p.id==id)?;
@@ -1386,10 +1386,14 @@ impl Host {
             return Ok(());
         }
         #[cfg(windows)]
-        let fixture = self.config.native.as_ref().and_then(native_start::NativeSession::active_world)
-            .and_then(|world| world.land_battle_record());
+        let world = self.config.native.as_ref().and_then(native_start::NativeSession::active_world);
         #[cfg(not(windows))]
-        let fixture: Option<&wwo_map_lab::formal_bootstrap::WorldLandBattle> = None;
+        let world: Option<&wwo_map_lab::formal_bootstrap::InitialWorld> = None;
+        let Some(world) = world else {
+            self.leave_battle_view();
+            return Ok(());
+        };
+        let fixture = world.land_battle_record();
         let (Some(view), Some(terrain), Some(fixture)) = (
             self.battle_view.as_ref(), self.battle_terrain.as_ref().map(|(_,terrain)|terrain.as_ref()), fixture,
         ) else {
@@ -1401,10 +1405,11 @@ impl Host {
             return Ok(());
         }
         let renderer = self.renderer.as_mut().unwrap();
-        let meshes = battle_view::hud(self.size, &self.skin, view, fixture, terrain, renderer.battle_uses_original_model(),
+        let roster = battle_view::Roster::read(world, fixture, self.state.session.as_ref());
+        let meshes = battle_view::hud(self.size, &self.skin, view, fixture, &roster, terrain, renderer.battle_uses_original_model(),
             self.debug.then_some(self.perf.rate), self.state.session.as_ref());
         let map_view = View::new(&self.camera, self.size);
-        let battle_frame = render::BattleFrame { view: &view.camera, state: &fixture.battle, terrain };
+        let battle_frame = render::BattleFrame { view: &view.camera, state: &fixture.battle, terrain, exercise: roster.exercise };
         let capture=self.screenshot.as_ref().or_else(||self.trial.captures.front().map(|request|&request.png))
             .map(PathBuf::as_path);
         let has_capture=capture.is_some();

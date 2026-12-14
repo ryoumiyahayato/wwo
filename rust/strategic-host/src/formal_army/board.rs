@@ -7,6 +7,16 @@ use std::sync::Arc;
 
 #[path = "../staff_map/read.rs"]
 mod staff_read;
+#[path = "../staff_map/facts.rs"]
+pub(super) mod facts;
+
+const SPACING: u32 = 250;
+const WIDTH: usize = 50_000 / SPACING as usize + 1;
+
+fn parcel_index([x, z]: [f32; 2]) -> usize {
+    let sample = |v: f32| ((f64::from(v) - REGION_BOUNDS[0]) / f64::from(SPACING)).round() as usize;
+    sample(x).min(WIDTH - 1) + sample(z).min(WIDTH - 1) * WIDTH
+}
 
 // The political layer admits only registered game sites. A blank or ambiguous
 // cell can host a field battle, but cannot transfer an administrative district.
@@ -119,13 +129,7 @@ impl Sites {
     ) -> io::Result<BattlefieldTerrain> {
         // A local game grid. Streets use the same procedural town pattern in
         // every registered settlement; no survey, imagery or real buildings enter it.
-        const SPACING: u32 = 250;
-        let width = 50_000 / SPACING as usize + 1;
-        let to_index = move |[x, z]: [f32; 2]| {
-            let sample =
-                |v: f32| ((f64::from(v) - REGION_BOUNDS[0]) / f64::from(SPACING)).round() as usize;
-            sample(x).min(width - 1) + sample(z).min(width - 1) * width
-        };
+        let width = WIDTH;
         let mut parcels = vec![GameParcel::default(); width * width];
         let mut districts = self.districts.get(&region).cloned().unwrap_or_default();
         if let Some((objective, id)) = saved_site {
@@ -135,7 +139,7 @@ impl Sites {
             let Some(center) = cell.interior_point().and_then(|p| region.local_at(p)) else {
                 continue;
             };
-            let index = to_index(center);
+            let index = parcel_index(center);
             let (x, z) = (index % width, index / width);
             for i in x.saturating_sub(1)..=(x + 1).min(width - 1) {
                 parcels[z * width + i].ground = GameGround::Street;
@@ -149,7 +153,7 @@ impl Sites {
             let Some(local) = region.local_at(*point) else {
                 continue;
             };
-            let index = to_index(local);
+            let index = parcel_index(local);
             parcels[index].building = *state;
             // Multiple parcels in one board sample have no unique damage recipient.
             buildings
@@ -164,7 +168,7 @@ impl Sites {
                         .and_then(|c| districts.get(&c).copied().flatten()),
                     building_parcel: region
                         .local_at(point)
-                        .and_then(|local| buildings.get(&to_index(local))?.clone()),
+                        .and_then(|local| buildings.get(&parcel_index(local))?.clone()),
                 },
             ),
         )

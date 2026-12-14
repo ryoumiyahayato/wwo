@@ -18,21 +18,21 @@ const CASES: [(&str, &str, u16, u8); 3] = [
     (
         "place:london",
         "organization:gov_british_isles_1900",
-        257,
+        531,
         50,
     ),
-    ("place:tokyo", "organization:gov_empire_of_japan", 516, 25),
+    ("place:tokyo", "organization:gov_empire_of_japan", 9544, 25),
     (
         "place:new_york",
         "organization:gov_united_states_1900",
-        810,
+        9671,
         5,
     ),
 ];
 const LAND_MARCH_CASES: [(&str, &str, u16, u8); 3] = [
     CASES[0],
-    ("place:kyoto", "organization:gov_empire_of_japan", 516, 25),
-    ("place:washington", "organization:gov_united_states_1900", 810, 5),
+    ("place:kyoto", "organization:gov_empire_of_japan", 9557, 25),
+    ("place:washington", "organization:gov_united_states_1900", 9643, 5),
 ];
 const WARLORD: &str = "organization:gov_army_test";
 
@@ -45,11 +45,23 @@ fn opening_for(cases: [(&str, &str, u16, u8); 3]) -> WorldBootstrap {
     let mut regions = Vec::new();
     let mut rows = Vec::new();
     let mut places = BTreeMap::new();
-    // Source-only checkouts have no released world.json. Bind the real opening
-    // settlements and their real census pools through the formal region decoder.
+    // The officer registry validates seats against the real opening districts.
+    // Keep a second domestic district for secession without inventing admin IDs.
+    let registry: BTreeMap<String, u16> = serde_json::from_slice(include_bytes!(
+        "../../../../data/world_map/historical/admin_id_registry.json"
+    )).unwrap();
+    let names: BTreeMap<_, _> = registry.iter().map(|(name, &id)| (id, name)).collect();
     for (place, owner, id, _) in cases {
-        for number in [id, id + 1] {
-            let name = format!("district_{number}");
+        let other = match place {
+            "place:london" => registry["administrative_region:gb_historic_middlesex"],
+            "place:tokyo" => LAND_MARCH_CASES[1].2,
+            "place:kyoto" => CASES[1].2,
+            "place:new_york" => LAND_MARCH_CASES[2].2,
+            "place:washington" => CASES[2].2,
+            _ => unreachable!(),
+        };
+        for number in [id, other] {
+            let name = names[&number];
             regions.push(json!({"id": name, "admin_id": number, "level": 2}));
             rows.push(json!({"region_id": name, "admin_id": number, "state": {
                 "controlling_government_org_id": owner, "occupation": "unoccupied"
@@ -854,4 +866,85 @@ fn military_market_procurement_and_demobilization_over_60_days() {
     assert!(spending[0] > 0 && volume[0] > 0 && stores[0] > 0);
     assert_eq!((spending[1], volume[1], stores[1]), (0, 0, 0));
     println!("spending={spending:?} volume={volume:?} stores={stores:?} cash={cash} population={residents}");
+}
+
+#[test]
+fn staff_real_stocks_change_one_day_cover_but_never_credit_a_field_issue() {
+    use crate::formal_livelihood::STAPLES;
+    let mut w = opening().create("empire_of_japan").unwrap();
+    let (place, owner, _, size) = CASES[2];
+    let id = "army:food_cover";
+    w.recruit_army(id, owner, place, 1000, size).unwrap();
+    w.refresh_administrative_markets();
+    let cold = w.staff_readings(id, std::iter::empty()).unwrap();
+    let sites = w.army_sites().unwrap();
+    assert_eq!(w.staff_readings(id, std::iter::empty()).unwrap(), cold);
+    let sources = sites.procurement_sources(&w, &w.armies()[id]);
+    assert!(!sources.is_empty());
+    for (_, center, _) in &sources {
+        for good in STAPLES {
+            if w.macro_economy.local_good(center, good).is_some() {
+                w.macro_economy.set_test_local_inventory(center, good, 0.);
+            }
+        }
+    }
+    let center = &sources[0].1;
+    let target = w.staple_weight_target() as f64;
+    for (stock, expected) in [(target * 2., 10_000), (target / 4., 2500), (0., 0)] {
+        w.macro_economy.set_test_local_inventory(center, "potatoes", stock);
+        let revision = w.macro_economy.stock_revision();
+        let before = w.ledger.default_account(owner).map(|a| a.available);
+        let facts = w.staff_readings(id, std::iter::empty()).unwrap();
+        assert_eq!(facts.reachable_food_bp, Some(expected));
+        assert_eq!(facts.field_rations_bp, None);
+        assert_eq!(w.ledger.default_account(owner).map(|a| a.available), before);
+        assert_eq!(w.macro_economy.stock_revision(), revision);
+        assert!(w.armies()[id].ordnance.field_stores_milli.is_empty());
+    }
+    w.macro_economy.set_test_local_inventory(center, "potatoes", target * 2.);
+    w.armies.units.get_mut(id).unwrap().supply = ArmySupply::CutOff;
+    assert_eq!(w.staff_readings(id, std::iter::empty()).unwrap().reachable_food_bp, Some(0));
+}
+
+#[test]
+fn staff_fort_is_local_to_the_defender_and_does_not_grant_phantom_cover() {
+    let mut w = opening().create("empire_of_japan").unwrap();
+    let (place, owner, id, scale) = CASES[2];
+    let point = w.place_coordinates(place).unwrap();
+    let district = AdminId::from_pixel(id).unwrap();
+    let objective = MilitaryCell::at(point, 1).unwrap();
+    let attacker = "army:earlier";
+    let defender = "army:later";
+    w.recruit_army(attacker, owner, place, 113, scale).unwrap();
+    territory(&mut w, "secede", TerritorialChange::Secede {
+        regions: [district].into(),
+        from: owner.into(),
+        founded: PoliticalOrganizationSeed {
+            id: WARLORD.into(),
+            name: "Test council".into(),
+            kind: PoliticalOrganizationKind::Warlord,
+        },
+    });
+    w.recruit_army(defender, WARLORD, place, 79, scale).unwrap();
+    diplomacy(&mut w, "war", owner, WARLORD, DiplomaticAction::DeclareWar);
+    let cell = w.armies()[attacker].cell;
+    w.deploy_armies(attacker, Some(defender), cell, Some((objective, district))).unwrap();
+    // On the source-only opening, the place register supplies the district.
+    let at = |id| w.staff_readings(id, [(place, point)].into_iter()).unwrap();
+    assert_eq!(at(attacker).friendly_fort, Some(false));
+    assert!(!at(attacker).defending_objective);
+    let held = at(defender);
+    assert!(held.defending_objective);
+    assert!(held.fort_on_tile);
+    assert_eq!(held.friendly_fort, Some(true));
+    assert_eq!(held.cover_reduction_bp, Some(0));
+    let other = objective.same_band_neighbors().into_iter().flatten().next().unwrap();
+    let away = [(place, other.interior_point().unwrap())];
+    assert_eq!(w.staff_readings(defender, away.into_iter()).unwrap().friendly_fort, Some(false));
+    let none = w.staff_readings(defender, std::iter::empty()).unwrap();
+    assert!(!none.fort_on_tile);
+    assert_eq!(none.friendly_fort, Some(false));
+    assert_eq!(w.armies()[w.staff_force(LandTeam::Friendly).unwrap()].strength, 113);
+    assert_eq!(w.armies()[w.staff_force(LandTeam::Opposing).unwrap()].strength, 79);
+    assert_ne!(w.land_battle().unwrap().report(LandTeam::Friendly).operational, 113);
 }

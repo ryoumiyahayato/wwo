@@ -1,6 +1,76 @@
 //! Inspection never selects a commandable unit or issues a battle order.
 use super::*;
-use wwo_map_lab::formal_bootstrap::army::ArmySupply;
+use std::sync::{Arc, Weak};
+use wwo_map_lab::administrative::AdminStateTable;
+use wwo_map_lab::formal_bootstrap::army::{ArmySupply, StaffReadings};
+
+fn active_fort(p: &crate::world::Place, date: &str) -> bool {
+    p.symbol == "fort"
+        && p.military_facility_active
+        && p.facility_active != Some(false)
+        && crate::ui::active(date, &p.from_date, &p.to_date)
+}
+
+// At most two selected sides. Do not walk the supply graph at frame rate.
+// Clicking again refreshes immediately, even within a paused minute.
+#[derive(Default)]
+pub(super) struct Cache {
+    state: Weak<AdminStateTable>,
+    stamp: (i64, (u64, u64, bool, bool), Option<u64>),
+    rows: Vec<(String, u64, [f64; 2], ArmySupply, StaffReadings)>,
+}
+
+impl Cache {
+    pub(super) fn clear(&mut self) {
+        self.rows.clear();
+    }
+    fn read(&mut self, v: &View<'_>, id: &str, a: &StrategicArmy) -> Option<StaffReadings> {
+        let state = Arc::downgrade(v.world.administration());
+        let stamp = (
+            v.world.clock().snapshot().total_minutes,
+            v.world.staff_reading_revision(),
+            v.world.staff_contact().map(|b| b.id),
+        );
+        if self.stamp != stamp || !self.state.ptr_eq(&state) {
+            self.clear();
+            self.state = state;
+            self.stamp = stamp;
+        }
+        if let Some(row) = self.rows.iter().find(|(k, n, point, supply, _)| {
+            k == id && *n == a.strength && *point == a.staff_position() && *supply == a.supply
+        }) {
+            return Some(row.4);
+        }
+        let forts = v
+            .places
+            .iter()
+            .filter(|p| active_fort(p, v.date))
+            .map(|p| (p.id.as_str(), p.coordinates));
+        let facts = v.world.staff_readings(id, forts)?;
+        self.rows.retain(|row| row.0 != id);
+        self.rows.push((
+            id.to_owned(),
+            a.strength,
+            a.staff_position(),
+            a.supply,
+            facts,
+        ));
+        Some(facts)
+    }
+}
+
+fn bp(value: Option<u16>, absent: &str) -> String {
+    value.map_or_else(
+        || absent.to_owned(),
+        |n| {
+            if n % 100 == 0 {
+                format!("{}%", n / 100)
+            } else {
+                format!("{}.{:02}%", n / 100, n % 100)
+            }
+        },
+    )
+}
 
 pub(super) fn ratio(stock: i64, target: Option<&i64>) -> Option<f32> {
     target
@@ -19,7 +89,13 @@ fn range([a, b]: [u64; 2]) -> String {
     }
 }
 
-fn force(rows: &mut Vec<(String, Color)>, v: &View<'_>, id: &str, team: Option<LandTeam>) {
+fn force(
+    rows: &mut Vec<(String, Color)>,
+    v: &View<'_>,
+    id: &str,
+    team: Option<LandTeam>,
+    cache: &mut Cache,
+) {
     let Some(a) = v.world.armies().get(id).filter(|a| v.permitted(a)) else {
         return;
     };
@@ -31,6 +107,9 @@ fn force(rows: &mut Vec<(String, Color)>, v: &View<'_>, id: &str, team: Option<L
         .map_or(a.organization.as_str(), |g| {
             v.skin.choose(g.name.as_str(), g.polity.as_str())
         });
+    let Some(facts) = cache.read(v, id, a) else {
+        return;
+    };
     let o = &a.ordnance;
     let c = a.effective_composition();
     let [fit, morale, supply] = status(a).map(percent);
@@ -69,7 +148,7 @@ fn force(rows: &mut Vec<(String, Color)>, v: &View<'_>, id: &str, team: Option<L
         c.cavalry,
         l("炮", "Art"),
         c.artillery,
-        l("装甲", "Arm"),
+        l("装甲兵", "Arm. pers."),
         c.armor
     ));
     let link = match a.supply {
@@ -91,12 +170,43 @@ fn force(rows: &mut Vec<(String, Color)>, v: &View<'_>, id: &str, team: Option<L
         }
     ));
     row(format!(
-        "{} {}   {} {}   {} —",
+        "{} {}   {} {}   {} {:.1}%",
         l("余弹/日需", "Ammo/day"),
         percent(ammo),
         l("步枪配齐", "Rifles"),
         percent(arms),
-        l("口粮", "Rations")
+        l("装备", "Kit"),
+        f32::from(o.equipment_bp) / 100.
+    ));
+    row(format!(
+        "{} {}   {} {}",
+        l("随军口粮满足率", "Field rations"),
+        bp(facts.field_rations_bp, l("未记账", "unrecorded")),
+        l("一日粮源覆盖（未预留）", "1-day stores (unreserved)"),
+        bp(facts.reachable_food_bp, l("待核", "pending"))
+    ));
+    row(format!(
+        "{} · {}   {} {}",
+        if facts.defending_objective {
+            l("目标格", "Objective")
+        } else {
+            l("驻地格", "Station")
+        },
+        match facts.friendly_fort {
+            Some(true) => l("己方要塞", "Friendly fort"),
+            Some(false) if facts.fort_on_tile => l("非己方要塞", "No friendly fort"),
+            Some(false) => l("无要塞", "No fort"),
+            None => l("要塞归属待核", "Fort unverified"),
+        },
+        l("2D 地形掩护减损", "2D cover reduction"),
+        bp(
+            facts.cover_reduction_bp,
+            if facts.blocked_tile {
+                l("不可驻守", "blocked")
+            } else {
+                l("待核", "pending")
+            }
+        )
     ));
     let deaths = v
         .world
@@ -119,24 +229,15 @@ fn force(rows: &mut Vec<(String, Color)>, v: &View<'_>, id: &str, team: Option<L
             l("火力系数", "Power"),
             range(p)
         ));
-    } else {
-        row(l("地形下机动 / 火力系数  —", "Terrain mobility / power  —").into());
-    }
-    if let Some((team, b)) = team.zip(v.world.staff_contact()) {
-        let units = b.battle.report(team);
-        row(format!(
-            "{} {}   {} {}   {} {}",
-            l("战场单位", "Pieces"),
-            units.operational,
-            l("损失单位", "Lost"),
-            units.destroyed,
-            l("战场余弹", "Ammo"),
-            units.ammunition
-        ));
     }
 }
 
-pub(super) fn draw(v: &View<'_>, target: &Target, journal: &mut Vec<(Mesh, Ink)>) -> Option<Rect> {
+pub(super) fn draw(
+    v: &View<'_>,
+    target: &Target,
+    journal: &mut Vec<(Mesh, Ink)>,
+    cache: &mut Cache,
+) -> Option<Rect> {
     let l = |zh, en| v.skin.choose(zh, en);
     let mut rows = Vec::new();
     let title = match target {
@@ -144,34 +245,21 @@ pub(super) fn draw(v: &View<'_>, target: &Target, journal: &mut Vec<(Mesh, Ink)>
             let side = SIDE
                 .into_iter()
                 .find(|t| v.world.staff_force(*t) == Some(id.as_str()));
-            force(&mut rows, v, id, side);
+            force(&mut rows, v, id, side, cache);
             l("陆军兵牌  /  只读", "ARMY   /   INSPECT")
         }
         Target::Contact(id) => {
             v.world.staff_contact().filter(|b| b.id == *id)?;
             for team in SIDE {
                 if let Some(army) = v.world.staff_force(team) {
-                    force(&mut rows, v, army, Some(team));
+                    force(&mut rows, v, army, Some(team), cache);
                 }
             }
             if rows.is_empty() && v.readable {
-                let battle = &v.world.staff_contact()?.battle;
-                for (i, t) in SIDE.into_iter().enumerate() {
-                    let units = battle.report(t);
-                    rows.push((
-                        format!(
-                            "{} · {} {}   {} {}   {} {}",
-                            ["A", "B"][i],
-                            l("战场单位", "Pieces"),
-                            units.operational,
-                            l("损失", "lost"),
-                            units.destroyed,
-                            l("余弹", "ammo"),
-                            units.ammunition
-                        ),
-                        IVORY,
-                    ));
-                }
+                rows.push((
+                    l("本次交战未关联军团编制", "No linked army roster").into(),
+                    IVORY,
+                ));
             }
             l("交战记录  /  只读", "CONTACT   /   INSPECT")
         }
@@ -181,8 +269,8 @@ pub(super) fn draw(v: &View<'_>, target: &Target, journal: &mut Vec<(Mesh, Ink)>
     }
     rows.push((
         l(
-            "要塞修正 —  ·  破折号表示无独立记录或未结算",
-            "Fort —  ·  Dash: no separate reading / pending",
+            "编制按人计 · 要塞无独立加成 · 粮源非已发口粮",
+            "Personnel · No separate fort bonus · Stores not issued",
         )
         .into(),
         [182, 195, 206, 255],
@@ -227,4 +315,29 @@ pub(super) fn draw(v: &View<'_>, target: &Target, journal: &mut Vec<(Mesh, Ink)>
     }
     journal.extend([(m, Ink::Solid), (text, Ink::HudText)]);
     Some([x, y, width, height])
+}
+
+#[test]
+fn staff_only_dated_active_military_forts_qualify() {
+    let mut p: crate::world::Place = serde_json::from_value(serde_json::json!({
+        "id":"site", "name":"fixture", "symbol":"fort", "coordinates":[2., 46.],
+        "rank":1, "max_mpp":10., "military_facility_active":true,
+        "from_date":"1900-01-01", "to_date":"1901-01-01"
+    }))
+    .unwrap();
+    let date = "1900-01-01";
+    assert!(active_fort(&p, date));
+    assert!(!active_fort(&p, "1899-12-31"));
+    assert!(!active_fort(&p, "1901-01-01"));
+    p.facility_active = Some(false);
+    assert!(!active_fort(&p, date));
+    p.facility_active = Some(true);
+    p.military_facility_active = false;
+    assert!(!active_fort(&p, date));
+    p.military_facility_active = true;
+    p.symbol = "military_base".into();
+    assert!(!active_fort(&p, date));
+    assert_eq!(bp(None, "未记账"), "未记账");
+    assert_eq!(bp(Some(0), "未记账"), "0%");
+    assert_eq!(bp(Some(1234), "未记账"), "12.34%");
 }

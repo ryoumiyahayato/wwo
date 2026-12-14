@@ -7,6 +7,7 @@ use glam::{Mat4, Vec2, Vec3};
 use winit::{event::ElementState, keyboard::{Key, NamedKey}};
 use wwo_map_lab::{
     battlefield_terrain::{BattlefieldTerrain, REGION_BOUNDS},
+    formal_bootstrap::{army::StrategicArmy, InitialWorld, WorldLandBattle},
     land_battle::{LandBattle, LandBattleControls, LandBattleOutcome, LandTeam, UnitId},
     military_grid::MilitaryCell,
 };
@@ -290,8 +291,49 @@ fn buttons([width, _]: [u32; 2]) -> [([f32; 4], &'static str, Command); 7] {
     ]
 }
 
+pub struct Roster<'a> {
+    pub exercise: bool,
+    sides: [Option<&'a StrategicArmy>; 2],
+}
+
+impl<'a> Roster<'a> {
+    pub fn read(world: &'a InitialWorld, record: &WorldLandBattle, session: Option<&crate::formal_ui::Session>) -> Self {
+        let readable = crate::formal_ui::record_readable(Some(world), session);
+        let sides = [LandTeam::Friendly, LandTeam::Opposing].map(|team| {
+            world.staff_contact().filter(|b| b.id == record.id)?;
+            world.armies().get(world.staff_force(team)?)
+                .filter(|a| readable || world.player_commands_government(&a.organization))
+        });
+        Self { exercise: record.battle.outcome.is_none() && world.staff_contact().is_none(), sides }
+    }
+
+    fn army(&self, team: LandTeam) -> Option<&StrategicArmy> {
+        self.sides[usize::from(team == LandTeam::Opposing)]
+    }
+
+    fn count(&self, team: LandTeam, battle: &LandBattle, missing: &str) -> String {
+        if self.exercise {
+            battle.report(team).operational.to_string()
+        } else {
+            self.army(team).map_or_else(|| missing.to_owned(), |a| a.strength.to_string())
+        }
+    }
+}
+
+fn composition(a: &StrategicArmy, english: bool) -> String {
+    let c = a.effective_composition();
+    let [i, k, g, t, kit, ammo] = if english {
+        ["Inf", "Cav", "Art", "Arm. pers.", "Kit", "Ammo (milli)"]
+    } else {
+        ["步", "骑", "炮", "装甲兵", "装备", "余弹(毫单位)"]
+    };
+    format!("{i} {}  {k} {}  {g} {}  {t} {}  {kit} {:.1}%  {ammo} {}",
+        c.infantry, c.cavalry, c.artillery, c.armor, f32::from(a.ordnance.equipment_bp) / 100.,
+        a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0))
+}
+
 pub fn hud(
-    size: [u32; 2], skin: &Skin, view: &View, fixture: &wwo_map_lab::formal_bootstrap::WorldLandBattle,
+    size: [u32; 2], skin: &Skin, view: &View, fixture: &WorldLandBattle, roster: &Roster<'_>,
     terrain: &BattlefieldTerrain, original_model: bool, fps: Option<f64>, clock: Option<&crate::formal_ui::Session>,
 ) -> Layers {
     let battle = &fixture.battle;
@@ -304,20 +346,25 @@ pub fn hud(
     let panel = [13, 21, 23, 239];
     solid.rect(0., 0., width, 87., panel);
     solid.rect(0., height - 74., width, 74., panel);
-    let blue = battle.report(LandTeam::Friendly);
-    let red = battle.report(LandTeam::Opposing);
+    let label = |team| roster.count(team, battle, skin.choose("无可读编制", "No roster"));
     let tactical = battle.elapsed_seconds() as u64;
     let time = clock.map_or_else(String::new, |clock| {
         let speed = if clock.paused { skin.choose("暂停", "Paused").to_owned() } else { format!("{}×", clock.speed) };
         format!("   {:02}:{:02} {speed}", clock.hour, clock.minute)
     });
-    let headline = format!("{} #{}    {:02}:{:02}{time}    Blue {}   Red {}", skin.choose("测试编组", "Training fixture"),
-        fixture.id, tactical / 60, tactical % 60, blue.operational, red.operational);
+    let title = if roster.exercise { skin.choose("演习标记", "Exercise markers") }
+        else { skin.choose("陆战 · 现役人数", "Battle · personnel") };
+    let headline = format!("{title} #{}    {:02}:{:02}{time}    {} {}   {} {}",
+        fixture.id, tactical / 60, tactical % 60, skin.choose("甲方", "A"), label(LandTeam::Friendly),
+        skin.choose("乙方", "B"), label(LandTeam::Opposing));
     let heading = if let Some(fps) = fps { format!("{headline}   {fps:.1} FPS") } else { headline };
     skin.text(text, &heading, 0, [16., 13.], width - 32., IVORY);
     for ([x, y, w, h], label, command) in buttons(size) {
         let color = if matches!(command, Command::View(scale) if scale == view.camera.view) { BRASS } else { [60, 74, 70, 255] };
         solid.rect(x, y, w, h, color);
+        let label = if !roster.exercise && matches!(command, Command::View(Scale::Vehicle)) {
+            skin.choose("3  近景", "3  Detail")
+        } else { label };
         skin.text(text, label, 0, [x + 8., y + 5.], w - 12., IVORY);
     }
     let status = if let Some(outcome) = battle.outcome {
@@ -327,6 +374,9 @@ pub fn hud(
             LandBattleOutcome::Disengaged => "Battle ended",
             LandBattleOutcome::Draw => "Draw",
         }.to_owned()
+    } else if !roster.exercise {
+        roster.army(LandTeam::Friendly).map_or_else(String::new,
+            |a| format!("A    {}", composition(a, skin.english())))
     } else if let Some(unit) = battle.selected_unit() {
         format!("Unit {}   Group {}   {:.0} km/h   Health {}   Ammo {}",
             unit.id.0, unit.formation, unit.speed * 3.6, unit.health, unit.ammo)
@@ -334,14 +384,17 @@ pub fn hud(
         "No controllable vehicles".into()
     };
     skin.text(text, &status, 0, [16., height - 66.], width - 32., IVORY);
-    let detail = if battle.outcome.is_some() {
-        format!("Blue lost {} / ammo {} / hits {}   Red lost {} / ammo {} / hits {}",
-            blue.destroyed, blue.ammunition, blue.hits, red.destroyed, red.ammunition, red.hits)
+    let detail = if !roster.exercise {
+        roster.army(LandTeam::Opposing).map_or_else(String::new,
+            |a| format!("B    {}", composition(a, skin.english())))
     } else {
         "WASD drive   Q/E turret   Space/left fire   Right order   +/- clock speed   Wheel zoom   Arrows pan".into()
     };
     skin.text(text, &detail, 0, [16., height - 44.], width - 32., MUTED);
-    if !original_model {
+    if !roster.exercise {
+        skin.text(text, skin.choose("战术标记代表编组，非车辆数。", "Markers represent groups, not vehicles."),
+            0, [16., height - 22.], width - 32., MUTED);
+    } else if !original_model {
         skin.text(text, "Vehicle asset unavailable", 0, [16., height - 22.], width - 32., MUTED);
     }
     let matrix = view.camera.view_projection(size);
@@ -354,8 +407,32 @@ pub fn hud(
         let y = (1. - ndc.y) * height * 0.5;
         if !(0.0..=1.).contains(&ndc.z) || !(-1.0..=1.).contains(&ndc.x) || !(89.0..height - 76.).contains(&y) { continue; }
         let color = if unit.team == LandTeam::Friendly { [102, 181, 230, 255] } else { [221, 108, 84, 255] };
-        if current == Some(unit.id) { solid.rect(x - 5., y - 6., 10., 8., IVORY); }
-        solid.rect(x - 3., y - 4., 6., 4., color);
+        if let Some(army) = roster.army(unit.team) {
+            if current == Some(unit.id) { solid.rect(x - 10., y + 10., 20., 2., IVORY); }
+            crate::staff_map::tactical_mark(solid, [x, y], color, army.effective_composition());
+        } else {
+            if current == Some(unit.id) { solid.rect(x - 5., y - 6., 10., 8., IVORY); }
+            solid.rect(x - 3., y - 4., 6., 4., color);
+        }
     }
     layers
+}
+
+#[test]
+fn staff_formal_counts_are_neither_exercise_slots_nor_vehicles() {
+    let a: StrategicArmy = serde_json::from_value(serde_json::json!({
+        "organization":"owner","recruiting_place":"town","district":1,"pool":"pool",
+        "strength":143,"morale":61,"supply":"Connected","cell":{"size_km":5,"east":0,"north":0},
+        "point":[2.0,4.0],"destination":null,
+        "composition":{"infantry":130,"cavalry":9,"artillery":4,"armor":0},
+        "ordnance":{"field_stores_milli":{"ammunition":35},"equipment_bp":8700}
+    })).unwrap();
+    let formal = Roster { exercise:false, sides:[Some(&a),None] };
+    let training = Roster { exercise:true, sides:[None,None] };
+    let board = LandBattle::new([0., 0.]);
+    assert_eq!(formal.count(LandTeam::Friendly, &board, "?"), "143");
+    assert_eq!(formal.count(LandTeam::Opposing, &board, "?"), "?");
+    assert_ne!(training.count(LandTeam::Friendly, &board, "?"), "143");
+    let text = composition(&a, false);
+    assert_eq!(text, "步 130  骑 9  炮 4  装甲兵 0  装备 87.0%  余弹(毫单位) 35");
 }
