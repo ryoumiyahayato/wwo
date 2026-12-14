@@ -1,4 +1,7 @@
 use super::*;
+
+#[path = "organization_finance.rs"]
+mod organization_finance;
 use crate::org_core::{Charter, Distribution, Faction, Holdings, Kind, Org, Percent, Power, Succession};
 
 fn command_organization(id: OrgId, kind: Kind) -> io::Result<Org> {
@@ -16,6 +19,7 @@ fn command_organization(id: OrgId, kind: Kind) -> io::Result<Org> {
 
 impl ArmyBook {
     pub(super) fn on_tactical_loss(&mut self, event: TacticalLoss) {
+        self.react_to_losses(&event);
         const MAX_NOTICES: usize = 128;
         if self.tactical_losses.len() >= MAX_NOTICES { self.tactical_losses.pop_front(); }
         self.tactical_losses.push_back(event);
@@ -51,7 +55,7 @@ impl InitialWorld {
             .filter(|(_, army)| army.organization.as_str().is_empty())
             .map(|(id, army)| (id.clone(), army.government.clone())).collect();
         for (id, government) in legacy {
-            let owner = self.market_org_id(&government)?;
+            let owner = self.military_parent_id(&government)?;
             let unit = self.armies.register_unit(&id, owner)?;
             self.armies.units.get_mut(&id).expect("listed army").organization = unit;
         }

@@ -147,9 +147,62 @@ impl Organizations {
         Ok(())
     }
 
+    /// Death and discharge are not UI dismissal. Only the officer actually
+    /// leaving this unit is released; no other executive or pact is touched.
+    pub fn vacate_military_player(&mut self, unit: &OrgId) -> Result<(), String> {
+        if self.live(unit).map_err(|e| e.to_string())?.kind != Kind::MilitaryUnit {
+            return Err("not a military unit".into());
+        }
+        let org = self.row(unit);
+        if let Some(seats) = &mut org.seats {
+            for slot in &mut seats.0 {
+                if matches!(slot, Some(Leader::Player)) {
+                    *slot = None;
+                }
+            }
+            if seats.0.iter().all(Option::is_none) { org.seats = None; }
+        }
+        Ok(())
+    }
+
     pub fn leave(&mut self, id: &OrgId) -> io::Result<()> {
-        self.live(id)?;
-        self.row(id).seats = None;
+        self.leave_with_promises(id, 0, &[])
+    }
+
+    /// A negotiation supplies the current, signed records, not a boolean
+    /// "important person" flag. Expiration is evaluated on the game clock.
+    pub fn leave_with_promises(
+        &mut self, id: &OrgId, minute: i64,
+        promises: &[(usize, &crate::formal_negotiation::PromiseRecord)],
+    ) -> io::Result<()> {
+        use crate::formal_negotiation::PromiseStatus;
+        let org = self.live(id)?;
+        let mut keep = [false; 4];
+        // Legacy MarketFirm alias seats are views, not separate principals.
+        // Keep their ordinary, uncontracted office projections disposable.
+        if matches!(org.holdings, Holdings::Organization(_)) {
+            keep[org.ruling] = true;
+        }
+        for &(slot, promise) in promises {
+            let Some(occupant) = org.leader(slot) else { return Err(invalid("unoccupied promised seat")); };
+            if promise.organization != id.as_str() || promise.issued_minute > minute
+                || !promise.terms.valid_at_issue(promise.issued_minute)
+                || matches!(occupant, Leader::Historical{person, ..} if person != &promise.promisor)
+            {
+                return Err(invalid("promise does not bind this seat"));
+            }
+            keep[slot] |= promise.status == PromiseStatus::Pending && promise.terms.due_minute > minute;
+        }
+        let row = self.row(id);
+        let principal = matches!(row.holdings, Holdings::Organization(_));
+        if let Some(seats) = &mut row.seats {
+            for (slot, occupant) in seats.0.iter_mut().enumerate() {
+                if !keep[slot] && (!principal || matches!(occupant, Some(Leader::Temporary{..}))) {
+                    *occupant = None;
+                }
+            }
+            if seats.0.iter().all(Option::is_none) { row.seats = None; }
+        }
         Ok(())
     }
 }
