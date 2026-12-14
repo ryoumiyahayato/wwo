@@ -891,6 +891,26 @@ mod tests {
             south: 47.,
             north: 50.,
         };
+        // This window contains measured zeros, not missing forest observations.
+        let forest = LandGrid::opening(ResourceType::Forest).unwrap();
+        assert_eq!(
+            forest
+                .in_view(bounds, 0)
+                .filter(|cell| cell.fraction_bp == Some(0))
+                .count(),
+            144
+        );
+        let zero = geography(bounds, 0, 1900, |_| None, |_| MineObservation::default());
+        assert!(!zero
+            .iter()
+            .any(|row| row.hover.title == ResourceType::Forest.name()[0]));
+        // Expand until all three historical land uses have positive evidence.
+        let bounds = Bounds {
+            west: -1.,
+            east: 8.,
+            south: 45.,
+            north: 52.,
+        };
         let read = |contested| {
             geography(
                 bounds,
