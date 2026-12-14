@@ -434,7 +434,7 @@ fn input_restock_uses_surplus_but_future_production_must_cover_full_delivered_co
     offer.bid = (1_000 + fare + duty) as f64;
     let cash = w.ledger.cash_conservation();
     // With no margin after the entry duty there is no funded production bid.
-    w.place_restock_bids(vec![offer.clone()], &Inbound::new()).unwrap();
+    w.place_restock_bids(vec![offer.clone()], &InboundBook::default()).unwrap();
     assert!(!w.macro_economy.local[&source].export_bids.contains_key(good));
     assert_eq!(w.ledger.cash_conservation(), cash);
     assert!(w.macro_economy.shipments().is_empty());

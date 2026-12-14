@@ -791,7 +791,9 @@ impl InitialWorld {
             let dues = self.import_duties(&row.origin, &row.destination, places, row.value_centimes);
             if !dues.is_empty() {
                 let destination = row.destination.clone();
+                let duty = dues.iter().map(|(_, value)| *value).sum::<i64>();
                 let balances = self.assessed_balances(&destination, dues)?;
+                self.macro_economy.capitalize_duty(i, duty);
                 self.record_duties(&destination, balances);
             }
         }

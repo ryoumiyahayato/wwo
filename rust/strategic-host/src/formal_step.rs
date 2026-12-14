@@ -314,10 +314,10 @@ impl InitialWorld {
                 let mut daily_measure = day_measurement::start_extra();
                 self.advance_navy_day()?;
                 mark("navy");
-                self.settle_market_orders()?;
+                let inbound = self.settle_market_orders()?;
                 mark("place_restock_bids");
                 checkpoint()?;
-                self.settle_trade_arbitrage()?;
+                self.settle_arbitrage_with(inbound)?;
                 mark("arbitrage");
                 checkpoint()?;
                 self.settle_customs()?;
@@ -518,6 +518,8 @@ impl InitialWorld {
         let first_arrival = self.macro_economy.begin_settlement(
             boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger,
         )?;
+        // Capitalize the arrival duty before factories or residents draw stock.
+        self.assess_arrivals(first_arrival)?;
         mark("begin_settlement");
         checkpoint()?;
         let mut local = self.local_economic_inputs(&managed);
@@ -531,7 +533,6 @@ impl InitialWorld {
         self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger)?;
         mark("residents");
         checkpoint()?;
-        self.assess_arrivals(first_arrival)?;
         self.settle_population_day(boundary, managed_population, &local)?;
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 4);

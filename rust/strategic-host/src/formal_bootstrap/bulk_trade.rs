@@ -13,6 +13,18 @@ mod transfer;
 
 type Inbound = BTreeMap<(String, String), f64>;
 
+// One book per clearing. Every committed booking updates both horizons
+// before downstream restock and merchant decisions.
+#[derive(Clone, Default)]
+pub(super) struct InboundBook {
+    pub all: Inbound,
+    pub soon: Inbound,
+}
+
+pub(super) fn uncovered(target: f64, urgent: f64, total: f64, near: f64) -> f64 {
+    (target - total).max(urgent.min(target) - near).max(0.)
+}
+
 // Compare netback per catalogue unit. Each queued price starts as an
 // upper bound. A real timetable quote can only lower it (whole slots,
 // congestion and customs). Always re-quote after losing the first place.
@@ -181,7 +193,7 @@ impl InitialWorld {
         }
     }
 
-    pub(super) fn settle_market_orders(&mut self) -> io::Result<()> {
+    pub(super) fn settle_market_orders(&mut self) -> io::Result<InboundBook> {
         let now = self.clock.snapshot().total_minutes;
         let policy = self.trade_policy();
         self.hold_restricted_trade(&policy)?;
@@ -192,7 +204,7 @@ impl InitialWorld {
         let mut offers = Vec::new();
         let mut bids = Vec::new();
         let mut center_units = BTreeSet::new();
-        let ordered = self.bulk_inbound();
+        let mut ordered = self.inbound_book();
         if let Some(book) = self.administrative_market_book() {
             for (key, _) in book.districts.values() {
                 let node = &book.nodes[key];
@@ -202,24 +214,25 @@ impl InitialWorld {
         }
         // Both passes draw on the same warehouse orders and transport calendar.
         super::step::mark("match");
-        self.aggregate_offers(&policy, &center_units, &ordered, &mut offers);
-        let inbound = self.clear_offers(offers, ordered)?;
+        self.aggregate_offers(&policy, &center_units, &ordered.soon, &mut offers);
+        self.clear_offers(offers, &mut ordered)?;
         super::step::mark("dispatch");
         super::step::mark("shortages");
-        self.place_restock_bids(bids, &inbound)?;
+        self.place_restock_bids(bids, &ordered)?;
         self.transport.advance(now);
-        Ok(())
+        Ok(ordered)
     }
 
     // Only solicit production for orders that could pay for a real departure
     // after the next clearing. Do not reserve the train or move money for a bid.
-    fn place_restock_bids(&mut self, bids: Vec<Offer>, inbound: &Inbound) -> io::Result<()> {
+    fn place_restock_bids(&mut self, bids: Vec<Offer>, inbound: &InboundBook) -> io::Result<()> {
         for node in self.macro_economy.local.values_mut() { node.export_bids.clear(); }
         let mut capital = BTreeMap::new();
         let mut budgets = BTreeMap::new();
         let next = self.clock.snapshot().total_minutes + MINUTES_PER_DAY;
         for bid in bids {
-            let incoming = inbound.get(&(bid.destination.pool.stock.clone(), bid.good.as_ref().clone())).copied().unwrap_or_default();
+            let key = (bid.destination.pool.stock.clone(), bid.good.as_ref().clone());
+            let incoming = inbound.all.get(&key).copied().unwrap_or_default();
             // A full train or a blocked connection is not a production deficit.
             // Only ask for the part of the next lot not already on the shelf.
             let seller = &self.macro_economy.local[&bid.origin.pool.stock];
@@ -231,8 +244,10 @@ impl InitialWorld {
             let buyer = &self.macro_economy.local[&bid.destination.pool.stock];
             let daily = buyer.funded_daily_orders(&bid.good);
             let stock = &buyer.goods[bid.good.as_str()];
-            let replenish = (daily - stock.produced).max(SPOT_DAYS * daily - stock.inventory - incoming);
-            let amount = (bid.need - incoming).min(bid.route_units).min(replenish) - spare;
+            let near = inbound.soon.get(&key).copied().unwrap_or_default();
+            let urgent = SPOT_DAYS * daily - stock.inventory;
+            let replenish = (daily - stock.produced).max(urgent - near);
+            let amount = uncovered(bid.need, urgent, incoming, near).min(bid.route_units).min(replenish) - spare;
             if amount < 0.001 { continue; }
             let cash = capital.entry(bid.destination.pool.stock.clone())
                 .or_insert_with(|| self.macro_economy.local[&bid.destination.pool.stock].producer_cash.floor());
@@ -243,6 +258,7 @@ impl InitialWorld {
             let (mass, _, _) = self.macro_economy.freight_terms(&bid.good).expect("freight bid");
             let limit = LotLimit { mass, amount, ask: bid.ask, capital: *cash, budget: *fees, whole_units: false };
             let Some(lot) = limit.quote_at(self, &path, next, |value| bid.duties(value))? else { continue };
+            if lot.plan.arrival_minute() > self.spot_cutoff() && lot.units > bid.need - incoming { continue; }
             if lot.landed as f64 >= bid.bid * lot.units { continue; }
             *cash -= lot.value as f64;
             *fees -= lot.landed - lot.value;
@@ -254,19 +270,22 @@ impl InitialWorld {
 
     #[cfg(test)]
     fn dispatch_center_offers(&mut self, offers: Vec<Offer>) -> io::Result<Inbound> {
-        self.clear_offers(offers, self.bulk_inbound())
+        let mut book = self.inbound_book();
+        self.clear_offers(offers, &mut book)?;
+        Ok(book.all)
     }
 
-    fn clear_offers(&mut self, offers: Vec<Offer>, mut ordered: Inbound) -> io::Result<Inbound> {
+    fn clear_offers(&mut self, offers: Vec<Offer>, book: &mut InboundBook) -> io::Result<()> {
         #[cfg(test)] super::step::settlement_tests::count(2, offers.len());
         let carriers = self.bulk_carriers();
         // A catchment and its fallback station share the same stock and incoming cargo.
-        let horizon = (SPOT_DAYS * MINUTES_PER_DAY as f64) as i64;
-        let soon = self.bulk_inbound_by(self.clock.snapshot().total_minutes + horizon);
+        let cutoff = self.spot_cutoff();
+        let InboundBook { all: ordered, soon } = book;
         let (stocks, pairs) = offers.iter().fold((0, 0), |(stocks, pairs), o|
             (stocks.max(o.source.max(o.target) + 1), pairs.max(o.pair + 1)));
         let mut used = vec![0.; stocks];
         let mut incoming = vec![0.; used.len()];
+        let mut near = vec![0.; used.len()];
         // Same stock indices as used/incoming. These are snapshots of the live
         // books, refreshed from the authoritative posting after every sale.
         let n = self.macro_economy.local.len();
@@ -280,27 +299,26 @@ impl InitialWorld {
         for (index, offer) in offers.iter().enumerate() {
             inventory[offer.source].get_or_insert_with(||
                 self.macro_economy.local[&offer.origin.pool.stock].goods[offer.good.as_str()].inventory);
-            let (daily, stock, timely) = *targets[offer.target].get_or_insert_with(|| {
+            let (daily, stock) = *targets[offer.target].get_or_insert_with(|| {
                 let buyer = &self.macro_economy.local[&offer.destination.pool.stock];
                 let key = (offer.destination.pool.stock.clone(), offer.good.as_ref().clone());
                 incoming[offer.target] = ordered.get(&key).copied().unwrap_or_default();
-                (buyer.funded_daily_orders(&offer.good), buyer.goods[offer.good.as_str()].inventory,
-                    soon.get(&key).copied().unwrap_or_default())
+                near[offer.target] = soon.get(&key).copied().unwrap_or_default();
+                (buyer.funded_daily_orders(&offer.good), buyer.goods[offer.good.as_str()].inventory)
             });
             let due = incoming[offer.target];
             // Even a fractional tonne pays for at least one slot. The
             // reverse search minimizes fare across *all* open paths, so
             // neither a wider route nor a shorter lot can beat this floor.
-            if !offer.can_cover_fare(offer.supply.min(offer.need - due)) { continue; }
+            let timely = near[offer.target];
+            let immediate = if offer.aggregate { offer.need } else { (SPOT_DAYS * daily - stock).min(offer.need) };
+            if !offer.can_cover_fare(offer.supply.min(uncovered(offer.need, immediate, due, timely))) { continue; }
             let net = offer.ask + offer.margin;
-            let immediate = if offer.aggregate { offer.need } else {
-                let timely = if offer.minutes <= horizon as u64 { timely } else { due };
-                (SPOT_DAYS * daily - stock + due - timely).min(offer.need)
-            };
-            if immediate > due {
+            let fast = offer.minutes <= (SPOT_DAYS * MINUTES_PER_DAY as f64) as u64;
+            if immediate > timely && (fast || due == timely) {
                 queue.push(Candidate { index, ask: offer.ask, net, need: immediate, spot: true });
             }
-            if offer.need > immediate.max(due) {
+            if offer.need > due && (offer.need > immediate || timely < due) {
                 queue.push(Candidate { index, ask: offer.ask, net, need: offer.need, spot: false });
             }
         }
@@ -319,7 +337,8 @@ impl InitialWorld {
             for _ in 0..4096 {
                 let Some(candidate) = queue.pop() else { break };
                 let offer = &offers[candidate.index];
-                let amount = (offer.supply - used[offer.source]).min(candidate.need - incoming[offer.target]);
+                let covered = if candidate.spot { near[offer.target] } else { incoming[offer.target] };
+                let amount = (offer.supply - used[offer.source]).min(candidate.need - covered);
                 let path = &mut paths[offer.pair];
                 if !offer.can_cover_fare(amount) || (path.full && (!candidate.spot || path.wider_full)) { continue; }
                 if path.primary.is_none() {
@@ -405,7 +424,8 @@ impl InitialWorld {
                     path.wider_full |= wider_full;
                     lot?
                 } else {
-                    let amount = (offer.supply - used[offer.source]).min(candidate.need - incoming[offer.target]);
+                    let covered = if candidate.spot { near[offer.target] } else { incoming[offer.target] };
+                    let amount = (offer.supply - used[offer.source]).min(candidate.need - covered);
                     let budget = *budgets[offer.destination.budget_index]
                         .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.pool.unit, &self.ledger));
                     let Some(limit) = offer.limit(inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget) else { continue };
@@ -413,6 +433,10 @@ impl InitialWorld {
                 };
                 #[cfg(test)] super::step::settlement_tests::count(3, 1);
                 let Some(Lot { units, value, landed, plan }) = result else { continue };
+                // A nominally fast route can queue behind earlier bookings.
+                // Only a timely departure can exceed the net warehouse target.
+                let timely = plan.arrival_minute() <= cutoff;
+                if !timely && units > offer.need - incoming[offer.target] { continue; }
                 candidate.net = offer.bid - (landed - value) as f64 / units;
                 if queue.peek().is_some_and(|next| next > &candidate)
                     || pending.peek().is_some_and(|((next, ..), _)| next > &candidate) {
@@ -441,7 +465,12 @@ impl InitialWorld {
                 capital[offer.target % n] = self.macro_economy.local[&offer.destination.pool.stock].producer_cash.floor();
                 used[offer.source] += units;
                 incoming[offer.target] += units;
-                ordered.insert((offer.destination.pool.stock.clone(), offer.good.as_ref().clone()), incoming[offer.target]);
+                let key = (offer.destination.pool.stock.clone(), offer.good.as_ref().clone());
+                if timely {
+                    near[offer.target] += units;
+                    soon.insert(key.clone(), near[offer.target]);
+                }
+                ordered.insert(key, incoming[offer.target]);
             }
             phases[3] += start.elapsed();
         }
@@ -451,14 +480,14 @@ impl InitialWorld {
         #[cfg(test)]
         eprintln!("auction day={} primary/wider/quote/commit_ms={:.3?}", self.clock.current_day(),
             phases.map(|d| d.as_secs_f64() * 1000.));
-        Ok(ordered)
+        Ok(())
     }
 
     #[cfg(test)]
     fn dispatch_shortages(&mut self, policy: &TradePolicy, center_units: &BTreeSet<String>,
         inbound: &mut Inbound) -> io::Result<()> {
         let mut offers = Vec::new();
-        self.aggregate_offers(policy, center_units, inbound, &mut offers);
+        self.aggregate_offers(policy, center_units, &self.inbound_book().soon, &mut offers);
         *inbound = self.dispatch_center_offers(offers)?;
         Ok(())
     }
@@ -524,19 +553,25 @@ impl InitialWorld {
         self.macro_economy.local.keys().enumerate().map(|(i,k)| (k.as_str(),i)).collect()
     }
 
-    fn bulk_inbound(&self) -> Inbound {
-        self.bulk_inbound_by(i64::MAX)
+    pub(super) fn spot_cutoff(&self) -> i64 {
+        self.clock.snapshot().total_minutes + (SPOT_DAYS * MINUTES_PER_DAY as f64) as i64
     }
 
-    fn bulk_inbound_by(&self, cutoff: i64) -> Inbound {
-        let mut orders = BTreeMap::new();
+    #[cfg(test)]
+    fn bulk_inbound(&self) -> Inbound { self.inbound_book().all }
+
+    pub(super) fn inbound_book(&self) -> InboundBook { self.inbound_by(self.spot_cutoff()) }
+
+    fn inbound_by(&self, cutoff: i64) -> InboundBook {
+        let mut orders = InboundBook::default();
         for row in self.macro_economy.fulfillable_shipments() {
             let eta = row.carriage.as_ref().map_or_else(|| row.arrival_hour.saturating_mul(60), |c| c.arrival_minute);
-            if eta > cutoff { continue; }
-            let to = self.macro_economy.receiving_market(row);
-            *orders.entry((to, row.commodity.clone())).or_default() += row.units;
+            let key = (self.macro_economy.receiving_market(row), row.commodity.clone());
+            if eta <= cutoff { *orders.soon.entry(key.clone()).or_default() += row.units; }
+            *orders.all.entry(key).or_default() += row.units;
         }
-        self.add_arbitrage_inbound(&mut orders, cutoff);
+        self.add_arbitrage_inbound(&mut orders.all, i64::MAX);
+        self.add_arbitrage_inbound(&mut orders.soon, cutoff);
         orders
     }
 }
@@ -765,7 +800,7 @@ pub(super) fn arrival_premiums(world: &InitialWorld, book: &MarketBook, policy: 
 fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     current_goods: Option<&BTreeSet<&str>>, only_target: Option<&str>,
     mut orders: Option<&mut Vec<Offer>>, mut premiums: Option<&mut Premiums>, mut bids: Option<&mut Vec<Offer>>,
-    existing_inbound: Option<&Inbound>,
+    existing_inbound: Option<&InboundBook>,
 ) -> Vec<(String, String, f64)> {
     let mut replacement_quotes = Vec::new();
     let pricing = orders.is_none() && premiums.is_none() && bids.is_none();
@@ -891,7 +926,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
         })).collect()
     };
     let inbound = (funded_only && premiums.is_none()).then(|| existing_inbound
-        .map(Cow::Borrowed).unwrap_or_else(|| Cow::Owned(world.bulk_inbound())));
+        .map(Cow::Borrowed).unwrap_or_else(|| Cow::Owned(world.inbound_book())));
     // Each destination sees the same immutable pre-auction book. Keep local
     // seller ties and append results in the original center ID order.
     let want_orders = orders.is_some();
@@ -928,10 +963,13 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             if need < 0.001 { continue; }
             // All spot, industrial and ordinary lots are bounded by need.
             // A fully covered order cannot buy another milli-unit.
-            let incoming = inbound.as_ref().map_or(0., |rows| {
-                rows.get(&((*key).to_owned(), (*good).to_owned())).copied().unwrap_or_default()
+            let (incoming, near) = inbound.as_ref().map_or((0., 0.), |rows| {
+                let k = ((*key).to_owned(), (*good).to_owned());
+                let all = rows.all.get(&k).copied().unwrap_or_default();
+                (all, if all == 0. { 0. } else { rows.soon.get(&k).copied().unwrap_or_default() })
             });
-            if need - incoming < 0.001 { continue; }
+            let urgent = spot_days * funded - q.allocated_stock_units;
+            if uncovered(need, urgent, incoming, near) < 0.001 { continue; }
             let local_price = quote(key, good, q.unit_centimes);
             // A recurring, funded material requirement can pay a delivered
             // price above the ordinary quote up to its real operating margin.
@@ -1018,7 +1056,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 // own volumes and are never filtered by today's inventory.
                 let viable = |price: f64, bid: f64, quantity: f64| {
                     if inbound.is_none() { return true; }
-                    let units = supply.min(quantity - incoming);
+                    let units = supply.min(uncovered(quantity, urgent, incoming, near));
                     can_pay_freight(units, price, bid, mass, rate.fare, duty_bp)
                 };
                 if available && viable(wholesale, local_price, restock) && (!ordinary || wholesale < ask) && industrial.is_none_or(|(quantity, _)| quantity < restock)

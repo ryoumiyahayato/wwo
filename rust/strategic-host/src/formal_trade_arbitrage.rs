@@ -221,8 +221,15 @@ impl InitialWorld {
         }
     }
 
+    #[cfg(test)]
     pub(in crate::formal_bootstrap) fn settle_trade_arbitrage(&mut self) -> io::Result<()> {
+        self.settle_arbitrage_with(self.inbound_book())
+    }
+
+    pub(in crate::formal_bootstrap) fn settle_arbitrage_with(&mut self,
+        mut book: crate::formal_bootstrap::bulk_trade::InboundBook) -> io::Result<()> {
         let policy = self.trade_policy();
+        let pending = self.freight.awaiting_bid.len();
         for id in self.freight.awaiting_bid.clone() {
             self.try_arbitrage_sale(id, &policy)?;
         }
@@ -230,12 +237,9 @@ impl InitialWorld {
         if merchants.len() < 2 {
             return Ok(());
         }
-        let mut incoming = BTreeMap::<(String, String), f64>::new();
-        for row in self.macro_economy.fulfillable_shipments() {
-            let center = self.macro_economy.receiving_market(row);
-            *incoming.entry((center, row.commodity.clone())).or_default() += row.units;
-        }
-        self.add_arbitrage_inbound(&mut incoming, i64::MAX);
+        if self.freight.awaiting_bid.len() != pending { book = self.inbound_book(); }
+        let mut incoming = book.all;
+        let mut soon = book.soon;
         // One best executable order per shop per day. Quotes and funds are
         // checked again for each shop after earlier reservations have posted.
         for owner in &merchants {
@@ -253,7 +257,7 @@ impl InitialWorld {
                 let mut destination: Option<Order> = None;
                 for carrier in &merchants {
                     if owner.station == carrier.station || owner.party.org == carrier.party.org || owner.party.account == carrier.party.account { continue; }
-                    if let Some(order) = self.arbitrage_offer(owner, carrier, good, cash, &policy, &incoming) {
+                    if let Some(order) = self.arbitrage_offer(owner, carrier, good, cash, &policy, &incoming, &soon) {
                         if destination.as_ref().is_none_or(|b| order.better_destination(b)) {
                             destination = Some(order);
                         }
@@ -265,6 +269,9 @@ impl InitialWorld {
             }
             if let Some(order) = best {
                 let center = order.funding.customer.stock.clone();
+                if order.plan.arrival_minute() <= self.spot_cutoff() {
+                    *soon.entry((center.clone(), order.good.clone())).or_default() += order.quantity as f64 / 1000.;
+                }
                 *incoming.entry((center, order.good.clone())).or_default() += order.quantity as f64 / 1000.;
                 self.book_arbitrage(owner, order)?;
             }
@@ -280,6 +287,7 @@ impl InitialWorld {
         cash: i64,
         policy: &TradePolicy,
         incoming: &BTreeMap<(String, String), f64>,
+        soon: &BTreeMap<(String, String), f64>,
     ) -> Option<Order> {
         let to = &carrier.station;
         let modes = policy.modes(&owner.station, to, None)?;
@@ -297,9 +305,13 @@ impl InitialWorld {
             if self.macro_economy.last_settlement_hour() == 0 { opening }
             else { self.macro_economy.local[center].funded_daily_orders(good) }
         };
-        let need = days * demand(&to_stock, sale.demand_units_per_day)
-            - sale.allocated_stock_units
-            - incoming.get(&(to_stock.clone(), good.into())).copied().unwrap_or_default();
+        let key = (to_stock.clone(), good.into());
+        let daily = demand(&to_stock, sale.demand_units_per_day);
+        let target_units = days * daily - sale.allocated_stock_units;
+        let total = incoming.get(&key).copied().unwrap_or_default();
+        let need = crate::formal_bootstrap::bulk_trade::uncovered(target_units,
+            crate::formal_macro::SPOT_DAYS * daily - sale.allocated_stock_units,
+            total, soon.get(&key).copied().unwrap_or_default());
         let daily = demand(&from_stock, buy.demand_units_per_day);
         let mut supply = buy.allocated_stock_units - crate::formal_macro::SPOT_DAYS * daily;
         if need <= 0. || supply <= 0. {
@@ -357,6 +369,8 @@ impl InitialWorld {
         let ceiling = if seed { ceiling.min(1) } else { ceiling };
         let affordable =
             mass.affordable_units(ceiling, ticks as f64 / PRICE_SCALE as f64, sample.fare_centimes(), cash);
+        let need = if sample.arrival_minute() <= self.spot_cutoff() { need } else { target_units - total };
+        if need <= 0. { return None; }
         let units = affordable
             .min(need)
             .min(supply)
@@ -379,6 +393,7 @@ impl InitialWorld {
                 )
                 .ok()?
         };
+        if plan.arrival_minute() > self.spot_cutoff() && quantity as f64 / 1000. > target_units - total { return None; }
         let ask = self.macro_economy.retail_quote(&source, &from_stock, good, quantity, price).ok()?;
         let bid = self.freight_bid_at(&target, &to_stock, good, quantity).ok()?;
         let fare = plan.fare_centimes();
@@ -690,6 +705,7 @@ mod tests {
                     w.ledger.default_account(OWNER).unwrap().available,
                     &w.trade_policy(),
                     &BTreeMap::new(),
+                    &BTreeMap::new(),
                 )
                 .unwrap_or_else(|| panic!("no funded offer for {place}"));
             assert_eq!(offer.plan.route().carrier_account_id.as_ref(), Some(&carrier.party.account));
@@ -722,7 +738,7 @@ mod tests {
         let carrier = merchants.iter().find(|m| m.party.firm == CARRIER).unwrap();
         let offer = |w: &mut InitialWorld| {
             let available = w.ledger.default_account(OWNER).unwrap().available;
-            w.arbitrage_offer(owner, carrier, GOOD, available, &w.trade_policy(), &BTreeMap::new())
+            w.arbitrage_offer(owner, carrier, GOOD, available, &w.trade_policy(), &BTreeMap::new(), &BTreeMap::new())
         };
         let first = offer(&mut w).unwrap();
         assert!(expected_loss(GOOD, first.terms.bid, &first.plan).unwrap() > 0);

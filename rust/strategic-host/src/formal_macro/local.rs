@@ -8,6 +8,31 @@ use crate::formal_ledger::producer_clearing::PlantInvoice;
 
 mod carryover;
 
+// A fixed recipe cannot discard its slowest output. Allow one indivisible
+// startup lot, then value excess stock down to zero at twice the target.
+pub(super) fn joint_limit(outputs: impl Iterator<Item = (f64, f64, f64, f64)>, cost: f64) -> f64 {
+    let mut room = f64::INFINITY;
+    let mut receipts = 0.;
+    for (units, price, stock, target) in outputs {
+        let ceiling = (2. * target).max(units);
+        room = room.min((ceiling - stock).max(0.) / units);
+        receipts += units * price * (2. * (1. - stock / ceiling)).clamp(0., 1.);
+    }
+    if receipts > cost { room } else { 0. }
+}
+
+impl CommodityState {
+    fn add_local_output(&mut self, units: f64) {
+        if units <= 0. { return; }
+        // Exhausted imports cannot set the cost of future domestic batches.
+        if let Some(cost) = self.landed_unit_cost {
+            self.landed_unit_cost = (self.inventory > QUANTITY_EPSILON).then(||
+                (self.inventory * cost + units * self.unit_price()) / (self.inventory + units));
+        }
+        self.inventory += units;
+    }
+}
+
 enum Checkout<'a> {
     Planned { ledger: &'a Ledger, center: &'a str, minute: i64, spent: &'a mut [i64; 5] },
     #[cfg(test)]
@@ -87,6 +112,8 @@ pub(crate) struct LocalMarket {
     /// Subset of physical exports with no open-market counterparty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) private_exports: BTreeMap<String, f64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) cargo_losses: BTreeMap<String, super::detention::CargoLoss>,
     pub unit: String,
     pub goods: BTreeMap<String, CommodityState>,
     #[serde(default)]
@@ -411,6 +438,7 @@ impl MacroEconomy {
                 LocalMarket {
                     internal_use: BTreeMap::new(),
                     private_exports: BTreeMap::new(),
+                    cargo_losses: BTreeMap::new(),
                     history: history::TradeHistory::new(&self.inputs),
                     relief_food: BTreeMap::new(),
                     unit: unit.into(),
@@ -544,6 +572,8 @@ impl MacroEconomy {
                 || node.paid_orders.iter().chain(&node.funded_household).chain(&node.internal_use).any(|(good, q)| {
                     !node.goods.contains_key(good) || q.iter().any(|n| !n.is_finite() || *n < 0.)
                 })
+                || node.cargo_losses.iter().any(|(id, loss)| !node.goods.contains_key(id)
+                    || !loss.units.is_finite() || loss.units < 0. || loss.centimes < 0)
                 || node.private_exports.iter().any(|(id, q)| {
                     !q.is_finite() || *q < 0. || !node.goods.get(id).is_some_and(|row| *q <= row.exports)
                 })
@@ -974,7 +1004,7 @@ impl LocalMarket {
             household.push(quantity-ration);
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
             if g.category == "local_service" { row.inventory = 0.; }
-            row.inventory += row.produced;
+            row.add_local_output(row.produced);
         }
         // Yesterday's funded discretionary orders guide the next shift and its upstream purchases.
         // Preserve at most one shift of funded replacement inputs. Otherwise
@@ -1381,6 +1411,16 @@ impl LocalMarket {
             let mut batches = if margin > 0. {
                 orders * (1. + 0.25 * (margin.sqrt() - 1.).clamp(-1., 1.))
             } else { 0. };
+            if process.outputs.len() > 1 && batches > 0. {
+                let replacement = process.inputs.iter().map(|&(i, q)| q * rows[i].input_price()).sum::<f64>();
+                let payroll = 0.72 * (revenue - cost).max(0.);
+                batches = batches.min(joint_limit(process.outputs.iter().map(|&(i, units)| {
+                    let good = &goods[i];
+                    let demand = requirements[i].min(self.funded_daily_orders(&good.commodity_id)
+                        + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default());
+                    (units, rows[i].unit_price(), rows[i].inventory, good.target_stock_days.max(1.) * demand)
+                }), replacement + payroll));
+            }
             if g.category != "local_service" {
                 // Primary crops and processed goods share the same finite
                 // warehouse target. Do not pay to fill it a second time.
@@ -1472,7 +1512,7 @@ impl LocalMarket {
                         && goods[i].category == "agricultural_food" && staple(&goods[i].commodity_id) {
                         rations.harvest(i, output)
                     } else { output };
-                    rows[i].inventory += saleable;
+                    rows[i].add_local_output(saleable);
                     rows[i].produced += output;
                     added_value += saleable * rows[i].unit_price();
                 }
@@ -1742,10 +1782,25 @@ mod migration_cash_tests {
         assert_eq!(row, restored);
     }
 
+    #[test]
+    fn p70_milk_shortage_cannot_pay_for_glutted_joint_output() {
+        let limit = |animals, hides| joint_limit([
+            (1., 850., animals, 10.), (6., 110., 0., 12.), (0.2, 440., hides, 9.),
+        ].into_iter(), 0.72 * (850. + 660. + 88.));
+        assert_eq!(limit(0., 0.), 4.);
+        assert_eq!(limit(19., 0.), 0.); // below cap, but negative net margin
+        assert_eq!(limit(0., 18.), 0.);
+        assert!((limit(0., 17.9) - 0.5).abs() < 1e-9);
+        let mut stock = CommodityState { price_centimes: 260, landed_unit_cost: Some(400.), ..Default::default() };
+        stock.add_local_output(8.);
+        assert_eq!(stock.input_price(), 260.);
+    }
+
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
             internal_use: BTreeMap::new(),
             private_exports: BTreeMap::new(),
+            cargo_losses: BTreeMap::new(),
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(),
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),

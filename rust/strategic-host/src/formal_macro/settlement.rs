@@ -198,6 +198,17 @@ impl MacroEconomy {
         Ok(())
     }
 
+    // All lots in this arrival group are on the shelf. Add only the new
+    // assessment to their pooled book value, never the outstanding balance.
+    pub(crate) fn capitalize_duty(&mut self, index: usize, duty: i64) {
+        let row = &self.last_arrivals[index];
+        let key = self.receiving_market(row);
+        let stock = self.local.get_mut(&key).unwrap().goods.get_mut(&row.commodity).unwrap();
+        if stock.inventory > 0. {
+            *stock.landed_unit_cost.as_mut().expect("costed import") += duty as f64 / stock.inventory;
+        }
+    }
+
     pub(super) fn record_arrival_cost(&mut self, shipment: &Shipment, key: &str) {
         if matches!(shipment.settlement(), SettlementMode::DirectAllocation) { return; }
         let stock = self.local.get_mut(key).unwrap().goods.get_mut(&shipment.commodity).unwrap();

@@ -345,6 +345,18 @@ impl MacroEconomy {
         (turnover + open - self.committed_output(center, good)).max(0.)
     }
 
+    pub(crate) fn joint_capacity(&self, plant: &IndustrialPlant, center: &str, wages: f64) -> i64 {
+        if plant.outputs.len() < 2 || self.last_settlement_hour == 0 { return i64::MAX; }
+        let Some(node) = self.local.get(center) else { return i64::MAX };
+        let materials = plant.inputs.iter().map(|(id, q)| node.goods[id].input_price() * *q as f64 / 1000.).sum::<f64>();
+        super::local::joint_limit(plant.outputs.iter().map(|(id, q)| {
+            let (paid, open) = self.commissioned_orders(center, id);
+            let stock = node.goods[id];
+            let target = (paid + open) * self.target_stock_days(id).unwrap_or_default().max(1.);
+            (*q as f64 / 1000., stock.unit_price(), stock.inventory + self.committed_output(center, id), target)
+        }), wages + materials).floor() as i64
+    }
+
     pub(crate) fn industrial_input_price(&self, center: &str, good: &str) -> f64 {
         self.local[center].goods[good].input_price()
     }
@@ -383,6 +395,7 @@ impl MacroEconomy {
     ) -> std::io::Result<IndustrialRun> {
         let crew = shift.crew;
         let wages = self.industrial_wage_bill(plant, center, crew, wage_bp);
+        let joint_capacity = self.joint_capacity(plant, center, wages);
         let ordinary = clearing.as_ref().filter(|(_, base)| *base < wage_bp)
             .map_or(wages, |(_, base)| self.industrial_wage_bill(plant, center, crew, *base));
         let commission = (self.last_settlement_hour > 0 && self.local.contains_key(center)).then(|| {
@@ -462,7 +475,7 @@ impl MacroEconomy {
             }
             batches
         };
-        let mut batches = shift.batches.max(0).min(commission.unwrap_or(i64::MAX));
+        let mut batches = shift.batches.max(0).min(joint_capacity).min(commission.unwrap_or(i64::MAX));
         if let Some(m) = mandate { batches = batches.min(m.batches); }
         batches = affordable(batches);
         if let Some(policy) = mandate.filter(|_| batches > 0) {
@@ -559,7 +572,7 @@ impl MacroEconomy {
         if batches == 0 {
             let reason = if let Some(reason) = rejected {
                 reason
-            } else if shift.batches <= 0 {
+            } else if shift.batches <= 0 || joint_capacity == 0 {
                 StopReason::CapacityLimit
             } else if commission == Some(0) {
                 StopReason::NoFundedDemand

@@ -82,6 +82,188 @@ fn deliver_once(w: &mut InitialWorld, source: &str, target: &str, before: [Balan
 }
 
 #[test]
+fn p70_reference_timeout_reverses_only_the_named_invoice() {
+    let (_, mut w) = opening(false);
+    let seller = w.market_firm(&w.market_org_id("organization:opening_london_merchant").unwrap()).unwrap();
+    let buyer = w.market_firm(&w.market_org_id("organization:opening_berlin_merchant").unwrap()).unwrap();
+    w.ledger.issue_currency("test:held-capital", &buyer.account, 100_000, 0).unwrap();
+    let accounts = [seller.firm.clone(), buyer.firm.clone()];
+    let cash = |w: &InitialWorld| accounts.each_ref().map(|id| w.ledger.default_account(id).unwrap().cash);
+    let before = cash(&w);
+    let source = stock(&w, NEW_YORK);
+    let target = stock(&w, BERLIN);
+    let origin = w.macro_economy.local[&source].unit.clone();
+    let receiver = w.macro_economy.local[&target].unit.clone();
+    let plan = w.transport.quote_service(NEW_YORK, BERLIN, ModeSet::ALL, 10, 1, Traffic::Trade).unwrap();
+    let cargo = crate::formal_macro::Cargo { origin: &origin, receiver: &receiver, commodity: SUGAR, units: 10.,
+        centers: Some([NEW_YORK.into(), BERLIN.into()]), stock_markets: Some([source.clone(), target.clone()]) };
+    let mode = SettlementMode::InternalReference(Box::new(crate::formal_macro::Agreement { seller, buyer, unit_centimes: 101 }));
+    w.macro_economy.dispatch_cargo(cargo, plan, mode, 1010, &mut w.transport, &mut w.ledger, 0).unwrap();
+    restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
+    assert_eq!(cash(&w), [before[0] + 1010, before[1] - 1010]);
+    let policy = w.trade_policy();
+    w.macro_economy.retry_held(&mut w.transport, &mut w.ledger, 2 * MINUTES_PER_DAY, &policy).unwrap();
+    assert_eq!(cash(&w), before);
+    assert!(w.transport.reservation_ids().next().is_none());
+    assert!(w.macro_economy.shipments().is_empty());
+    let (cash, issued) = w.ledger.cash_conservation();
+    assert_eq!(cash, issued);
+}
+
+#[test]
+fn p70_midroute_detention_routes_home_or_liquidates_in_place() {
+    for outcome in ["return", "sale", "damage"] {
+        let (_, mut w) = opening(false);
+        let source = stock(&w, NEW_YORK);
+        let target = stock(&w, BERLIN);
+        let origin = w.macro_economy.local[&source].unit.clone();
+        let receiver = w.macro_economy.local[&target].unit.clone();
+        let plan = w.transport.quote_service(NEW_YORK, BERLIN, ModeSet::ALL, 10, 1, Traffic::Trade).unwrap();
+        let first = plan.first_departure_minute();
+        let home = plan.route().from.clone();
+        let initial = balance(&w, &source).local;
+        w.macro_economy.book_trade(&origin, &receiver, SUGAR, 10., 3000, plan,
+            Some([NEW_YORK.into(), BERLIN.into()]), Some([source.clone(), target.clone()]),
+            &mut w.transport, &mut w.ledger, 0).unwrap();
+        let id = w.macro_economy.shipments()[0].carriage.as_ref().unwrap().reservation;
+        w.transport.advance(first);
+        w.transport.stop(id).unwrap();
+        let at = w.transport.next_event().unwrap();
+        w.transport.advance(at);
+        w.macro_economy.settle_transport(&mut w.transport, &mut w.ledger, at).unwrap();
+        let station = w.transport.held(id).unwrap().to_owned();
+        assert_ne!(station, home);
+        let mut policy = TradePolicy::default();
+        for place in [NEW_YORK, BERLIN, &station, &home] {
+            policy.owners.insert(place.into(), vec![place.into()]);
+        }
+        let mut prohibit = |from: &str, to: &str| {
+            policy.restrictions.entry(from.into()).or_default().entry(to.into()).or_default().embargo = true;
+        };
+        prohibit(NEW_YORK, BERLIN);
+        if outcome != "return" { prohibit(&station, &home); }
+        let local = w.transport.freight_unit(&station).unwrap().to_string();
+        let mut shelf = format!("market:center:{station}");
+        if !w.macro_economy.local.contains_key(&shelf) { shelf = w.macro_economy.markets()[&local].id.clone(); }
+        let prior = balance(&w, &shelf).local;
+        if outcome == "damage" { w.macro_economy.local.get_mut(&shelf).unwrap().producer_cash = 0.; }
+        let expiry = at + 2 * MINUTES_PER_DAY;
+        w.macro_economy.retry_held(&mut w.transport, &mut w.ledger, expiry, &policy).unwrap();
+        assert!(w.transport.plan(id).is_none());
+        assert!(w.bulk_inbound().is_empty());
+        if outcome == "return" {
+            let c = w.macro_economy.shipments()[0].carriage.clone().unwrap();
+            assert!(c.returning);
+            w.macro_economy.validate_transport(&w.transport, &w.ledger).unwrap();
+            w.transport.advance(c.arrival_minute);
+            w.macro_economy.settle_transport(&mut w.transport, &mut w.ledger, c.arrival_minute).unwrap();
+            assert_eq!(balance(&w, &source).local, initial);
+        } else {
+            let sold = outcome == "sale";
+            assert_eq!(balance(&w, &shelf).local, prior + if sold { 10. } else { 0. });
+            assert_eq!(balance(&w, &target).receipts > 0, sold);
+        }
+        assert!(w.transport.reservation_ids().next().is_none());
+        assert!(w.macro_economy.shipments().is_empty());
+        assert!(w.macro_economy.last_arrivals().is_empty());
+        let (cash, issued) = w.ledger.cash_conservation();
+        assert_eq!(cash, issued);
+    }
+}
+
+#[test]
+fn p70_embargo_timeout_returns_once_and_releases_every_leg() {
+    for direct in [false, true] {
+        let (b, mut w) = opening(false);
+        let source = stock(&w, NEW_YORK);
+        let target = stock(&w, BERLIN);
+        let before = [balance(&w, &source), balance(&w, &target)];
+        // Both contracts start one minute in the future. An embargo while
+        // already moving takes effect only at the next station.
+        let origin = w.macro_economy.local[&source].unit.clone();
+        let receiver = w.macro_economy.local[&target].unit.clone();
+        let plan = w.transport.quote_service(NEW_YORK, BERLIN, ModeSet::ALL, 10, 1, Traffic::Trade).unwrap();
+        let cargo = crate::formal_macro::Cargo { origin: &origin, receiver: &receiver, commodity: SUGAR, units: 10.,
+            centers: Some([NEW_YORK.into(), BERLIN.into()]), stock_markets: Some([source.clone(), target.clone()]) };
+        let (mode, invoice) = if direct { (SettlementMode::DirectAllocation, 0) } else { (SettlementMode::OpenMarket, 3000) };
+        w.macro_economy.dispatch_cargo(cargo, plan, mode, invoice, &mut w.transport, &mut w.ledger, 0).unwrap();
+        restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
+        assert!(w.macro_economy.shipments()[0].carriage.as_ref().unwrap().held);
+        let mut w = resume(&b, &w);
+        let c = w.macro_economy.shipments()[0].carriage.clone().unwrap();
+        let id = c.reservation;
+        let legs: Vec<_> = w.transport.plan(id).unwrap().route().legs.iter().map(|leg| leg.segment_id.clone()).collect();
+        let expiry = c.held_since.unwrap() + 2 * MINUTES_PER_DAY;
+        let policy = w.trade_policy();
+        for at in [expiry - 1, expiry, expiry + 1] {
+            w.macro_economy.retry_held(&mut w.transport, &mut w.ledger, at, &policy).unwrap();
+            assert_eq!(w.transport.plan(id).is_some(), at < expiry);
+        }
+        for leg in legs {
+            assert_eq!(w.transport.occupied_units(&leg), 0);
+            assert!(!w.transport.reserved_legs(&leg).any(|r| r.id == id));
+        }
+        assert!(w.macro_economy.shipments().is_empty());
+        assert!(w.macro_economy.last_arrivals().is_empty());
+        let after = [balance(&w, &source), balance(&w, &target)];
+        assert_eq!(after[0].local, before[0].local);
+        assert_eq!(after[1].local, before[1].local);
+        assert_eq!(after[0].receipts, before[0].receipts);
+        assert_eq!(after[1].capital + after[1].receipts as f64, before[1].capital + before[1].receipts as f64);
+        let (cash, authorized) = w.ledger.cash_conservation();
+        assert_eq!(cash, authorized);
+    }
+}
+
+#[test]
+fn p70_duty_enters_weighted_cost_once_before_payment() {
+    let (_, mut w) = opening(false);
+    let source = stock(&w, NEW_YORK);
+    let target = stock(&w, BERLIN);
+    let origin = w.macro_economy.local[&source].unit.clone();
+    let receiver = w.macro_economy.local[&target].unit.clone();
+    w.macro_economy.set_test_local_inventory(&target, SUGAR, 5.);
+    w.macro_economy.local.get_mut(&target).unwrap().goods.get_mut(SUGAR).unwrap().set_price(1.);
+    let mut total = 5.;
+    let mut arrival = 0;
+    for value in [3000, 4000] {
+        let plan = w.transport.quote_service(NEW_YORK, BERLIN, ModeSet::ALL, 10, 1, Traffic::Trade).unwrap();
+        let duty: i64 = w.import_duties(&origin, &receiver, Some((NEW_YORK, BERLIN)), value).iter().map(|x| x.1).sum();
+        assert!(duty > 0);
+        total += (value + plan.fare_centimes() + duty) as f64;
+        arrival = arrival.max(plan.arrival_minute());
+        w.macro_economy.book_trade(&origin, &receiver, SUGAR, 10., value, plan,
+            Some([NEW_YORK.into(), BERLIN.into()]), Some([source.clone(), target.clone()]),
+            &mut w.transport, &mut w.ledger, 0).unwrap();
+    }
+    w.transport.advance(arrival);
+    w.macro_economy.settle_transport(&mut w.transport, &mut w.ledger, arrival).unwrap();
+    w.assess_arrivals(0).unwrap();
+    let cost = |w: &InitialWorld| w.macro_economy.local[&target].goods[SUGAR].input_price();
+    assert!((cost(&w) * 25. - total).abs() < 1e-8);
+    let funds = w.macro_economy.trade_budget(&receiver, &w.ledger);
+    w.settle_customs().unwrap();
+    assert!(w.macro_economy.trade_budget(&receiver, &w.ledger) < funds);
+    assert!((cost(&w) * 25. - total).abs() < 1e-8);
+    let (cash, authorized) = w.ledger.cash_conservation();
+    assert_eq!(cash, authorized);
+}
+
+#[test]
+fn p70_far_inbound_cannot_cancel_spot_or_duplicate_forward_orders() {
+    assert_eq!(uncovered(10., 4., 12., 1.), 3.);
+    assert_eq!(uncovered(10., 4., 12., 4.), 0.);
+    assert_eq!(uncovered(10., 4., 3., 2.), 7.);
+    let (_, mut w) = opening(false);
+    w.dispatch_allocation(NEW_YORK, BERLIN, SUGAR, 2_500).unwrap();
+    let row = &w.macro_economy.shipments()[0];
+    let key = (stock(&w, BERLIN), SUGAR.to_owned());
+    let eta = row.carriage.as_ref().unwrap().arrival_minute;
+    assert_eq!(w.inbound_by(eta - 1).soon.get(&key), None);
+    assert_eq!(w.inbound_by(eta).soon[&key], 2.5);
+}
+
+#[test]
 fn direct_allocation_survives_detention_without_fare_or_refund() {
     let (b, mut w) = opening(false);
     let source = stock(&w, NEW_YORK);
