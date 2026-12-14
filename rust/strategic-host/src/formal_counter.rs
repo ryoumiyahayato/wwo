@@ -42,7 +42,7 @@ mod tests {
     fn posted_coal_price(world: &mut InitialWorld, price: i64) -> String {
         let center = world.stock_center(LONDON, "place:london");
         world.macro_economy.set_test_local_inventory(&center, "coal", 1.0);
-        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().price_centimes = price;
+        world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("coal").unwrap().set_price(price as f64);
         let quote = world.administrative_market_book.as_mut().unwrap().nodes.get_mut(&center).unwrap()
             .quotes.get_mut("coal").unwrap();
         let quote = std::sync::Arc::make_mut(quote);
