@@ -1,0 +1,248 @@
+use super::*;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DemandKind {
+    Treatment,
+    Power,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Demand {
+    pub kind: DemandKind,
+    pub progress: Percent,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Side {
+    Incumbent,
+    Challenger,
+    Detached,
+}
+
+/// Signed advantages for the challenger relative to the incumbent.
+pub struct Alignment<'a> {
+    pub child: &'a OrgId,
+    pub legitimacy: i8,
+    pub ideology: i8,
+    pub economic_leverage: i8,
+}
+
+impl Alignment<'_> {
+    fn side(&self) -> Side {
+        let net = i16::from(self.legitimacy)
+            + i16::from(self.ideology)
+            + i16::from(self.economic_leverage);
+        match net.cmp(&0) {
+            std::cmp::Ordering::Greater => Side::Challenger,
+            std::cmp::Ordering::Less => Side::Incumbent,
+            std::cmp::Ordering::Equal => Side::Detached,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Outcome {
+    Suppression { winner: Side },
+    Paralysis,
+    CivilWar { breakaway: OrgId },
+}
+
+#[derive(Debug)]
+pub struct Showdown {
+    pub outcome: Outcome,
+    pub allegiance: BTreeMap<String, Side>,
+    /// Whole units removed from the supplied stock, keyed by existing asset
+    /// reference. Ownership of these quantities passes to the breakaway.
+    pub seceded: BTreeMap<String, i64>,
+}
+
+impl Org {
+    pub fn demand(&self, slot: usize) -> Option<Demand> {
+        self.demands.get(slot).copied().flatten()
+    }
+
+    /// A full treatment demand deducts its control once, until resolved.
+    pub fn efficiency_bp(&self) -> u16 {
+        if self.status == Status::Closed || self.paralyzed.is_some() {
+            return 0;
+        }
+        let lost: i32 = self
+            .factions
+            .iter()
+            .enumerate()
+            .filter_map(|(i, f)| {
+                matches!(
+                    self.demand(i),
+                    Some(Demand {
+                        kind: DemandKind::Treatment,
+                        progress: Percent(100)
+                    })
+                )
+                .then_some(i32::from(f.control.0) * 100)
+            })
+            .sum();
+        (10_000 + self.support_bp() - lost).max(0) as u16
+    }
+}
+
+impl Organizations {
+    /// One meter per faction. The scheduler supplies the increment, never
+    /// elapsed wall time. Changing the demand requires resolving the old one.
+    pub fn advance(
+        &mut self,
+        id: &OrgId,
+        slot: usize,
+        kind: DemandKind,
+        increment: Percent,
+    ) -> io::Result<Demand> {
+        let org = self.live(id)?;
+        if slot >= org.factions.len() || (kind == DemandKind::Power && slot == org.ruling) {
+            return Err(invalid("invalid claimant"));
+        }
+        let demand = self.row(id).demands[slot].get_or_insert(Demand {
+            kind,
+            progress: Percent(0),
+        });
+        if demand.kind != kind {
+            return Err(invalid("conflicting demand"));
+        }
+        demand.progress.0 = (demand.progress.0 + increment.0).min(100);
+        Ok(*demand)
+    }
+
+    pub fn resolve(&mut self, id: &OrgId, slot: usize) -> io::Result<()> {
+        let org = self.live(id)?;
+        let demand = org
+            .demand(slot)
+            .ok_or_else(|| invalid("no pending demand"))?;
+        if demand.kind == DemandKind::Power
+            && demand.progress.0 == 100
+            && org.paralyzed != Some(slot)
+        {
+            return Err(invalid("power showdown required"));
+        }
+        if org.paralyzed == Some(slot) {
+            self.row(id).paralyzed = None;
+        }
+        self.row(id).demands[slot] = None;
+        Ok(())
+    }
+
+    fn armed(&self, org: &Org) -> bool {
+        org.kind == Kind::MilitaryUnit || self.children(org.id()).any(|o| self.armed(o))
+    }
+
+    /// Resolve the complete direct-child roster. Each child carries its own
+    /// subtree. Callers supply the new registered shell only for civil war,
+    /// plus a replayable random draw per stock class (0..100 inclusive).
+    pub fn showdown(
+        &mut self,
+        id: &OrgId,
+        slot: usize,
+        alignments: &[Alignment<'_>],
+        stock: &mut BTreeMap<String, i64>,
+        breakaway: Option<Org>,
+        mut draw: impl FnMut() -> Percent,
+    ) -> io::Result<Showdown> {
+        let org = self.live(id)?;
+        if org.paralyzed.is_some()
+            || org.demand(slot)
+                != Some(Demand {
+                    kind: DemandKind::Power,
+                    progress: Percent(100),
+                })
+        {
+            return Err(invalid("power demand is not ready"));
+        }
+        let mut allegiance = BTreeMap::new();
+        let (mut loyal, mut rebel) = (false, false);
+        for a in alignments {
+            let child = self.live(a.child)?;
+            let side = a.side();
+            if child.parent() != Some(id)
+                || allegiance
+                    .insert(a.child.as_str().to_owned(), side)
+                    .is_some()
+            {
+                return Err(invalid("invalid child alignment"));
+            }
+            if self.armed(child) {
+                loyal |= side == Side::Incumbent;
+                rebel |= side == Side::Challenger;
+            }
+        }
+        if allegiance.len() != self.children(id).count() {
+            return Err(invalid("incomplete child roster"));
+        }
+        let mut seceded = BTreeMap::new();
+        let outcome = match (loyal, rebel) {
+            (false, false) => Outcome::Paralysis,
+            (true, false) => Outcome::Suppression {
+                winner: Side::Incumbent,
+            },
+            (false, true) => Outcome::Suppression {
+                winner: Side::Challenger,
+            },
+            (true, true) => {
+                let mut shell = breakaway.ok_or_else(|| invalid("missing breakaway shell"))?;
+                if shell.kind != org.kind
+                    || self.rows.contains_key(shell.id().as_str())
+                    || stock
+                        .values()
+                        .any(|v| !(0..=crate::formal_ledger::MAX_AMOUNT).contains(v))
+                {
+                    return Err(invalid("invalid civil war split"));
+                }
+                let control = i64::from(org.factions[slot].control.0);
+                let new_id = shell.id().clone();
+                // Developer assumption: a 0.90..1.10 relative fluctuation.
+                // Complementary remainder stays in place, including rounding.
+                for (asset, units) in stock {
+                    let bp = (control * (90 + i64::from(draw().0) / 5)).min(10_000);
+                    let split = (i128::from(*units) * i128::from(bp) / 10_000) as i64;
+                    *units -= split;
+                    seceded.insert(asset.clone(), split);
+                }
+                if !shell.kind.government() {
+                    shell.treasury = org.treasury.clone();
+                }
+                self.rows.insert(new_id.as_str().to_owned(), shell);
+                Outcome::CivilWar { breakaway: new_id }
+            }
+        };
+        for a in alignments {
+            match (a.side(), &outcome) {
+                (Side::Detached, _) => self.row(a.child).owner = Owner::Independent,
+                (Side::Challenger, Outcome::CivilWar { breakaway }) => {
+                    if let Owner::Parent { org, .. } = &mut self.row(a.child).owner {
+                        *org = breakaway.clone();
+                    }
+                    let gov = self.get(breakaway)?.treasury.clone();
+                    if !self.get(a.child)?.kind.government() {
+                        self.change_treasury(a.child, gov.as_ref());
+                    }
+                }
+                _ => {}
+            }
+        }
+        let row = self.row(id);
+        if outcome == Outcome::Paralysis {
+            row.paralyzed = Some(slot);
+        } else {
+            row.demands[slot] = None;
+            if matches!(
+                outcome,
+                Outcome::Suppression {
+                    winner: Side::Challenger
+                }
+            ) {
+                row.ruling = slot;
+            }
+        }
+        Ok(Showdown {
+            outcome,
+            allegiance,
+            seceded,
+        })
+    }
+}
