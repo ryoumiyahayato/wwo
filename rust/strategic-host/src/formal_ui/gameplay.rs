@@ -41,6 +41,7 @@ pub enum Control {
     Operations(operations::Control),
     Briefings(briefings::Control),
     Open(Drawer),
+    ToggleRegister,
     FocusCrisis,
     Category(usize),
     Scroll(usize),
@@ -85,6 +86,10 @@ pub struct Desk {
 }
 
 impl Desk {
+    pub(crate) fn toggle_register(&mut self) {
+        self.open(if self.drawer == Drawer::Closed { Drawer::Register } else { Drawer::Closed });
+    }
+
     pub fn open(&mut self, drawer: Drawer) {
         if self.drawer != drawer {
             while self.operations.dismiss() {}
@@ -152,8 +157,27 @@ pub fn drawer_rect([w, h]: [u32; 2]) -> [f32; 4] {
     [22., 84., (w as f32 * 0.44).clamp(250., 416.), (h as f32 - 264.).max(120.)]
 }
 
+/// The artwork is the sole drawer switch. Resolve open/close at click time:
+/// two presses may arrive before the renderer has rebuilt its hit list.
+pub(super) fn player_flag(slot: u8, session: Option<&super::Session>, native: bool,
+                          flags: &mut Mesh, hits: &mut Vec<Hit>) {
+    let area = [14., 22., 88., 44.];
+    flags.flag_wave(area, slot, 1., 255.);
+    if session.is_some_and(|s| !s.observer) {
+        let action = if native { act(Control::ToggleRegister) } else { Action::Hud(Command::PlayerCountry) };
+        hits.push(Hit { area, action });
+    }
+}
+
 pub(super) fn crisis_badge_bounds(width: f32) -> [f32; 4] {
-    [width - super::clock_radius(width) - 70., 3., 56., 56.]
+    [width - super::clock_radius(width) - 70., 1., 56., 56.]
+}
+
+/// Use the two actual discs for hover, map drag exclusion and click dispatch.
+pub(crate) fn crisis_badge_hit([x, y, w, h]: [f32; 4], cursor: [f64; 2]) -> bool {
+    let dx = cursor[0] as f32 - x - w * 0.5;
+    let dy = cursor[1] as f32 - y - h * 0.5;
+    dx.hypot(dy) <= w * 0.5 || (dx - 18.).hypot(dy + 17.) <= 10.
 }
 
 fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]) {
@@ -320,7 +344,7 @@ impl Display<'_> {
         let radius = bounds[2] * 0.5;
         let center = [bounds[0] + radius, bounds[1] + radius];
         let [x, y] = center;
-        let hovering = (self.cursor[0] as f32 - x).hypot(self.cursor[1] as f32 - y) <= radius;
+        let hovering = crisis_badge_hit(bounds, self.cursor);
         let selected = self.hud.desk.drawer == Drawer::Crises;
         medallion_disc(m, [x, y + 2.], radius + 1., [5, 8, 12, 210]);
         medallion_disc(m, center, radius - 2., if selected || hovering { [40, 48, 52, 255] } else { [16, 29, 40, 255] });
@@ -454,3 +478,6 @@ impl Display<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod hud_polish;

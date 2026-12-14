@@ -547,6 +547,12 @@ impl Skin {
     /// Fit a complete name and any attached title into one or two lines.
     pub(crate) fn person_name(&self, mesh: &mut Mesh, value: &str, font: usize,
                              [x, y, width, height]: [f32; 4], color: [u8; 4], max_scale: f32) -> f32 {
+        self.fitted_label(mesh, value, font, [x, y, width, height], color, max_scale, false)
+    }
+
+    pub(crate) fn fitted_label(&self, mesh: &mut Mesh, value: &str, font: usize,
+                              [x, y, width, height]: [f32; 4], color: [u8; 4],
+                              max_scale: f32, centered: bool) -> f32 {
         if width <= 1. || height <= 0. || max_scale <= 0. { return 0.; }
         let value = self.localized(value).replace(['\r', '\n'], " ");
         let name = value.trim();
@@ -587,9 +593,11 @@ impl Skin {
         let span = if second.is_empty() { total } else { measure(first).max(measure(second)) };
         let block_height = if second.is_empty() { line_height } else { line_height + step };
         let scale = max_scale.min(height / block_height).min(available / span.max(1.));
-        self.draw_line(mesh, first, font, [x, y, width], color, scale, false, false);
-        if !second.is_empty() {
-            self.draw_line(mesh, second, font, [x, y + step * scale, width], color, scale, false, false);
+        for (row, line) in [first, second].into_iter().enumerate() {
+            if line.is_empty() { continue; }
+            let inset = if centered { (width - measure(line) * scale) * 0.5 } else { 0. };
+            self.draw_line(mesh, line, font, [x + inset, y + row as f32 * step * scale, width - inset],
+                color, scale, false, false);
         }
         block_height * scale
     }
@@ -869,18 +877,7 @@ impl Display<'_> {
         let observer=s.is_some_and(|s|s.observer);
         let visual=self.skin;
         if let Some(slot)=self.flags {
-            let area = [14., 22., 88., 44.];
-            flags.flag_wave(area, slot, 1., 255.);
-            if s.is_some() && !observer {
-                let open = self.hud.page == Page::Map && self.hud.desk.drawer != gameplay::Drawer::Closed;
-                let command = if self.written_world.is_some() {
-                    let drawer = if open { gameplay::Drawer::Closed } else { gameplay::Drawer::Register };
-                    Command::Gameplay(gameplay::Control::Open(drawer))
-                } else {
-                    Command::PlayerCountry
-                };
-                Self::hit(hits, area, command);
-            }
+            gameplay::player_flag(slot, s, self.written_world.is_some(), flags, hits);
         }
         self.draw_clock(art,clock,text,hits);
         if self.hud.menu.modal(){self.menu(panels,text,hits);return;}
@@ -1422,7 +1419,7 @@ impl Display<'_> {
             self.mask_record(m,t,[x,y,w,if has_contacts || has_referral {90.} else {157.}]);
             if has_contacts {
                 let offset=self.hud.market_offset.min(character.oral_contacts.len()-1);
-                self.skin.paragraph(t,&character.oral_contacts[offset],0,[x+22.,y+87.,w-44.,53.],IVORY,1.);
+                self.skin.person_name(t,&character.oral_contacts[offset],0,[x+22.,y+87.,w-44.,53.],IVORY,1.);
                 if character.oral_contacts.len()>1 {
                     for (i,(label,step,enabled)) in [
                         (say("向上","Up"),-1,offset>0),
@@ -1436,8 +1433,9 @@ impl Display<'_> {
             if let Some(office)=&character.oral_referral {
                 let label=format!("{} · {}",office.label,say("请人介绍工作","Ask for a referral"));
                 let top=if character.oral_contacts.len()>1 {174.} else if has_contacts {142.} else {92.};
-                self.row(m,t,hits,[x+22.,y+top,(w-44.).min(410.),27.],&label,
-                    Some(Action::Hud(Command::OralReferral)),false);
+                let area=[x+22.,y+top,(w-44.).min(410.),27.];
+                self.row(m,t,hits,area,"",Some(Action::Hud(Command::OralReferral)),false);
+                skin.person_name(t,&label,0,[area[0]+8.,area[1]+2.,area[2]-16.,23.],IVORY,1.);
             }
             self.personal_activities(m,t,hits,[x,y+149.,w,h-149.]);
             return;

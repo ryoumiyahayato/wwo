@@ -180,9 +180,10 @@ impl Host {
     }
     pub(super) fn gameplay_action(&mut self, control: Control) {
         self.stop_map_drag();
-        if matches!(control, Control::Open(_) | Control::FocusCrisis) {
+        if matches!(control, Control::Open(_) | Control::ToggleRegister | Control::FocusCrisis) {
+            let hidden_register = matches!(control, Control::ToggleRegister) && !self.gameplay_visible();
             self.select_transport(None);
-            if self.hud.page != Page::Map {
+            if self.hud.page != Page::Map || hidden_register {
                 self.hud_action(formal_ui::Command::Page(Page::Map));
             }
             if self.hud.menu != Menu::None {
@@ -217,7 +218,7 @@ impl Host {
         match control {
             Control::Operations(c) => gameplay::operations::apply(c,desk,w,&self.world)?,
             Control::Briefings(c) => locate=gameplay::briefings::apply(c,desk,w,&self.world)?,
-            Control::Open(_) | Control::FocusCrisis => {
+            Control::Open(_) | Control::ToggleRegister | Control::FocusCrisis => {
                 self.country = None;
                 self.country_click = None;
                 self.details = false;
@@ -225,6 +226,8 @@ impl Host {
                 self.transport_detail = None;
                 if let Control::Open(d) = control {
                     desk.open(if desk.drawer == d { Drawer::Closed } else { d });
+                } else if matches!(control, Control::ToggleRegister) {
+                    desk.toggle_register();
                 } else {
                     locate = gameplay::briefings::focus_active(desk, w, &self.world);
                 }

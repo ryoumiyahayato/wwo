@@ -12,6 +12,12 @@ pub trait Canvas {
     fn polygon(&mut self, points: &[Point], color: Color);
     fn line(&mut self, from: Point, to: Point, width: f32, color: Color);
     fn text(&mut self, text: &str, origin: Point, size: f32, width: f32, color: Color);
+    /// Native hosts can supply the scale and both pans. The chips still use the
+    /// shared physics, poses and hit-test anchors, independent of hardware art.
+    fn meeting_hardware(&mut self) -> bool { false }
+    fn condition_text(&mut self, text: &str, [x, y, w, h]: Rect, size: f32, color: Color) {
+        self.text(text, [x, y + (h - size) * 0.5], size, w, color);
+    }
     fn person_name(&mut self, text: &str, [x, y, w, _]: Rect, size: f32, color: Color) {
         self.text(text, [x, y], size, w, color);
     }
@@ -318,29 +324,33 @@ fn instrument<C: Canvas>(p: &mut Paint<C>, balance: &Balance, threshold: f64, ho
         p.ellipse([a, b - 1.], [73., 7.], GLEAM);
         p.ellipse([a, b - 1.], [68., 4.5], BRASS);
         p.ellipse([a, b + 14.], [4., 3.], PATINA);
-        for e in balance.entries.iter().filter(|e| e.pan == pan) {
-            let (sample, op) = e.pose(balance.reduced_motion);
-            let bx = a + [0., -34., 34.][e.slot % 3];
-            let by = b - 3. - (e.slot / 3) as f32 * 15.;
-            if sample.flash > 0. {
-                p.arc(
-                    [a, b],
-                    [73., 8.],
-                    0.,
-                    PI,
-                    2.8,
-                    alpha(
-                        if e.chip.kind == ChipKind::LeverageThreat {
-                            CLARET
-                        } else {
-                            GLEAM
-                        },
-                        sample.flash * op,
-                    ),
-                );
-            }
-            symbol(p, e.chip.kind, [bx, by], sample, op, 0.92);
+        pan_chips(p, balance, pan, [a, b]);
+    }
+}
+
+fn pan_chips<C: Canvas>(p: &mut Paint<C>, balance: &Balance, pan: Pan, [a, b]: Point) {
+    for e in balance.entries.iter().filter(|e| e.pan == pan) {
+        let (sample, op) = e.pose(balance.reduced_motion);
+        let bx = a + [0., -34., 34.][e.slot % 3];
+        let by = b - 3. - (e.slot / 3) as f32 * 15.;
+        if sample.flash > 0. {
+            p.arc(
+                [a, b],
+                [73., 8.],
+                0.,
+                PI,
+                2.8,
+                alpha(
+                    if e.chip.kind == ChipKind::LeverageThreat {
+                        CLARET
+                    } else {
+                        GLEAM
+                    },
+                    sample.flash * op,
+                ),
+            );
         }
+        symbol(p, e.chip.kind, [bx, by], sample, op, 0.92);
     }
 }
 
@@ -439,9 +449,9 @@ fn chip_card<C: Canvas>(p: &mut Paint<C>, [x, y, w, h]: Rect, kind: ChipKind,
     let color = if highlighted { [72, 60, 41, 171] } else { [27, 33, 37, 136] };
     p.rect([x, y, w, h], color);
     symbol(p, kind, [x + 16., y + h * 0.67], still(kind), 0.95, 0.49);
-    let label = chip.label.split(" · ").next().unwrap_or(&chip.label);
+    let [left, top] = p.at([x + 30., y + 2.]);
     let baseline = y + (h - 20.) * 0.5;
-    p.text(label, [x + 30., baseline], 14., w - 79., PAPER);
+    p.c.condition_text(&chip.label, [left, top, (w - 79.) * p.s, (h - 4.) * p.s], 14. * p.s, PAPER);
     p.aligned_text(&format!("{:.1}", chip.weight), [x + w - 8., baseline],
         14., 41., GLEAM, true);
 }
@@ -456,19 +466,28 @@ pub fn draw_meeting<C: Canvas>(
 
     for side in [Pan::Left, Pan::Right] {
         let bounds = meeting::condition_bar(size, side);
-        let [x, y, w, _] = bounds;
-        p.rect(bounds, [19, 21, 24, 140]);
+        let [x, y, w, h] = bounds;
+        p.rect(bounds, [23, 25, 28, 166]);
+        let mid = x + w * 0.5;
+        let heading = if side == Pan::Left { tr("我方条件", "Our terms") } else { tr("对方条件", "Their terms") };
+        let origin = p.at([mid, y + 13.]);
+        p.c.text_center(heading, origin, 17. * p.s, (w - 20.) * p.s, GLEAM);
+        p.line([x + 10., y + 38.], [x + w - 10., y + 38.], 1., alpha(BRASS, 0.7));
+
+        // Keep each delegate in the lower half of their own bar; the pan
+        // totals stay unobstructed at the narrowest design aspect ratio.
         let person = &m.people[side.index()];
-        let origin = p.at([x + 32., y + 39.]);
-        let mut portrait = Paint { c: &mut *p.c, origin, s: p.s * 0.36 };
+        let portrait_y = y + h * 0.62;
+        let origin = p.at([mid, portrait_y]);
+        let mut portrait = Paint { c: &mut *p.c, origin, s: p.s * 0.70 };
         engraving(&mut portrait, [0., 0.], side == Pan::Left);
         let name = if person.office.is_empty() {
             person.name.clone()
         } else {
             format!("{} · {}", person.name, person.office)
         };
-        let origin = p.at([x + 62., y + 16.]);
-        p.c.person_name(&name, [origin[0], origin[1], (w - 72.) * p.s, 55. * p.s], 17. * p.s, PAPER);
+        let origin = p.at([x + 12., portrait_y + 72.]);
+        p.c.person_name(&name, [origin[0], origin[1], (w - 24.) * p.s, 60. * p.s], 18. * p.s, PAPER);
         for kind in ChipKind::ALL {
             let placement = choices[kind.index()];
             if side == Pan::Right && placement == Some(Pan::Left) { continue; }
@@ -481,7 +500,13 @@ pub fn draw_meeting<C: Canvas>(
     let hover = m.dragging().and_then(|_| meeting::pan_at(m.cursor, frame.angle));
     let origin = p.at(meeting::INSTRUMENT_OFFSET);
     let mut stage = Paint { c: &mut *p.c, origin, s: p.s * meeting::INSTRUMENT_SCALE };
-    instrument(&mut stage, &m.balance, m.threshold, hover);
+    if stage.c.meeting_hardware() {
+        for pan in [Pan::Left, Pan::Right] {
+            pan_chips(&mut stage, &m.balance, pan, meeting::instrument_pan_floor(pan, frame.angle));
+        }
+    } else {
+        instrument(&mut stage, &m.balance, m.threshold, hover);
+    }
     for (i, pan, x) in [(0, Pan::Left, 398.), (1, Pan::Right, 820.)] {
         p.aligned_text(&format!("{:.1}", frame.totals[i]), [x, 509.], 22., 74.,
             if m.click_pan == pan { GLEAM } else { PAPER }, true);

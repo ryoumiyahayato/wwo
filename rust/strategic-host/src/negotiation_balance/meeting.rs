@@ -156,7 +156,7 @@ impl Meeting {
         let progress = smooth((self.age - i as f64 * CARD_STAGGER) / TRAY_SECONDS) as f32;
         [
             x + 10.,
-            y + 10.
+            y + 48.
                 + 46. * (if side == Pan::Right {
                     self.choices[..i].iter().filter(|&&pan| pan != Some(Pan::Left)).count()
                 } else {

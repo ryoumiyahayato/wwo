@@ -3,6 +3,11 @@ use crate::{camera::{self, Camera}, formal_ui::{self, Command as HudCommand, Men
 use std::time::Instant;
 use wwo_map_lab::display_names as names;
 
+fn medallion_hit(hit: &ui::Hit, cursor: [f64; 2]) -> bool {
+    !matches!(hit.action, Action::Hud(HudCommand::Gameplay(formal_ui::gameplay::Control::FocusCrisis)))
+        || formal_ui::gameplay::crisis_badge_hit(hit.area, cursor)
+}
+
 impl Host {
     pub(super) fn available(&self,object:Object)->bool {
         let day=self.state.date.to_string();
@@ -438,7 +443,7 @@ impl Host {
             let gear=matches!(h.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&h.area[1]==0.;
             let portrait=match h.action{Action::Hud(HudCommand::PortraitAction(i,_))=>formal_ui::portrait_action_hit(i,self.size[1] as f32,p),_=>true};
             contains(h.area)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
-                &&portrait
+                &&portrait && medallion_hit(h,p)
                 &&(!in_thematic||matches!(h.action,Action::Thematic(_)))
                 &&(!in_clock||!matches!(h.action,Action::Country(_)|Action::Select(_)))
                 &&(!in_menu||!matches!(h.action,Action::Country(_)|Action::Select(_)))
@@ -712,7 +717,8 @@ impl Host {
             (self.hud.messages&&contains(formal_ui::message_rect([w,h],((h+16.)*0.5).max(190.))))||
             self.hits.iter().any(|hit|{
                 let gear=matches!(hit.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&hit.area[1]==0.;
-                !matches!(hit.action,Action::Select(_)|Action::Resources(crate::resource_map::Command::Site(_)))&&contains(hit.area)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
+                !matches!(hit.action,Action::Select(_)|Action::Resources(crate::resource_map::Command::Site(_)))
+                    && contains(hit.area) && medallion_hit(hit,p) && (!gear||formal_ui::gear_hit(p,self.size[0]))
             })||
             self.place_card_bounds().is_some_and(contains)
     }
