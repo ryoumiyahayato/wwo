@@ -25,6 +25,7 @@ pub mod formal_service;
 mod formal_stock;
 pub mod formal_wages;
 pub mod formal_work;
+pub mod tech_pm;
 mod legacy_variant;
 pub mod transport;
 pub mod resource_geography;
