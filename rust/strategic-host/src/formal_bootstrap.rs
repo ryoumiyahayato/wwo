@@ -51,6 +51,7 @@ mod administration;
 mod economic_population;
 mod population_lookup;
 pub(crate) mod bulk_trade;
+pub mod market_party;
 pub(crate) use save::WorldSnapshot;
 #[cfg(test)]
 use step::day_measurement;
@@ -1039,7 +1040,8 @@ impl InitialWorld {
     }
 
     pub(crate) fn local_bread_offer_for(&self, person: &str, qty: i64) -> Option<BreadOffer<'_>> {
-        self.enterprises.bread_offer(&self.enterprise_opening, self.current_place(person)?, qty)
+        self.enterprises.bread_offer(&self.enterprise_opening, self.current_place(person)?, qty,
+            |firm| self.market_firm_by_alias(firm).ok())
     }
 
     pub fn buy_local_bread(&mut self, qty: i64) -> io::Result<i64> {
@@ -1052,7 +1054,8 @@ impl InitialWorld {
     ) -> io::Result<Option<i64>> {
         if qty <= 0 { return Err(invalid("bread quantity must be positive")); }
         let Some(place) = self.current_place(person) else { return Ok(None); };
-        let Some(offer) = self.enterprises.bread_offer(&self.enterprise_opening, place, qty) else { return Ok(None); };
+        let Some(offer) = self.enterprises.bread_offer(&self.enterprise_opening, place, qty,
+            |firm| self.market_firm_by_alias(firm).ok()) else { return Ok(None); };
         observe_offer(&offer);
         let record = format!("personal_life:{}", self.next_living_record);
         if let Some(holding) = self.holdings.get(person).and_then(|goods| goods.get("bread")) {

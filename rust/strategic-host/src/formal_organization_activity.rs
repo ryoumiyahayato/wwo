@@ -279,13 +279,13 @@ impl InitialWorld {
         }
         for order in self.enterprises.material_requests(&self.enterprise_opening, &self.wages, day) {
             if self.enterprises.stopped.contains(&order.buyer) { continue; }
-            let buyer = self.work_opening.organization(&order.buyer).ok_or_else(|| invalid("采购方组织缺失"))?;
-            let seller = self.work_opening.organization(&order.seller).ok_or_else(|| invalid("供方组织缺失"))?;
+            let buyer = self.market_firm_by_alias(&order.buyer)?.org;
+            let seller = self.market_firm_by_alias(&order.seller)?.org;
             let start = self.work.booking(&order.worker).unwrap_or(boundary.snapshot().total_minutes);
             let end = self.work.contract(&self.work_opening, &order.worker).map_or(start, |job| start + job.hours * 60);
             let established = self.enterprises.established_supplier(&self.enterprise_opening, &order.buyer, &order.seller, day);
             self.activity.record(OrganizationEvent {
-                organization: buyer.into(), initiator: order.worker.clone(), target: seller.into(),
+                organization: buyer.into_string(), initiator: order.worker.clone(), target: seller.into_string(),
                 reason: "本站余粮低于实际在岗班次在计划期内的用量，已知供货消息到达".into(), action: OrganizationAction::MaterialRequest,
                 resources: format!("粮食 {}；企业原有采购授权", order.quantity),
                 start_minute: start, end_minute: end, result: "采购方已向获授权的当地供方下单".into(),
@@ -299,8 +299,8 @@ impl InitialWorld {
     }
 
     fn complete_material_order(&mut self, order: &MaterialOrder, boundary: GameClock) -> io::Result<()> {
-        let buyer = self.work_opening.organization(&order.buyer).ok_or_else(|| invalid("采购方组织缺失"))?;
-        let seller = self.work_opening.organization(&order.seller).ok_or_else(|| invalid("供方组织缺失"))?;
+        let buyer = self.market_firm_by_alias(&order.buyer)?.org;
+        let seller = self.market_firm_by_alias(&order.seller)?.org;
         let outcome = self.enterprises.deliver_material(&self.enterprise_opening, &mut self.ledger, order, boundary.current_day());
         let (result, consequence) = match outcome {
             Ok((quantity, _)) => (format!("已当场交粮 {quantity}，货款结清"),
@@ -311,7 +311,7 @@ impl InitialWorld {
             }
         };
         self.activity.record(OrganizationEvent {
-            organization: buyer.into(), initiator: order.worker.clone(), target: seller.into(),
+            organization: buyer.into_string(), initiator: order.worker.clone(), target: seller.into_string(),
             reason: "生产岗位报告实际原料缺口，企业执行既有采购授权".into(), action: OrganizationAction::MaterialDelivery,
             resources: format!("申请粮食 {}；双方须有在岗交接能力，采购方须能支付", order.quantity),
             start_minute: order.day * MINUTES_PER_DAY, end_minute: boundary.snapshot().total_minutes,

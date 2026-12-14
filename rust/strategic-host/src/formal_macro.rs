@@ -5,6 +5,8 @@ pub(crate) use market_production::{IndustrialRun, ShiftCapacity, CARRIAGE};
 #[cfg(test)]
 use crate::formal_bootstrap::market_stability_soak as soak;
 mod catalog;
+mod settlement;
+pub use settlement::{Agreement, SettlementMode};
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
 #[path = "formal_finance/personal_spot.rs"]
@@ -25,7 +27,7 @@ use crate::{
         households::HouseholdCommodity,
         needs::{conditional_market_food_energy, recorded_food_energy, FoodEnergyEstimate},
     },
-    transport::operations::{Operations, Traffic},
+    transport::operations::{Operations, Plan, Traffic},
     formal_save::{field, lookup, integer, invalid, map, number, tagged, typed_int, typed_map},
     legacy_variant::encode_number,
 };
@@ -299,6 +301,8 @@ pub struct Shipment {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct TradeCarriage {
+    #[serde(default, skip_serializing_if = "SettlementMode::public")]
+    pub settlement: SettlementMode,
     pub reservation: u64,
     pub from: String,
     pub fare_centimes: i64,
@@ -311,6 +315,16 @@ pub struct TradeCarriage {
     pub stock_markets: Option<[String; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mass_slots: Option<u32>,
+}
+
+/// Physical consignment. The timetable and commercial terms are supplied separately.
+pub(crate) struct Cargo<'a> {
+    pub origin: &'a str,
+    pub receiver: &'a str,
+    pub commodity: &'a str,
+    pub units: f64,
+    pub centers: Option<[String; 2]>,
+    pub stock_markets: Option<[String; 2]>,
 }
 
 impl MacroEconomy {
@@ -381,7 +395,7 @@ impl MacroEconomy {
         let market = self.markets.get_mut(unit).ok_or_else(|| invalid("unknown fiscal market"))?;
         let id = format!("{prefix}:{unit}:{treasury}:{day}");
         let minute = day * MINUTES_PER_DAY;
-        let payer = format!("account:market_receipts:{}", market.id);
+        let payer = Ledger::market_account_id(&market.id);
         if ledger.has_payment(&id, &payer, treasury, amount, kind, unit) { return Ok(()); }
         let total = if kind == "import_duty" { market.tariff_revenue_centimes.checked_add(amount).ok_or_else(|| invalid("tariff total overflow"))? }
             else { market.tariff_revenue_centimes };
@@ -560,7 +574,7 @@ impl MacroEconomy {
                 || row.dispatch_hour < 0 || row.dispatch_hour >= row.arrival_hour
                 || archived != (row.arrival_hour <= self.last_settlement_hour - HOURS_PER_DAY)
                 || row.carriage.as_ref().map_or(row.arrival_hour > self.last_settlement_hour, |c| c.held || c.arrival_minute < 0 || c.arrival_minute > now || c.arrival_minute.checked_add(59).map(|n| n / 60) != Some(row.arrival_hour))
-                || !row.units.is_finite() || row.units <= 0.0 || row.value_centimes <= 0
+                || !row.units.is_finite() || row.units <= 0.0 || !row.valid_invoice()
                 || (row.origin == row.destination && !row.internal_transfer()) || !self.markets.contains_key(&row.origin)
                 || !self.markets.get(&row.destination).is_some_and(|market| market.commodities.contains_key(&row.commodity))
                 || row.carriage.is_none() && !route.is_some_and(|route| row.dispatch_hour.checked_add(route.duration_hours) == Some(row.arrival_hour)
@@ -580,7 +594,7 @@ impl MacroEconomy {
     }
 
     pub(crate) fn freight_mass(&self, good: &str) -> io::Result<FreightMass> {
-        self.inputs.commodities.iter().find(|item| item.commodity_id == good && item.unit_mass_kg > 0)
+        self.inputs.indexes.get(good).map(|&index| &self.inputs.commodities[index]).filter(|item| item.unit_mass_kg > 0)
             .map(|item| FreightMass(item.unit_mass_kg)).ok_or_else(|| invalid("该商品没有可托运的实物质量。"))
     }
 
@@ -770,9 +784,10 @@ impl MacroEconomy {
                 ((route.origin == shipment.origin && route.destination == shipment.destination)
                 || (route.destination == shipment.origin && route.origin == shipment.destination)));
             if !sequence.is_some_and(|id| ids.insert(id))
-                || shipment.dispatch_hour < 0 || shipment.dispatch_hour > economy.last_settlement_hour
+                || shipment.dispatch_hour < 0 || shipment.dispatch_hour > clock.current_hour()
+                || shipment.settlement().public() && shipment.dispatch_hour > economy.last_settlement_hour
                 || (shipment.carriage.is_none() && shipment.arrival_hour <= economy.last_settlement_hour) || shipment.arrival_hour <= shipment.dispatch_hour
-                || shipment.units <= 0.0 || shipment.value_centimes <= 0
+                || shipment.units <= 0.0 || !shipment.valid_invoice()
                 || (shipment.origin == shipment.destination && !shipment.internal_transfer()) || !economy.markets.contains_key(&shipment.origin)
                 || shipment.carriage.is_none() && !valid_route
                 || !economy.markets.get(&shipment.destination).is_some_and(|m| m.commodities.contains_key(&shipment.commodity))
@@ -900,25 +915,89 @@ impl MacroEconomy {
             .unwrap_or_else(|| self.markets[&shipment.destination].id.clone())
     }
 
+    /// A caller with a cleared public lot cannot opt out of its purchase or fare.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn book_trade(&mut self, origin: &str, receiver: &str, commodity: &str, units: f64, value: i64,
+        plan: Plan, centers: Option<[String; 2]>, stock_markets: Option<[String; 2]>, transport: &mut Operations,
+        ledger: &mut Ledger, hour: i64,
+    ) -> io::Result<()> {
+        let cargo = Cargo { origin, receiver, commodity, units, centers, stock_markets };
+        self.dispatch_cargo(cargo, plan, SettlementMode::OpenMarket, value, transport, ledger, hour * MINUTES_PER_HOUR)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn dispatch_cargo(&mut self, cargo: Cargo<'_>, plan: Plan, settlement: SettlementMode,
+        value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
+    ) -> io::Result<()> {
+        let Cargo { origin, receiver, commodity, units, centers, stock_markets } = cargo;
+        let source = stock_markets.as_ref().map_or(&self.markets[origin].id, |ids| &ids[0]).clone();
+        let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
+        let slots = self.freight_mass(commodity)?.slots(units)?;
+        if slots != plan.load_units() || source == destination
+            || !self.local.get(&source).is_some_and(|s| s.unit == origin && s.goods.get(commodity).is_some_and(|g| g.inventory >= units))
+            || !self.local.get(&destination).is_some_and(|s| s.unit == receiver && s.goods.contains_key(commodity)) {
+            return Err(invalid("invalid freight load, stock or destination"));
+        }
+        if plan.route().carrier_account_id.as_deref().is_some_and(|id| !ledger.is_carrier_account(id)) {
+            return Err(invalid("invalid macro carrier account"));
+        }
+        if !settlement.public() {
+            let aggregate = self.markets[origin].commodities[commodity].inventory;
+            let available = self.local[&source].goods[commodity].inventory;
+            let receiving = self.local[&destination].goods[commodity].inventory;
+            if aggregate < units || aggregate - units >= aggregate || available - units >= available
+                || receiving + units <= receiving {
+                return Err(invalid("insufficient or unrepresentable transfer stock"));
+            }
+        }
+        let booking = transport.prepare_trade(plan)?;
+        let plan = booking.plan();
+        let arrival = plan.arrival_minute();
+        let shipment = Shipment {
+            id: format!("formal_shipment:{}", self.next_shipment), origin: origin.into(), destination: receiver.into(),
+            commodity: commodity.into(), units, value_centimes: value, dispatch_hour: now / MINUTES_PER_HOUR,
+            arrival_hour: (arrival + 59) / 60, route_id: carriage_corridor(plan).into(),
+            carriage: Some(TradeCarriage {
+                stock_markets, centers, reservation: booking.id(), from: plan.route().from.clone(), fare_centimes: settlement.fare(plan),
+                arrival_minute: arrival, held: false, mass_slots: Some(slots), settlement,
+            }),
+        };
+        if !shipment.valid_invoice() { return Err(invalid("invalid dispatch invoice")); }
+        self.settle_dispatch(&shipment, &source, &destination, ledger, now)?;
+        booking.commit();
+        self.release_stock(&source, shipment);
+        Ok(())
+    }
+
+    // All fallible work is complete. A single withdrawal creates a single in-transit lot.
+    fn release_stock(&mut self, source: &str, shipment: Shipment) {
+        let units = shipment.units;
+        let stock = self.local.get_mut(source).unwrap().goods.get_mut(&shipment.commodity).unwrap();
+        stock.inventory -= units;
+        stock.exports += units;
+        let good = self.markets.get_mut(&shipment.origin).unwrap().commodities.get_mut(&shipment.commodity).unwrap();
+        good.inventory = (good.inventory - units).max(0.);
+        good.exports += units;
+        self.insert_shipment(self.next_shipment, shipment);
+        self.next_shipment += 1;
+        self.stock_revision += 1;
+    }
+
     fn deliver(&mut self, shipment: Shipment) {
         let key = self.receiving_market(&shipment);
-        let market = self.markets.get_mut(&shipment.destination).expect("known destination");
-        let good = market.commodities.get_mut(&shipment.commodity).expect("known good");
-        let stock = self.local.get_mut(&key).expect("receiving catchment").goods.get_mut(&shipment.commodity).unwrap();
-        let fare = shipment.carriage.as_ref().map_or(0, |carriage| carriage.fare_centimes);
-        let value = shipment.value_centimes as f64 + fare as f64;
-        stock.landed_unit_cost = Some(
-            (stock.inventory * stock.landed_unit_cost.unwrap_or_else(|| stock.unit_price()) + value)
-                / (stock.inventory + shipment.units),
-        );
-        stock.inventory += shipment.units;
-        stock.imports += shipment.units;
-        good.inventory += shipment.units;
-        good.imports += shipment.units;
-        market.trade_balance_centimes -= shipment.value_centimes;
-        self.markets.get_mut(&shipment.origin).unwrap().trade_balance_centimes += shipment.value_centimes;
+        self.record_arrival_cost(&shipment, &key);
+        self.receive_stock(&key, &shipment.commodity, &shipment.destination, shipment.units);
         self.last_arrivals.push(shipment);
         self.stock_revision += 1;
+    }
+
+    fn receive_stock(&mut self, key: &str, commodity: &str, destination: &str, units: f64) {
+        let stock = self.local.get_mut(key).unwrap().goods.get_mut(commodity).unwrap();
+        stock.inventory += units;
+        stock.imports += units;
+        let good = self.markets.get_mut(destination).unwrap().commodities.get_mut(commodity).unwrap();
+        good.inventory += units;
+        good.imports += units;
     }
 
     pub(crate) fn reservation_ids(&self) -> impl Iterator<Item = u64> + '_ {
@@ -956,7 +1035,7 @@ impl MacroEconomy {
             }).min();
         let Some((std::cmp::Reverse(slots), cost, good, milli)) = equipment else { return Ok(None) };
         ledger.ensure_market_seller(&market)?;
-        let account = format!("account:market_receipts:{market}");
+        let account = Ledger::market_account_id(&market);
         self.credit_purchase(&unit, center, &good, milli, |amount|
             ledger.transfer(receipt, TRANSPORT_ACCOUNT, &account, amount, now, "capital_equipment", &good))?;
         Ok(Some((slots, market, good, cost)))
@@ -966,10 +1045,8 @@ impl MacroEconomy {
         transport.validate_fleet(ledger)?;
         for shipment in self.shipments.values().chain(&self.last_arrivals).chain(&self.settled_cargo) {
             let Some(c) = &shipment.carriage else { continue };
-            let buyer = format!("account:market_receipts:{}", self.markets[&shipment.destination].id);
-            let seller = format!("account:market_receipts:{}", self.markets[&shipment.origin].id);
-            if !shipment.internal_transfer() && !ledger.has_payment(&format!("goods:{}", shipment.id), &buyer, &seller, shipment.value_centimes, "goods", &shipment.id)
-                || !ledger.has_payment(&format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT, c.fare_centimes, "freight", &shipment.id)
+            if !shipment.check_payments(c, ledger, &self.markets[&shipment.origin].id, &self.markets[&shipment.destination].id)
+                || !c.settlement.public() && (c.centers.is_none() || c.stock_markets.is_none() || c.mass_slots.is_none())
                 || c.centers.as_ref().is_some_and(|[from, to]| from == to
                     || transport.freight_unit(from) != Some(&shipment.origin)
                     || transport.freight_unit(to) != Some(&shipment.destination))
@@ -981,16 +1058,16 @@ impl MacroEconomy {
         for shipment in self.shipments.values() {
             let Some(c) = &shipment.carriage else { continue };
             let plan = transport.plan(c.reservation).ok_or_else(|| invalid("macro freight reservation missing"))?;
-            let buyer = format!("account:market_receipts:{}", self.markets[&shipment.destination].id);
+            let buyer = c.settlement.payer(&self.markets[&shipment.destination].id);
             let refund = transport.unused_fare(c.reservation).unwrap_or(0);
             if transport.traffic(c.reservation) != Some(Traffic::Trade)
                 || plan.route().carrier_account_id.as_deref().is_some_and(|id| !ledger.is_carrier_account(id))
                 || carriage_corridor(plan) != shipment.route_id || plan.route().from != c.from
                 || c.centers.as_ref().map_or_else(|| transport.network().area_node(&shipment.destination),
                     |[_, to]| transport.freight_terminal(to)) != Some(plan.route().to.as_str())
-                || plan.load_units() != c.mass_slots.unwrap_or_else(|| shipment.units.ceil() as u32) || c.fare_centimes != plan.fare_centimes()
+                || plan.load_units() != c.mass_slots.unwrap_or_else(|| shipment.units.ceil() as u32) || c.fare_centimes != c.settlement.fare(plan)
                 || plan.arrival_minute() != c.arrival_minute || c.held != transport.held(c.reservation).is_some()
-                || refund > 0 && !ledger.has_payment(&format!("held-refund:{}", c.reservation), TRANSPORT_ACCOUNT, &buyer, refund, "cargo_refund", &shipment.id)
+                || refund > 0 && buyer.is_some_and(|account| !ledger.has_payment(&format!("held-refund:{}", c.reservation), TRANSPORT_ACCOUNT, &account, refund, "cargo_refund", &shipment.id))
             { return Err(invalid("macro shipment conflicts with reservation or payment")); }
         }
         Ok(())
@@ -1005,12 +1082,7 @@ impl MacroEconomy {
             let row = self.shipments.get_mut(&position).unwrap();
             let c = row.carriage.as_mut().unwrap();
             if !c.held && transport.held(c.reservation).is_some() {
-                let refund = transport.unused_fare(c.reservation).unwrap_or(0);
-                if refund > 0 {
-                    let account = format!("account:market_receipts:{}", self.markets[&row.destination].id);
-                    ledger.transfer(&format!("held-refund:{}", c.reservation), TRANSPORT_ACCOUNT,
-                        &account, refund, now, "cargo_refund", &row.id)?;
-                }
+                c.refund_unused(&self.markets[&row.destination].id, &row.id, transport, ledger, now)?;
                 self.shipment_view.take();
                 c.held = true;
                 self.stock_revision += 1;
@@ -1028,20 +1100,7 @@ impl MacroEconomy {
             let row = &self.shipments[&position];
             let c = row.carriage.as_ref().unwrap();
             if transport.completed(c.reservation).is_none() { continue; }
-            let plan = transport.plan(c.reservation).expect("completed trade");
-            let buyer = format!("account:market_receipts:{}", self.markets[&row.destination].id);
-            if !ledger.has_payment(&format!("carriage:{}", c.reservation), &buyer, TRANSPORT_ACCOUNT,
-                c.fare_centimes, "freight", &row.id) {
-                return Err(invalid("unfunded macro carrier settlement"));
-            }
-            if let Some(carrier) = plan.route().carrier_account_id.as_deref() {
-                if !ledger.is_carrier_account(carrier) { return Err(invalid("invalid carrier")); }
-                ledger.transfer(&format!("carriage-earned:{}", c.reservation),
-                    TRANSPORT_ACCOUNT, carrier, c.fare_centimes, now, "freight", &row.id)?;
-            } else {
-                let supplier = c.stock_markets.as_ref().map_or(&self.markets[&row.origin].id, |pair| &pair[0]);
-                transport.earn_line_fare(c.reservation, supplier);
-            }
+            self.settle_carrier(row, c, transport, ledger, now)?;
             transport.finish(c.reservation);
             self.trade_positions.remove(&c.reservation);
             self.shipment_view.take();
@@ -1067,28 +1126,25 @@ impl MacroEconomy {
                 Some(account) => plan.with_carrier_account(account),
                 None => plan,
             };
-            let buyer = &self.markets[&row.destination].id;
-            let fare = plan.fare_centimes();
+            let market = self.markets.get_mut(&row.destination).unwrap();
+            let fare = c.settlement.fare(&plan);
             let receipts_due = Self::producer_receipts_due(&self.producer_receipts, &row.destination);
-            if self.markets[&row.destination].available_trade_budget(ledger, receipts_due) < fare { continue; }
+            if !c.settlement.can_rebook(market, ledger, fare, receipts_due) { continue; }
             let arrival = plan.arrival_minute();
             let route_id = carriage_corridor(&plan).to_owned();
-            let id = transport.reserve_trade(plan)?;
-            let payer = format!("account:market_receipts:{buyer}");
-            let reference = format!("carriage:{id}");
-            if let Err(error) = self.markets.get_mut(&row.destination).unwrap().pay_order(
-                ledger, fare, receipts_due, &reference, now, |ledger, _| {
-                    ledger.transfer(&reference, &payer, TRANSPORT_ACCOUNT, fare, now, "freight", &row.id)
-                },
-            ) {
-                transport.finish(id);
-                return Err(error);
-            }
+            let booking = transport.prepare_trade(plan)?;
+            c.settlement.pay_rebooking(market, ledger, fare, receipts_due, now, booking.id(), &row.id)?;
+            let id = booking.commit();
             transport.finish(c.reservation);
             self.shipment_view.take();
             self.trade_positions.remove(&c.reservation);
             self.trade_positions.insert(id, position);
-            *c = TradeCarriage { stock_markets: c.stock_markets.take(), centers: c.centers.take(), reservation: id, from, fare_centimes: fare, arrival_minute: arrival, held: false, mass_slots: Some(slots) };
+            c.reservation = id;
+            c.from = from;
+            c.fare_centimes = fare;
+            c.arrival_minute = arrival;
+            c.held = false;
+            c.mass_slots = Some(slots);
             row.route_id = route_id;
             row.arrival_hour = (arrival + 59) / 60;
         }
@@ -1120,91 +1176,6 @@ impl MacroEconomy {
         }).collect();
         shortages.sort_by(|a, b| b.1.total_cmp(&a.1));
         shortages
-    }
-}
-
-impl MacroEconomy {
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn book_trade(&mut self, origin: &str, receiver: &str, commodity: &str, units: f64, value: i64,
-        plan: crate::transport::operations::Plan, centers: Option<[String; 2]>, stock_markets: Option<[String; 2]>, transport: &mut Operations,
-        ledger: &mut Ledger, hour: i64,
-    ) -> io::Result<()> {
-        let from = plan.route().from.clone();
-        if plan.route().carrier_account_id.as_deref().is_some_and(|id| !ledger.is_carrier_account(id)) {
-            return Err(invalid("invalid macro carrier account"));
-        }
-        let source = stock_markets.as_ref().map_or(&self.markets[origin].id, |ids| &ids[0]).clone();
-        if !self.local_good(&source, commodity).is_some_and(|g| units > 0. && g.inventory >= units) {
-            return Err(invalid("insufficient stock at dispatch center"));
-        }
-        let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
-        if self.local[&destination].producer_cash < value as f64 { return Err(invalid("importer working capital exhausted")); }
-        let internal = origin == receiver;
-        let buyer = &self.markets[receiver].id;
-        let now = hour * MINUTES_PER_HOUR;
-        let slots = plan.load_units();
-        let fare = plan.fare_centimes();
-        let arrival = plan.arrival_minute();
-        let route_id = carriage_corridor(&plan).to_owned();
-        let id = format!("formal_shipment:{}", self.next_shipment);
-        let payer = format!("account:market_receipts:{buyer}");
-        let seller = format!("account:market_receipts:{}", self.markets[origin].id);
-        ledger.ensure_market_seller(&self.markets[origin].id)?;
-        let reservation = transport.reserve_trade(plan)?;
-        let goods_id = format!("goods:{id}");
-        let fare_id = format!("carriage:{reservation}");
-        let legs = [
-            PaymentLeg { id: &goods_id, from: &payer, to: &seller, amount: value, kind: "goods", reference: &id },
-            PaymentLeg { id: &fare_id, from: &payer, to: TRANSPORT_ACCOUNT, amount: fare, kind: "freight", reference: &id },
-        ];
-        let receipts_due = Self::producer_receipts_due(&self.producer_receipts, receiver);
-        let market = self.markets.get_mut(receiver).unwrap();
-        let pay = |ledger: &mut Ledger, _: &str| {
-            ledger.batch_payment(&id, if internal { &legs[1..] } else { &legs }, now, &BTreeMap::new())
-        };
-        // Convert the importer's own working capital in full. Seller receipts
-        // are protected even when they share the domestic clearing account;
-        // only unencumbered market cash or reserves can pay the remaining fare.
-        let result = if internal {
-            market.pay_order(ledger, fare, receipts_due, &id, now, pay)
-        } else {
-            let market_id = market.id.clone();
-            ledger.pay_with_market_reserve(&market_id, value, &goods_id, now, |ledger, _| {
-                market.pay_order(ledger, value + fare, receipts_due, &id, now, pay)
-            })
-        };
-        if let Err(error) = result {
-            transport.finish(reservation);
-            return Err(error);
-        }
-        self.local.get_mut(&destination).unwrap().producer_cash -= value as f64;
-        let producer = self.local.get_mut(&source).unwrap();
-        // Record the paid goods once at dispatch. The fare and arrival are not new sales.
-        producer.history.fill(&mut self.trade_sequence, self.inputs.indexes[commodity],
-            value as f64 / units, units);
-        if internal {
-            producer.producer_cash += value as f64;
-            producer.sales += value as f64;
-        } else {
-            Self::update_producer_receipts(&mut self.producer_receipts, producer, value);
-        }
-        let good = self.markets.get_mut(origin).unwrap().commodities.get_mut(commodity).unwrap();
-        let stock = self.local.get_mut(&source).unwrap().goods.get_mut(commodity).unwrap();
-        stock.inventory -= units;
-        #[cfg(test)]
-        soak::dispatch(commodity, units, value);
-        stock.exports += units;
-        good.inventory = (good.inventory - units).max(0.);
-        good.exports += units;
-        self.insert_shipment(self.next_shipment, Shipment {
-            id, origin: origin.to_owned(), destination: receiver.to_owned(), commodity: commodity.to_owned(),
-            units, value_centimes: value, dispatch_hour: hour, arrival_hour: (arrival + 59) / 60,
-            route_id,
-            carriage: Some(TradeCarriage { stock_markets, centers, reservation, from, fare_centimes: fare, arrival_minute: arrival, held: false, mass_slots: Some(slots) }),
-        });
-        self.next_shipment += 1;
-        self.stock_revision += 1;
-        Ok(())
     }
 }
 
@@ -1437,6 +1408,7 @@ impl Shipment {
             carriage: lookup(row, "carriage").map(|value| -> io::Result<_> {
                 let fields = map(value)?;
                 Ok(TradeCarriage {
+                    settlement: lookup(fields, "settlement").map(|v| serde_json::from_value(v.clone())).transpose()?.unwrap_or_default(),
                     stock_markets: lookup(fields, "stock_markets").map(|v| {
                     let m = map(v)?;
                     Ok::<_,io::Error>([text(m,"origin")?.to_owned(),text(m,"destination")?.to_owned()])
@@ -1472,6 +1444,7 @@ impl Shipment {
         if let Some(c) = &self.carriage {
             let mut carriage = vec![("reservation", typed_int(c.reservation as i64)), ("from", json!(c.from)),
                 ("fare", typed_int(c.fare_centimes)), ("arrival", typed_int(c.arrival_minute)), ("held", json!(c.held))];
+            if !c.settlement.public() { carriage.push(("settlement", json!(c.settlement))); }
             if let Some([from,to]) = &c.stock_markets {
                 carriage.push(("stock_markets", typed_map([("origin",json!(from)),("destination",json!(to))])));
             }

@@ -198,7 +198,7 @@ fn net_price_beats_shorter_cover_for_the_last_exportable_tonne() {
     for good in ["cotton_cloth", "raw_cotton", "coal", "rice"] {
         let mut w = bootstrap.create("german_empire").unwrap();
         let offers = competing_buyers(&mut w, good, 1.);
-        let source = offers[0].origin.stock.clone();
+        let source = offers[0].origin.pool.stock.clone();
         let buyer = w.market_unit_at(TOKYO).unwrap().to_owned();
         let target = w.stock_center(&buyer, TOKYO);
         let capital = w.macro_economy.local[&target].producer_cash;
@@ -248,7 +248,7 @@ fn net_price_uses_the_paid_slot_and_duty_before_ranking() {
     }
     assert_ne!(costs[0], costs[1]);
     let cheap = usize::from(costs[0] > costs[1]);
-    let winner = offers[cheap].destination.stock.clone();
+    let winner = offers[cheap].destination.pool.stock.clone();
     for (i, offer) in offers.iter_mut().enumerate() {
         let bid = 10_000. + if i == cheap { 0. } else { 0.5 };
         offer.margin += bid - offer.bid;
@@ -417,7 +417,7 @@ fn input_restock_uses_surplus_but_future_production_must_cover_full_delivered_co
     let mut w = three_continent_bootstrap().create("german_empire").unwrap();
     let good = "cotton_cloth";
     let mut offer = competing_buyers(&mut w, good, 8.).into_iter().find(|o| o.destination.place == BERLIN).unwrap();
-    let source = offer.origin.stock.clone();
+    let source = offer.origin.pool.stock.clone();
     let node = w.macro_economy.local.get_mut(&source).unwrap();
     for input in ["raw_cotton", "coal"] { node.goods.get_mut(input).unwrap().set_price(100.); }
     node.goods.get_mut(good).unwrap().set_price(1_000.);
@@ -459,7 +459,7 @@ fn freight_lot_shrinks_to_fit_duties_without_charging_for_quotes() {
     let budget = fare;
     assert!(offer.duties(200) > 0);
     for value in [1, 99, 100, 200, 10_101] {
-        let assessed = w.import_duties(&offer.origin.unit, &offer.destination.unit, Some((&offer.origin.place, &offer.destination.place)), value);
+        let assessed = w.import_duties(&offer.origin.pool.unit, &offer.destination.pool.unit, Some((&offer.origin.place, &offer.destination.place)), value);
         assert_eq!(offer.duties(value), assessed.iter().map(|(_, amount)| amount).sum::<i64>());
     }
     let limit = LotLimit { mass, amount: 2., ask: 100., capital: 200., budget, whole_units: true };
@@ -1167,3 +1167,5 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
 
 #[path = "tests/district_resources.rs"]
 mod district_resources;
+
+mod settlement;
