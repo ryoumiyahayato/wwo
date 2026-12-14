@@ -72,8 +72,8 @@ impl Exclusions {
         let cores: std::collections::BTreeSet<_> = catalog
             .0
             .iter()
-            .filter(|(name, _)| {
-                name.starts_with("t1_")
+            .filter(|&(&name, _)| {
+                name == "kyoto" || placement::LANDMARKS.iter().any(|&(_, key)| key == name)
                     || name.ends_with("_core_civic")
                     || name.ends_with("_regional_core")
                     || name.ends_with("_civic_square")

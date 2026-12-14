@@ -12,13 +12,16 @@ struct Pack {
     manifest: &'static [u8],
     files: &'static [(&'static str, &'static [u8])],
 }
-include!("glb_cold_catalog.rs");
-
-/// Reuse embedded bytes for startup-only component checks, never a disk path.
-pub(crate) fn source_glb(pack: &str, path: &str) -> Option<&'static [u8]> {
-    PACKS.iter().find(|p| p.id == pack)?.files.iter()
-        .find(|(file, _)| *file == path).map(|(_, bytes)| *bytes)
+macro_rules! landmark_pack {
+    ($dir:literal, $($file:literal,)+) => {
+        Pack {
+            id: concat!("landmarks-", $dir),
+            manifest: include_bytes!(concat!("../../../assets/models/1900/landmarks/", $dir, "/manifest.json")),
+            files: &[$(($file, include_bytes!(concat!("../../../assets/models/1900/landmarks/", $dir, "/", $file))),)+],
+        }
+    };
 }
+include!("glb_cold_catalog.rs");
 
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
@@ -84,13 +87,15 @@ pub struct ResidentMesh {
 pub struct ColdMeshes {
     meshes: BTreeMap<GpuMeshId, ResidentMesh>,
     manifests: BTreeMap<&'static str, Value>,
+    pub(crate) landmark_upload_ms: f64,
 }
 impl ColdMeshes {
     pub const INDEX_FORMAT: wgpu::IndexFormat = wgpu::IndexFormat::Uint16;
 
     pub fn upload(device: &wgpu::Device) -> io::Result<Self> {
         let mut meshes = BTreeMap::new();
-        let manifests = visit_catalog(PACKS, |id, label, meta, mesh| {
+        let mut landmark_upload_ms = 0.;
+        let manifests = visit_catalog_timed(PACKS, &mut landmark_upload_ms, |id, label, meta, mesh| {
             let upload = |contents, usage| {
                 device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some(label),
@@ -124,7 +129,7 @@ impl ColdMeshes {
             );
             Ok(())
         })?;
-        Ok(Self { meshes, manifests })
+        Ok(Self { meshes, manifests, landmark_upload_ms })
     }
 
     pub fn id(&self, pack: &str, asset: &str) -> Option<GpuMeshId> {
@@ -139,6 +144,10 @@ impl ColdMeshes {
 
     pub fn mesh(&self, id: GpuMeshId) -> Option<&ResidentMesh> {
         self.meshes.get(&id)
+    }
+
+    pub(crate) fn packs(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.manifests.keys().copied()
     }
 
     pub fn manifest(&self, pack: &str) -> Option<&Value> {
@@ -180,14 +189,56 @@ pub(crate) fn lock_allowed(rules: &Value, site: &str, [year, month, day]: [u16; 
     }
 }
 
+// Keep the four supplied manifests intact on disk. Adapt their spelling
+// differences once, before applying the same geometry checks as other kits.
+fn normalize_landmarks(manifest: &mut Value) -> io::Result<()> {
+    let rows = manifest["assets"]
+        .as_array_mut()
+        .ok_or_else(|| invalid("missing landmarks"))?;
+    for row in rows {
+        if let Some(file) = row["file_name"].as_str() {
+            let stem = file.strip_suffix(".glb")
+                .ok_or_else(|| invalid("invalid landmark name"))?;
+            row["id"] = stem.into();
+            row["file"] = row["file_name"].clone();
+            row["aabb"] = serde_json::json!({
+                "min": row["bbox_min_xyz"], "max": row["bbox_max_xyz"], "size": row["bbox_size_xyz"]
+            });
+            row["skirt_depth_m"] = row["skirt_depth"].clone();
+        } else {
+            let bbox = row.get("bounding_box").unwrap_or(&row["bbox"]);
+            let dims = bbox.get("size").unwrap_or(&bbox["dimensions"]);
+            row["aabb"] = serde_json::json!({"min":bbox["min"], "max":bbox["max"], "size":dims});
+            row["skirt_bottom_y_m"] = row["skirt"]["bottom_y"].clone();
+        }
+        if row.get("file_size_bytes").is_none() {
+            row["file_size_bytes"] = row.get("bytes").unwrap_or(&row["size_bytes"]).clone();
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
 fn visit_catalog(
     packs: &[Pack],
+    consume: impl FnMut(GpuMeshId, &str, &Value, CpuMesh) -> io::Result<()>,
+) -> io::Result<BTreeMap<&'static str, Value>> {
+    visit_catalog_timed(packs, &mut 0., consume)
+}
+
+fn visit_catalog_timed(
+    packs: &[Pack],
+    landmark_upload_ms: &mut f64,
     mut consume: impl FnMut(GpuMeshId, &str, &Value, CpuMesh) -> io::Result<()>,
 ) -> io::Result<BTreeMap<&'static str, Value>> {
     let mut manifests = BTreeMap::new();
     let mut ids = BTreeMap::new();
     for pack in packs {
-        let manifest: Value = serde_json::from_slice(pack.manifest).map_err(io::Error::other)?;
+        let start = std::time::Instant::now();
+        let mut manifest: Value = serde_json::from_slice(pack.manifest).map_err(io::Error::other)?;
+        if pack.id.starts_with("landmarks-") {
+            normalize_landmarks(&mut manifest)?;
+        }
         let assets = manifest["assets"]
             .as_array()
             .ok_or_else(|| invalid("missing assets"))?;
@@ -223,6 +274,9 @@ fn visit_catalog(
                 })
                 .map_err(|err| invalid(format!("{label}: {err}")))?;
             consume(id, &label, meta, mesh)?;
+        }
+        if pack.id.starts_with("landmarks-") {
+            *landmark_upload_ms += start.elapsed().as_secs_f64() * 1000.;
         }
         if manifests.insert(pack.id, manifest).is_some() {
             return Err(invalid("duplicate pack ID"));
@@ -363,7 +417,7 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
     use gltf::{
         buffer::Source,
         material::AlphaMode,
-        mesh::{Mode, Semantic},
+        mesh::Mode,
     };
     let container = gltf::binary::Glb::from_slice(bytes).map_err(io::Error::other)?;
     if container.header.version != 2 || container.header.length as usize != bytes.len() {
@@ -391,7 +445,6 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
         || glb.extensions_required().next().is_some()
         || glb.nodes().len() != 1
         || glb.meshes().len() != 1
-        || glb.materials().len() != 1
         || glb.scenes().len() != 1
     {
         return Err(invalid("GLB is not a self-contained single rigid mesh"));
@@ -412,22 +465,44 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
     let mesh = node
         .mesh()
         .ok_or_else(|| invalid("GLB has no linked mesh"))?;
-    let mut primitives = mesh.primitives();
-    let primitive = primitives
-        .next()
-        .ok_or_else(|| invalid("GLB mesh is empty"))?;
-    let material = primitive.material();
-    if primitives.next().is_some()
-        || primitive.mode() != Mode::Triangles
-        || primitive.attributes().count() != 3
-        || primitive.morph_targets().next().is_some()
-        || material.index().is_none()
-        || material.double_sided()
-        || material.alpha_mode() == AlphaMode::Mask
-        || material.pbr_metallic_roughness().base_color_factor() != [1.0; 4]
-    {
-        return Err(invalid("expected one vertex-colour triangle primitive"));
+    let mut out = CpuMesh {
+        vertices: Vec::new(),
+        indices: Vec::new(),
+        bounds: MeshBounds {
+            min: [f32::INFINITY; 3],
+            max: [f32::NEG_INFINITY; 3],
+        },
+        alpha_blend: false,
+    };
+    let bin = &bin[..buffer.length()];
+    for primitive in mesh.primitives() {
+        let material = primitive.material();
+        let blend = material.alpha_mode() == AlphaMode::Blend;
+        if primitive.mode() != Mode::Triangles
+            || primitive.morph_targets().next().is_some()
+            || material.alpha_mode() == AlphaMode::Mask
+            || (!out.vertices.is_empty() && out.alpha_blend != blend)
+        {
+            return Err(invalid("expected rigid triangles with a common blend mode"));
+        }
+        out.alpha_blend = blend;
+        append_primitive(&mut out, primitive, bin)?;
     }
+    if out.indices.is_empty() {
+        return Err(invalid("GLB mesh is empty"));
+    }
+    Ok(out)
+}
+
+// The two-sided instance pipeline shares one draw per rigid mesh. Bake each
+// primitive's linear glTF factor before packing into the GPU's RGBA8 stream.
+fn base_color(factor: [f32; 4], color: [f32; 4]) -> [u8; 4] {
+    std::array::from_fn(|i| (factor[i] * color[i] * 255.).round() as u8)
+}
+
+fn append_primitive(out: &mut CpuMesh, primitive: gltf::Primitive<'_>, bin: &[u8]) -> io::Result<()> {
+    use gltf::mesh::Semantic;
+    let factor = primitive.material().pbr_metallic_roughness().base_color_factor();
     let attr = |sem| {
         primitive
             .get(&sem)
@@ -436,7 +511,6 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
     let index = primitive
         .indices()
         .ok_or_else(|| invalid("missing uint16 indices"))?;
-    let bin = &bin[..buffer.length()];
     let positions = values::<12>(
         attr(Semantic::Positions)?,
         bin,
@@ -451,30 +525,30 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
         Dimensions::Vec3,
         false,
     )?;
-    let colors = values::<4>(
-        attr(Semantic::Colors(0))?,
-        bin,
-        DataType::U8,
-        Dimensions::Vec4,
-        true,
-    )?;
+    let colors: Vec<[f32; 4]> = if let Some(accessor) = primitive.get(&Semantic::Colors(0)) {
+        if accessor.normalized() != (accessor.data_type() != DataType::F32) {
+            return Err(invalid("invalid COLOR_0 normalization"));
+        }
+        primitive.reader(|_| Some(bin)).read_colors(0)
+            .ok_or_else(|| invalid("invalid COLOR_0"))?.into_rgba_f32().collect()
+    } else {
+        vec![[1.; 4]; positions.len()]
+    };
     let indices: Vec<_> = values::<2>(index, bin, DataType::U16, Dimensions::Scalar, false)?
         .into_iter()
         .map(u16::from_le_bytes)
         .collect();
     if positions.len() != normals.len()
         || positions.len() != colors.len()
-        || positions.len() > (usize::from(u16::MAX) + 1)
+        || out.vertices.len() + positions.len() > (usize::from(u16::MAX) + 1)
         || indices.len() % 3 != 0
         || indices.iter().any(|&i| usize::from(i) >= positions.len())
     {
         return Err(invalid("invalid vertex or triangle count"));
     }
-    let mut bounds = MeshBounds {
-        min: [f32::INFINITY; 3],
-        max: [f32::NEG_INFINITY; 3],
-    };
-    let mut vertices = Vec::with_capacity(positions.len());
+    let base = out.vertices.len();
+    out.indices.extend(indices.into_iter().map(|i| (base + usize::from(i)) as u16));
+    let bounds = &mut out.bounds;
     for ((position, normal), color) in positions.into_iter().zip(normals).zip(colors) {
         let position = vec3(position);
         let normal = vec3(normal);
@@ -487,18 +561,13 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
             bounds.min[i] = bounds.min[i].min(value);
             bounds.max[i] = bounds.max[i].max(value);
         }
-        vertices.push(PackVertex {
+        out.vertices.push(PackVertex {
             position,
             normal,
-            color,
+            color: base_color(factor, color),
         });
     }
-    Ok(CpuMesh {
-        vertices,
-        indices,
-        bounds,
-        alpha_blend: material.alpha_mode() == AlphaMode::Blend,
-    })
+    Ok(())
 }
 
 /// CPU counterpart of the resident metadata table for scene tests without a device.
@@ -517,6 +586,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn linear_color_product_includes_alpha_and_defaults_to_white() {
+        let factor = [0.5, 0.25, 1., 0.75];
+        assert_eq!(base_color(factor, [0.5, 1., 0., 0.5]), [64, 64, 0, 96]);
+        assert_eq!(base_color(factor, [1.; 4]), [128, 64, 255, 191]);
+    }
+
+    #[test]
     fn all_original_models_match_manifest_and_resident_layout() {
         let mut triangles = 0;
         let mut counts = BTreeMap::new();
@@ -524,6 +600,11 @@ mod tests {
         visit_catalog(PACKS, |_, label, _, mesh| {
             let pack = label.split_once('/').unwrap().0;
             *counts.entry(pack.to_owned()).or_insert(0) += 1;
+            if pack.starts_with("landmarks-") {
+                let first = mesh.vertices[0].color;
+                assert!(mesh.vertices.iter().any(|v| v.color != first), "{label}");
+                assert!(close(mesh.bounds.min[1], -0.35));
+            }
             triangles += mesh.indices.len() / 3;
             gpu_bytes += std::mem::size_of_val(mesh.vertices.as_slice())
                 + std::mem::size_of_val(mesh.indices.as_slice());
@@ -532,10 +613,12 @@ mod tests {
         .unwrap();
         assert_eq!(counts["ships_trains"], 8);
         assert_eq!(counts["resources_forts"], 10);
-        let city = counts.get("city_kits").copied().unwrap_or(0);
-        assert!(matches!(city, 0 | 92));
-        assert_eq!(triangles, 5536 + if city == 92 { 13808 } else { 0 });
-        assert_eq!(gpu_bytes, 358_072 + if city == 92 { 1_242_720 } else { 0 });
+        assert_eq!(counts["city_kits"], 92);
+        for pack in PACKS.iter().filter(|p| p.id.starts_with("landmarks-")) {
+            assert_eq!(counts[pack.id], 14);
+        }
+        assert_eq!(triangles, 19_344 + 25_956);
+        assert_eq!(gpu_bytes, 1_600_792 + 51_820 * 28 + 25_956 * 6);
         assert_eq!(PackVertex::layout().array_stride, 28);
         assert_eq!(PackVertex::layout().attributes[2].offset, 24);
         assert_eq!(ColdMeshes::INDEX_FORMAT, wgpu::IndexFormat::Uint16);
@@ -543,7 +626,7 @@ mod tests {
 
     #[test]
     #[ignore = "requires a Vulkan device for the full 1900 cold upload"]
-    fn cold_upload_resides_on_device_for_all_110_models() {
+    fn cold_upload_resides_on_device_for_all_166_models() {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
             ..Default::default()
@@ -556,7 +639,7 @@ mod tests {
             &wgpu::DeviceDescriptor::default(), None,
         )).unwrap();
         let resident = ColdMeshes::upload(&device).unwrap();
-        assert_eq!(resident.meshes.len(), 110);
+        assert_eq!(resident.meshes.len(), 166);
         let mut counts = BTreeMap::new();
         let mut indices = 0usize;
         for mesh in resident.meshes.values() {
@@ -567,7 +650,7 @@ mod tests {
             indices += mesh.index_count as usize;
         }
         assert_eq!((counts["ships_trains"], counts["resources_forts"], counts["city_kits"]), (8, 10, 92));
-        assert_eq!(indices, 19_344 * 3);
+        assert_eq!(indices, 45_300 * 3);
         eprintln!("Vulkan {} resident={} packs={counts:?} triangles={}",
             adapter.get_info().name, resident.meshes.len(), indices / 3);
     }

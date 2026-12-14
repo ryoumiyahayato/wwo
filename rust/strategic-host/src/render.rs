@@ -1745,6 +1745,7 @@ impl Renderer {
 
     pub(crate) fn startup_cold_upload(&mut self, world: &wwo_map_lab::formal_bootstrap::InitialWorld,
         base: &Page, tile: &Tile, landmarks: Option<&crate::landmarks::Landmarks>,
+        elevation: Option<&crate::terrain::SharedElevation>,
         ) -> io::Result<()> {
         // A legacy map without QWG cannot prove a footprint is on land.
         let Some(water) = self.cold_shore.take() else { return Ok(()); };
@@ -1754,18 +1755,15 @@ impl Renderer {
         };
         self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
             &self.device, format, &self.cold_meshes, &self.landscape_shader,
-            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks)?);
+            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation)?);
         Ok(())
     }
 
     pub(crate) fn prepare_cold_instances(&mut self, camera: &Camera, size: [u32; 2],
         active: Option<&wwo_map_lab::transport::TransportNetwork>, phase: f64, paused: bool,
-        covered: impl Fn([f64; 2]) -> bool, models: &[VisibleModel]) {
+        covered: impl Fn([f64; 2]) -> bool) {
         if let Some(scene) = &mut self.cold_scene {
-            let residents = &self.models.residents;
-            scene.prepare(&self.queue, camera, size, active, phase, paused, covered,
-                |place| crate::cold_scene::detail_visible(models, place,
-                    |key| residents.get(&key).is_some_and(ResidentModel::mesh_ready)));
+            scene.prepare(&self.queue, camera, size, active, phase, paused, covered);
         }
     }
 
@@ -2389,6 +2387,7 @@ impl Renderer {
         self.terrain.as_ref().map(|terrain|{
             let mut status=terrain.status();
             status["cold_mesh_upload_ms"]=self.cold_upload_ms.into();
+            status["landmark_upload_ms"]=self.cold_meshes.landmark_upload_ms.into();
             status["cold_scene"]=self.cold_scene.as_ref().map(crate::cold_scene::Scene::status).into();
             status["landscape_chunks"]=self.landscape.as_ref().map_or(0,Landscape::visible_chunks).into();
             status["landscape_cached_chunks"]=self.landscape.as_ref().map_or(0,Landscape::cached_chunks).into();

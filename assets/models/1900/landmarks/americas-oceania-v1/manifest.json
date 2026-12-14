@@ -1,0 +1,1244 @@
+{
+  "schema_version": "1.0",
+  "pack_id": "wwo-1900-landmarks-americas-oceania-v1",
+  "asset_count": 14,
+  "created_local_date": "2026-12-15",
+  "generator": {
+    "software": "Blender",
+    "version": "4.3.2",
+    "mode": "background / Python",
+    "source": "source/build_landmarks.py"
+  },
+  "coordinate_system": {
+    "up_axis": "Y",
+    "handedness": "right",
+    "horizontal_axes": [
+      "X",
+      "Z"
+    ],
+    "horizontal_center": [
+      0,
+      0
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "ground_y": 0,
+    "skirt_bottom_y": -0.35,
+    "units": "normalized game units; not survey meters",
+    "blender_to_glb": "(X,Y,Z)_Blender -> (X,Z,-Y)_glTF",
+    "base_footprint_xz": [
+      10.4,
+      8.4
+    ]
+  },
+  "geometry": {
+    "triangle_budget_per_asset": [
+      250,
+      550
+    ],
+    "triangle_budget_total": 7500,
+    "total_triangles": 6707,
+    "total_exported_vertices": 13303,
+    "counts_include_base_and_all_details": true,
+    "vertex_definition": "Sum of unique POSITION accessor counts in each exported GLB; hard normals and material boundaries split vertices.",
+    "face_definition": "All exported primitives use TRIANGLES; face_count equals triangle_count.",
+    "surface_note": "Closed building masses with deliberately open, single-sided geometry for windows, clock faces and ground overlays; no collision meshes."
+  },
+  "materials": {
+    "workflow": "metallic-roughness PBR",
+    "image_texture_count": 0,
+    "external_dependencies": [],
+    "alpha_mode": "OPAQUE",
+    "flat_shaded": true,
+    "palette_srgb": {
+      "base": "#BAA68A",
+      "edge": "#7D7163",
+      "paving": "#D2C3A7",
+      "grass": "#758A68",
+      "water": "#3A7D88",
+      "water_light": "#73B3B6",
+      "white": "#EEE8DA",
+      "ivory": "#E5D3AF",
+      "stone": "#A5A59A",
+      "sandstone": "#D3AC72",
+      "ochre": "#C78C3F",
+      "yellow": "#ECC250",
+      "pink": "#D78883",
+      "brick": "#AD5947",
+      "brick_dark": "#793E36",
+      "terracotta": "#BD6949",
+      "roof": "#594D44",
+      "slate": "#526675",
+      "copper": "#6C947F",
+      "patina": "#438A7C",
+      "gold": "#D9AC4F",
+      "wood": "#70513C",
+      "steel": "#43535A",
+      "window": "#2C414B",
+      "door": "#473E36"
+    }
+  },
+  "historical_scope": {
+    "description_zh": "1900年代风格化组合地标包；依用户指定保留1906/1909/1910年代表建筑，并在对应条目标注。不是全部于1900-01-01完工的精确城市模型。",
+    "annotated_assets": [
+      "philadelphia",
+      "rio_de_janeiro",
+      "buenos_aires",
+      "melbourne"
+    ],
+    "geography_note": "Each asset is a condensed city emblem; landmark co-location, distances and heights are artistic, not geographic measurements."
+  },
+  "preview": {
+    "file": "preview_americas_oceania_sheet.png",
+    "renderer": "Blender Cycles CPU",
+    "dimensions_pixels": [
+      4096,
+      4608
+    ],
+    "camera": "orthographic",
+    "elevation_degrees": 45,
+    "azimuth_degrees": -45,
+    "labels": "Chinese and English city names, landmark descriptions, actual GLB counts",
+    "scene_file": "source/landmarks_contact_sheet.blend",
+    "sha256": "5e08b4bf59e9ec12d986639d1392b800b71304dc58a6af3c04c4a2e225982d91",
+    "source_is_reimported_deliverable_glbs": true,
+    "angle_coordinate_reference": "Blender Z-up authoring coordinates"
+  },
+  "assets": [
+    {
+      "file": "new_york.glb",
+      "vertex_count": 1011,
+      "unique_position_count": 420,
+      "source_vertex_count": 420,
+      "face_count": 483,
+      "triangle_count": 483,
+      "mesh_count": 1,
+      "primitive_count": 14,
+      "material_count": 14,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          6.28,
+          4.2
+        ],
+        "size": [
+          10.4,
+          6.63,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 38228,
+      "sha256": "885173e6ecb23a978e99f2850d8c51e78fb5a22dbe589c71da1c0430a7228978",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "new_york",
+      "city_zh": "纽约",
+      "city_en": "New York",
+      "features": "Liberty / early skyline / suspension bridge",
+      "region": "USA",
+      "historical_note": {
+        "note_zh": "按需求对世纪之交城市地标进行微缩概括；建筑布局和比例为游戏图标式组合，不是测绘复原。"
+      }
+    },
+    {
+      "file": "washington.glb",
+      "vertex_count": 918,
+      "unique_position_count": 329,
+      "source_vertex_count": 333,
+      "face_count": 462,
+      "triangle_count": 462,
+      "mesh_count": 1,
+      "primitive_count": 11,
+      "material_count": 11,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          5.435,
+          4.2
+        ],
+        "size": [
+          10.4,
+          5.785,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 33748,
+      "sha256": "4cfa63d8259ae235219361b53c7ff3858aeac799923908c06ad9cba966480ab0",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "washington",
+      "city_zh": "华盛顿",
+      "city_en": "Washington",
+      "features": "Capitol dome / Washington Monument",
+      "region": "USA",
+      "historical_note": {
+        "note_zh": "按需求对世纪之交城市地标进行微缩概括；建筑布局和比例为游戏图标式组合，不是测绘复原。"
+      }
+    },
+    {
+      "file": "chicago.glb",
+      "vertex_count": 960,
+      "unique_position_count": 618,
+      "source_vertex_count": 618,
+      "face_count": 476,
+      "triangle_count": 476,
+      "mesh_count": 1,
+      "primitive_count": 14,
+      "material_count": 14,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          6.705,
+          4.2
+        ],
+        "size": [
+          10.4,
+          7.055,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 36468,
+      "sha256": "bcc317af5358739e074899a833011413fb9ac8ae5f912c2b845a7bf1e0dbe119",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "chicago",
+      "city_zh": "芝加哥",
+      "city_en": "Chicago",
+      "features": "Red-brick Chicago School / steel-frame rhythm",
+      "region": "USA",
+      "historical_note": {
+        "note_zh": "按需求对世纪之交城市地标进行微缩概括；建筑布局和比例为游戏图标式组合，不是测绘复原。"
+      }
+    },
+    {
+      "file": "san_francisco.glb",
+      "vertex_count": 971,
+      "unique_position_count": 403,
+      "source_vertex_count": 415,
+      "face_count": 489,
+      "triangle_count": 489,
+      "mesh_count": 1,
+      "primitive_count": 15,
+      "material_count": 15,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          5.24,
+          4.2
+        ],
+        "size": [
+          10.4,
+          5.59,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 37520,
+      "sha256": "cc289bfe243af2db24a6b52c275e2cf5aabfb6b5bf00ed307bd451c8fa1715dc",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "san_francisco",
+      "city_zh": "旧金山",
+      "city_en": "San Francisco",
+      "features": "Ferry Building clock / stepped hillside",
+      "region": "USA",
+      "historical_note": {
+        "note_zh": "按需求对世纪之交城市地标进行微缩概括；建筑布局和比例为游戏图标式组合，不是测绘复原。"
+      }
+    },
+    {
+      "file": "boston.glb",
+      "vertex_count": 899,
+      "unique_position_count": 355,
+      "source_vertex_count": 355,
+      "face_count": 449,
+      "triangle_count": 449,
+      "mesh_count": 1,
+      "primitive_count": 14,
+      "material_count": 14,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          3.716,
+          4.2
+        ],
+        "size": [
+          10.4,
+          4.066,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 35244,
+      "sha256": "419972ac476a7a1442ad100d543722880afd8a6d90991f6267b9b76b77439c1e",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "boston",
+      "city_zh": "波士顿",
+      "city_en": "Boston",
+      "features": "Golden State House dome / brick harbor",
+      "region": "USA",
+      "historical_note": {
+        "note_zh": "按需求对世纪之交城市地标进行微缩概括；建筑布局和比例为游戏图标式组合，不是测绘复原。"
+      }
+    },
+    {
+      "file": "philadelphia.glb",
+      "vertex_count": 896,
+      "unique_position_count": 450,
+      "source_vertex_count": 450,
+      "face_count": 464,
+      "triangle_count": 464,
+      "mesh_count": 1,
+      "primitive_count": 14,
+      "material_count": 14,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          6.54,
+          4.2
+        ],
+        "size": [
+          10.4,
+          6.89,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 35276,
+      "sha256": "b72fe9681868e1cee62386eb26307069f50710d239d05c7a642f77493c9a9d75",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "philadelphia",
+      "city_zh": "费城",
+      "city_en": "Philadelphia",
+      "features": "Independence Hall / stone City Hall",
+      "region": "USA",
+      "historical_note": {
+        "strict_1900_complete_building": false,
+        "featured_completion_year": 1901,
+        "note_zh": "费城市政厅于1901年整体完工，塔顶威廉·佩恩像已于1894年安装；本件采用世纪之交的塔楼轮廓。",
+        "sources": [
+          {
+            "title": "Free Library of Philadelphia — City Hall FAQ",
+            "url": "https://libwww.freelibrary.org/faq/faqsubcat.cfm?FAQCategory=59&namesubcat=City+Hall&subCat=68"
+          },
+          {
+            "title": "ASCE — Philadelphia City Hall",
+            "url": "https://www.asce.org/about-civil-engineering/history-and-heritage/historic-landmarks/philadelphia-city-hall/"
+          }
+        ]
+      }
+    },
+    {
+      "file": "montreal.glb",
+      "vertex_count": 1006,
+      "unique_position_count": 433,
+      "source_vertex_count": 434,
+      "face_count": 496,
+      "triangle_count": 496,
+      "mesh_count": 1,
+      "primitive_count": 14,
+      "material_count": 14,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          4.86,
+          4.2
+        ],
+        "size": [
+          10.4,
+          5.21,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 37980,
+      "sha256": "1c7e82915b8bbd8f47c00b345bd90170e5db531d52b8358b919fc353f8b76bad",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "montreal",
+      "city_zh": "蒙特利尔",
+      "city_en": "Montreal",
+      "features": "Twin-tower basilica / river warehouses",
+      "region": "CANADA",
+      "historical_note": {
+        "note_zh": "按需求对世纪之交城市地标进行微缩概括；建筑布局和比例为游戏图标式组合，不是测绘复原。"
+      }
+    },
+    {
+      "file": "mexico_city.glb",
+      "vertex_count": 975,
+      "unique_position_count": 426,
+      "source_vertex_count": 426,
+      "face_count": 507,
+      "triangle_count": 507,
+      "mesh_count": 1,
+      "primitive_count": 12,
+      "material_count": 12,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          4.53,
+          4.2
+        ],
+        "size": [
+          10.4,
+          4.88,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 36108,
+      "sha256": "4e94139adee9633a46cb244bc6d17a384b52e00d2e6b4d8ebf27d6dd4b85ce88",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "mexico_city",
+      "city_zh": "墨西哥城",
+      "city_en": "Mexico City",
+      "features": "Baroque cathedral / palace plaza",
+      "region": "MEXICO",
+      "historical_note": {
+        "note_zh": "按需求对世纪之交城市地标进行微缩概括；建筑布局和比例为游戏图标式组合，不是测绘复原。"
+      }
+    },
+    {
+      "file": "havana.glb",
+      "vertex_count": 904,
+      "unique_position_count": 351,
+      "source_vertex_count": 443,
+      "face_count": 482,
+      "triangle_count": 482,
+      "mesh_count": 1,
+      "primitive_count": 14,
+      "material_count": 14,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          5.035,
+          4.2
+        ],
+        "size": [
+          10.4,
+          5.385,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 35664,
+      "sha256": "53fd663ea739dbbb2d728ca417de4c77d700d433bd9c39d02399986105881cd3",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "havana",
+      "city_zh": "哈瓦那",
+      "city_en": "Havana",
+      "features": "Morro headland / lighthouse / arcade",
+      "region": "CUBA",
+      "historical_note": {
+        "note_zh": "按需求对世纪之交城市地标进行微缩概括；建筑布局和比例为游戏图标式组合，不是测绘复原。"
+      }
+    },
+    {
+      "file": "rio_de_janeiro.glb",
+      "vertex_count": 961,
+      "unique_position_count": 354,
+      "source_vertex_count": 385,
+      "face_count": 475,
+      "triangle_count": 475,
+      "mesh_count": 1,
+      "primitive_count": 18,
+      "material_count": 18,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          4.52,
+          4.2
+        ],
+        "size": [
+          10.4,
+          4.87,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 40108,
+      "sha256": "a6cecddf2b0b156e2740d072c34e266ef42a8b8b8e62d49456123af94f86aa99",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "rio_de_janeiro",
+      "city_zh": "里约热内卢",
+      "city_en": "Rio De Janeiro",
+      "features": "Eclectic theatre dome / harbor jetty",
+      "region": "BRAZIL",
+      "historical_note": {
+        "strict_1900_complete_building": false,
+        "featured_completion_year": 1909,
+        "note_zh": "按需求保留里约市立剧院造型；该剧院1909年7月14日开幕，不属于严格1900年元旦已建成地标。",
+        "sources": [
+          {
+            "title": "Theatro Municipal do Rio de Janeiro — Apresentação",
+            "url": "https://theatromunicipal.rj.gov.br/apresentacao/"
+          }
+        ]
+      }
+    },
+    {
+      "file": "buenos_aires.glb",
+      "vertex_count": 926,
+      "unique_position_count": 376,
+      "source_vertex_count": 380,
+      "face_count": 472,
+      "triangle_count": 472,
+      "mesh_count": 1,
+      "primitive_count": 14,
+      "material_count": 14,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          5.11,
+          4.2
+        ],
+        "size": [
+          10.4,
+          5.46,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 35952,
+      "sha256": "2285b2cfd5d29a0ae92b2224f15e1235a8806d41123b484154993e0c9b7af736",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "buenos_aires",
+      "city_zh": "布宜诺斯艾利斯",
+      "city_en": "Buenos Aires",
+      "features": "Pink palace / green Congress dome",
+      "region": "ARGENTINA",
+      "historical_note": {
+        "strict_1900_complete_building": false,
+        "featured_completion_year": 1906,
+        "note_zh": "按需求保留国会大厦绿顶；该宫殿1906年启用，后续工程延续至1946年。",
+        "sources": [
+          {
+            "title": "Argentina.gob.ar — Congreso Nacional",
+            "url": "https://www.argentina.gob.ar/capital-humano/cultura/monumentos/congreso-nacional"
+          },
+          {
+            "title": "Congreso de la Nación Argentina — Palacio",
+            "url": "https://www.congreso.gob.ar/palacio.php"
+          }
+        ]
+      }
+    },
+    {
+      "file": "lima.glb",
+      "vertex_count": 890,
+      "unique_position_count": 386,
+      "source_vertex_count": 386,
+      "face_count": 454,
+      "triangle_count": 454,
+      "mesh_count": 1,
+      "primitive_count": 14,
+      "material_count": 14,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          4.95,
+          4.2
+        ],
+        "size": [
+          10.4,
+          5.3,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 35184,
+      "sha256": "0de1023e7c4ea19d8c89386204b89766d8cdacd335f13be056f879870f1ecf69",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "lima",
+      "city_zh": "利马",
+      "city_en": "Lima",
+      "features": "Yellow twin towers / timber balconies",
+      "region": "PERU",
+      "historical_note": {
+        "note_zh": "按需求对世纪之交城市地标进行微缩概括；建筑布局和比例为游戏图标式组合，不是测绘复原。"
+      }
+    },
+    {
+      "file": "sydney.glb",
+      "vertex_count": 963,
+      "unique_position_count": 382,
+      "source_vertex_count": 410,
+      "face_count": 483,
+      "triangle_count": 483,
+      "mesh_count": 1,
+      "primitive_count": 16,
+      "material_count": 16,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          5.38,
+          4.2
+        ],
+        "size": [
+          10.4,
+          5.73,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 38476,
+      "sha256": "6b1fca543d320a06ecfd96183d77acba59eae3f61db9bd2cfbc48f59eb5819de",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "sydney",
+      "city_zh": "悉尼",
+      "city_en": "Sydney",
+      "features": "Sandstone civic clock / dock warehouses",
+      "region": "AUSTRALIA",
+      "historical_note": {
+        "note_zh": "按需求对世纪之交城市地标进行微缩概括；建筑布局和比例为游戏图标式组合，不是测绘复原。"
+      }
+    },
+    {
+      "file": "melbourne.glb",
+      "vertex_count": 1023,
+      "unique_position_count": 399,
+      "source_vertex_count": 403,
+      "face_count": 515,
+      "triangle_count": 515,
+      "mesh_count": 1,
+      "primitive_count": 16,
+      "material_count": 16,
+      "bounding_box": {
+        "coordinate_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -5.2,
+          -0.35,
+          -4.2
+        ],
+        "max": [
+          5.2,
+          4.93,
+          4.2
+        ],
+        "size": [
+          10.4,
+          5.28,
+          8.4
+        ]
+      },
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "horizontal_center_xz": [
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "included_in_triangle_count": true,
+        "base_triangle_count": 28
+      },
+      "file_size_bytes": 39860,
+      "sha256": "744ea0a50f244c0a2c951529c288a7cc3cfcd701b694319333f235c433f03adb",
+      "checks": {
+        "triangle_budget": true,
+        "triangles_only": true,
+        "finite_positions": true,
+        "zero_degenerate_triangles": true,
+        "unit_normals": true,
+        "normal_winding_consistent": true,
+        "identity_node_transform": true,
+        "horizontal_centered": true,
+        "skirt_depth": true,
+        "embedded_binary": true,
+        "no_images_or_textures": true,
+        "no_animation_or_skin": true,
+        "opaque_materials": true,
+        "no_cameras": true,
+        "blender_reimport_triangle_count": true,
+        "blender_reimport_orientation": true
+      },
+      "id": "melbourne",
+      "city_zh": "墨尔本",
+      "city_en": "Melbourne",
+      "features": "Railway dome / Royal Exhibition Building",
+      "region": "AUSTRALIA",
+      "historical_note": {
+        "strict_1900_complete_building": false,
+        "featured_completion_year": 1910,
+        "note_zh": "按需求保留弗林德斯街车站现有圆顶造型；该站建筑1910年竣工。展览馆为另一个独立建筑体量。",
+        "sources": [
+          {
+            "title": "City of Melbourne — Flinders Street Railway Station",
+            "url": "https://whatson.melbourne.vic.gov.au/things-to-do/flinders-street-railway-station"
+          }
+        ]
+      }
+    }
+  ]
+}

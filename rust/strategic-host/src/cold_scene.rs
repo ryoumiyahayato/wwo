@@ -22,8 +22,7 @@ mod traffic;
 
 type Geo = [f64; 2];
 
-/// Only matching historical identities may share occupancy at different LODs.
-/// In particular the statue on Bedloe's Island is not a Manhattan anchor.
+// These legacy details used to replace a T1 kit at close range.
 pub(crate) fn paired_city(landmark: &str) -> Option<&'static str> {
     match landmark {
         "landmark:westminster_clock_tower_1900" => Some("reba:chandler:817"),
@@ -33,78 +32,6 @@ pub(crate) fn paired_city(landmark: &str) -> Option<&'static str> {
         "landmark:hagia_sophia_1900" => Some("reba:chandler:623"),
         _ => None,
     }
-}
-
-pub(crate) fn detail_visible(
-    models: &[crate::landmarks::VisibleModel],
-    place: usize,
-    ready: impl Fn(crate::landmarks::ModelKey) -> bool,
-) -> bool {
-    models.iter().any(|m| {
-        m.place == Some(place)
-            && !m.key.is_city()
-            && m.lod_range[0] < m.lod_range[1]
-            && ready(m.key)
-    })
-}
-
-fn show_kit(
-    pair: Option<usize>,
-    ready: impl Fn(usize) -> bool,
-    covered: impl FnOnce() -> bool,
-) -> bool {
-    match pair {
-        Some(place) => !ready(place),
-        None => !covered(),
-    }
-}
-
-const MANHATTAN: &str = "t1_new_york_landmark_core";
-// Authored components 19..27 form the pedestal, figure, arm and torch
-// (x=77..105.6, z=48..76), between the skyline and the separate bridge.
-// Keep the original single primitive intact: draw these two disjoint ranges.
-const SKYLINE: [Range<u32>; 2] = [0..588, 978..1170];
-
-fn verified_manhattan(meta: &Value, bytes: &[u8]) -> bool {
-    if meta["id"] != MANHATTAN || meta["triangle_count"] != 390 || bytes.len() != 40380 {
-        return false;
-    }
-    let Ok(glb) = gltf::binary::Glb::from_slice(bytes) else {
-        return false;
-    };
-    let Ok(doc) = serde_json::from_slice::<Value>(&glb.json) else {
-        return false;
-    };
-    let parts = &doc["meshes"][0]["extras"]["components"];
-    let expected = [
-        ("box_019", 196),
-        ("frustum_020", 208),
-        ("lathe_021", 220),
-        ("frustum_022", 256),
-        ("frustum_023", 276),
-        ("beam_024", 286),
-        ("frustum_025", 298),
-        ("box_026", 314),
-        ("box_027", 326),
-    ];
-    expected.iter().enumerate().all(|(k, &(name, start))| {
-        let part = &parts[19 + k];
-        part["name"] == name
-            && part["start_triangle"] == start
-            && part["triangle_count"].as_u64().is_some_and(|n| n > 0)
-            && expected
-                .get(k + 1)
-                .map_or(part["triangle_count"] == 12, |&(_, next)| {
-                    part["triangle_count"] == next - start
-                })
-    })
-}
-
-fn use_manhattan(meta: &Value) -> bool {
-    meta["file"]
-        .as_str()
-        .and_then(|path| crate::glb_cold_loader::source_glb("city_kits", path))
-        .is_some_and(|bytes| verified_manhattan(meta, bytes))
 }
 
 fn radial(p: Geo) -> DVec3 {
@@ -167,19 +94,22 @@ struct Catalog<'a>(BTreeMap<&'a str, (Asset, &'a Value)>);
 impl<'a> Catalog<'a> {
     fn read(meshes: &'a ColdMeshes) -> io::Result<Self> {
         let mut catalog = Self::default();
-        for pack in ["city_kits", "resources_forts", "ships_trains"] {
+        for pack in meshes.packs() {
             let assets = meshes
                 .manifest(pack)
                 .and_then(|m| m["assets"].as_array())
                 .ok_or_else(|| invalid(pack))?;
             for entry in assets {
                 let key = entry["id"].as_str().ok_or_else(|| invalid(pack))?;
-                if key == MANHATTAN && !use_manhattan(entry) {
-                    continue;
-                }
                 let id = meshes.id(pack, key).ok_or_else(|| invalid(key))?;
                 let bounds = meshes.mesh(id).ok_or_else(|| invalid(key))?.bounds;
-                catalog.0.insert(key, (Asset { id, bounds }, entry));
+                if catalog
+                    .0
+                    .insert(key, (Asset { id, bounds }, entry))
+                    .is_some()
+                {
+                    return Err(invalid(format!("duplicate scene asset {key}")));
+                }
             }
         }
         Ok(catalog)
@@ -361,8 +291,7 @@ impl Clock {
 pub(crate) struct Scene {
     pub(crate) forest: forests::Forest,
     fixed: Vec<Pose>,
-    paired: BTreeMap<usize, usize>,
-    manhattan: Option<GpuMeshId>,
+    landmarks: BTreeMap<&'static str, usize>,
     clock: Clock,
     traffic: traffic::Traffic,
     opaque: wgpu::RenderPipeline,
@@ -390,6 +319,7 @@ impl Scene {
         base: &Page,
         tile: &Tile,
         legacy: Option<&Landmarks>,
+        elevation: Option<&crate::terrain::SharedElevation>,
     ) -> io::Result<Self> {
         let start = std::time::Instant::now();
         let catalog = Catalog::read(meshes)?;
@@ -404,6 +334,7 @@ impl Scene {
             _ => 0,
         };
         let mut plan = placement::Plan::new(&catalog, water);
+        plan.elevation = elevation.map(|source| source.sampler());
         if let Some(old) = legacy {
             old.reserve_footprints(|place, p, r| plan.legacy(place, p, r));
         }
@@ -438,8 +369,7 @@ impl Scene {
             forest,
             fixed,
             traffic,
-            paired: plan.paired,
-            manhattan: catalog.0.get(MANHATTAN).map(|(asset, _)| asset.id),
+            landmarks: plan.landmarks,
             clock: Clock::default(),
             opaque: pipeline(device, format, "solid"),
             wake: pipeline(device, format, "wake"),
@@ -459,7 +389,10 @@ impl Scene {
             "city_tiers":self.city_counts, "fixed":self.fixed.len(),
             "ships":ships,"trains":trains,"total_instances":self.fixed.len()+self.traffic.max_instances(),
             "visible_instances":self.rows.len(),
-            "scene_setup_ms":self.startup_ms,
+            "scene_setup_ms":self.startup_ms, "landmarks":self.landmarks.len(),
+            "visible_landmarks": self.landmarks.iter().filter_map(|(&name, &index)| {
+                self.batches.iter().any(|(id,_)| *id == self.fixed[index].asset.id).then_some(name)
+            }).collect::<Vec<_>>(),
         })
     }
 
@@ -476,7 +409,6 @@ impl Scene {
         phase: f64,
         paused: bool,
         covered: impl Fn(Geo) -> bool,
-        precise_visible: impl Fn(usize) -> bool,
     ) {
         let clock = self.clock.update(phase, paused);
         self.rows.clear();
@@ -485,26 +417,21 @@ impl Scene {
             return;
         };
         let view = View::new(camera, size);
-        // Never remove an exact model or its hit area. A pair has only one
-        // visible member: use the composite until the detail can actually draw.
         let buckets = &mut self.buckets;
-        let mut stage = |pose: Pose, stationary: Option<usize>| {
+        let mut stage = |pose: Pose, stationary: bool| {
             if let Some(matrix) = view.matrix(pose) {
-                if let Some(index) = stationary {
-                    if !show_kit(self.paired.get(&index).copied(), &precise_visible, || {
-                        covered(camera::geographic(pose.up.to_array()))
-                    }) {
-                        return;
-                    }
+                if stationary && covered(camera::geographic(pose.up.to_array())) {
+                    return;
                 }
                 buckets.get_mut(&pose.asset.id).unwrap().push(matrix);
             }
         };
-        for (i, &pose) in self.fixed.iter().enumerate() {
-            stage(pose, Some(i));
+        for &pose in &self.fixed {
+            stage(pose, true);
         }
         if camera.mpp <= traffic::MAX_MPP {
-            self.traffic.visit(clock, network, |pose| stage(pose, None));
+            self.traffic
+                .visit(clock, network, |pose| stage(pose, false));
         }
         for (&id, part) in &mut self.buckets {
             if part.is_empty() {
@@ -545,13 +472,7 @@ impl Scene {
                 }
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
                 pass.set_index_buffer(mesh.indices.slice(..), ColdMeshes::INDEX_FORMAT);
-                if Some(*id) == self.manhattan {
-                    for part in SKYLINE {
-                        pass.draw_indexed(part, 0, range.clone());
-                    }
-                } else {
-                    pass.draw_indexed(0..mesh.index_count, 0, range.clone());
-                }
+                pass.draw_indexed(0..mesh.index_count, 0, range.clone());
             }
         }
     }

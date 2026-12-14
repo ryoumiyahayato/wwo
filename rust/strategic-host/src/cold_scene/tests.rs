@@ -34,7 +34,7 @@ fn with_catalog(test: impl FnOnce(&Catalog)) {
             })
             .collect(),
     );
-    assert_eq!(catalog.0.len(), 110);
+    assert_eq!(catalog.0.len(), 166);
     test(&catalog);
 }
 
@@ -106,29 +106,7 @@ fn census_tiers_build_deterministically_with_one_core_per_identity() {
                 75.,
             );
             plan.cities(&Axes::default(), |_| 2).unwrap();
-            assert_eq!(plan.paired.len(), 1);
-            let (&slot, &place) = plan.paired.first_key_value().unwrap();
-            assert_eq!(place, 29);
-            assert_eq!(
-                plan.instances[slot].asset,
-                catalog.get("t1_paris_landmark_core").unwrap()
-            );
-            let names: BTreeSet<_> = catalog
-                .0
-                .iter()
-                .filter(|(name, _)| name.starts_with("t1_"))
-                .map(|(_, row)| row.0.id)
-                .collect();
-            let cores: Vec<_> = plan
-                .instances
-                .iter()
-                .filter(|p| names.contains(&p.asset.id))
-                .collect();
-            assert_eq!(cores.len(), 9);
-            assert_eq!(
-                cores.iter().map(|p| p.asset.id).collect::<BTreeSet<_>>(),
-                names
-            );
+            check_landmarks(&plan);
             assert!(plan.instances.len() < 65_536);
             plan.instances
         };
@@ -282,7 +260,15 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
         });
         return;
     };
-    let mask = WaterGeometry::open(std::path::Path::new(&qwg)).unwrap();
+    let path = std::path::Path::new(&qwg);
+    let mask = WaterGeometry::open(path).unwrap();
+    let root = path.parent().unwrap();
+    let elevation = root.join("index.json").is_file().then(|| {
+        crate::terrain::Catalogue::open(root, true, crate::terrain::LayerSelection::Auto, None)
+            .unwrap()
+            .city_elevation()
+            .unwrap()
+    });
     assert!(mask.water_segment([-30., 40.], [-31., 40.]).unwrap());
     assert!(!mask.water_segment([-6., 50.], [-2., 54.]).unwrap());
     for sign in [-1., 1.] {
@@ -293,7 +279,8 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
     }
     with_catalog(|catalog| {
         let mut plan = Plan::new(catalog, &mask);
-        let (world, old) = official_landmarks();
+        plan.elevation = elevation.as_ref().map(|e| e.sampler());
+        let (_, old) = official_landmarks();
         let mut footprint_count = 0;
         old.reserve_footprints(|site, p, r| {
             footprint_count += 1;
@@ -301,12 +288,24 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
         });
         plan.sites(|name| locks(name, [1900, 1, 1])).unwrap();
         plan.cities(&routes.axes, |_| 0).unwrap();
-        println!("QWG + production Landmarks::install: {} source footprints, {} pinned details, {} paired cores, {} / 624 placed city cores, T1..T5 {:?}",
-            footprint_count,old.opening_details().count(),plan.paired.len(),plan.placed.iter().sum::<usize>(),plan.placed);
-        assert_eq!(plan.paired.len(), 5);
+        println!(
+            "QWG: {} legacy footprints, {} landmarks, {} / 624 city cores, T1..T5 {:?}",
+            footprint_count,
+            plan.landmarks.len(),
+            plan.placed.iter().sum::<usize>(),
+            plan.placed
+        );
+        check_landmarks(&plan);
+        for (&key, &slot) in &plan.landmarks {
+            let pose = plan.instances[slot];
+            println!(
+                "{key} {:?} scale {:.2}",
+                camera::geographic(pose.up.to_array()),
+                pose.scale
+            );
+        }
         assert_eq!(plan.placed[0], 9);
         assert!(plan.placed.iter().sum::<usize>() == 624);
-        check_pairs(&plan, &world, &old);
         plan.resources().unwrap();
         let mut counts = BTreeMap::new();
         for pose in &plan.instances {
@@ -326,7 +325,7 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
             "QWG: {} land instances, {} distinct meshes, {} special cores, {} locks",
             plan.instances.len(),
             counts.len(),
-            tally("t1_"),
+            plan.landmarks.len(),
             tally("canal_lock")
         );
         for kit in [
@@ -345,7 +344,7 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
                 "unused region {kit}"
             );
         }
-        assert_eq!(tally("t1_"), 9);
+        assert_eq!(tally("t1_"), 0);
         assert_eq!(tally("canal_lock"), 1);
         for key in [
             "oil_derrick",
@@ -386,107 +385,50 @@ fn official_landmarks() -> (crate::world::World, Landmarks) {
     (world, old)
 }
 
-fn check_pairs(plan: &Plan, world: &crate::world::World, old: &Landmarks) {
-    let size = [1280, 720];
-    let mut camera = Camera::new(size);
-    let mut ready = Vec::new();
-    for key in old.opening_details() {
-        assert!(!crate::landmarks::decode(key, None, None)
-            .unwrap()
-            .indices
-            .is_empty());
-        ready.push(key);
-    }
-    assert_eq!(ready.len(), 6);
-    for (&slot, &place) in &plan.paired {
-        let marker = &world.places[place];
-        assert!(paired_city(&marker.id).is_some());
-        camera.axes = camera::frame(marker.coordinates);
+fn check_landmarks(plan: &Plan) {
+    assert_eq!(plan.landmarks.len(), 56);
+    let mut identities = BTreeSet::new();
+    for (&name, &slot) in &plan.landmarks {
         let pose = plan.instances[slot];
-        assert!(pose.up.distance(radial(marker.coordinates)) * EARTH <= 300.01);
-        for mpp in [camera::MIN_MPP, 40., 110., 155., 250.] {
-            camera.mpp = mpp;
-            let models = old.visible("1900-01-01", &camera, size, false, |_| false);
-            let precise = |p| detail_visible(&models, p, |key| ready.contains(&key));
-            let kit = View::new(&camera, size).matrix(pose).is_some()
-                && show_kit(Some(place), precise, || true);
-            assert_ne!(kit, precise(place), "{} at {mpp}", marker.id);
-            if mpp == camera::MIN_MPP {
-                assert!(precise(place));
+        assert!(identities.insert(pose.asset.id));
+        let size = pose.asset.extent() * pose.scale;
+        let radius = size.x.hypot(size.z);
+        assert!((809.9..=1008.1).contains(&radius), "{name} {radius}");
+        assert_eq!(pose.lift, 0.);
+        for (i, other) in plan.instances.iter().enumerate() {
+            if i == slot {
+                continue;
             }
-            if mpp == 250. {
-                assert!(kit);
-            }
-            assert!(show_kit(
-                Some(place),
-                |p| detail_visible(&models, p, |_| false),
-                || true
-            ));
+            let extent = other.asset.extent() * other.scale;
+            assert!(
+                other.up.distance(pose.up) * EARTH >= radius * 1.15 + extent.x.hypot(extent.z),
+                "{name} overlaps plot {i}"
+            );
         }
     }
-    let liberty = world
-        .places
-        .iter()
-        .position(|p| p.id == "landmark:statue_of_liberty_1900")
-        .unwrap();
-    assert_eq!(world.places[liberty].coordinates, [-74.0445, 40.68925]);
-    assert!(!plan.paired.values().any(|p| *p == liberty));
-    camera.axes = camera::frame(world.places[liberty].coordinates);
-    camera.mpp = camera::MIN_MPP;
-    let models = old.visible("1900-01-01", &camera, size, false, |_| false);
-    assert!(detail_visible(&models, liberty, |k| ready.contains(&k)));
 }
 
 #[test]
-fn official_site_details_win_only_when_visible_and_reserved_for_both_lods() {
+fn new_cores_replace_paired_details_and_leave_unrelated_sites_reserved() {
     with_catalog(|catalog| {
-        let (world, old) = official_landmarks();
+        let (_, old) = official_landmarks();
         let mut plan = Plan::new(catalog, &AllLand);
         old.reserve_footprints(|site, p, r| plan.legacy(site, p, r));
+        assert_eq!(old.opening_details().count(), 6);
+        assert!(!plan.vacant(radial([-74.0445, 40.68925]), 1.));
         plan.cities(&Axes::default(), |_| 0).unwrap();
         assert_eq!(plan.placed[0], 9);
-        assert_eq!(plan.paired.len(), 5);
-        check_pairs(&plan, &world, &old);
-        old.reserve_footprints(|site, anchor, r| {
-            if let Some((place, "landmark:forbidden_city_1900")) = site {
-                for (i, pose) in plan.instances.iter().enumerate() {
-                    if plan.paired.get(&i) == Some(&place) {
-                        continue;
-                    }
-                    let extent = pose.asset.extent();
-                    assert!(
-                        pose.up.distance(radial(anchor)) * EARTH >= r + extent.x.hypot(extent.z)
-                    );
-                }
+        check_landmarks(&plan);
+        for &(key, name) in &placement::LANDMARKS {
+            let pose = plan.instances[plan.landmarks[name]];
+            assert_eq!(pose.asset, catalog.get(name).unwrap(), "{key}");
+            let mut camera = Camera::new([1280, 720]);
+            camera.axes = camera::frame(camera::geographic(pose.up.to_array()));
+            for mpp in [camera::MIN_MPP, 40., 110., 155., 250.] {
+                camera.mpp = mpp;
+                assert!(View::new(&camera, [1280, 720]).matrix(pose).is_some());
             }
-        });
-    });
-}
-
-#[test]
-fn manhattan_draws_skyline_and_bridge_but_not_baked_island_statue() {
-    with_catalog(|catalog| {
-        let meta = catalog.0[MANHATTAN].1;
-        assert!(use_manhattan(meta));
-        let path = meta["file"].as_str().unwrap();
-        let bytes = crate::glb_cold_loader::source_glb("city_kits", path).unwrap();
-        assert_eq!(SKYLINE, [0..196 * 3, 326 * 3..390 * 3]);
-        let mut changed = bytes.to_vec();
-        changed[0] ^= 1;
-        assert!(!verified_manhattan(meta, &changed));
-        let mut other = meta.clone();
-        other["triangle_count"] = 389.into();
-        assert!(!verified_manhattan(&other, bytes));
-        let mut fallback = Catalog(catalog.0.clone());
-        fallback.0.remove(MANHATTAN);
-        let mut plan = Plan::new(&fallback, &AllLand);
-        plan.cities(&Axes::default(), |_| 0).unwrap();
-        assert_eq!(plan.placed[0], 9);
-        assert!(plan.instances.iter().any(|p| p.asset
-            == fallback
-                .get("t2_americas_frontier_core_commercial")
-                .unwrap()
-            && p.up.distance(radial([-74.0105, 40.7074])) * EARTH < 1.));
+        }
     });
 }
 

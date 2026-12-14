@@ -11,28 +11,85 @@ pub(super) const MAX_MPP: f64 = 25_000. / camera::SCALE_TARGET_PIXELS;
 const CELL: f64 = 512.;
 const LIMIT: usize = 65_536;
 
-// Bind city identities, not translated names. The census locations describe
-// agglomerations; put their bespoke composites at the represented quarter.
-// The two imperial capitals deliberately share the one authored mesh.
-const CORES: [(&str, &str, Geo); 9] = [
-    ("reba:chandler:817", "london", [-0.1268, 51.4995]),
-    ("reba:chandler:996", "new_york", [-74.0105, 40.7074]),
-    ("reba:chandler:1081", "paris", [2.2945, 48.8584]),
-    ("reba:chandler:162", "berlin", [13.3763, 52.5186]),
-    ("reba:chandler:143", "beijing", [116.3972, 39.9163]),
-    ("reba:chandler:1429", "tokyo", [139.7507, 35.6756]),
-    (
-        "reba:chandler:1508",
-        "central_east_imperial",
-        [16.3656, 48.2063],
-    ),
-    (
-        "reba:chandler:1219",
-        "central_east_imperial",
-        [30.3158, 59.9386],
-    ),
-    ("reba:chandler:623", "constantinople", [28.9802, 41.0086]),
+// The nine original T1 districts retain their anchor and street density.
+// Bind every other landmark by stable census identity, never by proximity.
+const T1: [(&str, Geo); 9] = [
+    ("reba:chandler:817", [-0.1268, 51.4995]),
+    ("reba:chandler:996", [-74.0105, 40.7074]),
+    ("reba:chandler:1081", [2.2945, 48.8584]),
+    ("reba:chandler:162", [13.3763, 52.5186]),
+    ("reba:chandler:143", [116.3972, 39.9163]),
+    ("reba:chandler:1429", [139.7507, 35.6756]),
+    ("reba:chandler:1508", [16.3656, 48.2063]),
+    ("reba:chandler:1219", [30.3158, 59.9386]),
+    ("reba:chandler:623", [28.9802, 41.0086]),
 ];
+
+pub(super) const LANDMARKS: [(&str, &str); 55] = [
+    // americas-oceania-v1
+    ("reba:chandler:202", "boston"),
+    ("reba:chandler:231", "buenos_aires"),
+    ("reba:chandler:297", "chicago"),
+    ("reba:chandler:561", "havana"),
+    ("reba:chandler:804", "lima"),
+    ("reba:chandler:910", "melbourne"),
+    ("reba:chandler:921", "mexico_city"),
+    ("reba:chandler:947", "montreal"),
+    ("reba:chandler:996", "new_york"),
+    ("reba:chandler:1108", "philadelphia"),
+    ("reba:chandler:1194", "rio_de_janeiro"),
+    ("reba:chandler:1240", "san_francisco"),
+    ("reba:chandler:1361", "sydney"),
+    ("reba:chandler:1528", "washington"),
+    // asia-v1
+    ("reba:chandler:143", "beijing"),
+    ("reba:chandler:368", "delhi"),
+    ("reba:chandler:516", "guangzhou_hong_kong"),
+    ("reba:chandler:249", "kolkata"),
+    ("reba:chandler:958", "mumbai"),
+    ("reba:chandler:984", "nanjing"),
+    ("reba:chandler:1049", "osaka"),
+    ("reba:chandler:1277", "seoul"),
+    ("reba:chandler:1282", "shanghai"),
+    ("reba:chandler:1302", "singapore"),
+    ("reba:chandler:1418", "tianjin"),
+    ("reba:chandler:1429", "tokyo"),
+    ("reba:chandler:1545", "wuhan"),
+    // east-europe-mena-v1
+    ("reba:chandler:33", "alexandria"),
+    ("reba:chandler:34", "algiers"),
+    ("reba:chandler:91", "athens"),
+    ("reba:chandler:111", "baghdad"),
+    ("reba:chandler:229", "budapest"),
+    ("reba:chandler:246", "cairo"),
+    ("reba:chandler:257", "cape_town"),
+    ("reba:chandler:623", "istanbul"),
+    ("reba:chandler:647", "jerusalem"),
+    ("reba:chandler:952", "moscow"),
+    ("reba:chandler:1139", "prague"),
+    ("reba:chandler:1219", "saint_petersburg"),
+    ("reba:chandler:1401", "tehran"),
+    ("reba:chandler:1527", "warsaw"),
+    // west-europe-v1
+    ("reba:chandler:57", "amsterdam_landmark"),
+    ("reba:chandler:162", "berlin_landmark"),
+    ("reba:chandler:227", "brussels_landmark"),
+    ("reba:chandler:544", "hamburg_landmark"),
+    ("reba:chandler:811", "lisbon_landmark"),
+    ("reba:chandler:813", "liverpool_landmark"),
+    ("reba:chandler:817", "london_landmark"),
+    ("reba:chandler:847", "madrid_landmark"),
+    ("reba:chandler:886", "marseille_landmark"),
+    ("reba:chandler:928", "milan_landmark"),
+    ("reba:chandler:1081", "paris_landmark"),
+    ("reba:chandler:1202", "rome_landmark"),
+    ("reba:chandler:1501", "venice_landmark"),
+    ("reba:chandler:1508", "vienna_landmark"),
+];
+
+fn landmark(key: &str) -> Option<&'static str> {
+    LANDMARKS.iter().find(|row| row.0 == key).map(|row| row.1)
+}
 
 #[derive(Deserialize)]
 pub(super) struct City {
@@ -54,7 +111,7 @@ pub(super) fn opening_cities() -> io::Result<Vec<City>> {
     }
     cities.sort_by_key(|c| {
         (
-            !CORES.iter().any(|t| t.0 == c.city_key),
+            landmark(&c.city_key).is_none(),
             std::cmp::Reverse(c.population_value),
         )
     });
@@ -93,9 +150,9 @@ pub(super) struct Plan<'a> {
     water: &'a dyn Surface,
     occupied: HashMap<[i32; 3], Vec<(DVec3, f64)>>,
     pub(super) instances: Vec<Pose>,
-    pub(super) paired: BTreeMap<usize, usize>,
+    pub(super) landmarks: BTreeMap<&'static str, usize>,
+    pub(super) elevation: Option<crate::terrain::ElevationSampler<'a>>,
     pub(super) placed: [usize; 5],
-    legacy_cores: BTreeMap<&'static str, (usize, Geo, f64)>,
 }
 
 fn cell(p: DVec3) -> [i32; 3] {
@@ -109,19 +166,15 @@ impl<'a> Plan<'a> {
             water,
             occupied: HashMap::new(),
             instances: Vec::new(),
-            legacy_cores: BTreeMap::new(),
-            paired: BTreeMap::new(),
+            elevation: None,
+            landmarks: BTreeMap::new(),
             placed: [0; 5],
         }
     }
     pub(super) fn legacy(&mut self, place: Option<(usize, &str)>, p: Geo, r: f64) {
-        if let Some((index, id)) = place {
-            if let Some(key) = paired_city(id) {
-                self.legacy_cores.insert(key, (index, p, r));
-                return;
-            }
+        if !place.is_some_and(|(_, id)| paired_city(id).is_some()) {
+            self.reserve(p, r);
         }
-        self.reserve(p, r);
     }
 
     // Circumscribed radii are intentionally conservative: no corner can
@@ -177,8 +230,21 @@ impl<'a> Plan<'a> {
         mpp: f64,
         scale: f64,
     ) -> io::Result<bool> {
+        self.place_plot(asset, p, axis, mpp, scale, false)
+    }
+
+    fn place_plot(
+        &mut self,
+        asset: Asset,
+        p: Geo,
+        axis: DVec2,
+        mpp: f64,
+        scale: f64,
+        landmark: bool,
+    ) -> io::Result<bool> {
         let size = asset.extent() * scale;
-        let r = size.x.hypot(size.z) + 2.;
+        let radius = size.x.hypot(size.z);
+        let r = if landmark { radius * 1.15 } else { radius } + 2.;
         if self.instances.len() >= LIMIT || !self.vacant(radial(p), r) || !self.water.land(p)? {
             return Ok(false);
         }
@@ -191,12 +257,50 @@ impl<'a> Plan<'a> {
                 return Ok(false);
             }
         }
+        if landmark {
+            if let Some(dem) = &mut self.elevation {
+                // Like city foundations, the chart uses the sampled anchor as its
+                // local zero. Reject sites where the skirt would hang above a corner.
+                let ground = dem.sample(p)?;
+                let bottom = ground + f64::from(asset.bounds.min[1]) * scale;
+                for corner in [nw, ne, se, sw] {
+                    if dem.sample(corner)? < bottom {
+                        return Ok(false);
+                    }
+                }
+            }
+        }
         self.reserve(p, r);
         self.instances.push(Pose {
             scale,
             ..Pose::ground(asset, p, axis, mpp)
         });
         Ok(true)
+    }
+
+    fn place_landmark(&mut self, key: &'static str, anchor: Geo, tier: u8) -> io::Result<Geo> {
+        let asset = self.catalog.get(key)?;
+        let span = |i: usize| f64::from(asset.bounds.max[i] - asset.bounds.min[i]);
+        // One scale for all axes preserves proportions and the authored Y=0.
+        let diagonal = 1800. * [0., 1.12, 1.05, 1., 0.95, 0.9][tier as usize];
+        let scale = diagonal / span(0).hypot(span(2));
+        // +Z faces south. Search closest first and rotate on narrow banks.
+        for ring in 0..=24 {
+            let steps = (ring * 6).max(1);
+            for j in 0..steps {
+                let angle = std::f64::consts::TAU * f64::from(j) / f64::from(steps);
+                let p = shifted(anchor, DVec2::from_angle(angle) * f64::from(ring * 200));
+                for axis in [-DVec2::Y, DVec2::X] {
+                    if self.place_plot(asset, p, axis, MAX_MPP, scale, true)? {
+                        self.landmarks.insert(key, self.instances.len() - 1);
+                        return Ok(p);
+                    }
+                }
+            }
+        }
+        Err(invalid(format!(
+            "no dry landmark plot for {key} near {anchor:?}"
+        )))
     }
 
     fn nearby(
@@ -275,31 +379,33 @@ impl<'a> Plan<'a> {
         axes: &traffic::Axes,
         factories: impl Fn(Geo) -> u32,
     ) -> io::Result<()> {
-        for row in opening_cities()? {
-            let bespoke = CORES.iter().find(|r| r.0 == row.city_key);
-            let detail = self.legacy_cores.remove(row.city_key.as_str());
-            let p = detail
-                .map(|(_, anchor, _)| anchor)
-                .or_else(|| bespoke.map(|t| t.2))
+        // Kyoto has no census record. It is a visual plot only.
+        self.place_landmark("kyoto", [135.7681, 35.0116], 3)?;
+        let cities = opening_cities()?;
+        let mut districts = Vec::with_capacity(cities.len());
+        // Reserve all bespoke footprints before laying out any street.
+        for row in cities {
+            let bespoke = T1.iter().find(|t| t.0 == row.city_key);
+            let anchor = bespoke
+                .map(|t| t.1)
                 .unwrap_or([row.longitude.unwrap(), row.latitude.unwrap()]);
-            let count = factories(p);
             let tier = if bespoke.is_some() {
                 1
             } else {
                 tier(row.population_value.unwrap())
             };
+            let key = landmark(&row.city_key);
+            let site = key
+                .map(|name| self.place_landmark(name, anchor, tier))
+                .transpose()?;
+            districts.push((row, site.unwrap_or(anchor), tier, key));
+        }
+        if self.landmarks.len() != LANDMARKS.len() + 1 {
+            return Err(invalid("missing or duplicate census landmark"));
+        }
+        for (row, p, tier, key) in districts {
+            let count = factories(p);
             let culture = kit(p);
-            let core = match (bespoke, tier) {
-                // A changed pack cannot inherit the original Liberty mask.
-                (Some((_, "new_york", _)), _) if !self.catalog.0.contains_key(MANHATTAN) => {
-                    "t2_americas_frontier_core_commercial".into()
-                }
-                (Some((_, name, _)), _) => format!("t1_{name}_landmark_core"),
-                (_, 2) => format!("t2_{culture}_core_civic"),
-                (_, 3) => format!("t3_{culture}_regional_core"),
-                (_, 4) => format!("t4_{culture}_civic_square"),
-                _ => format!("t5_{culture}_rural_hub"),
-            };
             let h = seed(&row.city_key);
             let (rail, river) = axes.nearest(p);
             // Shore gradient points inland. At rivers and rail junctions
@@ -327,34 +433,27 @@ impl<'a> Plan<'a> {
                     .or(rail)
                     .unwrap_or_else(|| DVec2::from_angle(f64::from(h % 360).to_radians()))
             };
-            let before = self.instances.len();
             let mpp = MAX_MPP;
             let scale = [0., 8., 7., 6., 5., 4.5][tier as usize];
-            let core_asset = self.catalog.get(&core)?;
-            // Keep bespoke landmarks at their surveyed scale and anchor. For
-            // other centres first try a readable miniature, then a smaller
-            // footprint on narrow banks before moving the centre inland.
-            let mut located = None;
-            if tier != 1 {
+            let mut located = key.map(|_| p);
+            if key.is_none() {
+                let core = match tier {
+                    2 => format!("t2_{culture}_core_civic"),
+                    3 => format!("t3_{culture}_regional_core"),
+                    4 => format!("t4_{culture}_civic_square"),
+                    _ => format!("t5_{culture}_rural_hub"),
+                };
+                let core_asset = self.catalog.get(&core)?;
                 for factor in [scale, scale * 0.65, 1.] {
                     if self.place_scaled(core_asset, p, axis, mpp, factor)? {
                         located = Some(p);
                         break;
                     }
                 }
-            }
-            if located.is_none() {
-                located = self.nearby(&core, p, axis, mpp, if tier == 1 { 300. } else { 1550. })?;
-            }
-            if located.is_none() && tier != 1 {
-                located = self.nearby(&core, p, axis, mpp, 4500.)?;
-            }
-            // Occupy both envelopes before laying out side streets. The
-            // Forbidden City detail is far wider than its overview composite.
-            if let Some((place, anchor, radius)) = detail {
-                self.reserve(anchor, radius);
-                if located.is_some() {
-                    self.paired.insert(before, place);
+                for search in [1550., 4500.] {
+                    if located.is_none() {
+                        located = self.nearby(&core, p, axis, mpp, search)?;
+                    }
                 }
             }
             let Some(origin) = located else {
@@ -370,12 +469,14 @@ impl<'a> Plan<'a> {
                 4 => (24, 0),
                 _ => (10, 0),
             };
-            let width = detail
-                .map_or(0., |(_, anchor, radius)| {
-                    radius + radial(anchor).distance(radial(origin)) * EARTH
-                })
-                .max(42. * scale)
-                + 34. * scale;
+            let width = if let Some(name) = key {
+                let slot = self.landmarks[name];
+                let pose = self.instances[slot];
+                let size = pose.asset.extent() * pose.scale;
+                size.x.hypot(size.z) * 1.15 + 34. * scale
+            } else {
+                76. * scale
+            };
             // Explicit empty plots at the edge of built-up areas. Like every
             // model they need a free footprint, never a coplanar stack.
             let ground = match tier {
