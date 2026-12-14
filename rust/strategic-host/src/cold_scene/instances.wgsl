@@ -17,7 +17,7 @@ fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
     // GLB COLOR_0 is linear. The map surface is UNORM, without hardware sRGB encoding.
     let linear = color.rgb * light;
     let rgb = select(1.055*pow(linear,vec3f(1./2.4))-.055,12.92*linear,linear<=vec3f(.0031308));
-    return InstanceOut(vec4f(position,1.),vec4f(rgb,color.a*y.w));
+    return InstanceOut(vec4f(position,1.),vec4f(rgb*origin.w,color.a*y.w));
 }
 
 @fragment

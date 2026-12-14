@@ -14,6 +14,7 @@ use wwo_map_lab::{
     formal_bootstrap::InitialWorld, transport::TransportNetwork, water_geometry::WaterGeometry,
 };
 
+mod forests;
 mod placement;
 #[cfg(test)]
 mod tests;
@@ -358,6 +359,7 @@ impl Clock {
 }
 
 pub(crate) struct Scene {
+    pub(crate) forest: forests::Forest,
     fixed: Vec<Pose>,
     paired: BTreeMap<usize, usize>,
     manhattan: Option<GpuMeshId>,
@@ -381,6 +383,8 @@ impl Scene {
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         meshes: &ColdMeshes,
+        shader: &wgpu::ShaderModule,
+        layouts: [&wgpu::BindGroupLayout; 3],
         water: &WaterGeometry,
         world: &InitialWorld,
         base: &Page,
@@ -420,7 +424,18 @@ impl Scene {
             .values()
             .map(|(asset, _)| (asset.id, Vec::new()))
             .collect();
+        let forest = forests::Forest::new(
+            device,
+            shader,
+            layouts,
+            meshes,
+            &catalog,
+            world.transport(),
+            &fixed,
+            legacy,
+        )?;
         Ok(Self {
+            forest,
             fixed,
             traffic,
             paired: plan.paired,
@@ -449,7 +464,7 @@ impl Scene {
     }
 
     pub(crate) fn visible(&self) -> bool {
-        !self.rows.is_empty()
+        !self.rows.is_empty() || self.forest.visible()
     }
 
     pub(crate) fn prepare(
@@ -499,7 +514,7 @@ impl Scene {
             self.rows.append(part);
             self.batches.push((id, start..self.rows.len() as u32));
         }
-        if self.visible() {
+        if !self.rows.is_empty() {
             queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&self.rows));
         }
     }
@@ -509,7 +524,8 @@ impl Scene {
         pass: &mut wgpu::RenderPass<'_>,
         meshes: &ColdMeshes,
     ) {
-        if !self.visible() {
+        self.forest.draw(pass, meshes, &self.shadow, &self.opaque);
+        if self.rows.is_empty() {
             return;
         }
         pass.set_pipeline(&self.shadow);

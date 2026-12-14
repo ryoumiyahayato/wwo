@@ -316,7 +316,7 @@ fn screen_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
 fn map_shader(device:&wgpu::Device,globe:&str,scenery:&str) -> wgpu::ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor{
         label:Some("WWO globe and landscape"),
-        source:wgpu::ShaderSource::Wgsl(format!("{globe}\n{scenery}\n{}",include_str!("city_material.wgsl")).into()),
+        source:wgpu::ShaderSource::Wgsl(format!("{globe}\n{scenery}\n{}\n{}",include_str!("city_material.wgsl"),include_str!("cold_scene/forests.wgsl")).into()),
     })
 }
 
@@ -608,7 +608,7 @@ impl GroundSurface {
         let entries=[texture_entry(0,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array),sampler_entry(1),wgpu::BindGroupLayoutEntry{
                 visibility:wgpu::ShaderStages::FRAGMENT|wgpu::ShaderStages::COMPUTE,
                 ..texture_entry(2,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array)
-            },water_storage(3,wgpu::ShaderStages::FRAGMENT,true),water_storage(4,wgpu::ShaderStages::FRAGMENT,true),
+            },water_storage(3,wgpu::ShaderStages::FRAGMENT|wgpu::ShaderStages::COMPUTE,true),water_storage(4,wgpu::ShaderStages::FRAGMENT,true),
             texture_entry(6,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array),
             water_storage(7,wgpu::ShaderStages::FRAGMENT|wgpu::ShaderStages::COMPUTE,true),wgpu::BindGroupLayoutEntry{
                 visibility:wgpu::ShaderStages::FRAGMENT|wgpu::ShaderStages::COMPUTE,
@@ -1753,7 +1753,8 @@ impl Renderer {
             RenderTarget::Offscreen(texture) => texture.format(),
         };
         self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
-            &self.device, format, &self.cold_meshes, &water, world, base, tile, landmarks)?);
+            &self.device, format, &self.cold_meshes, &self.landscape_shader,
+            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks)?);
         Ok(())
     }
 
@@ -2319,6 +2320,12 @@ impl Renderer {
     fn prepare_landscape(&mut self,camera:&Camera,size:[u32;2],enabled:bool,now:Instant,seconds:f32) {
         let Some(terrain)=&mut self.terrain else {return;};
         let enabled=enabled&&terrain.view_max().max(terrain.view_demand())>=6;
+        if let Some(scene)=&mut self.cold_scene {
+            if let Some(water)=&self.water_pages {
+                scene.forest.prepare(&self.queue,camera,size,enabled && terrain.landscape_cover(),
+                    terrain.landscape_revision(),water.revision());
+            }
+        }
         if enabled && camera.mpp<1460. && terrain.landscape_cover() {
             if self.landscape.is_none() && !Landscape::outside_model_scale(camera.mpp, size) {
                 let format=match &self.target {
@@ -2416,6 +2423,9 @@ impl Renderer {
     }
 
     pub fn landscape_counts(&self)->io::Result<LandscapeCounts> {
+        if let Some(scene)=self.cold_scene.as_ref().filter(|s|s.forest.visible()) {
+            return Landscape::forest_counts(&self.device,&self.queue,scene.forest.commands());
+        }
         self.landscape.as_ref().map_or(Ok(LandscapeCounts::default()),|layer|layer.counts(&self.device,&self.queue))
     }
 
@@ -2802,6 +2812,9 @@ impl Renderer {
         crate::map_timing::stage_end("view_page_mesh_gpu_encode_prep",upload_start);
         if show_map && !audit_overview {
             if let Some(water)=&self.water_pages {
+                if let Some(scene)=&mut self.cold_scene {
+                    scene.forest.compute(&mut encoder,[&self.globals,&self.close_group,&self.surface.group]);
+                }
                 crate::map_timing::timed("project_water_cpu_encode",||self.surface.project_water(&self.device,&mut encoder,[w,h],view,water.revision()));
             }
         }
