@@ -101,7 +101,7 @@ impl InitialWorld {
         // The daily estate dispatcher sells real lots, services principal
         // and interest, then distributes or escrows the remaining equity.
         self.report_firm(format!("bankruptcy:{id}"), &id, None, "停产清算",
-            "连续两期经营亏损，现款耗尽且无周转资金，已遣散工人并移交清算。".into());
+            "连续两期经营亏损，现款或资产不足且无法取得周转资金，已遣散工人并移交清算。".into());
         Ok(())
     }
 }

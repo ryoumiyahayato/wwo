@@ -15,6 +15,12 @@ fn materials(area: u32) -> [(&'static str, i64); 3] {
     [("cement", 4 * area), ("steel", area), ("lumber", area)]
 }
 
+fn delivery(project: &ConstructionStart) -> impl Iterator<Item = (&'static str, i64)> {
+    materials(project.footprint_m2).into_iter().chain(project.works_recipe().map(|_| {
+        ("machinery", i64::from(project.footprint_m2 / 36) * 10)
+    }))
+}
+
 fn batch(project: &ConstructionStart) -> String {
     format!("construction-materials:{}", project.id)
 }
@@ -53,6 +59,21 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap::enterprise_construction) fn pay_construction(
         &mut self, project: &ConstructionStart, e: &ConstructionEconomy, charge_work: bool,
     ) -> io::Result<()> {
+        if project.works_recipe().is_some() {
+            return self.pay_build_lots(project, e, charge_work, Self::works_inputs(project.footprint_m2));
+        }
+        self.pay_build_lots(project, e, charge_work, materials(project.footprint_m2))
+    }
+
+    // One workshop bay runs 1/100 of a catalogue batch (ventures.rs).
+    // A complete batch needs one standard machine set; 10 milli-sets = 35 kg.
+    pub(in crate::formal_bootstrap) fn works_inputs(area: u32) -> [(&'static str, i64); 4] {
+        let [cement, steel, lumber] = materials(area);
+        [cement, steel, lumber, ("machinery", i64::from(area / 36) * 10)]
+    }
+
+    fn pay_build_lots<const N: usize>(&mut self, project: &ConstructionStart, e: &ConstructionEconomy,
+        charge_work: bool, lots: [(&str, i64); N]) -> io::Result<()> {
         let unit = &e.plant.polity;
         let center = self.stock_center(unit, &e.place);
         let market = self.macro_economy.markets()[unit].id.clone();
@@ -65,7 +86,6 @@ impl InitialWorld {
             self.ledger.default_account(firm).filter(|a| a.account_id == e.payer)
                 .ok_or_else(|| invalid("invalid construction spending account"))?.available
         };
-        let lots = materials(project.footprint_m2);
         let ledger = &mut self.ledger;
         self.macro_economy.purchase_construction_inputs(unit, &center, lots, |amounts| {
             let due = amounts.iter().sum::<i64>() + if charge_work { e.cost } else { 0 };
@@ -77,7 +97,7 @@ impl InitialWorld {
             let references = lots.map(|(good, milli)| reference(&center, good, milli));
             // Capitalize the materials with the building. Only their sale value
             // enters the catchment's producer receivables and paid goods orders.
-            let mut legs = Vec::with_capacity(4);
+            let mut legs = Vec::with_capacity(N + 1);
             if charge_work {
                 legs.push(PaymentLeg { id: &e.payment_id, from: &e.payer, to: &e.contractor,
                     amount: e.cost, kind: &e.kind, reference: &project.id });
@@ -95,10 +115,10 @@ impl InitialWorld {
         self.ledger.has_payment_batch(&batch(project))
     }
 
-    // One immutable batch commits all three receipts at the same minute.
+    // All input receipts must belong to the same delivery minute.
     pub(super) fn delivery_minute(&self, project: &ConstructionStart) -> Option<i64> {
         if !self.has_construction_batch(project) { return None; }
-        let mut times = materials(project.footprint_m2).into_iter()
+        let mut times = delivery(project)
             .map(|(good, _)| self.ledger.payment_minute(&receipt(project, good)));
         let minute = times.next()??;
         times.all(|time| time == Some(minute)).then_some(minute)
@@ -106,9 +126,9 @@ impl InitialWorld {
 
     pub(super) fn validate_construction_delivery(&self, record: &ConstructionRecord) -> io::Result<()> {
         let project = &record.project;
-        let lots = materials(project.footprint_m2);
+        let lots = delivery(project);
         if !self.has_construction_batch(project) {
-            if lots.iter().any(|(good, _)| self.ledger.payment(&receipt(project, good)).is_some()) {
+            if lots.into_iter().any(|(good, _)| self.ledger.payment(&receipt(project, good)).is_some()) {
                 return Err(invalid("unbatched construction delivery"));
             }
             return Ok(()); // Legacy project. Unfinished contracts must still procure their materials.

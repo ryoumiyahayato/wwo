@@ -75,13 +75,23 @@ impl InitialWorld {
         let pool = self.residence_unit_at(place).ok_or_else(|| invalid("construction destination has no labor pool"))?;
         let (_, region) = self.district_identity(district)?;
         // A new plant may also reuse a vacant parcel in the sponsor's own city.
-        if project.kind == ConstructionKind::Expansion && place != &org.place {
+        let selected = project.works_recipe();
+        if selected.is_some() && (org.unit != polity || project.footprint_m2 % 36 != 0
+            || !(36..=36 * 7).contains(&project.footprint_m2)) {
+            return Err(invalid("invalid domestic workshop size or jurisdiction"));
+        }
+        if project.kind == ConstructionKind::Expansion && place != &org.place
+            && !(selected.is_some() && org.firm.as_ref().and_then(|f| self.enterprise_opening.industry.get(f))
+                .is_some_and(|p| Some(p.recipe.as_str()) == selected && p.district_id == district)) {
             return Err(invalid("an expansion must be at the sponsor's existing site"));
         }
         // A merchant can commission a processor for goods in its existing trade.
         // Extraction is excluded: buying a building cannot create a resource deposit.
         let recipe = crate::formal_population::workforce::production_recipes().iter()
-            .filter(|r| !r.inputs.is_empty() && r.outputs.iter().any(|g| org.goods.contains(&g.commodity_id)))
+            .filter(|r| !r.inputs.is_empty() && match selected {
+                Some(recipe) => recipe == r.recipe_id,
+                None => r.outputs.iter().any(|g| org.goods.contains(&g.commodity_id)),
+            })
             .min_by_key(|r| &r.recipe_id).ok_or_else(|| invalid("enterprise has no supported processing recipe"))?;
         let key = project.id.strip_prefix("construction:").filter(|s| crate::formal_bootstrap::local_id(s))
             .ok_or_else(|| invalid("invalid construction plant identity"))?;
@@ -171,6 +181,11 @@ impl InitialWorld {
             let economy = record.economy.as_ref().unwrap();
             if self.administration().get(economy.plant.district_id).is_some_and(|s| s.contested) { continue; }
             let sponsor = self.organization(&record.project.organization).expect("construction sponsor");
+            if record.project.works_recipe().is_some() {
+                let actor = sponsor.id.clone();
+                self.commit_construction_phase(&actor, &id, ConstructionPhase::Building, ConstructionPhase::Completed)?;
+                continue;
+            }
             let Some(actor) = sponsor.principal().filter(|actor| self.organization_can_manage(&sponsor.id, actor))
                 .map(str::to_owned) else { continue };
             self.change_enterprise_construction(&actor, &id, ConstructionPhase::Building, ConstructionPhase::Completed)?;
@@ -195,6 +210,12 @@ impl InitialWorld {
         for record in self.enterprises.construction.0.values() {
             self.validate_construction_delivery(record)?;
             let Some(e) = &record.economy else { continue };
+            if record.project.works_recipe().is_some() && (e.kind != "capital_equipment"
+                || self.organization(&record.project.organization).and_then(|o| o.account.as_ref()) != Some(&e.payer)
+                || e.payment_id != record.project.id || !self.has_construction_batch(&record.project))
+            {
+                return Err(invalid("private factory missing investor payment or complete site delivery"));
+            }
             let (place, expected) = self.construction_plant(&record.project)?;
             if place != e.place || expected != e.plant || e.cost != i64::from(record.project.footprint_m2)
                 || e.building_minutes != i64::from(record.project.footprint_m2.div_ceil(36)) * MINUTES_PER_DAY

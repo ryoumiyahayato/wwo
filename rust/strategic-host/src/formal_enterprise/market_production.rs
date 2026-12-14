@@ -87,7 +87,7 @@ impl super::MarketInputs {
 
     // Mirror LocalMarket::produce for direct, single-output extraction.
     // Joint products must go through the ordinary clearing of all outputs.
-    fn primary_labor(
+    pub(super) fn primary_labor(
         &self,
         country: &super::CountryInputs,
         technology: super::Productivity,

@@ -22,6 +22,8 @@ use std::{
     sync::Arc,
 };
 
+#[path = "formal_ai/factory_projects.rs"]
+pub(super) mod factory_projects;
 #[path = "formal_ai/industry.rs"]
 mod industry;
 #[path = "formal_ai/asset_depreciation.rs"]
@@ -219,6 +221,7 @@ impl InitialWorld {
         }
         self.review_diplomacy(day)?;
         self.review_industrial_capital(batch)?;
+        self.review_factory_projects(day)?;
         if batch.enterprises.iter().any(|id| self.organization(id).is_some()) {
             // A multi-day advance must observe the same center quotes as individual day advances.
             self.refresh_administrative_markets();

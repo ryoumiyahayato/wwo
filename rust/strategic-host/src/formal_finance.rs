@@ -134,6 +134,8 @@ pub(super) struct Finance {
     pub(crate) private_credit: private_credit::PrivateCredit,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     weekly_shortages: Option<rolling_credit::WeeklyShortages>,
+    #[serde(default)]
+    pub(super) factory_projects: super::ai::factory_projects::ProjectBook,
     rates: BTreeMap<String, TaxRates>,
     bonds: BTreeMap<String, IssuedBond>,
     // Assessed at entry. Unpaid duty retains the jurisdiction and rate at entry.
@@ -439,6 +441,9 @@ impl InitialWorld {
 impl InitialWorld {
     pub(super) fn restore_finance(&mut self, mut book: Finance) -> io::Result<()> {
         book.government_stores_milli = self.restore_government_stores()?;
+        if !book.factory_projects.valid(self) {
+            return Err(invalid("invalid industrial demand observations"));
+        }
         if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
             return Err(invalid("invalid weekly industrial credit observation"));
         }

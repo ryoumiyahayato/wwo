@@ -8,6 +8,32 @@ use crate::{
 use std::io;
 
 impl MacroEconomy {
+    /// Dry-run the same single direct-delivery lot allowed in a shift. No
+    /// warehouse credit: the real shift must still source it and pay for it.
+    pub(crate) fn can_supply_workshop(&self, center: &str, plant: &IndustrialPlant,
+        mut resources: super::resources::ResourceDay, bays: u32, construction: &[(&str, i64)]) -> bool {
+        let node = &self.local[center];
+        let mut hours = (8 * plant.workers_per_batch * i64::from(bays)) as f64;
+        let mut draw: f64 = plant.outputs.iter().map(|(id, n)|
+            node.goods[id].unit_price() * *n as f64 * f64::from(bays) / 1000.).sum();
+        let available = resources.available_labor_hours();
+        for (good, n) in &plant.inputs {
+            let reserved = construction.iter().find(|(id, _)| *id == good).map_or(0, |(_, n)| *n);
+            let missing = n * i64::from(bays) + reserved - (node.goods[good].inventory * 1000.).floor() as i64;
+            if missing <= 0 { continue; }
+            // Manufacturing inputs must be on the shelf. Only the registered
+            // primary catchment can bridge a raw input shortage, for one bay.
+            if bays != 1 { return false; }
+            let Some((index, labor)) = self.inputs.primary_labor(
+                &self.inputs.countries[&node.unit], Default::default(), good) else { return false };
+            let units = missing as f64 / 1000.;
+            if resources.extract(index, units, labor, None) < units { return false; }
+            hours += labor * units;
+            draw += 0.72 * units * node.goods[good].unit_price();
+        }
+        hours <= available && draw.ceil() <= node.producer_cash
+    }
+
     /// Quote a first facility against the most recent paid shift. Leave the
     /// plant's normal four-week input and payroll budget liquid. Only a gap
     /// after that contribution can be financed.
@@ -80,9 +106,9 @@ impl MacroEconomy {
 
     /// Check the entire order before debiting the payer. Distinct goods make the
     /// withdrawals independent. No fallible operation remains after settlement.
-    pub(crate) fn purchase_construction_inputs(&mut self, unit: &str, center: &str,
-        lots: [(&str, i64); 3], pay: impl FnOnce([i64; 3]) -> io::Result<()>) -> io::Result<()> {
-        let mut amounts = [0; 3];
+    pub(crate) fn purchase_construction_inputs<const N: usize>(&mut self, unit: &str, center: &str,
+        lots: [(&str, i64); N], pay: impl FnOnce([i64; N]) -> io::Result<()>) -> io::Result<()> {
+        let mut amounts = [0; N];
         for (i, (good, milli)) in lots.into_iter().enumerate() {
             if lots[..i].iter().any(|(other, _)| *other == good) {
                 return Err(invalid("duplicate construction input"));

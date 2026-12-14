@@ -54,6 +54,14 @@ pub struct ConstructionStart {
     pub footprint_m2: u32,
 }
 
+impl ConstructionStart {
+    // This namespace belongs only to the internal investment dispatcher. Bind the
+    // exact catalogue recipe to the durable order ID (including all invoice IDs).
+    pub(in crate::formal_bootstrap) fn works_recipe(&self) -> Option<&str> {
+        self.id.strip_prefix("construction:works66_")?.split_once("__").map(|(r, _)| r)
+    }
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ConstructionTransition {
@@ -108,7 +116,29 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn start_funded_construction(
         &mut self, actor: &str, project: ConstructionStart, government: Option<&str>,
     ) -> io::Result<&ConstructionRecord> {
-        let (enterprise, site) = self.construction_mandate(actor, &project.organization)?;
+        if project.works_recipe().is_some() { return Err(invalid("reserved industrial project ID")); }
+        self.construction_mandate(actor, &project.organization)?;
+        self.register_funded_build(actor, project, government)
+    }
+
+    // An autonomous corporation signs on its own account, not as a named person.
+    // Never accept this authority through the character construction API.
+    pub(in crate::formal_bootstrap) fn start_private_works(&mut self, project: ConstructionStart) -> io::Result<()> {
+        let actor = project.organization.clone();
+        let (firm, _) = self.construction_enterprise(&actor).ok_or_else(|| invalid("unknown industrial investor"))?;
+        if project.works_recipe().is_none() || self.player_directs(&actor)
+            || self.enterprises.stopped.contains(firm)
+            || !self.organization_directory.rows.contains_key(&actor)
+        {
+            return Err(invalid("unavailable private investment mandate"));
+        }
+        self.register_funded_build(&actor, project, None).map(|_| ())
+    }
+
+    fn register_funded_build(&mut self, actor: &str, project: ConstructionStart, government: Option<&str>)
+        -> io::Result<&ConstructionRecord> {
+        let (enterprise, site) = self.construction_enterprise(&project.organization)
+            .ok_or_else(|| invalid("unknown construction enterprise"))?;
         let projects = &self.enterprises.construction.0;
         if let Some(record) = projects.get(&project.id) {
             if record.project != project || record.transitions[0].actor != actor {
@@ -155,6 +185,12 @@ impl InitialWorld {
     ) -> io::Result<&ConstructionRecord> {
         let record = self.enterprises.construction.0.get(id).ok_or_else(|| invalid("unknown construction project"))?;
         self.construction_mandate(actor, &record.project.organization)?;
+        self.commit_construction_phase(actor, id, expected, next)
+    }
+
+    fn commit_construction_phase(&mut self, actor: &str, id: &str, expected: ConstructionPhase, next: ConstructionPhase)
+        -> io::Result<&ConstructionRecord> {
+        let record = &self.enterprises.construction.0[id];
         if record.phase() != expected || !expected.allows(next) {
             return Err(invalid("construction phase changed or does not allow this transition"));
         }
@@ -207,14 +243,18 @@ impl InitialWorld {
                 || start.phase != ConstructionPhase::Building || start.minute < 0 || start.minute > minute
                 || record.prior_parcel_events.is_some_and(|count| count >
                     self.city_parcel_battle_events(&project.parcel).take_while(|e| e.at.total_minutes <= start.minute).count())
-                || self.person(&start.actor).is_none()
+                || if project.works_recipe().is_some() {
+                    start.actor != project.organization || record.economy.is_none()
+                        || !self.organization_directory.rows.contains_key(&start.actor)
+                } else { self.person(&start.actor).is_none() }
             {
                 return Err(invalid("invalid saved construction start or enterprise binding"));
             }
             let mut previous = start;
             for change in rest {
                 if !previous.phase.allows(change.phase) || !(previous.minute..=minute).contains(&change.minute)
-                    || self.person(&change.actor).is_none()
+                    || self.person(&change.actor).is_none() && !(project.works_recipe().is_some()
+                        && change.actor == project.organization && change.phase == ConstructionPhase::Completed)
                 {
                     return Err(invalid("invalid saved construction transition"));
                 }
