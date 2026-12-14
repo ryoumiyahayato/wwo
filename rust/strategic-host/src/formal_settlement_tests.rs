@@ -1,3 +1,6 @@
+#[path = "formal_p73_alignment_tests.rs"]
+mod p73_alignment;
+
 use super::*;
 use crate::formal_bootstrap::{WorldBootstrap, OPENINGS};
 use crate::formal_save::{read_native_slot, write_native_slot};

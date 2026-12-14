@@ -428,7 +428,6 @@ impl MacroEconomy {
 
     pub(crate) fn stock_revision(&self) -> u64 { self.stock_revision }
 
-    #[cfg(test)]
     pub(crate) fn target_stock_days(&self, good: &str) -> Option<f64> {
         self.inputs.indexes.get(good).map(|&index| self.inputs.commodities[index].target_stock_days)
     }
