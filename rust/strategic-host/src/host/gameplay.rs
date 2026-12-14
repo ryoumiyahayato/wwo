@@ -200,6 +200,9 @@ impl Host {
     #[cfg(windows)]
     fn apply_gameplay(&mut self, control: Control) -> std::io::Result<()> {
         use wwo_map_lab::formal_bootstrap::organization_diplomacy::{DiplomaticAction, TreatyKind};
+        if matches!(control, Control::Exchange(_)) && (!self.gameplay_visible() || self.gameplay_modal()) {
+            return Ok(());
+        }
         let Some(native) = self.config.native.as_mut() else {
             return Ok(());
         };
@@ -215,6 +218,9 @@ impl Host {
         }
         let mut locate=None;
         match control {
+            Control::Exchange(index) => {
+                if !gameplay::personal_exchange::apply(index, desk, w)? { return Ok(()); }
+            }
             Control::Operations(c) => gameplay::operations::apply(c,desk,w,&self.world)?,
             Control::Briefings(c) => locate=gameplay::briefings::apply(c,desk,w,&self.world)?,
             Control::Open(_) | Control::FocusCrisis => {
@@ -350,6 +356,7 @@ impl Host {
                 | Control::Embargo
                 | Control::Research(_)
                 | Control::CancelResearch
+                | Control::Exchange(_)
                 | Control::Operations(_)
                 | Control::Briefings(_)
         ) {

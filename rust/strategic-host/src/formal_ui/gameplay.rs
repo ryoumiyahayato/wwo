@@ -16,6 +16,7 @@ use wwo_map_lab::{
 mod decisions;
 mod pages;
 pub(crate) mod operations;
+pub(crate) mod personal_exchange;
 pub(crate) mod briefings;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -24,6 +25,7 @@ pub enum Drawer {
     Closed,
     Region(usize),
     Economy,
+    Exchange,
     Research,
     Diplomacy,
     Register,
@@ -39,6 +41,7 @@ pub enum Drawer {
 #[derive(Clone, Copy)]
 pub enum Control {
     Operations(operations::Control),
+    Exchange(usize),
     Briefings(briefings::Control),
     Open(Drawer),
     FocusCrisis,
@@ -71,6 +74,7 @@ pub enum Terms {
 #[derive(Default)]
 pub struct Desk {
     pub operations: operations::State,
+    pub exchange: personal_exchange::State,
     pub briefings: briefings::State,
     pub row_count: std::cell::Cell<usize>,
     pub leverage: Option<u64>,
@@ -89,6 +93,10 @@ impl Desk {
         if self.drawer != drawer {
             while self.operations.dismiss() {}
             while self.briefings.dismiss() {}
+        }
+        if self.drawer == Drawer::Exchange || drawer == Drawer::Exchange {
+            self.exchange = personal_exchange::State::default();
+            self.row_count.set(0);
         }
         self.drawer = drawer;
         self.proposal = None;
@@ -267,7 +275,12 @@ impl Display<'_> {
                 self.district(&mut list, map, world, i);
                 self.skin.choose("政区与经济","District and economy")
             }
+            Drawer::Exchange => {
+                personal_exchange::draw(&mut list, &desk.exchange, world);
+                "个人交易所 · 电报"
+            }
             Drawer::Economy => {
+                list.button("个人交易所 · 电报与下单", Control::Open(Drawer::Exchange));
                 self.economy(&mut list, world);
                 "财政与市场"
             }
@@ -284,6 +297,7 @@ impl Display<'_> {
             Drawer::Register => {
                 list.heading(&world.sources().polities()[world.opening_source()].name_zh);
                 list.person(&world.character().name, IVORY);
+                list.button("个人交易所 · 电报与下单", Control::Open(Drawer::Exchange));
                 list.button("科技研发", Control::Open(Drawer::Research));
                 list.button("外交与条约", Control::Open(Drawer::Diplomacy));
                 list.link("人物档案", Command::Page(super::Page::Character));

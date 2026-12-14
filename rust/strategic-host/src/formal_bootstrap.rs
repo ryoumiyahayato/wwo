@@ -61,6 +61,7 @@ pub mod freight;
 #[path = "formal_economy_read.rs"]
 pub mod economy_read;
 pub mod market_quotes;
+pub mod personal_exchange;
 #[path = "thematic_overlays.rs"]
 pub mod thematic_overlays;
 #[path = "formal_migration.rs"]
