@@ -218,6 +218,31 @@ fn normalize_landmarks(manifest: &mut Value) -> io::Result<()> {
     Ok(())
 }
 
+// Keep existing city-kit handles stable. The refit manifest supersedes the
+// three original forest records and supplies the six new street meshes.
+fn apply_refit(manifest: &mut Value) -> io::Result<()> {
+    let refit: Value = serde_json::from_slice(include_bytes!(
+        "../../../assets/models/1900/diorama-refit-v2/manifest.json"
+    )).map_err(io::Error::other)?;
+    let rows = manifest["assets"].as_array_mut().ok_or_else(|| invalid("missing city kits"))?;
+    for asset in refit["assets"].as_array().ok_or_else(|| invalid("missing refit assets"))? {
+        let mut row = asset.clone();
+        row["file_size_bytes"] = asset["bytes"].clone();
+        row["vertex_count"] = asset["vertices_with_normal_color_splits"].clone();
+        row["skirt_bottom_y_m"] = asset["skirt_bottom_y"].clone();
+        row["aabb"] = serde_json::json!({
+            "min":asset["aabb_min_y_up"],"max":asset["aabb_max_y_up"],"size":asset["dimensions_xyz"]
+        });
+        if let Some(old) = rows.iter_mut().find(|old| old["id"] == asset["id"]) {
+            row["file"] = old["file"].clone();
+            *old = row;
+        } else {
+            rows.push(row);
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 fn visit_catalog(
     packs: &[Pack],
@@ -238,6 +263,8 @@ fn visit_catalog_timed(
         let mut manifest: Value = serde_json::from_slice(pack.manifest).map_err(io::Error::other)?;
         if pack.id.starts_with("landmarks-") {
             normalize_landmarks(&mut manifest)?;
+        } else if pack.id == "city_kits" {
+            apply_refit(&mut manifest)?;
         }
         let assets = manifest["assets"]
             .as_array()
@@ -613,12 +640,12 @@ mod tests {
         .unwrap();
         assert_eq!(counts["ships_trains"], 8);
         assert_eq!(counts["resources_forts"], 10);
-        assert_eq!(counts["city_kits"], 92);
+        assert_eq!(counts["city_kits"], 98);
         for pack in PACKS.iter().filter(|p| p.id.starts_with("landmarks-")) {
             assert_eq!(counts[pack.id], 14);
         }
-        assert_eq!(triangles, 19_344 + 25_956);
-        assert_eq!(gpu_bytes, 1_600_792 + 51_820 * 28 + 25_956 * 6);
+        assert_eq!(triangles, 22_794 + 25_956);
+        assert_eq!(gpu_bytes, 1_821_076 + 51_820 * 28 + 25_956 * 6);
         assert_eq!(PackVertex::layout().array_stride, 28);
         assert_eq!(PackVertex::layout().attributes[2].offset, 24);
         assert_eq!(ColdMeshes::INDEX_FORMAT, wgpu::IndexFormat::Uint16);
@@ -626,7 +653,7 @@ mod tests {
 
     #[test]
     #[ignore = "requires a Vulkan device for the full 1900 cold upload"]
-    fn cold_upload_resides_on_device_for_all_166_models() {
+    fn cold_upload_resides_on_device_for_all_172_models() {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
             ..Default::default()
@@ -639,7 +666,7 @@ mod tests {
             &wgpu::DeviceDescriptor::default(), None,
         )).unwrap();
         let resident = ColdMeshes::upload(&device).unwrap();
-        assert_eq!(resident.meshes.len(), 166);
+        assert_eq!(resident.meshes.len(), 172);
         let mut counts = BTreeMap::new();
         let mut indices = 0usize;
         for mesh in resident.meshes.values() {
@@ -649,8 +676,8 @@ mod tests {
             *counts.entry(mesh.pack.as_str()).or_insert(0usize) += 1;
             indices += mesh.index_count as usize;
         }
-        assert_eq!((counts["ships_trains"], counts["resources_forts"], counts["city_kits"]), (8, 10, 92));
-        assert_eq!(indices, 45_300 * 3);
+        assert_eq!((counts["ships_trains"], counts["resources_forts"], counts["city_kits"]), (8, 10, 98));
+        assert_eq!(indices, 48_750 * 3);
         eprintln!("Vulkan {} resident={} packs={counts:?} triangles={}",
             adapter.get_info().name, resident.meshes.len(), indices / 3);
     }

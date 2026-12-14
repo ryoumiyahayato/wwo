@@ -11,7 +11,7 @@ pub(super) const MAX_MPP: f64 = 25_000. / camera::SCALE_TARGET_PIXELS;
 const CELL: f64 = 512.;
 const LIMIT: usize = 65_536;
 
-// The nine original T1 districts retain their anchor and street density.
+// Only the landmark uses this anchor. Survey cells remain in geographic space.
 // Bind every other landmark by stable census identity, never by proximity.
 const T1: [(&str, Geo); 9] = [
     ("reba:chandler:817", [-0.1268, 51.4995]),
@@ -145,9 +145,81 @@ pub(super) fn tier(n: u64) -> u8 {
     }
 }
 
+// Read the same mip chain as historic_surface_level in landscape.wgsl.
+// Retain only roof + court + work-yard area at level 2 until opening placement.
+pub(crate) struct CityMask {
+    bounds: [f64; 4],
+    side: usize,
+    built: Vec<u8>,
+}
+
+impl CityMask {
+    pub(crate) fn read(bytes: &[u8]) -> Vec<Self> {
+        let word = |i: usize| u32::from_le_bytes(bytes[4 * i..4 * i + 4].try_into().unwrap());
+        (0..word(0) as usize)
+            .map(|site| {
+                let header = 1 + site * 6;
+                let bounds = std::array::from_fn(|i| f64::from(f32::from_bits(word(header + i))));
+                let base = word(header + 4) as usize;
+                let side = base >> 2;
+                let first = word(header + 5) as usize + 4 * (base * base - side * side) / 3;
+                let built = (first..first + side * side)
+                    .map(|i| {
+                        let v = word(i);
+                        ((v & 31) + ((v >> 5) & 31) + ((v >> 10) & 31)) as u8
+                    })
+                    .collect();
+                Self {
+                    bounds,
+                    side,
+                    built,
+                }
+            })
+            .collect()
+    }
+
+    fn contains(&self, [x, y]: Geo) -> bool {
+        let [w, s, e, n] = self.bounds;
+        (w..e).contains(&x) && (s..n).contains(&y)
+    }
+
+    fn built_at(&self, [x, y]: Geo, pitch: f64) -> bool {
+        let [w, s, e, n] = self.bounds;
+        let dx = pitch * 0.5 / (111195. * y.to_radians().cos());
+        let dy = pitch * 0.5 / 111195.;
+        let texel = |u: f64| (u * self.side as f64).round().clamp(0., self.side as f64) as usize;
+        let x0 = texel((x - w - dx) / (e - w));
+        let x1 = texel((x - w + dx) / (e - w));
+        let y0 = texel((n - y - dy) / (n - s));
+        let y1 = texel((n - y + dy) / (n - s));
+        let coverage: usize = (y0..y1)
+            .map(|row| {
+                self.built[row * self.side + x0..row * self.side + x1]
+                    .iter()
+                    .map(|&v| v as usize)
+                    .sum::<usize>()
+            })
+            .sum();
+        // About 19% recorded construction; a road alone cannot seed a district.
+        coverage > 6 * (x1 - x0) * (y1 - y0)
+    }
+}
+
+fn street_kit(culture: &str) -> &'static str {
+    match culture {
+        "americas_frontier" => "block_americas",
+        "east_asia" => "block_east_asia",
+        "south_southeast_asia" => "block_south_se_asia",
+        "islamic_mena" => "block_mena",
+        "eastern_europe" => "block_east_europe",
+        _ => "block_west_europe",
+    }
+}
+
 pub(super) struct Plan<'a> {
     catalog: &'a Catalog<'a>,
     water: &'a dyn Surface,
+    pub(super) masks: &'a [CityMask],
     occupied: HashMap<[i32; 3], Vec<(DVec3, f64)>>,
     pub(super) instances: Vec<Pose>,
     pub(super) landmarks: BTreeMap<&'static str, usize>,
@@ -164,6 +236,7 @@ impl<'a> Plan<'a> {
         Self {
             catalog,
             water,
+            masks: &[],
             occupied: HashMap::new(),
             instances: Vec::new(),
             elevation: None,
@@ -193,6 +266,10 @@ impl<'a> Plan<'a> {
     }
 
     pub(super) fn vacant(&self, up: DVec3, r: f64) -> bool {
+        self.vacant_except(up, r, None)
+    }
+
+    fn vacant_except(&self, up: DVec3, r: f64, core: Option<DVec3>) -> bool {
         let [x, y, z] = cell(up);
         // The reserved radius is rounded down to whole cells. Include
         // the partial reach of both plots across the next cell boundary.
@@ -201,8 +278,9 @@ impl<'a> Plan<'a> {
             for j in y - d..=y + d {
                 for k in z - d..=z + d {
                     if self.occupied.get(&[i, j, k]).is_some_and(|rows| {
-                        rows.iter()
-                            .any(|&(q, t)| up.distance_squared(q) < ((r + t) / EARTH).powi(2))
+                        rows.iter().any(|&(q, t)| {
+                            Some(q) != core && up.distance_squared(q) < ((r + t) / EARTH).powi(2)
+                        })
                     }) {
                         return false;
                     }
@@ -244,7 +322,7 @@ impl<'a> Plan<'a> {
     ) -> io::Result<bool> {
         let size = asset.extent() * scale;
         let radius = size.x.hypot(size.z);
-        let r = if landmark { radius * 1.15 } else { radius } + 2.;
+        let r = if landmark { radius * 1.02 } else { radius + 2. };
         if self.instances.len() >= LIMIT || !self.vacant(radial(p), r) || !self.water.land(p)? {
             return Ok(false);
         }
@@ -374,16 +452,226 @@ impl<'a> Plan<'a> {
         Ok(())
     }
 
+    // Align the landmark's rectangular reservation to a whole number of
+    // cells. Every street in this district uses the same 10-unit square.
+    fn streets(
+        &mut self,
+        core: Pose,
+        anchor: Geo,
+        tier: u8,
+        name: Option<&str>,
+        h: u32,
+        rail: bool,
+        factories: u32,
+    ) -> io::Result<()> {
+        let origin = camera::geographic(core.up.to_array());
+        let culture = kit(origin);
+        let block = self.catalog.get(street_kit(culture))?;
+        let size = core.asset.extent() * core.scale;
+        let east = DVec3::from_array(camera::frame(origin)[0]);
+        let rotated = core.forward.dot(east).abs() > 0.5;
+        let mut half = DVec2::new(size.x, size.z) * 1.02;
+        if rotated {
+            half = DVec2::new(half.y, half.x);
+        }
+        // The supplied landmark aspect ratios fall into 5:4 and 4:3 families.
+        let slots = if name.is_none() {
+            DVec2::ONE
+        } else {
+            let wide = if half.max_element() / half.min_element() > 1.29 {
+                DVec2::new(4., 3.)
+            } else {
+                DVec2::new(5., 4.)
+            };
+            if rotated {
+                DVec2::new(wide.y, wide.x)
+            } else {
+                wide
+            }
+        };
+        let pitch = (2. * half / slots)
+            .max_element()
+            .max(if name.is_some() { 0. } else { 320. });
+        let mask = self.masks.iter().find(|m| tier == 1 && m.contains(anchor));
+        let (rx, ry) = match tier {
+            1 => (5200., 4350.),
+            2 => (2850., 2320.),
+            3 => (1920., 1620.),
+            4 => (1200., 990.),
+            _ => (815., 690.),
+        };
+        let axes = camera::frame(origin).map(DVec3::from_array);
+        let delta = (radial(anchor) - core.up) * EARTH;
+        let center = DVec2::new(delta.dot(axes[0]), delta.dot(axes[1]));
+        let radius = if mask.is_some() {
+            21000.
+        } else {
+            rx + center.length()
+                + if name == Some("new_york") {
+                    3000.
+                } else {
+                    pitch
+                }
+        };
+        let end = (radius / pitch).ceil() as i32;
+        let offset = (DVec2::ONE - slots % 2.) * 0.5;
+        let mut plots = std::collections::BTreeMap::new();
+        let mut services = Vec::new();
+        for iy in -end..=end {
+            for ix in -end..=end {
+                let cell = DVec2::new(ix as f64, iy as f64) + offset;
+                let edge = cell.abs() - slots * 0.5;
+                if edge.max_element() < 0. {
+                    continue;
+                }
+                let d = cell * pitch;
+                let p = shifted(origin, d);
+                let v = d - center;
+                let in_city = if let Some(survey) = mask {
+                    survey.built_at(p, pitch)
+                } else {
+                    // World axes stay cardinal, even along the Hudson. The
+                    // envelope follows the peninsula, not the individual tiles.
+                    (match name {
+                        Some("new_york") => {
+                            let along = DVec2::new(0.47, 0.883);
+                            ((v.dot(along) - 2100.) / 5600.).powi(2)
+                                + (v.dot(along.perp()) / 2950.).powi(2)
+                                <= 1.
+                        }
+                        Some("beijing") => {
+                            (v.x / 4450.).powi(4) + ((v.y + 800.) / 4270.).powi(4) <= 1.
+                        }
+                        Some("istanbul") => {
+                            ((v.x + 950.) / 4200.).powi(2) + ((v.y - 750.) / 3200.).powi(2) <= 1.
+                        }
+                        _ => (v.x / rx).powi(2) + (v.y / ry).powi(2) <= 1.,
+                    }) || edge.max_element() < 2.
+                };
+                if !in_city {
+                    continue;
+                }
+                // Neighbours share the same four grid intersections, including
+                // on a curved coast. No jitter and no circular inter-tile gap.
+                if !self.vacant_except(
+                    radial(p),
+                    pitch * std::f64::consts::FRAC_1_SQRT_2,
+                    Some(core.up),
+                ) || !self.water.land(p)?
+                {
+                    continue;
+                }
+                let [a, b, c, d] = [[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]]
+                    .map(|xy| shifted(origin, d + DVec2::from_array(xy) * (0.5 * pitch)));
+                let mut dry = true;
+                for (u, v) in [(a, b), (b, c), (c, d), (d, a), (a, c), (b, d)] {
+                    if !self.water.clear(u, v, false)? {
+                        dry = false;
+                        break;
+                    }
+                }
+                if !dry {
+                    continue;
+                }
+                let salt =
+                    h ^ (ix as u32).wrapping_mul(0x9e3779b9) ^ (iy as u32).wrapping_mul(0x85ebca6b);
+                let axis = [-DVec2::Y, DVec2::X, DVec2::Y, -DVec2::X]
+                    [(salt.wrapping_mul(salt | 1) >> 30) as usize];
+                plots.insert((ix, iy), (p, axis, edge.max_element()));
+            }
+        }
+        // Drop isolated dry cells. Retain both banks of a river.
+        let mut accepted = Vec::new();
+        let mut visited = std::collections::BTreeSet::new();
+        let neighbours = |(x, y): (i32, i32)| [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)];
+        for &start in plots.keys() {
+            if !visited.insert(start) {
+                continue;
+            }
+            let mut group = vec![start];
+            let mut i = 0;
+            while i < group.len() {
+                for next in neighbours(group[i]) {
+                    if plots.contains_key(&next) && visited.insert(next) {
+                        group.push(next);
+                    }
+                }
+                i += 1;
+            }
+            if group.len() < 4 && !group.iter().any(|cell| plots[cell].2 <= 0.5) {
+                continue;
+            }
+            for (x, y) in group {
+                let (p, axis, edge) = plots[&(x, y)];
+                let neighbours = neighbours((x, y));
+                let degree = neighbours.iter().filter(|&k| plots.contains_key(k)).count();
+                if degree < 4 && edge > 1.5 && (rail || factories > 0) {
+                    services.push((p, axis));
+                }
+                accepted.push((p, axis));
+            }
+        }
+        // Reserve only after testing the whole grid. Later districts,
+        // resources and transport still see every occupied cell.
+        if self.instances.len() + accepted.len() > LIMIT {
+            return Err(invalid("city instance budget exceeded"));
+        }
+        for (p, axis) in accepted {
+            self.reserve(p, pitch * std::f64::consts::FRAC_1_SQRT_2);
+            self.instances.push(Pose {
+                // All four rotations share the district tangent frame.
+                forward: axes[0] * axis.x + axes[1] * axis.y,
+                scale: pitch / 10.,
+                ..Pose::ground(block, p, axis, MAX_MPP)
+            });
+        }
+        // Keep the opening rail and industrial markers on adjoining land.
+        let station = if tier >= 4 {
+            "global_standard_rail_station".to_owned()
+        } else {
+            format!("t2_{culture}_railway_station")
+        };
+        let factory = format!("t2_{culture}_factory");
+        let mut candidates = services.into_iter();
+        for role in std::iter::once(station)
+            .filter(|_| rail)
+            .chain(std::iter::repeat_n(
+                factory,
+                if tier <= 3 {
+                    factories.min(5) as usize
+                } else {
+                    0
+                },
+            ))
+        {
+            let asset = self.catalog.get(&role)?;
+            let extent = asset.extent();
+            let scale = pitch * 0.38 / extent.x.hypot(extent.z);
+            for (p, axis) in candidates.by_ref() {
+                if self.place_scaled(asset, shifted(p, axis * pitch * 1.1), axis, MAX_MPP, scale)? {
+                    break;
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn cities(
         &mut self,
         axes: &traffic::Axes,
         factories: impl Fn(Geo) -> u32,
     ) -> io::Result<()> {
-        // Kyoto has no census record. It is a visual plot only.
-        self.place_landmark("kyoto", [135.7681, 35.0116], 3)?;
+        let kyoto = [135.7681, 35.0116];
+        self.place_landmark("kyoto", kyoto, 3)?;
         let cities = opening_cities()?;
-        let mut districts = Vec::with_capacity(cities.len());
-        // Reserve all bespoke footprints before laying out any street.
+        let mut districts = vec![(
+            self.landmarks["kyoto"],
+            kyoto,
+            3,
+            Some("kyoto"),
+            seed("kyoto"),
+        )];
+        // All bespoke and census cores precede any street reservations.
         for row in cities {
             let bespoke = T1.iter().find(|t| t.0 == row.city_key);
             let anchor = bespoke
@@ -395,174 +683,51 @@ impl<'a> Plan<'a> {
                 tier(row.population_value.unwrap())
             };
             let key = landmark(&row.city_key);
-            let site = key
-                .map(|name| self.place_landmark(name, anchor, tier))
-                .transpose()?;
-            districts.push((row, site.unwrap_or(anchor), tier, key));
-        }
-        if self.landmarks.len() != LANDMARKS.len() + 1 {
-            return Err(invalid("missing or duplicate census landmark"));
-        }
-        for (row, p, tier, key) in districts {
-            let count = factories(p);
-            let culture = kit(p);
-            let h = seed(&row.city_key);
-            let (rail, river) = axes.nearest(p);
-            // Shore gradient points inland. At rivers and rail junctions
-            // favor the local tangent rather than a national compass axis.
-            let mut inward = DVec2::ZERO;
-            for n in 0..24 {
-                let unit = DVec2::from_angle(f64::from(n) * std::f64::consts::TAU / 24.);
-                for (d, w) in [
-                    (300., 3.),
-                    (700., 2.),
-                    (1350., 1.),
-                    (2250., 0.65),
-                    (3100., 0.5),
-                ] {
-                    if !self.water.land(shifted(p, unit * d))? {
-                        inward -= unit * w;
-                    }
-                }
-            }
-            let coast = inward.length() > 4.;
-            let axis = if coast {
-                inward.normalize().perp()
+            let slot = self.instances.len();
+            if let Some(name) = key {
+                self.place_landmark(name, anchor, tier)?;
             } else {
-                river
-                    .or(rail)
-                    .unwrap_or_else(|| DVec2::from_angle(f64::from(h % 360).to_radians()))
-            };
-            let mpp = MAX_MPP;
-            let scale = [0., 8., 7., 6., 5., 4.5][tier as usize];
-            let mut located = key.map(|_| p);
-            if key.is_none() {
+                let culture = kit(anchor);
                 let core = match tier {
                     2 => format!("t2_{culture}_core_civic"),
                     3 => format!("t3_{culture}_regional_core"),
                     4 => format!("t4_{culture}_civic_square"),
                     _ => format!("t5_{culture}_rural_hub"),
                 };
-                let core_asset = self.catalog.get(&core)?;
+                let asset = self.catalog.get(&core)?;
+                let scale = [0., 8., 7., 6., 5., 4.5][tier as usize];
                 for factor in [scale, scale * 0.65, 1.] {
-                    if self.place_scaled(core_asset, p, axis, mpp, factor)? {
-                        located = Some(p);
+                    if self.place_scaled(asset, anchor, -DVec2::Y, MAX_MPP, factor)? {
                         break;
                     }
                 }
                 for search in [1550., 4500.] {
-                    if located.is_none() {
-                        located = self.nearby(&core, p, axis, mpp, search)?;
+                    if self.instances.len() == slot {
+                        self.nearby(&core, anchor, -DVec2::Y, MAX_MPP, search)?;
                     }
                 }
+                if self.instances.len() == slot {
+                    continue;
+                }
             }
-            let Some(origin) = located else {
-                #[cfg(test)]
-                eprintln!("Unplaced city {} at {p:?}", row.city_key);
-                continue;
-            };
             self.placed[usize::from(tier - 1)] += 1;
-            let (middle, outer) = match tier {
-                1 => (110, 104),
-                2 => (66, 64),
-                3 => (32, 28),
-                4 => (24, 0),
-                _ => (10, 0),
-            };
-            let width = if let Some(name) = key {
-                let slot = self.landmarks[name];
-                let pose = self.instances[slot];
-                let size = pose.asset.extent() * pose.scale;
-                size.x.hypot(size.z) * 1.15 + 34. * scale
-            } else {
-                76. * scale
-            };
-            // Explicit empty plots at the edge of built-up areas. Like every
-            // model they need a free footprint, never a coplanar stack.
-            let ground = match tier {
-                1 | 2 if coast => "global_ground_quay_paving",
-                1 | 2 => "global_ground_cobblestone",
-                3 => "global_ground_packed_earth",
-                4 => "global_ground_meadow",
-                _ => "global_ground_farmland",
-            };
-            self.place_scaled(
-                self.catalog.get(ground)?,
-                shifted(origin, axis.perp() * (-width)),
-                axis,
-                175.,
-                scale,
+            districts.push((slot, anchor, tier, key, seed(&row.city_key)));
+        }
+        if self.landmarks.len() != LANDMARKS.len() + 1 {
+            return Err(invalid("missing or duplicate census landmark"));
+        }
+        for (slot, anchor, tier, key, h) in districts {
+            let core = self.instances[slot];
+            let p = camera::geographic(core.up.to_array());
+            self.streets(
+                core,
+                anchor,
+                tier,
+                key,
+                h,
+                axes.nearest(p).0.is_some(),
+                factories(p),
             )?;
-            if tier >= 4 && rail.is_some() {
-                self.place_scaled(
-                    self.catalog.get("global_standard_rail_station")?,
-                    shifted(origin, axis * width),
-                    axis,
-                    245.,
-                    scale,
-                )?;
-            }
-            for i in 0..middle + outer {
-                let inner = i < middle;
-                let j = if inner { i } else { i - middle };
-                let role = match tier {
-                    5 => format!("t5_{culture}_sparse_homes"),
-                    4 => format!("t4_{culture}_compact_block"),
-                    _ if !inner && j == 0 && coast => "global_stone_quay_crane".to_string(),
-                    _ if inner && j == 0 && rail.is_some() => {
-                        format!("t2_{culture}_railway_station")
-                    }
-                    _ if inner && j == 1 && tier <= 2 => format!("t2_{culture}_core_commercial"),
-                    _ if !inner && j < 1 + count.min(5) => format!("t2_{culture}_factory"),
-                    _ if !inner => format!("t2_{culture}_suburb"),
-                    _ if j % 4 == 2 => format!("t2_{culture}_workshop"),
-                    _ => format!("t2_{culture}_neighborhood"),
-                };
-                let asset = self.catalog.get(&role)?;
-                // Unequal blocks follow the dominant water/rail tangent. Side
-                // streets branch off on separate bearings, never concentric rings.
-                let salt = h.wrapping_add(i * 7919).rotate_left(i % 23);
-                let width_scale = scale * (0.79 + f64::from(salt % 39) * 0.01);
-                let side = if i % 2 == 0 { 1. } else { -1. };
-                let lanes = [0, 8, 6, 4, 3, 2][tier as usize];
-                let block = i / 2;
-                let row = (block + h % lanes) % lanes;
-                let station = block / lanes;
-                let lane = if coast {
-                    -f64::from(row)
-                } else {
-                    f64::from(row) - f64::from(lanes - 1) * 0.5
-                };
-                let spine = if !inner && i % 3 == 0 {
-                    rail.unwrap_or(axis)
-                } else {
-                    axis
-                };
-                let step = scale * 64.;
-                let drift = (f64::from((salt >> 7) % 25) - 12.) * 0.028;
-                let offset = (f64::from((salt >> 15) % 19) - 9.) * 0.041;
-                // Move streets towards the centre off the main axis. Leave the
-                // reserved landmark plot open, without a gap across the city.
-                let gap = width * (1. - lane.abs() * 0.38).max(0.24);
-                let distance = gap + step * (f64::from(station) + drift);
-                let bend = (distance / 1900. + f64::from(h % 9)).sin() * 0.22;
-                let bearing = DVec2::from_angle(bend + drift * 0.32).rotate(spine);
-                for retry in 0..6 {
-                    let along = side * (distance + f64::from(retry) * step * 0.39);
-                    let cross = step
-                        * (lane + offset + bend * f64::from(station)
-                            - if coast {
-                                f64::from(retry) * 0.68
-                            } else {
-                                side * f64::from(retry) * 0.43
-                            });
-                    let q = shifted(origin, spine * along + spine.perp() * cross);
-                    let limit = if inner { 280. } else { 250. };
-                    if self.place_scaled(asset, q, bearing, limit, width_scale)? {
-                        break;
-                    }
-                }
-            }
         }
         Ok(())
     }

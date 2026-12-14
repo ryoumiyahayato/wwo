@@ -279,7 +279,7 @@ impl Forest {
         {
             pass.set_bind_group(i as u32, g, &[]);
         }
-        pass.dispatch_workgroups(8, 8, self.requested.len() as u32);
+        pass.dispatch_workgroups(4, 4, self.requested.len() as u32);
         pass.set_pipeline(&self.finish);
         pass.dispatch_workgroups(1, 1, 1);
     }

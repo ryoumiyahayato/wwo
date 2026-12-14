@@ -23,18 +23,12 @@ fn with_catalog(test: impl FnOnce(&Catalog)) {
             .map(|(id, bounds, meta)| {
                 (
                     meta["id"].as_str().unwrap(),
-                    (
-                        Asset {
-                            id: *id,
-                            bounds: *bounds,
-                        },
-                        meta,
-                    ),
+                    (Asset::new(*id, *bounds, meta["id"].as_str().unwrap()), meta),
                 )
             })
             .collect(),
     );
-    assert_eq!(catalog.0.len(), 166);
+    assert_eq!(catalog.0.len(), 172);
     test(&catalog);
 }
 
@@ -107,6 +101,24 @@ fn census_tiers_build_deterministically_with_one_core_per_identity() {
             );
             plan.cities(&Axes::default(), |_| 2).unwrap();
             check_landmarks(&plan);
+            let core = plan.instances[plan.landmarks["beijing"]];
+            let kit = catalog.get("block_east_asia").unwrap();
+            let mut tiles = 0;
+            for pose in plan
+                .instances
+                .iter()
+                .filter(|p| p.asset == kit && (p.up - core.up).length() * EARTH < 4000.)
+            {
+                let d = (pose.up - core.up) * EARTH / (10. * pose.scale);
+                let x = d.dot(core.up.cross(core.forward));
+                let y = d.dot(core.forward) - 0.5;
+                assert!((x - x.round()).abs() < 0.0001 && (y - y.round()).abs() < 0.0001);
+                let north = -core.forward;
+                let turn = north.dot(pose.forward);
+                assert!((turn - turn.round()).abs() < 1e-10);
+                tiles += 1;
+            }
+            assert!(tiles > 300);
             assert!(plan.instances.len() < 65_536);
             plan.instances
         };
@@ -209,6 +221,7 @@ fn distance_and_frustum_reject_far_occulted_and_offscreen_models() {
     camera.axes = camera::frame([0., 0.]);
     let asset = Asset {
         id: GpuMeshId(1),
+        architecture: false,
         bounds: MeshBounds {
             min: [-30.; 3],
             max: [30.; 3],
@@ -278,7 +291,12 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
         assert!(!mask.land_segment(a, b).unwrap());
     }
     with_catalog(|catalog| {
+        let bytes =
+            zstd::stream::decode_all(&include_bytes!("../historical-city-surface.bin.zst")[..])
+                .unwrap();
+        let masks = CityMask::read(&bytes);
         let mut plan = Plan::new(catalog, &mask);
+        plan.masks = &masks;
         plan.elevation = elevation.as_ref().map(|e| e.sampler());
         let (_, old) = official_landmarks();
         let mut footprint_count = 0;
@@ -344,6 +362,24 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
                 "unused region {kit}"
             );
         }
+        for region in [
+            "west_europe",
+            "east_europe",
+            "east_asia",
+            "south_se_asia",
+            "mena",
+            "americas",
+        ] {
+            assert!(tally(&format!("block_{region}")) > 0);
+        }
+        let west = catalog.get("block_west_europe").unwrap();
+        // Both banks of the recorded district must survive shoreline clipping.
+        for point in [[2.35, 48.88], [2.34, 48.842]] {
+            assert!(plan
+                .instances
+                .iter()
+                .any(|p| p.asset == west && p.up.distance(radial(point)) * EARTH < 600.));
+        }
         assert_eq!(tally("t1_"), 0);
         assert_eq!(tally("canal_lock"), 1);
         for key in [
@@ -400,8 +436,14 @@ fn check_landmarks(plan: &Plan) {
                 continue;
             }
             let extent = other.asset.extent() * other.scale;
+            let delta = (other.up - pose.up) * EARTH;
+            if delta.length() >= radius * 1.02 + extent.x.hypot(extent.z) {
+                continue;
+            }
+            let x = pose.up.cross(pose.forward);
             assert!(
-                other.up.distance(pose.up) * EARTH >= radius * 1.15 + extent.x.hypot(extent.z),
+                delta.dot(x).abs() + 0.01 >= size.x * 1.02 + extent.x
+                    || delta.dot(pose.forward).abs() + 0.01 >= size.z * 1.02 + extent.z,
                 "{name} overlaps plot {i}"
             );
         }

@@ -575,6 +575,7 @@ struct GroundSurface {
     water:wgpu::Buffer,
     city_water:wgpu::Buffer,
     road_bounds:Vec<[f64;4]>,
+    city_masks:Vec<crate::cold_scene::CityMask>,
     water_pixels:wgpu::Buffer,
     water_raster:Option<WaterRaster>,
     loaded:bool,
@@ -632,6 +633,7 @@ impl GroundSurface {
         let historic_surface_offset=(city_geometry.len()/4) as u32;
         city_geometry.extend_from_slice(&zstd::stream::decode_all(&include_bytes!("historical-city-surface.bin.zst")[..])
             .expect("embedded historical city surface"));
+        let city_masks=crate::cold_scene::CityMask::read(&city_geometry[historic_surface_offset as usize*4..]);
         city_geometry.extend_from_slice(&road_directory.to_le_bytes());
         city_geometry.extend_from_slice(&historic_surface_offset.to_le_bytes());
         city_geometry.extend_from_slice(&park_offset.to_le_bytes());
@@ -642,7 +644,7 @@ impl GroundSurface {
         });
         let water_pixels=water_pixels(device,4);
         let group=Self::bind(device,&layout,&repeat,&pbr_details,&landscape,&materials,&water,&water_pixels,&city_water);
-        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,road_bounds,water_pixels,water_raster:None,loaded:false,custom_art:false}
+        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,road_bounds,city_masks,water_pixels,water_raster:None,loaded:false,custom_art:false}
     }
 
     fn bind(device:&wgpu::Device, layout:&wgpu::BindGroupLayout, repeat:&wgpu::Sampler,
@@ -1755,7 +1757,8 @@ impl Renderer {
         };
         self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
             &self.device, format, &self.cold_meshes, &self.landscape_shader,
-            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation)?);
+            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks)?);
+        self.surface.city_masks=Vec::new();
         Ok(())
     }
 

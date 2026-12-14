@@ -16,6 +16,7 @@ use wwo_map_lab::{
 
 mod forests;
 mod placement;
+pub(crate) use placement::CityMask;
 #[cfg(test)]
 mod tests;
 mod traffic;
@@ -78,9 +79,24 @@ impl Surface for WaterGeometry {
 struct Asset {
     id: GpuMeshId,
     bounds: MeshBounds,
+    architecture: bool,
 }
 
 impl Asset {
+    fn new(id: GpuMeshId, bounds: MeshBounds, key: &str) -> Self {
+        let architecture = key.starts_with("block_")
+            || key == "kyoto"
+            || placement::LANDMARKS.iter().any(|&(_, name)| key == name)
+            || ["t2_", "t3_", "t4_", "t5_"]
+                .into_iter()
+                .any(|prefix| key.starts_with(prefix));
+        Self {
+            id,
+            bounds,
+            architecture,
+        }
+    }
+
     fn extent(self) -> DVec3 {
         DVec3::from_array(std::array::from_fn(|i| {
             f64::from(self.bounds.min[i].abs().max(self.bounds.max[i].abs()))
@@ -105,7 +121,7 @@ impl<'a> Catalog<'a> {
                 let bounds = meshes.mesh(id).ok_or_else(|| invalid(key))?.bounds;
                 if catalog
                     .0
-                    .insert(key, (Asset { id, bounds }, entry))
+                    .insert(key, (Asset::new(id, bounds, key), entry))
                     .is_some()
                 {
                     return Err(invalid(format!("duplicate scene asset {key}")));
@@ -154,6 +170,7 @@ struct Matrix([[f32; 4]; 4]);
 // already shades the terrain; its chart has datum zero for ground and water.
 struct View {
     projection: camera::PointProjection,
+    reach: f64,
     size: [f64; 2],
     mpp: f64,
     sin: f64,
@@ -163,8 +180,18 @@ struct View {
 impl View {
     fn new(camera: &Camera, size: [u32; 2]) -> Self {
         let (sin, cos) = camera.pitch().sin_cos();
+        let projection = camera.point_projection(size);
+        let [x, y] = projection.center;
+        let [w, h] = size.map(f64::from);
+        let reach = x
+            .abs()
+            .max((w - x).abs())
+            .hypot(y.abs().max((h - y).abs()) / cos)
+            * camera.mpp
+            / EARTH;
         Self {
-            projection: camera.point_projection(size),
+            projection,
+            reach,
             size: size.map(f64::from),
             mpp: camera.mpp,
             sin,
@@ -176,9 +203,20 @@ impl View {
         if self.mpp >= pose.limit_mpp {
             return None;
         }
-        let [x, y] = self.projection.project(pose.up.to_array())?;
         let [w, h] = self.size;
         let margin = (pose.asset.extent().length() * pose.scale + pose.lift.abs()) / self.mpp;
+        // The chart expands angular distances. Reject distant districts
+        // before computing atan2 for every tile of every city.
+        let reach = self.reach + 2. * margin * self.mpp / (self.cos * EARTH);
+        if self.projection.blend == 1.
+            && pose
+                .up
+                .distance_squared(DVec3::from_array(self.projection.axes[2]))
+                > reach * reach
+        {
+            return None;
+        }
+        let [x, y] = self.projection.project(pose.up.to_array())?;
         if x < -margin || y < -margin || x > w + margin || y > h + margin {
             return None;
         }
@@ -198,7 +236,7 @@ impl View {
             2. * x / w - 1.,
             1. - 2. * y / h + pose.lift * vertical[1],
             0.5 + (0.5 - y / h) * self.sin / (4. * self.cos) + pose.lift * vertical[2],
-            1.,
+            if pose.asset.architecture { 0. } else { 1. },
         ];
         let scaled = |a: [f64; 4]| a.map(|x| (x * pose.scale) as f32);
         let mut columns = [
@@ -240,7 +278,11 @@ fn pipeline(
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("WWO cold instances"),
         layout: None,
-        primitive: Default::default(),
+        // COLOR_0 palm fronds are two-sided.
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: wgpu::TextureFormat::Depth32Float,
             depth_write_enabled: fragment == "solid",
@@ -320,6 +362,7 @@ impl Scene {
         tile: &Tile,
         legacy: Option<&Landmarks>,
         elevation: Option<&crate::terrain::SharedElevation>,
+        masks: &[CityMask],
     ) -> io::Result<Self> {
         let start = std::time::Instant::now();
         let catalog = Catalog::read(meshes)?;
@@ -334,6 +377,7 @@ impl Scene {
             _ => 0,
         };
         let mut plan = placement::Plan::new(&catalog, water);
+        plan.masks = masks;
         plan.elevation = elevation.map(|source| source.sampler());
         if let Some(old) = legacy {
             old.reserve_footprints(|place, p, r| plan.legacy(place, p, r));

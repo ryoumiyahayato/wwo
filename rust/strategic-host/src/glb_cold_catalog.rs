@@ -34,6 +34,12 @@ const PACKS: &[Pack] = &[
         id: "city_kits",
         manifest: include_bytes!("../../../assets/models/1900/city_kits/city_kits_manifest.json"),
         files: &[
+            ("block_americas.glb", include_bytes!("../../../assets/models/1900/diorama-refit-v2/block_americas.glb")),
+            ("block_east_asia.glb", include_bytes!("../../../assets/models/1900/diorama-refit-v2/block_east_asia.glb")),
+            ("block_east_europe.glb", include_bytes!("../../../assets/models/1900/diorama-refit-v2/block_east_europe.glb")),
+            ("block_mena.glb", include_bytes!("../../../assets/models/1900/diorama-refit-v2/block_mena.glb")),
+            ("block_south_se_asia.glb", include_bytes!("../../../assets/models/1900/diorama-refit-v2/block_south_se_asia.glb")),
+            ("block_west_europe.glb", include_bytes!("../../../assets/models/1900/diorama-refit-v2/block_west_europe.glb")),
             ("models/GLOBAL/global_coal_mine_headframe.glb", include_bytes!("../../../assets/models/1900/city_kits/models/GLOBAL/global_coal_mine_headframe.glb")),
             ("models/GLOBAL/global_farmstead_barn.glb", include_bytes!("../../../assets/models/1900/city_kits/models/GLOBAL/global_farmstead_barn.glb")),
             ("models/GLOBAL/global_forest_broadleaf.glb", include_bytes!("../../../assets/models/1900/city_kits/models/GLOBAL/global_forest_broadleaf.glb")),
