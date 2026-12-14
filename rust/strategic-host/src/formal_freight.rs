@@ -1542,14 +1542,24 @@ mod p75_army_freight {
         }
         openness(&mut w,5);
         let owner = w.armies()[FRONT].government.clone();
+        // Recruitment invalidates local catchments. Rebuild them as in the
+        // existing public-order tests and fund the decision with a real levy.
+        w.refresh_administrative_markets();
+        let treasury = w.ledger.treasury_account(&owner).unwrap();
+        let domestic = w.market_unit_at(TO).unwrap().to_owned();
+        w.macro_economy.remit_levy(&domestic, &mut w.ledger, &treasury, 0, 10_000).unwrap();
+        let before = w.ledger.cash_conservation();
+        let free = w.ledger.default_account(&owner).unwrap().available;
         let mut records = w.administrative_opening.records(w.administration());
         records.iter_mut().find(|r| r.admin_id == deployed).unwrap().state.unrest_bp = 2500;
         w.administrative_state = Arc::new(w.administrative_opening.merge(w.administration(), records).unwrap());
         w.apply_district_order(crate::formal_bootstrap::regime::DistrictOrder {
-            id: "guard_test".into(), district: deployed, government: owner,
+            id: "guard_test".into(), district: deployed, government: owner.clone(),
             action: DistrictAction::PublicOrder {army:FRONT.into()}
         }).unwrap();
         assert_eq!(w.underground_recipient(deployed, FRONT),None);
+        assert_eq!(w.ledger.default_account(&owner).unwrap().available,free-7*300);
+        assert_eq!(w.ledger.cash_conservation(),before);
         // A historical payment alone cannot provide a garrison.
         w.armies.units.get_mut(FRONT).unwrap().destination = Some(w.armies()[HIDDEN].cell);
         assert_eq!(w.underground_recipient(deployed, FRONT),Some(HIDDEN));
@@ -1575,6 +1585,7 @@ mod p75_army_freight {
             let c = w.macro_economy.shipments().last().unwrap().carriage.as_ref().unwrap();
             let (id, arrival) = (c.reservation,c.arrival_minute);
             assert_eq!(w.take_army_allocation(winner,GOOD,1000),0);
+            w.clock.advance_minutes(arrival - w.clock.snapshot().total_minutes).unwrap();
             w.transport.advance(arrival);
             w.settle_freight().unwrap();
             w.settle_freight().unwrap();
@@ -1597,6 +1608,7 @@ mod p75_army_freight {
         openness(&mut w,5);
         w.dispatch_allocation(FROM,TO,GOOD,1000).unwrap();
         let arrival=w.macro_economy.shipments().last().unwrap().carriage.as_ref().unwrap().arrival_minute;
+        w.clock.advance_minutes(arrival - w.clock.snapshot().total_minutes).unwrap();
         w.transport.advance(arrival);
         w.settle_freight().unwrap();
         w.macro_economy.settle_transport(&mut w.transport,&mut w.ledger,arrival).unwrap();
