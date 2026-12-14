@@ -136,9 +136,9 @@ impl FreightBook {
 
 impl InitialWorld {
     pub(super) fn close_receipts(&mut self, now: i64) -> io::Result<()> {
-        use crate::formal_ledger::{Retention, WINDOW};
+        use crate::formal_ledger::WINDOW;
         if now <= WINDOW { return Ok(()); }
-        let mut live = Retention::default();
+        let mut live = self.intraday.receipts.take().unwrap_or_default();
         self.close_action_history(now)?;
         self.close_construction(now - WINDOW, &mut live)?;
         self.enterprises.close_deliveries(now - WINDOW, &self.ledger);

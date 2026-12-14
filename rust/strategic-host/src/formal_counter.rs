@@ -541,6 +541,12 @@ impl InitialWorld {
         if self.administrative_market_book.is_none() || self.macro_economy.last_settlement_hour() == 0 {
             self.refresh_administrative_markets();
         }
+        // Diplomacy can change after auction close. Refresh the matching
+        // policy once before the first shopper, retaining live shelf reads.
+        if let Some(mut book) = self.administrative_market_book.take() {
+            book.prepare_retail_policy(self);
+            self.administrative_market_book = Some(book);
+        }
         let day = self.clock.current_day();
         let minute = self.clock.snapshot().total_minutes;
         let mut local = BTreeMap::new();

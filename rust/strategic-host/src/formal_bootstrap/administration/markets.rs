@@ -65,6 +65,9 @@ pub(in crate::formal_bootstrap) struct MarketBook {
     stamp: Option<Stamp>,
     arrivals: usize,
     policy: Arc<TradePolicy>,
+    // Retain the quote book's stamp separately. A treaty change does
+    // not make yesterday's quantities current.
+    policy_stamp: Option<(i64, u64, usize, usize)>,
     restricted: bool,
 }
 
@@ -376,6 +379,7 @@ impl MarketBook {
             stamp: None,
             arrivals: 0,
             policy: Arc::default(),
+            policy_stamp: None,
             restricted: false,
         }
     }
@@ -579,9 +583,7 @@ impl MarketBook {
             // all those purchases, including on the monthly census boundary.
             let stamp = Self::current_stamp(world);
             let fresh;
-            let policy_key = |(day, _, _, _, _, network, diplomacy, territory): Stamp|
-                (day, network, diplomacy, territory);
-            let policy = if self.stamp.map(policy_key) == Some(policy_key(stamp)) {
+            let policy = if self.policy_stamp == Some(Self::policy_key(stamp)) {
                 if !self.restricted { return Some(quote); }
                 self.policy.as_ref()
             } else {
@@ -622,6 +624,19 @@ impl MarketBook {
     fn has_restrictions(world: &InitialWorld, policy: &TradePolicy) -> bool {
         let net = world.transport.network();
         !policy.is_empty() || net.has_naval_restrictions() || net.restrictions().next().is_some()
+    }
+
+    fn policy_key((day, _, _, _, _, network, diplomacy, territory): Stamp) -> (i64, u64, usize, usize) {
+        (day, network, diplomacy, territory)
+    }
+
+    pub(in crate::formal_bootstrap) fn prepare_retail_policy(&mut self, world: &InitialWorld) {
+        let stamp = Self::policy_key(Self::current_stamp(world));
+        if self.policy_stamp != Some(stamp) {
+            self.policy = Arc::new(world.trade_policy());
+            self.restricted = Self::has_restrictions(world, &self.policy);
+            self.policy_stamp = Some(stamp);
+        }
     }
 
     fn recalculate(&mut self, world: &InitialWorld) {
@@ -667,6 +682,7 @@ impl MarketBook {
             node.index = price_index(cost, base_cost);
         });
         self.policy = Arc::new(world.trade_policy());
+        self.policy_stamp = Some(Self::policy_key(Self::current_stamp(world)));
         self.restricted = Self::has_restrictions(world, &self.policy);
         if self.restricted {
             let mut premiums = BTreeMap::new();

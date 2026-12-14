@@ -19,6 +19,7 @@ pub enum Exception {
 
 #[derive(Default)]
 pub(crate) struct Retention {
+    opening: Option<Opening>,
     pub ids: BTreeSet<String>,
     pub references: BTreeSet<String>,
 }
@@ -137,7 +138,46 @@ pub(super) struct Carry {
     fund_orders: BTreeSet<String>,
 }
 
+// Summary of the immutable prefix leaving the seven-day window.
+// Disputes can still keep individual rows live. Only close_history decides
+// retention and posts the resulting cash balances.
+struct Opening {
+    previous: i64,
+    cutoff: i64,
+    end: usize,
+    firms: BTreeMap<String, FirmSummary>,
+    producers: producer_clearing::Positions,
+    roles: BTreeMap<String, bool>,
+}
+
 impl Ledger {
+    pub(crate) fn prepare_receipt_history(&self, now: i64) -> Retention {
+        let cutoff = now - WINDOW;
+        let previous = self.carry.as_ref().map_or(0, |c| c.cutoff);
+        if cutoff <= previous { return Retention::default(); }
+        let start = self.transactions.partition_point(|r| r.minute < previous);
+        let end = self.transactions.partition_point(|r| r.minute < cutoff);
+        let prefix = &self.transactions[start..end];
+        let ((firms, roles), producers) = rayon::join(|| {
+            let mut firms = self.carry.as_ref().map(|c| c.firms.clone()).unwrap_or_default();
+            let mut roles = BTreeMap::new();
+            for r in prefix {
+                for (id, incoming) in [(&*r.from, false), (&*r.to, true)] {
+                    let firm = *roles.entry(id).or_insert_with(|| self.accounts[id].role == "r1_firm");
+                    if firm {
+                        firms.entry(id.into()).or_default().record(&r.receipt(), &r.kind, &r.reference, incoming);
+                    }
+                }
+            }
+            (firms, roles.into_iter().map(|(id, firm)| (id.to_owned(), firm)).collect())
+        }, || {
+            let mut producers = self.carry.as_ref().map(|c| c.producers.clone()).unwrap_or_default();
+            for r in prefix { producers.record(&r.receipt(), &r.kind, &r.reference); }
+            producers
+        });
+        Retention { opening: Some(Opening { previous, cutoff, end, firms, producers, roles }), ..Default::default() }
+    }
+
     pub(crate) fn before_window(&self, minute: i64) -> bool {
         self.carry.as_ref().is_some_and(|c| (0..c.cutoff).contains(&minute))
     }
@@ -369,11 +409,17 @@ impl Ledger {
             }
         }
         let end = self.transactions.partition_point(|r| r.minute < cutoff);
-        let mut keep = vec![false; end];
-        for (i, r) in self.transactions[..end].iter().enumerate() {
-            keep[i] =
-                live.ids.contains(&*r.id) || live.references.contains(&*r.reference);
+        let prepared = live.opening.take().filter(|p| p.previous == carry.cutoff && p.cutoff == cutoff
+            && p.end == end && p.roles.iter().all(|(id, firm)| self.accounts.get(id)
+                .is_some_and(|a| (a.role == "r1_firm") == *firm)));
+        let summarized = prepared.is_some();
+        if let Some(prefix) = prepared {
+            carry.firms = prefix.firms;
+            carry.producers = prefix.producers;
         }
+        use rayon::prelude::*;
+        let mut keep: Vec<_> = self.transactions[..end].par_iter().with_min_len(256)
+            .map(|r| live.ids.contains(&*r.id) || live.references.contains(&*r.reference)).collect();
         if let Some(regional) = &mut self.regional {
             regional.payment_batches.retain(|id, batch| {
                 let fields = map(batch).unwrap();
@@ -432,6 +478,8 @@ impl Ledger {
         for (index, r) in self.transactions.drain(..).enumerate() {
             if index < end && r.minute >= carry.cutoff {
                 carry.last_minute = carry.last_minute.max(r.minute);
+            }
+            if !summarized && index < end && r.minute >= carry.cutoff {
                 for (id, incoming) in [(&*r.from, false), (&*r.to, true)] {
                     if self.accounts[id].role == "r1_firm" {
                         carry.firms.entry(id.into()).or_default().record(&r.receipt(), &r.kind, &r.reference, incoming);

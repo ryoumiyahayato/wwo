@@ -154,8 +154,10 @@ impl Drop for DaySettlement {
 // population change. A mid-day restore can always rebuild a missing entry.
 #[derive(Default)]
 pub(super) struct Intraday {
+    pub(super) migration_links: Option<(u64, BTreeMap<String, std::collections::BTreeSet<String>>)>,
     pub(super) exposure: Option<super::economic_population::ExposurePlan>,
     pub(super) civic: BTreeMap<crate::administrative::AdminId, [u16; 5]>,
+    pub(super) receipts: Option<crate::formal_ledger::Retention>,
     pub(super) wages: Option<(usize, Vec<usize>)>,
     pub(super) wear: BTreeMap<String, (super::ai::asset_depreciation::AssetWear, i64,
         super::ai::asset_depreciation::AssetWear, i64)>,
@@ -175,6 +177,7 @@ impl InitialWorld {
         }
         mark("prepare_bulk_trees");
         match slot {
+            2 => { self.prepare_migration_links(hour / 24 + 1); mark("prepare_migration_links"); }
             4 => {
                 let mut midnight = self.clock;
                 midnight.advance_minutes(next_day_boundary(self.clock).unwrap() - self.clock.snapshot().total_minutes)?;
@@ -191,6 +194,10 @@ impl InitialWorld {
             20 => {
                 self.intraday.wages = Some(self.ledger.wage_candidates());
                 mark("prepare_wage_dependencies");
+            }
+            21 => {
+                self.intraday.receipts = Some(self.ledger.prepare_receipt_history((hour / 24 + 1) * MINUTES_PER_DAY));
+                mark("prepare_receipt_history");
             }
             _ => {}
         }
