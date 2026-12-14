@@ -65,6 +65,17 @@ fn catalogue_rejects_unknown_ids_duplicates_mass_errors_and_inverted_prices() {
         ("inputs_milli", json!({"copper":11000})),
         ("id", json!("paper_mill")),
         ("retrofit_days", json!(0)),
+        ("output_bonus_bp", json!(1000)),
+        ("milk_loss_bp", json!(20)),
+        ("equipment_milli", json!({"unlisted":10})),
+        (
+            "labor",
+            json!([{"occupation_id":"laborer","workers":1},{"occupation_id":"unknown","workers":5}]),
+        ),
+        (
+            "labor",
+            json!([{"occupation_id":"laborer","workers":1},{"occupation_id":"skilled_worker","skill_id":"unknown","workers":5}]),
+        ),
     ] {
         data["methods"][0] = first.clone();
         data["methods"][0][key] = value;
@@ -98,7 +109,7 @@ fn legacy_plant_projection_preserves_opening_recipe_and_idle_state() {
         (
             base.inputs_milli["pig_iron"],
             base.outputs_milli["steel"],
-            base.crew
+            base.crew()
         ),
         (8000, 7400, 1200)
     );
@@ -125,6 +136,7 @@ fn rejects_locked_early_cross_sector_unsettled_and_unfunded_orders_atomically() 
     let mut cash = ledger(100_000);
     let mut stock = 10_000;
     let now = GameClock::default();
+    let decision = arc_plan(&c, &site);
     let original = cash.snapshot();
     for (target, missing) in [
         (ARC, "synthetic_graphite"),
@@ -137,6 +149,7 @@ fn rejects_locked_early_cross_sector_unsettled_and_unfunded_orders_atomically() 
             .begin_retrofit(
                 &c,
                 target,
+                &decision,
                 now,
                 |id| id != missing,
                 closed(),
@@ -175,7 +188,15 @@ fn rejects_locked_early_cross_sector_unsettled_and_unfunded_orders_atomically() 
         },
     ] {
         assert!(site
-            .begin_retrofit(&c, ARC, now, |_| true, close, funds(&mut cash, &mut stock))
+            .begin_retrofit(
+                &c,
+                ARC,
+                &decision,
+                now,
+                |_| true,
+                close,
+                funds(&mut cash, &mut stock)
+            )
             .is_err());
     }
     assert_eq!(cash.snapshot(), original);
@@ -185,6 +206,7 @@ fn rejects_locked_early_cross_sector_unsettled_and_unfunded_orders_atomically() 
         .begin_retrofit(
             &c,
             ARC,
+            &decision,
             now,
             |_| true,
             closed(),
@@ -198,6 +220,7 @@ fn rejects_locked_early_cross_sector_unsettled_and_unfunded_orders_atomically() 
         .begin_retrofit(
             &c,
             ARC,
+            &decision,
             now,
             |_| true,
             closed(),
@@ -216,9 +239,11 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
     let mut cash = ledger(100_000);
     let mut stock = 10_000;
     let mut now = GameClock::default();
+    let decision = arc_plan(&c, &site);
     site.begin_retrofit(
         &c,
         ARC,
+        &decision,
         now,
         |_| true,
         closed(),
@@ -233,6 +258,7 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
         .begin_retrofit(
             &c,
             ARC,
+            &decision,
             now,
             |_| true,
             closed(),
@@ -243,6 +269,7 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
         .begin_retrofit(
             &c,
             ARC,
+            &decision,
             now,
             |_| true,
             closed(),
@@ -250,7 +277,7 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
         )
         .is_err());
     assert!(c
-        .evaluate(&site, now, |_| true, |_| Some(1), 0, 365)
+        .evaluate(&site, now, |_| true, &terms(&|_| Some(1)), 365)
         .is_err());
     now.advance_minutes(32 * MINUTES_PER_DAY + 13)?;
     site.advance(&c, now, |_| true)?;
@@ -283,6 +310,11 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
     loaded.advance(&c, now, |_| true)?;
     loaded.advance(&c, now, |_| true)?;
     assert_eq!(loaded.operating_id(), Some(ARC));
+    let row = loaded.operating_method(&c)?.unwrap();
+    assert!(!row.inputs_milli.contains_key("coke"));
+    assert_eq!(row.inputs_milli["electricity_service"], 5200);
+    assert_eq!(row.crew(), 480);
+    assert_eq!(row.outputs_milli["steel"], 7800);
     assert!(loaded.retrofit().is_none());
     let finished = serde_json::from_value(serde_json::to_value(&loaded)?)?;
     assert_eq!(FacilityPmState::restore(&c, finished, &cash, now)?, loaded);
@@ -291,32 +323,64 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
     Ok(())
 }
 
+fn wage(id: &str, skill: Option<&str>) -> Option<u32> {
+    match (id, skill) {
+        ("laborer", None) => Some(20),
+        ("farmer", None) => Some(25),
+        ("skilled_worker", None) => Some(40),
+        ("skilled_worker", Some("engineering")) => Some(80),
+        _ => None,
+    }
+}
+
+fn terms(quote: &dyn Fn(&str) -> Option<i64>) -> LocalTerms<'_> {
+    LocalTerms {
+        unit_centimes: quote,
+        hourly_wage_milli: &wage,
+        available_electricity_milli: 15600,
+    }
+}
+
+fn arc_plan<'a>(c: &'a ProductionMethodCatalog, site: &FacilityPmState) -> Decision<'a> {
+    let mut p = prices();
+    p.insert("electricity_service".into(), 15);
+    let plan = c
+        .evaluate(
+            site,
+            GameClock::default(),
+            |_| true,
+            &terms(&|id| p.get(id).copied()),
+            365,
+        )
+        .unwrap();
+    assert_eq!(plan.recommended_id(), ARC);
+    plan
+}
+
 #[test]
-fn local_electricity_wages_equipment_and_downtime_drive_payback() -> io::Result<()> {
+fn local_power_and_skill_prices_change_real_payroll_and_recommendation() -> io::Result<()> {
     let c = ProductionMethodCatalog::load()?;
     let site = mill(&c);
-    let mut p = prices();
     let now = GameClock::default();
-    let decide = |prices: &BTreeMap<String, i64>, horizon| {
-        c.evaluate(
-            &site,
-            now,
-            |_| true,
-            |id| prices.get(id).copied(),
-            30,
-            horizon,
-        )
-    };
-    p.insert("electricity_service".into(), 15);
-    let cheap = decide(&p, 365)?;
-    assert_eq!(cheap.recommended_id, ARC);
+    let cheap = arc_plan(&c, &site);
     let arc = cheap.estimates.iter().find(|m| m.method_id == ARC).unwrap();
-    let old = 7400 * 430 - 8000 * 260 - 2000 * 145 - 1000 * 38 - 1200 * 8 * 30;
-    let new = (7800 * 430 - 8000 * 260 - 350 * 38 - 5200 * 15 - 480 * 8 * 30) * 3;
+    let old =
+        7400 * 430 - 8000 * 260 - 2000 * 145 - 1000 * 38 - (830 * 20 + 340 * 40 + 30 * 80) * 8;
+    let new = (7800 * 430
+        - 8000 * 260
+        - 350 * 38
+        - 5200 * 15
+        - 10 * 2600
+        - (90 * 20 + 280 * 40 + 110 * 80) * 8)
+        * 3;
     let cost = 72_000_000 + 9000 * 2600;
     assert_eq!(
+        arc.daily.payroll_milli,
+        (90 * 20 + 280 * 40 + 110 * 80) * 8 * 3
+    );
+    assert_eq!(
         (
-            arc.daily_margin_milli,
+            arc.daily.margin_milli(),
             arc.daily_gain_milli,
             arc.investment_milli
         ),
@@ -326,13 +390,55 @@ fn local_electricity_wages_equipment_and_downtime_drive_payback() -> io::Result<
         arc.payback_days,
         Some(65 + (cost + 65 * old + (new - old) - 1) / (new - old))
     );
-    assert_eq!(decide(&p, 10)?.recommended_id, "steelworks");
+    let mut p = prices();
+    p.insert("electricity_service".into(), 15);
+    let scarce = |id: &str, skill: Option<&str>| {
+        if skill == Some("engineering") {
+            Some(1000)
+        } else {
+            wage(id, skill)
+        }
+    };
+    let priced = c.evaluate(
+        &site,
+        now,
+        |_| true,
+        &LocalTerms {
+            hourly_wage_milli: &scarce,
+            ..terms(&|id| p.get(id).copied())
+        },
+        365,
+    )?;
+    assert_eq!(priced.recommended_id(), "steelworks.converter");
+    let missing = |id: &str, skill: Option<&str>| {
+        if skill.is_some() {
+            None
+        } else {
+            wage(id, skill)
+        }
+    };
+    assert!(c
+        .evaluate(
+            &site,
+            now,
+            |_| true,
+            &LocalTerms {
+                hourly_wage_milli: &missing,
+                ..terms(&|id| p.get(id).copied())
+            },
+            365
+        )
+        .is_err());
+    let decide = |p: &BTreeMap<String, i64>, days| {
+        c.evaluate(&site, now, |_| true, &terms(&|id| p.get(id).copied()), days)
+    };
+    assert_eq!(decide(&p, 10)?.recommended_id(), "steelworks");
     p.insert("machinery".into(), 1_000_000);
-    assert_eq!(decide(&p, 365)?.recommended_id, "steelworks");
+    assert_eq!(decide(&p, 365)?.recommended_id(), "steelworks");
     p.insert("machinery".into(), 2600);
     p.insert("electricity_service".into(), 900);
     let expensive = decide(&p, 365)?;
-    assert_ne!(expensive.recommended_id, ARC);
+    assert_ne!(expensive.recommended_id(), ARC);
     assert_eq!(
         expensive
             .estimates
@@ -343,28 +449,162 @@ fn local_electricity_wages_equipment_and_downtime_drive_payback() -> io::Result<
         None
     );
     p.remove("electricity_service");
-    assert!(decide(&p, 365).is_err());
-    let locked = c.evaluate(&site, now, |_| false, |id| p.get(id).copied(), 30, 365)?;
+    let no_quote = decide(&p, 365)?;
+    assert!(no_quote.unavailable.iter().any(|(id, _)| *id == ARC));
+    let locked = c.evaluate(&site, now, |_| false, &terms(&|id| p.get(id).copied()), 365)?;
     assert_eq!(locked.estimates.len(), 1);
-    assert_eq!(locked.recommended_id, "steelworks");
+    assert_eq!(locked.recommended_id(), "steelworks");
     Ok(())
 }
 
 #[test]
-fn chilling_saves_milk_without_creating_gross_output() -> io::Result<()> {
+fn cannot_force_rejected_unpowered_stale_or_other_site_decision() -> io::Result<()> {
     let c = ProductionMethodCatalog::load()?;
-    let old = c.method("farm_livestock")?;
+    let mut site = mill(&c);
+    let mut cash = ledger(100_000);
+    let mut stock = 10_000;
+    let before = cash.snapshot();
+    let mut p = prices();
+    let mut now = GameClock::default();
+    for (price, power) in [(15, 0), (15, 15599), (0, 15600), (900, 15600)] {
+        p.insert("electricity_service".into(), price);
+        let decision = c.evaluate(
+            &site,
+            now,
+            |_| true,
+            &LocalTerms {
+                available_electricity_milli: power,
+                ..terms(&|id| p.get(id).copied())
+            },
+            365,
+        )?;
+        assert_ne!(decision.recommended_id(), ARC);
+        assert!(site
+            .begin_retrofit(
+                &c,
+                ARC,
+                &decision,
+                now,
+                |_| true,
+                closed(),
+                funds(&mut cash, &mut stock)
+            )
+            .is_err());
+    }
+    let other = FacilityPmState::from_legacy(&c, "elsewhere", "steelworks")?;
+    assert!(site
+        .begin_retrofit(
+            &c,
+            ARC,
+            &arc_plan(&c, &other),
+            now,
+            |_| true,
+            closed(),
+            funds(&mut cash, &mut stock)
+        )
+        .is_err());
+    let stale = arc_plan(&c, &site);
+    now.advance_minutes(1)?;
+    assert!(site
+        .begin_retrofit(
+            &c,
+            ARC,
+            &stale,
+            now,
+            |_| true,
+            OldMethodClose {
+                through_minute: 1,
+                ..closed()
+            },
+            funds(&mut cash, &mut stock)
+        )
+        .is_err());
+    assert_eq!(cash.snapshot(), before);
+    assert_eq!(stock, 10_000);
+    assert_eq!(site, mill(&c));
+    Ok(())
+}
+
+#[test]
+fn dedicated_dairy_and_beef_do_not_require_each_others_markets() -> io::Result<()> {
+    let c = ProductionMethodCatalog::load()?;
+    let dairy = c.method("farm_livestock.dairy")?;
     let cold = c.method("farm_livestock.chilled")?;
-    assert_eq!(cold.outputs_milli, old.outputs_milli);
+    let beef = c.method("farm_livestock.beef")?;
     assert_eq!(
-        (old.saleable_milli("milk"), cold.saleable_milli("milk")),
+        (dairy.outputs_milli["milk"], cold.outputs_milli["milk"]),
         (5280, 5880)
     );
-    assert_eq!(cold.saleable_milli("hides"), 200);
-    assert!(cold.inputs_milli["electricity_service"] > 0);
+    for m in [dairy, cold] {
+        assert_eq!(m.outputs_milli.len(), 1);
+        assert_eq!(m.outputs_milli["milk"] + m.losses_milli["milk"], 6000);
+        m.daily_account(&terms(&|id| {
+            (!matches!(id, "livestock" | "meat" | "hides")).then_some(100)
+        }))?;
+    }
+    assert_eq!(
+        beef.outputs_milli
+            .keys()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        ["hides", "meat"]
+    );
+    beef.daily_account(&terms(&|id| (id != "milk").then_some(100)))?;
     let mut now = GameClock::default();
     assert!(!cold.unlocked(now, |_| true));
     now.advance_minutes(25 * 366 * MINUTES_PER_DAY)?;
     assert!(cold.unlocked(now, |_| true));
+    let site = FacilityPmState::from_legacy(&c, "ranch", "farm_livestock")?;
+    for (missing, expected) in [
+        ("hides", "farm_livestock.dairy"),
+        ("milk", "farm_livestock.beef"),
+    ] {
+        let mut p = prices();
+        p.remove(missing);
+        let decision = c.evaluate(
+            &site,
+            now,
+            |_| true,
+            &LocalTerms {
+                available_electricity_milli: 0,
+                ..terms(&|id| p.get(id).copied())
+            },
+            365,
+        )?;
+        assert_eq!(decision.recommended_id(), expected);
+        assert!(decision
+            .unavailable
+            .iter()
+            .any(|(id, _)| *id == "farm_livestock"));
+    }
+    Ok(())
+}
+
+#[test]
+fn coke_byproducts_and_woven_jute_sacks_are_accounted_once() -> io::Result<()> {
+    let c = ProductionMethodCatalog::load()?;
+    let p = prices();
+    let q = |id: &str| p.get(id).copied();
+    let row = c.method("coke_works.recovery")?;
+    assert_eq!(
+        row.daily_account(&terms(&q))?.revenue_milli,
+        (7400 * 145 + 320 * 680) * 2
+    );
+    let bags = c.method("cement_works.jute_sacks")?;
+    assert_eq!(bags.packaging.as_ref().unwrap().sacks, 160);
+    assert_eq!(bags.inputs_milli["jute"], 80);
+    assert_eq!(
+        bags.daily_account(&terms(&q))?.revenue_milli,
+        8000 * 125 * 2
+    );
+    let mut broken: Value = serde_json::from_str(DATA)?;
+    let row = broken["methods"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|m| m["id"] == "cement_works.jute_sacks")
+        .unwrap();
+    row["packaging"]["sacks"] = json!(159);
+    assert!(ProductionMethodCatalog::parse(&broken.to_string()).is_err());
     Ok(())
 }

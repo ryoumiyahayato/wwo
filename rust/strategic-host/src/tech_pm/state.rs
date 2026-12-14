@@ -57,7 +57,7 @@ impl Retrofit {
             || target.recipe != catalog.method(&state.current_id)?.recipe
             || target.id == state.current_id
             || self.paid_centimes != target.retrofit_centimes
-            || self.machinery_milli != target.machinery_milli
+            || self.machinery_milli != target.equipment_milli["machinery"]
             || self.remaining_days == 0
             || i64::from(self.remaining_days)
                 != i64::from(target.retrofit_days)
@@ -152,6 +152,18 @@ impl FacilityPmState {
     pub fn current_id(&self) -> &str {
         &self.0.current_id
     }
+    pub fn key(&self) -> &str {
+        &self.0.key
+    }
+
+    /// Resolve a single immutable row for all three tables. No merging with prior inputs,
+    /// staff or co-products. No row can be used for production during downtime.
+    pub fn operating_method<'a>(
+        &self,
+        catalog: &'a ProductionMethodCatalog,
+    ) -> io::Result<Option<&'a super::ProductionMethod>> {
+        self.operating_id().map(|id| catalog.method(id)).transpose()
+    }
     pub fn retrofit(&self) -> Option<&Retrofit> {
         self.0.retrofit.as_ref()
     }
@@ -165,6 +177,7 @@ impl FacilityPmState {
         &mut self,
         catalog: &ProductionMethodCatalog,
         target_id: &str,
+        decision: &super::Decision<'_>,
         clock: GameClock,
         knows: impl Fn(&str) -> bool,
         close: OldMethodClose<'_>,
@@ -194,7 +207,12 @@ impl FacilityPmState {
                 "old production method has not settled through this minute",
             ));
         }
-        if *resources.free_machinery_milli < i64::from(target.machinery_milli) {
+        if !decision.authorizes(self.key(), self.current_id(), target_id, now) {
+            return Err(invalid(
+                "no current profitable recommendation for this facility and method",
+            ));
+        }
+        if *resources.free_machinery_milli < i64::from(target.equipment_milli["machinery"]) {
             return Err(invalid("insufficient free machinery"));
         }
         let job = Retrofit {
@@ -202,7 +220,7 @@ impl FacilityPmState {
             remaining_days: target.retrofit_days,
             started_minute: now,
             paid_centimes: target.retrofit_centimes,
-            machinery_milli: target.machinery_milli,
+            machinery_milli: target.equipment_milli["machinery"],
             payer: resources.payer.to_owned(),
             contractor: resources.contractor.to_owned(),
         };
