@@ -729,7 +729,7 @@ type Premiums = BTreeMap<String, BTreeMap<String, i64>>;
 
 // Protect the same weekly deficit that this warehouse would immediately
 // try to buy back. Locally replaced goods still need only the spot buffer.
-fn export_reserve(daily: f64, produced: f64, days: f64) -> f64 {
+pub(super) fn export_reserve(daily: f64, produced: f64, days: f64) -> f64 {
     SPOT_DAYS * daily + (days.min(7.) - SPOT_DAYS).max(0.) * (daily - produced).max(0.)
 }
 

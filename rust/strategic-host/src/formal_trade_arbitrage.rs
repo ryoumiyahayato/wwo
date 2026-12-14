@@ -300,11 +300,29 @@ impl InitialWorld {
         let need = days * demand(&to_stock, sale.demand_units_per_day)
             - sale.allocated_stock_units
             - incoming.get(&(to_stock.clone(), good.into())).copied().unwrap_or_default();
-        let supply = buy.allocated_stock_units - 2. * demand(&from_stock, buy.demand_units_per_day);
+        let daily = demand(&from_stock, buy.demand_units_per_day);
+        let mut supply = buy.allocated_stock_units - crate::formal_macro::SPOT_DAYS * daily;
         if need <= 0. || supply <= 0. {
             return None;
         }
-        let ticks = self.macro_economy.local[&from_stock].goods[good].price_ticks_at(buy.unit_centimes);
+        // A consignment buys physical surplus from the same pool as bulk
+        // orders. Never discount the local reserve or future production.
+        let stock = self.macro_economy.local[&from_stock].goods[good];
+        let mut price = buy.unit_centimes;
+        if self.macro_economy.last_settlement_hour() > 0 {
+            let reserve = crate::formal_bootstrap::bulk_trade::export_reserve(daily, buy.production_units_per_day, days);
+            let surplus = (buy.allocated_stock_units - reserve).min(liquidity);
+            let posted = stock.price_ticks_at(price) as f64 / PRICE_SCALE as f64;
+            let ask = self.macro_economy.surplus_input_ask(&from_stock, good, posted, surplus);
+            // Keep the posted fractional tick in the quote, invoice and
+            // stock debit. Round the discount down to respect the cost floor.
+            let discount = (posted - ask).floor() as i64;
+            if discount > 0 {
+                price -= discount;
+                supply = surplus;
+            }
+        }
+        let ticks = stock.price_ticks_at(price);
         let bid_ticks = self.macro_economy.local[&to_stock].goods[good].price_ticks_at(sale.unit_centimes);
         if ticks >= bid_ticks {
             return None;
@@ -361,7 +379,7 @@ impl InitialWorld {
                 )
                 .ok()?
         };
-        let ask = self.retail_quote_at(&source, &from_stock, good, quantity).ok()?;
+        let ask = self.macro_economy.retail_quote(&source, &from_stock, good, quantity, price).ok()?;
         let bid = self.freight_bid_at(&target, &to_stock, good, quantity).ok()?;
         let fare = plan.fare_centimes();
         if fare <= 0 || cash < ask.amount_centimes + fare || bid.amount_centimes > budget {
