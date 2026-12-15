@@ -583,6 +583,12 @@ impl<'a> Plan<'a> {
         let offset = (DVec2::ONE - slots % 2.) * 0.5;
         let mut plots = std::collections::BTreeMap::new();
         let mut infill = Vec::new();
+        // The relocated Istanbul composite sits west of Sarayburnu. Short
+        // rows between the Golden Horn and Marmara are still inner city,
+        // even where no four full blocks fit side by side.
+        let headland = |p: Geo| {
+            name == Some("istanbul") && radial(p).distance(radial(anchor)) * EARTH < 2.5 * pitch
+        };
         let mut banks = std::collections::BTreeSet::new();
         let vacant = |p, width| {
             self.vacant_except(
@@ -646,9 +652,21 @@ impl<'a> Plan<'a> {
                     if name.is_some() && edge.max_element() <= 3.5 {
                         for dx in [-0.25, 0.25] {
                             for dy in [-0.25, 0.25] {
-                                let q = shifted(origin, d + DVec2::new(dx, dy) * pitch);
+                                let offset = d + DVec2::new(dx, dy) * pitch;
+                                let q = shifted(origin, offset);
                                 if vacant(q, pitch * 0.5) && self.dry_square(q, pitch * 0.5)? {
-                                    infill.push((q, axis));
+                                    infill.push((q, axis, pitch * 0.5));
+                                } else if headland(q) {
+                                    let width = pitch * 0.25;
+                                    for corner in [[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]] {
+                                        let point = shifted(
+                                            origin,
+                                            offset + DVec2::from_array(corner) * (width * 0.5),
+                                        );
+                                        if vacant(point, width) && self.dry_square(point, width)? {
+                                            infill.push((point, axis, width));
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -697,7 +715,11 @@ impl<'a> Plan<'a> {
                 }
                 i += 1;
             }
-            if group.len() < 4 && !group.iter().any(|cell| plots[cell].2 <= 0.5) {
+            if group.len() < 4
+                && !group
+                    .iter()
+                    .any(|cell| plots[cell].2 <= 0.5 || headland(plots[cell].0))
+            {
                 continue;
             }
             for (x, y) in group {
@@ -733,7 +755,7 @@ impl<'a> Plan<'a> {
                         ..Pose::ground(asset, p, dir, MAX_MPP)
                     });
                 };
-                if edge <= 0.5 {
+                if edge <= 0.5 || headland(p) {
                     add(block, 1., axis);
                 } else if track && needs_station {
                     add(paving, 1., axis);
@@ -773,8 +795,7 @@ impl<'a> Plan<'a> {
                 self.reserve(p, pitch * std::f64::consts::FRAC_1_SQRT_2);
             }
         }
-        for (p, axis) in infill {
-            let width = pitch * 0.5;
+        for (p, axis, width) in infill {
             let e = compact.extent();
             for (asset, scale) in [(plaza, width / 64.), (compact, width * 0.46 / e.x.max(e.z))] {
                 accepted.push(Pose {
