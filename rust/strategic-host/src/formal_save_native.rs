@@ -170,10 +170,10 @@ impl InitialWorld {
             "freight": self.freight,
             "land_battle": self.land_battle,
             "armies": self.armies,
-            "resource_hoards": self.resource_hoards,
             "navy": self.navy,
             "land_battle_history": self.land_battle_history,
         });
+        snapshot["resource_hoards"] = serde_json::json!(&self.resource_hoards);
         if !self.market_quotes.is_empty() {
             snapshot["market_quotes"] = serde_json::json!(&self.market_quotes);
         }

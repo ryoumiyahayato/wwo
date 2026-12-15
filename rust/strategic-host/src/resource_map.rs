@@ -781,7 +781,7 @@ pub(crate) fn draw_world_projection(
         let goods: Vec<_> = ["wheat", "rice", "timber", "coal", "steel", "machinery", "small_arms", "ammunition"]
             .into_iter().filter_map(StandardCommodity::from_id).collect();
         if let Some(source) = simulation.player_current_place().and_then(|place| simulation.market_center_at(place)) {
-            rows.extend(records::public_stocks(simulation, source, player_district, &goods));
+            rows.extend(records::public_stocks(simulation, &source, player_district, &goods));
         }
         rows.extend(simulation.resource_player_plants());
     }
