@@ -29,6 +29,7 @@ use wwo_map_lab::{battlefield_terrain::BattlefieldTerrain, military_grid::Milita
 use wwo_map_lab::diagnostics::{self, Diagnostic, DiagnosticReport, Severity};
 
 pub(crate) enum HostEvent {
+    FrameReady(Result<wgpu::SurfaceTexture,wgpu::SurfaceError>,Duration),
     Map(Completion),
     Terrain(terrain::Completion),
     TerrainRegional(terrain::DecodeTicket,crate::map_timing::DecodeStamp,io::Result<Vec<u8>>),
@@ -41,7 +42,7 @@ pub(crate) enum HostEvent {
     CityCatalogue(io::Result<crate::city_models::Catalogue>),
 }
 
-const CACHE_BUDGET:usize=112*1024*1024;
+const CACHE_BUDGET:usize=56*1024*1024;
 const CACHE_TTL:Duration=Duration::from_secs(2);
 const VIEW_SIZE:[u32;2]=[1280,720];
 const COUNTRY_DOUBLE_CLICK:Duration=Duration::from_millis(380);
@@ -122,6 +123,7 @@ struct Host {
     debug:bool,perf_at:Instant,perf_frames:u32,perf:Diagnostics,
     population_debug:Option<pop_debug_ui::Panel>,
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
+    last_frame_start:Instant,last_activity:Instant,
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
     last_camera_input:Option<Instant>,
@@ -359,7 +361,7 @@ impl Host {
             bridge_wait:Instant::now(),seen_lobby_busy:false,departure_requested:false,
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
-            screenshot:None,screenshot_status:None,last_present:started,employment,market_focus_serial:0,
+            screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,last_present:started,employment,market_focus_serial:0,
             military_pick:None,last_camera_input:None,sim_deferred_since:None,
             selected_army:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
@@ -930,6 +932,12 @@ impl Host {
             || matches!(self.selected, Some(Object::Administration(_) | Object::Polity(_)))
             || self.country.is_some()
     }
+    fn picking_only(&self) -> bool {
+        self.camera.mpp<=65. && self.camera.blend()==1. && self.mode==Mode::Political
+            && !self.in_lobby() && self.country.is_none() && self.state.timeline.is_none()
+            && !matches!(self.selected,Some(Object::Administration(_)))
+            && self.renderer.as_ref().is_some_and(|r|r.has_near_ground())
+    }
     fn refresh_tiles(&mut self,now:Instant) {
         let show_streets=self.trial.road_layer==2;
         let needs_political=self.needs_regional_political_tiles();
@@ -959,6 +967,8 @@ impl Host {
                 }
             }
         }
+        let near=self.picking_only();
+        if !near { self.cached.retain(|_,p| !p.page.picking_only); }
         if self.reader.inflight.is_some(){return;}
         let city_first=self.renderer.as_ref().is_some_and(|r|r.terrain_max_level()>0);
         let unloaded=|id:&usize| !self.cached.contains_key(id)&&!self.failed.contains(id);
@@ -1272,6 +1282,7 @@ impl Host {
             if tile.city_ink_only && view.map_style[1]<=0. { return None; }
             if view.map_style[1]>0.&&!needs_overlay&&!tile.city&&view.selection[1]<0.5&&view.selection[2]<0.5{return None;}
             let p=self.cached.get(&id)?;
+            if p.page.picking_only { return None; }
             let progress=(now.duration_since(p.ready).as_secs_f32()/0.16).clamp(0.,1.);
             let opacity=progress*progress*(3.-2.*progress)*tile.weight(self.camera.mpp);
             let scissor=self.index.scissor(id,&self.camera,self.size)?;

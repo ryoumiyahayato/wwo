@@ -40,7 +40,7 @@ struct Tile {
 @group(0) @binding(2) var world_sampler: sampler;
 @group(0) @binding(3) var<storage,read> palette: array<vec4u>;
 @group(0) @binding(4) var layouts: texture_2d_array<f32>;
-@group(0) @binding(5) var flags: texture_2d<f32>;
+@group(0) @binding(5) var flags: texture_2d<u32>;
 @group(0) @binding(6) var flag_poses: texture_2d<f32>;
 @group(0) @binding(7) var galactic_chart: texture_2d<f32>;
 @group(0) @binding(8) var ocean_material: texture_2d<f32>;
@@ -235,8 +235,21 @@ fn raw(uv: vec2f) -> vec4f {
     return textureSampleLevel(terrain_data,linear,uv,0.);
 }
 fn height(p: vec4f) -> f32 { return p.r*255.+p.g*65280.-32768.; }
+// Keep logical dimensions independent of the packed upload. The physical
+// texture is shorter only for wide, block-compressed administrative pages.
+fn political_texel(at:vec2i) -> vec4u {
+    let dims=textureDimensions(owners);
+    if dims.y>=tile.administration.w { return textureLoad(owners,at,0); }
+    let p=vec2u(at);
+    let header=(p.y/4u)*((dims.x+3u)/4u)+p.x/4u;
+    let word=textureLoad(owners,vec2i(i32(header%dims.x),i32(header/dims.x)),0);
+    if (word.x&0x80000000u)==0u {return word;}
+    let slot=(p.y%4u)*4u+p.x%4u;
+    let index=(word.x&0x3fffffffu)+select(slot,(word.y>>(2u*slot))&3u,(word.x&0x40000000u)!=0u);
+    return textureLoad(owners,vec2i(i32(index%dims.x),i32(index/dims.x)),0);
+}
 fn political_dimensions(fixed: bool) -> vec2i {
-    let dimensions=vec2i(textureDimensions(owners));
+    let dimensions=vec2i(tile.administration.zw);
     if tile.administration.x!=3u {return dimensions;}
     return vec2i(dimensions.x,i32(tile.administration.y))*select(1,4,fixed);
 }
@@ -244,10 +257,10 @@ fn ids(p: vec2i, size: vec2i) -> vec4u {
     var x=clamp(p.x,0,size.x-1);
     if tile.options.w>.5 {x=((p.x%size.x)+size.x)%size.x;}
     let at=vec2i(x,clamp(p.y,0,size.y-1));
-    if tile.administration.x!=3u {return textureLoad(owners,at,0);}
-    let physical=textureDimensions(owners);
+    if tile.administration.x!=3u {return political_texel(at);}
+    let physical=tile.administration.zw;
     let refined=u32(size.x)!=physical.x;
-    let coarse=textureLoad(owners,select(at,at/4,refined),0);
+    let coarse=political_texel(select(at,at/4,refined));
     var fixed=coarse.y;
     if refined {
         let pointer=coarse.z|(coarse.w<<16u);
@@ -255,7 +268,7 @@ fn ids(p: vec2i, size: vec2i) -> vec4u {
         let capacity=(physical.y-base_height)*physical.x/4u;
         if pointer>0u && pointer<=capacity {
             let texel=(pointer-1u)*4u+u32(at.y%4);
-            let subcells=textureLoad(owners,vec2i(i32(texel%physical.x),i32(base_height+texel/physical.x)),0);
+            let subcells=political_texel(vec2i(i32(texel%physical.x),i32(base_height+texel/physical.x)));
             fixed=subcells[u32(at.x%4)];
         } else if pointer>capacity {
             fixed=0u;
@@ -310,16 +323,30 @@ fn flag_weight(mpp: f32) -> f32 {
     if mpp <= 3000. { return mix(.52,.92,smoothstep(log(1200.),log(3000.),scale)); }
     return mix(.92,1.,smoothstep(log(3000.),log(5500.),scale));
 }
+fn flag_word(i:u32,w:u32) -> u32 {
+    return textureLoad(flags,vec2i(i32(i%w),i32(i/w)),0).x;
+}
+
+fn flag_pixel(p:vec2u,w:u32) -> vec4f {
+    let i=p.x+w*p.y;
+    return unpack4x8unorm(flag_word(flag_word(i>>3u,w)+(i&7u),w));
+}
+
 fn political_flag(slot:u32, uv:vec2f) -> vec4f {
     if slot==0u || slot>255u { return vec4f(0.); }
     // Never extrude a single atlas row across an island tail or a narrow peninsula.
     let edge=max(abs(uv.x-.5),abs(uv.y-.5));
     if edge>=.5 { return vec4f(0.); }
-    let size=vec2f(textureDimensions(flags));
+    let w=textureDimensions(flags).x;
+    let size=vec2f(f32(w),f32(w/2u));
     let span=size/16.;
     let cell=vec2f(f32(slot%16u),f32(slot/16u))*span;
-    let sample_uv=(cell+vec2f(.5)+clamp(uv,vec2f(0.),vec2f(1.))*(span-1.))/size;
-    let texel=textureSampleLevel(flags,linear,sample_uv,0.);
+    let point=cell+clamp(uv,vec2f(0.),vec2f(1.))*(span-1.);
+    let a=vec2u(floor(point));
+    let b=min(a+1u,vec2u(size)-1u);
+    let t=fract(point);
+    let texel=mix(mix(flag_pixel(a,w),flag_pixel(vec2u(b.x,a.y),w),t.x),
+                  mix(flag_pixel(vec2u(a.x,b.y),w),flag_pixel(b,w),t.x),t.y);
     return vec4f(texel.rgb,texel.a*(1.-smoothstep(.46,.5,edge)));
 }
 fn flag_backing(display:u32,ground:vec3f) -> vec3f {
@@ -333,8 +360,7 @@ fn admin_wrapped_point(bounds:vec4f, ll:vec2f) -> vec3f {
     return vec3f(lon,ll.y,east);
 }
 fn flag_aspect() -> f32 {
-    let size=vec2f(textureDimensions(flags));
-    return size.x/size.y;
+    return 2.; // The uncompressed flag atlas is always 2:1.
 }
 // XY is an east/south offset in flag heights, Z the short span in pixels.
 // Both projections use one physical scale. Rotate before converting to atlas UV.
@@ -1751,7 +1777,7 @@ fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> v
 }
 
 fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Shore, survey_streets:bool) -> vec3f {
-    let dims=vec2f(textureDimensions(terrain_data));
+    let dims=vec2f(tile.administration.zy);
     let du=1./dims;
     let lat=radians(ll.y);
     let metres=(tile.extent.zw-tile.extent.xy)*111195.*vec2f(max(.035,cos(lat)),1.);
@@ -2607,7 +2633,7 @@ fn near_world(pixel:vec2f) -> vec3f {
     return chart_normal(xy,length(xy),view.viewport.w);
 }
 
-@fragment fn near_ground(@builtin(position) p:vec4f) -> @location(0) vec4f {
+fn ground_pixel(p:vec4f) -> vec4f {
     let world=near_world(p.xy);
     let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
     let mpp=view.viewport.z*EARTH;
@@ -2618,9 +2644,26 @@ fn near_world(pixel:vec2f) -> vec3f {
     return vec4f(land_pigment(district,world,terrain.a,mpp),terrain.a);
 }
 
+@fragment fn near_ground(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    return ground_pixel(p);
+}
+
 @fragment fn near_map(@builtin(position) p:vec4f) -> @location(0) vec4f {
-    let sample=textureLoad(city_data,vec2i(p.xy),0);
+    return finish_ground(p,near_world(p.xy),textureLoad(city_data,vec2i(p.xy),0));
+}
+
+@fragment fn near_motion(@builtin(position) p:vec4f) -> @location(0) vec4f {
     let world=near_world(p.xy);
+    // The regional projection basis is unchanged. Only the cached
+    // material uses these coordinates, never the water or the scene.
+    let old=p.xy*tile.extent.xy+tile.extent.zw;
+    if all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5) {
+        return finish_ground(p,world,textureSampleLevel(city_data,linear,old/view.viewport.xy,0.));
+    }
+    return finish_ground(p,world,ground_pixel(p));
+}
+
+fn finish_ground(p:vec4f,world:vec3f,sample:vec4f) -> vec4f {
     let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
     let mpp=view.viewport.z*EARTH;
     let shore=screen_shore(p.xy,ll,world);

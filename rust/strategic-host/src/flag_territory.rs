@@ -263,7 +263,11 @@ impl<'a> Raster<'a> {
                 put(cell_index * self.stride + self.channel, piece);
             }
         }
-        PieceTexture { bytes, wide }
+        let mut image = PieceTexture { bytes, wide };
+        if wide && self.stride == 4 {
+            image.compact(self.width);
+        }
+        image
     }
 }
 
@@ -388,6 +392,62 @@ impl MapPieces {
             Some(raster.texture(&self.pages[&index], self.admins.len() as u32 - 1)),
             changes,
         )
+    }
+}
+
+impl PieceTexture {
+    // Repeated political IDs dominate the overview. Store one RGBA32Uint
+    // literal per constant 4x4 block. Mixed blocks use up to four local
+    // colors with 2-bit selectors or 16 verbatim texels.
+    // The source channels were widened from u16 and piece IDs fit in 31 bits.
+    // The original refined-cell pointers still address logical texels.
+    fn compact(&mut self, width: usize) {
+        let height = self.bytes.len() / (16 * width);
+        if width < 4 || height < 4 { return; }
+        let cols = width.div_ceil(4);
+        let rows = height.div_ceil(4);
+        let mut packed = vec![0u8; cols * rows * 16];
+        let texel = |x: usize, y: usize| {
+            let i = 16 * (y.min(height - 1) * width + x.min(width - 1));
+            &self.bytes[i..i + 16]
+        };
+        for by in 0..rows {
+            for bx in 0..cols {
+                let (x, y) = (bx * 4, by * 4);
+                let header = 16 * (by * cols + bx);
+                let first = texel(x, y);
+                if (0..4).all(|j| (0..4).all(|i| texel(x+i, y+j) == first)) {
+                    packed[header..header+16].copy_from_slice(first);
+                } else {
+                    let mut offset = (packed.len() / 16) as u32 | 0x8000_0000;
+                    let mut colors = [first; 4];
+                    let mut n = 1;
+                    let mut selectors = 0u32;
+                    for i in 0..16 {
+                        let value = texel(x + i % 4, y + i / 4);
+                        let index = colors[..n].iter().position(|&v| v == value).unwrap_or(n);
+                        if index == n {
+                            n += 1;
+                            if n > 4 { break; }
+                            colors[index] = value;
+                        }
+                        selectors |= (index as u32) << (2*i);
+                    }
+                    if n <= 4 {
+                        offset |= 0x4000_0000;
+                        packed[header+4..header+8].copy_from_slice(&selectors.to_le_bytes());
+                        for color in &colors[..n] { packed.extend_from_slice(color); }
+                    } else {
+                        for i in 0..16 { packed.extend_from_slice(texel(x + i % 4, y + i / 4)); }
+                    }
+                    packed[header..header+4].copy_from_slice(&offset.to_le_bytes());
+                    if packed.len() >= self.bytes.len() { return; }
+                }
+            }
+        }
+        let stride = width * 16;
+        packed.resize(packed.len().div_ceil(stride) * stride, 0);
+        if packed.len() < self.bytes.len() { self.bytes = packed; }
     }
 }
 
@@ -1029,6 +1089,38 @@ impl TerritoryFrames {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packed_political_blocks_round_trip_ids_and_refined_cells() {
+        // Partial blocks at the east and south edges plus an interior seam.
+        let (width, height) = (23, 17);
+        let mut raw = vec![0u8; width * height * 16];
+        for (i, texel) in raw.chunks_exact_mut(16).enumerate() {
+            let piece: u32 = if i % width < 9 { 100_004 } else { 2 };
+            texel[..4].copy_from_slice(&piece.to_le_bytes());
+            if i < 4 || i == width { texel[8] = (i+1) as u8; }
+            if i == width * height - 1 {
+                texel[4..].copy_from_slice(bytemuck::cast_slice(&[111u32, 222, 333]));
+            }
+        }
+        let mut image = PieceTexture { wide: true, bytes: raw.clone() };
+        image.compact(width);
+        assert!(image.bytes.len() < raw.len());
+        assert_eq!(image.bytes.len() % (width * 16), 0);
+        for (i, expected) in raw.chunks_exact(16).enumerate() {
+            let (x, y) = (i % width, i / width);
+            let head = y / 4 * width.div_ceil(4) + x / 4;
+            let tag = u32::from_le_bytes(image.bytes[head*16..head*16+4].try_into().unwrap());
+            let index = if tag >> 31 == 0 { head }
+                else {
+                    let bits = u32::from_le_bytes(image.bytes[head*16+4..head*16+8].try_into().unwrap());
+                    let local = y % 4 * 4 + x % 4;
+                    (tag & 0x3fff_ffff) as usize + if tag & 0x4000_0000 == 0 { local }
+                        else { ((bits >> (2 * local)) & 3) as usize }
+                };
+            assert_eq!(&image.bytes[index*16..index*16+16], expected);
+        }
+    }
 
     #[test]
     fn occupied_bridge_splits_the_defender_and_joins_the_neighboring_attacker() {

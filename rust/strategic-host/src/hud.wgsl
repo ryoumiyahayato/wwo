@@ -48,6 +48,9 @@ fn output(p: vec2<f32>, v: Input) -> Output {
     if o.uv.x <= (f32(bayer[p.y * 4u + p.x]) + 0.5) / 16. { discard; }
     return vec4f(0.);
 }
+@fragment fn glyph(o: Output) -> @location(0) vec4f {
+    return vec4f(o.color.rgb, o.color.a * textureSample(atlas, atlas_sampler, o.uv).r);
+}
 @fragment fn image(o: Output) -> @location(0) vec4<f32> {
     return textureSample(atlas, atlas_sampler, o.uv) * o.color;
 }

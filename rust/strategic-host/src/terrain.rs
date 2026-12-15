@@ -145,7 +145,7 @@ const GUTTER: u32 = 4;
 const PAGE_SIZE: u32 = TILE_SIZE+2*GUTTER;
 const MAX_LEVEL: u32 = 7;
 const MAX_PAGES: u32 = 160;
-const MAX_PACK_PAGES: u32 = 256;
+const MAX_PACK_PAGES: u32 = 96;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bc7RgbaUnorm;
 // Native sample spacing at level zero, measured along a meridian.
 const LEVEL_ZERO_MPP: f64 = std::f64::consts::PI*EARTH/(TILE_SIZE as f64);
@@ -1333,7 +1333,7 @@ impl Terrain {
                 texture.width()*texture.height()*texture.depth_or_array_layers()*4),
             "landscape_texture_bytes": self.landscape.as_ref().map_or(0,|texture|
                 texture.width()*texture.height()*texture.depth_or_array_layers()*4),
-            "texture_payload_bytes": PAGE_SIZE * PAGE_SIZE * (2 + self.atlas.depth_or_array_layers()) + 4 * self.table.width() * self.table.height(),
+            "texture_payload_bytes": PAGE_SIZE * PAGE_SIZE * (2 + self.atlas.depth_or_array_layers()) + 8 * self.table.width() * self.table.height(),
         });
         for (i,transition) in self.transitions.iter().enumerate() {
             let level=GROUPED_LOD_START+i as u32;

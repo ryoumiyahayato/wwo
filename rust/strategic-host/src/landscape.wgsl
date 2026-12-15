@@ -1329,7 +1329,10 @@ struct HistoricUse {
 }
 
 fn historic_surface_texel(at:u32) -> HistoricUse {
-    let word=city_water[at];
+    let base=city_water[arrayLength(&city_water)-2u];
+    let table=base+1u+6u*city_water[base];
+    let local=at-table;
+    let word=city_water[table+city_water[table+(local>>3u)]+(local&7u)];
     let shifts=vec3u(0u,5u,10u);
     return HistoricUse(vec3f((vec3u(word)>>shifts)&vec3u(31u))/31.,
         vec3f((vec3u(word)>>(shifts+15u))&vec3u(31u))/31.,f32(word>>30u)/3.);
