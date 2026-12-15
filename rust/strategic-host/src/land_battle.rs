@@ -111,7 +111,8 @@ pub struct LandUnit {
     pub id: UnitId,
     pub team: LandTeam,
     pub formation: u8,
-    // An authored tactical identity, not inferred from a strategic percentage.
+    // Explicit scenario identity or confirmed homogeneous deployment, never
+    // inferred from a percentage of a mixed strategic formation.
     // Unclassified pieces (including older saves) cannot damage city parcels.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) artillery: bool,

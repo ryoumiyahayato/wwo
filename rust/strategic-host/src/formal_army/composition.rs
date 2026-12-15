@@ -38,6 +38,24 @@ impl StrategicArmy {
     pub fn effective_composition(&self) -> ArmyComposition {
         self.composition.unwrap_or_else(|| ArmyComposition::infantry(self.strength))
     }
+    /// The tactical roster has no branch assignment for individual members
+    /// of mixed units. Only a complete, homogeneous roster proves the identity.
+    pub(super) fn exclusively_artillery(&self) -> bool {
+        self.strength != 0 && self.composition.is_some_and(|c| {
+            c.total() == Some(self.strength) && c.artillery == self.strength
+        })
+    }
+
+    /// Read eligibility at deployment, not on impact: the formation or its
+    /// daily issue can change before an already reported event settles.
+    pub(super) fn deploys_artillery(&self, day: i64) -> bool {
+        self.exclusively_artillery()
+            && self.ordnance.last_day == Some(day)
+            && self.ordnance.ammunition_bp > 0
+            && self.ordnance.field_stores_milli.get("ammunition").is_some_and(|n| *n > 0)
+            && self.equipment_coverage() == 10_000
+    }
+
     pub(super) fn resize_composition(&mut self) {
         if let Some(c) = self.composition { self.composition = Some(c.resized(self.strength)); }
     }

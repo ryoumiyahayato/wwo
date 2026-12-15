@@ -831,6 +831,7 @@ impl InitialWorld {
         let mut form_side = |id: Option<&str>, team| {
             let force = id.map(|id| &self.armies.units[id]);
             let members = force.map_or(0, |army| army.strength);
+            let artillery = force.is_some_and(|army| army.deploys_artillery(self.clock.current_day()));
             let capacity = battle.units.iter().filter(|u| u.team == team).count() as u64;
             let slots = (u128::from(capacity) * u128::from(members))
                 .div_ceil(u128::from(largest))
@@ -843,6 +844,8 @@ impl InitialWorld {
             {
                 if i >= usize::from(slots) {
                     unit.health = 0;
+                } else {
+                    unit.artillery = artillery;
                 }
             }
             id.map(|id| ArmySide {
@@ -1052,7 +1055,11 @@ impl InitialWorld {
                         .iter()
                         .filter(|u| u.team == team)
                         .count();
+                    // No new provenance is assigned on load. Older active
+                    // battles legitimately have no tags, even for pure units.
+                    let tagged = battle.battle.units.iter().any(|u| u.team == team && u.artillery);
                     if s.slots == 0
+                        || (tagged && a.strength > 0 && !a.exclusively_artillery())
                         || self.army_unavailable_for_land(&s.id)
                         || usize::from(s.slots) > capacity
                         || live > u64::from(s.slots)
