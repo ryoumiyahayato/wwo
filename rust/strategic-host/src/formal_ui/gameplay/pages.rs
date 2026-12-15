@@ -11,11 +11,8 @@ const CATEGORIES: [(Category, &str); 4] = [
     (Category::Transport, "交通"),
     (Category::Military, "军事"),
 ];
-const BONUSES: [(Modifier, &str); 10] = [
-    (Modifier::ProductionEfficiency, "生产效率"),
-    (Modifier::IndustrialCapacity, "工业产能"),
+const BONUSES: [(Modifier, &str); 7] = [
     (Modifier::TransportCapacity, "运力"),
-    (Modifier::CropYield, "作物产量"),
     (Modifier::CensusEfficiency, "普查效率"),
     (Modifier::PopulationHealth, "人口健康"),
     (Modifier::MilitaryCommunications, "军事通信"),
@@ -292,6 +289,13 @@ impl Display<'_> {
                             "尚未解锁"
                         }
                     ));
+                }
+                let methods: Vec<_> = wwo_map_lab::tech_pm::catalog().methods()
+                    .filter(|m| m.requires.contains(id))
+                    .map(|m| if self.skin.english() { m.id.as_str() } else { m.name_zh.as_str() })
+                    .collect();
+                if !methods.is_empty() {
+                    list.note(format!("相关工艺 · {}", methods.join("、")));
                 }
                 let prereqs: Vec<_> = row
                     .prerequisites

@@ -159,6 +159,33 @@ impl ProductionMethodCatalog {
         terms: &LocalTerms<'_>,
         horizon_days: u32,
     ) -> io::Result<Decision<'a>> {
+        self.evaluate_supplied(
+            facility,
+            clock,
+            knows,
+            terms,
+            horizon_days,
+            |m| {
+                if m.id == facility.current_id() {
+                    Some(0)
+                } else {
+                    terms.value(&m.equipment_milli).ok()
+                }
+            },
+            |m| m.daily_account(terms),
+        )
+    }
+
+    pub(crate) fn evaluate_supplied<'a>(
+        &'a self,
+        facility: &FacilityPmState,
+        clock: GameClock,
+        knows: impl Fn(&str) -> bool,
+        terms: &LocalTerms<'_>,
+        horizon_days: u32,
+        equipment_quote: impl Fn(&ProductionMethod) -> Option<i128>,
+        account: impl Fn(&ProductionMethod) -> io::Result<DailyAccount>,
+    ) -> io::Result<Decision<'a>> {
         let active = facility
             .operating_method(self)?
             .ok_or_else(|| invalid("plant under retrofit"))?;
@@ -175,6 +202,8 @@ impl ProductionMethodCatalog {
         let mut current = 0;
         let unavailable = if !active.powered(terms) {
             Some("installed line without power".to_owned())
+        } else if equipment_quote(active).is_none() {
+            Some("installed line without fuel".to_owned())
         } else if active.outputs_milli.len() > 1 {
             terms
                 .value(&active.outputs_milli)
@@ -186,7 +215,7 @@ impl ProductionMethodCatalog {
         if let Some(reason) = unavailable {
             decision.unavailable.push((&active.id, reason));
         } else {
-            let daily = active.daily_account(terms)?;
+            let daily = account(active)?;
             current = daily.margin_milli().max(0);
             decision.estimates.push(Estimate {
                 method_id: &active.id,
@@ -203,14 +232,16 @@ impl ProductionMethodCatalog {
             .methods()
             .filter(|m| m.recipe == active.recipe && m.id != active.id && m.unlocked(clock, &knows))
         {
-            let result = m.daily_account(terms).and_then(|daily| {
-                Ok((
-                    daily,
-                    i128::from(m.retrofit_centimes) * 1000 + terms.value(&m.equipment_milli)?,
-                ))
-            });
-            let (daily, investment) = match result {
-                Ok(pair) => pair,
+            let Some(equipment) = equipment_quote(m) else {
+                decision.unavailable.push((
+                    &m.id,
+                    "insufficient supply or missing equipment quote".into(),
+                ));
+                continue;
+            };
+            let investment = i128::from(m.retrofit_centimes) * 1000 + equipment;
+            let daily = match account(m) {
+                Ok(daily) => daily,
                 Err(e) => {
                     decision.unavailable.push((&m.id, e.to_string()));
                     continue;

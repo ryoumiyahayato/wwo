@@ -89,9 +89,7 @@ impl InitialWorld {
                             .unwrap_or(0) as f64
                             * weight
                     };
-                    tech.efficiency += bonus(ProductionEfficiency);
-                    tech.industry += bonus(IndustrialCapacity) + crisis.industry_bonus(&owner) * n as f64 / count;
-                    tech.crops += bonus(CropYield);
+                    tech.industry_crisis += crisis.industry_bonus(&owner) * n as f64 / count;
                     tech.health += bonus(PopulationHealth);
                     tech.tax += self.tax_rates(&owner).map_or(0., |r| {
                         f64::from(r.domestic_bp) * weight / super::ai::REVIEW_DAYS as f64

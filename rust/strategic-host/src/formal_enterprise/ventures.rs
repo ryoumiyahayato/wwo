@@ -67,8 +67,8 @@ impl IndustrialPlant {
         district_id: AdminId, labor_pool: &str, recipe_id: &str) -> io::Result<Self> {
         let recipe = crate::formal_population::workforce::production_recipe(recipe_id)
             .ok_or_else(|| invalid("unknown workshop recipe"))?;
-        if name.trim().is_empty() || name.len() > 120 || recipe.inputs.is_empty() {
-            return Err(invalid("workshop requires a name and a processing recipe"));
+        if name.trim().is_empty() || name.len() > 120 || recipe.inputs.is_empty() && recipe_id != "farm_livestock" {
+            return Err(invalid("workshop requires a name and a processing or livestock recipe"));
         }
         Self::catalogue_plant(format!("character_workshop_{action_id}"), name, polity, district,
             district_id, labor_pool, recipe, true,
@@ -87,7 +87,7 @@ impl IndustrialPlant {
             .map(|(good, milli)| (good, milli / scale)).collect();
         if outputs.values().any(|&milli| milli == 0) { return Err(invalid("recipe output is below workshop precision")); }
         Ok(Self {
-            settlement_account: None,
+            method: None, settlement_account: None,
             key, name: name.into(), site_name: name.into(),
             polity: polity.into(), district: district.into(), district_id, labor_pool: labor_pool.into(),
             recipe: recipe.recipe_id.clone(), source,

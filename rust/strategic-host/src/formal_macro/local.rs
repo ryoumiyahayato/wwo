@@ -82,9 +82,7 @@ impl WholesaleReserveAudit {
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Productivity {
-    pub efficiency: f64,
-    pub industry: f64,
-    pub crops: f64,
+    pub industry_crisis: f64,
     pub health: f64,
     pub tax: f64,
 }
@@ -1351,16 +1349,8 @@ impl LocalMarket {
             } else {
                 country.production_factor(g)
             };
-            let capacity = productivity
-                * (1. + pop.technology.efficiency)
-                * (1.
-                    + if process.inputs.is_empty() && g.category.starts_with("agricultural") {
-                        pop.technology.crops
-                    } else if !process.inputs.is_empty() {
-                        pop.technology.industry
-                    } else {
-                        0.
-                    });
+            let capacity = if process.inputs.is_empty() { productivity }
+                else { productivity * (1. + pop.technology.industry_crisis) };
             if capacity <= 0. {
                 continue;
             }

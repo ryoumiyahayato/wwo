@@ -198,6 +198,7 @@ impl InitialWorld {
             return Err(invalid("construction factory has already been commissioned"));
         }
         self.ledger.open_firm(&economy.plant.firm(), &economy.plant.account(), 0)?;
+        crate::formal_enterprise::Line::register(&mut self.enterprises.lines, &economy.plant)?;
         self.runtime_organizations.insert(organization.id.clone(), organization);
         Ok(())
     }
@@ -224,7 +225,8 @@ impl InitialWorld {
                         < e.building_minutes
                     || self.ledger.default_account(&e.plant.firm()).is_none_or(|a| a.account_id != e.plant.account())
                     || self.enterprises.industry_batches.as_ref().and_then(|r| r.get(&e.plant.firm())).is_some_and(|&n|
-                        n > (self.clock.current_day() - completed / MINUTES_PER_DAY).saturating_mul(e.plant.daily_capacity))
+                        n > self.enterprises.lines.get(&e.plant.firm()).map_or(self.clock.current_day() - completed / MINUTES_PER_DAY,
+                        |line| line.batches_between(completed / MINUTES_PER_DAY, self.clock.current_day())).saturating_mul(e.plant.daily_capacity))
                 {
                     return Err(invalid("commissioned construction lacks completed work, account or valid production"));
                 }

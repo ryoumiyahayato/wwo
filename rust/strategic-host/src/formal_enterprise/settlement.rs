@@ -84,6 +84,7 @@ impl InitialWorld {
     pub fn industrial_plants(&self) -> impl Iterator<Item = (&IndustrialPlant, i64)> {
         self.enterprise_opening.industry.values().chain(self.enterprises.workshops.values().map(|w| &w.plant))
             .chain(self.enterprises.construction.registered_plants()).map(|plant| {
+            let plant = self.enterprises.lines.get(&plant.firm()).map_or(plant, |line| &line.plant);
             let completed = self
                 .enterprises
                 .industry_batches
@@ -146,6 +147,15 @@ impl InitialWorld {
         self.enterprises.industry_batches.get_or_insert_with(BTreeMap::new);
         for (plant, recruiting) in shifts {
             let firm = plant.firm();
+            let line = self.enterprises.lines.get(&firm);
+            if line.is_some_and(|l| l.state.retrofit().is_some()) {
+                self.enterprises.industry_daily_stops.insert(firm, excluded(StopReason::Retrofit));
+                if let Some(site) = self.finance.private_credit.sites.get_mut(&plant.organization()) {
+                    site.employed = 0;
+                }
+                continue;
+            }
+            let plant = line.map_or(plant, |l| &l.plant);
             let original = plant;
             let prior = self.enterprises.industry_batches.as_ref().unwrap().get(&firm).copied().unwrap_or(0);
             let operator = if let Some(state) = self.finance.private_credit.sites.get(&plant.organization()) {
@@ -208,7 +218,7 @@ impl InitialWorld {
                 self.enterprises.industry_daily_stops.insert(firm, excluded(StopReason::Contested));
                 continue;
             }
-            let extraction = plant.inputs.is_empty();
+            let resource = plant.resource_lot();
             let remaining = hours
                 .get_mut(center.as_str())
                 .expect("registered industrial catchment");
@@ -218,27 +228,25 @@ impl InitialWorld {
             let inputs = local.get_mut(&center).expect("industrial market");
             let alternative = self.macro_economy.shift_recipe(plant, &center, prior, Some(&inputs.resources));
             let plant = alternative.as_ref().unwrap_or(plant);
-            let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
-            let technology = &inputs.technology;
-            let organization_bonus = crisis.industry_bonus(&operator);
-            let productivity = (1. + technology.efficiency)
-                * if crop {
-                    1. + technology.crops
-                } else if extraction {
-                    1.
-                } else {
-                    1. + technology.industry + organization_bonus
-                };
-            let crew = (plant.workers_per_batch as f64 / productivity)
-                .ceil()
-                .max(1.) as i64;
-            let hours_limit = (*remaining / (8 * crew) as f64).floor() as i64;
+            let mut capacity = plant.shift_capacity();
+            let mut crew = plant.workers_per_batch;
+            if resource.is_none() {
+                let factor = (1. + inputs.technology.industry_crisis + crisis.industry_bonus(&operator)).max(0.);
+                if plant.method.is_some() {
+                    // An organizational disruption limits shifts, never individual PM posts.
+                    capacity = (capacity as f64 * factor.min(1.)).floor() as i64;
+                } else if factor > 0. {
+                    crew = (crew as f64 / factor).ceil().max(1.) as i64;
+                } else { capacity = 0; }
+            }
+            let shift_hours = plant.shift_hours();
+            let hours_limit = (*remaining / (shift_hours * crew) as f64).floor() as i64;
             let regular = ((*adults + documented) / crew).min(hours_limit);
             let private = !public.contains(&plant.account());
             let base_bp = crisis.wage_bp(plant.district_id);
             let wage_bp = if private && !stopped && !crisis.strikes(plant.district_id) {
                 let capacity = self.enterprises.industry_restart_limits.get(&firm)
-                    .copied().unwrap_or(plant.daily_capacity).min(plant.daily_capacity);
+                    .copied().unwrap_or(capacity).min(capacity);
                 let cash = self.ledger.default_account(operating_firm)
                     .filter(|b| b.account_id == plant.account()).map_or(0, |b| b.available);
                 private_distribution::bid(&self.macro_economy, plant, &center, crew,
@@ -249,8 +257,8 @@ impl InitialWorld {
                 ((*adults + documented + *recruitable) / crew).min(hours_limit)
             } else { regular };
             let mut shift = ShiftCapacity {
-                batches: plant.daily_capacity, crew, labor_batches,
-                blocked_by: (plant.daily_capacity <= 0).then_some(StopReason::CapacityLimit),
+                batches: capacity, crew, labor_batches,
+                blocked_by: (capacity <= 0).then_some(StopReason::CapacityLimit),
             };
             shift.limit(labor_batches, StopReason::InsufficientLabor);
             if let Some(limit) = self.enterprises.industry_restart_limits.get(&firm) {
@@ -267,22 +275,12 @@ impl InitialWorld {
                     }
                 }
             }
-            let primary = extraction.then(|| {
-                let output = &crate::formal_population::workforce::production_recipe(&plant.recipe)
-                    .unwrap()
-                    .outputs[0];
-                (
-                    self.macro_economy
-                        .commodity_index(&output.commodity_id)
-                        .unwrap(),
-                    output.units,
-                )
-            });
+            let primary = resource.map(|(id, units)| (self.macro_economy.commodity_index(id).unwrap(), units));
             if let Some((good, units)) = primary {
                 shift.limit(
                     (inputs.resources.capacity(
                         good,
-                        8. * crew as f64 / units,
+                        (shift_hours * crew) as f64 / units,
                         Some(plant.district_id),
                     ) / units)
                         .floor() as i64,
@@ -357,7 +355,7 @@ impl InitialWorld {
                     // Grow only from an actually completed recovery shift. Normal
                     // operating factories have no restart limit.
                     *limit = (*limit).max(completed.saturating_add(1));
-                    if *limit >= plant.daily_capacity {
+                    if *limit >= plant.shift_capacity() {
                         self.enterprises.industry_restart_limits.remove(&firm);
                     }
                 }
@@ -367,14 +365,14 @@ impl InitialWorld {
                     inputs.resources.extract(
                         good,
                         completed as f64 * units,
-                        8. * crew as f64 / units,
+                        (shift_hours * crew) as f64 / units,
                         Some(plant.district_id),
                     );
                 }
                 let assigned = completed * crew;
                 let classified = assigned.min(*adults);
                 let registered = (assigned - classified).min(documented);
-                *remaining -= (assigned * 8) as f64;
+                *remaining -= (assigned * shift_hours) as f64;
                 *adults -= classified;
                 *unclassified -= registered;
                 *recruitable -= assigned - classified - registered;
@@ -458,7 +456,7 @@ mod tests {
         use StopReason::*;
 
         let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
-        let mut counts = [0_u64; 17];
+        let mut counts = [0_u64; 18];
         let mut observed = [0_u64; 5];
         let mut cloth_sales = 0;
         let mut cloth_batches = 0;
@@ -530,12 +528,12 @@ mod tests {
                     ZeroMargin => 6, NegativeRoundedSurplus => 7, InactiveOperator => 8,
                     Removed => 9, CreditSuspension => 10, Contested => 11, CapacityLimit => 12,
                     ResourceLimit => 13, Strike => 14, MissingMarket => 15,
-                    SubsidySuspended => 16,
+                    SubsidySuspended => 16, Retrofit => 17,
                 };
                 counts[index] += 1;
                 let Some(q) = &stop.assessment else {
                     assert!(matches!(stop.reason, InactiveOperator | Removed | CreditSuspension |
-                        Contested | OperatorStopped | MissingMarket));
+                        Contested | OperatorStopped | MissingMarket | Retrofit));
                     continue;
                 };
                 let shortfalls = [
@@ -696,7 +694,7 @@ mod tests {
     }
 
     #[test]
-    fn acquired_factory_retains_six_batches_and_six_hundred_workers_after_restore() {
+    fn acquired_factory_retains_six_batches_and_their_pm_crews_after_restore() {
         use crate::formal_bootstrap::{WorldBootstrap, MINUTES_PER_DAY};
         use crate::formal_bootstrap::finance::private_credit::{BankPolicy, EnterpriseStatus, LoanOrder, LoanPurpose};
         const FIRM: &str = "firm:fried_krupp";
@@ -708,16 +706,6 @@ mod tests {
         let mut bootstrap = WorldBootstrap::load().unwrap();
         let plant = Arc::get_mut(&mut bootstrap.enterprise_opening).unwrap().industry.get_mut(FIRM).unwrap();
         plant.daily_capacity = 10;
-        plant.workers_per_batch = 100;
-        // Keep the fixture's 100-person crew independent of historical productivity bonuses.
-        let mut technology: serde_json::Value = serde_json::from_slice(include_bytes!(
-            "../../../../data/world_map/historical/tech_tree_1900.json")).unwrap();
-        for row in technology["technologies"].as_object_mut().unwrap().values_mut() {
-            let modifiers = row["modifiers"].as_object_mut().unwrap();
-            modifiers.remove("production_efficiency");
-            modifiers.remove("industrial_capacity");
-        }
-        bootstrap.technology_catalog = Arc::new(serde_json::from_value(technology).unwrap());
         *bootstrap.residents.get_mut(INVESTOR).unwrap() = 1_000_000;
         let mut world = bootstrap.create("german_empire").unwrap();
         let plant = world.enterprise_opening.industry[FIRM].clone();
@@ -739,7 +727,7 @@ mod tests {
         fund_orders(&mut world);
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert_eq!(world.enterprises.industry_daily_batches[FIRM], 10);
-        assert_eq!(world.enterprises.industry_staffed_positions[FIRM], 1_000);
+        assert_eq!(world.enterprises.industry_staffed_positions[FIRM], 12_000);
 
         world.register_commercial_bank(BANK, BankPolicy::default()).unwrap();
         world.subscribe_bank_capital("retained_workers_capital", BANK, INVESTOR, 20_000).unwrap();
@@ -763,7 +751,7 @@ mod tests {
         }
         assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Administration);
         assert_eq!(world.private_credit().cases[BORROWER].opened_day, 4);
-        assert_eq!(world.private_credit().cases[BORROWER].workers_at_filing, 1_000);
+        assert_eq!(world.private_credit().cases[BORROWER].workers_at_filing, 12_000);
         fund_orders(&mut world);
         let buyer_account = world.ledger.default_account("firm:carnegie_steel").unwrap().account_id.to_owned();
         world.ledger.transfer("retained_workers_acquirer_funds", &investor_account, &buyer_account, 200_000,
@@ -772,8 +760,8 @@ mod tests {
         world.acquire_insolvent_enterprise(BORROWER, BUYER).unwrap();
         world.enterprises.stopped.remove(FIRM);
         assert_eq!(world.private_credit().sites[BORROWER].daily_capacity, 7);
-        assert_eq!(world.private_credit().cases[BORROWER].workers_retained, 600);
-        assert_eq!(world.private_credit().cases[BORROWER].workers_released, 400);
+        assert_eq!(world.private_credit().cases[BORROWER].workers_retained, 7_200);
+        assert_eq!(world.private_credit().cases[BORROWER].workers_released, 4_800);
         world.validate_private_credit().unwrap();
         let saved = world.snapshot();
         let mut restored = bootstrap.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
@@ -781,11 +769,11 @@ mod tests {
             fund_orders(candidate);
             candidate.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
             assert_eq!(candidate.enterprises.industry_daily_batches[FIRM], 6);
-            assert_eq!(candidate.enterprises.industry_staffed_positions[FIRM], 600);
-            assert_eq!(candidate.private_credit().sites[BORROWER].employed, 600);
-            assert_eq!(candidate.private_credit().sites[BORROWER].staffed_positions, 600);
+            assert_eq!(candidate.enterprises.industry_staffed_positions[FIRM], 7_200);
+            assert_eq!(candidate.private_credit().sites[BORROWER].employed, 7_200);
+            assert_eq!(candidate.private_credit().sites[BORROWER].staffed_positions, 7_200);
             let production = candidate.private_credit().production.iter().find(|row| row.organization == BORROWER && row.day == 5).unwrap();
-            assert_eq!((production.batches, production.workers), (6, 600));
+            assert_eq!((production.batches, production.workers), (6, 7_200));
             candidate.validate_private_credit().unwrap();
             bootstrap.restore_native(serde_json::from_value(candidate.snapshot()).unwrap()).unwrap();
         }

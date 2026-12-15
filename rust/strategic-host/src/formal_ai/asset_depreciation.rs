@@ -75,7 +75,8 @@ impl InitialWorld {
                 .or_else(|| self.enterprises.workshops.get(firm).map(|w| &w.plant))
                 .or_else(|| self.enterprises.construction.plant(firm))?;
             let installed = self.finance.private_credit.sites.get(&plant.organization())
-                .map_or(plant.daily_capacity, |site| site.daily_capacity);
+                .map_or(plant.daily_capacity, |site| site.daily_capacity)
+                * self.enterprises.lines.get(firm).map_or(1, |l| l.plant.shifts_per_line());
             let mut next = wear;
             let limit = next.shift_limit(installed);
             Some((firm.clone(), (wear, installed, next, limit)))
@@ -107,7 +108,8 @@ impl InitialWorld {
                 .private_credit
                 .sites
                 .get(&plant.organization())
-                .map_or(plant.daily_capacity, |site| site.daily_capacity);
+                .map_or(plant.daily_capacity, |site| site.daily_capacity)
+                * self.enterprises.lines.get(firm).map_or(1, |l| l.plant.shifts_per_line());
             let limits = &mut self.enterprises.industry_restart_limits;
             let limit = match self.intraday.wear.get(firm) {
                 Some(&(old, capacity, next, limit)) if old == *wear && capacity == installed => {
@@ -160,6 +162,7 @@ impl InitialWorld {
                 matches!(
                     stop.reason,
                     StopReason::InactiveOperator
+                        | StopReason::Retrofit
                         | StopReason::Removed
                         | StopReason::OperatorStopped
                         | StopReason::CreditSuspension

@@ -419,6 +419,7 @@ fn ranked_goods(global: &BTreeMap<String, MarketDebugQuote>, name: impl Fn(&str)
 fn stop_label(reason: StopReason) -> Words {
     use StopReason::*;
     match reason {
+        Retrofit => ("技改停工", "Retrofitting"),
         NoFundedDemand => ("缺有资金需求", "No funded demand"),
         MissingMaterials => ("缺原料", "Missing materials"),
         NegativeMargin => ("负利润", "Negative margin"),

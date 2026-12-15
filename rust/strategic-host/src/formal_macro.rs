@@ -1319,6 +1319,10 @@ impl MacroEconomy {
         }
     }
 
+    pub(crate) fn record_conversion_fee(&mut self, center: &str, amount: i64) {
+        Self::update_producer_receipts(&mut self.producer_receipts, self.local.get_mut(center).unwrap(), amount);
+    }
+
     #[cfg(test)]
     pub(crate) fn add_test_producer_receipts(&mut self, center: &str, amount: i64) {
         Self::update_producer_receipts(&mut self.producer_receipts, self.local.get_mut(center).unwrap(), amount);

@@ -528,6 +528,7 @@ impl WorldBootstrap {
         world.refresh_transport_technology();
         world.refresh_administrative_markets();
         self.open_market_industry(&mut world, saved_ledger)?;
+        world.restore_production_methods(None)?;
         if saved_ledger.is_none() {
             // Use the same anonymous population and regional basket as daily checkout.
             // Named residents already received their personal endowments above.
@@ -554,7 +555,11 @@ impl WorldBootstrap {
             world.native_opening = if prologue.is_some() {
                 self.opening_with_controller(source_id, place, None, None, version, office, None)?.native_opening
             } else {
-                Arc::new(crate::formal_save::delta::prepare(world.snapshot())?)
+                // Write explicit IDs for every site. A pre-P76 delta must
+                // leave the component absent, including for runtime workshops.
+                let mut neutral = world.snapshot();
+                neutral.as_object_mut().unwrap().remove("production_methods");
+                Arc::new(crate::formal_save::delta::prepare(neutral)?)
             };
         }
         Ok(world)

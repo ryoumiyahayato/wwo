@@ -30,14 +30,20 @@ pub struct Retrofit {
     pub paid_centimes: u32,
     pub machinery_milli: u32,
     pub remaining_days: u16,
-    started_minute: i64,
+    pub(crate) started_minute: i64,
+    pub(crate) lines: u32,
+    pub(crate) scale: u32,
+    equipment_cost: i64,
     payer: String,
     contractor: String,
 }
 
 impl Retrofit {
-    fn receipt(&self, site: &str) -> String {
+    pub(crate) fn receipt(&self, site: &str) -> String {
         format!("tech_pm:{site}:{}", self.started_minute)
+    }
+    pub(crate) fn has_purchase(&self, seller: &str) -> bool {
+        self.equipment_cost > 0 && self.contractor == seller
     }
     fn reference(&self, current: &str) -> String {
         format!("{current}:{}", self.target_id)
@@ -45,23 +51,40 @@ impl Retrofit {
 
     fn verify(
         &self,
-        state: &FacilitySnapshot,
+        site: &str,
+        current: &str,
+        minute: i64,
+        completed: bool,
         catalog: &ProductionMethodCatalog,
         ledger: &Ledger,
     ) -> io::Result<()> {
         let target = catalog.method(&self.target_id)?;
-        let minute = state.as_of_minute;
-        let receipt = self.receipt(&state.key);
+        let receipt = self.receipt(site);
+        if !(1..=1000).contains(&self.lines) || !matches!(self.scale, 1 | 100) {
+            return Err(invalid("invalid retrofit scale"));
+        }
+        let (fee, equipment) = target.capital(self.lines, self.scale);
         if self.started_minute < 0
             || self.started_minute > minute
-            || target.recipe != catalog.method(&state.current_id)?.recipe
-            || target.id == state.current_id
-            || self.paid_centimes != target.retrofit_centimes
-            || self.machinery_milli != target.equipment_milli["machinery"]
-            || self.remaining_days == 0
+            || target.recipe != catalog.method(current)?.recipe
+            || target.id == current
+            || self.paid_centimes != fee
+            || self.machinery_milli != equipment
+            || (self.remaining_days == 0) != completed
             || i64::from(self.remaining_days)
-                != i64::from(target.retrofit_days)
-                    - (minute - self.started_minute) / MINUTES_PER_DAY
+                != (i64::from(target.retrofit_days)
+                    - (minute - self.started_minute) / MINUTES_PER_DAY)
+                    .max(0)
+            || self.equipment_cost < 0
+            || self.equipment_cost > 0
+                && !ledger.has_payment(
+                    &format!("{receipt}:equipment"),
+                    &self.payer,
+                    &self.contractor,
+                    self.equipment_cost,
+                    "capital_equipment",
+                    &receipt,
+                )
             || ledger.payment_minute(&receipt) != Some(self.started_minute)
             || !ledger.has_payment(
                 &receipt,
@@ -69,7 +92,7 @@ impl Retrofit {
                 &self.contractor,
                 i64::from(self.paid_centimes),
                 "capital_equipment",
-                &self.reference(&state.current_id),
+                &self.reference(current),
             )
         {
             return Err(invalid("invalid retrofit progress or payment"));
@@ -92,6 +115,8 @@ pub struct FacilitySnapshot {
     as_of_minute: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     retrofit: Option<Retrofit>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    completed: Vec<Retrofit>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -113,6 +138,7 @@ impl FacilityPmState {
             current_id: recipe.to_owned(),
             as_of_minute: 0,
             retrofit: None,
+            completed: Vec::new(),
         }))
     }
 
@@ -125,6 +151,7 @@ impl FacilityPmState {
         if let Some(recipe) = &snapshot.recipe {
             if !snapshot.current_id.is_empty()
                 || snapshot.retrofit.is_some()
+                || !snapshot.completed.is_empty()
                 || snapshot.as_of_minute != 0
             {
                 return Err(invalid("ambiguous legacy PM state"));
@@ -143,10 +170,48 @@ impl FacilityPmState {
         {
             return Err(invalid("invalid facility or future PM state"));
         }
+        let mut installed = current.recipe.as_str();
+        let mut earliest = 0;
+        for job in &snapshot.completed {
+            if job.started_minute < earliest {
+                return Err(invalid("overlapping PM contracts"));
+            }
+            job.verify(
+                &snapshot.key,
+                installed,
+                snapshot.as_of_minute,
+                true,
+                catalog,
+                ledger,
+            )?;
+            installed = &job.target_id;
+            earliest = job.started_minute
+                + i64::from(catalog.method(installed)?.retrofit_days) * MINUTES_PER_DAY;
+        }
+        if installed != current.id {
+            return Err(invalid("missing PM commissioning record"));
+        }
         if let Some(job) = &snapshot.retrofit {
-            job.verify(&snapshot, catalog, ledger)?;
+            if job.started_minute < earliest {
+                return Err(invalid("overlapping retrofit"));
+            }
+            job.verify(
+                &snapshot.key,
+                installed,
+                snapshot.as_of_minute,
+                false,
+                catalog,
+                ledger,
+            )?;
         }
         Ok(Self(snapshot))
+    }
+
+    pub(crate) fn contracts(&self) -> impl Iterator<Item = &Retrofit> {
+        self.0.completed.iter().chain(self.retrofit())
+    }
+    pub(crate) fn as_of_minute(&self) -> i64 {
+        self.0.as_of_minute
     }
 
     pub fn current_id(&self) -> &str {
@@ -182,6 +247,24 @@ impl FacilityPmState {
         knows: impl Fn(&str) -> bool,
         close: OldMethodClose<'_>,
         resources: RetrofitResources<'_>,
+    ) -> io::Result<()> {
+        self.begin_funded(
+            catalog, target_id, decision, clock, knows, close, resources, 1, 1, 0,
+        )
+    }
+
+    pub(crate) fn begin_funded(
+        &mut self,
+        catalog: &ProductionMethodCatalog,
+        target_id: &str,
+        decision: &super::Decision<'_>,
+        clock: GameClock,
+        knows: impl Fn(&str) -> bool,
+        close: OldMethodClose<'_>,
+        resources: RetrofitResources<'_>,
+        lines: u32,
+        scale: u32,
+        equipment_cost: i64,
     ) -> io::Result<()> {
         let now = clock.snapshot().total_minutes;
         let target = catalog.method(target_id)?;
@@ -219,6 +302,9 @@ impl FacilityPmState {
             target_id: target_id.to_owned(),
             remaining_days: target.retrofit_days,
             started_minute: now,
+            lines,
+            scale,
+            equipment_cost,
             paid_centimes: target.retrofit_centimes,
             machinery_milli: target.equipment_milli["machinery"],
             payer: resources.payer.to_owned(),
@@ -229,15 +315,37 @@ impl FacilityPmState {
         if resources.ledger.payment(&id).is_some() || job.payer == job.contractor {
             return Err(invalid("repeated retrofit payment or self-transfer"));
         }
-        resources.ledger.transfer(
-            &id,
-            &job.payer,
-            &job.contractor,
-            i64::from(job.paid_centimes),
-            now,
-            "capital_equipment",
-            &job.reference(self.current_id()),
-        )?;
+        let reference = job.reference(self.current_id());
+        if equipment_cost > 0 {
+            use crate::formal_ledger::PaymentLeg;
+            let leg = |id, amount, reference| PaymentLeg {
+                id,
+                from: &job.payer,
+                to: &job.contractor,
+                amount,
+                kind: "capital_equipment",
+                reference,
+            };
+            resources.ledger.batch_payment(
+                &format!("{id}:purchase"),
+                &[
+                    leg(&id, i64::from(job.paid_centimes), &reference),
+                    leg(&format!("{id}:equipment"), equipment_cost, &id),
+                ],
+                now,
+                &Default::default(),
+            )?;
+        } else {
+            resources.ledger.transfer(
+                &id,
+                &job.payer,
+                &job.contractor,
+                i64::from(job.paid_centimes),
+                now,
+                "capital_equipment",
+                &reference,
+            )?;
+        }
         *resources.free_machinery_milli -= i64::from(job.machinery_milli);
         self.0.as_of_minute = now;
         self.0.retrofit = Some(job);
@@ -264,7 +372,8 @@ impl FacilityPmState {
                     return Err(invalid("commissioning technology unavailable"));
                 }
                 self.0.current_id = job.target_id.clone();
-                self.0.retrofit = None;
+                job.remaining_days = 0;
+                self.0.completed.push(self.0.retrofit.take().unwrap());
             } else {
                 job.remaining_days = remaining as u16;
             }

@@ -550,6 +550,7 @@ impl InitialWorld {
         self.settle_research_day(boundary);
         mark("settle_research_day");
         self.clock = boundary;
+        self.settle_production_methods()?;
         self.recover_character_exposure();
         self.settle_will_succession()?;
         self.expire_diplomacy_day();

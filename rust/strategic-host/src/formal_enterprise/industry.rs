@@ -31,6 +31,8 @@ struct SiteRecord {
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct IndustrialPlant {
+    #[serde(skip)]
+    pub method: Option<std::sync::Arc<crate::tech_pm::ProductionMethod>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) settlement_account: Option<String>,
     pub(super) key: String,
@@ -50,7 +52,120 @@ pub struct IndustrialPlant {
     pub(super) opening_stock_milli: BTreeMap<String, i64>,
 }
 
+#[derive(Serialize)]
+#[serde(transparent)]
+pub(crate) struct Line {
+    pub state: crate::tech_pm::FacilityPmState,
+    #[serde(skip)]
+    pub plant: IndustrialPlant,
+}
+
+impl Line {
+    pub(crate) fn install(base: &IndustrialPlant, state: crate::tech_pm::FacilityPmState) -> io::Result<Self> {
+        Ok(Self { plant: Self::project(base, &state)?, state })
+    }
+
+    pub(crate) fn project(base: &IndustrialPlant, state: &crate::tech_pm::FacilityPmState) -> io::Result<IndustrialPlant> {
+        let method = crate::tech_pm::catalog().method(state.current_id())?;
+        if method.recipe != base.recipe || state.key() != base.site() {
+            return Err(invalid("PM belongs to another site or recipe"));
+        }
+        let mut plant = base.with_method(method);
+        // Conversion is authorized only after all old lots have been exhausted.
+        if state.contracts().any(|job| job.remaining_days == 0) { plant.opening_stock_milli.clear(); }
+        Ok(plant)
+    }
+
+    // Each interval covers the working days (start, end]. The day of
+    // authorization used the previous method, the last conversion day is idle.
+    fn periods(&self, through: i64) -> impl Iterator<Item=(i64, i64, &'static crate::tech_pm::ProductionMethod)> + '_ {
+        let catalog = crate::tech_pm::catalog();
+        let mut method = catalog.method(&self.plant.recipe).unwrap();
+        let mut start = 0;
+        self.state.contracts().map(Some).chain(std::iter::once(None)).map(move |job| {
+            let end = job.map_or(through, |j| j.started_minute / crate::formal_clock::MINUTES_PER_DAY);
+            let period = (start, end.min(through), method);
+            if let Some(job) = job {
+                method = catalog.method(&job.target_id).unwrap();
+                start = end + i64::from(method.retrofit_days);
+            }
+            period
+        })
+    }
+
+    pub(crate) fn method_on(&self, day: i64) -> Option<&'static crate::tech_pm::ProductionMethod> {
+        self.periods(day).find(|&(start, end, _)| start < day && end == day).map(|(_, _, m)| m)
+    }
+
+    pub(crate) fn batches_between(&self, from: i64, through: i64) -> i64 {
+        self.periods(through).map(|(start, end, m)| {
+            (end - start.max(from)).max(0).saturating_mul(i64::from(m.batches_per_day))
+        }).fold(0, i64::saturating_add)
+    }
+
+    pub(crate) fn installed(&self) -> impl Iterator<Item=&'static crate::tech_pm::ProductionMethod> + '_ {
+        self.periods(self.state.as_of_minute() / crate::formal_clock::MINUTES_PER_DAY)
+            .filter(|(start, end, _)| start <= end).map(|(_, _, m)| m)
+    }
+
+    pub(crate) fn max_staff(&self) -> i64 {
+        let scale = self.plant.batch_scale();
+        self.installed().map(|m| i64::from(m.batches_per_day)
+            * m.labor.iter().map(|j| i64::from(j.workers.div_ceil(scale))).sum::<i64>()).max().unwrap_or(0)
+    }
+
+    pub(crate) fn register(lines: &mut BTreeMap<String, Self>, plant: &IndustrialPlant) -> io::Result<()> {
+        let catalog = crate::tech_pm::catalog();
+        if catalog.method(&plant.recipe).is_ok() {
+            let state = crate::tech_pm::FacilityPmState::from_legacy(catalog, &plant.site(), &plant.recipe)?;
+            lines.insert(plant.firm(), Self::install(plant, state)?);
+        }
+        Ok(())
+    }
+}
+
 impl IndustrialPlant {
+    fn with_method(&self, method: &crate::tech_pm::ProductionMethod) -> Self {
+        debug_assert_eq!(self.recipe, method.recipe);
+        let mut plant = self.clone();
+        let batch = method.batch(self.batch_scale());
+        plant.inputs = batch.inputs_milli.iter().map(|(k, &q)| (k.clone(), i64::from(q))).collect();
+        plant.outputs = batch.outputs_milli.iter().map(|(k, &q)| (k.clone(), i64::from(q))).collect();
+        plant.workers_per_batch = batch.crew();
+        plant.method = Some(std::sync::Arc::new(batch));
+        plant
+    }
+
+    pub(crate) fn batch_scale(&self) -> u32 {
+        if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
+    }
+
+    pub(crate) fn shift_capacity(&self) -> i64 {
+        self.daily_capacity * self.shifts_per_line()
+    }
+
+    pub(crate) fn shifts_per_line(&self) -> i64 {
+        self.method.as_ref().map_or(1, |m| i64::from(m.batches_per_day))
+    }
+
+    pub(crate) fn shift_hours(&self) -> i64 {
+        self.method.as_ref().map_or(8, |m| i64::from(m.hours_per_worker))
+    }
+
+    // Resource slots are measured in legacy primary-output units. An electric
+    // mine still consumes its deposit. Dairy and beef draw on the same pasture.
+    pub(crate) fn resource_lot(&self) -> Option<(&'static str, f64)> {
+        let recipe = production_recipe(&self.recipe)?;
+        if !recipe.inputs.is_empty() { return None; }
+        let first = recipe.outputs.first()?;
+        let ratio = if let Some(method) = &self.method {
+            let base = crate::tech_pm::catalog().method(&self.recipe).ok()?;
+            let (source, &kg) = base.source_kg.first_key_value()?;
+            f64::from(method.source_kg[source]) / f64::from(kg)
+        } else { 1. };
+        Some((&first.commodity_id, first.units * ratio / f64::from(self.batch_scale())))
+    }
+
     pub fn organization(&self) -> String {
         format!("organization:{}", self.key)
     }
@@ -343,6 +458,7 @@ impl EnterpriseOpening {
                 return Err(invalid(format!("invalid industrial site {}", row.key)));
             }
             let plant = IndustrialPlant {
+                method: None,
                 settlement_account: None,
                 key: row.key,
                 name: row.name,
@@ -398,26 +514,27 @@ impl Enterprises {
                     continue;
                 };
                 let capacity = credit.sites().find(|site| site.firm == *firm).map_or(plant.daily_capacity, |site| site.peak_capacity);
+                let line = self.lines.get(firm);
                 let limit = match field {
                     "industry_daily_batches" => {
                         if !rows.get(firm).is_some_and(|total| amount <= *total) {
                             errors.push(enterprise_error(firm, field, "当日产量缺少累计生产记录或超过累计产量").with_dependency(firm));
                         }
-                        i128::from(capacity)
+                        i128::from(capacity) * i128::from(line.map_or(1, |l| l.batches_between(day - 1, day)))
                     }
                     "industry_staffed_positions" => {
                         if !rows.contains_key(firm) {
                             errors.push(enterprise_error(firm, field, "在岗人数缺少对应累计生产记录").with_dependency(firm));
                         }
-                        i128::from(capacity) * i128::from(plant.workers_per_batch)
+                        i128::from(capacity) * i128::from(line.map_or(plant.workers_per_batch, Line::max_staff))
                     }
                     "industry_restart_limits" => {
                         if self.stopped.contains(firm) {
                             errors.push(enterprise_error(firm, field, "停业企业不应保留复工批次限额").with_dependency(firm));
                         }
-                        i128::from(capacity)
+                        i128::from(capacity) * i128::from(line.map_or(1, |l| l.plant.shifts_per_line()))
                     }
-                    _ => i128::from(day.saturating_mul(capacity)),
+                    _ => i128::from(capacity) * i128::from(line.map_or(day, |l| l.batches_between(0, day))),
                 };
                 if !(1..=limit).contains(&i128::from(amount)) {
                     errors.push(enterprise_error(firm, field, "生产、在岗或复工限额超过已登记企业容量")
@@ -426,5 +543,44 @@ impl Enterprises {
             }
         }
         errors
+    }
+}
+
+#[cfg(test)]
+mod pm_tests {
+    use super::*;
+    #[test]
+    fn production_switch_installs_all_39_bills_without_inheriting_old_goods() -> io::Result<()> {
+        let world = crate::formal_bootstrap::WorldBootstrap::load()?.create("united_states_1900")?;
+        let mut seen = 0;
+        for m in crate::tech_pm::catalog().methods() {
+            let mut site = world.industrial_plants().map(|(p,_)| p).find(|p| p.recipe == m.recipe && p.batch_scale() == 1)
+                .cloned().map(Ok).unwrap_or_else(|| {
+                    let p = world.industrial_plants().find(|(p,_)| p.recipe == "steelworks").unwrap().0;
+                    IndustrialPlant::workshop_plant(1, "PM", &p.polity, &p.district, p.district_id, &p.labor_pool, &m.recipe)
+                })?;
+            let scale = site.batch_scale();
+            site = site.with_method(m);
+            assert_eq!(site.inputs.len(), m.inputs_milli.len());
+            assert_eq!(site.outputs.len(), m.outputs_milli.len());
+            for (id, qty) in &m.inputs_milli { assert_eq!(site.inputs[id], i64::from(qty.div_ceil(scale))); }
+            for (id, qty) in &m.outputs_milli { assert_eq!(site.outputs[id], i64::from(qty / scale)); }
+            let batch = site.method.as_ref().unwrap();
+            assert_eq!(site.workers_per_batch, batch.crew());
+            assert_eq!(site.shift_capacity(), site.daily_capacity * i64::from(m.batches_per_day));
+            assert_eq!(batch.labor.len(), m.labor.len());
+            assert_eq!(batch.primary_output, m.primary_output);
+            let shift = crate::tech_pm::ProductionShift { method: batch, batches: site.shift_capacity(), scale };
+            assert_eq!(shift.jobs().map(|(_, count)| count).sum::<i64>(), shift.batches * site.workers_per_batch);
+            for (id, loss) in shift.losses_milli() {
+                assert_eq!(loss, i64::from(m.losses_milli[id].div_ceil(scale)) * shift.batches);
+            }
+            assert_eq!(shift.residue_grams(), i64::from(m.residue_kg) * shift.batches * 1000 / i64::from(scale));
+            for (id, qty) in &m.losses_milli { assert_eq!(batch.losses_milli[id], qty.div_ceil(scale)); }
+            assert_eq!(site.resource_lot().is_some(), m.source_kg.keys().any(|k| k != "air_water"), "{}", m.id);
+            seen += 1;
+        }
+        assert_eq!(seen, 39);
+        Ok(())
     }
 }

@@ -1,15 +1,12 @@
 # 生产科技基点迁移清单
 
-基线为 `005da228`。[原科技树](../data/world_map/historical/tech_tree_1900.json)有 48 项科技涉及生产，合计 49 条加成。工业产能 14 条，生产效率 21 条，作物产量 14 条。`synthetic_nitrogen` 同时占两列。下表数字单位为基点，100 基点相当于 1%。
+下表记录 P72 提交 82622857 的历史值。48 项科技共有 49 条生产加成。其中工业产能 14 条，生产效率 21 条，作物产量 14 条。`synthetic_nitrogen` 同时占两列。100 基点相当于 1%。
 
-## 已有代码路径
+## P76 迁移结果
 
-1. [formal_tech.rs](../rust/strategic-host/src/formal_tech.rs#L185) 汇总开局和截至指定日已完成科技的 `modifiers`。
-2. [economic_population.rs](../rust/strategic-host/src/formal_bootstrap/economic_population.rs#L84) 按市场内各所有者份额加权，除以 10,000 后写入 `efficiency`、`industry`、`crops`。
-3. [formal_macro/local.rs](../rust/strategic-host/src/formal_macro/local.rs#L1354) 将效率和行业加成乘入统计产能。[market_production.rs](../rust/strategic-host/src/formal_enterprise/market_production.rs#L106) 用效率和作物加成折算初级品工时。
-4. [settlement.rs](../rust/strategic-host/src/formal_enterprise/settlement.rs#L224) 按生产率反算班组人数并向上取整。农业取作物项，加工取工业项，采掘只取通用效率。
+[科技树](../data/world_map/historical/tech_tree_1900.json) 已删除这 49 条加成。[科技系统](../rust/strategic-host/src/formal_tech.rs) 不再接受这三类字段。统计市场、上游直供、工厂排班均已取消对应乘数。危机、组织、运输、健康和税务仍走原有独立规则。
 
-迁移时按厂址选择一条计算路径。已使用 PM 表的厂址应直接读取工种人数、班次、投入和可售产出，移除上述三类科技乘数，避免重复计入。危机、组织、运输、健康、税务等独立因素须分别处理。本次保留既有公式及原数据。
+[生产日结](../rust/strategic-host/src/formal_enterprise/production_methods.rs) 按目录中的 `requires` 和可用年份筛选工艺。23 项科技是工艺的直接前置。其余 25 项保留研究关系，未新增配方或隐含加成。[工艺说明](tech_pm.md) 列出物量、工价、投资和停工口径。
 
 ## 完整清单
 

@@ -1,4 +1,4 @@
-//! Standalone production methods. No production, order or clock hooks.
+//! Physical production methods and paid conversions for industrial sites.
 use crate::{formal_clock::GameClock, formal_save::invalid};
 use serde::Deserialize;
 use std::{
@@ -19,7 +19,7 @@ const MARKET: &str = include_str!("../../../../data/alpha/commodity_market_1900.
 const TECH: &str = include_str!("../../../../data/world_map/historical/tech_tree_1900.json");
 const JOBS: &str = include_str!("../../../../data/characters/character_generation.json");
 
-#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Labor {
     pub occupation_id: String,
@@ -28,7 +28,7 @@ pub struct Labor {
 }
 
 /// Bags are woven and used on site. Only the contents are sold.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Packaging {
     pub sacks: u32,
@@ -36,7 +36,7 @@ pub struct Packaging {
     pub cement_kg_per_sack: u32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct ProductionMethod {
     pub id: String,
@@ -61,6 +61,35 @@ pub struct ProductionMethod {
     pub retrofit_days: u16,
     pub equipment_zh: String,
     pub equipment_milli: BTreeMap<String, u32>,
+}
+
+/// Physical totals for a paid shift. Job categories are mutually exclusive.
+pub struct ProductionShift<'a> {
+    pub method: &'a ProductionMethod,
+    pub batches: i64,
+    pub(crate) scale: u32,
+}
+
+impl<'a> ProductionShift<'a> {
+    pub fn jobs(&self) -> impl Iterator<Item = (&'a Labor, i64)> {
+        let batches = self.batches;
+        self.method
+            .labor
+            .iter()
+            .map(move |job| (job, i64::from(job.workers) * batches))
+    }
+
+    pub fn losses_milli(&self) -> impl Iterator<Item = (&'a str, i64)> {
+        let batches = self.batches;
+        self.method
+            .losses_milli
+            .iter()
+            .map(move |(id, qty)| (id.as_str(), i64::from(*qty) * batches))
+    }
+
+    pub fn residue_grams(&self) -> i64 {
+        i64::from(self.method.residue_kg) * 1000 * self.batches / i64::from(self.scale)
+    }
 }
 
 impl ProductionMethod {
@@ -257,5 +286,59 @@ impl ProductionMethodCatalog {
 
     pub fn methods(&self) -> impl Iterator<Item = &ProductionMethod> {
         self.methods.values()
+    }
+}
+
+/// The embedded, validated catalogue is shared by opening, settlement and restore.
+pub fn catalog() -> &'static ProductionMethodCatalog {
+    static DATA: std::sync::OnceLock<ProductionMethodCatalog> = std::sync::OnceLock::new();
+    DATA.get_or_init(|| ProductionMethodCatalog::load().expect("embedded production methods"))
+}
+
+impl ProductionMethod {
+    /// Workshop bays run hundredth batches. Never round a purchase down or a sale up.
+    pub(crate) fn batch(&self, scale: u32) -> Self {
+        let mut row = self.clone();
+        if scale != 1 {
+            for n in row.inputs_milli.values_mut() {
+                *n = n.div_ceil(scale);
+            }
+            for n in row.outputs_milli.values_mut() {
+                *n /= scale;
+            }
+            for n in row.losses_milli.values_mut() {
+                *n = n.div_ceil(scale);
+            }
+            for job in &mut row.labor {
+                job.workers = job.workers.div_ceil(scale);
+            }
+        }
+        row
+    }
+
+    fn capital(&self, lines: u32, scale: u32) -> (u32, u32) {
+        (
+            (self.retrofit_centimes * lines).div_ceil(scale),
+            (self.equipment_milli["machinery"] * lines).div_ceil(scale),
+        )
+    }
+}
+
+impl ProductionMethodCatalog {
+    // Quote the whole site, including the lost shifts on every installed line.
+    pub(crate) fn site_options(&self, recipe: &str, lines: u32, scale: u32) -> Self {
+        let methods = self
+            .methods()
+            .filter(|m| m.recipe == recipe)
+            .map(|m| {
+                let mut row = m.batch(scale);
+                row.batches_per_day *= lines as u16;
+                let (fee, equipment) = m.capital(lines, scale);
+                row.retrofit_centimes = fee;
+                row.equipment_milli.insert("machinery".into(), equipment);
+                (row.id.clone(), row)
+            })
+            .collect();
+        Self { methods }
     }
 }

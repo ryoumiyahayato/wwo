@@ -168,6 +168,8 @@ use std::{
 
 #[path = "formal_enterprise/settlement.rs"]
 mod industrial_settlement;
+#[path = "formal_enterprise/production_methods.rs"]
+mod production_methods;
 
 pub(crate) const START_DATE: &str = "1900-01-01";
 

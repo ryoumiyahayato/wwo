@@ -71,7 +71,7 @@ fn business(list: &mut List, state: &State, w: &InitialWorld) {
     let selected = state.selected[Panel::Actions.index()].as_deref();
     if state.picker == Picker::Recipes || selected.and_then(production_recipe).is_none() {
         list.heading("选择作坊生产工艺");
-        for recipe in production_recipes().iter().filter(|r| !r.inputs.is_empty()) {
+        for recipe in production_recipes().iter().filter(|r| !r.inputs.is_empty() || r.recipe_id == "farm_livestock") {
             offer(list, state, names::entity("recipes", &recipe.recipe_id, false), "", Request::Select(Panel::Actions, recipe.recipe_id.clone()), false);
         }
         return;

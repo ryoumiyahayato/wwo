@@ -20,7 +20,8 @@ impl WeeklyShortages {
         self.day >= WEEK && self.day == world.clock.current_day() / WEEK * WEEK
             && self.lines.iter().all(|(firm, center, good)| {
                 world.enterprise_opening.industry.get(firm).is_some_and(|plant| {
-                    plant.outputs.contains_key(good) && world.macro_economy.local.get(center)
+                    world.enterprises.lines.get(firm).map_or_else(|| plant.outputs.contains_key(good),
+                        |l| l.method_on(self.day).is_some_and(|m| m.outputs_milli.contains_key(good))) && world.macro_economy.local.get(center)
                         .is_some_and(|market| market.unit == plant.polity && market.goods.contains_key(good))
                 })
             })
@@ -60,6 +61,7 @@ impl InitialWorld {
         let mut proposals = Vec::new();
         for (firm, &shift) in &self.enterprises.industry_daily_batches {
             let Some(plant) = self.enterprise_opening.industry.get(firm) else { continue };
+            let plant = self.enterprises.lines.get(firm).map_or(plant, |l| &l.plant);
             let id = plant.organization();
             let site = credit.sites.get(&id);
             if shift <= 0 || self.player_directs(&id) || credit.banks.contains_key(&id)
@@ -76,7 +78,7 @@ impl InitialWorld {
             }
             let capacity = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
             let mut sustained = false;
-            if shift == capacity && capacity < 1_000 && signal.high_margin {
+            if shift == capacity * plant.shifts_per_line() && capacity < 1_000 && signal.high_margin {
                 for (good, &lot) in &plant.outputs {
                     if self.macro_economy.commissioning_shortfall(&signal.center, good) * 1000. < lot as f64 {
                         continue;
@@ -111,6 +113,7 @@ impl InitialWorld {
     ) -> io::Result<()> {
         let Proposal { expand, income, firm, shift } = proposal;
         let plant = &self.enterprise_opening.industry[&firm];
+        let plant = self.enterprises.lines.get(&firm).map_or(plant, |l| &l.plant);
         let borrower = plant.organization();
         let Some(&completed) = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&firm)) else { return Ok(()) };
         let site = self.private_credit().sites.get(&borrower);

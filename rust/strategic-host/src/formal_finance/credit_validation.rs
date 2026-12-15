@@ -179,21 +179,27 @@ impl InitialWorld {
             let operator = self.organization(&site.operator).ok_or_else(|| invalid("unknown asset operator"))?;
             let investments: Vec<_> = credit.investments.values().filter(|i| i.organization == *id).collect();
             let prior = credit.site_carry.get(id);
+            let line = self.enterprises.lines.get(&site.firm);
+            let workers = line.map_or(plant.workers_per_batch, |l| l.max_staff());
+            let mut materials: BTreeSet<_> = plant.inputs.keys().collect();
+            if let Some(line) = line {
+                materials.extend(line.installed().flat_map(|m| m.inputs_milli.keys()));
+            }
             let capacity = plant.daily_capacity + prior.map_or(0, |c| c.capacity) + investments.iter().filter(|i| i.expansion).map(|i| i.quantity_milli/1000).sum::<i64>();
             let equipment = plant.daily_capacity * 10_000 + prior.map_or(0, |c| c.equipment) + investments.iter().filter(|i| i.expansion).map(|i| i.amount).sum::<i64>();
             if id != &plant.organization() || site.site != plant.site() || site.peak_capacity != capacity || site.equipment_value != equipment
                 || !(0..=1_000).contains(&site.daily_capacity) || site.daily_capacity > site.peak_capacity
                 || !(0..=day).contains(&site.enrolled_day) || site.baseline_batches < 0 || site.retained_workers_bp > 10_000
                 || operator.account.as_deref() != Some(site.settlement_account.as_str())
-                || site.employed < 0 || site.employed > site.daily_capacity * plant.workers_per_batch
-                || site.staffed_positions < 0 || site.staffed_positions > site.peak_capacity * plant.workers_per_batch
-                || site.purchased_materials_milli.keys().chain(site.prepaid_materials_milli.keys()).chain(site.disposed_materials_milli.keys()).any(|g| !plant.inputs.contains_key(g)) {
+                || site.employed < 0 || site.employed > site.daily_capacity * workers
+                || site.staffed_positions < 0 || site.staffed_positions > site.peak_capacity * workers
+                || site.purchased_materials_milli.keys().chain(site.prepaid_materials_milli.keys()).chain(site.disposed_materials_milli.keys()).any(|g| !materials.contains(g)) {
                 return Err(invalid("invalid financed site identity, assets, operator or workers"));
             }
             let produced: i64 = credit.production.iter().filter(|p| p.organization == *id).map(|p| p.batches).sum();
             let total = self.enterprises.industry_batches.as_ref().and_then(|b| b.get(&site.firm)).copied().unwrap_or(0);
             if total != site.baseline_batches + prior.map_or(0, |c| c.batches) + produced { return Err(invalid("financed production differs from enterprise batch ledger")); }
-            for good in plant.inputs.keys() {
+            for good in materials {
                 let bought: i64 = investments.iter().filter(|i| !i.expansion && i.commodity == *good).map(|i| i.quantity_milli).sum();
                 let used: i64 = credit.production.iter().filter(|p| p.organization == *id).map(|p| p.prepaid_used.get(good).copied().unwrap_or(0)).sum();
                 let prepaid = site.prepaid_materials_milli.get(good).copied().unwrap_or(0);
@@ -223,9 +229,15 @@ impl InitialWorld {
         for p in &credit.production {
             let site = credit.sites.get(&p.organization).ok_or_else(|| invalid("unknown production owner"))?;
             let plant = &self.enterprise_opening.industry[&site.firm];
+            let method = self.enterprises.lines.get(&site.firm).map(|line|
+                line.method_on(p.day).ok_or_else(|| invalid("production during retrofit"))).transpose()?;
+            let shifts = method.map_or(1, |m| i64::from(m.batches_per_day));
+            let crew = method.map_or(plant.workers_per_batch, |m| m.crew());
+            let input = |g: &String| method.map_or_else(|| plant.inputs.get(g).copied(),
+                |m| m.inputs_milli.get(g).copied().map(i64::from));
             if !produced_days.insert((&p.organization, p.day)) || !(site.enrolled_day + 1..=day).contains(&p.day)
-                || !(1..=site.peak_capacity).contains(&p.batches) || p.workers <= 0 || p.workers > p.batches * plant.workers_per_batch
-                || p.prepaid_used.iter().any(|(g, n)| *n <= 0 || plant.inputs.get(g).is_none_or(|q| *n > p.batches * q)) {
+                || !(1..=site.peak_capacity * shifts).contains(&p.batches) || p.workers <= 0 || p.workers > p.batches * crew
+                || p.prepaid_used.iter().any(|(g, n)| *n <= 0 || input(g).is_none_or(|q| *n > p.batches * q)) {
                 return Err(invalid("invalid credited production record"));
             }
         }
@@ -240,6 +252,8 @@ impl InitialWorld {
                 || i.unit_price <= 0 || price < scale || rounded_price != i128::from(i.unit_price)
                 || i.expansion && (i.commodity != "machinery" || i.quantity_milli % 1000 != 0)
                 || !i.expansion && !plant.inputs.contains_key(&i.commodity)
+                    && !self.enterprises.lines.get(&site.firm).is_some_and(|l|
+                        l.installed().any(|m| m.inputs_milli.contains_key(&i.commodity)))
                 || !(site.enrolled_day * MINUTES_PER_DAY..=self.clock.snapshot().total_minutes).contains(&i.minute)
                 || i128::from(i.amount) != (i128::from(i.quantity_milli) * price + denominator - 1) / denominator {
                 return Err(invalid("invalid investment asset record"));
