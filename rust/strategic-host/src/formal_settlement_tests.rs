@@ -464,6 +464,17 @@ fn formal_freight_90_days() -> io::Result<()> {
             }
             assert!(expected == actual, "native day 15+15 drift");
             eprintln!("native 15+15 identical, {} bytes", actual.len());
+            let continuous_path = slot.with_extension("continuous.wwob");
+            let resumed_path = slot.with_extension("resumed.wwob");
+            write_native_slot(&continuous_path, &world)?;
+            write_native_slot(&resumed_path, &replay)?;
+            let expected_binary = std::fs::read(&continuous_path)?;
+            let actual_binary = std::fs::read(&resumed_path)?;
+            std::fs::remove_file(&continuous_path)?;
+            std::fs::remove_file(&resumed_path)?;
+            assert!(expected_binary.starts_with(b"WWOB\x02"), "expected native binary v2");
+            assert!(actual_binary == expected_binary, "native WWOB v2 day 15+15 drift");
+            eprintln!("WWOB v2 15+15 identical, {} bytes", actual_binary.len());
         }
         if !matches!(day, 30 | 60 | 90) { continue; }
         let mut caps = BTreeMap::new();
