@@ -65,7 +65,14 @@ impl Organizations {
             return Err(invalid("no superior"));
         };
         let recipient = self.live(org)?;
-        let source = payer.holdings.account(tx.ledger)?;
+        let source = if payer.kind == Kind::MilitaryUnit && matches!(payer.holdings, Holdings::Organization(_)) {
+            let owner = military_fund(child);
+            tx.ledger.default_account(&owner)
+                .filter(|balance| balance.account_id == format!("account:{owner}"))
+                .ok_or_else(|| invalid("unregistered military collection account"))?
+        } else {
+            payer.holdings.account(tx.ledger)?
+        };
         if source.available < due {
             return Err(invalid("unfunded remittance"));
         }
@@ -236,4 +243,10 @@ impl Organizations {
         row.seats = None;
         Ok(true)
     }
+}
+
+/// Same zero-opening operating-account convention as organization funds.
+/// Never use a second treasury or create a fictitious political government.
+pub(crate) fn military_fund(unit: &OrgId) -> String {
+    format!("firm:military:{}", unit.as_str())
 }

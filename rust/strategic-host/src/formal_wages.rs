@@ -79,6 +79,15 @@ impl WageClaims {
             .map(|claim| claim.due_day).min()
     }
 
+    /// A household wallet may receive several formations' pay. One formation
+    /// must never mutiny over a different unit's overdue claim at that wallet.
+    pub(crate) fn oldest_volunteer_arrears(&self, worker: &str, employer: &str, unit: &str) -> Option<i64> {
+        self.oldest_unpaid_day(worker, employer)?;
+        self.claims.values().filter(|c| c.worker == worker && c.employer == employer
+            && c.paid < c.amount && crate::formal_work::Job::volunteer_terms(&c.job).is_some_and(|(id, _)| id == unit))
+            .map(|c| c.due_day).min()
+    }
+
     pub(crate) fn completed_firm_work<'a>(
         &'a self, firm: &str, day: i64,
     ) -> Vec<CompletedFirmWork<'a>> {
@@ -100,14 +109,39 @@ impl WageClaims {
     pub(crate) fn restore_shifts(
         claims: BTreeMap<String, Claim>, opening: &crate::formal_work::WorkOpening, ledger: &Ledger, clock: GameClock,
         named_actor: impl Fn(&str) -> bool,
+        military: &BTreeMap<String, crate::formal_bootstrap::army::StrategicArmy>,
     ) -> io::Result<Self> {
+        use crate::formal_work::Job;
         let mut worker_days = std::collections::BTreeSet::new();
+        let mut cohort_days = std::collections::BTreeSet::new();
         for (id, claim) in &claims {
-            let job = opening.find(&claim.worker, &claim.job)
+            let mut military_job = None;
+            let mut cohort_unit = None;
+            if let Some((unit, members)) = Job::volunteer_terms(&claim.job) {
+                let army = military.get(unit).ok_or_else(|| invalid("payroll for missing military unit"))?;
+                let is_fund = claim.employer == crate::org_core::military_fund(&army.organization);
+                if army.organization.as_str() != unit || (!is_fund && !ledger.treasuries().any(|s| s == claim.employer)) {
+                    return Err(invalid("unregistered military payroll employer"));
+                }
+                if claim.worker.starts_with("cohort:producers:") && claim.worker.ends_with(":0") {
+                    cohort_unit = Some(unit);
+                } else if members != 1 || !named_actor(&claim.worker) {
+                    return Err(invalid("invalid named volunteer"));
+                }
+                let terms = Job::volunteer(unit, &claim.employer, &army.recruiting_place, members)?;
+                if terms.id != claim.job { return Err(invalid("noncanonical military work")); }
+                military_job = Some(terms);
+            }
+            let job = military_job.as_ref().or_else(|| opening.find(&claim.worker, &claim.job))
                 .or_else(|| opening.entry_job(&claim.job).filter(|_| named_actor(&claim.worker)))
                 .ok_or_else(|| invalid("unknown work terms"))?;
+            // Existing per-person/day non-overlap remains absolute. Collective
+            // labour is keyed by its distinct formal ServiceTarget, not wallet.
+            let unique = if let Some(unit) = cohort_unit {
+                cohort_days.insert((unit, claim.work_day))
+            } else { worker_days.insert((&claim.worker, claim.work_day)) };
             if id != &format!("work:{}:{}:{}", claim.work_day, claim.worker, claim.job)
-                || !worker_days.insert((&claim.worker, claim.work_day))
+                || !unique
                 || !(1..=clock.current_day()).contains(&claim.work_day)
                 || claim.employer != job.employer || claim.denomination != CURRENCY
                 || claim.hours != job.hours || claim.amount != job.hours * job.wage_per_hour

@@ -1,0 +1,275 @@
+use super::player_service::{field_outcome, FieldOutcome};
+use super::*;
+use crate::formal_bootstrap::WorldBootstrap;
+use crate::formal_clock::MINUTES_PER_DAY;
+use crate::formal_negotiation::Decision;
+use crate::formal_service::DutyCondition;
+
+const UNIT: &str = "army:command_enlist";
+const GOV: &str = "organization:gov_british_isles_1900";
+
+fn service_world() -> (WorldBootstrap, InitialWorld) {
+    // The officer directory binds London to the registered historical seat.
+    // The naval scenario intentionally tests alternate port jurisdictions;
+    // don't reuse its port location as the office or recruiting district.
+    let mut b = WorldBootstrap::load().unwrap();
+    let registry: BTreeMap<String, u16> = serde_json::from_slice(include_bytes!(
+        "../../../../data/world_map/historical/admin_id_registry.json"
+    ))
+    .unwrap();
+    let office = super::super::organization_registration::historical_offices()
+        .unwrap()
+        .iter()
+        .find(|row| row.seat == "place:london")
+        .unwrap();
+    let district = registry[office.district];
+    let fixture = serde_json::json!({
+        "admin":[{"id":office.district,"admin_id":district,"level":2}],
+        "admin_state":[{"region_id":office.district,"admin_id":district,"state":{
+            "controlling_government_org_id":GOV,"occupation":"unoccupied"
+        }}],
+        "administrative_places":{"place:london":district}
+    });
+    b.set_test_administration(
+        crate::administrative::AdministrativeOpening::decode(
+            &serde_json::to_vec(&fixture).unwrap(),
+        )
+        .unwrap(),
+    );
+    let mut w = b.create("british_isles_1900").unwrap();
+    assert_eq!(w.player_current_place(), Some("place:london"));
+    w.recruit_army(UNIT, GOV, "place:london", 40, 25).unwrap();
+    assert!(!w.player_commands_army(UNIT));
+    (b, w)
+}
+
+fn resume(b: &WorldBootstrap, w: &InitialWorld) -> InitialWorld {
+    b.restore_native(serde_json::from_value(w.snapshot()).unwrap())
+        .unwrap()
+}
+
+fn bargain(id: u64, mandate: ArmyMandate, cash: i64) -> ArmyBargain {
+    ArmyBargain {
+        deal: id,
+        mandate,
+        cash,
+        endorse: false,
+        use_arrears: false,
+    }
+}
+
+#[test]
+fn registered_resident_is_not_recruited_twice_and_follows_unit() {
+    let (b, mut w) = service_world();
+    let mut w0 = resume(&b, &w);
+    assert!(w0.player_field_duty().is_none());
+    let person = w.player.clone();
+    let pool = w.armies()[UNIT].pool.clone();
+    let target = ServiceTarget::Strategic(UNIT.into());
+    let prior = w.population.totals().clone();
+    w.enlist_player_army(UNIT).unwrap();
+    w0.enlist_player_army(UNIT).unwrap();
+    assert!(w.enlist_player_army(UNIT).is_err());
+    assert_eq!(w.player_service(), Some(&target));
+    assert_eq!(
+        w.service
+            .assigned_cohorts(&pool, &target)
+            .map(|(_, n)| n)
+            .sum::<u64>(),
+        40
+    );
+    assert_eq!(w.armies()[UNIT].strength, 41);
+    assert_eq!(w.population.totals(), &prior);
+    let dest = w.armies()[UNIT].cell;
+    assert!(w.march_player_army(UNIT, dest).is_err());
+    assert_eq!(
+        w.negotiate_army_command(UNIT, bargain(1, ArmyMandate::March(dest), 0))
+            .unwrap()
+            .decision,
+        Decision::Rejected
+    );
+    assert!(w.negotiation_agreement(1).is_none());
+    assert_eq!(
+        w.negotiate_army_command(UNIT, bargain(2, ArmyMandate::March(dest), 24))
+            .unwrap()
+            .decision,
+        Decision::Accepted
+    );
+    assert_eq!(w.armies()[UNIT].destination, Some(dest));
+    assert!(w
+        .negotiate_army_command(UNIT, bargain(2, ArmyMandate::March(dest), 24))
+        .is_err());
+    let mut restored = resume(&b, &w);
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+        .unwrap();
+    restored
+        .advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+        .unwrap();
+    assert_eq!(w.player_field_duty().unwrap().completed_days, 1);
+    assert_eq!(w.soldier_point(&person), Some(w.armies()[UNIT].point));
+    assert!(w.snapshot() == restored.snapshot());
+}
+
+#[test]
+fn appointment_needs_service_real_payment_and_live_authority() {
+    let (b, mut w) = service_world();
+    let offer = bargain(251, ArmyMandate::Appoint, 50);
+    assert!(w.negotiate_army_command(UNIT, offer).is_err());
+    w.enlist_player_army(UNIT).unwrap();
+    assert!(w.negotiate_army_command(UNIT, offer).is_err());
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+        .unwrap();
+    let before = w.ledger.default_account(&w.player).unwrap().cash;
+    let prior = w.ledger.cash_conservation();
+    let signer = w.army_signatory(UNIT).unwrap().to_owned();
+    let payee = w.ledger.default_account(&signer).unwrap().cash;
+    assert_eq!(
+        w.negotiate_army_command(UNIT, offer).unwrap().decision,
+        Decision::Accepted
+    );
+    assert_eq!(
+        w.ledger.default_account(&w.player).unwrap().cash,
+        before - offer.cash
+    );
+    assert_eq!(
+        w.ledger.default_account(&signer).unwrap().cash,
+        payee + offer.cash
+    );
+    assert_eq!(w.ledger.cash_conservation(), prior);
+    assert!(w.player_commands_army(UNIT));
+    let dest = w.armies()[UNIT].cell;
+    w.march_player_army(UNIT, dest).unwrap();
+    let order = ArmyDirective {
+        posture: ArmyPosture::Defend,
+        priority: SupplyPriority::High,
+    };
+    w.issue_player_directive(UNIT, order).unwrap();
+    assert!(w.armies()[UNIT].destination.is_none());
+    assert!(w.march_player_army(UNIT, dest).is_err());
+    let reloaded = resume(&b, &w);
+    assert_eq!(reloaded.army_directive(UNIT), order);
+    assert!(reloaded.player_commands_army(UNIT));
+    assert!(w.desert_player_army().is_err());
+}
+
+#[test]
+fn claimant_cannot_repeat_a_day_or_seize_before_power_fills() {
+    let (_b, mut w) = service_world();
+    w.enlist_player_army(UNIT).unwrap();
+    assert!(w.press_army_power(UNIT, 1).is_err());
+    assert!(w.join_army_showdown(UNIT, 1).is_err());
+    let mut full = false;
+    for _ in 0..20 {
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+            .unwrap();
+        let demand = w.press_army_power(UNIT, 1).unwrap();
+        assert!(w.press_army_power(UNIT, 1).is_err());
+        if demand.progress.get() == 100 {
+            full = true;
+            break;
+        }
+        assert!(w.join_army_showdown(UNIT, 1).is_err());
+    }
+    assert!(full);
+    assert_eq!(
+        w.join_army_showdown(UNIT, 1).unwrap(),
+        crate::org_core::Outcome::Suppression {
+            winner: crate::org_core::Side::Challenger
+        }
+    );
+    assert!(w.player_commands_army(UNIT));
+    assert!(w.join_army_showdown(UNIT, 1).is_err());
+}
+
+#[test]
+fn desertion_transfers_only_the_enlisted_person_and_no_treasury() {
+    let (b, mut w) = service_world();
+    w.enlist_player_army(UNIT).unwrap();
+    let commander = w.army_signatory(UNIT).unwrap().to_owned();
+    let cash = w.ledger.cash_conservation();
+    let before = w.armies()[UNIT].strength;
+    let next = w.desert_player_army().unwrap();
+    assert!(w.player_commands_army(&next));
+    let unit = &w.armies()[&next];
+    let organization = w.military_organization(&unit.organization).unwrap();
+    assert_eq!(organization.charter().openness.get(), 5);
+    assert!(organization.parent().is_none() && organization.treasury().is_none());
+    assert_eq!(unit.strength, 1);
+    assert_eq!(w.armies()[UNIT].strength + unit.strength, before);
+    assert!(unit.ordnance.equipment_milli.is_empty());
+    assert_eq!(w.ledger.cash_conservation(), cash);
+    assert_eq!(
+        w.army_desertion_records(&commander).next().unwrap().person,
+        w.player
+    );
+    assert!(!w.can_order_army_march(GOV, &next));
+    let reloaded = resume(&b, &w);
+    assert!(reloaded.player_commands_army(&next));
+    assert_eq!(reloaded.army_desertion_records(&commander).count(), 1);
+}
+
+#[test]
+fn named_loss_draw_has_exact_partitions_and_no_extra_casualty() {
+    use FieldOutcome::*;
+    for (outcome, n) in [(Killed, 7), (Wounded, 24), (Captured, 8), (Survived, 2)] {
+        assert_eq!(
+            (0..41)
+                .filter(|&r| field_outcome(r, 7, 24, 8) == outcome)
+                .count(),
+            n
+        );
+    }
+}
+
+#[test]
+fn assigned_wound_and_capture_use_character_health_then_freeze_service() {
+    let (_, mut w) = service_world();
+    w.enlist_player_army(UNIT).unwrap();
+    let health = |w: &InitialWorld| {
+        w.character
+            .system
+            .records()
+            .find(|r| r.identity.id == w.player)
+            .unwrap()
+            .health
+            .current
+    };
+    let before = health(&w);
+    let n = w.armies()[UNIT].strength;
+    assert!(!w.apply_named_loss(UNIT, 0, n, 0).unwrap());
+    assert_eq!(
+        w.player_field_duty().unwrap().condition,
+        DutyCondition::Wounded
+    );
+    assert!(health(&w) < before);
+    w.capture_named_wounded(UNIT);
+    assert_eq!(
+        w.player_field_duty().unwrap().condition,
+        DutyCondition::Captured
+    );
+    assert!(!w.apply_named_loss(UNIT, n, 0, 0).unwrap());
+    assert!(w.desert_player_army().is_err());
+    w.service.duties.get_mut(&w.player).unwrap().settle(1);
+    assert_eq!(w.player_field_duty().unwrap().completed_days, 0);
+}
+
+#[test]
+fn named_death_returns_one_debit_and_releases_only_named_assignment() {
+    let (_, mut w) = service_world();
+    let person = w.player.clone();
+    w.enlist_player_army(UNIT).unwrap();
+    let pool = w.armies()[UNIT].pool.clone();
+    let target = ServiceTarget::Strategic(UNIT.into());
+    let n = w.armies()[UNIT].strength;
+    assert!(w.apply_named_loss(UNIT, n, 0, 0).unwrap());
+    assert!(w.population.death_minute(&person).is_some());
+    assert!(w.service.named_target(&person).is_none());
+    assert_eq!(
+        w.service
+            .assigned_cohorts(&pool, &target)
+            .map(|(_, n)| n)
+            .sum::<u64>(),
+        40
+    );
+    assert!(!w.apply_named_loss(UNIT, n, 0, 0).unwrap());
+}

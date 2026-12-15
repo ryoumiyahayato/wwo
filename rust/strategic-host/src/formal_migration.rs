@@ -540,7 +540,7 @@ impl InitialWorld {
                     Some((market.income / residents as f64, market.nutrition))
                 };
                 let (income, nutrition) = conditions(source)?;
-                let hungry = nutrition < 0.8;
+                let hungry = displacement_review(nutrition);
                 if !regular && !hungry { return None; }
                 let source_station = self.migration_node(source);
                 let mut targets: Vec<_> = destinations.iter().copied().filter_map(|target| {
@@ -895,4 +895,17 @@ mod tests {
         close(world.macro_economy.local[&destination].household_cash, before_destination);
         assert!(world.migration.pending.contains_key(SOURCE));
     }
+}
+
+/// Keep the established weekly hunger rule independent of the ordinary review,
+/// without bypassing the ticket, free-seat, person or household-cash checks.
+fn displacement_review(nutrition: f64) -> bool {
+    nutrition < 0.8
+}
+
+#[test]
+fn p75_hunger_threshold_is_strict() {
+    assert!(displacement_review(0.7999));
+    assert!(!displacement_review(0.8));
+    assert!(!displacement_review(0.95));
 }

@@ -43,7 +43,8 @@ impl View<'_> {
             .then_some([x as f32, y as f32])
     }
     fn permitted(&self, a: &StrategicArmy) -> bool {
-        self.readable || self.world.player_commands_government(&a.government)
+        self.world.military_counter_public(a)
+            && (self.readable || self.world.player_commands_government(&a.government))
     }
 }
 
@@ -196,7 +197,11 @@ impl Layer {
         let contact = v
             .world
             .staff_contact()
-            .filter(|_| v.readable || v.world.player_commands_land_battle());
+            .filter(|_| v.readable || v.world.player_commands_land_battle())
+            .filter(|_| SIDE.into_iter().all(|side| {
+                v.world.staff_force(side).is_none_or(|id| v.world.armies().get(id)
+                    .is_some_and(|a| v.world.military_counter_public(a)))
+            }));
         if let Some(b) = contact {
             if let Some([x, y]) = b.staff_position().and_then(|p| v.project(p)) {
                 let r = [x - 15., y - 15., 30., 30.];

@@ -28,7 +28,7 @@ pub struct Alignment<'a> {
 }
 
 impl Alignment<'_> {
-    fn side(&self) -> Side {
+    pub fn side(&self) -> Side {
         let net = i16::from(self.legitimacy)
             + i16::from(self.ideology)
             + i16::from(self.economic_leverage);
@@ -212,7 +212,14 @@ impl Organizations {
         };
         for a in alignments {
             match (a.side(), &outcome) {
-                (Side::Detached, _) => self.row(a.child).owner = Owner::Independent,
+                (Side::Detached, _) => {
+                    self.row(a.child).owner = Owner::Independent;
+                    // A military command outside the hierarchy can no longer
+                    // call the former sovereign's treasury for its own debt.
+                    if self.get(a.child)?.kind == Kind::MilitaryUnit {
+                        self.change_treasury(a.child, None);
+                    }
+                }
                 (Side::Challenger, Outcome::CivilWar { breakaway }) => {
                     if let Owner::Parent { org, .. } = &mut self.row(a.child).owner {
                         *org = breakaway.clone();
@@ -244,5 +251,47 @@ impl Organizations {
             allegiance,
             seceded,
         })
+    }
+}
+
+impl Organizations {
+    /// Validate serialized military rows before gameplay can index a seat,
+    /// subtract percentages, or follow a restored parent chain.
+    pub(crate) fn validate_military_rows(&self) -> io::Result<()> {
+        for (key, row) in &self.rows {
+            if row.id().as_str() != key || key.is_empty()
+                || !(2..=4).contains(&row.factions.len()) || row.ruling >= row.factions.len()
+                || row.paralyzed.is_some_and(|slot| slot >= row.factions.len())
+                || row.charter.openness.0 > 100
+                || row.factions.iter().map(|f| u16::from(f.control.0)).sum::<u16>() != 100
+                || row.factions.iter().any(|f| f.discontent.0 > 100 || f.traits.greed.0 > 100
+                    || f.traits.zeal.0 > 100 || f.traits.gratitude.0 > 100)
+                || row.demands.iter().enumerate().any(|(i, v)| v.is_some_and(|d| i >= row.factions.len()
+                    || d.progress.0 > 100))
+                || (row.factions.len()..4).any(|slot| row.leader(slot).is_some())
+            {
+                return Err(invalid("invalid restored military organization"));
+            }
+            row.charter.validate(row.kind)?;
+            match (&row.kind, &row.owner) {
+                (Kind::CentralGovernment, Owner::Independent) if row.treasury.as_ref() == Some(row.id()) => (),
+                (Kind::MilitaryUnit, Owner::Parent{org,control}) if control.0 <= 100
+                    && self.live(org)?.kind == Kind::CentralGovernment && row.treasury.as_ref() == Some(org) => (),
+                (Kind::MilitaryUnit, Owner::Independent) if row.treasury.is_none() => (),
+                _ => return Err(invalid("invalid restored military parent")),
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Organizations {
+    pub(crate) fn detach_military(&mut self, child: &OrgId) -> io::Result<()> {
+        if self.live(child)?.kind != Kind::MilitaryUnit {
+            return Err(invalid("only military units can detach from command"));
+        }
+        self.row(child).owner = Owner::Independent;
+        self.change_treasury(child, None);
+        Ok(())
     }
 }

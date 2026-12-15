@@ -42,6 +42,23 @@ impl InitialWorld {
                 || agreement.endorsements.iter().any(|(a, b)| a == b || !people.contains(&a.as_str()) || !people.contains(&b.as_str())) {
                 return Err(invalid("invalid negotiation parties or time"));
             }
+            if let Some(order)=&agreement.command {
+                use crate::formal_bootstrap::army::ArmyMandate;
+                use crate::formal_clock::MINUTES_PER_DAY;
+                if !self.armies().contains_key(&order.unit) || self.political_organization(&order.employer).is_none()
+                    || !agreement.obligations.is_empty() || !agreement.spent_breaches.is_empty()
+                    || agreement.requested_cash != 0
+                    || order.service_days > (agreement.minute / MINUTES_PER_DAY) as u64
+                    || match order.mandate {
+                        ArmyMandate::Appoint => order.service_days==0,
+                        ArmyMandate::March(cell) => !cell.is_valid() || !matches!(cell.size_km,5|25|50),
+                    }
+                    || order.arrears_due.is_some_and(|due|due<0 || due>agreement.minute/MINUTES_PER_DAY
+                        || agreement.minute/MINUTES_PER_DAY-due>=30
+                        || self.military_breach_spent(&agreement.proposer,&order.employer,due)) {
+                    return Err(invalid("invalid settled military command"));
+                }
+            }
             let reference = negotiation_reference(id);
             let accounts = agreement.accounts(&self.ledger)?;
             if let Some(paid) = agreement.settled_cash {
