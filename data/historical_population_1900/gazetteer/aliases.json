@@ -1,0 +1,114 @@
+[
+  {
+    "city_key": "egy_madina_aswan_aswan_town",
+    "name": "Aswan Town",
+    "continent": "AF",
+    "canonical_key": "egy_madina_aswan_aswan",
+    "canonical_name": "Aswan",
+    "evidence": [
+      "eastern:168"
+    ],
+    "relation": "same_town_later_return"
+  },
+  {
+    "city_key": "egy_madina_asyut_asyut_town",
+    "name": "Asyut town",
+    "continent": "AF",
+    "canonical_key": "egy_madina_asyut_asyut",
+    "canonical_name": "Asyut",
+    "evidence": [
+      "eastern:179"
+    ],
+    "relation": "same_town_later_return"
+  },
+  {
+    "city_key": "egy_madina_asyut_mallawi_town",
+    "name": "Mallawi Town",
+    "continent": "AF",
+    "canonical_key": "egy_madina_asyut_mallawi",
+    "canonical_name": "Mallawi",
+    "evidence": [
+      "eastern:185"
+    ],
+    "relation": "same_town_later_return"
+  },
+  {
+    "city_key": "egy_madina_faiyum_madina_faiyum",
+    "name": "Madina Faiyum",
+    "continent": "AF",
+    "canonical_key": "egy_madina_faiyum_faiyum",
+    "canonical_name": "Faiyum",
+    "evidence": [
+      "eastern:228"
+    ],
+    "relation": "same_town_later_return"
+  },
+  {
+    "city_key": "egy_madina_gharbiya_mahalla",
+    "name": "Mahalla",
+    "continent": "AF",
+    "canonical_key": "egy_madina_gharbiya_mahalla_kubra",
+    "canonical_name": "Mahalla Kubra",
+    "evidence": [
+      "eastern:241"
+    ],
+    "relation": "same_town_later_return"
+  },
+  {
+    "city_key": "egy_madina_jirja_suhaj_town",
+    "name": "Suhaj Town",
+    "continent": "AF",
+    "canonical_key": "egy_madina_jirja_suhaj",
+    "canonical_name": "Suhaj",
+    "evidence": [
+      "eastern:269"
+    ],
+    "relation": "same_town_later_return"
+  },
+  {
+    "city_key": "egy_madina_menufiya_ashmun",
+    "name": "Ashmun",
+    "continent": "AF",
+    "canonical_key": "egy_madina_menufiya_ashumun",
+    "canonical_name": "Ashumun",
+    "evidence": [
+      "eastern:273"
+    ],
+    "relation": "same_town_later_return"
+  },
+  {
+    "city_key": "egy_madina_miniya_miniya_town",
+    "name": "Miniya Town",
+    "continent": "AF",
+    "canonical_key": "egy_madina_miniya_miniya",
+    "canonical_name": "Miniya",
+    "evidence": [
+      "eastern:292"
+    ],
+    "relation": "same_town_later_return"
+  },
+  {
+    "city_key": "raj_bengal_calcutta",
+    "name": "Calcutta",
+    "continent": "AS",
+    "canonical_key": "reba:chandler:249",
+    "canonical_name": "Calcutta and Fort",
+    "evidence": [
+      "india_bengal_districts_1901:15",
+      "india_bengal_districts_1901:16"
+    ],
+    "relation": "same_census_unit"
+  },
+  {
+    "city_key": "raj_bombay_bombay_city",
+    "name": "Bombay City",
+    "continent": "AS",
+    "canonical_key": "reba:chandler:958",
+    "canonical_name": "Bombay and Cantonment",
+    "evidence": [
+      "india_bombay_districts_1901:1",
+      "india_bombay_districts_1901:2"
+    ],
+    "relation": "same_census_unit"
+  }
+]
