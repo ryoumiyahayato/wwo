@@ -157,7 +157,7 @@ pub struct TacticalEntrySnapshot {
     routes: [Vec<Tile>; 2],
 }
 
-pub(super) fn field_round(world: &InitialWorld, cell: MilitaryCell, ids: [&str; 2])
+pub(in crate::formal_bootstrap) fn field_round(world: &InitialWorld, cell: MilitaryCell, ids: [&str; 2])
     -> io::Result<[TacticalForceState; 2]>
 {
     let mut battle = TacticalEntrySnapshot {
