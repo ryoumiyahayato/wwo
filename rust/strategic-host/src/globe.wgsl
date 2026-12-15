@@ -1597,6 +1597,16 @@ fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:
     return mix(color,boundary,border*strength*.26);
 }
 
+fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> vec4f {
+    let terrain=water_surface(ll,shore,natural_surface(ll),under,0.,pixel);
+    let mpp=view.viewport.z*EARTH;
+    if view.close_sample.x>0. && mpp<LAND_DETAIL_MPP {
+        let foreshortening=mix(max(.25,dot(world,view.chart_forward.xyz)),1.,view.viewport.w);
+        return close_terrain(ll,mpp/(foreshortening*max(.3,view.chart_origin.z)),terrain);
+    }
+    return terrain;
+}
+
 fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Shore, survey_streets:bool) -> vec3f {
     let dims=vec2f(textureDimensions(terrain_data));
     let du=1./dims;
@@ -1672,15 +1682,8 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         color *= relief_light;
     }
     if use_natural {
-        terrain=water_surface(ll,shore,natural_surface(ll),color,0.,pixel);
-        color=terrain.rgb;
-        if view.close_sample.x>0. && base_mpp<LAND_DETAIL_MPP {
-            let foreshortening=mix(max(.25,dot(normal_world,view.chart_forward.xyz)),1.,view.viewport.w);
-            let detail_footprint=base_mpp/(foreshortening*max(.3,view.chart_origin.z));
-            terrain=close_terrain(ll,detail_footprint,terrain);
-            color=terrain.rgb;
-        }
-        color=landscape_relief(color,ll,normal_world,terrain.a,base_mpp,survey_streets);
+        terrain=natural_ground(ll,pixel,normal_world,shore,color);
+        color=landscape_relief(terrain.rgb,ll,normal_world,terrain.a,base_mpp,survey_streets);
         if view.chart_origin.w <= .5 {
             color=land_pigment(color,normal_world,terrain.a,base_mpp);
             color=natural_water_color(color,ll,normal_world,pixel,0.,terrain.a,base_mpp,shore);
@@ -2450,6 +2453,35 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     }
     let page_blend=select(blend,coverage,tile.options.y>=5.);
     return vec4f(color,tile.options.x*page_blend);
+}
+
+// The regional chart at 2–5 km has no horizon or political fill. Store
+// full-resolution linear ground and fractional water coverage *before*
+// animation. Only the world pass reuses the otherwise unused city slot.
+fn near_world(pixel:vec2f) -> vec3f {
+    let xy=(pixel-view.chart_origin.xy)*view.viewport.z*vec2f(1.,-1./view.chart_origin.z);
+    return chart_normal(xy,length(xy),view.viewport.w);
+}
+
+@fragment fn near_ground(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    let world=near_world(p.xy);
+    let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
+    let mpp=view.viewport.z*EARTH;
+    let shore=screen_shore(p.xy,ll,world);
+    let terrain=natural_ground(ll,p.xy,world,shore,vec3f(.50,.48,.40));
+    let surface=landscape_relief(terrain.rgb,ll,world,terrain.a,mpp,true);
+    return vec4f(land_pigment(surface,world,terrain.a,mpp),terrain.a);
+}
+
+@fragment fn near_map(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    let sample=textureLoad(city_data,vec2i(p.xy),0);
+    let world=near_world(p.xy);
+    let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
+    let mpp=view.viewport.z*EARTH;
+    let shore=screen_shore(p.xy,ll,world);
+    let surface=natural_water_color(sample.rgb,ll,world,p.xy,0.,sample.a,mpp,shore);
+    let color=theme_grade_color(surface,world,sample.a);
+    return vec4f(park_ground(color,ll,world,mpp,shore),1.);
 }
 
 @fragment fn map(@builtin(position) p:vec4f) -> @location(0) vec4f {

@@ -1008,6 +1008,7 @@ pub struct Terrain {
     landscape_cover_path:Option<PathBuf>,
     water_colors:bool,
     landscape_revision:u32,
+    ground_revision:u64,
     keys:CandidateIndex,
     sender:mpsc::SyncSender<DecodeRequest>,
     inflight:DecodeWindow,
@@ -1088,7 +1089,7 @@ impl Terrain {
         readers.spawn(0,receiver,proxy,height_enabled)?;
         Ok(Self{base,atlas,table,landscape:None,regional:None,regional_slots:(0..REGIONAL_SLOTS).rev().collect(),
             regional_path,regional_index,regional_wanted:HashSet::new(),regional_failed:HashSet::new(),regional_updated:None,
-            height_enabled,landscape_cover_path,water_colors,landscape_revision:0,keys,sender,inflight:DecodeWindow::new(lanes),decode_visible:HashSet::new(),requests_this_frame:0,pages:HashMap::new(),
+            height_enabled,landscape_cover_path,water_colors,landscape_revision:0,ground_revision:0,keys,sender,inflight:DecodeWindow::new(lanes),decode_visible:HashSet::new(),requests_this_frame:0,pages:HashMap::new(),
             slots:(0..capacity).rev().collect(),selected:Vec::new(),view:None,max_level,view_max:0,
             target_level:None,projected_lod:0.,version,selection,layer_candidate,required_pages:0,viewport_pages:0,
             transitions:Default::default()})
@@ -1123,6 +1124,9 @@ impl Terrain {
     }
 
     pub fn landscape_cover(&self)->bool {self.landscape_cover_path.is_some()}
+
+    // Includes QPK replacement and every page fade step, not just new meshes.
+    pub fn ground_revision(&self)->u64 {self.ground_revision}
 
     pub fn landscape_revision(&self)->u32 {self.landscape_revision}
 
@@ -1332,6 +1336,7 @@ impl Terrain {
                 if let Some(previous)=&mut page.landscape_fade {*previous=(*previous).max(fade);}
             }
             if before!=page.index() {
+                self.ground_revision=self.ground_revision.wrapping_add(1);
                 Self::write_index(&self.table,queue,key,page.index());
             }
         }
@@ -1495,6 +1500,7 @@ impl Terrain {
             let page=self.pages.remove(&key).unwrap();
             if let Some(slot)=page.regional_slot {self.regional_slots.push(slot);}
             if page.landscape_fade.is_some() {self.landscape_revision=self.landscape_revision.wrapping_add(1);}
+            self.ground_revision=self.ground_revision.wrapping_add(1);
             Self::write_index(&self.table,queue,key,0);
             page.slot
         };
@@ -1513,6 +1519,7 @@ impl Terrain {
         let fade=if self.exact() {255} else {0};
         let ready=(landscape_fade.is_none() || self.exact()).then_some(now);
         let page=Page{slot,regional_slot:None,regional_fade:0,ready,used:now,fade,landscape_fade,classified:tile.classified};
+        self.ground_revision=self.ground_revision.wrapping_add(1);
         Self::write_index(&self.table,queue,completion.key,page.index());
         self.pages.insert(completion.key,page);
         if !self.exact() && self.view_max>=GROUPED_LOD_START && self.requests_this_frame<GROUPED_LOADS_PER_FRAME {
@@ -1548,6 +1555,7 @@ impl Terrain {
                 .min_by_key(|(key,page)|(page.used,key.0,key.1,key.2)) else {return;};
             let page=self.pages.get_mut(&old).unwrap();
             let slot=page.regional_slot.take().unwrap();
+            self.ground_revision=self.ground_revision.wrapping_add(1);
             Self::write_index(&self.table,queue,old,page.index());
             slot
         };
@@ -1559,6 +1567,7 @@ impl Terrain {
         let page=self.pages.get_mut(&key).unwrap();
         page.regional_slot=Some(slot);
         page.regional_fade=if exact {255} else {0};
+        self.ground_revision=self.ground_revision.wrapping_add(1);
         Self::write_index(&self.table,queue,key,page.index());
         self.landscape_revision=self.landscape_revision.wrapping_add(1);
     }

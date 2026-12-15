@@ -341,7 +341,10 @@ fn overlay_pipeline(device:&wgpu::Device,format:wgpu::TextureFormat,groups:&[&wg
         multisample:Default::default(),multiview:None,cache:None,
         vertex:wgpu::VertexState{module,entry_point:Some(vertex),compilation_options:Default::default(),buffers},
         fragment:Some(wgpu::FragmentState{module,entry_point:Some(fragment),compilation_options:Default::default(),
-            targets:&[Some(wgpu::ColorTargetState{format,blend:Some(wgpu::BlendState::ALPHA_BLENDING),write_mask:writes})]}),
+            // The near-ground target stores coverage in A. Blending here would
+            // erase the RGB of dry land (coverage zero).
+            targets:&[Some(wgpu::ColorTargetState{format,blend:(fragment!="near_ground")
+                .then_some(wgpu::BlendState::ALPHA_BLENDING),write_mask:writes})]}),
     })
 }
 
@@ -522,6 +525,7 @@ pub struct Renderer {
     uploaded_flag_poses: Vec<u8>,
     fallback:[wgpu::TextureView;3],
     globe:wgpu::RenderPipeline,
+    near:NearGround,
     terrain:Option<Terrain>,
     rivers:Option<RiverLayer>,
     water_pages:Option<crate::hydrology::WaterPages>,
@@ -562,6 +566,84 @@ pub struct BattleFrame<'a> {
     pub view: &'a crate::battle_view::Camera,
     pub state: &'a wwo_map_lab::land_battle::LandBattle,
     pub terrain: &'a wwo_map_lab::battlefield_terrain::BattlefieldTerrain,
+}
+
+// Cache only the material pass. QWG shore tint, moving water, roads,
+// the scene and HUD are composited at native resolution every frame.
+struct NearGround {
+    bake: wgpu::RenderPipeline,
+    present: wgpu::RenderPipeline,
+    target: Option<GroundTarget>,
+}
+
+struct GroundTarget {
+    size: [u32;2],
+    color: wgpu::TextureView,
+    page: wgpu::BindGroup,
+    key: Option<GroundKey>,
+}
+
+#[derive(PartialEq)]
+struct GroundKey {
+    axes: [[f32;4];3],
+    origin: [f32;4],
+    viewport: [f32;4],
+    theme: f32,
+    level: f32,
+    lod: [[f32;4];2],
+    close: [f32;3],
+    road_layer: u32,
+    pages: u64,
+    water: u64,
+}
+
+impl NearGround {
+    const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+
+    fn new(device:&wgpu::Device, format:wgpu::TextureFormat, groups:&[&wgpu::BindGroupLayout],
+           shader:&wgpu::ShaderModule) -> Self {
+        Self {
+            bake:render_pipeline(device,Self::FORMAT,groups,shader,"triangle","near_ground",&[]),
+            present:render_pipeline(device,format,groups,shader,"triangle","near_map",&[]),
+            target:None,
+        }
+    }
+
+    fn prepare(&mut self,device:&wgpu::Device,encoder:&mut wgpu::CommandEncoder,
+        size:[u32;2],layout:&wgpu::BindGroupLayout,base:&Page,fallback:&[wgpu::TextureView;3],
+        groups:[&wgpu::BindGroup;3],key:GroundKey,settled:bool) -> (&wgpu::BindGroup,&wgpu::RenderPipeline) {
+        if self.target.as_ref().is_some_and(|t| t.size!=size) {self.target=None;}
+        let target=self.target.get_or_insert_with(|| {
+            let color=device.create_texture(&wgpu::TextureDescriptor {
+                label:Some("Near ground and water coverage"),size:extent([size[0],size[1],1]),
+                mip_level_count:1,sample_count:1,dimension:wgpu::TextureDimension::D2,
+                format:Self::FORMAT,view_formats:&[],
+                usage:wgpu::TextureUsages::RENDER_ATTACHMENT|wgpu::TextureUsages::TEXTURE_BINDING,
+            }).create_view(&Default::default());
+            // Only the composite uses this page. Bind the original group again
+            // for all page ink, rivers and roads. No extra globe binding slots.
+            let page=bind(device,layout,&[buf_resource(0,&base.uniform),tex_resource(1,&fallback[0]),
+                tex_resource(2,&fallback[1]),tex_resource(3,&color),tex_resource(4,&fallback[2])]);
+            GroundTarget{size,color,page,key:None}
+        });
+        if !settled || target.key.as_ref()!=Some(&key) {
+            let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label:Some("Near Z7 material resolve"),
+                color_attachments:&[Some(wgpu::RenderPassColorAttachment {
+                    view:&target.color,resolve_target:None,
+                    ops:wgpu::Operations{load:wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),store:wgpu::StoreOp::Store},
+                })],
+                depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None,
+            });
+            pass.set_pipeline(&self.bake);
+            for (i,group) in [groups[0],&base.group,groups[1],groups[2]].into_iter().enumerate() {
+                pass.set_bind_group(i as u32,group,&[]);
+            }
+            pass.draw(0..3,0..1);
+            target.key=settled.then_some(key);
+        }
+        (&target.page,&self.present)
+    }
 }
 
 struct GroundSurface {
@@ -2014,6 +2096,7 @@ impl Renderer {
         let map_groups=[&glob,&pages,&close_layout,&surface.layout];
         let globe=pipeline(&map_groups,&globe_shader,"triangle",
             if observe_warp { "map_audit_overview" } else { "map" },&[]);
+        let near=NearGround::new(&device,format,&map_groups,&globe_shader);
         let roads=pipeline(&map_groups,&globe_shader,"triangle","map_roads",&[]);
         let rivers=river_source.map(|source| {
             let proxy=events.clone();
@@ -2068,7 +2151,7 @@ impl Renderer {
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
                 frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,regional_upload:None,palette,flag_poses,fallback,
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
-                globe,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
+                globe,near,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
                 solid,text,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
                 country_type,country_type_texture,
                 prologue_art,prologue_texture,prologue_scene:None,prologue_paper,opening_cloud,
@@ -2097,6 +2180,7 @@ impl Renderer {
             scenery.as_deref().unwrap_or(include_str!("landscape.wgsl")));
         let map=render_pipeline(device,format,&groups,&shader,"triangle","map",&[]);
         let roads=render_pipeline(device,format,&groups,&shader,"triangle","map_roads",&[]);
+        let near=NearGround::new(device,format,&groups,&shader);
         let stencil_maps=SurveyStencil::map_pipelines(device,format,&groups,&shader);
         let rivers=self.rivers.as_ref().map(|_|render_pipeline(device,format,&groups,&shader,
             "river_stroke","river_ink",&[screen_vertex_layout()]));
@@ -2105,6 +2189,7 @@ impl Renderer {
         if let Some(error)=pollster::block_on(device.pop_error_scope()) {
             return Err(io::Error::other(format!("{error}")));
         }
+        self.near=near;
         self.globe=map;
         self.roads=roads;
         [self.survey_stencil.map,self.survey_stencil.roads,self.survey_stencil.replacement_ground]=stencil_maps;
@@ -2127,6 +2212,7 @@ impl Renderer {
         surface.materials=materials;
         surface.pbr_details=pbr_details;
         surface.custom_art=true;
+        self.near.target=None;
         Ok(true)
     }
 
@@ -2202,6 +2288,7 @@ impl Renderer {
         let view=texture.create_view(&Default::default());
         let bounds=buffer(&self.device,std::mem::size_of::<[f32;4]>());
         self.queue.write_buffer(&bounds,0,bytemuck::bytes_of(&region.extent.map(|d| d as f32)));
+        self.near.target=None;
         self.close_group=bind(&self.device,&self.close_layout,&[tex_resource(0,&view),buf_resource(1,&bounds)]);
         Ok(())
     }
@@ -2852,6 +2939,23 @@ impl Renderer {
             let mask_survey = draw_city_plan && replaces_survey && (draw_city || draw_roads);
             // The geographic base contains survey road color before the overlay pass.
             let mask_ground = draw_city_plan && replaces_survey && view.map_style[1] > 0.5 && view.settings[1] < 0.5;
+            // At this scale political_opacity is zero. All non-city pages
+            // would redraw the identical natural ground under their ID masks.
+            let use_near=show_map && !mask_ground && camera.mpp<=65. && view.viewport[3]==1.
+                && view.projection_origin[3]==0. && view.map_style[2]>=7. && view.settings[1]<1.5
+                && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;
+            let near=if let (true,Some(terrain),Some(water))=(use_near,&self.terrain,&self.water_pages) {
+                let key=GroundKey {
+                    axes:view.projection_axes,origin:view.projection_origin,viewport:view.viewport,
+                    theme:view.settings[3],level:view.map_style[2],lod:view.natural_lod,close:view.close_sample,
+                    road_layer:view.road_layer[0],pages:terrain.ground_revision(),water:water.revision(),
+                };
+                Some(self.near.prepare(&self.device,&mut encoder,size,&self.pages,base,&self.fallback,
+                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active()))
+            } else {
+                self.near.target=None;
+                None
+            };
             let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label:Some("WWO map"),color_attachments:&[Some(wgpu::RenderPassColorAttachment{
                     view:&image,resolve_target:None,ops:wgpu::Operations {load:wgpu::LoadOp::Clear(wgpu::Color::BLACK),store:wgpu::StoreOp::Store}
@@ -2868,8 +2972,17 @@ impl Renderer {
                 };
                 let draw_base = |pass:&mut wgpu::RenderPass<'_>| {
                     bind_map(pass);
-                    pass.draw(0..3,0..1);
-                    for (page,_,[x,y,w,h],_) in pages.iter().filter(|(_,tile,_,_)|!tile.city_ink_only) {
+                    if let Some((ground,pipeline))=near {
+                        pass.set_pipeline(pipeline);
+                        pass.set_bind_group(1,ground,&[]);
+                        pass.draw(0..3,0..1);
+                        pass.set_pipeline(&self.globe);
+                        pass.set_bind_group(1,&base.group,&[]);
+                    } else {
+                        pass.draw(0..3,0..1);
+                    }
+                    for (page,_,[x,y,w,h],_) in pages.iter()
+                        .filter(|(_,tile,_,_)|!tile.city_ink_only && (near.is_none() || tile.city)) {
                         pass.set_scissor_rect(*x,*y,*w,*h);
                         pass.set_bind_group(1,&page.group,&[]);
                         pass.draw(0..3,0..1);
