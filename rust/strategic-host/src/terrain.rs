@@ -7,7 +7,7 @@ use winit::event_loop::EventLoopProxy;
 use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
 // Opening-only masks, stored with the existing street and park layers.
-pub(crate) const CITY_WORDS: usize = 1_600_000;
+pub(crate) const CITY_WORDS: usize = 3_100_000;
 #[derive(Default)]
 pub(crate) struct CityGround(Vec<District>);
 // sRGB swatches for stone and three roof finishes. The same stone swatch
@@ -89,7 +89,7 @@ impl CityGround {
     pub(crate) fn add(&mut self, district:District) { self.0.push(district); }
     pub(crate) fn encode(self) -> io::Result<Vec<u32>> {
         // Degree buckets link all overlapping masks, including across 180°.
-        let mut words=vec![0u32;360*180];
+        let mut words=vec![0u32;360*180+1];
         for district in self.0 {
             let [lon,lat]=district.origin;
             let sx=111195.*lat.to_radians().cos().max(0.01);

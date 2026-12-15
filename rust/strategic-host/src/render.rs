@@ -1941,7 +1941,17 @@ impl Renderer {
         self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
             &self.device, format, &self.cold_meshes, &self.landscape_shader,
             [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground)?);
-        self.queue.write_buffer(&self.surface.city_water,self.surface.district_offset,bytemuck::cast_slice(&ground.encode()?));
+        let indexing=Instant::now();
+        let mut words=ground.encode()?;
+        crate::cold_scene::corridors::encode(&mut words,&crate::cold_scene::corridors::Opening)?;
+        if words.len()>crate::terrain::CITY_WORDS {return Err(io::Error::other("P77 surface capacity exceeded"));}
+        let encode_ms=indexing.elapsed().as_secs_f64()*1000.;
+        let upload=Instant::now();
+        self.queue.write_buffer(&self.surface.city_water,self.surface.district_offset,bytemuck::cast_slice(&words));
+        // Only at cold start, before the scene is made visible.
+        let submitted=self.queue.submit([]);
+        let _=self.device.poll(wgpu::Maintain::WaitForSubmissionIndex(submitted));
+        eprintln!("P77 ground encode={encode_ms:.2} ms upload+fence={:.2} ms",upload.elapsed().as_secs_f64()*1000.);
         self.near.target=None;
         self.surface.city_masks=Vec::new();
         Ok(())

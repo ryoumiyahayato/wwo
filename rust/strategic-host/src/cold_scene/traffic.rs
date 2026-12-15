@@ -80,6 +80,7 @@ fn edges(points: &[Geo]) -> impl Iterator<Item = (DVec3, DVec3)> + '_ {
 pub(super) struct Routes {
     pub(super) axes: Axes,
     pub(super) rails: BTreeMap<String, Vec<Geo>>,
+    pub(super) rivers: BTreeMap<String, Vec<Geo>>,
     pub(super) sea: BTreeMap<String, Vec<Geo>>,
 }
 
@@ -139,6 +140,7 @@ impl Routes {
                 path.push(b)
             }
             out.axes.rivers.extend(edges(&path));
+            out.rivers.insert(edge.id.clone(), path);
         }
 
         // Same ordering as tools/world_map/audit_wave1_c_shipping.route_path.
@@ -330,6 +332,11 @@ pub(super) enum Consist {
         lift: f64,
     },
     Train([Car; 5]),
+    Kit {
+        asset: Asset,
+        water: bool,
+        scale: f64,
+    },
 }
 
 impl Consist {
@@ -377,18 +384,30 @@ impl Consist {
 
     // Simulation-owned clock: a frozen phase yields identical transforms
     // even if the camera moves. Turn the entire consist at its end margins.
+    fn on_water(&self) -> bool {
+        matches!(self, Self::Ship { .. } | Self::Kit { water: true, .. })
+    }
+
     pub(super) fn visit(&self, track: &Track, clock: f64, phase: f64, mut emit: impl FnMut(Pose)) {
         let distance = track.length - 1200.;
-        let speed = if matches!(self, Self::Ship { .. }) {
-            38.
-        } else {
-            74.
-        };
+        let speed = if self.on_water() { 38. } else { 74. };
         let u = (phase * distance * 2. + clock * speed).rem_euclid(2. * distance);
         let sign = if u < distance { 1. } else { -1. };
         let mut s = 600. + distance - (distance - u).abs();
         let (mut pivot, tangent) = track.sample(s);
         match *self {
+            Self::Kit { asset, scale, .. } => {
+                emit(Pose {
+                    asset,
+                    up: pivot,
+                    forward: tangent * sign,
+                    scale,
+                    lift: 0.,
+                    roof: 1.,
+                    pigment: 0,
+                    limit_mpp: 150.,
+                });
+            }
             Self::Ship {
                 hull,
                 wake,
@@ -460,7 +479,12 @@ impl Traffic {
         plan: &placement::Plan,
     ) -> io::Result<Self> {
         let mut actors = Vec::new();
-        for (sea, paths) in [(true, routes.sea), (false, routes.rails)] {
+        for (mode, paths) in [
+            (TransportMode::Shipping, routes.sea),
+            (TransportMode::Rail, routes.rails),
+            (TransportMode::InlandWaterway, routes.rivers),
+        ] {
+            let sea = mode != TransportMode::Rail;
             for (i, (id, coords)) in paths.into_iter().enumerate() {
                 let path = Track::new(&coords);
                 let phase = f64::from(seed(&id)) / f64::from(u32::MAX);
@@ -478,7 +502,28 @@ impl Traffic {
                         actors.push(Actor {
                             route: id,
                             path: track,
-                            body: Consist::new(catalog, sea, i)?,
+                            body: match mode {
+                                TransportMode::InlandWaterway => Consist::Kit {
+                                    asset: catalog.get("unit_river_barge")?,
+                                    water: true,
+                                    scale: 12.,
+                                },
+                                TransportMode::Rail if i % 2 == 0 => Consist::Kit {
+                                    asset: catalog.get("unit_steam_train")?,
+                                    water: false,
+                                    scale: 15.,
+                                },
+                                TransportMode::Shipping if i % 2 == 0 => Consist::Kit {
+                                    asset: catalog.get(if i % 10 == 0 {
+                                        "unit_predreadnought"
+                                    } else {
+                                        "unit_cargo_steamer"
+                                    })?,
+                                    water: true,
+                                    scale: 18.,
+                                },
+                                _ => Consist::new(catalog, sea, i)?,
+                            },
                             phase,
                         });
                         break;
@@ -489,34 +534,34 @@ impl Traffic {
         Ok(Self(actors))
     }
     pub(super) fn counts(&self) -> (usize, usize) {
-        let ships = self
-            .0
-            .iter()
-            .filter(|actor| matches!(actor.body, Consist::Ship { .. }))
-            .count();
+        let ships = self.0.iter().filter(|actor| actor.body.on_water()).count();
         (ships, self.0.len() - ships)
     }
 
     pub(super) fn max_instances(&self) -> usize {
-        let (ships, trains) = self.counts();
-        ships * 2 + trains * 5
+        self.0
+            .iter()
+            .map(|a| match a.body {
+                Consist::Kit { .. } => 1,
+                Consist::Ship { .. } => 2,
+                Consist::Train(_) => 5,
+            })
+            .sum()
     }
     #[cfg(test)]
     pub(super) fn paths(&self) -> impl Iterator<Item = (&str, bool, &Track)> {
-        self.0.iter().map(|actor| {
-            (
-                actor.route.as_str(),
-                matches!(actor.body, Consist::Ship { .. }),
-                &actor.path,
-            )
-        })
+        self.0
+            .iter()
+            .map(|actor| (actor.route.as_str(), actor.body.on_water(), &actor.path))
     }
-    pub(super) fn visit(&self, clock: f64, network: &TransportNetwork, mut emit: impl FnMut(Pose)) {
+    pub(super) fn visit(
+        &self,
+        clock: f64,
+        network: &dyn corridors::CorridorState,
+        mut emit: impl FnMut(Pose),
+    ) {
         for actor in &self.0 {
-            if network
-                .availability(&actor.route)
-                .is_some_and(|a| a.open && a.capacity_units > 0)
-            {
+            if actor.phase < network.density(&actor.route).clamp(0., 1.) {
                 actor.body.visit(&actor.path, clock, actor.phase, &mut emit);
             }
         }

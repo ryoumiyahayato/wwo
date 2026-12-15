@@ -1,5 +1,4 @@
 use super::*;
-use flate2::read::GzDecoder;
 use serde::Deserialize;
 use std::{
     collections::HashMap,
@@ -7,9 +6,9 @@ use std::{
 };
 use wwo_map_lab::resource_geography::{Bounds, Development, Directory, LandGrid, ResourceType};
 
-pub(super) const MAX_MPP: f64 = 25_000. / camera::SCALE_TARGET_PIXELS;
+pub(super) const MAX_MPP: f64 = 20_000. / camera::SCALE_TARGET_PIXELS;
 const CELL: f64 = 512.;
-const LIMIT: usize = 65_536;
+const LIMIT: usize = 131_072;
 
 use crate::glb_cold_loader::SUPERCITIES;
 const INNER_WIDTH: f64 = 272.;
@@ -85,14 +84,18 @@ pub(super) struct City {
 }
 
 pub(super) fn opening_cities() -> io::Result<Vec<City>> {
-    let bytes = include_bytes!("../../../../data/historical_population_1900/cities_1900.jsonl.gz");
+    let bytes =
+        include_bytes!("../../../../data/historical_population_1900/gazetteer/cities.jsonl");
     let mut cities = Vec::new();
-    for line in BufReader::new(GzDecoder::new(&bytes[..])).lines() {
+    for line in BufReader::new(&bytes[..]).lines() {
         let row: City = serde_json::from_str(&line?)?;
         // Missing geocodes are not evidence for a provincial capital location.
         if row.latitude.is_some() && row.longitude.is_some() && row.population_value.is_some() {
             cities.push(row);
         }
+    }
+    if cities.len() != 1662 {
+        return Err(invalid("incomplete P76 gazetteer"));
     }
     cities.sort_by_key(|c| {
         (
@@ -820,85 +823,51 @@ impl<'a> Plan<'a> {
 
     fn hamlets(
         &mut self,
-        ground: &crate::terrain::District,
+        city: &str,
         origin: Geo,
-        homes: Asset,
-        tree: Asset,
-        colors: crate::terrain::TownColors,
-        tier: u8,
-        rng: &mut Stream,
+        layout: &corridors::Layout,
     ) -> io::Result<usize> {
-        let mut remaining = [0, 9, 7, 5, 4, 3][tier as usize];
-        let mut villages = Vec::new();
-        for i in 0..remaining * 8 {
-            if remaining == 0 {
-                break;
-            }
-            let road = &ground.avenues[i % ground.avenues.len()];
-            let fringe = 2000. + 6000. * rng.next().powf(1.65);
-            let t = (ground.radius + fringe) / ground.interval;
-            let j = t as usize;
-            let mut axis = (road[j + 1] - road[j]).normalize();
-            let d =
-                road[j].lerp(road[j + 1], t.fract()).normalize_or_zero() * (t * ground.interval);
-            let p = shifted(origin, d);
-            if villages.iter().any(|q: &DVec2| q.distance(d) < 1250.)
-                || !self.water.land(p)?
-                || !self.vacant(radial(p), 310.)
-            {
-                continue;
-            }
-            if let Some(dem) = &mut self.elevation {
-                let h = dem.sample(p)?;
-                if (dem.sample(shifted(p, axis * 270.))? - h).abs() > 41. {
-                    continue;
-                }
-            }
-            if let Some(bank) = self.shore_axis(p, 340.)? {
-                axis = bank;
-            }
-            // All six sparse_homes GLBs contain three separate houses.
-            // One kit on a remote verge, at most two on opposing verges.
-            let count = if rng.next() < (8000. - fringe) / 6500. {
-                2
-            } else {
-                1
-            };
-            let mut placed = 0;
-            let side = if rng.next() < 0.5 { -1. } else { 1. };
-            for sign in [side, -side] {
-                let home = shifted(
-                    p,
-                    axis * (rng.next() - 0.5) * 151.
-                        + axis.perp() * sign * (136. + rng.next() * 54.),
-                );
-                let heading = DVec2::from_angle((rng.next() - 0.5) * 0.6).rotate(axis);
-                let e = homes.extent();
-                let width = 142. + rng.next() * 30.;
-                if self.place_scaled(homes, home, heading, MAX_MPP, width / (2. * e.x.max(e.z)))? {
-                    self.instances.last_mut().unwrap().pigment =
-                        colors.pigment(1.5, (rng.next() * 3.) as usize);
-                    placed += 1;
-                    for k in [-1., 0., 1.] {
-                        self.garden(
-                            tree,
-                            shifted(home, axis * k * 89. + axis.perp() * sign * 184.),
-                            axis,
-                            78.,
-                        )?;
-                    }
-                    if placed == count {
+        let name = match kit(origin) {
+            "east_asia" | "south_southeast_asia" => "village_east_asia",
+            "islamic_mena" => "village_med_ottoman",
+            "western_europe" if origin[1] < 44. && origin[1] > 32. => "village_med_ottoman",
+            "western_europe" => "village_west_europe",
+            _ => "village_industrial_farm",
+        };
+        let asset = self.catalog.get(name)?;
+        let mut placed = 0;
+        for &p in &layout.villages {
+            let [e, n, _] = camera::frame(p).map(DVec3::from_array);
+            let v = radial(origin);
+            let axis = DVec2::new(v.dot(e), v.dot(n)).normalize_or_zero();
+            // A village is a single multi-house mesh. Retain its surveyed
+            // anchor whenever the footprint fits, including on narrow banks.
+            let mut found = false;
+            for i in 0..=120 {
+                let q = if i == 0 {
+                    p
+                } else {
+                    shifted(
+                        p,
+                        DVec2::from_angle(i as f64 * 2.399963) * 50. * (i as f64).sqrt(),
+                    )
+                };
+                for scale in [29., 19., 11.] {
+                    if self.place_scaled(asset, q, axis, corridors::VILLAGE_MPP, scale)? {
+                        placed += 1;
+                        found = true;
                         break;
                     }
                 }
+                if found {
+                    break;
+                }
             }
-            if placed == 0 {
-                continue;
+            if !found {
+                eprintln!("P77 village without free land: {city} {p:?}");
             }
-            villages.push(d);
-            remaining -= 1;
         }
-        Ok(villages.len())
+        Ok(placed)
     }
 
     fn streets(
@@ -908,7 +877,8 @@ impl<'a> Plan<'a> {
         city: &str,
         axes: &traffic::Axes,
         factories: u32,
-    ) -> io::Result<(usize, usize, usize)> {
+        layout: &corridors::Layout,
+    ) -> io::Result<(usize, usize)> {
         let mut rng = Stream(seed(city).max(1));
         let origin = camera::geographic(
             anchors
@@ -962,6 +932,34 @@ impl<'a> Plan<'a> {
                 v.y.atan2(v.x)
             });
         self.roads(&mut ground, origin, heading, tier, &mut detail)?;
+        // Pin spokes to the actual P77 exits before parcel setbacks and
+        // paving are computed. Blend back to the valley path after the gate.
+        let mut used = vec![false; ground.avenues.len()];
+        for &gate in &layout.exits {
+            let delta = project(radial(gate) - up) * EARTH;
+            let distance = delta.length();
+            if !(50.0..=8500.).contains(&distance) {
+                continue;
+            }
+            let Some((i, road)) = ground
+                .avenues
+                .iter_mut()
+                .enumerate()
+                .filter(|(i, _)| !used[*i])
+                .max_by(|(_, a), (_, b)| a[1].dot(delta).total_cmp(&b[1].dot(delta)))
+            else {
+                break;
+            };
+            used[i] = true;
+            for (k, p) in road.iter_mut().enumerate().skip(1) {
+                let radius = k as f64 * ground.interval;
+                let blend = ((radius - distance - ground.interval) / 1800.).clamp(0., 1.);
+                *p = (delta / distance)
+                    .lerp(p.normalize_or_zero(), blend)
+                    .normalize_or_zero()
+                    * radius;
+            }
+        }
         self.parks(&mut ground, origin, tree, tier, &mut detail)?;
         // Grow short, curving frontages from accepted Poisson seeds. Each
         // successor must independently pass the same disk, plot and bank
@@ -1162,8 +1160,7 @@ impl<'a> Plan<'a> {
                 }
             }
         }
-        let villages = self.hamlets(&ground, origin, homes, tree, colors, tier, &mut detail)?;
-        let totals = (ground.avenues.len(), ground.parks.len(), villages);
+        let totals = (ground.avenues.len(), ground.parks.len());
         self.ground.add(ground);
         Ok(totals)
     }
@@ -1176,6 +1173,8 @@ impl<'a> Plan<'a> {
         let kyoto = [135.7681, 35.0116];
         self.place_landmark("kyoto", kyoto, 3)?;
         let cities = opening_cities()?;
+        let mut layouts = corridors::layouts()?;
+        layouts.insert("kyoto".into(), Default::default());
         let mut districts = vec![(vec![kyoto], 3, "kyoto".to_owned())];
         // Reserve every corrected anchor before any generated core or street.
         for row in cities.iter().filter(|r| supercity(&r.city_key)) {
@@ -1211,7 +1210,16 @@ impl<'a> Plan<'a> {
                     }
                 }
                 if self.instances.len() == slot {
-                    continue;
+                    let node = layouts
+                        .get(&row.city_key)
+                        .ok_or_else(|| invalid(&row.city_key))?;
+                    self.nearby(&core, node.anchor, -DVec2::Y, MAX_MPP, 1100.)?;
+                }
+                if self.instances.len() == slot {
+                    return Err(invalid(format!(
+                        "no dry city core at {} {anchor:?}",
+                        row.city_key
+                    )));
                 }
                 self.instances[slot].pigment = palette(&row.city_key, anchor).pigment(0., 0);
             }
@@ -1230,16 +1238,30 @@ impl<'a> Plan<'a> {
         let mut hamlets = 0;
         let mut with_villages = 0;
         let mut with_parks = 0;
-        for (anchors, tier, city) in districts {
-            let (spokes, greens, villages) =
-                self.streets(&anchors, tier, &city, axes, factories(anchors[0]))?;
-            roads += spokes;
-            parks += greens;
+        // Reserve table anchors before procedural infill, even where two
+        // neighbouring city districts share the same rural fringe.
+        for (city, layout) in &layouts {
+            let villages = self.hamlets(city, layout.anchor, layout)?;
             hamlets += villages;
             with_villages += usize::from(villages > 0);
+        }
+        for (anchors, tier, city) in districts {
+            let (spokes, greens) = self.streets(
+                &anchors,
+                tier,
+                &city,
+                axes,
+                factories(anchors[0]),
+                &layouts.remove(&city).ok_or_else(|| invalid(&city))?,
+            )?;
+            roads += spokes;
+            parks += greens;
             with_parks += usize::from((2..=6).contains(&greens));
         }
         eprintln!("city ground: {roads} avenues, {parks} parks ({with_parks} cities with 2-6), {hamlets} hamlets ({with_villages} cities)");
+        if hamlets != 5895 || !layouts.is_empty() || self.instances.len() >= LIMIT {
+            return Err(invalid("incomplete opening plan"));
+        }
         // Some street kits have off-centre bounds. Trim against the actual
         // nearest building after infill, never growing the reserved footprint.
         for &slot in self.landmarks.values() {
@@ -1252,40 +1274,75 @@ impl<'a> Plan<'a> {
         Ok(())
     }
 
-    pub(super) fn resources(&mut self) -> io::Result<()> {
-        for kind in [ResourceType::Oil, ResourceType::Coal, ResourceType::Iron] {
-            let asset = if kind == ResourceType::Oil {
-                "oil_derrick_1900"
-            } else {
-                "coal_iron_mine_1900"
+    pub(super) fn resources(&mut self, routes: &traffic::Routes) -> io::Result<()> {
+        use wwo_map_lab::military_grid::MilitaryCell;
+        // Same physical grid as the resource/military overlay. Coalesce only
+        // identical activities in one cell. Never move a site into a neighbour.
+        let mut cells = std::collections::BTreeSet::new();
+        let mut site = |key: &str, p: Geo, quay: bool| -> io::Result<()> {
+            let Some(cell) = MilitaryCell::at(p, 5) else {
+                return Ok(());
             };
-            for site in Directory::opening()
+            let asset = self.catalog.get(key)?;
+            if cells.contains(&(cell, asset.id)) {
+                return Ok(());
+            }
+            for i in 0..=160 {
+                let axis = DVec2::from_angle(i as f64 * 2.399963);
+                let q = shifted(p, axis * (i as f64 * 17.));
+                if MilitaryCell::at(q, 5) != Some(cell) || !self.water.land(q)? {
+                    continue;
+                }
+                let direction = if quay {
+                    let Some(bank) = self.shore_axis(q, 350.)? else {
+                        continue;
+                    };
+                    bank
+                } else {
+                    DVec2::Y
+                };
+                if self.place_scaled(asset, q, direction, 125., 29.)?
+                    || self.place_scaled(asset, q, direction, 125., 16.)?
+                {
+                    cells.insert((cell, asset.id));
+                    break;
+                }
+            }
+            Ok(())
+        };
+        for (kind, key) in [
+            (ResourceType::Oil, "site_oil_derrick"),
+            (ResourceType::Coal, "site_coal_mine"),
+            (ResourceType::Iron, "site_iron_quarry"),
+        ] {
+            for r in Directory::opening()
                 .in_view(kind, Bounds::WORLD, 1900)
-                .filter(|r| r.development_status == Development::Working)
+                .filter(|r| {
+                    r.development_status == Development::Working
+                        && r.discovered_on.is_none_or(|y| y <= 1900)
+                        && r.first_production_year.is_none_or(|y| y <= 1900)
+                        && r.last_production_year.is_none_or(|y| y >= 1900)
+                })
             {
-                let p = site.geometry.anchor();
-                let located = self.nearby(
-                    asset,
-                    p,
-                    DVec2::X,
-                    100.,
-                    f64::from(site.spatial_accuracy_m.unwrap_or(0).min(600)),
-                )?;
-                if let Some(center) = located.filter(|_| kind == ResourceType::Coal) {
-                    self.place(
-                        self.catalog.get("global_coal_mine_headframe")?,
-                        shifted(center, DVec2::X * 210.),
-                        DVec2::X,
-                        78.,
-                    )?;
+                site(key, r.geometry.anchor(), false)?;
+            }
+        }
+        // Dated steelworks in industrial_enterprises_1900.json. Yawata
+        // has not opened yet. District totals cannot identify other parcels.
+        for p in [[6.996, 51.462], [-79.916, 40.41]] {
+            site("site_heavy_mill", p, false)?;
+        }
+        for (kind, paths) in [
+            ("site_river_wharf", &routes.rivers),
+            ("site_sea_port", &routes.sea),
+        ] {
+            for path in paths.values() {
+                for &p in path.first().into_iter().chain(path.last()) {
+                    site(kind, p, true)?;
                 }
             }
         }
-        // Historical enterprise sites from industrial_enterprises_1900.json:
-        // Krupp (Essen), Carnegie (Homestead), Yawata excluded before opening.
-        for p in [[6.996, 51.462], [-79.916, 40.41]] {
-            self.nearby("steel_blast_furnace_1900", p, DVec2::Y, 120., 400.)?;
-        }
+        eprintln!("P77 occupied 5km site/type pairs={}", cells.len());
         // LUH2 v2h 1900 is an area fraction, not a parcel survey. Pick the
         // strongest local cell in each production belt, never the open water
         // inside a mixed cell. These are representative landmarks only.

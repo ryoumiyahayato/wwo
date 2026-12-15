@@ -358,7 +358,17 @@ fn visit_catalog_timed(
                 .ok_or_else(|| invalid(format!("{label}: missing embedded asset {path}")))?;
             let mesh = decode(bytes)
                 .and_then(|mesh| {
-                    validate_manifest(meta, bytes.len(), &mesh)?;
+                    if pack.id == "world-kit" {
+                        // The kit records a local AABB and triangle count, without byte counts.
+                        if meta["triangles"].as_u64() != Some(mesh.indices.len() as u64 / 3)
+                            || !close(mesh.bounds.min[1], if meta["group"] == "unit" {0.} else {-0.35})
+                        {
+                            return Err(invalid("kit triangles or datum mismatch"));
+                        }
+                        validate_bounds(&meta["bbox"], &mesh, false)?;
+                    } else {
+                        validate_manifest(meta, bytes.len(), &mesh)?;
+                    }
                     Ok(mesh)
                 })
                 .map_err(|err| invalid(format!("{label}: {err}")))?;
@@ -387,6 +397,32 @@ fn close(a: f32, b: f64) -> bool {
     b.is_finite() && (f64::from(a) - b).abs() <= 0.0001
 }
 
+fn validate_bounds(bounds: &Value, mesh: &CpuMesh, size_required: bool) -> io::Result<()> {
+    for (key, xyz) in [
+        ("min", mesh.bounds.min),
+        ("max", mesh.bounds.max),
+        (
+            "size",
+            std::array::from_fn(|k| mesh.bounds.max[k] - mesh.bounds.min[k]),
+        ),
+    ] {
+        if key == "size" && !size_required { continue; }
+        let matches = bounds[key].as_array().is_some_and(|values| {
+            values.len() == 3
+                && xyz
+                    .iter()
+                    .zip(values)
+                    .all(|(&a, b)| b.as_f64().is_some_and(|b| close(a, b)))
+        });
+        if !matches {
+            return Err(invalid(format!(
+                "manifest AABB {key} disagrees with geometry"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn validate_manifest(meta: &Value, length: usize, mesh: &CpuMesh) -> io::Result<()> {
     if size(meta, "file_size_bytes", "file_size_bytes") != Some(length)
         || size(meta, "vertex_count", "vertices") != Some(mesh.vertices.len())
@@ -403,27 +439,7 @@ fn validate_manifest(meta: &Value, length: usize, mesh: &CpuMesh) -> io::Result<
         .into_iter()
         .find_map(|key| meta.get(key))
         .ok_or_else(|| invalid("missing manifest AABB"))?;
-    for (key, xyz) in [
-        ("min", mesh.bounds.min),
-        ("max", mesh.bounds.max),
-        (
-            "size",
-            std::array::from_fn(|k| mesh.bounds.max[k] - mesh.bounds.min[k]),
-        ),
-    ] {
-        let matches = bounds[key].as_array().is_some_and(|values| {
-            values.len() == 3
-                && xyz
-                    .iter()
-                    .zip(values)
-                    .all(|(&a, b)| b.as_f64().is_some_and(|b| close(a, b)))
-        });
-        if !matches {
-            return Err(invalid(format!(
-                "manifest AABB {key} disagrees with geometry"
-            )));
-        }
-    }
+    validate_bounds(bounds, mesh, true)?;
     let ground = meta["ground_datum_y_m"]
         .as_f64()
         .or_else(|| meta["ground_contact_y_m"].as_f64())
@@ -700,6 +716,7 @@ mod tests {
             Ok(())
         })
         .unwrap();
+        assert_eq!(counts["world-kit"], 14);
         assert_eq!(counts["ships_trains"], 8);
         assert_eq!(counts["resources_forts"], 10);
         assert_eq!(counts["city_kits"], 98);
@@ -707,8 +724,8 @@ mod tests {
         for pack in PACKS.iter().filter(|p| p.id.starts_with("supercities-")) {
             assert_eq!(counts[pack.id], 16);
         }
-        assert_eq!(triangles, 78_848);
-        assert_eq!(gpu_bytes, 6_335_112);
+        assert_eq!(triangles, 84_304);
+        assert_eq!(gpu_bytes, 6_693_264);
         assert_eq!(PackVertex::layout().array_stride, 28);
         assert_eq!(PackVertex::layout().attributes[2].offset, 24);
         assert_eq!(ColdMeshes::INDEX_FORMAT, wgpu::IndexFormat::Uint16);
@@ -716,7 +733,7 @@ mod tests {
 
     #[test]
     #[ignore = "requires a Vulkan device for the full 1900 cold upload"]
-    fn cold_upload_resides_on_device_for_all_220_models() {
+    fn cold_upload_resides_on_device_for_all_234_models() {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
             ..Default::default()
@@ -729,7 +746,7 @@ mod tests {
             &wgpu::DeviceDescriptor::default(), None,
         )).unwrap();
         let resident = ColdMeshes::upload(&device).unwrap();
-        assert_eq!(resident.meshes.len(), 220);
+        assert_eq!(resident.meshes.len(), 234);
         let mut counts = BTreeMap::new();
         let mut indices = 0usize;
         for mesh in resident.meshes.values() {
@@ -740,7 +757,7 @@ mod tests {
             indices += mesh.index_count as usize;
         }
         assert_eq!((counts["ships_trains"], counts["resources_forts"], counts["city_kits"]), (8, 10, 98));
-        assert_eq!(indices, 78_848 * 3);
+        assert_eq!(indices, 84_304 * 3);
         eprintln!("Vulkan {} resident={} packs={counts:?} triangles={}",
             adapter.get_info().name, resident.meshes.len(), indices / 3);
     }

@@ -1666,7 +1666,48 @@ fn town_fields(d:vec2f, drift:f32, grain:f32, mpp:f32, region:f32) -> vec3f {
     return field+.039*grain-.052*hedge;
 }
 
+// The cached near surface and the uncached path share this lookup.
+// Ferry, sea and shore transfers never enter the land index.
 fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
+    if wet>=.65 || mpp>=250. || view.road_layer.x==4u {return base;}
+    let town=town_ground(base,ll,world,wet,mpp);
+    if mpp>=145. {return town;}
+    let root=city_water[arrayLength(&city_water)-4u];
+    let directory=city_water[root+64800u];
+    if directory==0u {return town;}
+    let cell=vec2u(clamp(floor((ll+vec2f(180.,90.))*8.),vec2f(0.),vec2f(2879.,1439.)));
+    let page=city_water[root+directory+cell.y/8u*360u+cell.x/8u];
+    if page==0u {return town;}
+    var link=city_water[root+page+(cell.y%8u)*8u+cell.x%8u];
+    let metres=vec2f(cos(radians(ll.y)),1.)*111195.;
+    var best=1e8;
+    var grade=0u;
+    loop {
+        if link==0u {break;}
+        let p=root+city_water[root+link];
+        link=city_water[root+link+1u];
+        let a=(town_point(p)-ll)*metres;
+        let b=(town_point(p+2u)-ll)*metres;
+        let dir=b-a;
+        let d=a-dir*clamp(dot(a,dir)/max(dot(dir,dir),.001),-1.,0.);
+        let dist=dot(d,d);
+        if dist<best {best=dist;grade=city_water[p+4u];}
+    }
+    let d=sqrt(best);
+    let aa=max(5.,mpp*.56);
+    let w=max(mpp*.65,15.+f32(grade)*9.);
+    let cover=1.-smoothstep(w-aa,w+aa,d);
+    let fade=(1.-smoothstep(78.,145.,mpp))*(1.-smoothstep(.02,.65,wet));
+    var paint=select(vec3f(.65,.48,.30),vec3f(.81,.71,.55),grade==1u);
+    if grade>=2u {
+        let rail=select(d,abs(d-w*.53),grade==3u);
+        let line=1.-smoothstep(w*.19,w*.19+aa,rail);
+        paint=mix(vec3f(.66,.55,.43),vec3f(.16,.135,.12),line);
+    }
+    return mix(town,paint,cover*fade*select(.76,.94,grade>=2u));
+}
+
+fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     if wet>=.65 || mpp>=310. || view.road_layer.x==4u {return base;}
     let root=city_water[arrayLength(&city_water)-4u];
     let bin=vec2u(clamp(floor(ll)+vec2f(180.,90.),vec2f(0.),vec2f(359.,179.)));
@@ -1762,7 +1803,7 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     ground=mix(ground,lawn,verge*main*.30);
     ground=mix(ground,avenue,stripe*(.49+.39*main)*(1.-smoothstep(6800.,8500.,edge)));
     ground=mix(ground,flagstone,plaza*.83);
-    let fade=(1.-smoothstep(100.,310.,mpp))*(1.-smoothstep(.02,.65,wet));
+    let fade=(1.-smoothstep(100.,250.,mpp))*(1.-smoothstep(.02,.65,wet));
     return mix(base,ground,fade);
 }
 

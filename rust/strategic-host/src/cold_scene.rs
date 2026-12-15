@@ -14,6 +14,7 @@ use wwo_map_lab::{
     formal_bootstrap::InitialWorld, transport::TransportNetwork, water_geometry::WaterGeometry,
 };
 
+pub(crate) mod corridors;
 mod forests;
 mod placement;
 pub(crate) use placement::CityMask;
@@ -227,7 +228,8 @@ impl View {
     }
 
     fn matrix(&self, pose: Pose) -> Option<Matrix> {
-        if self.mpp >= pose.limit_mpp {
+        let village = pose.limit_mpp == corridors::VILLAGE_MPP;
+        if self.mpp > pose.limit_mpp || (!village && self.mpp == pose.limit_mpp) {
             return None;
         }
         let [w, h] = self.size;
@@ -287,7 +289,7 @@ impl View {
         columns[0][3] = extent.x as f32;
         columns[2][3] = extent.z as f32;
         columns[1][3] =
-            (1. - camera::smooth(pose.limit_mpp * 0.62, pose.limit_mpp, self.mpp)) as f32;
+            if village {1.} else {(1. - camera::smooth(pose.limit_mpp * 0.62, pose.limit_mpp, self.mpp)) as f32};
         Some(Matrix(columns))
     }
 }
@@ -377,6 +379,7 @@ pub(crate) struct Scene {
     opaque: wgpu::RenderPipeline,
     wake: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
+    kit: BTreeMap<GpuMeshId, String>,
     city_counts: [usize; 5],
     startup_ms: f64,
     buffer: wgpu::Buffer,
@@ -423,8 +426,24 @@ impl Scene {
         }
         plan.sites(|name| meshes.canal_lock_at(name, [1900, 1, 1]).is_some())?;
         plan.cities(&routes.axes, factories)?;
-        plan.resources()?;
+        plan.resources(&routes)?;
         let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
+        let mut kit = BTreeMap::new();
+        let mut totals = BTreeMap::new();
+        for (&name, (asset, _)) in &catalog.0 {
+            if meshes.id("world-kit", name) == Some(asset.id) {
+                kit.insert(asset.id, name.to_owned());
+                totals.insert(name, 0usize);
+            }
+        }
+        let mut count = |pose: Pose| {
+            if let Some(name) = kit.get(&pose.asset.id) {
+                *totals.get_mut(name.as_str()).unwrap() += 1;
+            }
+        };
+        plan.instances.iter().copied().for_each(&mut count);
+        traffic.visit(0., &corridors::Opening, count);
+        eprintln!("P77 opening world kit {totals:?}");
         *ground = plan.ground;
         let mut supercities = BTreeMap::new();
         for (&name, &i) in &plan.landmarks {
@@ -498,6 +517,7 @@ impl Scene {
             opaque: pipeline(device, format, "solid"),
             wake: pipeline(device, format, "wake"),
             shadow: pipeline(device, format, "shadow"),
+            kit,
             city_counts: plan.placed,
             startup_ms: start.elapsed().as_secs_f64() * 1000.,
             buffer,
@@ -513,6 +533,9 @@ impl Scene {
             "city_tiers":self.city_counts, "fixed":self.fixed.len(),
             "ships":ships,"trains":trains,"total_instances":self.fixed.len()+self.traffic.max_instances(),
             "visible_instances":self.rows.len(),
+            "visible_world_kit":self.batches.iter().filter_map(|(id, range)| {
+                self.kit.get(id).map(|name|(name, range.len()))
+            }).collect::<BTreeMap<_,_>>(),
             "scene_setup_ms":self.startup_ms, "landmarks":self.landmarks.len(),
             "visible_landmarks": self.landmarks.iter().filter_map(|(name, &index)| {
                 self.batches.iter().any(|(id,_)| *id == self.fixed[index].asset.id).then_some(name)
@@ -537,7 +560,7 @@ impl Scene {
         let clock = self.clock.update(phase, paused);
         self.rows.clear();
         self.batches.clear();
-        let Some(network) = active.filter(|_| camera.mpp <= placement::MAX_MPP) else {
+        let Some(network) = active.filter(|_| camera.mpp < placement::MAX_MPP) else {
             return;
         };
         let view = View::new(camera, size);

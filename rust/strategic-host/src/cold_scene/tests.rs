@@ -28,7 +28,7 @@ fn with_catalog(test: impl FnOnce(&Catalog)) {
             })
             .collect(),
     );
-    assert_eq!(catalog.0.len(), 220);
+    assert_eq!(catalog.0.len(), 234);
     test(&catalog);
 }
 
@@ -85,7 +85,7 @@ fn whole_footprint_rejects_channels_between_land_samples_and_overlaps_at_seam() 
 
 #[test]
 fn census_tiers_build_deterministically_with_one_core_per_identity() {
-    assert_eq!(placement::opening_cities().unwrap().len(), 624);
+    assert_eq!(placement::opening_cities().unwrap().len(), 1662);
     assert_eq!(
         [99_999, 100_000, 200_000, 500_000].map(placement::tier),
         [5, 4, 3, 2]
@@ -115,8 +115,10 @@ fn census_tiers_build_deterministically_with_one_core_per_identity() {
                 assert_ne!(pose.pigment, 0);
             }
             assert!(headings.len() > 24);
-            assert!(plan.ground.encode().is_ok());
-            assert!(plan.instances.len() < 65_536);
+            let mut words = plan.ground.encode().unwrap();
+            corridors::encode(&mut words, &corridors::Opening).unwrap();
+            assert!(words.len() <= crate::terrain::CITY_WORDS);
+            assert!(plan.instances.len() < 131_072);
             plan.instances
         };
         assert_eq!(build(), build());
@@ -239,9 +241,13 @@ fn distance_and_frustum_reject_far_occulted_and_offscreen_models() {
     };
     assert_eq!(opacity(2.), Some(1.));
     assert_eq!(opacity(10.), Some(1.));
-    let fade = opacity(20.).unwrap();
-    assert!(fade > 0. && fade < 1.);
+    assert_eq!(opacity(20.), None);
     assert_eq!(opacity(25.), None);
+    center.limit_mpp = corridors::VILLAGE_MPP;
+    camera.mpp = corridors::VILLAGE_MPP;
+    assert!(View::new(&camera, size).matrix(center).is_some());
+    camera.mpp += 0.01;
+    assert!(View::new(&camera, size).matrix(center).is_none());
 }
 
 #[test]
@@ -304,7 +310,7 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
         plan.sites(|name| locks(name, [1900, 1, 1])).unwrap();
         plan.cities(&routes.axes, |_| 0).unwrap();
         println!(
-            "QWG: {} legacy footprints, {} landmarks, {} / 624 city cores, T1..T5 {:?}",
+            "QWG: {} legacy footprints, {} landmarks, {} / 1662 city cores, T1..T5 {:?}",
             footprint_count,
             plan.landmarks.len(),
             plan.placed.iter().sum::<usize>(),
@@ -320,8 +326,8 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
             );
         }
         assert_eq!(plan.placed[0], 16);
-        assert!(plan.placed.iter().sum::<usize>() == 624);
-        plan.resources().unwrap();
+        assert!(plan.placed.iter().sum::<usize>() == 1662);
+        plan.resources(&routes).unwrap();
         let mut counts = BTreeMap::new();
         for pose in &plan.instances {
             let p = camera::geographic(pose.up.to_array());
@@ -394,9 +400,16 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
         assert_eq!(tally("t1_"), 0);
         assert_eq!(tally("canal_lock"), 1);
         for key in [
-            "oil_derrick",
-            "coal_iron_mine",
-            "steel_blast",
+            "site_oil_derrick",
+            "site_coal_mine",
+            "site_iron_quarry",
+            "site_heavy_mill",
+            "site_river_wharf",
+            "site_sea_port",
+            "village_east_asia",
+            "village_industrial_farm",
+            "village_west_europe",
+            "village_med_ottoman",
             "timber_sawmill",
             "plantation_estate",
             "grain_elevator",
@@ -408,6 +421,21 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
             assert!(tally(key) > 0, "missing {key}");
         }
         let traffic = Traffic::build(catalog, &mask, routes, &plan).unwrap();
+        let mut units = BTreeSet::new();
+        traffic.visit(0., &corridors::Opening, |p| {
+            units.insert(p.asset.id);
+        });
+        for name in [
+            "unit_steam_train",
+            "unit_river_barge",
+            "unit_predreadnought",
+            "unit_cargo_steamer",
+        ] {
+            assert!(
+                units.contains(&catalog.get(name).unwrap().id),
+                "missing {name}"
+            );
+        }
         let ships = traffic.paths().filter(|(_, sea, _)| *sea).count();
         let trains = traffic.paths().count() - ships;
         println!("QWG: {ships} ship patrols, {trains} rail patrols after corridor filtering");
@@ -508,7 +536,7 @@ fn new_cores_replace_paired_details_and_leave_unrelated_sites_reserved() {
             camera.axes = camera::frame(camera::geographic(pose.up.to_array()));
             for mpp in [camera::MIN_MPP, 40., 110., 155., 250.] {
                 camera.mpp = mpp;
-                assert!(View::new(&camera, [1280, 720]).matrix(pose).is_some());
+                assert_eq!(View::new(&camera, [1280, 720]).matrix(pose).is_some(), mpp < placement::MAX_MPP);
             }
         }
     });
