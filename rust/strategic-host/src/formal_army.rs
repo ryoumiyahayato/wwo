@@ -119,14 +119,21 @@ pub(super) struct ArmyBook {
     #[serde(default)]
     depots: BTreeMap<String, BTreeMap<String, i64>>,
     pub(super) pending: VecDeque<String>,
-    contact: Option<Contact>,
+    #[serde(default, rename = "contacts", with = "condition::contacts")]
+    contact: BTreeMap<MilitaryCell, Contact>,
+    #[serde(default, rename = "contact", skip_serializing_if = "Option::is_none")]
+    legacy_contact: Option<Contact>,
     #[serde(skip)]
     cache: board::BoardCache,
 }
 
 impl ArmyBook {
+    fn active_contact(&self) -> Option<&Contact> {
+        self.contact.values().find(|c| c.battle_id != 0)
+    }
+
     pub(super) fn contact_battle_id(&self) -> Option<u64> {
-        self.contact.as_ref().map(|contact| contact.battle_id)
+        self.active_contact().map(|contact| contact.battle_id)
     }
 
     pub(super) fn contains_target(&self, target: &ServiceTarget) -> bool {
@@ -134,9 +141,7 @@ impl ArmyBook {
     }
 
     pub(super) fn engaged(&self, id: &str) -> bool {
-        self.contact
-            .as_ref()
-            .is_some_and(|c| c.attacker.id == id || c.defender.as_ref().is_some_and(|d| d.id == id))
+        self.contact.values().any(|c| c.attacker.id == id || c.defender.as_ref().is_some_and(|d| d.id == id))
     }
 }
 
@@ -540,7 +545,7 @@ impl InitialWorld {
     }
 
     pub(super) fn army_contact_between(&self, left: &str, right: &str) -> bool {
-        self.armies.contact.as_ref().is_some_and(|c| {
+        self.armies.contact.values().any(|c| {
             c.defender.as_ref().is_some_and(|d| {
                 let a = &self.armies.units[&c.attacker.id].government;
                 let b = &self.armies.units[&d.id].government;
@@ -550,7 +555,7 @@ impl InitialWorld {
     }
 
     pub(super) fn battle_army_id(&self, team: LandTeam) -> Option<&str> {
-        let contact = self.armies.contact.as_ref()?;
+        let contact = self.armies.active_contact()?;
         let side = match team {
             LandTeam::Friendly => &contact.attacker,
             LandTeam::Opposing => contact.defender.as_ref()?,
@@ -568,7 +573,7 @@ impl InitialWorld {
             .units
             .iter()
             .find(|(other_id, other)| {
-                !self.army_unavailable_for_land(other_id) && other.strength > 0
+                !self.army_unavailable_for_land(other_id) && !self.armies.engaged(other_id) && other.strength > 0
                     && same_space(army.cell, other.cell)
                     && self.at_war(&army.government, &other.government)
             })
@@ -714,17 +719,28 @@ impl InitialWorld {
                 self.armies.pending.push_back(id);
             }
         }
-        self.settle_war_exhaustion()?;
-        self.start_pending_army_battle()
+        self.start_pending_army_battle()?;
+        let field: Vec<_> = self.armies.contact.iter().filter(|(_, c)| c.battle_id == 0)
+            .filter_map(|(&cell, c)| Some((cell, c.attacker.id.clone(), c.defender.as_ref()?.id.clone())))
+            .collect();
+        for (cell, a, b) in field {
+            if self.settle_field_pair(cell, [&a, &b], super::tactical_2d::field_round)? {
+                let ac = self.armies.units[&a].strength;
+                let bc = self.armies.units[&b].strength;
+                let c = self.armies.contact.get_mut(&cell).expect("known contact");
+                c.attacker.members = ac;
+                c.defender.as_mut().expect("field defender").members = bc;
+            } else {
+                self.armies.contact.remove(&cell);
+            }
+        }
+        self.settle_war_exhaustion()
     }
 
     pub(super) fn start_pending_army_battle(&mut self) -> io::Result<()> {
-        if self.land_battle_in_progress() {
-            return Ok(());
-        }
-        while let Some(id) = self.armies.pending.front().cloned() {
-            if self.army_unavailable_for_land(&id) {
-                self.armies.pending.pop_front();
+        let mut queued = std::mem::take(&mut self.armies.pending);
+        while let Some(id) = queued.pop_front() {
+            if self.army_unavailable_for_land(&id) || self.armies.engaged(&id) {
                 continue;
             }
             let sites = self.army_sites()?;
@@ -737,6 +753,12 @@ impl InitialWorld {
                 .map(|s| self.armies.units[s].cell)
                 .filter(|other| other.size_km < army_cell.size_km)
                 .unwrap_or(army_cell);
+            let point = self.armies.units[&attacker].point;
+            let Some(contact_cell) = sites.strategic_cell(point, contact_cell.size_km) else { continue };
+            if self.armies.contact.contains_key(&contact_cell) {
+                self.armies.pending.push_back(id);
+                continue;
+            }
             let objective_for = |a: &str, d: Option<&String>| {
                 self.enemy_objective(
                     &sites,
@@ -757,13 +779,23 @@ impl InitialWorld {
             if self.armies.units[&attacker].strength > 0
                 && (objective.is_some() || defender.is_some())
             {
-                self.deploy_armies(&attacker, defender.as_deref(), contact_cell, objective)?;
-                self.armies
-                    .pending
-                    .retain(|id| id != &attacker && Some(id) != defender.as_ref());
-                break;
+                if !self.land_battle_in_progress() {
+                    self.deploy_armies(&attacker, defender.as_deref(), contact_cell, objective)?;
+                } else if let Some(other) = &defender {
+                    let side = |id: &str| ArmySide {
+                        id: id.to_owned(), members: self.armies.units[id].strength, slots: 0,
+                    };
+                    let contact = Contact { battle_id: 0, attacker: side(&attacker), defender: Some(side(other)) };
+                    self.armies.contact.insert(contact_cell, contact);
+                    for id in [&attacker, other] {
+                        self.armies.units.get_mut(id).expect("known army").destination = None;
+                    }
+                } else {
+                    self.armies.pending.push_back(id);
+                    continue;
+                }
+                queued.retain(|id| id != &attacker && Some(id) != defender.as_ref());
             }
-            self.armies.pending.pop_front();
         }
         Ok(())
     }
@@ -819,13 +851,12 @@ impl InitialWorld {
         if d.is_none() {
             battle.units[0].position = local;
         }
-        if objective.is_some() && self.administrative_state.has_controller(&owner) {
-            let terrain = self.army_board(cell.region(), objective)?;
-            self.start_land_engagement(cell, point, LandTeam::Friendly, &owner, &terrain, battle)?;
+        if let Some((key, admin)) = objective.filter(|_| self.administrative_state.has_controller(&owner)) {
+            self.start_registered_land_engagement(cell, key, admin, LandTeam::Friendly, &owner, battle)?;
         } else {
             self.start_army_field_battle(cell, battle)?;
         }
-        self.armies.contact = Some(Contact {
+        self.armies.contact.insert(cell, Contact {
             battle_id: self.land_battle_record().unwrap().id,
             attacker: attacking,
             defender: defending,
@@ -838,7 +869,7 @@ impl InitialWorld {
     }
 
     pub(super) fn apply_army_losses(&mut self) -> io::Result<()> {
-        let Some(contact) = self.armies.contact.clone() else {
+        let Some(contact) = self.armies.active_contact().cloned() else {
             return Ok(());
         };
         for (team, side) in [
@@ -860,9 +891,10 @@ impl InitialWorld {
     }
 
     pub(super) fn end_army_contact(&mut self, outcome: LandBattleOutcome) {
-        let Some(contact) = self.armies.contact.take() else {
+        let Some(key) = self.armies.contact.iter().find_map(|(key, c)| (c.battle_id != 0).then_some(*key)) else {
             return;
         };
+        let contact = self.armies.contact.remove(&key).expect("active contact");
         self.finish_amphibious_battle(&contact.attacker.id, outcome);
         for (side, won) in [
             (
@@ -949,7 +981,30 @@ impl InitialWorld {
         }) {
             return Err(bad());
         }
-        if let Some(c) = &self.armies.contact {
+        if self.armies.legacy_contact.is_some() { return Err(bad()); }
+        let mut assigned = BTreeSet::new();
+        let mut front = false;
+        for (&cell, c) in &self.armies.contact {
+            if !strategic(cell) || !assigned.insert(c.attacker.id.as_str())
+                || c.defender.as_ref().is_some_and(|d| !assigned.insert(d.id.as_str()))
+            { return Err(bad()); }
+            if c.battle_id == 0 {
+                let d = c.defender.as_ref().ok_or_else(bad)?;
+                let a_army = self.armies.units.get(&c.attacker.id).ok_or_else(bad)?;
+                let d_army = self.armies.units.get(&d.id).ok_or_else(bad)?;
+                if !self.at_war(&a_army.government, &d_army.government) {
+                    return Err(bad());
+                }
+                for (side, army) in [(&c.attacker, a_army), (d, d_army)] {
+                    if side.slots != 0 || side.members != army.strength || army.strength == 0
+                        || army.destination.is_some() || !same_space(cell, army.cell)
+                        || self.army_unavailable_for_land(&side.id)
+                    { return Err(bad()); }
+                }
+                continue;
+            }
+            if front { return Err(bad()); }
+            front = true;
             let battle = self
                 .land_battle_record()
                 .filter(|b| b.id == c.battle_id && b.battle.outcome.is_none())

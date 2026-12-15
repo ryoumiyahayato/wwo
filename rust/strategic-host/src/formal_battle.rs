@@ -208,7 +208,7 @@ impl WorldLandBattle {
 }
 
 fn contains_objective(deployment: MilitaryCell, objective: MilitaryCell) -> bool {
-    objective.size_km == 1 && objective.band.is_some() && objective.is_valid()
+    matches!(objective.size_km, 1 | 5) && objective.band.is_some() && objective.is_valid()
         && std::iter::successors(Some(objective), |cell| cell.parent()).any(|cell| cell == deployment)
 }
 
@@ -280,6 +280,16 @@ impl InitialWorld {
             .ok_or_else(|| invalid("occupation objective is outside the deployment cell"))?;
         let admin_id = terrain.world_site_at(target).and_then(|site| site.admin_id)
             .ok_or_else(|| invalid("occupation objective has no formal district"))?;
+        self.start_registered_land_engagement(cell, objective, admin_id, attacking_team, attacking_government_org_id, battle)
+    }
+
+    pub(super) fn start_registered_land_engagement(
+        &mut self, cell: MilitaryCell, objective: MilitaryCell, admin_id: AdminId, attacking_team: LandTeam,
+        attacking_government_org_id: &str, battle: LandBattle,
+    ) -> io::Result<()> {
+        if !contains_objective(cell, objective) {
+            return Err(invalid("occupation objective is outside the deployment cell"));
+        }
         let defender = self.administrative_state.get(admin_id)
             .and_then(|row| row.controlling_government_org_id.as_deref())
             .filter(|controller| *controller != attacking_government_org_id)
@@ -399,6 +409,18 @@ impl InitialWorld {
 
     fn finish_army_battle(&mut self, outcome: LandBattleOutcome) -> io::Result<()> {
         self.report_settled_land_battle(outcome);
+        let result = match outcome {
+            LandBattleOutcome::FriendlyVictory => Some((LandTeam::Opposing, LandTeam::Friendly)),
+            LandBattleOutcome::OpposingVictory => Some((LandTeam::Friendly, LandTeam::Opposing)),
+            _ => None,
+        };
+        if let Some((defeated, victorious)) = result {
+            if let Some((loser, winner)) = self.battle_army_id(defeated).map(str::to_owned)
+                .zip(self.battle_army_id(victorious).map(str::to_owned))
+            {
+                self.resolve_army_retreat(&loser, &winner)?;
+            }
+        }
         self.end_army_contact(outcome);
         self.refresh_naval_access()?;
         self.start_pending_army_battle()

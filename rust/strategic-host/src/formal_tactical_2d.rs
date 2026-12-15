@@ -118,6 +118,15 @@ impl TacticalForce {
         {
             return Err(invalid("battle roster and army strength disagree"));
         }
+        Self::from_army(world, id, roster.ammunition)
+    }
+
+    fn from_army(world: &InitialWorld, id: &str, volleys: u32) -> io::Result<Self> {
+        let army = world.armies().get(id).ok_or_else(|| invalid("missing tactical army"))?;
+        let composition = army.effective_composition();
+        if composition.total() != Some(army.strength) {
+            return Err(invalid("invalid standing army composition"));
+        }
         let mut supplies_milli = army.ordnance.field_stores_milli.clone();
         let ammunition_milli = supplies_milli.remove("ammunition").unwrap_or(0);
         Ok(Self {
@@ -127,7 +136,7 @@ impl TacticalForce {
             morale: army.morale,
             ammunition_milli,
             supplies_milli,
-            volleys: roster.ammunition,
+            volleys,
             wound_terms: world.battle_wound_terms(id),
             readiness_bp: army.combat_readiness_bp(),
             rail: army.ordnance.rail_supported,
@@ -146,6 +155,23 @@ pub struct TacticalEntrySnapshot {
     occupation: Option<BattleControlChange>,
     forces: [TacticalForce; 2],
     routes: [Vec<Tile>; 2],
+}
+
+pub(super) fn field_round(world: &InitialWorld, cell: MilitaryCell, ids: [&str; 2])
+    -> io::Result<[TacticalForceState; 2]>
+{
+    let mut battle = TacticalEntrySnapshot {
+        battle_id: 0,
+        at: world.clock.snapshot(),
+        elapsed_steps: 0,
+        grid: if cell.size_km == 5 { GridScale::Grid5x5 } else { GridScale::Grid25x25 },
+        objective: cell,
+        occupation: None,
+        forces: [TacticalForce::from_army(world, ids[0], 1)?, TacticalForce::from_army(world, ids[1], 1)?],
+        routes: std::array::from_fn(|_| vec![Tile { cell, ground: GameParcel::default() }]),
+    }.start();
+    battle.step_turn();
+    Ok(battle.sides)
 }
 
 impl TacticalEntrySnapshot {

@@ -516,7 +516,7 @@ fn warlord_army_contact_respects_peace_and_writes_cohort_losses_once() {
     // The tactical state supplies the loss, through the normal #316 fixed step.
     let pool = w.armies()["army:old"].pool.clone();
     let before = w.population().resident_pool(&pool).unwrap();
-    let contact = w.armies.contact.as_ref().unwrap();
+    let contact = w.armies.active_contact().unwrap();
     assert_eq!(contact.attacker.id, "army:old");
     assert_eq!(contact.defender.as_ref().unwrap().id, "army:new");
     for unit in &mut w.land_battle_mut().unwrap().units {

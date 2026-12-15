@@ -738,7 +738,7 @@ impl InitialWorld {
         &mut self,
         person: &str,
     ) -> io::Result<()> {
-        let Some(ServiceTarget::Strategic(id)) = self.service.named_target(person) else {
+        let Some(ServiceTarget::Strategic(id)) = self.service.named_target(person).cloned() else {
             return Ok(());
         };
         let Some(duty) = self.service.field_duty(person) else {
@@ -747,7 +747,7 @@ impl InitialWorld {
         let army = self
             .armies
             .units
-            .get_mut(id)
+            .get_mut(&id)
             .ok_or_else(|| invalid("missing military assignment"))?;
         let counter = match duty.condition {
             DutyCondition::Active => &mut army.strength,
@@ -760,7 +760,11 @@ impl InitialWorld {
         if army.strength == 0 {
             army.destination = None;
         }
+        if army.strength == 0 { army.morale = 0; }
         army.resize_composition();
+        if duty.condition == DutyCondition::Active && self.armies.engaged(&id) {
+            self.resize_contact_after_attrition(&id);
+        }
         Ok(())
     }
 }

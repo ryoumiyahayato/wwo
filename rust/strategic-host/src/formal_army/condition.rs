@@ -105,6 +105,12 @@ pub struct TacticalLoss {
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn restore_army_supply(&mut self) -> io::Result<()> {
+        if let Some(contact) = self.armies.legacy_contact.take() {
+            let cell = self.land_battle_record().filter(|battle| battle.id == contact.battle_id)
+                .map(|battle| battle.cell()).ok_or_else(|| invalid("legacy contact has no battle"))?;
+            if !self.armies.contact.is_empty() || !strategic(cell) { return Err(invalid("mixed or invalid army contacts")); }
+            self.armies.contact.insert(cell, contact);
+        }
         let legacy: Vec<_> = self
             .armies
             .units
@@ -177,9 +183,12 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn resize_contact_after_attrition(&mut self, id: &str) {
+    pub(super) fn resize_contact_after_attrition(&mut self, id: &str) {
         let strength = self.armies.units[id].strength;
-        let contact = self.armies.contact.as_mut().expect("engaged army");
+        let contact = self.armies.contact.values_mut()
+            .find(|c| c.attacker.id == id || c.defender.as_ref().is_some_and(|d| d.id == id))
+            .expect("engaged army");
+        let field = contact.battle_id == 0;
         let (team, side) = if contact.attacker.id == id {
             (LandTeam::Friendly, &mut contact.attacker)
         } else {
@@ -188,6 +197,10 @@ impl InitialWorld {
                 contact.defender.as_mut().expect("engaged defender"),
             )
         };
+        if field {
+            side.members = strength;
+            return;
+        }
         let battle = &mut self.land_battle.as_mut().expect("engaged battle").battle;
         let mut slots = 0;
         for unit in battle
@@ -235,7 +248,9 @@ impl InitialWorld {
         let district = self.deployed_district(before).unwrap_or(before.district);
         let cell = self.military_site_grid(before.point, before.cell.size_km).unwrap_or(before.cell);
         let (wounded, credit) = ArmyCondition::battle_wounds(casualties, self.battle_wound_terms(id));
-        self.record_army_deaths(id, casualties - wounded)?;
+        let killed = casualties - wounded;
+        let named = self.apply_named_loss(id, killed, wounded, captured)?;
+        self.record_allocated_army_deaths(id, killed, named)?;
         let army = self.armies.units.get_mut(id).unwrap();
         army.strength -= wounded + captured;
         army.condition.wounded += wounded;
@@ -261,12 +276,19 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(super) fn record_army_deaths(&mut self, id: &str, mut deaths: u64) -> io::Result<()> {
+    pub(super) fn record_army_deaths(&mut self, id: &str, deaths: u64) -> io::Result<()> {
+        let named = self.apply_named_loss(id, deaths, 0, 0)?;
+        self.record_allocated_army_deaths(id, deaths, named)
+    }
+
+    fn record_allocated_army_deaths(&mut self, id: &str, deaths: u64, named: bool) -> io::Result<()> {
         if deaths == 0 {
             return Ok(());
         }
         let army = self.armies.units.get_mut(id).unwrap();
         let initial_strength = army.strength;
+        let mut deaths = deaths - u64::from(named);
+        if named { army.strength -= 1; }
         let target = ServiceTarget::Strategic(id.into());
         let cohorts: Vec<_> = self
             .service
@@ -390,7 +412,7 @@ impl InitialWorld {
             && MilitaryCell::at(other.point,c.size_km)==Some(c))))
     }
 
-    pub(super) fn resolve_army_retreat(&mut self,id:&str,winner:&str)->io::Result<()> {
+    pub(in crate::formal_bootstrap) fn resolve_army_retreat(&mut self,id:&str,winner:&str)->io::Result<()> {
         let sites=self.army_sites()?;
         let army=&self.armies.units[id];
         let enemy=&self.armies.units[winner];
@@ -424,7 +446,7 @@ impl InitialWorld {
         }
         let active=army.strength;
         if active>0 {self.record_tactical_losses(id,0,active)?;}
-        // Named wounded hook.
+        self.capture_named_wounded(id);
         let a=self.armies.units.get_mut(id).unwrap();
         a.condition.captured+=std::mem::take(&mut a.condition.wounded);
         a.condition.recovery_credit=0;

@@ -575,6 +575,7 @@ impl InitialWorld {
         self.stop_transport_on_death(person);
         self.homes.remove(person);
         self.households.leave(person);
+        self.remove_deceased_from_ranks(person)?;
         self.service.release_named(person);
         Ok(())
     }
