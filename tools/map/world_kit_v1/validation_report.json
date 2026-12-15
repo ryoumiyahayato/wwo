@@ -1,0 +1,1141 @@
+{
+  "package": "wwo-1900-world-kit-v1",
+  "status": "PASS",
+  "assets_checked": 14,
+  "triangles": 5456,
+  "closed_footings": 59,
+  "max_corner_overhang": 0.106066,
+  "coordinates": "RH +Y up, +Z front. Decoded positions compared with authored coordinates.",
+  "foundation_check": "GLB cap areas, paired directed edges, distinct contours and Y=0 contact vertices",
+  "assets": [
+    {
+      "id": "village_west_europe",
+      "status": "PASS",
+      "triangles": 358,
+      "range": [
+        220,
+        380
+      ],
+      "vertices": 754,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.0032,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.35,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [
+        {
+          "triangle_start": 0,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0494975,
+          "top_area": 6.9861
+        },
+        {
+          "triangle_start": 52,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.039598,
+          "top_area": 1.5895
+        },
+        {
+          "triangle_start": 136,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 6.9525
+        },
+        {
+          "triangle_start": 200,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 5.44
+        },
+        {
+          "triangle_start": 264,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 4.6537
+        },
+        {
+          "triangle_start": 316,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.07,
+          "top_area": 0.07605
+        }
+      ],
+      "blender_readback": {
+        "id": "village_west_europe",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 358,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "village_east_asia",
+      "status": "PASS",
+      "triangles": 378,
+      "range": [
+        220,
+        380
+      ],
+      "vertices": 794,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.011899994,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.35,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [
+        {
+          "triangle_start": 0,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 11.948
+        },
+        {
+          "triangle_start": 76,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 4.9141
+        },
+        {
+          "triangle_start": 144,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0325269,
+          "top_area": 0.85194
+        },
+        {
+          "triangle_start": 180,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 4.9141
+        },
+        {
+          "triangle_start": 248,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0325269,
+          "top_area": 0.85194
+        },
+        {
+          "triangle_start": 284,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0494975,
+          "top_area": 0.8493
+        },
+        {
+          "triangle_start": 318,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0424264,
+          "top_area": 1.9642
+        },
+        {
+          "triangle_start": 348,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0424264,
+          "top_area": 1.9642
+        }
+      ],
+      "blender_readback": {
+        "id": "village_east_asia",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 378,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "village_med_ottoman",
+      "status": "PASS",
+      "triangles": 362,
+      "range": [
+        220,
+        380
+      ],
+      "vertices": 782,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.022906371,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.35,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [
+        {
+          "triangle_start": 0,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 8.5974
+        },
+        {
+          "triangle_start": 82,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 6.5088
+        },
+        {
+          "triangle_start": 134,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 5.434
+        },
+        {
+          "triangle_start": 186,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 7.5067
+        },
+        {
+          "triangle_start": 280,
+          "triangle_count": 20,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.07,
+          "top_area": 0.37516
+        }
+      ],
+      "blender_readback": {
+        "id": "village_med_ottoman",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 362,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "village_industrial_farm",
+      "status": "PASS",
+      "triangles": 372,
+      "range": [
+        220,
+        380
+      ],
+      "vertices": 840,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.005201994,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.35,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [
+        {
+          "triangle_start": 0,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 9.5265
+        },
+        {
+          "triangle_start": 64,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 7.0499
+        },
+        {
+          "triangle_start": 116,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 5.1264
+        },
+        {
+          "triangle_start": 168,
+          "triangle_count": 28,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.07,
+          "top_area": 4.00534
+        },
+        {
+          "triangle_start": 332,
+          "triangle_count": 16,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.07,
+          "top_area": 0.85595
+        }
+      ],
+      "blender_readback": {
+        "id": "village_industrial_farm",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 372,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "site_coal_mine",
+      "status": "PASS",
+      "triangles": 434,
+      "range": [
+        250,
+        450
+      ],
+      "vertices": 862,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.005404308,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.35,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [
+        {
+          "triangle_start": 0,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 9.0882
+        },
+        {
+          "triangle_start": 64,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 5.4492
+        },
+        {
+          "triangle_start": 350,
+          "triangle_count": 20,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.08,
+          "top_area": 5.16524
+        },
+        {
+          "triangle_start": 392,
+          "triangle_count": 20,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.08,
+          "top_area": 4.32346
+        }
+      ],
+      "blender_readback": {
+        "id": "site_coal_mine",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 434,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "site_oil_derrick",
+      "status": "PASS",
+      "triangles": 448,
+      "range": [
+        250,
+        450
+      ],
+      "vertices": 1036,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.008004988,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.35,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [
+        {
+          "triangle_start": 0,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0777817,
+          "top_area": 0.25
+        },
+        {
+          "triangle_start": 36,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0777817,
+          "top_area": 0.25
+        },
+        {
+          "triangle_start": 72,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0777817,
+          "top_area": 0.25
+        },
+        {
+          "triangle_start": 108,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0777817,
+          "top_area": 0.25
+        },
+        {
+          "triangle_start": 314,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 0.9009
+        },
+        {
+          "triangle_start": 350,
+          "triangle_count": 24,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.07,
+          "top_area": 4.98711
+        },
+        {
+          "triangle_start": 410,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 4.1976
+        }
+      ],
+      "blender_readback": {
+        "id": "site_oil_derrick",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 448,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "site_iron_quarry",
+      "status": "PASS",
+      "triangles": 438,
+      "range": [
+        250,
+        450
+      ],
+      "vertices": 1026,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.002799997,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.35,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [
+        {
+          "triangle_start": 0,
+          "triangle_count": 36,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0762094,
+          "top_area": 35.31601
+        },
+        {
+          "triangle_start": 294,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0707107,
+          "top_area": 0.0784
+        },
+        {
+          "triangle_start": 318,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0707107,
+          "top_area": 0.0784
+        }
+      ],
+      "blender_readback": {
+        "id": "site_iron_quarry",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 438,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "site_heavy_mill",
+      "status": "PASS",
+      "triangles": 428,
+      "range": [
+        250,
+        450
+      ],
+      "vertices": 856,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.012799985,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.35,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [
+        {
+          "triangle_start": 0,
+          "triangle_count": 20,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.07,
+          "top_area": 0.9987
+        },
+        {
+          "triangle_start": 64,
+          "triangle_count": 20,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.07,
+          "top_area": 0.9987
+        },
+        {
+          "triangle_start": 128,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0678823,
+          "top_area": 8.46418
+        },
+        {
+          "triangle_start": 188,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0678823,
+          "top_area": 8.46418
+        },
+        {
+          "triangle_start": 228,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0678823,
+          "top_area": 8.46418
+        },
+        {
+          "triangle_start": 288,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0565685,
+          "top_area": 0.0576
+        },
+        {
+          "triangle_start": 312,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0565685,
+          "top_area": 0.0576
+        },
+        {
+          "triangle_start": 336,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0565685,
+          "top_area": 0.0576
+        },
+        {
+          "triangle_start": 360,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0565685,
+          "top_area": 0.0576
+        },
+        {
+          "triangle_start": 392,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 3.7332
+        }
+      ],
+      "blender_readback": {
+        "id": "site_heavy_mill",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 428,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "site_river_wharf",
+      "status": "PASS",
+      "triangles": 450,
+      "range": [
+        250,
+        450
+      ],
+      "vertices": 922,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.000493959,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.35,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [
+        {
+          "triangle_start": 0,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 17.8448
+        },
+        {
+          "triangle_start": 74,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0636396,
+          "top_area": 0.09
+        },
+        {
+          "triangle_start": 98,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0636396,
+          "top_area": 0.09
+        },
+        {
+          "triangle_start": 122,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0636396,
+          "top_area": 0.09
+        },
+        {
+          "triangle_start": 146,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0636396,
+          "top_area": 0.09
+        },
+        {
+          "triangle_start": 198,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0636396,
+          "top_area": 0.09
+        },
+        {
+          "triangle_start": 222,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0636396,
+          "top_area": 0.09
+        },
+        {
+          "triangle_start": 246,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0636396,
+          "top_area": 0.09
+        },
+        {
+          "triangle_start": 270,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0636396,
+          "top_area": 0.09
+        }
+      ],
+      "blender_readback": {
+        "id": "site_river_wharf",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 450,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "site_sea_port",
+      "status": "PASS",
+      "triangles": 424,
+      "range": [
+        250,
+        450
+      ],
+      "vertices": 904,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.000779747,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.35,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [
+        {
+          "triangle_start": 0,
+          "triangle_count": 12,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.106066,
+          "top_area": 19.9045
+        },
+        {
+          "triangle_start": 96,
+          "triangle_count": 20,
+          "closed": true,
+          "top_y": 0,
+          "bottom_y": -0.35,
+          "max_corner_overhang": 0.0,
+          "top_area": 15.458
+        }
+      ],
+      "blender_readback": {
+        "id": "site_sea_port",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 424,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "unit_steam_train",
+      "status": "PASS",
+      "triangles": 350,
+      "range": [
+        150,
+        350
+      ],
+      "vertices": 676,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.023913123,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": 0.0,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [],
+      "blender_readback": {
+        "id": "unit_steam_train",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 350,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "unit_river_barge",
+      "status": "PASS",
+      "triangles": 330,
+      "range": [
+        150,
+        350
+      ],
+      "vertices": 682,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.000628735,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": 0.0,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [],
+      "blender_readback": {
+        "id": "unit_river_barge",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 330,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "unit_cargo_steamer",
+      "status": "PASS",
+      "triangles": 344,
+      "range": [
+        150,
+        350
+      ],
+      "vertices": 762,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.00042089,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": 0.0,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [],
+      "blender_readback": {
+        "id": "unit_cargo_steamer",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 344,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "unit_predreadnought",
+      "status": "PASS",
+      "triangles": 340,
+      "range": [
+        150,
+        350
+      ],
+      "vertices": 726,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.00223999,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": 0.0,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "footings": [],
+      "blender_readback": {
+        "id": "unit_predreadnought",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 340,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    }
+  ]
+}
