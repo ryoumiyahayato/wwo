@@ -2,7 +2,9 @@
 //! their owning domains. No named person is added to the statistical cohorts.
 use super::*;
 use crate::{
+    formal_bootstrap::character_actions::{LeverageDossier, LeverageSource, LEVERAGE_LIFETIME},
     formal_clock::MINUTES_PER_DAY,
+    formal_ledger::MAX_AMOUNT,
     formal_negotiation::{BreachLeverage, NegotiationVerdict},
     formal_service::{DutyCondition, FieldDuty},
     org_core::{Alignment, Amendment, DemandKind, Engagement, Leader, Outcome, Percent, Side},
@@ -45,8 +47,8 @@ pub struct ArmyBargain {
     pub use_arrears: bool,
 }
 
-/// A service record is not a crisis. Keep its real issuer and formation pair
-/// as provenance until the intrigue book accepts a service-specific source.
+/// One roster event backs one personal dossier, never a second offence or a
+/// fabricated investigation. Pre-dossier records lack a contemporaneous grant.
 #[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Desertion {
@@ -56,6 +58,42 @@ pub struct Desertion {
     pub to: String,
     pub collected_minute: i64,
     pub expires_minute: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    grant: Option<DesertionGrant>,
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct DesertionGrant {
+    id: u64,
+    government: String,
+    // Save the actual named principal, not just a vacant or rotating title.
+    signer: DesertionSigner,
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(tag = "role", rename_all = "snake_case", deny_unknown_fields)]
+enum DesertionSigner {
+    Executive { person: String },
+    Cabinet { leader: String, office_history: usize },
+}
+
+impl Desertion {
+    fn dossier(&self, grant: &DesertionGrant) -> LeverageDossier {
+        LeverageDossier {
+            id: grant.id,
+            owner: self.owner.clone(),
+            government: grant.government.clone(),
+            source: LeverageSource::ArmyDesertion {
+                person: self.person.clone(),
+                from: self.from.clone(),
+                to: self.to.clone(),
+            },
+            collected_minute: self.collected_minute,
+            expires_minute: self.expires_minute,
+            used: None,
+        }
+    }
 }
 
 pub(super) fn available(army: &StrategicArmy, state: DutyCondition) -> u64 {
@@ -551,18 +589,39 @@ impl InitialWorld {
             point,
             destination: None,
         };
-        let dossier = Desertion {
+        let parent = self.armies.military_organizations.live(&old.organization)?;
+        let government = parent.parent().map_or(old.government.as_str(), |p| p.as_str());
+        let signer = if let Some(Leader::Historical { person, .. }) = parent.executive() {
+            DesertionSigner::Executive { person: person.clone() }
+        } else {
+            DesertionSigner::Cabinet {
+                leader: commander.clone(),
+                office_history: self.office_history_count(government)
+                    .ok_or_else(|| invalid("unregistered military signer"))?,
+            }
+        };
+        // Reserve the next ID in the existing character sequence before
+        // transferring anyone. No synthetic investigation or dice roll.
+        let grant = DesertionGrant {
+            id: self.character_actions.sequence.checked_add(1)
+                .filter(|id| *id <= MAX_AMOUNT as u64 && !self.character_actions.leverage.contains_key(id))
+                .ok_or_else(|| invalid("dossier sequence exhausted"))?,
+            government: government.to_owned(),
+            signer,
+        };
+        let event = Desertion {
             owner: commander,
             person: actor.clone(),
             from: id.clone(),
             to: fresh.clone(),
             collected_minute: minute,
             expires_minute: minute
-                .checked_add(30 * MINUTES_PER_DAY)
+                .checked_add(LEVERAGE_LIFETIME)
+                .filter(|&n| n <= MAX_AMOUNT)
                 .ok_or_else(|| invalid("evidence time overflow"))?,
+            grant: Some(grant.clone()),
         };
         // Inherit the charter, not command seats, equipment or the treasury.
-        let parent = self.armies.military_organizations.live(&old.organization)?;
         let shell = Org::new(
             Holdings::Organization(org.clone()),
             Kind::MilitaryUnit,
@@ -596,10 +655,37 @@ impl InitialWorld {
                 priority: SupplyPriority::Normal,
             },
         );
-        self.armies.desertions.push(dossier);
         self.assign_player_executive(&fresh, 0)?;
+        self.character_actions.sequence = grant.id;
+        self.character_actions.leverage.insert(grant.id, event.dossier(&grant));
+        self.armies.desertions.push(event);
         self.administrative_market_book = None;
         Ok(fresh)
+    }
+
+    pub(in crate::formal_bootstrap) fn desertion_dossier_ids(&self) -> io::Result<BTreeSet<u64>> {
+        let book = &self.character_actions;
+        let mut ids = BTreeSet::new();
+        for event in &self.armies.desertions {
+            // The old record did not contain a grant or office history.
+            // Keep it as history, but never infer a signer from today's army.
+            let Some(grant) = &event.grant else { continue };
+            let issued = match &grant.signer {
+                DesertionSigner::Executive { person } => *person == event.owner,
+                DesertionSigner::Cabinet { leader, office_history } => {
+                    *leader == event.owner && self.held_office_at(
+                        &grant.government, leader, event.collected_minute, Some(*office_history))
+                }
+            };
+            if !issued || grant.id == 0 || grant.id > book.sequence || !ids.insert(grant.id)
+                || book.records.contains_key(&grant.id) || book.offers.contains_key(&grant.id)
+                || self.political_organization(&grant.government).is_none()
+                || book.leverage.get(&grant.id) != Some(&event.dossier(grant))
+            {
+                return Err(invalid("invalid personal desertion dossier or signer"));
+            }
+        }
+        Ok(ids)
     }
 
     pub(super) fn validate_command_history(&self) -> io::Result<()> {
@@ -624,7 +710,7 @@ impl InitialWorld {
                 || !self.armies.units.contains_key(from)
                 || !self.armies.units.contains_key(to)
                 || !(0..=self.clock.snapshot().total_minutes).contains(&d.collected_minute)
-                || d.collected_minute.checked_add(30 * MINUTES_PER_DAY) != Some(d.expires_minute)
+                || d.collected_minute.checked_add(LEVERAGE_LIFETIME) != Some(d.expires_minute)
             {
                 return Err(invalid("invalid desertion record"));
             }

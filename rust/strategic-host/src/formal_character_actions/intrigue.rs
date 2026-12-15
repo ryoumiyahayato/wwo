@@ -6,22 +6,29 @@ use crate::{formal_bootstrap::{army::ArmySupply, dynamic_crises::{CrisisKind, Sc
     organization_diplomacy::{Conflict, DiplomaticOrder, ProposalAssessment}},
     formal_ledger::{MAX_AMOUNT, PaymentLeg}, negotiation_balance::{meeting::Choices, ChipKind, Pan}};
 
-const LEVERAGE_LIFETIME: i64 = 30 * MINUTES_PER_DAY;
+pub(in crate::formal_bootstrap) const LEVERAGE_LIFETIME: i64 = 30 * MINUTES_PER_DAY;
 const LEVERAGE_WEIGHT: f64 = 12.;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
-pub enum LeverageSource { DynamicCrisis { crisis: u64, kind: CrisisKind } }
+pub enum LeverageSource {
+    DynamicCrisis { crisis: u64, kind: CrisisKind },
+    /// A named service transfer, not misconduct by the original government.
+    ArmyDesertion { person: String, from: String, to: String },
+}
 impl LeverageSource {
     pub fn label(&self) -> &'static str {
-        match self { Self::DynamicCrisis { kind, .. } => match kind {
-            CrisisKind::Famine => "饥荒与赈济压力资料",
-            CrisisKind::GeneralStrike => "罢工与劳资争议资料",
-            CrisisKind::BankingPanic => "银行挤兑与偿付压力资料",
-            CrisisKind::IndustrialMonopoly => "市场垄断与管制压力资料",
-            CrisisKind::RevolutionaryUpheaval => "政局动荡资料",
-            CrisisKind::TechFirstBreakthrough => "科技首报资料",
-        }}
+        match self {
+            Self::ArmyDesertion { .. } => "脱队记录（仅针对本人）",
+            Self::DynamicCrisis { kind, .. } => match kind {
+                CrisisKind::Famine => "饥荒与赈济压力资料",
+                CrisisKind::GeneralStrike => "罢工与劳资争议资料",
+                CrisisKind::BankingPanic => "银行挤兑与偿付压力资料",
+                CrisisKind::IndustrialMonopoly => "市场垄断与管制压力资料",
+                CrisisKind::RevolutionaryUpheaval => "政局动荡资料",
+                CrisisKind::TechFirstBreakthrough => "科技首报资料",
+            },
+        }
     }
 }
 
@@ -48,6 +55,15 @@ pub struct LeverageDossier {
     #[serde(default)] pub used: Option<LeverageUse>,
 }
 
+impl LeverageDossier {
+    pub(crate) fn targets(&self, person: &str, organization: &str) -> bool {
+        match &self.source {
+            LeverageSource::DynamicCrisis { .. } => self.government == organization,
+            LeverageSource::ArmyDesertion { person: subject, .. } => subject == person,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct SubversionTarget { pub army: String, pub government: String, pub funds: i64 }
 
@@ -70,6 +86,18 @@ impl InitialWorld {
         self.character_actions.leverage.values().filter(move |dossier| dossier.owner == actor)
     }
 
+    /// The named holder may present this service record only against its subject.
+    /// An old cabinet colleague, successor, or government cannot inherit it.
+    pub fn personal_leverage_available(&self, actor: &str, subject: &str, id: u64) -> bool {
+        let Some(d) = self.character_actions.leverage.get(&id) else { return false };
+        matches!(&d.source, LeverageSource::ArmyDesertion { person, .. } if person == subject)
+            && d.id == id && d.owner == actor && d.used.is_none()
+            && self.population.unit_for_person(actor).is_some()
+            && self.population.unit_for_person(subject).is_some()
+            && (d.collected_minute..d.expires_minute).contains(&self.clock.snapshot().total_minutes)
+    }
+
+    /// Government diplomacy requires a current crisis, never a private offence.
     pub fn character_leverage_available(&self, actor: &str, id: u64) -> bool {
         self.character_actions.leverage.get(&id).is_some_and(|dossier| dossier.owner == actor && dossier.used.is_none()
             && (dossier.collected_minute..dossier.expires_minute).contains(&self.clock.snapshot().total_minutes)
@@ -89,7 +117,7 @@ impl InitialWorld {
     }
 
     fn crisis_source_exists(&self, source: &LeverageSource, government: &str, minute: i64) -> bool {
-        let LeverageSource::DynamicCrisis { crisis, kind } = source;
+        let LeverageSource::DynamicCrisis { crisis, kind } = source else { return false };
         *kind != CrisisKind::TechFirstBreakthrough && self.dynamic_crisis_log().iter().any(|row|
             row.id == *crisis && row.signal.kind == *kind && row.signal.government == government
                 && row.opened_day <= minute / MINUTES_PER_DAY
@@ -97,7 +125,7 @@ impl InitialWorld {
     }
 
     fn current_crisis_source(&self, source: &LeverageSource, government: &str) -> bool {
-        let LeverageSource::DynamicCrisis { crisis, kind } = source;
+        let LeverageSource::DynamicCrisis { crisis, kind } = source else { return false };
         self.diplomatic_actor(government) && self.active_dynamic_crises().any(|row|
             row.id == *crisis && row.signal.kind == *kind && row.signal.government == government
                 && row.response_government.as_deref().unwrap_or(&row.signal.government) == government)
@@ -258,7 +286,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_character_intrigue(&self) -> io::Result<()> {
-        let mut dossiers = BTreeSet::new();
+        let mut dossiers = self.desertion_dossier_ids()?;
         let mut sources = BTreeSet::new();
         let mut proposals = BTreeSet::new();
         let mut loyalties: BTreeMap<&str, (&str, i64)> = BTreeMap::new();
@@ -278,9 +306,11 @@ impl InitialWorld {
                         || dossier.expires_minute > MAX_AMOUNT || !self.crisis_source_exists(source, government, minute) {
                         return Err(invalid("资料库存与正式调查结果不符"));
                     }
-                    let LeverageSource::DynamicCrisis { crisis, .. } = source;
+                    let LeverageSource::DynamicCrisis { crisis, .. } = source else {
+                        return Err(invalid("个人脱队记录不能作为政府危机入库"));
+                    };
                     if !sources.insert((&record.actor, government, crisis)) { return Err(invalid("同一事实重复生成了个人资料")); }
-                    dossiers.insert(record.id);
+                    if !dossiers.insert(record.id) { return Err(invalid("同一资料编号不能对应多个来源")); }
                     if let Some(used) = &dossier.used {
                         if !(minute..dossier.expires_minute).contains(&used.minute) || used.minute > self.clock.snapshot().total_minutes
                             || used.order.counterparty != dossier.government || used.choices[ChipKind::LeverageThreat.index()] != Some(true)
