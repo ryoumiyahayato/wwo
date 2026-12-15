@@ -210,6 +210,7 @@ impl InitialWorld {
             return Err(invalid("battle losses exceed active personnel"));
         }
         let (wounded, credit) = ArmyCondition::battle_wounds(casualties, self.battle_wound_terms(id));
+        let before = self.armies.units[id].ordnance.equipment_milli.clone();
         self.record_army_deaths(id, casualties - wounded)?;
         let army = self.armies.units.get_mut(id).unwrap();
         army.strength -= wounded + captured;
@@ -217,6 +218,7 @@ impl InitialWorld {
         army.condition.captured += captured;
         army.condition.wound_credit = credit;
         army.resize_composition();
+        self.capture_battlefield_salvage(id, &before);
         Ok(())
     }
 

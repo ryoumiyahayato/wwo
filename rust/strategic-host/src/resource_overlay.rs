@@ -228,7 +228,8 @@ fn records() -> &'static [Record] {
         // The geography directory is authoritative for real mineral locations.
         for (kind, source_kind) in [(ResourceKind::Coal, ResourceType::Coal),
             (ResourceKind::Iron, ResourceType::Iron), (ResourceKind::Oil, ResourceType::Oil)] {
-            for site in Directory::opening().in_view(source_kind, Bounds::WORLD, 1900) {
+            for site in Directory::opening().in_view(source_kind, Bounds::WORLD, 1900)
+                .filter(|site| published_site(site, 1900)) {
                 let binding = site_districts.get(site.resource_id.as_str());
                 let calibration = binding.and_then(|(id, good)| calibrated.minerals.iter()
                     .find(|row| row.admin_id == *id && row.commodity_id == *good));
@@ -430,6 +431,10 @@ fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
     let mut occupied: BTreeMap<(i32, i32), Cluster<'_>> = BTreeMap::new();
     for record in source {
         if filter.is_some_and(|kind| record.kind != kind) || year < record.from || year >= record.to { continue; }
+        // Opening capacity is not evidence of discovery. Keep the raw calibration
+        // for the simulation, but it must not enter public UI counts or hits.
+        if record.priority == 4 && record.available == Some(0)
+            && matches!(record.kind,ResourceKind::Coal|ResourceKind::Iron|ResourceKind::Oil) { continue; }
         result.stats.source_records += 1;
         let Some(position) = visible_point(camera, size, record.point) else { continue; };
         result.stats.visible_records += 1;
@@ -674,5 +679,110 @@ mod tests {
         assert!(result.patches.is_empty());
         assert!(result.markers.iter().all(|m| m.kind == ResourceKind::Coal));
         assert!(result.labels.len() <= 24 && result.stats.vertices <= MAX_VERTICES);
+    }
+}
+
+/// The old directory is still reachable through the catalogue. Never let it
+/// bypass survey fog by exposing an undiscovered deposit as a blue marker.
+pub(crate) fn published_site(site: &wwo_map_lab::resource_geography::Resource, year: i32) -> bool {
+    use wwo_map_lab::resource_geography::Category;
+    site.valid_from <= year && year < site.valid_to
+        && (site.resource_type.category() == Category::Renewable
+            || (matches!(site.development_status, Development::Working | Development::Discovered | Development::Former)
+                && site.discovered_on.is_none_or(|date| date <= year)))
+}
+
+fn tint(mut rgba: [u8; 4], weight: f32) -> [u8; 4] {
+    rgba[3] = (f32::from(rgba[3]) * weight.clamp(0., 1.)).round() as u8;
+    rgba
+}
+
+fn arc(map: &mut Mesh, [x,y]: [f32; 2], r: f32, fraction: f32, dashed: bool, ink: [u8;4]) {
+    use std::f32::consts::TAU;
+    let at = |step: f32| {
+        let (sn,cs) = (TAU * step / 16.).sin_cos();
+        [x + r * sn, y - r * cs]
+    };
+    let end = fraction.clamp(0.,1.) * 16.;
+    for j in 0..16 {
+        if j as f32 >= end { break; }
+        if dashed && j % 2 == 1 { continue; }
+        map.line(at(j as f32),at(((j+1) as f32).min(end)),1.5,ink);
+    }
+}
+
+/// Screen-space wash tiles deliberately do not pretend to be administrative
+/// polygons. An estimate has only its province centroid and a density band.
+pub(crate) fn draw_projected(frame: &wwo_map_lab::resource_layers::map_projection::Projection, map: &mut Mesh) {
+    use wwo_map_lab::resource_layers::map_projection::{Density, Symbol};
+    let zoom = frame.zoom;
+    for region in frame.regions.iter().take(256) {
+        let [x,y] = region.at;
+        let alpha = match region.density { Density::Sparse => 24, Density::Scattered => 42, Density::Dense => 65 };
+        map.rect(x-22., y-22., 44.,44., tint([114,155,136,alpha], zoom.wash));
+    }
+    for marker in &frame.markers {
+        let [x,y] = marker.at;
+        let size = 9. + 12. * zoom.overview;
+        if zoom.wash > 0. {
+            let alpha = if marker.count > 1 { 46 } else { 26 };
+            map.rect(x-size,y-size,2.*size,2.*size,tint([187,156,96,alpha],zoom.wash));
+        }
+    }
+    for marker in &frame.markers {
+        let at @ [x,y] = marker.at;
+        let diamond = |r| [[x,y-r],[x+r,y],[x,y+r],[x-r,y]];
+        let ink = |color| tint(color,zoom.wash);
+        let cluster = marker.count > 1;
+        let accent = if marker.includes_mines { [244,197,106,230] } else { [153,197,177,224] };
+        if zoom.overview > 0. && !matches!(marker.symbol,Symbol::Battlefield | Symbol::Detained) {
+            let radius = if cluster { 6. } else { 4. };
+            map.shape(&diamond(radius+2.),tint([19,32,37,238],zoom.overview));
+            map.shape(&diamond(radius),tint(accent,zoom.overview));
+            if cluster { map.shape(&diamond(2.),tint([31,43,45,255],zoom.overview)); }
+            if marker.includes_mines { arc(map,at,radius+5.,1.,true,tint(accent,zoom.overview)); }
+            if zoom.overview >= 1. { continue; }
+        }
+        let mid = |color| tint(ink(color),1.-zoom.overview);
+        let cross = |mesh: &mut Mesh, r, color| {
+            mesh.line([x-r,y-r],[x+r,y+r],2.,color);
+            mesh.line([x-r,y+r],[x+r,y-r],2.,color);
+        };
+        match marker.symbol {
+            Symbol::Working => {
+                map.shape(&diamond(7.),mid([42,35,22,230]));
+                map.shape(&diamond(5.5),mid([255,209,92,255]));
+            }
+            Symbol::Discovered => {
+                let corners = diamond(7.);
+                for i in 0..4 {
+                    let a = corners[i];
+                    let b = corners[(i+1)%4];
+                    let lerp = |t| [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+                    let copper = mid([209,139,84,245]);
+                    map.line(a,lerp(0.34),2.,copper);
+                    map.line(lerp(0.66),b,2.,copper);
+                }
+            }
+            Symbol::Former => cross(map,5.,mid([76,76,76,249])),
+            Symbol::Suspended => {
+                for x in [x-2.,x+2.] { map.line([x,y-4.],[x,y+4.],2.,mid([154,141,117,238])); }
+            }
+            Symbol::Detained => {
+                map.shape(&diamond(9.),[72,38,30,230]);
+                map.line([x,y-5.],[x,y+1.],2.5,[255,202,99,255]);
+                map.rect(x-1.25,y+3.,2.5,2.5,[255,202,99,255]);
+            }
+            Symbol::Battlefield => {
+                cross(map,4.,[165,65,48,250]);
+                arc(map,at,8.,f32::from(marker.remaining_bp)/10_000.,false,[239,188,119,236]);
+            }
+            Symbol::Brass => {
+                map.shape(&diamond(6.),tint([51,46,35,226],1.-zoom.overview));
+                map.shape(&diamond(4.),tint([174,135,76,226],1.-zoom.overview));
+                map.shape(&diamond(2.),tint([61,53,40,236],1.-zoom.overview));
+            }
+            Symbol::Site => map.shape(&diamond(4.),mid(accent)),
+        }
     }
 }
