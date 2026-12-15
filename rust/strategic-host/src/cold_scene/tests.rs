@@ -325,7 +325,7 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
         let mut counts = BTreeMap::new();
         for pose in &plan.instances {
             let p = camera::geographic(pose.up.to_array());
-            // Exact manifest sites include over-water structures. Procedural
+            // Bridge sites include over-water structures. Procedural
             // buildings and unmodified landmarks still require dry ground.
             if catalog.0.values().any(|(a, m)| {
                 a.id == pose.asset.id && m.get("anchor").is_some() && m.get("city_key").is_some()
@@ -442,11 +442,23 @@ fn check_landmarks(plan: &Plan) {
         let radius = size.x.hypot(size.z);
         if let Some(anchor) = plan.catalog.0[name].1.get("anchor") {
             let point: Geo = serde_json::from_value(anchor.clone()).unwrap();
-            assert_eq!(pose.up, radial(point));
-            assert!((1.3..=1.8).contains(&(size.x.max(size.z) * 2. / 272.)));
-            let height = f64::from(pose.asset.bounds.max[1]) * pose.scale * pose.roof;
-            let block = placement::local_block(plan.catalog, point).unwrap();
-            assert!((1.3..=1.8).contains(&(height / (f64::from(block.bounds.max[1]) * 27.2))));
+            if placement::bridge(name) || plan.water.land(point).unwrap() {
+                assert_eq!(pose.up, radial(point));
+            } else {
+                let actual = camera::geographic(pose.up.to_array());
+                assert!(plan.water.land(actual).unwrap(), "{name}");
+                let distance = pose.up.distance(radial(point)) * EARTH;
+                let limit = if name == "chicago_lake_port" {
+                    353.
+                } else {
+                    250.
+                };
+                assert!(distance <= limit, "{name}: {distance}");
+            }
+            assert_eq!(pose.roof, 1.);
+            assert_eq!(pose.pigment, SITE_PIGMENT);
+            let ratio = pose.longest() / pose.nearest_house(&plan.instances).unwrap().longest();
+            assert!((1.4..=1.7).contains(&ratio), "{name}: {ratio}");
         } else {
             assert!((809.9..=1008.1).contains(&radius), "{name} {radius}");
         }

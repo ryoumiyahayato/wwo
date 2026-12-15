@@ -10,22 +10,64 @@ use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 pub(crate) const CITY_WORDS: usize = 1_600_000;
 #[derive(Default)]
 pub(crate) struct CityGround(Vec<District>);
+// sRGB swatches for stone and three roof finishes. The same stone swatch
+// travels to the ground mask and the instance shader.
+#[derive(Clone, Copy)]
+pub(crate) struct TownColors {
+    pub stone: [u8; 3],
+    pub roofs: [[u8; 3]; 3],
+}
+impl TownColors {
+    fn paving(&self, radius: f64) -> [u8; 3] {
+        let edge = smooth(0.75, 1.4, radius);
+        let crop = [109., 112., 78.];
+        std::array::from_fn(|i| {
+            ((1. - edge) * f64::from(self.stone[i]) + edge * crop[i]).round() as u8
+        })
+    }
+    pub(crate) fn pigment(&self, radius: f64, finish: usize) -> u32 {
+        // Two RGB triplets in one exactly representable f32 integer.
+        let pack = |rgb: [u8; 3]| {
+            rgb.into_iter().rev().fold(0u32, |bits, c| {
+                (bits << 4) | ((u32::from(c).saturating_sub(48) + 4) / 8).min(15)
+            })
+        };
+        pack(self.paving(radius)) | (pack(self.roofs[finish]) << 12)
+    }
+}
+// All spokes share a radial sampling interval. The GPU only needs the
+// segment at the pixel's distance, even in a large, winding road network.
+pub(crate) const ROAD_STEPS:usize=24;
 pub(crate) struct District {
-    origin: [f64;2],
+    pub avenues:Vec<[glam::DVec2;ROAD_STEPS+1]>,
+    pub parks:Vec<(glam::DVec2,glam::DVec2)>,
+    pub radius:f64,
+    pub interval:f64,
+    colors: TownColors,
+    plazas: Vec<glam::DVec2>,
+    origin: [f64; 2],
     step: f64,
     size: usize,
-    cells: Vec<[u8;2]>,
+    cells: Vec<[u8; 2]>,
 }
 impl District {
-    pub(crate) fn new(origin:[f64;2], reach:f64, tier:u8) -> Self {
-        let size = [0,128,64,48,40,32][tier as usize];
-        Self { origin, size, step:2.*(reach+2950.)/(size-1) as f64, cells:vec![[0;2];size*size] }
+    pub(crate) fn new(origin: [f64; 2], reach: f64, radius:f64, tier: u8, colors: TownColors) -> Self {
+        let size = [0, 128, 64, 48, 40, 32][tier as usize];
+        Self {
+            colors,
+            radius,
+            interval:(radius+8500.)/ROAD_STEPS as f64,
+            avenues:Vec::new(),
+            parks:Vec::new(),
+            plazas: Vec::new(),
+            origin,
+            size,
+            step: 2. * (reach + 2950.) / (size - 1) as f64,
+            cells: vec![[0; 2]; size * size],
+        }
     }
-    pub(crate) fn pigment(&self, radius:f64) -> u32 {
-        let warm = 1.-smooth(25.,60.,self.origin[1].abs());
-        let edge = smooth(0.75,1.4,radius);
-        let rgb = [104.+warm*9.-edge*4., 99.+warm*4.+edge*5., 93.-warm*4.-edge*9.];
-        u32::from_le_bytes([rgb[0] as u8,rgb[1] as u8,rgb[2] as u8,0])
+    pub(crate) fn plaza(&mut self, point: glam::DVec2) {
+        self.plazas.push(point / self.step);
     }
     pub(crate) fn lot(&mut self, point:glam::DVec2, weight:f64) {
         let center = point/self.step + glam::DVec2::splat((self.size-1) as f64*0.5);
@@ -51,11 +93,27 @@ impl CityGround {
         for district in self.0 {
             let [lon,lat]=district.origin;
             let sx=111195.*lat.to_radians().cos().max(0.01);
-            let half=district.step*district.size as f64*0.5;
+            let half=(district.step*district.size as f64*0.5).max(district.radius+8500.);
             let start=words.len() as u32;
+            let [r,g,b]=district.colors.stone;
             words.extend([(lon as f32).to_bits(),(lat as f32).to_bits(),
                 ((sx/district.step) as f32).to_bits(),((111195./district.step) as f32).to_bits(),
-                district.size as u32,district.pigment(0.),district.pigment(2.)]);
+                district.size as u32,u32::from_le_bytes([r,g,b,0]),
+                (district.radius as f32).to_bits(),district.plazas.len() as u32,
+                district.parks.len() as u32,district.avenues.len() as u32,
+                (district.interval as f32).to_bits()]);
+            for point in district.plazas {
+                words.extend(point.as_vec2().to_array().map(f32::to_bits));
+            }
+            for (center,axis) in district.parks {
+                words.extend(center.as_vec2().to_array().map(f32::to_bits));
+                words.extend(axis.as_vec2().to_array().map(f32::to_bits));
+            }
+            for road in district.avenues {
+                for point in road {
+                    words.extend(point.as_vec2().to_array().map(f32::to_bits));
+                }
+            }
             words.extend(district.cells.chunks_exact(2).map(|p|u32::from_le_bytes([p[0][0],p[0][1],p[1][0],p[1][1]])));
             for y in ((lat-half/111195.).floor() as i32).max(-90)..=((lat+half/111195.).floor() as i32).min(89) {
                 for x in (lon-half/sx).floor() as i32..=(lon+half/sx).floor() as i32 {

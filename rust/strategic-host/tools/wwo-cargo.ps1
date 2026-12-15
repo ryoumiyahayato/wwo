@@ -25,7 +25,8 @@ $workspace = Split-Path -Parent $worktree
 $formalWorktree = Join-Path $workspace 'wwo-population-foundation-v32'
 if ($worktree -ne $formalWorktree) {
     $common = & git -C $worktree rev-parse --path-format=absolute --git-common-dir
-    $formalCommon = & git -C $formalWorktree rev-parse --path-format=absolute --git-common-dir
+    $primaryWorktree = Join-Path $workspace 'wwo'
+    $formalCommon = & git -C $primaryWorktree rev-parse --path-format=absolute --git-common-dir
     if ($Restart -or !$common -or !$formalCommon -or $common -ne $formalCommon) {
         throw "Use a linked WWO worktree for local validation and the fixed worktree for restart: $formalWorktree"
     }

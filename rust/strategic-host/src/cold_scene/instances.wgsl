@@ -5,11 +5,17 @@ struct InstanceOut {
     @location(2) height: f32,
 }
 
+// The two 12-bit swatches fit in the exact integer range of a matrix f32.
+fn swatch(code:u32) -> vec3f {
+    let channels=vec3f(vec3u(code,code>>4u,code>>8u)&vec3u(15u));
+    return (48.+8.*channels)/255.;
+}
+
 @vertex
 fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
       @location(3) x: vec4f, @location(4) y: vec4f,
       @location(5) z: vec4f, @location(6) origin: vec4f) -> InstanceOut {
-    let ordinary = origin.w > 1.;
+    let district = origin.w > 1.;
     let rise = p.y;
     let position = origin.xyz + x.xyz * p.x + y.xyz * rise + z.xyz * p.z;
     // Project a single key light onto the rotated axes of every district.
@@ -18,7 +24,8 @@ fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
     let sun = dot(normal,vec3f(-.54*east.x-.42*east.y,.73,-.54*east.y+.42*east.x));
     // The forest matrix marks its buried plinth with a negative tint.
     let grove = origin.w < 0.;
-    let architecture = origin.w == 0. || ordinary;
+    let site = origin.w == .5;
+    let architecture = origin.w == 0. || district || site;
     let height = rise - select(0.,.055,grove);
     let ambient = mix(vec3f(.49,.54,.63),vec3f(.68,.70,.73),smoothstep(0.,6.,height));
     let light = ambient + vec3f(.65,.58,.46)*max(0.,sun);
@@ -27,12 +34,24 @@ fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
     // Soft shoulder in linear space keeps pale masonry below clipping.
     let masonry = lit*ao*vec3f(.94,.93,.89)/(1.+.58*max(0.,max(lit.r,max(lit.g,lit.b))-.24));
     var shaded = select(lit,masonry*.80,architecture);
-    if ordinary {
-        // Shared local paving / verge albedo in sRGB, converted to linear light.
-        let ground = unpack4x8unorm(u32(origin.w)).rgb;
-        let luma = dot(shaded,vec3f(.2126,.7152,.0722));
-        let tint = pow(ground,vec3f(2.2))*ao;
-        shaded = mix(mix(vec3f(luma),shaded,.58),tint,.21);
+    if district || site {
+        let weights = vec3f(.2126,.7152,.0722);
+        let original = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
+        var paint = original;
+        if district {
+            let code = u32(origin.w);
+            let paving = swatch(code);
+            let roof = swatch(code>>12u);
+            let upper = smoothstep(.14,.72,normal.y)*smoothstep(.02,.58,height);
+            let plaster = mix(vec3f(dot(original,weights)),original,.42);
+            paint = mix(mix(plaster,roof,.28+.62*upper),paving,.20);
+        }
+        // Match exposure in display space. A single scalar preserves the
+        // original landmark hues. Only street kits receive the paving tint.
+        let value = dot(paint,weights);
+        let tone = .398+.085*(value-.42)+.057*(sun-.38)+.10*(ao-1.);
+        let exposure = tone*select(1.,1.15,site)/max(.04,value);
+        shaded = pow(paint*exposure,vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
     return InstanceOut(vec4f(position,1.),vec4f(shaded,color.a*y.w),select(origin.w,1.,architecture),height);

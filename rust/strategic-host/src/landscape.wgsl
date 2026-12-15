@@ -1246,6 +1246,8 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
 
 }
 
+// Reuse this fragment's slope and tree cover for the peri-urban fields.
+var<private> town_arable:f32=1.;
 fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
                   unrecorded: f32) -> vec3f {
     let theme = map_theme();
@@ -1281,6 +1283,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         height += landscape_elevation(layer.page,vec2f(0.))*layer.weight;
     }
     let cover = rural_cover(land,length(slope)/weight,height/weight,0.0);
+    town_arable=(1.-smoothstep(.038,.155,length(slope)/weight))*
+        (1.-smoothstep(.18,.76,cover.forest+cover.snow));
     let ground_gain = strength*modern*weight;
     let ground = ground_motif(base,ll,world,cover,slope/weight,height/weight,layers.fine,water,
         mpp,unrecorded,ground_gain);

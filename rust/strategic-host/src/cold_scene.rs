@@ -22,6 +22,11 @@ mod tests;
 mod traffic;
 
 type Geo = [f64; 2];
+const SITE_PIGMENT: u32 = u32::MAX;
+const GARDEN: u32 = u32::MAX - 1;
+const ROW: u32 = 1 << 24;
+const CORNER: u32 = 2 << 24;
+const PAINT: u32 = (1 << 24) - 1;
 
 // These legacy details used to replace a T1 kit at close range.
 pub(crate) fn paired_city(landmark: &str) -> Option<&'static str> {
@@ -152,6 +157,23 @@ struct Pose {
 }
 
 impl Pose {
+    fn longest(self) -> f64 {
+        let b = self.asset.bounds;
+        let span = |i: usize| f64::from(b.max[i]) - f64::from(b.min[i]);
+        self.scale * span(0).max(span(1) * self.roof).max(span(2))
+    }
+    fn nearest_house(self, poses: &[Pose]) -> io::Result<&Pose> {
+        poses
+            .iter()
+            .filter(|b| b.pigment != 0 && b.pigment < GARDEN)
+            .min_by(|a, b| {
+                self.up
+                    .distance_squared(a.up)
+                    .total_cmp(&self.up.distance_squared(b.up))
+            })
+            .ok_or_else(|| invalid("missing inner streets"))
+    }
+
     fn ground(asset: Asset, p: Geo, axis: DVec2, limit_mpp: f64) -> Self {
         let [east, north, up] = camera::frame(p).map(DVec3::from_array);
         Self {
@@ -241,8 +263,12 @@ impl View {
             2. * x / w - 1.,
             1. - 2. * y / h + pose.lift * vertical[1],
             0.5 + (0.5 - y / h) * self.sin / (4. * self.cos) + pose.lift * vertical[2],
-            if pose.pigment != 0 {
-                pose.pigment as f64
+            if pose.pigment == SITE_PIGMENT {
+                0.5
+            } else if pose.pigment == GARDEN {
+                -0.76
+            } else if pose.pigment != 0 {
+                (pose.pigment & PAINT) as f64
             } else if pose.asset.architecture {
                 0.
             } else {
@@ -405,39 +431,38 @@ impl Scene {
             let pose = plan.instances[i];
             let meta = &catalog.0[name].1;
             if let Some(anchor) = meta.get("anchor") {
-                let p: Geo = serde_json::from_value(anchor.clone())?;
-                if pose.up != radial(p) {
-                    return Err(invalid(name));
-                }
-                let neighbour = plan
-                    .instances
-                    .iter()
-                    .filter(|b| b.pigment != 0)
-                    .min_by(|a, b| {
-                        pose.up
-                            .distance_squared(a.up)
-                            .total_cmp(&pose.up.distance_squared(b.up))
-                    })
-                    .ok_or_else(|| invalid("missing inner streets"))?;
-                let span = |a: &Pose| {
-                    let e = a.asset.extent();
-                    2. * e.x.max(e.z) * a.scale
+                let source: Geo = serde_json::from_value(anchor.clone())?;
+                let shift = radial(source).distance(pose.up) * EARTH;
+                let p = if shift == 0. {
+                    source
+                } else {
+                    camera::geographic(pose.up.to_array())
                 };
-                let height = |a: &Pose| f64::from(a.asset.bounds.max[1]) * a.scale * a.roof;
+                let land = water.point_is_land(p)?;
+                if (shift > 0. && (placement::bridge(name) || water.point_is_land(source)?))
+                    || (name != "chicago_lake_port" && shift > 250.)
+                    || (!land && !placement::bridge(name))
+                {
+                    return Err(invalid(format!(
+                        "{name}: invalid shore correction {shift}m"
+                    )));
+                }
+                let neighbour = pose.nearest_house(&plan.instances)?;
                 eprintln!(
-                    "supercity placed {name} lon={} lat={} mesh={} land={} nearest_m={:.1} width_ratio={:.4} height_ratio={:.4}",
-                    p[0],
-                    p[1],
-                    pose.asset.id.0,
-                    water.point_is_land(p)?,
-                    pose.up.distance(neighbour.up)*EARTH,span(&pose)/span(neighbour),height(&pose)/height(neighbour)
+                    "supercity placed {name} lon={} lat={} mesh={} land={} nearest_m={:.1} longest_ratio={:.4} shift_m={:.3}",
+                    p[0],p[1],pose.asset.id.0,land,pose.up.distance(neighbour.up)*EARTH,
+                    pose.longest()/neighbour.longest(),shift
                 );
                 supercities.insert(pose.asset.id, name.to_owned());
             }
         }
         eprintln!("supercity resident and placed {}/64", supercities.len());
         let fixed = plan.instances;
-        let capacity = (fixed.len() + traffic.max_instances()).max(1);
+        let corners = fixed
+            .iter()
+            .filter(|p| p.pigment & !PAINT == CORNER)
+            .count();
+        let capacity = (fixed.len() + corners + traffic.max_instances()).max(1);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("WWO resident instance matrices"),
             size: (capacity * size_of::<Matrix>()) as u64,
@@ -522,7 +547,26 @@ impl Scene {
                 if stationary && covered(camera::geographic(pose.up.to_array())) {
                     return;
                 }
-                buckets.get_mut(&pose.asset.id).unwrap().push(matrix);
+                let batch = buckets.get_mut(&pose.asset.id).unwrap();
+                // Split a reserved plot into two perpendicular wings or one
+                // terrace. Each wing stays inside the land-tested footprint.
+                let wing = |cx: f32, cz: f32, half_x: f32, half_z: f32| {
+                    let mut m = matrix.0;
+                    for i in 0..3 {
+                        m[3][i] += m[0][i] * m[0][3] * cx + m[2][i] * m[2][3] * cz;
+                        m[0][i] *= half_x;
+                        m[2][i] *= half_z;
+                    }
+                    Matrix(m)
+                };
+                match pose.pigment & !PAINT {
+                    ROW => batch.push(wing(0., 0., 1., 0.48 + 0.15 * (pose.forward.y as f32))),
+                    CORNER => {
+                        batch.push(wing(0., -0.61, 1., 0.39));
+                        batch.push(wing(-0.65, 0.39, 0.35, 0.61));
+                    }
+                    _ => batch.push(matrix),
+                }
             }
         };
         for &pose in &self.fixed {

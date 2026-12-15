@@ -1604,6 +1604,42 @@ fn district_texel(offset:u32, at:u32) -> vec2f {
 
 // Resolve once in the cached ground pass. One texel stores two independent
 // channels, built density and a wider transition to cultivated outskirts.
+// Read the same road centreline and park axes used by placement.
+fn town_point(at:u32) -> vec2f {
+    return vec2f(bitcast<f32>(city_water[at]),bitcast<f32>(city_water[at+1u]));
+}
+
+// Staggered parcels with soft field margins. The warp is world anchored,
+// so it remains fixed during zoom and while crossing a terrain page.
+fn town_fields(d:vec2f, drift:f32, grain:f32, mpp:f32, region:f32) -> vec3f {
+    let axis=vec2f(cos(region),sin(region));
+    let broad=d/2650.;
+    let warp=vec2f(sin(broad.y*1.7+broad.x),sin(broad.x*1.4-broad.y*.8));
+    let point=vec2f(dot(d,axis),dot(d,vec2f(-axis.y,axis.x)))/vec2f(571.,365.)+warp*1.12+vec2f(drift*.36,drift*.18);
+    let cell=vec2i(floor(point));
+    var closest=10.;
+    var second=10.;
+    var seed=0.;
+    for(var j=-1;j<=1;j++){
+        for(var i=-1;i<=1;i++){
+            let q=cell+vec2i(i,j);
+            let id=bitcast<u32>(q.x)*116831u+bitcast<u32>(q.y)*24571u;
+            let scatter=vec2f(landscape_random(id),landscape_random(id+1703u));
+            let v=point-vec2f(q)-.065-.87*scatter;
+            let r=dot(v,v);
+            if r<closest {
+                second=closest;
+                closest=r;
+                seed=landscape_random(id+8971u);
+            } else {second=min(second,r);}
+        }
+    }
+    let stubble=mix(vec3f(.52,.435,.31),vec3f(.686,.60,.376),smoothstep(.34,.81,seed));
+    let field=mix(vec3f(.415,.49,.313),stubble,smoothstep(.12,.40,seed));
+    let hedge=1.-smoothstep(0.,.055+mpp*.0012,second-closest);
+    return field+.039*grain-.052*hedge;
+}
+
 fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     if wet>=.65 || mpp>=310. || view.road_layer.x==4u {return base;}
     let root=city_water[arrayLength(&city_water)-4u];
@@ -1611,45 +1647,97 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     var link=city_water[root+bin.y*360u+bin.x];
     var cover=vec2f(0.);
     var stone=vec3f(0.);
-    var loam=vec3f(0.);
+    var plaza=0.;
+    var park_distance=10.;
+    var road_distance=1e6;
+    var edge=1e6;
+    var offset=vec2f(0.);
+    var region=0.;
     loop {
         if link==0u {break;}
         let head=root+city_water[root+link];
         link=city_water[root+link+1u];
-        let origin=vec2f(bitcast<f32>(city_water[head]),bitcast<f32>(city_water[head+1u]));
-        let factors=vec2f(bitcast<f32>(city_water[head+2u]),bitcast<f32>(city_water[head+3u]));
+        let origin=town_point(head);
+        let factors=town_point(head+2u);
         let side=city_water[head+4u];
+        let radius=bitcast<f32>(city_water[head+6u]);
         let dl=ll-origin;
-        let uv=vec2f(dl.x-round(dl.x/360.)*360.,dl.y)*factors+f32(side-1u)*.5;
-        if any(uv<vec2f(0.)) || any(uv>=vec2f(f32(side-1u))) {continue;}
+        let local=vec2f(dl.x-round(dl.x/360.)*360.,dl.y)*factors;
+        let metres=111195./factors.y;
+        let d=local*metres;
+        let r=length(d);
+        let interval=bitcast<f32>(city_water[head+10u]);
+        let station=r/interval;
+        let uv=local+f32(side-1u)*.5;
+        let inside=all(uv>=vec2f(0.)) && all(uv<vec2f(f32(side-1u)));
+        if !inside && station>=24. {continue;}
+        let parks=head+11u+city_water[head+7u]*2u;
+        let roads=parks+city_water[head+8u]*4u;
+        let count=city_water[head+9u];
+        let mask=roads+count*50u;
+        if r-radius<edge {offset=d;edge=r-radius;region=origin.x*.17+origin.y*.31;}
+        if station<24. {
+            for(var j=0u;j<count;j++){
+                let at=roads+j*50u+u32(station)*2u;
+                let curve=mix(town_point(at),town_point(at+2u),fract(station));
+                // Interpolated chords fall inside the sampled radius at bends.
+                let center=curve*(r/max(.01,length(curve)));
+                road_distance=min(road_distance,distance(d,center));
+            }
+        }
+        if !inside {continue;}
         let cell=vec2u(uv);
         let at=cell.y*side+cell.x;
         let f=fract(uv);
-        let mask=head+7u;
         let a=mix(district_texel(mask,at),district_texel(mask,at+1u),f.x);
         let b=mix(district_texel(mask,at+side),district_texel(mask,at+side+1u),f.x);
         let weight=mix(a,b,f.y);
         if weight.x+weight.y>cover.x+cover.y {
             stone=unpack4x8unorm(city_water[head+5u]).rgb;
-            loam=unpack4x8unorm(city_water[head+6u]).rgb;
         }
         cover=max(cover,weight);
+        for(var k=head+11u;k<parks;k+=2u){
+            let dist=length(local-town_point(k))*metres;
+            plaza=max(plaza,1.-smoothstep(145.,355.,dist));
+        }
+        for(var k=parks;k<roads;k+=4u){
+            let v=d-town_point(k);
+            let axis=town_point(k+2u);
+            let pos=vec2f(dot(v,axis),dot(v,vec2f(-axis.y,axis.x))/.62)/dot(axis,axis);
+            park_distance=min(park_distance,length(pos));
+        }
     }
-    if max(cover.x,cover.y)<.001 {return base;}
-    // Stable, wandering lanes follow contours of two unrelated scalar fields.
-    let district_noise=ground_field(world*(EARTH/790.));
+    if edge>=8500. && cover.x<.001 {return base;}
+    let drift=ground_field(world*(EARTH/790.));
     let fine=ground_field(world.zxy*(EARTH/186.)+vec3f(1.6,4.7,2.2));
     let grain=ground_field(world.yzx*(EARTH/91.));
-    let lane=1.-smoothstep(.012,.085+0.001*mpp,abs(fine+.29*district_noise));
-    let court=1.-smoothstep(.03,.13,abs(district_noise-.11));
-    let urban=smoothstep(.02,.91,cover.x+.12*district_noise);
-    let field=mix(loam,vec3f(.46,.48,.34),.48+district_noise*.38)+.038*fine;
-    let road=lane*.055+court*.023;
-    let ao=.90+.07*grain+.06*district_noise;
-    let paving=stone*ao+road+.035*fine;
-    let ground=mix(field,paving,urban);
+    let lane=1.-smoothstep(.012,.085+.001*mpp,abs(fine+.29*drift));
+    let urban=smoothstep(.03,.9,cover.x+.11*drift);
+    let meadow=ground_field(world.zxy*(EARTH/2500.));
+    let arable=(1.-smoothstep(1700.,5560.,edge+drift*720.+meadow*2700.))*town_arable*
+        (.34+.66*smoothstep(-.42,.18,meadow+.55*drift));
+    var ground=base;
+    if arable>.001 && urban<.999 {
+        ground=mix(base,town_fields(offset,drift,fine,mpp,region),arable*.54*(1.-urban));
+    }
+    let minor=1.-smoothstep(.012,.088,abs(drift+.16*fine));
+    let paving=stone*(.78+.105*grain+.083*drift)+lane*.059+.044*fine+minor*.064;
+    ground=mix(ground,paving,.96*urban);
+    let lawn=vec3f(.28,.39,.23)+.096*drift+.058*fine;
+    let park=1.-smoothstep(.79,1.16,park_distance+drift*.31+fine*.18);
+    ground=mix(ground,lawn,park*.96);
+    let main=max(urban,.24*(1.-smoothstep(-500.,920.,edge)));
+    let half_width=mix(14.,39.+drift*9.,main);
+    let shoulder=max(9.,mpp*.73);
+    let stripe=1.-smoothstep(half_width-shoulder,half_width+shoulder,road_distance);
+    let verge=1.-smoothstep(half_width+9.,half_width+38.,road_distance);
+    let flagstone=mix(stone,vec3f(.72,.69,.59),.52)+grain*.036+lane*.022;
+    let avenue=mix(vec3f(.68,.55,.39),flagstone,urban);
+    ground=mix(ground,lawn,verge*main*.30);
+    ground=mix(ground,avenue,stripe*(.49+.39*main)*(1.-smoothstep(6800.,8500.,edge)));
+    ground=mix(ground,flagstone,plaza*.83);
     let fade=(1.-smoothstep(100.,310.,mpp))*(1.-smoothstep(.02,.65,wet));
-    return mix(base,ground,fade*max(.96*urban,.64*cover.y));
+    return mix(base,ground,fade);
 }
 
 fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> vec4f {
