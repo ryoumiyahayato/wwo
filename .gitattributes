@@ -12,6 +12,8 @@ data/world_map/ports.json text eol=lf
 data/world_map/rail_segments.json text eol=lf
 data/world_map/shipping_routes.json text eol=lf
 data/world_map/regions.json text eol=lf
+data/world_map/corridors_1900/manifest.json text eol=lf
+data/world_map/corridors_1900/*.jsonl.gz -text
 data/world_map/historical/historical_admin1_1900.json text eol=lf
 data/alpha/historical_economy_coverage_1900.json text eol=lf
 data/alpha/historical_world_economy_1900.json text eol=lf
