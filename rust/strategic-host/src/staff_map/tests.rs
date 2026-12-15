@@ -63,6 +63,20 @@ fn clicks_are_local_not_map_or_command_hits() {
 }
 
 #[test]
+fn p75_desk_counter_selection_rechecks_authority_and_excludes_contacts() {
+    let mut layer = Layer::default();
+    layer.hits.push(([0., 0., 20., 20.], Target::Army("army:local".into())));
+    layer.hits.push(([30., 0., 20., 20.], Target::Contact(1)));
+    assert!(layer.click([5., 5.]));
+    assert_eq!(layer.selected_army_if(|id| id == "army:local"), Some("army:local"));
+    assert_eq!(layer.selected_army_if(|_| false), None);
+    assert!(layer.click([40., 5.]));
+    assert_eq!(layer.selected_army_if(|_| true), None);
+    layer.hide();
+    assert_eq!(layer.selected_army_if(|_| true), None);
+}
+
+#[test]
 fn live_stores_and_service_roll_do_not_impute_missing_supply() {
     let mut a: StrategicArmy = serde_json::from_value(serde_json::json!({
         "organization":"owner","recruiting_place":"town","district":1,"pool":"pool",

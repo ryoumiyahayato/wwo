@@ -1,57 +1,13 @@
 use super::*;
-use wwo_map_lab::formal_bootstrap::{army::ArmySupply, navy::{LandingStatus, NavalStation}, organization_diplomacy::Conflict};
+use wwo_map_lab::formal_bootstrap::{navy::{LandingStatus, NavalStation}, organization_diplomacy::Conflict};
 
 pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
     tabs(list, state, Panel::Forces, &["陆军军团", "海军舰队", "跨海行动"]);
     match state.tabs[Panel::Forces.index()] {
         1 => navy(list, state, w),
         2 => landings(list, w),
-        _ => army(list, state, map, w),
+        _ => super::army::draw(list, state, map, w),
     }
-}
-
-fn army(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
-    let selected = state.selected[Panel::Forces.index()].as_deref();
-    let Some((id, unit)) = selected.and_then(|id| w.armies().get(id).filter(|a| w.player_commands_government(&a.government)).map(|a| (id, a))) else {
-        list.heading("可指挥军团");
-        let mut count = 0;
-        for (i, (id, unit)) in w.armies().iter().enumerate().filter(|(_, (_, a))| w.player_commands_government(&a.government)) {
-            offer(list, state, format!("军团 {} · {} · {} 人", i + 1, district_name(map, unit.district), unit.strength), "", Request::Select(Panel::Forces, id.clone()), false);
-            count += 1;
-        }
-        if count == 0 { list.note("当前人物没有可指挥的军团"); }
-        list.link("显示军事格网", super::super::super::Command::MilitaryGrid);
-        return;
-    };
-    if state.picker == Picker::ArmyDestination {
-        list.heading("选择行军目的地");
-        button(list, "返回军团", Control::Cancel);
-        for place in w.sources().places().values().filter(|p| p.lon_lat.is_some()) {
-            let Some(destination) = MilitaryCell::at(place.lon_lat.unwrap(), 5).filter(|c| *c != unit.cell) else { continue; };
-            offer(list, state, format!("行军至{}", place_name(w, &place.id)), "", Request::March(id.into(), destination), false);
-        }
-        return;
-    }
-    list.heading(format!("{} · {}", org_name(w, &unit.government), district_name(map, unit.district)));
-    if unit.strength > 0 {
-        list.tabs(vec![
-            ("军团列表".into(), super::super::Control::Operations(Control::Tab(Panel::Forces, 0)), false),
-            ("下达行军命令".into(), super::super::Control::Operations(Control::Picker(Picker::ArmyDestination)), false),
-            ("复员此军团".into(), offer_control(state, "复员此军团", "复员全部存活官兵并将装备归库。正在交战、被扣留或已登船的部队不能复员。", Request::Demobilize(id.into()), true), false),
-        ]);
-    } else {
-        button(list, "返回军团列表", Control::Tab(Panel::Forces, 0));
-        list.disabled("下达行军命令", "此军团已无现役官兵");
-    }
-    let c = unit.effective_composition();
-    list.text(format!("四兵种编制：步 {} · 骑 {} · 炮 {} · 装甲 {}", c.infantry, c.cavalry, c.artillery, c.armor));
-    list.note("编制按人员统计；炮兵与装甲数字不是装备辆数。");
-    progress(list, format!("士气 {}%", unit.morale), u16::from(unit.morale) * 100);
-    progress(list, format!("弹药 {:.1}%", unit.ordnance.ammunition_bp as f32 / 100.), unit.ordnance.ammunition_bp);
-    progress(list, format!("军工装备 {:.1}%", unit.ordnance.equipment_bp as f32 / 100.), unit.ordnance.equipment_bp);
-    progress(list, format!("维护补给 {:.1}%", unit.ordnance.maintenance_bp as f32 / 100.), unit.ordnance.maintenance_bp);
-    list.text(format!("补给：{} · 伤员 {} 人", match unit.supply { ArmySupply::CutOff => "中断", ArmySupply::Connected => "连通", _ => "待更新" }, unit.condition.wounded));
-    list.text(format!("最近军需支出 {} 生丁 · {}", unit.ordnance.last_spending, if unit.destination.is_some() { "正在行军" } else { "驻屯" }));
 }
 
 fn navy(list: &mut List, state: &State, w: &InitialWorld) {
@@ -94,7 +50,9 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
             list.heading("选择搭载军团");
             button(list, "返回舰队", Control::Cancel);
             let mut count = 0;
-            for (i, (army_id, army)) in w.armies().iter().enumerate().filter(|(_, (_, a))| a.government == fleet.government && a.strength > 0) {
+            for (i, (army_id, army)) in w.armies().iter().enumerate().filter(|(_, (_, a))| a.government == fleet.government && a.strength > 0
+                && w.military_organization(&a.organization).and_then(|o| o.parent())
+                    .is_some_and(|parent| parent.as_str() == fleet.government)) {
                 offer(list, state, format!("搭载军团 {} · {} 人", i + 1, army.strength), "", Request::LandingArmy(army_id.clone()), false);
                 count += 1;
             }

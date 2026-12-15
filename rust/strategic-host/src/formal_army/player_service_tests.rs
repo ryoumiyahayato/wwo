@@ -59,6 +59,61 @@ fn bargain(id: u64, mandate: ArmyMandate, cash: i64) -> ArmyBargain {
 }
 
 #[test]
+fn p75_desk_local_enlistment_and_claims_follow_actual_service() {
+    let (_, mut w) = service_world();
+    assert!(w.army_at_player_station(UNIT));
+    assert!(w.check_player_enlistment(UNIT).is_ok());
+    assert!(w.army_power_claims(UNIT).is_empty());
+    assert!(!w.army_at_player_station("army:unregistered"));
+    w.enlist_player_army(UNIT).unwrap();
+    assert!(!w.army_at_player_station(UNIT));
+    assert!(w.check_player_enlistment(UNIT).is_err());
+    assert_eq!(w.army_power_claims(UNIT), vec![(1, None)]);
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+        .unwrap();
+    let claim = w.press_army_power(UNIT, 1).unwrap();
+    assert_eq!(w.army_power_claims(UNIT), vec![(1, Some(claim))]);
+    let new_unit = w.desert_player_army().unwrap();
+    assert!(w.army_power_claims(UNIT).is_empty());
+    assert!(w.player_commands_army(&new_unit));
+    assert!(w.army_power_claims(&new_unit).is_empty());
+}
+
+#[test]
+fn p75_desk_preview_does_not_sign_and_supply_edits_preserve_public_status() {
+    let (b, mut w) = service_world();
+    let offer = bargain(731, ArmyMandate::Appoint, 50);
+    assert!(w.preview_army_command(UNIT, offer).is_err());
+    w.enlist_player_army(UNIT).unwrap();
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+        .unwrap();
+    let before = w.snapshot();
+    let money = w.ledger.cash_conservation();
+    let (threshold, preview) = w.preview_army_command(UNIT, offer).unwrap();
+    assert!(preview.total >= threshold);
+    assert_eq!(preview.decision, Decision::Accepted);
+    assert!(w.negotiation_agreement(offer.deal).is_none());
+    assert!(before == w.snapshot());
+    assert_eq!(w.negotiate_army_command(UNIT, offer).unwrap(), preview);
+    assert!(w.preview_army_command(UNIT, offer).is_err());
+    assert_eq!(w.ledger.cash_conservation(), money);
+    assert!(w.player_commands_army(UNIT));
+    let mut order = ArmyDirective {
+        posture: ArmyPosture::Guerrilla,
+        priority: SupplyPriority::Normal,
+    };
+    w.issue_player_directive(UNIT, order).unwrap();
+    assert!(!w.military_counter_public(&w.armies()[UNIT]));
+    w.announce_army_uprising(UNIT).unwrap();
+    order.priority = SupplyPriority::High;
+    w.issue_player_directive(UNIT, order).unwrap();
+    assert!(w.military_counter_public(&w.armies()[UNIT]));
+    let restored = resume(&b, &w);
+    assert!(restored.military_counter_public(&restored.armies()[UNIT]));
+    assert_eq!(restored.army_directive(UNIT), order);
+}
+
+#[test]
 fn registered_resident_is_not_recruited_twice_and_follows_unit() {
     let (b, mut w) = service_world();
     let mut w0 = resume(&b, &w);

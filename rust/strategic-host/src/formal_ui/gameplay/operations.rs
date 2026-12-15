@@ -11,10 +11,10 @@ use wwo_map_lab::{
         ideology::Ideology,
         regime::{Amendment, PoliticalChallenge},
     },
-    military_grid::MilitaryCell,
 };
 
 mod actions;
+mod army;
 mod government;
 mod forces;
 mod finance;
@@ -47,12 +47,14 @@ pub(crate) struct State {
     landing_army: Option<String>,
     offers: RefCell<Vec<Offer>>,
     pending: Option<Offer>,
+    army_cash: i64,
+    pub(crate) military: Option<Box<army::MilitaryMeeting>>,
 }
 impl Default for State {
     fn default() -> Self {
         Self { tabs: [0; 4], selected: Default::default(), audit_enterprise: None, picker: Picker::None, amount: 100,
             annual_rate_bp: 600, periods: 6, ideology: 1, bank: None, landing_army: None,
-            offers: RefCell::new(Vec::new()), pending: None }
+            offers: RefCell::new(Vec::new()), pending: None, army_cash: 0, military: None }
     }
 }
 impl State {
@@ -64,10 +66,15 @@ impl State {
             super::Drawer::Finance => Panel::Finance,
             _ => return false,
         };
+        if panel == Panel::Forces { self.army_cash = 0; }
         self.selected[panel.index()].take().is_some()
     }
 
     pub(crate) fn dismiss(&mut self) -> bool {
+        if self.military.take().is_some() {
+            self.army_cash = 0;
+            return true;
+        }
         if self.pending.take().is_some() { return true; }
         if self.picker != Picker::None {
             self.picker = match self.picker {
@@ -77,6 +84,7 @@ impl State {
             };
             return true;
         }
+        self.army_cash = 0;
         false
     }
 }
@@ -89,7 +97,7 @@ enum Request {
     Character(CharacterAction), CancelCharacter(u64),
     Amend(String, Amendment), Vote(String, bool), Enact(String), Withdraw(String), Heir(Option<String>),
     Challenge(PoliticalChallenge), Endorse(String), ResolveChallenge(String),
-    March(String, MilitaryCell), Demobilize(String),
+    Army(army::Action),
     Blockade(String, Option<String>), Patrol(String, String, String), ReturnFleet(String),
     Landing { army: String, fleet: String, origin: String, destination: String },
     Loan(LoanOrder), Invest(String), Acquire(String, String),
@@ -183,10 +191,11 @@ pub(crate) fn select_audit_detail(state: &mut State, world: &InitialWorld, panel
     Ok(())
 }
 
-pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, _map: &World) -> io::Result<()> {
+pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, reduced: bool) -> io::Result<()> {
     let state = &mut desk.operations;
     let request = match control {
         Control::Tab(panel, tab) => {
+            state.army_cash = 0;
             state.tabs[panel.index()] = tab.min(3);
             state.selected[panel.index()] = None;
             state.picker = Picker::None;
@@ -217,7 +226,15 @@ pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, _ma
     desk.message.clear();
     let Some(request) = request else { return Ok(()); };
     match request {
-        Request::Select(panel, id) => { state.selected[panel.index()] = Some(id); state.picker = Picker::None; return Ok(()); }
+        Request::Select(panel, id) => {
+            state.army_cash = 0;
+            state.selected[panel.index()] = Some(id);
+            state.picker = Picker::None;
+            return Ok(());
+        }
+        Request::Army(action) => {
+            desk.message = action.apply(state, w, reduced).map_err(|e| io::Error::other(reason(&e)))?;
+        }
         Request::Bank(id) => { state.bank = Some(id); state.picker = Picker::Loan; return Ok(()); }
         Request::LandingArmy(id) => { state.landing_army = Some(id); state.picker = Picker::LandingPort; return Ok(()); }
         request => {
@@ -255,8 +272,7 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
                 wwo_map_lab::formal_bootstrap::regime::ChallengeOutcome::RivalGovernment => "政治行动已结算",
             }.into())
         }
-        Request::March(id, destination) => { w.march_player_army(&id, destination)?; Ok("行军命令已下达，按世界时钟推进".into()) }
-        Request::Demobilize(id) => { let n = w.demobilize_player_army(&id, 10_000)?; Ok(format!("已复员 {n} 名存活官兵，装备已归库")) }
+        Request::Army(_) => unreachable!("army orders require a bound formation"),
         Request::Blockade(id, target) => { w.set_player_naval_blockade(&id, target.as_deref())?; Ok("舰队封锁命令已更新".into()) }
         Request::Patrol(id, route, zone) => { w.deploy_player_naval_fleet(&id, &route, &zone)?; Ok("舰队已接到出航命令".into()) }
         Request::ReturnFleet(id) => { w.return_player_naval_fleet(&id)?; Ok("舰队已接到返港命令".into()) }
@@ -287,7 +303,14 @@ fn reason(error: &io::Error) -> String {
         && !["organization:", "person:", "firm:", "account:", "site:", "place:", "market:", " ID", "station.", "voyage."].iter().any(|id| raw.contains(id)) {
         return raw;
     }
-    let label = if raw.contains("timed commitment") { "已有进行中的行动、工作或行程" }
+    let label = if raw.contains("voluntary enlistment") { "须在公开军团驻地，18 至 64 岁且无在途、服役或工作安排" }
+    else if raw.contains("commander or unit") || raw.contains("military counterparty") { "指挥权限或军团状态已变化，暂不能执行" }
+    else if raw.contains("permanent seat") { "已有常任主将，无法直接替任" }
+    else if raw.contains("local recruiting site") || raw.contains("local pool") { "须先到达有登记兵源的聚落" }
+    else if raw.contains("cannot desert") { "交战、候战、登船或本人任主将时不能脱队" }
+    else if raw.contains("complete military alignment") { "同属多个军团，须先结算各军团站队" }
+    else if raw.contains("land march crosses water") { "陆路不通，请改走海运" }
+    else if raw.contains("timed commitment") { "已有进行中的行动、工作或行程" }
     else if raw.contains("insufficient funds") { "资金、人脉或隐蔽度不足" }
     else if raw.contains("already belongs") { "已经是该组织成员" }
     else if raw.contains("outside") || raw.contains("local") || raw.contains("location") { "人物须先到达对应地区" }

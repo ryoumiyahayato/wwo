@@ -147,6 +147,13 @@ impl Layer {
         self.panel.is_some_and(|r| contains(r, p.map(|n| n as f32)))
     }
 
+    /// This is only a selection, never a move order. The host must recheck
+    /// visibility and current authority against the live world after a click.
+    pub fn selected_army_if(&self, allowed: impl FnOnce(&str) -> bool) -> Option<&str> {
+        let Target::Army(id) = self.selected.as_ref()? else { return None };
+        allowed(id).then_some(id.as_str())
+    }
+
     /// Called only for a released click, after modal/drawer and before map picks.
     pub fn click(&mut self, p: [f64; 2]) -> bool {
         let p = p.map(|n| n as f32);

@@ -436,8 +436,19 @@ impl Host {
             return;
         }
         let in_country=!self.hud.menu.modal()&&self.country.is_some_and(|panel|contains(self.hud.country_bounds(panel,self.size)));
+        let in_report = self.staff_map.panel_at(p);
         if self.staff_visible() && !in_clock && !in_thematic
-            && (self.staff_map.panel_at(p) || !self.is_panel(p)) && self.staff_map.click(p) {
+            && (in_report || !self.is_panel(p)) && self.staff_map.click(p) {
+            if !in_report && self.gameplay_visible() {
+                // Never let a foreign counter or a battle marker leave another
+                // unit armed for M. Closing the report preserves the selection.
+                self.selected_army = self.written_world().and_then(|world| {
+                    self.staff_map.selected_army_if(|id| {
+                        world.player_commands_army(id)
+                            && world.armies().get(id).is_some_and(|a| world.military_counter_public(a))
+                    }).map(str::to_owned)
+                });
+            }
             self.dirty=true;
             return;
         }
