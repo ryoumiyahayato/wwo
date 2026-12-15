@@ -598,6 +598,29 @@ impl InitialWorld {
     }
 }
 
+// Arrange earlier site victories so this test's final engagement crosses
+// the occupation threshold, rather than having one battle flip a district.
+#[cfg(test)]
+pub(super) fn stage_previous_site_victories(
+    world: &mut InitialWorld, admin_id: AdminId, objective: MilitaryCell, victor: &str,
+) {
+    let key = if objective.size_km == 1 { objective.parent().unwrap() } else { objective };
+    let keys = world.military_district_keys(admin_id).unwrap();
+    assert!(keys.contains(&key), "unregistered final objective: {key:?}; sites: {keys:?}");
+    let defender = world.administration().get(admin_id).unwrap()
+        .controlling_government_org_id.clone().unwrap();
+    for site in keys.iter().copied().filter(|site| *site != key).take(keys.len() / 2) {
+        let change = BattleControlChange {
+            admin_id, objective: site, previous_government_org_id: defender.clone(),
+            controlling_government_org_id: victor.into(), at: world.clock.snapshot(),
+        };
+        assert_eq!(AdminStateTable::capture_site(&mut world.administrative_state, &change, &keys),
+            Some(false), "occupation below majority must not flip the district");
+    }
+    assert_eq!(world.administration().get(admin_id).unwrap()
+        .controlling_government_org_id.as_deref(), Some(defender.as_str()));
+}
+
 #[cfg(test)]
 #[path = "formal_army/battle_tech_tests.rs"]
 mod battle_tech_tests;
@@ -680,6 +703,7 @@ mod tests {
             // This authored scenario supplies an explicit source identity.
             // Mixed or unidentified strategic forces receive no such label.
             battle.units[0].artillery = true;
+            stage_previous_site_victories(&mut world, id, objective, attacker);
             world.start_land_engagement(cell, target, LandTeam::Friendly, attacker, &terrain, battle).unwrap();
 
             if city == "new_york" {

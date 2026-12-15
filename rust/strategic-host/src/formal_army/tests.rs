@@ -417,6 +417,7 @@ fn tactical_2d_conserves_personnel_and_stores_and_writes_back_once() {
         }
         let cell = w.armies()[attacker].cell;
         let goal = MilitaryCell::at(w.place_coordinates(place).unwrap(), 1).unwrap();
+        super::super::battle::stage_previous_site_victories(&mut w, district, goal, owner);
         w.deploy_armies(attacker, Some(defender), cell, Some((goal, district))).unwrap();
         let pool = w.armies()[attacker].pool.clone();
         let before = w.population.resident_pool(&pool).unwrap();

@@ -63,7 +63,9 @@ impl Sites {
         for (place, &district) in &world.administrative_opening.places {
             if let Some(point) = world.place_coordinates(place) {
                 // A formal settlement is a strategic control point in the game.
-                sites.register(point, district, world.can_reside_at(place));
+                let settlement = world.sources.is_residential_place(world.transport.network(), place)
+                    || world.organization_directory.office_seats.contains_key(place.as_str());
+                sites.register(point, district, settlement);
             }
         }
         let mut occupied = BTreeMap::new();
