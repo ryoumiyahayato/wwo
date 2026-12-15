@@ -1261,7 +1261,7 @@ impl InitialWorld {
 
     pub fn announce_army_uprising(&mut self, army: &str) -> io::Result<()> {
         let unit = self.armies().get(army)
-            .filter(|a| a.strength > 0 && self.player_directs(a.organization.as_str()))
+            .filter(|a| a.strength > 0 && self.player_commands_army(army))
             .ok_or_else(|| invalid("only a serving military commander can announce an uprising"))?;
         let org = unit.organization.clone();
         self.armies.military_organizations.amend(&org, Amendment::Openness(Percent::new(100)?))

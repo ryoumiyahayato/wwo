@@ -194,7 +194,7 @@ impl InitialWorld {
                 let from_account = self.ledger.default_account(&record.actor).ok_or_else(|| invalid("行动人账户不存在"))?.account_id.to_owned();
                 let reference = format!("character-subversion:{}", record.id);
                 let hold = record.hold();
-                let military_parent = self.market_org_id(government)?;
+                let military_parent = self.military_parent_id(government)?;
                 self.ledger.batch_payment(&reference, &[PaymentLeg { id: &reference, from: &from_account,
                     to: SERVICE_ACCOUNT, amount: record.quote.capital, kind: "service_fee", reference: army }], now,
                     &BTreeMap::from([(hold.as_str(), record.quote.capital)]))?;

@@ -350,6 +350,9 @@ impl InitialWorld {
         let (district, pool) = self
             .army_recruitment_site(place)
             .ok_or_else(|| invalid("place lacks a district population pool"))?;
+        if !self.registration_allows_recruitment(district) {
+            return Err(invalid("cannot recruit in contested or occupied districts"));
+        }
         if self
             .administration()
             .get(district)
@@ -395,7 +398,7 @@ impl InitialWorld {
                 "insufficient unassigned adult residents in district pool",
             ));
         }
-        let parent = self.market_org_id(owner)?;
+        let parent = self.military_parent_id(owner)?;
         let organization = self.armies.register_unit(id, parent)?;
         let target = ServiceTarget::Strategic(id.into());
         for (cohort, take, committed) in assignments {
@@ -437,6 +440,7 @@ impl InitialWorld {
         self.political_successor(owner).is_none()
             && !self.armies.engaged(id)
             && !self.army_unavailable_for_land(id)
+            && !self.military_refuses_orders(id)
             && self.army_directive(id).posture != ArmyPosture::Defend
             && self.armies.units.get(id).is_some_and(|a| a.strength > 0
                 && self.military_organization(&a.organization).is_some_and(|o| match o.parent() {
@@ -466,6 +470,7 @@ impl InitialWorld {
         let start = self.armies.units[id].point;
         let crosses_water = || invalid("land march crosses water; use an explicit naval transport order");
         let end = self.land_march_point(destination)?.ok_or_else(crosses_water)?;
+        self.validate_concession_entry(owner, end)?;
         if !self.land_march_connected(start, end)? {
             return Err(crosses_water());
         }
@@ -580,9 +585,11 @@ impl InitialWorld {
         if !self.administrative_state.has_controller(&army.government) {
             return None;
         }
-        sites.objective(cell, |id| {
+        sites.objective_at(cell, |point, id| {
             self.administration()
                 .get(id)
+                .filter(|r| r.concessions.iter().all(|lease| lease.cell != point)
+                    && r.occupied_sites.iter().all(|(site, who)| *site != point || *who != army.government))
                 .and_then(|r| r.controlling_government_org_id.as_deref())
                 .is_some_and(|owner| {
                     defender.is_none_or(|d| d == owner) && self.at_war(&army.government, owner)
@@ -604,7 +611,12 @@ impl InitialWorld {
             let army = &self.armies.units[id];
             if !self.army_unavailable_for_land(id)
                 && self.military_organization(&army.organization).is_some_and(|o|o.parent().is_some()) {
-                self.procure_army_day(id, &sites)?;
+                self.procure_army_day_with_freight(id, &sites, Some(|world, army, good, limit| {
+                    let delivered = world.take_army_allocation(army, good, limit);
+                    let delayed = world.in_transit_army_milli(army, good)
+                        .saturating_add(world.missed_army_milli(army, good));
+                    (delivered, delayed)
+                }))?;
             }
         }
         for id in &ids {
@@ -651,6 +663,10 @@ impl InitialWorld {
                 }
                 let allowance = budget_metres.min(MARCH_LEG_METRES);
                 let (next, arrived) = march_leg(army.point, end, allowance as f64);
+                if let Err(error) = self.validate_concession_entry(&army.government, next) {
+                    self.cancel_invalid_army_march(id, error);
+                    break;
+                }
                 let Some(cell) = MilitaryCell::at(next, goal.size_km) else {
                     self.cancel_invalid_army_march(id, "march leaves the supported military map");
                     break;
@@ -684,7 +700,7 @@ impl InitialWorld {
             }
             let supplied = self.military_organization(&army.organization).is_some_and(|o|o.parent().is_some()) &&
                 (self.navy_army_supplied(&id) || (!self.army_unavailable_for_land(&id) && sites.army_supplied(self, army)));
-            self.settle_army_condition(&id, supplied)?;
+            self.settle_army_condition(&id, supplied && !self.army_delivery_delayed(&id))?;
             let army = &self.armies.units[&id];
             if army.strength > 0
                 && !self.army_unavailable_for_land(&id)

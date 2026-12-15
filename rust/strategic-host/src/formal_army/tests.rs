@@ -36,7 +36,7 @@ const LAND_MARCH_CASES: [(&str, &str, u16, u8); 3] = [
 ];
 const WARLORD: &str = "organization:gov_army_test";
 
-fn opening() -> WorldBootstrap {
+pub(super) fn opening() -> WorldBootstrap {
     opening_for(CASES)
 }
 

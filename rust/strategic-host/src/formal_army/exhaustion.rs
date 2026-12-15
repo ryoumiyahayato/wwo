@@ -17,6 +17,8 @@ pub struct WarExhaustion {
 pub struct DistrictWarEffects {
     pub war_exhaustion: u16,
     pub unrest_bp: u16,
+    #[serde(default)]
+    pub draft_pressure_bp: u16,
     pub antiwar_bp: u16,
     pub radicalization_bp: u16,
     pub(super) pending_deaths: u64,
@@ -42,7 +44,7 @@ impl InitialWorld {
     pub fn district_war_effects(&self, district: AdminId) -> Option<&DistrictWarEffects> { self.armies.war.districts.get(&district) }
     pub fn military_depot(&self, owner: &str) -> Option<&BTreeMap<String,i64>> { self.armies.depots.get(owner) }
     pub(crate) fn war_unrest_bp(&self, district: AdminId) -> u16 {
-        self.district_war_effects(district).map_or(0, |w| w.unrest_bp)
+        self.district_war_effects(district).map_or(0, |w| w.unrest_bp.saturating_add(w.draft_pressure_bp).min(10_000))
     }
     pub fn recruitment_response_bp(&self, owner: &str, district: AdminId) -> u16 {
         let country = self.war_exhaustion(owner).map_or(0, |w| w.war_exhaustion);
@@ -180,6 +182,7 @@ impl InitialWorld {
                 else { effects.war_exhaustion.saturating_sub(80) };
             effects.pending_deaths = 0;
             effects.unrest_bp = effects.war_exhaustion.saturating_sub(3000);
+            effects.draft_pressure_bp = effects.draft_pressure_bp.saturating_sub(1);
             effects.antiwar_bp = effects.war_exhaustion / 2;
             effects.radicalization_bp = effects.war_exhaustion.saturating_sub(5000) / 2;
         }
@@ -191,7 +194,7 @@ impl InitialWorld {
             && self.armies.war.countries.iter().all(|(o,s)| self.political_organization(o).is_some()
                 && s.war_exhaustion <= 10_000 && (0..=MAX_AMOUNT).contains(&s.daily_spending))
             && self.armies.war.districts.iter().all(|(d,s)| self.administration().get(*d).is_some()
-                && s.war_exhaustion <= 10_000 && s.unrest_bp == s.war_exhaustion.saturating_sub(3000)
+                && s.war_exhaustion <= 10_000 && s.draft_pressure_bp <= 10_000 && s.unrest_bp == s.war_exhaustion.saturating_sub(3000)
                 && s.antiwar_bp == s.war_exhaustion / 2 && s.radicalization_bp == s.war_exhaustion.saturating_sub(5000) / 2)
             && self.armies.depots.iter().all(|(o,goods)| self.political_organization(o).is_some()
                 && goods.iter().all(|(g,n)| ["small_arms","steel","machinery"].contains(&g.as_str()) && (0..=MAX_AMOUNT).contains(n)));

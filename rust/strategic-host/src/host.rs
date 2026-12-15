@@ -722,11 +722,9 @@ impl Host {
     }
 
     fn military_grid_size(&self) -> u8 {
-        // Keep the 1 km transition at the same grid width in pixels as the 5 km transition.
-        if self.camera.mpp < 36. {
-            1
-        } else if self.camera.mpp < 180. {
-            5
+        if self.camera.mpp < 180. {
+            let focus = self.camera.vector(self.cursor,self.size).map(camera::geographic).or(self.military_pick);
+            focus.and_then(|p| self.written_world()?.military_site_grid(p,5)).map_or(25, |c| c.size_km)
         } else if self.camera.mpp < 800. {
             25
         } else {
@@ -739,7 +737,7 @@ impl Host {
             return None;
         }
         let coordinates = self.military_pick?;
-        let cell = MilitaryCell::at(coordinates, self.military_grid_size())?;
+        let cell = self.written_world()?.military_site_grid(coordinates,if self.camera.mpp < 180. {5} else {self.military_grid_size()})?;
         Some(SelectedMilitaryCell { cell, coordinates })
     }
 

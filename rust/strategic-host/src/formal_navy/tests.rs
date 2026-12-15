@@ -855,7 +855,8 @@ fn assert_failed_landing_cannot_garrison_retaken_coast(b: &WorldBootstrap, world
     }).unwrap();
     assert_eq!(w.port_owner("port_marseille").as_deref(), Some(UK));
     let a = &w.armies()[army];
-    assert_eq!(a.organization, UK);
+    assert_eq!(a.government, UK);
+    assert_eq!(a.organization.as_str(), army);
     assert!(a.strength >= 50);
     assert_eq!(a.supply, crate::formal_bootstrap::army::ArmySupply::Connected);
     assert_eq!(w.deployed_district(a), Some(district));

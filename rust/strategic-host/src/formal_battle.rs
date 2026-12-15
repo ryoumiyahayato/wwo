@@ -353,6 +353,10 @@ impl InitialWorld {
         if objective.is_some() && !terrain.has_world_sites() {
             return Err(io::Error::other("active land engagement world sites unavailable"));
         }
+        let keys = match objective {
+            Some((_, district)) => self.military_district_keys(district)?,
+            None => BTreeSet::new(),
+        };
         let mut modifiers = self.land_combat_modifiers();
         for _ in 0..steps {
             let previous = self.clock;
@@ -381,7 +385,7 @@ impl InitialWorld {
                         side.mobility_readiness = formation.mobility_readiness;
                     }
                 }
-                controls = self.apply_land_step(terrain, controls, modifiers);
+                controls = self.apply_land_step(terrain, controls, modifiers, &keys);
                 self.apply_army_losses()?;
                 if let Some(outcome) = self.land_battle().and_then(|b| b.outcome) {
                     self.finish_army_battle(outcome)?;
@@ -440,7 +444,8 @@ impl InitialWorld {
         })
     }
 
-    fn apply_land_step(&mut self, terrain: &BattlefieldTerrain, controls: LandBattleControls, modifiers: [LandCombatModifiers; 2]) -> LandBattleControls {
+    fn apply_land_step(&mut self, terrain: &BattlefieldTerrain, controls: LandBattleControls,
+        modifiers: [LandCombatModifiers; 2], keys: &BTreeSet<MilitaryCell>) -> LandBattleControls {
         self.review_active_engagement(controls.manual);
         let state = self.land_battle.as_mut().expect("active land battle");
         let mut impacts = Vec::new();
@@ -448,11 +453,12 @@ impl InitialWorld {
         let region = state.region;
         let contests = &mut state.contested;
         let formal = state.engagement.is_some();
+        let objective = state.engagement.as_ref().map(|e| (e.objective, e.admin_id));
         let controls = state.battle.advance_reporting(1, terrain, controls, modifiers, |activity| {
             if !formal { return; }
             let (position, impact) = match activity {
                 LandBattleActivity::Fired(position) => (position, false),
-                LandBattleActivity::Impact(position) => (position, true),
+                LandBattleActivity::Impact(position, artillery) => (position, artillery),
             };
             let lon_lat = region.local_to_lon_lat(position.map(f64::from));
             if MilitaryCell::at(lon_lat, 50) != Some(region) { return; }
@@ -460,7 +466,9 @@ impl InitialWorld {
             if let Some(id) = admin_id.filter(|id| administrative.get(*id).is_some()) {
                 if contests.insert(id) { AdminStateTable::set_contested(administrative, id, true); }
             }
-            if impact {
+            if impact && objective.is_some_and(|(key, district)|
+                key.size_km == 5 && keys.contains(&key) && admin_id == Some(district)
+                && MilitaryCell::at(lon_lat, 5) == Some(key)) {
                 if let Some(parcel) = building_parcel.filter(|parcel| !parcel.city_id.trim().is_empty()) {
                     impacts.push(parcel);
                 }
@@ -472,7 +480,7 @@ impl InitialWorld {
                 engagement.attacker_won(outcome) && engagement.objective_is_held(&state.battle, terrain)
             }) {
                 let change = engagement.control_change(self.clock.snapshot());
-                if AdminStateTable::apply_battle_control(administrative, &change) {
+                if AdminStateTable::capture_site(administrative, &change, keys) == Some(true) {
                     state.control_change = Some(change);
                     control_changed = true;
                 }
@@ -575,7 +583,7 @@ mod tests {
         let cases = [
             ("new_york", [-74.006, 40.713], 257, 50),
             ("cairo", [31.235, 30.044], 516, 25),
-            ("tokyo", [139.767, 35.681], 810, 5),
+            ("tokyo", [139.767, 35.681], 9544, 5),
             ("sydney", [151.209, -33.869], 1027, 1),
         ];
         let mut regions = Vec::new();
@@ -585,15 +593,18 @@ mod tests {
         let defender = |city: &str| if city == "new_york" { "organization:gov_united_states_1900".into() }
             else { format!("government:{city}") };
         let mut register = |name: &str, id: u16, government: &str| {
-            regions.push(serde_json::json!({ "id": name, "admin_id": id }));
-            rows.push(serde_json::json!({ "region_id": name, "admin_id": id, "state": {
+            // The registered office validates a real seat against its historical district.
+            let region = if name == "tokyo" { "administrative_region:codh_jp_13" } else { name };
+            regions.push(serde_json::json!({ "id": region, "admin_id": id }));
+            rows.push(serde_json::json!({ "region_id": region, "admin_id": id, "state": {
                 "legal_polity_id": format!("state:{name}"), "controlling_government_org_id": government,
                 "occupation": "unoccupied"
             }}));
         };
         register("attacker_home", 1, attacker);
         for (city, _, id, _) in cases { register(city, id, &defender(city)); }
-        let asset = serde_json::json!({ "admin": regions, "admin_state": rows });
+        let places: BTreeMap<_,_> = cases.iter().map(|(city,_,id,_)| (format!("place:{city}"),*id)).collect();
+        let asset = serde_json::json!({ "admin": regions, "admin_state": rows, "administrative_places": places });
         let path = std::env::temp_dir().join(format!("wwo-land-engagement-{}.json", std::process::id()));
         std::fs::write(&path, serde_json::to_vec(&asset).unwrap()).unwrap();
         let opening = AdministrativeOpening::open(&path);
@@ -603,9 +614,10 @@ mod tests {
 
         for (city, coordinates, id, scale) in cases {
             let mut world = bootstrap.create("empire_of_japan").unwrap();
-            let objective = MilitaryCell::at(coordinates, 1).unwrap();
+            let coordinates = world.place_coordinates(&format!("place:{city}")).unwrap_or(coordinates);
+            let objective = MilitaryCell::at(coordinates, 5).unwrap();
             let target = objective.center_lon_lat();
-            let cell = MilitaryCell::at(coordinates, scale).unwrap();
+            let cell = MilitaryCell::at(coordinates, scale.max(5)).unwrap();
             let region = objective.region();
             let id = AdminId::from_pixel(id).unwrap();
             let parcel = CityParcelId { city_id: city.into(), parcel_id: [34, -6] };
@@ -613,7 +625,7 @@ mod tests {
             let site_parcel = parcel.clone();
             let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap()
                 .with_world_sites(move |point| BattleWorldSite {
-                    admin_id: (MilitaryCell::at(point, 1) == Some(objective)).then_some(id),
+                    admin_id: (MilitaryCell::at(point, 5) == Some(objective)).then_some(id),
                     building_parcel: region.local_at(point).filter(|[px, pz]| {
                         (px - x).abs() < 10. && (1. ..10.).contains(&(pz - z))
                     }).map(|_| site_parcel.clone()),
@@ -626,6 +638,17 @@ mod tests {
             battle.units[loser].position = [x, z + if z > 25_000. { -1_300. } else { 1_300. }];
             battle.units[loser].health = 30;
             battle.units[loser].ammo = 0;
+            let mut ordinary = bootstrap.create("empire_of_japan").unwrap();
+            let mut infantry = battle.clone();
+            infantry.units[loser].position = [x,z + 8.];
+            ordinary.start_land_engagement(cell, target, LandTeam::Friendly, attacker, &terrain, infantry).unwrap();
+            ordinary.advance_active_land_battle(1, Some((region, &terrain)), LandBattleControls {
+                manual: true, fire_once: true, ..Default::default()
+            }).unwrap();
+            assert!(ordinary.city_parcel_battle_event(&parcel).is_none());
+            // This authored scenario supplies an explicit source identity.
+            // Mixed or unidentified strategic forces receive no such label.
+            battle.units[0].artillery = true;
             world.start_land_engagement(cell, target, LandTeam::Friendly, attacker, &terrain, battle).unwrap();
 
             if city == "new_york" {

@@ -26,6 +26,11 @@ pub(super) struct SupplyNetwork {
 }
 
 impl SupplyNetwork {
+    pub(super) fn strategic_terminals<'a>(&'a self, w:&'a InitialWorld)
+        -> impl Iterator<Item=(MilitaryCell,AdminId,bool)> + 'a {
+        self.nodes.iter().map(move |(key, stop)| (stop.cell,stop.district,
+            w.transport.network().node(key).is_some_and(|n| n.kind==NodeKind::Port)))
+    }
     pub(super) fn new(w: &InitialWorld) -> Self {
         let net = w.transport.network();
         let mut graph = Self::default();

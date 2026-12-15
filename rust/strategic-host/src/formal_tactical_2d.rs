@@ -513,15 +513,19 @@ impl TacticalWritebackDelta {
         // Check both sides and stage the district transition before the first debit.
         let settled = self.settled_roster(state)?;
         let mut admin = world.administrative_state.clone();
+        let mut transferred = false;
         if let Some(change) = self.control_change() {
             if !state
                 .engagement
                 .as_ref()
                 .is_some_and(|e| e.attacker_won(self.outcome) && e.objective_is_held(&settled, &terrain))
-                || !AdminStateTable::apply_battle_control(&mut admin, change)
+
             {
                 return Err(invalid("tactical control transfer rejected"));
             }
+            let keys = world.military_district_keys(change.admin_id)?;
+            transferred = AdminStateTable::capture_site(&mut admin, change, &keys)
+                .ok_or_else(|| invalid("invalid or leased tactical site"))?;
         }
         for team in TEAMS {
             let Some(id) = &self.entry.force(team).army_id else {
@@ -567,11 +571,11 @@ impl TacticalWritebackDelta {
         }
         let state = world.land_battle.as_mut().unwrap();
         state.battle = settled;
-        state.control_change = self.control_change().cloned();
+        state.control_change = self.control_change().filter(|_| transferred).cloned();
         state.record_end(world.clock);
         InitialWorld::clear_battle_contests(state, &mut admin);
         world.administrative_state = admin;
-        if self.control_change().is_some() {
+        if transferred {
             world.refresh_crisis_response_governments();
             world.refresh_transport_technology();
         }
