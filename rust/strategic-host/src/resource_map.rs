@@ -745,6 +745,79 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
 /// Render hook for the economic page and the military 25/5 km annotation pass.
 /// Admin/Place anchors use the host's verified gazetteer. No fallbacks to a
 /// parent site, live market, camera centre or nearest visible point.
+/// Bind the authorized projection to the two existing map passes. No debug
+/// inventory, scene camera location or minimap can confer in-character access.
+pub(crate) fn draw_world_projection(
+    pass: Pass, simulation: &wwo_map_lab::formal_bootstrap::InitialWorld, world: &crate::world::World,
+    camera: &Camera, size: [u32; 2], year: i32, map: &mut Mesh,
+) {
+    use wwo_map_lab::resource_layers::{contract::StandardCommodity, natural_and_transit as records};
+    let player_district = simulation.resource_player_district();
+    let region = player_district.filter(|&id| world.fixed_admin_index(id)
+        .and_then(|index| world.admin.get(index)).is_some_and(|a| a.level() == Some(2)));
+    let mut viewer = Observer::for_player(simulation, region);
+    let mut rows = Vec::new();
+    let bounds = view(camera, size);
+    let accepts = |kind| matches!(pass, Pass::Economic(None))
+        || matches!(pass, Pass::Economic(Some(selected)) if selected == kind);
+    let army_pass = matches!(pass, Pass::Military(_));
+    if army_pass || accepts(ResourceLayerKind::UnclearedBattlefield) {
+        rows.extend(simulation.battlefield_resource_entries());
+    }
+    if army_pass || accepts(ResourceLayerKind::InTransitAndDetained) {
+        rows.extend(records::shipments(simulation, |_| records::DetentionOutcome::Unresolved));
+    }
+    if accepts(ResourceLayerKind::NaturalBase) || accepts(ResourceLayerKind::UndergroundDeposit) {
+        let level = if camera.mpp > 8_000. { 2 } else if camera.mpp > 1_800. { 1 } else { 0 };
+        rows.extend(records::geography(bounds, level, year,
+            |point| simulation.resource_work_at(point), |_| records::MineObservation::default()));
+        if accepts(ResourceLayerKind::NaturalBase) {
+            rows.extend(simulation.resource_player_fisheries(bounds));
+        }
+    }
+    if accepts(ResourceLayerKind::PublicAndPrivateStock) {
+        // Stock rows are sourced only from delayed telegraph snapshots. Wallets
+        // or live debug state are never used as a fallback.
+        let goods: Vec<_> = ["wheat", "rice", "timber", "coal", "steel", "machinery", "small_arms", "ammunition"]
+            .into_iter().filter_map(StandardCommodity::from_id).collect();
+        if let Some(source) = simulation.player_current_place().and_then(|place| simulation.market_center_at(place)) {
+            rows.extend(records::public_stocks(simulation, source, player_district, &goods));
+        }
+        rows.extend(simulation.resource_player_plants());
+    }
+    if accepts(ResourceLayerKind::PrivateHoards) || accepts(ResourceLayerKind::LostTreasureAndWreck) {
+        use wwo_map_lab::resource_layers::contract::AccessRequirement;
+        for row in simulation.resource_observed_hoards() {
+            if let AccessRequirement::Intel(key) = &row.access {
+                if let Some((site, dossier)) = key.strip_prefix("hoard:")
+                    .and_then(|s| s.split_once(":dossier:"))
+                    .and_then(|(site, dossier)| Some((site.parse::<u64>().ok()?, dossier.parse::<u64>().ok()?)))
+                {
+                    if viewer.register_dossier(&row.id, site, dossier) { rows.push(row); }
+                }
+            }
+        }
+    }
+    if accepts(ResourceLayerKind::RuinsHeritageAndSoftFactors) {
+        rows.extend(world.places.iter().filter(|place| {
+            simulation.can_read_place_record(&place.id)
+                && crate::map_facilities::PlaceFilter::Heritage.visible(place, &place.symbol, None)
+        }).filter_map(|place| records::heritage(&place.id, &place.name, true)));
+    }
+    let _projection = draw_projection(pass, &viewer, &rows, camera, size, map, |anchor| match anchor {
+        ResourceAnchor::Admin(id) => {
+            let area = world.admin.get(world.fixed_admin_index(*id)?)?;
+            if area.level() != Some(2) { return None; }
+            let [west, south, east, north] = area.bounds;
+            let span = (east - west).rem_euclid(360.);
+            Some([(west + span / 2. + 180.).rem_euclid(360.) - 180., (south + north) / 2.])
+        }
+        ResourceAnchor::Place(id) => world.places.iter().find(|place| place.id.as_str() == id)
+            .map(|place| place.coordinates),
+        _ => None,
+    });
+}
+
 pub(crate) fn draw_projection(
     pass: Pass, viewer: &Observer<'_>, rows: &[ResourceEntry], camera: &Camera,
     size: [u32; 2], map: &mut Mesh,

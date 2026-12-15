@@ -521,6 +521,7 @@ impl WorldBootstrap {
             },
             land_battle: None,
             armies: Default::default(),
+            resource_hoards: Default::default(),
             navy: super::navy::NavyBook::opening()?,
             land_battle_history: Vec::new(),
             parcel_revision: super::next_parcel_revision(),

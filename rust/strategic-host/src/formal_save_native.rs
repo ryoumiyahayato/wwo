@@ -96,6 +96,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     armies: army::ArmyBook,
     #[serde(default)]
+    resource_hoards: Option<serde_json::Value>,
+    #[serde(default)]
     navy: Option<navy::NavyBook>,
     #[serde(default)]
     land_battle_history: Vec<WorldLandBattle>,
@@ -168,6 +170,7 @@ impl InitialWorld {
             "freight": self.freight,
             "land_battle": self.land_battle,
             "armies": self.armies,
+            "resource_hoards": self.resource_hoards,
             "navy": self.navy,
             "land_battle_history": self.land_battle_history,
         });
@@ -313,6 +316,9 @@ impl WorldBootstrap {
         // migrations register residents and replace the typed character state.
         let legacy_written_access = world.character.legacy_written_access();
         world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor))?;
+        world.resource_hoards = crate::resource_layers::hoards_treasures::HoardBook::restore(
+            saved.resource_hoards, &ledger, clock.snapshot().total_minutes,
+        )?;
         world.ledger = ledger;
         world.holdings = saved.holdings;
         world.next_living_record = saved.next_living_record;

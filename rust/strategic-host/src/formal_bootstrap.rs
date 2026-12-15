@@ -418,6 +418,7 @@ pub struct InitialWorld {
     freight: freight::FreightBook,
     land_battle: Option<WorldLandBattle>,
     armies: army::ArmyBook,
+    resource_hoards: crate::resource_layers::hoards_treasures::HoardBook,
     navy: navy::NavyBook,
     land_battle_history: Vec<WorldLandBattle>,
     parcel_revision: u64,
@@ -463,6 +464,36 @@ impl InitialWorld {
     pub fn current_place(&self, person: &str) -> Option<&str> {
         self.population.unit_for_person(person)?;
         self.present_at(person, &self.person(person)?.place_id)
+    }
+
+    /// Geographic source for the observer, never the position of the camera.
+    pub fn resource_player_district(&self) -> Option<crate::administrative::AdminId> {
+        self.administrative_opening.district_at(self.place_coordinates(self.player_current_place()?)?)
+    }
+
+    pub fn resource_work_at(&self, point: [f64; 2]) -> Option<crate::resource_layers::natural_and_transit::DistrictWork> {
+        let district = self.administrative_opening.district_at(point)?;
+        let hours = self.administrative_market_population(district)
+            .and_then(|market| market.district_hours.get(&district).copied());
+        crate::resource_layers::natural_and_transit::DistrictWork::read(self, district, hours)
+    }
+
+    pub fn resource_player_fisheries(&self, bounds: crate::resource_geography::Bounds)
+        -> Vec<crate::resource_layers::contract::ResourceEntry>
+    {
+        crate::resource_layers::natural_and_transit::fisheries(
+            self, &self.district_resources, bounds,
+            |id| self.administrative_market_population(id).and_then(|p| p.district_hours.get(&id).copied()),
+        )
+    }
+
+    pub fn resource_observed_hoards(&self) -> Vec<crate::resource_layers::contract::ResourceEntry> {
+        if !self.player_alive() { return Vec::new(); }
+        self.resource_hoards.entries_for(self, &self.player, None)
+    }
+
+    pub fn resource_player_plants(&self) -> Vec<crate::resource_layers::contract::ResourceEntry> {
+        crate::resource_layers::natural_and_transit::plant_entries(self, |firm| self.enterprises.material_stock(firm))
     }
 
     pub fn player_current_place(&self) -> Option<&str> { self.current_place(&self.player) }

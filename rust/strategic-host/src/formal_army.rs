@@ -17,6 +17,8 @@ use std::{
 mod board;
 #[path = "formal_army/condition.rs"]
 mod condition;
+#[path = "resource_layers/battlefield_salvage.rs"]
+pub mod battlefield_salvage;
 #[path = "formal_army/supply.rs"]
 mod supply;
 pub use condition::ArmyCondition;
@@ -90,6 +92,8 @@ pub(super) struct ArmyBook {
     war: exhaustion::WarBook,
     #[serde(default)]
     depots: BTreeMap<String, BTreeMap<String, i64>>,
+    #[serde(default, skip_serializing_if = "battlefield_salvage::SalvageBook::is_empty")]
+    salvage: battlefield_salvage::SalvageBook,
     pub(super) pending: VecDeque<String>,
     contact: Option<Contact>,
     #[serde(skip)]
@@ -549,6 +553,7 @@ impl InitialWorld {
     pub(super) fn advance_army_day(&mut self) -> io::Result<()> {
         if self.armies.units.is_empty() {
             self.settle_war_exhaustion()?;
+            self.settle_battlefield_salvage();
             return Ok(());
         }
         let sites = self.army_sites()?;
@@ -645,6 +650,7 @@ impl InitialWorld {
             }
         }
         self.settle_war_exhaustion()?;
+        self.settle_battlefield_salvage();
         self.start_pending_army_battle()
     }
 
@@ -819,6 +825,7 @@ impl InitialWorld {
 
     pub(super) fn validate_armies(&self) -> io::Result<()> {
         self.validate_war_state()?;
+        self.validate_battlefield_salvage()?;
         let bad = || invalid("invalid strategic army, service assignment or contact");
         if self.named_people().any(|p| {
             self.service

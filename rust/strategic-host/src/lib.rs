@@ -33,3 +33,5 @@ pub mod resource_geography;
 mod market_health_tests;
 
 pub use formal_bootstrap::thematic_overlays;
+
+pub mod resource_layers;

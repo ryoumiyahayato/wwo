@@ -338,6 +338,11 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         occupied.extend(thematic.interaction_bounds(ui.size,ui.mode));
         thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
     }
+    if let Some((pass, simulation)) = crate::thematic_map::resource_pass(ui.mode, ui.resources, ui.formal.military_grid_km)
+        .zip(ui.formal.written_world)
+    {
+        crate::resource_map::draw_world_projection(pass, simulation, world, ui.camera, ui.size, ui.year, &mut map);
+    }
     if let Some(resources)=ui.resources.filter(|resources| resources.open) {
         occupied.push(crate::resource_map::bounds(ui.size));
         crate::resource_map::draw_layer(resources,ui.camera,ui.size,ui.year,&mut map,&mut hits);
