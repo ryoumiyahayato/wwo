@@ -166,7 +166,7 @@ impl InitialWorld {
             result.cover_reduction_bp = cover_reduction(ground);
         }
         let mut fort = Some(false);
-        for (place, point) in forts.filter(|(_, p)| MilitaryCell::at(*p, 1) == Some(cell)) {
+        for (place, point) in forts.filter(|(_, p)| MilitaryCell::at(*p, cell.size_km) == Some(cell)) {
             result.fort_on_tile = true;
             let registered = self
                 .administrative_opening

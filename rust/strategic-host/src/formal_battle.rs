@@ -50,7 +50,7 @@ impl LandEngagement {
         let mut occupied = false;
         for unit in battle.units.iter().filter(|unit| unit.health > 0) {
             let lon_lat = region.local_to_lon_lat(unit.position.map(f64::from));
-            if MilitaryCell::at(lon_lat, 1) == Some(self.objective)
+            if MilitaryCell::at(lon_lat, self.objective.size_km) == Some(self.objective)
                 && terrain.world_site_at(lon_lat).and_then(|site| site.admin_id) == Some(self.admin_id)
             {
                 if unit.team != self.attacking_team { return false; }
@@ -441,7 +441,7 @@ impl InitialWorld {
         if let Some((district,objective,a,b,won)) = parties {
             let city = objective.and_then(|cell| self.administrative_opening.places.iter()
                 .find(|(place, district_id)| Some(**district_id) == district && self.place_coordinates(place)
-                    .and_then(|point| MilitaryCell::at(point,1)) == Some(cell)).map(|(place,_)|place.clone()));
+                    .and_then(|point| MilitaryCell::at(point,cell.size_km)) == Some(cell)).map(|(place,_)|place.clone()));
             self.report_battle(id,district,city,&a,&b,won,captured,outcome);
         }
     }
@@ -475,7 +475,14 @@ impl InitialWorld {
         let region = state.region;
         let contests = &mut state.contested;
         let formal = state.engagement.is_some();
-        let objective = state.engagement.as_ref().map(|e| (e.objective, e.admin_id));
+        let objective = state.engagement.as_ref().and_then(|e| {
+            let key = match e.objective.size_km {
+                1 => e.objective.parent()?,
+                5 => e.objective,
+                _ => return None,
+            };
+            Some((key, e.admin_id))
+        });
         let controls = state.battle.advance_reporting(1, terrain, controls, modifiers, |activity| {
             if !formal { return; }
             let (position, impact) = match activity {
@@ -637,8 +644,10 @@ mod tests {
         for (city, coordinates, id, scale) in cases {
             let mut world = bootstrap.create("empire_of_japan").unwrap();
             let coordinates = world.place_coordinates(&format!("place:{city}")).unwrap_or(coordinates);
-            let objective = MilitaryCell::at(coordinates, 5).unwrap();
-            let target = objective.center_lon_lat();
+            let site = MilitaryCell::at(coordinates, 5).unwrap();
+            let target = site.center_lon_lat();
+            let objective = MilitaryCell::at(target, 1).unwrap();
+            assert_eq!(objective.parent(), Some(site));
             let cell = MilitaryCell::at(coordinates, scale.max(5)).unwrap();
             let region = objective.region();
             let id = AdminId::from_pixel(id).unwrap();
@@ -647,7 +656,7 @@ mod tests {
             let site_parcel = parcel.clone();
             let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap()
                 .with_world_sites(move |point| BattleWorldSite {
-                    admin_id: (MilitaryCell::at(point, 5) == Some(objective)).then_some(id),
+                    admin_id: (MilitaryCell::at(point, 5) == Some(site)).then_some(id),
                     building_parcel: region.local_at(point).filter(|[px, pz]| {
                         (px - x).abs() < 10. && (1. ..10.).contains(&(pz - z))
                     }).map(|_| site_parcel.clone()),

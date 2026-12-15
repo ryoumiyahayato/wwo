@@ -80,10 +80,14 @@ fn opening_for(cases: [(&str, &str, u16, u8); 3]) -> WorldBootstrap {
 }
 
 fn territory(w: &mut InitialWorld, id: &str, change: TerritorialChange) {
+    let occupation = match &change {
+        TerritorialChange::Secede { .. } => Occupation::Unoccupied,
+        _ => Occupation::Occupied,
+    };
     w.apply_territorial_order(TerritorialOrder {
         id: id.into(),
         change,
-        occupation: Occupation::Occupied,
+        occupation,
     })
     .unwrap();
 }

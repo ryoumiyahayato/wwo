@@ -220,8 +220,16 @@ impl InitialWorld {
     }
 
     pub(super) fn deployed_district(&self, army: &StrategicArmy) -> Option<AdminId> {
+        let origin = self.place_coordinates(&army.recruiting_place);
+        // A named, registered home station owns its precise point. An army
+        // that leaves it follows the live raster, not the recruiting district.
+        if origin == Some(army.point) && self.administrative_opening.places
+            .get(&army.recruiting_place).copied() == Some(army.district)
+        {
+            return Some(army.district);
+        }
         self.administrative_opening.district_at(army.point).or_else(|| {
-            let origin = self.place_coordinates(&army.recruiting_place)?;
+            let origin = origin?;
             (MilitaryCell::at(origin, 5)? == MilitaryCell::at(army.point, 5)?).then_some(army.district)
         })
     }
