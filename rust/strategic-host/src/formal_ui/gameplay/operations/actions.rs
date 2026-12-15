@@ -132,6 +132,12 @@ fn intrigue(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
     let mut count=0;
     for dossier in w.character_leverage(actor(w)) {
         count+=1;
+        if let wwo_map_lab::formal_bootstrap::character_actions::LeverageSource::ArmyDesertion { person, .. } = &dossier.source {
+            let status = if w.personal_leverage_available(actor(w), person, dossier.id) { "不可用于政府外交" } else { "已失效" };
+            list.text(format!("{} · {}", person_name(w, person), dossier.source.label()));
+            list.note(format!("{status} · 最迟有效至 {}", super::super::pages::instant(dossier.expires_minute)));
+            continue;
+        }
         list.text(format!("{} · {}",org_name(w,&dossier.government),dossier.source.label()));
         let usable=w.character_leverage_available(actor(w),dossier.id);
         list.note(format!("{} · 最迟有效至 {}",if dossier.used.is_some() {"已使用"} else if usable {"可用"} else {"已失效"},super::super::pages::instant(dossier.expires_minute)));

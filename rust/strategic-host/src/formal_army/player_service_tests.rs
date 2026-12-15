@@ -264,6 +264,72 @@ fn desertion_transfers_only_the_enlisted_person_and_no_treasury() {
 }
 
 #[test]
+fn p75_dossier_one_real_transfer_one_private_holder_no_government_pressure() {
+    use crate::formal_bootstrap::character_actions::{LeverageSource, LEVERAGE_LIFETIME};
+
+    let (b, mut w) = service_world();
+    let owner = w.army_signatory(UNIT).unwrap().to_owned();
+    let person = w.player.clone();
+    let sequence = w.character_actions.sequence;
+    assert!(w.desert_player_army().is_err());
+    assert_eq!(w.character_actions.sequence, sequence);
+    w.enlist_player_army(UNIT).unwrap();
+    let new = w.desert_player_army().unwrap();
+    assert!(w.desert_player_army().is_err());
+    let id = sequence + 1;
+    assert_eq!(w.character_actions.sequence, id);
+    assert_eq!(w.army_desertion_records(&owner).count(), 1);
+    assert_eq!(w.character_leverage(&owner).count(), 1);
+    let d = w.character_leverage(&owner).next().unwrap();
+    assert_eq!(d.id, id);
+    assert_eq!(d.government, GOV);
+    assert_eq!(d.collected_minute, w.clock().snapshot().total_minutes);
+    assert_eq!(d.expires_minute - d.collected_minute, LEVERAGE_LIFETIME);
+    assert_eq!(d.source, LeverageSource::ArmyDesertion {
+        person: person.clone(), from: UNIT.into(), to: new,
+    });
+    assert!(w.personal_leverage_available(&owner, &person, id));
+    assert!(!w.personal_leverage_available(&person, &owner, id));
+    assert!(!w.personal_leverage_available(&owner, &owner, id));
+    assert!(!w.character_leverage_available(&owner, id));
+    assert!(!w.character_actions.records.contains_key(&id));
+    let restored = resume(&b, &w);
+    assert_eq!(restored.character_leverage(&owner).next(), Some(d));
+    assert!(restored.personal_leverage_available(&owner, &person, id));
+    assert!(!restored.character_leverage_available(&owner, id));
+}
+
+#[test]
+fn p75_dossier_rejects_forgery_but_old_roster_history_does_not_issue_new_evidence() {
+    let (b, mut w) = service_world();
+    let owner = w.army_signatory(UNIT).unwrap().to_owned();
+    let sequence = w.character_actions.sequence;
+    w.enlist_player_army(UNIT).unwrap();
+    w.desert_player_army().unwrap();
+    let key = (sequence + 1).to_string();
+    let saved = w.snapshot();
+    let mut wrong = saved.clone();
+    wrong["character_actions"]["leverage"][&key]["source"]["person"] = serde_json::json!(owner);
+    assert!(b.restore_native(serde_json::from_value(wrong).unwrap()).is_err());
+    let mut wrong_issuer = saved.clone();
+    wrong_issuer["armies"]["desertions"][0]["grant"]["signer"]["leader"] = serde_json::json!(w.player);
+    assert!(b.restore_native(serde_json::from_value(wrong_issuer).unwrap()).is_err());
+    let mut orphan = saved.clone();
+    orphan["armies"]["desertions"][0].as_object_mut().unwrap().remove("grant").unwrap();
+    assert!(b.restore_native(serde_json::from_value(orphan.clone()).unwrap()).is_err());
+    let mut missing = saved;
+    missing["character_actions"]["leverage"].as_object_mut().unwrap().remove(&key).unwrap();
+    assert!(b.restore_native(serde_json::from_value(missing).unwrap()).is_err());
+
+    orphan["character_actions"]["leverage"].as_object_mut().unwrap().remove(&key).unwrap();
+    orphan["character_actions"]["sequence"] = sequence.into();
+    let legacy = b.restore_native(serde_json::from_value(orphan).unwrap()).unwrap();
+    assert_eq!(legacy.army_desertion_records(&owner).count(), 1);
+    assert_eq!(legacy.character_leverage(&owner).count(), 0);
+    assert_eq!(legacy.character_actions.sequence, sequence);
+}
+
+#[test]
 fn named_loss_draw_has_exact_partitions_and_no_extra_casualty() {
     use FieldOutcome::*;
     for (outcome, n) in [(Killed, 7), (Wounded, 24), (Captured, 8), (Survived, 2)] {
