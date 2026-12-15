@@ -23,7 +23,7 @@ pub(super) struct Trial {
     city_memory_samples:Vec<CityMemorySample>,
     pub(super) load_frames:Vec<usize>,
     pub(super) battle_openings:Vec<BattleOpeningTiming>,
-    pub(super) movement:Option<([f64;2],[f64;2],u32,u32)>,
+    pub(super) movement:Option<([f64;2],[f64;2],u32,u32,f64)>,
     pub(super) window_position:Option<winit::dpi::PhysicalPosition<i32>>,
     pub(super) hide_landscape_models:bool,
     pub(super) road_layer:u32,
@@ -447,7 +447,7 @@ impl Host {
             }
             "drag"=>{
                 self.velocity=[0.;2];
-                self.trial.movement=Some(([input.x,input.y],[input.to_x,input.to_y],input.frames.clamp(1,180),0));
+                self.trial.movement=Some(([input.x,input.y],[input.to_x,input.to_y],input.frames.clamp(1,180),0,input.steps));
             }
             "key"=>self.key(match input.value.as_str() {"Escape"=>Key::Named(NamedKey::Escape),"Space"|"space"=>Key::Named(NamedKey::Space),"Enter"=>Key::Named(NamedKey::Enter),"Home"=>Key::Named(NamedKey::Home),"Delete"=>Key::Named(NamedKey::Delete),"Backspace"=>Key::Named(NamedKey::Backspace),"ArrowUp"=>Key::Named(NamedKey::ArrowUp),"ArrowDown"=>Key::Named(NamedKey::ArrowDown),"ArrowLeft"=>Key::Named(NamedKey::ArrowLeft),"ArrowRight"=>Key::Named(NamedKey::ArrowRight),"PageUp"=>Key::Named(NamedKey::PageUp),"PageDown"=>Key::Named(NamedKey::PageDown),"F1"=>Key::Named(NamedKey::F1),"F2"=>Key::Named(NamedKey::F2),"F3"=>Key::Named(NamedKey::F3),"F4"=>Key::Named(NamedKey::F4),"F5"=>Key::Named(NamedKey::F5),"F6"=>Key::Named(NamedKey::F6),"F7"=>Key::Named(NamedKey::F7),"F8"=>Key::Named(NamedKey::F8),"F9"=>Key::Named(NamedKey::F9),"F10"=>Key::Named(NamedKey::F10),"F11"=>Key::Named(NamedKey::F11),"Tab"=>Key::Named(NamedKey::Tab),_=>Key::Character(input.value.into())}),
             "home"=>self.action(Action::Home),

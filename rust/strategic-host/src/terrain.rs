@@ -6,6 +6,71 @@ use std::{collections::{HashMap,HashSet,VecDeque},fs,io::{self,Read,Seek,SeekFro
 use winit::event_loop::EventLoopProxy;
 use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
+// Opening-only masks, stored with the existing street and park layers.
+pub(crate) const CITY_WORDS: usize = 1_600_000;
+#[derive(Default)]
+pub(crate) struct CityGround(Vec<District>);
+pub(crate) struct District {
+    origin: [f64;2],
+    step: f64,
+    size: usize,
+    cells: Vec<[u8;2]>,
+}
+impl District {
+    pub(crate) fn new(origin:[f64;2], reach:f64, tier:u8) -> Self {
+        let size = [0,128,64,48,40,32][tier as usize];
+        Self { origin, size, step:2.*(reach+2950.)/(size-1) as f64, cells:vec![[0;2];size*size] }
+    }
+    pub(crate) fn pigment(&self, radius:f64) -> u32 {
+        let warm = 1.-smooth(25.,60.,self.origin[1].abs());
+        let edge = smooth(0.75,1.4,radius);
+        let rgb = [104.+warm*9.-edge*4., 99.+warm*4.+edge*5., 93.-warm*4.-edge*9.];
+        u32::from_le_bytes([rgb[0] as u8,rgb[1] as u8,rgb[2] as u8,0])
+    }
+    pub(crate) fn lot(&mut self, point:glam::DVec2, weight:f64) {
+        let center = point/self.step + glam::DVec2::splat((self.size-1) as f64*0.5);
+        let bound = |v: f64| v.clamp(0.,(self.size-1) as f64) as usize;
+        let reach = 2800./self.step;
+        for y in bound(center.y-reach)..=bound(center.y+reach) {
+            for x in bound(center.x-reach)..=bound(center.x+reach) {
+                let d = center.distance(glam::DVec2::new(x as f64,y as f64))*self.step;
+                if d >= 2800. {continue;}
+                let v = &mut self.cells[y*self.size+x];
+                let density = weight*(1.-smooth(140.,680.,d));
+                v[0] = v[0].saturating_add((density*179.) as u8);
+                v[1] = v[1].max((255.*weight*(1.-smooth(320.,2600.,d))) as u8);
+            }
+        }
+    }
+}
+impl CityGround {
+    pub(crate) fn add(&mut self, district:District) { self.0.push(district); }
+    pub(crate) fn encode(self) -> io::Result<Vec<u32>> {
+        // Degree buckets link all overlapping masks, including across 180°.
+        let mut words=vec![0u32;360*180];
+        for district in self.0 {
+            let [lon,lat]=district.origin;
+            let sx=111195.*lat.to_radians().cos().max(0.01);
+            let half=district.step*district.size as f64*0.5;
+            let start=words.len() as u32;
+            words.extend([(lon as f32).to_bits(),(lat as f32).to_bits(),
+                ((sx/district.step) as f32).to_bits(),((111195./district.step) as f32).to_bits(),
+                district.size as u32,district.pigment(0.),district.pigment(2.)]);
+            words.extend(district.cells.chunks_exact(2).map(|p|u32::from_le_bytes([p[0][0],p[0][1],p[1][0],p[1][1]])));
+            for y in ((lat-half/111195.).floor() as i32).max(-90)..=((lat+half/111195.).floor() as i32).min(89) {
+                for x in (lon-half/sx).floor() as i32..=(lon+half/sx).floor() as i32 {
+                    let cell=((y+90)*360+(x+180).rem_euclid(360)) as usize;
+                    let next=words[cell];
+                    words[cell]=words.len() as u32;
+                    words.extend([start,next]);
+                }
+            }
+        }
+        if words.len()>CITY_WORDS {return Err(io::Error::other("city ground storage exhausted"));}
+        Ok(words)
+    }
+}
+
 pub const VERSION: &str = "worldcrs84quad-z4-v3";
 pub const PACK_VERSION: &str = "worldcrs84quad-15s-v1";
 pub const COMPACT_VERSION: &str = "worldcrs84quad-15s-v2";

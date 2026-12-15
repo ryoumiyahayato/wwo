@@ -517,10 +517,11 @@ impl Host {
             if progress<1. {self.focus=Some(focus);}
         }
         if self.trial.timing&&self.trial.times.len()>=36_000 {self.trial.timing=false;}
-        if let Some((from,to,steps,mut i))=self.trial.movement.take() {
+        if let Some((from,to,steps,mut i,wheel))=self.trial.movement.take() {
             let lerp=|t:f64|[from[0]+(to[0]-from[0])*t,from[1]+(to[1]-from[1])*t];
             let a=lerp(f64::from(i)/f64::from(steps));let b=lerp(f64::from(i+1)/f64::from(steps));self.rotate(a,b,false);
-            i+=1;if i<steps{self.trial.movement=Some((from,to,steps,i));}
+            if wheel!=0. {self.zoom(b,wheel/f64::from(steps));}
+            i+=1;if i<steps{self.trial.movement=Some((from,to,steps,i,wheel));}
         }
         if self.is_panel(self.cursor) {self.stop_map_drag();}
         if self.drag.is_none() && self.velocity[0].hypot(self.velocity[1])>9. {

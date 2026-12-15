@@ -28,7 +28,7 @@ fn with_catalog(test: impl FnOnce(&Catalog)) {
             })
             .collect(),
     );
-    assert_eq!(catalog.0.len(), 172);
+    assert_eq!(catalog.0.len(), 220);
     test(&catalog);
 }
 
@@ -101,24 +101,21 @@ fn census_tiers_build_deterministically_with_one_core_per_identity() {
             );
             plan.cities(&Axes::default(), |_| 2).unwrap();
             check_landmarks(&plan);
-            let core = plan.instances[plan.landmarks["beijing"]];
+            let core = plan.instances[plan.landmarks["beijing_forbidden_city"]];
             let kit = catalog.get("block_east_asia").unwrap();
-            let mut tiles = 0;
+            let mut headings = BTreeSet::new();
             for pose in plan
                 .instances
                 .iter()
                 .filter(|p| p.asset == kit && (p.up - core.up).length() * EARTH < 4000.)
             {
-                let d = (pose.up - core.up) * EARTH / (10. * pose.scale);
-                let x = d.dot(core.up.cross(core.forward));
-                let y = d.dot(core.forward) - 0.5;
-                assert!((x - x.round()).abs() < 0.0001 && (y - y.round()).abs() < 0.0001);
-                let north = -core.forward;
-                let turn = north.dot(pose.forward);
-                assert!((turn - turn.round()).abs() < 1e-10);
-                tiles += 1;
+                let turn = core.forward.dot(pose.forward);
+                headings.insert((turn * 100.).round() as i32);
+                assert!(pose.scale * 10. <= 272.001);
+                assert_ne!(pose.pigment, 0);
             }
-            assert!(tiles > 300);
+            assert!(headings.len() > 24);
+            assert!(plan.ground.encode().is_ok());
             assert!(plan.instances.len() < 65_536);
             plan.instances
         };
@@ -322,13 +319,27 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
                 pose.scale
             );
         }
-        assert_eq!(plan.placed[0], 9);
+        assert_eq!(plan.placed[0], 16);
         assert!(plan.placed.iter().sum::<usize>() == 624);
         plan.resources().unwrap();
         let mut counts = BTreeMap::new();
         for pose in &plan.instances {
             let p = camera::geographic(pose.up.to_array());
-            assert!(mask.point_is_land(p).unwrap());
+            // Exact manifest sites include over-water structures. Procedural
+            // buildings and unmodified landmarks still require dry ground.
+            if catalog.0.values().any(|(a, m)| {
+                a.id == pose.asset.id && m.get("anchor").is_some() && m.get("city_key").is_some()
+            }) {
+                assert_eq!(
+                    plan.landmarks
+                        .values()
+                        .filter(|&&i| plan.instances[i].asset.id == pose.asset.id)
+                        .count(),
+                    1
+                );
+            } else {
+                assert!(mask.point_is_land(p).unwrap());
+            }
             *counts.entry(pose.asset.id).or_insert(0usize) += 1;
         }
         let tally = |prefix: &str| {
@@ -422,14 +433,23 @@ fn official_landmarks() -> (crate::world::World, Landmarks) {
 }
 
 fn check_landmarks(plan: &Plan) {
-    assert_eq!(plan.landmarks.len(), 56);
+    assert_eq!(plan.landmarks.len(), 104);
     let mut identities = BTreeSet::new();
     for (&name, &slot) in &plan.landmarks {
         let pose = plan.instances[slot];
         assert!(identities.insert(pose.asset.id));
         let size = pose.asset.extent() * pose.scale;
         let radius = size.x.hypot(size.z);
-        assert!((809.9..=1008.1).contains(&radius), "{name} {radius}");
+        if let Some(anchor) = plan.catalog.0[name].1.get("anchor") {
+            let point: Geo = serde_json::from_value(anchor.clone()).unwrap();
+            assert_eq!(pose.up, radial(point));
+            assert!((1.3..=1.8).contains(&(size.x.max(size.z) * 2. / 272.)));
+            let height = f64::from(pose.asset.bounds.max[1]) * pose.scale * pose.roof;
+            let block = placement::local_block(plan.catalog, point).unwrap();
+            assert!((1.3..=1.8).contains(&(height / (f64::from(block.bounds.max[1]) * 27.2))));
+        } else {
+            assert!((809.9..=1008.1).contains(&radius), "{name} {radius}");
+        }
         assert_eq!(pose.lift, 0.);
         for (i, other) in plan.instances.iter().enumerate() {
             if i == slot {
@@ -437,13 +457,11 @@ fn check_landmarks(plan: &Plan) {
             }
             let extent = other.asset.extent() * other.scale;
             let delta = (other.up - pose.up) * EARTH;
-            if delta.length() >= radius * 1.02 + extent.x.hypot(extent.z) {
+            if delta.length() >= radius + extent.x.hypot(extent.z) {
                 continue;
             }
-            let x = pose.up.cross(pose.forward);
             assert!(
-                delta.dot(x).abs() + 0.01 >= size.x * 1.02 + extent.x
-                    || delta.dot(pose.forward).abs() + 0.01 >= size.z * 1.02 + extent.z,
+                placement::separated(pose, *other),
                 "{name} overlaps plot {i}"
             );
         }
@@ -457,10 +475,20 @@ fn new_cores_replace_paired_details_and_leave_unrelated_sites_reserved() {
         let mut plan = Plan::new(catalog, &AllLand);
         old.reserve_footprints(|site, p, r| plan.legacy(site, p, r));
         assert_eq!(old.opening_details().count(), 6);
-        assert!(!plan.vacant(radial([-74.0445, 40.68925]), 1.));
+        assert!(plan.vacant(radial([-74.0445, 40.68925]), 1.));
         plan.cities(&Axes::default(), |_| 0).unwrap();
-        assert_eq!(plan.placed[0], 9);
+        assert_eq!(plan.placed[0], 16);
         check_landmarks(&plan);
+        for &(key, old, _) in &crate::glb_cold_loader::SUPERCITIES {
+            assert!(catalog.get(old).is_err());
+            assert_eq!(
+                plan.landmarks
+                    .keys()
+                    .filter(|&&name| catalog.0[name].1["city_key"] == key)
+                    .count(),
+                4
+            );
+        }
         for &(key, name) in &placement::LANDMARKS {
             let pose = plan.instances[plan.landmarks[name]];
             assert_eq!(pose.asset, catalog.get(name).unwrap(), "{key}");

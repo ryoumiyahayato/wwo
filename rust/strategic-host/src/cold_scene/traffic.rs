@@ -40,9 +40,17 @@ struct Shipping {
 pub(super) struct Axes {
     // Chord segments in ECEF avoid longitude seam errors in axis selection.
     rails: Vec<(DVec3, DVec3)>,
+    roads: Vec<(DVec3, DVec3)>,
     rivers: Vec<(DVec3, DVec3)>,
 }
 impl Axes {
+    pub(super) fn lines(&self) -> impl Iterator<Item = ((DVec3, DVec3), bool)> + '_ {
+        self.rails
+            .iter()
+            .map(|&line| (line, true))
+            .chain(self.roads.iter().map(|&line| (line, false)))
+    }
+
     pub(super) fn nearest(&self, p: Geo) -> (Option<DVec2>, Option<DVec2>) {
         let [east, north, up] = camera::frame(p).map(DVec3::from_array);
         let nearest = |lines: &[(DVec3, DVec3)], distance: f64| {
@@ -90,6 +98,17 @@ impl Routes {
             "../../../../tools/world_map/wave1_c_shipping_audit_data.json"
         ))?;
         let mut out = Routes::default();
+        for road in network
+            .segments()
+            .filter(|e| e.mode == TransportMode::Road && !e.prototype_only)
+        {
+            if let (Some(a), Some(b)) = (
+                network.node_coordinates(&road.from),
+                network.node_coordinates(&road.to),
+            ) {
+                out.axes.roads.extend(edges(&[a, b]));
+            }
+        }
         for row in rail {
             let Some(edge) = network
                 .segment(&row.id)
@@ -384,6 +403,8 @@ impl Consist {
                     forward,
                     scale: SEA_SCALE,
                     lift: 0.,
+                    roof: 1.,
+                    pigment: 0,
                     limit_mpp: MAX_MPP,
                 };
                 emit(ship);
@@ -412,6 +433,8 @@ impl Consist {
                         forward,
                         scale: TRAIN_SCALE,
                         lift: 0.,
+                        roof: 1.,
+                        pigment: 0,
                         limit_mpp: MAX_MPP,
                     });
                     pivot = (center - forward * (car.rear * TRAIN_SCALE / EARTH)).normalize();

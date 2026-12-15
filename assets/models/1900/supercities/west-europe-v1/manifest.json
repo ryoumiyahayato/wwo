@@ -1,0 +1,641 @@
+{
+  "package": "wwo-1900-supercities-west-europe-v1",
+  "version": "1.0.0",
+  "created_date": "2026-12-15",
+  "target_era": "circa 1900; documented requested exceptions",
+  "generator": "Python + Blender 4.3.2 headless",
+  "coordinate_system": {
+    "handedness": "right",
+    "up": "+Y",
+    "front": "+Z",
+    "horizontal_origin": "XZ bounding-box center",
+    "ground_y": 0,
+    "skirt_bottom_y": -0.35,
+    "units": "stylized game units; not survey metres"
+  },
+  "rendering": {
+    "shading": "flat",
+    "vertex_colors": "COLOR_0, float32 RGBA, linear light",
+    "material": "PBR baseColorFactor=1 multiplied by COLOR_0; metallic=0; roughness=0.92; opaque",
+    "external_textures": 0,
+    "embedded_textures": 0,
+    "geometry_extensions": []
+  },
+  "base_policy": {
+    "large_city_platform": false,
+    "each_footing": "closed dark stone skirt following each building footprint",
+    "max_allowed_exterior_overhang": 0.25,
+    "foundation_evidence_file": "reports/foundations.json"
+  },
+  "placement_notes": "Composite landmark groups are compressed compositions, not literal street-scale reconstructions. Exact lat/lon anchors are preserved from the request; +Z is local front, not an automatic geographic north heading.",
+  "sources": [
+    {
+      "title": "Berliner Dom: construction history up to 1905",
+      "url": "https://www.berlinerdom.de/en/visiting/about-the-cathedral/construction-history-up-to-1905/",
+      "used_for": "1905 inauguration note"
+    },
+    {
+      "title": "Berlin city: Victory Column relocation in 1938/39",
+      "url": "https://www.berlin.de/kunst-und-kultur-mitte/geschichte/erinnerungskultur/gedenktafel-datenbank/id-1133_umsetzung-siegessaeule.pdf",
+      "used_for": "original site and fourth drum added during relocation"
+    },
+    {
+      "title": "Eiffel Tower official: painting and colors",
+      "url": "https://www.toureiffel.paris/en/the-monument/painting-eiffel-tower",
+      "used_for": "1899 five-yellow gradient; yellow-brown named scheme from 1907"
+    },
+    {
+      "title": "Bundestag: architectural history",
+      "url": "https://www.bundestag.de/besuche/architektur/reichstag/geschichte/geschichte-198850",
+      "used_for": "Paul Wallot 1894 dome and four corner towers"
+    }
+  ],
+  "models": [
+    {
+      "id": "london_westminster",
+      "file": "models/london_westminster.glb",
+      "city": "London",
+      "city_zh": "伦敦",
+      "name": "Westminster Palace + Big Ben",
+      "name_zh": "威斯敏斯特宫与大本钟",
+      "lat": 51.4995,
+      "lon": -0.1248,
+      "anchor_source": "user_specification",
+      "triangles": 563,
+      "faces": 563,
+      "bbox": {
+        "min": [
+          -7.099999904632568,
+          -0.3499999940395355,
+          -2.867500066757202
+        ],
+        "max": [
+          7.099999904632568,
+          10.210000038146973,
+          2.867500066757202
+        ]
+      },
+      "sha256": "760472d19103ea947bb7845a62278751bfdbf2b467c0d33176b2459e6cca277e",
+      "bytes": 72752,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Long Gothic palace range with modeled buttresses and pinnacles",
+        "Clock Tower with two octagonal non-emissive clock dials and tall slate spire",
+        "Broad Victoria Tower and smaller central ventilation spire",
+        "Independent dark footings; open gaps between palace ranges"
+      ]
+    },
+    {
+      "id": "london_st_pauls",
+      "file": "models/london_st_pauls.glb",
+      "city": "London",
+      "city_zh": "伦敦",
+      "name": "St Paul's + City stone blocks",
+      "name_zh": "圣保罗大教堂与金融城石楼",
+      "lat": 51.5138,
+      "lon": -0.0984,
+      "anchor_source": "user_specification",
+      "triangles": 634,
+      "faces": 634,
+      "bbox": {
+        "min": [
+          -5.974999904632568,
+          -0.3499999940395355,
+          -4.630000114440918
+        ],
+        "max": [
+          5.974999904632568,
+          8.489999771118164,
+          4.630000114440918
+        ]
+      },
+      "sha256": "f1a09bc039226c7a6ed13a8a3e9abcad168beef27e6b15176937726c73e0e55e",
+      "bytes": 81656,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Cruciform nave and transept with a high faceted lead dome",
+        "Stone drum, lantern and modeled cross",
+        "Classical column portico and paired Baroque west towers",
+        "Three surrounding City of London stone blocks on separate narrow footings"
+      ]
+    },
+    {
+      "id": "london_tower_bridge",
+      "file": "models/london_tower_bridge.glb",
+      "city": "London",
+      "city_zh": "伦敦",
+      "name": "White Tower + Tower Bridge",
+      "name_zh": "伦敦塔白塔与塔桥",
+      "lat": 51.5055,
+      "lon": -0.0754,
+      "anchor_source": "user_specification",
+      "triangles": 585,
+      "faces": 585,
+      "bbox": {
+        "min": [
+          -6.887499809265137,
+          -0.3499999940395355,
+          -3.3798556327819824
+        ],
+        "max": [
+          6.887499809265137,
+          5.940000057220459,
+          3.3798556327819824
+        ]
+      },
+      "sha256": "b28a1afd145495123110f4092918790954fe43a126a7802a8a274f5fe1e73533",
+      "bytes": 75548,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "White Tower with three square turrets and a round stair turret",
+        "Twin Tower Bridge towers and steep slate roofs",
+        "Open lower road portals, split bascule roadway, paired high walkways and dark iron suspension",
+        "Open underside with individual tower and abutment footings; no river plane"
+      ]
+    },
+    {
+      "id": "london_docklands",
+      "file": "models/london_docklands.glb",
+      "city": "London",
+      "city_zh": "伦敦",
+      "name": "Thames dock warehouses + steam cranes",
+      "name_zh": "泰晤士红砖船坞与蒸汽吊机",
+      "lat": 51.506,
+      "lon": -0.025,
+      "anchor_source": "user_specification",
+      "triangles": 640,
+      "faces": 640,
+      "bbox": {
+        "min": [
+          -6.382500171661377,
+          -0.3499999940395355,
+          -4.722499847412109
+        ],
+        "max": [
+          6.382500171661377,
+          5.96999979019165,
+          4.722499847412109
+        ]
+      },
+      "sha256": "5ad446d13255670fa2b4654530643ac21aa4e2ce20c6a598301fd4a9c6bb4f6b",
+      "bytes": 82496,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Four separate dark red-brick dock warehouses with loading doors and pitched slate roofs",
+        "Two modeled steam jib cranes with lattice-like triangular stays and hanging cables",
+        "Tapering industrial smokestack, roof chimneys, timber cargo crates and iron bollards",
+        "No Thames water rectangle, quay tray or pale ground slab"
+      ]
+    },
+    {
+      "id": "paris_eiffel",
+      "file": "models/paris_eiffel.glb",
+      "city": "Paris",
+      "city_zh": "巴黎",
+      "name": "Eiffel Tower + Champ de Mars pavilions",
+      "name_zh": "埃菲尔铁塔与战神广场配楼",
+      "lat": 48.8584,
+      "lon": 2.2945,
+      "anchor_source": "user_specification",
+      "triangles": 606,
+      "faces": 606,
+      "bbox": {
+        "min": [
+          -7.074999809265137,
+          -0.3499999940395355,
+          -3.242500066757202
+        ],
+        "max": [
+          7.074999809265137,
+          13.869999885559082,
+          3.242500066757202
+        ]
+      },
+      "sha256": "c198963b5a01c633806dbfaf3adf61e3152af557cbef13f43f940b6a1d396682",
+      "bytes": 78336,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Open four-legged tapered iron lattice tower",
+        "Two observation decks and period short summit mast",
+        "Dark ochre-brown anti-overexposure palette",
+        "Two symmetrical exhibition pavilions",
+        "Six independent footings"
+      ],
+      "historical_note": "Requested muted warm yellow-brown/ochre art direction. The 1900 historical scheme was the five-yellow gradient introduced in 1899; the specifically named yellow-brown scheme began in 1907. No modern antenna is included."
+    },
+    {
+      "id": "paris_louvre_notre_dame",
+      "file": "models/paris_louvre_notre_dame.glb",
+      "city": "Paris",
+      "city_zh": "巴黎",
+      "name": "Louvre courtyard + Notre-Dame",
+      "name_zh": "卢浮宫院落与巴黎圣母院",
+      "lat": 48.8566,
+      "lon": 2.345,
+      "anchor_source": "user_specification",
+      "triangles": 598,
+      "faces": 598,
+      "bbox": {
+        "min": [
+          -7.135000228881836,
+          -0.3499999940395355,
+          -3.747499942779541
+        ],
+        "max": [
+          7.135000228881836,
+          6.900000095367432,
+          3.747499942779541
+        ]
+      },
+      "sha256": "15204f898f16dd522b37487e822d158021eea4327e91dd2d8ea31c3a18659df3",
+      "bytes": 77120,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Four-wing Louvre with open courtyard and open entrance arch",
+        "Mansard roofs and stone window bays",
+        "Notre-Dame twin flat-topped bell towers",
+        "Steep nave roof, rose window, spire and buttresses",
+        "No modern glass pyramid"
+      ]
+    },
+    {
+      "id": "paris_arc_triomphe",
+      "file": "models/paris_arc_triomphe.glb",
+      "city": "Paris",
+      "city_zh": "巴黎",
+      "name": "Arc de Triomphe + radial city blocks",
+      "name_zh": "凯旋门与放射街角楼",
+      "lat": 48.8738,
+      "lon": 2.295,
+      "anchor_source": "user_specification",
+      "triangles": 558,
+      "faces": 558,
+      "bbox": {
+        "min": [
+          -7.292461395263672,
+          -0.3499999940395355,
+          -5.374695777893066
+        ],
+        "max": [
+          7.292461395263672,
+          7.110000133514404,
+          5.374695777893066
+        ]
+      },
+      "sha256": "1f4a92b4e3e4ef2d08e2a59f97e49a07889bc5b411b9aadc58b185660148c4e9",
+      "bytes": 72080,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Massive rectangular Arc de Triomphe with a real open arch",
+        "Raised sculptural reliefs and attic frieze",
+        "Four radial Haussmann street corners",
+        "Clipped-corner stone buildings with mansard roofs",
+        "No round plaza or ground platform"
+      ]
+    },
+    {
+      "id": "paris_opera_gare",
+      "file": "models/paris_opera_gare.glb",
+      "city": "Paris",
+      "city_zh": "巴黎",
+      "name": "Palais Garnier + vaulted station",
+      "name_zh": "加尼叶歌剧院与拱顶车站",
+      "lat": 48.872,
+      "lon": 2.3316,
+      "anchor_source": "user_specification",
+      "triangles": 552,
+      "faces": 552,
+      "bbox": {
+        "min": [
+          -7.942500114440918,
+          -0.3499999940395355,
+          -4.224999904632568
+        ],
+        "max": [
+          7.942500114440918,
+          6.210000038146973,
+          4.224999904632568
+        ]
+      },
+      "sha256": "8e8ef14a81f3a65366d6c580eb20a30c8df4f4713bb93ee14ec3c4c0f2ff3d07",
+      "bytes": 71312,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Opera Garnier ceremonial colonnade and green auditorium dome",
+        "Paired sculptural roof pavilions",
+        "Large 1900 barrel-vaulted cast-iron train shed",
+        "Repeated raised iron roof ribs",
+        "Separate station offices and footprints"
+      ]
+    },
+    {
+      "id": "berlin_reichstag_gate",
+      "file": "models/berlin_reichstag_gate.glb",
+      "city": "Berlin",
+      "city_zh": "柏林",
+      "name": "Wallot Reichstag + Brandenburg Gate",
+      "name_zh": "旧国会大厦与勃兰登堡门",
+      "lat": 52.5175,
+      "lon": 13.377,
+      "anchor_source": "user_specification",
+      "triangles": 616,
+      "faces": 616,
+      "bbox": {
+        "min": [
+          -7.262499809265137,
+          -0.3499999940395355,
+          -4.59499979019165
+        ],
+        "max": [
+          7.262499809265137,
+          6.860000133514404,
+          4.59499979019165
+        ]
+      },
+      "sha256": "9ff7f7c73523f5ddc44b08b53e3ff7f944fde06fe1d6c4f5a64447ca597b62c2",
+      "bytes": 79540,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Original tall 1894 Wallot crown cupola with four ribs",
+        "Four sandstone corner towers and projecting front pediment",
+        "Brandenburg Gate six open column bays and bronze Quadriga",
+        "Independent tight footings; open space between both landmarks"
+      ],
+      "historical_note": "Paul Wallot 1894 high cupola silhouette; not the contemporary Foster dome. The modern facade inscription is omitted."
+    },
+    {
+      "id": "berlin_dom_palace",
+      "file": "models/berlin_dom_palace.glb",
+      "city": "Berlin",
+      "city_zh": "柏林",
+      "name": "Berlin Palace + Cathedral domes",
+      "name_zh": "柏林城市宫与大教堂穹顶群",
+      "lat": 52.518,
+      "lon": 13.4015,
+      "anchor_source": "user_specification",
+      "triangles": 538,
+      "faces": 538,
+      "bbox": {
+        "min": [
+          -7.0,
+          -0.3499999940395355,
+          -3.0824999809265137
+        ],
+        "max": [
+          7.0,
+          8.050000190734863,
+          3.0824999809265137
+        ]
+      },
+      "sha256": "84702c02b3c8babd52dde60ed5bc801c129c726dbab832cc83d02d457355afaa",
+      "bytes": 69784,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Berlin City Palace U-shaped wings with an unfilled courtyard",
+        "Cathedral central high copper dome and four subsidiary domes",
+        "Sandstone drum, projecting pilasters and pediment",
+        "Requested cathedral silhouette is the 1905-completed form"
+      ],
+      "historical_note": "Completed cathedral dome silhouette included as explicitly requested. The new cathedral was inaugurated on 27 February 1905, so this is a circa-1900 art-direction exception rather than a strict 1 January 1900 reconstruction."
+    },
+    {
+      "id": "berlin_siegessaule",
+      "file": "models/berlin_siegessaule.glb",
+      "city": "Berlin",
+      "city_zh": "柏林",
+      "name": "Victory Column + Tiergarten trees",
+      "name_zh": "胜利纪念柱与蒂尔加滕林荫",
+      "lat": 52.5145,
+      "lon": 13.3501,
+      "anchor_source": "user_specification",
+      "triangles": 578,
+      "faces": 578,
+      "bbox": {
+        "min": [
+          -6.034733772277832,
+          -0.3499999940395355,
+          -4.069938659667969
+        ],
+        "max": [
+          6.034733772277832,
+          9.869999885559082,
+          4.069938659667969
+        ]
+      },
+      "sha256": "2b052a9dc85b7b1f00e38596fbd6c74c5c5024aada774b75d052e84ce7c06914",
+      "bytes": 74836,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Victory Column with three historic shaft sections",
+        "Open rotunda colonnade and bronze relief panels",
+        "Readable winged Victoria statue with raised standard",
+        "Six separate Tiergarten tree clusters, no park ground slab"
+      ],
+      "historical_note": "User-specified anchor retained exactly. The column stood at Koenigsplatz in 1900 and was moved to the present Grosser Stern location in 1938-1939. Shaft is simplified as the historic three-drum version; no later tunnel gates."
+    },
+    {
+      "id": "berlin_rail_works",
+      "file": "models/berlin_rail_works.glb",
+      "city": "Berlin",
+      "city_zh": "柏林",
+      "name": "Anhalter station + brick works",
+      "name_zh": "安哈尔特车站与红砖厂房",
+      "lat": 52.5035,
+      "lon": 13.3818,
+      "anchor_source": "user_specification",
+      "triangles": 562,
+      "faces": 562,
+      "bbox": {
+        "min": [
+          -6.922500133514404,
+          -0.3499999940395355,
+          -5.195525646209717
+        ],
+        "max": [
+          6.922500133514404,
+          6.449999809265137,
+          5.195525646209717
+        ]
+      },
+      "sha256": "0480435bdb165bb65b4c8d665b9e9af1b6ca02273bb7d0b8d7266eef8cb53036",
+      "bytes": 72604,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Anhalter Bahnhof arched glazed train shed with iron roof radii",
+        "Projecting masonry arch and twin brick entrance pavilions",
+        "Industrial sawtooth north-light roofs and two tapered chimneys",
+        "Short approach tracks with exposed ground between the rails"
+      ]
+    },
+    {
+      "id": "vienna_hofburg",
+      "file": "models/vienna_hofburg.glb",
+      "city": "Vienna",
+      "city_zh": "维也纳",
+      "name": "Hofburg copper-domed palace",
+      "name_zh": "霍夫堡绿穹顶皇宫",
+      "lat": 48.2065,
+      "lon": 16.3653,
+      "anchor_source": "user_specification",
+      "triangles": 528,
+      "faces": 528,
+      "bbox": {
+        "min": [
+          -5.875,
+          -0.3499999940395355,
+          -3.5875000953674316
+        ],
+        "max": [
+          5.875,
+          7.440000057220459,
+          3.5875000953674316
+        ]
+      },
+      "sha256": "97f08364831727724f5ebf406d9c3be0322ab85b656b6ebe64c721ccafa3742d",
+      "bytes": 68188,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "Michaelertrakt oxidized-copper dome and lantern",
+        "three-wing open court",
+        "projecting end pavilions",
+        "masonry cornices and repeated window bays"
+      ]
+    },
+    {
+      "id": "vienna_stephansdom",
+      "file": "models/vienna_stephansdom.glb",
+      "city": "Vienna",
+      "city_zh": "维也纳",
+      "name": "St Stephen's spire + old town",
+      "name_zh": "圣斯蒂芬大教堂与老城",
+      "lat": 48.2085,
+      "lon": 16.3731,
+      "anchor_source": "user_specification",
+      "triangles": 514,
+      "faces": 514,
+      "bbox": {
+        "min": [
+          -6.4375,
+          -0.3499999940395355,
+          -4.107500076293945
+        ],
+        "max": [
+          6.4375,
+          11.149999618530273,
+          4.107500076293945
+        ]
+      },
+      "sha256": "acecb70a8657329905261082d23b0a5193f384ec82a70d308069a34ca5d73346",
+      "bytes": 66448,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "very tall asymmetric south Gothic spire",
+        "steep vertex-colored patterned nave roof",
+        "lower copper north cap",
+        "twin west towers and portal",
+        "two old-town houses"
+      ]
+    },
+    {
+      "id": "vienna_parliament_rathaus",
+      "file": "models/vienna_parliament_rathaus.glb",
+      "city": "Vienna",
+      "city_zh": "维也纳",
+      "name": "Parliament + Gothic Rathaus",
+      "name_zh": "奥地利国会与市政厅",
+      "lat": 48.2095,
+      "lon": 16.358,
+      "anchor_source": "user_specification",
+      "triangles": 536,
+      "faces": 536,
+      "bbox": {
+        "min": [
+          -7.362500190734863,
+          -0.3499999940395355,
+          -4.107500076293945
+        ],
+        "max": [
+          7.362500190734863,
+          8.899999618530273,
+          4.107500076293945
+        ]
+      },
+      "sha256": "f37596a1da8b56749865b087f3dc9f598ad35bfa337aea9b14d05fd8a259ec9e",
+      "bytes": 69240,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "six-column classical Parliament portico",
+        "separate Gothic Rathaus with five towers",
+        "asymmetric high central Rathaus spire",
+        "Pallas Athena marker"
+      ]
+    },
+    {
+      "id": "vienna_schonbrunn",
+      "file": "models/vienna_schonbrunn.glb",
+      "city": "Vienna",
+      "city_zh": "维也纳",
+      "name": "Schoenbrunn Palace",
+      "name_zh": "美泉宫",
+      "lat": 48.1845,
+      "lon": 16.3122,
+      "anchor_source": "user_specification",
+      "triangles": 554,
+      "faces": 554,
+      "bbox": {
+        "min": [
+          -7.324999809265137,
+          -0.3499999940395355,
+          -3.6475000381469727
+        ],
+        "max": [
+          7.324999809265137,
+          4.019999980926514,
+          3.6475000381469727
+        ]
+      },
+      "sha256": "72dbc9512458fe6b8a08e8dfd9d20bb5bb52c383c518c070e4dda4140e459064",
+      "bytes": 71516,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "features": [
+        "long symmetrical Baroque palace",
+        "three-wing open forecourt",
+        "projecting central pediment and roof",
+        "paired end pavilions",
+        "weathered ochre walls and dark slate roofs"
+      ]
+    }
+  ]
+}

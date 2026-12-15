@@ -21,7 +21,66 @@ macro_rules! landmark_pack {
         }
     };
 }
+macro_rules! supercity_pack {
+    ($dir:literal, $($file:literal,)+) => {
+        Pack {
+            id: concat!("supercities-", $dir),
+            manifest: include_bytes!(concat!("../../../assets/models/1900/supercities/", $dir, "/manifest.json")),
+            files: &[$(($file, include_bytes!(concat!("../../../assets/models/1900/supercities/", $dir, "/", $file))),)+],
+        }
+    };
+}
 include!("glb_cold_catalog.rs");
+
+// Census identity, retired composite, manifest ID prefix.
+pub(crate) const SUPERCITIES: [(&str, &str, &str); 16] = [
+    ("reba:chandler:817", "london_landmark", "london"),
+    ("reba:chandler:1081", "paris_landmark", "paris"),
+    ("reba:chandler:162", "berlin_landmark", "berlin"),
+    ("reba:chandler:1508", "vienna_landmark", "vienna"),
+    ("reba:chandler:1219", "saint_petersburg", "spb"),
+    ("reba:chandler:952", "moscow", "moscow"),
+    ("reba:chandler:1202", "rome_landmark", "rome"),
+    ("reba:chandler:623", "istanbul", "istanbul"),
+    ("reba:chandler:143", "beijing", "beijing"),
+    ("reba:chandler:1282", "shanghai", "shanghai"),
+    ("reba:chandler:1429", "tokyo", "tokyo"),
+    ("reba:chandler:516", "guangzhou_hong_kong", "guangzhou"),
+    ("reba:chandler:996", "new_york", "nyc"),
+    ("reba:chandler:297", "chicago", "chicago"),
+    ("reba:chandler:544", "hamburg_landmark", "hamburg"),
+    ("reba:chandler:813", "liverpool_landmark", "liverpool"),
+];
+
+fn normalize_supercities(manifest: &mut Value) -> io::Result<()> {
+    if manifest.get("models").is_some() {
+        manifest["assets"] = manifest["models"].take();
+    }
+    let rows = manifest["assets"].as_array_mut().filter(|rows| rows.len() == 16)
+        .ok_or_else(|| invalid("expected sixteen landmark groups per pack"))?;
+    for row in rows {
+        let id = row["id"].as_str().ok_or_else(|| invalid("missing landmark ID"))?;
+        let city = SUPERCITIES.iter().find(|(_,_,prefix)| id.split_once('_').map(|v| v.0) == Some(*prefix))
+            .ok_or_else(|| invalid(format!("unknown supercity {id}")))?.0;
+        let lon = row["lon"].as_f64().filter(|x| x.abs() <= 180.).ok_or_else(|| invalid("invalid longitude"))?;
+        let lat = row["lat"].as_f64().filter(|y| y.abs() <= 90.).ok_or_else(|| invalid("invalid latitude"))?;
+        row["city_key"] = city.into();
+        row["anchor"] = serde_json::json!([lon,lat]);
+        let filename = row["filename"].take();
+        if row.get("file").is_none() { row["file"] = filename; }
+        row["file_size_bytes"] = row.get("bytes").or_else(|| row.get("size_bytes")).unwrap_or(&row["byte_size"]).clone();
+        // West Europe exports split flat-shaded vertices, three per triangle.
+        if row.get("vertex_count").is_none() {
+            row["vertex_count"] = (3 * row["triangles"].as_u64().ok_or_else(|| invalid("missing triangles"))?).into();
+        }
+        let lo: [f64;3] = serde_json::from_value(row["bbox"]["min"].clone())?;
+        let hi: [f64;3] = serde_json::from_value(row["bbox"]["max"].clone())?;
+        let size = (glam::DVec3::from(hi)-glam::DVec3::from(lo)).to_array();
+        row["aabb"] = serde_json::json!({"min":lo,"max":hi,"size":size});
+        row["skirt_bottom_y_m"] = (-0.35).into();
+    }
+    Ok(())
+}
 
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
@@ -195,7 +254,7 @@ fn normalize_landmarks(manifest: &mut Value) -> io::Result<()> {
     let rows = manifest["assets"]
         .as_array_mut()
         .ok_or_else(|| invalid("missing landmarks"))?;
-    for row in rows {
+    for row in rows.iter_mut() {
         if let Some(file) = row["file_name"].as_str() {
             let stem = file.strip_suffix(".glb")
                 .ok_or_else(|| invalid("invalid landmark name"))?;
@@ -215,6 +274,7 @@ fn normalize_landmarks(manifest: &mut Value) -> io::Result<()> {
             row["file_size_bytes"] = row.get("bytes").unwrap_or(&row["size_bytes"]).clone();
         }
     }
+    rows.retain(|row| !SUPERCITIES.iter().any(|&(_,old,_)| row["id"] == old));
     Ok(())
 }
 
@@ -263,6 +323,8 @@ fn visit_catalog_timed(
         let mut manifest: Value = serde_json::from_slice(pack.manifest).map_err(io::Error::other)?;
         if pack.id.starts_with("landmarks-") {
             normalize_landmarks(&mut manifest)?;
+        } else if pack.id.starts_with("supercities-") {
+            normalize_supercities(&mut manifest)?;
         } else if pack.id == "city_kits" {
             apply_refit(&mut manifest)?;
         }
@@ -302,7 +364,7 @@ fn visit_catalog_timed(
                 .map_err(|err| invalid(format!("{label}: {err}")))?;
             consume(id, &label, meta, mesh)?;
         }
-        if pack.id.starts_with("landmarks-") {
+        if pack.id.starts_with("landmarks-") || pack.id.starts_with("supercities-") {
             *landmark_upload_ms += start.elapsed().as_secs_f64() * 1000.;
         }
         if manifests.insert(pack.id, manifest).is_some() {
@@ -627,7 +689,7 @@ mod tests {
         visit_catalog(PACKS, |_, label, _, mesh| {
             let pack = label.split_once('/').unwrap().0;
             *counts.entry(pack.to_owned()).or_insert(0) += 1;
-            if pack.starts_with("landmarks-") {
+            if pack.starts_with("landmarks-") || pack.starts_with("supercities-") {
                 let first = mesh.vertices[0].color;
                 assert!(mesh.vertices.iter().any(|v| v.color != first), "{label}");
                 assert!(close(mesh.bounds.min[1], -0.35));
@@ -641,11 +703,12 @@ mod tests {
         assert_eq!(counts["ships_trains"], 8);
         assert_eq!(counts["resources_forts"], 10);
         assert_eq!(counts["city_kits"], 98);
-        for pack in PACKS.iter().filter(|p| p.id.starts_with("landmarks-")) {
-            assert_eq!(counts[pack.id], 14);
+        assert_eq!(counts.iter().filter(|(k,_)| k.starts_with("landmarks-")).map(|(_,v)| *v).sum::<usize>(),40);
+        for pack in PACKS.iter().filter(|p| p.id.starts_with("supercities-")) {
+            assert_eq!(counts[pack.id], 16);
         }
-        assert_eq!(triangles, 22_794 + 25_956);
-        assert_eq!(gpu_bytes, 1_821_076 + 51_820 * 28 + 25_956 * 6);
+        assert_eq!(triangles, 78_848);
+        assert_eq!(gpu_bytes, 6_335_112);
         assert_eq!(PackVertex::layout().array_stride, 28);
         assert_eq!(PackVertex::layout().attributes[2].offset, 24);
         assert_eq!(ColdMeshes::INDEX_FORMAT, wgpu::IndexFormat::Uint16);
@@ -653,7 +716,7 @@ mod tests {
 
     #[test]
     #[ignore = "requires a Vulkan device for the full 1900 cold upload"]
-    fn cold_upload_resides_on_device_for_all_172_models() {
+    fn cold_upload_resides_on_device_for_all_220_models() {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
             ..Default::default()
@@ -666,7 +729,7 @@ mod tests {
             &wgpu::DeviceDescriptor::default(), None,
         )).unwrap();
         let resident = ColdMeshes::upload(&device).unwrap();
-        assert_eq!(resident.meshes.len(), 172);
+        assert_eq!(resident.meshes.len(), 220);
         let mut counts = BTreeMap::new();
         let mut indices = 0usize;
         for mesh in resident.meshes.values() {
@@ -677,7 +740,7 @@ mod tests {
             indices += mesh.index_count as usize;
         }
         assert_eq!((counts["ships_trains"], counts["resources_forts"], counts["city_kits"]), (8, 10, 98));
-        assert_eq!(indices, 48_750 * 3);
+        assert_eq!(indices, 78_848 * 3);
         eprintln!("Vulkan {} resident={} packs={counts:?} triangles={}",
             adapter.get_info().name, resident.meshes.len(), indices / 3);
     }

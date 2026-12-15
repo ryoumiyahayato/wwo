@@ -1597,6 +1597,61 @@ fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:
     return mix(color,boundary,border*strength*.26);
 }
 
+fn district_texel(offset:u32, at:u32) -> vec2f {
+    let pair=unpack4x8unorm(city_water[offset+(at>>1u)]);
+    return select(pair.xy,pair.zw,(at&1u)!=0u);
+}
+
+// Resolve once in the cached ground pass. One texel stores two independent
+// channels, built density and a wider transition to cultivated outskirts.
+fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
+    if wet>=.65 || mpp>=310. || view.road_layer.x==4u {return base;}
+    let root=city_water[arrayLength(&city_water)-4u];
+    let bin=vec2u(clamp(floor(ll)+vec2f(180.,90.),vec2f(0.),vec2f(359.,179.)));
+    var link=city_water[root+bin.y*360u+bin.x];
+    var cover=vec2f(0.);
+    var stone=vec3f(0.);
+    var loam=vec3f(0.);
+    loop {
+        if link==0u {break;}
+        let head=root+city_water[root+link];
+        link=city_water[root+link+1u];
+        let origin=vec2f(bitcast<f32>(city_water[head]),bitcast<f32>(city_water[head+1u]));
+        let factors=vec2f(bitcast<f32>(city_water[head+2u]),bitcast<f32>(city_water[head+3u]));
+        let side=city_water[head+4u];
+        let dl=ll-origin;
+        let uv=vec2f(dl.x-round(dl.x/360.)*360.,dl.y)*factors+f32(side-1u)*.5;
+        if any(uv<vec2f(0.)) || any(uv>=vec2f(f32(side-1u))) {continue;}
+        let cell=vec2u(uv);
+        let at=cell.y*side+cell.x;
+        let f=fract(uv);
+        let mask=head+7u;
+        let a=mix(district_texel(mask,at),district_texel(mask,at+1u),f.x);
+        let b=mix(district_texel(mask,at+side),district_texel(mask,at+side+1u),f.x);
+        let weight=mix(a,b,f.y);
+        if weight.x+weight.y>cover.x+cover.y {
+            stone=unpack4x8unorm(city_water[head+5u]).rgb;
+            loam=unpack4x8unorm(city_water[head+6u]).rgb;
+        }
+        cover=max(cover,weight);
+    }
+    if max(cover.x,cover.y)<.001 {return base;}
+    // Stable, wandering lanes follow contours of two unrelated scalar fields.
+    let district_noise=ground_field(world*(EARTH/790.));
+    let fine=ground_field(world.zxy*(EARTH/186.)+vec3f(1.6,4.7,2.2));
+    let grain=ground_field(world.yzx*(EARTH/91.));
+    let lane=1.-smoothstep(.012,.085+0.001*mpp,abs(fine+.29*district_noise));
+    let court=1.-smoothstep(.03,.13,abs(district_noise-.11));
+    let urban=smoothstep(.02,.91,cover.x+.12*district_noise);
+    let field=mix(loam,vec3f(.46,.48,.34),.48+district_noise*.38)+.038*fine;
+    let road=lane*.055+court*.023;
+    let ao=.90+.07*grain+.06*district_noise;
+    let paving=stone*ao+road+.035*fine;
+    let ground=mix(field,paving,urban);
+    let fade=(1.-smoothstep(100.,310.,mpp))*(1.-smoothstep(.02,.65,wet));
+    return mix(base,ground,fade*max(.96*urban,.64*cover.y));
+}
+
 fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> vec4f {
     let terrain=water_surface(ll,shore,natural_surface(ll),under,0.,pixel);
     let mpp=view.viewport.z*EARTH;
@@ -1684,6 +1739,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
     if use_natural {
         terrain=natural_ground(ll,pixel,normal_world,shore,color);
         color=landscape_relief(terrain.rgb,ll,normal_world,terrain.a,base_mpp,survey_streets);
+        color=district_ground(color,ll,normal_world,terrain.a,base_mpp);
         if view.chart_origin.w <= .5 {
             color=land_pigment(color,normal_world,terrain.a,base_mpp);
             color=natural_water_color(color,ll,normal_world,pixel,0.,terrain.a,base_mpp,shore);
@@ -2470,7 +2526,8 @@ fn near_world(pixel:vec2f) -> vec3f {
     let shore=screen_shore(p.xy,ll,world);
     let terrain=natural_ground(ll,p.xy,world,shore,vec3f(.50,.48,.40));
     let surface=landscape_relief(terrain.rgb,ll,world,terrain.a,mpp,true);
-    return vec4f(land_pigment(surface,world,terrain.a,mpp),terrain.a);
+    let district=district_ground(surface,ll,world,terrain.a,mpp);
+    return vec4f(land_pigment(district,world,terrain.a,mpp),terrain.a);
 }
 
 @fragment fn near_map(@builtin(position) p:vec4f) -> @location(0) vec4f {

@@ -26,6 +26,7 @@ type Geo = [f64; 2];
 // These legacy details used to replace a T1 kit at close range.
 pub(crate) fn paired_city(landmark: &str) -> Option<&'static str> {
     match landmark {
+        "landmark:statue_of_liberty_1900" => Some("reba:chandler:996"),
         "landmark:westminster_clock_tower_1900" => Some("reba:chandler:817"),
         "landmark:eiffel_tower_1900" => Some("reba:chandler:1081"),
         "landmark:forbidden_city_1900" => Some("reba:chandler:143"),
@@ -145,6 +146,8 @@ struct Pose {
     forward: DVec3,
     scale: f64,
     lift: f64,
+    roof: f64,
+    pigment: u32,
     limit_mpp: f64,
 }
 
@@ -157,6 +160,8 @@ impl Pose {
             forward: east * axis.x + north * axis.y,
             scale: 1.,
             lift: 0.,
+            roof: 1.,
+            pigment: 0,
             limit_mpp,
         }
     }
@@ -236,12 +241,18 @@ impl View {
             2. * x / w - 1.,
             1. - 2. * y / h + pose.lift * vertical[1],
             0.5 + (0.5 - y / h) * self.sin / (4. * self.cos) + pose.lift * vertical[2],
-            if pose.asset.architecture { 0. } else { 1. },
+            if pose.pigment != 0 {
+                pose.pigment as f64
+            } else if pose.asset.architecture {
+                0.
+            } else {
+                1.
+            },
         ];
         let scaled = |a: [f64; 4]| a.map(|x| (x * pose.scale) as f32);
         let mut columns = [
             scaled(axis(pose.up.cross(pose.forward))),
-            scaled(vertical),
+            scaled(vertical.map(|c| c * pose.roof)),
             scaled(axis(pose.forward)),
             origin.map(|x| x as f32),
         ];
@@ -333,7 +344,8 @@ impl Clock {
 pub(crate) struct Scene {
     pub(crate) forest: forests::Forest,
     fixed: Vec<Pose>,
-    landmarks: BTreeMap<&'static str, usize>,
+    landmarks: BTreeMap<String, usize>,
+    supercities: BTreeMap<GpuMeshId, String>,
     clock: Clock,
     traffic: traffic::Traffic,
     opaque: wgpu::RenderPipeline,
@@ -363,6 +375,7 @@ impl Scene {
         legacy: Option<&Landmarks>,
         elevation: Option<&crate::terrain::SharedElevation>,
         masks: &[CityMask],
+        ground: &mut crate::terrain::CityGround,
     ) -> io::Result<Self> {
         let start = std::time::Instant::now();
         let catalog = Catalog::read(meshes)?;
@@ -386,6 +399,43 @@ impl Scene {
         plan.cities(&routes.axes, factories)?;
         plan.resources()?;
         let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
+        *ground = plan.ground;
+        let mut supercities = BTreeMap::new();
+        for (&name, &i) in &plan.landmarks {
+            let pose = plan.instances[i];
+            let meta = &catalog.0[name].1;
+            if let Some(anchor) = meta.get("anchor") {
+                let p: Geo = serde_json::from_value(anchor.clone())?;
+                if pose.up != radial(p) {
+                    return Err(invalid(name));
+                }
+                let neighbour = plan
+                    .instances
+                    .iter()
+                    .filter(|b| b.pigment != 0)
+                    .min_by(|a, b| {
+                        pose.up
+                            .distance_squared(a.up)
+                            .total_cmp(&pose.up.distance_squared(b.up))
+                    })
+                    .ok_or_else(|| invalid("missing inner streets"))?;
+                let span = |a: &Pose| {
+                    let e = a.asset.extent();
+                    2. * e.x.max(e.z) * a.scale
+                };
+                let height = |a: &Pose| f64::from(a.asset.bounds.max[1]) * a.scale * a.roof;
+                eprintln!(
+                    "supercity placed {name} lon={} lat={} mesh={} land={} nearest_m={:.1} width_ratio={:.4} height_ratio={:.4}",
+                    p[0],
+                    p[1],
+                    pose.asset.id.0,
+                    water.point_is_land(p)?,
+                    pose.up.distance(neighbour.up)*EARTH,span(&pose)/span(neighbour),height(&pose)/height(neighbour)
+                );
+                supercities.insert(pose.asset.id, name.to_owned());
+            }
+        }
+        eprintln!("supercity resident and placed {}/64", supercities.len());
         let fixed = plan.instances;
         let capacity = (fixed.len() + traffic.max_instances()).max(1);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -413,7 +463,12 @@ impl Scene {
             forest,
             fixed,
             traffic,
-            landmarks: plan.landmarks,
+            landmarks: plan
+                .landmarks
+                .into_iter()
+                .map(|(k, i)| (k.to_owned(), i))
+                .collect(),
+            supercities,
             clock: Clock::default(),
             opaque: pipeline(device, format, "solid"),
             wake: pipeline(device, format, "wake"),
@@ -434,7 +489,7 @@ impl Scene {
             "ships":ships,"trains":trains,"total_instances":self.fixed.len()+self.traffic.max_instances(),
             "visible_instances":self.rows.len(),
             "scene_setup_ms":self.startup_ms, "landmarks":self.landmarks.len(),
-            "visible_landmarks": self.landmarks.iter().filter_map(|(&name, &index)| {
+            "visible_landmarks": self.landmarks.iter().filter_map(|(name, &index)| {
                 self.batches.iter().any(|(id,_)| *id == self.fixed[index].asset.id).then_some(name)
             }).collect::<Vec<_>>(),
         })
@@ -490,10 +545,18 @@ impl Scene {
         }
     }
 
+    pub(crate) fn capture_names(&self) -> Vec<&str> {
+        self.batches
+            .iter()
+            .filter_map(|(id, _)| self.supercities.get(id).map(String::as_str))
+            .collect()
+    }
+
     pub(crate) fn draw_visible_instances(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         meshes: &ColdMeshes,
+        query: bool,
     ) {
         self.forest.draw(pass, meshes, &self.shadow, &self.opaque);
         if self.rows.is_empty() {
@@ -507,16 +570,30 @@ impl Scene {
             }
         }
         pass.set_vertex_buffer(1, self.buffer.slice(..));
-        for (blended, pipeline) in [(false, &self.opaque), (true, &self.wake)] {
+        let mut slot = 0;
+        // Draw the exact sites last among opaque buildings, so capture
+        // queries test the same depth buffer as the screenshot.
+        for (blended, sites, pipeline) in [
+            (false, false, &self.opaque),
+            (false, true, &self.opaque),
+            (true, false, &self.wake),
+        ] {
             pass.set_pipeline(pipeline);
             for (id, range) in &self.batches {
                 let mesh = meshes.mesh(*id).expect("resident opening asset");
-                if mesh.alpha_blend != blended {
+                if mesh.alpha_blend != blended || self.supercities.contains_key(id) != sites {
                     continue;
                 }
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
                 pass.set_index_buffer(mesh.indices.slice(..), ColdMeshes::INDEX_FORMAT);
+                if query && sites {
+                    pass.begin_occlusion_query(slot);
+                }
                 pass.draw_indexed(0..mesh.index_count, 0, range.clone());
+                if query && sites {
+                    pass.end_occlusion_query();
+                    slot += 1;
+                }
             }
         }
     }

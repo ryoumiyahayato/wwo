@@ -1,0 +1,1723 @@
+{
+  "schema_version": "1.0",
+  "package": "wwo-1900-supercities-atlantic-v1",
+  "title_zh": "WWO 超级都会多点地标集群包 · 第4批：美德英工业港都",
+  "release_date": "2026-12-15",
+  "asset_count": 16,
+  "city_count": 4,
+  "target_era": 1900,
+  "authoring": "Original procedural Python geometry; Blender 4.3.2 headless glTF exporter",
+  "coordinate_system": {
+    "handedness": "right",
+    "up_axis": "+Y",
+    "front_axis": "+Z",
+    "horizontal_origin": [
+      0,
+      0
+    ],
+    "origin_rule": "center of the complete GLB X/Z axis-aligned bounding box",
+    "units": "stylized game units; not measured meters",
+    "node_transform": "identity"
+  },
+  "placement": {
+    "datum": "WGS84 assumed for supplied latitude/longitude; no coordinate conversion",
+    "source": "exact decimal anchors provided in the request",
+    "longitude_convention": "east positive, west negative",
+    "geographic_orientation": "front +Z is a local asset convention; choose world yaw in the game"
+  },
+  "terrain_interface": {
+    "visible_ground_y": 0,
+    "skirt_bottom_y": -0.35,
+    "maximum_allowed_overhang": 0.25,
+    "maximum_actual_overhang": 0.16,
+    "generic_terrain_tile": false,
+    "water_surface_mesh": false
+  },
+  "render_contract": {
+    "mesh_count_per_asset": 1,
+    "primitive_count_per_asset": 1,
+    "material_count_per_asset": 1,
+    "flat_shading": true,
+    "vertex_color_semantic": "COLOR_0",
+    "vertex_color_space": "linear RGB",
+    "external_textures": 0,
+    "embedded_textures": 0,
+    "animations": 0,
+    "alpha_mode": "OPAQUE",
+    "roughness": 0.94,
+    "metallic": 0,
+    "emission": 0
+  },
+  "triangles": {
+    "allowed_min": 350,
+    "allowed_max": 650,
+    "actual_min": 465,
+    "actual_max": 648,
+    "total": 9212
+  },
+  "total_glb_bytes": 1073404,
+  "preview": {
+    "file": "preview_supercities_atlantic.png",
+    "azimuth_degrees": 45,
+    "elevation_degrees": 45,
+    "projection": "orthographic",
+    "source": "each delivered GLB was reimported in Blender before rendering",
+    "cell_scale": "individually fitted; not a common real-world scale",
+    "background": "dark grey studio floor; floor, camera and lights are preview-only"
+  },
+  "validation": {
+    "binary_report": "validation_report.json",
+    "human_report": "validation_report.txt",
+    "foundation_evidence": "geometry_contract.json",
+    "foundation_binary_report": "foundation_report.json",
+    "degenerate_triangles": 0,
+    "tested_in_WWO_runtime": false
+  },
+  "assets": [
+    {
+      "id": "nyc_lower_manhattan",
+      "city": "New York",
+      "city_zh": "纽约",
+      "label": "Lower Manhattan / Early Towers",
+      "label_zh": "曼哈顿早期砖石摩天楼",
+      "lat": 40.7105,
+      "lon": -74.0085,
+      "file": "glb/nyc_lower_manhattan.glb",
+      "filename": "nyc_lower_manhattan.glb",
+      "sha256": "2572a9368cfd9666e421bf16c1d8375b0d67a3511c2e9f9c80e792894294c6ff",
+      "byte_size": 75332,
+      "face_count": 648,
+      "triangle_count": 648,
+      "vertex_count": 1944,
+      "bbox": {
+        "min": [
+          -3.3450000286102295,
+          -0.3499999940395355,
+          -3.0950000286102295
+        ],
+        "max": [
+          3.3450000286102295,
+          14.479999542236328,
+          3.0950000286102295
+        ],
+        "size": [
+          6.690000057220459,
+          14.829999536275864,
+          6.190000057220459
+        ],
+        "center": [
+          0.0,
+          7.064999774098396,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.016850002133846687,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.01633814536035061,
+          0.012510408647358418
+        ],
+        "max": [
+          0.15487249195575714,
+          0.14362463355064392,
+          0.11280478537082672
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.1350000030058378,
+          0.11499999800838573
+        ],
+        "max": [
+          0.4300000078368356,
+          0.41499998994327886,
+          0.36999999777725123
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.12,
+        "count": 4,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/nyc_lower_manhattan.png",
+      "preview_sha256": "5003a223dfa9858e480ee4270e0766e53cd669dde14669cd21381e402041155e",
+      "notes": [
+        "Four stylized 18/16/15/15-storey masonry towers. Main palazzo has two wrapping stone bands, a heavy cornice, substantial paired stone/copper roof crowns, and arched ground portals; hidden rear bays are simplified to preserve the triangle budget."
+      ]
+    },
+    {
+      "id": "nyc_brooklyn_bridge",
+      "city": "New York",
+      "city_zh": "纽约",
+      "label": "Brooklyn Bridge / Twin Gothic Pylons",
+      "label_zh": "布鲁克林大桥",
+      "lat": 40.7061,
+      "lon": -73.9969,
+      "file": "glb/nyc_brooklyn_bridge.glb",
+      "filename": "nyc_brooklyn_bridge.glb",
+      "sha256": "461d57d41d6fd83fca8c12f259c5efea5b7d82fe0f8e2710e9cf2cf5f7b404d7",
+      "byte_size": 70312,
+      "face_count": 604,
+      "triangle_count": 604,
+      "vertex_count": 1812,
+      "bbox": {
+        "min": [
+          -11.62654972076416,
+          -0.3499999940395355,
+          -1.7999999523162842
+        ],
+        "max": [
+          11.62654972076416,
+          7.498035430908203,
+          1.7999999523162842
+        ],
+        "size": [
+          23.25309944152832,
+          7.848035424947739,
+          3.5999999046325684
+        ],
+        "center": [
+          0.0,
+          3.574017718434334,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.0013302074363582333,
+      "color_linear": {
+        "min": [
+          0.018478473648428917,
+          0.02451501414179802,
+          0.027211781591176987
+        ],
+        "max": [
+          0.15487249195575714,
+          0.14362463355064392,
+          0.11280478537082672
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.14500000162561597,
+          0.17000000167603901,
+          0.18000000230218868
+        ],
+        "max": [
+          0.4300000078368356,
+          0.41499998994327886,
+          0.36999999777725123
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.11,
+        "count": 6,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/nyc_brooklyn_bridge.png",
+      "preview_sha256": "66500dbac6443c3652c872b94d539432b5894b31a6e7967fc1b6480930106c34",
+      "notes": [
+        "Twin masonry towers each have two unobstructed pointed arch openings. Deck and cables span empty space, with footings only below the masonry piers."
+      ]
+    },
+    {
+      "id": "nyc_liberty_ellis",
+      "city": "New York",
+      "city_zh": "纽约",
+      "label": "Liberty / Eleven-point Fort Wood",
+      "label_zh": "自由女神与星形石堡",
+      "lat": 40.6892,
+      "lon": -74.0445,
+      "file": "glb/nyc_liberty_ellis.glb",
+      "filename": "nyc_liberty_ellis.glb",
+      "sha256": "1b91cbbf019b998f943e83f6bc6c9697d51d6ebc5715b07075c70941b8ce13cb",
+      "byte_size": 68940,
+      "face_count": 592,
+      "triangle_count": 592,
+      "vertex_count": 1776,
+      "bbox": {
+        "min": [
+          -3.187225103378296,
+          -0.3499999940395355,
+          -3.1547837257385254
+        ],
+        "max": [
+          3.187225103378296,
+          10.65999984741211,
+          3.1547837257385254
+        ],
+        "size": [
+          6.374450206756592,
+          11.009999841451645,
+          6.309567451477051
+        ],
+        "center": [
+          0.0,
+          5.154999926686287,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.0013050023426117718,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.01633814536035061,
+          0.018478473648428917
+        ],
+        "max": [
+          0.15487249195575714,
+          0.14362463355064392,
+          0.11280478537082672
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.1350000030058378,
+          0.14500000162561597
+        ],
+        "max": [
+          0.4300000078368356,
+          0.41499998994327886,
+          0.36999999777725123
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.12,
+        "count": 1,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/nyc_liberty_ellis.png",
+      "preview_sha256": "7a6036f8717551858ed4849e4cc0e247ed59117eaf34e16feb1cc7645875f4b0",
+      "notes": [
+        "Eleven-point Fort Wood star masonry, seven crown rays, raised right arm/torch and left-hand tablet. Filename retained as requested; Liberty Island statue only, not a second Ellis Island campus."
+      ]
+    },
+    {
+      "id": "nyc_hudson_piers",
+      "city": "New York",
+      "city_zh": "纽约",
+      "label": "Hudson Piers / Atlantic Steamers",
+      "label_zh": "哈德逊河突堤货仓",
+      "lat": 40.728,
+      "lon": -74.012,
+      "file": "glb/nyc_hudson_piers.glb",
+      "filename": "nyc_hudson_piers.glb",
+      "sha256": "327a12df34a56862af629de83aedb4494cfcf4d279b449d459ab559e8247e7dc",
+      "byte_size": 61408,
+      "face_count": 526,
+      "triangle_count": 526,
+      "vertex_count": 1578,
+      "bbox": {
+        "min": [
+          -5.425000190734863,
+          -0.3499999940395355,
+          -6.599999904632568
+        ],
+        "max": [
+          5.425000190734863,
+          4.574667453765869,
+          6.599999904632568
+        ],
+        "size": [
+          10.850000381469727,
+          4.924667447805405,
+          13.199999809265137
+        ],
+        "center": [
+          0.0,
+          2.112333729863167,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.0011691339764183795,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.01633814536035061,
+          0.012510408647358418
+        ],
+        "max": [
+          0.10653922706842422,
+          0.0862332433462143,
+          0.07573909312486649
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.1350000030058378,
+          0.11499999800838573
+        ],
+        "max": [
+          0.3600000050599685,
+          0.32499999709711547,
+          0.3050000006891351
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.1,
+        "count": 3,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/nyc_hudson_piers.png",
+      "preview_sha256": "333f8b5f416cde7a466618b5a1456b3109eda160fbb6a52ae4d09b5963394744",
+      "notes": [
+        "Three separately skirted narrow Hudson finger piers, red-brick transit sheds, steamship, jib crane, cargo and six mooring bollards; water gaps remain empty."
+      ]
+    },
+    {
+      "id": "chicago_loop_towers",
+      "city": "Chicago",
+      "city_zh": "芝加哥",
+      "label": "The Loop / Towers and Elevated Rail",
+      "label_zh": "芝加哥学派楼群与高架铁路",
+      "lat": 41.8818,
+      "lon": -87.6298,
+      "file": "glb/chicago_loop_towers.glb",
+      "filename": "chicago_loop_towers.glb",
+      "sha256": "a2e0445429222f37fc5204a3426b9909c331f50279f09e93b2ed37740d9908f9",
+      "byte_size": 69628,
+      "face_count": 598,
+      "triangle_count": 598,
+      "vertex_count": 1794,
+      "bbox": {
+        "min": [
+          -6.050000190734863,
+          -0.3499999940395355,
+          -3.552500009536743
+        ],
+        "max": [
+          6.050000190734863,
+          10.859999656677246,
+          3.552500009536743
+        ],
+        "size": [
+          12.100000381469727,
+          11.209999650716782,
+          7.105000019073486
+        ],
+        "center": [
+          0.0,
+          5.254999831318855,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.004800005149832032,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.01633814536035061,
+          0.012510408647358418
+        ],
+        "max": [
+          0.15487249195575714,
+          0.14362463355064392,
+          0.11280478537082672
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.1350000030058378,
+          0.11499999800838573
+        ],
+        "max": [
+          0.4300000078368356,
+          0.41499998994327886,
+          0.36999999777725123
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.14,
+        "count": 7,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/chicago_loop_towers.png",
+      "preview_sha256": "cb4f56515c289e392fcf88bbc6b1b792581ab64ef6497ec84340d13048613dd3",
+      "notes": []
+    },
+    {
+      "id": "chicago_water_tower",
+      "city": "Chicago",
+      "city_zh": "芝加哥",
+      "label": "Water Tower / Michigan Avenue",
+      "label_zh": "芝加哥水塔与密歇根大道",
+      "lat": 41.8972,
+      "lon": -87.6244,
+      "file": "glb/chicago_water_tower.glb",
+      "filename": "chicago_water_tower.glb",
+      "sha256": "45802e91202748918296e455b569ae4fd31965c3da871443cd8fdd9b88c014d3",
+      "byte_size": 66096,
+      "face_count": 567,
+      "triangle_count": 567,
+      "vertex_count": 1701,
+      "bbox": {
+        "min": [
+          -3.130000114440918,
+          -0.3499999940395355,
+          -3.200000047683716
+        ],
+        "max": [
+          3.130000114440918,
+          12.225000381469727,
+          3.200000047683716
+        ],
+        "size": [
+          6.260000228881836,
+          12.575000375509262,
+          6.400000095367432
+        ],
+        "center": [
+          0.0,
+          5.9375001937150955,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.004050003004067548,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.01633814536035061,
+          0.018478473648428917
+        ],
+        "max": [
+          0.15487249195575714,
+          0.14362463355064392,
+          0.11280478537082672
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.1350000030058378,
+          0.14500000162561597
+        ],
+        "max": [
+          0.4300000078368356,
+          0.41499998994327886,
+          0.36999999777725123
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.14,
+        "count": 2,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/chicago_water_tower.png",
+      "preview_sha256": "dabc37c110093be6bbf03410b92bddd5f2eb5f9a2ceab901d69d2e69812627d0",
+      "notes": []
+    },
+    {
+      "id": "chicago_union_stockyards",
+      "city": "Chicago",
+      "city_zh": "芝加哥",
+      "label": "Union Stock Yards / Packing Works",
+      "label_zh": "肉联加工厂与铁路编组棚",
+      "lat": 41.818,
+      "lon": -87.655,
+      "file": "glb/chicago_union_stockyards.glb",
+      "filename": "chicago_union_stockyards.glb",
+      "sha256": "0b255b62753944cbc874847280e7bbdfdeec0915f29339c4a646a0094bcbac80",
+      "byte_size": 61432,
+      "face_count": 526,
+      "triangle_count": 526,
+      "vertex_count": 1578,
+      "bbox": {
+        "min": [
+          -5.019999980926514,
+          -0.3499999940395355,
+          -5.590000152587891
+        ],
+        "max": [
+          5.019999980926514,
+          9.140000343322754,
+          5.590000152587891
+        ],
+        "size": [
+          10.039999961853027,
+          9.49000033736229,
+          11.180000305175781
+        ],
+        "center": [
+          0.0,
+          4.395000174641609,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.0039999960213901176,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.01633814536035061,
+          0.012510408647358418
+        ],
+        "max": [
+          0.10653922706842422,
+          0.0862332433462143,
+          0.07573909312486649
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.1350000030058378,
+          0.11499999800838573
+        ],
+        "max": [
+          0.3600000050599685,
+          0.32499999709711547,
+          0.3050000006891351
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.14,
+        "count": 10,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/chicago_union_stockyards.png",
+      "preview_sha256": "d822a0f0ea5339db5cf623d18b4fceea5d06b3c763902b24669cd51489ec5f33",
+      "notes": []
+    },
+    {
+      "id": "chicago_lake_port",
+      "city": "Chicago",
+      "city_zh": "芝加哥",
+      "label": "Lake Port / Grain Elevator and Crane",
+      "label_zh": "大湖谷物港与吊机",
+      "lat": 41.8895,
+      "lon": -87.614,
+      "file": "glb/chicago_lake_port.glb",
+      "filename": "chicago_lake_port.glb",
+      "sha256": "f5cd4295fbd19f43c4cd1d999d56798e9197a22c03830e52ab643b7c87d345f9",
+      "byte_size": 67344,
+      "face_count": 578,
+      "triangle_count": 578,
+      "vertex_count": 1734,
+      "bbox": {
+        "min": [
+          -4.380000114440918,
+          -0.3499999940395355,
+          -3.6549999713897705
+        ],
+        "max": [
+          4.380000114440918,
+          8.800000190734863,
+          3.6549999713897705
+        ],
+        "size": [
+          8.760000228881836,
+          9.150000184774399,
+          7.309999942779541
+        ],
+        "center": [
+          0.0,
+          4.225000098347664,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.001012501756846973,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.01633814536035061,
+          0.012510408647358418
+        ],
+        "max": [
+          0.08353512734174728,
+          0.0862332433462143,
+          0.07573909312486649
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.1350000030058378,
+          0.11499999800838573
+        ],
+        "max": [
+          0.31999999984277305,
+          0.32499999709711547,
+          0.3050000006891351
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.16,
+        "count": 6,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/chicago_lake_port.png",
+      "preview_sha256": "22fd25d584faca8249c38f893280312774b05433a382db88cf0a3de576cd8b34",
+      "notes": []
+    },
+    {
+      "id": "hamburg_rathaus",
+      "city": "Hamburg",
+      "city_zh": "汉堡",
+      "label": "Rathaus / Copper Crown",
+      "label_zh": "市政厅与铜绿尖塔",
+      "lat": 53.5504,
+      "lon": 9.9924,
+      "file": "glb/hamburg_rathaus.glb",
+      "filename": "hamburg_rathaus.glb",
+      "sha256": "68cf6bb3485cc9275b5eb9c3200809e1869dbdfd4ab2d12a4a8db12ff556bb14",
+      "byte_size": 73492,
+      "face_count": 632,
+      "triangle_count": 632,
+      "vertex_count": 1896,
+      "bbox": {
+        "min": [
+          -8.109999656677246,
+          -0.3499999940395355,
+          -2.299499988555908
+        ],
+        "max": [
+          8.109999656677246,
+          12.920000076293945,
+          2.299499988555908
+        ],
+        "size": [
+          16.219999313354492,
+          13.27000007033348,
+          4.598999977111816
+        ],
+        "center": [
+          0.0,
+          6.285000041127205,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.0021124999660998567,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.012510408647358418,
+          0.0134117491543293
+        ],
+        "max": [
+          0.15487249195575714,
+          0.14362463355064392,
+          0.11280478537082672
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.11499999800838573,
+          0.12000000139546163
+        ],
+        "max": [
+          0.4300000078368356,
+          0.41499998994327886,
+          0.36999999777725123
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.13,
+        "count": 3,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/hamburg_rathaus.png",
+      "preview_sha256": "fdc9e80bf9dd6f84b7fa6176245469ed08af40d306829842a35707322203d018",
+      "notes": [
+        "1897 Rathaus: Renaissance arcade wings, four raised eaves pavilions, double clock faces, copper pinnacles and tiered spire; no plaza slab."
+      ]
+    },
+    {
+      "id": "hamburg_speicherstadt",
+      "city": "Hamburg",
+      "city_zh": "汉堡",
+      "label": "Speicherstadt / Gabled Warehouse Canal",
+      "label_zh": "仓库城水道与哥特货仓",
+      "lat": 53.5438,
+      "lon": 9.9918,
+      "file": "glb/hamburg_speicherstadt.glb",
+      "filename": "hamburg_speicherstadt.glb",
+      "sha256": "78c9b2caef5e113bf9dc16d9396140caa6f660c469122be4dee7d855e52dcd39",
+      "byte_size": 75332,
+      "face_count": 648,
+      "triangle_count": 648,
+      "vertex_count": 1944,
+      "bbox": {
+        "min": [
+          -6.019999980926514,
+          -0.3499999940395355,
+          -4.855000019073486
+        ],
+        "max": [
+          6.019999980926514,
+          6.579999923706055,
+          4.855000019073486
+        ],
+        "size": [
+          12.039999961853027,
+          6.92999991774559,
+          9.710000038146973
+        ],
+        "center": [
+          0.0,
+          3.1149999648332596,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.0010124990746378515,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.012510408647358418,
+          0.012510408647358418
+        ],
+        "max": [
+          0.12515367567539215,
+          0.06202520802617073,
+          0.054658133536577225
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.11499999800838573,
+          0.11499999800838573
+        ],
+        "max": [
+          0.3887999988186254,
+          0.2762500012645335,
+          0.25925000398082526
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.12,
+        "count": 6,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/hamburg_speicherstadt.png",
+      "preview_sha256": "706e6dcc7d4e9bf12520c81cb3910ce971eeca234f6ff1c5a66cd83005d6af1a",
+      "notes": [
+        "Six separate pre-1900 brick gabled stores, hoists and an open canal; the later 1902–04 HHLA headquarters is omitted."
+      ]
+    },
+    {
+      "id": "hamburg_st_michael",
+      "city": "Hamburg",
+      "city_zh": "汉堡",
+      "label": "St Michael / Baroque Bell Tower",
+      "label_zh": "圣米迦勒铜绿钟楼",
+      "lat": 53.5484,
+      "lon": 9.9788,
+      "file": "glb/hamburg_st_michael.glb",
+      "filename": "hamburg_st_michael.glb",
+      "sha256": "a5b9ff503b21f8417dab76ad63ee8d1b2dd693af23071a39dfe8d6d41fe75d1a",
+      "byte_size": 54448,
+      "face_count": 465,
+      "triangle_count": 465,
+      "vertex_count": 1395,
+      "bbox": {
+        "min": [
+          -4.329999923706055,
+          -0.3499999940395355,
+          -5.264999866485596
+        ],
+        "max": [
+          4.329999923706055,
+          13.5,
+          5.264999866485596
+        ],
+        "size": [
+          8.65999984741211,
+          13.849999994039536,
+          10.529999732971191
+        ],
+        "center": [
+          0.0,
+          6.575000002980232,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.0021124804735563885,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.012510408647358418,
+          0.012510408647358418
+        ],
+        "max": [
+          0.15487249195575714,
+          0.10964589565992355,
+          0.07728826254606247
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.11499999800838573,
+          0.11499999800838573
+        ],
+        "max": [
+          0.4300000078368356,
+          0.36499999422810664,
+          0.3080499961293138
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.13,
+        "count": 3,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/hamburg_st_michael.png",
+      "preview_sha256": "027a746b3eac36ee7de7cabeaa68deff5d09449e7f7266353cebd4a45a98b5e6",
+      "notes": [
+        "St Michael: cruciform nave, massive brick clock tower, open lantern and layered copper baroque crown; no surrounding square."
+      ]
+    },
+    {
+      "id": "hamburg_blohm_voss",
+      "city": "Hamburg",
+      "city_zh": "汉堡",
+      "label": "Blohm and Voss / Iron Shipyard",
+      "label_zh": "布洛姆福斯船坞与桁架",
+      "lat": 53.5405,
+      "lon": 9.961,
+      "file": "glb/hamburg_blohm_voss.glb",
+      "filename": "hamburg_blohm_voss.glb",
+      "sha256": "0028b4a8990e817dcc8e0d5e3114f315a5986e528dd8fb29bfb788a99ba1ff00",
+      "byte_size": 68936,
+      "face_count": 592,
+      "triangle_count": 592,
+      "vertex_count": 1776,
+      "bbox": {
+        "min": [
+          -6.400000095367432,
+          -0.3499999940395355,
+          -6.150000095367432
+        ],
+        "max": [
+          6.400000095367432,
+          8.6899995803833,
+          6.150000095367432
+        ],
+        "size": [
+          12.800000190734863,
+          9.039999574422836,
+          12.300000190734863
+        ],
+        "center": [
+          0.0,
+          4.169999793171883,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.0015125003933889047,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.012510408647358418,
+          0.012510408647358418
+        ],
+        "max": [
+          0.10653922706842422,
+          0.0862332433462143,
+          0.07573909312486649
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.11499999800838573,
+          0.11499999800838573
+        ],
+        "max": [
+          0.3600000050599685,
+          0.32499999709711547,
+          0.3050000006891351
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.13,
+        "count": 12,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/hamburg_blohm_voss.png",
+      "preview_sha256": "cedc3ce7c89cd274d03325db49a48f11d9b639245a8cdb7ac6eb82ee690cc9cd",
+      "notes": [
+        "Blohm & Voss motif: riveted portal truss, masonry dry-dock side walls, unfinished iron hull and brick engineering sheds; dock floor and water omitted."
+      ]
+    },
+    {
+      "id": "liverpool_pier_head",
+      "city": "Liverpool",
+      "city_zh": "利物浦",
+      "label": "Pier Head / Classical Customs Motif",
+      "label_zh": "码头顶古典穹顶港务群",
+      "lat": 53.4055,
+      "lon": -2.9958,
+      "file": "glb/liverpool_pier_head.glb",
+      "filename": "liverpool_pier_head.glb",
+      "sha256": "366baf58d6c2db5c6afa7e7b54463fe78515cb9fac9a7e28ead9c53e14eb8c64",
+      "byte_size": 63012,
+      "face_count": 540,
+      "triangle_count": 540,
+      "vertex_count": 1620,
+      "bbox": {
+        "min": [
+          -6.070000171661377,
+          -0.3499999940395355,
+          -3.069999933242798
+        ],
+        "max": [
+          6.070000171661377,
+          6.71999979019165,
+          3.069999933242798
+        ],
+        "size": [
+          12.140000343322754,
+          7.069999784231186,
+          6.139999866485596
+        ],
+        "center": [
+          0.0,
+          3.1849998980760574,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.016899983263016338,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.01633814536035061,
+          0.018478473648428917
+        ],
+        "max": [
+          0.15487249195575714,
+          0.14362463355064392,
+          0.11280478537082672
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.1350000030058378,
+          0.14500000162561597
+        ],
+        "max": [
+          0.4300000078368356,
+          0.41499998994327886,
+          0.36999999777725123
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.12,
+        "count": 4,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/liverpool_pier_head.png",
+      "preview_sha256": "315ff6f228bda7aea68136c5c218f5243878b4f99e1d363d958b5d2086ef0b27",
+      "notes": [
+        "Pier Head anchor preserved. Pre-1900 Custom House dome/portico vocabulary recomposed as a game symbol; not an exact original-site reconstruction and not the 1907 Port of Liverpool Building."
+      ],
+      "historical_status": "pre-1900 architectural vocabulary, recomposed at the requested game anchor; not an exact original-site reconstruction",
+      "historical_sources": [
+        {
+          "url": "https://historicengland.org.uk/listing/the-list/list-entry/1068223/",
+          "relevance": "The familiar Port of Liverpool Building is dated 1907, after the requested year."
+        },
+        {
+          "url": "https://www.gutenberg.org/cache/epub/34867/pg34867-images.html",
+          "relevance": "Contemporary nineteenth-century description of Liverpool Custom House dome and columned porticoes, Canning Dock section."
+        }
+      ]
+    },
+    {
+      "id": "liverpool_albert_dock",
+      "city": "Liverpool",
+      "city_zh": "利物浦",
+      "label": "Albert Dock / Cast-iron Arcades",
+      "label_zh": "阿尔伯特船坞与铸铁柱廊",
+      "lat": 53.4,
+      "lon": -2.992,
+      "file": "glb/liverpool_albert_dock.glb",
+      "filename": "liverpool_albert_dock.glb",
+      "sha256": "6359366864e40c07f85f2f0d5cf21050c2631791c37c2ec0aef4d113e591308e",
+      "byte_size": 74164,
+      "face_count": 638,
+      "triangle_count": 638,
+      "vertex_count": 1914,
+      "bbox": {
+        "min": [
+          -6.199999809265137,
+          -0.3499999940395355,
+          -4.625
+        ],
+        "max": [
+          6.199999809265137,
+          4.400000095367432,
+          4.625
+        ],
+        "size": [
+          12.399999618530273,
+          4.750000089406967,
+          9.25
+        ],
+        "center": [
+          0.0,
+          2.025000050663948,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.0006125014394520178,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.01633814536035061,
+          0.012510408647358418
+        ],
+        "max": [
+          0.10653922706842422,
+          0.0862332433462143,
+          0.07573909312486649
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.1350000030058378,
+          0.11499999800838573
+        ],
+        "max": [
+          0.3600000050599685,
+          0.32499999709711547,
+          0.3050000006891351
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.1,
+        "count": 5,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/liverpool_albert_dock.png",
+      "preview_sha256": "a971a97de9cad36557443a0756d67f679fc71198afad77672ecc0da357153d2c",
+      "notes": []
+    },
+    {
+      "id": "liverpool_st_george",
+      "city": "Liverpool",
+      "city_zh": "利物浦",
+      "label": "St George / Hall and Lime Street",
+      "label_zh": "圣乔治大厅与莱姆街站",
+      "lat": 53.4084,
+      "lon": -2.9802,
+      "file": "glb/liverpool_st_george.glb",
+      "filename": "liverpool_st_george.glb",
+      "sha256": "847742f694f95122b71d318836d1cf7f88e6610f6d6a0580cc93105a51eceff5",
+      "byte_size": 66436,
+      "face_count": 570,
+      "triangle_count": 570,
+      "vertex_count": 1710,
+      "bbox": {
+        "min": [
+          -7.074999809265137,
+          -0.3499999940395355,
+          -4.679999828338623
+        ],
+        "max": [
+          7.074999809265137,
+          4.860000133514404,
+          4.679999828338623
+        ],
+        "size": [
+          14.149999618530273,
+          5.21000012755394,
+          9.359999656677246
+        ],
+        "center": [
+          0.0,
+          2.2550000697374344,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.0019249941024925832,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.01633814536035061,
+          0.012510408647358418
+        ],
+        "max": [
+          0.15487249195575714,
+          0.14362463355064392,
+          0.11280478537082672
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.1350000030058378,
+          0.11499999800838573
+        ],
+        "max": [
+          0.4300000078368356,
+          0.41499998994327886,
+          0.36999999777725123
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.13,
+        "count": 5,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/liverpool_st_george.png",
+      "preview_sha256": "5d7330d069182f5dc10a44495a239116382ea2c18864fcf9c59e1b126feaf032",
+      "notes": []
+    },
+    {
+      "id": "liverpool_mersey_yards",
+      "city": "Liverpool",
+      "city_zh": "利物浦",
+      "label": "Mersey Yards / Coal and Shipbuilding",
+      "label_zh": "默西河船厂与煤运码头",
+      "lat": 53.421,
+      "lon": -3.001,
+      "file": "glb/liverpool_mersey_yards.glb",
+      "filename": "liverpool_mersey_yards.glb",
+      "sha256": "e43ff95703d034c0d290c3a0343541b567131273391109079e2d1eda6b27df71",
+      "byte_size": 57092,
+      "face_count": 488,
+      "triangle_count": 488,
+      "vertex_count": 1464,
+      "bbox": {
+        "min": [
+          -7.599999904632568,
+          -0.3499999940395355,
+          -5.122499942779541
+        ],
+        "max": [
+          7.599999904632568,
+          6.852136135101318,
+          5.122499942779541
+        ],
+        "size": [
+          15.199999809265137,
+          7.202136129140854,
+          10.244999885559082
+        ],
+        "center": [
+          0.0,
+          3.2510680705308914,
+          0.0
+        ]
+      },
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ],
+      "degenerate_faces": 0,
+      "flat_normal_failures": 0,
+      "minimum_triangle_area": 0.0007999984741218213,
+      "color_linear": {
+        "min": [
+          0.010022825561463833,
+          0.012510408647358418,
+          0.012510408647358418
+        ],
+        "max": [
+          0.10653922706842422,
+          0.0862332433462143,
+          0.07573909312486649
+        ]
+      },
+      "color_srgb": {
+        "min": [
+          0.09999999991362188,
+          0.11499999800838573,
+          0.11499999800838573
+        ],
+        "max": [
+          0.3600000050599685,
+          0.32499999709711547,
+          0.3050000006891351
+        ]
+      },
+      "material": {
+        "alphaMode": "OPAQUE",
+        "doubleSided": false,
+        "roughnessFactor": 0.9399999976158142,
+        "metallicFactor": 0,
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "emissiveFactor": [
+          0,
+          0,
+          0
+        ]
+      },
+      "foundation": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "maximum_overhang": 0.12,
+        "count": 8,
+        "closed_skirts_verified": true,
+        "evidence": "geometry_contract.json"
+      },
+      "preview": "renders/liverpool_mersey_yards.png",
+      "preview_sha256": "fadaf8addf79e044db0c05184b8c55b314c28e7283621fb817075441c0147f06",
+      "notes": []
+    }
+  ]
+}

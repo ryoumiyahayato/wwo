@@ -656,6 +656,7 @@ struct GroundSurface {
     city_materials:wgpu::TextureView,
     water:wgpu::Buffer,
     city_water:wgpu::Buffer,
+    district_offset:u64,
     road_bounds:Vec<[f64;4]>,
     city_masks:Vec<crate::cold_scene::CityMask>,
     water_pixels:wgpu::Buffer,
@@ -716,17 +717,20 @@ impl GroundSurface {
         city_geometry.extend_from_slice(&zstd::stream::decode_all(&include_bytes!("historical-city-surface.bin.zst")[..])
             .expect("embedded historical city surface"));
         let city_masks=crate::cold_scene::CityMask::read(&city_geometry[historic_surface_offset as usize*4..]);
+        let district_offset=city_geometry.len() as u64;
+        city_geometry.resize(city_geometry.len()+crate::terrain::CITY_WORDS*4,0);
+        city_geometry.extend_from_slice(&((district_offset/4) as u32).to_le_bytes());
         city_geometry.extend_from_slice(&road_directory.to_le_bytes());
         city_geometry.extend_from_slice(&historic_surface_offset.to_le_bytes());
         city_geometry.extend_from_slice(&park_offset.to_le_bytes());
         let city_water=device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label:Some("Near-map city streets, parks, and ground coverage"),
             contents:&city_geometry,
-            usage:wgpu::BufferUsages::STORAGE,
+            usage:wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
         });
         let water_pixels=water_pixels(device,4);
         let group=Self::bind(device,&layout,&repeat,&pbr_details,&landscape,&materials,&water,&water_pixels,&city_water);
-        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,road_bounds,city_masks,water_pixels,water_raster:None,loaded:false,custom_art:false}
+        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,district_offset,road_bounds,city_masks,water_pixels,water_raster:None,loaded:false,custom_art:false}
     }
 
     fn bind(device:&wgpu::Device, layout:&wgpu::BindGroupLayout, repeat:&wgpu::Sampler,
@@ -1423,7 +1427,7 @@ impl ModelLayer {
     }
 
     fn draw(&self, encoder: &mut wgpu::CommandEncoder, image: &wgpu::TextureView,
-        cold: Option<&crate::cold_scene::Scene>, meshes: &crate::glb_cold_loader::ColdMeshes) {
+        cold: Option<&crate::cold_scene::Scene>, meshes: &crate::glb_cold_loader::ColdMeshes, queries: Option<&wgpu::QuerySet>) {
         let Some((_, depth)) = &self.depth else { return; };
         if self.residents.is_empty() && cold.is_none() { return; }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -1434,7 +1438,7 @@ impl ModelLayer {
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.), store: wgpu::StoreOp::Discard }),
                 stencil_ops: None,
-            }), occlusion_query_set: None, timestamp_writes: None,
+            }), occlusion_query_set: queries, timestamp_writes: None,
         });
         for (city, pipeline) in [(false,&self.pipeline),(true,&self.city_overview_pipeline)] {
             pass.set_pipeline(pipeline);
@@ -1469,7 +1473,7 @@ impl ModelLayer {
                 }
             }
         }
-        if let Some(scene) = cold { scene.draw_visible_instances(&mut pass, meshes); }
+        if let Some(scene) = cold { scene.draw_visible_instances(&mut pass, meshes,queries.is_some()); }
     }
 }
 
@@ -1837,9 +1841,12 @@ impl Renderer {
             RenderTarget::Window(_, config) => config.format,
             RenderTarget::Offscreen(texture) => texture.format(),
         };
+        let mut ground=crate::terrain::CityGround::default();
         self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
             &self.device, format, &self.cold_meshes, &self.landscape_shader,
-            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks)?);
+            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground)?);
+        self.queue.write_buffer(&self.surface.city_water,self.surface.district_offset,bytemuck::cast_slice(&ground.encode()?));
+        self.near.target=None;
         self.surface.city_masks=Vec::new();
         Ok(())
     }
@@ -2907,6 +2914,7 @@ impl Renderer {
                 crate::map_timing::timed("project_water_cpu_encode",||self.surface.project_water(&self.device,&mut encoder,[w,h],view,water.revision()));
             }
         }
+        let mut site_results=None;
         if let Some(battle) = battle {
             let scene = self.battle.as_mut().ok_or_else(|| io::Error::other("battle renderer not initialized"))?;
             scene.draw(&self.device, &self.queue, &mut encoder, &image, size, battle.view, battle.state, battle.terrain);
@@ -3066,7 +3074,22 @@ impl Renderer {
                 if draw_vehicles {self.transport_vehicles.as_ref().unwrap().draw(&mut pass);}
             }
             let cold = self.cold_scene.as_ref().filter(|scene| show_map && scene.visible());
-            self.models.draw(&mut encoder, &image, cold, &self.cold_meshes);
+            // Only screenshots request visibility results. Normal map frames
+            // have no query set, copy or wait.
+            let names=cold.filter(|_|capture.is_some()).map(|scene|scene.capture_names()).unwrap_or_default();
+            let count=names.len() as u32;
+            let queries=(count>0).then(||self.device.create_query_set(&wgpu::QuerySetDescriptor {
+                label:Some("Captured city sites"),ty:wgpu::QueryType::Occlusion,count
+            }));
+            self.models.draw(&mut encoder, &image, cold, &self.cold_meshes,queries.as_ref());
+            if let Some(queries)=queries {
+                let resolved=self.device.create_buffer(&wgpu::BufferDescriptor {
+                    label:Some("Captured site visibility"),size:u64::from(count)*8,
+                    usage:wgpu::BufferUsages::QUERY_RESOLVE|wgpu::BufferUsages::COPY_SRC,mapped_at_creation:false
+                });
+                encoder.resolve_query_set(&queries,0..count,&resolved,0);
+                site_results=Some((names,resolved));
+            }
         }
         {
             let load = if audit_overview && !show_map {
@@ -3112,12 +3135,16 @@ impl Renderer {
             encoder.resolve_query_set(&timer.queries, 0..2, &timer.resolved, 0);
             encoder.copy_buffer_to_buffer(&timer.resolved, 0, &timer.slots[slot].buffer, 0, 16);
         }
+        let pixels=u64::from(padded)*u64::from(h);
         let readback=capture.filter(|_|copy_src).map(|_|{
-            let data=self.device.create_buffer(&wgpu::BufferDescriptor {label:Some("WWO capture"),size:u64::from(padded)*u64::from(h),
+            let data=self.device.create_buffer(&wgpu::BufferDescriptor {label:Some("WWO capture"),size:pixels+site_results.as_ref().map_or(0,|(_,buffer)|buffer.size()),
                 usage:wgpu::BufferUsages::COPY_DST|wgpu::BufferUsages::MAP_READ,mapped_at_creation:false});
             encoder.copy_texture_to_buffer(wgpu::TexelCopyTextureInfo {texture,mip_level:0,origin:wgpu::Origin3d::ZERO,aspect:wgpu::TextureAspect::All},
                 wgpu::TexelCopyBufferInfo {buffer:&data,layout:wgpu::TexelCopyBufferLayout{offset:0,bytes_per_row:Some(padded),rows_per_image:Some(h)}},
                 extent([w,h,1]));
+            if let Some((_,buffer))=&site_results {
+                encoder.copy_buffer_to_buffer(buffer,0,&data,pixels,buffer.size());
+            }
             data
         });
         let submission = self.queue.submit([encoder.finish()]);
@@ -3153,7 +3180,14 @@ impl Renderer {
             }
             let raw=slice.get_mapped_range();
             let mut rgba=Vec::with_capacity((w*h*4) as usize);
-            for row in raw.chunks_exact(padded as usize) {rgba.extend_from_slice(&row[..(w*4) as usize]);}
+            let (image,results)=raw.split_at(pixels as usize);
+            if let Some((names,_))=&site_results {
+                for (name,word) in names.iter().zip(results.chunks_exact(8)) {
+                    let visible=u64::from_le_bytes(word.try_into().unwrap())!=0;
+                    eprintln!("supercity capture {} {name} visible={visible}",path.display());
+                }
+            }
+            for row in image.chunks_exact(padded as usize) {rgba.extend_from_slice(&row[..(w*4) as usize]);}
             if format==wgpu::TextureFormat::Bgra8Unorm {
                 for pixel in rgba.chunks_exact_mut(4) {pixel.swap(0,2);}
             }
