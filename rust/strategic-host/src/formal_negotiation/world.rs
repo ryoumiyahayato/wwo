@@ -12,6 +12,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 
+#[path = "military.rs"]
+mod military;
+pub use military::ExecutedCommand;
 #[path = "restore.rs"]
 mod restore;
 
@@ -59,6 +62,9 @@ pub struct Agreement {
     pub obligations: Vec<Obligation>,
     pub endorsements: Vec<(String, String)>,
     pub spent_breaches: Vec<(String, u64)>,
+    /// Completed immediately, not a pending constitutional promise.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub command: Option<ExecutedCommand>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     settled_cash: Option<[i64; 2]>,
 }
@@ -226,7 +232,7 @@ impl InitialWorld {
         let mut agreement = Agreement {
             minute: context.minute, proposer: context.proposer.person, respondent: context.respondent.person,
             offered_cash: 0, requested_cash: 0, obligations: Vec::new(),
-            endorsements: plan.endorsements, spent_breaches: Vec::new(), settled_cash: None,
+            endorsements: plan.endorsements, spent_breaches: Vec::new(), settled_cash: None, command: None,
         };
         for transfer in plan.transfers {
             if transfer.asset != Asset::Cash {

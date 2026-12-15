@@ -25,6 +25,9 @@ mod supply;
 pub use condition::{ArmyCondition, TacticalLoss};
 #[path = "formal_army/organization.rs"]
 mod organization;
+#[path = "formal_army/player_service.rs"]
+mod player_service;
+pub use player_service::{ArmyDirective, ArmyPosture, SupplyPriority, ArmyBargain, ArmyMandate, Desertion};
 #[path = "formal_army/composition.rs"]
 mod composition;
 #[path = "formal_army/ordnance.rs"]
@@ -41,6 +44,10 @@ pub use exhaustion::{WarExhaustion, DistrictWarEffects};
 #[cfg(test)]
 #[path = "formal_army/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "formal_army/player_service_tests.rs"]
+mod player_service_tests;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum ArmySupply {
@@ -103,6 +110,10 @@ pub(super) struct ArmyBook {
     pub(super) military_organizations: Organizations,
     #[serde(skip)]
     tactical_losses: VecDeque<TacticalLoss>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    directives: BTreeMap<String, ArmyDirective>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    desertions: Vec<Desertion>,
     #[serde(default)]
     war: exhaustion::WarBook,
     #[serde(default)]
@@ -265,8 +276,8 @@ impl InitialWorld {
             .armies
             .units
             .iter()
-            .filter(|(_, a)| {
-                a.strength > 0 && same_space(a.cell, cell) && self.player_directs(&a.government)
+            .filter(|(id, a)| {
+                a.strength > 0 && same_space(a.cell, cell) && self.player_commands_army(id)
             })
             .map(|(id, _)| id.as_str());
         let first = choices.next()?;
@@ -285,10 +296,14 @@ impl InitialWorld {
             .units
             .get(id)
             .map(|a| &a.government)
-            .filter(|o| self.player_directs(o))
-            .ok_or_else(|| invalid("select an army under your command"))?
+            .filter(|_| self.player_commands_army(id))
+            .ok_or_else(|| invalid("no direct command: negotiate a march with the commander"))?
             .clone();
-        self.order_army_march(&owner, id, destination)
+        let army = &self.armies.units[id];
+        let authority = if self.military_organization(&army.organization).is_some_and(|o| o.parent().is_none()) {
+            id
+        } else { &owner };
+        self.order_army_march(authority, id, destination)
     }
 
     fn army_recruitment_site(&self, place: &str) -> Option<(AdminId, &str)> {
@@ -422,7 +437,12 @@ impl InitialWorld {
         self.political_successor(owner).is_none()
             && !self.armies.engaged(id)
             && !self.army_unavailable_for_land(id)
-            && self.armies.units.get(id).is_some_and(|a| a.government == owner && a.strength > 0)
+            && self.army_directive(id).posture != ArmyPosture::Defend
+            && self.armies.units.get(id).is_some_and(|a| a.strength > 0
+                && self.military_organization(&a.organization).is_some_and(|o| match o.parent() {
+                    Some(parent) => parent.as_str() == owner && a.government == owner,
+                    None => owner == id && self.player_commands_army(id),
+                }))
     }
 
     pub fn order_army_march(
@@ -431,6 +451,12 @@ impl InitialWorld {
         id: &str,
         destination: MilitaryCell,
     ) -> io::Result<()> {
+        self.validate_army_march(owner, id, destination)?;
+        self.armies.units.get_mut(id).expect("validated military order").destination = Some(destination);
+        Ok(())
+    }
+
+    fn validate_army_march(&self, owner: &str, id: &str, destination: MilitaryCell) -> io::Result<()> {
         if !strategic(destination)
             || destination.interior_point().is_none()
             || !self.can_order_army_march(owner, id)
@@ -443,12 +469,6 @@ impl InitialWorld {
         if !self.land_march_connected(start, end)? {
             return Err(crosses_water());
         }
-        let army = self
-            .armies
-            .units
-            .get_mut(id)
-            .expect("march eligibility checked the commanded army");
-        army.destination = Some(destination);
         Ok(())
     }
 
@@ -577,7 +597,16 @@ impl InitialWorld {
         }
         let sites = self.army_sites()?;
         let ids: Vec<_> = self.armies.units.keys().cloned().collect();
-        for id in &ids { if !self.army_unavailable_for_land(id) { self.procure_army_day(id, &sites)?; } }
+        for duty in self.service.duties.values_mut() { duty.settle(self.clock.current_day()); }
+        let mut by_priority = ids.clone();
+        by_priority.sort_by_key(|id| std::cmp::Reverse(self.army_directive(id).priority));
+        for id in &by_priority {
+            let army = &self.armies.units[id];
+            if !self.army_unavailable_for_land(id)
+                && self.military_organization(&army.organization).is_some_and(|o|o.parent().is_some()) {
+                self.procure_army_day(id, &sites)?;
+            }
+        }
         for id in &ids {
             let army = &self.armies.units[id];
             if self.army_unavailable_for_land(id) || army.strength == 0
@@ -653,7 +682,8 @@ impl InitialWorld {
             if self.army_detained(&id) || army.strength == 0 && army.condition.wounded == 0 {
                 continue;
             }
-            let supplied = self.navy_army_supplied(&id) || (!self.army_unavailable_for_land(&id) && sites.army_supplied(self, army));
+            let supplied = self.military_organization(&army.organization).is_some_and(|o|o.parent().is_some()) &&
+                (self.navy_army_supplied(&id) || (!self.army_unavailable_for_land(&id) && sites.army_supplied(self, army)));
             self.settle_army_condition(&id, supplied)?;
             let army = &self.armies.units[&id];
             if army.strength > 0
@@ -844,14 +874,21 @@ impl InitialWorld {
     pub(super) fn validate_armies(&self) -> io::Result<()> {
         self.validate_war_state()?;
         let bad = || invalid("invalid strategic army, service assignment or contact");
-        if self.named_people().any(|p| {
-            self.service
-                .named_target(p)
-                .is_some_and(|t| self.armies.contains_target(t))
-        }) {
-            return Err(bad());
-        }
         let mut counts = BTreeMap::new();
+        self.validate_command_history()?;
+        for person in self.named_people() {
+            if let Some(ServiceTarget::Strategic(id)) = self.service.named_target(person) {
+                let Some(army) = self.armies.units.get(id) else { continue; };
+                let Some(duty) = self.service.field_duty(person) else { return Err(bad()); };
+                if duty.joined_minute > self.clock.snapshot().total_minutes
+                    || duty.through_day > self.clock.current_day()
+                    || self.work.booking(person).is_some()
+                    || duty.commanding && !self.military_organization(&army.organization)
+                        .is_some_and(|o| matches!(o.executive(), Some(crate::org_core::Leader::Player)))
+                    || player_service::available(army, duty.condition) == 0
+                    || counts.insert(id, 1u64).is_some() { return Err(bad()); }
+            }
+        }
         for (pool, target, n) in self.service.strategic_assignments() {
             let ServiceTarget::Strategic(id) = target else {
                 continue;
