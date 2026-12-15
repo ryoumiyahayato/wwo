@@ -119,7 +119,9 @@ impl InitialWorld {
         }
         let unit = self.armies.units[id].organization.clone();
         let previous = self.army_directive(id);
-        if order.posture == ArmyPosture::Guerrilla || previous.posture == ArmyPosture::Guerrilla {
+        if order.posture != previous.posture
+            && (order.posture == ArmyPosture::Guerrilla || previous.posture == ArmyPosture::Guerrilla)
+        {
             let open = if order.posture == ArmyPosture::Guerrilla {
                 5
             } else {
@@ -136,16 +138,43 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub fn enlist_player_army(&mut self, id: &str) -> io::Result<()> {
+    /// Access to a public recruiting desk does not grant the right to
+    /// inspect a unit's stocks, to issue orders, or to browse hidden units.
+    pub fn army_at_player_station(&self, id: &str) -> bool {
+        let Some(army) = self.armies.units.get(id) else { return false };
+        self.player_service().is_none()
+            && self.military_counter_public(army)
+            && army.strength > 0
+            && army.destination.is_none()
+            && self.player_current_place()
+                .and_then(|place| self.place_coordinates(place))
+                .and_then(|point| MilitaryCell::at(point, 5))
+                .is_some_and(|cell| MilitaryCell::at(army.point, 5) == Some(cell))
+    }
+
+    /// Only the player's serving unit may reveal the employer's non-ruling
+    /// factions. A different demand cannot be replaced by a new power claim.
+    pub fn army_power_claims(&self, id: &str) -> Vec<(usize, Option<crate::org_core::Demand>)> {
+        if !self.player_in_ranks(id) || self.player_commands_army(id) {
+            return Vec::new();
+        }
+        let Some(parent) = self.armies.units.get(id)
+            .and_then(|army| self.military_organization(&army.organization))
+            .and_then(|unit| unit.parent())
+            .and_then(|home| self.armies.military_organizations.live(home).ok())
+        else { return Vec::new() };
+        (0..parent.factions().len())
+            .filter(|&slot| slot != parent.ruling_faction())
+            .map(|slot| (slot, parent.demand(slot))).collect()
+    }
+
+    pub fn check_player_enlistment(&self, id: &str) -> io::Result<()> {
         self.ensure_no_incomplete_day()?;
         let army = self
             .armies
             .units
             .get(id)
             .ok_or_else(|| invalid("unknown service unit"))?;
-        let here = self
-            .player_current_place()
-            .and_then(|p| self.place_coordinates(p));
         if !self.player_alive()
             || !(18..=64).contains(&self.person_age_years(&self.player)?)
             || !self.character.work_eligible.contains(&self.player)
@@ -153,24 +182,20 @@ impl InitialWorld {
             || self.work.booking(&self.player).is_some()
             || self.commute_base().is_some()
             || self.character_action_busy(&self.player)
-            || self.player_service().is_some()
+            || !self.army_at_player_station(id)
             || self.service.serving_in(id).is_some()
             || self.armies.engaged(id)
             || self.army_unavailable_for_land(id)
-            || army.destination.is_some()
-            || army.strength == 0
-            || self
-                .military_organization(&army.organization)
-                .is_none_or(|o| o.charter().openness.get() < 50)
-            || here
-                .is_none_or(|point| MilitaryCell::at(point, 5) != MilitaryCell::at(army.point, 5))
         {
             return Err(invalid("not available for local voluntary enlistment"));
         }
-        let strength = army
-            .strength
-            .checked_add(1)
-            .ok_or_else(|| invalid("unit strength overflow"))?;
+        army.strength.checked_add(1).ok_or_else(|| invalid("unit strength overflow"))?;
+        Ok(())
+    }
+
+    pub fn enlist_player_army(&mut self, id: &str) -> io::Result<()> {
+        self.check_player_enlistment(id)?;
+        let strength = self.armies.units[id].strength + 1;
         self.service.enlist_named(
             &self.population,
             &self.player,
@@ -269,13 +294,7 @@ impl InitialWorld {
             .commanding = true;
         Ok(())
     }
-    /// The four-chip evaluator is fed real signatories, wages and account
-    /// balances. At acceptance the military order and receipt settle together.
-    pub fn negotiate_army_command(
-        &mut self,
-        id: &str,
-        terms: ArmyBargain,
-    ) -> io::Result<NegotiationVerdict> {
+    fn check_army_request(&self, id: &str, mandate: ArmyMandate) -> io::Result<Option<usize>> {
         self.ensure_no_incomplete_day()?;
         let army = self
             .armies
@@ -302,7 +321,7 @@ impl InitialWorld {
             return Err(invalid("no available military counterparty"));
         }
         let mut slot = None;
-        match terms.mandate {
+        match mandate {
             ArmyMandate::March(to) => self.validate_army_march(&gov, id, to)?,
             ArmyMandate::Appoint => {
                 if !self.player_in_ranks(id)
@@ -313,6 +332,26 @@ impl InitialWorld {
                 slot = Some(self.can_fill_ruling(id)?);
             }
         }
+        Ok(slot)
+    }
+
+    /// Read-only scoring for the same order as the eventual countersignature.
+    /// A UI draft is not a signed offer, reservation or gameplay record.
+    pub fn preview_army_command(
+        &self, id: &str, terms: ArmyBargain,
+    ) -> io::Result<(i64, NegotiationVerdict)> {
+        self.check_army_request(id, terms.mandate)?;
+        self.army_offer_projection(id, terms)
+    }
+
+    /// The four-chip evaluator is fed real signatories, wages and account
+    /// balances. At acceptance the military order and receipt settle together.
+    pub fn negotiate_army_command(
+        &mut self,
+        id: &str,
+        terms: ArmyBargain,
+    ) -> io::Result<NegotiationVerdict> {
+        let slot = self.check_army_request(id, terms.mandate)?;
         let verdict = self.countersign_army_request(id, terms)?;
         if verdict.decision == crate::formal_negotiation::Decision::Accepted {
             match terms.mandate {

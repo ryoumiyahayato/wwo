@@ -40,13 +40,10 @@ impl InitialWorld {
         })
     }
 
-    pub(in crate::formal_bootstrap) fn countersign_army_request(
-        &mut self,
-        id: &str,
-        terms: ArmyBargain,
-    ) -> io::Result<NegotiationVerdict> {
+    fn prepare_army_offer(
+        &self, id: &str, terms: ArmyBargain,
+    ) -> io::Result<(SignedOffer, u64, Option<i64>)> {
         let army = &self.armies()[id];
-        let employer = &army.government;
         let peer = self
             .army_signatory(id)
             .ok_or_else(|| invalid("this formation has no authorized signer"))?;
@@ -159,6 +156,24 @@ impl InitialWorld {
             counteroffer_margin: 5,
         };
         let signed = self.propose_negotiation(player, terms.deal, ctx)?;
+        Ok((signed, service_days, arrears_due))
+    }
+
+    pub(in crate::formal_bootstrap) fn army_offer_projection(
+        &self, id: &str, terms: ArmyBargain,
+    ) -> io::Result<(i64, NegotiationVerdict)> {
+        let (signed, _, _) = self.prepare_army_offer(id, terms)?;
+        Ok((signed.terms().threshold, evaluate_negotiation(signed.terms())))
+    }
+
+    pub(in crate::formal_bootstrap) fn countersign_army_request(
+        &mut self, id: &str, terms: ArmyBargain,
+    ) -> io::Result<NegotiationVerdict> {
+        let (signed, service_days, arrears_due) = self.prepare_army_offer(id, terms)?;
+        let employer = &self.armies()[id].government;
+        let player = &self.player;
+        let peer = self.army_signatory(id).ok_or_else(|| invalid("missing military signer"))?;
+        let now = self.clock.snapshot().total_minutes;
         let verdict = evaluate_negotiation(signed.terms());
         if verdict.decision != Decision::Accepted {
             return Ok(verdict);

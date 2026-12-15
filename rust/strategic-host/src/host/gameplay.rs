@@ -7,11 +7,8 @@ use crate::formal_ui::{
 
 impl Host {
     pub(super) fn meeting_active(&self) -> bool {
-        self.hud
-            .desk
-            .proposal
-            .as_ref()
-            .is_some_and(|(_, a)| a.meeting.is_some())
+        (self.hud.desk.operations.military.is_some()
+            || self.hud.desk.proposal.as_ref().is_some_and(|(_, a)| a.meeting.is_some()))
             && !self.loading()
             && !self.in_lobby()
             && self.battle_view.is_none()
@@ -22,7 +19,11 @@ impl Host {
     pub(super) fn meeting_mut(
         &mut self,
     ) -> Option<&mut wwo_map_lab::negotiation_balance::meeting::Meeting> {
-        self.hud.desk.proposal.as_mut()?.1.meeting.as_deref_mut()
+        let desk = &mut self.hud.desk;
+        if let Some(military) = desk.operations.military.as_mut() {
+            return Some(&mut military.editor);
+        }
+        desk.proposal.as_mut()?.1.meeting.as_deref_mut()
     }
 
     /// Render the live map and modal negotiation layers into the same frame.
@@ -62,25 +63,27 @@ impl Host {
                 Some((page, tile, scissor, tile.weight(self.camera.mpp)))
             })
             .collect();
-        let (order, assessment) = self.hud.desk.proposal.as_mut().unwrap();
-        let meeting = assessment.meeting.as_deref_mut().unwrap();
-        meeting.advance(
-            now.saturating_duration_since(self.last_present)
-                .as_secs_f64(),
-        );
-        let choices = meeting.choices();
-        let accepted = assessment.accepts_choices(order, choices);
-        let missing_land = order.missing_cession(choices);
-        let message = if missing_land && self.hud.desk.message.is_empty() {
-            self.skin
-                .choose("割地条件须放入左盘", "Offer the territory on the left pan")
+        let dt = now.saturating_duration_since(self.last_present).as_secs_f64();
+        let desk = &mut self.hud.desk;
+        let (meeting, accepted, hint) = if let Some(military) = desk.operations.military.as_mut() {
+            military.editor.advance(dt);
+            let (accepted, hint) = military.status();
+            (&military.editor, accepted, hint)
         } else {
-            &self.hud.desk.message
+            let (order, assessment) = desk.proposal.as_mut().unwrap();
+            let meeting = assessment.meeting.as_deref_mut().unwrap();
+            meeting.advance(dt);
+            let choices = meeting.choices();
+            let hint = if order.missing_cession(choices) {
+                self.skin.choose("割地条件须放入左盘", "Offer the territory on the left pan")
+            } else { "" };
+            (assessment.meeting.as_deref().unwrap(), assessment.accepts_choices(order, choices), hint)
         };
+        let message = if desk.message.is_empty() { hint } else { &desk.message };
         let layers = crate::bargaining_balance_ui::meeting_layers(
             self.size,
             &self.skin,
-            assessment.meeting.as_ref().unwrap(),
+            meeting,
             accepted,
             message,
             self.hud.english,
@@ -209,13 +212,23 @@ impl Host {
         let desk = &mut self.hud.desk;
         let gov = gameplay::owner(w);
         let invalid = |s| std::io::Error::other(s);
+        // Personal orders never pass through diplomatic credentials or treaty
+        // settlement. The domain rechecks the actual player, unit and signer.
+        let military_submit = matches!(control, Control::Submit)
+            && desk.drawer == Drawer::Forces && desk.proposal.is_none()
+            && desk.operations.military.is_some();
         if matches!(control,Control::Research(_)|Control::CancelResearch|Control::War|Control::Embargo|Control::Propose(_)|Control::Cede(_)|Control::Submit)
-            && w.player_organization_role(&gov) != Some(wwo_map_lab::formal_bootstrap::organization_registration::OrganizationRole::Officeholder) {
+            && !military_submit && w.player_organization_role(&gov) != Some(wwo_map_lab::formal_bootstrap::organization_registration::OrganizationRole::Officeholder) {
             return Err(invalid("此举须以本国政府任职人物办理"));
         }
         let mut locate=None;
         match control {
-            Control::Operations(c) => gameplay::operations::apply(c,desk,w,&self.world)?,
+            Control::Operations(c) => {
+                gameplay::operations::apply(c, desk, w, self.hud.reduce_opening_motion)?;
+                if desk.operations.military.is_some() {
+                    self.last_present = std::time::Instant::now();
+                }
+            }
             Control::Briefings(c) => locate=gameplay::briefings::apply(c,desk,w,&self.world)?,
             Control::Open(_) | Control::FocusCrisis => {
                 self.country = None;
@@ -301,7 +314,15 @@ impl Host {
                 }
             }
             Control::Dismiss => {
-                desk.proposal = None;
+                if desk.operations.military.is_some() {
+                    desk.operations.dismiss();
+                    desk.message.clear();
+                } else {
+                    desk.proposal = None;
+                }
+            }
+            Control::Submit if military_submit => {
+                desk.message = desk.operations.submit_military(w)?;
             }
             Control::Submit => {
                 let (order, assessment) = desk.proposal.as_ref().ok_or_else(|| invalid("提案已关闭"))?;
