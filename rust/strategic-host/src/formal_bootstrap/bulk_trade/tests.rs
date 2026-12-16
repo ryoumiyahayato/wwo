@@ -548,8 +548,13 @@ fn embargoed_cargo_keeps_ownership_but_leaves_fulfillable_inbound() {
     let key = (destination.clone(), SUGAR.to_owned());
     assert_eq!(w.bulk_inbound().get(&key), Some(&10.));
     let shipment = w.macro_economy.shipments()[0].id.clone();
+    let id = w.macro_economy.shipments()[0].carriage.as_ref().unwrap().reservation;
+    let edge = w.transport.plan(id).unwrap().route().legs[0].segment_id.clone();
+    assert!(!w.map_freight_network().unwrap().corridor_loads().contains_key(&edge));
 
     restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
+    let load = w.map_freight_network().unwrap().corridor_loads()[&edge];
+    assert_eq!((load.moving_units, load.detained_units), (0, 10));
 
     let row = w.trade_shipments().find(|row| row.shipment.id == shipment).unwrap();
     assert!(row.shipment.carriage.as_ref().unwrap().held);

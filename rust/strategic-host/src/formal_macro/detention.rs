@@ -10,6 +10,15 @@ pub(super) struct CargoLoss {
 }
 
 impl MacroEconomy {
+    /// A held carriage has released its unused windows. Keep its current
+    /// reservation visible until rebooking, recovery or liquidation.
+    pub(crate) fn corridor_carriages(&self) -> impl Iterator<Item = (u64, bool)> + '_ {
+        self.shipment_rows().filter_map(|row| {
+            let c = row.carriage.as_ref()?;
+            Some((c.reservation, c.held))
+        })
+    }
+
     pub(super) fn close_detention(&mut self, position: u64, transport: &mut Operations) {
         let row = self.shipments.remove(&position).unwrap();
         let id = row.carriage.unwrap().reservation;

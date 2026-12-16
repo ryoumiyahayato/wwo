@@ -20,6 +20,14 @@ impl WorldLandBattle {
 }
 
 impl InitialWorld {
+    /// Resolve the registered military organization before exposing a counter.
+    /// The roster and issue records remain borrowed from the active world.
+    pub fn staff_unit(&self, id: &str) -> Option<&StrategicArmy> {
+        let a = self.armies().get(id)?;
+        self.military_organization(&a.organization)?;
+        (a.organization.as_str() == id && a.strength > 0 && self.staff_deployed(id)).then_some(a)
+    }
+
     pub fn staff_deployed(&self, id: &str) -> bool {
         !self.army_unavailable_for_land(id)
     }

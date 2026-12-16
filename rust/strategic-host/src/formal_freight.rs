@@ -803,6 +803,24 @@ mod tests {
         (world, id, plan)
     }
 
+    #[test]
+    fn p78_rail_load_follows_real_dispatch_and_delivery() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let (mut world, lot, plan) = rail_lot(&bootstrap, "place:rouen");
+        let edge = plan.route().legs[0].segment_id.clone();
+        let departure = plan.first_departure_minute();
+        let arrival = plan.arrival_minute();
+        let units = u64::from(plan.load_units());
+        assert!(!world.map_freight_network().unwrap().corridor_loads().contains_key(&edge));
+        world.dispatch_quoted_freight(lot, plan).unwrap();
+        if departure > 0 { world.advance_migrated_domains(departure, &BTreeMap::new()).unwrap(); }
+        let active = world.map_freight_network().unwrap().corridor_loads();
+        assert_eq!(active[&edge].moving_units, units);
+        assert!(units > 0);
+        world.advance_migrated_domains(arrival - departure, &BTreeMap::new()).unwrap();
+        assert!(!world.map_freight_network().unwrap().corridor_loads().contains_key(&edge));
+    }
+
     fn cash(world: &InitialWorld, owner: &str) -> i64 {
         world.ledger.default_account(owner).unwrap().cash
     }

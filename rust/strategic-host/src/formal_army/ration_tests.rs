@@ -72,6 +72,11 @@ fn staple_issue_reconciles_paid_lots_at_full_partial_and_zero_stock() {
             assert_eq!(start - inventory(&w, &center, good), issued);
             assert!(!o.field_stores_milli.contains_key(good));
         }
+        let counter = w.staff_unit(ID).unwrap();
+        assert!(std::ptr::eq(counter, &w.armies()[ID]));
+        assert_eq!(counter.strength, 1000);
+        assert_eq!(counter.ordnance.ammunition_bp, o.ammunition_bp);
+        assert_eq!(counter.ordnance.rations.as_ref().unwrap().issued_milli(), amount);
         let facts = w.staff_readings(ID, std::iter::empty()).unwrap();
         assert_eq!(facts.field_rations_bp, Some(bp));
         assert!(!facts.ration_path_missing);

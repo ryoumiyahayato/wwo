@@ -195,6 +195,47 @@ fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
 
 #[test]
 #[ignore = "requires installed formal map and water assets in WWO_FORMAL_MAP_DATA"]
+fn p78_wwob_v2_map_reads_preserve_15_plus_15() -> io::Result<()> {
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").unwrap());
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let mut world = bootstrap.create("united_states_1900")?;
+    let slot = std::env::temp_dir().join(format!("wwo-p78-{}.bin", std::process::id()));
+    let advance = |w: &mut InitialWorld| -> io::Result<()> {
+        for _ in 0..96 { w.advance_migrated_domains(15, &BTreeMap::new())?; }
+        Ok(())
+    };
+    for _ in 0..15 { advance(&mut world)?; }
+    assert_eq!(world.clock().snapshot().total_minutes, 15 * MINUTES_PER_DAY);
+    write_native_slot(&slot, &world)?;
+    let mut resumed = read_native_slot(&slot, &bootstrap)?;
+    for _ in 0..15 { advance(&mut world)?; }
+    write_native_slot(&slot, &world)?;
+    let baseline = std::fs::read(&slot)?;
+    assert!(baseline.starts_with(b"WWOB\x02"));
+    drop(world);
+    let mut moving = false;
+    for _ in 0..15 {
+        advance(&mut resumed)?;
+        let loads = resumed.map_freight_network()?.corridor_loads();
+        moving |= loads.values().any(|row| row.moving_units > 0);
+        for id in resumed.armies().keys() {
+            let _ = resumed.staff_unit(id);
+            let _ = resumed.staff_readings(id, std::iter::empty());
+        }
+        let _ = resumed.staff_blockades();
+    }
+    assert_eq!(resumed.clock().snapshot().total_minutes, 30 * MINUTES_PER_DAY);
+    write_native_slot(&slot, &resumed)?;
+    let bytes = std::fs::read(&slot)?;
+    std::fs::remove_file(slot)?;
+    assert!(moving);
+    assert!(bytes == baseline, "WWOB v2 changed after resumed map reads");
+    eprintln!("WWOB v2 day 30 == 15+15, {} bytes", bytes.len());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires installed formal map and water assets in WWO_FORMAL_MAP_DATA"]
 fn formal_map_settlement_30_days() -> io::Result<()> {
     let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
     let bootstrap = WorldBootstrap::load_from(&data)?;

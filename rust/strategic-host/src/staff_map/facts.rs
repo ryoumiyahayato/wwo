@@ -92,10 +92,7 @@ impl InitialWorld {
         id: &str,
         forts: impl Iterator<Item = (&'a str, [f64; 2])>,
     ) -> Option<StaffReadings> {
-        let a = self.armies().get(id)?;
-        if !self.staff_deployed(id) || a.strength == 0 {
-            return None;
-        }
+        let a = self.staff_unit(id)?;
         let mut result = StaffReadings {
             field_rations_bp: issued(&a.ordnance, self.clock.current_day()),
             ration_path_missing: a.ordnance.last_day == Some(self.clock.current_day())

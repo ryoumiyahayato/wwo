@@ -1091,6 +1091,7 @@ fn military_wiring_uses_stable_org_and_reports_only_posted_tactical_loss() {
     assert_eq!(event.killed + event.wounded, 20);
     assert_eq!(event.captured, 5);
     assert_eq!(w.armies()[id].strength, 175);
+    assert_eq!(w.staff_unit(id).unwrap().strength, 175);
     let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
     assert_eq!(restored.armies()[id].organization, unit);
     assert!(restored.military_organization(&unit).is_some());

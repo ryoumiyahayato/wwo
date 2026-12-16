@@ -187,6 +187,8 @@ struct Arc {
 }
 
 pub struct TransportNetwork {
+    // Map-only derived data. Never part of OperationsState or a native slot.
+    pub(crate) corridor_cache: std::sync::RwLock<Option<crate::formal_bootstrap::economy_read::CorridorCache>>,
     catalogue: historical::Catalogue,
     sea_owners: BTreeMap<String, Vec<String>>,
     sea_blockades: BTreeMap<String, BTreeSet<String>>,
@@ -294,6 +296,7 @@ impl TransportNetwork {
             sea_owners: BTreeMap::new(),
             sea_blockades: BTreeMap::new(),
             availability_revision: 0,
+            corridor_cache: Default::default(),
             nodes,
             node_ids,
             freight_slots: vec![0; segments.len()],
