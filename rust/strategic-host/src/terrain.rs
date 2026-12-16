@@ -165,6 +165,17 @@ const RIVER_REACHES: u64 = 8_477_883;
 const TILE_SIZE: u32 = 256;
 const GUTTER: u32 = 4;
 const PAGE_SIZE: u32 = TILE_SIZE+2*GUTTER;
+// Four half-degree climate channels immediately precede the four directory
+// words in both the resident and distant versions of the surface buffer.
+pub(crate) const CLIMATE_BYTES: usize = 720 * 360 * 4;
+
+pub(crate) fn climate_normals() -> Vec<u8> {
+    let bytes = zstd::stream::decode_all(&include_bytes!(
+        "../../../data/resource-geography/cru-cl-2.rgba.zst"
+    )[..]).expect("CRU CL 2.0 land normals");
+    assert_eq!(bytes.len(), CLIMATE_BYTES);
+    bytes
+}
 const MAX_LEVEL: u32 = 7;
 const MAX_PAGES: u32 = 160;
 const MAX_PACK_PAGES: u32 = 48;
@@ -845,11 +856,11 @@ impl LevelPack {
             return Err(io::Error::other(format!("地貌包颜色数据大小无效 · Z{z}/{x}/{y}")));
         }
         let (landscape,classified)=match &mut self.decoder {
-            ColorDecoder::Zstandard(decoder) if z>=6&&landscape=>{
+            ColorDecoder::Zstandard(decoder) if z>=3&&landscape=>{
                 frame.resize(height_len,0);
                 self.file.read_exact(&mut frame)?;
                 let residual=decoder.decompress(&frame,size*2)?;
-                let classes=cover.and_then(|cover|match cover.read(z,x,y,size) {
+                let classes=cover.filter(|_|z>=6).and_then(|cover|match cover.read(z,x,y,size) {
                     Ok(classes)=>Some(classes),
                     Err(error)=>{
                         eprintln!("Landscape cover unavailable at {z}/{x}/{y}: {error}");
@@ -1258,7 +1269,7 @@ impl Terrain {
             format:wgpu::TextureFormat::Rgba8Unorm,usage:wgpu::TextureUsages::TEXTURE_BINDING|wgpu::TextureUsages::COPY_DST,
             view_formats:&[],
         });
-        let landscape=create("Z6/Z7 elevation and landscape cover",PAGE_SIZE,self.atlas.depth_or_array_layers());
+        let landscape=create("Z3-Z7 elevation and landscape cover",PAGE_SIZE,self.atlas.depth_or_array_layers());
         let slots=if self.regional_index.is_some(){REGIONAL_SLOTS}else{1};
         let regional=create("Reconstructed regional landscape cover",PAGE_SIZE*REGIONAL_BANKS,slots);
         let views=[&landscape,&regional].map(|texture|texture.create_view(&wgpu::TextureViewDescriptor{
@@ -1662,7 +1673,7 @@ impl Terrain {
         });
         let now=Instant::now();
         let fade=if self.exact() {255} else {0};
-        let ready=(landscape_fade.is_none() || self.exact()).then_some(now);
+        let ready=(completion.key.0<6 || landscape_fade.is_none() || self.exact()).then_some(now);
         let page=Page{slot,regional_slot:None,regional_fade:0,ready,used:now,fade,landscape_fade,classified:tile.classified};
         self.ground_revision=self.ground_revision.wrapping_add(1);
         Self::write_index(&self.table,queue,completion.key,page.index());

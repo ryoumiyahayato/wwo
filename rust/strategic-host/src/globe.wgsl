@@ -748,28 +748,21 @@ fn screen_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
     let raw=bank_shore(pixel,ll,earth);
     let mpp=view.viewport.z*EARTH;
     if mpp>=125. || raw.wet<=0. || raw.wet>=1. {return raw;}
-    // Suez shares QWG class 2 with the sea. Only adjust the isolated
-    // inland cuts between Port Said, Lake Timsah and the Bitter Lakes.
-    if ll.y>30.07 && ll.y<31.21 && ll.x>32.29 && ll.x<32.59 {
-        if ll.y>30.82 && ll.x<32.322 && ll.x>32.30 {
-            return cut_coverage(raw,ll,vec2f(32.31776,30.82),vec2f(32.30453,31.21),185.,mpp);
-        }
-        if ll.y>30.62 && ll.y<30.70 && ll.x<32.35 && ll.x>32.32 {
-            return cut_coverage(raw,ll,vec2f(32.32486,30.62),vec2f(32.34361,30.70),162.,mpp);
-        }
-        if ll.y>30.46 && ll.y<30.51 && ll.x<32.354 && ll.x>32.334 {
-            return cut_coverage(raw,ll,vec2f(32.34872,30.46),vec2f(32.3385,30.51),148.,mpp);
-        }
-        if ll.y<30.17 && ll.x>32.564 && ll.x<32.577 {
-            return cut_coverage(raw,ll,vec2f(32.57162,30.07),vec2f(32.569,30.17),149.,mpp);
-        }
+    // Surveyed canal banks use a common metric capsule, with no geographic
+    // clipping rectangles. Empty or distant tables have a zero segment count.
+    let end=arrayLength(&city_water)-259205u;
+    let count=city_water[end];
+    var shore=raw;
+    for(var i=0u;i<count;i++) {
+        let k=end-6u*(i+1u);
+        let basin=u32(bitcast<f32>(city_water[k+5u]));
+        if basin!=0u && raw.basin!=basin {continue;}
+        let a=bitcast<vec2f>(vec2u(city_water[k],city_water[k+1u]));
+        let b=bitcast<vec2f>(vec2u(city_water[k+2u],city_water[k+3u]));
+        let radius=bitcast<f32>(city_water[k+4u]);
+        shore=cut_coverage(shore,ll,a,b,radius,mpp);
     }
-    // Grand Canal, Jiangsu. Leave lake margins and bends alone.
-    if raw.basin==3u && ll.y>33.07 && ll.y<33.21 && ll.x>119.31 && ll.x<119.401 {
-        if ll.y<33.14 {return cut_coverage(raw,ll,vec2f(119.39842,33.07),vec2f(119.36769,33.14),68.,mpp);}
-        if ll.y>33.17 {return cut_coverage(raw,ll,vec2f(119.32748,33.17),vec2f(119.31342,33.21),64.,mpp);}
-    }
-    return raw;
+    return shore;
 }
 
 fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
@@ -1749,7 +1742,7 @@ fn hyde_cover(ll:vec2f)->vec3f {
                mix(hyde_cell(p+vec2i(0,1),root,dir),hyde_cell(p+vec2i(1,1),root,dir),f.x),f.y);
 }
 
-fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,height:f32,suitable:f32)->vec3f {
+fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,snow_cover:f32,suitable:f32)->vec3f {
     if mpp>=145. || suitable<=.001 || view.road_layer.x==4u {return base;}
     let area=hyde_cover(ll);
     let amount=area.x+.60*area.y;
@@ -1772,7 +1765,7 @@ fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,height:f32,suitable:f32)-
     let crop=spring*w.x+summer*w.y+harvest*w.z+fallow*w.w;
     let meadow=vec3f(.495,.599,.312)*w.x+vec3f(.329,.492,.245)*w.y
         +vec3f(.57,.55,.301)*w.z+vec3f(.598,.539,.405)*w.w;
-    let snow=winter_snow(ll.y,height,phase)*smoothstep(-.48,.65,.23+broad+.34*fine);
+    let snow=snow_cover*smoothstep(-.48,.65,.23+broad+.34*fine);
     let tint=mix(mix(meadow,crop,arable),vec3f(.835,.822,.778),snow);
     let light=clamp(dot(base,vec3f(.28,.57,.15))-.48,-.24,.24);
     let density=smoothstep(.005,.47,amount*(1.+.58*broad+.24*fine));
@@ -2048,12 +2041,10 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             color=mix(color,rock,smoothstep(.31,1.38,slope)*.48*(1.-urban));
         }
         let southward=grad.y/max(.13,slope);
-        let snowline=mix(4150.,850.,cold*season_strength)-max(0.,abs(ll.y)-44.)*74.;
-        let snow=smoothstep(snowline-190.,snowline+320.,z-160.*southward)*(1.-.53*forest);
-        if !use_natural && has_cover {
-            color=mix(color,vec3f(.90,.94,.93),snow*.91);
-        }else if ll.y< -60. {
-            color=mix(color,mix(vec3f(.70,.78,.81),vec3f(.84,.88,.89),smoothstep(.04,.82,log_height)),.80);
+        if !use_natural {
+            let snowline=snow_limits(ll.y,.46).y;
+            let snow=smoothstep(snowline-190.,snowline+320.,z-160.*southward)*(1.-.53*forest);
+            color=mix(color,vec3f(.85,.90,.91),snow*.91);
         }
         let sun=normalize(vec3f(-.69,-.72,1.));
         let normal=normalize(vec3f(-grad*1.5,1.));

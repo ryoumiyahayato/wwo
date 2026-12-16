@@ -3,6 +3,18 @@ use serde::Deserialize;
 use std::{collections::HashMap, fs::File, io, path::Path};
 use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
+// Surveyed bank segments for the shoreline filter. Endpoints in degrees,
+// bank radius in metres, required QWG basin (0 accepts a marine connection).
+// The visible centerline continues through gaps in the bank survey.
+pub(crate) const CANAL_BANKS: &[[f32;6]] = &[
+    [32.31776,30.82,32.30453,31.21,185.,0.],
+    [32.32486,30.62,32.34361,30.70,162.,0.],
+    [32.34872,30.46,32.3385,30.51,148.,0.],
+    [32.57162,30.07,32.569,30.17,149.,0.],
+    [119.39842,33.07,119.36769,33.14,68.,3.],
+    [119.32748,33.17,119.31342,33.21,64.,3.],
+];
+
 // Inland reaches only. Do not join through lakes or overprint the sea mouths.
 // Keep this cartography out of QWG, rail classification and the transport graph.
 pub fn canal_reaches(camera:&crate::camera::Camera, size:[u32;2], date:crate::timeline::Date, ink:&mut Mesh) {

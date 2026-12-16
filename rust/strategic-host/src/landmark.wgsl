@@ -32,7 +32,8 @@ struct CityBatch {
     @location(8) scale_and_mpp:vec4f,
 ) -> Output {
     let clip_from_model = mat4x4f(column_x, column_y, column_z, origin);
-    return Output(clip_from_model * vec4f(position, 1.), normal, color, style.xy, position.y, style.z,
+    let foot=clip_from_model*vec4f(position.x,0.,position.z,1.);
+    return Output(clip_from_model * vec4f(position, 1.)+vec4f(floor_offset(foot.xy),0.), normal, color, style.xy, position.y, style.z,
                   position*scale_and_mpp.xyz, vec2f(style.w,scale_and_mpp.w));
 }
 
@@ -57,7 +58,8 @@ struct CityBatch {
         }
         if position.y<0. {fitted.y=0.;}
     }
-    return Output(city_batch.clip_from_page*vec4f(fitted,1.),shading_normal,color,vec2f(0.,inverse.w),position.y,0.,
+    let foot=city_batch.clip_from_page*vec4f(fitted.x,0.,fitted.z,1.);
+    return Output(city_batch.clip_from_page*vec4f(fitted,1.)+vec4f(floor_offset(foot.xy),0.),shading_normal,color,vec2f(0.,inverse.w),position.y,0.,
                   position*dimensions*inverse.xyz,city_batch.material.xy);
 }
 

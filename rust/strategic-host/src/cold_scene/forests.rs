@@ -334,7 +334,7 @@ mod tests {
             "\n",
             include_str!("../city_material.wgsl"),
             "\n",
-            include_str!("forests.wgsl")
+            include_str!("forests.wgsl"),"\n",include_str!("../relief.wgsl")
         );
         let module = wgpu::naga::front::wgsl::parse_str(source)
             .unwrap_or_else(|error| panic!("{}", error.emit_to_string(source)));

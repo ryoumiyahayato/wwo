@@ -16,6 +16,8 @@ pub(super) struct Trial {
     pub(super) captures:VecDeque<ObservationCapture>,
     pub(super) terrain_decodes:Vec<f64>,
     pub(super) profile_frames:bool,
+    terrain_viewport:Option<[u32;2]>,
+    pub(super) drag_capture:Option<PathBuf>,
     pub(super) tick_time:std::time::Duration,
     pub(super) session_view_time:std::time::Duration,
     pub(super) frames:Vec<FrameTiming>,
@@ -75,6 +77,8 @@ pub(super) struct FrameTiming {
     center:[f64;2],
     mpp:f64,
     terrain_view_level:u32,
+    #[serde(skip_serializing_if="Option::is_none")]
+    terrain_samples:Option<serde_json::Value>,
     qwg_upload:Option<hydrology::WaterUpload>,
     city_view_query:Option<CityViewQuery>,
     city_upload:Option<CityUploadTiming>,
@@ -112,6 +116,7 @@ impl Trial {
                 center:camera.coordinates(),
                 mpp:camera.mpp,
                 terrain_view_level:renderer.terrain_view_level(),
+                terrain_samples:self.terrain_viewport.and_then(|size|renderer.terrain_frame_samples(camera,size)),
                 qwg_upload:if battle {None} else {renderer.water_upload()},
                 city_view_query:city_query,
                 city_upload:if battle {None} else {renderer.city_upload_timing()},
@@ -456,7 +461,12 @@ impl Host {
             }
             "drag"=>{
                 self.velocity=[0.;2];
-                self.trial.movement=Some(([input.x,input.y],[input.to_x,input.to_y],input.frames.clamp(1,180),0,input.steps));
+                // Replaying a movement to PNG is separate from profiling. Captures
+                // synchronously read back the GPU and must never enter frame timings.
+                self.trial.drag_capture=(input.value=="capture" && !self.trial.timing
+                    && !input.label.is_empty() && input.label.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'))
+                    .then(||path.with_file_name(&input.label));
+                self.trial.movement=Some(([input.x,input.y],[input.to_x,input.to_y],input.frames.clamp(1,200),0,input.steps));
             }
             "key"=>self.key(match input.value.as_str() {"Escape"=>Key::Named(NamedKey::Escape),"Space"|"space"=>Key::Named(NamedKey::Space),"Enter"=>Key::Named(NamedKey::Enter),"Home"=>Key::Named(NamedKey::Home),"Delete"=>Key::Named(NamedKey::Delete),"Backspace"=>Key::Named(NamedKey::Backspace),"ArrowUp"=>Key::Named(NamedKey::ArrowUp),"ArrowDown"=>Key::Named(NamedKey::ArrowDown),"ArrowLeft"=>Key::Named(NamedKey::ArrowLeft),"ArrowRight"=>Key::Named(NamedKey::ArrowRight),"PageUp"=>Key::Named(NamedKey::PageUp),"PageDown"=>Key::Named(NamedKey::PageDown),"F1"=>Key::Named(NamedKey::F1),"F2"=>Key::Named(NamedKey::F2),"F3"=>Key::Named(NamedKey::F3),"F4"=>Key::Named(NamedKey::F4),"F5"=>Key::Named(NamedKey::F5),"F6"=>Key::Named(NamedKey::F6),"F7"=>Key::Named(NamedKey::F7),"F8"=>Key::Named(NamedKey::F8),"F9"=>Key::Named(NamedKey::F9),"F10"=>Key::Named(NamedKey::F10),"F11"=>Key::Named(NamedKey::F11),"Tab"=>Key::Named(NamedKey::Tab),_=>Key::Character(input.value.into())}),
             "home"=>self.action(Action::Home),
@@ -512,7 +522,8 @@ impl Host {
                 self.trial.timing=!self.trial.timing;self.trial.previous=None;
                 if self.trial.timing{
                     self.trial.passive_timing=matches!(input.value.as_str(),"passive"|"passive_profile");
-                    self.trial.profile_frames=matches!(input.value.as_str(),"profile"|"passive_profile"|"city-memory");
+                    self.trial.terrain_viewport=(input.value=="terrain-profile").then_some(self.size);
+                    self.trial.profile_frames=matches!(input.value.as_str(),"profile"|"terrain-profile"|"passive_profile"|"city-memory");
                     self.trial.city_memory=matches!(input.value.as_str(),"passive_profile"|"city-memory")
                         .then(|| (Instant::now(), Arc::new(ActiveCityLoads::default())));
                     self.trial.city_memory_samples.clear();

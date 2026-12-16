@@ -503,6 +503,12 @@ impl Host {
             let lerp=|t:f64|[from[0]+(to[0]-from[0])*t,from[1]+(to[1]-from[1])*t];
             let a=lerp(f64::from(i)/f64::from(steps));let b=lerp(f64::from(i+1)/f64::from(steps));self.rotate(a,b,false);
             if wheel!=0. {self.zoom(b,wheel/f64::from(steps));}
+            if let Some(prefix)=&self.trial.drag_capture {
+                let png=prefix.with_extension(format!("{:03}.png",i+1));
+                self.trial.captures.push_back(super::observe::ObservationCapture {
+                    id:format!("drag-{}",i+1), png, terrain_samples:false,
+                });
+            }
             i+=1;if i<steps{self.trial.movement=Some((from,to,steps,i,wheel));}
         }
     }
@@ -1299,6 +1305,18 @@ impl ApplicationHandler<HostEvent> for Host {
                 && !self.renderer.as_ref().is_some_and(|r|r.frame_pending()) {
                 let idle=now.saturating_duration_since(self.last_activity)>=Duration::from_millis(500);
                 let due=self.last_frame_start + if idle {IDLE_FRAME} else {ACTIVE_FRAME};
+                // Acquire concurrently with the remaining frame interval. A
+                // pending acquire wakes us via FrameReady. The draw handler
+                // still enforces ACTIVE_FRAME. Never acquire on static pause.
+                if changed && now<due && !self.loading() && self.battle_view.is_none() && !self.meeting_active() {
+                    if let Some(renderer)=&mut self.renderer {
+                        if let Err(error)=renderer.request_frame() {
+                            self.set_fatal("render.acquire",&error);
+                            event_loop.exit();
+                            return;
+                        }
+                    }
+                }
                 if now>=due { window.request_redraw(); }
                 else { redraw_deadline=Some(due); }
             }

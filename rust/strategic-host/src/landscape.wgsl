@@ -52,6 +52,7 @@ fn landscape_coverage(page: LandscapePage) -> f32 {
 // The opposing DEM taps distinguish a valley floor from a ridge with
 // the same gradient. Reuse them for the agricultural mask.
 var<private> valley_height:f32=0.;
+var<private> surrounding_height:f32=0.;
 fn landscape_slope(page: LandscapePage, latitude: f32, radius: f32, level: u32) -> vec2f {
     let longitude_scale = max(.025, cos(radians(latitude)));
     let polar = 1.-smoothstep(.12,.37,longitude_scale);
@@ -63,6 +64,7 @@ fn landscape_slope(page: LandscapePage, latitude: f32, radius: f32, level: u32) 
     let north = landscape_elevation(page, vec2f(0.,-radius));
     let south = landscape_elevation(page, vec2f(0.,radius));
     valley_height=max(east+west,north+south)*.5;
+    surrounding_height=(east+west+north+south)*.25;
     let metres = (PI * EARTH) / f32(256u << level);
     let east_span = mix(east_radius*longitude_scale,radius,polar);
     return vec2f(east-west, north-south) / (2. * metres * vec2f(east_span,radius));
@@ -283,6 +285,8 @@ struct LandscapeLayer {
 struct LandscapeLayers {
     fine: LandscapeLayer,
     regional: LandscapeLayer,
+    parent: LandscapeLayer,
+    parent_level:u32,
 };
 
 // FXC requires a struct return here. Naga's HLSL array return loses its extent.
@@ -299,7 +303,21 @@ fn landscape_layers(ll: vec2f) -> LandscapeLayers {
         regional.page = landscape_page(ll,6u,true);
         regional.weight = regional.page.fade*regional_zoom*(1.-fine.weight);
     }
-    return LandscapeLayers(fine,regional);
+    // A complete coarser level can be selected when a polar cap contains
+    // more visible pages than atlas slots. Keep the same metre heights.
+    var parent=LandscapeLayer(LandscapePage(vec2f(0.),-1,-1,0.,0.),0.);
+    var level=5u;
+    let remaining=1.-fine.weight-regional.weight;
+    if remaining>.001 && view.viewport.z*EARTH<1250. {
+        for (;level>=3u;level--) {
+            let zoom=natural_lod_weight(level);
+            if zoom<=.001 {continue;}
+            parent.page=landscape_page(ll,level,true);
+            parent.weight=remaining*zoom*parent.page.fade;
+            if parent.weight>.001 {break;}
+        }
+    }
+    return LandscapeLayers(fine,regional,parent,level);
 }
 
 fn blended_landcover(layers: LandscapeLayers, weight: f32, mpp: f32) -> LandCover {
@@ -891,6 +909,145 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
 
 }
 
+// Layer 1. CRU CL 2.0, annual moisture, sea-level temperature and
+// first harmonic of precipitation. Half-degree land cell centres.
+fn climate_cell(p:vec2i)->vec4f {
+    let idx=u32(clamp(p.y,0,359)*720+(p.x+720)%720);
+    let word=city_water[arrayLength(&city_water)-259204u+idx];
+    if word==0u {
+        let lat=abs(89.75-.5*f32(p.y));
+        return vec4f(.49,(73.-.009*lat*lat)/90.,.5,.5);
+    }
+    return unpack4x8unorm(word);
+}
+
+struct Habitat {
+    moisture:f32, heat:f32, rain:f32, savanna:f32,
+    desert:f32, sand:f32, plateau:f32, treeline:f32, snowline:f32, permanent:f32,
+};
+
+// Both the coarse elevation fallback and detailed chart use these two
+// altitudes. Rainfall is expressed as a bounded moisture index.
+fn snow_limits(latitude:f32,moist:f32)->vec2f {
+    let lat=abs(latitude);
+    let permanent=clamp(5780.-.73*lat*lat-6.*lat+1400.*(.46-moist),80.,6200.);
+    let summer=cos((local_season(latitude)-1.)*PI*.5);
+    let winter=(1.-summer)*.5*smoothstep(20.,55.,lat);
+    return vec2f(permanent,permanent-winter*mix(2550.,4100.,moist));
+}
+
+fn habitat_at(ll:vec2f,h:f32,grade:f32,cover:LandCover)->Habitat {
+    let uv=(vec2f(ll.x,-ll.y)+vec2f(180.,90.))*2.-.5;
+    let p=vec2i(floor(uv));
+    let f=fract(uv);
+    let climate=mix(mix(climate_cell(p),climate_cell(p+vec2i(1,0)),f.x),
+                    mix(climate_cell(p+vec2i(0,1)),climate_cell(p+vec2i(1,1)),f.x),f.y);
+    let lat=abs(ll.y);
+    let annual=90.*climate.y-45.-.0065*h;
+    let angle=(view.north.w-.5)*PI/6.;
+    let rainfall=dot(climate.zw*2.-1.,vec2f(cos(angle),sin(angle)));
+    let moist=clamp(climate.x+.25*cover.damp,0.,1.);
+    let heat=smoothstep(9.,23.,annual);
+    let seasonal=1.-smoothstep(12.,34.,lat);
+    let savanna=heat*smoothstep(.19,.40,moist)*(1.-smoothstep(.53,.71,moist))
+        *(1.-smoothstep(.28,.78,cover.forest));
+    let arid=(1.-smoothstep(.14,.40,moist))*(1.-smoothstep(52.,68.,lat));
+    let desert=arid*smoothstep(.09,.78,cover.bare+.5*cover.shrub+.24*arid);
+    let sand=smoothstep(.24,.84,cover.bare)*(1.-smoothstep(.022,.12,grade))
+        *smoothstep(-3.,23.,annual)*(1.-smoothstep(.10,.285,moist));
+    let plateau=smoothstep(1250.,3500.,h)*(1.-smoothstep(.095,.33,grade));
+    let limits=snow_limits(ll.y,moist);
+    let permanent=limits.x;
+    let snowline=limits.y;
+    let treeline=min(permanent-400.,max(0.,(annual+.0065*h-3.+9.*(1.-seasonal))/.0065));
+    return Habitat(moist,heat,clamp(moist+rainfall*.67,0.,1.),savanna,
+        desert,sand,plateau,treeline,snowline,permanent);
+}
+
+// Two wind directions in Earth-fixed metres. Fade foreshortened waves
+// and frequencies below Nyquist instead of scaling up sand with zoom.
+fn dune_light(world:vec3f,mpp:f32,drift:f32)->f32 {
+    let a=vec3f(.80,-.36,.48);
+    let b=vec3f(-.48,.36,.80);
+    let t=world*EARTH;
+    let bend=ground_field(t.yzx/745.);
+    let ripple=ground_field(t/373.);
+    let u=dot(t,a)/253.+drift*2.6+bend*1.1+.37*ripple;
+    let v=dot(t,b)/192.+drift*1.6-bend*.91+.34*ripple;
+    let blend=smoothstep(-.28,.32,drift+.6*bend);
+    let wave=2.*PI*(u+.23*sin(v*1.23));
+    let mask=1.-smoothstep(.48,.84,abs(dot(world,a)));
+    let ridge=(sin(wave)+.32*sin(2.*wave+.58)*(1.-smoothstep(25.,58.,mpp)))*mask;
+    let crosswind=sin(2.*PI*v+1.2*cos(1.52*u))*(1.-smoothstep(.48,.84,abs(dot(world,b))));
+    let fine=sin(2.*PI*dot(t,a-b)/93.+9.*drift)*(1.-smoothstep(18.,32.,mpp));
+    let lee=mix(crosswind*(1.-smoothstep(45.,90.,mpp)),ridge*(1.-smoothstep(61.,119.,mpp)),blend);
+    return (.091*lee+.034*fine)*smoothstep(-.44,.13,bend-.35*ripple)+.08*ripple;
+}
+struct BiomeWeights {
+    open:vec4f, // grassland, savanna, mobile sand, stony desert
+    upland:vec2f, // plateau, woodland
+    soil:f32,
+};
+
+fn natural_weights(site:Habitat,land:LandCover,h:f32)->BiomeWeights {
+    let wood=land.forest*(1.-smoothstep(site.treeline-300.,site.treeline+20.,h));
+    let meadow=land.grass+.55*land.shrub+.10*land.crop;
+    let dry=site.desert*(1.-land.damp);
+    let open=vec4f(meadow*(1.-site.savanna),site.savanna*(meadow+.26),
+        dry*site.sand,dry*(1.-site.sand));
+    let upland=vec2f(site.plateau*(1.-.64*dry),wood);
+    let soil=.10+.86*land.urban+.65*land.crop+.60*land.bare*(1.-dry)*(1.-site.plateau);
+    let sum=dot(open,vec4f(1.))+dot(upland,vec2f(1.))+soil;
+    return BiomeWeights(open/sum,upland/sum,soil/sum);
+}
+
+// Layer 2. Shared DEM slope, signed curvature, snow retention and ice.
+// All pigment structure is anchored to the unit sphere or elevation.
+fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
+                  slope:vec2f,h:f32,ridge:f32,mpp:f32)->vec3f {
+    let grade=length(slope);
+    let site=habitat_at(ll,h,grade,land);
+    let w=natural_weights(site,land,h);
+    let drift=ground_field(world*(EARTH/1840.));
+    let fine=ground_field(world.zxy*(EARTH/292.))*(1.-smoothstep(80.,235.,mpp));
+    let grit=ground_field(world.yzx*(EARTH/134.))*(1.-smoothstep(48.,118.,mpp));
+    let local=local_season(ll.y);
+    let d=abs(vec4f(0.,1.,2.,3.)-local);
+    let s=1.-smoothstep(vec4f(.08),vec4f(.92),min(d,4.-d));
+    let grass=vec3f(.515,.615,.317)*s.x+vec3f(.31,.51,.253)*s.y
+        +vec3f(.682,.56,.305)*s.z+vec3f(.54,.487,.357)*s.w;
+    let wet=smoothstep(.25,.79,site.rain+.24*drift+.097*fine);
+    let savanna=mix(vec3f(.728,.568,.301),vec3f(.411,.477,.224),wet);
+    let blade=1.+.14*drift+.175*fine+.15*grit;
+    let herb=mix(grass,savanna,site.heat)*blade;
+    let stone=mix(vec3f(.443,.337,.266),vec3f(.637,.33,.164),site.heat)
+        *(1.+.27*fine+.186*drift+.32*grit);
+    var sand=mix(vec3f(.723,.481,.289),vec3f(.882,.733,.488),clamp(.58+drift+.16*fine,0.,1.));
+    if w.open.z>.001 && mpp<119. {sand*=1.+dune_light(world,mpp,drift);}
+    let high=mix(vec3f(.49,.445,.401),vec3f(.429,.512,.35),
+        smoothstep(.23,.63,site.moisture+drift*.17))*(1.+.14*fine);
+    let wood=mix(vec3f(.184,.295,.203),vec3f(.197,.37,.174),site.heat)*(1.+.18*drift);
+    let pigment=herb*w.open.x+savanna*blade*w.open.y+sand*w.open.z+stone*w.open.w
+        +high*w.upland.x+wood*w.upland.y+base*w.soil;
+    let rock=smoothstep(.115,.46,grade+.033*fine);
+    let beds=sin(h*.073+drift*3.)*(1.-smoothstep(20.,65.,grade*mpp));
+    let granite=mix(vec3f(.449,.452,.469),vec3f(.665,.64,.565),smoothstep(-.45,.55,drift));
+    let cliff=mix(granite,vec3f(.422,.288,.207),site.desert)*(1.+.124*fine+.071*beds);
+    let texture_relief=(.21*fine+.095*grit)*smoothstep(.045,.37,grade);
+    let retain=1.-smoothstep(.22,.78,grade+texture_relief);
+    let line=h+drift*154.+fine*93.-grade*345.-ridge*85.;
+    let ice=max(land.snow,smoothstep(site.permanent-140.,site.permanent+260.,line));
+    let snow=max(ice,smoothstep(site.snowline-230.,site.snowline+205.,line))*retain;
+    farm_site.y=snow;
+    let glint=mix(vec3f(.848,.842,.818),vec3f(.738,.829,.872),ice);
+    let substrate=mix(base,pigment,.87);
+    let material=mix(mix(substrate,cliff,rock),glint,snow);
+    let normal=normalize(vec3f(-slope*1.35,1.));
+    let light=dot(normal,LANDSCAPE_SUN)-LANDSCAPE_SUN.z;
+    let shading=clamp(1.+light*.89+ridge*.154+texture_relief,.42,1.31-.187*snow);
+    return clamp(material*shading,vec3f(0.),vec3f(.984));
+}
+
 fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
                   unrecorded: f32) -> vec3f {
     let theme = map_theme();
@@ -903,7 +1060,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         return base;
     }
     let layers = landscape_layers(ll);
-    let weight = layers.fine.weight+layers.regional.weight;
+    let detailed = layers.fine.weight+layers.regional.weight;
+    let weight = detailed+layers.parent.weight;
     let modern = 1.-landscape_survey_mask(ll,mpp);
     let overview = smoothstep(110.,320.,mpp)*natural_lod_weight(5u);
     var fallback = base;
@@ -914,31 +1072,52 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         if oil { return oil_macro(base,world,water,mpp,theme); }
         return fallback;
     }
-    let land = blended_landcover(layers,weight,mpp);
+    // QPK parents carry relief and colour but no surveyed land classes.
+    // Keep their albedo in the soil term until the cover pages arrive.
+    var land=LandCover(0.,0.,0.,0.,0.,0.,0.,0.,0.);
+    if detailed>.001 {
+        land=mix_cover(land,blended_landcover(layers,detailed,mpp),detailed/weight);
+    }
     var slope = vec2f(0.);
     var height = 0.;
     var banks = 0.;
-    for (var i=0u; i<2u; i+=1u) {
+    var surrounding=0.;
+    for (var i=0u; i<3u; i+=1u) {
         var layer = layers.fine;
         if i == 1u { layer = layers.regional; }
+        if i == 2u { layer = layers.parent; }
         if layer.weight <= .001 { continue; }
         let radius = max(.60,mix(.74,1.68,smoothstep(55.,290.,mpp))/f32(1u<<i));
-        slope += landscape_slope(layer.page,ll.y,radius,7u-i)*layer.weight;
+        slope += landscape_slope(layer.page,ll.y,radius,select(7u-i,layers.parent_level,i==2u))*layer.weight;
         banks+=valley_height*layer.weight;
+        surrounding+=surrounding_height*layer.weight;
         height += landscape_elevation(layer.page,vec2f(0.))*layer.weight;
     }
     let cover = rural_cover(land,length(slope)/weight,height/weight,0.0);
     let grade=length(slope)/weight;
     let valley=max(cover.damp,smoothstep(1.5,14.,(banks-height)/weight));
     let ground_gain = strength*modern*weight;
-    let ground = ground_motif(base,ll,world,cover,slope/weight,height/weight,layers.fine,water,
-        mpp,unrecorded,ground_gain);
+    // At regional scale the top-three close materials are subpixel. Blend
+    // out their texture reads before applying the shared biome and relief.
+    let detail_gain=(1.-smoothstep(90.,210.,mpp))*detailed/weight;
+    var motif=base;
+    if detail_gain>.001 || view.road_layer.x==4u {
+        let close=ground_motif(base,ll,world,cover,slope/weight,height/weight,layers.fine,water,
+            mpp,unrecorded,ground_gain);
+        motif=mix(base,close,select(detail_gain,1.,view.road_layer.x==4u));
+    }
+    var ground=motif;
+    if view.road_layer.x!=4u && mpp<1250. {
+        let ridge=clamp((height-surrounding)/(weight*95.),-1.,1.);
+        let strata=natural_strata(motif,ll,world,cover,slope/weight,height/weight,ridge,mpp);
+        ground=mix(motif,strata,ground_gain*(1.-smoothstep(660.,1250.,mpp)));
+    }
     if mpp<145. {
         let suitable=(1.-smoothstep(.04,.135+valley*.04,grade))
             *(1.-smoothstep(.12,.60,cover.forest+cover.snow))
             *(1.-smoothstep(.30,.72,cover.bare))
             *(1.-smoothstep(.01,.32,water));
-        farm_site=vec2f(suitable*ground_gain,height/weight);
+        farm_site.x=suitable*ground_gain;
     }
     let lit=ground_temperature(ground,world,water,mpp,cover.damp,smoothstep(.015,.28,grade));
     if oil { return lit; }

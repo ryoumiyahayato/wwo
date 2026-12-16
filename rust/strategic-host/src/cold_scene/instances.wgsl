@@ -24,7 +24,8 @@ fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
       @location(5) z: vec4f, @location(6) origin: vec4f) -> InstanceOut {
     let district = origin.w > 1.;
     let rise = p.y;
-    let position = origin.xyz + x.xyz * p.x + y.xyz * rise + z.xyz * p.z;
+    let foot = origin.xyz + x.xyz * p.x + z.xyz * p.z;
+    let position = foot + y.xyz * rise + floor_offset(foot.xy);
     // Project a single key light onto the rotated axes of every district.
     let east = normalize(vec2f(x.x,z.x));
     let normal = normalize(n);
@@ -114,7 +115,7 @@ fn base(@builtin(vertex_index) index: u32, @location(3) x: vec4f, @location(4) y
     let uv = corners[index];
     let span=select(vec2f(x.w,z.w),vec2f(1.52),origin.w<0. && origin.w!= -2.);
     let offset = (uv.x*x.xyz*span.x + uv.y*z.xyz*span.y)*1.38;
-    return InstanceOut(vec4f(origin.xyz+offset,1.),vec4f(uv,0.,y.w),origin.w,0.);
+    return InstanceOut(vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.),vec4f(uv,0.,y.w),origin.w,0.);
 }
 
 @fragment

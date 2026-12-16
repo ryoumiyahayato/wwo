@@ -60,23 +60,32 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let px=landscape_pixels(world);
     let screen=view.viewport.xy;
     if any(px<vec2f(-32.)) || any(px>screen+32.) {return;}
-    let page=landscape_page(ll,7u,false);
+    let page=landscape_page(ll,7u,true);
     if page.fade<=0. || page.slot<0 || landscape_coverage(page)>.09 {return;}
     let height=landscape_elevation(page,vec2f(0.));
-    if height>=max(450.,4200.-43.*abs(ll.y)) || height< -450. {return;}
+    if height< -450. {return;}
     let grade=length(landscape_slope(page,ll.y,.83,7u));
     if grade>.75 {return;}
     let cover=landscape_material(page,1.,1.,false);
-    if cover.snow>.07 || cover.urban>.12 || cover.forest<.26 {return;}
+    let site=habitat_at(ll,height,grade,cover);
+    if cover.snow>.07 || cover.urban>.12 || height>=site.treeline
+        || height>=site.permanent || site.desert*site.sand>.62 {return;}
     let closure=woodland_structure(world);
-    let cover_weight=smoothstep(.22,.89,cover.forest)*mix(.24,1.,smoothstep(.19,.72,closure))*(1.-smoothstep(.38,.79,grade));
+    let fringe=1.-smoothstep(site.treeline-440.,site.treeline,height);
+    let oasis=site.desert*smoothstep(.025,.24,cover.damp+cover.forest+.19*cover.shrub);
+    let sparse=max(oasis,site.savanna*smoothstep(.09,.57,cover.grass+cover.shrub));
+    let woodland=smoothstep(.14,.82,cover.forest)*mix(.34,1.,smoothstep(.19,.72,closure));
+    let cover_weight=max(woodland*(1.-site.desert),sparse*.19)*fringe*(1.-smoothstep(.38,.75,grade));
     if landscape_random(seed+7891u)>cover_weight {return;}
     let historic=historic_surface_page(ll,0.);
     if historic.weight>.01 && landscape_habitat(cover,historic).unassigned<.88 {return;}
-    // Mean crown diameter is 3.2 local units. Target 17.5% overlap
-    // before the independent scale jitter; stop growth past 5 km.
-    let spacing=min(1020.,408.*inverseSqrt(density));
-    let scale=spacing/(.825*3.2*1.05)*mix(.85,1.25,landscape_random(seed+811u));
+    // The GLBs are clusters. Change sample density with LOD, never tree height.
+    let alpine=height>=1600.;
+    let pine=abs(ll.y)>55. || alpine || landscape_random(seed+691u)<landscape_conifers(ll.y,height);
+    let kind=select(select(0u,1u,pine),2u,abs(ll.y)<23.5 && !alpine);
+    let low=max(sparse,1.-fringe);
+    let metres_high=mix(mix(16.,30.,site.moisture),7.5,low)*mix(.8,1.18,landscape_random(seed+811u));
+    let scale=metres_high/vec3f(2.899,3.51,3.274)[kind];
     let radius=scale*1.9;
     let metres=vec2f(max(.01,cos(radians(ll.y))),1.)*(PI*EARTH/180.);
     if !forest_clear(ll,metres,radius) || !forest_dry(ll) {return;}
@@ -87,9 +96,6 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
         if !forest_dry(ll+reach*vec2f(cos(angle),sin(angle))/metres) {return;}
     }
 
-    let alpine=height>=1600.;
-    let pine=abs(ll.y)>55. || alpine || landscape_random(seed+691u)<landscape_conifers(ll.y,height);
-    let kind=select(select(0u,1u,pine),2u,abs(ll.y)<23.5 && !alpine);
     let phase=local_season(ll.y);
     let foliage=select(phase,-f32(kind),kind!=0u);
     let snow=winter_snow(ll.y,height,phase);
@@ -107,7 +113,7 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let z=vec3f(2.*s*inv.x,-2.*c*pitch*inv.y,-c*tilt*inv.y*.25);
     let y=vec3f(0.,2.*tilt*inv.y,-pitch*inv.y*.25);
     let pos=vec3f(2.*px.x/screen.x-1.,1.-2.*px.y/screen.y,.5+(.5-px.y/screen.y)*tilt/(4.*pitch));
-    let alpha=lod*(1.-smoothstep(.92,1.,rank/density)*smoothstep(25.5,38.,mpp));
+    let alpha=page.fade*lod*(1.-smoothstep(.86,1.,rank/density)*smoothstep(25.5,38.,mpp));
     let tint=mix(.87,1.12,landscape_random(seed+301u));
     grove_out.rows[kind*16384u+index]=mat4x4f(vec4f(x,foliage),vec4f(y,alpha),vec4f(z,snow),vec4f(pos-y*.055,-tint));
 }

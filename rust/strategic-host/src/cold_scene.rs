@@ -362,12 +362,13 @@ fn plume(
     }
 }
 
-const SHADER: &str = include_str!("cold_scene/instances.wgsl");
+const SHADER: &str = concat!(include_str!("ground_frame.wgsl"),"\n",include_str!("cold_scene/instances.wgsl"));
 
 fn pipeline(
     device: &wgpu::Device,
     format: wgpu::TextureFormat,
     fragment: &str,
+    grid: &wgpu::BindGroupLayout,
 ) -> wgpu::RenderPipeline {
     let shadow = fragment == "shadow";
     let layouts = [
@@ -384,7 +385,9 @@ fn pipeline(
     });
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("WWO cold instances"),
-        layout: None,
+        layout: Some(&device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Terrain anchored instances"), bind_group_layouts: &[grid], push_constant_ranges: &[],
+        })),
         // COLOR_0 palm fronds are two-sided.
         primitive: wgpu::PrimitiveState {
             cull_mode: None,
@@ -467,6 +470,7 @@ impl Scene {
         format: wgpu::TextureFormat,
         meshes: &ColdMeshes,
         shader: &wgpu::ShaderModule,
+        grid: &wgpu::BindGroupLayout,
         layouts: [&wgpu::BindGroupLayout; 3],
         water: &WaterGeometry,
         world: &InitialWorld,
@@ -592,9 +596,9 @@ impl Scene {
                 .collect(),
             supercities,
             clock: Clock::default(),
-            opaque: pipeline(device, format, "solid"),
-            wake: pipeline(device, format, "wake"),
-            shadow: pipeline(device, format, "shadow"),
+            opaque: pipeline(device, format, "solid", grid),
+            wake: pipeline(device, format, "wake", grid),
+            shadow: pipeline(device, format, "shadow", grid),
             stacks: catalog
                 .0
                 .values()
@@ -728,9 +732,11 @@ impl Scene {
     pub(crate) fn draw_visible_instances(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
+        grid: &wgpu::BindGroup,
         meshes: &ColdMeshes,
         query: bool,
     ) {
+        pass.set_bind_group(0,grid,&[]);
         self.forest.draw(pass, meshes, &self.shadow, &self.opaque);
         if self.rows.is_empty() {
             return;

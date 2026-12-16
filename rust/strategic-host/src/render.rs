@@ -3,6 +3,7 @@ use crate::landmarks::{self, ModelKey, ModelMesh, ModelVertex, VisibleModel};
 use crate::city_models::{self, ActiveCityLoads, CityLoadMemory, MODULES};
 use crate::city_plan::PlanDraw;
 use crate::terrain_detail;
+mod relief;
 use crate::landscape::{Landscape,LandscapeCounts};
 use crate::hydrology::Rivers;
 use crate::flag_territory::PieceTexture;
@@ -372,7 +373,7 @@ fn screen_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
 fn map_shader(device:&wgpu::Device,globe:&str,scenery:&str) -> wgpu::ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor{
         label:Some("WWO globe and landscape"),
-        source:wgpu::ShaderSource::Wgsl(format!("{globe}\n{scenery}\n{}\n{}",include_str!("city_material.wgsl"),include_str!("cold_scene/forests.wgsl")).into()),
+        source:wgpu::ShaderSource::Wgsl(format!("{globe}\n{scenery}\n{}\n{}",include_str!("city_material.wgsl"),concat!(include_str!("cold_scene/forests.wgsl"),"\n",include_str!("relief.wgsl"))).into()),
     })
 }
 
@@ -569,6 +570,7 @@ pub struct Renderer {
     city_upload_costs: CityUploadCosts,
     pub frame_acquire_ms:f64,
     models: ModelLayer,
+    relief: relief::Relief,
     cold_meshes: crate::glb_cold_loader::ColdMeshes,
     cold_upload_ms: f64,
     cold_shore: Option<wwo_map_lab::water_geometry::WaterGeometry>,
@@ -870,6 +872,10 @@ impl GroundSurface {
         city_geometry.extend_from_slice(bytemuck::cast_slice(&packed));
         let district_offset=city_geometry.len() as u64;
         city_geometry.resize(city_geometry.len()+crate::terrain::CITY_WORDS*4,0);
+        let banks=crate::overlay::CANAL_BANKS;
+        city_geometry.extend_from_slice(bytemuck::cast_slice(banks));
+        city_geometry.extend_from_slice(&(banks.len() as u32).to_le_bytes());
+        city_geometry.extend_from_slice(&crate::terrain::climate_normals());
         city_geometry.extend_from_slice(&((district_offset/4) as u32).to_le_bytes());
         city_geometry.extend_from_slice(&road_directory.to_le_bytes());
         city_geometry.extend_from_slice(&historic_surface_offset.to_le_bytes());
@@ -892,10 +898,16 @@ impl GroundSurface {
         // The last road class fades out at 300 m/px, before flags appear.
         let resident=self.city_water.size()==self.city_source.len() as u64;
         let needed=view.settings[1]!=1. || view.road_layer[0]!=0
-            || mpp<300.;
+            || mpp<310.;
         if needed==resident {return;}
         // The four trailing directory offsets point to empty tables when distant.
-        self.city_water=Self::city_buffer(device,if needed {&self.city_source} else {&[0;16]});
+        self.city_water=if needed {Self::city_buffer(device,&self.city_source)} else {
+            let start=self.city_source.len()-crate::terrain::CLIMATE_BYTES-16;
+            let mut climate=vec![0;16];
+            climate.extend_from_slice(&self.city_source[start..]);
+            climate[16+crate::terrain::CLIMATE_BYTES..].fill(0);
+            Self::city_buffer(device,&climate)
+        };
         self.group=Self::bind(device,&self.layout,&self.repeat,&self.pbr_details,&self.landscape,
             &self.materials,&self.water,&self.water_pixels,&self.city_water);
     }
@@ -1264,16 +1276,16 @@ struct ModelLayer {
 
 impl ModelLayer {
     const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-    fn new(device: &wgpu::Device, format: wgpu::TextureFormat, surface: &GroundSurface,
+    fn new(device: &wgpu::Device, format: wgpu::TextureFormat, surface: &GroundSurface, grid:&wgpu::Buffer,
            events: winit::event_loop::EventLoopProxy<crate::HostEvent>) -> Self {
         let material_layout=layout(device,&[
             texture_entry(0,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array),
-            sampler_entry(1),
+            sampler_entry(1),relief::height_binding(),
         ]);
-        let materials=bind(device,&material_layout,&[tex_resource(0,&surface.city_materials),sampler_resource(1,&surface.repeat)]);
+        let materials=bind(device,&material_layout,&[tex_resource(0,&surface.city_materials),sampler_resource(1,&surface.repeat),buf_resource(2,grid)]);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label:Some("WWO landmarks and city materials"),
-            source:wgpu::ShaderSource::Wgsl(format!("{}\n{}",include_str!("landmark.wgsl"),
+            source:wgpu::ShaderSource::Wgsl(format!("{}\n{}",concat!(include_str!("ground_frame.wgsl"),"\n",include_str!("landmark.wgsl")),
                 include_str!("city_material.wgsl")).into()),
         });
         let city_layout=layout(device,&[entry(0,wgpu::ShaderStages::VERTEX,wgpu::BindingType::Buffer {
@@ -1393,7 +1405,7 @@ impl ModelLayer {
             resident.transforms.begin_frame();
             resident.transforms.dirty = !key.is_city();
         }
-        if models.is_empty() && !cold.is_some_and(crate::cold_scene::Scene::visible) {
+        if mpp>=150. && models.is_empty() && !cold.is_some_and(crate::cold_scene::Scene::visible) {
             self.depth = None;
             return;
         }
@@ -1601,7 +1613,7 @@ impl ModelLayer {
     }
 
     fn draw(&self, encoder: &mut wgpu::CommandEncoder, image: &wgpu::TextureView,
-        cold: Option<&crate::cold_scene::Scene>, meshes: &crate::glb_cold_loader::ColdMeshes, queries: Option<&wgpu::QuerySet>) {
+        cold: Option<&crate::cold_scene::Scene>, meshes: &crate::glb_cold_loader::ColdMeshes, queries: Option<&wgpu::QuerySet>, grid:&wgpu::BindGroup, tilted:bool) {
         let Some((_, depth)) = &self.depth else { return; };
         if self.residents.is_empty() && cold.is_none() { return; }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -1610,7 +1622,7 @@ impl ModelLayer {
                 ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
             })],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.), store: wgpu::StoreOp::Discard }),
+                view: depth, depth_ops: Some(wgpu::Operations { load: if tilted {wgpu::LoadOp::Load} else {wgpu::LoadOp::Clear(1.)}, store: wgpu::StoreOp::Discard }),
                 stencil_ops: None,
             }), occlusion_query_set: queries, timestamp_writes: None,
         });
@@ -1647,7 +1659,7 @@ impl ModelLayer {
                 }
             }
         }
-        if let Some(scene) = cold { scene.draw_visible_instances(&mut pass, meshes,queries.is_some()); }
+        if let Some(scene) = cold { scene.draw_visible_instances(&mut pass, grid, meshes,queries.is_some()); }
     }
 }
 
@@ -2033,7 +2045,7 @@ impl Renderer {
         };
         let mut ground=crate::terrain::CityGround::default();
         self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
-            &self.device, format, &self.cold_meshes, &self.landscape_shader,
+            &self.device, format, &self.cold_meshes, &self.landscape_shader, &self.relief.layout,
             [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground)?);
         let indexing=Instant::now();
         let (words,masks)=ground.encode()?;
@@ -2363,7 +2375,8 @@ impl Renderer {
                 .with_record(info.name.clone()).into_io());
         }
         let meshes=std::array::from_fn(|_|MeshBuffers::new(&device,256,256));
-        let models=ModelLayer::new(&device,format,&surface,events);
+        let relief=relief::Relief::new(&device,format,&globe_shader,[&glob,&close_layout,&surface.layout]);
+        let models=ModelLayer::new(&device,format,&surface,&relief.grid,events);
         let started = Instant::now();
         let cold_meshes = crate::glb_cold_loader::ColdMeshes::upload(&device)?;
         let cold_upload_ms = started.elapsed().as_secs_f64()*1000.;
@@ -2378,7 +2391,7 @@ impl Renderer {
                 solid,text,glyph,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
                 country_type:None,
                 prologue:None,prologue_scene:None,prologue_paper,opening_cloud,
-                menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,
+                menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,relief,
                 battle:None,landscape:None,map_layout:glob,landscape_shader:globe_shader,surface,survey_stencil,city_plan:None,city_plan_active:false,transport_network:None,
                 transport_economy:None,transport_vehicles:None})
     }
@@ -2619,7 +2632,7 @@ impl Renderer {
             if let Some(water)=&mut self.water_pages {
                 crate::map_timing::timed("water_page_update",||water.update(&self.queue,&self.surface.water,camera,size,now))?;
             }
-            if terrain.view_demand()>=6 && !self.surface.loaded {
+            if terrain.view_demand()>=3 && !self.surface.loaded {
                 let landscape=crate::map_timing::timed("first_landscape_textures",||terrain.enable_landscape(&self.device));
                 crate::map_timing::timed("first_surface_bind",||self.surface.load(&self.device,&self.queue,landscape))?;
             }
@@ -3414,9 +3427,12 @@ impl Renderer {
                 self.near.target=None;
                 None
             };
+            self.relief.prepare(&self.device,&self.queue,[w,h],format,camera.mpp as f32,
+                if show_map && map_frame {view.projection_origin[2]} else {1.});
+            let ground_image=self.relief.target(&image);
             let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label:Some("WWO map"),color_attachments:&[Some(wgpu::RenderPassColorAttachment{
-                    view:&image,resolve_target:None,ops:wgpu::Operations {load:wgpu::LoadOp::Clear(wgpu::Color::BLACK),store:wgpu::StoreOp::Store}
+                    view:ground_image,resolve_target:None,ops:wgpu::Operations {load:wgpu::LoadOp::Clear(wgpu::Color::BLACK),store:wgpu::StoreOp::Store}
                 })],depth_stencil_attachment:mask_ground.then(|| self.survey_stencil.attachment(wgpu::LoadOp::Clear(0),
                     if mask_survey { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard })),
                 occlusion_query_set:None,timestamp_writes:None
@@ -3462,7 +3478,7 @@ impl Renderer {
                         drop(pass);
                         pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label:Some("WWO rivers"),color_attachments:&[Some(wgpu::RenderPassColorAttachment {
-                                view:&image,resolve_target:None,
+                                view:ground_image,resolve_target:None,
                                 ops:wgpu::Operations{load:wgpu::LoadOp::Load,store:wgpu::StoreOp::Store},
                             })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None,
                         });
@@ -3475,13 +3491,13 @@ impl Renderer {
             }
             drop(pass);
             if let Some(layer)=&mut self.landscape {
-                layer.draw(&self.device,&mut encoder,&image,[&self.globals,&base.group,&self.close_group,&self.surface.group],[w,h]);
+                layer.draw(&self.device,&mut encoder,ground_image,[&self.globals,&base.group,&self.close_group,&self.surface.group],[w,h]);
             }
             if draw_city||draw_roads||draw_city_plan||draw_network||draw_economy||draw_vehicles {
                 let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label:Some("WWO map overlays"),
                     color_attachments:&[Some(wgpu::RenderPassColorAttachment {
-                        view:&image,resolve_target:None,
+                        view:ground_image,resolve_target:None,
                         ops:wgpu::Operations{load:wgpu::LoadOp::Load,store:wgpu::StoreOp::Store},
                     })],
                     depth_stencil_attachment:mask_survey.then(|| self.survey_stencil.attachment(
@@ -3531,7 +3547,8 @@ impl Renderer {
             let queries=(count>0).then(||self.device.create_query_set(&wgpu::QuerySetDescriptor {
                 label:Some("Captured city sites"),ty:wgpu::QueryType::Occlusion,count
             }));
-            self.models.draw(&mut encoder, &image, cold, &self.cold_meshes,queries.as_ref());
+            let tilted=self.relief.draw(&mut encoder,&image,self.models.depth.as_ref(),[&self.globals,&self.close_group,&self.surface.group]);
+            self.models.draw(&mut encoder, &image, cold, &self.cold_meshes,queries.as_ref(),&self.relief.group,tilted);
             if let Some(queries)=queries {
                 let resolved=self.device.create_buffer(&wgpu::BufferDescriptor {
                     label:Some("Captured site visibility"),size:u64::from(count)*8,
