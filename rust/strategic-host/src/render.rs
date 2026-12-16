@@ -1969,7 +1969,7 @@ impl Renderer {
             &self.device, format, &self.cold_meshes, &self.landscape_shader,
             [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground)?);
         let indexing=Instant::now();
-        let (mut words,masks)=ground.encode()?;
+        let (words,masks)=ground.encode()?;
         let mut art=std::mem::take(&mut self.scenario_pixels);
         art.resize(256*256*4*2,0);
         art.extend_from_slice(&masks);
@@ -1981,7 +1981,6 @@ impl Renderer {
             dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()});
         self.globals=globe_group(&self.device,&self.map_layout,&self.view,&self.menu_sampler,
             &self.world_sampler,&self.palette,&self.globe_textures);
-        crate::cold_scene::corridors::encode(&mut words,&crate::cold_scene::corridors::Opening)?;
         if words.len()>crate::terrain::CITY_WORDS {return Err(io::Error::other("P77 surface capacity exceeded"));}
         let encode_ms=indexing.elapsed().as_secs_f64()*1000.;
         let upload=Instant::now();

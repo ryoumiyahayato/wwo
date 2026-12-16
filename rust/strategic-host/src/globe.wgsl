@@ -1628,35 +1628,55 @@ fn town_point(at:u32) -> vec2f {
     return vec2f(bitcast<f32>(city_water[at]),bitcast<f32>(city_water[at+1u]));
 }
 
-// Staggered parcels with soft field margins. The warp is world anchored,
-// so it remains fixed during zoom and while crossing a terrain page.
-fn town_fields(d:vec2f, drift:f32, grain:f32, mpp:f32, region:f32) -> vec3f {
-    let axis=vec2f(cos(region),sin(region));
-    let broad=d/2650.;
-    let warp=vec2f(sin(broad.y*1.7+broad.x),sin(broad.x*1.4-broad.y*.8));
-    let point=vec2f(dot(d,axis),dot(d,vec2f(-axis.y,axis.x)))/vec2f(645.,435.)+warp*.81+vec2f(drift*.21,drift*.12);
-    let cell=vec2i(floor(point));
-    var closest=10.;
-    var second=10.;
-    var seed=0.;
-    for(var j=-1;j<=1;j++){
-        for(var i=-1;i<=1;i++){
-            let q=cell+vec2i(i,j);
-            let id=bitcast<u32>(q.x)*116831u+bitcast<u32>(q.y)*24571u;
-            let scatter=vec2f(landscape_random(id),landscape_random(id+1703u));
-            let v=point-vec2f(q)-.065-.87*scatter;
-            let r=dot(v,v);
-            if r<closest {
-                second=closest;
-                closest=r;
-                seed=landscape_random(id+8971u);
-            } else {second=min(second,r);}
-        }
-    }
-    let stubble=mix(vec3f(.49,.335,.235),vec3f(.84,.702,.36),smoothstep(.52,.73,seed));
-    let field=mix(vec3f(.355,.51,.246),stubble,smoothstep(.26,.39,seed));
-    let hedge=1.-smoothstep(0.,.055+mpp*.0012,second-closest);
-    return field+.052*grain-.084*hedge;
+// HYDE cells run north to south, twelve per degree. Intensity selects
+// contiguous holdings, never the opacity of the cultivated ground.
+fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,root:u32) -> vec3f {
+    if farm_valley<0. || mpp>=145. {return base;}
+    let dir=city_water[root+64801u];
+    if dir==0u {return base;}
+    let tile=vec2u(clamp((vec2f(ll.x,-ll.y)+vec2f(180.,90.))*12.,vec2f(0.),vec2f(4319.,2159.)));
+    let page=city_water[root+dir+tile.y/12u*360u+tile.x/12u];
+    if page==0u {return base;}
+    let idx=tile.y%12u*12u+tile.x%12u;
+    let use_bits=(city_water[root+page+idx/8u]>>(idx%8u*4u))&15u;
+    if use_bits==0u {return base;}
+    let intensity=f32(use_bits&7u)/7.;
+    let east=ll.x>=97. && ll.y>17. && ll.y<56.;
+    let prairie=ll.x< -32. && ll.x> -170.;
+    // Fixed chart coordinates keep farms independent of nearest-city changes.
+    let grid=ll*vec2f(23.,31.)+vec2f(.31,.65);
+    let cell=bitcast<vec2u>(vec2i(floor(grid)));
+    let key=cell.x*116831u+cell.y*24571u;
+    let cluster=ground_field(world*(EARTH/3100.));
+    if cluster+.45*intensity+.18*farm_valley<.20+.21*landscape_random(key+79u) {return base;}
+    let turn=landscape_random(key+61u);
+    let local=fract(grid)-.5;
+    let q=select(local,local.yx,turn<.5);
+    let tilt=.035+.14*fract(2.*turn);
+    let p=(q+tilt*vec2f(q.y,-q.x))*(1.+tilt)+.5;
+    if any(abs(p-.5)>=vec2f(.5)) {return base;}
+    let rows=select(select(10.,6.,prairie),16.,east);
+    // Terraced bunds bend in paddies. Western hedgerows follow the block.
+    let paddy=east && (use_bits>=8u || farm_valley>.45);
+    let v=p.y*rows+select(0.,.27*sin(p.x*9.+turn*21.),paddy);
+    let row=key+bitcast<u32>(i32(floor(v)))*3917u;
+    let count=select(select(5.,2.,prairie),7.,east)+floor(select(4.,2.,prairie)*landscape_random(row+233u));
+    // Offset alternate boundaries without shearing the field rows.
+    let u=p.x*(count-1.)+.22+.56*landscape_random(row+401u);
+    let seed=landscape_random(row+u32(u)*8971u+1703u);
+    let wheat=select(vec3f(.665,.575,.397),vec3f(.68,.615,.49),prairie);
+    let green=select(vec3f(.405,.483,.315),vec3f(.37,.465,.446),paddy);
+    let soil=select(vec3f(.401,.308,.232),vec3f(.49,.378,.266),east);
+    let pigment=select(select(soil,green,seed>.27),wheat,seed>.62);
+    let margin=(.5-abs(fract(vec2f(u,v))-.5))/vec2f(count-1.,rows);
+    let boundary=min(min(p.x,1.-p.x),min(margin.x,margin.y));
+    let bank=1.-smoothstep(.0007,max(.002,mpp*.00032),boundary);
+    let phase=select(p.y+p.x*(seed-.5)*.48,p.x+p.y*(seed-.5)*.48,fract(seed*7.)>.57);
+    let furrow=cos(phase*163.+seed*23.)*(1.-smoothstep(42.,72.,mpp));
+    let field=mix(pigment,base,.33)+.032*furrow;
+    let ink=mix(field,vec3f(.205,.198,.133),bank*select(.63,.81,!east && !prairie));
+    let weight=.55+.15*fract(seed*16.);
+    return mix(base,ink,weight*(1.-smoothstep(95.,145.,mpp)));
 }
 
 // The cached near surface and the uncached path share this lookup.
@@ -1671,8 +1691,10 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     let cell=vec2u(clamp(floor((ll+vec2f(180.,90.))*16.),vec2f(0.),vec2f(5759.,2879.)));
     let page=city_water[root+directory+cell.y/16u*360u+cell.x/16u];
     if page==0u {return town;}
-    let list=city_water[root+page+(cell.y%16u)*16u+cell.x%16u];
-    if list==0u {return town;}
+    let row=city_water[root+page+cell.y%16u];
+    let bit=1u<<(cell.x%16u);
+    if (row&bit)==0u {return town;}
+    let list=city_water[root+page+(row>>16u)+countOneBits(row&(bit-1u))];
     let metres=vec2f(cos(radians(ll.y)),1.)*111195.;
     var best=vec2f(1e15);
     var grade=vec2u(0u);
@@ -1683,9 +1705,9 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     var station=0.;
     let runs=city_water[root+list];
     for(var i=0u;i<runs;i++){
-        let ref_at=root+list+1u+2u*i;
-        let end=root+city_water[ref_at+1u];
-        var p=root+city_water[ref_at];
+        let run=city_water[root+list+1u+i];
+        var p=root+(run&0x3fffffu);
+        let end=p+3u*(run>>22u);
         var a=(town_point(p)-ll)*metres;
         for(;p<end;p+=3u){
             let b=(town_point(p+3u)-ll)*metres;
@@ -1730,15 +1752,15 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     }
     let edge=1.-smoothstep(rw-aa*.32,rw+aa,road);
     let core=1.-smoothstep(rw*.48,rw*.83+aa*.28,road);
-    let fill=select(vec3f(.74,.54,.32),vec3f(.89,.79,.60),grade.x==1u);
-    var color=mix(town,mix(vec3f(.405,.302,.19),fill,core),edge*fade*.93);
+    let fill=select(vec3f(.53,.408,.304),vec3f(.674,.624,.544),grade.x==1u);
+    var color=mix(town,mix(vec3f(.382,.337,.285),fill,core),edge*fade*.93);
     if rail<ballast+aa {
         let bed=1.-smoothstep(ballast-aa*.44,ballast+aa,rail);
         let sleeper=smoothstep(.15,.88,cos(station*.05236))*(1.-smoothstep(34.,64.,mpp));
         let line=abs(rail-select(.0,ballast*.51,twin));
         let track=1.-smoothstep(ballast*.10,ballast*.25+aa*.54,line);
-        let gravel=mix(vec3f(.71,.623,.498),vec3f(.32,.235,.164),sleeper);
-        color=mix(color,mix(gravel,vec3f(.14,.124,.118),track),bed*fade);
+        let gravel=mix(vec3f(.335,.339,.332),vec3f(.184,.171,.156),sleeper);
+        color=mix(color,mix(gravel,vec3f(.098,.109,.119),track),bed*fade);
     }
     return color;
 }
@@ -1754,8 +1776,7 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     var park_distance=10.;
     var road_distance=1e6;
     var edge=1e6;
-    var offset=vec2f(0.);
-    var region=0.;
+
     loop {
         if link==0u {break;}
         let head=root+city_water[root+link];
@@ -1778,11 +1799,20 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
         let roads=parks+city_water[head+8u]*4u;
         let count=city_water[head+9u];
         let mask=roads+count*50u;
-        if r-radius<edge {offset=d;edge=r-radius;region=origin.x*.17+origin.y*.31;}
+        edge=min(edge,r-radius);
         if station<24. {
             for(var j=0u;j<count;j++){
-                let at=roads+j*50u+u32(station)*2u;
-                let curve=mix(town_point(at),town_point(at+2u),fract(station));
+                let path=roads+j*50u;
+                let gate=town_point(path);
+                let limit=length(gate);
+                let at=path+u32(station)*2u;
+                let start=select(town_point(at),vec2f(0.),station<1.);
+                var curve=mix(start,town_point(at+2u),fract(station));
+                if limit>0. {
+                    if r>=limit {road_distance=min(road_distance,distance(d,gate));continue;}
+                    let left=limit-floor(station)*interval;
+                    if left<interval {curve=mix(start,gate,fract(station)*interval/max(.01,left));}
+                }
                 // Interpolated chords fall inside the sampled radius at bends.
                 let center=curve*(r/max(.01,length(curve)));
                 road_distance=min(road_distance,distance(d,center));
@@ -1807,22 +1837,17 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
             park_distance=min(park_distance,length(pos));
         }
     }
-    if edge>=8500. && cover.x<.001 {return base;}
+    var ground=base;
+    if cover.x<.55 && wet<.32 {ground=fields_1900(base,ll,world,mpp,root);}
+    if edge>=8500. && cover.x<.001 {return ground;}
     let drift=ground_field(world*(EARTH/790.));
     let fine=ground_field(world.zxy*(EARTH/186.)+vec3f(1.6,4.7,2.2));
     let grain=ground_field(world.yzx*(EARTH/91.));
     let lane=1.-smoothstep(.012,.085+.001*mpp,abs(fine+.29*drift));
     let urban=smoothstep(.03,.9,cover.x+.11*drift);
-    let meadow=ground_field(world.zxy*(EARTH/2500.));
-    let arable=(1.-smoothstep(2950.,7450.,edge+drift*610.+meadow*1440.))*town_arable*
-        (.66+.34*smoothstep(-.42,.18,meadow+.55*drift));
-    var ground=base;
-    if arable>.001 && urban<.999 {
-        ground=mix(base,town_fields(offset,drift,fine,mpp,region),arable*.76*(1.-urban));
-    }
     let minor=1.-smoothstep(.012,.088,abs(drift+.16*fine));
-    let paving=stone*(.78+.105*grain+.083*drift)+lane*.059+.044*fine+minor*.064;
-    ground=mix(ground,paving,.96*urban);
+    let paving=stone*(.96+.060*grain+.04*drift)+lane*.048+.03*fine+minor*.054;
+    ground=mix(ground,paving,urban);
     let lawn=vec3f(.28,.39,.23)+.096*drift+.058*fine;
     let park=1.-smoothstep(.79,1.16,park_distance+drift*.31+fine*.18);
     ground=mix(ground,lawn,park*.96);
@@ -1832,7 +1857,7 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     let stripe=1.-smoothstep(half_width-shoulder,half_width+shoulder,road_distance);
     let verge=1.-smoothstep(half_width+9.,half_width+38.,road_distance);
     let flagstone=mix(stone,vec3f(.72,.69,.59),.52)+grain*.036+lane*.022;
-    let avenue=mix(vec3f(.68,.55,.39),flagstone,urban);
+    let avenue=mix(vec3f(.636,.568,.484),flagstone,urban);
     ground=mix(ground,lawn,verge*main*.30);
     ground=mix(ground,avenue,stripe*(.49+.39*main)*(1.-smoothstep(6800.,8500.,edge)));
     ground=mix(ground,flagstone,plaza*.83);

@@ -10,7 +10,7 @@ pub(super) const VILLAGE_MPP: f64 = 5000. / camera::SCALE_TARGET_PIXELS;
 pub(super) struct Layout {
     pub(super) anchor: Geo,
     pub(super) villages: Vec<Geo>,
-    pub(super) exits: Vec<Geo>,
+    pub(super) gates: Vec<(Geo, DVec2)>,
 }
 #[derive(Deserialize)]
 struct Cluster {
@@ -21,7 +21,7 @@ struct Cluster {
 struct Node {
     anchor_lon_lat: Geo,
     members: Vec<Member>,
-    exits: Vec<Exit>,
+    node_id: String,
 }
 #[derive(Deserialize)]
 struct Member {
@@ -29,11 +29,10 @@ struct Member {
     id: String,
 }
 #[derive(Deserialize)]
-struct Exit {
-    lon_lat: Geo,
-}
-#[derive(Deserialize)]
-struct Leg {
+pub(crate) struct Leg {
+    corridor_from: String,
+    corridor_to: String,
+    leg: usize,
     mode: String,
     edge_id: String,
     grade_1900: Option<u8>,
@@ -46,20 +45,22 @@ fn rows<T: DeserializeOwned>(bytes: &[u8]) -> impl Iterator<Item = io::Result<T>
         .map(|line| Ok(serde_json::from_str(&line?)?))
 }
 
-pub(super) fn layouts() -> io::Result<BTreeMap<String, Layout>> {
+pub(super) fn layouts() -> io::Result<(BTreeMap<String, Layout>, BTreeMap<String, String>)> {
+    let mut owners = BTreeMap::new();
     let mut result = BTreeMap::new();
     for row in rows::<Node>(include_bytes!(
         "../../../../data/world_map/corridors_1900/nodes.jsonl.gz"
     )) {
         let node = row?;
         for member in node.members.into_iter().filter(|m| m.kind == "city") {
-            let exits = node.exits.iter().map(|e| e.lon_lat).collect();
+            owners
+                .entry(node.node_id.clone())
+                .or_insert_with(|| member.id.clone());
             if result
                 .insert(
                     member.id,
                     Layout {
                         anchor: node.anchor_lon_lat,
-                        exits,
                         ..Default::default()
                     },
                 )
@@ -84,7 +85,7 @@ pub(super) fn layouts() -> io::Result<BTreeMap<String, Layout>> {
     if result.len() != 1662 || result.values().map(|r| r.villages.len()).sum::<usize>() != 5895 {
         return Err(invalid("incomplete P77 settlement join"));
     }
-    Ok(result)
+    Ok((result, owners))
 }
 
 /// Keyed by the transport segment ID (or synthetic P77 edge ID).
@@ -115,19 +116,17 @@ impl CorridorState for TransportNetwork {
 
 // Adjacent chords share endpoints. A bucket stores runs into that vertex stream,
 // not copies of the chords. High two bits hold the grade, low 30 the metre chainage.
-pub(crate) fn encode(words: &mut Vec<u32>, state: &dyn CorridorState) -> io::Result<()> {
+pub(crate) fn encode(
+    words: &mut Vec<u32>,
+    state: &dyn CorridorState,
+    legs: Vec<Leg>,
+) -> io::Result<()> {
     let base = words.len();
     words[360 * 180] = base as u32;
     words.resize(base + 360 * 180, 0);
     let mut count = 0;
     let mut bins = std::collections::BTreeMap::<(usize, usize), Vec<(u32, u32)>>::new();
-    for leg in rows::<Leg>(include_bytes!(
-        "../../../../data/world_map/corridors_1900/corridors.jsonl.gz"
-    )) {
-        let leg = leg?;
-        if leg.mode != "land" {
-            continue;
-        }
+    for leg in legs {
         let grade = state.grade(
             &leg.edge_id,
             leg.grade_1900.ok_or_else(|| invalid(&leg.edge_id))?,
@@ -169,27 +168,186 @@ pub(crate) fn encode(words: &mut Vec<u32>, state: &dyn CorridorState) -> io::Res
             }
         }
     }
+    // Sixteen row masks and a compact list replace 256 mostly empty offsets.
+    let mut row_sizes = BTreeMap::new();
+    for &(degree, cell) in bins.keys() {
+        *row_sizes.entry((degree, cell / 16)).or_insert(0usize) += 1;
+    }
+    let mut row_at = 0;
+    let mut previous = None;
     for ((degree, cell), runs) in bins {
         if words[degree] == 0 {
             words[degree] = words.len() as u32;
-            words.resize(words.len() + 256, 0);
+            words.resize(words.len() + 16, 0);
         }
-        let head = words[degree] as usize + cell;
+        let row = words[degree] as usize + cell / 16;
+        if previous != Some(row) {
+            previous = Some(row);
+            row_at = words.len();
+            words[row] = ((row_at - words[degree] as usize) as u32) << 16;
+            words.resize(row_at + row_sizes[&(degree, cell / 16)], 0);
+        }
+        if row_at - words[degree] as usize > 65535 {
+            return Err(invalid("road row overflow"));
+        }
+        let head = row_at + (words[row] & 65535).count_ones() as usize;
+        words[row] |= 1 << (cell % 16);
         words[head] = words.len() as u32;
-        words.push(runs.len() as u32);
-        for (start, end) in runs {
-            words.extend([start, end]);
+        let at = words.len();
+        words.push(0);
+        for (mut start, end) in runs {
+            while start < end {
+                let n = ((end - start) / 3).min(1023);
+                words.push(start | n << 22);
+                start += n * 3;
+            }
         }
+        words[at] = (words.len() - at - 1) as u32;
     }
+    if words.len() >= 1 << 22 {
+        return Err(invalid("road address overflow"));
+    }
+    encode_fields(words);
     eprintln!(
         "P77 land segments={count} district+road words={}",
         words.len()
     );
-    let manifest: serde_json::Value = serde_json::from_str(include_str!(
+    Ok(())
+}
+
+// HYDE 3.2.1, 1900. Keep native 5 arc-minute cells. A zero directory entry
+// covers a whole empty degree. Each occupied cell has 3 intensity bits and
+// one rice flag. No second map texture or per-frame resource queries.
+fn encode_fields(words: &mut Vec<u32>) {
+    use wwo_map_lab::resource_geography::agriculture::{CellId, Field};
+    let start = words.len();
+    words[64801] = start as u32;
+    words.resize(start + 64800, 0);
+    for y in 0..180 {
+        for x in 0..360 {
+            let mut tile = [0u32; 18];
+            for i in 0..144 {
+                let ll = [
+                    x as f64 - 180. + ((i % 12) as f64 + 0.5) / 12.,
+                    90. - y as f64 - ((i / 12) as f64 + 0.5) / 12.,
+                ];
+                let id = CellId::at(ll).unwrap();
+                let crop = id.hectares(Field::Cropland).unwrap_or(0.);
+                let pasture = id.hectares(Field::Pasture).unwrap_or(0.);
+                let share = (crop + pasture * 0.60) / id.area_ha() as f32;
+                if share < 0.008 {
+                    continue;
+                }
+                let rice = crop > 0. && id.hectares(Field::Rice).unwrap_or(0.) > crop * 0.16;
+                let intensity = (share.sqrt() * 8.).ceil().min(7.) as u32;
+                tile[i / 8] |= (intensity | (rice as u32) << 3) << ((i % 8) * 4);
+            }
+            if tile.iter().any(|&w| w != 0) {
+                words[start + y * 360 + x] = words.len() as u32;
+                words.extend(tile);
+            }
+        }
+    }
+}
+
+pub(super) struct Route {
+    pub(super) ends: [String; 2],
+    pub(super) rail: bool,
+    pub(super) legs: Vec<Leg>,
+}
+
+pub(super) fn routes() -> io::Result<Vec<Route>> {
+    let mut by_id = BTreeMap::<String, Vec<Leg>>::new();
+    let mut count = 0;
+    for row in rows::<Leg>(include_bytes!(
+        "../../../../data/world_map/corridors_1900/corridors.jsonl.gz"
+    )) {
+        let leg = row?;
+        if leg.mode == "land" {
+            count += leg.lon_lat.len() - 1;
+            by_id.entry(leg.edge_id.clone()).or_default().push(leg);
+        }
+    }
+    // Validate source completeness before trimming urban approaches.
+    let manifest: Value = serde_json::from_str(include_str!(
         "../../../../data/world_map/corridors_1900/manifest.json"
     ))?;
     if manifest["land_segments"] != count || manifest["wet_land_segments"] != 0 {
         return Err(invalid("incomplete land corridor data"));
     }
-    Ok(())
+    let mut result = Vec::new();
+    for mut legs in by_id.into_values() {
+        legs.sort_by_key(|l| l.leg);
+        let first = &legs[0];
+        let ends = [first.corridor_from.clone(), first.corridor_to.clone()];
+        let rail = first.grade_1900.ok_or_else(|| invalid(&first.edge_id))? >= 2;
+        result.push(Route { legs, ends, rail });
+    }
+    result.sort_by_key(|r| !r.rail);
+    Ok(result)
+}
+
+impl Route {
+    pub(super) fn reverse(&mut self) {
+        self.legs.reverse();
+        for leg in &mut self.legs {
+            leg.lon_lat.reverse();
+        }
+    }
+
+    pub(super) fn origin(&self) -> DVec3 {
+        radial(self.legs[0].lon_lat[0])
+    }
+
+    // Candidate points are on dry chords. Split legs at ferries stay separate.
+    pub(super) fn approaches(&self, center: DVec3, target: f64) -> Vec<(usize, usize, Geo, Geo)> {
+        let origin = radial(self.legs[0].lon_lat[0]);
+        let last = radial(*self.legs.last().unwrap().lon_lat.last().unwrap());
+        let limit = (origin.distance(last) * EARTH * 0.44).min(target * 1.8 + 1300.);
+        let mut points = Vec::new();
+        'legs: for (i, leg) in self.legs.iter().enumerate() {
+            for (j, w) in leg.lon_lat.windows(2).enumerate() {
+                let n = ((radial(w[0]).distance(radial(w[1])) * EARTH / 100.).ceil() as usize)
+                    .clamp(1, 256);
+                for k in 0..n {
+                    let t = k as f64 / n as f64;
+                    let p = std::array::from_fn(|a| w[0][a] + (w[1][a] - w[0][a]) * t);
+                    let dist = origin.distance(radial(p)) * EARTH;
+                    if dist > limit {
+                        break 'legs;
+                    }
+                    points.push((i, j, p, w[1]));
+                }
+            }
+        }
+        let score = |p: Geo| (center.distance(radial(p)) * EARTH - target).abs();
+        points.sort_by(|a, b| score(a.2).total_cmp(&score(b.2)));
+        points
+    }
+    pub(super) fn frontage(&self, range: f64) -> Vec<Geo> {
+        let mut points = Vec::new();
+        let first = radial(self.legs[0].lon_lat[0]);
+        for leg in &self.legs {
+            for w in leg.lon_lat.windows(2) {
+                let n =
+                    ((radial(w[0]).distance(radial(w[1])) * EARTH / 125.).ceil() as usize).max(1);
+                for k in 0..n {
+                    let p = std::array::from_fn(|i| {
+                        w[0][i] + (w[1][i] - w[0][i]) * k as f64 / n as f64
+                    });
+                    if first.distance(radial(p)) * EARTH > range {
+                        return points;
+                    }
+                    points.push(p);
+                }
+            }
+        }
+        points
+    }
+    pub(super) fn trim(&mut self, i: usize, j: usize, p: Geo) {
+        self.legs.drain(..i);
+        let line = &mut self.legs[0].lon_lat;
+        line.drain(..j);
+        line[0] = p;
+    }
 }

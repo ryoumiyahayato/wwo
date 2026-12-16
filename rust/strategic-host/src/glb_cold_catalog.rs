@@ -1,6 +1,11 @@
 // Embedded from the exact archived runtime files. Append a pack to extend the catalog.
 const PACKS: &[Pack] = &[
     Pack {
+        id: "railhead",
+        manifest: include_bytes!("../../../assets/models/1900/railhead/manifest.json"),
+        files: &[("railhead_1900.glb", include_bytes!("../../../assets/models/1900/railhead/railhead_1900.glb"))],
+    },
+    Pack {
         id: "ships_trains",
         manifest: include_bytes!("../../../assets/models/1900/ships_trains/vehicles_manifest.json"),
         files: &[

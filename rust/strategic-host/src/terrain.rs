@@ -9,7 +9,7 @@ use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 // Opening-only masks, stored with the existing street and park layers.
 pub(crate) const CITY_WORDS: usize = 3_600_000;
 #[derive(Default)]
-pub(crate) struct CityGround(Vec<District>);
+pub(crate) struct CityGround(Vec<District>, pub(crate) Vec<crate::cold_scene::corridors::Leg>);
 // sRGB swatches for stone and three roof finishes. The same stone swatch
 // travels to the ground mask and the instance shader.
 #[derive(Clone, Copy)]
@@ -95,7 +95,7 @@ impl CityGround {
         let mut atlas=Vec::<u8>::new();
         let (mut x,mut y,mut row)=(0,0,0);
         // Degree buckets link all overlapping masks, including across 180°.
-        let mut words=vec![0u32;360*180+1];
+        let mut words=vec![0u32;360*180+2];
         for district in self.0 {
             let [lon,lat]=district.origin;
             let sx=111195.*lat.to_radians().cos().max(0.01);
@@ -145,6 +145,7 @@ impl CityGround {
                 }
             }
         }
+        crate::cold_scene::corridors::encode(&mut words,&crate::cold_scene::corridors::Opening,self.1)?;
         if words.len()>CITY_WORDS {return Err(io::Error::other("city ground storage exhausted"));}
         Ok((words,atlas))
     }

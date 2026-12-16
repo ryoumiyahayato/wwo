@@ -49,6 +49,9 @@ fn landscape_coverage(page: LandscapePage) -> f32 {
     return textureSampleLevel(terrain_detail, linear, page.texel / 264., page.slot, 0.).a;
 }
 
+// The opposing DEM taps distinguish a valley floor from a ridge with
+// the same gradient. Reuse them for the agricultural mask.
+var<private> valley_height:f32=0.;
 fn landscape_slope(page: LandscapePage, latitude: f32, radius: f32, level: u32) -> vec2f {
     let longitude_scale = max(.025, cos(radians(latitude)));
     let polar = 1.-smoothstep(.12,.37,longitude_scale);
@@ -59,6 +62,7 @@ fn landscape_slope(page: LandscapePage, latitude: f32, radius: f32, level: u32) 
     let west = landscape_elevation(page, vec2f(-east_radius,0.));
     let north = landscape_elevation(page, vec2f(0.,-radius));
     let south = landscape_elevation(page, vec2f(0.,radius));
+    valley_height=max(east+west,north+south)*.5;
     let metres = (PI * EARTH) / f32(256u << level);
     let east_span = mix(east_radius*longitude_scale,radius,polar);
     return vec2f(east-west, north-south) / (2. * metres * vec2f(east_span,radius));
@@ -1246,8 +1250,8 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
 
 }
 
-// Reuse this fragment's slope and tree cover for the peri-urban fields.
-var<private> town_arable:f32=1.;
+// Negative until local terrain and cover are available.
+var<private> farm_valley:f32=-1.;
 fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
                   unrecorded: f32) -> vec3f {
     let theme = map_theme();
@@ -1274,17 +1278,22 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     let land = blended_landcover(layers,weight,mpp);
     var slope = vec2f(0.);
     var height = 0.;
+    var banks = 0.;
     for (var i=0u; i<2u; i+=1u) {
         var layer = layers.fine;
         if i == 1u { layer = layers.regional; }
         if layer.weight <= .001 { continue; }
         let radius = max(.60,mix(.74,1.68,smoothstep(55.,290.,mpp))/f32(1u<<i));
         slope += landscape_slope(layer.page,ll.y,radius,7u-i)*layer.weight;
+        banks+=valley_height*layer.weight;
         height += landscape_elevation(layer.page,vec2f(0.))*layer.weight;
     }
     let cover = rural_cover(land,length(slope)/weight,height/weight,0.0);
-    town_arable=(1.-smoothstep(.038,.155,length(slope)/weight))*
-        (1.-smoothstep(.18,.76,cover.forest+cover.snow));
+    let grade=length(slope)/weight;
+    let valley=max(cover.damp,smoothstep(1.5,14.,(banks-height)/weight));
+    if grade<.065+.045*valley && cover.forest+cover.snow<.54 && cover.bare<.58 && water<.32 {
+        farm_valley=valley;
+    }
     let ground_gain = strength*modern*weight;
     let ground = ground_motif(base,ll,world,cover,slope/weight,height/weight,layers.fine,water,
         mpp,unrecorded,ground_gain);

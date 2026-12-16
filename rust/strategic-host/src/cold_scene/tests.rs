@@ -28,7 +28,7 @@ fn with_catalog(test: impl FnOnce(&Catalog)) {
             })
             .collect(),
     );
-    assert_eq!(catalog.0.len(), 234);
+    assert_eq!(catalog.0.len(), 235);
     test(&catalog);
 }
 
@@ -115,9 +115,8 @@ fn census_tiers_build_deterministically_with_one_core_per_identity() {
                 assert_ne!(pose.pigment, 0);
             }
             assert!(headings.len() > 24);
-            let (mut words,atlas) = plan.ground.encode().unwrap();
+            let (words,atlas) = plan.ground.encode().unwrap();
             assert!(atlas.len()/(256*256*4)+2<=256);
-            corridors::encode(&mut words, &corridors::Opening).unwrap();
             assert!(words.len() <= crate::terrain::CITY_WORDS);
             assert!(plan.instances.len() < 131_072);
             plan.instances
