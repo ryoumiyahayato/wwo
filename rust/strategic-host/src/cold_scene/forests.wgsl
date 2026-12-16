@@ -96,9 +96,15 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let sparse=site.savanna*smoothstep(.09,.57,cover.grass+cover.shrub);
     let woodland=smoothstep(.14,.82,cover.forest)*mix(.34,1.,smoothstep(.19,.72,closure));
     let cultivated=plain && hyde_cover(ll).x>.18;
-    let stand=smoothstep(.33,.78,closure);
-    let wild=max(woodland*(1.-site.desert)*select(.88,.012,cultivated),
-        sparse*stand*.56*select(1.,.04,cultivated));
+    // Break open woodland into stands on two scales. Opposing DEM taps
+    // from landscape_slope distinguish gullies from inclined hillsides.
+    let hollow=smoothstep(2.,20.,valley_height-height)*(1.-smoothstep(.06,.22,grade));
+    let moisture=max(cover.damp,hollow);
+    let grove=smoothstep(.60,.77,.74*woodland_structure(world*.19)+.26*closure+.19*moisture);
+    let openWood=site.heat*(1.-smoothstep(.52,.77,site.moisture));
+    let closed=woodland*(1.-site.desert)*mix(1.,.025+.975*grove,openWood);
+    let wild=max(closed*select(.94,.012,cultivated),
+        sparse*(.014+.91*grove)*select(1.,.04,cultivated));
     let chance=landscape_random(seed+7891u);
     if !bank && !cultivated && chance>wild {return;}
 
@@ -106,7 +112,11 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     // coalesce, widen the footprint faster than the vertical silhouette.
     let alpine=height>=1600.;
     let pine=abs(ll.y)>55. || alpine || landscape_random(seed+691u)<landscape_conifers(ll.y,height);
-    let kind=select(select(0u,1u,pine),2u,palm || (abs(ll.y)<23.5 && !alpine && sparse<.3));
+    let solitary=!bank && !cultivated && sparse>.05 && grove<.18 && woodland<.3;
+    let tropical=abs(ll.y)<23.5 && !alpine;
+    let broadleaf=solitary || tropical || openWood>.58;
+    let mixed=tropical && sparse<.3 && landscape_random(seed+327u)<.24;
+    let kind=select(select(0u,1u,pine && !broadleaf),2u,palm || (mixed && !solitary));
     let variation=mix(.81,1.17,landscape_random(seed+811u));
     let natural=mix(mix(16.,30.,site.moisture),7.5,max(sparse,1.-fringe));
     // Fold the mean canopy area of culled neighbours into surviving
@@ -134,7 +144,8 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     }
 
     let phase=local_season(ll.y);
-    let foliage=select(select(phase,-f32(kind),kind!=0u),-3.,palm);
+    let leaf=select(phase,1.,tropical || openWood>.58);
+    let foliage=select(select(select(leaf,-f32(kind),kind!=0u),-3.,palm),-4.,solitary);
     let snow=winter_snow(ll.y,height,phase);
     let index=atomicAdd(&grove_out.draws[kind].count,1u);
     if index>=16384u {return;}

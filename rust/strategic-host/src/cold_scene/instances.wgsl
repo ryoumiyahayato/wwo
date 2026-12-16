@@ -19,9 +19,15 @@ fn pose_weights(phase:f32)->vec4f {
 }
 
 @vertex
-fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
+fn vs(@builtin(vertex_index) vertex:u32,
+      @location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
       @location(3) x: vec4f, @location(4) y: vec4f,
       @location(5) z: vec4f, @location(6) origin: vec4f) -> InstanceOut {
+    // Phase -4 reuses just the central tree of global_forest_broadleaf
+    // v2. Its disjoint vertices start at 658 after the base and four trees.
+    if origin.w<0. && x.w== -4. && vertex<658u {
+        return InstanceOut(vec4f(0.,0.,2.,1.),vec4f(0.),origin.w,0.);
+    }
     let district = origin.w > 1.;
     let rise = p.y;
     let foot = origin.xyz + x.xyz * p.x + z.xyz * p.z;
@@ -59,8 +65,11 @@ fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
             opacity*=1.-.83*w.w*canopy*(1.-snow);
         } else if x.w== -1. {
             leaves=mix(color.rgb,vec3f(.020,.063,.039),.74);
-        }
-        if x.w== -3. {
+        } else if x.w== -2. {
+            leaves=vec3f(.038,.161,.043)*(.68+1.43*color.g);
+        } else if x.w== -4. {
+            leaves=vec3f(.071,.145,.024)*(.73+1.65*color.g);
+        } else if x.w== -3. {
             // Olive date-palm fronds on the mixed tropical cluster.
             leaves=vec3f(.087,.225,.044)*(.62+1.9*color.g);
         }
@@ -117,7 +126,7 @@ fn base(@builtin(vertex_index) index: u32, @location(3) x: vec4f, @location(4) y
     let corners = array<vec2f,6>(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(1.,1.),
         vec2f(1.,1.),vec2f(-1.,1.),vec2f(-1.,-1.));
     let uv = corners[index];
-    let span=select(vec2f(x.w,z.w),vec2f(1.52),origin.w<0. && origin.w!= -2.);
+    let span=select(vec2f(x.w,z.w),vec2f(select(1.52,.72,x.w== -4.)),origin.w<0. && origin.w!= -2.);
     var offset = (uv.x*x.xyz*span.x + uv.y*z.xyz*span.y)*1.38;
     if origin.w<0. && origin.w!= -2. {
         // Offset the grove shadow down-sun in the ground plane, independent

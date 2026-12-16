@@ -995,18 +995,83 @@ struct BiomeWeights {
     soil:f32,
 };
 
-// Stagger the subdivisions along each strip. Use sphere coordinates so
-// the pattern continues across QPK edges and the longitude wrap.
-fn field_parcels(world:vec3f, drift:f32, mpp:f32)->vec2f {
+// A shared, oblique division inside each pair makes adjacent plots
+// complementary. Unsplit pairs form longer uninterrupted fields.
+// Return the plot number and distance to the closest boundary in metres.
+fn field_division(at:f32, unit:f32, salt:u32, lateral:f32, merge:f32)->vec2f {
+    let pair=floor(at*.5);
+    let id=salt+bitcast<u32>(i32(pair))*39119u;
+    let position=at-2.*pair;
+    let cut=mix(.60,1.40,landscape_random(id))
+        +.26*(landscape_random(id+241u)-.5)*lateral;
+    let divided=landscape_random(id+73u)>=merge;
+    let gap=min(position,2.-position);
+    return vec2f(pair*2.+select(0.,1.,divided && position>=cut),
+        unit*select(gap,min(gap,abs(position-cut)),divided));
+}
+
+// Warped seed cells span about 7–10 km at the equator. Only the seed
+// address wraps. The displacement remains continuous at the dateline.
+fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f)->vec3f {
+    let bend=ground_field(world.yzx*(EARTH/4530.));
+    let q=ll*vec2f(4096./360.,2730./180.)+vec2f(bend*.092+.015*drift,.023*drift-.06*bend);
+    let cell=vec2i(floor(q));
+    var nearest=4.;
+    var second=4.;
+    var delta=vec2f(0.);
+    var district=0u;
+    for(var y=-1;y<=1;y++) {
+        for(var x=-1;x<=1;x++) {
+            let offset=vec2i(x,y);
+            let address=bitcast<vec2u>(cell+offset);
+            let key=landscape_seed(vec2u(address.x&4095u,address.y));
+            let pos=.18+.64*vec2f(landscape_random(key),landscape_random(key+723u));
+            let v=fract(q)-vec2f(offset)-pos;
+            let r=dot(v,v);
+            second=min(second,max(nearest,r));
+            if r<nearest {nearest=r;delta=v;district=key;}
+        }
+    }
+
+    // Give each catchment its own bearing, row spacing and mixture of crops.
+    let angle=PI*landscape_random(district+313u);
+    let axis=vec2f(cos(angle),sin(angle));
+    let metres=delta*vec2f(2.*PI*EARTH/4096.*max(.15,cos(radians(ll.y))),PI*EARTH/2730.);
+    let local=vec2f(dot(metres,axis),dot(metres,vec2f(-axis.y,axis.x)));
+    let width=mix(310.,740.,landscape_random(district+31u));
+    let across=local.y/width+.085*drift;
+    let strip=field_division(across,width,district,drift*2.,.13);
+    let row=district+bitcast<u32>(i32(strip.x))*12517u;
+    let span=width*mix(1.1,2.85,landscape_random(row+790u));
+    let along=local.x/span+landscape_random(row)+.08*drift;
+    let lot=field_division(along,span,row+643u,across-strip.x-.5,.24);
+    let plot=row+bitcast<u32>(i32(lot.x))*24133u;
+    let interior=smoothstep(0.,1.14*mpp,min(strip.y,lot.y));
+    let seam=smoothstep(0.,.00043*mpp,second-nearest);
+    let ripeness=.57*landscape_random(plot+111u)+.43*landscape_random(district+99u)+.13*bend;
+    var tint=mix(vec3f(.201,.388,.171),vec3f(.548,.656,.282),smoothstep(.12,.62,ripeness));
+    tint=mix(tint,vec3f(.919,.706,.291),smoothstep(.54,.81,ripeness));
+    let fallow=smoothstep(.78,.96,landscape_random(plot+57u)+.09*drift);
+    tint=mix(tint,vec3f(.743,.568,.384),fallow);
+    let verge=mix(season,vec3f(.346,.453,.219),.58);
+    return mix(verge,mix(season,tint,.68),(.80+.20*interior)*seam)
+        *(1.+.14*drift-.028*(1.-interior));
+}
+
+// Wind-combed ground cover. Stretch the field along a world-space axis,
+// then fade the narrow bands before their projected width falls below a pixel.
+fn grass_surface(world:vec3f, mpp:f32, drift:f32, fine:f32, grit:f32, wet:f32)->vec3f {
+    let wind=normalize(vec3f(.77,.19,-.61));
     let p=world*EARTH;
-    let along=dot(p,vec3f(.73,.24,-.64))/940.+drift*.39;
-    let across=dot(p,vec3f(-.20,.97,.11))/510.+drift*.27;
-    let row=bitcast<u32>(i32(floor(across)));
-    let uv=vec2f(along+landscape_random(row),across);
-    let id=landscape_seed(bitcast<vec2u>(vec2i(floor(uv))));
-    let edge=(.5-abs(fract(uv)-.5))*vec2f(940.,510.);
-    let inner=smoothstep(0.,1.18*mpp,min(edge.x,edge.y));
-    return vec2f((landscape_random(id)-.5)*inner,1.-inner);
+    let comb=p-.67*wind*dot(wind,p)+vec3f(138.,-216.,89.)*drift;
+    let tufts=ground_field(comb/153.+vec3f(.72,-.41,.33)*fine);
+    let reach=mpp/max(.45,view.chart_origin.z);
+    let fibre=(tufts+.50*grit)*(1.-smoothstep(78.,148.,reach));
+    let swath=ground_field(mix(comb,p,.55).zxy/739.+drift*.44);
+    let damp=smoothstep(-.27,.39,swath+.77*drift+.26*fine+.34*(wet-.5));
+    let tint=mix(vec3f(.089,.049,-.008),vec3f(-.110,.018,-.046),damp);
+    let roughness=(.085*fine+.14*fibre)*(.89-.31*damp);
+    return tint+vec3f(.106,.111,.054)*fibre+vec3f(.59,.56,.38)*roughness;
 }
 
 fn natural_weights(site:Habitat,land:LandCover,h:f32)->BiomeWeights {
@@ -1048,7 +1113,12 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let high=mix(vec3f(.49,.445,.401),vec3f(.429,.512,.35),
         smoothstep(.23,.63,site.moisture+drift*.17))*(1.+.14*fine);
     let wood=mix(vec3f(.184,.295,.203),vec3f(.197,.37,.174),site.heat)*(1.+.18*drift);
-    let pigment=herb*w.open.x+savanna*blade*w.open.y+sand*w.open.z+stone*w.open.w
+    let pasture=(w.open.x+w.open.y)*(1.-farm)*(1.-smoothstep(.11,.35,grade))*close;
+    var turf=herb*w.open.x+savanna*blade*w.open.y;
+    if pasture>.01 {
+        turf+=pasture*grass_surface(world,mpp,drift,fine,grit,wet);
+    }
+    let pigment=turf+sand*w.open.z+stone*w.open.w
         +high*w.upland.x+wood*w.upland.y+base*w.soil;
     let rock=smoothstep(.115,.46,grade+.033*fine);
     let beds=sin(h*.073+drift*3.)*(1.-smoothstep(20.,65.,grade*mpp));
@@ -1063,9 +1133,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let glint=mix(vec3f(.848,.842,.818),vec3f(.738,.829,.872),ice);
     var substrate=mix(base,pigment,.87);
     if farm>.001 {
-        let parcel=field_parcels(world,drift,mpp);
-        let tilled=mix(grass,vec3f(.67,.55,.284),.24+drift*.25)
-            +vec3f(.28,.182,.092)*parcel.x-vec3f(.042,.035,.019)*parcel.y;
+        let tilled=field_parcels(ll,world,drift,mpp,grass);
         substrate=mix(substrate,tilled,.98*farm);
     }
     let material=mix(mix(substrate,cliff,rock),glint,snow);
@@ -1137,7 +1205,12 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     // cells. Preserve urban, bare and permanent snow cover.
     var farm=0.;
     if mpp<145. && grade<.13 && height/weight<2200. {
-        farm=smoothstep(.075,.40,hyde_cover(ll).x)*(1.-smoothstep(.03,.13,grade))
+        // Keep historical acreage authoritative. In partially cultivated
+        // districts, continuous crop cover softens the transition to pasture.
+        let arable=hyde_cover(ll).x;
+        let fields=max(smoothstep(.048,.33,arable),
+            .67*smoothstep(.012,.16,arable)*smoothstep(.22,.81,cover.crop));
+        farm=fields*(1.-smoothstep(.03,.13,grade))
             *(1.-smoothstep(80.,145.,mpp))*(1.-smoothstep(1600.,2200.,height/weight))
             *(1.-smoothstep(.14,.56,cover.urban+cover.bare+cover.snow));
     }
@@ -1163,7 +1236,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             *(1.-smoothstep(.12,.60,cover.forest+cover.snow))
             *(1.-smoothstep(.30,.72,cover.bare))
             *(1.-smoothstep(.01,.32,water));
-        farm_site.x=mix(suitable,.36,farm)*ground_gain;
+        farm_site.x=mix(suitable,.21,farm)*ground_gain;
     }
     let lit=ground_temperature(ground,world,water,mpp,cover.damp,smoothstep(.015,.28,grade));
     if oil { return lit; }
