@@ -6,6 +6,7 @@ pub(crate) use market_production::{allocate_shift_funding, ShiftBid, ShiftFundin
 #[cfg(test)]
 use crate::formal_bootstrap::market_stability_soak as soak;
 mod catalog;
+pub mod warehouse;
 mod settlement;
 mod purchase_budget;
 pub(crate) use purchase_budget::DailyBuyer;
@@ -992,6 +993,8 @@ impl MacroEconomy {
             return Err(invalid("macro settlement requires the next daily boundary"));
         }
         self.check_responsibility(population, managed_population)?;
+        // Close yesterday's stock before deliveries at the midnight boundary.
+        self.settle_warehouses(clock.snapshot().total_minutes, ledger)?;
         self.industrial_bids.clear();
         self.reorders.clear();
         self.service_requests.clear();
@@ -1164,6 +1167,8 @@ impl MacroEconomy {
             *node.private_exports.entry(shipment.commodity.clone()).or_default() += units;
         }
         let stock = node.goods.get_mut(&shipment.commodity).unwrap();
+        #[cfg(test)]
+        soak::stock_transfer(&shipment.commodity, -units);
         stock.inventory -= units;
         stock.exports += units;
         let good = self.markets.get_mut(&shipment.origin).unwrap().commodities.get_mut(&shipment.commodity).unwrap();
@@ -1184,6 +1189,8 @@ impl MacroEconomy {
 
     fn receive_stock(&mut self, key: &str, commodity: &str, destination: &str, units: f64) {
         let stock = self.local.get_mut(key).unwrap().goods.get_mut(commodity).unwrap();
+        #[cfg(test)]
+        soak::stock_transfer(commodity, units);
         stock.inventory += units;
         stock.imports += units;
         let good = self.markets.get_mut(destination).unwrap().commodities.get_mut(commodity).unwrap();

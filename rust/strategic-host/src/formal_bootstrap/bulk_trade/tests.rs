@@ -1182,7 +1182,8 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
     let inbound = w.dispatch_center_offers(offers).unwrap();
     assert_eq!(inbound.len(), 2);
     let sent: f64 = inbound.values().sum();
-    assert!((w.macro_economy.local[&source].goods[good].inventory - (100. - sent)).abs() <= 1e-12);
+    let source_loss = w.macro_economy.warehouse(&source).unwrap().last_day.lost_units[good];
+    assert!((w.macro_economy.local[&source].goods[good].inventory - (100. - source_loss - sent)).abs() <= 1e-12);
     let mut arrivals = BTreeMap::<i64, Vec<_>>::new();
     for order in w.trade_shipments() {
         let row = order.shipment;
@@ -1231,7 +1232,8 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
             *receipts_by_market.entry((center.clone(), good.to_owned())).or_insert(0.) += row.imports;
             let [sold, open] = node.funded_household_orders(good);
             assert!(sold > 0. && open < QUANTITY_EPSILON, "{center} sold={sold} open={open}");
-            assert!((sold + row.inventory - opening - row.imports).abs() < QUANTITY_EPSILON);
+            let loss = node.warehouse.as_ref().unwrap().last_day.lost_units.get(good).copied().unwrap_or(0.);
+            assert!((sold + row.inventory + loss - opening - row.imports).abs() < QUANTITY_EPSILON);
         }
         let (cash, authorized) = w.ledger.cash_conservation();
         assert_eq!(cash, authorized);

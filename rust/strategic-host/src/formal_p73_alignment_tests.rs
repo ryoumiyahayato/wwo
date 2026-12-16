@@ -278,7 +278,24 @@ fn geography() -> io::Result<()> {
     Ok(())
 }
 
+fn physical_stocks(world: &InitialWorld) -> BTreeMap<String, f64> {
+    let economy = world.macro_economy();
+    let mut totals = BTreeMap::new();
+    for good in economy.trade_catalogue() {
+        if economy.commodity_info(good).unwrap().1 == "local_service" { continue; }
+        let shelves: f64 = economy.local.values().map(|n| n.goods[good].inventory).sum();
+        let domestic: f64 = economy.markets().values().map(|m| m.commodities[good].inventory).sum();
+        assert!((shelves - domestic).abs() <= shelves.max(1.) * 1e-12, "{good} consolidated stock");
+        let relief: f64 = economy.local.values().filter_map(|n| n.relief_food.get(good)).sum();
+        totals.insert(good.to_owned(), shelves + relief);
+    }
+    totals
+}
+
 fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<()> {
+    use crate::formal_bootstrap::market_stability_soak;
+    let opening = physical_stocks(world);
+    market_stability_soak::begin_market_day(world, day);
     let start = std::time::Instant::now();
     for _ in 0..95 {
         world.advance_migrated_domains(15, &BTreeMap::new())?;
@@ -307,6 +324,39 @@ fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<()> {
         .sum::<u64>();
     eprintln!("P73 DAILY path={path} day={day} cash={cash} budget={budget} difference={} cumulative_famine={deaths}", cash - budget);
     assert_eq!(cash, budget, "{path} day={day}");
+    let mut flows = market_stability_soak::take_stock_flows();
+    // The district's same-day relief is a spot sale AND part of consumed.
+    // Remove that overlap using the accepted orders, never a balance residual.
+    for entry in world.district_decisions().filter(|r| r.minute == day * MINUTES_PER_DAY) {
+        if let crate::formal_bootstrap::regime::DistrictAction::GrainRelief { good, quantity_milli } = &entry.order.action {
+            *flows.entry(good.clone()).or_default() += *quantity_milli as f64 / 1000.;
+            eprintln!("WAREHOUSE relief day={day} good={good} milli={quantity_milli}");
+        }
+    }
+    let economy = world.macro_economy();
+    let mut max_error = 0_f64;
+    for (good, end) in physical_stocks(world) {
+        let mut produced = 0.;
+        let mut consumed = 0.;
+        let mut loss = 0.;
+        for n in economy.local.values() {
+            let row = n.goods[&good];
+            produced += row.produced;
+            consumed += row.consumed;
+            loss += n.warehouse.as_ref().unwrap().last_day.lost_units.get(&good).copied().unwrap_or(0.);
+        }
+        let other = flows.get(&good).copied().unwrap_or(0.);
+        let start = opening[&good];
+        let error = (start + produced + other - consumed - loss - end).abs();
+        assert!(error <= (start + produced + other.abs()).max(1.) * 1e-12,
+            "{path} day={day} {good}: start={start} produced={produced} net={other} consumed={consumed} lost={loss} end={end} error={error}");
+        max_error = max_error.max(error);
+    }
+    let stores = || economy.local.values().map(|n| &n.warehouse.as_ref().unwrap().last_day);
+    let overflow = stores().filter(|s| s.outdoor_slots > 0.).count();
+    let paid: i64 = stores().map(|s| s.paid_centimes).sum();
+    let losses: usize = stores().map(|s| s.lost_units.len()).sum();
+    eprintln!("WAREHOUSE path={path} day={day} goods={} max_error={max_error:e} overflow={overflow} paid={paid} losses={losses}", opening.len());
     assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY);
     if sample {
         inspect(world, day, &hours);
