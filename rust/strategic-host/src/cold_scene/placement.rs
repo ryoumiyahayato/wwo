@@ -1,3 +1,4 @@
+mod avenues;
 use super::*;
 use serde::Deserialize;
 use std::{
@@ -657,89 +658,6 @@ impl<'a> Plan<'a> {
         Ok(anchors)
     }
 
-    // Choose the local direction of least climb at each distance. One
-    // polyline drives infill setbacks, hamlets and the cached terrain pass.
-    fn roads(
-        &mut self,
-        ground: &mut crate::terrain::District,
-        origin: Geo,
-        heading: f64,
-        tier: u8,
-        rng: &mut Stream,
-    ) -> io::Result<()> {
-        let count = [0, 8, 7, 6, 5, 4][tier as usize];
-        for arm in 0..count {
-            let initial = heading
-                + std::f64::consts::TAU
-                    * (arm as f64
-                        + if arm == 0 {
-                            0.
-                        } else {
-                            0.53 * (rng.next() - 0.5)
-                        })
-                    / count as f64;
-            let mut angle = initial;
-            let mut path = [DVec2::ZERO; crate::terrain::ROAD_STEPS + 1];
-            let mut last = if let Some(dem) = &mut self.elevation {
-                dem.sample(origin)?
-            } else {
-                0.
-            };
-            for (step, point) in path.iter_mut().enumerate().skip(1) {
-                let r = step as f64 * ground.interval;
-                let turn = if r < ground.radius { 0.23 } else { 0.54 };
-                let aim =
-                    angle + (initial - angle) * 0.11 + turn * (rng.next() - 0.5) / step as f64;
-                let mut best = f64::INFINITY;
-                let mut height = last;
-                for offset in [0., 1., -1.] {
-                    let a = aim + offset * turn / step as f64;
-                    let d = DVec2::from_angle(a) * r;
-                    let p = shifted(origin, d);
-                    let z = if let Some(dem) = &mut self.elevation {
-                        dem.sample(p)?
-                    } else {
-                        0.
-                    };
-                    let cost = (z - last).abs()
-                        + offset.abs() * 6.
-                        + if self.water.land(p)? { 0. } else { 220. };
-                    if cost < best {
-                        best = cost;
-                        *point = d;
-                        angle = a;
-                        height = z;
-                    }
-                }
-                last = height;
-            }
-            ground.avenues.push(path);
-        }
-        // Share a trunk to the first junction. Let each branch peel away
-        // over several samples, retaining the valley route farther out.
-        let mut junctions = Stream(rng.0.rotate_left(13).max(1));
-        for arm in (1..count).step_by(2) {
-            let parent = if arm + 1 < count && junctions.next() < 0.5 {
-                arm + 1
-            } else {
-                arm - 1
-            };
-            let fork = (ground.radius * (0.13 + 0.33 * junctions.next()) / ground.interval).ceil()
-                as usize;
-            let trunk = ground.avenues[parent];
-            let path = &mut ground.avenues[arm];
-            path[..=fork].copy_from_slice(&trunk[..=fork]);
-            let bend = 2. + junctions.next() * 3.;
-            for j in fork + 1..path.len() {
-                let progress = ((j - fork) as f64 / bend).min(1.);
-                let factor = progress * (2. - progress);
-                let radius = path[j].length();
-                path[j] = trunk[j].lerp(path[j], factor).normalize() * radius;
-            }
-        }
-        Ok(())
-    }
-
     fn garden(&mut self, tree: Asset, p: Geo, axis: DVec2, width: f64) -> io::Result<()> {
         let e = tree.extent();
         if self.place_scaled(tree, p, axis, MAX_MPP, width / (2. * e.x.max(e.z)))? {
@@ -752,6 +670,7 @@ impl<'a> Plan<'a> {
 
     fn parks(
         &mut self,
+        roads: &[[DVec2; 2]],
         ground: &mut crate::terrain::District,
         origin: Geo,
         tree: Asset,
@@ -764,19 +683,17 @@ impl<'a> Plan<'a> {
             if ground.parks.len() >= count {
                 break;
             }
-            let road = &ground.avenues[i % ground.avenues.len()];
-            let ring = if i < count * 30 {
-                0.24 + 0.61 * rng.next()
+            // If the shoreline leaves no viable street, parks still get
+            // independent dry sites around the town centre.
+            let (base, axis) = if roads.is_empty() {
+                let axis = DVec2::from_angle(std::f64::consts::TAU * rng.next());
+                (axis * ground.radius * rng.next(), axis)
             } else {
-                0.75 + 0.55 * rng.next()
+                let [a, b] = roads[i % roads.len()];
+                (a.lerp(b, rng.next()), (b - a).normalize())
             };
-            let t = ring * ground.radius / ground.interval;
-            let j = t as usize;
-            let axis = (road[j + 1] - road[j]).normalize();
             let r = size * (0.71 + 0.41 * rng.next()) * if i > count * 30 { 0.62 } else { 1. };
-            let d = road[j].lerp(road[j + 1], t.fract()).normalize_or_zero()
-                * (t * ground.interval)
-                + axis.perp() * (r * 0.76 + 54.) * if rng.next() < 0.5 { -1. } else { 1. };
+            let d = base + axis.perp() * (r * 0.76 + 54.) * if rng.next() < 0.5 { -1. } else { 1. };
             let p = shifted(origin, d);
             if !self.vacant(radial(p), r * 0.75)
                 || !self.water.land(p)?
@@ -870,26 +787,58 @@ impl<'a> Plan<'a> {
         self.crossings = corridors::Crossings::read(self.catalog)?;
         let mut heads: Vec<Geo> = Vec::new();
         let mut ends = 0;
+        // Market, census and station records can describe the same town.
+        // Resolve both ends before trimming changes their geometry.
+        let nearby = |origin: DVec3, reach: f64| {
+            districts
+                .iter()
+                .filter_map(|(&key, &(center, radius))| {
+                    let d = origin.distance(center) * EARTH;
+                    (d < radius * reach).then_some((key, d))
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|v| v.0)
+        };
+        let owner_at = |node: &str, origin: DVec3| {
+            owners.get(node).map(String::as_str).or_else(|| nearby(origin, 1.))
+        };
+        let outside_landmarks = |plan: &Self, p: Geo| {
+            plan.landmarks.values().all(|&index| {
+                let pose = plan.instances[index];
+                let size = pose.asset.extent() * pose.scale;
+                pose.up.distance(radial(p)) * EARTH >= size.x.hypot(size.z) + 70.
+            })
+        };
         for mut route in corridors::routes()? {
-            for side in 0..2 {
+            let end = *route.legs.last().unwrap().lon_lat.last().unwrap();
+            let cities = [
+                owner_at(&route.ends[0], route.origin()),
+                owner_at(&route.ends[1], radial(end)),
+            ];
+            // Do not draw clipped stubs between two internal records. Only
+            // the street graph serves these trips. Preserve all through routes,
+            // tracks and legs that leave the built district.
+            if let [Some(a), Some(b)] = cities {
+                let (center, radius) = districts[a];
+                if !route.rail
+                    && a == b
+                    && route
+                        .legs
+                        .iter()
+                        .flat_map(|leg| &leg.lon_lat)
+                        .all(|&p| center.distance(radial(p)) * EARTH < radius)
+                {
+                    continue;
+                }
+            }
+            for (side, owner) in cities.into_iter().enumerate() {
                 let origin = route.origin();
-                // A rail_stop may have its own transport node inside a census
-                // city (Beijing). Use the built district for that approach too.
-                let owner = owners
-                    .get(&route.ends[side])
-                    .map(String::as_str)
-                    .or_else(|| {
-                        districts
-                            .iter()
-                            .filter_map(|(&key, &(center, radius))| {
-                                let d = origin.distance(center) * EARTH;
-                                (d < radius).then_some((key, d))
-                            })
-                            .min_by(|a, b| a.1.total_cmp(&b.1))
-                            .map(|v| v.0)
-                    });
-                if route.rail || owner.is_some() {
-                    let (center, target) = owner.map_or((origin, 120.), |key| {
+                // Unowned suburban nodes can sit just outside the core. Keep
+                // the original endpoint there, including the full inbound leg.
+                let district = owner.or_else(|| nearby(origin, 1.65));
+                if route.rail || district.is_some() {
+                    let local = if route.rail { 120. } else { 0. };
+                    let (center, target) = owner.map_or((origin, local), |key| {
                         let (center, radius) = districts[key];
                         (center, radius * if route.rail { 0.91 } else { 0.82 })
                     });
@@ -904,6 +853,9 @@ impl<'a> Plan<'a> {
                                 continue;
                             }
                             if !route.rail {
+                                if !self.water.land(p)? || !outside_landmarks(self, p) {
+                                    continue;
+                                }
                                 joined = Some((i, j, p, axis));
                                 break 'sites;
                             }
@@ -923,8 +875,9 @@ impl<'a> Plan<'a> {
                         }
                     }
                     // Short branches can have their entire first chord inside
-                    // a reserved core. Seek an adjacent dry platform there.
-                    if joined.is_none() && route.rail {
+                    // a reserved core. Move the last approach chord to a
+                    // nearby dry street corner or platform in that case.
+                    if joined.is_none() {
                         'near: for &(i, j, p, next) in points.iter().take(10) {
                             for k in 1..=160 {
                                 let q = shifted(
@@ -936,11 +889,15 @@ impl<'a> Plan<'a> {
                                 let [e, n, _] = camera::frame(q).map(DVec3::from_array);
                                 let v = radial(next);
                                 let axis = DVec2::new(v.dot(e), v.dot(n)).normalize_or_zero();
-                                if self.water.clear(q, next, false)?
-                                    && self.place_scaled(station, q, axis, 145., 1.5)?
+                                if axis != DVec2::ZERO
+                                    && outside_landmarks(self, q)
+                                    && self.water.clear(q, next, false)?
+                                    && (!route.rail || self.place_scaled(station, q, axis, 145., 1.5)?)
                                 {
                                     joined = Some((i, j, q, axis));
-                                    heads.push(q);
+                                    if route.rail {
+                                        heads.push(q);
+                                    }
                                     break 'near;
                                 }
                             }
@@ -949,18 +906,14 @@ impl<'a> Plan<'a> {
                     let (i, j, p, axis) = joined
                         .ok_or_else(|| invalid(format!("no approach at {}", route.ends[side])))?;
                     route.trim(i, j, p);
-                    if let Some(city) = owner {
+                    if let Some(city) = district {
                         // Protect the approaching roadbed outside the gate too.
                         for q in route.frontage(target + 800.) {
                             self.reserve(q, 100., None);
                         }
                         let layout = layouts.get_mut(city).unwrap();
-                        if !layout
-                            .gates
-                            .iter()
-                            .any(|&(g, _)| radial(g).distance(radial(p)) * EARTH < 30.)
-                        {
-                            layout.gates.push((p, axis));
+                        if !layout.gates.iter().any(|&(g, _, rail)| g == p && rail == route.rail) {
+                            layout.gates.push((p, axis, route.rail));
                         }
                     }
                     if route.rail {
@@ -986,6 +939,7 @@ impl<'a> Plan<'a> {
         axes: &traffic::Axes,
         factories: u32,
         layout: &corridors::Layout,
+        envelope: Option<&[Pose]>,
     ) -> io::Result<(usize, usize)> {
         let mut rng = Stream(seed(city).max(1));
         let origin = camera::geographic(
@@ -1029,55 +983,18 @@ impl<'a> Plan<'a> {
         } else {
             "global_forest_broadleaf"
         })?;
-        let heading = lines
-            .iter()
-            .filter(|(_, rail)| *rail)
-            .min_by(|a, b| corridor(up, a.0).total_cmp(&corridor(up, b.0)))
-            .map_or(phase, |(line, _)| {
-                let v = project(line.1);
-                v.y.atan2(v.x)
-            });
-        self.roads(&mut ground, origin, heading, tier, &mut detail)?;
-        // Fit the last city blocks to the incoming tangent before reserving
-        // setbacks. The GPU samples these same radial nodes for paving.
-        let mut limits = Vec::new();
-        let mut used = vec![false; ground.avenues.len()];
-        for &(gate, tangent) in &layout.gates {
-            let delta = project(radial(gate) - up) * EARTH;
-            let distance = delta.length();
-            if distance < 1. {
-                continue;
+        let roads = if let Some(lots) = envelope {
+            let roads = self.roads(origin, ground.radius, tier, layout, lots, city)?;
+            for &(gate, _, _) in &layout.gates {
+                ground.plaza(project(radial(gate) - up) * EARTH);
             }
-            let dir = delta / distance;
-            let idx = ground
-                .avenues
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| !used[*i])
-                .max_by(|(_, a), (_, b)| a[1].dot(dir).total_cmp(&b[1].dot(dir)))
-                .map(|(i, _)| i)
-                .unwrap_or_else(|| {
-                    used.push(false);
-                    ground
-                        .avenues
-                        .push([DVec2::ZERO; crate::terrain::ROAD_STEPS + 1]);
-                    used.len() - 1
-                });
-            used[idx] = true;
-            let bend = tangent.dot(dir.perp()) / tangent.dot(dir).max(0.62);
-            for (k, point) in ground.avenues[idx].iter_mut().enumerate().skip(1) {
-                let r = ground.interval * k as f64;
-                let f = (r - distance) / distance;
-                let turn = bend * f.clamp(-0.42, 0.);
-                *point = (dir + dir.perp() * turn).normalize() * r;
-            }
-            limits.push((idx, delta));
-            ground.plaza(delta);
-        }
-        self.parks(&mut ground, origin, tree, tier, &mut detail)?;
-        // Grow short, curving frontages from accepted Poisson seeds. Each
-        // successor must independently pass the same disk, plot and bank
-        // tests. No centre lattice or quantised street bearings.
+            self.parks(&roads, &mut ground, origin, tree, tier, &mut detail)?;
+            roads
+        } else {
+            Vec::new()
+        };
+        let start = self.instances.len();
+        // Setbacks, facade directions and paving all follow the pruned graph.
         let mut frontage: Vec<(DVec2, DVec2, u8)> = Vec::new();
         let attempts = [0, 23500, 2100, 720, 245, 120][tier as usize];
         for i in 0..attempts {
@@ -1091,21 +1008,10 @@ impl<'a> Plan<'a> {
                 };
             let next = frontage.pop();
             let d = next.map_or_else(|| node + DVec2::from_angle(angle) * r, |v| v.0);
-            let radial_distance = d.length();
-            let at = radial_distance / ground.interval;
-            if at >= crate::terrain::ROAD_STEPS as f64 {
+            if d.length() >= ground.interval * crate::terrain::ROAD_STEPS as f64 {
                 continue;
             }
-            let j = at as usize;
-            let mut avenue = (f64::INFINITY, DVec2::Y);
-            for road in &ground.avenues {
-                let center =
-                    road[j].lerp(road[j + 1], at.fract()).normalize_or_zero() * radial_distance;
-                let offset = d.distance(center);
-                if offset < avenue.0 {
-                    avenue = (offset, (road[j + 1] - road[j]).normalize());
-                }
-            }
+            let avenue = avenues::nearest(&roads, d);
             let boulevard = if tier <= 2 { 159. } else { 115. };
             if avenue.0 < boulevard
                 || ground.parks.iter().any(|(center, v)| {
@@ -1243,6 +1149,20 @@ impl<'a> Plan<'a> {
                 }
             }
         }
+        if envelope.is_none() {
+            return Ok((0, 0));
+        }
+        if tier == 1 {
+            let lots = &self.instances[start..];
+            let served = lots
+                .iter()
+                .filter(|pose| avenues::nearest(&roads, project(pose.up - up) * EARTH).0 <= 900.)
+                .count();
+            eprintln!(
+                "avenue frontage {city}: {served}/{} plots within 900 m",
+                lots.len()
+            );
+        }
         for &node in &nodes {
             ground.lot(node, 1.);
             if tier == 1 {
@@ -1252,13 +1172,10 @@ impl<'a> Plan<'a> {
         // Tree groups punctuate the main boulevards without changing
         // the procedural woodland renderer or its instance budget.
         if tier <= 3 {
-            for road in &ground.avenues {
-                for k in 1..=(ground.radius / 315.) as usize {
-                    let t = 315. * k as f64 / ground.interval;
-                    let j = t as usize;
-                    let axis = (road[j + 1] - road[j]).normalize();
-                    let d = road[j].lerp(road[j + 1], t.fract()).normalize_or_zero()
-                        * (t * ground.interval);
+            for &[a, b] in &roads {
+                let axis = (b - a).normalize();
+                for k in 1..=(a.distance(b) / 315.) as usize {
+                    let d = a + axis * (315. * k as f64 - 157.5);
                     let side = if k % 2 == 0 { 1. } else { -1. };
                     self.garden(
                         tree,
@@ -1269,12 +1186,13 @@ impl<'a> Plan<'a> {
                 }
             }
         }
-        // The zero sample is implicit in the shader. Store an exact terminal
-        // there only after the street and garden setback calculations.
-        for (idx, gate) in limits {
-            ground.avenues[idx][0] = gate;
-        }
-        let totals = (ground.avenues.len(), ground.parks.len());
+        let totals = (roads.len(), ground.parks.len());
+        self.ground.1.extend(
+            roads
+                .into_iter()
+                .enumerate()
+                .map(|(i, edge)| corridors::Leg::avenue(city, i, edge.map(|v| shifted(origin, v)))),
+        );
         self.ground.add(ground);
         Ok(totals)
     }
@@ -1380,19 +1298,21 @@ impl<'a> Plan<'a> {
         }
         self.approaches(&mut layouts, &owners, &radii)?;
         for (anchors, tier, city) in districts {
+            let layout = layouts.remove(&city).ok_or_else(|| invalid(&city))?;
+            let plants = factories(anchors[0]);
+            // Sample buildable plots with the same masks, siting and seed as
+            // infill. This pass has no street setbacks or permanent reservations.
+            let mut preview = Plan::new(self.catalog, self.water);
+            preview.masks = self.masks;
+            preview.streets(&anchors, tier, &city, axes, plants, &layout, None)?;
             let (spokes, greens) = self.streets(
-                &anchors,
-                tier,
-                &city,
-                axes,
-                factories(anchors[0]),
-                &layouts.remove(&city).ok_or_else(|| invalid(&city))?,
+                &anchors, tier, &city, axes, plants, &layout, Some(&preview.instances),
             )?;
             roads += spokes;
             parks += greens;
             with_parks += usize::from((2..=6).contains(&greens));
         }
-        eprintln!("city ground: {roads} avenues, {parks} parks ({with_parks} cities with 2-6), {hamlets} hamlets ({with_villages} cities)");
+        eprintln!("city ground: {roads} avenue segments, {parks} parks ({with_parks} cities with 2-6), {hamlets} hamlets ({with_villages} cities)");
         if hamlets != 5895 || !layouts.is_empty() || self.instances.len() >= LIMIT {
             return Err(invalid("incomplete opening plan"));
         }

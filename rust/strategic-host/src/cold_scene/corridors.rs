@@ -10,7 +10,7 @@ pub(super) const VILLAGE_MPP: f64 = 6250. / camera::SCALE_TARGET_PIXELS;
 pub(super) struct Layout {
     pub(super) anchor: Geo,
     pub(super) villages: Vec<Geo>,
-    pub(super) gates: Vec<(Geo, DVec2)>,
+    pub(super) gates: Vec<(Geo, DVec2, bool)>,
 }
 #[derive(Deserialize)]
 struct Cluster {
@@ -37,6 +37,21 @@ pub(crate) struct Leg {
     pub(super) edge_id: String,
     grade_1900: Option<u8>,
     pub(super) lon_lat: Vec<Geo>,
+}
+
+impl Leg {
+    // Local streets share the ground index, without creating transport links.
+    pub(super) fn avenue(city: &str, leg: usize, points: [Geo; 2]) -> Self {
+        Self {
+            corridor_from: city.into(),
+            corridor_to: city.into(),
+            leg,
+            mode: "land".into(),
+            edge_id: format!("avenue:{city}"),
+            grade_1900: Some(1),
+            lon_lat: points.into(),
+        }
+    }
 }
 
 fn rows<T: DeserializeOwned>(bytes: &[u8]) -> impl Iterator<Item = io::Result<T>> + '_ {
@@ -377,6 +392,7 @@ struct Bridge {
 #[derive(Default)]
 pub(super) struct Crossings {
     pub(super) models: Vec<Pose>,
+    pub(super) avenues: Vec<Pose>,
     bindings: BTreeMap<String, BTreeMap<usize, ([Geo; 2], f64)>>,
 }
 
