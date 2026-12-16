@@ -5,6 +5,7 @@ use crate::formal_save::{field, integer, invalid, lookup, map, tagged, typed_int
 
 pub(crate) mod producer_clearing;
 mod finality;
+mod firm_budget;
 pub use finality::Exception;
 pub(crate) use finality::{Retention, WINDOW};
 use finality::{Carry, FirmSummary};
@@ -132,6 +133,7 @@ pub struct Ledger {
     accounts: BTreeMap<String, Account>,
     // Derived from the same postings on live settlement and native replay.
     producer_clearing: producer_clearing::Positions,
+    factory: firm_budget::Book,
     owner_accounts: OwnerAccounts,
     transaction_indexes: BTreeMap<String, usize>,
     last_minute: i64,
@@ -519,6 +521,7 @@ impl Ledger {
             carry: None,
             exceptions: Default::default(),
             producer_clearing: Default::default(),
+            factory: Default::default(),
             owner_accounts: OwnerAccounts::new(),
             transaction_indexes: BTreeMap::new(),
             last_minute: 0,
@@ -877,6 +880,9 @@ impl Ledger {
     }
 
     fn append_receipt(&mut self, receipt: Receipt<'_>, kind: &str, reference: &str) {
+        if self.accounts[receipt.from].role == "r1_firm" {
+            self.factory.debit(&receipt, reference, self.accounts[receipt.from].balance);
+        }
         self.index_receipt(&receipt, self.transactions.len(), kind, reference);
         self.transaction_indexes.insert(receipt.id.to_owned(), self.transactions.len());
         self.last_minute = receipt.minute;
@@ -887,6 +893,7 @@ impl Ledger {
         &mut self, id: &str, from: &str, to: &str, amount: i64, minute: i64, kind: &str, reference: &str,
     ) -> io::Result<()> {
         let currency = self.accounts.get(from).ok_or_else(|| invalid("missing source account"))?.denomination.clone();
+        if firm_budget::restricted(id) { return Err(invalid("factory voucher required")); }
         self.post(Receipt { id, from, to, amount, minute, currency: &currency }, kind, reference)
     }
 
@@ -901,6 +908,11 @@ impl Ledger {
     }
 
     pub fn reserve(&mut self, id: &str, account_id: &str, amount: i64) -> io::Result<()> {
+        if firm_budget::restricted(id) { return Err(invalid("protected factory hold")); }
+        self.reserve_checked(id, account_id, amount)
+    }
+
+    fn reserve_checked(&mut self, id: &str, account_id: &str, amount: i64) -> io::Result<()> {
         let regional = self.regional.as_mut().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
         if id.is_empty() || !(1..=MAX_AMOUNT).contains(&amount) {
             return Err(invalid("invalid reservation"));
@@ -922,6 +934,11 @@ impl Ledger {
     }
 
     pub fn release(&mut self, id: &str, amount: i64) -> io::Result<()> {
+        if firm_budget::restricted(id) { return Err(invalid("protected factory hold")); }
+        self.release_checked(id, amount)
+    }
+
+    fn release_checked(&mut self, id: &str, amount: i64) -> io::Result<()> {
         let regional = self.regional.as_mut().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
         let reservation = regional.reservations.get_mut(id).ok_or_else(|| invalid("unknown reservation"))?;
         if !(1..=reservation.amount).contains(&amount) {
@@ -938,6 +955,16 @@ impl Ledger {
     /// Commit all debits, credits and releases together. Incoming funds cannot
     /// cover a debit in the same settlement.
     pub fn batch_payment(
+        &mut self, id: &str, legs: &[PaymentLeg<'_>], minute: i64, releases: &BTreeMap<&str, i64>,
+    ) -> io::Result<()> {
+        if firm_budget::restricted(id) || legs.iter().any(|l| firm_budget::restricted(l.id))
+            || releases.keys().any(|key| firm_budget::restricted(key)) {
+            return Err(invalid("protected factory payment"));
+        }
+        self.commit_batch(id, legs, minute, releases)
+    }
+
+    fn commit_batch(
         &mut self, id: &str, legs: &[PaymentLeg<'_>], minute: i64, releases: &BTreeMap<&str, i64>,
     ) -> io::Result<()> {
         let regional = self.regional.as_ref().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
@@ -972,7 +999,7 @@ impl Ledger {
         }).collect::<Vec<_>>();
         self.apply_receipts(&receipts, &released_by_account)?;
         for (&key, &amount) in releases {
-            self.release(key, amount).expect("payment preparation checked all releases");
+            self.release_checked(key, amount).expect("payment preparation checked all releases");
         }
         let regional = self.regional.as_mut().unwrap();
         regional.payment_batches.insert(id.to_owned(), typed_map([
@@ -1002,6 +1029,7 @@ impl Ledger {
             ("transactions", Value::Array(vec![json!("array"),
                 Value::Array(self.transactions.iter().map(PostedReceipt::snapshot).collect())])),
         ];
+        if !self.factory.is_empty() { fields.push(("factory_budgets", json!(self.factory))); }
         if let Some(carry) = &self.carry {
             fields.push(("carried_forward", json!(carry)));
         }
@@ -1036,13 +1064,14 @@ impl Ledger {
         let carry = lookup(header, "carried_forward");
         let exceptions = lookup(header, "exceptions");
         let reservations = lookup(header, "r1_reservations");
+        let factory = lookup(header, "factory_budgets");
         let budgets = lookup(header, "currency_budgets");
         let batches = lookup(header, "payment_batches");
         let vouchers = lookup(header, "monetary_vouchers");
         let opening = lookup(header, "opening_base");
         if string(header, "schema_id")? != "formal_ledger_state_v1" || string(header, "denomination")? != CURRENCY
-            || reservations.is_some() != native || (!native && (budgets.is_some() || batches.is_some()))
-            || header.len() != 5 + usize::from(carry.is_some()) + usize::from(exceptions.is_some()) + usize::from(native) + usize::from(budgets.is_some())
+            || factory.is_some() && !native || reservations.is_some() != native || (!native && (budgets.is_some() || batches.is_some()))
+            || header.len() != 5 + usize::from(factory.is_some()) + usize::from(carry.is_some()) + usize::from(exceptions.is_some()) + usize::from(native) + usize::from(budgets.is_some())
                 + usize::from(batches.is_some()) + usize::from(vouchers.is_some()) + usize::from(opening.is_some())
         {
             return Err(invalid("invalid ledger snapshot header"));
@@ -1104,6 +1133,7 @@ impl Ledger {
             carry: None,
             exceptions: Default::default(),
             producer_clearing: Default::default(),
+            factory: Default::default(),
             owner_accounts,
             transaction_indexes: BTreeMap::new(),
             last_minute: 0,
@@ -1212,7 +1242,7 @@ impl Ledger {
             if row.len() != 2 { return Err(invalid("invalid reservation")); }
             let id = string(row, "account_id")?;
             let reserved = amount(field(row, "amount")?)?;
-            ledger.reserve(key, id, reserved)?;
+            ledger.reserve_checked(key, id, reserved)?;
         }
         if saved_balances.into_iter().any(|(id, saved)| ledger.accounts[id].balance != saved) {
             return Err(invalid("balances do not match recorded transactions"));
@@ -1236,6 +1266,9 @@ impl Ledger {
             if posted.snapshot() != *row { posted.original = Some(Box::new(row.clone())); }
             ledger.transactions.push(posted);
         }
+        // The journal has already been replayed. Never infer per-site
+        // ownership from aggregate closing cash in a pre-budget save.
+        ledger.restore_factory_book(factory)?;
         Ok(ledger)
     }
 

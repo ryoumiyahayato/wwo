@@ -35,6 +35,11 @@ fn fixture(firms: &[&str]) -> InitialWorld {
         // standing order from existing buyer funds rather than minting a new
         // voucher on each of its 20 lines. Even the longest case spans <100 days.
         world.prepay_test_order(firm, &center, "steel", 1_000_000);
+        // The installed line, not just the opening catalogue, supplies the
+        // live bill of materials. Keep this isolated 20-line fixture in sync.
+        if let Some(line) = world.enterprises.lines.get_mut(firm) {
+            line.plant = plant.clone();
+        }
         opening.industry.insert(firm.to_owned(), plant);
     }
     world.enterprise_opening = Arc::new(opening);

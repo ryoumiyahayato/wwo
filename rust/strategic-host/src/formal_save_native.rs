@@ -478,6 +478,9 @@ impl WorldBootstrap {
         }
         world.restore_finance(saved.finance)?;
         world.validate_private_credit()?;
+        let factory_sites = world.factory_roster().into_iter()
+            .map(|(firm, operator, owner)| (firm, (operator, owner))).collect();
+        world.ledger.validate_factory_sites(world.clock.current_day(), &factory_sites)?;
         world.validate_machine_orders()?;
         world.restore_personal_pledges()?;
         world.restore_district_policy()?;

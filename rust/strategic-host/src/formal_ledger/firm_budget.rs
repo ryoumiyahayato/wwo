@@ -1,0 +1,608 @@
+//! One wallet per legal payer. A weekly allotment is a real reservation,
+//! not a second balance. Cleared proceeds are attribution, never new money.
+use super::*;
+use crate::formal_clock::MINUTES_PER_DAY;
+
+const WEEK: i64 = 7;
+const HOLD: &str = "factory-hold:";
+const TOP_UP: &str = "factory-cart:";
+const CREDIT: &str = "factory-refund:";
+
+pub(super) fn restricted(id: &str) -> bool {
+    [HOLD, TOP_UP, CREDIT, "facility-service:", "upkeep:"].iter().any(|s| id.starts_with(s))
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(transparent)]
+pub(super) struct Book(BTreeMap<String, Wallet>);
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Wallet {
+    day: i64,
+    wages: i64,
+    sites: BTreeMap<String, Site>,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Site {
+    operator: String,
+    since: i64,
+    // Exclusive of grant; net of wages, distributions and all other debits.
+    cleared: i64,
+    grant: i64,
+    requested: i64,
+}
+
+fn period(day: i64) -> i64 { (day - 1) / WEEK }
+fn key(day: i64, account: &str, firm: &str) -> String {
+    format!("{HOLD}{}:{}:{account}:{firm}", period(day), account.len())
+}
+
+// Integer largest remainders; rotate exact ties between weeks. BTreeMap
+// supplies canonical order even when the list of shifts is reversed.
+fn allocate(cash: i64, demand: &BTreeMap<String, i64>, week: i64) -> BTreeMap<String, i64> {
+    let due: i128 = demand.values().map(|&v| i128::from(v)).sum();
+    if due <= cash as i128 { return demand.clone(); }
+    let mut left = cash;
+    let mut shares = BTreeMap::new();
+    let mut remainders = Vec::new();
+    let n = demand.len();
+    for (i, (site, value)) in demand.iter().enumerate() {
+        let numerator = i128::from(*value) * i128::from(cash);
+        let grant = (numerator / due) as i64;
+        left -= grant;
+        shares.insert(site.clone(), grant);
+        remainders.push((-(numerator % due), (i + n - week as usize % n) % n, site));
+    }
+    remainders.sort_unstable();
+    for (_, _, site) in remainders.into_iter().take(left as usize) {
+        *shares.get_mut(site).unwrap() += 1;
+    }
+    shares
+}
+
+impl Book {
+    pub(super) fn is_empty(&self) -> bool { self.0.is_empty() }
+
+    // Called only after a new PlantInvoice has actually cleared, never on a
+    // quote, conversion, subsidy, replay of a transfer or restore of history.
+    pub(super) fn earned(&mut self, payer: &str, site: &str, amount: i64) {
+        let Some(wallet) = self.0.get_mut(payer) else { return };
+        let Some(key) = site.strip_prefix("site:") else { return };
+        if let Some(row) = wallet.sites.get_mut(&format!("firm:{key}")) {
+            row.cleared += amount;
+        }
+    }
+
+    pub(super) fn debit(&mut self, tx: &Receipt<'_>, reference: &str, closing: i64) {
+        let Some(wallet) = self.0.get_mut(tx.from) else { return };
+        // Authorized maintenance is accounted once, at batch commit.
+        if restricted(tx.id) { return; }
+        let key = reference.strip_prefix("site:").map(|k| format!("firm:{k}"));
+        let target = key.as_deref().unwrap_or(reference);
+        let mut rest = tx.amount;
+        if let Some(row) = wallet.sites.get_mut(target) {
+            let used = row.cleared.min(rest);
+            row.cleared -= used;
+            rest -= used;
+            // Assigned wages and distributions cannot spend a sibling's
+            // provenance. Other cash outlays remain attributable only to
+            // the payer; reserve every sibling's unused ordinary grant.
+            let grant: i64 = wallet.sites.values().map(|s| s.grant).sum();
+            rest = rest.min((wallet.earned() + grant - closing).max(0));
+            if rest == 0 { return; }
+        }
+        // Unlabelled senior parent payments retire provenance pro rata.
+        // A later loan or unrelated deposit must not resurrect spent income.
+        let earned: BTreeMap<_, _> = wallet.sites.iter().map(|(k,s)| (k.clone(), s.cleared)).collect();
+        for (key, used) in allocate(rest, &earned, period(wallet.day)) {
+            wallet.sites.get_mut(&key).unwrap().cleared -= used;
+        }
+    }
+}
+
+impl Wallet {
+    fn earned(&self) -> i64 { self.sites.values().map(|s| s.cleared).sum() }
+}
+
+// Snapshot before production: the first shift's actual receipt belongs
+// exclusively to the earning site; it must not change a sibling's grant.
+pub(crate) struct Opening {
+    free: i64,
+    prior: BTreeMap<String, i64>,
+}
+
+impl Ledger {
+    /// Bind every site before the first production posting, including idle
+    /// lines. A change of operator invalidates both the old claim and hold.
+    pub(crate) fn open_factory_day(
+        &mut self, day: i64, roster: Vec<(String, String, String)>,
+        unpaid: impl Fn(&str) -> u64,
+    ) -> io::Result<BTreeMap<String, Opening>> {
+        if day < 0 || self.factory.0.values().any(|w| day < w.day) {
+            return Err(invalid("out of order factory budget"));
+        }
+        let fresh = self.factory.0.values().all(|w| day != w.day);
+        let mut active = BTreeMap::<String, BTreeMap<String, String>>::new();
+        for (firm, operator, owner) in roster {
+            let Some(balance) = self.default_account(&owner) else { continue };
+            if self.accounts[balance.account_id].role != "r1_firm" { continue; }
+            let sites = active.entry(balance.account_id.into()).or_default();
+            if sites.insert(firm, operator).is_some() { return Err(invalid("duplicate operating site")); }
+        }
+        let mut releases = Vec::new();
+        let mut next = BTreeMap::new();
+        for (payer, mut old) in std::mem::take(&mut self.factory.0) {
+            let renewed = period(old.day) != period(day);
+            let mut wallet = Wallet::default();
+            for (firm, mut row) in std::mem::take(&mut old.sites) {
+                let current = active.get(&payer).and_then(|s| s.get(&firm)) == Some(&row.operator);
+                if (renewed || !current) && row.grant > 0 {
+                    releases.push((key(old.day, &payer, &firm), row.grant));
+                    row.grant = 0;
+                }
+                if current {
+                    if period(day) > period(old.day) + 1 { row.requested = 0; }
+                    wallet.sites.insert(firm, row);
+                }
+            }
+            if !wallet.sites.is_empty() { next.insert(payer, wallet); }
+        }
+        for (id, amount) in releases { self.release_checked(&id, amount)?; }
+        let mut opening = BTreeMap::new();
+        for (payer, sites) in active {
+            let wallet = next.entry(payer.clone()).or_insert_with(Wallet::default);
+            wallet.day = day;
+            wallet.wages = unpaid(&payer).min(MAX_AMOUNT as u64) as i64;
+            for (firm, operator) in sites {
+                wallet.sites.entry(firm).or_insert_with(|| Site { operator, since: day, ..Site::default() });
+            }
+            let account = &self.accounts[&payer];
+            // Do not turn today's production deposits into pooled money.
+            let ordinary = (account.balance - account.reserved - wallet.wages - wallet.earned()).max(0);
+            if fresh && (day - 1) % WEEK == 0 {
+                let prior = wallet.sites.iter().map(|(firm, site)| (firm.clone(),site.cleared)).collect();
+                opening.insert(payer, Opening { free: ordinary, prior });
+            }
+        }
+        self.factory.0 = next;
+        Ok(opening)
+    }
+
+    /// First-day quote x7 or last week's submitted need, whichever is
+    /// larger. No shortage is financed from a sibling's retained proceeds.
+    pub(crate) fn plan_factory_week(
+        &mut self, opening: BTreeMap<String, Opening>, quotes: &BTreeMap<String, i64>,
+        overhauls: &BTreeMap<String, i64>,
+    ) -> io::Result<()> {
+        for (payer, morning) in opening {
+            let account = &self.accounts[&payer];
+            let wallet = &self.factory.0[&payer];
+            let day = wallet.day;
+            let cash = morning.free.min((account.balance - account.reserved - wallet.wages - wallet.earned()).max(0));
+            let mut bids = BTreeMap::new();
+            for (firm, row) in &wallet.sites {
+                let first = quotes.get(firm).copied().unwrap_or(0);
+                let overhaul = overhauls.get(firm).copied().unwrap_or(0);
+                let forecast = (row.requested.max(first * WEEK) + overhaul).min(MAX_AMOUNT);
+                let prior = morning.prior[firm].min(row.cleared);
+                bids.insert(firm.clone(), (forecast - prior).max(0));
+            }
+            for (firm, grant) in allocate(cash, &bids, period(day)) {
+                if grant > 0 { self.reserve_checked(&key(day, &payer, &firm), &payer, grant)?; }
+                let row = self.factory.0.get_mut(&payer).unwrap().sites.get_mut(&firm).unwrap();
+                row.grant = grant;
+                row.requested = 0;
+            }
+        }
+        for wallet in self.factory.0.values_mut() {
+            for (firm, row) in &mut wallet.sites {
+                let quote = quotes.get(firm).copied().unwrap_or(0);
+                row.requested = (row.requested + quote).min(MAX_AMOUNT);
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn factory_limit(&self, account: &str, firm: &str, minute: i64) -> i64 {
+        let Some(wallet) = self.factory.0.get(account) else { return 0 };
+        if wallet.day != minute / MINUTES_PER_DAY { return 0; }
+        let Some(row) = wallet.sites.get(firm) else { return 0 };
+        let payer = &self.accounts[account];
+        let sibling = wallet.earned() - row.cleared;
+        let spendable = payer.balance - payer.reserved + row.grant - wallet.wages - sibling;
+        (row.grant + row.cleared).min(spendable.max(0))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn factory_trace(&self, owner: &str, firm: &str, minute: i64) -> [i64;6] {
+        let Some(b) = self.default_account(owner) else { return [0;6] };
+        let Some(w) = self.factory.0.get(b.account_id) else { return [b.cash,b.reserved,0,0,0,0] };
+        let Some(row) = w.sites.get(firm) else { return [b.cash,b.reserved,w.wages,0,0,0] };
+        [b.cash,b.reserved,w.wages,row.grant,row.cleared,self.factory_limit(b.account_id,firm,minute)]
+    }
+
+    pub(crate) fn dividend_guard(&self, account: &str, firm: &str) -> i64 {
+        let Some(wallet) = self.factory.0.get(account) else { return 0 };
+        // All grants are already excluded by Balance::available.
+        wallet.wages + wallet.earned() - wallet.sites.get(firm).map_or(0, |s| s.cleared)
+    }
+
+    /// Closed checkout: no caller-supplied releases. Bind *each* leg to the
+    /// same operation and beneficiary before allowing the aggregate debit.
+    pub(crate) fn factory_payment(
+        &mut self, firm: &str, batch: &str, legs: &[PaymentLeg<'_>], minute: i64,
+    ) -> io::Result<()> {
+        let bad = || invalid("invalid factory payment authorization");
+        let first = legs.first().ok_or_else(bad)?;
+        let payer = first.from;
+        let day = minute / MINUTES_PER_DAY;
+        let routine = batch == format!("facility-service:{firm}:{day}");
+        if !(routine || batch == format!("upkeep:{firm}:{day}"))
+            || !self.accounts.get(first.to).is_some_and(|a| a.role == MARKET_ROLE) {
+            return Err(bad());
+        }
+        let mut bill = 0;
+        for leg in legs {
+            if leg.from != payer || leg.to != first.to || leg.kind != "goods"
+                || leg.id != format!("{batch}:{}", leg.reference)
+                || !(1..=MAX_AMOUNT - bill).contains(&leg.amount)
+                || !(if routine { matches!(leg.reference, "steel" | "machinery") }
+                    else { matches!(leg.reference, "coal" | "pig_iron" | "lumber" | "steel") }) {
+                return Err(bad());
+            }
+            bill += leg.amount;
+        }
+        if (!routine && legs.len() != 4) || bill > self.factory_limit(payer, firm, minute) {
+            return Err(bad());
+        }
+        let grant = self.factory.0[payer].sites[firm].grant.min(bill);
+        let extra = bill - grant;
+        let weekly = key(day, payer, firm);
+        let cart = format!("{TOP_UP}{batch}");
+        let mut releases = BTreeMap::new();
+        if grant > 0 { releases.insert(weekly.as_str(), grant); }
+        if extra > 0 {
+            self.reserve_checked(&cart, payer, extra)?;
+            releases.insert(cart.as_str(), extra);
+        }
+        if let Err(err) = self.commit_batch(batch, legs, minute, &releases) {
+            if extra > 0 { self.release_checked(&cart, extra)?; }
+            return Err(err);
+        }
+        let row = self.factory.0.get_mut(payer).unwrap().sites.get_mut(firm).unwrap();
+        row.grant -= grant;
+        row.cleared -= extra;
+        Ok(())
+    }
+
+    /// Reconcile a cash-only allowance on one disputed invoice (not a
+    /// physical return). The caller must supply real, unencumbered seller
+    /// funds. An unresolved dispute keeps the invoice past journal closure.
+    pub(crate) fn settle_factory_refund(
+        &mut self, seller: &str, free: i64, id: &str, minute: i64,
+    ) -> io::Result<()> {
+        let bad = || invalid("invalid or already resolved maintenance refund");
+        let tx = &self.transactions[*self.transaction_indexes.get(id).ok_or_else(bad)?];
+        let batch = id.strip_suffix(&format!(":{}", tx.reference)).ok_or_else(bad)?;
+        let firm = batch.strip_prefix("facility-service:").or_else(|| batch.strip_prefix("upkeep:"))
+            .and_then(|v| v.strip_suffix(&format!(":{}", tx.minute / MINUTES_PER_DAY)))
+            .ok_or_else(bad)?.to_owned();
+        let refund = format!("{CREDIT}{id}");
+        if &*tx.to != seller || &*tx.kind != "goods" || tx.amount > free || self.payment(&refund).is_some()
+            || !self.exceptions.get(id).is_some_and(|s| s.contains(&Exception::RefundPending))
+            || !self.has_payment_batch(batch) {
+            return Err(bad());
+        }
+        let payer = tx.from.to_string();
+        let amount = tx.amount;
+        let day = tx.minute / MINUTES_PER_DAY;
+        self.post(Receipt { id: &refund, from: seller, to: &payer, amount, minute, currency: CURRENCY },
+            "goods", id)?;
+        if let Some(row) = self.factory.0.get_mut(&payer).and_then(|w| w.sites.get_mut(&firm)) {
+            if row.since <= day { row.cleared += amount; }
+        }
+        self.resolve_exception(id, Exception::RefundPending)
+    }
+
+    /// Administration is possible after today's factory close, before the
+    /// next roster bind. Return the old operator's unused grants to its
+    /// estate immediately, never to the acquiring office.
+    pub(crate) fn retire_factory_operator(&mut self, operator: &str) -> io::Result<()> {
+        let mut releases = Vec::new();
+        for (payer, wallet) in &mut self.factory.0 {
+            let day = wallet.day;
+            wallet.sites.retain(|firm, row| {
+                if row.operator != operator { return true; }
+                if row.grant > 0 { releases.push((key(day, payer, firm), row.grant)); }
+                false
+            });
+        }
+        self.factory.0.retain(|_, wallet| !wallet.sites.is_empty());
+        for (id, amount) in releases { self.release_checked(&id, amount)?; }
+        Ok(())
+    }
+
+    pub(crate) fn validate_factory_sites(
+        &self, day: i64, sites: &BTreeMap<String, (String, String)>,
+    ) -> io::Result<()> {
+        for (payer, wallet) in &self.factory.0 {
+            for (firm, row) in &wallet.sites {
+                if wallet.day > day || !sites.get(firm).is_some_and(|(operator, owner)|
+                    operator == &row.operator && self.accounts[payer].owner == *owner) {
+                    return Err(invalid("factory permit does not belong to the operating firm"));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn restore_factory_book(&mut self, saved: Option<&Value>) -> io::Result<()> {
+        let bad = || invalid("invalid factory budget or missing site reservation");
+        let book: Book = saved.cloned().map(serde_json::from_value).transpose()?.unwrap_or_default();
+        let mut holds = BTreeMap::new();
+        let mut seen = BTreeSet::new();
+        let mut date = None;
+        for (payer, wallet) in &book.0 {
+            let account = self.accounts.get(payer).ok_or_else(bad)?;
+            if account.role != "r1_firm" || account.denomination != CURRENCY
+                || !(0..=MAX_AMOUNT).contains(&wallet.wages) || wallet.sites.is_empty()
+                || !(0..=MAX_AMOUNT / MINUTES_PER_DAY).contains(&wallet.day)
+                || *date.get_or_insert(wallet.day) != wallet.day {
+                return Err(bad());
+            }
+            let mut remaining = account.balance;
+            for (firm, row) in &wallet.sites {
+                if !firm.starts_with("firm:") || !seen.insert(firm) || row.operator.is_empty()
+                    || !(0..=wallet.day).contains(&row.since) || !(0..=MAX_AMOUNT).contains(&row.requested)
+                    || !(0..=remaining).contains(&row.grant)
+                    || !(0..=remaining - row.grant).contains(&row.cleared) {
+                    return Err(bad());
+                }
+                remaining -= row.grant + row.cleared;
+                if row.grant > 0 {
+                    holds.insert(key(wallet.day, payer, firm), (payer, row.grant));
+                }
+            }
+        }
+        for (id, hold) in self.regional.iter().flat_map(|r| &r.reservations) {
+            if restricted(id) && holds.remove(id) != Some((&hold.account_id, hold.amount)) { return Err(bad()); }
+        }
+        if !holds.is_empty() { return Err(bad()); }
+        self.factory = book;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formal_ledger::producer_clearing::PlantInvoice;
+
+    const A: &str = "firm:a";
+    const B: &str = "firm:b";
+    const C: &str = "firm:c";
+    const COMPANY: &str = "firm:parent";
+    const PAYER: &str = "account:parent";
+    const OTHER: &str = "account:other";
+    const MARKET: &str = "market:town";
+    const SELLER: &str = "account:market_receipts:market:town";
+    const D: i64 = MINUTES_PER_DAY;
+
+    fn fixture(cash: i64) -> Ledger {
+        let mut ledger = Ledger::initialize_people([("person:buyer", 2000)]).unwrap();
+        ledger.open_firm(COMPANY, PAYER, cash).unwrap();
+        ledger.open_firm("firm:other", OTHER, 100).unwrap();
+        ledger.buy_from_market("person:buyer", MARKET, "sale", 1500, 0).unwrap();
+        ledger
+    }
+
+    fn open(l: &mut Ledger, day: i64, sites: &[(&str, i64)], wages: u64) {
+        let roster = sites.iter().map(|(k,_)| (k.to_string(),"organization:parent".into(),COMPANY.into())).collect();
+        let opening = l.open_factory_day(day, roster, |_| wages).unwrap();
+        let bids = sites.iter().map(|(k, v)| (k.to_string(), *v)).collect();
+        l.plan_factory_week(opening, &bids, &BTreeMap::new()).unwrap();
+    }
+    fn earn(l: &mut Ledger, minute: i64, site: &str, surplus: i64) {
+        let invoice = PlantInvoice { account: PAYER.into(), site: site.into(),
+            reference: format!("plant:{site}:{PAYER}:{minute}"), surplus, premium:0 };
+        invoice.pay(l, MARKET, minute, surplus).unwrap();
+        // An idempotent transfer replay is not a second entitlement.
+        invoice.pay(l, MARKET, minute, surplus).unwrap();
+    }
+    fn charge(l: &mut Ledger, firm: &str, day: i64, amount: i64) -> io::Result<()> {
+        let batch = format!("facility-service:{firm}:{day}");
+        let id = format!("{batch}:steel");
+        l.factory_payment(firm, &batch, &[PaymentLeg {id:&id, from:PAYER, to:SELLER,
+            amount, kind:"goods", reference:"steel"}], day*D)
+    }
+    fn reload(l: &Ledger) -> Ledger {
+        let (cash, anchored) = l.cash_conservation();
+        assert_eq!(cash, anchored);
+        let snapshot = l.snapshot();
+        let other = Ledger::restore(&snapshot, true).unwrap();
+        assert_eq!(other.snapshot(), snapshot);
+        other
+    }
+
+    #[test]
+    fn same_owner_two_sites_reject_wrong_release_mixed_leg_and_overrun() {
+        let mut l = fixture(100);
+        open(&mut l, 1, &[(A,10),(B,5)], 0);
+        // 70:35 on an underfunded wallet pro-rates to 67:33.
+        assert_eq!(l.factory_limit(PAYER,A,D),67);
+        assert_eq!(l.factory_limit(PAYER,B,D),33);
+        let mut l = fixture(100);
+        open(&mut l, 1, &[(A,70),(B,30)], 0);
+        let b = l.default_account(COMPANY).unwrap();
+        assert_eq!((b.cash,b.reserved,b.available),(100,100,0));
+        assert_eq!((l.factory_limit(PAYER,A,D),l.factory_limit(PAYER,B,D)),(70,30));
+        let before = l.snapshot();
+        let hold = key(1,PAYER,A);
+        let leg = PaymentLeg {id:"facility-service:firm:b:1:steel",from:PAYER,to:SELLER,
+            amount:40,kind:"goods",reference:"steel"};
+        assert!(l.release(&hold,40).is_err());
+        assert!(l.reserve(&hold,PAYER,70).is_err());
+        assert!(l.batch_payment("other",&[PaymentLeg {id:"other:1",..leg}],D,
+            &BTreeMap::from([(hold.as_str(),40)])).is_err());
+        assert!(l.factory_payment(A,"facility-service:firm:a:1",&[leg],D).is_err());
+        assert!(charge(&mut l,B,1,40).is_err());
+        assert!(charge(&mut l,B,2,30).is_err());
+        assert_eq!(before,l.snapshot());
+        earn(&mut l,D,"site:b",10);
+        charge(&mut l,B,1,40).unwrap();
+        assert_eq!(l.factory_limit(PAYER,A,D),70);
+        assert_eq!(l.factory_limit(PAYER,B,D),0);
+        let mut l = reload(&l);
+        charge(&mut l,A,1,70).unwrap();
+        assert_eq!(l.default_account(COMPANY).unwrap().cash,0);
+        assert_eq!(l.market_cash(MARKET),1600);
+    }
+
+    #[test]
+    fn opening_day_sales_dont_reallocate_the_parents_weekly_grants() {
+        let mut l = fixture(100);
+        let sites = [A,B].map(|f| (f.to_string(),"organization:parent".into(),COMPANY.into()));
+        let opening = l.open_factory_day(1,sites.to_vec(),|_|0).unwrap();
+        earn(&mut l,D,"site:a",70);
+        let quotes = BTreeMap::from([(A.to_owned(),10),(B.to_owned(),10)]);
+        l.plan_factory_week(opening, &quotes, &BTreeMap::new()).unwrap();
+        assert_eq!((l.factory_limit(PAYER,A,D),l.factory_limit(PAYER,B,D)),(120,50));
+        assert!(charge(&mut l,B,1,51).is_err());
+        open(&mut l,8,&[(A,10),(B,10)],0);
+        // Last week's unused 70 now fully covers A. B can claim its own
+        // forecast of 70 from the 100 that returned to the parent.
+        assert_eq!((l.factory_limit(PAYER,A,8*D),l.factory_limit(PAYER,B,8*D)),(70,70));
+        assert_eq!(l.default_account(COMPANY).unwrap().reserved,70);
+    }
+
+    #[test]
+    fn forward_reverse_and_shuffled_allocation_and_spending_match() {
+        for day in [1,8,15] {
+            let mut outcomes = Vec::new();
+            for sites in [[A,B,C],[C,B,A],[C,A,B],[B,C,A]] {
+                let mut l = fixture(101);
+                open(&mut l,day,&sites.map(|s|(s,10)),0);
+                let planned = [A,B,C].map(|f|l.factory_limit(PAYER,f,day*D));
+                assert_eq!(planned.iter().sum::<i64>(),101);
+                assert_eq!(planned.iter().filter(|n|**n==34).count(),2);
+                for f in sites {
+                    let amount = l.factory_limit(PAYER,f,day*D);
+                    charge(&mut l,f,day,amount).unwrap();
+                }
+                outcomes.push((planned, l.market_cash(MARKET), l.default_account(COMPANY).unwrap().available));
+            }
+            assert!(outcomes.windows(2).all(|v|v[0]==v[1]));
+        }
+    }
+
+    #[test]
+    fn own_proceeds_survive_compaction_but_spent_money_cannot_revive() {
+        let mut l = fixture(0);
+        open(&mut l,1,&[(A,0),(B,0)],0);
+        earn(&mut l,D,"site:a",100);
+        earn(&mut l,D,"site:b",80);
+        charge(&mut l,A,1,60).unwrap();
+        l.transfer("wage-a",PAYER,"account:personal:buyer",5,D,"wage","site:a").unwrap();
+        l.transfer("loan",SELLER,PAYER,5,D,"loan_issue","unrelated").unwrap();
+        assert_eq!(l.factory_limit(PAYER,A,D),35);
+        assert_eq!(l.factory_limit(PAYER,B,D),80);
+        open(&mut l,8,&[(A,0),(B,0)],0);
+        l.close_history(10*D,Retention::default()).unwrap();
+        let mut l = reload(&l);
+        open(&mut l,10,&[(A,0),(B,0)],0);
+        assert!(charge(&mut l,A,10,36).is_err());
+        charge(&mut l,A,10,35).unwrap();
+        assert_eq!(l.factory_limit(PAYER,B,10*D),80);
+        assert_eq!(l.factory_limit(PAYER,A,10*D),0);
+    }
+
+    #[test]
+    fn takeover_invalidates_sellers_hold_and_cleared_claim() {
+        let mut l = fixture(100);
+        open(&mut l,1,&[(A,10)],0);
+        earn(&mut l,D,"site:a",100);
+        assert_eq!(l.factory_limit(PAYER,A,D),170);
+        l.open_factory_day(2,vec![(A.into(),"organization:other".into(),"firm:other".into())],|_|0).unwrap();
+        assert_eq!(l.factory_limit(OTHER,A,2*D),0);
+        assert_eq!(l.factory_limit(PAYER,A,2*D),0);
+        assert_eq!(l.default_account(COMPANY).unwrap().available,200);
+        let mut l = reload(&l);
+        open(&mut l,3,&[(A,0)],0);
+        assert!(charge(&mut l,A,3,1).is_err());
+    }
+
+    #[test]
+    fn salary_holds_and_sibling_proceeds_senior_to_grants_and_dividends() {
+        let mut l = fixture(100);
+        l.reserve("loan-due",PAYER,15).unwrap();
+        open(&mut l,1,&[(A,8),(B,8)],15);
+        assert_eq!(l.factory_limit(PAYER,A,D),35);
+        assert_eq!(l.factory_limit(PAYER,B,D),35);
+        assert_eq!(l.default_account(COMPANY).unwrap().available,15);
+        earn(&mut l,D,"site:b",50);
+        assert_eq!(l.dividend_guard(PAYER,A),65);
+        assert_eq!(l.dividend_guard(PAYER,B),15);
+        assert!(charge(&mut l,A,1,36).is_err());
+        charge(&mut l,B,1,85).unwrap();
+        assert_eq!(l.default_account(COMPANY).unwrap().available,15);
+        charge(&mut l,A,1,35).unwrap();
+        assert_eq!(l.default_account(COMPANY).unwrap().cash,30);
+        reload(&l);
+    }
+
+    #[test]
+    fn refund_pending_survives_week_and_replay_then_restores_only_original_site_once() {
+        let mut l = fixture(100);
+        open(&mut l,1,&[(A,10),(B,5)],0);
+        charge(&mut l,A,1,25).unwrap();
+        let id = "facility-service:firm:a:1:steel";
+        l.mark_exception(id,Exception::RefundPending).unwrap();
+        open(&mut l,10,&[(A,0),(B,0)],0);
+        l.close_history(10*D,Retention::default()).unwrap();
+        let mut l = reload(&l);
+        let before = l.snapshot();
+        assert!(l.settle_factory_refund(SELLER,24,id,10*D).is_err());
+        assert!(l.settle_factory_refund(OTHER,25,id,10*D).is_err());
+        assert_eq!(l.snapshot(),before);
+        l.settle_factory_refund(SELLER,25,id,10*D).unwrap();
+        assert_eq!(l.factory_limit(PAYER,A,10*D),25);
+        assert_eq!(l.factory_limit(PAYER,B,10*D),0);
+        assert_eq!(l.market_cash(MARKET),1500);
+        let mut l = reload(&l);
+        assert!(l.settle_factory_refund(SELLER,25,id,10*D).is_err());
+        l.close_history(19*D,Retention::default()).unwrap();
+        assert!(l.settle_factory_refund(SELLER,25,id,19*D).is_err());
+        assert_eq!(l.default_account(COMPANY).unwrap().cash,100);
+    }
+
+    #[test]
+    fn failed_commit_rolls_back_cart_hold_without_spending_the_grant() {
+        let mut l = fixture(70);
+        open(&mut l,1,&[(A,10)],0);
+        earn(&mut l,D,"site:a",50);
+        let id = "facility-service:firm:a:1:steel";
+        let steel = || PaymentLeg { id,from:PAYER,to:SELLER,amount:50,kind:"goods",reference:"steel" };
+        let before = l.snapshot();
+        assert!(l.factory_payment(A,"facility-service:firm:a:1",&[steel(),steel()],D).is_err());
+        assert_eq!(l.snapshot(),before);
+        charge(&mut l,A,1,100).unwrap();
+        let after = l.snapshot();
+        assert!(charge(&mut l,A,1,10).is_err());
+        assert_eq!(l.snapshot(),after);
+        assert_eq!(l.factory_limit(PAYER,A,D),20);
+    }
+
+    #[test]
+    fn legacy_book_never_infers_cleared_proceeds_and_orphan_hold_is_rejected() {
+        let mut l = reload(&fixture(100));
+        open(&mut l,2,&[(A,10)],0);
+        assert_eq!(l.factory_limit(PAYER,A,2*D),0);
+        open(&mut l,8,&[(A,10)],0);
+        let mut snapshot = l.snapshot();
+        snapshot[1].as_array_mut().unwrap().retain(|p| p[0] != "factory_budgets");
+        assert!(Ledger::restore(&snapshot,true).is_err());
+    }
+}

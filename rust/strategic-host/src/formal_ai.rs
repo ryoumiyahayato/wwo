@@ -27,7 +27,7 @@ impl InitialWorld {
     // Positive production fixtures use synthetic bids without a retail cash
     // cycle. Pay the wholesale desk first, then mirror only that actual credit
     // in the local order budget, just as for a settled sale.
-    fn prepay_test_order(&mut self, firm: &str, center: &str, good: &str, amount: i64) {
+    pub(super) fn prepay_test_order(&mut self, firm: &str, center: &str, good: &str, amount: i64) {
         use crate::formal_ledger::Ledger;
         let minute = self.clock.snapshot().total_minutes;
         let market = &self.macro_economy.markets()[&self.macro_economy.local[center].unit].id;

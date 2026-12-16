@@ -75,8 +75,11 @@ pub(crate) struct PlantInvoice {
 impl PlantInvoice {
     pub(crate) fn pay(&self, ledger: &mut Ledger, market: &str, minute: i64, funded: i64) -> io::Result<()> {
         if funded != self.surplus { return Err(invalid("unfunded plant invoice")); }
+        let new = ledger.payment(&self.reference).is_none();
         ledger.transfer(&self.reference, &Ledger::market_account_id(market),
-            &self.account, self.surplus, minute, "goods", &self.site)
+            &self.account, self.surplus, minute, "goods", &self.site)?;
+        if new { ledger.factory.earned(&self.account, &self.site, self.surplus); }
+        Ok(())
     }
 }
 

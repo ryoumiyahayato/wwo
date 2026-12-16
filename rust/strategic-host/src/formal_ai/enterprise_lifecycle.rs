@@ -89,6 +89,7 @@ impl InitialWorld {
             organization: id.clone(), opened_day: day, workers_at_filing: site.staffed_positions,
             ..Default::default()
         });
+        self.ledger.retire_factory_operator(&id)?;
         self.begin_enterprise_liquidation(&id)?;
         self.enterprises.industry_staffed_positions.remove(&firm);
         self.enterprises.industry_restart_limits.remove(&firm);

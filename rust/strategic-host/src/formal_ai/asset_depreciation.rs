@@ -138,6 +138,32 @@ impl InitialWorld {
         self.service_factory_assets(boundary)
     }
 
+    // Only completed wear and installed lines justify a provision. Quote
+    // a due kit once, not seven times, and never reset wear on this forecast.
+    pub(in crate::formal_bootstrap) fn factory_overhauls(&self) -> BTreeMap<String, i64> {
+        let mut costs = BTreeMap::new();
+        for (firm, wear) in &self.enterprises.industry_wear {
+            if wear.overdue_lines == 0 && wear.operating_days + 7 < SERVICE_DAYS { continue; }
+            let Some(plant) = self.enterprise_opening.industry.get(firm)
+                .or_else(|| self.enterprises.workshops.get(firm).map(|w| &w.plant))
+                .or_else(|| self.enterprises.construction.plant(firm)) else { continue };
+            let installed = self.finance.private_credit.sites.get(&plant.organization())
+                .map_or(plant.daily_capacity, |s| s.daily_capacity);
+            let lines = wear.overdue_lines.min(7 * installed)
+                + if wear.operating_days + 7 >= SERVICE_DAYS { installed } else { 0 };
+            let Ok(center) = self.credit_center(plant) else { continue };
+            let Some(node) = self.macro_economy.local.get(&center) else { continue };
+            let mut expected = 0;
+            for (good, per_line) in UPKEEP {
+                let cost = crate::formal_household::demand::precise_expense(
+                    (lines * per_line) as u64, node.goods[good].price_ticks() as u64);
+                expected = (expected + cost.min(MAX_AMOUNT as u64) as i64).min(MAX_AMOUNT);
+            }
+            costs.insert(firm.clone(), expected);
+        }
+        costs
+    }
+
     fn service_factory_assets(&mut self, boundary: GameClock) -> io::Result<()> {
         let assets = &mut self.enterprises.industry_wear;
         for firm in self.enterprises.industry_daily_batches.keys() {
@@ -226,7 +252,8 @@ fn purchase_upkeep(
 ) -> io::Result<bool> {
     let Some(balance) = ledger.default_account(payer) else { return Ok(false) };
     let Some(node) = market.local.get(center) else { return Ok(false) };
-    let mut budget = balance.available.min(MAX_AMOUNT - node.receipts_due);
+    let mut budget = ledger.factory_limit(balance.account_id, &plant.firm(), minute)
+        .min(MAX_AMOUNT - node.receipts_due);
     if lines <= 0 || budget <= 0 {
         return Ok(false);
     }
@@ -270,7 +297,6 @@ fn purchase_upkeep(
     // prequoted lots. Each withdrawal must match its exact paid invoice.
     let from = balance.account_id.to_owned();
     let to = format!("account:market_receipts:{}", domestic.id);
-    ledger.ensure_market_seller(&domestic.id)?;
     let legs: Vec<_> = lots
         .iter()
         .map(|(id, good, _, amount)| PaymentLeg {
@@ -282,7 +308,8 @@ fn purchase_upkeep(
             reference: good,
         })
         .collect();
-    ledger.batch_payment(&prefix, &legs, minute, &BTreeMap::new())?;
+    ledger.with_market_seller(&domestic.id,
+        |l| l.factory_payment(&plant.firm(), &prefix, &legs, minute))?;
     for (id, good, milli, _) in lots {
         market.credit_purchase(&plant.polity, center, good, milli, |amount| {
             if !ledger.has_payment(&id, &from, &to, amount, "goods", good) {

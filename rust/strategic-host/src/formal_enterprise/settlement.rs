@@ -101,6 +101,25 @@ impl InitialWorld {
         &self.enterprises.industry_daily_stops
     }
 
+    pub(super) fn factory_roster(&self) -> Vec<(String, String, String)> {
+        let mut sites = Vec::new();
+        for plant in self.enterprise_opening.industry.values()
+            .chain(self.enterprises.workshops.values().map(|w| &w.plant))
+            .chain(self.enterprises.construction.registered_plants()) {
+            let firm = plant.firm();
+            if self.enterprises.construction.removed(&firm) { continue; }
+            let mut operator = plant.organization();
+            if let Some(site) = self.finance.private_credit.sites.get(&operator) {
+                let Some(active) = self.finance.private_credit.active_operator(&site.operator) else { continue };
+                operator = active.to_owned();
+            }
+            let owner = self.organization_directory.rows.get(&operator)
+                .and_then(|o| o.firm.clone()).unwrap_or_else(|| firm.clone());
+            sites.push((firm, operator, owner));
+        }
+        sites
+    }
+
     pub(crate) fn settle_industrial_plants(
         &mut self,
         boundary: GameClock,
@@ -134,6 +153,10 @@ impl InitialWorld {
         self.enterprises.industry_daily_batches.clear();
         let previous_stops = std::mem::take(&mut self.enterprises.industry_daily_stops);
         let day = boundary.current_day();
+        // Bind even idle sites before either direct or deferred production
+        // sales can settle. An acquired plant uses the operator's real wallet.
+        let sites = self.factory_roster();
+        let opening = self.ledger.open_factory_day(day, sites, |a| self.wages.unpaid_for(a))?;
         let review = private_distribution::review_due(day);
         let borrowers: std::collections::BTreeSet<_> = self.finance.private_credit.loans()
             .filter(|loan| !loan.closed).map(|loan| loan.borrower_account.clone()).collect();
@@ -436,10 +459,31 @@ impl InitialWorld {
         )?;
         crate::formal_bootstrap::step::mark("settle_producer_payouts");
         let minute = boundary.snapshot().total_minutes;
+        let mut quotes = BTreeMap::new();
+        for (center, _, firm, worked) in &service {
+            let unit = &self.macro_economy.local[center].unit;
+            let bill = [("steel", worked / 40), ("machinery", worked / 350)]
+                .into_iter().filter(|(_, q)| *q > 0).try_fold(0_i64, |sum, (good, q)| {
+                    let cost = self.macro_economy.construction_input_quote(unit, center, good, q).ok()?;
+                    sum.checked_add(cost)
+                });
+            if let Some(cost) = bill { quotes.insert(firm.clone(), cost); }
+        }
+        let overhauls = if opening.is_empty() { BTreeMap::new() } else { self.factory_overhauls() };
+        self.ledger.plan_factory_week(opening, &quotes, &overhauls)?;
+        #[cfg(test)]
+        let trace = std::env::var_os("WWO_FACTORY_TRACE").is_some();
         for (center, operator, firm, worked) in service {
-            self.macro_economy.service_consumables(&mut self.ledger, &center, &operator,
-                crate::formal_ledger::MAX_AMOUNT, &format!("facility-service:{firm}:{day}"), minute,
+            #[cfg(test)]
+            let before = trace.then(|| self.ledger.factory_trace(&operator, &firm, minute));
+            let _paid = self.macro_economy.factory_consumables(&mut self.ledger, &center, &operator,
+                &firm, &format!("facility-service:{firm}:{day}"), minute,
                 &[("steel", worked / 40), ("machinery", worked / 350)])?;
+            #[cfg(test)]
+            if let Some([balance,reserved,wages,grant,own,limit]) = before {
+                let bill = quotes.get(&firm).copied().unwrap_or(-1);
+                eprintln!("FACTORY {day} {firm} {worked} {bill} {balance} {reserved} {wages} {grant} {own} {limit} {_paid}");
+            }
         }
         for payment in distributions {
             payment.settle(&mut self.ledger, boundary.snapshot().total_minutes)?;
@@ -774,6 +818,14 @@ mod tests {
         let center = world.credit_center(&plant).unwrap();
         world.enterprises.stopped.extend(world.enterprise_opening.industry.keys().filter(|id| id.as_str() != FIRM).cloned());
         let fund_orders = |world: &mut InitialWorld| {
+            // A statistical producer pool no longer authorizes a cash payment.
+            // Back this standing order once per day from a real household.
+            let minute = world.clock.snapshot().total_minutes;
+            let ticket = format!("fixture:advance:{FIRM}:{minute}");
+            if world.ledger.payment(&ticket).is_none() {
+                world.prepay_test_order(FIRM, &center, "steel", 1_000_000);
+            }
+            assert_eq!(world.ledger.payment(&ticket).unwrap().amount, 1_000_000);
             let local = world.macro_economy.local.get_mut(&center).unwrap();
             assert!(local.producer_cash >= 1_000_000., "the existing wholesale pool funds all ten batches");
             for good in plant.inputs.keys() {

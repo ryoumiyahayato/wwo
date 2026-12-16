@@ -434,6 +434,7 @@ impl InitialWorld {
         self.service_funded_loans(day)?;
         self.publish_liquidity_notices();
         let opened = self.finance.private_credit.open_insolvencies(&self.ledger, day);
+        for operator in &opened { self.ledger.retire_factory_operator(operator)?; }
         self.capture_estate_equity()?;
         self.cascade_insolvent_assets()?;
         for borrower in opened {

@@ -86,7 +86,7 @@ impl Distribution {
         if !review_due(day) || minute % MINUTES_PER_DAY != 0 { return Ok(()); }
         let Some(cash) = ledger.default_account(&self.firm).filter(|b| b.account_id == self.account)
             else { return Ok(()) };
-        let free = cash.available - self.reserve;
+        let free = cash.available - self.reserve - ledger.dividend_guard(&self.account, &self.firm);
         if free <= 0 { return Ok(()); }
         let week = ledger.operating_result(&self.account, day - WEEK + 1);
         let previous = ledger.operating_result(&self.account, day - 2 * WEEK + 1) - week;

@@ -6,11 +6,23 @@ use super::*;
 pub(super) struct ServiceRequest {
     center: String,
     owner: String,
+    factory: Option<(String, i64)>,
     limit: i64,
     missing: Vec<(String, i64)>,
 }
 
 impl MacroEconomy {
+    /// No refund can draw on payables to producers, staple protection or
+    /// convertible reserves. Only an expressly disputed, paid leg qualifies.
+    pub fn refund_factory_charge(
+        &self, ledger: &mut Ledger, unit: &str, id: &str, minute: i64,
+    ) -> io::Result<()> {
+        let market = self.markets.get(unit).ok_or_else(|| invalid("unknown refund market"))?;
+        let due = Self::producer_receipts_due(&self.producer_receipts, unit);
+        let free = market.available_cash(ledger, due);
+        ledger.settle_factory_refund(&Ledger::market_account_id(&market.id), free, id, minute)
+    }
+
     pub(crate) fn cap_service_request(&mut self, reference: &str, retained: i64) {
         if let Some(request) = self.service_requests.get_mut(reference) {
             request.limit = request.limit.min(retained);
@@ -23,8 +35,15 @@ impl MacroEconomy {
     pub(crate) fn publish_service_requests(&mut self, ledger: &Ledger) {
         let mut balances = BTreeMap::new();
         for request in self.service_requests.values_mut() {
-            let available = balances.entry(request.owner.clone())
-                .or_insert_with(|| ledger.default_account(&request.owner).map_or(0, |a| a.available));
+            let mut site_cash;
+            let available = if let Some((firm, minute)) = &request.factory {
+                site_cash = ledger.default_account(&request.owner)
+                    .map_or(0, |a| ledger.factory_limit(a.account_id, firm, *minute));
+                &mut site_cash
+            } else {
+                balances.entry(request.owner.clone())
+                    .or_insert_with(|| ledger.default_account(&request.owner).map_or(0, |a| a.available))
+            };
             let mut room = std::mem::take(&mut request.limit).min(*available);
             if room <= 0 { continue; }
             let Some(node) = self.local.get_mut(&request.center) else { continue };
@@ -53,13 +72,28 @@ impl MacroEconomy {
         &mut self, ledger: &mut Ledger, center: &str, owner: &str, budget: i64,
         reference: &str, minute: i64, lots: &[(&str, i64)],
     ) -> io::Result<i64> {
+        self.checkout_service(ledger, center, owner, budget, reference, minute, lots, None)
+    }
+
+    pub(crate) fn factory_consumables(
+        &mut self, ledger: &mut Ledger, center: &str, owner: &str, firm: &str,
+        reference: &str, minute: i64, lots: &[(&str, i64)],
+    ) -> io::Result<i64> {
+        self.checkout_service(ledger, center, owner, MAX_AMOUNT, reference, minute, lots, Some(firm))
+    }
+
+    fn checkout_service(
+        &mut self, ledger: &mut Ledger, center: &str, owner: &str, budget: i64,
+        reference: &str, minute: i64, lots: &[(&str, i64)], firm: Option<&str>,
+    ) -> io::Result<i64> {
         let Some(balance) = ledger.default_account(owner) else { return Ok(0) };
         let Some(local) = self.local.get(center) else { return Ok(0) };
         let from = balance.account_id.to_owned();
         let unit = local.unit.clone();
         let market = self.markets[&unit].id.clone();
         let to = Ledger::market_account_id(&market);
-        let limit = budget.min(balance.available).min(MAX_AMOUNT - local.receipts_due);
+        let available = firm.map_or(balance.available, |f| ledger.factory_limit(&from, f, minute));
+        let limit = budget.min(available).min(MAX_AMOUNT - local.receipts_due);
         if limit <= 0 || from == to || ledger.has_payment_batch(reference)
             || self.service_requests.contains_key(reference) { return Ok(0); }
         let mut missing = Vec::new();
@@ -97,7 +131,10 @@ impl MacroEconomy {
                 id, from: &from, to: &to, kind: "goods", amount: *amount, reference: good,
             }).collect();
             ledger.with_market_seller(&market,
-                |l| l.batch_payment(reference, &legs, minute, &BTreeMap::new()))?;
+                |l| match firm {
+                    Some(f) => l.factory_payment(f, reference, &legs, minute),
+                    None => l.batch_payment(reference, &legs, minute, &BTreeMap::new()),
+                })?;
             // All lots are distinct and preflighted at the actual spot quote.
             // As in purchase_construction_inputs, nothing can fail after debit.
             for (_, good, milli, cost) in cart {
@@ -107,6 +144,7 @@ impl MacroEconomy {
         if room > 0 && !missing.is_empty() {
             self.service_requests.insert(reference.into(), ServiceRequest {
                 center: center.into(), owner: owner.into(), limit: room, missing,
+                factory: firm.map(|f| (f.to_owned(), minute)),
             });
         }
         Ok(limit - room)
@@ -117,6 +155,31 @@ impl MacroEconomy {
 mod tests {
     use super::*;
     use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn site_grant_can_publish_but_empty_inventory_never_debits_or_unfreezes() {
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let unit = world.player_market_unit().unwrap();
+        let mut e = MacroEconomy::initialize(Arc::clone(&world.macro_economy().inputs), world.population_units());
+        let center = e.markets[unit].id.clone();
+        e.open_local(std::iter::once((center.as_str(),unit,world.population_units()[unit])));
+        e.set_test_local_inventory(&center,"steel",0.);
+        let mut l = Ledger::initialize_people([]).unwrap();
+        let minute = crate::formal_clock::MINUTES_PER_DAY;
+        l.open_firm("firm:owner","account:owner",700).unwrap();
+        let sites = vec![("firm:mill".into(),"organization:owner".into(),"firm:owner".into())];
+        let opening = l.open_factory_day(1,sites,|_|0).unwrap();
+        l.plan_factory_week(opening,&BTreeMap::from([("firm:mill".into(),100)]),&BTreeMap::new()).unwrap();
+        let id = "facility-service:firm:mill:1";
+        let before = l.snapshot();
+        assert_eq!(e.factory_consumables(&mut l,&center,"firm:owner","firm:mill",id,minute,&[("steel",10)]).unwrap(),0);
+        e.publish_service_requests(&l);
+        e.publish_service_requests(&l);
+        assert_eq!(e.local[&center].input_orders["steel"],0.010);
+        assert_eq!(l.default_account("firm:owner").unwrap().reserved,700);
+        assert_eq!(l.snapshot(),before);
+        assert!(!l.has_payment_batch(id));
+    }
 
     #[test]
     fn p73b_service_requires_real_budget_and_depletes_stock_once() {

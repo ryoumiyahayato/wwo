@@ -438,6 +438,17 @@ impl Ledger {
                 live.references.insert(row.reference.to_string());
             }
         }
+        // If another leg of a disputed basket survives, keep the refund
+        // receipt too. Otherwise a second dispute could reclaim it twice.
+        for id in self.exceptions.keys() {
+            if let Some((batch, _)) = id.rsplit_once(':') {
+                if batch.starts_with("facility-service:") || batch.starts_with("upkeep:") {
+                    for good in ["steel", "machinery", "pig_iron", "coal", "lumber"] {
+                        live.ids.insert(format!("factory-refund:{batch}:{good}"));
+                    }
+                }
+            }
+        }
         let prepared = live.opening.take().filter(|p| p.previous == carry.cutoff && p.cutoff == cutoff
             && p.end == end && p.roles.iter().all(|(id, firm)| self.accounts.get(id)
                 .is_some_and(|a| (a.role == "r1_firm") == *firm)));
