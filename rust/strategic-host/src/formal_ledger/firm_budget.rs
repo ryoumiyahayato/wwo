@@ -66,6 +66,8 @@ fn allocate(cash: i64, demand: &BTreeMap<String, i64>, week: i64) -> BTreeMap<St
 impl Book {
     pub(super) fn is_empty(&self) -> bool { self.0.is_empty() }
 
+    pub(super) fn tracks(&self, payer: &str) -> bool { self.0.contains_key(payer) }
+
     // Called only after a new PlantInvoice has actually cleared, never on a
     // quote, conversion, subsidy, replay of a transfer or restore of history.
     pub(super) fn earned(&mut self, payer: &str, site: &str, amount: i64) {
@@ -459,6 +461,54 @@ mod tests {
         charge(&mut l,A,1,70).unwrap();
         assert_eq!(l.default_account(COMPANY).unwrap().cash,0);
         assert_eq!(l.market_cash(MARKET),1600);
+    }
+
+    fn same_payer_with_three_sites() -> Ledger {
+        let mut l = fixture(100);
+        open(&mut l,1,&[(A,0),(B,0),(C,0)],0);
+        for (site, amount) in [("site:a",10),("site:b",50),("site:c",50)] {
+            earn(&mut l,D,site,amount);
+        }
+        l
+    }
+
+    #[test]
+    fn atomic_labeled_debits_leave_the_third_sites_provenance_intact() {
+        let a = || PaymentLeg { id:"wages:a",from:PAYER,to:"account:personal:buyer",
+            amount:50,kind:"wage",reference:"site:a" };
+        let b = || PaymentLeg { id:"wages:b",amount:100,reference:"site:b",..a() };
+        for legs in [[a(),b()],[b(),a()]] {
+            let mut l = same_payer_with_three_sites();
+            l.batch_payment("wages", &legs, D, &BTreeMap::new()).unwrap();
+            assert_eq!(l.default_account(COMPANY).unwrap().cash,60);
+            assert_eq!([A,B,C].map(|key| l.factory_limit(PAYER,key,D)),[0,0,50]);
+            let mut l = reload(&l);
+            assert!(charge(&mut l,C,1,51).is_err());
+            charge(&mut l,C,1,50).unwrap();
+            assert_eq!(l.default_account(COMPANY).unwrap().cash,10);
+        }
+    }
+
+    #[test]
+    fn atomic_incoming_cash_cannot_back_debits_or_restore_old_income() {
+        let outgoing = || PaymentLeg { id:"wages:a",from:PAYER,to:"account:personal:buyer",
+            amount:150,kind:"wage",reference:"site:a" };
+        let incoming = || PaymentLeg { id:"loan:new",from:SELLER,to:PAYER,
+            amount:100,kind:"loan_issue",reference:"new capital" };
+        for legs in [[outgoing(),incoming()],[incoming(),outgoing()]] {
+            let mut l = same_payer_with_three_sites();
+            let before = l.snapshot();
+            assert!(l.batch_payment("unfunded", &[incoming(), PaymentLeg {
+                amount:211, ..outgoing()
+            }], D, &BTreeMap::new()).is_err());
+            assert_eq!(l.snapshot(),before);
+            l.batch_payment("funded",&legs,D,&BTreeMap::new()).unwrap();
+            assert_eq!(l.default_account(COMPANY).unwrap().cash,160);
+            // Of the 150 paid, 10 belonged to A and 100 to its parent.
+            // The remaining 40 truly consumed both sibling balances.
+            assert_eq!([A,B,C].map(|key| l.factory_limit(PAYER,key,D)),[0,30,30]);
+            reload(&l);
+        }
     }
 
     #[test]

@@ -864,7 +864,8 @@ impl Ledger {
             return Err(invalid("invalid or out-of-order formal transaction"));
         }
         self.apply_receipts(std::slice::from_ref(&receipt), &BTreeMap::new())?;
-        self.append_receipt(receipt, kind, reference);
+        let factory_cash = self.factory.tracks(receipt.from).then(|| self.accounts[receipt.from].balance);
+        self.append_receipt(receipt, kind, reference, factory_cash);
         Ok(())
     }
 
@@ -879,9 +880,11 @@ impl Ledger {
         self.producer_clearing.record(receipt, kind, reference);
     }
 
-    fn append_receipt(&mut self, receipt: Receipt<'_>, kind: &str, reference: &str) {
-        if self.accounts[receipt.from].role == "r1_firm" {
-            self.factory.debit(&receipt, reference, self.accounts[receipt.from].balance);
+    fn append_receipt(
+        &mut self, receipt: Receipt<'_>, kind: &str, reference: &str, factory_cash: Option<i64>,
+    ) {
+        if let Some(closing) = factory_cash {
+            self.factory.debit(&receipt, reference, closing);
         }
         self.index_receipt(&receipt, self.transactions.len(), kind, reference);
         self.transaction_indexes.insert(receipt.id.to_owned(), self.transactions.len());
@@ -997,6 +1000,18 @@ impl Ledger {
         let receipts = receipts.iter().map(|(leg, currency)| Receipt {
             id: leg.id, from: leg.from, to: leg.to, amount: leg.amount, minute, currency,
         }).collect::<Vec<_>>();
+        // A cash batch posts atomically, but its attributed outflows must
+        // see only the debits already visited. The all-batch ending balance
+        // would pre-charge sibling income, while incoming legs would hide
+        // money already spent. Neither is an eligible source for a debit.
+        let mut factory_cash = BTreeMap::new();
+        if !firm_budget::restricted(id) {
+            for receipt in &receipts {
+                if self.factory.tracks(receipt.from) {
+                    factory_cash.entry(receipt.from).or_insert(self.accounts[receipt.from].balance);
+                }
+            }
+        }
         self.apply_receipts(&receipts, &released_by_account)?;
         for (&key, &amount) in releases {
             self.release_checked(key, amount).expect("payment preparation checked all releases");
@@ -1008,7 +1023,11 @@ impl Ledger {
             ("minute", typed_int(minute)),
         ]));
         for (receipt, leg) in receipts.into_iter().zip(legs) {
-            self.append_receipt(receipt, leg.kind, leg.reference);
+            let closing = factory_cash.get_mut(receipt.from).map(|cash| {
+                *cash -= receipt.amount;
+                *cash
+            });
+            self.append_receipt(receipt, leg.kind, leg.reference, closing);
         }
         Ok(())
     }
