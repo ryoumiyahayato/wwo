@@ -62,6 +62,11 @@ pub(super) fn write(
     layer: u32,
 ) {
     let rg = tex.format() == wgpu::TextureFormat::Bc5RgUnorm;
+    let bytes = encode([w, h, layers], data, rg);
+    upload(queue, tex, [w, h, layers], &bytes, level, layer);
+}
+
+pub(super) fn encode([w, h, layers]: [u32; 3], data: &[u8], rg: bool) -> Vec<u8> {
     let channels = if rg { 2 } else { 4 };
     let bw = w.div_ceil(4);
     let bh = h.div_ceil(4);
@@ -92,6 +97,19 @@ pub(super) fn write(
                 out[8..].copy_from_slice(&color(&block));
             }
         });
+    bytes
+}
+
+pub(super) fn upload(
+    queue: &wgpu::Queue,
+    tex: &wgpu::Texture,
+    [w, h, layers]: [u32; 3],
+    bytes: &[u8],
+    level: u32,
+    layer: u32,
+) {
+    let bw = w.div_ceil(4);
+    let bh = h.div_ceil(4);
     queue.write_texture(
         wgpu::TexelCopyTextureInfo {
             texture: tex,
@@ -103,7 +121,7 @@ pub(super) fn write(
             },
             aspect: wgpu::TextureAspect::All,
         },
-        &bytes,
+        bytes,
         wgpu::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(bw * 16),

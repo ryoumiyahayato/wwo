@@ -214,7 +214,7 @@ impl TerritoryFrames {
     pub(crate) fn flag_spans(
         &self,
         [west, south, east, north]: [f64; 4],
-        mut emit: impl FnMut(usize, [f32; 4], [f32; 4]),
+        mut emit: impl FnMut(usize, [f32; 4], [f32; 4]) -> bool,
     ) {
         for id in &self.borders.runs.layers {
             let mask = &self.borders.pages[id];
@@ -249,13 +249,13 @@ impl TerritoryFrames {
                         let admin = if info[3] != 0 { info[3] } else { info[0] };
                         let owner = self.owners.get(admin as usize).copied().unwrap_or(0) as u32;
                         if owner != 0 {
-                            emit(
+                            if !emit(
                                 owner as usize,
                                 frame.map(f32::from_bits),
                                 [(a - pad).max(west - shift), (top - dy - halo).max(south),
                                  (b + pad).min(east - shift), (top + halo).min(north)]
                                     .map(|v| v as f32),
-                            );
+                            ) { return; }
                         }
                     }
                 }
@@ -332,6 +332,7 @@ impl TerritoryFrames {
             cache
                 .blocks
                 .retain(|(i, j), _| columns.contains(i) && rows.contains(j));
+            let mut missing = Vec::new();
             for j in rows {
                 for i in columns.clone() {
                     let west = (i * SIDE - HALO) as f64 * sx;
@@ -360,24 +361,22 @@ impl TerritoryFrames {
                     {
                         continue;
                     }
-                    let (districts, contacts) = trace(
-                        &layers,
-                        [west, north],
-                        [sx, sy],
-                        [side, side],
-                        &self.pieces,
-                        &self.owners,
-                    );
-                    cache.blocks.insert(
-                        (i, j),
-                        Block {
-                            pages,
-                            districts,
-                            contacts,
-                        },
-                    );
+                    missing.push(((i, j), layers, pages, [west, north], side));
                 }
             }
+            // Each block includes the same halo as before. Trace independent
+            // blocks concurrently, then stitch once in sorted lattice order.
+            use rayon::prelude::*;
+            let pieces = &self.pieces;
+            let owners = &self.owners;
+            let blocks: Vec<_> = missing.into_par_iter()
+                .map(|(key, layers, pages, origin, side)| {
+                    let (districts, contacts) =
+                        trace(&layers, origin, [sx, sy], [side, side], pieces, owners);
+                    (key, Block { pages, districts, contacts })
+                })
+                .collect();
+            cache.blocks.extend(blocks);
             cache.national = national_paths(&cache.blocks, [sx, sy]);
             cache.bounds = [
                 start[0],
@@ -517,6 +516,8 @@ fn trace(
             });
         }
     };
+    let mut has_unknown = false;
+    let mut occupied = vec![false; h];
     for y in 0..h {
         let row = &mut land[y * w..(y + 1) * w];
         let lat = north - (y as f64 + 0.5) * sy;
@@ -536,9 +537,12 @@ fn trace(
                 let b = offset + span.end as f64 * dx;
                 let id = pieces[span.piece as usize].0;
                 let target = &mut row[column(a.max(left))..column(b.min(right))];
+                if target.is_empty() { continue; }
+                occupied[y] |= id != 0;
                 if owners.get(id as usize).copied().unwrap_or(0) != 0 {
                     target.fill(id);
                 } else {
+                    has_unknown |= id != 0;
                     // A finer unregistered district must not erase an existing contact.
                     for cell in target.iter_mut().filter(|v| **v == 0) {
                         *cell = id;
@@ -548,8 +552,10 @@ fn trace(
         }
     }
     let radius = (0.12 / sx.max(sy)).ceil().min(SEARCH as f64) as usize;
-    resolve_land_gaps(&mut land, w, owners, radius);
+    // Gap resolution never propagates through water or changes a known cell.
+    if has_unknown { resolve_land_gaps(&mut land, w, owners, radius); }
     for (y, row) in land.chunks_exact(w).enumerate() {
+        if !occupied[y] { continue; }
         for x in 0..w {
             let id = row[x];
             if id == 0 {

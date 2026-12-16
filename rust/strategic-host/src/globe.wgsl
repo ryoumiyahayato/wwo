@@ -437,7 +437,8 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
                 return vec4f(texel.rgb/max(texel.a,1./255.),texel.a);
             }
         }
-        return vec4f(0.);
+        // A requested page is still in flight. Keep the same flag visible
+        // from the existing atlas until the exact SVG texel is available.
     }
     let slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
     let flag=political_flag(slot,cover_uv(bounds,center,ll));
@@ -2129,14 +2130,35 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         color *= relief_light;
     }
     if use_natural {
-        terrain=natural_ground(ll,pixel,normal_world,shore,color);
-        color=landscape_relief(terrain.rgb,ll,normal_world,terrain.a,base_mpp,survey_streets);
-        color=district_ground(color,ll,normal_world,terrain.a,base_mpp);
-        if view.chart_origin.w <= .5 {
-            color=land_pigment(color,normal_world,terrain.a,base_mpp);
-            color=natural_water_color(color,ll,normal_world,pixel,0.,terrain.a,base_mpp,shore);
+        var reused=false;
+        if tile.administration.x==4u && view.chart_forward.w>.5 {
+            let old=pixel*tile.edge_ready.xy+tile.edge_ready.zw;
+            if all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5) {
+                // Only reuse interiors. Redraw mixed coverage from current QWG.
+                let cached=textureSampleLevel(city_data,linear,old/view.viewport.xy,0.);
+                let dry=cached.a<=.60 && shore.wet==0. && (shore.sample&3u)==1u;
+                let wet=cached.a==1. && shore.wet==1. && (shore.sample&2u)!=0u;
+                // A full QWG water pixel cannot receive political ink. On
+                // the regional chart its solar lighting weight is zero.
+                if wet {return theme_grade_color(cached.rgb,normal_world,1.);}
+                if dry {
+                    color=cached.rgb;
+                    terrain=vec4f(color,0.);
+                    relief_light=cached.a*2.;
+                    reused=true;
+                }
+            }
         }
-        relief_light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
+        if !reused {
+            terrain=natural_ground(ll,pixel,normal_world,shore,color);
+            color=landscape_relief(terrain.rgb,ll,normal_world,terrain.a,base_mpp,survey_streets);
+            color=district_ground(color,ll,normal_world,terrain.a,base_mpp);
+            if view.chart_origin.w <= .5 {
+                color=land_pigment(color,normal_world,terrain.a,base_mpp);
+                color=natural_water_color(color,ll,normal_world,pixel,0.,terrain.a,base_mpp,shore);
+            }
+            relief_light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
+        }
     } else if tile.options.y>=5. {
         let level = log2(max(1.,base_mpp/min(dx,dy)));
         let source = textureSampleLevel(material_data,linear,uv,level);
@@ -2217,7 +2239,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
     }
     let lit_terrain=color;
     let politics=select(1.,political_opacity(base_mpp),view.settings.y<1.5);
-    if view.settings.y>.5 && view.settings.y<2.5 && politics>0. {
+    if view.settings.y>.5 && view.settings.y<2.5 && politics>0. && !(view.settings.y<1.5 && water_bit(shore.sample)>0.) {
         let dims_id=political_dimensions(view.administration.x!=0u);
         let at=vec2i(floor(uv*vec2f(dims_id)));
         var id=vec4u(0u);
@@ -2297,8 +2319,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         }
         // A resident QWG water centre is outside the print even where
         // shore antialiasing includes a fraction of the neighbouring land.
-        let wet_center=view.settings.y<1.5 && water_bit(shore.sample)>0.;
-        color=mix(lit_terrain,color,select(politics,0.,wet_center));
+        color=mix(lit_terrain,color,politics);
     }
     if use_natural {
         color=mix(color,lit_terrain,terrain.a);
@@ -2940,7 +2961,19 @@ fn ground_pixel(p:vec4f) -> vec4f {
     let terrain=natural_ground(ll,p.xy,world,shore,vec3f(.50,.48,.40));
     let surface=landscape_relief(terrain.rgb,ll,world,terrain.a,mpp,true);
     let district=district_ground(surface,ll,world,terrain.a,mpp);
-    return vec4f(land_pigment(district,world,terrain.a,mpp),terrain.a);
+    var pigment=land_pigment(district,world,terrain.a,mpp);
+    if view.chart_north.w>.5 {
+        pigment=natural_water_color(pigment,ll,world,p.xy,0.,terrain.a,mpp,shore);
+        if view.chart_forward.w>.5 {
+            // The political pass needs relief intensity on dry ground.
+            // Reserve .8 for shore pixels and 1 for full water coverage.
+            let light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
+            let alpha=select(select(.8,1.,terrain.a==1.),light*.5,terrain.a==0.);
+            return vec4f(pigment,alpha);
+        }
+        pigment=park_ground(theme_grade_color(pigment,world,terrain.a),ll,world,mpp,shore);
+    }
+    return vec4f(pigment,terrain.a);
 }
 
 // One instance per survey layer. Row headers and land runs use original
@@ -3079,12 +3112,21 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
     // material uses these coordinates, never the water or the scene.
     let old=p.xy*tile.extent.xy+tile.extent.zw;
     if all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5) {
-        return finish_ground(p,world,textureSampleLevel(city_data,linear,old/view.viewport.xy,0.));
+        let cached=textureSampleLevel(city_data,linear,old/view.viewport.xy,0.);
+        if view.chart_north.w>.5 {
+            let mask=screen_water(p.xy)&3u;
+            if (cached.a==0. && mask==1u) || (cached.a==1. && (mask&2u)!=0u) {
+                return finish_ground(p,world,cached);
+            }
+        } else if tile.options.x<.5 || (cached.a==0. && (screen_water(p.xy)&3u)==1u) {
+            return finish_ground(p,world,cached);
+        }
     }
     return finish_ground(p,world,ground_pixel(p));
 }
 
 fn finish_ground(p:vec4f,world:vec3f,sample:vec4f) -> vec4f {
+    if view.chart_north.w>.5 {return vec4f(sample.rgb,1.);}
     let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
     let mpp=view.viewport.z*EARTH;
     let shore=screen_shore(p.xy,ll,world);

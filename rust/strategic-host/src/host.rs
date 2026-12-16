@@ -1056,6 +1056,7 @@ impl Host {
         let season=self.trial.season_preview.unwrap_or(self.state.date);
         view.settings=[season.season_day(),self.mode.index() as f32,u8::from(active) as f32,self.map_style_theme.shader_index()];
         view.set_water_phase(self.water_phase as f32);
+        view.set_water_paused(!sim_running);
         view.set_month(season.month_phase());
         view.map_style[1]=self.renderer.as_ref().unwrap().terrain_max_level() as f32;
         let land_detail=!self.in_lobby() && (self.mode==Mode::Geographic || self.camera.mpp<450.);
@@ -1404,7 +1405,7 @@ impl Host {
         if self.config.audit_output.is_none() {
             renderer.prepare_rivers(&self.camera,self.size,landscape_enabled&&!renderer.terrain_exact());
         }
-        let changed_frames = self.flag_frames.refresh();
+        let changed_frames = crate::map_timing::timed("flag_frames_refresh", || self.flag_frames.refresh());
         if palette.is_some() || changed_frames {
             let prefix = view.administration[3] as usize * 16;
             let mut bytes = palette.unwrap_or_else(|| renderer.political_colors(prefix));
@@ -1418,8 +1419,8 @@ impl Host {
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
             catalogue.plan_mesh(&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
-        renderer.update_overview(self.base.as_mut().unwrap(),&view,&self.camera,self.size,
-            &self.index,&self.flag_frames);
+        crate::map_timing::timed("political_overview", || renderer.update_overview(
+            self.base.as_mut().unwrap(),&view,&self.camera,self.size,&self.index,&self.flag_frames));
         if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)? {
             #[cfg(windows)]

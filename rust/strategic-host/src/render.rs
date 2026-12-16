@@ -73,6 +73,10 @@ impl View {
         self.axes[0][3]=phase;
     }
 
+    pub fn set_water_paused(&mut self,paused:bool) {
+        self.projection_axes[1][3]=f32::from(paused);
+    }
+
     pub fn set_month(&mut self,month:f32) {
         self.axes[1][3]=month;
     }
@@ -602,7 +606,7 @@ pub struct Renderer {
     fallback:[wgpu::TextureView;3],
     globe:wgpu::RenderPipeline,
     map_flag_bytes:usize,
-    map_flag_source:Raster,
+    map_flag_source:([u32;3],Vec<u8>),
     scenario_pixels:Vec<u8>,
     district_bytes:usize,
     near:NearGround,
@@ -663,6 +667,8 @@ struct PoliticalTarget {
     size: [u32;2],
     pieces: wgpu::TextureView,
     page: wgpu::BindGroup,
+    state: TileState,
+    uniform: wgpu::Buffer,
     source: Option<(u64,wgpu::BindGroup)>,
     draws: Vec<(u32,[u32;4])>,
 }
@@ -684,14 +690,14 @@ impl PoliticalTarget {
         state.administration=[4,size[1],size[0],size[1]];
         let uniform=device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label:Some("Resolved political page"),contents:bytemuck::bytes_of(&state),
-            usage:wgpu::BufferUsages::UNIFORM,
+            usage:wgpu::BufferUsages::UNIFORM|wgpu::BufferUsages::COPY_DST,
         });
         let flags=flag_pages::Pages::new(device);
         let page=bind(device,layout,&[buf_resource(0,&uniform),
             tex_resource(1,&flags.table.create_view(&Default::default())),
             tex_resource(2,&flags.ink.create_view(&Default::default())),
             tex_resource(3,&fallback[1]),tex_resource(4,&pieces)]);
-        Self{size,pieces,page,flags,source:None,draws:Vec::new()}
+        Self{size,pieces,page,state,uniform,flags,source:None,draws:Vec::new()}
     }
 }
 
@@ -702,6 +708,8 @@ struct GroundTarget {
     projection: wgpu::Buffer,
     key: Option<GroundKey>,
     moving: Option<GroundKey>,
+    transient: bool,
+    transform: [f32;4],
 }
 
 #[derive(PartialEq)]
@@ -717,6 +725,8 @@ struct GroundKey {
     road_layer: u32,
     pages: u64,
     water: u64,
+    paused_phase: Option<f32>,
+    political: bool,
 }
 
 impl NearGround {
@@ -737,7 +747,7 @@ impl NearGround {
 
     fn prepare(&mut self,device:&wgpu::Device,queue:&wgpu::Queue,encoder:&mut wgpu::CommandEncoder,
         size:[u32;2],layout:&wgpu::BindGroupLayout,base:&Page,fallback:&[wgpu::TextureView;3],
-        groups:[&wgpu::BindGroup;3],key:GroundKey,settled:bool) -> (&wgpu::BindGroup,&wgpu::RenderPipeline) {
+        groups:[&wgpu::BindGroup;3],key:GroundKey,settled:bool,capture:bool) -> (&wgpu::BindGroup,&wgpu::RenderPipeline) {
         if self.target.as_ref().is_some_and(|t| t.size!=size) {self.target=None;}
         let target=self.target.get_or_insert_with(|| {
             let color=device.create_texture(&wgpu::TextureDescriptor {
@@ -751,12 +761,12 @@ impl NearGround {
             let projection=buffer(device,std::mem::size_of::<TileState>());
             let page=bind(device,layout,&[buf_resource(0,&projection),tex_resource(1,&fallback[0]),
                 tex_resource(2,&fallback[1]),tex_resource(3,&color),tex_resource(4,&fallback[2])]);
-            GroundTarget{size,color,page,projection,key:None,moving:None}
+            GroundTarget{size,color,page,projection,key:None,moving:None,transient:false,transform:[1.,1.,0.,0.]}
         });
         // At idle clocks an immediate full-screen material bake can saturate
         // the GPU for several presentation intervals. Reproject only a short
         // gesture from the original bake. Never accumulate filtered samples.
-        if let Some(prev)=target.key.as_ref().filter(|_|settled) {
+        if let Some(prev)=target.key.as_ref().filter(|_|!capture) {
             // Local pan and anchored zoom change region.offset, not the
             // projection basis. Match the same chart coordinates in both
             // views, including the pitch-dependent north/south scale.
@@ -768,18 +778,27 @@ impl NearGround {
                 && (sx-1.).abs()<0.04 && (sy-1.).abs()<0.04
                 && prev.axes==key.axes && prev.theme==key.theme && prev.level==key.level
                 && prev.month==key.month
-                && prev.road_layer==key.road_layer && prev.pages==key.pages && prev.water==key.water;
-            if small && (prev.origin!=key.origin || prev.viewport!=key.viewport)
+                && prev.road_layer==key.road_layer && prev.paused_phase==key.paused_phase
+                && prev.political==key.political;
+            // Streaming may change a remote page every frame. During a short
+            // gesture reuse interiors only, keeping QWG sampling live. A
+            // stationary view always rebakes after the last handoff.
+            let streaming=prev.pages!=key.pages || prev.water!=key.water || !settled || target.transient;
+            let zoom=key.viewport[2]!=prev.viewport[2];
+            if small && (!streaming || zoom || key.paused_phase.is_some()) && (prev.origin!=key.origin || prev.viewport!=key.viewport)
                 && target.moving.as_ref()!=Some(&key) {
                 let mut old=TileState::zeroed();
                 old.extent=[sx,sy,tx,ty];
+                target.transform=old.extent;
+                old.options[0]=if streaming {1.} else {0.};
                 queue.write_buffer(&target.projection,0,bytemuck::bytes_of(&old));
                 target.moving=Some(key);
                 return (&target.page,&self.motion);
             }
         }
         target.moving=None;
-        if !settled || target.key.as_ref()!=Some(&key) {
+        target.transform=[1.,1.,0.,0.];
+        if capture || !settled || target.transient || target.key.as_ref()!=Some(&key) {
             let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label:Some("Near material resolve"),
                 color_attachments:&[Some(wgpu::RenderPassColorAttachment {
@@ -793,7 +812,8 @@ impl NearGround {
                 pass.set_bind_group(i as u32,group,&[]);
             }
             pass.draw(0..3,0..1);
-            target.key=settled.then_some(key);
+            target.transient=!settled;
+            target.key=Some(key);
         }
         (&target.page,&self.present)
     }
@@ -810,6 +830,7 @@ struct GroundSurface {
     water:wgpu::Buffer,
     city_water:wgpu::Buffer,
     city_source:Vec<u8>,
+    survey_bounds:Vec<[f64;4]>,
     district_offset:u64,
     road_bounds:Vec<[f64;4]>,
     city_masks:Vec<crate::cold_scene::CityMask>,
@@ -871,6 +892,19 @@ impl GroundSurface {
         let historic=zstd::stream::decode_all(&include_bytes!("historical-city-surface.bin.zst")[..])
             .expect("embedded historical city surface");
         let city_masks=crate::cold_scene::CityMask::read(&historic);
+        // Bound every embedded survey, including gardens outside the street
+        // footprint. Global districts, climate and canal banks stay separate.
+        let mut survey_bounds=road_bounds.clone();
+        for i in 0..city_geometry_word(&historic,0) as usize {
+            survey_bounds.push(std::array::from_fn(|k|
+                f64::from(f32::from_bits(city_geometry_word(&historic,1+6*i+k)))));
+        }
+        let parks=crate::city_parks::data();
+        for i in 0..city_geometry_word(parks,0) as usize {
+            let word=|k:usize| f64::from(f32::from_bits(city_geometry_word(parks,1+8*i+k)));
+            let [x,y]=[0.5/word(2).abs(),0.5/word(3).abs()];
+            survey_bounds.push([word(0)-x,word(1)-y,word(0)+x,word(1)+y]);
+        }
         let header=4*(1+6*city_geometry_word(&historic,0) as usize);
         city_geometry.extend_from_slice(&historic[..header]);
         let packed=pack_rows::<8>(&historic[header..]);
@@ -888,7 +922,7 @@ impl GroundSurface {
         let city_water=Self::city_buffer(device,&city_geometry);
         let water_pixels=water_pixels(device,4);
         let group=Self::bind(device,&layout,&repeat,&pbr_details,&landscape,&materials,&water,&water_pixels,&city_water);
-        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,city_source:city_geometry,district_offset,road_bounds,city_masks,water_pixels,water_raster:None,loaded:false,custom_art:false}
+        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,city_source:city_geometry,survey_bounds,district_offset,road_bounds,city_masks,water_pixels,water_raster:None,loaded:false,custom_art:false}
     }
 
     fn city_buffer(device:&wgpu::Device,contents:&[u8])->wgpu::Buffer {
@@ -898,20 +932,26 @@ impl GroundSurface {
         })
     }
 
-    fn update_city_ground(&mut self,device:&wgpu::Device,view:&View,mpp:f64) {
+    fn update_city_ground(&mut self,device:&wgpu::Device,view:&View,camera:&Camera,size:[u32;2]) {
         // The political overview samples city silhouettes from the tile atlas.
         // The last road class fades out at 300 m/px, before flags appear.
-        let resident=self.city_water.size()==self.city_source.len() as u64;
-        let needed=view.settings[1]!=1. || view.road_layer[0]!=0
-            || mpp<310.;
-        if needed==resident {return;}
-        // The four trailing directory offsets point to empty tables when distant.
-        self.city_water=if needed {Self::city_buffer(device,&self.city_source)} else {
-            let start=self.city_source.len()-crate::terrain::CLIMATE_BYTES-16;
-            let mut climate=vec![0;16];
-            climate.extend_from_slice(&self.city_source[start..]);
-            climate[16+crate::terrain::CLIMATE_BYTES..].fill(0);
-            Self::city_buffer(device,&climate)
+        let full=view.settings[1]!=1. || view.road_layer[0]!=0;
+        let district=full || camera.mpp<310.;
+        let survey=full || (district && self.survey_bounds.iter().any(|&[w,s,e,n]|
+            road_scissor(camera,size,[w-0.15,s-0.15,e+0.15,n+0.15]).is_some()));
+        // District offsets are relative to their own root. A zero prefix
+        // provides empty survey directories without dropping any road in view.
+        let start=if survey {0} else if district {self.district_offset as usize}
+            else {self.city_source.len()-crate::terrain::CLIMATE_BYTES-16};
+        let len=self.city_source.len()-start+if survey {0} else {16};
+        if len as u64==self.city_water.size() {return;}
+        self.city_water=if survey {Self::city_buffer(device,&self.city_source)} else {
+            let mut words=Vec::with_capacity(len);
+            words.resize(16,0);
+            words.extend_from_slice(&self.city_source[start..]);
+            words[len-16..].fill(0);
+            if district { words[len-16..len-12].copy_from_slice(&4u32.to_le_bytes()); }
+            Self::city_buffer(device,&words)
         };
         self.group=Self::bind(device,&self.layout,&self.repeat,&self.pbr_details,&self.landscape,
             &self.materials,&self.water,&self.water_pixels,&self.city_water);
@@ -2073,6 +2113,8 @@ impl Renderer {
         self.surface.city_source[first..first+district.len()].copy_from_slice(district);
         if self.surface.city_water.size()==self.surface.city_source.len() as u64 {
             self.queue.write_buffer(&self.surface.city_water,self.surface.district_offset,district);
+        } else if self.surface.city_water.size()==(16+self.surface.city_source.len()-first) as u64 {
+            self.queue.write_buffer(&self.surface.city_water,16,district);
         }
         // Only at cold start, before the scene is made visible.
         let submitted=self.queue.submit([]);
@@ -2267,9 +2309,14 @@ impl Renderer {
         let map_w = (max_dim.min(flags.size[0]).min(4096) & !15).max(16);
         let map_flags_raster = crate::politics::PoliticalVisuals::resize_atlas(&flags, [map_w, map_w / 2]);
         let extended_flags=crate::politics::PoliticalVisuals::extend_flag_cells(&map_flags_raster);
-        let map_flag_texture=blocks::rgba(&device,&queue,[map_w,map_w/2,1],&extended_flags.pixels);
-        let map_flag_bytes=map_flag_texture.size().width as usize*map_flag_texture.height() as usize*
-            if blocks::supported(&device){1}else{4};
+        // Encode once at startup. A later scale change only uploads bytes.
+        let dims=[map_w,map_w/2,1];
+        let packed=if blocks::supported(&device) {
+            blocks::encode(dims,&extended_flags.pixels,false)
+        } else {extended_flags.pixels};
+        let map_flag_texture=Self::flag_texture(&device,&queue,dims,&packed);
+        let map_flag_bytes=packed.len();
+        let map_flag_source=(dims,packed);
         let map_flags=map_flag_texture.create_view(&Default::default());
         let [chart,ocean]=globe_art;
         let [w,h]=chart.size;
@@ -2389,7 +2436,7 @@ impl Renderer {
         Ok(Self{target,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
                 cold_meshes, cold_upload_ms, cold_shore, cold_scene: None,
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
-                map_flag_bytes,map_flag_source:extended_flags,scenario_pixels:layout_bytes.to_vec(),district_bytes:0,
+                map_flag_bytes,map_flag_source,scenario_pixels:layout_bytes.to_vec(),district_bytes:0,
                 frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,regional_upload:None,palette,flag_poses,fallback,
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
                 globe,near,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
@@ -2719,6 +2766,7 @@ impl Renderer {
     pub fn terrain_status(&self) -> Option<serde_json::Value> {
         self.terrain.as_ref().map(|terrain|{
             let mut status=terrain.status();
+            status["flag_pages_pending"]=self.near.political.as_ref().is_some_and(|t|t.flags.pending()).into();
             status["flag_bytes"]=(self.map_flag_bytes+self.near.political.as_ref().map_or(0,|_|flag_pages::BYTES)).into();
             status["district_mask_bytes"]=self.district_bytes.into();
             status["city_ground_bytes"]=self.surface.city_water.size().into();
@@ -2757,6 +2805,7 @@ impl Renderer {
 
     pub fn terrain_fading(&self)->bool {
         self.near.target.as_ref().is_some_and(|t|t.moving.is_some())
+            || self.near.political.as_ref().is_some_and(|t|t.flags.pending())
             || self.terrain.as_ref().is_some_and(Terrain::fading)
             || self.detail.as_ref().is_some_and(terrain_detail::Stream::fading)
             || self.landscape.as_ref().is_some_and(Landscape::needs_redraw)
@@ -2897,13 +2946,11 @@ impl Renderer {
         }
         // Drop the outgoing bind groups before allocating the incoming
         // buffers on a long jump. Never block an interactive frame on a fence.
-        // With the full ID atlas released, a short zoom out does not have
-        // to evict and immediately reallocate the entire street buffer.
-        if mpp>=300. && !resolve {self.surface.update_city_ground(&self.device,view,mpp);}
+        // The vector flag path also relinquishes the street buffer at distance.
+        if mpp>=310. {self.surface.update_city_ground(&self.device,view,camera,size);}
         self.update_political_overview(base,view,mpp,resolve);
-        if mpp<300. {self.surface.update_city_ground(&self.device,view,mpp);}
+        if mpp<310. {self.surface.update_city_ground(&self.device,view,camera,size);}
         if !resolve {return;}
-        self.near.target=None;
         let target=self.near.political.get_or_insert_with(||
             PoliticalTarget::new(&self.device,&self.pages,size,&self.fallback));
         if target.source.as_ref().is_none_or(|(v,_)|*v!=runs.version) {
@@ -2924,11 +2971,6 @@ impl Renderer {
             let rect=if id==0 {Some([0,0,size[0],size[1]])} else {index.scissor(id,camera,size)};
             if let Some(r)=rect {target.draws.push((i as u32,r));}
         }
-        // Only legacy records without an individual SVG need the bitmap.
-        let bitmap=target.flags.needs_bitmap;
-        if bitmap!=(self.map_flag_bytes!=0) {
-            self.update_flag_atlas(bitmap);
-        }
     }
 
     fn update_political_overview(&mut self,base:&mut Page,view:&View,mpp:f64,resolve:bool) {
@@ -2937,8 +2979,20 @@ impl Renderer {
         // Thematic modes can show IDs at any scale.
         let flags=view.settings[1]>=1.5 || view.selection[1]!=0. || view.selection[2]!=0. || view.road_layer[1]!=0
             || mpp>312.5 || (view.settings[1]==1. && mpp>187.5);
-        if !resolve && flags!=(self.map_flag_bytes!=0) {
-            self.update_flag_atlas(flags);
+        // Keep the atlas across the vector transition for legacy records
+        // and pending SVG fragments. Release it outside the flag band.
+        let atlas=flags || resolve;
+        if atlas!=(self.map_flag_bytes!=0) {
+            self.globe_textures[1]=if atlas {
+                let (dims,bytes)=&self.map_flag_source;
+                self.map_flag_bytes=bytes.len();
+                Self::flag_texture(&self.device,&self.queue,*dims,bytes).create_view(&Default::default())
+            } else {
+                self.map_flag_bytes=0;
+                self.fallback[0].clone()
+            };
+            self.globals=globe_group(&self.device,&self.map_layout,&self.view,&self.menu_sampler,
+                &self.world_sampler,&self.palette,&self.globe_textures);
         }
         let visible=flags && !resolve;
         if visible==cpu.resident {return;}
@@ -2963,18 +3017,11 @@ impl Renderer {
         cpu.resident=visible;
     }
 
-    fn update_flag_atlas(&mut self,visible:bool) {
-        let [w,h]=self.map_flag_source.size;
-        self.globe_textures[1]=if visible {
-            let tex=blocks::rgba(&self.device,&self.queue,[w,h,1],&self.map_flag_source.pixels);
-            self.map_flag_bytes=(w*h) as usize*if blocks::supported(&self.device){1}else{4};
-            tex.create_view(&Default::default())
-        } else {
-            self.map_flag_bytes=0;
-            self.fallback[0].clone()
-        };
-        self.globals=globe_group(&self.device,&self.map_layout,&self.view,&self.menu_sampler,
-            &self.world_sampler,&self.palette,&self.globe_textures);
+    fn flag_texture(device:&wgpu::Device,queue:&wgpu::Queue,size:[u32;3],bytes:&[u8])->wgpu::Texture {
+        if !blocks::supported(device) {return blocks::rgba(device,queue,size,bytes);}
+        let tex=create_texture(device,size,wgpu::TextureFormat::Bc3RgbaUnorm);
+        blocks::upload(queue,&tex,size,bytes,0,0);
+        tex
     }
 
     pub fn queue_regional_upload(&mut self, id: usize, requested: Instant, tile: Tile,
@@ -3293,9 +3340,12 @@ impl Renderer {
         } else { self.models.idle(now); }
         crate::map_timing::stage_end("model_prepare",model_start);
         let upload_start=crate::map_timing::timer();
+        let cache_political=map_frame && show_map && self.near.political.is_some()
+            && view.projection_axes[1][3]>0. && self.terrain.is_some() && self.water_pages.is_some();
         if map_frame || (audit_overview && show_map) {
             let mut frame_view=*view;
             frame_view.projection_axes[0][3]=seconds;
+            frame_view.projection_axes[2][3]=f32::from(cache_political);
             if let Some(water)=&self.water_pages {
                 frame_view.water_clock=water.shader_clock(now);
             }
@@ -3409,6 +3459,30 @@ impl Renderer {
                 && view.projection_origin[3]==0. && (view.map_style[2]>=7. || view.settings[1]==1.) && view.settings[1]<1.5
                 && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;
             let resolve=show_map && !mask_ground && self.near.political.is_some();
+            let mut cached_page=None;
+            if cache_political && resolve {
+                let water=self.water_pages.as_ref().unwrap();
+                let key=GroundKey {
+                    axes:view.projection_axes,origin:view.projection_origin,viewport:view.viewport,
+                    month:view.axes[1][3],theme:view.settings[3],level:view.map_style[2],
+                    lod:view.natural_lod,close:view.close_sample,road_layer:view.road_layer[0],
+                    pages:self.terrain.as_ref().unwrap().ground_revision(),water:water.revision(),
+                    paused_phase:Some(view.axes[0][3]),political:true,
+                };
+                self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
+                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some());
+                let ground=self.near.target.as_ref().unwrap();
+                let target=self.near.political.as_ref().unwrap();
+                // World pages have no feathered edges. Use their spare lanes for
+                // the exact chart transform, leaving the resolved IDs untouched.
+                let mut state=target.state;
+                state.edge_ready=ground.transform;
+                self.queue.write_buffer(&target.uniform,0,bytemuck::bytes_of(&state));
+                cached_page=Some(bind(&self.device,&self.pages,&[buf_resource(0,&target.uniform),
+                    tex_resource(1,&target.flags.table.create_view(&Default::default())),
+                    tex_resource(2,&target.flags.ink.create_view(&Default::default())),
+                    tex_resource(3,&ground.color),tex_resource(4,&target.pieces)]));
+            } else if resolve {self.near.target=None;}
             let near=if let Some(target)=self.near.political.as_ref().filter(|_|resolve) {
                 let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label:Some("Resolve land IDs"),color_attachments:&[Some(wgpu::RenderPassColorAttachment {
@@ -3426,16 +3500,17 @@ impl Renderer {
                     pass.draw(0..3,layer..layer+1);
                 }
                 drop(pass);
-                Some((&target.page,&self.globe))
+                Some((cached_page.as_ref().unwrap_or(&target.page),&self.globe))
             } else if let (true,Some(terrain),Some(water))=(use_near,&self.terrain,&self.water_pages) {
                 let key=GroundKey {
                     axes:view.projection_axes,origin:view.projection_origin,viewport:view.viewport,
                     month:view.axes[1][3],
                     theme:view.settings[3],level:view.map_style[2],lod:view.natural_lod,close:view.close_sample,
                     road_layer:view.road_layer[0],pages:terrain.ground_revision(),water:water.revision(),
+                    paused_phase:(view.projection_axes[1][3]>0.).then_some(view.axes[0][3]),political:false,
                 };
                 Some(self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
-                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active() && capture.is_none()))
+                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some()))
             } else {
                 self.near.target=None;
                 None

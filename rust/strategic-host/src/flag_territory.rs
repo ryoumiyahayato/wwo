@@ -675,7 +675,13 @@ fn bounds_physical_km(b: Bounds) -> (f32, f32) {
 }
 
 fn within_narrow_strait(dlat: f32, dlon: f32, mid_lat: f32) -> bool {
-    gap_km(dlat, dlon, mid_lat) <= 50.0
+    // Even at the 0.05 polar scale floor, 9 degrees exceeds 50 km.
+    dlon <= 9. && gap_km(dlat, dlon, mid_lat) <= 50.0
+}
+
+fn separated_in_latitude(a: Bounds, b: Bounds) -> bool {
+    // 0.45 * 111.2 > 50 km. Reject before union-find and wrapped longitude work.
+    a[1] - b[3] > 0.45 || b[1] - a[3] > 0.45
 }
 
 fn allow_strait_merge(
@@ -982,6 +988,9 @@ impl TerritoryFrames {
                 let mut root_bounds: Vec<Bounds> = comps.iter().map(|c| c.bounds).collect();
                 for i in 0..n {
                     for j in i + 1..n {
+                        if separated_in_latitude(comps[i].bounds, comps[j].bounds) {
+                            continue;
+                        }
                         if comps[i].has_foreign && comps[j].has_foreign
                             && !is_tiny_sliver(comps[i].bounds)
                             && !is_tiny_sliver(comps[j].bounds)
@@ -1003,7 +1012,9 @@ impl TerritoryFrames {
                         let close = comps[i].pieces.iter().any(|&pa| {
                             let ba = self.pieces[pa as usize].1;
                             comps[j].pieces.iter().any(|&pb| {
-                                let (pl, pn, pm) = strait_gap_and_midpoint(ba, self.pieces[pb as usize].1);
+                                let bb = self.pieces[pb as usize].1;
+                                if separated_in_latitude(ba, bb) { return false; }
+                                let (pl, pn, pm) = strait_gap_and_midpoint(ba, bb);
                                 if !within_narrow_strait(pl, pn, pm[1]) || midpoint_blocked(pm) {
                                     return false;
                                 }
