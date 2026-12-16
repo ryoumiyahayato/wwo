@@ -10,17 +10,22 @@ fn relief_vertex(ij:vec2u)->f32 {
     let n=relief.cells;
     let stride=n.x+1u;
     let h=relief.metres[ij.y*stride+ij.x]-relief.metres[stride*(n.y+1u)];
-    // A hard clamp to the available row margin turns every clipped slope
-    // into the same screen-space ramp. Bound the projected displacement
-    // smoothly, using the same surface for the drape and model footings.
-    let uv=vec2f(ij)/vec2f(n);
-    let edge=min(uv,1.-uv);
-    let inset=smoothstep(vec2f(0.),vec2f(.19,.33),edge);
-    let span=.060*relief.chart.y*relief.chart.z;
+    // Height moves a vertex only vertically. Keep the same relief gain
+    // across the entire row, including both side edges of a wide viewport.
+    let height_m=relief.chart.y*relief.chart.z;
+    let span=.060*height_m;
     let gain=mix(.48,1.,smoothstep(.64,.97,relief.chart.w));
     let rise=h*gain;
     let bounded=rise*inverseSqrt(1.+(rise/span)*(rise/span));
-    return bounded*inset.y*mix(.53,1.,inset.x);
+
+    // Outward motion is clipped by the viewport. Only motion *away* from
+    // a rim can uncover it. Limit that displacement to a fraction of the
+    // distance from that rim. The transition grows with projected relief,
+    // so a low plain no longer bends over a fixed third of the screen.
+    let y=f32(ij.y)/f32(n.y);
+    let margin=select(y,1.-y,bounded>0.)*height_m*.40;
+    let projected2=bounded*bounded*max(0.,1.-relief.chart.w*relief.chart.w);
+    return bounded*margin*inverseSqrt(max(1e-8,margin*margin+projected2));
 }
 
 fn vertical_offset(h:f32)->vec3f {
