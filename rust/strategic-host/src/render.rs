@@ -655,6 +655,7 @@ pub struct BattleFrame<'a> {
 // the scene and HUD are composited at native resolution every frame.
 struct NearGround {
     resolve: wgpu::RenderPipeline,
+    composite: wgpu::RenderPipeline,
     political: Option<PoliticalTarget>,
     bake: wgpu::RenderPipeline,
     present: wgpu::RenderPipeline,
@@ -738,6 +739,7 @@ impl NearGround {
            shader:&wgpu::ShaderModule) -> Self {
         Self {
             resolve:render_pipeline(device,wgpu::TextureFormat::R32Uint,groups,shader,"piece_layer","political_piece",&[]),
+            composite:render_pipeline(device,format,groups,shader,"triangle","political_surface",&[]),
             political:None,
             bake:render_pipeline(device,Self::FORMAT,groups,shader,"triangle","near_ground",&[]),
             present:render_pipeline(device,format,groups,shader,"triangle","near_map",&[]),
@@ -776,7 +778,7 @@ impl NearGround {
             let tx=prev.origin[0]-key.origin[0]*sx;
             let ty=prev.origin[1]-key.origin[1]*sy;
             let small=tx.abs()<key.viewport[0]*0.06 && ty.abs()<key.viewport[1]*0.06
-                && (sx-1.).abs()<0.04 && (sy-1.).abs()<0.04
+                && (sx-1.).abs()<0.08 && (sy-1.).abs()<0.08
                 && prev.axes==key.axes && prev.theme==key.theme && prev.level==key.level
                 && prev.month==key.month
                 && prev.road_layer==key.road_layer && prev.paused_phase==key.paused_phase
@@ -934,11 +936,13 @@ impl GroundSurface {
     }
 
     fn update_city_ground(&mut self,device:&wgpu::Device,view:&View,camera:&Camera,size:[u32;2]) {
-        // The political overview samples city silhouettes from the tile atlas.
-        // The last road class fades out at 300 m/px, before flags appear.
+        // Match the outer guard in district_ground, including f32 rounding.
+        // The inner town_ground fade is unreachable once district_ground exits.
         let full=view.settings[1]!=1. || view.road_layer[0]!=0;
-        let district=full || camera.mpp<310.;
-        let survey=full || (district && self.survey_bounds.iter().any(|&[w,s,e,n]|
+        let district=full || view.viewport[2]*(crate::camera::EARTH as f32)<250.;
+        // map_roads is a separate pass. Surveyed arterials outlive the
+        // district fill and remain visible up to ROAD_MPP.
+        let survey=full || (camera.mpp<300. && self.survey_bounds.iter().any(|&[w,s,e,n]|
             road_scissor(camera,size,[w-0.15,s-0.15,e+0.15,n+0.15]).is_some()));
         // District offsets are relative to their own root. A zero prefix
         // provides empty survey directories without dropping any road in view.
@@ -2248,8 +2252,12 @@ impl Renderer {
             let config=wgpu::SurfaceConfiguration {
                 usage:wgpu::TextureUsages::RENDER_ATTACHMENT|(caps.usages&wgpu::TextureUsages::COPY_SRC),
                 format,width,height,
-                present_mode:wgpu::PresentMode::Fifo,
-                desired_maximum_frame_latency:1,alpha_mode:caps.alpha_modes[0],view_formats:Vec::new()
+                // The host paces interaction and sleeps on pause. Allow a
+                // spare image while the compositor still owns the last one.
+                present_mode:if caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
+                    wgpu::PresentMode::Mailbox
+                } else {wgpu::PresentMode::Fifo},
+                desired_maximum_frame_latency:2,alpha_mode:caps.alpha_modes[0],view_formats:Vec::new()
             };
             surface.configure(&device,&config);
             (RenderTarget::Window(WindowSurface::new(surface,events.clone())?,config),format)
@@ -2948,9 +2956,10 @@ impl Renderer {
         // Drop the outgoing bind groups before allocating the incoming
         // buffers on a long jump. Never block an interactive frame on a fence.
         // The vector flag path also relinquishes the street buffer at distance.
-        if mpp>=310. {self.surface.update_city_ground(&self.device,view,camera,size);}
+        let drop_streets=view.viewport[2]*(crate::camera::EARTH as f32)>=250.;
+        if drop_streets {self.surface.update_city_ground(&self.device,view,camera,size);}
         self.update_political_overview(base,view,mpp,resolve);
-        if mpp<310. {self.surface.update_city_ground(&self.device,view,camera,size);}
+        if !drop_streets {self.surface.update_city_ground(&self.device,view,camera,size);}
         if !resolve {return;}
         let target=self.near.political.get_or_insert_with(||
             PoliticalTarget::new(&self.device,&self.pages,size,&self.fallback));
@@ -3510,7 +3519,10 @@ impl Renderer {
                     drop(pass);
                     target.resolved=Some(key);
                 }
-                Some((cached_page.as_ref().unwrap_or(&target.page),&self.globe))
+                let pipeline=if cache_political && view.map_style[3]==0. {
+                    &self.near.composite
+                } else {&self.globe};
+                Some((cached_page.as_ref().unwrap_or(&target.page),pipeline))
             } else if let (true,Some(terrain),Some(water))=(use_near,&self.terrain,&self.water_pages) {
                 let key=GroundKey {
                     axes:view.projection_axes,origin:view.projection_origin,viewport:view.viewport,

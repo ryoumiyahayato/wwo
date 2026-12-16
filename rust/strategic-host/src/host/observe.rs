@@ -396,7 +396,10 @@ impl Host {
             "inflight":self.reader.inflight.is_some(),"first_frame_ms":self.trial.first,
             "gpu":self.renderer.as_ref().map(|r|&r.gpu),
             "feedback":military_feedback.as_deref().unwrap_or(self.feedback.as_str()),
-            "terrain":self.renderer.as_ref().and_then(Renderer::terrain_status),
+            "terrain":self.renderer.as_ref().and_then(Renderer::terrain_status).map(|mut terrain| {
+                terrain["borders_pending"]=self.flag_frames.borders_pending().into();
+                terrain
+            }),
             "terrain_detail":self.renderer.as_ref().and_then(Renderer::close_terrain_status),
             "workspace":format!("{:?}",self.hud.page),"menu":format!("{:?}",self.hud.menu),"messages":self.hud.messages,
             "session":session,"lobby":lobby,

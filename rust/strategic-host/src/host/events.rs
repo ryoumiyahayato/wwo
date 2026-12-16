@@ -1266,7 +1266,9 @@ impl ApplicationHandler<HostEvent> for Host {
             }
             return;
         }
-        let fading=self.renderer.as_ref().is_some_and(Renderer::terrain_fading)||self.cached.values().any(|p|now.saturating_duration_since(p.ready)<Duration::from_millis(180));
+        let fading=self.renderer.as_ref().is_some_and(Renderer::terrain_fading)
+            || (self.mode==Mode::Political && !self.in_lobby() && self.flag_frames.borders_pending())
+            || self.cached.values().any(|p|now.saturating_duration_since(p.ready)<Duration::from_millis(180));
         let expiry=self.cached.iter().any(|(id,p)|now.saturating_duration_since(p.used)>CACHE_TTL && !self.candidate.contains(id));
         let clock_animating=self.state.session.as_ref().is_some_and(|s|
             !self.hud.mechanical.hidden && (!s.paused || self.hud.mechanical.moving()));

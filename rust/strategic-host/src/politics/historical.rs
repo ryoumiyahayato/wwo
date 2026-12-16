@@ -293,7 +293,10 @@ impl PoliticalVisuals {
                     let tree = resvg::usvg::Tree::from_data(bytes, &Default::default())
                         .map_err(|e| io::Error::other(format!("{}: {e}", row.visual)))?;
                     let size = tree.size();
-                    entry.insert([(i + 1) as f32, size.width() / size.height(), 0., 0.]);
+                    // The transparent notch between the pennants must not
+                    // occupy the entire centre of a narrow land component.
+                    let pennant = key == "nepal_historical_pennants";
+                    entry.insert([(i + 1) as f32, size.width() / size.height(), f32::from(pennant), 0.]);
                 }
                 row.vector = sizes[&i];
             }

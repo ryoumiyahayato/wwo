@@ -11,10 +11,16 @@ use glam::Vec2;
 #[derive(Default)]
 pub(super) struct Borders {
     pub(super) pages: HashMap<usize, Arc<Mask>>,
+    frame: BorderFrame,
+    pending: Option<std::sync::mpsc::Receiver<BorderFrame>>,
+}
+
+#[derive(Default)]
+struct BorderFrame {
     visible: Vec<usize>,
     bounds: [f64; 4],
     step: [f64; 2],
-    blocks: HashMap<(i32, i32), Block>,
+    blocks: HashMap<(i32, i32), Arc<Block>>,
     runs: PoliticalRuns,
     national: Vec<Vec<V3>>,
 }
@@ -63,10 +69,20 @@ impl PoliticalRuns {
             .push([west, north, sx, sy].map(|x| (x as f32).to_bits()));
         self.texels.push([cols as u32, rows as u32, 0, 0]);
         self.texels.resize(start as usize + 2 + bins.len(), [0; 4]);
+        // A 50 km view can have many small regional surveys. Reuse the
+        // latitude bins of the stroke index to skip unrelated masks. Keep
+        // the original painter order and exact core test within each bin.
+        let mut strips = vec![Vec::new(); rows];
+        let strip = |lat: f64| (((north - lat) / (sy * 12.)) as usize).min(rows - 1);
+        for &mask in masks {
+            for band in &mut strips[strip(mask.core[3])..=strip(mask.core[1])] {
+                band.push(mask);
+            }
+        }
         let sample = |p: Vec2| {
             let lon = (west + sx * p.x as f64 + 180.).rem_euclid(360.) - 180.;
             let lat = north - sy * p.y as f64;
-            masks.iter().rev().find_map(|m| {
+            strips[strip(lat)].iter().rev().find_map(|m| {
                 if lon < m.core[0] || lon >= m.core[2] || lat < m.core[1] || lat >= m.core[3] {
                     return None;
                 }
@@ -81,9 +97,11 @@ impl PoliticalRuns {
             Vec2::new(((lon - west) / sx) as f32, ((north - lat) / sy) as f32)
         };
         for path in paths {
-            for segment in path.windows(2) {
-                let a = point(segment[0]);
-                let b = point(segment[1]);
+            let mut projected = path.iter().copied().map(point);
+            let Some(mut previous) = projected.next() else { continue; };
+            for b in projected {
+                let a = previous;
+                previous = b;
                 let mid = (a + b) * 0.5;
                 let normal = (b - a).normalize_or_zero().perp();
                 let Some(((o, p), (u, q))) = [0.6, 1.2, 2., 3.].into_iter().find_map(|r| {
@@ -199,14 +217,23 @@ impl PoliticalRuns {
 
 impl Borders {
     pub(super) fn invalidate(&mut self) {
-        self.visible.clear();
-        self.blocks.clear();
+        self.pending = None;
+        self.frame.visible.clear();
+        self.frame.blocks.clear();
     }
 }
 
 impl TerritoryFrames {
     pub fn political_runs(&self) -> &PoliticalRuns {
-        &self.borders.runs
+        &self.borders.frame.runs
+    }
+
+    pub fn borders_pending(&self) -> bool {
+        self.borders.pending.is_some()
+    }
+
+    pub fn cancel_border_refresh(&mut self) {
+        self.borders.pending = None;
     }
 
     // Only request SVG texels intersecting actual land runs. Keep the frame
@@ -216,7 +243,7 @@ impl TerritoryFrames {
         [west, south, east, north]: [f64; 4],
         mut emit: impl FnMut(usize, [f32; 4], [f32; 4]) -> bool,
     ) {
-        for id in &self.borders.runs.layers {
+        for id in &self.borders.frame.runs.layers {
             let mask = &self.borders.pages[id];
             let [dx, dy] = mask.spacing();
             // The overview also supplies uncovered QWG land. A visible island
@@ -273,6 +300,7 @@ impl TerritoryFrames {
         let m = camera.mpp;
         let opacity = 1. - smooth(650., 800., m);
         if opacity <= 0. || self.owners.is_empty() {
+            self.cancel_border_refresh();
             return;
         }
         let cache = &mut self.borders;
@@ -281,6 +309,7 @@ impl TerritoryFrames {
             .filter(|i| cache.pages.contains_key(i))
             .collect();
         if visible.is_empty() {
+            cache.pending = None;
             return;
         }
         let [lon, lat] = camera.coordinates();
@@ -294,11 +323,9 @@ impl TerritoryFrames {
                 .asin()
                 .to_degrees()
         };
-        let [west, south, east, north] = cache.bounds;
-        let masks: Vec<_> = visible.iter().map(|id| cache.pages[id].as_ref()).collect();
         // Align to the map lattice, not the camera pixel origin. Bound the
         // number of scanlines and columns even for a view over a pole.
-        let finest = masks.iter().map(|p| p.spacing()[1]).fold(1., f64::min);
+        let finest = visible.iter().map(|id| cache.pages[id].spacing()[1]).fold(1., f64::min);
         let nominal =
             (1. / 512. * (m / 160.).max(1.).log2().ceil().exp2()).max(finest.min(1. / 128.));
         let sy = nominal * (dy / (1600. * nominal)).max(1.).log2().ceil().exp2();
@@ -306,101 +333,138 @@ impl TerritoryFrames {
         // during a pan and must not change the tracing grid each frame.
         let sx = sy * (dx / (2200. * sy)).max(1.).log2().ceil().exp2();
         let flags = m > 187.5 && m <= 650.;
-        if visible != cache.visible
-            || flags != !cache.runs.layers.is_empty()
-            || cache.step != [sx, sy]
-            || lon - dx < west
-            || lon + dx > east
-            || lat - dy < south
-            || lat + dy > north
-        {
-            let radius = |d: f64, step: f64| (1.12 * d / step).ceil() + 8.;
-            let x = radius(dx, sx);
-            let y = radius(dy, sy);
-            let start = [((lon / sx).floor() - x) * sx, ((lat / sy).ceil() + y) * sy];
-            let width = (2. * x + 1.) as usize;
-            let height = (2. * y + 1.) as usize;
-            // A new survey or a pan across the cached margin only affects
-            // part of the view. Trace those blocks in map coordinates.
-            if cache.step != [sx, sy] {
-                cache.blocks.clear();
-            }
-            let column = (start[0] / sx).round() as i32;
-            let row = (-start[1] / sy).round() as i32;
-            let columns = column.div_euclid(SIDE)..=(column + width as i32).div_euclid(SIDE);
-            let rows = row.div_euclid(SIDE)..=(row + height as i32).div_euclid(SIDE);
-            cache
-                .blocks
-                .retain(|(i, j), _| columns.contains(i) && rows.contains(j));
-            let mut missing = Vec::new();
-            for j in rows {
-                for i in columns.clone() {
-                    let west = (i * SIDE - HALO) as f64 * sx;
-                    let north = -(j * SIDE - HALO) as f64 * sy;
-                    let side = (SIDE + 2 * HALO) as usize;
-                    let east = west + side as f64 * sx;
-                    let south = north - side as f64 * sy;
-                    let mut layers = Vec::new();
-                    let mut pages = Vec::new();
-                    for (&id, &mask) in visible.iter().zip(&masks) {
-                        let [w, s, e, n] = mask.core;
-                        if s < north
-                            && n > south
-                            && [-360., 0., 360.]
-                                .iter()
-                                .any(|d| w + d < east && e + d > west)
-                        {
-                            layers.push(mask);
-                            pages.push(id);
-                        }
-                    }
-                    if cache
-                        .blocks
-                        .get(&(i, j))
-                        .is_some_and(|block| block.pages == pages)
-                    {
-                        continue;
-                    }
-                    missing.push(((i, j), layers, pages, [west, north], side));
+        let covers = |frame: &BorderFrame| {
+            let [w, s, e, n] = frame.bounds;
+            !frame.visible.is_empty() && frame.step == [sx, sy]
+                && flags == !frame.runs.layers.is_empty()
+                && lon - dx >= w && lon + dx <= e && lat - dy >= s && lat + dy <= n
+        };
+        if let Some(job) = &cache.pending {
+            match job.try_recv() {
+                Ok(next) => {
+                    cache.pending = None;
+                    // Never publish a result for a projection we have left.
+                    if covers(&next) { cache.frame = next; }
                 }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => cache.pending = None,
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
-            // Each block includes the same halo as before. Trace independent
-            // blocks concurrently, then stitch once in sorted lattice order.
-            use rayon::prelude::*;
-            let pieces = &self.pieces;
-            let owners = &self.owners;
-            let blocks: Vec<_> = missing.into_par_iter()
-                .map(|(key, layers, pages, origin, side)| {
-                    let (districts, contacts) =
-                        trace(&layers, origin, [sx, sy], [side, side], pieces, owners);
-                    (key, Block { pages, districts, contacts })
-                })
-                .collect();
-            cache.blocks.extend(blocks);
-            cache.national = national_paths(&cache.blocks, [sx, sy]);
-            cache.bounds = [
-                start[0],
-                start[1] - height as f64 * sy,
-                start[0] + width as f64 * sx,
-                start[1],
-            ];
-            cache.step = [sx, sy];
-            if flags {
-                cache.runs.pack(
-                    &visible,
-                    &masks,
-                    cache.bounds,
-                    &self.pieces,
-                    &self.owners,
-                    &cache.national,
-                    cache.step,
-                );
-            } else {
-                cache.runs.layers.clear();
-                cache.runs.texels.clear();
-            }
-            cache.visible = visible;
         }
+        let covered = covers(&cache.frame);
+        if !covered || (visible != cache.frame.visible && cache.pending.is_none()) {
+            // New regional surveys can arrive on consecutive frames. Keep
+            // the last complete lines and ID runs together until their
+            // replacement is ready. Never defer a missing geographic area.
+            let defer = covered && flags;
+            let sources: Vec<_> = visible.iter().map(|id| Arc::clone(&cache.pages[id])).collect();
+            let build = move |cache: &mut BorderFrame, pieces: &[(u16, super::Bounds)], owners: &[u64]| {
+                let masks: Vec<_> = sources.iter().map(Arc::as_ref).collect();
+                let radius = |d: f64, step: f64| (1.12 * d / step).ceil() + 8.;
+                let x = radius(dx, sx);
+                let y = radius(dy, sy);
+                let start = [((lon / sx).floor() - x) * sx, ((lat / sy).ceil() + y) * sy];
+                let width = (2. * x + 1.) as usize;
+                let height = (2. * y + 1.) as usize;
+                // A new survey or a pan across the cached margin only affects
+                // part of the view. Trace those blocks in map coordinates.
+                if cache.step != [sx, sy] {
+                    cache.blocks.clear();
+                }
+                let column = (start[0] / sx).round() as i32;
+                let row = (-start[1] / sy).round() as i32;
+                let columns = column.div_euclid(SIDE)..=(column + width as i32).div_euclid(SIDE);
+                let rows = row.div_euclid(SIDE)..=(row + height as i32).div_euclid(SIDE);
+                cache
+                    .blocks
+                    .retain(|(i, j), _| columns.contains(i) && rows.contains(j));
+                let mut missing = Vec::new();
+                for j in rows {
+                    for i in columns.clone() {
+                        let west = (i * SIDE - HALO) as f64 * sx;
+                        let north = -(j * SIDE - HALO) as f64 * sy;
+                        let side = (SIDE + 2 * HALO) as usize;
+                        let east = west + side as f64 * sx;
+                        let south = north - side as f64 * sy;
+                        let mut layers = Vec::new();
+                        let mut pages = Vec::new();
+                        for (&id, &mask) in visible.iter().zip(&masks) {
+                            let [w, s, e, n] = mask.core;
+                            if s < north
+                                && n > south
+                                && [-360., 0., 360.]
+                                    .iter()
+                                    .any(|d| w + d < east && e + d > west)
+                            {
+                                layers.push(mask);
+                                pages.push(id);
+                            }
+                        }
+                        if cache
+                            .blocks
+                            .get(&(i, j))
+                            .is_some_and(|block| block.pages == pages)
+                        {
+                            continue;
+                        }
+                        missing.push(((i, j), layers, pages, [west, north], side));
+                    }
+                }
+                // Each block includes the same halo as before. Trace independent
+                // blocks concurrently, then stitch once in sorted lattice order.
+                use rayon::prelude::*;
+                let blocks: Vec<_> = missing.into_par_iter()
+                    .map(|(key, layers, pages, origin, side)| {
+                        let (districts, contacts) =
+                            trace(&layers, origin, [sx, sy], [side, side], pieces, owners);
+                        (key, Arc::new(Block { pages, districts, contacts }))
+                    })
+                    .collect();
+                cache.blocks.extend(blocks);
+                cache.national = national_paths(&cache.blocks, [sx, sy]);
+                cache.bounds = [
+                    start[0],
+                    start[1] - height as f64 * sy,
+                    start[0] + width as f64 * sx,
+                    start[1],
+                ];
+                cache.step = [sx, sy];
+                if flags {
+                    cache.runs.pack(
+                        &visible,
+                        &masks,
+                        cache.bounds,
+                        pieces,
+                        owners,
+                        &cache.national,
+                        cache.step,
+                    );
+                } else {
+                    cache.runs.layers.clear();
+                    cache.runs.texels.clear();
+                }
+                cache.visible = visible;
+            };
+            if defer {
+                let mut next = BorderFrame {
+                    blocks: cache.frame.blocks.clone(),
+                    step: cache.frame.step,
+                    ..Default::default()
+                };
+                next.runs.version = cache.frame.runs.version;
+                let pieces = self.pieces.clone();
+                let owners = self.owners.clone();
+                let (tx, rx) = std::sync::mpsc::channel();
+                cache.pending = Some(rx);
+                rayon::spawn(move || {
+                    build(&mut next, &pieces, &owners);
+                    let _ = tx.send(next);
+                });
+            } else {
+                cache.pending = None;
+                build(&mut cache.frame, &self.pieces, &self.owners);
+            }
+        }
+        let cache = &cache.frame;
 
         let town = smooth(45., 75., m);
         let region = smooth(115., 250., m);
@@ -671,7 +735,7 @@ struct Contact {
 
 // Join on lattice vertices before smoothing. Shared vertices across blocks
 // then have one join normal and a single running dash phase even on bends.
-fn national_paths(blocks: &HashMap<(i32, i32), Block>, [sx, sy]: [f64; 2]) -> Vec<Vec<V3>> {
+fn national_paths(blocks: &HashMap<(i32, i32), Arc<Block>>, [sx, sy]: [f64; 2]) -> Vec<Vec<V3>> {
     let mut keys: Vec<_> = blocks.keys().copied().collect();
     keys.sort_unstable();
     let left = keys.iter().map(|k| k.0).min().unwrap_or(0) * SIDE;

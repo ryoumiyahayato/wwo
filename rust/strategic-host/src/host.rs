@@ -1240,6 +1240,8 @@ impl Host {
             ids.sort_unstable_by_key(|&i|(self.world.tiles[i].level,i));
             let pages=ids.into_iter();
             self.flag_frames.local_borders(&self.camera,self.size,pages,&mut meshes[0].0);
+        } else {
+            self.flag_frames.cancel_border_refresh();
         }
         if freight_visible {
             if let Some(freight)=&self.freight_overlay {

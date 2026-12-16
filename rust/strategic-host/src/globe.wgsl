@@ -342,7 +342,7 @@ fn political_flag(slot:u32, uv:vec2f) -> vec4f {
     let span=size/16.;
     let cell=vec2f(f32(slot%16u),f32(slot/16u))*span;
     let point=cell+uv*(span-1.);
-    return textureLoad(flags,vec2i(round(point)),0);
+    return textureSampleLevel(flags,linear,(point+.5)/size,0.);
 }
 fn flag_backing(display:u32,ground:vec3f) -> vec3f {
     let polity=country_ink(display);
@@ -403,44 +403,69 @@ fn cover_uv(bounds:vec4f,center:vec2f,ll:vec2f) -> vec2f {
     let offset=vec2f(dl-360.*round(dl/360.),center.y-ll.y)*metric;
     return .5+offset/(height*vec2f(aspect,1.));
 }
+// A negative alpha denotes a missing page. Zero alpha is valid SVG ink.
+fn flag_page(row:i32,count:u32,level:u32,unit:vec2f,aspect:f32) -> vec4f {
+    let scale=exp2(f32(level)*.25);
+    let last=max(vec2f(.5),floor(vec2f(aspect,1.)*scale)-.5);
+    let point=clamp(unit*scale,vec2f(.5),last);
+    let cell=vec2u(point)/126u;
+    let key=(level<<18u)|(cell.y<<9u)|cell.x;
+    if count==0u {return vec4f(0.,0.,0.,-1.);}
+    let direct=321u+(cell.y%16u)*16u+cell.x%16u;
+    var entry=pack4x8unorm(textureLoad(terrain_data,vec2i(i32(direct),row),0));
+    var a=1u;
+    var b=1u+count;
+    while (entry&0xffffffu)!=key {
+        if a>=b {return vec4f(0.,0.,0.,-1.);}
+        let mid=(a+b)>>1u;
+        entry=pack4x8unorm(textureLoad(terrain_data,vec2i(i32(mid),row),0));
+        let code=entry&0xffffffu;
+        if code<key {a=mid+1u;}
+        else if code>key {b=mid;}
+    }
+    let page=entry>>24u;
+    let local=point-vec2f(cell*126u)+1.;
+    let address=vec2f(vec2u(page%16u,page/16u)*128u)+local;
+    return textureSampleLevel(material_data,linear,address/2048.,0.);
+}
 fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
-    let source=textureLoad(flag_poses,vec2i(3,i32(controller)),0).xy;
+    let source=textureLoad(flag_poses,vec2i(3,i32(controller)),0);
+    let slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
     if tile.administration.x==4u && source.x>0. {
         let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
         let metric=max(.001,cos(radians(center.y)));
-        let h=max(max(bounds.w-bounds.y,(east-bounds.x)*metric/source.y),.000001);
+        let extent=vec2f((east-bounds.x)*metric/source.y,bounds.w-bounds.y);
+        let pennant=source.z>0.;
+        let h=max(select(max(extent.x,extent.y),.32*min(extent.x,extent.y),pennant),.000001);
         let d=ll.x-center.x;
-        let unit=vec2f((d-360.*round(d/360.))*metric,center.y-ll.y)/h+vec2f(source.y,1.)*.5;
+        let mid=center.y-select(0.,.05*extent.y,pennant);
+        let unit=vec2f((d-360.*round(d/360.))*metric,mid-ll.y)/h+vec2f(source.y,1.)*.5;
+        let backing=country_ink(controller).rgb;
+        if pennant && (any(unit<vec2f(0.)) || any(unit>vec2f(source.y,1.))) {
+            return vec4f(backing,1.);
+        }
         let row=i32(source.x);
         let header=pack4x8unorm(textureLoad(terrain_data,vec2i(0,row),0));
         let level=u32(max(0.,min(63.,ceil(log2(h*111195./mpp)*4.))-f32(header>>16u)));
-        let scale=exp2(f32(level)*.25);
-        // One exact texel, including path coverage from the SVG rasterizer.
-        // There is no filtering across pages, flag edges or unrelated coats of arms.
-        // A partial final texel contains coverage of the SVG canvas edge.
-        // Sample the last complete texel when the finer coast exceeds its seed.
-        let last=max(vec2f(0.),floor(vec2f(source.y,1.)*scale)-1.);
-        let p=vec2u(clamp(unit*scale,vec2f(0.),last));
-        let key=(level<<18u)|((p.y>>7u)<<9u)|(p.x>>7u);
-        var a=1u;
-        var b=1u+(header&65535u);
-        while a<b {
-            let mid=(a+b)>>1u;
-            let entry=pack4x8unorm(textureLoad(terrain_data,vec2i(i32(mid),row),0));
-            let code=entry&0xffffffu;
-            if code<key {a=mid+1u;}
-            else if code>key {b=mid;}
-            else {
-                let page=entry>>24u;
-                let address=vec2u(page%16u,page/16u)*128u+(p%128u);
-                let texel=textureLoad(material_data,vec2i(address),0);
-                return vec4f(texel.rgb/max(texel.a,1./255.),texel.a);
+        let count=header&65535u;
+        var texel=flag_page(row,count,level,unit,source.y);
+        if texel.a<0. && count>0u {
+            let alt=pack4x8unorm(textureLoad(terrain_data,vec2i(257+i32(level),row),0));
+            if alt!=0u {
+                texel=flag_page(row,count,alt-1u,unit,source.y);
             }
         }
-        // A requested page is still in flight. Keep the same flag visible
-        // from the existing atlas until the exact SVG texel is available.
+        if texel.a>=0. {
+            if pennant {return vec4f(texel.rgb+backing*(1.-texel.a),1.);}
+            return vec4f(texel.rgb/max(texel.a,1./255.),texel.a);
+        }
+        // The atlas contains a centred, aspect-preserving fit in a 2:1
+        // cell. Reuse the SVG's geographic transform while the page loads.
+        let atlas_uv=vec2f(.5)+(unit-vec2f(source.y,1.)*.5)/vec2f(2.,1.)*min(1.,2./source.y);
+        let fallback=political_flag(slot,clamp(atlas_uv,vec2f(0.),vec2f(1.)));
+        if pennant {return vec4f(mix(backing,fallback.rgb,fallback.a),1.);}
+        return fallback;
     }
-    let slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
     let flag=political_flag(slot,cover_uv(bounds,center,ll));
     return vec4f(flag.rgb,flag.a*flag_band(mpp));
 }
@@ -3108,6 +3133,43 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
         return 0x80000000u | coast_piece(ll,grid,uv*vec2f(grid.xy));
     }
     discard;
+}
+
+// Paused regional political layer only (187.5..650 m/px, no selection).
+// Here the chart is planar, the raster outline and solar terms are zero,
+// and QWG uses pixel_shore. Keep the costly general globe path off this pass.
+@fragment fn political_surface(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    let world=near_world(p.xy);
+    let mpp=view.viewport.z*EARTH;
+    let sample=screen_water(p.xy);
+    let shore=pixel_shore(vec2i(p.xy),vec2i(view.viewport.xy),sample);
+    let old=p.xy*tile.edge_ready.xy+tile.edge_ready.zw;
+    let cached=textureSampleLevel(city_data,linear,old/view.viewport.xy,0.);
+    let inside=all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5);
+    if inside && cached.a==1. && shore.wet==1. && (sample&2u)!=0u {
+        return vec4f(theme_grade_color(cached.rgb,world,1.),1.);
+    }
+    let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
+    var rgb=cached.rgb;
+    var wet=0.;
+    var light=cached.a*2.;
+    if !inside || cached.a>.60 || shore.wet!=0. || (sample&3u)!=1u {
+        var edge=shore;
+        if sample==0u {edge=Shore(0u,0u,0.);}
+        let terrain=natural_ground(ll,p.xy,world,edge,vec3f(.50,.48,.40));
+        wet=terrain.a;
+        let surface=landscape_relief(terrain.rgb,ll,world,wet,mpp,true);
+        let district=district_ground(surface,ll,world,wet,mpp);
+        let pigment=land_pigment(district,world,wet,mpp);
+        rgb=natural_water_color(pigment,ll,world,p.xy,0.,wet,mpp,edge);
+        light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
+    }
+    let base=theme_grade_color(rgb,world,wet);
+    if (sample&2u)!=0u {return vec4f(base,1.);}
+    let id=vec4u(0u,0u,resolved_land_piece(vec2i(p.xy)),0u);
+    let ink=admin_color(base,ll,vec2i(p.xy),vec2i(view.viewport.xy),id,mpp,
+        u32(view.map_style.x),1.,light,0.);
+    return vec4f(mix(base,ink,political_opacity(mpp)*(1.-wet)),1.);
 }
 
 @fragment fn near_ground(@builtin(position) p:vec4f) -> @location(0) vec4f {
