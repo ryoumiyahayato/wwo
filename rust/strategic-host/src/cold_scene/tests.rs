@@ -435,6 +435,11 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
             assert!(a.up.distance(b.up) * EARTH > 1.);
         }
         assert_eq!(traffic.counts().1, 123);
+        assert!(running.iter().any(|p| p.pigment == LOCOMOTIVE
+            && p.up.distance(radial([2.35, 48.853])) * EARTH < 9000.));
+        for hull in ["predreadnought_battleship_1900", "unit_river_barge", "cargo_steamer_1900"] {
+            assert!(running.iter().any(|p| p.asset == catalog.get(hull).unwrap()), "{hull}");
+        }
         let mut units = BTreeSet::new();
         traffic.catalogue(|p| {
             units.insert(p.asset.id);
@@ -443,6 +448,7 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
             "unit_steam_train",
             "unit_river_barge",
             "cargo_steamer_1900",
+            "predreadnought_battleship_1900",
             "unit_cargo_steamer",
         ] {
             assert!(

@@ -376,12 +376,13 @@ fn flag_plane(bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,aspect:f32) -> vec3f {
 fn flag_uv_from_plane(offset:vec2f,aspect:f32) -> vec2f {
     return .5+offset/vec2f(aspect,1.);
 }
-// The 80 px HUD ruler floors to 1/2/5. The entire 20 km band ends at 50,000 / 80.
-// Fade the composed political layer once, including borders and filtered neighbours.
+// HUD chart distance = 80 pixels * metres per pixel. Flags fade at
+// 25–30 km, then give way to a light national wash at 82–100 km.
 fn political_opacity(mpp:f32) -> f32 {
-    // The first 50 km tick is already political. Keep the whole 20 km
-    // band clear, including the last frame just before the tick changes.
-    return select(0.,.76+.24*smoothstep(625.,975.,mpp),mpp>=625.);
+    return smoothstep(312.5,375.,mpp);
+}
+fn flag_band(mpp:f32) -> f32 {
+    return 1.-smoothstep(1025.,1250.,mpp);
 }
 fn flag_visibility(span:f32,viewport:vec2f) -> f32 {
     // Keep the print geographically anchored. Fade into the country ink as
@@ -393,10 +394,13 @@ fn flag_visibility(span:f32,viewport:vec2f) -> f32 {
 fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
     let aspect=flag_aspect();
     let plane=flag_plane(bounds,center,ll,mpp,aspect);
-    let print=flag_visibility(plane.z,view.viewport.xy)*mix(1.,.82,regional);
+    let print=flag_visibility(plane.z,view.viewport.xy)*mix(.78,.69,regional)*flag_band(mpp);
     if print<=0. { return vec4f(0.); }
     let slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
-    let flag=political_flag(slot,flag_uv_from_plane(plane.xy,aspect));
+    // Keep the existing mainland centre and physical aspect. Avoid extending
+    // a single colour stripe to the edges of a continental polity.
+    let scale=max(1.,plane.z/(.42*min(view.viewport.x,view.viewport.y)));
+    let flag=political_flag(slot,flag_uv_from_plane(plane.xy*scale,aspect));
     return vec4f(flag.rgb,flag.a*print);
 }
 // Reserved occupation bits 18..20 select read-only daily thematic ink.
@@ -472,7 +476,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         ink=vec3f(.40)+.25*cos(6.283185*(vec3f(hue)+vec3f(0.,.666667,.333333)));
     }
     let form=mix(1.,relief,mix(.22,1.,regional));
-    var color=mix(base,ink*form,mix(.86,.58,regional));
+    var color=mix(base,ink*form,mix(.075,.135,flag_band(mpp)));
     let show_flag=display!=0u;
     let occupied=((state.x>>16u)&3u)==2u;
     if show_flag || occupied {
@@ -480,7 +484,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         if show_flag {
             let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
             let flag=fixed_flag(display,bounds,center,ll,mpp,regional);
-            color=mix(flag_backing(display,base),flag.rgb*form,flag.a);
+            color=mix(color,flag.rgb*form,flag.a);
         }
         if occupied {
             let point=admin_wrapped_point(bounds,ll);
@@ -490,12 +494,23 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
             color=mix(color,mix(vec3f(.19,.20,.18),legal.rgb,legal.a*.65),.19*hatching);
         }
     }
-    let outline=width*(1.-select(0.,country_filter_strength(mpp),state_edge));
+    var outline=width*(1.-select(0.,country_filter_strength(mpp),state_edge));
+    if !thematic && id!=0u && width>0. && mpp>1025. && !state_edge {
+        let outer=control_boundary(state,fixed_admin_id(ids(at+vec2i(2,0),dims)))
+            || control_boundary(state,fixed_admin_id(ids(at-vec2i(2,0),dims)))
+            || control_boundary(state,fixed_admin_id(ids(at+vec2i(0,2),dims)))
+            || control_boundary(state,fixed_admin_id(ids(at-vec2i(0,2),dims)));
+        if outer {
+            state_edge=true;
+            border_id=id;
+            outline=width*.78*smoothstep(1025.,1250.,mpp);
+        }
+    }
     if thematic {
         return thematic_admin_color(color,ll,at,dims,border_id,state,mpp,regional,relief,outline);
     }
     if border_id!=0u {
-        let internal=select(.28,.46,home_admin_lines(display,home))*(1.-smoothstep(950.,1550.,mpp));
+        let internal=select(.22,.34,home_admin_lines(display,home))*flag_band(mpp);
         let boundary=select(vec3f(.30,.27,.21),vec3f(.16,.145,.13),state_edge);
         color=mix(color,boundary,outline*select(internal,.92,state_edge));
     }
@@ -1073,6 +1088,14 @@ fn ground_material_weight(water: f32, mpp: f32) -> f32 {
     return detail*(1.-smoothstep(.04,.65,water));
 }
 
+fn ground_temperature(color:vec3f,earth:vec3f,water:f32,mpp:f32,damp:f32,grade:f32) -> vec3f {
+    if water>.001 || mpp>=62.5 {return color;}
+    let field=ground_field(earth*(EARTH/680.));
+    let warmth=clamp(2.75*field+.47*(.45-damp)+.14*grade,-1.,1.);
+    let shift=vec3f(1.,.18,-.81)*warmth*mix(.077,.052,grade);
+    return color*(1.+shift*(1.-smoothstep(25.5,62.5,mpp)));
+}
+
 fn land_pigment(color:vec3f, earth:vec3f, water:f32, mpp:f32) -> vec3f {
     // Use the rendered cover hue so soil, forest and shaded relief retain
     // their boundaries while the parent and child pages share this detail.
@@ -1082,12 +1105,17 @@ fn land_pigment(color:vec3f, earth:vec3f, water:f32, mpp:f32) -> vec3f {
     // Earth-fixed speckle and temperature drift need no new sampler,
     // page or time input. Exclude wet pixels before changing the palette.
     var ground=color;
-    if water<=.001 && mpp<180. {
-        let stamp=floor(earth*(EARTH/34.));
-        let grain=hash(stamp.xy+stamp.z*vec2f(.37,.69))-.5;
-        let drift=ground_field(earth*(EARTH/4110.));
-        ground+=(vec3f(.039,.009,-.032)*drift+grain*.021*(1.-smoothstep(28.,86.,mpp)))
-            *(1.-smoothstep(86.,180.,mpp));
+    if water<=.001 && mpp<62.5 {
+        // Unit sphere coordinates avoid the longitude seam. Only the fine
+        // octave rolls off when a pixel covers more than one seed.
+        let metres=earth*EARTH;
+        let cell=floor(metres/28.);
+        let sub=floor(metres/9.);
+        let close=1.-smoothstep(25.5,62.5,mpp);
+        let coarse=hash(cell.xy+cell.z*vec2f(.37,.69))-.5;
+        let fine=hash(sub.yz+sub.x*vec2f(.71,.41))-.5;
+        let grain=(.044*coarse+.016*fine*close)*close;
+        ground=color+grain;
     }
     let amount=dry*cover*(1.-smoothstep(2300.,5400.,mpp));
     if amount<=.001 {return ground;}
@@ -1621,7 +1649,7 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
         if visibility>0. { flag=political_flag(slot,flag_uv); }
         let print_strength=mix(.62,.82,smoothstep(.60,.96,emphasis))
             *mix(1.,.68,smoothstep(120.,340.,span));
-        let weight=mix(1.,flag_weight(base_mpp)*print_strength,regional)*visibility*flag.a*datum.a;
+        let weight=mix(1.,flag_weight(base_mpp)*print_strength,regional)*visibility*flag.a*datum.a*flag_band(base_mpp);
         let regional_tone=mix(vec3f(dot(flag.rgb,vec3f(.2126,.7152,.0722))),flag.rgb,mix(.76,.94,emphasis));
         let peak=max(regional_tone.r,max(regional_tone.g,regional_tone.b));
         let regional_print=regional_tone*(mix(.84,.98,emphasis)/(1.+.25*peak));
@@ -1673,8 +1701,11 @@ fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:
         own_coverage-=weight;
         color+=(neighbor-painted)*weight*strength;
     }
-    let border=1.-smoothstep(.07,.47,abs(own_coverage-.5));
-    return mix(color,vec3f(.16,.14,.12),border*strength*.87);
+    let d=abs(own_coverage-.5);
+    let border=1.-smoothstep(.07,.39,d);
+    let rim=(1.-smoothstep(.39,.5,d))*strength*flag_band(mpp);
+    let inset=mix(color,vec3f(.89,.82,.65),.43*rim);
+    return mix(inset,vec3f(.14,.125,.10),border*strength*.89);
 }
 
 // Resolve once in the cached ground pass. One texel stores two independent
@@ -2153,6 +2184,9 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             }
         }
         if view.settings.y<1.5 && view.settings.z>.5 {
+            if view.administration.x==0u {
+                color=mix(lit_terrain,color,mix(.10,.64,flag_band(base_mpp)));
+            }
             color=smooth_country_fill(color,lit_terrain,ll,uv,at,dims_id,id,view.administration.x!=0u,
                 base_mpp,regional,relief_light);
         }

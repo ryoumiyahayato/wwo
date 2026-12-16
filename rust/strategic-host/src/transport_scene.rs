@@ -683,6 +683,10 @@ impl TransportScene {
                 let limit = if edge.mode == TransportMode::Rail { 3000. } else { 3800. };
                 route_opacity(camera.mpp, limit, place_filter)
             } else { 1. };
+            if mode == Mode::Political && place_filter == PlaceFilter::Overview && !highlight {
+                let end = if edge.mode == TransportMode::Road { 625. } else { 1250. };
+                opacity *= 1. - crate::camera::smooth(end * 0.82, end, camera.mpp);
+            }
             if opacity == 0. { continue; }
             if mode != Mode::Military && camera.mpp <= 1200.
                 && !schematic

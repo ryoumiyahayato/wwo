@@ -3,6 +3,47 @@ use serde::Deserialize;
 use std::{collections::HashMap, fs::File, io, path::Path};
 use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
+// Inland reaches only. Do not join through lakes or overprint the sea mouths.
+// Keep this cartography out of QWG, rail classification and the transport graph.
+pub fn canal_reaches(camera:&crate::camera::Camera, size:[u32;2], date:crate::timeline::Date, ink:&mut Mesh) {
+    use crate::camera::{frame, smooth};
+    let m=camera.mpp;
+    if m>=250. {return;}
+    let [lon,lat]=camera.coordinates();
+    let extent=(size[0] as f64).hypot(size[1] as f64)*m/111195.;
+    if lat+extent<8. || lat-extent>55. || lon+extent*2.< -80. || lon-extent*2.>120. {return;}
+    let projection=camera.point_projection(size);
+    let alpha=(225.*(1.-smooth(205.,250.,m))) as u8;
+    let [w,h]=size.map(f64::from);
+    let mut cut=|width:f64,points:&[[f64;2]]| {
+        if (points[0][1]-lat).abs()>extent+1. || (points[0][0]-lon).abs()>extent*2.+1. {return;}
+        let width=(width/m).max(1.65) as f32;
+        for pair in points.windows(2) {
+            let [Some(a),Some(b)]=[pair[0],pair[1]].map(|p|projection.project(frame(p)[2])) else {continue};
+            if a[0].max(b[0])< -6. || a[0].min(b[0])>w+6.
+                || a[1].max(b[1])< -6. || a[1].min(b[1])>h+6. {continue;}
+            let [a,b]=[a,b].map(|p|p.map(|x|x as f32));
+            ink.line(a,b,width+1.2,[27,59,78,alpha/3]);
+            ink.line(a,b,width,[20,65,97,alpha]);
+        }
+    };
+    // Kiel. QWG omits sections east of Rendsburg.
+    cut(124.,&[[9.147,53.896],[9.1962,53.9218],[9.2974,54.0163],[9.314,54.0702],
+        [9.3292,54.1247],[9.389,54.197],[9.484,54.252],[9.604,54.29],[9.6827,54.2935],
+        [9.78,54.307],[9.87,54.333],[9.963,54.34],[10.023,54.363],[10.076,54.368],[10.139,54.369]]);
+    // Suez, with gaps at Lake Timsah and the Bitter Lakes.
+    cut(192.,&[[32.30453,31.21],[32.31776,30.82],[32.34361,30.70],[32.32486,30.62]]);
+    cut(192.,&[[32.35986,30.4236],[32.3385,30.51]]);
+    cut(192.,&[[32.57162,30.07],[32.569,30.17]]);
+    // Grand Canal, Jiangsu.
+    cut(84.,&[[119.39842,33.07],[119.36769,33.14]]);
+    cut(84.,&[[119.32748,33.17],[119.31342,33.21]]);
+    if date>=crate::timeline::Date::new(1914,8,15) {
+        cut(124.,&[[-79.92651,9.30402],[-79.93091,9.28747],[-79.92334,9.2674]]);
+        cut(124.,&[[-79.56016,8.95954],[-79.5875,8.99433],[-79.62163,9.02101],[-79.69053,9.10358]]);
+    }
+}
+
 #[derive(Deserialize)]
 pub struct Atlas(HashMap<String, [f32; 3]>);
 
@@ -151,8 +192,8 @@ mod flag_geometry_tests {
                 let b=flag_plane(bounds,center,vec2f(182.,59.),3200.,2.);
                 out_uv[0]=vec4f(flag_uv_from_plane(a.xy,2.),flag_uv_from_plane(b.xy,2.));
                 let thin=flag_plane(vec4f(-1.,-30.,1.,30.),vec2f(0.),vec2f(.5,-.5),800.,2.);
-                out_uv[1]=vec4f(thin.xy,a.z/b.z,political_opacity(624.99));
-                out_uv[2]=vec4f(political_opacity(625.),political_opacity(975.),
+                out_uv[1]=vec4f(thin.xy,a.z/b.z,political_opacity(312.5));
+                out_uv[2]=vec4f(political_opacity(343.75),political_opacity(375.),
                     flag_visibility(120.,vec2f(1280.,720.)),
                     flag_visibility(1600.,vec2f(1280.,720.)));
             }
@@ -190,7 +231,7 @@ mod flag_geometry_tests {
         let _ = device.poll(wgpu::Maintain::WaitForSubmissionIndex(submission));
         let bytes = slice.get_mapped_range();
         let values: &[f32] = bytemuck::cast_slice(&bytes);
-        let expected = [0.6, 0.7, 0.6, 0.7, 1./3., 1./3., 8., 0., 0.76, 1., 1., 0.35];
+        let expected = [0.6, 0.7, 0.6, 0.7, 1./3., 1./3., 8., 0., 0.5, 1., 1., 0.35];
         for (&actual, target) in values.iter().zip(expected) {
             assert!((actual - target).abs() < 0.0001, "{values:?}");
         }

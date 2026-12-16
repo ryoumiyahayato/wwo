@@ -309,11 +309,7 @@ impl View {
         }
         columns[0][3] = extent.x as f32;
         columns[2][3] = extent.z as f32;
-        columns[1][3] = if village {
-            1.
-        } else {
-            (1. - camera::smooth(pose.limit_mpp * 0.62, pose.limit_mpp, self.mpp)) as f32
-        };
+        columns[1][3] = (1. - camera::smooth(pose.limit_mpp * 0.82, pose.limit_mpp, self.mpp)) as f32;
         Some(Matrix(columns))
     }
 }
@@ -356,7 +352,7 @@ fn plume(
         p[0] += t * t * 170. / w - z[0] * trail;
         p[1] += 2. * rise / h - z[1] * trail;
         p[2] -= rise / (4. * h) + z[2] * trail;
-        let alpha = 0.21 * (1. - t) * (1. - camera::smooth(26., 40., view.mpp) as f32) * y[3];
+        let alpha = 0.21 * (1. - t) * (1. - camera::smooth(camera::MIN_MPP, 2500. / camera::SCALE_TARGET_PIXELS, view.mpp) as f32) * y[3];
         rows.push(Matrix([
             [2. * radius / w, 0., 0., 1.],
             [0., 0., 0., alpha],
@@ -668,7 +664,7 @@ impl Scene {
                 {
                     return;
                 }
-                if camera.mpp < 40. {
+                if camera.mpp < 2500. / camera::SCALE_TARGET_PIXELS {
                     if let Some(&cap) = self.stacks.get(&pose.asset.id) {
                         plume(&mut self.smoke, &matrix, cap, clock, &view, !stationary);
                     }

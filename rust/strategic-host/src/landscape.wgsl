@@ -1297,8 +1297,9 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     let ground_gain = strength*modern*weight;
     let ground = ground_motif(base,ll,world,cover,slope/weight,height/weight,layers.fine,water,
         mpp,unrecorded,ground_gain);
-    if oil { return ground; }
-    return mix(fallback,ground,ground_gain);
+    let lit=ground_temperature(ground,world,water,mpp,cover.damp,smoothstep(.015,.28,grade));
+    if oil { return lit; }
+    return mix(fallback,lit,ground_gain);
 }
 
 struct HistoricSurfacePage {

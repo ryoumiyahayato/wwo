@@ -174,6 +174,7 @@ impl ColdMeshes {
             // Use the highest chimney cap of the actual mesh. Only the local
             // anchor survives upload, no second copy of the vertex stream.
             let stack = (label.ends_with("_factory") || label.ends_with("/site_heavy_mill")
+                || label.ends_with("/site_coal_mine") || label.ends_with("/global_coal_mine_headframe")
                 || label.ends_with("/unit_steam_train") || label.ends_with("/steam_locomotive_1900"))
                 .then(|| {
                     let cap = mesh.vertices.iter().filter(|v| v.position[1] >= mesh.bounds.max[1] - 0.001)

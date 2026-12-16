@@ -44,7 +44,7 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let cell=chunk.xy/2u+id.xy;
     let seed=landscape_seed(cell);
     let mpp=view.viewport.z*EARTH;
-    let lod=1.-smoothstep(125.,250.,mpp);
+    let lod=1.-smoothstep(205.,250.,mpp);
     let area=view.viewport.x*view.viewport.y/max(.3,view.chart_origin.z);
     let density=min(1.,5460.*408.*408./(area*mpp*mpp));
     // Rank one site in each quadrant first, retaining even spacing as

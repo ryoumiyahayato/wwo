@@ -2793,10 +2793,10 @@ impl Renderer {
 
     pub fn update_overview(&mut self,base:&mut Page,view:&View,mpp:f64) {
         let Some(cpu)=&mut base.overview else {return;};
-        // Normal map politics starts fading in at 625 m/px. Restore early
+        // Normal map politics starts fading in at 312.5 m/px. Restore early
         // and use hysteresis. Thematic modes can show IDs at any scale.
         let visible=view.settings[1]>=1.5 || view.selection[1]!=0. || view.selection[2]!=0. || view.road_layer[1]!=0
-            || mpp>if cpu.resident {145.}else{310.};
+            || mpp>if cpu.resident {145.}else{275.};
         if visible==cpu.resident {return;}
         let bytes=cpu.ids.len()+cpu.selectors.as_ref().map_or(0,Vec::len);
         let mut admin=None;

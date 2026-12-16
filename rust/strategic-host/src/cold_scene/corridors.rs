@@ -4,7 +4,7 @@ use flate2::read::GzDecoder;
 use serde::{de::DeserializeOwned, Deserialize};
 use std::io::{BufRead, BufReader};
 
-pub(super) const VILLAGE_MPP: f64 = 5000. / camera::SCALE_TARGET_PIXELS;
+pub(super) const VILLAGE_MPP: f64 = 6250. / camera::SCALE_TARGET_PIXELS;
 
 #[derive(Default)]
 pub(super) struct Layout {
@@ -401,7 +401,9 @@ impl Crossings {
 
     // Keep disconnected pieces separate. A ferry is traversable on the map
     // only when this exact pair of dry ends matches a bound span, either way.
-    pub(super) fn rail_paths<'a>(&self, legs: &'a [Leg]) -> BTreeMap<&'a str, traffic::Track> {
+    pub(super) fn rail_paths<'a>(
+        &self, legs: &'a [Leg], departures: &std::collections::BTreeSet<&str>,
+    ) -> BTreeMap<&'a str, traffic::Track> {
         let mut result = BTreeMap::new();
         for group in legs.chunk_by(|a, b| a.edge_id == b.edge_id) {
             if group[0].grade_1900.unwrap_or(0) < 2 {
@@ -410,6 +412,7 @@ impl Crossings {
             let id = group[0].edge_id.as_str();
             let mut path = traffic::Track::new(&group[0].lon_lat);
             let mut best = traffic::Track::new(&[]);
+            let departure = departures.contains(id);
             for pair in group.windows(2) {
                 let (a, b) = (&pair[0], &pair[1]);
                 let from = *a.lon_lat.last().unwrap();
@@ -428,6 +431,11 @@ impl Crossings {
                     path.extend(&[from, to], height);
                     path.extend(&b.lon_lat, 0.);
                 } else {
+                    // A departure should stay on the station side of the
+                    // first unbridged gap. Never jump across it to reach town.
+                    if departure && path.length >= 2200. {
+                        break;
+                    }
                     if path.length > best.length {
                         best = path;
                     }

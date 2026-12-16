@@ -1204,6 +1204,12 @@ impl Host {
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
         },&mut shown_markers)};
         self.shown_markers=shown_markers;
+        if !loading && !self.in_lobby() && matches!(self.mode,Mode::Geographic|Mode::Political) {
+            crate::overlay::canal_reaches(&self.camera,self.size,self.state.date,&mut meshes[0].0);
+        }
+        if !loading && active && fixed_administrative && self.mode==Mode::Political {
+            self.flag_frames.local_borders(&self.camera,self.size,&mut meshes[0].0);
+        }
         if freight_visible {
             if let Some(freight)=&self.freight_overlay {
                 meshes[0].0.append(freight.mesh());
@@ -1321,6 +1327,10 @@ impl Host {
             .map(|(draft, opening)| prologue_ui::scene_index(opening, &draft.place));
         let renderer=self.renderer.as_mut().unwrap();
         if let Some(index) = scene { renderer.show_prologue_scene(index)?; }
+        let model_alpha=if self.mode==Mode::Political {
+            (1.-camera::smooth(205.,250.,self.camera.mpp)) as f32
+        } else {1.};
+        if model_alpha==0. {models.clear();}
         self.hits=models.iter().filter_map(|model| {
             let place=model.place?;
             renderer.has_model(model).then_some(Hit {
@@ -1350,6 +1360,10 @@ impl Host {
                 &mut models,|model|renderer.has_model(model));
             Some(render::TransportOverlay{network:scene.map_overlay(),economy:scene.economic_overlay(),vehicles:&vehicle_markers})
         } else {None};
+        if model_alpha<1. {
+            for model in &mut models {model.lod_range[1]=model.lod_range[1].min(model_alpha);}
+            models.retain(|m|m.lod_range[0]<m.lod_range[1]);
+        }
         if self.config.audit_output.is_none() {
             renderer.update_terrain(&self.camera,self.size,now)?;
         }

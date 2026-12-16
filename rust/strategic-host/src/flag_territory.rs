@@ -864,6 +864,72 @@ fn allow_strait_merge(
 }
 
 impl TerritoryFrames {
+    /// Street-scale ground drops the owner textures. Walk only the visible
+    /// run-length spans of the same land mask, using current control groups.
+    pub fn local_borders(&self, camera: &crate::camera::Camera, size: [u32; 2], ink: &mut crate::overlay::Mesh) {
+        use crate::camera::{frame, smooth, EARTH};
+        let Some(mask) = &self.overview else { return };
+        let m = camera.mpp;
+        let handoff = 1. - smooth(312.5, 375., m);
+        if handoff <= 0. || self.owners.is_empty() { return; }
+        let [lon, lat] = camera.coordinates();
+        let reach = (size[0] as f64).hypot(size[1] as f64) * m
+            / (EARTH * camera.pitch().cos()) * 0.61;
+        let [dx,dy] = mask.spacing();
+        let spread = reach.to_degrees() + 2. * dy;
+        let width = (spread / (lat.abs()+spread).min(90.).to_radians().cos().max(0.001)).min(180.);
+        let projection = camera.point_projection(size);
+        let row = |latitude:f64| (((mask.bounds[3] - latitude) / dy) as usize).min(mask.rows.len());
+        let town = smooth(51.25, 62.5, m);
+        let region = smooth(205., 250., m);
+        let draw = |a:Span,b:Span,from:[f64;2],to:[f64;2],ink:&mut crate::overlay::Mesh| {
+            if a.piece==b.piece {return;}
+            let [a,b]=[a,b].map(|s| self.pieces[s.piece as usize].0 as usize);
+            if a==b {return;}
+            let [oa,ob]=[a,b].map(|i| self.owners.get(i).copied().unwrap_or(0));
+            if oa==0 || ob==0 {return;}
+            let international=oa!=ob;
+            let alpha=handoff * if international {38.+54.*town+80.*region} else {41.*town};
+            if alpha<1. {return;}
+            let [Some(p),Some(q)]=[from,to].map(|ll|projection.project(frame(ll)[2])) else {return};
+            let length=(q[0]-p[0]).hypot(q[1]-p[1]);
+            if length<0.1 {return;}
+            let n=(length/10.).ceil() as usize;
+            let point=|t:f64| [(p[0]+(q[0]-p[0])*t) as f32,(p[1]+(q[1]-p[1])*t) as f32];
+            let gap=if international {0.39*town*(1.-region)} else {0.};
+            let line=if international {0.78+0.44*region} else {0.73};
+            for i in 0..n {
+                ink.line(point(i as f64/n as f64),point((i as f64+1.-gap)/n as f64),
+                    line as f32,[60,45,35,alpha as u8]);
+            }
+        };
+        let mut previous:&[Span]=&[];
+        for shift in [-360.,0.,360.] {
+            let west=lon+shift-width;
+            let east=lon+shift+width;
+            if east<=mask.bounds[0] || west>=mask.bounds[2] {continue;}
+            let x0=((west-mask.bounds[0])/dx) as u32;
+            let x1=((east-mask.bounds[0])/dx).ceil() as u32;
+            for y in row(lat+spread)..row(lat-spread) {
+                let spans=&mask.rows[y];
+                let current=&spans[spans.partition_point(|s|s.end<=x0)..spans.partition_point(|s|s.left<x1)];
+                let top=mask.latitude(y as u32);
+                for pair in current.windows(2) {
+                    if pair[0].end==pair[1].left {
+                        let x=mask.longitude(pair[0].end);
+                        draw(pair[0],pair[1],[x,top],[x,top-dy],ink);
+                    }
+                }
+                contacts(previous,current,|a,b| {
+                    draw(a,b,[mask.longitude(a.left.max(b.left).max(x0)),top],
+                        [mask.longitude(a.end.min(b.end).min(x1)),top],ink);
+                });
+                previous=current;
+            }
+            previous=&[];
+        }
+    }
+
     pub fn use_overview(&mut self, map: &MapPieces) {
         self.overview = map.pages.get(&0).cloned();
     }

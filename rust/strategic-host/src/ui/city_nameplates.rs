@@ -297,6 +297,18 @@ fn corners([x, y, w, h]: Rect, cut: f32) -> [[f32; 2]; 8] {
     ]
 }
 
+pub(super) fn capital_star(map: &mut Mesh, center: [f32; 2], edge: [u8; 4]) {
+    // Fan triangles keep the five points concave without a font dependency.
+    let spoke = |i: usize| {
+        let (s, c) = (std::f32::consts::PI * (i % 10) as f32 * 0.2).sin_cos();
+        let r = if i % 2 == 0 { 7. } else { 3.2 };
+        [center[0] + s * r, center[1] - c * r]
+    };
+    for i in 0..10 {
+        map.shape(&[center, spoke(i), spoke(i + 1)], edge);
+    }
+}
+
 fn frame(map: &mut Mesh, area: Rect, tier: Tier, selected: bool, opacity: f32) {
     let [x, y, w, h] = area;
     let edge = fade(
@@ -315,16 +327,7 @@ fn frame(map: &mut Mesh, area: Rect, tier: Tier, selected: bool, opacity: f32) {
         map.shape(&[outside[i], outside[j], inside[j], inside[i]], edge);
     }
     if tier == Tier::Capital {
-        // Fan triangles keep the five points concave without a font dependency.
-        let center = [x + 12., y + h * 0.5];
-        let spoke = |i: usize| {
-            let (s, c) = (std::f32::consts::PI * (i % 10) as f32 * 0.2).sin_cos();
-            let r = if i % 2 == 0 { 7. } else { 3.2 };
-            [center[0] + s * r, center[1] - c * r]
-        };
-        for i in 0..10 {
-            map.shape(&[center, spoke(i), spoke(i + 1)], edge);
-        }
+        capital_star(map, [x + 12., y + h * 0.5], edge);
         map.rect(x + 22., y + 5., 1., h - 10., fade([206, 172, 104, 144], opacity));
     }
 }

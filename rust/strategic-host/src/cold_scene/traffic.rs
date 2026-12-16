@@ -4,7 +4,7 @@ use super::*;
 use serde::Deserialize;
 use wwo_map_lab::transport::TransportMode;
 
-pub(crate) const MAX_MPP: f64 = 265.;
+pub(crate) const MAX_MPP: f64 = placement::MAX_MPP;
 const SEA_SCALE: f64 = 3.5;
 const TRAIN_SCALE: f64 = 8.;
 
@@ -523,7 +523,10 @@ impl Traffic {
         plan: &placement::Plan,
     ) -> io::Result<Self> {
         let mut actors = Vec::new();
-        let mut rails = plan.crossings.rail_paths(&plan.ground.1);
+        // One in four scheduled trains starts at a terminal. The other
+        // services use the longest continuous stretch of their corridor.
+        let departures = routes.rails.keys().step_by(8).map(String::as_str).collect();
+        let mut rails = plan.crossings.rail_paths(&plan.ground.1, &departures);
         for (mode, paths) in [
             (TransportMode::Shipping, routes.sea),
             (TransportMode::Rail, routes.rails),
@@ -535,6 +538,12 @@ impl Traffic {
                 if !sea && !plan.ground.1.is_empty() {
                     // Rail geometry is shared with the rendered, trimmed P77 roadbed.
                     if let Some(path) = rails.remove(id.as_str()) {
+                        // Leave room for the engine on either side of the turnaround.
+                        let phase = if i % 8 == 0 {
+                            phase * (750. / (path.length - 1200.)).min(0.5)
+                        } else {
+                            phase
+                        };
                         let body = if i % 2 == 0 {
                             Consist::Kit {
                                 asset: catalog.get("unit_steam_train")?,
@@ -586,7 +595,7 @@ impl Traffic {
                                     water: true,
                                     scale: 18.,
                                 },
-                                _ => Consist::new(catalog, sea, i / 2 % 3)?,
+                                _ => Consist::new(catalog, sea, i / 2)?,
                             },
                             phase,
                             elapsed: 0.,

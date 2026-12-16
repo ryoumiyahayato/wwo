@@ -68,7 +68,7 @@ fn encode(input: InstanceOut) -> vec4f {
 fn solid(input: InstanceOut) -> @location(0) vec4f {
     if input.tint<0. {
         if input.height<=0. {discard;}
-        let leaf=smoothstep(0.,.34,input.height);
+        let leaf=smoothstep(.035,.58,input.height);
         let rgba=encode(input);
         return vec4f(mix(vec3f(.22,.21,.14),rgba.rgb,leaf),rgba.a*leaf);
     }
@@ -95,6 +95,11 @@ fn shadow(input: InstanceOut) -> @location(0) vec4f {
     let d = abs(input.rgba.xy);
     if input.tint == -2. {
         return vec4f(.76,.74,.69,input.rgba.w*(1.-smoothstep(.04,1.,length(d))));
+    }
+    if input.tint < 0. {
+        let r=length(d);
+        let veil=1.-smoothstep(.04,1.,r);
+        return vec4f(.115,.105,.072,.29*veil*veil*input.rgba.w);
     }
     let radius = mix(max(d.x,d.y),length(d),.45);
     return vec4f(.048,.035,.027,.56*(1.-smoothstep(.35,1.,radius))*input.rgba.w);
