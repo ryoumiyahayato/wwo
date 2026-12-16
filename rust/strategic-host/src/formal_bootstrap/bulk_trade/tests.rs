@@ -1321,3 +1321,84 @@ fn p73b_equipment_import_quotes_one_real_lot_against_its_own_cap() {
     let committed = world.ledger.snapshot();
     assert_eq!(Ledger::restore(&committed, true).unwrap().snapshot(), committed);
 }
+
+
+// Test on a real scheduled route with a 1-tonne commodity. The path's
+// fixture fare is measured, not assigned to the official market.
+fn p490_slot_edge_fixture() -> (InitialWorld, Offer, Arc<BulkRoute>, i64, i64) {
+    let mut w = three_continent_bootstrap().create("german_empire").unwrap();
+    let mut offer = competing_buyers(&mut w, "coal", 2.).into_iter().find(|o| o.destination.place == BERLIN).unwrap();
+    let path = w.transport.bulk_route(&offer.origin.place, &offer.destination.place, offer.modes).unwrap();
+    let fare = |load| w.transport.quote_bulk(&path, load, 0, MINUTES_PER_DAY - 1).unwrap().fare_centimes();
+    let (one, two) = (fare(1), fare(2));
+    assert!(one > 0);
+    assert_eq!(two, 2 * one);
+    assert_eq!(offer.mass.slots(1.).unwrap(), 1);
+    assert_eq!(offer.mass.slots(1.05).unwrap(), 2);
+    offer.ask = 100.;
+    offer.bid = 100. + 1.15 * one as f64;
+    offer.duty_bp = Some(0);
+    (w, offer, path, one, two)
+}
+
+#[test]
+fn p490_funded_fraction_above_slot_edge_recovers_profitable_tonne() {
+    let (w, offer, route, one, two) = p490_slot_edge_fixture();
+    let window = DeliveryWindow { cutoff: i64::MAX, ordinary: 0. };
+    let limit = LotLimit { mass: offer.mass, amount: 2., ask: offer.ask, capital: 200.,
+        budget: 105 + two, separate: 0, whole_units: false };
+    let old = limit.quote(&w, &route, |_| 0).unwrap().unwrap();
+    assert_eq!((old.units, old.landed), (1.05, 105 + two));
+    assert!(old.landed as f64 >= offer.bid * old.units);
+    let exact = offer.quote_path(&w, &limit, &route, &mut false, window).unwrap().unwrap();
+    assert_eq!((exact.units, exact.landed, exact.plan.load_units()), (1., 100 + one, 1));
+    assert!((exact.landed as f64) < offer.bid * exact.units);
+    let bigger = LotLimit { budget: 200 + two, ..limit };
+    let max = offer.quote_path(&w, &bigger, &route, &mut false, window).unwrap().unwrap();
+    assert_eq!(max.units, 2.);
+}
+
+#[test]
+fn p490_manually_priced_downsize_preserves_cargo_duties_budgets_and_hold() {
+    let (w, mut offer, route, one, two) = p490_slot_edge_fixture();
+    offer.duty_bp = Some(1000);
+    offer.bid += 10.;
+    let window = DeliveryWindow { cutoff: i64::MAX, ordinary: 0. };
+    let limit = LotLimit { mass: offer.mass, amount: 1.05, ask: offer.ask, capital: 105.,
+        budget: 105 + two + offer.duties(105), separate: 0, whole_units: false };
+    let before = w.ledger.snapshot();
+    let lot = offer.quote_path(&w, &limit, &route, &mut false, window).unwrap().unwrap();
+    assert_eq!(lot.units, 1.);
+    assert!(offer.duties(100) > 0);
+    assert_eq!(lot.landed, 100 + one + offer.duties(100));
+    assert!(lot.landed <= limit.budget);
+    let short = LotLimit { budget: one - 1, ..limit };
+    assert!(offer.quote_path(&w, &short, &route, &mut false, window).unwrap().is_none());
+    let thin = LotLimit { capital: 50., ..limit };
+    assert!(offer.quote_path(&w, &thin, &route, &mut false, window).unwrap().is_none());
+    assert_eq!(w.ledger.snapshot(), before);
+    assert!(w.macro_economy.shipments().is_empty());
+}
+
+#[test]
+fn p490_slot_fallback_respects_late_window_and_requotes_without_priority_leak() {
+    let (w, offer, route, one, two) = p490_slot_edge_fixture();
+    let limit = LotLimit { mass: offer.mass, amount: 2., ask: offer.ask, capital: 200.,
+        budget: 200 + two, separate: 0, whole_units: false };
+    let max = limit.quote(&w, &route, |_| 0).unwrap().unwrap();
+    let arrival = max.plan.arrival_minute();
+    for reverse in [false, true] {
+        let windows = [DeliveryWindow { cutoff: arrival, ordinary: 0. },
+            DeliveryWindow { cutoff: 0, ordinary: 1. },
+            DeliveryWindow { cutoff: 0, ordinary: 0. }];
+        let mut got = [None; 3];
+        let order = if reverse { [2,1,0] } else { [0,1,2] };
+        let mut closed = false;
+        for i in order {
+            got[i] = offer.quote_path(&w, &limit, &route, &mut closed, windows[i]).unwrap()
+                .map(|lot| (lot.units, lot.landed));
+        }
+        assert_eq!(got, [Some((2., 200 + two)), Some((1., 100 + one)), None]);
+        assert!(!closed);
+    }
+}

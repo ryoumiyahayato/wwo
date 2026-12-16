@@ -431,8 +431,9 @@ impl InitialWorld {
                 if compare && !path.wider_full && path.wider.is_none() { return None; }
                 let (mut full, mut wider_full) = (path.full, path.wider_full);
                 #[cfg(test)] super::step::settlement_tests::worker(2);
+                let window = DeliveryWindow { cutoff, ordinary: offer.need - incoming[offer.target] };
                 let lot = offer.quote_routes(self, limit, route, &mut full,
-                    path.wider.as_deref().filter(|_| compare), &mut wider_full);
+                    path.wider.as_deref().filter(|_| compare), &mut wider_full, window);
                 Some((lot, full, wider_full, compare))
             }).collect();
             phases[2] += start.elapsed();
@@ -470,7 +471,8 @@ impl InitialWorld {
                     let budget = *budgets[offer.destination.budget_index]
                         .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.pool.unit, &self.ledger));
                     let Some(limit) = offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget, &buyers[&offer.target]) else { continue };
-                    offer.quote_stock(self, limit, candidate.spot, path)?
+                    let window = DeliveryWindow { cutoff, ordinary: offer.need - incoming[offer.target] };
+                    offer.quote_stock(self, limit, candidate.spot, path, window)?
                 };
                 #[cfg(test)] super::step::settlement_tests::count(3, 1);
                 let Some(Lot { units, value, landed, plan }) = result else { continue };
@@ -638,6 +640,7 @@ impl InitialWorld {
     }
 }
 
+#[derive(Clone, Copy)]
 struct LotLimit {
     mass: FreightMass,
     amount: f64,
@@ -655,6 +658,18 @@ struct Lot {
     value: i64,
     landed: i64,
     plan: Plan,
+}
+
+#[derive(Clone, Copy)]
+struct DeliveryWindow {
+    cutoff: i64,
+    ordinary: f64,
+}
+
+impl DeliveryWindow {
+    fn admits(self, lot: &Lot) -> bool {
+        lot.plan.arrival_minute() <= self.cutoff || lot.units <= self.ordinary
+    }
 }
 
 impl LotLimit {
@@ -784,16 +799,39 @@ impl Offer {
         Some(LotLimit { mass: self.mass, amount, ask: self.ask, capital, budget, separate, whole_units: false })
     }
 
-    fn quote_path(&self, world: &InitialWorld, limit: &LotLimit, route: &BulkRoute, full: &mut bool) -> io::Result<Option<Lot>> {
+    fn quote_path(&self, world: &InitialWorld, limit: &LotLimit, route: &BulkRoute, full: &mut bool,
+        window: DeliveryWindow) -> io::Result<Option<Lot>> {
         if *full { return Ok(None); }
         let units = limit.amount.min(limit.capital / limit.ask).min(limit.mass.units_fitting(route.ceiling));
         if !can_pay_freight(units, self.ask, self.bid, self.mass, route.route.cost_units, self.duty_bp) { return Ok(None); }
         let now = world.clock.snapshot().total_minutes;
-        let lot = limit.quote_departure(world, route, now, |value| self.duties(value), full)?;
-        Ok(lot.filter(|lot| (lot.landed as f64) < self.bid * lot.units))
+        let duties = |value| self.duties(value);
+        let Some(lot) = limit.quote_departure(world, route, now, duties, full)? else { return Ok(None); };
+        let accepts = |lot: &Lot| (lot.landed as f64) < self.bid * lot.units && window.admits(lot);
+        if accepts(&lot) { return Ok(Some(lot)); }
+
+        // An affordable lot can have negative margin just above a whole-slot
+        // boundary, or be too large for the timely schedule. Try the adjacent
+        // slot boundary and the smallest whole load. Reuse the original quote
+        // engine against the same voucher; this never frees or moves any hold.
+        let load = lot.plan.load_units();
+        let previous = if load > 1 { limit.mass.units_fitting(load - 1) } else { 0. };
+        let first = if load > 2 { limit.mass.units_fitting(1) } else { 0. };
+        let ordinary = if window.admits(&lot) { 0. } else { window.ordinary };
+        let mut sizes = [previous, first, ordinary];
+        sizes.sort_unstable_by(|a, b| b.total_cmp(a));
+        for (i, &amount) in sizes.iter().enumerate() {
+            if amount <= 0. || amount >= lot.units || i > 0 && amount == sizes[i - 1] { continue; }
+            let reduced = LotLimit { amount, ..*limit };
+            if let Some(smaller) = reduced.quote_departure(world, route, now, duties, full)?.filter(&accepts) {
+                return Ok(Some(smaller));
+            }
+        }
+        Ok(None)
     }
 
-    fn quote_stock(&self, world: &mut InitialWorld, limit: LotLimit, unfilled: bool, cache: &mut DispatchPath) -> io::Result<Option<Lot>> {
+    fn quote_stock(&self, world: &mut InitialWorld, limit: LotLimit, unfilled: bool, cache: &mut DispatchPath,
+        window: DeliveryWindow) -> io::Result<Option<Lot>> {
         if cache.primary.is_none() {
             cache.primary = world.transport.bulk_route(&self.origin.place, &self.destination.place, self.modes);
         }
@@ -808,14 +846,14 @@ impl Offer {
             cache.wider_full = cache.wider.is_none();
         }
         self.quote_routes(world, &limit, path, &mut cache.full,
-            cache.wider.as_deref().filter(|_| compare), &mut cache.wider_full)
+            cache.wider.as_deref().filter(|_| compare), &mut cache.wider_full, window)
     }
 
     fn quote_routes(&self, world: &InitialWorld, limit: &LotLimit, path: &BulkRoute, full: &mut bool,
-        wider: Option<&BulkRoute>, wider_full: &mut bool) -> io::Result<Option<Lot>> {
-        let primary = self.quote_path(world, limit, path, full)?;
+        wider: Option<&BulkRoute>, wider_full: &mut bool, window: DeliveryWindow) -> io::Result<Option<Lot>> {
+        let primary = self.quote_path(world, limit, path, full, window)?;
         let Some(wider) = wider else { return Ok(primary) };
-        let Some(lot) = self.quote_path(world, limit, wider, wider_full)? else { return Ok(primary) };
+        let Some(lot) = self.quote_path(world, limit, wider, wider_full, window)? else { return Ok(primary) };
         let fees = |lot: &Lot| (lot.landed - lot.value) as f64 / lot.units;
         if primary.as_ref().is_some_and(|first| fees(first) <= fees(&lot)) { return Ok(primary); }
         Ok(Some(lot))
