@@ -490,6 +490,7 @@ impl WorldBootstrap {
             world.macro_economy.restore_local(local, catalog_migration)?;
             world.refresh_administrative_markets();
         }
+        world.validate_kits()?;
         world.restore_finance(saved.finance)?;
         world.validate_private_credit()?;
         let factory_sites = world.factory_roster().into_iter()

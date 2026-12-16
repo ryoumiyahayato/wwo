@@ -316,6 +316,14 @@ impl ProductionMethod {
         row
     }
 
+    /// Only a newly introduced combustible needs a prepaid starting shift.
+    pub(crate) fn starting_fuel(&self, old: &Self) -> BTreeMap<String, i64> {
+        self.inputs_milli.iter().filter(|(id, _)| {
+            matches!(id.as_str(), "coal" | "coke" | "kerosene" | "crude_petroleum")
+                && !old.inputs_milli.contains_key(*id)
+        }).map(|(id, qty)| (id.clone(), i64::from(*qty) * i64::from(self.batches_per_day))).collect()
+    }
+
     fn capital(&self, lines: u32, scale: u32) -> (u32, u32) {
         (
             (self.retrofit_centimes * lines).div_ceil(scale),

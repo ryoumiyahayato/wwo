@@ -339,6 +339,8 @@ fn p73_formal_90days() -> io::Result<()> {
             write_native_slot(&original, &world)?;
         }
     }
+    let (orders, delivered, started, switched) = world.retrofit_counts();
+    eprintln!("P491C day=90 orders={orders} machinery_delivered={delivered} started={started} switched={switched}");
     drop(world);
     let mut restored = read_native_slot(&slot, &bootstrap)?;
     assert_eq!(restored.clock().snapshot().total_minutes, 15 * MINUTES_PER_DAY);

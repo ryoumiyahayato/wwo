@@ -72,7 +72,15 @@ impl Line {
         }
         let mut plant = base.with_method(method);
         // Conversion is authorized only after all old lots have been exhausted.
-        if state.contracts().any(|job| job.remaining_days == 0) { plant.opening_stock_milli.clear(); }
+        let mut previous = base.recipe.as_str();
+        for job in state.contracts().filter(|job| job.remaining_days == 0) {
+            plant.opening_stock_milli.clear();
+            if job.uses_freight() {
+                let options = crate::tech_pm::catalog().site_options(&base.recipe, job.lines, job.scale);
+                plant.opening_stock_milli = options.method(&job.target_id)?.starting_fuel(options.method(previous)?);
+            }
+            previous = &job.target_id;
+        }
         Ok(plant)
     }
 
@@ -551,6 +559,7 @@ impl Enterprises {
             for (firm, stock) in stocks {
                 let plant = opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant))
                     .or_else(|| self.construction.plant(firm));
+                let plant = self.lines.get(firm).map(|line| &line.plant).or(plant);
                 if !rows.contains_key(firm) || plant.is_none_or(|p| stock.len() != p.opening_stock_milli.len()
                     || stock.iter().any(|(id, qty)| p.opening_stock_milli.get(id).is_none_or(|cap| !(0..=*cap).contains(qty)))) {
                     errors.push(enterprise_error(firm, "industry_materials_milli", "厂内预付料归属、品种或余额无效"));
@@ -567,7 +576,7 @@ impl Enterprises {
                     errors.push(enterprise_error(firm, field, "生产记录引用的企业未登记").with_dependency(firm));
                     continue;
                 };
-                if field == "industry_batches" && !plant.opening_stock_milli.is_empty() && self.material_stock(firm).is_none() {
+                if field == "industry_batches" && !self.lines.get(firm).map_or(plant, |l| &l.plant).opening_stock_milli.is_empty() && self.material_stock(firm).is_none() {
                     errors.push(enterprise_error(firm, "industry_materials_milli", "已生产的企业缺少预付料余额"));
                 }
                 let capacity = credit.sites().find(|site| site.firm == *firm).map_or(plant.daily_capacity, |site| site.peak_capacity);
