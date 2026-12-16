@@ -1,0 +1,335 @@
+{
+  "corridors_revision": "366bd655",
+  "input_legs": {
+    "land": 30103,
+    "ferry": 27011,
+    "sea": 258,
+    "shore_access": 171
+  },
+  "rejected": {
+    "protected": 4,
+    "bent": 236,
+    "ocean": 1039,
+    "open_end": 313,
+    "width": 594,
+    "no_channel": 103,
+    "lake": 31
+  },
+  "city_link_min_km": 0.079,
+  "protected_radius_m": {
+    "bridge": 900,
+    "other": 350,
+    "extra_half_width": "0.19 * span_meters + 5"
+  },
+  "interpretation": "QWG crossings inferred from P77. Historical existence not established.",
+  "bridges": 10216,
+  "shared_links": 2360,
+  "bridge_types": {
+    "bridge_stone_arch": 5054,
+    "bridge_timber_truss": 3153,
+    "bridge_iron_truss": 1234,
+    "bridge_viaduct_rail": 775
+  },
+  "water_sources": {
+    "qwg_river": 10208,
+    "qwg_inland_ne_channel": 8
+  },
+  "span_meters": [
+    80.003,
+    1786.0137
+  ],
+  "landmark_count": 64,
+  "readback_errors": {
+    "ocean": 0,
+    "dry_interior": 0,
+    "coordinates": 0,
+    "bearing": 0,
+    "non_ferry": 0,
+    "grade": 0,
+    "width": 0,
+    "landmark_envelope": 0,
+    "lake": 0
+  },
+  "cities": {
+    "伦敦": {
+      "center_lon_lat": [
+        -0.0809,
+        51.5062
+      ],
+      "radius_m": 12000,
+      "ferry": 12,
+      "sea": 0,
+      "bridges": 5
+    },
+    "巴黎": {
+      "center_lon_lat": [
+        2.316525,
+        48.8652
+      ],
+      "radius_m": 12000,
+      "ferry": 25,
+      "sea": 0,
+      "bridges": 16
+    },
+    "柏林": {
+      "center_lon_lat": [
+        13.3776,
+        52.513375
+      ],
+      "radius_m": 12000,
+      "ferry": 8,
+      "sea": 0,
+      "bridges": 8
+    },
+    "维也纳": {
+      "center_lon_lat": [
+        16.35215,
+        48.20225
+      ],
+      "radius_m": 12000,
+      "ferry": 9,
+      "sea": 0,
+      "bridges": 8
+    },
+    "圣彼得堡": {
+      "center_lon_lat": [
+        30.30095,
+        59.936325
+      ],
+      "radius_m": 12000,
+      "ferry": 14,
+      "sea": 0,
+      "bridges": 4
+    },
+    "莫斯科": {
+      "center_lon_lat": [
+        37.625275,
+        55.75615
+      ],
+      "radius_m": 12000,
+      "ferry": 12,
+      "sea": 0,
+      "bridges": 11
+    },
+    "罗马": {
+      "center_lon_lat": [
+        12.4731,
+        41.898
+      ],
+      "radius_m": 12000,
+      "ferry": 5,
+      "sea": 0,
+      "bridges": 5
+    },
+    "君士坦丁堡": {
+      "center_lon_lat": [
+        28.9784497,
+        41.0143287
+      ],
+      "radius_m": 12000,
+      "ferry": 2,
+      "sea": 0,
+      "bridges": 0
+    },
+    "北京": {
+      "center_lon_lat": [
+        116.39935,
+        39.90945
+      ],
+      "radius_m": 12000,
+      "ferry": 0,
+      "sea": 0,
+      "bridges": 0
+    },
+    "上海": {
+      "center_lon_lat": [
+        121.4915759,
+        31.2281583
+      ],
+      "radius_m": 12000,
+      "ferry": 0,
+      "sea": 0,
+      "bridges": 0
+    },
+    "东京": {
+      "center_lon_lat": [
+        139.76725,
+        35.686
+      ],
+      "radius_m": 12000,
+      "ferry": 4,
+      "sea": 0,
+      "bridges": 4
+    },
+    "广州": {
+      "center_lon_lat": [
+        113.2947292,
+        23.1158511
+      ],
+      "radius_m": 12000,
+      "ferry": 9,
+      "sea": 0,
+      "bridges": 8
+    },
+    "纽约": {
+      "center_lon_lat": [
+        -74.015475,
+        40.70845
+      ],
+      "radius_m": 12000,
+      "ferry": 9,
+      "sea": 0,
+      "bridges": 0
+    },
+    "芝加哥": {
+      "center_lon_lat": [
+        -87.6318066,
+        41.8713815
+      ],
+      "radius_m": 12000,
+      "ferry": 1,
+      "sea": 0,
+      "bridges": 1
+    },
+    "汉堡": {
+      "center_lon_lat": [
+        9.981,
+        53.545775
+      ],
+      "radius_m": 12000,
+      "ferry": 7,
+      "sea": 0,
+      "bridges": 6
+    },
+    "利物浦": {
+      "center_lon_lat": [
+        -2.99225,
+        53.408725
+      ],
+      "radius_m": 12000,
+      "ferry": 2,
+      "sea": 0,
+      "bridges": 0
+    },
+    "布达佩斯": {
+      "center_lon_lat": [
+        19.045,
+        47.5
+      ],
+      "radius_m": 12000,
+      "ferry": 7,
+      "sea": 0,
+      "bridges": 6
+    },
+    "开罗": {
+      "center_lon_lat": [
+        31.235,
+        30.05
+      ],
+      "radius_m": 12000,
+      "ferry": 12,
+      "sea": 0,
+      "bridges": 11
+    },
+    "武汉": {
+      "center_lon_lat": [
+        114.29,
+        30.57
+      ],
+      "radius_m": 12000,
+      "ferry": 1,
+      "sea": 0,
+      "bridges": 1
+    },
+    "加尔各答": {
+      "center_lon_lat": [
+        88.35,
+        22.57
+      ],
+      "radius_m": 12000,
+      "ferry": 7,
+      "sea": 0,
+      "bridges": 7
+    },
+    "布宜诺斯艾利斯": {
+      "center_lon_lat": [
+        -58.38,
+        -34.61
+      ],
+      "radius_m": 12000,
+      "ferry": 3,
+      "sea": 0,
+      "bridges": 0
+    },
+    "蒙特利尔": {
+      "center_lon_lat": [
+        -73.56,
+        45.51
+      ],
+      "radius_m": 12000,
+      "ferry": 1,
+      "sea": 0,
+      "bridges": 0
+    },
+    "新奥尔良": {
+      "center_lon_lat": [
+        -90.07,
+        29.95
+      ],
+      "radius_m": 12000,
+      "ferry": 5,
+      "sea": 0,
+      "bridges": 5
+    },
+    "里昂": {
+      "center_lon_lat": [
+        4.84,
+        45.76
+      ],
+      "radius_m": 12000,
+      "ferry": 13,
+      "sea": 0,
+      "bridges": 9
+    },
+    "纽约东河上游": {
+      "center_lon_lat": [
+        -73.937,
+        40.784
+      ],
+      "radius_m": 2500,
+      "ferry": 3,
+      "sea": 0,
+      "bridges": 0
+    },
+    "纽约哈莱姆河": {
+      "center_lon_lat": [
+        -73.937,
+        40.829
+      ],
+      "radius_m": 3400,
+      "ferry": 0,
+      "sea": 0,
+      "bridges": 0
+    },
+    "上海苏州河口": {
+      "center_lon_lat": [
+        121.48,
+        31.245
+      ],
+      "radius_m": 3000,
+      "ferry": 0,
+      "sea": 0,
+      "bridges": 0
+    },
+    "圣彼得堡大涅瓦河": {
+      "center_lon_lat": [
+        30.302,
+        59.946
+      ],
+      "radius_m": 2100,
+      "ferry": 0,
+      "sea": 0,
+      "bridges": 0
+    }
+  }
+}
