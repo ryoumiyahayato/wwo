@@ -87,24 +87,23 @@ fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
         }
         shaded=mix(lit,mix(leaves,vec3f(.78,.80,.79),snow)*light,canopy);
     }
-    if district || site {
-        let weights = vec3f(.2126,.7152,.0722);
-        let original = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
-        var paint = original;
-        if district {
-            let code = u32(origin.w);
-            let paving = swatch(code);
-            let roof = swatch(code>>12u);
-            let upper = smoothstep(.14,.72,normal.y)*smoothstep(.02,.58,height);
-            let plaster = mix(vec3f(dot(original,weights)),original,.42);
-            paint = mix(mix(plaster,roof,.28+.62*upper),paving,.20);
-        }
-        // Match exposure in display space. A single scalar preserves the
-        // original landmark hues. Only street kits receive the paving tint.
-        let value = dot(paint,weights);
+    if district {
+        // The packed finish belongs only to raised, upward-facing facets.
+        // Keep the plinth on the same stone swatch as the ground below it.
+        let code = u32(origin.w);
+        let paving = swatch(code);
+        let roof = swatch(code>>12u);
+        let upper = smoothstep(.18,.65,normal.y)*smoothstep(.025,.21,height);
+        let value = dot(color.rgb,vec3f(.2126,.7152,.0722));
+        let wall = vec3f(.55,.49,.41)*(.82+.52*value);
+        let stone = mix(wall,paving,smoothstep(.25,.85,normal.y));
+        let paint = mix(stone,roof,upper);
+        shaded = pow(paint*(.76+.32*sun+.07*ao),vec3f(2.2));
+    } else if site {
+        let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
+        let value = dot(paint,vec3f(.2126,.7152,.0722));
         let tone = .398+.085*(value-.42)+.057*(sun-.38)+.10*(ao-1.);
-        let exposure = tone*select(1.,1.15,site)/max(.04,value);
-        shaded = pow(paint*exposure,vec3f(2.2));
+        shaded = pow(paint*(tone*1.15/max(.04,value)),vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
     return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture),height);

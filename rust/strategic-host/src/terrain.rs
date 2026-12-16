@@ -20,9 +20,9 @@ pub(crate) struct TownColors {
 impl TownColors {
     fn paving(&self, radius: f64) -> [u8; 3] {
         let edge = smooth(0.75, 1.4, radius);
-        let crop = [109., 112., 78.];
+        let earth = [132., 115., 91.];
         std::array::from_fn(|i| {
-            ((1. - edge) * f64::from(self.stone[i]) + edge * crop[i]).round() as u8
+            ((1. - edge) * f64::from(self.stone[i]) + edge * earth[i]).round() as u8
         })
     }
     pub(crate) fn pigment(&self, radius: f64, finish: usize) -> u32 {

@@ -325,7 +325,16 @@ impl Admin {
 
     pub(crate) fn registered_polity_id(&self) -> Option<&str> {
         let id = &self.registration()?.polity_id;
-        (!id.is_empty()).then(|| id.strip_prefix("state:").unwrap_or(id))
+        // Two unassigned fallback polygons in the opening map. Keep source
+        // metadata, boundaries and explicit registrations intact.
+        if id.is_empty() {
+            return match (self.admin_id.map(AdminId::index), self.id.as_str()) {
+                (Some(6527), "modern_admin1_fallback:NLD-903") => Some("kingdom_of_netherlands"),
+                (Some(2864), "modern_admin1_fallback:DEU-1580") => Some("german_empire"),
+                _ => None,
+            };
+        }
+        Some(id.strip_prefix("state:").unwrap_or(id))
     }
 
     pub fn contains(&self, point: [f64; 2]) -> bool {

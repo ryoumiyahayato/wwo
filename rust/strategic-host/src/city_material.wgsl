@@ -9,6 +9,6 @@ fn city_wall(paris: bool) -> vec3f {
 
 fn city_road(paris: bool, main: f32) -> vec3f {
     let local = select(vec3f(.565,.548,.519),vec3f(.590,.582,.562),paris);
-    let arterial = select(vec3f(.483,.478,.468),vec3f(.506,.514,.517),paris);
+    let arterial = select(vec3f(.493,.465,.425),vec3f(.525,.497,.457),paris);
     return mix(local,arterial,main);
 }

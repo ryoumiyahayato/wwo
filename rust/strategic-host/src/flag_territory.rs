@@ -6,6 +6,7 @@ use std::{
 };
 
 type Bounds = [f32; 4];
+mod borders;
 
 #[derive(Clone, Copy)]
 struct Span {
@@ -282,6 +283,7 @@ fn ordered(a: u32, b: u32) -> (u32, u32) {
 
 #[derive(Default)]
 pub struct Additions {
+    page: Option<(usize, Arc<Mask>)>,
     pieces: Vec<(u16, Bounds)>,
     edges: Vec<(u32, u32)>,
     expanded: Vec<(u32, Bounds)>,
@@ -386,7 +388,9 @@ impl MapPieces {
             for span in mask.rows.iter_mut().flatten() {
                 span.piece = keys[span.piece as usize];
             }
-            self.pages.insert(index, Arc::new(mask));
+            let mask = Arc::new(mask);
+            changes.page = Some((index, mask.clone()));
+            self.pages.insert(index, mask);
         }
         (
             Some(raster.texture(&self.pages[&index], self.admins.len() as u32 - 1)),
@@ -739,6 +743,7 @@ fn flag_center(
 
 #[derive(Default)]
 pub struct TerritoryFrames {
+    borders: borders::Borders,
     overview: Option<Arc<Mask>>,
     pieces: Vec<(u16, Bounds)>,
     neighbors: Vec<Vec<u32>>,
@@ -836,6 +841,12 @@ fn allow_strait_merge(
         best_lon_ov = best_lon_ov.max(ov);
     }
     let lon_ov_ratio = best_lon_ov / (ae - a[0]).min(be0 - b[0]).max(0.01);
+    // Two large, side-by-side islands (Britain and Ireland) may have
+    // overlapping boxes over a headland. A small offshore islet can put
+    // the union midpoint on land without closing the channel between them.
+    if lat_ov_ratio >= 0.50 && lon_ov_ratio < 0.50 {
+        return false;
+    }
     if lat_ov_ratio < 0.50 && lon_ov_ratio < 0.50 {
         return gap <= 35.0;
     }
@@ -864,72 +875,6 @@ fn allow_strait_merge(
 }
 
 impl TerritoryFrames {
-    /// Street-scale ground drops the owner textures. Walk only the visible
-    /// run-length spans of the same land mask, using current control groups.
-    pub fn local_borders(&self, camera: &crate::camera::Camera, size: [u32; 2], ink: &mut crate::overlay::Mesh) {
-        use crate::camera::{frame, smooth, EARTH};
-        let Some(mask) = &self.overview else { return };
-        let m = camera.mpp;
-        let handoff = 1. - smooth(312.5, 375., m);
-        if handoff <= 0. || self.owners.is_empty() { return; }
-        let [lon, lat] = camera.coordinates();
-        let reach = (size[0] as f64).hypot(size[1] as f64) * m
-            / (EARTH * camera.pitch().cos()) * 0.61;
-        let [dx,dy] = mask.spacing();
-        let spread = reach.to_degrees() + 2. * dy;
-        let width = (spread / (lat.abs()+spread).min(90.).to_radians().cos().max(0.001)).min(180.);
-        let projection = camera.point_projection(size);
-        let row = |latitude:f64| (((mask.bounds[3] - latitude) / dy) as usize).min(mask.rows.len());
-        let town = smooth(51.25, 62.5, m);
-        let region = smooth(205., 250., m);
-        let draw = |a:Span,b:Span,from:[f64;2],to:[f64;2],ink:&mut crate::overlay::Mesh| {
-            if a.piece==b.piece {return;}
-            let [a,b]=[a,b].map(|s| self.pieces[s.piece as usize].0 as usize);
-            if a==b {return;}
-            let [oa,ob]=[a,b].map(|i| self.owners.get(i).copied().unwrap_or(0));
-            if oa==0 || ob==0 {return;}
-            let international=oa!=ob;
-            let alpha=handoff * if international {38.+54.*town+80.*region} else {41.*town};
-            if alpha<1. {return;}
-            let [Some(p),Some(q)]=[from,to].map(|ll|projection.project(frame(ll)[2])) else {return};
-            let length=(q[0]-p[0]).hypot(q[1]-p[1]);
-            if length<0.1 {return;}
-            let n=(length/10.).ceil() as usize;
-            let point=|t:f64| [(p[0]+(q[0]-p[0])*t) as f32,(p[1]+(q[1]-p[1])*t) as f32];
-            let gap=if international {0.39*town*(1.-region)} else {0.};
-            let line=if international {0.78+0.44*region} else {0.73};
-            for i in 0..n {
-                ink.line(point(i as f64/n as f64),point((i as f64+1.-gap)/n as f64),
-                    line as f32,[60,45,35,alpha as u8]);
-            }
-        };
-        let mut previous:&[Span]=&[];
-        for shift in [-360.,0.,360.] {
-            let west=lon+shift-width;
-            let east=lon+shift+width;
-            if east<=mask.bounds[0] || west>=mask.bounds[2] {continue;}
-            let x0=((west-mask.bounds[0])/dx) as u32;
-            let x1=((east-mask.bounds[0])/dx).ceil() as u32;
-            for y in row(lat+spread)..row(lat-spread) {
-                let spans=&mask.rows[y];
-                let current=&spans[spans.partition_point(|s|s.end<=x0)..spans.partition_point(|s|s.left<x1)];
-                let top=mask.latitude(y as u32);
-                for pair in current.windows(2) {
-                    if pair[0].end==pair[1].left {
-                        let x=mask.longitude(pair[0].end);
-                        draw(pair[0],pair[1],[x,top],[x,top-dy],ink);
-                    }
-                }
-                contacts(previous,current,|a,b| {
-                    draw(a,b,[mask.longitude(a.left.max(b.left).max(x0)),top],
-                        [mask.longitude(a.end.min(b.end).min(x1)),top],ink);
-                });
-                previous=current;
-            }
-            previous=&[];
-        }
-    }
-
     pub fn use_overview(&mut self, map: &MapPieces) {
         self.overview = map.pages.get(&0).cloned();
     }
@@ -944,6 +889,9 @@ impl TerritoryFrames {
     }
 
     pub fn extend(&mut self, delta: Additions) {
+        if let Some((index, mask)) = delta.page {
+            self.borders.pages.insert(index, mask);
+        }
         if delta.pieces.is_empty() && delta.expanded.is_empty() && delta.edges.is_empty() {
             return;
         }
@@ -986,6 +934,7 @@ impl TerritoryFrames {
         for (id, &now) in owners.iter().enumerate() {
             let old = self.owners.get(id).copied().unwrap_or(0);
             if old != now {
+                self.borders.invalidate();
                 if let Some(districts) = self.by_owner.get_mut(&old) {
                     districts.remove(&(id as u16));
                 }
@@ -1008,13 +957,7 @@ impl TerritoryFrames {
             return changed;
         }
         self.visited.resize(self.pieces.len(), 0);
-        self.generation = self.generation.wrapping_add(1);
-        if self.generation == 0 {
-            self.visited.fill(0);
-            self.generation = 1;
-        }
         let seen = &mut self.visited;
-        let generation = self.generation;
         let mut stack = Vec::new();
         struct Component {
             pieces: Vec<u32>,
@@ -1023,15 +966,26 @@ impl TerritoryFrames {
         }
         let mut comps: Vec<Component> = Vec::new();
         for owner in self.dirty.drain() {
+            // Component indices are local to this owner, including the
+            // midpoint lookup used when joining islands across a strait.
+            self.generation = self.generation.wrapping_add(1);
+            if self.generation == 0 {
+                seen.fill(0);
+                self.generation = 1;
+            }
+            let generation = self.generation;
             comps.clear();
-            let seeds = self
+            let mut seeds: Vec<_> = self
                 .by_owner
                 .get(&owner)
                 .into_iter()
                 .flatten()
                 .filter_map(|admin| self.by_admin.get(admin))
-                .flatten();
-            for &seed in seeds {
+                .flatten().copied().collect();
+            // Each strait decision uses the bounds of prior unions. Walk
+            // components and their candidate contacts in stable map order.
+            seeds.sort_unstable();
+            for seed in seeds {
                 if seen[seed as usize] >> 32 == u64::from(generation) {
                     continue;
                 }
@@ -1057,6 +1011,7 @@ impl TerritoryFrames {
                         }
                     }
                 }
+                pieces.sort_unstable();
                 comps.push(Component { pieces, bounds: extent.finish(), has_foreign });
             }
             // Merge pure water-bounded islands (river islands, Sakhalin, Japanese main islands,
@@ -1316,6 +1271,22 @@ mod historical_audit {
         assert_eq!(resolve(21, 8, 17, 3, 2, 21), 17); // occupied by another government
         assert_eq!(resolve(21, 8, 0, 3, 1, 21), 0); // unmapped live government
         assert_eq!(resolve(0, 0, 0, 0, 0, 0), 0);
+    }
+
+    #[test]
+    fn opening_zeeland_and_rhineland_share_their_neighbors_flags() {
+        let root = release();
+        let world = World::open(&root.join("world.json")).unwrap();
+        let art = PoliticalVisuals::open(&root, &world).unwrap();
+        let mut frames = TerritoryFrames::default();
+        let state = State::new(&world);
+        let _ = state.palette(&world, "1900-01-01", &art, &EmploymentReference::default(), &mut frames);
+        for (district, neighbor, polity) in [(6527, 6526, "kingdom_of_netherlands"), (2864, 2863, "german_empire")] {
+            let area = world.admin.iter().find(|a| a.admin_id.map(AdminId::index) == Some(district)).unwrap();
+            assert_eq!(area.registered_polity_id(), Some(polity));
+            assert_ne!(frames.owners[district] as u32, 0);
+            assert_eq!(frames.owners[district], frames.owners[neighbor]);
+        }
     }
 
     #[test]

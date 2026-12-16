@@ -933,8 +933,9 @@ impl Host {
             || self.country.is_some()
     }
     fn picking_only(&self) -> bool {
-        self.camera.mpp<=65. && self.camera.blend()==1. && self.mode==Mode::Political
+        self.camera.mpp<=650. && self.camera.blend()==1. && self.mode==Mode::Political
             && !self.in_lobby() && self.country.is_none() && self.state.timeline.is_none()
+            && (self.camera.mpp<=312.5 || self.fixed_administrative_view())
             && !matches!(self.selected,Some(Object::Administration(_)))
             && self.renderer.as_ref().is_some_and(|r|r.has_near_ground())
     }
@@ -953,7 +954,7 @@ impl Host {
             self.visible.retain(active);
             // The 50 km political view can intersect dozens of city surveys.
             // Upload only pages that can actually contribute at this scale.
-            if needs_political && (450.0..1450.0).contains(&self.camera.mpp) {
+            if needs_political && (300.0..1450.0).contains(&self.camera.mpp) {
                 self.visible.retain(|&id| self.index.scissor(id,&self.camera,self.size).is_some());
                 self.candidate.clone_from(&self.visible);
             }
@@ -1222,8 +1223,22 @@ impl Host {
         if !loading && !self.in_lobby() && matches!(self.mode,Mode::Geographic|Mode::Political) {
             crate::overlay::canal_reaches(&self.camera,self.size,self.state.date,&mut meshes[0].0);
         }
+        // Resolve control changes before tracing lines for the same frame.
+        let palette_version=(self.state.date,self.state.administration_revision);
+        let palette = (self.last_palette != Some(palette_version)).then(|| {
+            self.last_palette = Some(palette_version);
+            let mut palette=self.state.palette(&self.world,&date,&self.visuals,&self.employment,&mut self.flag_frames);
+            if fixed_administrative {self.thematic.apply_palette(self.mode,&mut palette);}
+            palette
+        });
         if !loading && active && fixed_administrative && self.mode==Mode::Political {
-            self.flag_frames.local_borders(&self.camera,self.size,&mut meshes[0].0);
+            // Keep loading priority distance-based, but use a stable painter's
+            // order for the shared vector and integer layers during a drag.
+            let mut ids:Vec<_>=self.visible.iter().copied().filter(|id| self.cached.contains_key(id)
+                && self.world.tiles[*id].weight(self.camera.mpp)>0.5).collect();
+            ids.sort_unstable_by_key(|&i|(self.world.tiles[i].level,i));
+            let pages=ids.into_iter();
+            self.flag_frames.local_borders(&self.camera,self.size,pages,&mut meshes[0].0);
         }
         if freight_visible {
             if let Some(freight)=&self.freight_overlay {
@@ -1389,13 +1404,6 @@ impl Host {
         if self.config.audit_output.is_none() {
             renderer.prepare_rivers(&self.camera,self.size,landscape_enabled&&!renderer.terrain_exact());
         }
-        let palette_version=(self.state.date,self.state.administration_revision);
-        let palette = (self.last_palette != Some(palette_version)).then(|| {
-            self.last_palette = Some(palette_version);
-            let mut palette=self.state.palette(&self.world,&date,&self.visuals,&self.employment,&mut self.flag_frames);
-            if fixed_administrative {self.thematic.apply_palette(self.mode,&mut palette);}
-            palette
-        });
         let changed_frames = self.flag_frames.refresh();
         if palette.is_some() || changed_frames {
             let prefix = view.administration[3] as usize * 16;
@@ -1410,7 +1418,8 @@ impl Host {
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
             catalogue.plan_mesh(&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
-        renderer.update_overview(self.base.as_mut().unwrap(),&view,self.camera.mpp);
+        renderer.update_overview(self.base.as_mut().unwrap(),&view,&self.camera,self.size,
+            &self.index,&self.flag_frames);
         if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)? {
             #[cfg(windows)]

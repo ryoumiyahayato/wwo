@@ -130,59 +130,41 @@ fn palette(city: &str, origin: Geo) -> crate::terrain::TownColors {
         .iter()
         .find(|row| row.0 == city)
         .map(|row| row.2);
-    let western = TownColors {
-        stone: [175, 161, 137],
-        roofs: [[80, 105, 115], [104, 125, 128], [152, 132, 103]],
-    };
-    let port = TownColors {
-        stone: [169, 152, 130],
-        roofs: [[128, 66, 53], [136, 85, 57], [92, 73, 66]],
-    };
-    let far_east = TownColors {
-        stone: [149, 163, 164],
-        roofs: [[48, 70, 79], [61, 92, 101], [78, 103, 106]],
-    };
-    let southern = TownColors {
-        stone: [183, 155, 121],
-        roofs: [[148, 80, 57], [137, 69, 49], [158, 120, 80]],
-    };
-    let russian = TownColors {
-        stone: [146, 151, 149],
-        roofs: [[73, 96, 122], [144, 112, 66], [66, 118, 103]],
-    };
-    match group {
-        Some("hamburg" | "liverpool" | "nyc" | "chicago") => port,
-        Some("rome" | "istanbul") => southern,
-        Some("spb" | "moscow") => russian,
-        Some("beijing") => TownColors {
-            stone: [133, 132, 115],
-            ..far_east
-        },
-        Some("shanghai" | "tokyo" | "guangzhou") => far_east,
+    let western = [[80, 80, 80], [128, 72, 56], [96, 88, 80]];
+    let eastern = [[48, 56, 64], [64, 72, 72], [72, 80, 80]];
+    let clay = [[152, 80, 56], [168, 96, 64], [136, 64, 48]];
+    let roofs = match group {
+        Some("beijing" | "shanghai" | "tokyo" | "guangzhou") => eastern,
+        Some("rome" | "istanbul") => clay,
+        Some("spb" | "moscow") => [[73, 96, 122], [144, 112, 66], [66, 118, 103]],
+        Some("nyc" | "chicago") => [[128, 66, 53], [136, 85, 57], [92, 73, 66]],
         Some(_) => western,
-        None if (-118.0..-32.).contains(&lon) && lat < 32. && (lat < 25. || lon < -97.) => {
-            TownColors {
-                stone: [182, 158, 127],
-                roofs: [[143, 72, 54], [122, 66, 49], [156, 107, 79]],
-            }
-        }
-        None if (-10.0..40.).contains(&lon) && (30.0..44.).contains(&lat) => southern,
-        None if lon >= 26. && (48.0..70.).contains(&lat) && lon < 180. => russian,
+        None if (-118.0..-32.).contains(&lon) && lat < 32. && (lat < 25. || lon < -97.) => clay,
+        None if (-10.0..40.).contains(&lon) && (30.0..44.).contains(&lat) => clay,
         None => match kit(origin) {
-            "east_asia" => far_east,
-            "americas_frontier" => port,
-            "islamic_mena" => southern,
-            "south_southeast_asia" => TownColors {
-                stone: [133, 115, 87],
-                roofs: [[129, 72, 50], [106, 100, 66], [155, 115, 78]],
-            },
-            "eastern_europe" => TownColors {
-                stone: [120, 110, 99],
-                roofs: [[145, 78, 62], [111, 91, 86], [72, 101, 106]],
-            },
+            "east_asia" => eastern,
+            "islamic_mena" => clay,
+            "south_southeast_asia" => [[129, 72, 50], [106, 100, 66], [155, 115, 78]],
+            "eastern_europe" => [[145, 78, 62], [111, 91, 86], [72, 101, 106]],
             _ => western,
         },
-    }
+    };
+    TownColors { stone: [148, 135, 116], roofs }
+}
+
+#[test]
+fn common_paving_and_regional_roofs() {
+    let beijing = palette("reba:chandler:143", [116.4, 39.9]);
+    let paris = palette("reba:chandler:1081", [2.35, 48.86]);
+    let buenos_aires = palette("", [-58.4, -34.6]);
+    let [r, g, b] = beijing.stone;
+    assert!(r > g && g > b);
+    assert_eq!(beijing.stone, paris.stone);
+    assert_eq!(beijing.stone, buenos_aires.stone);
+    assert!(beijing.roofs.iter().all(|&[r, g, b]| r < g && g <= b && b <= 80));
+    assert!(paris.roofs.iter().any(|&[r, _, b]| r == b));
+    assert!(paris.roofs.iter().any(|&[r, _, b]| r > b + 40));
+    assert!(buenos_aires.roofs.iter().all(|&[r, g, _]| r > g + 50));
 }
 
 // The four population bands follow cities_1900. T1 is reserved for bespoke cores.

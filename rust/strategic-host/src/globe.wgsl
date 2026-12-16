@@ -293,7 +293,7 @@ fn historical_admin_id(pixel:vec4u) -> u32 {
 fn land_piece(pixel:vec4u) -> u32 {
     switch tile.administration.x {
         case 1u: {return pixel.y;}
-        case 2u, 3u: {return pixel.z;}
+        case 2u, 3u, 4u: {return pixel.z;}
         default: {return 0u;}
     }
 }
@@ -1672,7 +1672,7 @@ fn country_filter_strength(mpp:f32) -> f32 {
 
 fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:vec2i,
                        primary:vec4u,fixed:bool,mpp:f32,regional:f32,relief:f32) -> vec3f {
-    let strength=country_filter_strength(mpp);
+    let strength=country_filter_strength(mpp)*select(1.,smoothstep(650.,800.,mpp),fixed);
     if strength<=0. {return painted;}
     // Interpolate color coverage around texel centres; IDs remain exact.
     let grid=uv*vec2f(dims)-.5;
@@ -1960,7 +1960,7 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     let verge=1.-smoothstep(half_width+9.,half_width+38.,road_distance);
     let flagstone=mix(stone,vec3f(.72,.69,.59),.52)+grain*.036+lane*.022;
     let avenue=mix(vec3f(.636,.568,.484),flagstone,urban);
-    ground=mix(ground,lawn,verge*main*.30);
+    ground=mix(ground,stone*.91+grain*.035,verge*main*.30);
     ground=mix(ground,avenue,stripe*(.49+.39*main)*(1.-smoothstep(6800.,8500.,edge)));
     ground=mix(ground,flagstone,plaza*.83);
     let fade=(1.-smoothstep(100.,250.,mpp))*(1.-smoothstep(.02,.65,wet));
@@ -2143,7 +2143,12 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
     if view.settings.y>.5 && view.settings.y<2.5 && politics>0. {
         let dims_id=political_dimensions(view.administration.x!=0u);
         let at=vec2i(floor(uv*vec2f(dims_id)));
-        let id=ids(at,dims_id);
+        var id=vec4u(0u);
+        if tile.administration.x==4u {
+            id.z=textureLoad(owners,vec2i(pixel),0).x;
+        } else {
+            id=ids(at,dims_id);
+        }
         if view.administration.x!=0u {
             if view.settings.z>.5 {
                 // A water-masked regional page can be empty over QWG land.
@@ -2152,8 +2157,11 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
                     discard;
                 }
                 let spacing=metres/vec2f(dims_id);
+                // The close political view uses one continuous vector stroke
+                // across pages. Keep thematic and distant outlines independent.
+                let raster=select(1.,smoothstep(650.,800.,base_mpp),view.settings.y<1.5);
                 color=admin_color(color,ll,at,dims_id,id,base_mpp,u32(view.map_style.x),regional,
-                    relief_light,clamp(base_mpp/max(spacing.x,spacing.y),.035,1.));
+                    relief_light,raster*clamp(base_mpp/max(spacing.x,spacing.y),.035,1.));
             }
         } else {
             let index=(u32(view.settings.y)-1u)*256u+id.x;
@@ -2836,7 +2844,7 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     return vec4f(color,tile.options.x*page_blend);
 }
 
-// The regional chart at 2–5 km has no horizon or political fill. Store
+// The regional chart through 25 km has no horizon or political fill. Store
 // full-resolution linear ground and fractional water coverage *before*
 // animation. Only the world pass reuses the otherwise unused city slot.
 fn near_world(pixel:vec2f) -> vec3f {
@@ -2853,6 +2861,41 @@ fn ground_pixel(p:vec4f) -> vec4f {
     let surface=landscape_relief(terrain.rgb,ll,world,terrain.a,mpp,true);
     let district=district_ground(surface,ll,world,terrain.a,mpp);
     return vec4f(land_pigment(district,world,terrain.a,mpp),terrain.a);
+}
+
+// One instance per survey layer. Row headers and land runs use original
+// integer coordinates. Empty runs keep the previous layer's ID.
+struct PieceLayer {
+    @builtin(position) pos: vec4f,
+    @location(0) @interpolate(flat) layer: u32,
+}
+@vertex fn piece_layer(@builtin(vertex_index) i:u32,@builtin(instance_index) layer:u32) -> PieceLayer {
+    let p=array<vec2f,3>(vec2f(-1.,-1.),vec2f(3.,-1.),vec2f(-1.,3.));
+    return PieceLayer(vec4f(p[i],0.,1.),layer*3u);
+}
+fn run_word(index:u32) -> vec4u {
+    return textureLoad(owners,vec2i(i32(index%1024u),i32(index/1024u)),0);
+}
+@fragment fn political_piece(input:PieceLayer) -> @location(0) u32 {
+    let v=near_world(input.pos.xy);
+    let ll=degrees(vec2f(atan2(v.x,v.z),atan2(v.y,length(v.xz))));
+    let core=bitcast<vec4f>(run_word(input.layer+1u));
+    if any(ll<core.xy) || any(ll>=core.zw) {discard;}
+    let bounds=bitcast<vec4f>(run_word(input.layer));
+    let grid=run_word(input.layer+2u);
+    let uv=vec2f(ll.x-bounds.x,bounds.w-ll.y)/(bounds.zw-bounds.xy);
+    let p=min(vec2u(uv*vec2f(grid.xy)),grid.xy-1u);
+    let header=run_word(grid.z+p.y-grid.w);
+    var a=header.x;
+    var b=a+header.y;
+    while a<b {
+        let mid=(a+b)/2u;
+        let run=run_word(mid);
+        if p.x<run.x {b=mid;}
+        else if p.x>=run.y {a=mid+1u;}
+        else {return run.z;}
+    }
+    discard;
 }
 
 @fragment fn near_ground(@builtin(position) p:vec4f) -> @location(0) vec4f {

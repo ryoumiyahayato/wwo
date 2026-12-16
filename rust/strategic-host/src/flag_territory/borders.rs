@@ -1,0 +1,611 @@
+//! Trace shared land contacts once for a padded view. Keep the polylines in
+//! globe coordinates so a drag only reprojects the curves. No GPU ID filtering.
+use super::{Arc, HashMap, Mask, TerritoryFrames};
+use crate::{
+    camera::{frame, smooth, Camera, V3},
+    compact::Vertex,
+    overlay::Mesh,
+};
+use glam::Vec2;
+
+#[derive(Default)]
+pub(super) struct Borders {
+    pub(super) pages: HashMap<usize, Arc<Mask>>,
+    visible: Vec<usize>,
+    bounds: [f64; 4],
+    step: [f64; 2],
+    blocks: HashMap<(i32, i32), Block>,
+    runs: PoliticalRuns,
+}
+
+struct Block {
+    pages: Vec<usize>,
+    paths: [Vec<Vec<V3>>; 2],
+}
+
+const SIDE: i32 = 384;
+// Eight smoothing passes can read up to eight original vertices away.
+const HALO: i32 = 10;
+
+// One integer texel per row header or nonempty land run. Retain exact
+// subcell coordinates, including gaps over water and the 32-bit piece ID.
+#[derive(Default)]
+pub(crate) struct PoliticalRuns {
+    pub version: u64,
+    pub texels: Vec<[u32; 4]>,
+    pub layers: Vec<usize>,
+}
+
+impl PoliticalRuns {
+    fn pack(&mut self, ids: &[usize], masks: &[&Mask], [w, s, e, n]: [f64; 4]) {
+        self.version += 1;
+        self.layers.clear();
+        self.texels.clear();
+        self.texels.resize(3 * ids.len(), [0; 4]);
+        for (&id, &mask) in ids.iter().zip(masks) {
+            if mask.core[1] >= n || mask.core[3] <= s {
+                continue;
+            }
+            let [dx, dy] = mask.spacing();
+            let y0 = ((mask.bounds[3] - n) / dy).floor() as usize;
+            let y1 = (((mask.bounds[3] - s) / dy).ceil() as usize).min(mask.rows.len());
+            if y0 >= y1 {
+                continue;
+            }
+            let wrap = w < -180. || e > 180.;
+            let x0 = if wrap {
+                0
+            } else {
+                ((w - mask.bounds[0]) / dx).floor() as u32
+            };
+            let x1 = if wrap {
+                mask.size[0]
+            } else {
+                ((e - mask.bounds[0]) / dx).ceil() as u32
+            };
+            if x0 >= x1 {
+                continue;
+            }
+            let at = self.layers.len() * 3;
+            self.layers.push(id);
+            self.texels[at] = mask.bounds.map(|v| (v as f32).to_bits());
+            self.texels[at + 1] = mask.core.map(|v| (v as f32).to_bits());
+            let start = self.texels.len();
+            self.texels[at + 2] = [mask.size[0], mask.size[1], start as u32, y0 as u32];
+            self.texels.resize(start + y1 - y0, [0; 4]);
+            for (i, row) in mask.rows[y0..y1].iter().enumerate() {
+                let a = row.partition_point(|span| span.end <= x0);
+                let b = row.partition_point(|span| span.left < x1);
+                self.texels[start + i] = [self.texels.len() as u32, (b - a) as u32, 0, 0];
+                self.texels
+                    .extend(row[a..b].iter().map(|p| [p.left, p.end, p.piece, 0]));
+            }
+        }
+        self.texels
+            .resize(self.texels.len().div_ceil(1024) * 1024, [0; 4]);
+    }
+}
+
+impl Borders {
+    pub(super) fn invalidate(&mut self) {
+        self.visible.clear();
+        self.blocks.clear();
+    }
+}
+
+impl TerritoryFrames {
+    pub fn political_runs(&self) -> &PoliticalRuns {
+        &self.borders.runs
+    }
+
+    pub fn local_borders(
+        &mut self,
+        camera: &Camera,
+        size: [u32; 2],
+        pages: impl Iterator<Item = usize>,
+        ink: &mut Mesh,
+    ) {
+        let m = camera.mpp;
+        let opacity = 1. - smooth(650., 800., m);
+        if opacity <= 0. || self.owners.is_empty() {
+            return;
+        }
+        let cache = &mut self.borders;
+        let visible: Vec<_> = std::iter::once(0)
+            .chain(pages.filter(|&i| i != 0))
+            .filter(|i| cache.pages.contains_key(i))
+            .collect();
+        if visible.is_empty() {
+            return;
+        }
+        let [lon, lat] = camera.coordinates();
+        let reach = camera.extent(size, 8.);
+        let dy = reach.to_degrees();
+        let dx = if lat.abs() + dy >= 90. {
+            180.
+        } else {
+            (reach.sin() / lat.to_radians().cos())
+                .clamp(0., 1.)
+                .asin()
+                .to_degrees()
+        };
+        let [west, south, east, north] = cache.bounds;
+        let masks: Vec<_> = visible.iter().map(|id| cache.pages[id].as_ref()).collect();
+        // Align to the map lattice, not the camera pixel origin. Bound the
+        // number of scanlines and columns even for a view over a pole.
+        let finest = masks.iter().map(|p| p.spacing()[1]).fold(1., f64::min);
+        let nominal =
+            (1. / 512. * (m / 160.).max(1.).log2().ceil().exp2()).max(finest.min(1. / 128.));
+        let sy = nominal * (dy / (1600. * nominal)).max(1.).log2().ceil().exp2();
+        // Quantize the polar safeguard as well. Latitude changes continuously
+        // during a pan and must not change the tracing grid each frame.
+        let sx = sy * (dx / (2200. * sy)).max(1.).log2().ceil().exp2();
+        let flags = m > 312.5 && m <= 650.;
+        if visible != cache.visible
+            || flags != !cache.runs.layers.is_empty()
+            || cache.step != [sx, sy]
+            || lon - dx < west
+            || lon + dx > east
+            || lat - dy < south
+            || lat + dy > north
+        {
+            let radius = |d: f64, step: f64| (1.12 * d / step).ceil() + 8.;
+            let x = radius(dx, sx);
+            let y = radius(dy, sy);
+            let start = [((lon / sx).floor() - x) * sx, ((lat / sy).ceil() + y) * sy];
+            let width = (2. * x + 1.) as usize;
+            let height = (2. * y + 1.) as usize;
+            // A new survey or a pan across the cached margin only affects
+            // part of the view. Trace those blocks in map coordinates.
+            if cache.step != [sx, sy] {
+                cache.blocks.clear();
+            }
+            let column = (start[0] / sx).round() as i32;
+            let row = (-start[1] / sy).round() as i32;
+            let columns = column.div_euclid(SIDE)..=(column + width as i32).div_euclid(SIDE);
+            let rows = row.div_euclid(SIDE)..=(row + height as i32).div_euclid(SIDE);
+            cache
+                .blocks
+                .retain(|(i, j), _| columns.contains(i) && rows.contains(j));
+            for j in rows {
+                for i in columns.clone() {
+                    let west = (i * SIDE - HALO) as f64 * sx;
+                    let north = -(j * SIDE - HALO) as f64 * sy;
+                    let side = (SIDE + 2 * HALO) as usize;
+                    let east = west + side as f64 * sx;
+                    let south = north - side as f64 * sy;
+                    let mut layers = Vec::new();
+                    let mut pages = Vec::new();
+                    for (&id, &mask) in visible.iter().zip(&masks) {
+                        let [w, s, e, n] = mask.core;
+                        if s < north
+                            && n > south
+                            && [-360., 0., 360.]
+                                .iter()
+                                .any(|d| w + d < east && e + d > west)
+                        {
+                            layers.push(mask);
+                            pages.push(id);
+                        }
+                    }
+                    if cache
+                        .blocks
+                        .get(&(i, j))
+                        .is_some_and(|block| block.pages == pages)
+                    {
+                        continue;
+                    }
+                    let paths = trace(
+                        &layers,
+                        [west, north],
+                        [sx, sy],
+                        [side, side],
+                        &self.pieces,
+                        &self.owners,
+                    );
+                    cache.blocks.insert((i, j), Block { pages, paths });
+                }
+            }
+            cache.bounds = [
+                start[0],
+                start[1] - height as f64 * sy,
+                start[0] + width as f64 * sx,
+                start[1],
+            ];
+            cache.step = [sx, sy];
+            if flags {
+                cache.runs.pack(&visible, &masks, cache.bounds);
+            } else {
+                cache.runs.layers.clear();
+                cache.runs.texels.clear();
+            }
+            cache.visible = visible;
+        }
+
+        let town = smooth(45., 75., m);
+        let region = smooth(115., 250., m);
+        let projection = camera.point_projection(size);
+        let limit = Vec2::new(size[0] as f32, size[1] as f32);
+        let mut points = Vec::new();
+        for i in 0..2 {
+            let alpha = opacity
+                * if i == 0 {
+                    61. * town
+                } else {
+                    50. + 61. * town + 83. * region
+                };
+            if alpha < 1. {
+                continue;
+            }
+            for path in cache.blocks.values().flat_map(|block| &block.paths[i]) {
+                points.clear();
+                let mut lo = limit + 4.;
+                let mut hi = Vec2::splat(-4.);
+                for &v in path {
+                    let Some([x, y]) = projection.project(v) else {
+                        continue;
+                    };
+                    let p = Vec2::new(x as f32, y as f32);
+                    if points
+                        .last()
+                        .is_some_and(|q: &Vec2| q.distance_squared(p) < 0.01)
+                    {
+                        continue;
+                    }
+                    lo = lo.min(p);
+                    hi = hi.max(p);
+                    points.push(p);
+                }
+                if hi.cmplt(Vec2::splat(-2.)).any() || lo.cmpgt(limit + 2.).any() {
+                    continue;
+                }
+                let half = if i == 0 {
+                    0.12
+                } else {
+                    0.20 + 0.39 * region as f32
+                };
+                stroke(&points, half, alpha as u8, ink);
+            }
+        }
+    }
+}
+
+// Composite land spans in draw order. Empty parts of a regional survey
+// retain the underlying page, just like the political ground shader.
+fn trace(
+    masks: &[&Mask],
+    [west, north]: [f64; 2],
+    [sx, sy]: [f64; 2],
+    [w, h]: [usize; 2],
+    pieces: &[(u16, super::Bounds)],
+    owners: &[u64],
+) -> [Vec<Vec<V3>>; 2] {
+    let mut graphs = [Graph::default(), Graph::default()];
+    let mut row = vec![0u16; w];
+    let mut last = vec![0u16; w];
+    let east = west + w as f64 * sx;
+    let mut layers = Vec::new();
+    for &mask in masks {
+        for shift in [-360., 0., 360.] {
+            let left = west.max(mask.core[0] + shift);
+            let right = east.min(mask.core[2] + shift);
+            if left < right {
+                let [dx, dy] = mask.spacing();
+                let offset = mask.bounds[0] + shift;
+                layers.push((
+                    mask,
+                    offset,
+                    dx,
+                    dy,
+                    left,
+                    right,
+                    ((left - offset) / dx) as u32,
+                ));
+            }
+        }
+    }
+    let mut contact = |a: u16, b: u16, p: u32, q: u32| {
+        let [x, y] = [a, b].map(|id| owners.get(id as usize).copied().unwrap_or(0));
+        if x != 0 && y != 0 {
+            graphs[usize::from(x != y)].link(p, q);
+        }
+    };
+    for y in 0..h {
+        row.fill(0);
+        let lat = north - (y as f64 + 0.5) * sy;
+        for &(mask, offset, dx, dy, left, right, x0) in &layers {
+            if lat <= mask.core[1] || lat > mask.core[3] {
+                continue;
+            }
+            let Some(spans) = mask.rows.get(((mask.bounds[3] - lat) / dy) as usize) else {
+                continue;
+            };
+            let column = |x: f64| (((x - west) / sx - 0.5).ceil() as usize).min(w);
+            for span in &spans[spans.partition_point(|s| s.end <= x0)..] {
+                let a = offset + span.left as f64 * dx;
+                if a >= right {
+                    break;
+                }
+                let b = offset + span.end as f64 * dx;
+                row[column(a.max(left))..column(b.min(right))].fill(pieces[span.piece as usize].0);
+            }
+        }
+        for x in 0..w {
+            let id = row[x];
+            if id == 0 {
+                continue;
+            }
+            let p = (y * (w + 1) + x) as u32;
+            if last[x] != id && last[x] != 0 {
+                contact(id, last[x], p, p + 1);
+            }
+            if x > 0 && row[x - 1] != id && row[x - 1] != 0 {
+                contact(id, row[x - 1], p, p + w as u32 + 1);
+            }
+        }
+        std::mem::swap(&mut last, &mut row);
+    }
+    graphs.map(|graph| {
+        let mut paths = Vec::new();
+        graph.chains(|ids| {
+            let mut points: Vec<_> = ids
+                .iter()
+                .map(|&id| {
+                    Vec2::new(
+                        (id as usize % (w + 1)) as f32,
+                        (id as usize / (w + 1)) as f32,
+                    )
+                })
+                .collect();
+            smooth_path(&mut points);
+            // Assign each original edge to exactly one half-open block.
+            // Its smoothed endpoints agree with adjacent blocks via the halo.
+            let mut first = None;
+            for i in 0..ids.len() {
+                let inside = if i + 1 == ids.len() {
+                    false
+                } else {
+                    let x = (ids[i] as usize % (w + 1)) + (ids[i + 1] as usize % (w + 1));
+                    let y = (ids[i] as usize / (w + 1)) + (ids[i + 1] as usize / (w + 1));
+                    let range = 2 * HALO as usize..2 * (SIDE + HALO) as usize;
+                    range.contains(&x) && range.contains(&y)
+                };
+                if inside {
+                    first.get_or_insert(i);
+                } else if let Some(begin) = first.take() {
+                    let mut path = Vec::new();
+                    simplify(&points[begin..=i], &mut path);
+                    path.push(points[i]);
+                    paths.push(
+                        path.into_iter()
+                            .map(|p| frame([west + p.x as f64 * sx, north - p.y as f64 * sy])[2])
+                            .collect(),
+                    );
+                }
+            }
+        });
+        paths
+    })
+}
+
+// At a junction stop rather than arbitrarily pairing unrelated branches.
+// Visit open chains before rings, using each undirected edge exactly once.
+#[derive(Default)]
+struct Graph {
+    nodes: HashMap<u32, Vec<usize>>,
+    edges: Vec<[u32; 2]>,
+}
+impl Graph {
+    fn link(&mut self, p: u32, q: u32) {
+        for v in [p, q] {
+            self.nodes.entry(v).or_default().push(self.edges.len());
+        }
+        self.edges.push([p, q]);
+    }
+    fn chains(self, mut emit: impl FnMut(&[u32])) {
+        let mut used = vec![false; self.edges.len()];
+        let mut path = Vec::new();
+        for rings in [false, true] {
+            for (i, edge) in self.edges.iter().enumerate() {
+                if used[i] {
+                    continue;
+                }
+                let start = edge.iter().find(|&v| self.nodes[v].len() != 2);
+                if start.is_none() && !rings {
+                    continue;
+                }
+                let mut point = start.copied().unwrap_or(edge[0]);
+                let mut current = i;
+                path.clear();
+                path.push(point);
+                loop {
+                    used[current] = true;
+                    let [a, b] = self.edges[current];
+                    point = if point == a { b } else { a };
+                    path.push(point);
+                    let next = &self.nodes[&point];
+                    if next.len() != 2 {
+                        break;
+                    }
+                    current = if next[0] == current { next[1] } else { next[0] };
+                    if used[current] {
+                        break;
+                    }
+                }
+                emit(&path);
+            }
+        }
+    }
+}
+
+// Binomial smoothing pins junctions and wraps closed loops. Limit the
+// displacement so a thin enclave cannot be smoothed out of existence.
+fn smooth_path(points: &mut [Vec2]) {
+    let end = points.len() - 1;
+    if end < 2 {
+        return;
+    }
+    let ring = points[0] == points[end];
+    let original = points.to_vec();
+    for _ in 0..8 {
+        let mut before = if ring { points[end - 1] } else { points[0] };
+        for i in usize::from(!ring)..end {
+            let p = points[i];
+            let target = (before + 2. * p + points[i + 1]) * 0.25;
+            points[i] = original[i]
+                + (target - original[i]).clamp_length_max(if ring && end <= 8 {
+                    0.32
+                } else {
+                    1.2
+                });
+            before = p;
+        }
+        if ring {
+            points[end] = points[0];
+        }
+    }
+}
+
+// Keep bends and periodically sample straight spans for globe projection.
+fn simplify(points: &[Vec2], out: &mut Vec<Vec2>) {
+    let n = points.len() - 1;
+    let a = points[0];
+    let d = points[n] - a;
+    let mut limit = 0.055f32.powi(2);
+    let mut split = 0;
+    if n > 64 {
+        split = n / 2;
+    } else {
+        let scale = 1. / d.length_squared().max(1e-9);
+        for (i, &p) in points.iter().enumerate().take(n).skip(1) {
+            let t = ((p - a).dot(d) * scale).clamp(0., 1.);
+            let error = p.distance_squared(a + d * t);
+            if error > limit {
+                limit = error;
+                split = i;
+            }
+        }
+    }
+    if split == 0 {
+        out.push(a);
+    } else {
+        simplify(&points[..=split], out);
+        simplify(&points[split..], out);
+    }
+}
+
+// Continuous triangle strip with bounded miter joins and a pixel of
+// interpolated coverage on either side. No opaque overlapping line caps.
+fn stroke(points: &[Vec2], half: f32, alpha: u8, ink: &mut Mesh) {
+    if points.len() < 2 {
+        return;
+    }
+    let n = points.len() - 1;
+    let ring = points[0] == points[n];
+    let normal = |i: usize| (points[i + 1] - points[i]).normalize_or_zero().perp();
+    let mut prev = normal(if ring { n - 1 } else { 0 });
+    for (i, &p) in points.iter().enumerate() {
+        let next = if i < n {
+            normal(i)
+        } else if ring {
+            normal(0)
+        } else {
+            prev
+        };
+        let bisector = (prev + next).normalize_or_zero();
+        let miter = bisector / bisector.dot(next).max(0.62);
+        prev = next;
+        let base = ink.vertices.len() as u32;
+        for (offset, a) in [
+            (-half - 1., 0),
+            (-half, alpha),
+            (half, alpha),
+            (half + 1., 0),
+        ] {
+            ink.vertices.push(Vertex {
+                position: (p + offset * miter).to_array(),
+                color: [58, 43, 34, a],
+                uv: [0.; 2],
+            });
+        }
+        if i > 0 {
+            for j in base..base + 3 {
+                ink.indices.extend([j - 4, j - 3, j, j, j - 3, j + 1]);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn border_runs_keep_gaps_and_full_piece_ids() {
+        use super::super::Span;
+        let mask = Mask {
+            size: [10, 2],
+            bounds: [0., 0., 10., 2.],
+            core: [0., 0., 10., 2.],
+            rows: vec![
+                vec![],
+                vec![
+                    Span {
+                        left: 0,
+                        end: 1,
+                        piece: 1,
+                    },
+                    Span {
+                        left: 2,
+                        end: 4,
+                        piece: 70000,
+                    },
+                    Span {
+                        left: 6,
+                        end: 9,
+                        piece: 99,
+                    },
+                ],
+            ],
+        };
+        let mut runs = PoliticalRuns::default();
+        runs.pack(&[8], &[&mask], [3., 0., 7., 1.]);
+        assert_eq!(runs.layers, [8]);
+        assert_eq!(runs.texels[2], [10, 2, 3, 1]);
+        assert_eq!(runs.texels[3], [4, 2, 0, 0]);
+        assert_eq!(runs.texels[4..6], [[2, 4, 70000, 0], [6, 9, 99, 0]]);
+    }
+
+    #[test]
+    fn border_chains_preserve_junctions_and_rings() {
+        let mut g = Graph::default();
+        for [a, b] in [
+            [1, 2],
+            [2, 3],
+            [0, 1],
+            [2, 4],
+            [5, 6],
+            [6, 7],
+            [7, 8],
+            [8, 5],
+        ] {
+            g.link(a, b);
+        }
+        let mut paths = vec![];
+        g.chains(|p| paths.push(p.to_vec()));
+        assert_eq!(paths.len(), 4);
+        assert_eq!(paths.iter().map(|p| p.len() - 1).sum::<usize>(), 8);
+        assert!(paths.iter().any(|p| p.len() == 5 && p.first() == p.last()));
+        assert!(paths.iter().all(|p| !p[1..p.len() - 1].contains(&2)));
+    }
+
+    #[test]
+    fn border_curve_removes_steps_without_moving_endpoints() {
+        let mut p: Vec<_> = (0..17)
+            .map(|i| Vec2::new(((i + 1) / 2) as f32, (i / 2) as f32))
+            .collect();
+        smooth_path(&mut p);
+        assert_eq!([p[0], p[16]], [Vec2::ZERO, Vec2::splat(8.)]);
+        assert!(p.windows(2).all(|w| (w[1] - w[0]).min_element() > 0.));
+    }
+}
