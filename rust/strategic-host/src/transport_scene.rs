@@ -234,6 +234,7 @@ struct MapView {
     mode: Mode,
     place_filter: PlaceFilter,
     picking: bool,
+    ground_routes: bool,
     date: String,
     availability: u64,
     vehicle_segment: Option<String>,
@@ -580,6 +581,7 @@ impl TransportScene {
         selection: Option<&ObjectId>,
         selected_route: Option<&Route>,
         picking: bool,
+        ground_routes: bool,
     ) -> io::Result<()> {
         let network = world.transport();
         let selected_leg_ids = || {
@@ -598,6 +600,7 @@ impl TransportScene {
             mode,
             place_filter,
             picking,
+            ground_routes,
             date: date.to_owned(),
             availability: network.availability_revision(),
             vehicle_segment: vehicle.as_ref().map(|vehicle| vehicle.segment_id.to_owned()),
@@ -661,6 +664,11 @@ impl TransportScene {
                 continue;
             }
             let Some(edge) = network.segment(id) else { continue; };
+            // Land links are baked into the terrain below the handoff. Keep
+            // shipping, river services and terminal interaction independent.
+            if ground_routes && camera.mpp < 145. && matches!(edge.mode, TransportMode::Rail | TransportMode::Road) {
+                continue;
+            }
             if edge.mode == TransportMode::Shipping
                 || !network.evidence(id).is_some_and(|e| e.applies_on(date)) || !drawn.insert(id)
             {

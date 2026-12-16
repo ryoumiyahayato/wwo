@@ -16,6 +16,7 @@ use winit::window::Window;
 use wwo_map_lab::diagnostics::{self, Diagnostic};
 use wwo_map_lab::military_grid::{MilitaryCell, BAND_COUNT, BAND_LONGITUDE_DEGREES, GRID_EARTH_RADIUS_M, MAX_GRID_LATITUDE_DEGREES};
 
+mod blocks;
 const OWNER_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Uint;
 const FLAG_POSE_ROW_BYTES: usize = std::mem::size_of::<FlagUniform>();
 const FLAG_POSE_TEXEL_BYTES: u32 = 16;
@@ -111,13 +112,26 @@ impl TileState {
               edges,edge_ready,administration:[encoding, tile.size[1], tile.size[0], tile.political_size()[1]]}
     }
 }
+// Keep a CPU copy of the packed overview for zooming out. City and cover
+// remain bound independently of the political overlay.
+struct Overview {
+    selectors:Option<Vec<u8>>,
+    ids:Vec<u8>,
+    size:[u32;2],
+    format:wgpu::TextureFormat,
+    cover:Option<wgpu::TextureView>,
+    city:Option<wgpu::TextureView>,
+    resident:bool,
+}
 pub struct Page {
+    overview:Option<Box<Overview>>,
     group:wgpu::BindGroup,
     uniform:wgpu::Buffer,
     ids:PoliticalIds,
     water:Vec<u8>,
     pub bytes:usize,
     pub picking_only:bool,
+    near_city:bool,
 }
 // Match the staging row alignment so the frame budget includes row padding.
 const POLITICAL_UPLOAD_BUDGET: usize = 1024 * 1024;
@@ -201,7 +215,7 @@ mod political_upload_tests {
     use super::*;
 
     #[test]
-    fn survey_and_flag_words_share_runs_without_changing_rgba() {
+    fn survey_words_share_runs_without_changing_rgba() {
         let input: Vec<_> = (0..67u32).map(|i| 0xff00_0000 | (i % 16)).collect();
         let packed = pack_rows::<8>(bytemuck::cast_slice(&input));
         assert!(packed.len() < input.len());
@@ -242,6 +256,7 @@ mod political_upload_tests {
 }
 
 impl Page {
+    pub fn near_only(&self)->bool {self.picking_only || self.near_city}
     pub fn ids_at(&self, tile: &Tile, point: [f64; 2]) -> (Option<usize>, AdministrativePixel) {
         if self.ids.bytes.is_empty() {
             return (None, AdministrativePixel::Unmapped);
@@ -470,7 +485,7 @@ fn city_geometry_word(bytes: &[u8], word: usize) -> u32 {
     u32::from_le_bytes(bytes[start..start + 4].try_into().expect("embedded city geometry word"))
 }
 
-// Immutable RGBA texels in survey masks and flags repeat in long runs.
+// Immutable RGBA texels in survey masks repeat in long runs.
 // One offset per row segment addresses the original words without quantization.
 fn pack_rows<const N: usize>(pixels: &[u8]) -> Vec<u32> {
     let mut offsets = std::collections::HashMap::new();
@@ -580,6 +595,9 @@ pub struct Renderer {
     fallback:[wgpu::TextureView;3],
     globe:wgpu::RenderPipeline,
     map_flag_bytes:usize,
+    map_flag_source:Raster,
+    scenario_pixels:Vec<u8>,
+    district_bytes:usize,
     near:NearGround,
     terrain:Option<Terrain>,
     rivers:Option<RiverLayer>,
@@ -601,14 +619,12 @@ pub struct Renderer {
     hud_art:wgpu::BindGroup,
     hud_type:wgpu::BindGroup,
     hud_type_texture:wgpu::Texture,
-    country_type:wgpu::BindGroup,
-    country_type_texture:wgpu::Texture,
-    menu_art:wgpu::BindGroup,
-    prologue_art:wgpu::BindGroup,
-    prologue_texture:wgpu::Texture,
+    country_type:Option<(wgpu::BindGroup,wgpu::Texture)>,
+    menu_art:OpeningArt,
+    prologue:Option<(wgpu::Texture,wgpu::BindGroup)>,
     prologue_scene:Option<usize>,
-    prologue_paper:wgpu::BindGroup,
-    opening_cloud:wgpu::BindGroup,
+    prologue_paper:OpeningArt,
+    opening_cloud:OpeningArt,
     menu_layout:wgpu::BindGroupLayout,
     menu_sampler:wgpu::Sampler,
     instrument:wgpu::RenderPipeline,
@@ -1610,7 +1626,27 @@ fn glyph_alpha(pixels: &[u8]) -> Vec<u8> {
     pixels.chunks_exact(4).map(|pixel| pixel[3]).collect()
 }
 
-fn upload_ui_texture(device:&wgpu::Device,queue:&wgpu::Queue,image:Raster)->io::Result<wgpu::Texture> {
+struct OpeningArt {
+    source: Raster,
+    binding: Option<wgpu::BindGroup>,
+}
+impl OpeningArt {
+    fn new(source: Raster) -> Self { Self {source,binding:None} }
+    fn prepare(&mut self, used:bool, device:&wgpu::Device, queue:&wgpu::Queue,
+               layout:&wgpu::BindGroupLayout,sampler:&wgpu::Sampler)->io::Result<()> {
+        if !used { self.binding=None; }
+        else if self.binding.is_none() {
+            let texture=upload_ui_texture(device,queue,&self.source)?;
+            self.binding=Some(bind(device,layout,&[
+                tex_resource(0,&texture.create_view(&Default::default())),sampler_resource(1,sampler),
+            ]));
+        }
+        Ok(())
+    }
+    fn group(&self)->&wgpu::BindGroup { self.binding.as_ref().expect("visible opening art") }
+}
+
+fn upload_ui_texture(device:&wgpu::Device,queue:&wgpu::Queue,image:&Raster)->io::Result<wgpu::Texture> {
     let [width,height]=image.size;
     let limit=device.limits().max_texture_dimension_2d;
     if image.size.into_iter().any(|dimension|dimension==0||dimension>limit) {
@@ -1656,29 +1692,20 @@ fn surface_materials(device:&wgpu::Device,queue:&wgpu::Queue)->io::Result<wgpu::
     if !side.is_power_of_two() || height!=side*LAYERS {
         return Err(io::Error::other("Invalid WWO surface material layers"));
     }
-    let levels=side.ilog2()+1;
-    let texture=create_texture_mips(device,[side,side,LAYERS],wgpu::TextureFormat::Rgba8Unorm,levels);
-    let mut pixels=art.pixels;
-    for level in 0..levels {
-        let width=side>>level;
-        write_texture_mip(queue,&texture,[width,width,LAYERS],4,&pixels,level);
-        if level+1<levels {
-            // Filter each material independently so the smallest mip cannot mix layers.
-            pixels=pixels.chunks_exact((width*width*4) as usize)
-                .flat_map(|layer|downsample_rgba(layer,width,width)).collect();
-        }
-    }
-    Ok(texture.create_view(&wgpu::TextureViewDescriptor{dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()}))
+    Ok(upload_array_mips(device,queue,side,LAYERS,art.pixels))
 }
 
 const TERRAIN_PBR_LAYERS:u32=14;
 
 fn upload_array_mips(device:&wgpu::Device,queue:&wgpu::Queue,side:u32,layers:u32,mut pixels:Vec<u8>)->wgpu::TextureView {
     let levels=side.ilog2()+1;
-    let texture=create_texture_mips(device,[side,side,layers],wgpu::TextureFormat::Rgba8Unorm,levels);
+    let bc=side>=4 && blocks::supported(device);
+    let format=if bc {wgpu::TextureFormat::Bc3RgbaUnorm} else {wgpu::TextureFormat::Rgba8Unorm};
+    let texture=create_texture_mips(device,[side,side,layers],format,levels);
     for level in 0..levels {
         let width=side>>level;
-        write_texture_mip(queue,&texture,[width,width,layers],4,&pixels,level);
+        if bc { blocks::write(queue,&texture,[width,width,layers],&pixels,level,0); }
+        else { write_texture_mip(queue,&texture,[width,width,layers],4,&pixels,level); }
         if level+1<levels {
             pixels=pixels.chunks_exact((width*width*4) as usize)
                 .flat_map(|layer|downsample_rgba(layer,width,width)).collect();
@@ -1942,7 +1969,18 @@ impl Renderer {
             &self.device, format, &self.cold_meshes, &self.landscape_shader,
             [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground)?);
         let indexing=Instant::now();
-        let mut words=ground.encode()?;
+        let (mut words,masks)=ground.encode()?;
+        let mut art=std::mem::take(&mut self.scenario_pixels);
+        art.resize(256*256*4*2,0);
+        art.extend_from_slice(&masks);
+        let layers=(art.len()/(256*256*4)) as u32;
+        if layers>self.device.limits().max_texture_array_layers {return Err(io::Error::other("district layer limit"));}
+        let atlas=blocks::rgba(&self.device,&self.queue,[256,256,layers],&art);
+        self.district_bytes=masks.len()/if blocks::supported(&self.device){4}else{1};
+        self.globe_textures[0]=atlas.create_view(&wgpu::TextureViewDescriptor{
+            dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()});
+        self.globals=globe_group(&self.device,&self.map_layout,&self.view,&self.menu_sampler,
+            &self.world_sampler,&self.palette,&self.globe_textures);
         crate::cold_scene::corridors::encode(&mut words,&crate::cold_scene::corridors::Opening)?;
         if words.len()>crate::terrain::CITY_WORDS {return Err(io::Error::other("P77 surface capacity exceeded"));}
         let encode_ms=indexing.elapsed().as_secs_f64()*1000.;
@@ -1991,7 +2029,12 @@ impl Renderer {
         if raster.size != crate::prologue_ui::SCENE_SIZE {
             return Err(std::io::Error::other("invalid opening scene size"));
         }
-        write_texture(&self.queue, &self.prologue_texture, [width, height, 1], 4, &raster.pixels);
+        let (texture,_)=self.prologue.get_or_insert_with(||{
+            let tex=create_texture(&self.device,[width,height,1],wgpu::TextureFormat::Rgba8Unorm);
+            let group=bind(&self.device,&self.menu_layout,&[tex_resource(0,&tex.create_view(&Default::default())),sampler_resource(1,&self.menu_sampler)]);
+            (tex,group)
+        });
+        write_texture(&self.queue, texture, [width, height, 1], 4, &raster.pixels);
         self.prologue_scene = Some(index);
         Ok(())
     }
@@ -2074,10 +2117,8 @@ impl Renderer {
             let config=wgpu::SurfaceConfiguration {
                 usage:wgpu::TextureUsages::RENDER_ATTACHMENT|(caps.usages&wgpu::TextureUsages::COPY_SRC),
                 format,width,height,
-                present_mode:if caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
-                    wgpu::PresentMode::Mailbox
-                } else { wgpu::PresentMode::Fifo },
-                desired_maximum_frame_latency:2,alpha_mode:caps.alpha_modes[0],view_formats:Vec::new()
+                present_mode:wgpu::PresentMode::Fifo,
+                desired_maximum_frame_latency:1,alpha_mode:caps.alpha_modes[0],view_formats:Vec::new()
             };
             surface.configure(&device,&config);
             (RenderTarget::Window(WindowSurface::new(surface,events.clone())?,config),format)
@@ -2095,7 +2136,7 @@ impl Renderer {
         let global_entries=[uniform(0,compute_fragment|wgpu::ShaderStages::VERTEX),
             wgpu::BindGroupLayoutEntry{visibility:compute_fragment,..sampler_entry(1)},sampler_entry(2),water_storage(3,fragment,true),
             texture_entry(4,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array),
-            texture_entry(5,wgpu::TextureSampleType::Uint,wgpu::TextureViewDimension::D2),
+            sampled(5),
             texture_entry(6,wgpu::TextureSampleType::Float{filterable:false},wgpu::TextureViewDimension::D2),sampled(7),sampled(8),
             texture_entry(10,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array),
             wgpu::BindGroupLayoutEntry{visibility:compute_fragment,..texture_entry(11,wgpu::TextureSampleType::Float{filterable:true},wgpu::TextureViewDimension::D2Array)},
@@ -2133,23 +2174,18 @@ impl Renderer {
         let max_dim = device.limits().max_texture_dimension_2d;
         let hud_w = (max_dim.min(2048) & !15).max(16);
         let hud_flags_raster = crate::politics::PoliticalVisuals::resize_atlas(&flags, [hud_w, hud_w / 2]);
-        let flag_texture=create_texture(&device,[hud_flags_raster.size[0],hud_flags_raster.size[1],1],wgpu::TextureFormat::Rgba8Unorm);
-        write_texture(&queue,&flag_texture,[hud_flags_raster.size[0],hud_flags_raster.size[1],1],4,&hud_flags_raster.pixels);
+        let flag_texture=blocks::rgba(&device,&queue,[hud_w,hud_w/2,1],&hud_flags_raster.pixels);
         let hud_flags=flag_texture.create_view(&Default::default());
-        let map_w = (max_dim.min(flags.size[0]) & !15).max(16);
+        let map_w = (max_dim.min(flags.size[0]).min(4096) & !15).max(16);
         let map_flags_raster = crate::politics::PoliticalVisuals::resize_atlas(&flags, [map_w, map_w / 2]);
         let extended_flags=crate::politics::PoliticalVisuals::extend_flag_cells(&map_flags_raster);
-        let mut packed_flags=pack_rows::<8>(&extended_flags.pixels);
-        let packed_height=packed_flags.len().div_ceil(map_w as usize) as u32;
-        packed_flags.resize((map_w*packed_height) as usize,0);
-        let flag_size=[map_w,packed_height,1];
-        let map_flag_texture=create_texture(&device,flag_size,wgpu::TextureFormat::R32Uint);
-        write_texture(&queue,&map_flag_texture,flag_size,4,bytemuck::cast_slice(&packed_flags));
+        let map_flag_texture=blocks::rgba(&device,&queue,[map_w,map_w/2,1],&extended_flags.pixels);
+        let map_flag_bytes=map_flag_texture.size().width as usize*map_flag_texture.height() as usize*
+            if blocks::supported(&device){1}else{4};
         let map_flags=map_flag_texture.create_view(&Default::default());
         let [chart,ocean]=globe_art;
         let [w,h]=chart.size;
-        let texture=create_texture(&device,[w,h,1],wgpu::TextureFormat::Rgba8Unorm);
-        write_texture(&queue,&texture,[w,h,1],4,&chart.pixels);
+        let texture=blocks::rgba(&device,&queue,[w,h,1],&chart.pixels);
         let galactic_chart=texture.create_view(&Default::default());
         let ocean_material=material_texture(&device,&queue,ocean);
         let river_source=natural.as_ref().and_then(|(catalogue,_)|catalogue.river_lines()).map(Path::to_owned);
@@ -2177,11 +2213,10 @@ impl Renderer {
         let globals=globe_group(&device,&glob,&view,&linear,&wrap,&palette,&globe_textures);
         let flag_art=bind(&device,&font_layout,&[tex_resource(0,&hud_flags),sampler_resource(1,&linear)]);
         let [w,h]=atlas.size;
-        let font=create_texture(&device,[w,h,1],wgpu::TextureFormat::Rgba8Unorm);
-        write_texture(&queue,&font,[w,h,1],4,&atlas.pixels);
+        let font=blocks::rgba(&device,&queue,[w,h,1],&atlas.pixels);
         let font=bind(&device,&font_layout,&[tex_resource(0,&font.create_view(&Default::default())),sampler_resource(1,&linear)]);
         let upload_hud=|image|->io::Result<_>{
-            let texture=upload_ui_texture(&device,&queue,image)?;
+            let texture=upload_ui_texture(&device,&queue,&image)?;
             Ok((bind(&device,&font_layout,&[tex_resource(0,&texture.create_view(&Default::default())),sampler_resource(1,&linear)]),texture))
         };
         let [hud_art,hud_type,menu_art,prologue_paper,opening_cloud]=hud;
@@ -2191,19 +2226,9 @@ impl Renderer {
         write_texture(&queue,&hud_type_texture,[tw,th,1],1,&glyph_alpha(&hud_type.pixels));
         let hud_type=bind(&device,&font_layout,
             &[tex_resource(0,&hud_type_texture.create_view(&Default::default())),sampler_resource(1,&linear)]);
-        let [country_width, country_height] = crate::ui::country_labels::fonts::SIZE;
-        let country_type_texture = create_texture(&device, [country_width, country_height, 1], wgpu::TextureFormat::R8Unorm);
-        let country_type = bind(&device, &font_layout,
-            &[tex_resource(0, &country_type_texture.create_view(&Default::default())), sampler_resource(1, &linear)]);
-        crate::ui::country_labels::fonts::reset_uploads();
-        let (menu_art,_)=upload_hud(menu_art)?;
-        let (prologue_paper,_)=upload_hud(prologue_paper)?;
-        let (opening_cloud,_)=upload_hud(opening_cloud)?;
-        let [width, height] = crate::prologue_ui::SCENE_SIZE;
-        let prologue_texture = create_texture(&device, [width, height, 1], wgpu::TextureFormat::Rgba8Unorm);
-        let prologue_art = bind(&device, &font_layout, &[
-            tex_resource(0, &prologue_texture.create_view(&Default::default())), sampler_resource(1, &linear)
-        ]);
+        let menu_art=OpeningArt::new(menu_art);
+        let prologue_paper=OpeningArt::new(prologue_paper);
+        let opening_cloud=OpeningArt::new(opening_cloud);
         let fallback=[wgpu::TextureFormat::Rgba8Unorm,wgpu::TextureFormat::Rg8Unorm,OWNER_FORMAT].map(|format|{
             let tex=create_texture(&device,[1,1,1],format);
             let n=format.block_copy_size(None).unwrap();
@@ -2266,7 +2291,7 @@ impl Renderer {
                 .embedded("rust/strategic-host/src/globe.wgsl + rust/strategic-host/src/landscape.wgsl + rust/strategic-host/src/hud.wgsl")
                 .with_record(info.name.clone()).into_io());
         }
-        let meshes=std::array::from_fn(|_|MeshBuffers::new(&device,65536,32768));
+        let meshes=std::array::from_fn(|_|MeshBuffers::new(&device,256,256));
         let models=ModelLayer::new(&device,format,&surface,events);
         let started = Instant::now();
         let cold_meshes = crate::glb_cold_loader::ColdMeshes::upload(&device)?;
@@ -2275,13 +2300,13 @@ impl Renderer {
         Ok(Self{target,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
                 cold_meshes, cold_upload_ms, cold_shore, cold_scene: None,
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
-                map_flag_bytes:packed_flags.len()*4,
+                map_flag_bytes,map_flag_source:extended_flags,scenario_pixels:layout_bytes.to_vec(),district_bytes:0,
                 frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,regional_upload:None,palette,flag_poses,fallback,
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
                 globe,near,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
                 solid,text,glyph,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
-                country_type,country_type_texture,
-                prologue_art,prologue_texture,prologue_scene:None,prologue_paper,opening_cloud,
+                country_type:None,
+                prologue:None,prologue_scene:None,prologue_paper,opening_cloud,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,
                 battle:None,landscape:None,map_layout:glob,landscape_shader:globe_shader,surface,survey_stencil,city_plan:None,city_plan_active:false,transport_network:None,
                 transport_economy:None,transport_vehicles:None})
@@ -2344,10 +2369,9 @@ impl Renderer {
     }
 
     pub fn replace_menu_painting(&mut self,image:Raster)->io::Result<()> {
-        let texture=upload_ui_texture(&self.device,&self.queue,image)?;
-        self.menu_art=bind(&self.device,&self.menu_layout,&[
-            tex_resource(0,&texture.create_view(&Default::default())),sampler_resource(1,&self.menu_sampler),
-        ]);
+        let mut art=OpeningArt::new(image);
+        art.prepare(true,&self.device,&self.queue,&self.menu_layout,&self.menu_sampler)?;
+        self.menu_art=art;
         Ok(())
     }
 
@@ -2607,6 +2631,7 @@ impl Renderer {
         self.terrain.as_ref().map(|terrain|{
             let mut status=terrain.status();
             status["flag_bytes"]=self.map_flag_bytes.into();
+            status["district_mask_bytes"]=self.district_bytes.into();
             status["city_ground_bytes"]=self.surface.city_water.size().into();
             status["near_ground_bytes"]=self.near.target.as_ref().map_or(0,|t|t.size[0]*t.size[1]*4).into();
             if let RenderTarget::Window(_,config)=&self.target {
@@ -2761,7 +2786,49 @@ impl Renderer {
     pub fn upload_overview(&self, tile: &Tile, pixels: Pixels, pieces: Option<PieceTexture>) -> Page {
         let mut prepared = self.prepare_map_page(tile, pixels, pieces, false);
         prepared.upload_politics(&self.queue, usize::MAX);
+        if let (Some(cpu),Some(politics))=(&mut prepared.page.overview,prepared.politics) {
+            cpu.ids=politics.pieces.map_or_else(||prepared.page.ids.bytes.clone(),|p|p.bytes);
+        }
         prepared.page
+    }
+
+    pub fn update_overview(&mut self,base:&mut Page,view:&View,mpp:f64) {
+        let Some(cpu)=&mut base.overview else {return;};
+        // Normal map politics starts fading in at 625 m/px. Restore early
+        // and use hysteresis. Thematic modes can show IDs at any scale.
+        let visible=view.settings[1]>=1.5 || view.selection[1]!=0. || view.selection[2]!=0. || view.road_layer[1]!=0
+            || mpp>if cpu.resident {145.}else{310.};
+        if visible==cpu.resident {return;}
+        let bytes=cpu.ids.len()+cpu.selectors.as_ref().map_or(0,Vec::len);
+        let mut admin=None;
+        let mut mask=None;
+        if visible {
+            let [w,h]=cpu.size;
+            let tex=create_texture(&self.device,[w,h,1],cpu.format);
+            write_texture(&self.queue,&tex,[w,h,1],cpu.format.block_copy_size(None).unwrap(),&cpu.ids);
+            admin=Some(tex.create_view(&Default::default()));
+            if let Some(data)=&cpu.selectors {
+                mask=Some(blocks::admin_view(&self.device,&self.queue,w*2,data));
+            }
+            base.bytes+=bytes;
+        } else {base.bytes-=bytes;}
+        base.group=bind(&self.device,&self.pages,&[buf_resource(0,&base.uniform),
+            tex_resource(1,mask.as_ref().unwrap_or(&self.fallback[0])),
+            tex_resource(2,cpu.cover.as_ref().unwrap_or(&self.fallback[0])),
+            tex_resource(3,cpu.city.as_ref().unwrap_or(&self.fallback[1])),
+            tex_resource(4,admin.as_ref().unwrap_or(&self.fallback[2]))]);
+        let [w,h]=self.map_flag_source.size;
+        self.globe_textures[1]=if visible {
+            let tex=blocks::rgba(&self.device,&self.queue,[w,h,1],&self.map_flag_source.pixels);
+            self.map_flag_bytes=(w*h) as usize*if blocks::supported(&self.device){1}else{4};
+            tex.create_view(&Default::default())
+        } else {
+            self.map_flag_bytes=0;
+            self.fallback[0].clone()
+        };
+        self.globals=globe_group(&self.device,&self.map_layout,&self.view,&self.menu_sampler,
+            &self.world_sampler,&self.palette,&self.globe_textures);
+        cpu.resident=visible;
     }
 
     pub fn queue_regional_upload(&mut self, id: usize, requested: Instant, tile: Tile,
@@ -2790,7 +2857,7 @@ impl Renderer {
     fn advance_regional_upload(&mut self) {
         let Some(mut upload) = self.regional_upload.take() else { return; };
         let mut prepared = match upload.page {
-            RegionalPage::Decoded(tile, pixels, pieces, near) => self.prepare_map_page(&tile, pixels, pieces, near && !tile.city && !tile.city_ink_only),
+            RegionalPage::Decoded(tile, pixels, pieces, near) => self.prepare_map_page(&tile, pixels, pieces, near && !tile.city_ink_only),
             RegionalPage::Uploading(prepared) => prepared,
             RegionalPage::Ready(_) => {
                 self.regional_upload = Some(upload);
@@ -2805,7 +2872,7 @@ impl Renderer {
         self.regional_upload = Some(upload);
     }
 
-    fn prepare_map_page(&self, tile: &Tile, pixels: Pixels, pieces: Option<PieceTexture>, picking_only:bool) -> PreparedMapPage {
+    fn prepare_map_page(&self, tile: &Tile, pixels: Pixels, mut pieces: Option<PieceTexture>, picking_only:bool) -> PreparedMapPage {
         let domain = pixels.ids.admin_domain;
         let uniform=self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor{label:None,
             contents:bytemuck::bytes_of(&TileState::new(tile,1.,[0.;4],[0.;4],domain)),usage:wgpu::BufferUsages::UNIFORM|wgpu::BufferUsages::COPY_DST});
@@ -2820,10 +2887,15 @@ impl Renderer {
         };
         // At street scale the political overlay is fully transparent. Keep
         // the source IDs for hit testing without allocating a duplicate GPU page.
+        let selectors=if tile.level==0 && rgba && blocks::supported(&self.device) && self.warp_device_loss.is_none()
+            && self.terrain_max_level()>0 {
+            pieces.as_mut().and_then(|p|blocks::admin(p,w as usize,tile.political_size()[1] as usize))
+        } else {None};
+        let owner_width=if selectors.is_some(){w/2}else{w};
         let owner_bytes = if picking_only {0} else {pieces.as_ref().map_or(pixels.ids.bytes.len(), |p| p.bytes.len())};
         let politics = (owner_bytes != 0).then(|| {
             let channels = owner_format.block_copy_size(None).unwrap();
-            let size = [w, (owner_bytes / (w * channels) as usize) as u32];
+            let size = [owner_width, (owner_bytes / (owner_width * channels) as usize) as u32];
             let rows = PoliticalRows { size, channels, next_row: 0 };
             debug_assert!(rows.row_bytes() <= POLITICAL_UPLOAD_BUDGET);
             PoliticalTexture {
@@ -2837,11 +2909,25 @@ impl Renderer {
         let legacy = if self.terrain_max_level() == 0 || self.warp_device_loss.is_some() {
             pixels.terrain.as_slice()
         } else { &[] };
+        // Only omit levels below the finest possible camera footprint.
+        // Historic city pages are always sampled through city_ink.
+        let mut skip=0u32;
+        if tile.city_ink_only && !pixels.city.is_empty() {
+            let [west,south,east,north]=tile.bounds;
+            let lat=if south*north<=0. {0.} else {south.abs().min(north.abs())};
+            let texel=111195.*((east-west)*lat.to_radians().cos().max(0.08)/w as f64)
+                .min((north-south)/h as f64);
+            while skip+1<tile.city_levels() && texel*(2u32<<skip) as f64<=crate::camera::MIN_MPP &&
+                w%(8<<skip)==0 && h%(8<<skip)==0 {skip+=1;}
+        }
         let textures=[
             (wgpu::TextureFormat::Rgba8Unorm,legacy),
             (wgpu::TextureFormat::Rgba8Unorm,if picking_only {&[][..]} else {pixels.cover.as_slice()}),
             (wgpu::TextureFormat::Rg8Unorm,pixels.city.as_slice()),
         ].into_iter().enumerate().map(|(index,(format,data))|{
+            if let (0,Some(bytes))=(index,&selectors) {
+                return Some(blocks::admin_view(&self.device,&self.queue,w,bytes));
+            }
             if data.is_empty(){return None;}
             let levels=match index {
                 1 if tile.surface_span>0 => w.max(h).ilog2()+1,
@@ -2849,13 +2935,19 @@ impl Renderer {
                 _ => 1,
             };
             let layer_start=crate::map_timing::timer();
-            let tex=create_texture_mips(&self.device,[w,h,1],format,levels);
+            let bc=index==2 && blocks::supported(&self.device) && w%4==0 && h%4==0;
+            let gpu_format=if bc {wgpu::TextureFormat::Bc5RgUnorm}else{format};
+            let first=if index==2 {skip}else{0};
+            let tex=create_texture_mips(&self.device,[w>>first,h>>first,1],gpu_format,levels-first);
             let channels=format.block_copy_size(None).unwrap();
             let mut start=0;
             for level in 0..levels {
                 let size=[(w>>level).max(1),(h>>level).max(1),1];
                 let end=start+(size.into_iter().product::<u32>()*channels) as usize;
-                write_texture_mip(&self.queue,&tex,size,channels,&data[start..end],level);
+                if level>=first {
+                    if bc {blocks::write(&self.queue,&tex,size,&data[start..end],level-first,0);}
+                    else {write_texture_mip(&self.queue,&tex,size,channels,&data[start..end],level-first);}
+                }
                 start=end;
             }
             let view=tex.create_view(&Default::default());
@@ -2868,9 +2960,23 @@ impl Renderer {
         let group=bind(&self.device,&self.pages,&[buf_resource(0,&uniform),tex_resource(1,layer(0)),
             tex_resource(2,layer(1)),tex_resource(3,layer(2)),
             tex_resource(4,political_view.as_ref().unwrap_or(&self.fallback[2]))]);
-        let bytes=legacy.len()+pixels.city.len()+owner_bytes+if picking_only {0} else {pixels.cover.len()};
+        let city_bytes=if pixels.city.is_empty(){0}else{
+            (skip..tile.city_levels()).map(|l|{
+                let (x,y)=((w>>l).max(1),(h>>l).max(1));
+                if blocks::supported(&self.device) && w%4==0 && h%4==0 {
+                    (x.div_ceil(4)*y.div_ceil(4)*16) as usize
+                }else{(x*y*2) as usize}
+            }).sum()
+        };
+        let bytes=legacy.len()+city_bytes+owner_bytes+selectors.as_ref().map_or(0,Vec::len)+if picking_only {0} else {pixels.cover.len()};
         let water=pixels.terrain.chunks_exact(4).map(|p|p[2]).collect();
-        let page = Page { group, uniform, ids: pixels.ids, water, bytes, picking_only };
+        let overview=politics.as_ref().filter(|_|tile.level==0 && self.terrain_max_level()>0
+            && self.warp_device_loss.is_none()).map(|p|Box::new(Overview{
+                selectors,ids:Vec::new(),size:p.rows.size,format:owner_format,
+                cover:textures[1].clone(),city:textures[2].clone(),resident:true,
+            }));
+        let page = Page { overview, group, uniform, ids: pixels.ids, water, bytes,
+            picking_only:picking_only && !tile.city, near_city:picking_only && tile.city };
         PreparedMapPage { page, politics }
     }
     fn prepare_static_overlay(device:&wgpu::Device,queue:&wgpu::Queue,
@@ -2969,10 +3075,22 @@ impl Renderer {
             let cell = crate::formal_ui::system_glyphs::CELL;
             write_texture_region(&self.queue, &self.hud_type_texture, [cell,cell,1], 1, &glyph_alpha(pixels), 0, wgpu::Origin3d { x, y, z: 0 });
         });
-        crate::ui::country_labels::fonts::upload(|[x, y], [width, height], pixels| {
-            write_texture_region(&self.queue, &self.country_type_texture, [width, height, 1],
-                1, &glyph_alpha(pixels), 0, wgpu::Origin3d { x, y, z: 0 });
-        });
+        let layers=||meshes.iter().chain(journal).chain(fade.into_iter().flatten());
+        if layers().any(|(mesh,ink)|matches!(ink,Ink::CountryText) && !mesh.indices.is_empty()) {
+            let (_,atlas)=self.country_type.get_or_insert_with(||{
+                let [w,h]=crate::ui::country_labels::fonts::SIZE;
+                let tex=create_texture(&self.device,[w,h,1],wgpu::TextureFormat::R8Unorm);
+                let group=bind(&self.device,&self.menu_layout,&[
+                    tex_resource(0,&tex.create_view(&Default::default())),sampler_resource(1,&self.menu_sampler)]);
+                crate::ui::country_labels::fonts::reset_uploads();
+                (group,tex)
+            });
+            crate::ui::country_labels::fonts::upload(|[x,y],[width,height],pixels| {
+                write_texture_region(&self.queue,atlas,[width,height,1],1,&glyph_alpha(pixels),0,wgpu::Origin3d{x,y,z:0});
+            });
+        } else if camera.mpp<310. {
+            self.country_type=None;
+        }
         let frame=if let RenderTarget::Window(surface,config)=&mut self.target {
             if let Some(ready) = surface.ready.take() { Some(ready) }
             else {
@@ -3072,7 +3190,21 @@ impl Renderer {
             }
             self.queue.write_buffer(&page.uniform,0,bytemuck::bytes_of(&TileState::new(tile,*opacity,edges,edge_ready,page.ids.admin_domain)));
         }
-        let layers=||meshes.iter().chain(journal).chain(fade.into_iter().flatten());
+        let mut opening=[false;4];
+        for (_,ink) in layers().filter(|(mesh,_)| !mesh.indices.is_empty()) {
+            match ink {
+                Ink::MenuArt=>opening[0]=true,
+                Ink::ProloguePaper=>opening[1]=true,
+                Ink::OpeningCloud=>opening[2]=true,
+                Ink::PrologueArt=>opening[3]=true,
+                _=>{}
+            }
+        }
+        if !opening[3] && show_map { self.prologue=None; self.prologue_scene=None; }
+        opening[1]|=opening[3] && self.prologue.is_none();
+        for (art,used) in [&mut self.menu_art,&mut self.prologue_paper,&mut self.opening_cloud].into_iter().zip(opening) {
+            art.prepare(used,&self.device,&self.queue,&self.menu_layout,&self.menu_sampler)?;
+        }
         for ((mesh,_),draw) in layers().zip(self.meshes.iter_mut()) {draw.upload(&self.device,&self.queue,mesh);}
         let image=texture.create_view(&Default::default());
         let gpu_slot = timing_frame.and_then(|frame| {
@@ -3281,6 +3413,7 @@ impl Renderer {
                 })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None
             });
             for ((_,ink),draw) in layers().zip(self.meshes.iter()) {
+                if draw.count==0 {continue;}
                 match ink {
                     Ink::ClockGears=>pass.set_pipeline(&self.clock_gears),
                     Ink::Solid=>pass.set_pipeline(&self.solid),
@@ -3288,7 +3421,7 @@ impl Renderer {
                     Ink::HistoryLight=>pass.set_pipeline(&self.history_light),
                     Ink::CountryText=>{
                         pass.set_pipeline(&self.glyph);
-                        pass.set_bind_group(1,&self.country_type,&[]);
+                        pass.set_bind_group(1,&self.country_type.as_ref().unwrap().0,&[]);
                     }
                     Ink::Instrument=>{
                         pass.set_pipeline(&self.instrument);
@@ -3297,7 +3430,7 @@ impl Renderer {
                     }
                     Ink::Text|Ink::Flag|Ink::HudArtGlass|Ink::HudArt|Ink::HudText|Ink::MenuArt|Ink::PrologueArt|Ink::ProloguePaper|Ink::OpeningCloud=>{
                         pass.set_pipeline(if matches!(ink,Ink::Flag){&self.flag}else if matches!(ink,Ink::HudArtGlass){&self.clock_face}else if matches!(ink,Ink::HudText){&self.glyph}else{&self.text});
-                        let texture=match ink{Ink::Flag=>&self.flag_art,Ink::HudArt|Ink::HudArtGlass=>&self.hud_art,Ink::HudText=>&self.hud_type,Ink::MenuArt=>&self.menu_art,Ink::PrologueArt=>&self.prologue_art,Ink::ProloguePaper=>&self.prologue_paper,Ink::OpeningCloud=>&self.opening_cloud,_=>&self.font};
+                        let texture=match ink{Ink::Flag=>&self.flag_art,Ink::HudArt|Ink::HudArtGlass=>&self.hud_art,Ink::HudText=>&self.hud_type,Ink::MenuArt=>self.menu_art.group(),Ink::PrologueArt=>self.prologue.as_ref().map_or_else(||self.prologue_paper.group(),|p|&p.1),Ink::ProloguePaper=>self.prologue_paper.group(),Ink::OpeningCloud=>self.opening_cloud.group(),_=>&self.font};
                         pass.set_bind_group(1,texture,&[]);
                     }
                 }

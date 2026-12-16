@@ -7,7 +7,7 @@ use winit::event_loop::EventLoopProxy;
 use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
 // Opening-only masks, stored with the existing street and park layers.
-pub(crate) const CITY_WORDS: usize = 3_100_000;
+pub(crate) const CITY_WORDS: usize = 3_600_000;
 #[derive(Default)]
 pub(crate) struct CityGround(Vec<District>);
 // sRGB swatches for stone and three roof finishes. The same stone swatch
@@ -87,7 +87,13 @@ impl District {
 }
 impl CityGround {
     pub(crate) fn add(&mut self, district:District) { self.0.push(district); }
-    pub(crate) fn encode(self) -> io::Result<Vec<u32>> {
+    pub(crate) fn encode(mut self) -> io::Result<(Vec<u32>,Vec<u8>)> {
+        // Shelf pack by side so a district stays in one 256-square array layer.
+        // Layers 0 and 1 retain the scenario art. Green and alpha encode the
+        // two density masks with independent BC3 endpoints.
+        self.0.sort_by_key(|d|std::cmp::Reverse(d.size));
+        let mut atlas=Vec::<u8>::new();
+        let (mut x,mut y,mut row)=(0,0,0);
         // Degree buckets link all overlapping masks, including across 180°.
         let mut words=vec![0u32;360*180+1];
         for district in self.0 {
@@ -114,7 +120,22 @@ impl CityGround {
                     words.extend(point.as_vec2().to_array().map(f32::to_bits));
                 }
             }
-            words.extend(district.cells.chunks_exact(2).map(|p|u32::from_le_bytes([p[0][0],p[0][1],p[1][0],p[1][1]])));
+            let side=district.size;
+            if x+side>256 {x=0;y+=row;row=0;}
+            if y+side>256 || atlas.is_empty() {
+                x=0;y=0;row=0;
+                atlas.resize(atlas.len()+256*256*4,0);
+            }
+            let layer=atlas.len()/(256*256*4)-1;
+            let origin=layer*256*256+y*256+x;
+            words.push(origin as u32);
+            for (i,[built,edge]) in district.cells.into_iter().enumerate() {
+                let at=4*(origin+(i/side)*256+i%side);
+                atlas[at+1]=edge;
+                atlas[at+3]=built;
+            }
+            x+=side;
+            row=row.max(side);
             for y in ((lat-half/111195.).floor() as i32).max(-90)..=((lat+half/111195.).floor() as i32).min(89) {
                 for x in (lon-half/sx).floor() as i32..=(lon+half/sx).floor() as i32 {
                     let cell=((y+90)*360+(x+180).rem_euclid(360)) as usize;
@@ -125,7 +146,7 @@ impl CityGround {
             }
         }
         if words.len()>CITY_WORDS {return Err(io::Error::other("city ground storage exhausted"));}
-        Ok(words)
+        Ok((words,atlas))
     }
 }
 
@@ -145,7 +166,7 @@ const GUTTER: u32 = 4;
 const PAGE_SIZE: u32 = TILE_SIZE+2*GUTTER;
 const MAX_LEVEL: u32 = 7;
 const MAX_PAGES: u32 = 160;
-const MAX_PACK_PAGES: u32 = 96;
+const MAX_PACK_PAGES: u32 = 48;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bc7RgbaUnorm;
 // Native sample spacing at level zero, measured along a meridian.
 const LEVEL_ZERO_MPP: f64 = std::f64::consts::PI*EARTH/(TILE_SIZE as f64);

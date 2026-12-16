@@ -18,7 +18,7 @@ use wwo_map_lab::water_geometry::{
 };
 // Detailed water stays in a single bounded store. Backends with a smaller
 // storage binding limit retain the same page selection and fallback.
-const WATER_BUFFER_BYTES: u32 = 20 * 1024 * 1024;
+const WATER_BUFFER_BYTES: u32 = 12 * 1024 * 1024;
 pub const WATER_MPP: f64 = 4200.;
 const WATER_PREFETCH_MPP: f64 = 5000.;
 const WATER_PREFETCH: f64 = 320.;
@@ -474,7 +474,7 @@ impl WaterPages {
         // Keep a short tail for reversing direction. Both limits apply even
         // when previously freed spans leave holes below the high-water mark.
         for (_, key) in cold {
-            if live <= self.capacity_words && self.resident.len() + arrivals.len() <= wanted.len() + 12 { break; }
+            if live <= self.capacity_words && self.resident.len() + arrivals.len() <= wanted.len() + 4 { break; }
             live -= self.resident.remove(&key).unwrap().words.len();
             self.table[key] = self.classes[key];
             self.upload.evicted += 1;

@@ -115,7 +115,8 @@ fn census_tiers_build_deterministically_with_one_core_per_identity() {
                 assert_ne!(pose.pigment, 0);
             }
             assert!(headings.len() > 24);
-            let mut words = plan.ground.encode().unwrap();
+            let (mut words,atlas) = plan.ground.encode().unwrap();
+            assert!(atlas.len()/(256*256*4)+2<=256);
             corridors::encode(&mut words, &corridors::Opening).unwrap();
             assert!(words.len() <= crate::terrain::CITY_WORDS);
             assert!(plan.instances.len() < 131_072);

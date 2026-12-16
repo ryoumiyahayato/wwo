@@ -954,7 +954,10 @@ impl Host {
             self.tile_view=Some((self.camera.clone(),self.size,show_streets,needs_political));
         }
         for id in &self.candidate {if let Some(p)=self.cached.get_mut(id){p.used=now;}}
-        self.cached.retain(|_,p|now.duration_since(p.used)<=CACHE_TTL);
+        // A long jump cannot reuse the previous city's survey textures.
+        self.cached.retain(|&id,p|if self.world.tiles[id].city {
+            now.duration_since(p.used)<=Duration::from_millis(250)
+        } else {now.duration_since(p.used)<=CACHE_TTL});
         if let Some((id, requested, page)) = self.renderer.as_mut()
             .and_then(|renderer| renderer.resolve_regional_upload(&self.candidate))
         {
@@ -968,7 +971,7 @@ impl Host {
             }
         }
         let near=self.picking_only();
-        if !near { self.cached.retain(|_,p| !p.page.picking_only); }
+        if !near { self.cached.retain(|_,p| !p.page.near_only()); }
         if self.reader.inflight.is_some(){return;}
         let city_first=self.renderer.as_ref().is_some_and(|r|r.terrain_max_level()>0);
         let unloaded=|id:&usize| !self.cached.contains_key(id)&&!self.failed.contains(id);
@@ -1143,7 +1146,7 @@ impl Host {
                 self.transport_scene=Some(transport_scene::TransportScene::new(world.transport())?);
             }
             self.transport_scene.as_mut().unwrap().update_map(&self.camera,self.size,&date,self.mode,self.hud.place_filter(self.mode),world,
-                self.transport_selection.as_ref(), transport_route, planning_transport)?;
+                self.transport_selection.as_ref(), transport_route, planning_transport, self.renderer.as_ref().is_some_and(Renderer::has_cold_scene) && self.trial.road_layer==0)?;
         }
         let freight_visible = self.mode == Mode::Economic && self.hud.page == HudPage::Map
             && !self.hud.market_map && transport_world.is_some();
@@ -1375,6 +1378,7 @@ impl Host {
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
             catalogue.plan_mesh(&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
+        renderer.update_overview(self.base.as_mut().unwrap(),&view,self.camera.mpp);
         if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)? {
             #[cfg(windows)]

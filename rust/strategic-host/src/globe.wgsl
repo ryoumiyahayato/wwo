@@ -40,7 +40,7 @@ struct Tile {
 @group(0) @binding(2) var world_sampler: sampler;
 @group(0) @binding(3) var<storage,read> palette: array<vec4u>;
 @group(0) @binding(4) var layouts: texture_2d_array<f32>;
-@group(0) @binding(5) var flags: texture_2d<u32>;
+@group(0) @binding(5) var flags: texture_2d<f32>;
 @group(0) @binding(6) var flag_poses: texture_2d<f32>;
 @group(0) @binding(7) var galactic_chart: texture_2d<f32>;
 @group(0) @binding(8) var ocean_material: texture_2d<f32>;
@@ -239,6 +239,17 @@ fn height(p: vec4f) -> f32 { return p.r*255.+p.g*65280.-32768.; }
 // texture is shorter only for wide, block-compressed administrative pages.
 fn political_texel(at:vec2i) -> vec4u {
     let dims=textureDimensions(owners);
+    if dims.x*2u==tile.administration.z {
+        let p=vec2u(at);
+        let block=p.y/4u*(tile.administration.z/4u)+p.x/4u;
+        let row=block/4u;
+        let tag=textureLoad(owners,vec2i(i32(row%dims.x),i32(row/dims.x)),0)[block%4u];
+        var slot=0u;
+        if (tag&0x80000000u)!=0u {slot=(p.y%4u)*4u+p.x%4u;}
+        if (tag&0x40000000u)!=0u {slot=u32(round(textureLoad(terrain_data,at,0).x*7.));}
+        let pos=(tag&0x3fffffffu)+slot;
+        return textureLoad(owners,vec2i(i32(pos%dims.x),i32(pos/dims.x)),0);
+    }
     if dims.y>=tile.administration.w { return textureLoad(owners,at,0); }
     let p=vec2u(at);
     let header=(p.y/4u)*((dims.x+3u)/4u)+p.x/4u;
@@ -323,15 +334,6 @@ fn flag_weight(mpp: f32) -> f32 {
     if mpp <= 3000. { return mix(.52,.92,smoothstep(log(1200.),log(3000.),scale)); }
     return mix(.92,1.,smoothstep(log(3000.),log(5500.),scale));
 }
-fn flag_word(i:u32,w:u32) -> u32 {
-    return textureLoad(flags,vec2i(i32(i%w),i32(i/w)),0).x;
-}
-
-fn flag_pixel(p:vec2u,w:u32) -> vec4f {
-    let i=p.x+w*p.y;
-    return unpack4x8unorm(flag_word(flag_word(i>>3u,w)+(i&7u),w));
-}
-
 fn political_flag(slot:u32, uv:vec2f) -> vec4f {
     if slot==0u || slot>255u { return vec4f(0.); }
     // Never extrude a single atlas row across an island tail or a narrow peninsula.
@@ -342,11 +344,7 @@ fn political_flag(slot:u32, uv:vec2f) -> vec4f {
     let span=size/16.;
     let cell=vec2f(f32(slot%16u),f32(slot/16u))*span;
     let point=cell+clamp(uv,vec2f(0.),vec2f(1.))*(span-1.);
-    let a=vec2u(floor(point));
-    let b=min(a+1u,vec2u(size)-1u);
-    let t=fract(point);
-    let texel=mix(mix(flag_pixel(a,w),flag_pixel(vec2u(b.x,a.y),w),t.x),
-                  mix(flag_pixel(vec2u(a.x,b.y),w),flag_pixel(b,w),t.x),t.y);
+    let texel=textureSampleLevel(flags,linear,(point+.5)/size,0.);
     return vec4f(texel.rgb,texel.a*(1.-smoothstep(.46,.5,edge)));
 }
 fn flag_backing(display:u32,ground:vec3f) -> vec3f {
@@ -1623,11 +1621,6 @@ fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:
     return mix(color,boundary,border*strength*.26);
 }
 
-fn district_texel(offset:u32, at:u32) -> vec2f {
-    let pair=unpack4x8unorm(city_water[offset+(at>>1u)]);
-    return select(pair.xy,pair.zw,(at&1u)!=0u);
-}
-
 // Resolve once in the cached ground pass. One texel stores two independent
 // channels, built density and a wider transition to cultivated outskirts.
 // Read the same road centreline and park axes used by placement.
@@ -1641,7 +1634,7 @@ fn town_fields(d:vec2f, drift:f32, grain:f32, mpp:f32, region:f32) -> vec3f {
     let axis=vec2f(cos(region),sin(region));
     let broad=d/2650.;
     let warp=vec2f(sin(broad.y*1.7+broad.x),sin(broad.x*1.4-broad.y*.8));
-    let point=vec2f(dot(d,axis),dot(d,vec2f(-axis.y,axis.x)))/vec2f(571.,365.)+warp*1.12+vec2f(drift*.36,drift*.18);
+    let point=vec2f(dot(d,axis),dot(d,vec2f(-axis.y,axis.x)))/vec2f(645.,435.)+warp*.81+vec2f(drift*.21,drift*.12);
     let cell=vec2i(floor(point));
     var closest=10.;
     var second=10.;
@@ -1660,10 +1653,10 @@ fn town_fields(d:vec2f, drift:f32, grain:f32, mpp:f32, region:f32) -> vec3f {
             } else {second=min(second,r);}
         }
     }
-    let stubble=mix(vec3f(.52,.435,.31),vec3f(.686,.60,.376),smoothstep(.34,.81,seed));
-    let field=mix(vec3f(.415,.49,.313),stubble,smoothstep(.12,.40,seed));
+    let stubble=mix(vec3f(.49,.335,.235),vec3f(.84,.702,.36),smoothstep(.52,.73,seed));
+    let field=mix(vec3f(.355,.51,.246),stubble,smoothstep(.26,.39,seed));
     let hedge=1.-smoothstep(0.,.055+mpp*.0012,second-closest);
-    return field+.039*grain-.052*hedge;
+    return field+.052*grain-.084*hedge;
 }
 
 // The cached near surface and the uncached path share this lookup.
@@ -1675,36 +1668,79 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     let root=city_water[arrayLength(&city_water)-4u];
     let directory=city_water[root+64800u];
     if directory==0u {return town;}
-    let cell=vec2u(clamp(floor((ll+vec2f(180.,90.))*8.),vec2f(0.),vec2f(2879.,1439.)));
-    let page=city_water[root+directory+cell.y/8u*360u+cell.x/8u];
+    let cell=vec2u(clamp(floor((ll+vec2f(180.,90.))*16.),vec2f(0.),vec2f(5759.,2879.)));
+    let page=city_water[root+directory+cell.y/16u*360u+cell.x/16u];
     if page==0u {return town;}
-    var link=city_water[root+page+(cell.y%8u)*8u+cell.x%8u];
+    let list=city_water[root+page+(cell.y%16u)*16u+cell.x%16u];
+    if list==0u {return town;}
     let metres=vec2f(cos(radians(ll.y)),1.)*111195.;
-    var best=1e8;
-    var grade=0u;
-    loop {
-        if link==0u {break;}
-        let p=root+city_water[root+link];
-        link=city_water[root+link+1u];
-        let a=(town_point(p)-ll)*metres;
-        let b=(town_point(p+2u)-ll)*metres;
-        let dir=b-a;
-        let d=a-dir*clamp(dot(a,dir)/max(dot(dir,dir),.001),-1.,0.);
-        let dist=dot(d,d);
-        if dist<best {best=dist;grade=city_water[p+4u];}
+    var best=vec2f(1e15);
+    var grade=vec2u(0u);
+    var road_axis=vec2f(0.);
+    var rail_axis=vec2f(0.);
+    var road_delta=vec2f(0.);
+    var rail_delta=vec2f(0.);
+    var station=0.;
+    let runs=city_water[root+list];
+    for(var i=0u;i<runs;i++){
+        let ref_at=root+list+1u+2u*i;
+        let end=root+city_water[ref_at+1u];
+        var p=root+city_water[ref_at];
+        var a=(town_point(p)-ll)*metres;
+        for(;p<end;p+=3u){
+            let b=(town_point(p+3u)-ll)*metres;
+            let dir=b-a;
+            let len2=max(dot(dir,dir),.001);
+            let t=clamp(-dot(a,dir)/len2,0.,1.);
+            let delta=a+dir*t;
+            a=b;
+            let dist=dot(delta,delta);
+            let info=city_water[p+2u];
+            let kind=info>>31u;
+            if dist>best[kind] || (dist==best[kind] && grade[kind]>=(info>>30u)) {continue;}
+            best[kind]=dist;
+            grade[kind]=info>>30u;
+            let axis=dir*inverseSqrt(len2);
+            if kind==0u {
+                road_axis=axis;
+                road_delta=delta;
+            } else {
+                rail_axis=axis;
+                rail_delta=delta;
+                station=f32(info&0x3fffffffu)+t*sqrt(len2);
+            }
+        }
     }
-    let d=sqrt(best);
-    let aa=max(5.,mpp*.56);
-    let w=max(mpp*.65,15.+f32(grade)*9.);
-    let cover=1.-smoothstep(w-aa,w+aa,d);
-    let fade=(1.-smoothstep(78.,145.,mpp))*(1.-smoothstep(.02,.65,wet));
-    var paint=select(vec3f(.65,.48,.30),vec3f(.81,.71,.55),grade==1u);
-    if grade>=2u {
-        let rail=select(d,abs(d-w*.53),grade==3u);
-        let line=1.-smoothstep(w*.19,w*.19+aa,rail);
-        paint=mix(vec3f(.66,.55,.43),vec3f(.16,.135,.12),line);
+    let px=min(72.,mpp);
+    let aa=max(6.,px*.68);
+    let fade=(1.-smoothstep(95.,145.,mpp))*(1.-smoothstep(.01,.48,wet));
+    let rw=select(max(23.,px*.75),max(36.,px*1.03),grade.x==1u);
+    let twin=grade.y==3u;
+    let ballast=select(max(39.,px*1.08),max(58.,px*1.52),twin);
+    var road=sqrt(best.x);
+    let rail=sqrt(best.y);
+    // Displace the road only along shared alignments. A crossing keeps its junction.
+    let parallel=smoothstep(.83,.98,abs(dot(road_axis,rail_axis)));
+    if parallel>0. && road<310. && rail<310. {
+        let normal=vec2f(-rail_axis.y,rail_axis.x);
+        let separation=dot(road_delta-rail_delta,normal);
+        let offset=max(0.,rw+ballast+px*.48-abs(separation));
+        let side=select(-1.,1.,separation>=-1.);
+        road=length(road_delta+normal*side*parallel*offset);
     }
-    return mix(town,paint,cover*fade*select(.76,.94,grade>=2u));
+    let edge=1.-smoothstep(rw-aa*.32,rw+aa,road);
+    let core=1.-smoothstep(rw*.48,rw*.83+aa*.28,road);
+    let fill=select(vec3f(.74,.54,.32),vec3f(.89,.79,.60),grade.x==1u);
+    var color=mix(town,mix(vec3f(.405,.302,.19),fill,core),edge*fade*.93);
+    if rail<ballast+aa {
+        let bed=1.-smoothstep(ballast-aa*.44,ballast+aa,rail);
+        let sleeper=smoothstep(.15,.88,cos(station*.05236))*(1.-smoothstep(34.,64.,mpp));
+        let line=abs(rail-select(.0,ballast*.51,twin));
+        let track=1.-smoothstep(ballast*.10,ballast*.25+aa*.54,line);
+        let gravel=mix(vec3f(.71,.623,.498),vec3f(.32,.235,.164),sleeper);
+        color=mix(color,mix(gravel,vec3f(.14,.124,.118),track),bed*fade);
+    }
+    return color;
 }
 
 fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
@@ -1753,12 +1789,9 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
             }
         }
         if !inside {continue;}
-        let cell=vec2u(uv);
-        let at=cell.y*side+cell.x;
-        let f=fract(uv);
-        let a=mix(district_texel(mask,at),district_texel(mask,at+1u),f.x);
-        let b=mix(district_texel(mask,at+side),district_texel(mask,at+side+1u),f.x);
-        let weight=mix(a,b,f.y);
+        let packed=city_water[mask];
+        let texel=vec2f(vec2u(packed&255u,(packed>>8u)&255u))+uv+.5;
+        let weight=textureSampleLevel(layouts,linear,texel/256.,i32(packed>>16u)+2,0.).ag;
         if weight.x+weight.y>cover.x+cover.y {
             stone=unpack4x8unorm(city_water[head+5u]).rgb;
         }
@@ -1781,11 +1814,11 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     let lane=1.-smoothstep(.012,.085+.001*mpp,abs(fine+.29*drift));
     let urban=smoothstep(.03,.9,cover.x+.11*drift);
     let meadow=ground_field(world.zxy*(EARTH/2500.));
-    let arable=(1.-smoothstep(1700.,5560.,edge+drift*720.+meadow*2700.))*town_arable*
-        (.34+.66*smoothstep(-.42,.18,meadow+.55*drift));
+    let arable=(1.-smoothstep(2950.,7450.,edge+drift*610.+meadow*1440.))*town_arable*
+        (.66+.34*smoothstep(-.42,.18,meadow+.55*drift));
     var ground=base;
     if arable>.001 && urban<.999 {
-        ground=mix(base,town_fields(offset,drift,fine,mpp,region),arable*.54*(1.-urban));
+        ground=mix(base,town_fields(offset,drift,fine,mpp,region),arable*.76*(1.-urban));
     }
     let minor=1.-smoothstep(.012,.088,abs(drift+.16*fine));
     let paving=stone*(.78+.105*grain+.083*drift)+lane*.059+.044*fine+minor*.064;
@@ -2387,13 +2420,14 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,shore:Shore,
     let historical=tile.options.z>1.5;
     let detail=1.-smoothstep(16.,CITY_INK_MPP,mpp);
     if !historical && detail<=0. {return vec4f(0.);}
-    let du=1./vec2f(textureDimensions(city_data));
+    let bias=select(0.,log2(f32(tile.administration.z)/f32(textureDimensions(city_data).x)),historical);
+    let du=exp2(-bias)/vec2f(textureDimensions(city_data));
     let pixel_metres=(tile.extent.zw-tile.extent.xy)*du*111195.*vec2f(max(.08,cos(radians(ll.y))),1.);
     let mip=max(0.,log2(mpp/max(1.,min(pixel_metres.x,pixel_metres.y))));
     if view.settings.y>.5 && view.road_layer.x!=2u && mpp>280. {
         // Thematic views keep a block silhouette and use the main-road layer.
         if shore.wet>=1. || (tile.options.z>3.5 && tile.options.z<4.5) {return vec4f(0.);}
-        let blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)).r;
+        let blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)-bias).r;
         if blocks<=.001 {return vec4f(0.);}
         let dry=city_dry_fraction(ll,shore);
         let support=smoothstep(0.,360.,edge_distance);
@@ -2402,7 +2436,7 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,shore:Shore,
     let historic=historic_surface_page(ll,mpp).weight;
     let legacy_ground=1.-historic;
     if tile.options.z>4.5 && legacy_ground==0. {return vec4f(0.);}
-    var buildings=textureSampleLevel(city_data,linear,uv,mip).rg;
+    var buildings=textureSampleLevel(city_data,linear,uv,mip-bias).rg;
     if tile.options.z>3.5 && tile.options.z<4.5 {
         let major=buildings.r;
         let local=buildings.g*(1.-smoothstep(34.,98.,mpp));
@@ -2431,8 +2465,8 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,shore:Shore,
     var blocks=0.;
     if tile.options.z<=2.5 || feature<=.001 {
         let offset=max(1.,exp2(mip)*.46);
-        edge=textureSampleLevel(city_data,linear,uv-du*offset,mip).r;
-        blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)).r;
+        edge=textureSampleLevel(city_data,linear,uv-du*offset,mip-bias).r;
+        blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)-bias).r;
         if max(feature,max(edge,blocks))<=.001 {return vec4f(0.);}
     }
     let court=vec3f(.602,.589,.550)*(1.+material_grain(earth,mpp,SETTS,13.,8.)*.38);

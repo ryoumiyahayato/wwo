@@ -113,13 +113,14 @@ impl CorridorState for TransportNetwork {
     }
 }
 
-// Relative addresses in the existing city_water buffer. Each occupied
-// degree owns 8×8 list heads. A segment is stored once even at cell seams.
+// Adjacent chords share endpoints. A bucket stores runs into that vertex stream,
+// not copies of the chords. High two bits hold the grade, low 30 the metre chainage.
 pub(crate) fn encode(words: &mut Vec<u32>, state: &dyn CorridorState) -> io::Result<()> {
     let base = words.len();
     words[360 * 180] = base as u32;
     words.resize(base + 360 * 180, 0);
     let mut count = 0;
+    let mut bins = std::collections::BTreeMap::<(usize, usize), Vec<(u32, u32)>>::new();
     for leg in rows::<Leg>(include_bytes!(
         "../../../../data/world_map/corridors_1900/corridors.jsonl.gz"
     )) {
@@ -134,37 +135,60 @@ pub(crate) fn encode(words: &mut Vec<u32>, state: &dyn CorridorState) -> io::Res
         if grade > 3 {
             return Err(invalid("bad road grade"));
         }
-        for line in leg.lon_lat.windows(2) {
-            let [x, y] = line[0];
-            let [u, v] = line[1];
+        let mut distance = 0.;
+        for (i, &[x, y]) in leg.lon_lat.iter().enumerate() {
             let segment = words.len() as u32;
-            words.extend([x, y, u, v].map(|f| (f as f32).to_bits()));
-            words.push(u32::from(grade));
+            words.extend([
+                (x as f32).to_bits(),
+                (y as f32).to_bits(),
+                (u32::from(grade) << 30) | (distance as u32),
+            ]);
+            let Some(&[u, v]) = leg.lon_lat.get(i + 1) else {
+                break;
+            };
             count += 1;
-            let dx = 0.002 / y.abs().max(v.abs()).to_radians().cos().max(0.05);
-            let cell = |f: f64| (f * 8.).floor() as i32;
-            for j in cell(y.min(v) - 0.002)..=cell(y.max(v) + 0.002) {
+            let cos = y.abs().max(v.abs()).to_radians().cos().max(0.05);
+            distance += ((u - x) * cos).hypot(v - y) * 111195.;
+            // Include the outer shoulder of a parallel road at the largest active scale.
+            let dx = 0.003 / cos;
+            let cell = |f: f64| (f * 16.).floor() as i32;
+            for j in cell(y.min(v) - 0.003)..=cell(y.max(v) + 0.003) {
                 for i in cell(x.min(u) - dx)..=cell(x.max(u) + dx) {
-                    let col = (i + 1440).rem_euclid(2880) as usize;
-                    let row = (j + 720).clamp(0, 1439) as usize;
-                    let degree = base + (row / 8) * 360 + col / 8;
-                    if words[degree] == 0 {
-                        words[degree] = words.len() as u32;
-                        words.resize(words.len() + 64, 0);
+                    let col = (i + 2880).rem_euclid(5760) as usize;
+                    let row = (j + 1440).clamp(0, 2879) as usize;
+                    let degree = base + (row / 16) * 360 + col / 16;
+                    let runs = bins
+                        .entry((degree, (row % 16) * 16 + col % 16))
+                        .or_default();
+                    if let Some((_, end)) = runs.last_mut().filter(|r| r.1 == segment) {
+                        *end += 3;
+                    } else {
+                        runs.push((segment, segment + 3));
                     }
-                    let head = words[degree] as usize + (row % 8) * 8 + col % 8;
-                    let prev = words[head];
-                    words[head] = words.len() as u32;
-                    words.extend([segment, prev]);
                 }
             }
+        }
+    }
+    for ((degree, cell), runs) in bins {
+        if words[degree] == 0 {
+            words[degree] = words.len() as u32;
+            words.resize(words.len() + 256, 0);
+        }
+        let head = words[degree] as usize + cell;
+        words[head] = words.len() as u32;
+        words.push(runs.len() as u32);
+        for (start, end) in runs {
+            words.extend([start, end]);
         }
     }
     eprintln!(
         "P77 land segments={count} district+road words={}",
         words.len()
     );
-    if count != 134236 {
+    let manifest: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../data/world_map/corridors_1900/manifest.json"
+    ))?;
+    if manifest["land_segments"] != count || manifest["wet_land_segments"] != 0 {
         return Err(invalid("incomplete land corridor data"));
     }
     Ok(())

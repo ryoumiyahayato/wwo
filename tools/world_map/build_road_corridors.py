@@ -189,6 +189,7 @@ class Water:
 class Terrain:
     def __init__(self, sources, water):
         self.water = Water(water)
+        self.dry_slope = {}
         mask = gzip.decompress((GAZ/"ne10m_land.bits.gz").read_bytes())
         self.mainland = np.unpackbits(np.frombuffer(mask, "u1")).reshape(H, W).view(bool)
         self.land = self.mainland.copy()
@@ -548,6 +549,47 @@ def legs(terrain, groups, a, b, edge, grade):
         start = end
 
 
+def round_land(terrain, leg):
+    """Sample the quadratic limit of Chaikin subdivision on each dry turn."""
+    if leg["mode"] != "land" or len(leg["lon_lat"]) < 3:
+        return leg
+    pts = leg["lon_lat"]
+    def valid(a, b):
+        if not terrain.water.land(b):
+            return False
+        ts = cuts(a, b, 50)
+        for q in [b, *(mix(a, b, (s+t)/2) for s, t in zip(ts, ts[1:]))]:
+            x, y = cell(q)
+            if not terrain.land[y, x]:
+                return False
+            if (x, y) not in terrain.dry_slope:
+                terrain.dry_slope[x, y] = terrain.fields(np.int64(x), np.int64(y))[1] <= LIMIT
+            if not terrain.dry_slope[x, y]:
+                return False
+        return not any(wet for _, _, wet in terrain.water.intervals(a, b))
+
+    out = [pts[0]]
+    for a, b, c in zip(pts, pts[1:], pts[2:]):
+        left, right = distance(a, b), distance(b, c)
+        # Equal metric tangents, bounded within the original route neighbourhood.
+        radius = min(.49*min(left, right), .95)
+        while radius > .0001:
+            u, v = mix(b, a, radius/left), mix(b, c, radius/right)
+            n = 4 if radius > .08 else 2
+            arc = [mix(mix(u, b, i/n), mix(b, v, i/n), i/n) for i in range(n+1)]
+            chain = [out[-1], *arc, c]
+            if all(valid(s, t) for s, t in zip(chain, chain[1:])):
+                out.extend(arc)
+                break
+            radius *= .5
+        else:
+            out.append(b)
+    out.append(pts[-1])
+    leg["lon_lat"] = out
+    leg["km"] = round(sum(distance(a, b) for a, b in zip(out, out[1:])), 9)
+    return leg
+
+
 def build(terrain, output):
     rows = list(map(json.loads, (GAZ/"cities.jsonl").read_bytes().splitlines()))
     cities = {r["city_key"]: r for r in rows}
@@ -566,7 +608,7 @@ def build(terrain, output):
                 for node, side, index in [(a, "from_id", 0), (b, "to_id", -1)]:
                     if leg[side] == node:
                         exits[node].append(dict(edge_id=edge, lon_lat=leg["lon_lat"][index]))
-                yield leg
+                yield round_land(terrain, leg)
 
     write_rows(output/"corridors.jsonl.gz", network())
     write_rows(output/"nodes.jsonl.gz", (dict(node_id=k, members=g["members"], exits=exits[k],
