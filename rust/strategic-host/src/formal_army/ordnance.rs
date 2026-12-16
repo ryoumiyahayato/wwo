@@ -113,6 +113,34 @@ impl StrategicArmy {
     }
 }
 impl InitialWorld {
+    // No stock is an ordinary shortage. A malformed local offer is not: reject
+    // that lot, leave its stock/cash untouched and expose the reason via the
+    // host's diagnostic report. Other suppliers and the daily close may proceed.
+    pub(super) fn army_supply_price(
+        &self,
+        id: &str,
+        unit: &str,
+        center: &str,
+        good: &str,
+    ) -> Option<i64> {
+        let cause = match self.local_market_quote(unit, center, good) {
+            Ok(quote) if quote.unit_centimes > 0 => return Some(quote.unit_centimes),
+            Ok(quote) => format!("invalid unit_centimes={}", quote.unit_centimes),
+            Err(error) => error.to_string(),
+        };
+        let warning = crate::diagnostics::Diagnostic::warning(
+            "ARMY_SUPPLY_QUOTE_REJECTED", "army.supply", "simulation.army_day",
+            "本批补给报价无效，未扣款扣货；其余货源继续结算。",
+            format!("day={} unit={unit}: {cause}", self.clock.current_day()),
+        )
+        .with_record(id)
+        .with_field(good)
+        .with_dependency(center)
+        .with_expected("valid local quote, unit_centimes > 0");
+        crate::diagnostics::record(warning);
+        None
+    }
+
     pub(super) fn army_delivery_delayed(&self, id: &str) -> bool {
         let ordnance = &self.armies.units[id].ordnance;
         ordnance.last_day == Some(self.clock.current_day())
@@ -191,8 +219,8 @@ impl InitialWorld {
                 if left <= 0 { continue; }
                 let Some(stock) = self.macro_economy.local_good(&center, good) else { continue };
                 let available = (stock.inventory * 1000.).floor().clamp(0., MAX_AMOUNT as f64) as i64;
-                let Ok(price) = self.local_market_quote(&source, &center, good).map(|q| q.unit_centimes) else { continue };
-                if price <= 0 { continue; }
+                if available == 0 { continue; }
+                let Some(price) = self.army_supply_price(id, &source, &center, good) else { continue };
                 let cash = self.ledger.default_account(&owner).unwrap().available;
                 // Invert the same ceiling invoice used by the seller. The displayed
                 // price alone can overdraw a tight treasury by a centime.

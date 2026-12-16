@@ -156,15 +156,10 @@ impl InitialWorld {
                 if !stock.inventory.is_finite() || stock.inventory < 0.001 {
                     continue;
                 }
-                let Ok(q) = self.local_market_quote(unit, center, good) else {
-                    continue;
-                };
-                if q.unit_centimes <= 0 {
-                    continue;
-                }
-                let ticks = stock.price_ticks_at(q.unit_centimes);
+                let Some(price) = self.army_supply_price(id, unit, center, good) else { continue };
+                let ticks = stock.price_ticks_at(price);
                 let available = (stock.inventory * 1000.).floor().min(MAX_AMOUNT as f64) as i64;
-                offers.push((ticks, rank, good, available, q.unit_centimes));
+                offers.push((ticks, rank, good, available, price));
             }
         }
         offers.sort_unstable();

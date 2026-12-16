@@ -283,3 +283,57 @@ fn treasury_with_no_unreserved_funds_does_not_take_food_on_credit() {
     assert_eq!(facts.field_rations_bp, Some(0));
     assert_eq!(facts.reachable_food_bp, Some(10_000));
 }
+
+#[test]
+fn invalid_supply_quotes_are_reported_without_debit_or_blocking_valid_lots() {
+    let b = opening();
+    let (place, owner, _, scale) = CASES[0];
+    let mut w = b.create("empire_of_japan").unwrap();
+    wave5::fund(&mut w, owner, 1_000_000, "quote_errors");
+    // Settle once so the real book consults local prices rather than opening estimates.
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    w.recruit_army(ID, owner, place, 1000, scale).unwrap();
+    w.refresh_administrative_markets();
+    let sites = w.army_sites().unwrap();
+    let sources = sites.procurement_sources(&w, &w.armies()[ID]);
+    assert_eq!(sources.len(), 1);
+    let (unit, center, _) = &sources[0];
+    for good in STAPLES.into_iter().chain(MILITARY_GOODS) {
+        let available = if matches!(good, "ammunition" | "bread" | "rice") { 10. } else { 0. };
+        w.macro_economy.set_test_local_inventory(center, good, available);
+    }
+    // A wrong market returns an error; zero prices are otherwise valid reads.
+    assert!(w.army_supply_price(ID, "missing-unit", center, "rice").is_none());
+    for good in ["ammunition", "bread"] {
+        w.macro_economy.local.get_mut(center).unwrap().goods.get_mut(good).unwrap().price_centimes = 0;
+    }
+    let opening = w.ledger.default_account(owner).unwrap().cash;
+    let balance = w.ledger.cash_conservation();
+    w.procure_army_day(ID, &sites).unwrap();
+    let report = crate::diagnostics::current_report();
+    for (good, cause) in [("rice", "unit=missing-unit"), ("ammunition", "unit_centimes=0"), ("bread", "unit_centimes=0")] {
+        assert!(report.diagnostics.iter().any(|d| {
+            d.code == "ARMY_SUPPLY_QUOTE_REJECTED" && d.record_id.as_deref() == Some(ID)
+                && d.dependency_id.as_deref() == Some(center.as_str())
+                && d.field.as_deref() == Some(good) && d.cause.contains(cause)
+                && d.cause.contains(&format!("day={}", w.clock.current_day()))
+                && (good == "rice" || d.cause.contains(unit.as_str()))
+        }), "missing quote diagnostic for {good}: {report}");
+    }
+    let o = &w.armies()[ID].ordnance;
+    assert_eq!(o.last_day, Some(w.clock.current_day()));
+    assert!(!o.last_bought_milli.contains_key("ammunition"));
+    for good in ["ammunition", "bread"] {
+        assert_eq!(inventory(&w, center, good), 10_000);
+    }
+    let food = o.rations.as_ref().unwrap();
+    assert!(food.spending() > 0);
+    assert_eq!(food.lots.len(), 1);
+    assert_eq!(food.lots[0].good, "rice");
+    assert_eq!(10_000 - inventory(&w, center, "rice"), food.issued_milli());
+    assert_eq!(opening - w.ledger.default_account(owner).unwrap().cash, food.spending());
+    assert_eq!(w.ledger.cash_conservation(), balance);
+    let settled = w.snapshot();
+    w.procure_army_day(ID, &sites).unwrap();
+    assert!(w.snapshot() == settled, "successful daily close must not issue twice");
+}

@@ -269,7 +269,20 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
             away
         };
         let pool = w.armies()[army].pool.clone();
-        let population = w.population().resident_pool(&pool);
+        // The host clock settles civilian births, deaths and migration on the
+        // march. Reconcile the exact pool against journal flows, not today's
+        // observed balance. A parent scope includes its separate leaf pools.
+        let opening = w.population().resident_pool(&pool).unwrap();
+        let journal_net = |world: &InitialWorld| {
+            let net = |scope: &str| {
+                let rows = world.population().recorded_population_days(Some(scope), world.clock(), 31);
+                assert_eq!(rows.len() as i64, world.clock().current_day() + 1);
+                assert!(rows.iter().all(|row| row.journal_covers_day));
+                rows.iter().map(|row| row.net()).sum::<i64>()
+            };
+            net(&pool) - world.population().partitions(&pool).map(|(leaf, _, _)| net(leaf)).sum::<i64>()
+        };
+        let initial_net = journal_net(&w);
         let serving = |w: &InitialWorld| {
             w.service
                 .assigned_cohorts(&pool, &ServiceTarget::Strategic(army.into()))
@@ -309,7 +322,22 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
         }
         assert!(w.land_battle_in_progress());
         assert_eq!(w.clock().snapshot().total_minutes, contact_minute);
+        let delta = journal_net(&w) - initial_net;
+        let population = Some(opening.checked_add_signed(delta).unwrap());
+        assert_eq!(w.population().resident_pool(&pool), population);
+        assert_eq!(serving(&w), 13);
+        println!("{place}: residents={opening} journal_net={delta} at_contact={population:?}");
+        // One engagement takes one registered site. Make this the decisive
+        // victory and carry the earlier minority through the native save.
+        let (_, _, _, objective, target) = w.land_battle_record().unwrap().active_parties().unwrap();
+        assert_eq!(target, district);
+        super::super::battle::stage_previous_site_victories(&mut w, district, objective, owner);
+        let total = w.military_district_keys(district).unwrap().len();
+        let previous = w.administration().get(district).unwrap().occupied_sites.clone();
+        assert_eq!(previous.len(), total / 2);
+        assert!(previous.iter().all(|(site, who)| *site != objective && who == owner));
         let mut loaded = resume(&b, &w, id);
+        assert_eq!(loaded.administration().get(district).unwrap().occupied_sites, previous);
         for game in [&mut w, &mut loaded] {
             game.advance_active_land_battle(1, None, Default::default())
                 .unwrap();
