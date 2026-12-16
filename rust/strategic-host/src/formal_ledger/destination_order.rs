@@ -75,9 +75,9 @@ impl Ledger {
 
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn settle_destination_order(&mut self, id: &str, market: &str, bid: i64, seller: &str,
-        reference: &str, amount: i64, minute: i64) -> io::Result<()> {
+        reference: &str, amount: i64, minute: i64, free: i64) -> io::Result<()> {
         let payer = Self::market_account_id(market);
-        if !(1..=bid).contains(&amount) || self.held_destination_order(id, &payer)? != bid
+        if !(1..=MAX_AMOUNT).contains(&amount) || amount > bid.saturating_add(free) || self.held_destination_order(id, &payer)? != bid
             || self.held_import_duty(id, &payer)? != 0
             || !reference.strip_prefix(id).is_some_and(|place| place.starts_with(':') && place.len() > 1) {
             return Err(invalid("freight sale exceeds or conflicts with destination order"));
@@ -114,9 +114,9 @@ mod tests {
         ledger.lock_destination_order(b, &b_key, &payer, 25, 0, 25, 0, "center:b", "wheat").unwrap();
         assert!(ledger.release(&a_key, 75).is_err());
         assert!(ledger.cancel_destination_order(a, &b_key, &payer, 75, 0).is_err());
-        assert!(ledger.settle_destination_order(b, "p490", 25, "person:seller", "freight-lot:2:dest", 26, 0).is_err());
+        assert!(ledger.settle_destination_order(b, "p490", 25, "person:seller", "freight-lot:2:dest", 26, 0, 0).is_err());
         assert_eq!(ledger.market_cash("p490"), 0);
-        ledger.settle_destination_order(b, "p490", 25, "person:seller", "freight-lot:2:dest", 15, 0).unwrap();
+        ledger.settle_destination_order(b, "p490", 25, "person:seller", "freight-lot:2:dest", 15, 0, 0).unwrap();
         assert_eq!(ledger.held_destination_order(a, &payer).unwrap(), 75);
         assert_eq!(ledger.held_destination_order(b, &payer).unwrap(), 0);
         assert!(ledger.matches_settled_destination_order(b, 25, "freight-lot:2:dest"));
