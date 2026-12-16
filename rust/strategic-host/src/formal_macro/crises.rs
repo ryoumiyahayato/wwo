@@ -398,6 +398,12 @@ mod tests {
                 // withdrawals confirm a bid even after a net delivery.
                 assert!(row.price_ticks() > trough.price_ticks());
                 assert!(row.unit_price() <= trough.unit_price() * 1.06 + 1e-6);
+            } else if day == 28 {
+                // Check the markdown while fresh deliveries still exceed sales
+                // and stock covers the target. Later withdrawals can bid again.
+                let target = s.economy.target_stock_days("wheat").unwrap();
+                assert!(row.produced > row.consumed && row.inventory > row.consumed * target);
+                assert!(row.price_ticks() < previous.price_ticks(), "prior={previous:?}, glut={row:?}");
             }
             let (days, price) = s.economy.crisis_food_metrics("local");
             if node.nutrition >= 0.8 && days >= 4. && price <= 12_000 {
@@ -411,7 +417,7 @@ mod tests {
             healthy >= recovery,
             "healthy={healthy}, closing={previous:?}"
         );
-        assert!(previous.unit_price() < trough.unit_price());
+        assert!(previous.unit_price() <= base * 1.2 + 1e-6, "closing={previous:?}");
         assert!(previous.inventory < peak_stock && previous.unmet == 0.);
     }
 
