@@ -365,7 +365,10 @@ fn flag_aspect() -> f32 {
 fn flag_plane(bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,aspect:f32) -> vec3f {
     let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
     let metric=vec2f(max(.035,cos(radians(center.y))),1.);
-    let physical=vec2f(east-bounds.x,bounds.w-bounds.y)*metric;
+    // Measure both sides from the land anchor, including wrapped territories.
+    let lon=center.x+360.*round((.5*(east+bounds.x)-center.x)/360.);
+    let anchor=vec2f(lon,center.y);
+    let physical=2.*max(anchor-bounds.xy,vec2f(east,bounds.w)-anchor)*metric;
     let fit=min(physical.y,physical.x/aspect);
     let cover=max(physical.y,physical.x/aspect);
     let height=max(.000001,min(cover,1.5*fit));
@@ -397,11 +400,22 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
     let print=mix(1.,.82,regional)*flag_band(mpp);
     if print<=0. { return vec4f(0.); }
     let slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
-    // Keep the geographic print at its native scale. Continue the outer
-    // colours to the exact piece boundary, inside the atlas cell's fade.
-    let uv=flag_uv_from_plane(plane.xy,aspect);
-    let flag=political_flag(slot,clamp(uv,vec2f(.04),vec2f(.96)));
+    // Preserve the emblem's metric aspect. Compress only the margins on
+    // long island tails, without repeating a hard-clamped row of the atlas.
+    let delta=flag_uv_from_plane(plane.xy,aspect)-.5;
+    let tail=max(abs(delta)-.34,vec2f(0.));
+    let uv=.5+sign(delta)*(min(abs(delta),vec2f(.34))+tail/(1.+tail/.12));
+    let flag=political_flag(slot,uv);
     return vec4f(flag.rgb,flag.a*print);
+}
+// Print against the lit ground. Multiply retains the local relief in light
+// cloth, while soft light keeps detail in the darkest stripes.
+fn terrain_print(ground:vec3f, pigment:vec3f) -> vec3f {
+    let paper=clamp(ground,vec3f(0.),vec3f(1.));
+    let light=dot(paper,vec3f(.2126,.7152,.0722));
+    let multiply=pigment*(.36+1.12*light)*vec3f(1.,.98,.91);
+    let soft=paper+(2.*pigment-1.)*select(paper*(1.-paper),sqrt(paper)-paper,pigment>vec3f(.5));
+    return mix(multiply,soft,.36);
 }
 // Reserved occupation bits 18..20 select read-only daily thematic ink.
 // The legal/control fields and the national display slot in bits 24..31 stay intact.
@@ -485,7 +499,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         if show_flag {
             let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
             let flag=fixed_flag(display,bounds,center,ll,mpp,regional);
-            color=mix(color,flag.rgb*form,flag.a);
+            color=mix(color,terrain_print(base,flag.rgb),flag.a*.88);
         }
         if occupied {
             let point=admin_wrapped_point(bounds,ll);
@@ -1640,7 +1654,9 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
         let regional_tone=mix(vec3f(dot(flag.rgb,vec3f(.2126,.7152,.0722))),flag.rgb,mix(.76,.94,emphasis));
         let peak=max(regional_tone.r,max(regional_tone.g,regional_tone.b));
         let regional_print=regional_tone*(mix(.84,.98,emphasis)/(1.+.25*peak));
-        color=mix(backing,mix(flag.rgb,regional_print,regional)*ink_form,weight);
+        let pigment=mix(flag.rgb,regional_print,regional);
+        let printed=mix(pigment*ink_form,terrain_print(base,pigment),flag_band(base_mpp));
+        color=mix(backing,printed,weight);
     }
     return color;
 }
@@ -2218,7 +2234,10 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             color=smooth_country_fill(color,lit_terrain,ll,uv,at,dims_id,id,view.administration.x!=0u,
                 base_mpp,regional,relief_light);
         }
-        color=mix(lit_terrain,color,politics);
+        // A resident QWG water centre is outside the print even where
+        // shore antialiasing includes a fraction of the neighbouring land.
+        let wet_center=view.settings.y<1.5 && water_bit(shore.sample)>0.;
+        color=mix(lit_terrain,color,select(politics,0.,wet_center));
     }
     if use_natural {
         color=mix(color,lit_terrain,terrain.a);

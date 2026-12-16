@@ -39,6 +39,16 @@ fn output(p: vec2<f32>, v: Input) -> Output {
     // Constant UV tags on clock quads; ordinary solid geometry keeps UV=(0,0).
     if o.uv.y == -2. {return clock_menu_wheel(o);}
     if o.uv.y == -3. {return clock_original_hand(o);}
+    // National border strips carry arc length and signed cross-stroke distance.
+    if o.uv.y < -5. {
+        let d=abs(o.uv.y+8.);
+        let phase=fract(o.uv.x/22.)*22.;
+        let dash=1.-smoothstep(4.,5.,abs(phase-6.));
+        let dot_ink=1.-smoothstep(.65,1.65,length(vec2f(phase-17.,d)));
+        let gold=max(dash,dot_ink)*(1.-smoothstep(.32,1.04,d));
+        let rim=smoothstep(.98,1.60,d);
+        return vec4f(mix(o.color.rgb,vec3f(.95,.73,.39),max(gold,.94*rim)),o.color.a);
+    }
     return o.color;
 }
 // The stencil pass uses only geometry whose catalogue entry replaces an older survey.

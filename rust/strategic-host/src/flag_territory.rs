@@ -615,14 +615,15 @@ fn core_frame_and_center(
     let width = if east < west { east + 360. - west } else { east - west };
     let height = north - south;
     let Some(map) = overview else {
-        return (bounds, flag_center(bounds, None, visits, component));
+        return (bounds, flag_center(bounds, None, visits, component, None));
     };
     let [dx, dy] = map.spacing();
     if f64::from(width) < dx * 10. || f64::from(height) < dy * 10. {
-        return (bounds, flag_center(bounds, overview, visits, component));
+        return (bounds, flag_center(bounds, overview, visits, component, None));
     }
     let nx = (f64::from(width) / dx).ceil().clamp(16., 96.) as usize;
     let ny = (f64::from(height) / dy).ceil().clamp(16., 96.) as usize;
+    let mut moments = [0.0f64; 3];
     let mut lons: Vec<(f32, f32)> = Vec::new();
     let mut lats: Vec<(f32, f32)> = Vec::new();
     for j in 0..ny {
@@ -635,6 +636,10 @@ fn core_frame_and_center(
                 .and_then(|p| visits.get(p as usize))
                 == Some(&component)
             {
+                // Integrate in unwrapped longitude so dateline islands stay adjacent.
+                moments[0] += f64::from(area_w) * f64::from(lon_u);
+                moments[1] += f64::from(area_w) * f64::from(lat);
+                moments[2] += f64::from(area_w);
                 lons.push((lon_u, area_w));
                 lats.push((lat, area_w));
             }
@@ -676,11 +681,15 @@ fn core_frame_and_center(
                 if r >= 180. { -180. } else { r }
             };
             let core_bounds = [wrap(cw), cs, wrap(ce), cn];
-            let center = flag_center(core_bounds, overview, visits, component);
+            let centroid = [
+                (moments[0] / moments[2]) as f32,
+                (moments[1] / moments[2]) as f32,
+            ];
+            let center = flag_center(core_bounds, overview, visits, component, Some(centroid));
             return (core_bounds, center);
         }
     }
-    (bounds, flag_center(bounds, overview, visits, component))
+    (bounds, flag_center(bounds, overview, visits, component, None))
 }
 
 // Keep the emblem visible when the geometric middle of a crescent-shaped country
@@ -690,6 +699,7 @@ fn flag_center(
     overview: Option<&Mask>,
     visits: &[u64],
     component: u64,
+    centroid: Option<[f32; 2]>,
 ) -> [f32; 2] {
     let [west, south, east, north] = bounds;
     let width = if east < west {
@@ -698,7 +708,10 @@ fn flag_center(
         east - west
     };
     let height = north - south;
-    let center = [west + 0.5 * width, south + 0.5 * height];
+    let center = centroid.map_or([west + 0.5 * width, south + 0.5 * height], |[x, y]| {
+        let lon = x + 360. * ((west + width * 0.5 - x) / 360.).round();
+        [lon.clamp(west, west + width), y.clamp(south, north)]
+    });
     let Some(map) = overview else { return center };
     let [dx, dy] = map.spacing();
     if f64::from(width) < dx * 10. || f64::from(height) < dy * 10. {
@@ -1082,8 +1095,9 @@ impl TerritoryFrames {
                 merged.entry(root(&mut parent, i as u32)).or_default().push(i);
             }
             for members in merged.into_values() {
-                let seed = comps[members[0]].pieces[0];
-                let component = (u64::from(generation) << 32) | u64::from(seed);
+                // Keep the component index namespace used by the initial flood fill.
+                // A piece ID can alias an unrelated island yet to be processed.
+                let component = (u64::from(generation) << 32) | members[0] as u64;
                 let mut extent = Extent::default();
                 for &idx in &members {
                     for &id in &comps[idx].pieces {
