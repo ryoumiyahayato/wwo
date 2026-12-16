@@ -144,6 +144,33 @@ fn water_cap(lon: f64, lat: f64, half_width: f64, half_height: f64) -> (V3, f64)
     (axis, radius)
 }
 
+// Reorder only complete XOR edges in a validated QWG band. Each group
+// starts with the highest upper endpoint. The other lower endpoints remain
+// sorted, including across groups. The CPU point query uses the same triples.
+fn order_water_edges(words: &mut [u32]) -> io::Result<()> {
+    let mut cells: Vec<_> = words[..64].iter().copied().filter(|&v| v > 3)
+        .map(|v| v as usize - 4).collect();
+    cells.sort_unstable();
+    cells.dedup();
+    // No header may be overwritten while processing a different cell.
+    if cells.windows(2).any(|pair| pair[0] + words[pair[0] + 9] as usize > pair[1]) {
+        return Err(io::Error::other("Overlapping QWG cell records"));
+    }
+    for at in cells {
+        for band in 1..=8 {
+            let start = at + words[at + band] as usize;
+            let end = at + words[at + band + 1] as usize;
+            let edges: &mut [[u32; 3]] = bytemuck::cast_slice_mut(&mut words[start..end]);
+            edges.sort_unstable_by_key(|e| e[0] >> 16);
+            for group in edges.chunks_mut(16) {
+                let highest = group.iter().enumerate().max_by_key(|(_, e)| e[1] >> 16).unwrap().0;
+                group[..=highest].rotate_right(1);
+            }
+        }
+    }
+    Ok(())
+}
+
 impl WaterPages {
     pub fn point_is_water(&self, [lon, lat]: [f64; 2]) -> Option<bool> {
         let x = ((lon as f32 / 360. + 0.5).rem_euclid(1.)).min(0.99999994) * WATER_COLUMNS as f32;
@@ -232,6 +259,7 @@ impl WaterPages {
                                 if !valid_water_page(&words[1..]) {
                                     return Err(io::Error::other("无效的水域几何页"));
                                 }
+                                order_water_edges(&mut words[1..])?;
                                 Ok(words)
                             })();
                             let result = result.map_err(|error| {

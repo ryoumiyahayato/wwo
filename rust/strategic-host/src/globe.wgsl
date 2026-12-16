@@ -683,17 +683,29 @@ fn water_page_area(page:u32, q:vec2f) -> u32 {
     let end=at+water_geometry[at+y_band+2u];
     var bits=water_geometry[at];
     let p=q*65472.;
-    for (var edge=at+water_geometry[at+y_band+1u];edge<end;edge+=3u) {
-        let a=water_geometry[edge];
-        let b=water_geometry[edge+1u];
-        let ay=f32(a>>16u);
-        let by=f32(b>>16u);
-        if p.y<ay || p.y>=by {continue;}
-        let ax=f32(a&65535u);
-        let bx=f32(b&65535u);
-        if p.x < mix(ax,bx,(p.y-ay)/(by-ay)) {
-            bits=bits^water_geometry[edge+2u];
+    // order_water_edges packs sixteen triples per group. Skip a group
+    // entirely above its highest endpoint, and stop at the first sorted
+    // lower endpoint above the query. The parity test itself is unchanged.
+    for (var head=at+water_geometry[at+y_band+1u];head<end;head+=48u) {
+        if p.y>=f32(water_geometry[head+1u]>>16u) {continue;}
+        let limit=min(end,head+48u);
+        for (var edge=head;edge<limit;edge+=3u) {
+            let a=water_geometry[edge];
+            let ay=f32(a>>16u);
+            if p.y<ay {
+                if edge!=head {break;}
+                continue;
+            }
+            let b=water_geometry[edge+1u];
+            let by=f32(b>>16u);
+            if p.y>=by {continue;}
+            let ax=f32(a&65535u);
+            let bx=f32(b&65535u);
+            if p.x < mix(ax,bx,(p.y-ay)/(by-ay)) {
+                bits=bits^water_geometry[edge+2u];
+            }
         }
+        if head+3u<end && p.y<f32(water_geometry[head+3u]>>16u) {break;}
     }
     if (bits>>4u)!=0u {return select(2u,3u,(bits&1u)!=0u);}
     if (bits&8u)!=0u {return 3u;}

@@ -664,6 +664,7 @@ struct NearGround {
 
 struct PoliticalTarget {
     flags: flag_pages::Pages,
+    resolved: Option<([[f32;4];3],[f32;4],[f32;4],[u32;4],u64)>,
     size: [u32;2],
     pieces: wgpu::TextureView,
     page: wgpu::BindGroup,
@@ -697,7 +698,7 @@ impl PoliticalTarget {
             tex_resource(1,&flags.table.create_view(&Default::default())),
             tex_resource(2,&flags.ink.create_view(&Default::default())),
             tex_resource(3,&fallback[1]),tex_resource(4,&pieces)]);
-        Self{size,pieces,page,state,uniform,flags,source:None,draws:Vec::new()}
+        Self{size,pieces,page,state,uniform,flags,resolved:None,source:None,draws:Vec::new()}
     }
 }
 
@@ -2962,10 +2963,12 @@ impl Renderer {
                 tex_resource(1,&self.fallback[0]),tex_resource(2,&self.fallback[0]),
                 tex_resource(3,&self.fallback[1]),tex_resource(4,&data)]);
             target.source=Some((runs.version,source));
+            target.resolved=None;
         }
         if let Ok(flags)=bytemuck::try_cast_slice(&self.uploaded_flag_poses) {
             target.flags.update(&self.queue,frames,flags,camera,size,self.pending_palette.is_some());
         }
+        if self.pending_palette.is_some() {target.resolved=None;}
         target.draws.clear();
         for (i,&id) in runs.layers.iter().enumerate() {
             let rect=if id==0 {Some([0,0,size[0],size[1]])} else {index.scissor(id,camera,size)};
@@ -3483,23 +3486,30 @@ impl Renderer {
                     tex_resource(2,&target.flags.ink.create_view(&Default::default())),
                     tex_resource(3,&ground.color),tex_resource(4,&target.pieces)]));
             } else if resolve {self.near.target=None;}
-            let near=if let Some(target)=self.near.political.as_ref().filter(|_|resolve) {
-                let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label:Some("Resolve land IDs"),color_attachments:&[Some(wgpu::RenderPassColorAttachment {
-                        view:&target.pieces,resolve_target:None,ops:wgpu::Operations {
-                            load:wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),store:wgpu::StoreOp::Store},
-                    })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None,
-                });
-                pass.set_pipeline(&self.near.resolve);
-                pass.set_bind_group(0,&self.globals,&[]);
-                pass.set_bind_group(1,&target.source.as_ref().unwrap().1,&[]);
-                pass.set_bind_group(2,&self.close_group,&[]);
-                pass.set_bind_group(3,&self.surface.group,&[]);
-                for &(layer,[x,y,w,h]) in &target.draws {
-                    pass.set_scissor_rect(x,y,w,h);
-                    pass.draw(0..3,layer..layer+1);
+            let near=if let Some(target)=self.near.political.as_mut().filter(|_|resolve) {
+                // SVG arrivals do not change land IDs. Reuse only at the
+                // exact same projection with unchanged QWG and ownership.
+                let key=(view.projection_axes,view.projection_origin,view.viewport,view.administration,
+                    self.water_pages.as_ref().map_or(0,|w|w.revision()));
+                if target.resolved!=Some(key) {
+                    let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label:Some("Resolve land IDs"),color_attachments:&[Some(wgpu::RenderPassColorAttachment {
+                            view:&target.pieces,resolve_target:None,ops:wgpu::Operations {
+                                load:wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),store:wgpu::StoreOp::Store},
+                        })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None,
+                    });
+                    pass.set_pipeline(&self.near.resolve);
+                    pass.set_bind_group(0,&self.globals,&[]);
+                    pass.set_bind_group(1,&target.source.as_ref().unwrap().1,&[]);
+                    pass.set_bind_group(2,&self.close_group,&[]);
+                    pass.set_bind_group(3,&self.surface.group,&[]);
+                    for &(layer,[x,y,w,h]) in &target.draws {
+                        pass.set_scissor_rect(x,y,w,h);
+                        pass.draw(0..3,layer..layer+1);
+                    }
+                    drop(pass);
+                    target.resolved=Some(key);
                 }
-                drop(pass);
                 Some((cached_page.as_ref().unwrap_or(&target.page),&self.globe))
             } else if let (true,Some(terrain),Some(water))=(use_near,&self.terrain,&self.water_pages) {
                 let key=GroundKey {
