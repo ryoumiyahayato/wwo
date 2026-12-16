@@ -1,0 +1,194 @@
+{
+  "package": "wwo-1900-bridges-v1",
+  "status": "PASS",
+  "assets_checked": 4,
+  "triangles": 1448,
+  "coordinates": "RH +Y up, +Z front. Decoded positions compared with authored coordinates.",
+  "assets": [
+    {
+      "id": "bridge_timber_truss",
+      "status": "PASS",
+      "triangles": 260,
+      "range": [
+        150,
+        260
+      ],
+      "vertices": 536,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.01361249,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.5,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "pier_z": [
+        -5.55,
+        0,
+        5.55
+      ],
+      "blender_readback": {
+        "id": "bridge_timber_truss",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 260,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "bridge_stone_arch",
+      "status": "PASS",
+      "triangles": 360,
+      "range": [
+        220,
+        360
+      ],
+      "vertices": 684,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.036300009,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.5,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "pier_z": [
+        -5.55,
+        -1.85,
+        1.85,
+        5.55
+      ],
+      "blender_readback": {
+        "id": "bridge_stone_arch",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 360,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "bridge_iron_truss",
+      "status": "PASS",
+      "triangles": 400,
+      "range": [
+        260,
+        420
+      ],
+      "vertices": 844,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.004275002,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.5,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "pier_z": [
+        -5.55,
+        5.55
+      ],
+      "blender_readback": {
+        "id": "bridge_iron_truss",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 400,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    },
+    {
+      "id": "bridge_viaduct_rail",
+      "status": "PASS",
+      "triangles": 428,
+      "range": [
+        300,
+        450
+      ],
+      "vertices": 888,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 1,
+      "roughness": 0.94,
+      "emission": [
+        0,
+        0,
+        0
+      ],
+      "textures": 0,
+      "uris": 0,
+      "degenerate_faces": 0,
+      "min_triangle_area": 0.004275009,
+      "center_xz": [
+        0.0,
+        0.0
+      ],
+      "min_y": -0.5,
+      "color_0": "float32 linear RGBA",
+      "flat_normals": true,
+      "source_position_match": true,
+      "pier_z": [
+        -5.55,
+        -1.85,
+        1.85,
+        5.55
+      ],
+      "blender_readback": {
+        "id": "bridge_viaduct_rail",
+        "blender_import": "PASS",
+        "mesh_objects": 1,
+        "materials": 1,
+        "triangles": 428,
+        "vertex_color_present": true,
+        "flat_shading": true,
+        "flat_corner_normal_errors": 0
+      }
+    }
+  ]
+}
