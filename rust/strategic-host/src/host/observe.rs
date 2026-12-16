@@ -27,6 +27,7 @@ pub(super) struct Trial {
     pub(super) window_position:Option<winit::dpi::PhysicalPosition<i32>>,
     pub(super) hide_landscape_models:bool,
     pub(super) road_layer:u32,
+    pub(super) season_preview:Option<timeline::Date>,
 }
 
 pub(super) struct ObservationCapture {
@@ -380,6 +381,7 @@ impl Host {
             "landmarks":self.renderer.as_ref().map(Renderer::resident_models),
             "model_instances":self.renderer.as_ref().map(Renderer::model_instances),
             "selection":self.selected.map_or(String::new(),|o|self.id(o)),"date":self.state.date.to_string(),
+            "season_preview":self.trial.season_preview.map(|date|date.to_string()),
             "administration":administration,
             "transport_selection":self.transport_selection,
             "population_debug":self.population_debug.as_ref().map(pop_debug_ui::Panel::status),
@@ -407,6 +409,13 @@ impl Host {
         self.trial.last=input.id.clone();
         let mut extra=serde_json::Value::Null;
         match input.action.as_str() {
+            // Read-only seasonal captures. Never change the session, map date or saves.
+            "key" if self.state.session.as_ref().is_some_and(|s|s.observer && s.paused)
+                && matches!(input.value.as_str(),"F1"|"F2"|"F3"|"F4") => {
+                let month=match input.value.as_str() {"F1"=>1,"F2"=>4,"F3"=>7,_=>10};
+                self.trial.season_preview=Some(timeline::Date::new(self.state.date.year,month,20));
+                self.dirty=true;
+            }
             "window" if matches!(input.value.as_str(),"background"|"visible"|"foreground")=>{
                 if let Some(window)=&self.window {
                     if input.value=="background" {
@@ -478,6 +487,7 @@ impl Host {
                             "draw_calls":counts.draw_calls,
                             "instances":counts.by_mesh.iter().sum::<u32>(),
                             "by_mesh":counts.by_mesh,
+                            "farm_instances":counts.farms,
                             "vertex_invocations":counts.vertex_invocations,
                             "gpu_ms":counts.gpu_ms,
                         }),

@@ -1720,16 +1720,23 @@ fn town_point(at:u32) -> vec2f {
 
 // HYDE cells run north to south, twelve per degree. Intensity selects
 // contiguous holdings, never the opacity of the cultivated ground.
-fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,root:u32) -> vec3f {
-    if farm_valley<0. || mpp>=145. {return base;}
+fn hyde_use(ll:vec2f,root:u32) -> u32 {
     let dir=city_water[root+64801u];
-    if dir==0u {return base;}
+    if dir==0u {return 0u;}
     let tile=vec2u(clamp((vec2f(ll.x,-ll.y)+vec2f(180.,90.))*12.,vec2f(0.),vec2f(4319.,2159.)));
     let page=city_water[root+dir+tile.y/12u*360u+tile.x/12u];
-    if page==0u {return base;}
+    if page==0u {return 0u;}
     let idx=tile.y%12u*12u+tile.x%12u;
-    let use_bits=(city_water[root+page+idx/8u]>>(idx%8u*4u))&15u;
+    return (city_water[root+page+idx/8u]>>(idx%8u*4u))&15u;
+}
+
+fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,root:u32) -> vec3f {
+    if farm_valley<0. || mpp>=145. {return base;}
+    let use_bits=hyde_use(ll,root);
     if use_bits==0u {return base;}
+    let distant=smoothstep(45.,62.5,mpp);
+    let soil_base=mix(base,vec3f(.44,.405,.30),.19);
+    if distant<=0. {return soil_base;}
     let intensity=f32(use_bits&7u)/7.;
     let east=ll.x>=97. && ll.y>17. && ll.y<56.;
     let prairie=ll.x< -32. && ll.x> -170.;
@@ -1766,25 +1773,30 @@ fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,root:u32) -> vec3f {
     let field=mix(pigment,base,.33)+.032*furrow;
     let ink=mix(field,vec3f(.205,.198,.133),bank*select(.63,.81,!east && !prairie));
     let weight=.55+.15*fract(seed*16.);
-    return mix(base,ink,weight*(1.-smoothstep(95.,145.,mpp)));
+    return mix(soil_base,mix(base,ink,weight*(1.-smoothstep(95.,145.,mpp))),distant);
 }
 
-// The cached near surface and the uncached path share this lookup.
+// Shared by the road material and the near farm exclusion pass.
+fn corridor_list(ll:vec2f,root:u32)->u32 {
+    let directory=city_water[root+64800u];
+    if directory==0u {return 0u;}
+    let cell=vec2u(clamp(floor((ll+vec2f(180.,90.))*16.),vec2f(0.),vec2f(5759.,2879.)));
+    let page=city_water[root+directory+cell.y/16u*360u+cell.x/16u];
+    if page==0u {return 0u;}
+    let row=city_water[root+page+cell.y%16u];
+    let bit=1u<<(cell.x%16u);
+    if (row&bit)==0u {return 0u;}
+    return city_water[root+page+(row>>16u)+countOneBits(row&(bit-1u))];
+}
+
 // Ferry, sea and shore transfers never enter the land index.
 fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     if wet>=.65 || mpp>=250. || view.road_layer.x==4u {return base;}
     let town=town_ground(base,ll,world,wet,mpp);
     if mpp>=145. {return town;}
     let root=city_water[arrayLength(&city_water)-4u];
-    let directory=city_water[root+64800u];
-    if directory==0u {return town;}
-    let cell=vec2u(clamp(floor((ll+vec2f(180.,90.))*16.),vec2f(0.),vec2f(5759.,2879.)));
-    let page=city_water[root+directory+cell.y/16u*360u+cell.x/16u];
-    if page==0u {return town;}
-    let row=city_water[root+page+cell.y%16u];
-    let bit=1u<<(cell.x%16u);
-    if (row&bit)==0u {return town;}
-    let list=city_water[root+page+(row>>16u)+countOneBits(row&(bit-1u))];
+    let list=corridor_list(ll,root);
+    if list==0u {return town;}
     let metres=vec2f(cos(radians(ll.y)),1.)*111195.;
     var best=vec2f(1e15);
     var grade=vec2u(0u);

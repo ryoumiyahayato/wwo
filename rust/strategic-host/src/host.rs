@@ -1049,8 +1049,13 @@ impl Host {
         let fixed_administrative = self.fixed_administrative_view();
         view.administration[0] = u32::from(fixed_administrative);
         view.administration[3] = ((state::LEGACY_PALETTE_BYTES + self.world.fixed_admin_slots()*state::ADMIN_PALETTE_ROW_BYTES)/16) as u32;
-        view.settings=[self.state.date.season_day(),self.mode.index() as f32,u8::from(active) as f32,self.map_style_theme.shader_index()];
+        if !self.state.session.as_ref().is_some_and(|s| s.observer && s.paused) {
+            self.trial.season_preview=None;
+        }
+        let season=self.trial.season_preview.unwrap_or(self.state.date);
+        view.settings=[season.season_day(),self.mode.index() as f32,u8::from(active) as f32,self.map_style_theme.shader_index()];
         view.set_water_phase(self.water_phase as f32);
+        view.set_month(season.month_phase());
         view.map_style[1]=self.renderer.as_ref().unwrap().terrain_max_level() as f32;
         let land_detail=!self.in_lobby() && (self.mode==Mode::Geographic || self.camera.mpp<450.);
         if self.config.audit_output.is_none() {
@@ -1185,7 +1190,7 @@ impl Host {
         let home=self.player_polity();
         let may_read=formal_ui::record_readable(written_world,self.state.session.as_ref());
         let map_name_visible=|object| may_read || self.home_map_object(home,object);
-        let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,session:self.state.session.as_ref(),date:self.state.date,country,
+        let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,session:self.state.session.as_ref(),date:season,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
             written_world, modern_terrain:view.map_style[1]>0.,

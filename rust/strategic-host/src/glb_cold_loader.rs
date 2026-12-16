@@ -530,6 +530,50 @@ fn vec3(bytes: [u8; 12]) -> [f32; 3] {
     })
 }
 
+// Each pose has one vertex per triangle corner. The generator preserves
+// corner order so the GPU can blend the four streams without remapping.
+pub(crate) fn farm_poses() -> io::Result<[[Vec<PackVertex>; 4]; 4]> {
+    macro_rules! pose {
+        ($culture:literal, $season:literal) => {
+            decode(include_bytes!(concat!(
+                "../../../assets/models/1900/farms-v1/", $culture, "_", $season, ".glb"
+            )))?
+        };
+    }
+    macro_rules! field {
+        ($culture:literal) => {{
+            let poses = [
+                pose!($culture, "spring"), pose!($culture, "summer"),
+                pose!($culture, "harvest"), pose!($culture, "fallow"),
+            ];
+            let count = poses[0].vertices.len();
+            for mesh in &poses {
+                if !(300..=480).contains(&count) || mesh.vertices.len() != count
+                    || mesh.indices.iter().copied().ne(0..count as u16)
+                {
+                    return Err(invalid("incompatible seasonal farm topology"));
+                }
+            }
+            poses.map(|mesh| mesh.vertices)
+        }};
+    }
+    Ok([field!("hedgerow"), field!("paddy"), field!("prairie"), field!("terrace")])
+}
+
+#[test]
+fn farm_meshes_share_seasonal_topology() {
+    for poses in farm_poses().unwrap() {
+        for pose in &poses {
+            assert!(pose.iter().all(|v| v.position[0].abs() <= 200. && v.position[2].abs() <= 200.));
+            assert!(pose.iter().any(|v| v.position[1] == -3.));
+        }
+        for i in 0..4 {
+            assert!(poses[i].iter().zip(&poses[(i + 1) % 4])
+                .any(|(a, b)| a.position != b.position && a.color != b.color));
+        }
+    }
+}
+
 fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
     use gltf::{
         buffer::Source,

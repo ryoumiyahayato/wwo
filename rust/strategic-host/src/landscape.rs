@@ -28,6 +28,7 @@ type Chunk = [u32; 4];
 pub struct LandscapeCounts {
     pub draw_calls: u32,
     pub by_mesh: [u32; KINDS as usize],
+    pub farms: [u32; 4],
     pub vertex_invocations: Option<u64>,
     pub gpu_ms: Option<f64>,
 }
@@ -395,20 +396,20 @@ impl Landscape {
     pub fn counts(&self, device:&wgpu::Device, queue:&wgpu::Queue) -> std::io::Result<LandscapeCounts> {
         if self.active.is_empty() {return Ok(LandscapeCounts::default());}
         Self::read_counts(device, queue, &self.draws, self.timestamps.as_ref().filter(|_|self.profiled),
-            self.statistics.as_ref().filter(|_|self.profiled))
+            self.statistics.as_ref().filter(|_|self.profiled),false)
     }
 
-    pub(crate) fn forest_counts(device:&wgpu::Device,queue:&wgpu::Queue,draws:&wgpu::Buffer)->std::io::Result<LandscapeCounts> {
-        let mut counts=Self::read_counts(device,queue,draws,None,None)?;
+    pub(crate) fn forest_counts(device:&wgpu::Device,queue:&wgpu::Queue,draws:&wgpu::Buffer,farms:bool)->std::io::Result<LandscapeCounts> {
+        let mut counts=Self::read_counts(device,queue,draws,None,None,farms)?;
         // Rows 3..6 repeat the first three counts for contact shadows.
         counts.by_mesh[3..].fill(0);
-        counts.draw_calls=6;
+        counts.draw_calls=if farms {10} else {6};
         Ok(counts)
     }
 
     fn read_counts(device:&wgpu::Device,queue:&wgpu::Queue,commands:&wgpu::Buffer,
-        timestamps:Option<&wgpu::QuerySet>, statistics:Option<&wgpu::QuerySet>)->std::io::Result<LandscapeCounts> {
-        let size=KINDS*DRAW_BYTES;
+        timestamps:Option<&wgpu::QuerySet>, statistics:Option<&wgpu::QuerySet>, farms:bool)->std::io::Result<LandscapeCounts> {
+        let size=if farms {10} else {KINDS} * DRAW_BYTES;
         let query_offset = u64::from(wgpu::QUERY_RESOLVE_BUFFER_ALIGNMENT);
         let data=device.create_buffer(&wgpu::BufferDescriptor {
             label:Some("Landscape draw count readback"), size:size+24,
@@ -446,6 +447,7 @@ impl Landscape {
         Ok(LandscapeCounts {
             draw_calls: KINDS as u32,
             by_mesh: std::array::from_fn(|kind|words[kind*(DRAW_BYTES as usize/4)+1]),
+            farms: std::array::from_fn(|kind|if farms {words[(6+kind)*(DRAW_BYTES as usize/4)+1]} else {0}),
             vertex_invocations: statistics.map(|_|query_word(2)),
             gpu_ms: timestamps.map(|_|query_word(1).saturating_sub(query_word(0)) as f64
                 * f64::from(queue.get_timestamp_period()) / 1_000_000.),

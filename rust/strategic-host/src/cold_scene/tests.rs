@@ -43,7 +43,7 @@ fn vertex_layout_and_both_instance_shaders_validate() {
     )
     .validate(&module)
     .unwrap();
-    assert_eq!(module.entry_points.len(), 5);
+    assert_eq!(module.entry_points.len(), 6);
 }
 
 #[test]

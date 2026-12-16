@@ -625,7 +625,7 @@ fn field_texel_basis(east: vec2f, north: vec2f, sample_size: vec2f) -> mat2x2<f3
 
 fn cultivated_fields(base: vec3f, ll: vec2f, world: vec3f, mpp: f32, height: f32,
                      site: FarmContact) -> vec3f {
-    let visible = 1.-smoothstep(74.,124.,mpp);
+    let visible = (1.-smoothstep(74.,124.,mpp))*smoothstep(45.,62.5,mpp);
     if visible <= 0. { return base; }
 
     // Every site uses the same world-space holding lattice. Terrain shape

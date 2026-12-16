@@ -71,6 +71,10 @@ impl View {
         self.axes[0][3]=phase;
     }
 
+    pub fn set_month(&mut self,month:f32) {
+        self.axes[1][3]=month;
+    }
+
     pub fn set_terrain_exact(&mut self,exact:bool) {
         self.projection_origin[3]=if exact {1.} else {0.};
     }
@@ -1983,7 +1987,7 @@ impl Renderer {
         };
         let mut ground=crate::terrain::CityGround::default();
         self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
-            &self.device, format, &self.cold_meshes, &self.landscape_shader,
+            &self.device, format, &self.cold_meshes, &self.landscape_shader, &self.view,
             [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground)?);
         let indexing=Instant::now();
         let (words,masks)=ground.encode()?;
@@ -2577,13 +2581,13 @@ impl Renderer {
         Ok(())
     }
 
-    fn prepare_landscape(&mut self,camera:&Camera,size:[u32;2],enabled:bool,now:Instant,seconds:f32) {
+    fn prepare_landscape(&mut self,camera:&Camera,size:[u32;2],enabled:bool,now:Instant,seconds:f32,month:f32) {
         let Some(terrain)=&mut self.terrain else {return;};
         let enabled=enabled&&terrain.view_max().max(terrain.view_demand())>=6;
         if let Some(scene)=&mut self.cold_scene {
             if let Some(water)=&self.water_pages {
                 scene.forest.prepare(&self.queue,camera,size,enabled && terrain.landscape_cover(),
-                    terrain.landscape_revision(),water.revision());
+                    terrain.landscape_revision(),water.revision(),month);
             }
         }
         if enabled && camera.mpp<1460. && terrain.landscape_cover() {
@@ -2697,7 +2701,7 @@ impl Renderer {
 
     pub fn landscape_counts(&self)->io::Result<LandscapeCounts> {
         if let Some(scene)=self.cold_scene.as_ref().filter(|s|s.forest.visible()) {
-            return Landscape::forest_counts(&self.device,&self.queue,scene.forest.commands());
+            return Landscape::forest_counts(&self.device,&self.queue,scene.forest.commands(),scene.forest.close_fields());
         }
         self.landscape.as_ref().map_or(Ok(LandscapeCounts::default()),|layer|layer.counts(&self.device,&self.queue))
     }
@@ -3143,7 +3147,7 @@ impl Renderer {
             RenderTarget::Offscreen(texture)=>[texture.width(),texture.height()],
         };
         if battle.is_none() { self.advance_regional_upload(); }
-        if map_frame {crate::map_timing::timed("landscape_total_inclusive",||self.prepare_landscape(camera,size,landscape_enabled,now,seconds));}
+        if map_frame {crate::map_timing::timed("landscape_total_inclusive",||self.prepare_landscape(camera,size,landscape_enabled,now,seconds,view.axes[1][3]));}
         let city_start=crate::map_timing::timer();
         self.maintain_city_gpu(now);
         let mut encoder=self.device.create_command_encoder(&Default::default());

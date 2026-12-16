@@ -370,6 +370,27 @@ fn pipeline(
     fragment: &str,
 ) -> wgpu::RenderPipeline {
     let shadow = fragment == "shadow";
+    let farm = fragment == "farm";
+    let farm_layouts = [
+        PackVertex::layout(),
+        wgpu::VertexBufferLayout {
+            attributes: &wgpu::vertex_attr_array![3=>Float32x3,4=>Float32x3,5=>Unorm8x4],
+            ..PackVertex::layout()
+        },
+        wgpu::VertexBufferLayout {
+            attributes: &wgpu::vertex_attr_array![6=>Float32x3,7=>Float32x3,8=>Unorm8x4],
+            ..PackVertex::layout()
+        },
+        wgpu::VertexBufferLayout {
+            attributes: &wgpu::vertex_attr_array![9=>Float32x3,10=>Float32x3,11=>Unorm8x4],
+            ..PackVertex::layout()
+        },
+        wgpu::VertexBufferLayout {
+            array_stride: size_of::<Matrix>() as u64,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: &wgpu::vertex_attr_array![12=>Float32x4,13=>Float32x4,14=>Float32x4,15=>Float32x4],
+        },
+    ];
     let layouts = [
         PackVertex::layout(),
         wgpu::VertexBufferLayout {
@@ -392,7 +413,7 @@ fn pipeline(
         },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: wgpu::TextureFormat::Depth32Float,
-            depth_write_enabled: fragment == "solid",
+            depth_write_enabled: fragment == "solid" || farm,
             depth_compare: wgpu::CompareFunction::LessEqual,
             stencil: Default::default(),
             bias: Default::default(),
@@ -402,13 +423,13 @@ fn pipeline(
         cache: None,
         vertex: wgpu::VertexState {
             module: &shader,
-            entry_point: Some(if shadow { "base" } else { "vs" }),
+            entry_point: Some(if farm { "vs_farm" } else if shadow { "base" } else { "vs" }),
             compilation_options: Default::default(),
-            buffers: &layouts[usize::from(shadow)..],
+            buffers: if farm { &farm_layouts } else { &layouts[usize::from(shadow)..] },
         },
         fragment: Some(wgpu::FragmentState {
             module: &shader,
-            entry_point: Some(fragment),
+            entry_point: Some(if farm { "solid" } else { fragment }),
             compilation_options: Default::default(),
             targets: &[Some(wgpu::ColorTargetState {
                 format,
@@ -467,6 +488,7 @@ impl Scene {
         format: wgpu::TextureFormat,
         meshes: &ColdMeshes,
         shader: &wgpu::ShaderModule,
+        view: &wgpu::Buffer,
         layouts: [&wgpu::BindGroupLayout; 3],
         water: &WaterGeometry,
         world: &InitialWorld,
@@ -572,6 +594,8 @@ impl Scene {
             .collect();
         let forest = forests::Forest::new(
             device,
+            format,
+            view,
             shader,
             layouts,
             meshes,
