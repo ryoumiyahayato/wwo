@@ -487,7 +487,6 @@ impl Host {
                             "draw_calls":counts.draw_calls,
                             "instances":counts.by_mesh.iter().sum::<u32>(),
                             "by_mesh":counts.by_mesh,
-                            "farm_instances":counts.farms,
                             "vertex_invocations":counts.vertex_invocations,
                             "gpu_ms":counts.gpu_ms,
                         }),

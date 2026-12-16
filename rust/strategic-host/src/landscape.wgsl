@@ -353,48 +353,6 @@ fn rural_cover(land: LandCover, grade: f32, height: f32, detail: f32) -> LandCov
     return result;
 }
 
-fn rural_contact_sample(page: LandscapePage, offset: vec2f) -> vec2f {
-    let point = page.texel+offset;
-    let water = textureSampleLevel(terrain_detail,linear,point/264.,page.slot,0.).a;
-    let uv = point/vec2f(792.,264.);
-    let a = textureSampleLevel(regional_cover,linear,uv+vec2f(1./3.,0.),page.regional_slot,0.);
-    let forest = dot(textureSampleLevel(regional_cover,linear,uv,page.regional_slot,0.),vec4f(.25));
-    return vec2f(a.b*.44 - a.g*.26 - forest*.69 - a.a - water*1.6, a.b-a.g);
-}
-
-struct RuralContact {
-    shift: vec2f,
-    shared_edge: f32,
-};
-
-fn rural_contact(page: LandscapePage, latitude: f32, enclosure: f32, mpp: f32) -> RuralContact {
-    let dx = vec2f(.72,0.);
-    let dy = dx.yx;
-    let wet_east = textureSampleLevel(terrain_detail,linear,(page.texel+dx)/264.,page.slot,0.).a;
-    let wet_west = textureSampleLevel(terrain_detail,linear,(page.texel-dx)/264.,page.slot,0.).a;
-    let wet_north = textureSampleLevel(terrain_detail,linear,(page.texel-dy)/264.,page.slot,0.).a;
-    let wet_south = textureSampleLevel(terrain_detail,linear,(page.texel+dy)/264.,page.slot,0.).a;
-    let fallback=vec2f(wet_west-wet_east,wet_south-wet_north)*200.;
-    let regional=page.regional_fade*regional_scale(mpp);
-    if page.regional_slot<0 || regional<=0. {return RuralContact(fallback,0.);}
-    let east = rural_contact_sample(page,dx)-rural_contact_sample(page,-dx);
-    let north = rural_contact_sample(page,-dy)-rural_contact_sample(page,dy);
-    var edge = 0.;
-    if enclosure>.001 && mpp<42. {
-        let local = textureSampleLevel(regional_cover,linear,
-            page.texel/vec2f(792.,264.)+vec2f(1./3.,0.),page.regional_slot,0.);
-        let span = (PI*EARTH)/f32(256u<<7u);
-        let gradient = vec2f(east.y/max(.12,cos(radians(latitude))),north.y)/(1.44*span);
-        // Where the data actually distinguishes adjoining arable and
-        // grazing land, use its dividing curve as a common boundary.
-        let rate = length(gradient);
-        let distance = abs(local.b-local.g)/max(.00001,rate);
-        edge = field_margin(distance,2.,mpp)*smoothstep(.00027,.00068,rate)
-            *smoothstep(.51,.78,local.b+local.g)*(1.-smoothstep(14.,42.,mpp));
-    }
-    return RuralContact(mix(fallback,clamp(vec2f(east.x,north.x),vec2f(-1.),vec2f(1.))*120.,regional),edge*regional);
-}
-
 fn geographic_ground_tint(ll: vec2f, fallback: vec3f) -> vec3f {
     if textureNumLayers(landscape_data) <= 1u { return fallback; }
     let layers = landscape_layers(ll);
@@ -414,251 +372,9 @@ fn landscape_survey_mask(ll: vec2f, mpp: f32) -> f32 {
     return clamp(1. + survey.a, 0., 1.);
 }
 
-struct FieldInterval {
-    index: f32,
-    phase: f32,
-    width: f32,
-};
-
-fn field_interval(position: f32, variation: f32, seed: u32) -> FieldInterval {
-    let nominal = floor(position);
-    let stride = 116831u;
-    let key = bitcast<u32>(i32(nominal))*stride + seed;
-    // Each shared boundary stays inside its nominal interval, so neighbours meet in order.
-    let split = nominal + landscape_random(key)*variation;
-    if position < split {
-        let start = nominal-1. + landscape_random(key-stride)*variation;
-        let width = split-start;
-        return FieldInterval(nominal-1.,(position-start)/width,width);
-    }
-    let end = nominal+1. + landscape_random(key+stride)*variation;
-    let width = end-split;
-    return FieldInterval(nominal,(position-split)/width,width);
-}
-
 fn field_region(ll: vec2f, centre: vec2f, half_extent: vec2f) -> f32 {
     let delta = abs(ll-centre)/half_extent;
     return 1.-smoothstep(.72,1.,max(delta.x,delta.y));
-}
-
-fn field_metres(ll: vec2f, origin: vec2f) -> vec2f {
-    return (ll-origin)*111195.*vec2f(cos(radians(origin.y)),1.);
-}
-
-fn interval_edge(field: FieldInterval, span: f32) -> f32 {
-    return min(field.phase,1.-field.phase)*field.width*span;
-}
-
-fn field_margin(distance: f32, width: f32, mpp: f32) -> f32 {
-    return (1.-smoothstep(width,width+max(.65,mpp*.64),distance))
-        * min(1.,2.*width/max(1.,mpp));
-}
-
-struct FarmRegion {
-    holding: vec2f,
-    subdivisions: vec2f,
-    enclosure: f32,
-}
-
-struct FarmContact {
-    shift: vec2f,
-    divide: vec2f,
-    exposed: f32,
-    settled: f32,
-    pasture: f32,
-    page: LandscapePage,
-}
-
-fn farm_ground_sample(page: LandscapePage, offset: vec2f) -> vec2f {
-    let point = page.texel+offset;
-    if any(point<vec2f(.5)) || any(point>vec2f(263.5)) { return vec2f(0.); }
-    let uv = point/vec2f(792.,264.);
-    let crop_grass = textureSampleLevel(regional_cover,linear,uv+vec2f(1./3.,0.),page.regional_slot,0.).bg;
-    let known = textureSampleLevel(regional_cover,linear,uv+vec2f(2./3.,0.),page.regional_slot,0.).a;
-    return crop_grass*known*page.regional_fade;
-}
-
-fn farm_use(cover: vec2f, parcel_key: f32, fallback: f32) -> f32 {
-    let open = cover.x+cover.y;
-    let cultivated = cover.x/max(.001,open);
-    // The stable parcel threshold allocates the observed share to crops
-    // or pasture across neighbouring holdings.
-    let arable = smoothstep(parcel_key-.12,parcel_key+.12,cultivated);
-    return mix(fallback,arable,smoothstep(.24,.73,open));
-}
-
-// Draw broad cultivation bands rather than literal, sub-pixel plough lines.
-// Soil palette and width vary gently by thermal proxy (latitude/elevation).
-// Mapping comes from the regional crop channel, not a climate model.
-fn field_row_ink(within: vec2f, span: vec2f, grade: f32, warm: f32,
-                confidence: f32, seed: f32, footprint: f32) -> vec3f {
-    let pitch = mix(132.,214.,warm);
-    let resolved = 1.-smoothstep(pitch*.16,pitch*.40,footprint);
-    let strength = confidence*resolved*(1.-smoothstep(.10,.30,grade));
-    if strength <= .001 { return vec3f(0.); }
-    let transverse = select(within.y*span.y,within.x*span.x,span.x>span.y);
-    let phase = 2.*PI*(transverse/pitch+seed);
-    let shelves = .78*cos(phase)+.22*cos(phase*2.+.9);
-    let pigment = mix(vec3f(.034,.035,.027),vec3f(.047,.040,.026),warm);
-    return pigment*shelves*strength;
-}
-// The reach ends at a transverse divide. Approaches on opposing sides
-// of that divide belong to different holdings and need not meet end to end.
-fn farm_holding(base: vec3f, axis: vec2f, mpp: f32, region: FarmRegion, site: FarmContact,
-                texels: mat2x2<f32>, warm: f32) -> vec3f {
-    let reach = field_interval(axis.y/(region.holding.y*2.),.67,1277u);
-    let reach_key = bitcast<u32>(i32(reach.index))*28571u;
-    let approach = (landscape_random(reach_key+4513u)-.5)*1.45;
-    let facing = approach*.40;
-    let bend = (reach.phase-.5)*facing*region.holding.x;
-    let u = field_interval((axis.x+bend)/region.holding.x,.67,reach_key+9143u);
-    let row = bitcast<u32>(i32(u.index))*19681u;
-    let lane_position = landscape_random(row+reach_key+751u);
-    let stagger = mix(.34,.66,lane_position);
-    // Each approach splits one reach into a facing pair. Cross-lanes are
-    // bounded by the approach and the reach, which also own their headlands.
-    let back = reach.phase >= stagger;
-    let fraction = select(stagger,1.-stagger,back);
-    let phase = (reach.phase-select(0.,stagger,back))/fraction;
-    let v = FieldInterval(select(0.,1.,back),phase,reach.width*2.*fraction);
-    let key = row+reach_key+select(0u,42221u,back);
-    let rotation = landscape_random(key+1483u);
-    let span = vec2f(u.width,v.width)*region.holding;
-    let shear = facing*region.holding.x/(reach.width*2.*region.holding.y);
-    let holding_use = rotation;
-    let farm = landscape_random(key+6981u);
-    let soil = mix(vec3f(.569,.524,.369),vec3f(.608,.558,.407),farm);
-    let summer = mix(vec3f(.474,.510,.342),vec3f(.533,.553,.378),farm);
-    let rotated_use = mix(summer,soil,smoothstep(.29,.84,holding_use));
-    let grouping = 1.-smoothstep(70.,123.,mpp);
-    let open_ground = 1.-smoothstep(.19,.55,site.exposed);
-    // The two holdings approached from one corridor remain legible as a
-    // pair before either one's internal fences can be resolved.
-    let approach_color = landscape_random(row+reach_key+5041u);
-    let corridor = mix(summer,soil,smoothstep(.12,.88,approach_color));
-    let grouped = mix(corridor,rotated_use,1.-smoothstep(16.,47.,mpp));
-    let farm_color = mix(base,grouped,
-        mix(.37,1.,open_ground));
-    var color = mix(base,farm_color,grouping*.91);
-
-    let within = vec2f(u.phase,v.phase);
-    // A holding keeps its common approach and headland while different
-    // strips subdivide it towards the interior.
-    let end = interval_edge(v,region.holding.y);
-    let side = interval_edge(u,region.holding.x);
-    let edge = min(side,end);
-    let interior = smoothstep(3.,15.,edge);
-    let chart = field_interval(within.x*region.subdivisions.x,.44,key+5501u);
-    let strip = bitcast<u32>(i32(chart.index))*15217u;
-    let lengths = field_interval(within.y*region.subdivisions.y,.55,key+strip+9221u);
-    let strip_span = span/region.subdivisions;
-    let inner = min(interval_edge(chart,strip_span.x),interval_edge(lengths,strip_span.y));
-    let field = landscape_random(key+strip+bitcast<u32>(i32(lengths.index))*8941u);
-    let texture_scale = min(strip_span.x*chart.width,strip_span.y*lengths.width);
-    let detail = (1.-smoothstep(texture_scale*.05,texture_scale*.16,mpp))*grouping;
-    var field_use = clamp(holding_use+(field-.5)*.45,0.,1.);
-    if site.page.regional_slot>=0 && detail>.001 {
-        // Allocate mixed crop and grazing to the strip that owns it.
-        // Sample its interior in Z7 space and keep nearby water and
-        // woodland contacts at their source locations.
-        let across = (.5-chart.phase)*chart.width*strip_span.x;
-        let along = (.5-lengths.phase)*lengths.width*strip_span.y;
-        let centre = vec2f(across-shear*along,along);
-        let cover = farm_ground_sample(site.page,texels*centre);
-        field_use = farm_use(cover,field,field_use);
-    }
-    color = mix(color,mix(summer,soil,field_use),
-        detail*interior*.63);
-    if site.page.regional_slot>=0 && mpp<86. {
-        // Only classified arable ground can receive the row ink. Root the
-        // evidence at this existing parcel/paint sample, not the camera.
-        let observed = farm_ground_sample(site.page,vec2f(0.));
-        let support = smoothstep(.15,.50,observed.x)
-            * smoothstep(.34,.72,observed.x/max(.001,observed.x+observed.y));
-        let pitch_gate = min(1.,min(span.x,span.y)/310.);
-        color += field_row_ink(within,span,site.exposed,warm,
-            support*grouping*interior*pitch_gate,rotation,mpp);
-    }
-    let inside = field_margin(inner,1.1,mpp)*(1.-smoothstep(6.,18.,mpp))*interior;
-    color = mix(color,vec3f(.462,.503,.338),inside*.40);
-
-    // A lane on selected shared longitudinal sides, with other sides
-    // left as a verge or hedge. No roads cross the inside of a holding.
-    let merge = landscape_random(row+select(0u,19681u,u.phase>.5)+337u);
-    // An approach that serves a neighbour must meet its holding. A lane
-    // cannot run through steep ground or carry on into unmanaged pasture.
-    let access = 1.-smoothstep(.085,.24,site.exposed);
-    let lane = merge>.65 && access>.45;
-    let hedge = !lane && merge<region.enclosure;
-    let at_divide = !back && v.phase<.5 || back && v.phase>.5;
-    let cross_key = select(row+reach_key+221u,
-        select(reach_key,reach_key+28571u,back)+221u,at_divide);
-    let cross_use = landscape_random(cross_key);
-    let cross_lane = end<side && cross_use<(.12+site.settled*.43)*access;
-    let headland = end<side && !cross_lane && cross_use<region.enclosure*.78;
-    let boundary = field_margin(edge,select(1.7,4.4,hedge||headland),mpp);
-    let dividing_hedge = select(hedge,headland,end<side);
-    let verge = select(vec3f(.443,.477,.331),vec3f(.340,.426,.285),dividing_hedge);
-    color = mix(color,verge,boundary*(1.-smoothstep(23.,53.,mpp))*select(.23,.78,dividing_hedge));
-    if lane || cross_lane {
-        let distance = select(side,edge,cross_lane);
-        let track = field_margin(distance,3.2,mpp)*(1.-smoothstep(14.,42.,mpp));
-        color = mix(color,vec3f(.569,.528,.435),track*.83);
-    }
-    return color;
-}
-
-fn farm_axis(metres: vec2f, terrain: vec2f) -> vec2f {
-    // Continuous, low-curvature corridors are steered by landform and
-    // geographic contacts. Their local width never depends on the camera.
-    let cross = metres.y*.00031+metres.x*.00011;
-    let along = metres.x*.00021-metres.y*.00016;
-    return metres+vec2f(520.*sin(cross),490.*sin(along))+terrain;
-}
-
-fn field_texel_basis(east: vec2f, north: vec2f, sample_size: vec2f) -> mat2x2<f32> {
-    // Convert offsets on the dominant world chart back to the QSC grid.
-    let determinant = east.x*north.y-east.y*north.x;
-    return mat2x2<f32>(vec2f(north.y,east.y)/sample_size,
-        -vec2f(north.x,east.x)/sample_size)*(1./determinant);
-}
-
-fn cultivated_fields(base: vec3f, ll: vec2f, world: vec3f, mpp: f32, height: f32,
-                     site: FarmContact) -> vec3f {
-    let visible = (1.-smoothstep(74.,124.,mpp))*smoothstep(45.,62.5,mpp);
-    if visible <= 0. { return base; }
-
-    // Every site uses the same world-space holding lattice. Terrain shape
-    // and observed cover steer it; country coordinates do not select layouts.
-    let warm = 1.-smoothstep(17.,51.,abs(ll.y)+max(0.,height)*.013);
-    let region = FarmRegion(vec2f(1860.,1440.),vec2f(5.,2.),.16);
-    let bent = vec2f(1.3,-1.4)*height+site.shift;
-    let latitude_scale = max(.16,cos(radians(ll.y)));
-    let sample_size = (PI*EARTH)/f32(256u<<7u)*vec2f(latitude_scale,1.);
-    let rotation = transpose(mat3x3<f32>(vec3f(.80,.60,0.),vec3f(-.36,.48,.80),vec3f(.48,-.64,.60)));
-    let rotated = rotation*world;
-    let metres = rotated*EARTH;
-    let facing = abs(rotated);
-    let strongest = max(facing.x,max(facing.y,facing.z));
-    let weights = smoothstep(vec3f(strongest-.10),vec3f(strongest),facing);
-    let angle = radians(ll);
-    let east = vec3f(cos(angle.x),0.,-sin(angle.x));
-    let e = rotation*east;
-    let n = rotation*cross(world,east);
-    var ink = vec3f(0.);
-    if weights.x > 0. {
-        let basis = field_texel_basis(e.yz,n.yz,sample_size);
-        ink += farm_holding(base,farm_axis(metres.yz,bent),mpp,region,site,basis,warm)*weights.x;
-    }
-    if weights.y > 0. {
-        let basis = field_texel_basis(e.zx,n.zx,sample_size);
-        ink += farm_holding(base,farm_axis(metres.zx,bent),mpp,region,site,basis,warm)*weights.y;
-    }
-    if weights.z > 0. {
-        let basis = field_texel_basis(e.xy,n.xy,sample_size);
-        ink += farm_holding(base,farm_axis(metres.xy,bent),mpp,region,site,basis,warm)*weights.z;
-    }
-    return mix(base,ink/dot(weights,vec3f(1.)),visible);
 }
 
 fn material_grain(world: vec3f, mpp: f32, layer: i32, span: f32, fade: f32) -> f32 {
@@ -681,23 +397,6 @@ fn woodland_ground(world: vec3f, latitude: f32, height: f32, mpp: f32, original:
 fn rock_share(land: LandCover, grade: f32, height: f32) -> vec2f {
     let bare = land.bare*max(smoothstep(.13,.48,grade),smoothstep(1550.,3550.,height)*.70);
     return vec2f(bare,smoothstep(.43,.95,grade)*.47);
-}
-
-fn frontage_weight(road: FieldRoad, mpp: f32) -> f32 {
-    return (1.-smoothstep(27.,49.,road.clearance))*(1.-smoothstep(14.,36.,mpp));
-}
-
-fn field_frontage(road: FieldRoad, mpp: f32, pasture: f32) -> vec3f {
-    // Use a mapped approach as the first boundary. Each side has its own
-    // holding entrance and cross divisions with no change to the road network.
-    let side = select(19u,43u,road.side>=0.);
-    let entrance = field_interval(road.station/370.,.53,side+2551u);
-    let key = side+bitcast<u32>(i32(entrance.index))*17159u;
-    let front = field_interval(entrance.phase*3.,.48,key+8753u);
-    let field = landscape_random(key+bitcast<u32>(i32(front.index)));
-    let color = mix(vec3f(.461,.509,.346),vec3f(.564,.532,.379),field*(1.-pasture*.63));
-    let boundary = field_margin(interval_edge(front,entrance.width*370./3.),1.45,mpp);
-    return mix(color,vec3f(.404,.468,.326),boundary*.74);
 }
 
 fn biome_span(layer: i32) -> f32 {
@@ -1078,61 +777,6 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
                 slope: vec2f, height: f32, fine: LandscapeLayer, water: f32, mpp: f32,
                 unrecorded: f32, ground_gain: f32) -> vec3f {
     if view.road_layer.x==4u {return vec3f(land.urban,land.grass+land.crop,land.forest);}
-    // Keep partial land-cover mixtures. The field ink resolves in observed
-    // arable ground and cannot claim woods, water or settled land.
-    let exposed = max(max(land.urban,land.forest),max(land.snow,land.damp));
-    let agriculture = land.crop/max(.001,land.crop+land.grass+land.shrub+land.forest);
-    let crop = smoothstep(.22,.63,land.crop)*smoothstep(.36,.65,agriculture);
-    let enclosure = smoothstep(.15,.57,agriculture) * smoothstep(.28,.79,land.grass + land.crop)
-        * (1. - smoothstep(.11,.31,length(slope)));
-    let enclosed_pasture = smoothstep(.037,.19,agriculture)*smoothstep(.24,.69,land.grass);
-    let open_pasture = smoothstep(.097,.32,agriculture)*smoothstep(.12,.58,land.grass)
-        *(1.-smoothstep(.027,.10,length(slope)))*.65;
-    let pasture = mix(open_pasture,enclosed_pasture,enclosure);
-    let mosaic_slope = mix(vec2f(.044,.15),vec2f(.075,.23),enclosure);
-    let mosaic = smoothstep(.035,.16,agriculture)*smoothstep(.50,.80,land.grass+land.crop)
-        *(1.-smoothstep(mosaic_slope.x,mosaic_slope.y,length(slope)))*land.regional;
-    let owned = (1.-smoothstep(.18,.47,exposed))*(1.-smoothstep(.19,.47,length(slope)))
-        *(1.-smoothstep(.02,.24,water));
-    var cultivation = CROP_GROUND;
-    let holding = smoothstep(.006,.032,max(max(crop,pasture),mosaic) * owned)
-        * (1. - smoothstep(78.,120.,mpp)) * fine.weight;
-    if holding > 0. {
-        // Terrain and mapped edges steer the holding before its strips
-        // are generated. Only Z7 defines the layout at every zoom.
-        let elevation = landscape_elevation(fine.page,vec2f(0.));
-        let road = field_road(ll,49.);
-        let contact = rural_contact(fine.page,ll.y,enclosure,mpp);
-        let shore = contact.shift*1.55;
-        let divide = slope+shore*.0037;
-        let site = FarmContact(shore,divide,length(slope)+land.forest*.52,land.urban,
-            land.grass+land.damp*.7,fine.page);
-        // The road-facing holding and its verge take the land first.
-        // Generate the wider field hierarchy beyond that shared headland.
-        let front = frontage_weight(road,mpp);
-        var surface = CROP_GROUND;
-        if front < 1. { surface = cultivated_fields(CROP_GROUND,ll,world,mpp,elevation,site); }
-        if front > 0. { surface = mix(surface,field_frontage(road,mpp,site.pasture),front); }
-        let verge_support = enclosure * (1. - smoothstep(12.,28.,mpp))
-            * (1. - smoothstep(19.,25.,road.clearance));
-        if verge_support > 0. {
-            let verge = verge_habitat(land,road);
-            let hedge = field_margin(abs(road.clearance-8.5),1.8,mpp);
-            surface = mix(surface,vec3f(.372,.444,.302),hedge * verge * verge_support);
-        }
-        let grain = material_grain(world,mpp,FIELD,44.,6.3);
-        let road_edge = smoothstep(-.8,5.5,road.clearance);
-        let verge = mix(GRASS_GROUND,surface,road_edge);
-        cultivation = mix(CROP_GROUND,verge*(1.+grain*.51),crop*owned);
-        // Both sides of observed agricultural ground use the same holding
-        // surface. The land-cover channels retain their original shares.
-        let held = mosaic * owned * (1. - smoothstep(53.,114.,mpp));
-        let held_surface = verge*(1.+grain*.37);
-        cultivation = mix(cultivation,held_surface,held*.93);
-        let perimeter = contact.shared_edge * enclosure * owned * road_edge;
-        let hedge = vec3f(.366,.442,.302);
-        cultivation = mix(CROP_GROUND,mix(cultivation,hedge,perimeter * .72),holding);
-    }
     let near_gain = closeup_weight(mpp)*fine.weight*(1.-smoothstep(.02,.28,water))
         * (1.-smoothstep(.035,.44,land.urban));
     let grade = length(slope);
@@ -1160,8 +804,7 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
     let pbr_ao = mix(1.,clamp(p0.ao * bw.x + p1.ao * bw.y + p2.ao * bw.z,.15,1.),confidence);
 
     let unsettled = unrecorded * (1. - smoothstep(5., 24., mpp));
-    let crop_tint = mix(pbr_albedo, cultivation, .55 * crop * owned * (1. - smoothstep(24., 120., mpp)));
-    let urban_tint = mix(crop_tint, mix(BUILT_GROUND, vec3f(.511,.519,.412), unsettled), land.urban * .35);
+    let urban_tint = mix(pbr_albedo, mix(BUILT_GROUND, vec3f(.543,.509,.431), unsettled), land.urban * .35);
     let macro_luma = max(.12, dot(urban_tint, vec3f(.299, .587, .114)));
     let matched_pbr = clamp(urban_tint * mix(vec3f(1.), base / vec3f(macro_luma), .58), vec3f(0.), vec3f(1.));
 
@@ -1207,8 +850,7 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
         paint *= 1.-contours*ground_gain;
         paint = mix(paint,paint*vec3f(.73,.86,.82),damp*scan_support*.36);
         if near_gain > 0. {
-            let ink = paint + (cultivation-CROP_GROUND)*.49;
-            paint = mix(paint,closeup_surface(ink,world,land,form,height,mpp,pbr_nxy,0.),near_gain*ground_gain);
+            paint = mix(paint,closeup_surface(paint,world,land,form,height,mpp,pbr_nxy,0.),near_gain*ground_gain);
         }
         return clamp(mix(base,paint,oil_dry(water)),vec3f(0.),vec3f(1.));
     }
@@ -1243,15 +885,12 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
     lit = mix(lit,lit * .78,damp * material_support * .39);
     lit = mix(lit,vec3f(.62,.75,.86),grazing) + vec3f(1.,.97,.92) * specular;
     if near_gain > 0. {
-        let ink = lit + (cultivation-CROP_GROUND)*.32;
-        lit = mix(lit,closeup_surface(ink,world,land,form,height,mpp,pbr_nxy,1.),near_gain);
+        lit = mix(lit,closeup_surface(lit,world,land,form,height,mpp,pbr_nxy,1.),near_gain);
     }
     return clamp(lit,vec3f(0.),vec3f(1.));
 
 }
 
-// Negative until local terrain and cover are available.
-var<private> farm_valley:f32=-1.;
 fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
                   unrecorded: f32) -> vec3f {
     let theme = map_theme();
@@ -1291,12 +930,16 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     let cover = rural_cover(land,length(slope)/weight,height/weight,0.0);
     let grade=length(slope)/weight;
     let valley=max(cover.damp,smoothstep(1.5,14.,(banks-height)/weight));
-    if grade<.065+.045*valley && cover.forest+cover.snow<.54 && cover.bare<.58 && water<.32 {
-        farm_valley=valley;
-    }
     let ground_gain = strength*modern*weight;
     let ground = ground_motif(base,ll,world,cover,slope/weight,height/weight,layers.fine,water,
         mpp,unrecorded,ground_gain);
+    if mpp<145. {
+        let suitable=(1.-smoothstep(.04,.135+valley*.04,grade))
+            *(1.-smoothstep(.12,.60,cover.forest+cover.snow))
+            *(1.-smoothstep(.30,.72,cover.bare))
+            *(1.-smoothstep(.01,.32,water));
+        farm_site=vec2f(suitable*ground_gain,height/weight);
+    }
     let lit=ground_temperature(ground,world,water,mpp,cover.damp,smoothstep(.015,.28,grade));
     if oil { return lit; }
     return mix(fallback,lit,ground_gain);
@@ -1384,39 +1027,8 @@ fn paris_core_weight(ll: vec2f) -> f32 {
     return smoothstep(0.,.0025,min(border.x,border.y));
 }
 
-fn market_garden(ll: vec2f, world: vec3f, mpp: f32) -> vec3f {
-    let road = field_road(ll,49.);
-    let front = frontage_weight(road,mpp);
-    let verge = smoothstep(-1.,5.5,road.clearance);
-    let grain = 1.+material_grain(world,mpp,FIELD,29.,5.4)*.51;
-    if front>=.999 {
-        return mix(GRASS_GROUND,field_frontage(road,mpp,.37)*grain,verge);
-    }
-    let metres = field_metres(ll,vec2f(2.385,48.922));
-    let strip = vec2f(.63,.777);
-    let axis = vec2f(dot(metres,vec2f(strip.y,-strip.x)),dot(metres,strip));
-    // The local archive describes this axis and the strip areas. The
-    // reconstructed garden encloses groups of adjacent beds with common
-    // headlands. The individual beds only resolve at street scale.
-    let headland = field_interval(axis.y/194.,.58,5581u);
-    let key = bitcast<u32>(i32(headland.index))*17737u;
-    let block = field_interval(axis.x/116.,.58,key+7433u);
-    let strip_key = key+bitcast<u32>(i32(block.index))*21169u;
-    let across = field_interval(block.phase*4.,.48,strip_key+9071u);
-    let group = landscape_random(strip_key);
-    let growth = mix(group,landscape_random(strip_key+bitcast<u32>(i32(across.index))),
-        (1.-smoothstep(3.5,9.5,mpp))*.48);
-    let ink = mix(vec3f(.479,.522,.352),vec3f(.559,.539,.382),growth);
-    let cross = field_margin(interval_edge(headland,194.),2.6,mpp);
-    let edge = field_margin(interval_edge(block,116.),1.65,mpp);
-    let row = field_margin(interval_edge(across,block.width*29.),.9,mpp);
-    let parcel = mix(ink,vec3f(.451,.477,.326),max(cross,edge)*.59+row*(1.-max(cross,edge))*.35);
-    var surface = parcel;
-    if front>.001 { surface = mix(parcel,field_frontage(road,mpp,.37),front); }
-    return mix(GRASS_GROUND,surface*grain,verge);
-}
-
 fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_streets:bool) -> vec3f {
+    farm_site=vec2f(0.);
     let page=historic_surface_page(ll,mpp);
     if page.weight<=.001 || water>=.65 || all(base==vec3f(1.,0.,1.)) {
         return natural_relief(base,ll,world,water,mpp,0.);
@@ -1448,7 +1060,8 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
     let fringe=select(0.,1.-paris_core_weight(ll),page.paris);
     if natural>.001 {color=natural_relief(base,ll,world,water,mpp,fringe)*natural;}
     if park.a>.001 {color+=park_pigment(park,world,mpp)*support;}
-    if garden>.001 {color+=market_garden(ll,world,mpp)*garden;}
+    farm_site.x*=natural;
+    if garden>.001 {color+=fields_1900(GRASS_GROUND,ll,world,mpp,0.,1.)*garden;}
     if built.x+built.y>.001 {
         let court=select(vec3f(.554,.523,.468),vec3f(.625,.610,.568),page.paris)
             *(1.+material_grain(world,mpp,SETTS,21.,10.)*.36);

@@ -1308,14 +1308,7 @@ fn close_terrain(ll:vec2f,footprint:f32,base:vec4f) -> vec4f {
         if base.a<0. {return vec4f(base.rgb,mix(base.a,occupied.r,surveyed*weight*crop));}
         let other=max(0.,1.-dot(occupied,vec3f(1.)));
         let crop_ink=vec3f(.57,.54,.36);
-        var crop_surface=crop_ink;
-        let parcel_weight=1.-smoothstep(120.,180.,footprint);
-        if occupied.b>.12 && parcel_weight>0. {
-            let crop=occupied.b*(1.-smoothstep(.04,.26,occupied.r));
-            let contact=FarmContact(vec2f(0.),vec2f(0.),0.,0.,0.,LandscapePage(vec2f(0.),-1,-1,0.,0.));
-            crop_surface=mix(crop_ink,cultivated_fields(crop_ink,ll,landscape_world(ll),footprint,0.,contact),
-                smoothstep(.12,.72,crop)*parcel_weight);
-        }
+        let crop_surface=fields_1900(crop_ink,ll,landscape_world(ll),footprint,0.,occupied.b);
         let dry=1.-occupied.r;
         let surface=(other*vec3f(.43,.51,.33)
             +occupied.g*vec3f(.255,.41,.31)
@@ -1718,65 +1711,75 @@ fn town_point(at:u32) -> vec2f {
     return vec2f(bitcast<f32>(city_water[at]),bitcast<f32>(city_water[at+1u]));
 }
 
-// HYDE cells run north to south, twelve per degree. Intensity selects
-// contiguous holdings, never the opacity of the cultivated ground.
-fn hyde_use(ll:vec2f,root:u32) -> u32 {
-    let dir=city_water[root+64801u];
-    if dir==0u {return 0u;}
-    let tile=vec2u(clamp((vec2f(ll.x,-ll.y)+vec2f(180.,90.))*12.,vec2f(0.),vec2f(4319.,2159.)));
+// January 1 = 0. Shift six calendar months before evaluating southern sites.
+// Centres are mid-April, July, October and January in the local year.
+fn local_season(lat:f32)->f32 {
+    return fract((view.north.w+select(0.,6.,lat<0.)+8.5)/12.)*4.;
+}
+
+fn winter_snow(lat:f32,height:f32,phase:f32)->f32 {
+    if abs(lat)<23.5 {return 0.;}
+    let winter=1.-smoothstep(.24,.50,abs(phase-3.));
+    return winter*smoothstep(36.,58.,abs(lat)+.011*max(0.,height));
+}
+
+// Decode to areas before interpolating. A rice fraction must not bleed
+// from an almost empty cell into a neighbouring wheat-growing region.
+fn hyde_cell(p:vec2i,root:u32,dir:u32)->vec3f {
+    let tile=vec2u(vec2i((p.x+4320)%4320,clamp(p.y,0,2159)));
     let page=city_water[root+dir+tile.y/12u*360u+tile.x/12u];
-    if page==0u {return 0u;}
+    if page==0u {return vec3f(0.);}
     let idx=tile.y%12u*12u+tile.x%12u;
-    return (city_water[root+page+idx/8u]>>(idx%8u*4u))&15u;
+    let bits=city_water[root+page+idx/4u]>>((idx%4u)*8u);
+    let q=vec2f(vec2u(bits,bits>>3u)&vec2u(7u))/7.;
+    return vec3f(q*q,q.x*q.x*f32((bits>>6u)&3u)/3.);
 }
 
-fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,root:u32) -> vec3f {
-    if farm_valley<0. || mpp>=145. {return base;}
-    let use_bits=hyde_use(ll,root);
-    if use_bits==0u {return base;}
-    let distant=smoothstep(45.,62.5,mpp);
-    let soil_base=mix(base,vec3f(.44,.405,.30),.19);
-    if distant<=0. {return soil_base;}
-    let intensity=f32(use_bits&7u)/7.;
-    let east=ll.x>=97. && ll.y>17. && ll.y<56.;
-    let prairie=ll.x< -32. && ll.x> -170.;
-    // Fixed chart coordinates keep farms independent of nearest-city changes.
-    let grid=ll*vec2f(23.,31.)+vec2f(.31,.65);
-    let cell=bitcast<vec2u>(vec2i(floor(grid)));
-    let key=cell.x*116831u+cell.y*24571u;
-    let cluster=ground_field(world*(EARTH/3100.));
-    if cluster+.45*intensity+.18*farm_valley<.20+.21*landscape_random(key+79u) {return base;}
-    let turn=landscape_random(key+61u);
-    let local=fract(grid)-.5;
-    let q=select(local,local.yx,turn<.5);
-    let tilt=.035+.14*fract(2.*turn);
-    let p=(q+tilt*vec2f(q.y,-q.x))*(1.+tilt)+.5;
-    if any(abs(p-.5)>=vec2f(.5)) {return base;}
-    let rows=select(select(10.,6.,prairie),16.,east);
-    // Terraced bunds bend in paddies. Western hedgerows follow the block.
-    let paddy=east && (use_bits>=8u || farm_valley>.45);
-    let v=p.y*rows+select(0.,.27*sin(p.x*9.+turn*21.),paddy);
-    let row=key+bitcast<u32>(i32(floor(v)))*3917u;
-    let count=select(select(5.,2.,prairie),7.,east)+floor(select(4.,2.,prairie)*landscape_random(row+233u));
-    // Offset alternate boundaries without shearing the field rows.
-    let u=p.x*(count-1.)+.22+.56*landscape_random(row+401u);
-    let seed=landscape_random(row+u32(u)*8971u+1703u);
-    let wheat=select(vec3f(.665,.575,.397),vec3f(.68,.615,.49),prairie);
-    let green=select(vec3f(.405,.483,.315),vec3f(.37,.465,.446),paddy);
-    let soil=select(vec3f(.401,.308,.232),vec3f(.49,.378,.266),east);
-    let pigment=select(select(soil,green,seed>.27),wheat,seed>.62);
-    let margin=(.5-abs(fract(vec2f(u,v))-.5))/vec2f(count-1.,rows);
-    let boundary=min(min(p.x,1.-p.x),min(margin.x,margin.y));
-    let bank=1.-smoothstep(.0007,max(.002,mpp*.00032),boundary);
-    let phase=select(p.y+p.x*(seed-.5)*.48,p.x+p.y*(seed-.5)*.48,fract(seed*7.)>.57);
-    let furrow=cos(phase*163.+seed*23.)*(1.-smoothstep(42.,72.,mpp));
-    let field=mix(pigment,base,.33)+.032*furrow;
-    let ink=mix(field,vec3f(.205,.198,.133),bank*select(.63,.81,!east && !prairie));
-    let weight=.55+.15*fract(seed*16.);
-    return mix(soil_base,mix(base,ink,weight*(1.-smoothstep(95.,145.,mpp))),distant);
+fn hyde_cover(ll:vec2f)->vec3f {
+    let size=arrayLength(&city_water);
+    if size<64806u {return vec3f(0.);}
+    let root=city_water[size-4u];
+    let dir=city_water[root+64801u];
+    if dir==0u {return vec3f(0.);}
+    // North to south, twelve centres per degree, across sparse page seams.
+    let pixel=(vec2f(ll.x,-ll.y)+vec2f(180.,90.))*12.-.5;
+    let p=vec2i(floor(pixel));
+    let f=smoothstep(vec2f(0.),vec2f(1.),fract(pixel));
+    return mix(mix(hyde_cell(p,root,dir),hyde_cell(p+vec2i(1,0),root,dir),f.x),
+               mix(hyde_cell(p+vec2i(0,1),root,dir),hyde_cell(p+vec2i(1,1),root,dir),f.x),f.y);
 }
 
-// Shared by the road material and the near farm exclusion pass.
+fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,height:f32,suitable:f32)->vec3f {
+    if mpp>=145. || suitable<=.001 || view.road_layer.x==4u {return base;}
+    let area=hyde_cover(ll);
+    let amount=area.x+.60*area.y;
+    if amount<=.005 {return base;}
+    let arable=area.x/amount;
+    let rice=area.z/max(.001,area.x);
+    let broad=ground_field(world*(EARTH/1410.));
+    let fine=ground_field(world.zxy*(EARTH/230.))*(1.-smoothstep(42.,130.,mpp));
+    let moisture=clamp(.46+.64*broad+.33*fine+.19*rice,0.,1.);
+    let phase=local_season(ll.y);
+    // Two green growing cycles in the tropics, with no winter rest.
+    let cycle=1.+.32*sin(PI*(phase+.48*broad));
+    let season=select(phase,cycle,abs(ll.y)<23.5);
+    let delta=abs(vec4f(0.,1.,2.,3.)-season);
+    let w=1.-smoothstep(vec4f(.20),vec4f(.80),min(delta,4.-delta));
+    let spring=mix(vec3f(.37,.277,.191),vec3f(.51,.649,.281),moisture);
+    let summer=mix(vec3f(.355,.548,.207),vec3f(.204,.478,.241),moisture);
+    let harvest=mix(vec3f(.787,.562,.229),vec3f(.886,.753,.34),moisture);
+    let fallow=mix(vec3f(.69,.598,.443),vec3f(.556,.482,.356),moisture);
+    let crop=spring*w.x+summer*w.y+harvest*w.z+fallow*w.w;
+    let meadow=vec3f(.495,.599,.312)*w.x+vec3f(.329,.492,.245)*w.y
+        +vec3f(.57,.55,.301)*w.z+vec3f(.598,.539,.405)*w.w;
+    let snow=winter_snow(ll.y,height,phase)*smoothstep(-.48,.65,.23+broad+.34*fine);
+    let tint=mix(mix(meadow,crop,arable),vec3f(.835,.822,.778),snow);
+    let light=clamp(dot(base,vec3f(.28,.57,.15))-.48,-.24,.24);
+    let density=smoothstep(.005,.47,amount*(1.+.58*broad+.24*fine));
+    let opacity=.84*density*suitable*(1.-smoothstep(65.,145.,mpp));
+    return mix(base,tint*(1.+.63*light+.095*fine+.055*broad),opacity);
+}
+
 fn corridor_list(ll:vec2f,root:u32)->u32 {
     let directory=city_water[root+64800u];
     if directory==0u {return 0u;}
@@ -1867,6 +1870,10 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     return color;
 }
 
+// Natural relief supplies suitability and elevation for this fragment.
+// Apply historical town limits here, after the surveyed surface weights
+// are known. Modern built cover extends far beyond the 1900 settlements.
+var<private> farm_site:vec2f;
 fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     if wet>=.65 || mpp>=310. || view.road_layer.x==4u {return base;}
     let root=city_water[arrayLength(&city_water)-4u];
@@ -1878,6 +1885,7 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     var park_distance=10.;
     var road_distance=1e6;
     var edge=1e6;
+    var rural=1.;
 
     loop {
         if link==0u {break;}
@@ -1902,6 +1910,7 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
         let count=city_water[head+9u];
         let mask=roads+count*50u;
         edge=min(edge,r-radius);
+        rural=min(rural,smoothstep(.72,1.52,r/max(1.,radius)));
         if station<24. {
             for(var j=0u;j<count;j++){
                 let path=roads+j*50u;
@@ -1939,8 +1948,8 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
             park_distance=min(park_distance,length(pos));
         }
     }
-    var ground=base;
-    if cover.x<.55 && wet<.32 {ground=fields_1900(base,ll,world,mpp,root);}
+    let open=rural*(1.-smoothstep(.01,.43,cover.x));
+    var ground=fields_1900(base,ll,world,mpp,farm_site.y,farm_site.x*open);
     if edge>=8500. && cover.x<.001 {return ground;}
     let drift=ground_field(world*(EARTH/790.));
     let fine=ground_field(world.zxy*(EARTH/186.)+vec3f(1.6,4.7,2.2));

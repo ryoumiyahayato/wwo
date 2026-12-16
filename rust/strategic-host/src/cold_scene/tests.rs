@@ -43,7 +43,8 @@ fn vertex_layout_and_both_instance_shaders_validate() {
     )
     .validate(&module)
     .unwrap();
-    assert_eq!(module.entry_points.len(), 6);
+    let entries: Vec<_> = module.entry_points.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(entries, ["vs", "solid", "wake", "base", "shadow"]);
 }
 
 #[test]

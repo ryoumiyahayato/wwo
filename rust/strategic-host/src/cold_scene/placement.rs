@@ -1537,15 +1537,7 @@ impl<'a> Plan<'a> {
                 for cell in cells {
                     let b = cell.bounds();
                     let p = [(b.west + b.east) / 2., (b.south + b.north) / 2.];
-                    if let Some(center) = self.nearby(key, p, DVec2::X, 95., 220.)? {
-                        if key == "grain_elevator_1900" {
-                            self.place(
-                                self.catalog.get("global_farmstead_barn")?,
-                                shifted(center, DVec2::Y * 210.),
-                                DVec2::Y,
-                                70.,
-                            )?;
-                        }
+                    if self.nearby(key, p, DVec2::X, 95., 220.)?.is_some() {
                         break;
                     }
                 }

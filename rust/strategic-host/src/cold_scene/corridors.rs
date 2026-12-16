@@ -204,8 +204,26 @@ pub(crate) fn encode(
 }
 
 // HYDE 3.2.1, 1900. Keep native 5 arc-minute cells. A zero directory entry
-// covers a whole empty degree. Each occupied cell has 3 intensity bits and
-// one rice flag. No second map texture or per-frame resource queries.
+// covers a whole empty degree. Store square-root area fractions to retain
+// sparse cultivation, plus the share of cropland planted with rice.
+fn field_byte(crop: f32, pasture: f32, rice: f32, area: f32) -> u32 {
+    let fraction = |ha: f32| ((ha / area).clamp(0., 1.).sqrt() * 7.).round() as u32;
+    let paddy = if crop > 0. {
+        ((rice / crop).clamp(0., 1.) * 3.).round() as u32
+    } else {
+        0
+    };
+    fraction(crop) | (fraction(pasture) << 3) | (paddy << 6)
+}
+
+#[test]
+fn field_byte_separates_cropland_pasture_and_rice() {
+    assert_eq!(field_byte(0., 0., 8., 100.), 0);
+    assert_eq!(field_byte(0., 100., 0., 100.), 7 << 3);
+    assert_eq!(field_byte(100., 0., 0., 100.), 7);
+    assert_eq!(field_byte(25., 1., 25., 100.), 4 | (1 << 3) | (3 << 6));
+}
+
 fn encode_fields(words: &mut Vec<u32>) {
     use wwo_map_lab::resource_geography::agriculture::{CellId, Field};
     let start = words.len();
@@ -213,7 +231,7 @@ fn encode_fields(words: &mut Vec<u32>) {
     words.resize(start + 64800, 0);
     for y in 0..180 {
         for x in 0..360 {
-            let mut tile = [0u32; 18];
+            let mut tile = [0u32; 36];
             for i in 0..144 {
                 let ll = [
                     x as f64 - 180. + ((i % 12) as f64 + 0.5) / 12.,
@@ -222,13 +240,9 @@ fn encode_fields(words: &mut Vec<u32>) {
                 let id = CellId::at(ll).unwrap();
                 let crop = id.hectares(Field::Cropland).unwrap_or(0.);
                 let pasture = id.hectares(Field::Pasture).unwrap_or(0.);
-                let share = (crop + pasture * 0.60) / id.area_ha() as f32;
-                if share < 0.008 {
-                    continue;
-                }
-                let rice = crop > 0. && id.hectares(Field::Rice).unwrap_or(0.) > crop * 0.16;
-                let intensity = (share.sqrt() * 8.).ceil().min(7.) as u32;
-                tile[i / 8] |= (intensity | (rice as u32) << 3) << ((i % 8) * 4);
+                let rice = id.hectares(Field::Rice).unwrap_or(0.);
+                let cell = field_byte(crop, pasture, rice, id.area_ha() as f32);
+                tile[i / 4] |= cell << ((i % 4) * 8);
             }
             if tile.iter().any(|&w| w != 0) {
                 words[start + y * 360 + x] = words.len() as u32;

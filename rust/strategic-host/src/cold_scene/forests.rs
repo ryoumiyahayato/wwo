@@ -12,9 +12,7 @@ const KINDS: [&str; 3] = [
 const LIMIT: u64 = 16_384;
 const CHUNKS: usize = 4096;
 const DRAW: u64 = 20;
-const FIELD_LIMIT: u64 = 8192;
-// Three groves, three shadows and four farm cultures. Align the matrices.
-const ROW_OFFSET: u64 = (10 * DRAW).next_multiple_of(16);
+const ROW_OFFSET: u64 = (6 * DRAW).next_multiple_of(16);
 const BIN: i32 = 4;
 const COLS: i32 = 360 * BIN;
 const ROWS: i32 = 180 * BIN;
@@ -122,10 +120,6 @@ impl Exclusions {
 }
 
 pub(crate) struct Forest {
-    fields: [[wgpu::Buffer; 4]; 4],
-    farm_select: wgpu::ComputePipeline,
-    farm_pipeline: wgpu::RenderPipeline,
-    clock: wgpu::BindGroup,
     assets: [GpuMeshId; 3],
     select: wgpu::ComputePipeline,
     finish: wgpu::ComputePipeline,
@@ -139,8 +133,6 @@ pub(crate) struct Forest {
 impl Forest {
     pub(super) fn new(
         device: &wgpu::Device,
-        format: wgpu::TextureFormat,
-        view: &wgpu::Buffer,
         shader: &wgpu::ShaderModule,
         layouts: [&wgpu::BindGroupLayout; 3],
         meshes: &ColdMeshes,
@@ -152,28 +144,7 @@ impl Forest {
         use wgpu::BufferUsages as U;
         let [a, b, c] = KINDS.map(|key| catalog.get(key));
         let assets = [a?.id, b?.id, c?.id];
-        let mut commands = [[0u32; 5]; 10];
-        let fields = crate::glb_cold_loader::farm_poses()?.map(|poses| {
-            poses.map(|vertices| {
-                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("HYDE seasonal farm"),
-                    contents: bytemuck::cast_slice(&vertices),
-                    usage: U::VERTEX,
-                })
-            })
-        });
-        for (i, poses) in fields.iter().enumerate() {
-            commands[6 + i][0] = (poses[0].size() / size_of::<PackVertex>() as u64) as u32;
-        }
-        let farm_pipeline = super::pipeline(device, format, "farm");
-        let clock = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("Farm wind clock"),
-            layout: &farm_pipeline.get_bind_group_layout(0),
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: view.as_entire_binding(),
-            }],
-        });
+        let mut commands = [[0u32; 5]; 6];
         for (i, id) in assets.iter().enumerate() {
             commands[i][0] = meshes.mesh(*id).unwrap().index_count;
             commands[i + 3][0] = 6; // non-indexed ground shadow
@@ -188,10 +159,10 @@ impl Forest {
         // Two storage bindings remain after QWG and road data on downlevel
         // devices. Prefix the matrix buffer with commands, and the read-only
         // exclusion index with the changing list of visible chunks.
-        let capacity = 3 * LIMIT + 4 * FIELD_LIMIT;
+        let capacity = 3 * LIMIT;
         let mut output =
             vec![0u32; (ROW_OFFSET + capacity * size_of::<Matrix>() as u64) as usize / 4];
-        output[..50].copy_from_slice(commands.as_flattened());
+        output[..30].copy_from_slice(commands.as_flattened());
         let draws = initial(
             "Forest commands and instances",
             &output,
@@ -243,10 +214,6 @@ impl Forest {
             })
         };
         Ok(Self {
-            fields,
-            farm_pipeline,
-            farm_select: compute("farm_select"),
-            clock,
             assets,
             select: compute("forest_select"),
             finish: compute("forest_finish"),
@@ -292,11 +259,6 @@ impl Forest {
     pub(crate) fn visible(&self) -> bool {
         !self.requested.is_empty()
     }
-    pub(crate) fn close_fields(&self) -> bool {
-        self.previous
-            .as_ref()
-            .is_some_and(|(camera, ..)| camera.mpp < 5_000. / camera::SCALE_TARGET_PIXELS)
-    }
     pub(crate) fn compute(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
@@ -306,7 +268,7 @@ impl Forest {
             return;
         }
         self.dirty = false;
-        for i in (0..3).chain(6..10) {
+        for i in 0..3 {
             encoder.clear_buffer(&self.draws, i * DRAW + 4, Some(4));
         }
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
@@ -321,10 +283,6 @@ impl Forest {
             pass.set_bind_group(i as u32, g, &[]);
         }
         pass.dispatch_workgroups(4, 4, self.requested.len() as u32);
-        if self.close_fields() {
-            pass.set_pipeline(&self.farm_select);
-            pass.dispatch_workgroups(4, 4, self.requested.len() as u32);
-        }
         pass.set_pipeline(&self.finish);
         pass.dispatch_workgroups(1, 1, 1);
     }
@@ -339,19 +297,6 @@ impl Forest {
             return;
         }
         let bytes = LIMIT * size_of::<Matrix>() as u64;
-        if self.close_fields() {
-            pass.set_pipeline(&self.farm_pipeline);
-            pass.set_bind_group(0, &self.clock, &[]);
-            let span = FIELD_LIMIT * size_of::<Matrix>() as u64;
-            for (i, poses) in self.fields.iter().enumerate() {
-                for (slot, pose) in poses.iter().enumerate() {
-                    pass.set_vertex_buffer(slot as u32, pose.slice(..));
-                }
-                let start = ROW_OFFSET + 3 * bytes + i as u64 * span;
-                pass.set_vertex_buffer(4, self.draws.slice(start..start + span));
-                pass.draw_indirect(&self.draws, (6 + i as u64) * DRAW);
-            }
-        }
         pass.set_pipeline(shadow);
         for i in 0..3 {
             pass.set_vertex_buffer(

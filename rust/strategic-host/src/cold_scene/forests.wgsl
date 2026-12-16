@@ -5,7 +5,7 @@ struct ForestInput {
     mask: array<u32>,
 };
 struct ForestOutput {
-    draws: array<LandscapeDraw,10>,
+    draws: array<LandscapeDraw,6>,
     rows: array<mat4x4f>,
 };
 @group(1) @binding(9) var<storage,read> grove_in: ForestInput;
@@ -34,105 +34,6 @@ fn forest_clear(ll:vec2f, metres:vec2f, radius:f32)->bool {
 fn forest_dry(ll:vec2f)->bool {
     // Unknown pages cannot admit a site while the map is panning.
     return (water_area(ll)&3u)==1u;
-}
-
-// January 1 = 0. Shift six calendar months before evaluating southern sites.
-// Centres are mid-April, July, October and January in the local year.
-fn local_season(lat:f32)->f32 {
-    return fract((view.north.w+select(0.,6.,lat<0.)+8.5)/12.)*4.;
-}
-
-fn winter_snow(lat:f32,height:f32,phase:f32)->f32 {
-    if abs(lat)<23.5 {return 0.;}
-    let winter=1.-smoothstep(.24,.50,abs(phase-3.));
-    return winter*smoothstep(36.,58.,abs(lat)+.011*max(0.,height));
-}
-
-// P77's displayed land corridors can depart from the network centreline.
-fn clear_of_corridors(ll:vec2f,metres:vec2f,root:u32)->bool {
-    let list=corridor_list(ll,root);
-    if list==0u {return true;}
-    for(var i=0u;i<city_water[root+list];i++) {
-        let run=city_water[root+list+1u+i];
-        var p=root+(run&0x3fffffu);
-        let end=p+3u*(run>>22u);
-        var a=(town_point(p)-ll)*metres;
-        for(;p<end;p+=3u) {
-            let b=(town_point(p+3u)-ll)*metres;
-            let dir=b-a;
-            let d=a-dir*clamp(dot(a,dir)/max(.001,dot(dir,dir)),-1.,0.);
-            if dot(d,d)<330.*330. {return false;}
-            a=b;
-        }
-    }
-    return true;
-}
-
-@compute @workgroup_size(8,8,1)
-fn farm_select(@builtin(global_invocation_id) id:vec3u) {
-    let chunk=grove_in.chunks[id.z];
-    let cell=chunk.xy/2u+id.xy;
-    let ll=(vec2f(cell)+.5)/vec2f(f32(chunk.z/2u),49152.)*vec2f(360.,-180.)+vec2f(-180.,90.);
-    let world=landscape_world(ll);
-    let px=landscape_pixels(world);
-    let screen=view.viewport.xy;
-    let mpp=view.viewport.z*EARTH;
-    let margin=300./mpp;
-    if any(px<vec2f(-margin)) || any(px>screen+margin) {return;}
-    let root=city_water[arrayLength(&city_water)-4u];
-    let bits=hyde_use(ll,root);
-    if bits==0u {return;}
-    let seed=landscape_seed(cell);
-    let intensity=f32(bits&7u)/7.;
-    let pitch=view.chart_origin.z;
-    let capacity=min(1.,7400.*407.*407.*pitch/(screen.x*screen.y*mpp*mpp));
-    let rank=landscape_random(seed+917u);
-    let share=min(capacity,.91*intensity*intensity);
-    if rank>=share {return;}
-    let page=landscape_page(ll,7u,false);
-    if page.fade<=0. || page.slot<0 || landscape_coverage(page)>.09 {return;}
-    let cover=landscape_material(page,1.,1.,false);
-    if cover.forest>=.26 || cover.urban>.18 || cover.snow>.07 {return;}
-    let slope=landscape_slope(page,ll.y,.83,7u);
-    let terrace=ll.x>=-10. && ll.x<48. && ll.y>29. && ll.y<45.;
-    if length(slope)>select(.085,.15,terrace) {return;}
-    let metres=vec2f(max(.01,cos(radians(ll.y))),1.)*(PI*EARTH/180.);
-    if !forest_clear(ll,metres,285.) || field_road(ll,310.).clearance<305. {return;}
-    if !clear_of_corridors(ll,metres,root) {return;}
-    if landscape_habitat(cover,historic_surface_page(ll,0.)).unassigned<.88 {return;}
-    for(var j=-2;j<=2;j++) {
-        for(var i=-2;i<=2;i++) {
-            if !forest_dry(ll+vec2f(f32(i),f32(j))*100./metres) {return;}
-        }
-    }
-    let rice=(bits&8u)!=0u || (ll.x>=95. && ll.x<150. && ll.y>17. && ll.y<56.);
-    let america=ll.x< -32. && ll.x> -170.;
-    let kind=select(select(select(0u,3u,terrace),2u,america),1u,rice);
-    let index=atomicAdd(&grove_out.draws[6u+kind].count,1u);
-    if index>=8192u {return;}
-    let phase=local_season(ll.y);
-    let height=landscape_elevation(page,vec2f(0.));
-    let snow=winter_snow(ll.y,height,phase);
-    // Stagger two tropical growth cycles, staying within the green poses.
-    let cycle=1.+.34*sin(PI*(phase+2.*landscape_random(seed+991u)));
-    let state=select(phase,cycle,abs(ll.y)<23.5);
-    let tilt=sqrt(max(0.,1.-pitch*pitch));
-    let inv=1./(screen*mpp);
-    let up=vec3f(0.,2.*tilt*inv.y,-pitch*inv.y*.25);
-    let right=vec3f(2.*inv.x,0.,0.);
-    let ahead=vec3f(0.,2.*pitch*inv.y,tilt*inv.y*.25);
-    let east=vec3f(cos(radians(ll.x)),0.,-sin(radians(ll.x)));
-    let e=dot(east,view.chart_east.xyz);
-    let n=dot(east,view.chart_north.xyz);
-    let x=right*e+ahead*n+up*slope.x;
-    let z=right*n-ahead*e-up*slope.y;
-    let swap=landscape_random(landscape_seed(cell/3u)+271u)>.5;
-    let sign_x=select(-1.,1.,landscape_random(seed+109u)<.5);
-    let pos=vec3f(2.*px.x/screen.x-1.,1.-2.*px.y/screen.y,.5+(.5-px.y/screen.y)*tilt/(4.*pitch));
-    let alpha=(1.-smoothstep(45.,62.5,mpp))*(1.-smoothstep(.92,1.,rank/capacity));
-    let tint=.80+.19*landscape_random(seed+551u);
-    grove_out.rows[49152u+kind*8192u+index]=mat4x4f(vec4f(sign_x*select(x,z,swap),state),
-        vec4f(up,alpha),vec4f(sign_x*select(z,-x,swap),snow),vec4f(pos,tint));
 }
 
 @compute @workgroup_size(8,8,1)
@@ -213,8 +114,6 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
 
 @compute @workgroup_size(4)
 fn forest_finish(@builtin(local_invocation_index) kind:u32) {
-    let fields=min(8192u,atomicLoad(&grove_out.draws[6u+kind].count));
-    atomicStore(&grove_out.draws[6u+kind].count,fields);
     if kind>=3u {return;}
     let count=min(16384u,atomicLoad(&grove_out.draws[kind].count));
     atomicStore(&grove_out.draws[kind].count,count);

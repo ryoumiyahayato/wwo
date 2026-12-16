@@ -532,7 +532,8 @@ fn vec3(bytes: [u8; 12]) -> [f32; 3] {
 
 // Each pose has one vertex per triangle corner. The generator preserves
 // corner order so the GPU can blend the four streams without remapping.
-pub(crate) fn farm_poses() -> io::Result<[[Vec<PackVertex>; 4]; 4]> {
+#[cfg(test)]
+fn farm_poses() -> io::Result<[[Vec<PackVertex>; 4]; 4]> {
     macro_rules! pose {
         ($culture:literal, $season:literal) => {
             decode(include_bytes!(concat!(

@@ -18,32 +18,6 @@ fn pose_weights(phase:f32)->vec4f {
     return 1.-smoothstep(vec4f(.20),vec4f(.80),min(d,4.-d));
 }
 
-// Reuse the first lane group of the existing view uniform. Its time
-// component already follows the game speed and stops while paused.
-@group(0) @binding(0) var<uniform> wind_clock:vec4f;
-
-@vertex
-fn vs_farm(@location(0) p0:vec3f,@location(1) n0:vec3f,@location(2) c0:vec4f,
-           @location(3) p1:vec3f,@location(4) n1:vec3f,@location(5) c1:vec4f,
-           @location(6) p2:vec3f,@location(7) n2:vec3f,@location(8) c2:vec4f,
-           @location(9) p3:vec3f,@location(10) n3:vec3f,@location(11) c3:vec4f,
-           @location(12) x:vec4f,@location(13) y:vec4f,@location(14) z:vec4f,
-           @location(15) origin:vec4f)->InstanceOut {
-    let w=pose_weights(x.w);
-    var p=mat4x3f(p0,p1,p2,p3)*w;
-    let normal=mat4x3f(n0,n1,n2,n3)*w;
-    let color=mat4x4f(c0,c1,c2,c3)*w;
-    let crop=smoothstep(0.,6.,p.y)*(1.-smoothstep(14.,20.,p.y))*(1.-w.w);
-    let breeze=crop*sin(1.32*wind_clock.w+dot(p.xz,vec2f(.032,.047))+origin.w*71.);
-    p+=vec3f(1.15,.55,.32)*breeze;
-    let position=origin.xyz+x.xyz*p.x+y.xyz*p.y+z.xyz*p.z;
-    let light=.69+.39*max(0.,dot(normal,vec3f(-.54,.73,.42)));
-    // Soften subpixel furrows and leave the terrain grain visible.
-    let earth=mix(color.rgb,vec3f(.18,.145,.075),.15);
-    let pigment=mix(earth,vec3f(.72,.75,.74),z.w*max(0.,normal.y)*.86);
-    return InstanceOut(vec4f(position,1.),vec4f(pigment*light,.79*y.w),origin.w,p.y);
-}
-
 @vertex
 fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
       @location(3) x: vec4f, @location(4) y: vec4f,

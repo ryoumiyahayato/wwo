@@ -156,5 +156,5 @@ fn cards_and_production_farmland_wgsl_validate() {
     assert!(terrain
         .functions
         .iter()
-        .any(|(_, function)| function.name.as_deref() == Some("field_row_ink")));
+        .any(|(_, function)| function.name.as_deref() == Some("fields_1900")));
 }

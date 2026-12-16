@@ -703,6 +703,7 @@ struct GroundKey {
     origin: [f32;4],
     viewport: [f32;4],
     theme: f32,
+    month: f32,
     level: f32,
     lod: [[f32;4];2],
     close: [f32;3],
@@ -759,6 +760,7 @@ impl NearGround {
             let small=tx.abs()<key.viewport[0]*0.06 && ty.abs()<key.viewport[1]*0.06
                 && (sx-1.).abs()<0.04 && (sy-1.).abs()<0.04
                 && prev.axes==key.axes && prev.theme==key.theme && prev.level==key.level
+                && prev.month==key.month
                 && prev.road_layer==key.road_layer && prev.pages==key.pages && prev.water==key.water;
             if small && (prev.origin!=key.origin || prev.viewport!=key.viewport)
                 && target.moving.as_ref()!=Some(&key) {
@@ -2031,7 +2033,7 @@ impl Renderer {
         };
         let mut ground=crate::terrain::CityGround::default();
         self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
-            &self.device, format, &self.cold_meshes, &self.landscape_shader, &self.view,
+            &self.device, format, &self.cold_meshes, &self.landscape_shader,
             [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground)?);
         let indexing=Instant::now();
         let (words,masks)=ground.encode()?;
@@ -2745,7 +2747,7 @@ impl Renderer {
 
     pub fn landscape_counts(&self)->io::Result<LandscapeCounts> {
         if let Some(scene)=self.cold_scene.as_ref().filter(|s|s.forest.visible()) {
-            return Landscape::forest_counts(&self.device,&self.queue,scene.forest.commands(),scene.forest.close_fields());
+            return Landscape::forest_counts(&self.device,&self.queue,scene.forest.commands());
         }
         self.landscape.as_ref().map_or(Ok(LandscapeCounts::default()),|layer|layer.counts(&self.device,&self.queue))
     }
@@ -3402,6 +3404,7 @@ impl Renderer {
             } else if let (true,Some(terrain),Some(water))=(use_near,&self.terrain,&self.water_pages) {
                 let key=GroundKey {
                     axes:view.projection_axes,origin:view.projection_origin,viewport:view.viewport,
+                    month:view.axes[1][3],
                     theme:view.settings[3],level:view.map_style[2],lod:view.natural_lod,close:view.close_sample,
                     road_layer:view.road_layer[0],pages:terrain.ground_revision(),water:water.revision(),
                 };
