@@ -39,6 +39,21 @@ pub(crate) struct Leg {
     pub(super) lon_lat: Vec<Geo>,
 }
 
+impl Leg {
+    // Local streets share the ground index, without creating transport links.
+    pub(super) fn avenue(city: &str, leg: usize, points: [Geo; 2]) -> Self {
+        Self {
+            corridor_from: city.into(),
+            corridor_to: city.into(),
+            leg,
+            mode: "land".into(),
+            edge_id: format!("avenue:{city}"),
+            grade_1900: Some(1),
+            lon_lat: points.into(),
+        }
+    }
+}
+
 fn rows<T: DeserializeOwned>(bytes: &[u8]) -> impl Iterator<Item = io::Result<T>> + '_ {
     BufReader::new(GzDecoder::new(bytes))
         .lines()
