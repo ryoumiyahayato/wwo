@@ -543,20 +543,20 @@ mod tests {
         let mut expensive = b.create("german_empire").unwrap();
         let ids = ["place:berlin", "place:tokyo", "place:new_york"]
             .map(|p| advanced.stock_center(advanced.market_unit_at(p).unwrap(), p));
-        let mut farms = ids.clone();
-        // Compare the potato crop in staffed catchments with spare land. Rice in Tokyo reaches its land ceiling at opening.
-        farms[1] = advanced.macro_economy.markets()["empire_of_japan"].id.clone();
+        // A domestic market is a residual, not necessarily a producing catchment.
+        // Use the same staffed centers as the bakeries and isolate price from regional quotes.
+        let farms = ids.clone();
         let crops = ["potatoes"; 3];
+        let inputs = advanced.local_economic_inputs(&BTreeMap::new());
+        let potato = advanced.macro_economy.commodity_index("potatoes").unwrap();
+        let base = advanced.macro_economy.crisis_base_price("potatoes").unwrap() as f64;
         for (id, crop) in farms.iter().zip(crops) {
-            expensive
-                .macro_economy
-                .local
-                .get_mut(id)
-                .unwrap()
-                .goods
-                .get_mut(crop)
-                .unwrap()
-                .price_centimes *= 2;
+            let area = &inputs[id];
+            assert!(
+                area.hours > 0. && area.basket.get(crop).is_some_and(|&q| q > 0.)
+                    && area.resources.capacity(potato, 1., None) > 0.,
+                "{id} lacks labor, orders or land for {crop}"
+            );
         }
         // Control industries with the same prices but no research endowments.
         let mut b = three_continent_bootstrap();
@@ -564,10 +564,13 @@ mod tests {
             seed.unlocked.clear();
         }
         let mut control = b.create("german_empire").unwrap();
-        for w in [&mut advanced, &mut expensive, &mut control] {
+        for (w, price) in [(&mut advanced, base), (&mut expensive, base * 2.), (&mut control, base)] {
             // Compare staffed bakeries with retail orders and sufficient inputs in all three catchments.
             for ((id,farm), crop) in ids.iter().zip(&farms).zip(crops) {
-                w.macro_economy.local.get_mut(farm).unwrap().goods.get_mut(crop).unwrap().inventory = 0.;
+                let row = w.macro_economy.local.get_mut(farm).unwrap().goods.get_mut(crop).unwrap();
+                row.inventory = 0.;
+                row.set_price(price);
+                assert_eq!(row.unit_price(), price);
                 let node = w.macro_economy.local.get_mut(id).unwrap();
                 node.goods.get_mut("bread").unwrap().inventory = 0.;
                 let order = node.residents_served * 0.001;
@@ -582,6 +585,9 @@ mod tests {
             let a = &advanced.macro_economy.local[&id];
             let p = &expensive.macro_economy.local[&id];
             let c = &control.macro_economy.local[&id];
+            assert!(a.goods[crop].produced > 0., "{id} {crop} has no baseline harvest");
+            eprintln!("{id} {crop} at {base} -> {} centimes/t: {} -> {} t (no tech: {} t)", base * 2.,
+                a.goods[crop].produced, p.goods[crop].produced, c.goods[crop].produced);
             assert!(
                 p.goods[crop].produced > a.goods[crop].produced,
                 "{id} {crop} price response {:?} vs {:?}",
