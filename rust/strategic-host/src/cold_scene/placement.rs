@@ -789,16 +789,24 @@ impl<'a> Plan<'a> {
         let mut ends = 0;
         // Market, census and station records can describe the same town.
         // Resolve both ends before trimming changes their geometry.
+        let nearby = |origin: DVec3, reach: f64| {
+            districts
+                .iter()
+                .filter_map(|(&key, &(center, radius))| {
+                    let d = origin.distance(center) * EARTH;
+                    (d < radius * reach).then_some((key, d))
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|v| v.0)
+        };
         let owner_at = |node: &str, origin: DVec3| {
-            owners.get(node).map(String::as_str).or_else(|| {
-                districts
-                    .iter()
-                    .filter_map(|(&key, &(center, radius))| {
-                        let d = origin.distance(center) * EARTH;
-                        (d < radius).then_some((key, d))
-                    })
-                    .min_by(|a, b| a.1.total_cmp(&b.1))
-                    .map(|v| v.0)
+            owners.get(node).map(String::as_str).or_else(|| nearby(origin, 1.))
+        };
+        let outside_landmarks = |plan: &Self, p: Geo| {
+            plan.landmarks.values().all(|&index| {
+                let pose = plan.instances[index];
+                let size = pose.asset.extent() * pose.scale;
+                pose.up.distance(radial(p)) * EARTH >= size.x.hypot(size.z) + 70.
             })
         };
         for mut route in corridors::routes()? {
@@ -825,8 +833,12 @@ impl<'a> Plan<'a> {
             }
             for (side, owner) in cities.into_iter().enumerate() {
                 let origin = route.origin();
-                if route.rail || owner.is_some() {
-                    let (center, target) = owner.map_or((origin, 120.), |key| {
+                // Unowned suburban nodes can sit just outside the core. Keep
+                // the original endpoint there, including the full inbound leg.
+                let district = owner.or_else(|| nearby(origin, 1.65));
+                if route.rail || district.is_some() {
+                    let local = if route.rail { 120. } else { 0. };
+                    let (center, target) = owner.map_or((origin, local), |key| {
                         let (center, radius) = districts[key];
                         (center, radius * if route.rail { 0.91 } else { 0.82 })
                     });
@@ -841,6 +853,9 @@ impl<'a> Plan<'a> {
                                 continue;
                             }
                             if !route.rail {
+                                if !self.water.land(p)? || !outside_landmarks(self, p) {
+                                    continue;
+                                }
                                 joined = Some((i, j, p, axis));
                                 break 'sites;
                             }
@@ -860,8 +875,9 @@ impl<'a> Plan<'a> {
                         }
                     }
                     // Short branches can have their entire first chord inside
-                    // a reserved core. Seek an adjacent dry platform there.
-                    if joined.is_none() && route.rail {
+                    // a reserved core. Move the last approach chord to a
+                    // nearby dry street corner or platform in that case.
+                    if joined.is_none() {
                         'near: for &(i, j, p, next) in points.iter().take(10) {
                             for k in 1..=160 {
                                 let q = shifted(
@@ -873,11 +889,15 @@ impl<'a> Plan<'a> {
                                 let [e, n, _] = camera::frame(q).map(DVec3::from_array);
                                 let v = radial(next);
                                 let axis = DVec2::new(v.dot(e), v.dot(n)).normalize_or_zero();
-                                if self.water.clear(q, next, false)?
-                                    && self.place_scaled(station, q, axis, 145., 1.5)?
+                                if axis != DVec2::ZERO
+                                    && outside_landmarks(self, q)
+                                    && self.water.clear(q, next, false)?
+                                    && (!route.rail || self.place_scaled(station, q, axis, 145., 1.5)?)
                                 {
                                     joined = Some((i, j, q, axis));
-                                    heads.push(q);
+                                    if route.rail {
+                                        heads.push(q);
+                                    }
                                     break 'near;
                                 }
                             }
@@ -886,18 +906,14 @@ impl<'a> Plan<'a> {
                     let (i, j, p, axis) = joined
                         .ok_or_else(|| invalid(format!("no approach at {}", route.ends[side])))?;
                     route.trim(i, j, p);
-                    if let Some(city) = owner {
+                    if let Some(city) = district {
                         // Protect the approaching roadbed outside the gate too.
                         for q in route.frontage(target + 800.) {
                             self.reserve(q, 100., None);
                         }
                         let layout = layouts.get_mut(city).unwrap();
-                        if !layout
-                            .gates
-                            .iter()
-                            .any(|&(g, _)| radial(g).distance(radial(p)) * EARTH < 30.)
-                        {
-                            layout.gates.push((p, axis));
+                        if !layout.gates.iter().any(|&(g, _, rail)| g == p && rail == route.rail) {
+                            layout.gates.push((p, axis, route.rail));
                         }
                     }
                     if route.rail {
@@ -923,6 +939,7 @@ impl<'a> Plan<'a> {
         axes: &traffic::Axes,
         factories: u32,
         layout: &corridors::Layout,
+        envelope: Option<&[Pose]>,
     ) -> io::Result<(usize, usize)> {
         let mut rng = Stream(seed(city).max(1));
         let origin = camera::geographic(
@@ -966,11 +983,17 @@ impl<'a> Plan<'a> {
         } else {
             "global_forest_broadleaf"
         })?;
-        let roads = self.roads(origin, ground.radius, tier, layout)?;
-        for &(gate, _) in &layout.gates {
-            ground.plaza(project(radial(gate) - up) * EARTH);
-        }
-        self.parks(&roads, &mut ground, origin, tree, tier, &mut detail)?;
+        let roads = if let Some(lots) = envelope {
+            let roads = self.roads(origin, ground.radius, tier, layout, lots, city)?;
+            for &(gate, _, _) in &layout.gates {
+                ground.plaza(project(radial(gate) - up) * EARTH);
+            }
+            self.parks(&roads, &mut ground, origin, tree, tier, &mut detail)?;
+            roads
+        } else {
+            Vec::new()
+        };
+        let start = self.instances.len();
         // Setbacks, facade directions and paving all follow the pruned graph.
         let mut frontage: Vec<(DVec2, DVec2, u8)> = Vec::new();
         let attempts = [0, 23500, 2100, 720, 245, 120][tier as usize];
@@ -1126,6 +1149,20 @@ impl<'a> Plan<'a> {
                 }
             }
         }
+        if envelope.is_none() {
+            return Ok((0, 0));
+        }
+        if tier == 1 {
+            let lots = &self.instances[start..];
+            let served = lots
+                .iter()
+                .filter(|pose| avenues::nearest(&roads, project(pose.up - up) * EARTH).0 <= 900.)
+                .count();
+            eprintln!(
+                "avenue frontage {city}: {served}/{} plots within 900 m",
+                lots.len()
+            );
+        }
         for &node in &nodes {
             ground.lot(node, 1.);
             if tier == 1 {
@@ -1261,13 +1298,15 @@ impl<'a> Plan<'a> {
         }
         self.approaches(&mut layouts, &owners, &radii)?;
         for (anchors, tier, city) in districts {
+            let layout = layouts.remove(&city).ok_or_else(|| invalid(&city))?;
+            let plants = factories(anchors[0]);
+            // Sample buildable plots with the same masks, siting and seed as
+            // infill. This pass has no street setbacks or permanent reservations.
+            let mut preview = Plan::new(self.catalog, self.water);
+            preview.masks = self.masks;
+            preview.streets(&anchors, tier, &city, axes, plants, &layout, None)?;
             let (spokes, greens) = self.streets(
-                &anchors,
-                tier,
-                &city,
-                axes,
-                factories(anchors[0]),
-                &layouts.remove(&city).ok_or_else(|| invalid(&city))?,
+                &anchors, tier, &city, axes, plants, &layout, Some(&preview.instances),
             )?;
             roads += spokes;
             parks += greens;

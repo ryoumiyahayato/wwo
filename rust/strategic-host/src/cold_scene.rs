@@ -501,6 +501,7 @@ impl Scene {
         }
         plan.sites(|name| meshes.canal_lock_at(name, [1900, 1, 1]).is_some())?;
         plan.cities(&routes.axes, factories)?;
+        plan.crossings.models.append(&mut plan.crossings.avenues);
         plan.resources(&routes)?;
         let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
         let mut kit = BTreeMap::new();

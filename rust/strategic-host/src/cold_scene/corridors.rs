@@ -10,7 +10,7 @@ pub(super) const VILLAGE_MPP: f64 = 6250. / camera::SCALE_TARGET_PIXELS;
 pub(super) struct Layout {
     pub(super) anchor: Geo,
     pub(super) villages: Vec<Geo>,
-    pub(super) gates: Vec<(Geo, DVec2)>,
+    pub(super) gates: Vec<(Geo, DVec2, bool)>,
 }
 #[derive(Deserialize)]
 struct Cluster {
@@ -392,6 +392,7 @@ struct Bridge {
 #[derive(Default)]
 pub(super) struct Crossings {
     pub(super) models: Vec<Pose>,
+    pub(super) avenues: Vec<Pose>,
     bindings: BTreeMap<String, BTreeMap<usize, ([Geo; 2], f64)>>,
 }
 
