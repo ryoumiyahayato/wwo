@@ -20,7 +20,8 @@ impl InitialWorld {
                 || !(0..=self.clock.snapshot().total_minutes).contains(&w.founded_minute)
                 || !(100..=MAX_AMOUNT / 2).contains(&w.capital)
                 || self.enterprises.industry_batches.as_ref().and_then(|rows| rows.get(firm)).is_some_and(|&batches|
-                    batches > (self.clock.current_day() - w.founded_minute / MINUTES_PER_DAY) * p.daily_capacity)
+                    batches > self.enterprises.lines.get(firm).map_or(self.clock.current_day() - w.founded_minute / MINUTES_PER_DAY,
+                        |line| line.batches_between(w.founded_minute / MINUTES_PER_DAY, self.clock.current_day())).saturating_mul(p.daily_capacity))
                 || p.inputs.keys().chain(p.outputs.keys()).any(|good| self.macro_economy.commodity_index(good).is_none()) {
                 return Err(invalid("invalid runtime workshop identity or recipe"));
             }

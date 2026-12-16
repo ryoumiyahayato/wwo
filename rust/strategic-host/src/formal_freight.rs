@@ -210,6 +210,10 @@ impl InitialWorld {
             live.ids.extend(ids);
             true
         });
+        // A retained conversion leg keeps the equipment invoice in the same atomic batch.
+        for line in self.enterprises.lines.values() {
+            live.ids.extend(line.state.contracts().map(|job| job.receipt(line.state.key())));
+        }
         self.ledger.close_history(now, live)
     }
 

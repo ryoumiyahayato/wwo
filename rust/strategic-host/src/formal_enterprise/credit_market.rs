@@ -23,13 +23,13 @@ impl MacroEconomy {
             revenue += local.goods.get(good)?.unit_price() * *qty as f64 / 1000.;
             excess_demand |= self.commissioning_shortfall(center, good) * 1000. >= *qty as f64;
         }
-        let mut can_expand = shift == plant.daily_capacity && plant.daily_capacity < 1000
+        let mut can_expand = shift == plant.shift_capacity() && plant.daily_capacity < 1000
             && excess_demand && !plant.inputs.is_empty();
         for (good, qty) in &plant.inputs {
             cost += self.industrial_input_price(center, good) * *qty as f64 / 1000.;
             let stock = plant.remaining_material_milli(good)
                 .saturating_add((local.goods.get(good)?.inventory * 1000.).floor() as i64);
-            can_expand &= stock >= *qty * (shift + 1);
+            can_expand &= stock >= *qty * (shift + plant.shifts_per_line());
         }
         if revenue <= cost { return None; }
         let reserve = (cost * shift as f64 * REVIEW_DAYS as f64).ceil() as i64;

@@ -279,9 +279,11 @@ fn geography() -> io::Result<()> {
 }
 
 fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<()> {
+    let start = std::time::Instant::now();
     for _ in 0..95 {
         world.advance_migrated_domains(15, &BTreeMap::new())?;
     }
+    let first = start.elapsed();
     let sample = path == "continuous" && matches!(day, 1 | 90);
     let mut hours = BTreeMap::new();
     if sample {
@@ -292,7 +294,10 @@ fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<()> {
             .map(|(id, row)| (id, row.hours))
             .collect();
     }
+    let close = std::time::Instant::now();
     world.advance_migrated_domains(15, &BTreeMap::new())?;
+    let elapsed = first + close.elapsed();
+    eprintln!("P73 TIMING path={path} day={day} us={}", elapsed.as_micros());
     let (cash, budget) = world.ledger.cash_conservation();
     let deaths = world
         .macro_economy
@@ -348,8 +353,10 @@ fn p73_formal_90days() -> io::Result<()> {
         "native 15+15 differs"
     );
     eprintln!("P73 REPLAY WWOB v2 15+15 byte-identical: {} bytes", actual.len());
-    for file in [slot, original, replay] {
-        std::fs::remove_file(file)?;
+    std::fs::remove_file(slot)?;
+    if std::env::var_os("WWO_P73_KEEP_REPLAY").is_none() {
+        std::fs::remove_file(original)?;
+        std::fs::remove_file(replay)?;
     }
     Ok(())
 }

@@ -7,6 +7,7 @@ mod industry;
 mod ventures;
 pub use ventures::{Workshop, EnterpriseEquity};
 pub use industry::IndustrialPlant;
+pub(crate) use industry::Line;
 pub(crate) use material::MaterialOrder;
 
 #[derive(Default, Deserialize)]
@@ -69,6 +70,9 @@ struct Retail {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Enterprises {
+    // Saved separately so restore can validate the ledger and the registered site first.
+    #[serde(skip)]
+    pub(crate) lines: BTreeMap<String, industry::Line>,
     settled_day: i64,
     #[serde(default)]
     pub(crate) workshops: BTreeMap<String, Workshop>,

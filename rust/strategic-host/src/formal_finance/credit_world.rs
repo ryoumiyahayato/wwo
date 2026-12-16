@@ -78,7 +78,8 @@ impl InitialWorld {
     }
     fn credit_plant(&self, organization: &str) -> io::Result<&crate::formal_enterprise::IndustrialPlant> {
         let org = self.organization(organization).ok_or_else(|| invalid("unknown industrial organization"))?;
-        org.firm.as_ref().and_then(|firm| self.enterprise_opening.industry.get(firm))
+        org.firm.as_ref().and_then(|firm| self.enterprise_opening.industry.get(firm)
+            .map(|base| self.enterprises.lines.get(firm).map_or(base, |l| &l.plant)))
             .ok_or_else(|| invalid("credit requires a registered industrial site"))
     }
     pub(crate) fn credit_center(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> io::Result<String> {
@@ -199,6 +200,9 @@ impl InitialWorld {
         }
         let org = org.to_owned();
         let plant = self.credit_plant(&org)?.clone();
+        if self.production_method(&plant.firm()).is_some_and(|m| m.retrofit().is_some()) {
+            return Err(invalid("production line is being converted"));
+        }
         let site = &self.finance.private_credit.sites[&org];
         if site.status != EnterpriseStatus::Operating || site.operator != org
             || expansion && (commodity != "machinery" || quantity_milli % 1000 != 0 || quantity_milli < 1000)

@@ -45,7 +45,8 @@ impl InitialWorld {
             return Err(invalid("asset is not in the specified liquidation estate"));
         }
         let plant = self.enterprise_opening.industry.get(&site.firm)
-            .ok_or_else(|| invalid("unknown liquidating plant"))?.clone();
+            .ok_or_else(|| invalid("unknown liquidating plant"))?;
+        let plant = self.enterprises.lines.get(&site.firm).map_or(plant, |l| &l.plant).clone();
         let equipment_quantity = site.peak_capacity.checked_mul(1000)
             .filter(|n| (1..=MAX_AMOUNT).contains(n))
             .ok_or_else(|| invalid("invalid installed equipment quantity"))?;

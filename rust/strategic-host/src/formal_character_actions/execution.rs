@@ -73,6 +73,14 @@ impl InitialWorld {
         let (polity, region) = self.district_identity(district)?;
         let pool = self.residence_unit_at(self.current_place(actor).unwrap()).ok_or_else(|| invalid("workshop lacks local population"))?;
         let plant = IndustrialPlant::workshop_plant(id, name, &polity, &region, district, pool, recipe)?;
+        if let Some((good, units)) = plant.resource_lot() {
+            let index = self.macro_economy.commodity_index(good).ok_or_else(|| invalid("unknown resource"))?;
+            let capacity = (units * 1000.).ceil() as u64;
+            if !self.district_resources.districts.get(&district)
+                .is_some_and(|d| d.supports_working_capacity(index, capacity)) {
+                return Err(invalid("workshop lacks local pasture"));
+            }
+        }
         if plant.inputs.keys().chain(plant.outputs.keys()).any(|id| self.macro_economy.commodity_index(id).is_none()) {
             return Err(invalid("workshop recipe is outside the formal market catalogue"));
         }
@@ -241,6 +249,7 @@ impl InitialWorld {
                 self.enterprises.equity.insert(w.plant.organization(), EnterpriseEquity {
                     shares: BTreeMap::from([(r.actor.clone(), BP)]), manager: r.actor.clone() });
                 self.runtime_organizations.insert(w.plant.organization(), Organization::runtime_workshop(&w));
+                crate::formal_enterprise::Line::register(&mut self.enterprises.lines, &w.plant)?;
                 self.enterprises.workshops.insert(w.plant.firm(), w);
             }
             CharacterAction::Invest { offer } => {

@@ -139,7 +139,7 @@ impl MarketBook {
         // A market-generated processor can have only a registered polity
         // fallback as its address. The atlas routes that entire polygon to a
         // nearby city, not necessarily the market that funds and staffs it.
-        if !plant.inputs.is_empty() && plant.is_market_opening()
+        if plant.resource_lot().is_none() && plant.is_market_opening()
             && plant.district.strip_prefix("political_unit_fallback:") == Some(plant.polity.as_str())
         {
             return workforce.map(String::as_str);
@@ -147,7 +147,7 @@ impl MarketBook {
         // An unlocated industrial district can use the plant's registered
         // workforce market, rather than a domestic till without its workers.
         // Extraction remains tied to the resource catchment.
-        if !plant.inputs.is_empty() && district.is_none_or(|id| id == domestic) {
+        if plant.resource_lot().is_none() && district.is_none_or(|id| id == domestic) {
             workforce.or(district).map(String::as_str)
         } else {
             district.or(workforce).map(String::as_str)

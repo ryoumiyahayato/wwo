@@ -42,8 +42,33 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld) {
     list.heading(org_name(w, &id));
     button(list, "返回企业列表", Control::Tab(Panel::Finance, 0));
     let site = w.private_credit().sites().find(|s| s.organization == id);
-    let capacity = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
+    let mut capacity = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
+    if let Some(method) = &plant.method {
+        capacity *= i64::from(method.batches_per_day);
+        list.text(format!("生产方式 · {} · 每批 {} 人", method.name_zh, method.crew()));
+        if let Some(job) = w.production_method(&plant.firm()).and_then(|m| m.retrofit()) {
+            let target = wwo_map_lab::tech_pm::catalog().method(&job.target_id).unwrap();
+            list.note(format!("改造为{} · 还需停工 {} 天", target.name_zh, job.remaining_days));
+            capacity = 0;
+        }
+    }
     list.text(format!("日产能 {capacity} 批 · 累计完成 {batches} 批"));
+    if let Some(shift) = w.production_shift(&plant.firm()) {
+        let jobs = shift.jobs().map(|(job, count)| {
+            let name = match (job.occupation_id.as_str(), job.skill_id.as_deref()) {
+                (_, Some("engineering")) => "工程技能岗",
+                ("skilled_worker", _) => "熟练工",
+                ("farmer", _) => "农工",
+                _ => "普通工",
+            };
+            format!("{name} {count}")
+        }).collect::<Vec<_>>();
+        list.note(format!("当日 {} 批 · {}", shift.batches, jobs.join(" · ")));
+        for (id, quantity) in shift.losses_milli() {
+            let good = if id == "milk" { "鲜奶" } else { id };
+            list.note(format!("{good}损耗 {:.3} 吨", quantity as f64 / 1000.));
+        }
+    }
     if let Some(account) = w.ledger().default_account(&plant.firm()) {
         list.text(format!("企业现金 {} 生丁 · 可用 {} 生丁", account.cash, account.available));
     } else { list.note("企业结算账户尚不可用"); }

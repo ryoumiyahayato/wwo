@@ -13,7 +13,8 @@ impl InitialWorld {
         let crisis = self.dynamic_crises.industry_effects(self.clock.current_day());
         let mut daily = 0_i64;
         for (plant, _) in self.industrial_plants() {
-            if self.supply_authority(plant) != Some(owner) { continue; }
+            if self.supply_authority(plant) != Some(owner)
+                || self.production_method(&plant.firm()).is_some_and(|m| m.retrofit().is_some()) { continue; }
             let operator = plant.organization();
             let credit = self.private_credit();
             let site = credit.sites.get(&operator);
@@ -22,7 +23,7 @@ impl InitialWorld {
             let center = self.administrative_market_book()
                 .and_then(|book| book.plant_market(plant, domestic)).unwrap_or(domestic);
             let Some(policy) = self.supply_mandate(plant, &operator, center) else { continue };
-            let shifts = policy.batches.min(site.map_or(plant.daily_capacity, |s| s.daily_capacity));
+            let shifts = policy.batches.min(site.map_or(plant.daily_capacity, |s| s.daily_capacity) * plant.shifts_per_line());
             let inputs = plant.inputs.iter().map(|(good, qty)| {
                 self.macro_economy.industrial_input_price(center, good) * *qty as f64 / 1000.
             }).sum::<f64>();

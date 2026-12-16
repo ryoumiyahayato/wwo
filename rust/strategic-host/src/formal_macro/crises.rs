@@ -148,7 +148,7 @@ mod tests {
 
     // Isolate one catchment. Keep the live catalogue, recipes, resource ceilings,
     // settlement, household wallets, ledger and price clearing. Only opening
-    // stocks, the household basket and available shifts are scenario inputs.
+    // stocks, harvest deliveries, the household basket and available shifts are scenario inputs.
     fn market() -> MacroEconomy {
         let country = CountryInputs {
             income: 2200,
@@ -214,7 +214,7 @@ mod tests {
         fn settle(
             &mut self,
             operating: bool,
-            crops: f64,
+            wheat_milli: i64,
             industry: f64,
             basket: BTreeMap<&'static str, f64>,
         ) {
@@ -232,6 +232,18 @@ mod tests {
             self.conserved();
             let resources =
                 ResourceDay::new(&self.slots, PEOPLE * 8, 1., &BTreeMap::new(), |_| operating);
+            // A harvest is a physical delivery. Reducing labor cost alone
+            // cannot create a surplus above the market's order ceiling.
+            if wheat_milli > 0 {
+                let method = crate::tech_pm::catalog().method("farm_wheat").unwrap();
+                let tons = wheat_milli as f64 / 1000.;
+                let lots = wheat_milli as f64 / f64::from(method.outputs_milli["wheat"]);
+                let price = self.economy.local["local"].goods["wheat"].unit_price();
+                self.economy.industrial_hours.insert("local".into(), lots * method.daily_hours() as f64);
+                self.economy.industrial_payroll.insert("local".into(), 0.72 * tons * price);
+                self.economy.industrial_output_milli.entry("local".into()).or_default()
+                    .insert("wheat".into(), wheat_milli);
+            }
             let inputs = LocalInputs {
                 people: PEOPLE as f64,
                 classes: [1., 0., 0., 0., 0.],
@@ -240,8 +252,7 @@ mod tests {
                 resources,
                 basket,
                 technology: Productivity {
-                    crops,
-                    industry,
+                    industry_crisis: industry,
                     ..Default::default()
                 },
             };
@@ -341,7 +352,7 @@ mod tests {
         let base = s.economy.crisis_base_price("wheat").unwrap() as f64;
         let mut stressed = 0;
         for _ in 0..14 {
-            s.settle(false, 0., 0., basket());
+            s.settle(false, 0, 0., basket());
             let node = &s.economy.local["local"];
             let row = node.goods["wheat"];
             assert_eq!(row.produced, 0.);
@@ -365,7 +376,9 @@ mod tests {
         // Allow a quarter for prices to clear after the four-week bumper crop.
         let mut peak_stock = 0_f64;
         for day in 1..=90 {
-            s.settle(true, if day <= 28 { 3. } else { 0. }, 0., basket());
+            // At one tonne of daily demand, 28 days of 2.2 t deliveries
+            // exceed the 30-day warehouse target by 3.6 t.
+            s.settle(true, if day <= 28 { 2_200 } else { 0 }, 0., basket());
             let node = &s.economy.local["local"];
             let row = node.goods["wheat"];
             peak_stock = peak_stock.max(row.inventory);
@@ -407,7 +420,7 @@ mod tests {
                 .set_test_factory_order("lumber", 1.);
             s.settle(
                 day >= 5,
-                0.,
+                0,
                 if day == 5 { -1. } else { 0. },
                 BTreeMap::new(),
             );
@@ -436,7 +449,7 @@ mod tests {
             .export_bids
             .clear();
         let peak = s.economy.local["local"].goods["lumber"];
-        s.settle(true, 0., 0., BTreeMap::new());
+        s.settle(true, 0, 0., BTreeMap::new());
         let closing = s.economy.local["local"].goods["lumber"];
         assert_eq!(closing.produced, 0.);
         assert_eq!(closing.inventory, peak.inventory);
@@ -458,7 +471,7 @@ mod tests {
             closing.inventory - 0.5
         );
         s.conserved();
-        s.settle(true, 0., 0., BTreeMap::new());
+        s.settle(true, 0, 0., BTreeMap::new());
         assert_eq!(s.ledger.market_cash(&market), 0);
         assert_eq!(s.economy.local["local"].receipts_due, 0);
     }

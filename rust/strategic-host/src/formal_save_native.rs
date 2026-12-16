@@ -72,6 +72,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     enterprises: Option<Enterprises>,
     #[serde(default)]
+    production_methods: Option<BTreeMap<String, crate::tech_pm::FacilitySnapshot>>,
+    #[serde(default)]
     livelihood: Livelihood,
     #[serde(default)]
     households: Households,
@@ -171,6 +173,7 @@ impl InitialWorld {
             "navy": self.navy,
             "land_battle_history": self.land_battle_history,
         });
+        snapshot["production_methods"] = serde_json::json!(self.enterprises.lines);
         if !self.market_quotes.is_empty() {
             snapshot["market_quotes"] = serde_json::json!(&self.market_quotes);
         }
@@ -327,6 +330,7 @@ impl WorldBootstrap {
         world.enterprises = saved.enterprises.unwrap_or_else(|| Enterprises::initialize(&self.enterprise_opening, i64::from(day)));
         world.enterprises.industry_batches.get_or_insert_with(Default::default);
         world.character_actions = saved.character_actions;
+        world.restore_production_methods(saved.production_methods)?;
         world.restore_character_enterprises()?;
         world.livelihood = saved.livelihood;
         world.households = saved.households;
@@ -345,6 +349,7 @@ impl WorldBootstrap {
         }
         world.restore_registered_collectives()?;
         world.restore_research(saved.technology)?;
+        world.validate_method_technology()?;
         let booked_technology = world.booked_transport_technology(battle_changes());
         world.transport = Operations::restore_with_freight_technology(&world.sources, minute, saved.transport, booked_technology)?;
         world.refresh_transport_technology();

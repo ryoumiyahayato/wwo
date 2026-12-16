@@ -74,6 +74,11 @@ impl WageClaims {
         });
     }
 
+    pub(crate) fn unpaid_for(&self, account: &str) -> u64 {
+        self.claims.values().filter(|c| c.from == account)
+            .map(|c| (c.amount - c.paid) as u64).sum()
+    }
+
     pub(crate) fn oldest_unpaid_day(&self, person: &str, employer: &str) -> Option<i64> {
         self.claims.values().filter(|claim| claim.worker == person && claim.employer == employer && claim.paid < claim.amount)
             .map(|claim| claim.due_day).min()

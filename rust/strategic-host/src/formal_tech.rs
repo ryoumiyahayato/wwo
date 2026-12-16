@@ -13,7 +13,7 @@ pub enum Category { Industry, AgriculturePopulation, Transport, Military }
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
 #[serde(rename_all = "snake_case")]
 pub enum Modifier {
-    ProductionEfficiency, IndustrialCapacity, TransportCapacity, CropYield, CensusEfficiency,
+    TransportCapacity, CensusEfficiency,
     PopulationHealth, MilitaryCommunications, MilitaryObservation, MilitaryMedicalSupport,
     MilitaryProtection,
 }
@@ -54,7 +54,7 @@ impl TechnologyCatalog {
         ))?;
         let rows = &catalog.technologies;
         for (id, row) in rows {
-            if !local_id(id) || row.name.is_empty() || row.research_days == 0 || row.modifiers.is_empty()
+            if !local_id(id) || row.name.is_empty() || row.research_days == 0
                 || row.prerequisites.iter().any(|p| !rows.contains_key(p))
             {
                 return Err(invalid(format!("invalid technology definition: {id}")));
@@ -173,6 +173,12 @@ impl InitialWorld {
         self.organization_directory.governments.for_polity(id)
             .or_else(|| self.political_organization(id).map(|org| org.identity.id.as_str()))
             .or_else(|| self.organization(id).map(|org| org.id.as_str()))
+    }
+
+    pub(super) fn technology_known_by(&self, owner: &str, id: &str, day: i64) -> bool {
+        self.research_owner(owner).and_then(|key| self.technology.research.get(key)
+            .and_then(|state| self.technology.catalog.unlocked_on(key, state, id)))
+            .is_some_and(|when| when <= day)
     }
 
     pub fn technology_unlocked(&self, owner: &str, id: &str) -> Option<bool> {
@@ -537,41 +543,34 @@ mod tests {
         let mut expensive = b.create("german_empire").unwrap();
         let ids = ["place:berlin", "place:tokyo", "place:new_york"]
             .map(|p| advanced.stock_center(advanced.market_unit_at(p).unwrap(), p));
-        let mut farms = ids.clone();
-        // Compare the potato crop in staffed catchments with spare land. Rice in Tokyo reaches its land ceiling at opening.
-        farms[1] = advanced.macro_economy.markets()["empire_of_japan"].id.clone();
+        // A domestic market is a residual, not necessarily a producing catchment.
+        // Use the same staffed centers as the bakeries and isolate price from regional quotes.
+        let farms = ids.clone();
         let crops = ["potatoes"; 3];
+        let inputs = advanced.local_economic_inputs(&BTreeMap::new());
+        let potato = advanced.macro_economy.commodity_index("potatoes").unwrap();
+        let base = advanced.macro_economy.crisis_base_price("potatoes").unwrap() as f64;
         for (id, crop) in farms.iter().zip(crops) {
-            expensive
-                .macro_economy
-                .local
-                .get_mut(id)
-                .unwrap()
-                .goods
-                .get_mut(crop)
-                .unwrap()
-                .price_centimes *= 2;
+            let area = &inputs[id];
+            assert!(
+                area.hours > 0. && area.basket.get(crop).is_some_and(|&q| q > 0.)
+                    && area.resources.capacity(potato, 1., None) > 0.,
+                "{id} lacks labor, orders or land for {crop}"
+            );
         }
-        // Identical opening, workers, money and inventories. Remove just the production bonuses in the control.
+        // Control industries with the same prices but no research endowments.
         let mut b = three_continent_bootstrap();
-        for row in Arc::get_mut(&mut b.technology_catalog)
-            .unwrap()
-            .technologies
-            .values_mut()
-        {
-            for kind in [
-                Modifier::CropYield,
-                Modifier::ProductionEfficiency,
-                Modifier::IndustrialCapacity,
-            ] {
-                row.modifiers.remove(&kind);
-            }
+        for seed in Arc::get_mut(&mut b.technology_catalog).unwrap().opening.values_mut() {
+            seed.unlocked.clear();
         }
         let mut control = b.create("german_empire").unwrap();
-        for w in [&mut advanced, &mut expensive, &mut control] {
+        for (w, price) in [(&mut advanced, base), (&mut expensive, base * 2.), (&mut control, base)] {
             // Compare staffed bakeries with retail orders and sufficient inputs in all three catchments.
             for ((id,farm), crop) in ids.iter().zip(&farms).zip(crops) {
-                w.macro_economy.local.get_mut(farm).unwrap().goods.get_mut(crop).unwrap().inventory = 0.;
+                let row = w.macro_economy.local.get_mut(farm).unwrap().goods.get_mut(crop).unwrap();
+                row.inventory = 0.;
+                row.set_price(price);
+                assert_eq!(row.unit_price(), price);
                 let node = w.macro_economy.local.get_mut(id).unwrap();
                 node.goods.get_mut("bread").unwrap().inventory = 0.;
                 let order = node.residents_served * 0.001;
@@ -586,6 +585,9 @@ mod tests {
             let a = &advanced.macro_economy.local[&id];
             let p = &expensive.macro_economy.local[&id];
             let c = &control.macro_economy.local[&id];
+            assert!(a.goods[crop].produced > 0., "{id} {crop} has no baseline harvest");
+            eprintln!("{id} {crop} at {base} -> {} centimes/t: {} -> {} t (no tech: {} t)", base * 2.,
+                a.goods[crop].produced, p.goods[crop].produced, c.goods[crop].produced);
             assert!(
                 p.goods[crop].produced > a.goods[crop].produced,
                 "{id} {crop} price response {:?} vs {:?}",
@@ -593,13 +595,13 @@ mod tests {
                 a.goods[crop]
             );
             assert!(
-                a.goods[crop].produced > c.goods[crop].produced,
+                a.goods[crop].produced == c.goods[crop].produced,
                 "{id} {crop} tech response {:?} vs {:?}",
                 a.goods[crop],
                 c.goods[crop]
             );
             assert!(
-                advanced.macro_economy.local[&city].goods["bread"].produced > control.macro_economy.local[&city].goods["bread"].produced,
+                advanced.macro_economy.local[&city].goods["bread"].produced == control.macro_economy.local[&city].goods["bread"].produced,
                 "{id} industrial efficiency {:?} vs {:?}",
                 advanced.macro_economy.local[&city].goods["bread"],
                 control.macro_economy.local[&city].goods["bread"]
@@ -723,14 +725,10 @@ mod tests {
             assert_eq!(world.technology_unlocked(&state, known), Some(true), "{polity}");
             assert_eq!(world.technology_unlocked(government, pending), Some(false), "{polity}");
         }
-        assert_eq!(world.technology_modifier_basis_points("state:british_isles_1900", Modifier::IndustrialCapacity), Some(460));
-        assert_eq!(world.technology_modifier_basis_points("state:qing_empire", Modifier::IndustrialCapacity), Some(225));
-        assert_eq!(world.technology_modifier_basis_points("state:ethiopian_empire", Modifier::IndustrialCapacity), Some(0));
-        assert_eq!(world.technology_modifier_basis_points("organization:missing", Modifier::IndustrialCapacity), None);
     }
 
     #[test]
-    fn full_days_prerequisites_and_bonuses_are_isolated_per_organization() {
+    fn full_days_prerequisites_and_unlocks_are_isolated_per_organization() {
         let mut world = WorldBootstrap::load().unwrap().create("empire_of_japan").unwrap();
         // Shorten two durations in this fixture so the real world only advances four days.
         let catalog = Arc::get_mut(&mut world.technology.catalog).unwrap();
@@ -753,10 +751,10 @@ mod tests {
         world.start_research(&owner, "mendelian_breeding").unwrap();
         world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
         assert_eq!(world.research_progress(&owner).unwrap().elapsed_days, 1);
-        assert_eq!(world.technology_modifier_basis_points(&owner, Modifier::CropYield), Some(100));
+        assert_eq!(world.technology_unlocked(&owner, "mendelian_breeding"), Some(false));
         world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
         assert!(world.research_progress(&owner).is_none());
-        assert_eq!(world.technology_modifier_basis_points(&owner, Modifier::CropYield), Some(240));
+        assert_eq!(world.technology_unlocked(&owner, "mendelian_breeding"), Some(true));
         assert_eq!(world.technology_unlocked("state:ethiopian_empire", "mendelian_breeding"), Some(false));
     }
 
@@ -783,7 +781,6 @@ mod tests {
         let mut loaded = loaded.unwrap();
         assert_eq!(loaded.research_progress(owner), world.research_progress(owner));
         assert_eq!(loaded.technology_unlocked(owner, "field_trials"), Some(true));
-        assert_eq!(loaded.technology_modifier_basis_points(owner, Modifier::CropYield), Some(100));
         world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
         loaded.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
         assert_eq!(loaded.snapshot()["technology"], world.snapshot()["technology"]);
@@ -797,8 +794,10 @@ mod tests {
         legacy.advance_migrated_domains(7, &managed).unwrap();
         let mut old = legacy.snapshot();
         old.as_object_mut().unwrap().remove("technology");
+        old.as_object_mut().unwrap().remove("production_methods");
         old["enterprises"].as_object_mut().unwrap().remove("stopped");
         let mut migrated = bootstrap.restore_native(serde_json::from_value(old).unwrap()).unwrap();
+        assert_eq!(migrated.production_method("firm:fried_krupp").unwrap().current_id(), "steelworks");
         assert_eq!(migrated.technology_unlocked(owner, "ironworks"), Some(true));
         assert_eq!(migrated.technology_unlocked(owner, "field_trials"), Some(false));
         assert!(migrated.research_progress(owner).is_none());

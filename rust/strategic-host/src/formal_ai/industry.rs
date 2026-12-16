@@ -73,6 +73,9 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn industrial_opportunity(
         &self, plant: &IndustrialPlant, crisis: &super::super::dynamic_crises::IndustryEffects<'_>,
     ) -> Option<Opportunity> {
+        let line = self.enterprises.lines.get(&plant.firm());
+        if line.is_some_and(|l| l.state.retrofit().is_some()) { return None; }
+        let plant = line.map_or(plant, |l| &l.plant);
         let center = self.credit_center(plant).ok()?;
         let local = self.macro_economy.local.get(&center)?;
         let domestic = &self.macro_economy.markets().get(&plant.polity)?.commodities;
@@ -88,14 +91,15 @@ impl InitialWorld {
         let wage_bp = crisis.wage_bp(plant.district_id);
         let mut value = -self.macro_economy.industrial_wage_bill(plant, &center, plant.workers_per_batch, wage_bp);
         let room = self.macro_economy.joint_capacity(plant, &center, -value);
-        let batches = plant.daily_capacity as f64 * REVIEW_DAYS as f64;
+        let expanded = plant.shift_capacity() + plant.shifts_per_line();
+        let batches = plant.shift_capacity() as f64 * REVIEW_DAYS as f64;
         let mut working_cost = -value * batches;
         let mut feasible = !self
             .administration()
             .get(plant.district_id)
             .is_some_and(|s| s.contested) && !crisis.strikes(plant.district_id);
         let mut can_restart = feasible && plant.daily_capacity > 0 && room > 0;
-        feasible &= room > plant.daily_capacity;
+        feasible &= room >= expanded;
         for (good, qty) in &plant.outputs {
             let row = local.goods.get(good)?;
             let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
@@ -110,14 +114,12 @@ impl InitialWorld {
             revenue += sales;
             value += sales;
         }
-        if plant.inputs.is_empty() {
-            let primary = crate::formal_population::workforce::production_recipe(&plant.recipe)?
-                .outputs.first()?;
-            let good = self.macro_economy.commodity_index(&primary.commodity_id)?;
-            let per_batch = (primary.units * 1000.).round() as u64;
-            let required = per_batch * (1 + plant.daily_capacity) as u64;
+        if let Some((primary, units)) = plant.resource_lot() {
+            let good = self.macro_economy.commodity_index(primary)?;
+            let lot = (units * 1000.).ceil() as u64;
+            let required = lot * expanded as u64;
             can_restart &= self.district_resources.districts.get(&plant.district_id)
-                .is_some_and(|d| d.supports_working_capacity(good, per_batch));
+                .is_some_and(|d| d.supports_working_capacity(good, lot));
             feasible &= self.district_resources.districts.get(&plant.district_id)
                 .is_some_and(|d| d.supports_working_capacity(good, required));
         }
@@ -125,7 +127,7 @@ impl InitialWorld {
             let row = local.goods.get(good)?;
             let stock = row.inventory * 1000. + plant.remaining_material_milli(good) as f64;
             can_restart &= stock >= *qty as f64;
-            feasible &= stock >= *qty as f64 * (plant.daily_capacity + 1) as f64;
+            feasible &= stock >= *qty as f64 * expanded as f64;
             let prepaid = plant.remaining_material_milli(good) as f64;
             let price = self.macro_economy.industrial_input_price(&center, good);
             working_cost += price * (batches * *qty as f64 - prepaid).max(0.) / 1000.;

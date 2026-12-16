@@ -3,139 +3,139 @@
   "technologies": {
     "ironworks": {
       "name": "近代高炉炼铁", "category": "industry", "available_from": 1900, "research_days": 120,
-      "prerequisites": [], "modifiers": {"industrial_capacity":180},
+      "prerequisites": [], "modifiers": {},
       "history": "汉阳铁厂于1894年出铁。",
       "source": "https://www.hanyang.gov.cn/mlhy/lsyg/202101/t20210120_1603668.html"
     },
     "turbine_generation": {
       "name": "汽轮发电机组", "category": "industry", "available_from": 1900, "research_days": 150,
-      "prerequisites": ["electric_generators","machine_tools"], "modifiers": {"industrial_capacity":120},
+      "prerequisites": ["electric_generators","machine_tools"], "modifiers": {},
       "history": "帕森斯1884年汽轮发电机现藏于英国科学博物馆。",
       "source": "https://collection.sciencemuseumgroup.org.uk/objects/co51109/parsons-steam-turbine-generator-1884"
     },
     "metric_standards": {
       "name": "公制长度基准传递", "category": "industry", "available_from": 1900, "research_days": 75,
-      "prerequisites": [], "modifiers": {"production_efficiency":40},
+      "prerequisites": [], "modifiers": {},
       "history": "1889年国际计量大会用铂铱米原器定义米，各地可按同一基准校准长度。",
       "source": "https://www.bipm.org/en/history-si/metre"
     },
     "abrasive_wheels": {
       "name": "碳化硅磨料加工", "category": "industry", "available_from": 1900, "research_days": 105,
-      "prerequisites": ["electric_generators"], "modifiers": {"production_efficiency":65},
+      "prerequisites": ["electric_generators"], "modifiers": {},
       "history": "艾奇逊在19世纪末制得碳化硅，用作砂轮和砂纸的磨料。",
       "source": "https://www.sciencehistory.org/education/scientific-biographies/edward-goodrich-acheson/"
     },
     "synthetic_graphite": {
       "name": "电炉人造石墨", "category": "industry", "available_from": 1900, "research_days": 135,
-      "prerequisites": ["abrasive_wheels"], "modifiers": {"industrial_capacity":70},
+      "prerequisites": ["abrasive_wheels"], "modifiers": {},
       "history": "艾奇逊在试制碳化硅时发现人造石墨，随后将其投入生产。",
       "source": "https://www.sciencehistory.org/education/scientific-biographies/edward-goodrich-acheson/"
     },
     "electrolytic_aluminium": {
       "name": "电解炼铝", "category": "industry", "available_from": 1900, "research_days": 180,
-      "prerequisites": ["electric_generators"], "modifiers": {"industrial_capacity":105},
+      "prerequisites": ["electric_generators"], "modifiers": {},
       "history": "霍尔于1886年用电解法制得铝，随后将工艺用于工业生产。",
       "source": "https://www.acs.org/content/dam/acsorg/education/whatischemistry/landmarks/aluminumprocess/hall-process-aluminum-by-electrochemistry-commemorative-booklet.pdf"
     },
     "gauge_blocks": {
       "name": "组合量块校准", "category": "industry", "available_from": 1901, "research_days": 90,
-      "prerequisites": ["metric_standards","abrasive_wheels"], "modifiers": {"production_efficiency":70},
+      "prerequisites": ["metric_standards","abrasive_wheels"], "modifiers": {},
       "history": "瑞典机械师约翰松于1896年提出组合量块，用少量标准块校验多种尺寸。",
       "source": "https://www.nist.gov/system/files/documents/calibrations/mono180.pdf"
     },
     "process_air_control": {
       "name": "车间空气调湿", "category": "industry", "available_from": 1902, "research_days": 90,
-      "prerequisites": ["machine_tools"], "modifiers": {"production_efficiency":70},
+      "prerequisites": ["machine_tools"], "modifiers": {},
       "history": "1902年纽约印刷厂采用开利的湿度控制系统。",
       "source": "https://www.carrier.com/us/en/residential/hvac-resources/air-conditioners/who-invented-air-conditioning/"
     },
     "thermionic_diode": {
       "name": "热电子整流管", "category": "industry", "available_from": 1904, "research_days": 120,
-      "prerequisites": ["electric_generators"], "modifiers": {"industrial_capacity":45},
+      "prerequisites": ["electric_generators"], "modifiers": {},
       "history": "英国科学博物馆保存有弗莱明在1904年使用的二极电子管。",
       "source": "https://collection.sciencemuseumgroup.org.uk/objects/co8362001"
     },
     "froth_flotation": {
       "name": "泡沫浮选选矿", "category": "industry", "available_from": 1905, "research_days": 150,
-      "prerequisites": ["chemical_processing"], "modifiers": {"production_efficiency":90},
+      "prerequisites": ["chemical_processing"], "modifiers": {},
       "history": "20世纪初，澳大利亚布罗肯希尔矿区将泡沫浮选用于工业选矿。",
       "source": "https://www.csiro.au/en/news/all/articles/2024/april/plumbian-orthoclase"
     },
     "foundry_reference_samples": {
       "name": "铸铁成分标准样品", "category": "industry", "available_from": 1906, "research_days": 100,
-      "prerequisites": ["ironworks"], "modifiers": {"production_efficiency":55},
+      "prerequisites": ["ironworks"], "modifiers": {},
       "history": "1906年美国标准局接手铸铁标准样品的配制和分发，供铸造厂比对分析结果。",
       "source": "https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nbsspecialpublication260e1981.pdf"
     },
     "phenolic_moulding": {
       "name": "酚醛树脂模塑", "category": "industry", "available_from": 1907, "research_days": 150,
-      "prerequisites": ["chemical_processing"], "modifiers": {"industrial_capacity":90},
+      "prerequisites": ["chemical_processing"], "modifiers": {},
       "history": "贝克兰在1907年制得酚醛树脂。",
       "source": "https://www.sciencehistory.org/education/scientific-biographies/leo-hendrik-baekeland/"
     },
     "self_aligning_bearings": {
       "name": "调心球轴承", "category": "industry", "available_from": 1907, "research_days": 130,
-      "prerequisites": ["gauge_blocks"], "modifiers": {"production_efficiency":75},
+      "prerequisites": ["gauge_blocks"], "modifiers": {},
       "history": "瑞典工程师温奎斯特于1907年发明调心球轴承。",
       "source": "https://cdn.skfmediahub.skf.com/api/public/0901d19680185ce1/pdf_preview_medium/The_evolution_of_railway_axlebox_technology_2011_E1_EN_pdf_preview_medium.pdf"
     },
     "electrostatic_collection": {
       "name": "工业烟尘静电捕集", "category": "industry", "available_from": 1907, "research_days": 140,
-      "prerequisites": ["turbine_generation"], "modifiers": {"production_efficiency":60},
+      "prerequisites": ["turbine_generation"], "modifiers": {},
       "history": "科特雷尔于1907年取得静电捕集悬浮颗粒的专利。",
       "source": "https://archives.sciencehistory.org/repositories/3/resources/416"
     },
     "moving_assembly": {
       "name": "移动装配线", "category": "industry", "available_from": 1913, "research_days": 180,
-      "prerequisites": ["machine_tools"], "modifiers": {"production_efficiency":220},
+      "prerequisites": ["machine_tools"], "modifiers": {},
       "history": "福特在1913年将移动装配用于飞轮磁电机。",
       "source": "https://www.thehenryford.org/collections/explore/artifact/355174"
     },
     "stainless_steel": {
       "name": "耐蚀铬钢冶炼", "category": "industry", "available_from": 1913, "research_days": 175,
-      "prerequisites": ["foundry_reference_samples"], "modifiers": {"industrial_capacity":90},
+      "prerequisites": ["foundry_reference_samples"], "modifiers": {},
       "history": "1913年，布雷尔利在英国谢菲尔德研制出马氏体不锈钢。",
       "source": "https://worldstainless.org/wp-content/uploads/2025/02/History_of_Stainless_Steels.pdf"
     },
     "refinery_cracking": {
       "name": "炼油厂热裂化", "category": "industry", "available_from": 1913, "research_days": 200,
-      "prerequisites": ["petroleum_distillation"], "modifiers": {"industrial_capacity":100},
+      "prerequisites": ["petroleum_distillation"], "modifiers": {},
       "history": "伯顿的热裂化工艺于1913年用于提高原油的汽油产出。",
       "source": "https://www.acs.org/education/whatischemistry/landmarks/houdry.html"
     },
     "telephone_repeaters": {
       "name": "长途电话电子管中继", "category": "industry", "available_from": 1914, "research_days": 145,
-      "prerequisites": ["thermionic_triode","civil_telephone"], "modifiers": {"production_efficiency":55},
+      "prerequisites": ["thermionic_triode","civil_telephone"], "modifiers": {},
       "history": "美国电话电报公司于1914年用三极电子管放大信号，使跨大陆电话线路得以建成。",
       "source": "https://www.att.com/Common/files/pdf/Heritage11-17.pdf"
     },
     "crystal_analysis": {
       "name": "X射线晶体结构分析", "category": "industry", "available_from": 1915, "research_days": 180,
-      "prerequisites": ["chemical_processing"], "modifiers": {"production_efficiency":50},
+      "prerequisites": ["chemical_processing"], "modifiers": {},
       "history": "布拉格父子的晶体结构分析工作获1915年诺贝尔物理学奖。",
       "source": "https://www.nobelprize.org/uploads/2018/06/wl-bragg-lecture.pdf"
     },
     "centrifugal_chillers": {
       "name": "离心式集中制冷", "category": "industry", "available_from": 1922, "research_days": 180,
-      "prerequisites": ["process_air_control"], "modifiers": {"industrial_capacity":85},
+      "prerequisites": ["process_air_control"], "modifiers": {},
       "history": "开利于1922年推出离心式冷水机组，用于大型建筑集中制冷。",
       "source": "https://www.carrier.com/commercial/en/us/about/history"
     },
     "statistical_process_control": {
       "name": "生产质量控制图", "category": "industry", "available_from": 1924, "research_days": 120,
-      "prerequisites": ["gauge_blocks"], "modifiers": {"production_efficiency":95},
+      "prerequisites": ["gauge_blocks"], "modifiers": {},
       "history": "休哈特于1924年在贝尔系统的技术备忘录中绘出控制图，用于辨别生产波动。",
       "source": "https://asq.org/quality-resources/articles/the-100th-anniversary-of-the-control-chart?id=92b2947cc47545989622c3fc45fc15b7"
     },
     "electrical_recording": {
       "name": "唱片电气录音", "category": "industry", "available_from": 1925, "research_days": 135,
-      "prerequisites": ["telephone_repeaters"], "modifiers": {"industrial_capacity":50},
+      "prerequisites": ["telephone_repeaters"], "modifiers": {},
       "history": "哥伦比亚唱片公司在1925年采用西部电气的录音系统，开始常规电气录音。",
       "source": "https://lcweb2.loc.gov/static/programs/national-recording-preservation-board/documents/Adeste-Fideles_Winstead.pdf"
     },
     "field_trials": {
       "name": "农事试验站与田间对照", "category": "agriculture_population", "available_from": 1900, "research_days": 90,
-      "prerequisites": [], "modifiers": {"crop_yield":100},
+      "prerequisites": [], "modifiers": {},
       "history": "洛桑试验站的长期小麦试验始于1843年。",
       "source": "https://www.era.rothamsted.ac.uk/Broadbalk"
     },
@@ -147,19 +147,19 @@
     },
     "mendelian_breeding": {
       "name": "孟德尔作物杂交育种", "category": "agriculture_population", "available_from": 1900, "research_days": 180,
-      "prerequisites": ["field_trials"], "modifiers": {"crop_yield":140},
+      "prerequisites": ["field_trials"], "modifiers": {},
       "history": "1900年三位植物学家分别发表了印证孟德尔遗传规律的研究。",
       "source": "https://www.genome.gov/25520238/online-education-kit-1900-rediscovery-of-mendels-work"
     },
     "qanat_irrigation": {
       "name": "坎儿井自流灌溉", "category": "agriculture_population", "available_from": 1900, "research_days": 150,
-      "prerequisites": [], "modifiers": {"crop_yield":95},
+      "prerequisites": [], "modifiers": {},
       "history": "波斯的坎儿井利用地下暗渠和地势落差供水，长期支撑干旱地区的农田与聚落。",
       "source": "https://whc.unesco.org/en/list/1506"
     },
     "soil_survey": {
       "name": "农业土壤调查制图", "category": "agriculture_population", "available_from": 1900, "research_days": 115,
-      "prerequisites": ["field_trials"], "modifiers": {"crop_yield":75},
+      "prerequisites": ["field_trials"], "modifiers": {},
       "history": "美国农业部在1899年完成首批四项土壤调查，绘制地图供农业选地使用。",
       "source": "https://www.nrcs.usda.gov/conservation-basics/soil/celebrate-soil-survey"
     },
@@ -177,25 +177,25 @@
     },
     "seed_testing": {
       "name": "种子纯度与发芽检验", "category": "agriculture_population", "available_from": 1900, "research_days": 90,
-      "prerequisites": [], "modifiers": {"crop_yield":65},
+      "prerequisites": [], "modifiers": {},
       "history": "诺贝于1869年在萨克森塔兰特设立农业种子检验站。",
       "source": "https://www.seedtest.org/en/informations-footer/about-us/history-of-ista.html"
     },
     "cream_separator": {
       "name": "乳品离心分离", "category": "agriculture_population", "available_from": 1900, "research_days": 95,
-      "prerequisites": [], "modifiers": {"production_efficiency":70},
+      "prerequisites": [], "modifiers": {},
       "history": "瑞典的德拉瓦尔与拉姆于1878年为乳脂分离机取得专利。",
       "source": "https://www.alfalaval.com/about-us/where-we-come-from/"
     },
     "butterfat_testing": {
       "name": "收奶乳脂定量检验", "category": "agriculture_population", "available_from": 1900, "research_days": 65,
-      "prerequisites": [], "modifiers": {"production_efficiency":40},
+      "prerequisites": [], "modifiers": {},
       "history": "威斯康星大学的巴布科克于1890年开发乳脂含量测定法。",
       "source": "https://research.wisc.edu/research-highlights-1848-1899/"
     },
     "early_wheat": {
       "name": "短生育期春小麦选育", "category": "agriculture_population", "available_from": 1906, "research_days": 165,
-      "prerequisites": ["mendelian_breeding","seed_testing"], "modifiers": {"crop_yield":95},
+      "prerequisites": ["mendelian_breeding","seed_testing"], "modifiers": {},
       "history": "加拿大试验农场的桑德斯选育出侯爵小麦，早熟特性适合草原地区较短的生长季。",
       "source": "https://parks.canada.ca/lhn-nhs/sk/motherwell/culture/histoire-history"
     },
@@ -213,13 +213,13 @@
     },
     "synthetic_nitrogen": {
       "name": "合成氨氮肥工业", "category": "agriculture_population", "available_from": 1913, "research_days": 240,
-      "prerequisites": ["field_trials","high_pressure_catalysis"], "modifiers": {"crop_yield":240,"industrial_capacity":50},
+      "prerequisites": ["field_trials","high_pressure_catalysis"], "modifiers": {},
       "history": "1913年奥堡合成氨厂投产。",
       "source": "https://www.basf.com/global/en/who-we-are/history/chronology/1902-1924/1913"
     },
     "farm_extension": {
       "name": "农业试验与推广网络", "category": "agriculture_population", "available_from": 1914, "research_days": 120,
-      "prerequisites": ["field_trials"], "modifiers": {"crop_yield":95},
+      "prerequisites": ["field_trials"], "modifiers": {},
       "history": "美国1914年《史密斯－利弗法》确立合作推广体系。",
       "source": "https://www.nifa.usda.gov/about-nifa/how-we-work/extension/cooperative-extension-history"
     },
@@ -231,25 +231,25 @@
     },
     "grain_grading": {
       "name": "商品谷物统一分级", "category": "agriculture_population", "available_from": 1916, "research_days": 105,
-      "prerequisites": ["seed_testing"], "modifiers": {"production_efficiency":65},
+      "prerequisites": ["seed_testing"], "modifiers": {},
       "history": "美国1916年通过《谷物标准法》，建立统一的谷物等级标准。",
       "source": "https://www.ams.usda.gov/sites/default/files/media/GrainHistory.pdf"
     },
     "farm_tractors": {
       "name": "批量制造农用拖拉机", "category": "agriculture_population", "available_from": 1917, "research_days": 160,
-      "prerequisites": ["moving_assembly","internal_combustion","mechanical_reaping"], "modifiers": {"crop_yield":110},
+      "prerequisites": ["moving_assembly","internal_combustion","mechanical_reaping"], "modifiers": {},
       "history": "福特森拖拉机于1917年在美国投产。",
       "source": "https://www.si.edu/object/fordson-tractor%3Anmah_857083"
     },
     "double_cross_maize": {
       "name": "玉米双交制种", "category": "agriculture_population", "available_from": 1918, "research_days": 170,
-      "prerequisites": ["mendelian_breeding","seed_testing"], "modifiers": {"crop_yield":120},
+      "prerequisites": ["mendelian_breeding","seed_testing"], "modifiers": {},
       "history": "康涅狄格农业试验站于1917年进行玉米双交制种，并在1918年公布方法。",
       "source": "https://portal.ct.gov/-/media/CAES/DOCUMENTS/Publications/Bulletins/B532pdf.pdf"
     },
     "row_crop_tractors": {
       "name": "中耕作物通用拖拉机", "category": "agriculture_population", "available_from": 1924, "research_days": 140,
-      "prerequisites": ["farm_tractors"], "modifiers": {"crop_yield":85},
+      "prerequisites": ["farm_tractors"], "modifiers": {},
       "history": "国际收割机公司于1924年推出 Farmall 拖拉机，可用于中耕作物田间作业。",
       "source": "https://www.thehenryford.org/collections/explore/artifact/230038"
     },
@@ -261,7 +261,7 @@
     },
     "experimental_plot_statistics": {
       "name": "田间试验方差分析", "category": "agriculture_population", "available_from": 1925, "research_days": 145,
-      "prerequisites": ["field_trials","soil_survey"], "modifiers": {"crop_yield":80},
+      "prerequisites": ["field_trials","soil_survey"], "modifiers": {},
       "history": "费希尔在洛桑试验站研究田间变异，并在1925年的统计著作中说明如何用方差分析比较试验结果。",
       "source": "https://repository.rothamsted.ac.uk/download/a0d3855debd4b0bfb1895670a8f18f6a57de5a07df87ec20bcad31d9d1bea678/1618460/Fisher%2520Introduction%2520Arrangement%2520Field%2520Experiments%2520by%2520Speed%2520Technical%2520Report%2520253.pdf"
     },
@@ -531,67 +531,67 @@
     },
     "machine_tools": {
       "name": "机床与互换零件", "category": "industry", "available_from": 1900, "research_days": 100,
-      "prerequisites": [], "modifiers": {"production_efficiency":60},
+      "prerequisites": [], "modifiers": {},
       "history": "19世纪金属切削机床改进了重复加工精度；此节点表示机床与维修能力的采用，不要求本国先有完整钢铁产业。",
       "source": "https://collection.sciencemuseumgroup.org.uk/objects/co46284/henry-maudslays-original-screw-cutting-lathe-c-1800"
     },
     "electric_generators": {
       "name": "发电机与城市供电", "category": "industry", "available_from": 1900, "research_days": 110,
-      "prerequisites": [], "modifiers": {"industrial_capacity":45},
+      "prerequisites": [], "modifiers": {},
       "history": "西门子1866年的自励发电机推动实用供电。采用可以依靠进口机组；解锁不等于全国电气化。",
       "source": "https://www.siemens.com/en-us/company/history-heritage/history-timeline/"
     },
     "ac_distribution": {
       "name": "交流输配电", "category": "industry", "available_from": 1900, "research_days": 140,
-      "prerequisites": ["electric_generators"], "modifiers": {"industrial_capacity":60},
+      "prerequisites": ["electric_generators"], "modifiers": {},
       "history": "1891年劳芬至法兰克福三相输电展示了远距离电力输送；本节点表示输配电系统的采用。",
       "source": "https://aeg-ie.com/en/company/translate-to-english-geschichte/translate-to-english-1891-aeg-bringt-strom-von-lauffen-bis-frankfurt-am/"
     },
     "chemical_processing": {
       "name": "基础化工与染料工艺", "category": "industry", "available_from": 1900, "research_days": 140,
-      "prerequisites": [], "modifiers": {"production_efficiency":55},
+      "prerequisites": [], "modifiers": {},
       "history": "19世纪煤焦油染料和酸碱原料工业形成关联生产体系，巴斯夫1865年创立是代表案例。",
       "source": "https://www.basf.com/global/en/who-we-are/history/chronology/1865-1901/1865"
     },
     "petroleum_distillation": {
       "name": "石油分馏炼制", "category": "industry", "available_from": 1900, "research_days": 130,
-      "prerequisites": ["chemical_processing"], "modifiers": {"industrial_capacity":55},
+      "prerequisites": ["chemical_processing"], "modifiers": {},
       "history": "19世纪中叶已有商业石油蒸馏设备，先分馏后裂化的技术关系用于本树的炼油链。",
       "source": "https://www.acs.org/education/whatischemistry/landmarks/pennsylvaniaoilindustry.html"
     },
     "internal_combustion": {
       "name": "四冲程内燃机", "category": "industry", "available_from": 1900, "research_days": 140,
-      "prerequisites": ["machine_tools"], "modifiers": {"production_efficiency":65},
+      "prerequisites": ["machine_tools"], "modifiers": {},
       "history": "奥托1876年四冲程发动机为后续活塞内燃机提供了基础。节点涵盖采用和维护，可使用进口燃料，不强制本地炼油。",
       "source": "https://collection.sciencemuseumgroup.org.uk/objects/co8405692/replica-otto-four-stroke-engine"
     },
     "compression_ignition": {
       "name": "实用压燃柴油机", "category": "industry", "available_from": 1900, "research_days": 160,
-      "prerequisites": ["internal_combustion"], "modifiers": {"production_efficiency":60},
+      "prerequisites": ["internal_combustion"], "modifiers": {},
       "history": "1897年柴油机实现实用运行；作为船用柴油机的基础，但不把固定式柴油机等同于远洋船舶系统。",
       "source": "https://www.deutsches-museum.de/museum/pressemappe/museumsinsel/ausstellungen/energie-motoren"
     },
     "thermionic_triode": {
       "name": "三极管信号放大", "category": "industry", "available_from": 1906, "research_days": 140,
-      "prerequisites": ["thermionic_diode"], "modifiers": {"production_efficiency":45},
+      "prerequisites": ["thermionic_diode"], "modifiers": {},
       "history": "德福雷斯特1906年引入栅极，三极管成为后来电话中继和无线电放大的基础。",
       "source": "https://collection.sciencemuseumgroup.org.uk/objects/co30819/de-forest-audion-1906-1915"
     },
     "high_pressure_catalysis": {
       "name": "工业高压催化设备", "category": "industry", "available_from": 1913, "research_days": 180,
-      "prerequisites": ["chemical_processing","machine_tools"], "modifiers": {"production_efficiency":55},
+      "prerequisites": ["chemical_processing","machine_tools"], "modifiers": {},
       "history": "博施团队将实验室合成氨放大为1913年工业生产，高压设备与催化剂工程是关键条件。肥料应用另需农业试验。",
       "source": "https://www.basf.com/global/en/who-we-are/history/chronology/1902-1924/1913"
     },
     "mechanical_reaping": {
       "name": "畜力收割与脱粒机械", "category": "agriculture_population", "available_from": 1900, "research_days": 100,
-      "prerequisites": [], "modifiers": {"crop_yield":65},
+      "prerequisites": [], "modifiers": {},
       "history": "麦考密克1831年收割机代表19世纪农业机械化。采用进口或本地机器不强制解锁本国高炉；不等于内燃机拖拉机。",
       "source": "https://americanhistory.si.edu/collections/object/nmah_861231"
     },
     "superphosphate": {
       "name": "过磷酸钙施肥", "category": "agriculture_population", "available_from": 1900, "research_days": 110,
-      "prerequisites": ["field_trials"], "modifiers": {"crop_yield":65},
+      "prerequisites": ["field_trials"], "modifiers": {},
       "history": "劳斯1842年取得过磷酸钙专利。此节点是田间施用技术，肥料可进口，因此不强制解锁国内化工制造。",
       "source": "https://www.nature.com/articles/007199a0"
     },

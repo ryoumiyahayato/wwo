@@ -79,6 +79,7 @@ pub(super) fn weekly_restock(id: &str) -> bool {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StopReason {
+    Retrofit,
     NoFundedDemand,
     MissingMaterials,
     NegativeMargin,
@@ -162,7 +163,6 @@ impl super::MarketInputs {
     fn primary_labor(
         &self,
         country: &super::CountryInputs,
-        technology: super::Productivity,
         id: &str,
     ) -> Option<(usize, f64)> {
         let index = self.indexes[id];
@@ -175,9 +175,7 @@ impl super::MarketInputs {
             _ if id == "timber" => (country.agriculture as f64 / 100.).max(0.05),
             _ => country.production_factor(good),
         };
-        let capacity = factor * (1. + technology.efficiency)
-            * if good.category.starts_with("agricultural") { 1. + technology.crops } else { 1. };
-        (capacity > 0.).then(|| (index, hours / capacity))
+        (factor > 0.).then(|| (index, hours / factor))
     }
 
     pub(crate) fn lists_industrial_good(&self, id: &str) -> bool {
@@ -197,6 +195,7 @@ impl MacroEconomy {
     /// replacement margin or freight. The plant and its prepaid lots stay intact.
     pub(crate) fn shift_recipe(&self, plant: &IndustrialPlant, center: &str,
         resources: Option<&super::resources::ResourceDay>) -> Option<IndustrialPlant> {
+        if plant.method.is_some() { return None; }
         let node = self.local.get(center)?;
         let recipe = crate::formal_population::workforce::production_recipe(&plant.recipe)?;
         if plant.recipe == "farm_livestock" {
@@ -230,7 +229,7 @@ impl MacroEconomy {
         let available = |id: &str, milli: i64| {
             let short = milli as f64 / 1000. - node.goods[id].inventory;
             short <= 0. || resources.is_some_and(|r| {
-                catalog.primary_labor(&catalog.countries[&node.unit], Default::default(), id)
+                catalog.primary_labor(&catalog.countries[&node.unit], id)
                     .is_some_and(|(i,h)| r.capacity(i, h, None) >= short)
             })
         };
@@ -282,20 +281,52 @@ impl MacroEconomy {
         changed
     }
 
-    pub(crate) fn agricultural_recipe(&self, id: &str) -> bool {
-        crate::formal_population::workforce::production_recipe(id)
-            .and_then(|r| r.outputs.first())
-            .is_some_and(|out| {
-                self.inputs.commodities[self.inputs.indexes[&out.commodity_id]]
-                    .category
-                    .starts_with("agricultural")
-            })
-    }
     pub(crate) fn commodity_index(&self, id: &str) -> Option<usize> {
         self.inputs.commodity_index(id)
     }
 
+    // Development wage weights. Calibrate to the local workshop rate for
+    // the base crew, keeping that same pay scale across candidate methods.
+    pub(crate) fn pm_wages(&self, center: &str, recipe: &str, wage_bp: u16)
+        -> impl Fn(&str, Option<&str>) -> Option<u32> {
+        let base = crate::tech_pm::catalog().method(recipe).unwrap();
+        let weight = |occupation: &str, skill: Option<&str>| match (occupation, skill) {
+            ("farmer" | "laborer", None) => Some(1.),
+            ("skilled_worker", None) => Some(1.5),
+            ("skilled_worker", Some("engineering")) => Some(2.),
+            _ => None,
+        };
+        let node = self.local.get(center);
+        let value = |rows: &std::collections::BTreeMap<String, u32>, local: bool| {
+            rows.iter().map(|(id, &q)| {
+                let price = if local { node.unwrap().goods[id].unit_price() }
+                    else { self.inputs.commodities[self.inputs.indexes[id]].base_price_centimes as f64 };
+                price * f64::from(q) / 1000.
+            }).sum::<f64>()
+        };
+        let piecework = |local| {
+            let sales = value(&base.outputs_milli, local);
+            0.72 * (sales - value(&base.inputs_milli, local)).max(0.10 * sales)
+        };
+        let reference = node.and_then(|n| n.workshop_hourly_wages.get(recipe))
+            .map_or_else(|| piecework(false), |rate| rate * base.daily_hours() as f64);
+        let payroll = if self.last_settlement_hour > 0 && node.is_some() {
+            reference.min(piecework(true))
+        } else { reference };
+        let weighted = base.labor.iter().map(|j| f64::from(j.workers)
+            * weight(&j.occupation_id, j.skill_id.as_deref()).unwrap()).sum::<f64>();
+        let hourly = payroll * f64::from(wage_bp) / (10. * weighted * f64::from(base.hours_per_worker));
+        move |job, skill| weight(job, skill).map(|w| (hourly * w).round().max(1.) as u32)
+    }
+
     pub(crate) fn industrial_wage_bill(&self, plant: &IndustrialPlant, center: &str, crew: i64, wage_bp: u16) -> f64 {
+        if let Some(m) = &plant.method {
+            let wages = self.pm_wages(center, &plant.recipe, wage_bp);
+            return m.labor.iter().map(|j| {
+                let rate = wages(&j.occupation_id, j.skill_id.as_deref()).expect("catalogue occupation");
+                f64::from(rate) * f64::from(j.workers) * f64::from(m.hours_per_worker)
+            }).sum::<f64>() / 1000.;
+        }
         let wage_multiplier = f64::from(wage_bp) / 10_000.;
         let local = self.local.get(center);
         let value = |rows: &std::collections::BTreeMap<String, i64>, spot: Option<&super::LocalMarket>| {
@@ -469,7 +500,8 @@ impl MacroEconomy {
         super::local::joint_limit(plant.outputs.iter().map(|(id, q)| {
             let (paid, open) = self.commissioned_orders(center, id);
             let stock = node.goods[id];
-            let target = (paid + open) * self.target_stock_days(id).unwrap_or_default().max(1.);
+            let days = self.inputs.indexes.get(id).map(|&i| self.inputs.commodities[i].target_stock_days);
+            let target = (paid + open) * days.unwrap_or_default().max(1.);
             (*q as f64 / 1000., stock.unit_price(), stock.inventory + self.committed_output(center, id), target)
         }), wages + materials).floor() as i64
     }
@@ -724,15 +756,14 @@ impl MacroEconomy {
         let mut supplier_hours = 0.;
         let mut supplier_wages = 0.;
         let mut delivery = None;
-        if batches == 0 && funded > 0 && commission.is_some() && rejected.is_none() {
+        if batches == 0 && funded > 0 && commission.is_some() && rejected.is_none() && plant.resource_lot().is_none() {
             if let (Some((inputs, remaining)), Some(node)) = (suppliers, local) {
                 let mut resources = inputs.resources.clone();
                 let country = &self.inputs.countries[&node.unit];
-                let technology = inputs.technology;
                 let complete = plant.inputs.iter().all(|(id, &qty)| {
                     let missing = (qty - plant.remaining_material_milli(id)).max(0) - market_stock_milli(id);
                     if missing <= 0 { return true; }
-                    let Some((index, hours)) = self.inputs.primary_labor(country, technology, id)
+                    let Some((index, hours)) = self.inputs.primary_labor(country, id)
                     else { return false };
                     let units = missing as f64 / 1000.;
                     if resources.extract(index, units, hours, None) < units { return false; }
@@ -742,7 +773,7 @@ impl MacroEconomy {
                     true
                 });
                 let (_, draw, profit) = settlement(1);
-                if complete && (profit >= 0 || mandate.is_some()) && supplier_hours + (crew * 8) as f64 <= *remaining
+                if complete && (profit >= 0 || mandate.is_some()) && supplier_hours + (crew * plant.shift_hours()) as f64 <= *remaining
                     && available.is_some_and(|cash| cash >= draw + supplier_wages)
                 {
                     delivery = Some((inputs, remaining, resources));
@@ -830,7 +861,7 @@ impl MacroEconomy {
             .industrial_payroll
             .entry(center.to_owned())
             .or_default() += batches as f64 * ordinary + supplier_wages;
-        *self.industrial_hours.entry(center.to_owned()).or_default() += (batches * crew * 8) as f64 + supplier_hours;
+        *self.industrial_hours.entry(center.to_owned()).or_default() += (batches * crew * plant.shift_hours()) as f64 + supplier_hours;
         let outputs = self
             .industrial_output_milli
             .entry(center.to_owned())
