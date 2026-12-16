@@ -229,7 +229,12 @@ impl CrisisBook {
     pub(super) fn industry_effects(&self, day: i64) -> IndustryEffects<'_> {
         let mut effects = IndustryEffects::default();
         for row in &self.log {
-            if row.active() && row.signal.kind == CrisisKind::TechFirstBreakthrough {
+            // PM research only unlocks bills. A first report must not grant
+            // an extra industry multiplier through the crisis system.
+            if row.active() && row.signal.kind == CrisisKind::TechFirstBreakthrough
+                && !matches!(&row.signal.scope, Scope::Technology(id)
+                    if crate::tech_pm::catalog().methods().any(|m| m.requires.contains(id)))
+            {
                 if let Some(leader) = &row.signal.leader {
                     effects.innovators.extend(leader.split('|'));
                 }
@@ -343,10 +348,10 @@ impl IndustryEffects<'_> {
 }
 
 impl InitialWorld {
-    pub fn dynamic_crisis_log(&self) -> &[Occurrence] {
+    pub(crate) fn dynamic_crisis_log(&self) -> &[Occurrence] {
         &self.dynamic_crises.log
     }
-    pub fn active_dynamic_crises(&self) -> impl Iterator<Item = &Occurrence> {
+    pub(crate) fn active_dynamic_crises(&self) -> impl Iterator<Item = &Occurrence> {
         self.dynamic_crises.log.iter().filter(|r| r.active())
     }
     pub(in crate::formal_bootstrap) fn refresh_crisis_response_governments(&mut self) {
@@ -651,14 +656,5 @@ impl InitialWorld {
             })
             .count() as u32
             * 100
-    }
-    pub fn technology_catch_up_signals<'a>(
-        &'a self,
-        owner: &'a str,
-    ) -> impl Iterator<Item = &'a Occurrence> {
-        self.dynamic_crises.log.iter().filter(move |r| {
-            matches!(&r.signal.scope,Scope::Technology(t)
-            if self.technology_unlocked(owner,t)==Some(false))
-        })
     }
 }

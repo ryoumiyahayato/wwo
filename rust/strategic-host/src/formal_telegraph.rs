@@ -208,7 +208,15 @@ fn unique<T: PartialEq>(values: &mut Vec<T>, v: T) {
 }
 
 impl InitialWorld {
-    pub fn world_telegraph(&self) -> &WorldTelegraph {
+    pub fn player_telegraph<'a>(&'a self, query: DispatchQuery<'a>) -> impl Iterator<Item = &'a TelegraphDispatch> {
+        self.telegraph.query(query).filter(|row| {
+            row.section != Section::Science || !row.source_id.starts_with("dynamic_crisis:")
+                || (!row.organizations.is_empty() && row.organizations.iter().all(|id| self.player_controls_research(id)))
+        })
+    }
+
+    #[cfg(any(test, feature = "visual-audit"))]
+    pub(crate) fn world_telegraph(&self) -> &WorldTelegraph {
         &self.telegraph
     }
 

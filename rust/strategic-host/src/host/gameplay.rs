@@ -217,7 +217,7 @@ impl Host {
         let military_submit = matches!(control, Control::Submit)
             && desk.drawer == Drawer::Forces && desk.proposal.is_none()
             && desk.operations.military.is_some();
-        if matches!(control,Control::Research(_)|Control::CancelResearch|Control::War|Control::Embargo|Control::Propose(_)|Control::Cede(_)|Control::Submit)
+        if matches!(control,Control::War|Control::Embargo|Control::Propose(_)|Control::Cede(_)|Control::Submit)
             && !military_submit && w.player_organization_role(&gov) != Some(wwo_map_lab::formal_bootstrap::organization_registration::OrganizationRole::Officeholder) {
             return Err(invalid("此举须以本国政府任职人物办理"));
         }
@@ -248,18 +248,11 @@ impl Host {
             }
             Control::Scroll(n) => desk.offset = n,
             Control::Research(i) => {
-                let id = w
-                    .technologies()
-                    .keys()
-                    .nth(i)
-                    .ok_or_else(|| invalid("科技已失效"))?
-                    .clone();
-                w.switch_research(&gov, &id)?;
-                desk.message = "研究项目已更新".into();
-            }
-            Control::CancelResearch => {
-                w.cancel_research(&gov)?;
-                desk.message = "研究项目已取消".into();
+                let order = desk.research_orders.get_mut().get(i)
+                    .ok_or_else(|| invalid("研究委托已失效"))?;
+                w.submit_research_order(order)?;
+                desk.message = if order.days == 0 { "研究项目已取消" } else { "研究项目已启动" }.into();
+                desk.research_orders.get_mut().clear();
             }
             Control::Partner(i) => {
                 desk.partner = Some(i);
@@ -370,7 +363,6 @@ impl Host {
                 | Control::War
                 | Control::Embargo
                 | Control::Research(_)
-                | Control::CancelResearch
                 | Control::Operations(_)
                 | Control::Briefings(_)
         ) {

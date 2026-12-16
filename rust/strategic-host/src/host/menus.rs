@@ -91,6 +91,11 @@ impl Host {
                         .saturating_add_signed(steps as isize).min(max);
                 }
             }
+            HudCommand::Page(HudPage::Technology) if self.native_session_active() => {
+                self.population_debug = None;
+                self.search = None;
+                self.gameplay_action(formal_ui::gameplay::Control::Open(formal_ui::gameplay::Drawer::Research));
+            }
             HudCommand::Page(page)=>{
                 self.hud.desk.open(formal_ui::gameplay::Drawer::Closed);
                 if page!=HudPage::Map { self.population_debug=None; }

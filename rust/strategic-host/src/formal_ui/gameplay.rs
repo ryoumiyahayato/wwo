@@ -45,7 +45,6 @@ pub enum Control {
     Category(usize),
     Scroll(usize),
     Research(usize),
-    CancelResearch,
     Partner(usize),
     Partners,
     Propose(Terms),
@@ -77,6 +76,7 @@ pub struct Desk {
     pub drawer: Drawer,
     pub offset: usize,
     pub category: usize,
+    pub research_orders: std::cell::RefCell<Vec<wwo_map_lab::formal_bootstrap::tech::ResearchOrder>>,
     pub partner: Option<usize>,
     pub select_cession: bool,
     pub proposal: Option<(DiplomaticOrder, ProposalAssessment)>,
@@ -90,6 +90,7 @@ impl Desk {
             while self.operations.dismiss() {}
             while self.briefings.dismiss() {}
         }
+        self.research_orders.get_mut().clear();
         self.drawer = drawer;
         self.proposal = None;
         self.offset = 0;

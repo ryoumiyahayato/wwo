@@ -70,8 +70,8 @@ fn business(list: &mut List, state: &State, w: &InitialWorld) {
     use wwo_map_lab::formal_population::workforce::{production_recipe, production_recipes};
     let selected = state.selected[Panel::Actions.index()].as_deref();
     if state.picker == Picker::Recipes || selected.and_then(production_recipe).is_none() {
-        list.heading("选择作坊生产工艺");
-        for recipe in production_recipes().iter().filter(|r| !r.inputs.is_empty() || r.recipe_id == "farm_livestock") {
+        list.heading("选择作坊行业");
+        for recipe in production_recipes().iter().filter(|r| !r.inputs.is_empty() || matches!(r.recipe_id.as_str(), "farm_livestock" | "farm_maize")) {
             offer(list, state, names::entity("recipes", &recipe.recipe_id, false), "", Request::Select(Panel::Actions, recipe.recipe_id.clone()), false);
         }
         return;
@@ -80,7 +80,7 @@ fn business(list: &mut List, state: &State, w: &InitialWorld) {
     let recipe = production_recipe(id).unwrap();
     let title = names::entity("recipes", id, false);
     list.heading(&title);
-    button(list, "切换生产工艺", Control::Picker(Picker::Recipes));
+    button(list, "切换作坊行业", Control::Picker(Picker::Recipes));
     list.text(format!("投入资本 {} 生丁", state.amount));
     list.tabs(vec![("资本 −100".into(), super::super::Control::Operations(Control::Amount(-100)), false),
         ("资本 +100".into(), super::super::Control::Operations(Control::Amount(100)), false)]);

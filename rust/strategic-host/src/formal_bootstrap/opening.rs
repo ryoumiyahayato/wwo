@@ -529,6 +529,7 @@ impl WorldBootstrap {
         world.refresh_transport_technology();
         world.refresh_administrative_markets();
         self.open_market_industry(&mut world, saved_ledger)?;
+        world.seed_enterprise_technology();
         world.restore_production_methods(None)?;
         if saved_ledger.is_none() {
             // Use the same anonymous population and regional basket as daily checkout.

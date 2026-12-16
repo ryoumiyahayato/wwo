@@ -19,7 +19,12 @@ use std::{
 const HORIZON: u32 = 365;
 
 impl InitialWorld {
-    pub fn production_method(&self, firm: &str) -> Option<&FacilityPmState> {
+    pub fn player_production_method(&self, firm: &str) -> Option<&FacilityPmState> {
+        let line = self.enterprises.lines.get(firm)?;
+        self.player_controls_research(&line.plant.organization()).then_some(&line.state)
+    }
+
+    pub(crate) fn production_method(&self, firm: &str) -> Option<&FacilityPmState> {
         self.enterprises.lines.get(firm).map(|line| &line.state)
     }
 
@@ -27,6 +32,7 @@ impl InitialWorld {
     /// installed bill. Never book saleable co-products or spoilage a second time.
     pub fn production_shift(&self, firm: &str) -> Option<crate::tech_pm::ProductionShift<'_>> {
         let line = self.enterprises.lines.get(firm)?;
+        if !self.player_controls_research(&line.plant.organization()) { return None; }
         let batches = *self.enterprises.industry_daily_batches.get(firm)?;
         Some(crate::tech_pm::ProductionShift {
             method: line.plant.method.as_deref()?,
@@ -39,6 +45,11 @@ impl InitialWorld {
         &mut self,
         mut saved: Option<BTreeMap<String, FacilitySnapshot>>,
     ) -> io::Result<()> {
+        // Build 490 saved 14 groups. Only migrate a complete absence of
+        // both new groups. A partially missing 491 roster is corrupt.
+        let added = |recipe: &str| matches!(recipe, "oil_refinery" | "farm_maize");
+        let legacy = saved.as_ref().is_some_and(|rows| !self.industrial_plants()
+            .any(|(p, _)| added(&p.recipe) && rows.contains_key(&p.firm())));
         let mut lines = BTreeMap::new();
         for plant in self
             .enterprise_opening
@@ -50,7 +61,7 @@ impl InitialWorld {
             if catalog().method(&plant.recipe).is_err() {
                 continue;
             }
-            let Some(rows) = saved.as_mut() else {
+            let Some(rows) = saved.as_mut().filter(|_| !(legacy && added(&plant.recipe))) else {
                 Line::register(&mut lines, plant)?;
                 continue;
             };
@@ -94,11 +105,9 @@ impl InitialWorld {
             for job in line.state.contracts() {
                 let mut start = crate::formal_clock::GameClock::default();
                 start.advance_minutes(job.started_minute)?;
-                let polity = format!("state:{}", line.plant.polity);
                 let org = line.plant.organization();
                 if !catalog().method(&job.target_id)?.unlocked(start, |id| {
-                    self.technology_known_by(&polity, id, start.current_day())
-                        || self.technology_known_by(&org, id, start.current_day())
+                    self.technology_known_by(&org, id, start.current_day())
                 }) {
                     return Err(invalid("method not unlocked when conversion began"));
                 }
@@ -123,11 +132,7 @@ impl InitialWorld {
         let clock = self.clock;
         let now = clock.snapshot().total_minutes;
         let org = plant.organization();
-        let polity = format!("state:{}", plant.polity);
-        let known = |id: &str| {
-            self.technology_unlocked(&polity, id) == Some(true)
-                || self.technology_unlocked(&org, id) == Some(true)
-        };
+        let known = |id: &str| self.technology_known_by(&org, id, clock.current_day());
         if line.state.retrofit().is_some() {
             line.state.advance(catalog(), clock, known)?;
             if line.state.retrofit().is_none() {

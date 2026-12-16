@@ -25,8 +25,16 @@ impl InitialWorld {
     /// Active records under the player's current government mandate. Completed
     /// choices remain visible until the crisis itself recovers.
     pub fn player_active_crises(&self) -> impl Iterator<Item = &Occurrence> {
-        self.active_dynamic_crises().filter(|row| self.crisis_current_owner(row)
+        self.active_dynamic_crises().filter(|row| {
+            row.signal.kind != CrisisKind::TechFirstBreakthrough || row.signal.leader.as_deref()
+                .is_some_and(|owners| owners.split('|').all(|id| self.player_controls_research(id)))
+        }).filter(|row| self.crisis_current_owner(row)
             .is_some_and(|owner| self.political_successor(owner).is_none() && self.player_directs(owner)))
+    }
+
+    pub fn has_external_public_crises(&self) -> bool {
+        self.active_dynamic_crises().any(|row| row.signal.kind != CrisisKind::TechFirstBreakthrough
+            && !self.crisis_current_owner(row).is_some_and(|id| self.player_directs(id)))
     }
 
     pub fn player_crisis_disabled_reason(&self, id: u64) -> Option<&'static str> {
