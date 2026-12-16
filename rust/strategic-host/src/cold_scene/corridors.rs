@@ -94,24 +94,12 @@ pub(crate) trait CorridorState {
     fn grade(&self, _edge: &str, opening: u8) -> u8 {
         opening
     }
-    fn density(&self, _edge: &str) -> f64 {
-        1.
+    fn flow(&self, _edge: &str) -> super::live_traffic::Flow {
+        Default::default()
     }
 }
 pub(crate) struct Opening;
 impl CorridorState for Opening {}
-impl CorridorState for TransportNetwork {
-    fn density(&self, edge: &str) -> f64 {
-        if self
-            .availability(edge)
-            .is_some_and(|a| a.open && a.capacity_units > 0)
-        {
-            1.
-        } else {
-            0.
-        }
-    }
-}
 
 // Relative addresses in the existing city_water buffer. Each occupied
 // degree owns 8×8 list heads. A segment is stored once even at cell seams.

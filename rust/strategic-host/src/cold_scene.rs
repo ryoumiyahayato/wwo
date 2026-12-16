@@ -15,12 +15,13 @@ use wwo_map_lab::{
 };
 
 pub(crate) mod corridors;
+pub(crate) mod live_traffic;
 mod forests;
 mod placement;
 pub(crate) use placement::CityMask;
 #[cfg(test)]
 mod tests;
-mod traffic;
+pub(crate) mod traffic;
 
 type Geo = [f64; 2];
 const SITE_PIGMENT: u32 = u32::MAX;
@@ -436,13 +437,12 @@ impl Scene {
                 totals.insert(name, 0usize);
             }
         }
-        let mut count = |pose: Pose| {
+        let count = |pose: Pose| {
             if let Some(name) = kit.get(&pose.asset.id) {
                 *totals.get_mut(name.as_str()).unwrap() += 1;
             }
         };
-        plan.instances.iter().copied().for_each(&mut count);
-        traffic.visit(0., &corridors::Opening, count);
+        plan.instances.iter().copied().for_each(count);
         eprintln!("P77 opening world kit {totals:?}");
         *ground = plan.ground;
         let mut supercities = BTreeMap::new();
@@ -531,7 +531,8 @@ impl Scene {
         let (ships, trains) = self.traffic.counts();
         serde_json::json!({
             "city_tiers":self.city_counts, "fixed":self.fixed.len(),
-            "ships":ships,"trains":trains,"total_instances":self.fixed.len()+self.traffic.max_instances(),
+            "ships":ships,"trains":trains,"instance_capacity":self.fixed.len()+self.traffic.max_instances(),
+            "total_instances":self.fixed.len()+self.traffic.instances(),
             "visible_instances":self.rows.len(),
             "visible_world_kit":self.batches.iter().filter_map(|(id, range)| {
                 self.kit.get(id).map(|name|(name, range.len()))
@@ -560,7 +561,8 @@ impl Scene {
         let clock = self.clock.update(phase, paused);
         self.rows.clear();
         self.batches.clear();
-        let Some(network) = active.filter(|_| camera.mpp < placement::MAX_MPP) else {
+        let Some(network) = active.filter(|_| camera.mpp < traffic::MAX_MPP) else {
+            self.traffic.clear(clock);
             return;
         };
         let view = View::new(camera, size);
@@ -592,13 +594,14 @@ impl Scene {
                 }
             }
         };
-        for &pose in &self.fixed {
-            stage(pose, true);
+        if camera.mpp < placement::MAX_MPP {
+            for &pose in &self.fixed {
+                stage(pose, true);
+            }
         }
-        if camera.mpp <= traffic::MAX_MPP {
-            self.traffic
-                .visit(clock, network, |pose| stage(pose, false));
-        }
+        self.traffic.visit(clock, &live_traffic::LiveTraffic::new(network), |pose| {
+            stage(pose, false)
+        });
         for (&id, part) in &mut self.buckets {
             if part.is_empty() {
                 continue;

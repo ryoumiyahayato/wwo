@@ -4,7 +4,7 @@ use super::*;
 use serde::Deserialize;
 use wwo_map_lab::transport::TransportMode;
 
-pub(super) const MAX_MPP: f64 = 265.;
+pub(crate) const MAX_MPP: f64 = 265.;
 const SEA_SCALE: f64 = 3.5;
 const TRAIN_SCALE: f64 = 8.;
 
@@ -388,12 +388,26 @@ impl Consist {
         matches!(self, Self::Ship { .. } | Self::Kit { water: true, .. })
     }
 
-    pub(super) fn visit(&self, track: &Track, clock: f64, phase: f64, mut emit: impl FnMut(Pose)) {
-        let distance = track.length - 1200.;
+    #[cfg(test)]
+    pub(super) fn visit(&self, track: &Track, clock: f64, phase: f64, emit: impl FnMut(Pose)) {
+        self.visit_span(track, clock, phase, 0, 1, emit);
+    }
+
+    fn visit_span(
+        &self,
+        track: &Track,
+        clock: f64,
+        phase: f64,
+        slot: usize,
+        count: usize,
+        mut emit: impl FnMut(Pose),
+    ) {
+        let span = track.length / count as f64;
+        let distance = span - 1200.;
         let speed = if self.on_water() { 38. } else { 74. };
         let u = (phase * distance * 2. + clock * speed).rem_euclid(2. * distance);
         let sign = if u < distance { 1. } else { -1. };
-        let mut s = 600. + distance - (distance - u).abs();
+        let mut s = span * slot as f64 + 600. + distance - (distance - u).abs();
         let (mut pivot, tangent) = track.sample(s);
         match *self {
             Self::Kit { asset, scale, .. } => {
@@ -405,7 +419,7 @@ impl Consist {
                     lift: 0.,
                     roof: 1.,
                     pigment: 0,
-                    limit_mpp: 150.,
+                    limit_mpp: MAX_MPP,
                 });
             }
             Self::Ship {
@@ -468,8 +482,10 @@ struct Actor {
     path: Track,
     body: Consist,
     phase: f64,
+    elapsed: f64,
+    active: usize,
 }
-pub(super) struct Traffic(Vec<Actor>);
+pub(super) struct Traffic(Vec<Actor>, f64);
 
 impl Traffic {
     pub(super) fn build(
@@ -514,39 +530,67 @@ impl Traffic {
                                     scale: 15.,
                                 },
                                 TransportMode::Shipping if i % 2 == 0 => Consist::Kit {
-                                    asset: catalog.get(if i % 10 == 0 {
-                                        "unit_predreadnought"
-                                    } else {
-                                        "unit_cargo_steamer"
-                                    })?,
+                                    asset: catalog.get("unit_cargo_steamer")?,
                                     water: true,
                                     scale: 18.,
                                 },
-                                _ => Consist::new(catalog, sea, i)?,
+                                _ => Consist::new(catalog, sea, 0)?,
                             },
                             phase,
+                            elapsed: 0.,
+                            active: 0,
                         });
                         break;
                     }
                 }
             }
         }
-        Ok(Self(actors))
+        Ok(Self(actors, 0.))
     }
-    pub(super) fn counts(&self) -> (usize, usize) {
-        let ships = self.0.iter().filter(|actor| actor.body.on_water()).count();
-        (ships, self.0.len() - ships)
+    #[cfg(test)]
+    pub(super) fn catalogue(&self, mut count: impl FnMut(Pose)) {
+        for a in &self.0 {
+            a.body.visit(&a.path, 0., a.phase, &mut count);
+        }
     }
 
-    pub(super) fn max_instances(&self) -> usize {
+    pub(super) fn clear(&mut self, clock: f64) {
+        self.1 = clock;
+        for actor in &mut self.0 {
+            actor.active = 0;
+        }
+    }
+
+    pub(super) fn counts(&self) -> (usize, usize) {
+        let mut counts = (0, 0);
+        for actor in &self.0 {
+            if actor.body.on_water() {
+                counts.0 += actor.active;
+            } else {
+                counts.1 += actor.active;
+            }
+        }
+        counts
+    }
+
+    fn instance_count(&self, count: impl Fn(&Actor) -> usize) -> usize {
         self.0
             .iter()
-            .map(|a| match a.body {
-                Consist::Kit { .. } => 1,
-                Consist::Ship { .. } => 2,
-                Consist::Train(_) => 5,
+            .map(|a| {
+                count(a)
+                    * match a.body {
+                        Consist::Kit { .. } => 1,
+                        Consist::Ship { .. } => 2,
+                        Consist::Train(_) => 5,
+                    }
             })
             .sum()
+    }
+    pub(super) fn instances(&self) -> usize {
+        self.instance_count(|a| a.active)
+    }
+    pub(super) fn max_instances(&self) -> usize {
+        self.instance_count(Actor::capacity)
     }
     #[cfg(test)]
     pub(super) fn paths(&self) -> impl Iterator<Item = (&str, bool, &Track)> {
@@ -555,15 +599,36 @@ impl Traffic {
             .map(|actor| (actor.route.as_str(), actor.body.on_water(), &actor.path))
     }
     pub(super) fn visit(
-        &self,
+        &mut self,
         clock: f64,
         network: &dyn corridors::CorridorState,
         mut emit: impl FnMut(Pose),
     ) {
-        for actor in &self.0 {
-            if actor.phase < network.density(&actor.route).clamp(0., 1.) {
-                actor.body.visit(&actor.path, clock, actor.phase, &mut emit);
+        let dt = (clock - self.1).max(0.);
+        self.1 = clock;
+        for actor in &mut self.0 {
+            let flow = network.flow(&actor.route);
+            actor.active = flow.count.min(actor.capacity());
+            actor.elapsed += dt * flow.speed;
+            for slot in 0..actor.active {
+                actor.body.visit_span(
+                    &actor.path,
+                    actor.elapsed,
+                    actor.phase,
+                    slot,
+                    actor.active,
+                    &mut emit,
+                );
             }
         }
+    }
+}
+
+impl Actor {
+    fn capacity(&self) -> usize {
+        // Keep the original 600 m turn margins at both ends of each span.
+        (self.path.length / 2200.)
+            .floor()
+            .min(live_traffic::MAX_ACTORS as f64) as usize
     }
 }

@@ -1369,8 +1369,18 @@ impl Host {
                 crate::cold_scene::paired_city(&self.world.places[i].id).is_some()));
         }
         let city_models=&self.city_models;
+        let cold_network = match written_world.filter(|_| show_city_plan && resident_map) {
+            Some(world) if self.camera.mpp <= crate::cold_scene::traffic::MAX_MPP => {
+                let net = world.map_freight_network()?;
+                if may_read && transport_world.is_some() {
+                    crate::cold_scene::live_traffic::mark_interruptions(net,&self.camera,self.size,&mut meshes[0].0)?;
+                }
+                Some(net)
+            }
+            world => world.map(|w| w.transport()),
+        };
         renderer.prepare_cold_instances(&self.camera,self.size,
-            written_world.filter(|_|show_city_plan).map(|w|w.transport()),self.water_phase,!sim_running,
+            cold_network,self.water_phase,!sim_running,
             |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
         let vehicle_markers;
         let transport=if let (Some(world),Some(scene))=(transport_world,self.transport_scene.as_mut()) {

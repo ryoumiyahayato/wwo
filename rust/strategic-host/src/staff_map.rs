@@ -224,9 +224,10 @@ impl Layer {
         let mut visible: Vec<_> = v
             .world
             .armies()
-            .iter()
-            .filter_map(|(id, a)| {
-                if a.strength == 0 || !v.permitted(a) || !v.world.staff_deployed(id) {
+            .keys()
+            .filter_map(|id| {
+                let a = v.world.staff_unit(id)?;
+                if !v.permitted(a) {
                     return None;
                 }
                 Some((id, a, v.project(a.staff_position())?))
@@ -261,7 +262,7 @@ impl Layer {
                 slot,
                 emblem(a.effective_composition()),
                 a.ordnance.rail_supported,
-                status(a),
+                counter_bars(a, v.world.clock().current_day()),
                 selected,
             );
             self.hits.push((r, target));
@@ -279,6 +280,21 @@ impl Layer {
             self.selected = None;
         }
     }
+}
+
+// Keep the three counter gauges independent. The report separately
+// shows morale, equipment, and food available for future procurement.
+fn counter_bars(a: &StrategicArmy, day: i64) -> [Option<f32>; 3] {
+    let o = &a.ordnance;
+    let fit = status(a)[0];
+    if o.last_day != Some(day) { return [fit, None, None]; }
+    let ammo = report::ratio(
+        o.field_stores_milli.get("ammunition").copied().unwrap_or(0),
+        o.last_demand_milli.get("ammunition"),
+    );
+    let food = o.rations.as_ref().filter(|r| r.linked)
+        .and_then(|r| report::ratio(r.issued_milli(), Some(&r.required_milli)));
+    [fit, ammo, food]
 }
 
 fn status(a: &StrategicArmy) -> [Option<f32>; 3] {

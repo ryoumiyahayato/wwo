@@ -96,7 +96,7 @@ fn force(
     team: Option<LandTeam>,
     cache: &mut Cache,
 ) {
-    let Some(a) = v.world.armies().get(id).filter(|a| v.permitted(a)) else {
+    let Some(a) = v.world.staff_unit(id).filter(|a| v.permitted(a)) else {
         return;
     };
     let l = |zh, en| v.skin.choose(zh, en);

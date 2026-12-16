@@ -96,6 +96,10 @@ fn live_stores_and_service_roll_do_not_impute_missing_supply() {
         .last_demand_milli
         .insert("ammunition".into(), 100);
     assert_eq!(status(&a), [Some(0.8), Some(0.61), Some(0.54)]);
+    assert_eq!(counter_bars(&a, 13), [Some(0.8), Some(0.), None]);
+    a.ordnance.field_stores_milli.insert("ammunition".into(), 20);
+    assert_eq!(counter_bars(&a, 13), [Some(0.8), Some(0.2), None]);
+    assert_eq!(counter_bars(&a, 14), [Some(0.8), None, None]);
     assert_eq!(report::ratio(20, Some(&100)), Some(0.2));
     assert_eq!(report::ratio(190, Some(&100)), Some(1.));
     assert_eq!(report::ratio(0, None), None);
