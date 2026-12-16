@@ -353,16 +353,23 @@ impl InitialWorld {
         // destination and good. No payment, supplier receipt, re-quote or
         // stock change can raise a sibling's allowance during this auction.
         let day = self.clock.current_day();
-        let mut buyers = BTreeMap::new();
+        // The warehouse/product index already identifies one buyer, even
+        // when several origins or delivery windows compete for that buyer.
+        // Use it directly on the hot quote path. Only the per-target plan
+        // enters the ordered allocator, preserving its rounding/tie order.
+        let mut buyers: Vec<Option<DailyBuyer>> = (0..stocks).map(|_| None).collect();
         for candidate in &queue {
             let o = &offers[candidate.index];
             let d = &o.destination.pool;
             let covered = if candidate.spot { near[o.target] } else { incoming[o.target] };
             let requested = ((candidate.need - covered) * o.bid).ceil() as i64;
-            buyers.entry(o.target).or_insert_with(|| DailyBuyer::request(day, &d.unit, &d.stock, &o.good))
+            buyers[o.target].get_or_insert_with(|| DailyBuyer::request(day, &d.unit, &d.stock, &o.good))
                 .consider(requested, o.origin.pool.unit != d.unit);
         }
-        self.macro_economy.approve_buyers(day, &mut buyers, &self.ledger);
+        let mut plan = buyers.iter_mut().enumerate()
+            .filter_map(|(target, slot)| slot.take().map(|buyer| (target, buyer))).collect();
+        self.macro_economy.approve_buyers(day, &mut plan, &self.ledger);
+        for (target, buyer) in plan { buyers[target] = Some(buyer); }
         queue.par_sort_unstable();
         let mut queue = Auction { initial: queue, revised: BinaryHeap::new() };
         super::step::mark("priorities");
@@ -395,7 +402,7 @@ impl InitialWorld {
             let start = std::time::Instant::now();
             let limits: Vec<_> = batch.par_iter().with_min_len(32).map(|(candidate, amount, budget)| {
                 let offer = &offers[candidate.index];
-                offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], *amount, *budget, &buyers[&offer.target])
+                offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], *amount, *budget, buyers[offer.target].as_ref().expect("queued buyer"))
             }).collect();
             let wide: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).filter_map(|((candidate, ..), limit)| {
                 if !candidate.spot { return None; }
@@ -470,16 +477,18 @@ impl InitialWorld {
                     let amount = (offer.supply - used[offer.source]).min(candidate.need - covered);
                     let budget = *budgets[offer.destination.budget_index]
                         .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.pool.unit, &self.ledger));
-                    let Some(limit) = offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget, &buyers[&offer.target]) else { continue };
+                    let Some(limit) = offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget, buyers[offer.target].as_ref().expect("queued buyer")) else { continue };
                     let window = DeliveryWindow { cutoff, ordinary: offer.need - incoming[offer.target] };
                     offer.quote_stock(self, limit, candidate.spot, path, window)?
                 };
                 #[cfg(test)] super::step::settlement_tests::count(3, 1);
                 let Some(Lot { units, value, landed, plan }) = result else { continue };
-                // A nominally fast route can queue behind earlier bookings.
-                // Only a timely departure can exceed the net warehouse target.
+                // DeliveryWindow already capped the quote. A stale prepared
+                // lot must never silently disappear after a clearing change.
                 let timely = plan.arrival_minute() <= cutoff;
-                if !timely && units > offer.need - incoming[offer.target] { continue; }
+                if !timely && units > offer.need - incoming[offer.target] {
+                    return Err(crate::formal_save::invalid("stale delivery window at dispatch"));
+                }
                 candidate.net = offer.bid - (landed - value) as f64 / units;
                 if queue.peek().is_some_and(|next| next > &candidate)
                     || pending.peek().is_some_and(|((next, ..), _)| next > &candidate) {
@@ -508,7 +517,7 @@ impl InitialWorld {
                     stock_markets: (!offer.aggregate).then(|| [offer.origin.pool.stock.clone(), offer.destination.pool.stock.clone()]) };
                 self.macro_economy.dispatch_order(cargo, plan, SettlementMode::OpenMarket, value,
                     &mut self.transport, &mut self.ledger, self.clock.snapshot().total_minutes,
-                    Some(duties), buyers.get_mut(&offer.target))?;
+                    Some(duties), buyers[offer.target].as_mut())?;
                 budgets[offer.destination.budget_index] = None;
                 budgets[offer.origin.budget_index] = None;
                 let seller = &self.macro_economy.local[&offer.origin.pool.stock];
@@ -717,7 +726,7 @@ impl LotLimit {
                 if slots == 1 { *full = true; }
                 return Ok(None);
             };
-            // Duties are assessed and paid through the ledger on arrival.
+            // The dispatch invoice locks this assessment; arrival settles the same hold.
             let fees = plan.fare_centimes().saturating_add(duties(value));
             let landed = value.saturating_add(fees);
             if landed - value.min(self.separate) > self.budget || landed > MAX_AMOUNT { return Ok(None); }
@@ -787,6 +796,9 @@ impl Offer {
 
     fn limit(&self, world: &InitialWorld, inventory: f64, capital: f64, amount: f64, budget: i64,
         buyer: &DailyBuyer) -> Option<LotLimit> {
+        // These caps can only fall during this clearing. A new receipt
+        // cannot rescue an exhausted grant, even on a serial re-quote.
+        if !buyer.has_room() { return None; }
         let amount = amount.min(inventory);
         if !self.can_cover_fare(amount) { return None; }
         let d = &self.destination.pool;

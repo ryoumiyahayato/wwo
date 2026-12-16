@@ -1080,6 +1080,9 @@ impl MacroEconomy {
         self.dispatch_cargo_with_duty(cargo, plan, settlement, value, transport, ledger, now, None)
     }
 
+    // Legacy fixture only: a one-off public order must not obtain a new
+    // single-buyer allowance outside the production auction.
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn dispatch_cargo_with_duty(&mut self, cargo: Cargo<'_>, plan: Plan, settlement: SettlementMode,
         value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
@@ -1104,9 +1107,14 @@ impl MacroEconomy {
         value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
         import_duties: Option<Vec<(String, i64)>>, budget: Option<&mut DailyBuyer>,
     ) -> io::Result<()> {
-        if import_duties.is_some() && (matches!(settlement, SettlementMode::DirectAllocation)
-            || Ledger::import_quote_total(import_duties.as_ref().unwrap())? > value) {
-            return Err(invalid("invalid contracted import tax"));
+        if settlement.public() != budget.is_some() {
+            return Err(invalid("dispatch mode and buyer voucher disagree"));
+        }
+        if let Some(duties) = &import_duties {
+            if matches!(settlement, SettlementMode::DirectAllocation)
+                || Ledger::import_quote_total(duties)? > value {
+                return Err(invalid("invalid contracted import tax"));
+            }
         }
         let Cargo { origin, receiver, commodity, units, centers, stock_markets } = cargo;
         let source = stock_markets.as_ref().map_or(&self.markets[origin].id, |ids| &ids[0]).clone();

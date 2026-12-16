@@ -342,6 +342,24 @@ fn internal_reference_uses_only_named_accounts_and_actual_fare() {
     assert_eq!(cash(&w, "service:formal_transport"), opening[2] + fare);
 }
 
+#[test]
+fn p490_public_dispatch_needs_an_auction_voucher_before_reservation() {
+    let (_, mut w) = opening(false);
+    let source = stock(&w, NEW_YORK);
+    let target = stock(&w, BERLIN);
+    let origin = w.macro_economy.local[&source].unit.clone();
+    let receiver = w.macro_economy.local[&target].unit.clone();
+    let plan = w.transport.quote_service(NEW_YORK, BERLIN, ModeSet::ALL, 10, 1, Traffic::Trade).unwrap();
+    let duties = w.import_duties(&origin, &receiver, Some((NEW_YORK, BERLIN)), 3000);
+    let before = w.snapshot();
+    let cargo = crate::formal_macro::Cargo { origin: &origin, receiver: &receiver, commodity: SUGAR,
+        units: 10., centers: Some([NEW_YORK.into(), BERLIN.into()]), stock_markets: Some([source, target]) };
+    let failure = w.macro_economy.dispatch_order(cargo, plan, SettlementMode::OpenMarket,
+        3000, &mut w.transport, &mut w.ledger, 0, Some(duties), None).unwrap_err();
+    assert!(failure.to_string().contains("buyer voucher"));
+    assert_eq!(w.snapshot(), before);
+}
+
 fn book_step4_duty_fixture(w: &mut InitialWorld) -> (String, String, String, i64, Vec<(String, i64)>) {
     let source = stock(w, NEW_YORK);
     let target = stock(w, BERLIN);

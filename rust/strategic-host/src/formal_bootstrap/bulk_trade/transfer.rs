@@ -52,6 +52,9 @@ impl InitialWorld {
             origin: &origin, receiver: &receiver, commodity: good, units: milli as f64 / 1000.,
             centers: Some(centers), stock_markets: Some([source, destination]),
         };
-        self.macro_economy.dispatch_cargo_with_duty(cargo, plan, settlement, value, &mut self.transport, &mut self.ledger, now, duty)
+        // A signed reference or direct transfer does not draw a market
+        // grant. Only the auction supplies a voucher for public purchases.
+        self.macro_economy.dispatch_order(cargo, plan, settlement, value,
+            &mut self.transport, &mut self.ledger, now, duty, None)
     }
 }

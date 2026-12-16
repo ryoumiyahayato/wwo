@@ -60,6 +60,13 @@ impl DailyBuyer {
         (ordinary, separate)
     }
 
+    // Necessary (not sufficient) for a quote. Import-only principal
+    // cannot pay carriage. Live limits and debit still validate each lot.
+    pub(crate) fn has_room(&self) -> bool {
+        self.left > 0 && self.capital > 0
+            && (self.room.ordinary > 0 || self.room.staple > 0 || self.room.reorder > 0)
+    }
+
     pub(crate) fn receiving_cap(&self, live: f64) -> f64 {
         live.min(self.capital as f64)
     }
@@ -234,6 +241,33 @@ mod tests {
             let l = Ledger::restore(&saved, true).unwrap();
             assert_eq!(l.snapshot(), saved);
         }
+    }
+
+    #[test]
+    fn p490_closed_grants_cannot_reopen_on_receipts() {
+        let mut b = DailyBuyer::request(4, "u", "port", "wheat");
+        b.consider(50, true);
+        b.capital = 100;
+        b.room.import = 30;
+        assert!(!b.has_room());
+        for room in [
+            Room { ordinary: 1, ..Room::default() },
+            Room { reorder: 1, ..Room::default() },
+            Room { staple: 1, ..Room::default() },
+        ] {
+            b.room = room;
+            assert!(b.has_room());
+            let closing = b.debit(1, 1, room).unwrap();
+            b.commit(1, closing);
+            assert!(!b.has_room());
+            assert_eq!(b.limits(false, 1000, 1000, 1000, 1000), (0, 0));
+        }
+        b.room.ordinary = 100;
+        b.capital = 0;
+        assert!(!b.has_room());
+        b.capital = 1;
+        b.left = 0;
+        assert!(!b.has_room());
     }
 
     #[test]
