@@ -41,7 +41,14 @@ pub(crate) struct PoliticalRuns {
 }
 
 impl PoliticalRuns {
-    fn pack(&mut self, ids: &[usize], masks: &[&Mask], [w, s, e, n]: [f64; 4]) {
+    fn pack(
+        &mut self,
+        ids: &[usize],
+        masks: &[&Mask],
+        [w, s, e, n]: [f64; 4],
+        pieces: &[(u16, super::Bounds)],
+        owners: &[u64],
+    ) {
         self.version += 1;
         self.layers.clear();
         self.texels.clear();
@@ -51,6 +58,20 @@ impl PoliticalRuns {
                 continue;
             }
             let [dx, dy] = mask.spacing();
+            // The global layer is the only fallback. Keep a halo wider than
+            // the nearest-neighbour search so dragging cannot change its seeds.
+            let halo = if id == 0 {
+                super::COAST_REACH_KM / 111.2 + dy
+            } else {
+                0.
+            };
+            let pad = halo
+                / (n.abs().max(s.abs()) + halo)
+                    .min(90.)
+                    .to_radians()
+                    .cos()
+                    .max(0.001);
+            let (w, s, e, n) = (w - pad, s - halo, e + pad, n + halo);
             let y0 = ((mask.bounds[3] - n) / dy).floor() as usize;
             let y1 = (((mask.bounds[3] - s) / dy).ceil() as usize).min(mask.rows.len());
             if y0 >= y1 {
@@ -83,6 +104,17 @@ impl PoliticalRuns {
                 self.texels[start + i] = [self.texels.len() as u32, (b - a) as u32, 0, 0];
                 self.texels
                     .extend(row[a..b].iter().map(|p| [p.left, p.end, p.piece, 0]));
+                if id == 0 {
+                    // Secondary sorted runs contain only live display owners.
+                    let first = self.texels.len();
+                    self.texels.extend(row[a..b].iter().filter_map(|p| {
+                        let admin = pieces[p.piece as usize].0;
+                        let owner = owners.get(admin as usize).copied().unwrap_or(0);
+                        (owner as u32 != 0).then_some([p.left, p.end, p.piece, 0])
+                    }));
+                    let count = self.texels.len() - first;
+                    self.texels[start + i][2..].copy_from_slice(&[first as u32, count as u32]);
+                }
             }
         }
         self.texels
@@ -226,7 +258,9 @@ impl TerritoryFrames {
             ];
             cache.step = [sx, sy];
             if flags {
-                cache.runs.pack(&visible, &masks, cache.bounds);
+                cache
+                    .runs
+                    .pack(&visible, &masks, cache.bounds, &self.pieces, &self.owners);
             } else {
                 cache.runs.layers.clear();
                 cache.runs.texels.clear();
@@ -771,7 +805,7 @@ mod tests {
             ],
         };
         let mut runs = PoliticalRuns::default();
-        runs.pack(&[8], &[&mask], [3., 0., 7., 1.]);
+        runs.pack(&[8], &[&mask], [3., 0., 7., 1.], &[], &[]);
         assert_eq!(runs.layers, [8]);
         assert_eq!(runs.texels[2], [10, 2, 3, 1]);
         assert_eq!(runs.texels[3], [4, 2, 0, 0]);

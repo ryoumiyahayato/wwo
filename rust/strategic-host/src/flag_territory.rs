@@ -603,155 +603,11 @@ impl Extent {
     }
 }
 
-// Keep the emblem centred inside the core landmass when long, sparse island tails
-// (e.g. the Aleutians or Shetland) skew the raw connected bounding box.
-fn core_frame_and_center(
-    bounds: Bounds,
-    overview: Option<&Mask>,
-    visits: &[u64],
-    component: u64,
-) -> (Bounds, [f32; 2]) {
-    let [west, south, east, north] = bounds;
-    let width = if east < west { east + 360. - west } else { east - west };
-    let height = north - south;
-    let Some(map) = overview else {
-        return (bounds, flag_center(bounds, None, visits, component, None));
-    };
-    let [dx, dy] = map.spacing();
-    if f64::from(width) < dx * 10. || f64::from(height) < dy * 10. {
-        return (bounds, flag_center(bounds, overview, visits, component, None));
-    }
-    let nx = (f64::from(width) / dx).ceil().clamp(16., 96.) as usize;
-    let ny = (f64::from(height) / dy).ceil().clamp(16., 96.) as usize;
-    let mut moments = [0.0f64; 3];
-    let mut lons: Vec<(f32, f32)> = Vec::new();
-    let mut lats: Vec<(f32, f32)> = Vec::new();
-    for j in 0..ny {
-        let lat = south + (j as f32 + 0.5) * height / ny as f32;
-        let area_w = lat.to_radians().cos().abs().max(0.05);
-        for i in 0..nx {
-            let lon_u = west + (i as f32 + 0.5) * width / nx as f32;
-            let lon_w = (f64::from(lon_u) + 180.).rem_euclid(360.) - 180.;
-            if map.piece_at(lon_w, f64::from(lat))
-                .and_then(|p| visits.get(p as usize))
-                == Some(&component)
-            {
-                // Integrate in unwrapped longitude so dateline islands stay adjacent.
-                moments[0] += f64::from(area_w) * f64::from(lon_u);
-                moments[1] += f64::from(area_w) * f64::from(lat);
-                moments[2] += f64::from(area_w);
-                lons.push((lon_u, area_w));
-                lats.push((lat, area_w));
-            }
-        }
-    }
-    let weighted_quantile = |items: &mut Vec<(f32, f32)>, q: f32| -> f32 {
-        items.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-        let total: f32 = items.iter().map(|x| x.1).sum();
-        let target = total * q;
-        let mut acc = 0.;
-        for &(val, w) in items.iter() {
-            acc += w;
-            if acc >= target {
-                return val;
-            }
-        }
-        items.last().map_or(0., |x| x.0)
-    };
-    if lons.len() >= 20 {
-        let w_core = weighted_quantile(&mut lons, 0.03);
-        let e_core = weighted_quantile(&mut lons, 0.97);
-        let s_core = weighted_quantile(&mut lats, 0.03);
-        let n_core = weighted_quantile(&mut lats, 0.97);
-        let span_x = (e_core - w_core).max(dx as f32 * 2.);
-        let span_y = (n_core - s_core).max(dy as f32 * 2.);
-        let pad_x = span_x * 0.04;
-        let pad_y = span_y * 0.04;
-        let cw = (w_core - pad_x).max(west);
-        let ce = (e_core + pad_x).min(west + width);
-        let cs = (s_core - pad_y).max(south);
-        let cn = (n_core + pad_y).min(north);
-        let cw = if cw - west > width * 0.07 { cw } else { west };
-        let ce = if (west + width) - ce > width * 0.07 { ce } else { west + width };
-        let cs = if cs - south > height * 0.07 { cs } else { south };
-        let cn = if north - cn > height * 0.07 { cn } else { north };
-        if ce - cw >= width * 0.15 && cn - cs >= height * 0.15 && ce - cw < 359.9 {
-            let wrap = |x: f32| {
-                let r = (x + 180.).rem_euclid(360.) - 180.;
-                if r >= 180. { -180. } else { r }
-            };
-            let core_bounds = [wrap(cw), cs, wrap(ce), cn];
-            let centroid = [
-                (moments[0] / moments[2]) as f32,
-                (moments[1] / moments[2]) as f32,
-            ];
-            let center = flag_center(core_bounds, overview, visits, component, Some(centroid));
-            return (core_bounds, center);
-        }
-    }
-    (bounds, flag_center(bounds, overview, visits, component, None))
-}
-
-// Keep the emblem visible when the geometric middle of a crescent-shaped country
-// falls in the sea. The scale still comes from the full connected footprint.
-fn flag_center(
-    bounds: Bounds,
-    overview: Option<&Mask>,
-    visits: &[u64],
-    component: u64,
-    centroid: Option<[f32; 2]>,
-) -> [f32; 2] {
-    let [west, south, east, north] = bounds;
-    let width = if east < west {
-        east + 360. - west
-    } else {
-        east - west
-    };
-    let height = north - south;
-    let center = centroid.map_or([west + 0.5 * width, south + 0.5 * height], |[x, y]| {
-        let lon = x + 360. * ((west + width * 0.5 - x) / 360.).round();
-        [lon.clamp(west, west + width), y.clamp(south, north)]
-    });
-    let Some(map) = overview else { return center };
-    let [dx, dy] = map.spacing();
-    if f64::from(width) < dx * 10. || f64::from(height) < dy * 10. {
-        return center;
-    }
-    let land = |x: f32, y: f32| {
-        let lon = (f64::from(x) + 180.).rem_euclid(360.) - 180.;
-        map.piece_at(lon, f64::from(y))
-            .and_then(|p| visits.get(p as usize))
-            == Some(&component)
-    };
-    let coverage = |x: f32, y: f32| {
-        if !land(x, y) {
-            return 0;
-        }
-        let rx = width * 0.073;
-        let ry = height * 0.073;
-        1 + [(x - rx, y), (x + rx, y), (x, y - ry), (x, y + ry)]
-            .into_iter()
-            .filter(|&(a, b)| land(a, b))
-            .count()
-    };
-    let start = coverage(center[0], center[1]);
-    if start == 5 {
-        return center;
-    }
-    let mut best = center;
-    let mut score = (start, 0);
-    for i in -4i32..=4 {
-        for j in -4i32..=4 {
-            let x = center[0] + (i as f32) * 0.055 * width;
-            let y = center[1] + (j as f32) * 0.055 * height;
-            let rank = (coverage(x, y), -(i * i + j * j));
-            if rank > score {
-                score = rank;
-                best = [x, y];
-            }
-        }
-    }
-    best
+// The projected cloth covers the entire component. Use the same unwrapped
+// longitude interval as Extent, including pieces on both sides of 180°.
+fn frame_center([west, south, east, north]: Bounds) -> [f32; 2] {
+    let east = if east < west { east + 360. } else { east };
+    [(west + east) * 0.5, (south + north) * 0.5]
 }
 
 #[derive(Default)]
@@ -768,6 +624,8 @@ pub struct TerritoryFrames {
     owners: Vec<u64>,
     organizations: HashMap<String, u32>,
     dirty: HashSet<u64>,
+    donor_updates: Vec<usize>,
+    reset_donors: bool,
     pub rows: Vec<[[u32; 4]; 2]>,
 }
 
@@ -887,7 +745,54 @@ fn allow_strait_merge(
     comp == ra || comp == rb
 }
 
+// One bound for both disconnected survey pieces and subpixel coast gaps.
+// A donor is a live administrative ID, never a cached national colour.
+const COAST_REACH_KM: f64 = 96.;
+
 impl TerritoryFrames {
+    fn island_donor(&self, piece: usize) -> u16 {
+        let Some(map) = &self.overview else { return 0 };
+        let (id, bounds) = self.pieces[piece];
+        if self.owners.get(id as usize).copied().unwrap_or(0) != 0
+            || !self.neighbors[piece].is_empty() {
+            return 0;
+        }
+        let (w, h) = bounds_physical_km(bounds);
+        let margin = COAST_REACH_KM - 0.5 * f64::from(w.hypot(h));
+        if margin <= 0. { return 0; }
+        let [lon, lat] = frame_center(bounds).map(f64::from);
+        let lon = (lon + 180.).rem_euclid(360.) - 180.;
+        let [dx, dy] = map.spacing();
+        let scale = lat.to_radians().cos().max(0.001);
+        let radius = margin / 111.2;
+        let y0 = ((map.bounds[3] - lat - radius) / dy) as usize;
+        let y1 = (((map.bounds[3] - lat + radius) / dy).ceil() as usize).min(map.rows.len());
+        let mut best = radius * radius;
+        let mut donor = 0;
+        for y in y0..y1 {
+            let dlat = (map.latitude(y as u32) - dy * 0.5 - lat).abs();
+            if dlat * dlat > best { continue; }
+            for x in [lon, lon - 360., lon + 360.] {
+                let left = (x - radius / scale - map.bounds[0]) / dx;
+                let right = (x + radius / scale - map.bounds[0]) / dx;
+                if right < 0. || left >= f64::from(map.size[0]) { continue; }
+                let row = &map.rows[y];
+                for span in &row[row.partition_point(|p| f64::from(p.end) <= left)..] {
+                    if f64::from(span.left) >= right { break; }
+                    let admin = self.pieces[span.piece as usize].0;
+                    if self.owners.get(admin as usize).copied().unwrap_or(0) as u32 == 0 { continue; }
+                    let dlon = (x - x.clamp(map.longitude(span.left), map.longitude(span.end))) * scale;
+                    let d = dlon * dlon + dlat * dlat;
+                    if d < best {
+                        best = d;
+                        donor = admin;
+                    }
+                }
+            }
+        }
+        donor
+    }
+
     pub fn use_overview(&mut self, map: &MapPieces) {
         self.overview = map.pages.get(&0).cloned();
     }
@@ -916,6 +821,7 @@ impl TerritoryFrames {
         }
         for (admin, bounds) in delta.pieces {
             let id = self.pieces.len() as u32;
+            self.donor_updates.push(id as usize);
             self.by_admin.entry(admin).or_default().push(id);
             self.pieces.push((admin, bounds));
             self.neighbors.push(Vec::new());
@@ -925,6 +831,7 @@ impl TerritoryFrames {
             }
         }
         for (id, bounds) in delta.expanded {
+            self.donor_updates.push(id as usize);
             let (admin, previous) = &mut self.pieces[id as usize];
             *previous = bounds;
             if let Some(&owner) = self.owners.get(usize::from(*admin)) {
@@ -932,6 +839,8 @@ impl TerritoryFrames {
             }
         }
         for (a, b) in delta.edges {
+            if self.neighbors[a as usize].is_empty() { self.donor_updates.push(a as usize); }
+            if self.neighbors[b as usize].is_empty() { self.donor_updates.push(b as usize); }
             self.neighbors[a as usize].push(b);
             self.neighbors[b as usize].push(a);
             let owner = |i: u32| self.owners.get(usize::from(self.pieces[i as usize].0));
@@ -947,6 +856,7 @@ impl TerritoryFrames {
         for (id, &now) in owners.iter().enumerate() {
             let old = self.owners.get(id).copied().unwrap_or(0);
             if old != now {
+                self.reset_donors = true;
                 self.borders.invalidate();
                 if let Some(districts) = self.by_owner.get_mut(&old) {
                     districts.remove(&(id as u16));
@@ -965,6 +875,30 @@ impl TerritoryFrames {
             self.changed = true;
         }
         let changed = std::mem::take(&mut self.changed);
+        if self.reset_donors || !self.donor_updates.is_empty() {
+            // A control change can affect nearby donors. A page load only
+            // changes footprints and contacts in the incoming delta.
+            let mut updates = std::mem::take(&mut self.donor_updates);
+            if std::mem::take(&mut self.reset_donors) {
+                updates.clear();
+                updates.extend(1..self.pieces.len());
+            } else {
+                updates.sort_unstable();
+                updates.dedup();
+            }
+            // The fourth word is a display fallback. Legal/control records stay intact.
+            for piece in updates.drain(..) {
+                let donor = self.island_donor(piece);
+                let row = &mut self.rows[piece];
+                row[0][3] = u32::from(donor);
+                if donor != 0 {
+                    let bounds = self.pieces[piece].1;
+                    row[0][1..3].copy_from_slice(&frame_center(bounds).map(f32::to_bits));
+                    row[1] = bounds.map(f32::to_bits);
+                }
+            }
+            self.donor_updates = updates;
+        }
         self.dirty.remove(&0);
         if self.dirty.is_empty() {
             return changed;
@@ -1095,20 +1029,15 @@ impl TerritoryFrames {
                 merged.entry(root(&mut parent, i as u32)).or_default().push(i);
             }
             for members in merged.into_values() {
-                // Keep the component index namespace used by the initial flood fill.
-                // A piece ID can alias an unrelated island yet to be processed.
-                let component = (u64::from(generation) << 32) | members[0] as u64;
                 let mut extent = Extent::default();
                 for &idx in &members {
                     for &id in &comps[idx].pieces {
-                        seen[id as usize] = component;
                         extent.add(self.pieces[id as usize].1);
                     }
                 }
-                let (core_bounds, center_raw) =
-                    core_frame_and_center(extent.finish(), self.overview.as_deref(), seen, component);
-                let center = center_raw.map(f32::to_bits);
-                let frame = core_bounds.map(f32::to_bits);
+                let bounds = extent.finish();
+                let center = frame_center(bounds).map(f32::to_bits);
+                let frame = bounds.map(f32::to_bits);
                 for &idx in &members {
                     for &id in &comps[idx].pieces {
                         self.rows[id as usize][0][1..3].copy_from_slice(&center);
@@ -1370,9 +1299,15 @@ mod historical_audit {
         let ireland = first_frame(4527);
         assert_ne!(gb, ireland, "Great Britain and Ireland should not merge across the Irish Sea: {gb:?}");
 
-        // 6. Alaska (9636): core-area trimming removes the Aleutian tail so west boundary shifts east of -168 deg.
-        let ak = first_frame(9636);
-        assert!(ak[0] > -168.0 && ak[0] < -150.0 && ak[2] > -145.0, "Alaska frame skewed by Aleutian tail: {ak:?}");
+        // 6. Alaska: cover every assigned footprint, including the Aleutian tail.
+        for &piece in &frames.by_admin[&9636] {
+            let bounds = frames.rows[piece as usize][1].map(f32::from_bits);
+            let [w, s, e, n] = frames.pieces[piece as usize].1;
+            let span = (bounds[2] - bounds[0]).rem_euclid(360.);
+            let offset = (w - bounds[0]).rem_euclid(360.);
+            assert!(s >= bounds[1] && n <= bounds[3]
+                && offset + (e - w).rem_euclid(360.) <= span + 0.0001, "{bounds:?}");
+        }
 
         // 7. Canada: Nunavut arctic islands (2307) within 50 km strait unify with Ontario (9701).
         let canada = first_frame(9701);
