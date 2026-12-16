@@ -9,6 +9,14 @@ pub(super) struct CargoLoss {
     pub centimes: i128,
 }
 
+impl TradeCarriage {
+    pub(super) fn cancel_duty_hold(&self, id: &str, market: &str, ledger: &mut Ledger) -> io::Result<()> {
+        if self.import_duties.is_none() { return Ok(()); }
+        let payer = self.settlement.payer(market).ok_or_else(|| invalid("no buyer for cargo hold"))?;
+        ledger.cancel_import_duty(id, &payer)
+    }
+}
+
 impl MacroEconomy {
     pub(super) fn close_detention(&mut self, position: u64, transport: &mut Operations) {
         let row = self.shipments.remove(&position).unwrap();
@@ -65,6 +73,7 @@ impl MacroEconomy {
                 unpaid + cash
             }
         };
+        row.carriage.as_ref().unwrap().cancel_duty_hold(&row.id, &self.markets[&row.destination].id, ledger)?;
         self.receive_stock(&source, &row.commodity, &row.origin, row.units);
         self.write_off(row, recovered, false);
         Ok(())
@@ -72,7 +81,8 @@ impl MacroEconomy {
 
     pub(super) fn salvage_goods(&mut self, row: &Shipment, station: &str, transport: &Operations,
         ledger: &mut Ledger, now: i64) -> io::Result<()> {
-        self.salvage_goods_to(row, station, transport, ledger, now, None)
+        self.salvage_goods_to(row, station, transport, ledger, now, None)?;
+        row.carriage.as_ref().unwrap().cancel_duty_hold(&row.id, &self.markets[&row.destination].id, ledger)
     }
 
     pub(crate) fn last_allocation_id(&self) -> &str {
@@ -139,7 +149,9 @@ impl MacroEconomy {
                 let due = Self::producer_receipts_due(&self.producer_receipts, unit);
                 let id = format!("salvage:{}", row.id);
                 self.markets.get_mut(unit).unwrap().pay_order(ledger, price, due, &id, now, |ledger, _| {
-                    ledger.transfer(&id, &payer, &payee, price, now, "goods", &row.id)
+                    let leg = crate::formal_ledger::PaymentLeg { id: &id, from: &payer, to: &payee,
+                        amount: price, kind: "goods", reference: &row.id };
+                    ledger.checkout_counter(&id, &[leg], now)
                 })?;
             }
             self.local.get_mut(&key).unwrap().producer_cash -= price as f64;

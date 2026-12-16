@@ -789,19 +789,67 @@ impl InitialWorld {
         }
     }
 
+    /// Treat the tariff quoted at dispatch as part of the closed purchase.
+    /// Only an older consignment without contracted terms enters customs_due.
+    /// Return the amount to capitalize now; a repeated confirmation adds zero.
+    pub(super) fn book_arrival_duty(
+        &mut self, id: &str, payer: &str, unit: &str, dispatch_hold: Option<i64>,
+        dues: Vec<(String, i64)>, now: i64,
+    ) -> io::Result<i64> {
+        let duty = dues.iter().try_fold(0i64, |sum, (government, amount)| {
+            sum.checked_add(*amount).filter(|n| *amount > 0 && *n <= MAX_AMOUNT
+                && self.political_organization(government).is_some())
+                .ok_or_else(|| invalid("invalid import duty terms"))
+        })?;
+        let Some(expected) = dispatch_hold else {
+            let balances = self.assessed_balances(unit, dues)?;
+            self.record_duties(unit, balances);
+            return Ok(duty);
+        };
+        if duty != expected { return Err(invalid("contracted duties and hold differ")); }
+        let held = self.ledger.held_import_duty(id, payer)?;
+        if self.ledger.has_settled_import_duty(id) {
+            if held != 0 { return Err(invalid("settled import retains a duty hold")); }
+            return Ok(0);
+        }
+        if held != duty { return Err(invalid("missing or inconsistent import duty hold")); }
+        if duty == 0 { return Ok(0); }
+        self.macro_economy.markets().get(unit)
+            .and_then(|m| m.tariff_revenue_centimes.checked_add(duty))
+            .ok_or_else(|| invalid("tariff total overflow or unknown fiscal market"))?;
+        // The complete invoice was frozen, so no treasury is paid a partial
+        // share and no centime can be charged to a sibling budget or reserve.
+        let paid = self.ledger.settle_import_duty(id, payer, unit, &dues, now)?;
+        assert_eq!(paid, dues);
+        self.macro_economy.credit_import_duty_revenue(unit, duty);
+        Ok(duty)
+    }
+
     pub(super) fn assess_arrivals(&mut self, first: usize) -> io::Result<()> {
         for i in first..self.macro_economy.last_arrivals().len() {
             let row = &self.macro_economy.last_arrivals()[i];
             if matches!(row.settlement(), crate::formal_macro::SettlementMode::DirectAllocation) { continue; }
-            let places = row.carriage.as_ref().and_then(|c| c.centers.as_ref()).map(|[a,b]| (a.as_str(), b.as_str()));
-            let dues = self.import_duties(&row.origin, &row.destination, places, row.value_centimes);
-            if !dues.is_empty() {
-                let destination = row.destination.clone();
+            let destination = row.destination.clone();
+            let duty = if let Some((c, dues)) = row.carriage.as_ref()
+                .and_then(|c| c.import_duties.as_ref().map(|dues| (c, dues))) {
+                let payer = row.settlement().payer(&self.macro_economy.markets()[&destination].id)
+                    .ok_or_else(|| invalid("no payer for duty-bearing cargo"))?.into_owned();
+                let id = row.id.clone();
+                let expected = dues.iter().try_fold(0i64, |n, (_, d)| n.checked_add(*d))
+                    .ok_or_else(|| invalid("import duty total overflow"))?;
+                // At midnight begin_settlement runs before self.clock
+                // advances. The ledger and the freight event carry that time.
+                let now = self.clock.snapshot().total_minutes.max(self.ledger.last_minute()).max(c.arrival_minute);
+                self.book_arrival_duty(&id, &payer, &destination, Some(expected), dues.clone(), now)?
+            } else {
+                let places = row.carriage.as_ref().and_then(|c| c.centers.as_ref()).map(|[a,b]| (a.as_str(), b.as_str()));
+                let dues = self.import_duties(&row.origin, &destination, places, row.value_centimes);
                 let duty = dues.iter().map(|(_, value)| *value).sum::<i64>();
                 let balances = self.assessed_balances(&destination, dues)?;
-                self.macro_economy.capitalize_duty(i, duty);
                 self.record_duties(&destination, balances);
-            }
+                duty
+            };
+            if duty > 0 { self.macro_economy.capitalize_duty(i, duty); }
         }
         Ok(())
     }

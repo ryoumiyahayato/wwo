@@ -7,6 +7,8 @@ pub(crate) use market_production::{allocate_shift_funding, ShiftBid, ShiftFundin
 use crate::formal_bootstrap::market_stability_soak as soak;
 mod catalog;
 mod settlement;
+mod purchase_budget;
+pub(crate) use purchase_budget::DailyBuyer;
 mod service;
 mod detention;
 pub use settlement::{Agreement, SettlementMode};
@@ -334,6 +336,10 @@ pub struct Shipment {
 pub struct TradeCarriage {
     #[serde(default, skip_serializing_if = "SettlementMode::public")]
     pub settlement: SettlementMode,
+    /// None denotes a legacy shipment without a dispatch assessment or
+    /// non-commercial movement. Some([]) is a contracted zero tariff.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub import_duties: Option<Vec<(String, i64)>>,
     pub reservation: u64,
     pub from: String,
     pub fare_centimes: i64,
@@ -425,6 +431,14 @@ impl MacroEconomy {
         if market.staple_deficit { 0 } else { market.import_budget() }
     }
     pub(crate) fn close_reorders(&mut self) { self.reorders.clear(); }
+
+    /// If the wallet is already short of senior claims, a merchant's
+    /// earmarked funding cannot be used to cure a different debt.
+    pub(crate) fn spot_cash_shortfall(&self, unit: &str, ledger: &Ledger) -> i64 {
+        let m = &self.markets[unit];
+        Self::producer_receipts_due(&self.producer_receipts, unit)
+            .saturating_add(m.staple_cash).saturating_sub(ledger.market_cash(&m.id)).max(0)
+    }
 
     /// Posted seller receipts remain payable to the producing catchments.
     /// Only the market's unencumbered cash and wholesale reserve fund new orders.
@@ -817,9 +831,17 @@ impl MacroEconomy {
         else { market.available_cash(ledger, receipts_due) }
     }
 
+    #[cfg(test)]
     pub(crate) fn receive_player_freight(
         &mut self, unit: &str, bid: FreightBid, expected_price: i64,
         ledger: &mut Ledger, seller: &str, reference: &str, now: i64,
+    ) -> io::Result<i64> {
+        self.receive_player_freight_reserved(unit, bid, expected_price, ledger, seller, reference, now, None)
+    }
+
+    pub(crate) fn receive_player_freight_reserved(
+        &mut self, unit: &str, bid: FreightBid, expected_price: i64,
+        ledger: &mut Ledger, seller: &str, reference: &str, now: i64, reserved: Option<(&str, i64)>,
     ) -> io::Result<i64> {
         let FreightBid { stock_center, commodity_id: good, quantity_milli, unit_centimes: price, amount_centimes: amount } = bid;
         let current = self.freight_bid(unit, &stock_center, &good, quantity_milli, price)?;
@@ -835,9 +857,13 @@ impl MacroEconomy {
         if !inventory.is_finite() || inventory <= state.inventory {
             return Err(invalid("目的地无法登记这批库存。"));
         }
-        market.pay_order(ledger, amount, receipts_due, reference, now, |ledger, market| {
-            ledger.pay_market_bid(market, seller, reference, amount, now)
-        })?;
+        if let Some((id, signed_bid)) = reserved {
+            ledger.settle_destination_order(id, &market.id, signed_bid, seller, reference, amount, now)?;
+        } else {
+            market.pay_order(ledger, amount, receipts_due, reference, now, |ledger, market| {
+                ledger.pay_market_bid(market, seller, reference, amount, now)
+            })?;
+        }
         #[cfg(test)]
         soak::resale(&good, quantity_milli, amount);
         stock.inventory += quantity_milli as f64 / 1000.;
@@ -1035,7 +1061,8 @@ impl MacroEconomy {
             .unwrap_or_else(|| self.markets[&shipment.destination].id.clone())
     }
 
-    /// A caller with a cleared public lot cannot opt out of its purchase or fare.
+    /// Historical low-level fixture, with no contracted customs terms.
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn book_trade(&mut self, origin: &str, receiver: &str, commodity: &str, units: f64, value: i64,
         plan: Plan, centers: Option<[String; 2]>, stock_markets: Option<[String; 2]>, transport: &mut Operations,
@@ -1046,9 +1073,41 @@ impl MacroEconomy {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[cfg(test)]
     pub(crate) fn dispatch_cargo(&mut self, cargo: Cargo<'_>, plan: Plan, settlement: SettlementMode,
         value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
     ) -> io::Result<()> {
+        self.dispatch_cargo_with_duty(cargo, plan, settlement, value, transport, ledger, now, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn dispatch_cargo_with_duty(&mut self, cargo: Cargo<'_>, plan: Plan, settlement: SettlementMode,
+        value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
+        import_duties: Option<Vec<(String, i64)>>,
+    ) -> io::Result<()> {
+        // A single negotiated transfer has no public auction. For a
+        // standalone public quote plan exactly one buyer by the same rules.
+        let target = cargo.stock_markets.as_ref().map_or(&self.markets[cargo.receiver].id, |m| &m[1]);
+        let day = now / MINUTES_PER_DAY;
+        let mut buyers = BTreeMap::new();
+        if settlement.public() {
+            let mut order = DailyBuyer::request(day, cargo.receiver, target, cargo.commodity);
+            order.consider(MAX_AMOUNT, cargo.receiver != cargo.origin);
+            buyers.insert(0, order);
+            self.approve_buyers(day, &mut buyers, ledger);
+        }
+        self.dispatch_order(cargo, plan, settlement, value, transport, ledger, now, import_duties, buyers.get_mut(&0))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn dispatch_order(&mut self, cargo: Cargo<'_>, plan: Plan, settlement: SettlementMode,
+        value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
+        import_duties: Option<Vec<(String, i64)>>, budget: Option<&mut DailyBuyer>,
+    ) -> io::Result<()> {
+        if import_duties.is_some() && (matches!(settlement, SettlementMode::DirectAllocation)
+            || Ledger::import_quote_total(import_duties.as_ref().unwrap())? > value) {
+            return Err(invalid("invalid contracted import tax"));
+        }
         let Cargo { origin, receiver, commodity, units, centers, stock_markets } = cargo;
         let source = stock_markets.as_ref().map_or(&self.markets[origin].id, |ids| &ids[0]).clone();
         let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
@@ -1079,11 +1138,11 @@ impl MacroEconomy {
             arrival_hour: (arrival + 59) / 60, route_id: carriage_corridor(plan).into(),
             carriage: Some(TradeCarriage {
                 stock_markets, centers, reservation: booking.id(), from: plan.route().from.clone(), fare_centimes: settlement.fare(plan),
-                arrival_minute: arrival, held: false, held_since: None, returning: false, mass_slots: Some(slots), settlement,
+                arrival_minute: arrival, held: false, held_since: None, returning: false, mass_slots: Some(slots), settlement, import_duties,
             }),
         };
         if !shipment.valid_invoice() { return Err(invalid("invalid dispatch invoice")); }
-        self.settle_dispatch(&shipment, &source, &destination, ledger, now)?;
+        self.settle_dispatch(&shipment, &source, &destination, ledger, now, budget)?;
         booking.commit();
         self.release_stock(&source, shipment);
         Ok(())
@@ -1165,8 +1224,58 @@ impl MacroEconomy {
         Ok(Some((slots, market, good, cost)))
     }
 
+    pub(crate) fn validate_arrival_duties(&self, ledger: &Ledger) -> io::Result<()> {
+        for row in self.last_arrivals.iter().chain(&self.settled_cargo) {
+            let Some(c) = &row.carriage else { continue };
+            let Some(dues) = c.import_duties.as_deref() else { continue };
+            let payer = c.settlement.payer(&self.markets[&row.destination].id)
+                .ok_or_else(|| invalid("allocation cannot carry arrival duty"))?;
+            if Ledger::import_quote_total(dues)? > row.value_centimes
+                || ledger.held_import_duty(&row.id, &payer)? != 0 {
+                return Err(invalid("open or inconsistent tariff on completed shipment"));
+            }
+            if ledger.before_window(c.arrival_minute) { continue; }
+            if ledger.has_settled_import_duty(&row.id) != !dues.is_empty()
+                || dues.iter().enumerate().any(|(index, (government, amount))|
+                    !ledger.has_payment(&format!("arrival-duty:{}:{index}", row.id),
+                        &payer, &format!("account:treasury:{government}"), *amount, "import_duty", &row.destination)) {
+                return Err(invalid("missing receipt on completed import"));
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn validate_transport(&self, transport: &Operations, ledger: &Ledger) -> io::Result<()> {
         transport.validate_fleet(ledger)?;
+        let mut open: BTreeMap<_, _> = ledger.all_import_duty_holds()
+            .filter(|(id, ..)| id.starts_with("formal_shipment:"))
+            .map(|(id, payer, amount)| (id, (payer, amount))).collect();
+        for row in self.shipments.values() {
+            let Some(c) = row.carriage.as_ref() else { continue };
+            let Some(dues) = &c.import_duties else { continue };
+            let payer = c.settlement.payer(&self.markets[&row.destination].id)
+                .ok_or_else(|| invalid("allocation cannot carry import duty"))?;
+            let amount = Ledger::import_quote_total(dues)?;
+            if c.returning || amount > row.value_centimes || ledger.has_settled_import_duty(&row.id)
+                || amount > 0 && open.remove(row.id.as_str()) != Some((payer.as_ref(), amount)) {
+                return Err(invalid("missing or inconsistent in-transit customs reserve"));
+            }
+        }
+        // A transport tick hands delivered lots to the tax phase. In this
+        // interval they are no longer in transit but still own their holds.
+        // A saved world is a closed tick: it additionally requires the paid
+        // receipt for every assessed arrival (validate_arrival_duties).
+        for row in &self.last_arrivals {
+            let Some((payer, amount)) = open.remove(row.id.as_str()) else { continue };
+            let c = row.carriage.as_ref().ok_or_else(|| invalid("legacy shipment carries a hold"))?;
+            let dues = c.import_duties.as_deref().ok_or_else(|| invalid("arrival has no duty assessment"))?;
+            if c.returning || c.held || ledger.has_settled_import_duty(&row.id)
+                || c.settlement.payer(&self.markets[&row.destination].id).as_deref() != Some(payer)
+                || amount != Ledger::import_quote_total(dues)? || amount > row.value_centimes {
+                return Err(invalid("incorrect arrival customs reserve"));
+            }
+        }
+        if !open.is_empty() { return Err(invalid("orphan macro customs reserve")); }
         for shipment in self.shipments.values().chain(&self.last_arrivals).chain(&self.settled_cargo) {
             let Some(c) = &shipment.carriage else { continue };
             if !shipment.check_payments(c, ledger, &self.markets[&shipment.origin].id, &self.markets[&shipment.destination].id)
@@ -1286,6 +1395,10 @@ impl MacroEconomy {
             let route_id = carriage_corridor(&plan).to_owned();
             let booking = transport.prepare_trade(plan)?;
             c.settlement.pay_rebooking(market, ledger, fare, receipts_due, now, booking.id(), &row.id)?;
+            if returning {
+                c.cancel_duty_hold(&row.id, &market.id, ledger)?;
+                c.import_duties = None;
+            }
             let id = booking.commit();
             transport.finish(c.reservation);
             self.shipment_view.take();
@@ -1681,6 +1794,7 @@ impl Shipment {
                 let fields = map(value)?;
                 Ok(TradeCarriage {
                     settlement: lookup(fields, "settlement").map(|v| serde_json::from_value(v.clone())).transpose()?.unwrap_or_default(),
+                    import_duties: lookup(fields, "import_duties").map(|v| serde_json::from_value(v.clone())).transpose()?,
                     stock_markets: lookup(fields, "stock_markets").map(|v| {
                     let m = map(v)?;
                     Ok::<_,io::Error>([text(m,"origin")?.to_owned(),text(m,"destination")?.to_owned()])
@@ -1720,6 +1834,7 @@ impl Shipment {
             let mut carriage = vec![("reservation", typed_int(c.reservation as i64)), ("from", json!(c.from)),
                 ("fare", typed_int(c.fare_centimes)), ("arrival", typed_int(c.arrival_minute)), ("held", json!(c.held))];
             if !c.settlement.public() { carriage.push(("settlement", json!(c.settlement))); }
+            if let Some(dues) = &c.import_duties { carriage.push(("import_duties", json!(dues))); }
             if let Some(since) = c.held_since { carriage.push(("held_since", typed_int(since))); }
             if c.returning { carriage.push(("returning", json!(true))); }
             if let Some([from,to]) = &c.stock_markets {

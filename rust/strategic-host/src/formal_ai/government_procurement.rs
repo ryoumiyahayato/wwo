@@ -74,6 +74,7 @@ impl InitialWorld {
     pub fn government_stock_milli(&self, owner: &str, good: &str) -> i64 {
         self.finance.government_stores_milli.get(owner)
             .and_then(|stock| stock.get(good)).copied().unwrap_or_default()
+            .saturating_add(self.escheated_stock(owner, good))
     }
 
     pub(super) fn procure_government_stores(

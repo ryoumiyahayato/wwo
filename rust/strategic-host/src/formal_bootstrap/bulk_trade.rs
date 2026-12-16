@@ -3,7 +3,7 @@ use super::{market_party::BackgroundPool, administration::MarketBook, organizati
 use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
-    formal_macro::{FreightMass, PRICE_SCALE, QUANTITY_EPSILON, SPOT_DAYS},
+    formal_macro::{Cargo, DailyBuyer, FreightMass, SettlementMode, PRICE_SCALE, QUANTITY_EPSILON, SPOT_DAYS},
     transport::{ModeSet, operations::{BulkRoute, Plan}},
 };
 use rayon::prelude::*;
@@ -349,6 +349,20 @@ impl InitialWorld {
                 queue.push(Candidate { index, ask: offer.ask, net, need: offer.need, spot: false });
             }
         }
+        // Freeze the plan against one pre-auction balance, once per
+        // destination and good. No payment, supplier receipt, re-quote or
+        // stock change can raise a sibling's allowance during this auction.
+        let day = self.clock.current_day();
+        let mut buyers = BTreeMap::new();
+        for candidate in &queue {
+            let o = &offers[candidate.index];
+            let d = &o.destination.pool;
+            let covered = if candidate.spot { near[o.target] } else { incoming[o.target] };
+            let requested = ((candidate.need - covered) * o.bid).ceil() as i64;
+            buyers.entry(o.target).or_insert_with(|| DailyBuyer::request(day, &d.unit, &d.stock, &o.good))
+                .consider(requested, o.origin.pool.unit != d.unit);
+        }
+        self.macro_economy.approve_buyers(day, &mut buyers, &self.ledger);
         queue.par_sort_unstable();
         let mut queue = Auction { initial: queue, revised: BinaryHeap::new() };
         super::step::mark("priorities");
@@ -381,7 +395,7 @@ impl InitialWorld {
             let start = std::time::Instant::now();
             let limits: Vec<_> = batch.par_iter().with_min_len(32).map(|(candidate, amount, budget)| {
                 let offer = &offers[candidate.index];
-                offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], *amount, *budget)
+                offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], *amount, *budget, &buyers[&offer.target])
             }).collect();
             let wide: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).filter_map(|((candidate, ..), limit)| {
                 if !candidate.spot { return None; }
@@ -455,7 +469,7 @@ impl InitialWorld {
                     let amount = (offer.supply - used[offer.source]).min(candidate.need - covered);
                     let budget = *budgets[offer.destination.budget_index]
                         .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.pool.unit, &self.ledger));
-                    let Some(limit) = offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget) else { continue };
+                    let Some(limit) = offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget, &buyers[&offer.target]) else { continue };
                     offer.quote_stock(self, limit, candidate.spot, path)?
                 };
                 #[cfg(test)] super::step::settlement_tests::count(3, 1);
@@ -480,10 +494,19 @@ impl InitialWorld {
                 }
                 #[cfg(test)] super::step::settlement_tests::count(4, 1);
                 let plan = assign_carrier(plan, &carriers);
-                self.macro_economy.book_trade(&offer.origin.pool.unit, &offer.destination.pool.unit, &offer.good, units, value, plan,
-                    (!offer.aggregate).then(|| [offer.origin.place.clone(), offer.destination.place.clone()]),
-                    (!offer.aggregate).then(|| [offer.origin.pool.stock.clone(), offer.destination.pool.stock.clone()]),
-                    &mut self.transport, &mut self.ledger, self.clock.current_hour())?;
+                let origin = &offer.origin.pool.unit;
+                let receiver = &offer.destination.pool.unit;
+                let centers = (!offer.aggregate).then(|| [offer.origin.place.clone(), offer.destination.place.clone()]);
+                let places = centers.as_ref().map(|[a, b]| (a.as_str(), b.as_str()));
+                let duties = self.import_duties(origin, receiver, places, value);
+                if crate::formal_ledger::Ledger::import_quote_total(&duties)? != landed - value - plan.fare_centimes() {
+                    return Err(crate::formal_save::invalid("customs terms changed during quote"));
+                }
+                let cargo = Cargo { origin, receiver, commodity: &offer.good, units, centers,
+                    stock_markets: (!offer.aggregate).then(|| [offer.origin.pool.stock.clone(), offer.destination.pool.stock.clone()]) };
+                self.macro_economy.dispatch_order(cargo, plan, SettlementMode::OpenMarket, value,
+                    &mut self.transport, &mut self.ledger, self.clock.snapshot().total_minutes,
+                    Some(duties), buyers.get_mut(&offer.target))?;
                 budgets[offer.destination.budget_index] = None;
                 budgets[offer.origin.budget_index] = None;
                 let seller = &self.macro_economy.local[&offer.origin.pool.stock];
@@ -747,16 +770,17 @@ impl Offer {
         can_pay_freight(amount, self.ask, self.bid, self.mass, self.fare_floor, self.duty_bp)
     }
 
-    fn limit(&self, world: &InitialWorld, inventory: f64, capital: f64, amount: f64, budget: i64) -> Option<LotLimit> {
+    fn limit(&self, world: &InitialWorld, inventory: f64, capital: f64, amount: f64, budget: i64,
+        buyer: &DailyBuyer) -> Option<LotLimit> {
         let amount = amount.min(inventory);
         if !self.can_cover_fare(amount) { return None; }
-        let budget = budget.saturating_add(world.macro_economy.reorder_cash(&self.destination.pool.stock))
-            .saturating_add(world.macro_economy.staple_trade_budget(&self.destination.pool.unit, &self.good, &world.ledger))
-            .min(MAX_AMOUNT);
+        let d = &self.destination.pool;
+        let (budget, separate) = buyer.limits(self.origin.pool.unit == d.unit, budget,
+            world.macro_economy.staple_trade_budget(&d.unit, &self.good, &world.ledger),
+            world.macro_economy.reorder_cash(&d.stock),
+            world.macro_economy.discretionary_import_budget(&d.unit));
+        let capital = buyer.receiving_cap(capital);
         if capital < 1. || budget <= 0 { return None; }
-        let separate = if self.origin.pool.unit == self.destination.pool.unit { MAX_AMOUNT } else {
-            world.macro_economy.discretionary_import_budget(&self.destination.pool.unit)
-        };
         Some(LotLimit { mass: self.mass, amount, ask: self.ask, capital, budget, separate, whole_units: false })
     }
 

@@ -1204,7 +1204,9 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
 
     // Post arrivals at their actual minutes, including those before midnight.
     // A day close must neither lose their volume nor deposit them a second time.
-    let mut delivered = 0.;
+    // Match dispatch's per-market quantities before its *ordered* sum.
+    // Calendar order across different markets is not a stable f64 reduction.
+    let mut receipts_by_market = BTreeMap::new();
     while !arrivals.is_empty() {
         let before = buyers.map(|id| w.macro_economy.local[id].goods[good].inventory);
         let end = w.clock.snapshot().total_minutes + MINUTES_PER_DAY;
@@ -1226,7 +1228,7 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
             let row = node.goods[good];
             assert_eq!(row.imports, received.get(center).copied().unwrap_or_default());
             if row.imports == 0. { continue; }
-            delivered += row.imports;
+            *receipts_by_market.entry((center.clone(), good.to_owned())).or_insert(0.) += row.imports;
             let [sold, open] = node.funded_household_orders(good);
             assert!(sold > 0. && open < QUANTITY_EPSILON, "{center} sold={sold} open={open}");
             assert!((sold + row.inventory - opening - row.imports).abs() < QUANTITY_EPSILON);
@@ -1234,6 +1236,8 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
         let (cash, authorized) = w.ledger.cash_conservation();
         assert_eq!(cash, authorized);
     }
+    assert_eq!(receipts_by_market, inbound);
+    let delivered: f64 = receipts_by_market.values().sum();
     assert_eq!(sent, delivered);
     assert!(w.bulk_inbound().is_empty());
     clear(&mut w);

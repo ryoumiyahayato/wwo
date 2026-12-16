@@ -31,6 +31,18 @@ pub struct ConsumptionAllocation {
 }
 
 impl PersonalHolding {
+    pub(crate) fn can_inherit(&self, old: &Self) -> bool {
+        old.available_milli <= MAX_AMOUNT - self.available_milli
+    }
+
+    /// Preserve purchase IDs and outstanding liens; consumption belongs to the
+    /// historical consumer, not to the recipient of the remaining goods.
+    pub(crate) fn inherit(&mut self, old: &mut Self) {
+        self.available_milli += std::mem::take(&mut old.available_milli);
+        self.pledged_milli += std::mem::take(&mut old.pledged_milli);
+        self.lots.append(&mut old.lots);
+    }
+
     pub(crate) fn live_records(&self) -> impl Iterator<Item = &str> {
         self.lots.iter().map(|lot| lot.record_id.as_str())
     }

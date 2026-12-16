@@ -17,6 +17,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     regime: Option<regime::RegimeState>,
     #[serde(default)]
+    estates: estate::EstateBook,
+    #[serde(default)]
     technology: tech::ResearchBook,
     #[serde(default)]
     finance: finance::Finance,
@@ -178,6 +180,9 @@ impl InitialWorld {
             snapshot["market_quotes"] = serde_json::json!(&self.market_quotes);
         }
         snapshot["regime"] = serde_json::json!(&self.regime);
+        if !self.estates.is_empty() {
+            snapshot["estates"] = serde_json::json!(&self.estates);
+        }
         if !self.negotiations.is_empty() {
             snapshot["negotiations"] = serde_json::json!(&self.negotiations);
         }
@@ -289,13 +294,15 @@ impl WorldBootstrap {
         if ledger.last_minute() > saved.clock.total_minutes || world.identities.keys().any(|id| ledger.default_account(id).is_none()) {
             return Err(invalid("ledger and world timelines differ or personal accounts are missing"));
         }
+        world.estates = saved.estates;
         let mut lot_ids = BTreeSet::new();
         for (person, holdings) in &saved.holdings {
             if !world.identities.contains_key(person) || holdings.iter().any(|(good, holding)| {
                 !world.macro_economy.purchasable(good) || !holding.validate(|record| {
                     record.strip_prefix("personal_life:").and_then(|id| id.parse::<u64>().ok())
                         .is_some_and(|id| id > 0 && id < saved.next_living_record && lot_ids.insert(id))
-                        && ledger.has_purchase(person, record)
+                        && ledger.payment_party(&format!("purchase:{record}"), true).is_some_and(|p|
+                            ledger.has_purchase(p, record) && world.estates.stock_custodian(p) == person)
                 })
             }) { return Err(invalid("invalid personal holdings or purchase lots")); }
         }
@@ -340,6 +347,7 @@ impl WorldBootstrap {
         let battle_changes = || saved.land_battle_history.iter()
             .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change);
         world.restore_territory(saved.admin_state, battle_changes())?;
+        world.validate_estates()?;
         world.restore_constructed_enterprises()?;
         if world.enterprises.industry_materials_milli.is_none() {
             let stocks = world.industrial_plants().filter(|(_, n)| *n > 0)
@@ -366,8 +374,14 @@ impl WorldBootstrap {
         world.homes = saved.homes;
         world.validate_freight()?;
         world.macro_economy.validate_transport(&world.transport, &world.ledger)?;
+        world.macro_economy.validate_arrival_duties(&world.ledger)?;
         for row in world.macro_economy.shipment_rows().chain(world.macro_economy.last_arrivals())
             .chain(world.macro_economy.settled_cargo()) {
+            if row.carriage.as_ref().and_then(|c| c.import_duties.as_ref()).is_some_and(|dues|
+                dues.iter().any(|(government, _)| world.political_organization(government).is_none()))
+            {
+                return Err(invalid("unknown government in import duty terms"));
+            }
             if let crate::formal_macro::SettlementMode::InternalReference(terms) = row.settlement() {
                 for party in [&terms.seller, &terms.buyer] {
                     if world.market_firm(party.organization())? != *party {

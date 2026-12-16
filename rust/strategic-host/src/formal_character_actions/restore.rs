@@ -303,12 +303,16 @@ impl InitialWorld {
                     CharacterAction::Invest { offer } => {
                         let o = &b.offers[offer];
                         if o.accepted_action != Some(id) { return Err(invalid("investment offer is not settled")); }
-                        if !equity.contains_key(&o.organization) && (self.organization(&o.organization).and_then(|org| org.principal()) != Some(o.seller.as_str())
+                        if !equity.contains_key(&o.organization) && (!self.organization(&o.organization).and_then(|org| org.principal())
+                            .is_some_and(|p| self.estates.entitled_at(p, &o.seller, o.minute))
                             || self.ledger.payment_minute(&format!("partnership:{}", o.organization)).is_some()) {
                             return Err(invalid("first equity issue lacks the registered proprietor's consent"));
                         }
                         let e = equity.entry(o.organization.clone()).or_insert_with(|| EnterpriseEquity {
                             manager: o.seller.clone(), shares: BTreeMap::from([(o.seller.clone(), BP)]) });
+                        // A sale can precede a death in the same minute.
+                        self.estates.vest_shares(e, minute - 1)?;
+                        if e.manager != o.seller { self.estates.vest_shares(e, minute)?; }
                         if e.manager != o.seller || e.shares.get(&o.seller).copied().unwrap_or(0) < o.shares_bps {
                             return Err(invalid("equity exceeded consenting manager shares"));
                         }
@@ -356,6 +360,7 @@ impl InitialWorld {
         // insolvency resolution extinguishes the former owners' current rights.
         equity.retain(|id, _| !self.finance.private_credit.sites().any(|s|
             s.organization == *id && s.original_equity_extinguished));
+        for row in equity.values_mut() { self.estates.vest_shares(row, now)?; }
         if covert != b.covert_members || people != b.people || leaders != b.leaders || policies != b.policies || districts != b.district_ideology
             || equity != self.enterprises.equity || workshop_ids.len() != self.enterprises.workshops.len()
             || presses.len() != b.publications.len() || b.sequence > MAX_AMOUNT as u64 {

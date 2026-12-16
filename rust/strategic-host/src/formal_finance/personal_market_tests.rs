@@ -299,3 +299,47 @@ fn personal_market_bank_holds_fail_before_issue_or_early_payoff() {
     assert_eq!(w.repay_personal_loan(&id).unwrap(), 500);
     assert_eq!(cash(&w), before);
 }
+
+#[test]
+fn personal_market_estate_keeps_pledge_and_deposit_title_on_native_reload() {
+    let b = WorldBootstrap::load().unwrap();
+    let mut w = b.create("german_empire").unwrap();
+    let bank = funded_bank(&mut w, true);
+    let former = w.player.clone();
+    let heir = w.will_deputy().unwrap().to_owned();
+    w.designate_will_heir(Some(&heir)).unwrap();
+    let before = cash(&w);
+    let vouchers = w.ledger.monetary_vouchers().len();
+    let personal = w.balance().unwrap().account_id.to_owned();
+    endow(&mut w, &personal, "estate-deposit-balance");
+    w.deposit_in_bank("estate-deposit", &bank, &former, 30).unwrap();
+    let (good, qty) = crate::formal_livelihood::STAPLES.into_iter().find_map(|good| {
+        let quantity = 1_050_000 / w.quote_stock(good, 1_000).ok()?.unit_centimes;
+        w.quote_stock(good, quantity).ok().map(|_| (good, quantity))
+    }).unwrap();
+    w.buy_personal_spot("estate-grain", good, qty).unwrap();
+    let id = w.request_personal_loan("estate_pledge", &bank, 500, Some((good, qty))).unwrap();
+    let next = crate::formal_character::political_death(&w.player, &w.identities, w.character.day,
+        &w.character, &former, "regression: named casualty").unwrap();
+    w.settle_person_death(&former, 0).unwrap();
+    w.character = next;
+    w.settle_will_succession().unwrap();
+    let mut w = roundtrip(&b, &w);
+    assert_eq!(w.player, heir);
+    assert_eq!(w.ledger.default_account(&former).unwrap().cash, 0);
+    assert_eq!((w.holding_milli(good), w.pledged_milli(good)), (0, qty));
+    assert!(w.sell_personal_spot("estate-locked", good, qty).is_err());
+    assert!(w.request_personal_loan("estate_second", &bank, 500, None).is_err());
+    assert!(w.request_bank_withdrawal(&bank, &former, 30).is_err());
+    w.request_bank_withdrawal(&bank, &heir, 30).unwrap();
+    assert_eq!(w.repay_personal_loan(&id).unwrap(), 500);
+    assert_eq!((w.holding_milli(good), w.pledged_milli(good)), (qty, 0));
+    let mut w = roundtrip(&b, &w);
+    assert_eq!(cash(&w), before);
+    assert_eq!(w.ledger.monetary_vouchers().len(), vouchers);
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    assert_eq!(w.ledger.default_account(&former).unwrap().cash, 0);
+    assert!(w.ledger.personal_receipts(&former).any(|r| r.kind == "bank_withdrawal" && r.amount == 30));
+    assert!(w.ledger.personal_receipts(&heir).any(|r| r.kind == "inheritance" && r.minute == MINUTES_PER_DAY && r.amount >= 30));
+    roundtrip(&b, &w);
+}

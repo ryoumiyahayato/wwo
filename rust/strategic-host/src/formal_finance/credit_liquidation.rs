@@ -217,8 +217,14 @@ mod tests {
             id: "forest_equipment_loan".into(), lender: BANK.into(), borrower: FOREST.into(),
             principal: 2_000, annual_rate_bp: 1_000, period_days: 1, periods: 1, purpose: LoanPurpose::Expansion,
         }).unwrap();
+        // The loan buys one indivisible machine. The extraction site's
+        // opening catchment need not already hold a machine on its shelf.
+        world.macro_economy.set_test_local_inventory(&center, "machinery", 1.);
         world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("machinery").unwrap().set_price(2_000.);
+        let total = world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory;
         world.invest_enterprise_loan("forest_extra_machine", "forest_equipment_loan", "machinery", 1_000).unwrap();
+        assert_eq!(world.macro_economy.local[&center].goods["machinery"].inventory, 0.);
+        assert_eq!(world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory, total - 1.);
         assert_eq!(world.ledger.default_account(FOREST_FIRM).unwrap().cash, 0);
         for _ in 0..3 {
             // An actual quote shock makes logging unprofitable; the ordinary

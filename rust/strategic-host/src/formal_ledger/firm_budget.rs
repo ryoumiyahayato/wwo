@@ -42,7 +42,7 @@ fn key(day: i64, account: &str, firm: &str) -> String {
 
 // Integer largest remainders; rotate exact ties between weeks. BTreeMap
 // supplies canonical order even when the list of shifts is reversed.
-fn allocate(cash: i64, demand: &BTreeMap<String, i64>, week: i64) -> BTreeMap<String, i64> {
+pub(crate) fn allocate(cash: i64, demand: &BTreeMap<String, i64>, week: i64) -> BTreeMap<String, i64> {
     let due: i128 = demand.values().map(|&v| i128::from(v)).sum();
     if due <= cash as i128 { return demand.clone(); }
     let mut left = cash;

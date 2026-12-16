@@ -32,7 +32,7 @@ impl InitialWorld {
     }
     pub fn subscribe_bank_capital(&mut self, id: &str, bank: &str, investor: &str, amount: i64) -> io::Result<()> {
         if !self.credit_private_owner(investor) { return Err(invalid("unknown private bank investor")); }
-        if self.private_credit().loans().any(|l| l.order.borrower == investor && !l.closed)
+        if self.private_credit().loans().any(|l| self.estate_owner(&l.order.borrower) == investor && !l.closed)
             || self.finance.private_credit.sites.values().any(|site| site.firm == investor
                 && self.finance.private_credit.loans.values().any(|l| l.order.borrower == site.organization && !l.closed)) {
             return Err(invalid("borrowed funds cannot count as bank regulatory capital"));
@@ -50,7 +50,32 @@ impl InitialWorld {
         result
     }
     pub fn request_bank_withdrawal(&mut self, bank: &str, depositor: &str, amount: i64) -> io::Result<()> {
-        let result = self.finance.private_credit.request_withdrawal(&mut self.ledger, bank, depositor, amount);
+        if self.estates.is_empty() {
+            let result = self.finance.private_credit.request_withdrawal(&mut self.ledger, bank, depositor, amount);
+            self.publish_liquidity_notices();
+            return result;
+        }
+        // The historical deposit stays indexed by the original payer. An
+        // heir can withdraw its proceeds; the estate sweep routes settlement.
+        if self.estates.settled(depositor) { return Err(invalid("deceased depositor")); }
+        let claims: Vec<_> = self.finance.private_credit.banks.get(bank)
+            .ok_or_else(|| invalid("unknown bank"))?.deposits.iter()
+            .filter(|(id, _)| self.estate_owner(id) == depositor)
+            .map(|(id, &n)| (id.clone(), n)).collect();
+        if amount <= 0 || claims.iter().map(|(_, n)| i128::from(*n)).sum::<i128>() < i128::from(amount) {
+            return Err(invalid("withdrawal exceeds the depositor's claim"));
+        }
+        let mut remaining = amount;
+        let result = claims.into_iter().try_for_each(|(id, n)| {
+            let request = n.min(remaining);
+            remaining -= request;
+            if request > 0 {
+                self.finance.private_credit.request_withdrawal(&mut self.ledger, bank, &id, request)
+            } else {
+                self.finance.private_credit.banks.get_mut(bank).unwrap().withdrawal_requests.remove(&id);
+                self.finance.private_credit.update_reserve(&mut self.ledger, bank)
+            }
+        });
         self.publish_liquidity_notices();
         result
     }

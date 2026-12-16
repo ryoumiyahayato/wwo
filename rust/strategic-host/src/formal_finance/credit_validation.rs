@@ -141,7 +141,12 @@ impl InitialWorld {
                 return Err(invalid("loan issue differs from its contract"));
             }
             let paid = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.reference == *id && f.kind == kind
-                && f.from == loan.borrower_account && f.to == bank.account).map(|f| i128::from(f.amount)).sum() };
+                && f.to == bank.account && (f.from == loan.borrower_account
+                    || loan.personal.is_some() && f.id == format!("private_credit:payoff:{kind}:{id}")
+                        && self.ledger.payment_party(&f.id, true).is_some_and(|payer|
+                            self.estates.entitled_at(&o.borrower, payer, f.minute)
+                                && self.ledger.default_account(payer).is_some_and(|a| a.account_id == f.from))))
+                .map(|f| i128::from(f.amount)).sum() };
             if paid("loan_repayment") != i128::from(loan.paid_principal) || paid("private_loan_interest") != i128::from(loan.paid_interest)
                 || loan.written_off > 0 && !credit.cases.contains_key(&o.borrower) {
                 return Err(invalid("loan payments or writeoffs lack matching receipts or insolvency"));

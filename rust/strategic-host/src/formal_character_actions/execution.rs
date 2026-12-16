@@ -341,7 +341,7 @@ impl InitialWorld {
         let owned = self.enterprises.equity.get(organization).map_or(BP, |e| e.shares.get(seller).copied().unwrap_or(0));
         if org.kind != OrganizationKind::Enterprise || !self.organization_can_manage(organization, seller)
             || !self.local_to_enterprise(seller, organization) || !self.local_to_enterprise(investor, organization)
-            || self.enterprises.equity.get(organization).is_none() && (org.principal() != Some(seller)
+            || self.enterprises.equity.get(organization).is_none() && (org.principal().map(|p| self.estate_owner(p)) != Some(seller)
                 || self.ledger.payment_minute(&format!("partnership:{organization}")).is_some())
             || seller == investor || self.population.unit_for_person(investor).is_none()
             || !(1..=MAX_AMOUNT / 2).contains(&amount) || shares_bps == 0 || shares_bps > owned

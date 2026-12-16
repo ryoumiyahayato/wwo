@@ -498,6 +498,7 @@ impl WorldBootstrap {
             macro_economy,
             character,
             ledger,
+            estates: Default::default(),
             holdings: BTreeMap::new(),
             next_living_record: 1,
             settled_purchase_requests: BTreeMap::new(),

@@ -1,0 +1,501 @@
+//! Private inheritance is not the political succession of the player. An
+//! automatically recruited deputy (possibly a stranger) or a food-sharing
+//! housemate is not kin. Old identity records have no parent IDs. Only
+//! registered filiation and express nominations establish private rights.
+use super::*;
+use crate::{formal_enterprise::EnterpriseEquity, formal_population::CohortSex};
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct EstateBook {
+    children: BTreeMap<String, BTreeMap<String, CohortSex>>,
+    titles: BTreeMap<String, Title>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Title {
+    minute: i64,
+    recipient: String,
+    // Government IDs only: stock remains in the original sealed lot, not in
+    // a second inventory. This preserves historical receipts and liens.
+    public: bool,
+    nominated: bool,
+    // Repeated late receipts (unpaid wages, refunds, bonds, deposits) must
+    // not collide with an earlier payout, even within the same minute.
+    sequence: u64,
+    // Maximum estate cash still available to service inherited debt. The
+    // treasury never guarantees an insolvent resident out of public funds.
+    debt_limit: i64,
+}
+
+impl EstateBook {
+    pub(super) fn is_empty(&self) -> bool { self.children.is_empty() && self.titles.is_empty() }
+    pub(super) fn settled(&self, id: &str) -> bool { self.titles.contains_key(id) }
+
+    fn resolve<'a>(&'a self, mut id: &'a str, stock: bool) -> &'a str {
+        // Bounded even while reading untrusted, not yet validated native data.
+        for _ in 0..self.titles.len() {
+            let Some(title) = self.titles.get(id) else { break };
+            if stock && title.public { break; }
+            id = &title.recipient;
+        }
+        id
+    }
+
+    pub(super) fn stock_custodian<'a>(&'a self, id: &'a str) -> &'a str {
+        self.resolve(id, true)
+    }
+
+    // Check the historical payer without rewriting an old freight or credit
+    // receipt. At the death minute a payment may precede or follow succession.
+    pub(super) fn entitled_at(&self, original: &str, claimant: &str, minute: i64) -> bool {
+        let mut owner = original;
+        for _ in 0..=self.titles.len() {
+            if owner == claimant {
+                return self.titles.get(owner).is_none_or(|t| t.minute >= minute);
+            }
+            let Some(title) = self.titles.get(owner).filter(|t| t.minute <= minute) else { break };
+            owner = &title.recipient;
+        }
+        false
+    }
+
+    // Replay time-ordered changes to the share register, not the payments
+    // that originally created it. This also covers future issues by an heir.
+    pub(super) fn vest_holders(&self, shares: &mut BTreeMap<String, u16>, at: i64) -> io::Result<()> {
+        if self.titles.is_empty() { return Ok(()); }
+        for _ in 0..self.titles.len() {
+            let Some((id, title)) = self.titles.iter()
+                .filter(|(id, t)| t.minute <= at && shares.contains_key(*id))
+                .min_by_key(|(_, t)| t.minute) else { break };
+            let n = shares.remove(id).unwrap();
+            let target = shares.entry(title.recipient.clone()).or_default();
+            *target = target.checked_add(n).filter(|n| *n <= 10_000)
+                .ok_or_else(|| invalid("estate shares exceed registered capital"))?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn vest_shares(&self, row: &mut EnterpriseEquity, at: i64) -> io::Result<()> {
+        self.vest_holders(&mut row.shares, at)?;
+        for _ in 0..self.titles.len() {
+            let Some(t) = self.titles.get(&row.manager).filter(|t| t.minute <= at) else { break };
+            row.manager = t.recipient.clone();
+        }
+        Ok(())
+    }
+}
+
+impl InitialWorld {
+    /// Scenario / named-birth registration only. The anonymous census and
+    /// people sharing a residence supply neither parentage nor assumed sex.
+    pub fn register_estate_child(&mut self, parent: &str, child: &str, sex: CohortSex) -> io::Result<()> {
+        if [parent, child].into_iter().any(|p| self.population.unit_for_person(p).is_none())
+            || !self.valid_estate_child(parent, child, sex)
+            || self.estates.children.values().any(|row| row.get(child).is_some_and(|s| *s != sex)) {
+            return Err(invalid("invalid estate parent/child registration"));
+        }
+        self.estates.children.entry(parent.into()).or_default().insert(child.into(), sex);
+        Ok(())
+    }
+
+    fn valid_estate_child(&self, parent: &str, child: &str, sex: CohortSex) -> bool {
+        self.person(parent).zip(self.person(child)).is_some_and(|(p, c)| p.birth_year < c.birth_year)
+            && self.population.sex_for_person(child).is_none_or(|s| s == sex)
+    }
+
+    /// Economic title including claims with historical payee references. A
+    /// historical bond, bank position or dispatch is not a new purchase.
+    pub fn estate_owner<'a>(&'a self, original: &'a str) -> &'a str {
+        self.estates.resolve(original, false)
+    }
+
+    pub(crate) fn inherited_purchase(&self, person: &str, record: &str) -> bool {
+        let at = self.population.death_minute(person).unwrap_or(self.clock.snapshot().total_minutes);
+        self.ledger.payment_party(&format!("purchase:{record}"), true).is_some_and(|payer|
+            self.ledger.has_purchase(payer, record) && self.estates.entitled_at(payer, person, at))
+    }
+
+    fn first_child(&self, parent: &str, eligible: impl Fn(&str) -> bool) -> Option<&str> {
+        self.estates.children.get(parent)?.iter()
+            .filter(|(id, _)| eligible(id))
+            .min_by_key(|(id, sex)| (**sex != CohortSex::Male,
+                self.person(id).map(|p| p.birth_year),
+                self.runtime_people.get(*id).and_then(|p| p.born_day), id.as_str()))
+            .map(|(id, _)| id.as_str())
+    }
+
+    fn estate_government(&self, person: &str) -> io::Result<String> {
+        let origin = self.person(person).ok_or_else(|| invalid("missing estate domicile"))?;
+        let place = self.person_home(person).unwrap_or(&origin.place_id);
+        let location = self.character_location_at(place);
+        let mut row = location.polity_id.and_then(|id| self.government_scaffold_for_polity(id))
+            .or_else(|| self.government_scaffold_for_polity(&origin.polity_id))
+            .or_else(|| location.admin_id.and_then(|id| self.district_government_scaffold(id)))
+            .or_else(|| self.population_unit_at(place).and_then(|id| self.government_scaffold_for_polity(id)));
+        // A dependent territory need not itself have a treasury. Follow the
+        // dated sovereign crosswalk rather than a wartime occupying army.
+        for _ in 0..self.government_scaffolds().len() {
+            let Some(g) = row else { break };
+            if self.political_organization(&g.organization).is_some() {
+                let mut id = g.organization.as_str();
+                while let Some(next) = self.political_successor(id) { id = next; }
+                return Ok(id.to_owned());
+            }
+            row = g.controller.and_then(|id| self.government_scaffold(id));
+        }
+        Err(invalid(format!("no recognized estate treasury for {person} at {place}")))
+    }
+
+    pub(super) fn estate_title(&self, person: &str, minute: i64,
+        also_dying: impl Fn(&str) -> bool) -> io::Result<Title> {
+        if self.population.unit_for_person(person).is_none() || self.estates.settled(person)
+            || self.ledger.default_account(person).is_none() {
+            return Err(invalid("unknown or already settled estate"));
+        }
+        let eligible = |p: &str| p != person && self.population.unit_for_person(p).is_some()
+            && !also_dying(p) && self.ledger.default_account(p).is_some();
+        let child = self.first_child(person, eligible);
+        let named = child.or_else(|| self.designated_heir().filter(|p| person == self.player && eligible(p)));
+        let recipient = match named {
+            Some(p) => {
+                if self.holdings.get(person).is_some_and(|lots| lots.iter().any(|(good, old)|
+                    self.holdings.get(p).and_then(|goods| goods.get(good)).is_some_and(|target| !target.can_inherit(old)))) {
+                    return Err(invalid("inherited stock would exceed formal bounds"));
+                }
+                p.to_owned()
+            }
+            None => self.estate_government(person)?,
+        };
+        Ok(Title { minute, recipient, public: named.is_none(),
+            nominated: child.is_none() && named.is_some(), sequence: 0, debt_limit: 0 })
+    }
+
+    pub(super) fn settle_estate(&mut self, person: &str, title: Title) -> io::Result<()> {
+        let minute = title.minute;
+        if title.public {
+            self.ledger.treasury_account(&title.recipient)?;
+        }
+        self.estates.titles.insert(person.to_owned(), title);
+        self.pay_estate(person, minute)?;
+        let target = self.estates.stock_custodian(person).to_owned();
+        if target != person {
+            self.vest_freight(person, &target);
+            if let Some(mut old) = self.holdings.remove(person) {
+                let goods = self.holdings.entry(target).or_default();
+                for (good, holding) in &mut old {
+                    goods.entry(good.clone()).or_default().inherit(holding);
+                }
+                self.holdings.insert(person.to_owned(), old);
+            }
+        }
+        for equity in self.enterprises.equity.values_mut() {
+            self.estates.vest_shares(equity, minute)?;
+        }
+        Ok(())
+    }
+
+    fn pay_estate(&mut self, person: &str, minute: i64) -> io::Result<()> {
+        let old = self.ledger.default_account(person).ok_or_else(|| invalid("estate account missing"))?;
+        // A held order first settles or releases its own escrow. Never spend
+        // its frozen amount and never replace it with a synthetic credit.
+        let amount = old.available;
+        if amount == 0 { return Ok(()); }
+        let from = old.account_id.to_owned();
+        let to = self.ledger.default_account(self.estate_owner(person))
+            .ok_or_else(|| invalid("estate recipient account missing"))?.account_id.to_owned();
+        let n = self.estates.titles[person].sequence.checked_add(1)
+            .ok_or_else(|| invalid("estate voucher sequence exhausted"))?;
+        self.ledger.transfer(&format!("inheritance:{person}:{n}"), &from, &to, amount, minute, "inheritance", person)?;
+        let title = self.estates.titles.get_mut(person).unwrap();
+        title.sequence = n;
+        title.debt_limit = title.debt_limit.saturating_add(amount).min(MAX_AMOUNT);
+        Ok(())
+    }
+
+    /// A bank services loans through the original borrower account and keeps
+    /// the contract/receipts unchanged. Route only a coupon actually due to
+    /// that clearing account, before servicing it; never transfer a new loan.
+    pub(super) fn fund_inherited_coupons(&mut self, day: i64) -> io::Result<()> {
+        if self.estates.titles.is_empty() || self.ledger.has_payment_batch(&format!("private_credit:service:{day}")) {
+            return Ok(());
+        }
+        let due: Vec<_> = self.private_credit().loans()
+            .filter(|l| !l.closed && l.personal.is_some() && self.estates.settled(&l.order.borrower))
+            .map(|l| {
+                let mut row = l.clone();
+                row.accrue(day.min(row.maturity_day + 3 * i64::from(row.order.period_days)));
+                (row.order.borrower.clone(), row.payment_due(day))
+            }).collect();
+        for (person, bill) in due {
+            let old = self.ledger.default_account(&person).ok_or_else(|| invalid("missing estate debtor"))?;
+            let payer = self.ledger.default_account(self.estate_owner(&person)).ok_or_else(|| invalid("missing successor"))?;
+            let amount = (bill - old.available).min(payer.available).min(self.estates.titles[&person].debt_limit);
+            if amount <= 0 { continue; }
+            let from = payer.account_id.to_owned();
+            let to = old.account_id.to_owned();
+            let minute = self.ledger.last_minute().max(day * MINUTES_PER_DAY);
+            self.ledger.transfer(&format!("inheritance:coupon:{person}:{day}"), &from, &to, amount, minute, "inheritance", &person)?;
+            self.estates.titles.get_mut(&person).unwrap().debt_limit -= amount;
+        }
+        Ok(())
+    }
+
+    pub(super) fn sweep_estate_receipts(&mut self, minute: i64) -> io::Result<()> {
+        if self.estates.titles.is_empty() { return Ok(()); }
+        let due: Vec<_> = self.estates.titles.keys().filter(|p|
+            self.ledger.default_account(p).is_some_and(|a| a.available > 0)).cloned().collect();
+        for p in due { self.pay_estate(&p, minute)?; }
+        Ok(())
+    }
+
+    pub(super) fn escheated_stock(&self, treasury: &str, good: &str) -> i64 {
+        self.estates.titles.iter().filter(|(_, t)| t.public && t.recipient == treasury)
+            .fold(0i64, |sum, (id, _)| sum.saturating_add(self.person_holding_milli(id, good)))
+    }
+
+    // Reconcile the unarchived journal as well as the title. A later death
+    // can redirect subsequent credits, never the beneficiary of an old one.
+    fn verify_estate_payments(&self, old: &str, t: &Title) -> io::Result<()> {
+        let mut remaining = t.sequence;
+        let mut net = 0i128;
+        for r in self.ledger.personal_receipts(old).filter(|r| r.kind == "inheritance" && r.reference == old && !self.ledger.before_window(r.minute)) {
+            if r.minute < t.minute || !self.ledger.payment_party(r.id, r.incoming)
+                .is_some_and(|other| self.estates.entitled_at(&t.recipient, other, r.minute)) {
+                return Err(invalid("estate payment has no valid underlying title"));
+            }
+            if r.incoming {
+                if r.id != format!("inheritance:coupon:{old}:{}", r.minute / MINUTES_PER_DAY) {
+                    return Err(invalid("invalid estate debt payment"));
+                }
+                net -= i128::from(r.amount);
+            } else {
+                if remaining == 0 || r.id != format!("inheritance:{old}:{remaining}") {
+                    return Err(invalid("invalid estate distribution sequence"));
+                }
+                remaining -= 1;
+                net += i128::from(r.amount);
+            }
+        }
+        if !self.ledger.before_window(t.minute) && (remaining != 0 || net.min(i128::from(MAX_AMOUNT)) != i128::from(t.debt_limit)) {
+            return Err(invalid("estate distributions differ from beneficiary receipts"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn validate_estates(&self) -> io::Result<()> {
+        let mut sexes = BTreeMap::new();
+        for (parent, row) in &self.estates.children {
+            for (child, &sex) in row {
+                if !self.valid_estate_child(parent, child, sex)
+                    || sexes.insert(child, sex).is_some_and(|prior| prior != sex) {
+                    return Err(invalid("invalid saved filiation"));
+                }
+            }
+        }
+        for (old, t) in &self.estates.titles {
+            let alive_at = |id: &str| self.population.unit_for_person(id).is_some()
+                || self.population.death_minute(id).is_some_and(|m| m > t.minute);
+            let child = self.first_child(old, alive_at);
+            if self.population.death_minute(old) != Some(t.minute) || !(0..=MAX_AMOUNT).contains(&t.debt_limit)
+                || self.ledger.default_account(old).is_none() || self.ledger.default_account(&t.recipient).is_none()
+                || t.recipient == *old || t.minute > self.clock.snapshot().total_minutes
+                || if t.public {
+                    t.nominated || child.is_some() || self.political_organization(&t.recipient).is_none()
+                } else {
+                    !alive_at(&t.recipient) || if t.nominated {
+                        child.is_some() || !self.will_succession_history().iter().any(|r|
+                            r.predecessor == *old && r.successor == t.recipient && r.minute == t.minute)
+                    } else { child != Some(t.recipient.as_str()) }
+                } {
+                return Err(invalid("estate title differs from recorded death or successor"));
+            }
+            self.verify_estate_payments(old, t)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formal_bootstrap::character_actions::{CharacterAction, ActionOutcome};
+    use crate::formal_save::{read_native_slot, write_native_slot};
+
+    fn cash(w: &InitialWorld, owner: &str) -> i64 {
+        w.ledger.default_account(owner).map_or(0, |a| a.cash)
+    }
+
+    fn die(w: &mut InitialWorld, id: &str) {
+        let minute = w.clock.snapshot().total_minutes;
+        let before = w.ledger.cash_conservation();
+        let vouchers = w.ledger.monetary_vouchers().len();
+        let character = formal_character::political_death(&w.player, &w.identities, w.character.day,
+            &w.character, id, "regression: named casualty").unwrap();
+        w.settle_person_death(id, minute).unwrap();
+        w.character = character;
+        w.settle_will_succession().unwrap();
+        assert_eq!(w.ledger.cash_conservation(), before);
+        assert_eq!(before.0, before.1);
+        assert_eq!(w.ledger.monetary_vouchers().len(), vouchers);
+        assert_eq!(cash(w, id), 0);
+    }
+
+    fn resume(b: &WorldBootstrap, w: &InitialWorld, case: &str) -> InitialWorld {
+        let path = std::env::temp_dir().join(format!("estate-{}-{case}.wwob", std::process::id()));
+        write_native_slot(&path, w).unwrap();
+        let restored = read_native_slot(&path, b);
+        std::fs::remove_file(path).unwrap();
+        let restored = restored.unwrap();
+        assert!(restored.snapshot() == w.snapshot(), "estate changed on native reload");
+        restored
+    }
+
+    #[test]
+    fn estate_elder_son_before_nominee_or_younger_son_and_no_second_payment() {
+        let b = WorldBootstrap::load().unwrap();
+        let mut w = b.create("german_empire").unwrap();
+        let original = w.player.clone();
+        let nominated = w.will_deputy().unwrap().to_owned();
+        w.designate_will_heir(Some(&nominated)).unwrap();
+        let first = "person:estate_z_son";
+        let second = "person:estate_a_son";
+        let daughter = "person:estate_daughter";
+        w.register_birth(daughter, "女儿".into(), "place:berlin").unwrap();
+        w.register_birth(first, "长子".into(), "place:berlin").unwrap();
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        w.register_birth(second, "次子".into(), "place:berlin").unwrap();
+        for (id, sex) in [(second, CohortSex::Male), (daughter, CohortSex::Female), (first, CohortSex::Male)] {
+            w.register_estate_child(&original, id, sex).unwrap();
+        }
+        assert!(w.register_estate_child(first, &original, CohortSex::Male).is_err());
+        assert!(w.register_estate_child(first, first, CohortSex::Male).is_err());
+        assert_eq!(w.estate_title(&original, MINUTES_PER_DAY, |id| id == first).unwrap().recipient, second);
+        assert_eq!(w.estate_title(&original, MINUTES_PER_DAY, |id| id == first || id == second).unwrap().recipient, daughter);
+        let estate = cash(&w, &original);
+        let prior = cash(&w, first);
+        let nominated_cash = cash(&w, &nominated);
+        assert!(estate > 0);
+        die(&mut w, &original);
+        assert_eq!(w.player, nominated, "political succession is separate");
+        assert_eq!(w.estate_owner(&original), first);
+        assert_eq!(cash(&w, first), prior + estate);
+        assert_eq!(cash(&w, &nominated), nominated_cash);
+        let mut w = resume(&b, &w, "children");
+        let before = w.snapshot();
+        w.settle_person_death(&original, MINUTES_PER_DAY).unwrap();
+        assert!(before == w.snapshot());
+        let mut invalid = before;
+        invalid["estates"]["titles"][&original]["recipient"] = second.into();
+        assert!(b.restore_native(serde_json::from_value(invalid).unwrap()).is_err());
+    }
+
+    #[test]
+    fn estate_nominee_gets_goods_freight_and_partnership_without_forging_purchases() {
+        let b = WorldBootstrap::load().unwrap();
+        let mut w = b.create("german_empire").unwrap();
+        let former = w.player.clone();
+        let heir = w.will_deputy().unwrap().to_owned();
+        w.designate_will_heir(Some(&heir)).unwrap();
+        let shop = "organization:opening_berlin_merchant";
+        w.accept_organization_partnership(shop).unwrap();
+        // Heir and predecessor bought the same good separately. Give the
+        // heir an actual paid lot, not a manufactured opening balance.
+        let from = w.ledger.default_account(&former).unwrap().account_id.to_owned();
+        let to = w.ledger.default_account(&heir).unwrap().account_id.to_owned();
+        w.ledger.transfer("estate-start", &from, &to, 10, 0, "employer_reserve", "estate-start").unwrap();
+        let original_lot = format!("personal_life:{}", w.next_living_record);
+        let market = w.macro_economy().markets()[w.market_unit_for_person(&heir).unwrap()].id.clone();
+        let price = w.quote_person_stock(&heir, "coal", 2).unwrap().unit_centimes;
+        w.buy_statistical_stock(&heir, &market, "coal", 2, price, "heir-coal").unwrap();
+        let lot = format!("personal_life:{}", w.next_living_record);
+        let price = w.quote_stock("coal", 200).unwrap().unit_centimes;
+        let market = w.macro_economy().markets()["german_empire"].id.clone();
+        w.buy_local_stock(&market, "coal", 1, price, "estate-owned-coal").unwrap();
+        let freight = w.buy_freight("coal", 200, price).unwrap();
+        assert_eq!(w.person_holding_milli(&heir, "coal"), 2);
+        assert_eq!(w.person_holding_milli(&former, "coal"), 1);
+        let government = w.government_scaffold_for_polity("german_empire").unwrap().organization.clone();
+        w.issue_government_bond(finance::BondOrder {
+            id: "estate_coupon".into(), government: government.clone(), investor: former.clone(),
+            purpose: finance::BondPurpose::Construction, principal: 100,
+            coupon_bp: 100, period_days: 1, periods: 2,
+        }).unwrap();
+        let amount = cash(&w, &former);
+        let prior = cash(&w, &heir);
+        die(&mut w, &former);
+        assert_eq!(cash(&w, &heir), prior + amount);
+        let mut w = resume(&b, &w, "nominee");
+        assert_eq!(w.person_holding_milli(&former, "coal"), 0);
+        assert_eq!(w.person_holding_milli(&heir, "coal"), 3);
+        assert!(w.ledger.has_purchase(&heir, &original_lot));
+        assert!(!w.ledger.has_purchase(&former, &original_lot));
+        assert!(w.ledger.has_purchase(&former, &lot));
+        assert!(!w.ledger.has_purchase(&heir, &lot));
+        assert!(w.organization_can_manage(shop, &heir));
+        assert_eq!(w.freight_lots().find(|l| l.id == freight).unwrap().owner(), heir);
+        let source = w.ledger.default_account(&heir).unwrap().account_id.to_owned();
+        let target = w.ledger.default_account(&former).unwrap().account_id.to_owned();
+        w.ledger.transfer("estate-late-credit", &source, &target, 1, w.clock.snapshot().total_minutes,
+            "employer_reserve", "paid-late").unwrap();
+        w.sweep_estate_receipts(w.clock.snapshot().total_minutes).unwrap();
+        assert_eq!(cash(&w, &former), 0);
+        assert_eq!(cash(&w, &heir), prior + amount);
+        assert_eq!(w.estates.titles[&former].sequence, 2);
+        let mut restored = resume(&b, &w, "late");
+        restored.estates.titles.get_mut(&former).unwrap().sequence += 1;
+        assert!(restored.validate_estates().is_err());
+        // Contract and coupon receipts keep the original investor; money
+        // from the real treasury is swept to the heir at the same day close.
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert_eq!(w.bond_payments("estate_coupon").unwrap().interest, 1);
+        assert!(w.government_bonds(&government).any(|b| b.id == "estate_coupon" && b.investor == former));
+        assert!(w.ledger.personal_receipts(&former).any(|r| r.kind == "bond_interest"
+            && r.reference == "bond:estate_coupon" && r.incoming && r.amount == 1));
+        assert_eq!(cash(&w, &former), 0);
+        assert!(w.ledger.personal_receipts(&heir).any(|r| r.kind == "inheritance"
+            && r.reference == former && r.minute == MINUTES_PER_DAY && r.incoming && r.amount >= 1));
+        let mut w = resume(&b, &w, "coupon");
+        let snapshot = w.snapshot();
+        w.sweep_estate_receipts(MINUTES_PER_DAY).unwrap();
+        assert!(snapshot == w.snapshot());
+    }
+
+    #[test]
+    fn estate_no_heir_returns_to_domicile_not_player_or_political_deputy() {
+        let b = WorldBootstrap::load().unwrap();
+        let mut w = b.create("country_fra").unwrap();
+        let npc = "person:formal_generated_british_isles_1900_0001";
+        let id = w.start_character_action(npc, CharacterAction::FoundWorkshop {
+            name: "London workshop".into(), recipe: "bakery".into(), capital: 100,
+        }).unwrap();
+        w.advance_migrated_domains(37, &BTreeMap::new()).unwrap();
+        let treasury = w.government_scaffold_for_polity("british_isles_1900").unwrap().organization.clone();
+        let before = cash(&w, &treasury);
+        let estate = cash(&w, npc);
+        assert_eq!(w.ledger.default_account(npc).unwrap().reserved, 100);
+        let player = cash(&w, &w.player);
+        die(&mut w, npc);
+        assert_eq!(w.character_action(id).unwrap().outcome, ActionOutcome::Cancelled);
+        assert_eq!(cash(&w, &w.player), player);
+        assert_eq!(w.estate_owner(npc), treasury);
+        assert_eq!(cash(&w, &treasury), before + estate);
+        resume(&b, &w, "treasury");
+    }
+
+    #[test]
+    fn estate_equity_combines_same_beneficiary_without_creating_extra_shares() {
+        let mut book = EstateBook::default();
+        book.titles.insert("former".into(), Title { minute: 8, recipient: "beneficiary".into(),
+            public: false, nominated: true, sequence: 0, debt_limit: 0 });
+        let mut e = EnterpriseEquity { manager: "former".into(),
+            shares: BTreeMap::from([("former".into(), 6000), ("beneficiary".into(), 4000)]) };
+        book.vest_shares(&mut e, 7).unwrap();
+        assert_eq!(e.shares.len(), 2);
+        book.vest_shares(&mut e, 8).unwrap();
+        book.vest_shares(&mut e, 9).unwrap();
+        assert_eq!(e.shares, BTreeMap::from([("beneficiary".into(), 10000)]));
+        assert_eq!(e.manager, "beneficiary");
+    }
+}

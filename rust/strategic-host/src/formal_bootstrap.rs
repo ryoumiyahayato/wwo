@@ -17,6 +17,7 @@ use crate::{
 };
 #[path = "formal_finance.rs"]
 pub mod finance;
+mod estate;
 #[path = "formal_ai.rs"]
 pub mod ai;
 #[path = "baseline_metrics.rs"]
@@ -373,6 +374,7 @@ pub struct InitialWorld {
     organization_directory: Arc<OrganizationDirectory>,
     organization_members: OrganizationMembers,
     regime: regime::RegimeState,
+    estates: estate::EstateBook,
     diplomacy: organization_diplomacy::Diplomacy,
     finance: finance::Finance,
     historical_events: events::EventBook,

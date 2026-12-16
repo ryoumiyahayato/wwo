@@ -635,10 +635,12 @@ impl InitialWorld {
             if org.is_merchant() {
                 let subscription = format!("partnership:{}", org.id);
                 let payer = if let Some(minute) = self.ledger.payment_minute(&subscription) {
-                    let owner = self.identities.keys().find(|id| self.was_controller_at(id, minute) && self.has_partnership_as(org, id))
+                    let owner = self.identities.keys().find(|id| self.was_controller_at(id, minute)
+                        && self.ledger.payment_party(&subscription, true) == Some(id.as_str())
+                        && self.has_partnership_as(org, self.estate_owner(id)))
                         .ok_or_else(|| invalid("subscription lacks its original personal payment"))?;
                     if !partners.insert(owner) { return Err(invalid("person holds conflicting management appointments")); }
-                    self.ledger.default_account(owner)
+                    Some(owner)
                 } else { None };
                 let mut subscribed = false;
                 for receipt in self.ledger.personal_receipts(firm).filter(|r| r.incoming && r.kind == "equity_issue") {
@@ -654,8 +656,10 @@ impl InitialWorld {
                         subscribed = true;
                     } else if subscribed || receipt.reference != org.id || !receipt.id.strip_prefix("contribution:")
                         .is_some_and(|suffix| suffix.parse::<u64>().is_ok_and(|n| (1..self.next_living_record).contains(&n) && n.to_string() == suffix))
-                        || !payer.as_ref().is_some_and(|p| self.ledger.has_payment(receipt.id, p.account_id, org.account.as_deref().unwrap(),
-                                                    receipt.amount, "equity_issue", &org.id)) {
+                        || !payer.is_some_and(|original| self.ledger.payment_party(receipt.id, true).is_some_and(|id|
+                            self.estates.entitled_at(original, id, receipt.minute)
+                                && self.ledger.default_account(id).is_some_and(|p| self.ledger.has_payment(receipt.id,
+                                    p.account_id, org.account.as_deref().unwrap(), receipt.amount, "equity_issue", &org.id)))) {
                         return Err(invalid("capital payment has no matching subscription or contribution"));
                     }
                 }
@@ -672,8 +676,9 @@ impl InitialWorld {
     fn has_partnership_as(&self, org: &Organization, person: &str) -> bool {
         let Some(terms) = org.terms else { return false };
         let subscription = format!("partnership:{}", org.id);
-        if self.ledger.payment_minute(&subscription).is_none() { return false; }
-        let Some(from) = self.ledger.default_account(person) else { return false };
+        let Some(payer) = self.ledger.payment_party(&subscription, true) else { return false };
+        if self.estate_owner(payer) != person { return false; }
+        let Some(from) = self.ledger.default_account(payer) else { return false };
         let Some(to) = org.account.as_deref() else { return false };
         self.ledger.has_payment(&subscription, from.account_id, to,
                                 terms.hours * terms.wage_per_hour, "equity_issue", &org.id)
@@ -706,7 +711,9 @@ impl InitialWorld {
             .is_some_and(|sponsor| self.organization_can_manage(sponsor, person)) {
             return Some(OrganizationRole::Manager);
         }
-        if let Some(officer) = org.officer.as_ref().filter(|o| o.person == person && self.organization_members.appointments.contains(&org.id) && !self.enterprises.equity.contains_key(&org.id)) {
+        if let Some(officer) = org.officer.as_ref().filter(|o| (o.person == person
+            || (o.role == OrganizationRole::Owner && self.estate_owner(&o.person) == person))
+            && self.organization_members.appointments.contains(&org.id) && !self.enterprises.equity.contains_key(&org.id)) {
             return Some(officer.role);
         }
         if org.kind == OrganizationKind::Government && self.organization_members.appointments.contains(&org.id)

@@ -126,6 +126,12 @@ impl EnterpriseLoan {
         let periods = ((day - self.issued_day).max(0) / i64::from(self.order.period_days)).min(i64::from(self.order.periods));
         fraction(self.order.principal, periods, i64::from(self.order.periods))
     }
+    pub(in crate::formal_bootstrap) fn payment_due(&self, day: i64) -> i64 {
+        let due = self.scheduled_principal(day) - self.paid_principal;
+        let coupon = (day - self.issued_day) % i64::from(self.order.period_days) == 0 || self.first_overdue_day.is_some();
+        let interest = if coupon && day > self.issued_day { self.accrued_interest - self.paid_interest } else { 0 };
+        due.max(0) + interest
+    }
     pub fn overdue(&self, day: i64) -> bool {
         !self.closed && day >= self.issued_day + i64::from(self.order.period_days)
             && (self.scheduled_principal(day) > self.paid_principal || self.first_overdue_day.is_some())
@@ -445,7 +451,13 @@ impl PrivateCredit {
             return if old == &flow { Ok(false) } else { Err(invalid("private credit payment ID conflict")) };
         }
         let before = ledger.cash_conservation();
-        ledger.transfer(&flow.id, &flow.from, &flow.to, flow.amount, flow.minute, &flow.kind, &flow.reference)?;
+        if flow.from.starts_with("account:market_receipts:") && matches!(flow.kind.as_str(), "goods" | "asset_trade") {
+            let leg = PaymentLeg { id: &flow.id, from: &flow.from, to: &flow.to,
+                amount: flow.amount, kind: &flow.kind, reference: &flow.reference };
+            ledger.checkout_counter(&flow.id, &[leg], flow.minute)?;
+        } else {
+            ledger.transfer(&flow.id, &flow.from, &flow.to, flow.amount, flow.minute, &flow.kind, &flow.reference)?;
+        }
         debug_assert_eq!(before, ledger.cash_conservation(), "private credit must not capitalize reserves");
         self.flows.insert(flow.id.clone(), flow);
         Ok(true)
@@ -585,10 +597,8 @@ impl PrivateCredit {
             let available = ledger.default_account(owner).ok_or_else(|| invalid("missing borrower account"))?.available;
             let dues: BTreeMap<_, _> = loans.iter().filter(|(_, l)| l.order.borrower == borrower && !l.closed)
                 .filter_map(|(id, l)| {
-                    let due = l.scheduled_principal(day) - l.paid_principal;
-                    let at_coupon = (day - l.issued_day) % i64::from(l.order.period_days) == 0 || l.first_overdue_day.is_some();
-                    let interest = if at_coupon && day > l.issued_day { l.accrued_interest - l.paid_interest } else { 0 };
-                    (due > 0 || interest > 0).then_some((id.clone(), due.max(0) + interest))
+                    let due = l.payment_due(day);
+                    (due > 0).then_some((id.clone(), due))
                 }).collect();
             for (id, amount) in apportion(&dues, available) {
                 if amount == 0 { continue; }

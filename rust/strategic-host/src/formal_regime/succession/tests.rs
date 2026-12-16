@@ -117,12 +117,47 @@ fn formal_regime_berlin_partners_estate_preserves_payer_and_stock_owner() {
     };
     let mut bytes = serde_json::to_vec(&("wwo_rust_formal_world_v1", summary)).unwrap();
     bytes.push(b'\n');
+    let mut legacy_bytes = bytes.clone();
     serde_json::to_writer(&mut bytes, &saved).unwrap();
     let path = env::temp_dir().join(format!("wwo-regime-berlin-legacy-death-{}.json", std::process::id()));
     fs::write(&path, bytes).unwrap();
+    // Removing only the regime leaves the v2 named-person language records
+    // intact. The actual successor has documented reading access, unlike
+    // the predecessor in the header. Neither migration nor inheritance
+    // may wipe or copy that person's knowledge.
+    let current = read_native_slot(&path, &bootstrap).unwrap();
+    fs::remove_file(&path).unwrap();
+    assert_ne!(current.player, former);
+    assert!(current.player_alive());
+    assert_eq!(current.player_literacy().unwrap(), resumed.character.system.literacy(&current.player).unwrap());
+    assert!(current.can_read_opening_language());
+    assert_eq!(current.will_succession_history().len(), 1);
+    assert_eq!(current.will_succession_history()[0].predecessor, former);
+    assert_eq!(current.will_succession_history()[0].cause, SuccessionCause::Death);
+    write_native_slot(&path, &current).unwrap();
+    assert_eq!(read_native_slot(&path, &bootstrap).unwrap().snapshot(), current.snapshot());
+    fs::remove_file(&path).unwrap();
+
+    // Now exercise the actual v1 character schema as well. It persisted
+    // prologue reading in player.reading, and no NPC literacy field at all.
+    let mut old: Value = serde_json::from_str(saved["character"].as_str().unwrap()).unwrap();
+    assert_eq!(old["schema"], "formal_character_state_v2");
+    old["schema"] = "formal_character_state_v1".into();
+    for person in old["people"].as_object_mut().unwrap().values_mut() {
+        let literacy = person.as_object_mut().unwrap().remove("literacy").unwrap();
+        if let Some(player) = person.get_mut("player").filter(|p| p.is_object()) {
+            player["reading"] = literacy["reading"].clone();
+        }
+    }
+    assert!(old["people"][&former]["player"]["reading"].is_object());
+    saved["character"] = serde_json::to_string(&old).unwrap().into();
+    serde_json::to_writer(&mut legacy_bytes, &saved).unwrap();
+    fs::write(&path, legacy_bytes).unwrap();
     let migrated = read_native_slot(&path, &bootstrap);
     fs::remove_file(&path).unwrap();
     let migrated = migrated.unwrap();
+    assert_eq!(migrated.player, current.player);
+    assert_eq!(migrated.player_literacy().unwrap(), &wwo_character_core::Literacy::default());
     assert_ne!(migrated.player, former);
     assert!(migrated.player_alive());
     assert!(!migrated.can_read_opening_language());

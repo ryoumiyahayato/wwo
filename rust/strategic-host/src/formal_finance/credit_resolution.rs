@@ -22,6 +22,9 @@ impl InitialWorld {
                 .ok_or_else(|| invalid("estate equity references an unknown offer"))?;
             if offer.organization != borrower { continue; }
             if shares.is_empty() { shares.insert(offer.seller.clone(), 10_000u16); }
+            let at = record.completed_minute.ok_or_else(|| invalid("undated completed share transfer"))?;
+            self.estates.vest_holders(&mut shares, at - 1)?;
+            if !shares.contains_key(&offer.seller) { self.estates.vest_holders(&mut shares, at)?; }
             let seller = shares.get_mut(&offer.seller)
                 .ok_or_else(|| invalid("estate equity seller has no shares"))?;
             *seller = seller.checked_sub(offer.shares_bps)
@@ -31,6 +34,7 @@ impl InitialWorld {
                 .ok_or_else(|| invalid("estate equity exceeds ownership bounds"))?;
             shares.retain(|_, n| *n > 0);
         }
+        self.estates.vest_holders(&mut shares, self.clock.snapshot().total_minutes)?;
         Ok(shares)
     }
 
@@ -233,7 +237,11 @@ impl InitialWorld {
                 return Err(invalid("estate closure, creditor claims or equity priority disagree"));
             }
             let shares = case.equity_snapshot.as_ref().ok_or_else(|| invalid("missing liquidation equity snapshot"))?;
-            if *shares != self.historical_estate_equity(id)?
+            // Keep the filing's payees immutable. Compare only after bringing
+            // their economic rights forward through subsequent successions.
+            let mut current = shares.clone();
+            self.estates.vest_holders(&mut current, self.clock.snapshot().total_minutes)?;
+            if current != self.historical_estate_equity(id)?
                 || !shares.is_empty() && (shares.values().map(|n| u32::from(*n)).sum::<u32>() != 10_000
                     || shares.values().any(|n| *n == 0) || shares.keys().any(|p| self.ledger.default_account(p).is_none()))
                 || [case.equity_returned, case.unclaimed_equity].iter().any(|n| !(0..=MAX_AMOUNT).contains(n))

@@ -1,7 +1,7 @@
 //! Personal spot sales are purchases for existing market stock, not freight.
 //! Never call Market::pay_order here: it can issue against a gold shortfall.
 use super::{invalid, FreightBid, Ledger, MacroEconomy, PaymentLeg, MAX_AMOUNT};
-use std::{collections::BTreeMap, io};
+use std::io;
 
 impl MacroEconomy {
     pub(crate) fn receive_personal_stock(
@@ -48,7 +48,7 @@ impl MacroEconomy {
             legs.push(PaymentLeg { id: &cleared_id, from: crate::formal_ledger::SOURCE, to: &to,
                 amount: clearing, kind: "producer_receipts", reference: &center });
         }
-        ledger.batch_payment(sale, &legs, minute, &BTreeMap::new())?;
+        ledger.checkout_counter(sale, &legs, minute)?;
         let local = self.local.get_mut(&center).unwrap();
         local.producer_cash -= clearing as f64;
         local.goods.get_mut(&good).unwrap().inventory = local_next;

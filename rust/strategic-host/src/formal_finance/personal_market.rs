@@ -101,7 +101,7 @@ impl InitialWorld {
         let account = self.balance().ok_or_else(|| invalid("no personal cash account"))?;
         if !local_id(request) || request.len() > 128 || org.unit != unit || self.stock_center(&unit, &org.place) != center
             || self.crisis_bank_restricted(lender) || self.player_directs(lender)
-            || self.private_credit().loans().any(|loan| !loan.closed && loan.order.borrower == self.player)
+            || self.private_credit().loans().any(|loan| !loan.closed && self.estate_owner(&loan.order.borrower) == self.player)
             || self.private_credit().flows.values().any(|f| f.kind == "bank_capital" && f.from == account.account_id && f.to == bank.account) {
             return Err(invalid("remote, restricted, related or duplicate credit application"));
         }
@@ -137,8 +137,11 @@ impl InitialWorld {
     pub fn repay_personal_loan(&mut self, id: &str) -> io::Result<i64> {
         self.ensure_no_incomplete_day()?;
         if !self.player_alive() { return Err(invalid("current borrower unavailable")); }
+        let payer = self.balance().ok_or_else(|| invalid("missing current borrower account"))?.account_id.to_owned();
+        let minute = self.clock.snapshot().total_minutes;
         let credit = &mut self.finance.private_credit;
-        let loan = credit.loans.get(id).filter(|l| l.personal.is_some() && !l.closed && l.order.borrower == self.player)
+        let loan = credit.loans.get(id).filter(|l| l.personal.is_some() && !l.closed
+            && self.estates.entitled_at(&l.order.borrower, &self.player, minute))
             .ok_or_else(|| invalid("no open loan held by this person"))?;
         let bank = &credit.banks[&loan.order.lender];
         // No release or new holds can intervene before update_reserve, whose
@@ -147,12 +150,11 @@ impl InitialWorld {
         let interest = loan.accrued_interest - loan.paid_interest;
         let principal = loan.remaining_principal;
         if interest > MAX_AMOUNT - bank.interest_received { return Err(invalid("bank interest exceeds bounds")); }
-        let minute = self.clock.snapshot().total_minutes;
         let mut flows = Vec::new();
         for (kind, amount) in [("private_loan_interest", interest), ("loan_repayment", principal)] {
             if amount > 0 {
                 flows.push(Cashflow { id: format!("private_credit:payoff:{kind}:{id}"),
-                    from: loan.borrower_account.clone(), to: bank.account.clone(), amount, minute,
+                    from: payer.clone(), to: bank.account.clone(), amount, minute,
                     kind: kind.into(), reference: id.into(), external_order: false });
             }
         }
@@ -176,7 +178,8 @@ impl InitialWorld {
     fn release_closed_pledge(&mut self, id: &str) {
         let loan = &self.finance.private_credit.loans[id];
         if let Some(pledge) = loan.personal.as_ref().and_then(|s| s.pledge.as_ref()).filter(|_| loan.closed) {
-            self.holdings.get_mut(&loan.order.borrower).unwrap().get_mut(&pledge.good).unwrap().pledged_milli = 0;
+            let owner = self.estates.stock_custodian(&loan.order.borrower);
+            self.holdings.get_mut(owner).unwrap().get_mut(&pledge.good).unwrap().pledged_milli -= pledge.quantity_milli;
         }
     }
 
@@ -184,6 +187,7 @@ impl InitialWorld {
         let active: Vec<_> = self.private_credit().loans()
             .filter(|l| !l.closed && l.personal.as_ref().is_some_and(|s| s.pledge.is_some()))
             .map(|l| l.order.id.clone()).collect();
+        self.fund_inherited_coupons(day)?;
         self.finance.private_credit.service(&mut self.ledger, day)?;
         for id in active { self.release_closed_pledge(&id); }
         Ok(())
@@ -224,10 +228,10 @@ impl InitialWorld {
             let owner = &loan.order.borrower;
             if !borrowers.insert(owner) { return Err(invalid("duplicate personal facility")); }
             if let Some(p) = &security.pledge {
-                let lot = self.holdings.get_mut(owner).and_then(|goods| goods.get_mut(&p.good))
+                let lot = self.holdings.get_mut(self.estates.stock_custodian(owner)).and_then(|goods| goods.get_mut(&p.good))
                     .filter(|lot| lot.available() >= p.quantity_milli)
                     .ok_or_else(|| invalid("unbacked personal pledge"))?;
-                lot.pledged_milli = p.quantity_milli;
+                lot.pledged_milli += p.quantity_milli;
             }
         }
         Ok(())

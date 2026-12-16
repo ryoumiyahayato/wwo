@@ -6,6 +6,15 @@ use crate::formal_save::{field, integer, invalid, lookup, map, tagged, typed_int
 pub(crate) mod producer_clearing;
 mod finality;
 mod firm_budget;
+pub(crate) use firm_budget::allocate as split_budget;
+mod destination_order;
+mod import_duty;
+mod market_budget;
+
+fn protected_payment(id: &str) -> bool {
+    firm_budget::restricted(id) || destination_order::restricted(id)
+        || import_duty::restricted(id) || market_budget::restricted(id)
+}
 pub use finality::Exception;
 pub(crate) use finality::{Retention, WINDOW};
 use finality::{Carry, FirmSummary};
@@ -31,7 +40,8 @@ fn payment_batch_limit(id: &str) -> usize {
 }
 
 fn valid_batch_kind(id: &str, kind: &str) -> bool {
-    if id.starts_with("estate_equity:") { kind == "estate_equity_return" }
+    if id.starts_with("arrival-duty:") { kind == "import_duty" }
+    else if id.starts_with("estate_equity:") { kind == "estate_equity_return" }
     else if id.starts_with("private_credit:service:") { matches!(kind, "loan_repayment" | "private_loan_interest") }
     else { true }
 }
@@ -509,6 +519,17 @@ impl Ledger {
             .map(|r| (&*r.id, &*r.from, &*r.to, &*r.kind, r.minute, r.amount))
     }
 
+    pub(crate) fn payment_party(&self, id: &str, sender: bool) -> Option<&str> {
+        let account: &str = if let Some(index) = self.transaction_indexes.get(id) {
+            let r = &self.transactions[*index];
+            if sender { &r.from } else { &r.to }
+        } else {
+            let (payer, firm, _, _) = self.partnership(id)?;
+            if sender { payer } else { firm }
+        };
+        Some(&self.accounts.get(account)?.owner)
+    }
+
     pub(crate) fn has_purchase(&self, owner: &str, record: &str) -> bool {
         let account = self.default_account(owner).map(|balance| balance.account_id);
         self.transaction_indexes.get(&format!("purchase:{record}"))
@@ -846,7 +867,12 @@ impl Ledger {
         let to = self.default_account(seller).map(|balance| balance.account_id.to_owned())
             .filter(|id| matches!(self.accounts[id].role.as_str(), PERSONAL_ROLE | "r1_firm"))
             .ok_or_else(|| invalid("货主缺少个人现金账户。"))?;
-        self.transfer(&id, &from, &to, amount, minute, "freight_sale", reference)
+        // Non-regional legacy ledgers have no reservation book.
+        if self.regional.is_none() {
+            return self.transfer(&id, &from, &to, amount, minute, "freight_sale", reference);
+        }
+        let leg = PaymentLeg { id: &id, from: &from, to: &to, amount, kind: "freight_sale", reference };
+        self.checkout_counter(&id, &[leg], minute)
     }
 
     fn post(&mut self, receipt: Receipt<'_>, kind: &str, reference: &str) -> io::Result<()> {
@@ -896,7 +922,7 @@ impl Ledger {
         &mut self, id: &str, from: &str, to: &str, amount: i64, minute: i64, kind: &str, reference: &str,
     ) -> io::Result<()> {
         let currency = self.accounts.get(from).ok_or_else(|| invalid("missing source account"))?.denomination.clone();
-        if firm_budget::restricted(id) { return Err(invalid("factory voucher required")); }
+        if protected_payment(id) { return Err(invalid("protected payment requires voucher")); }
         self.post(Receipt { id, from, to, amount, minute, currency: &currency }, kind, reference)
     }
 
@@ -911,7 +937,7 @@ impl Ledger {
     }
 
     pub fn reserve(&mut self, id: &str, account_id: &str, amount: i64) -> io::Result<()> {
-        if firm_budget::restricted(id) { return Err(invalid("protected factory hold")); }
+        if protected_payment(id) { return Err(invalid("protected budget hold")); }
         self.reserve_checked(id, account_id, amount)
     }
 
@@ -937,7 +963,7 @@ impl Ledger {
     }
 
     pub fn release(&mut self, id: &str, amount: i64) -> io::Result<()> {
-        if firm_budget::restricted(id) { return Err(invalid("protected factory hold")); }
+        if protected_payment(id) { return Err(invalid("protected budget hold")); }
         self.release_checked(id, amount)
     }
 
@@ -960,9 +986,8 @@ impl Ledger {
     pub fn batch_payment(
         &mut self, id: &str, legs: &[PaymentLeg<'_>], minute: i64, releases: &BTreeMap<&str, i64>,
     ) -> io::Result<()> {
-        if firm_budget::restricted(id) || legs.iter().any(|l| firm_budget::restricted(l.id))
-            || releases.keys().any(|key| firm_budget::restricted(key)) {
-            return Err(invalid("protected factory payment"));
+        if protected_payment(id) || legs.iter().any(|l| protected_payment(l.id)) || releases.keys().any(|key| protected_payment(key)) {
+            return Err(invalid("protected budget payment"));
         }
         self.commit_batch(id, legs, minute, releases)
     }
@@ -1261,6 +1286,7 @@ impl Ledger {
             if row.len() != 2 { return Err(invalid("invalid reservation")); }
             let id = string(row, "account_id")?;
             let reserved = amount(field(row, "amount")?)?;
+            if market_budget::restricted(key) { return Err(invalid("unfinished market checkout")); }
             ledger.reserve_checked(key, id, reserved)?;
         }
         if saved_balances.into_iter().any(|(id, saved)| ledger.accounts[id].balance != saved) {
@@ -1394,7 +1420,7 @@ impl<'a> Receipt<'a> {
 }
 
 fn valid_kind(kind: &str, regional: bool) -> bool {
-    matches!(kind, "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
+    matches!(kind, "inheritance" | "reserve_conversion" | "opening_cash" | "employer_reserve" | "wage" | "purchase" | "transport_fare" | "transport_refund" | "freight_sale")
         || regional && matches!(kind, "producer_receipts" | "cohort_migration" | "goods" | "freight" | "cargo_refund" | "cargo_damages" | "cargo_extra_freight"
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"

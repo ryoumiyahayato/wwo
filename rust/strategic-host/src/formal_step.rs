@@ -364,6 +364,9 @@ impl InitialWorld {
                 let before = self.ledger.cash_conservation();
                 mark("close_population_history");
                 checkpoint()?;
+                // Late payroll, released counter holds, bonds and bank withdrawals keep
+                // their original receipts, but the cash belongs to the current heir.
+                self.sweep_estate_receipts(minute)?;
                 self.close_receipts(minute)?;
                 mark("close_receipts");
                 #[cfg(test)]
@@ -505,7 +508,8 @@ impl InitialWorld {
             &self.player, &self.identities, day, &self.character, activity,
         ).map_err(io::Error::other)?;
         for death in &character.deaths {
-            self.settle_person_death(&death.person_id, minute)?;
+            self.settle_death_with_roll(&death.person_id, minute, |id|
+                character.deaths.iter().any(|notice| notice.person_id == id))?;
         }
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 3);
@@ -568,6 +572,15 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn settle_person_death(&mut self, person: &str, minute: i64) -> io::Result<()> {
+        self.settle_death_with_roll(person, minute, |_| false)
+    }
+
+    fn settle_death_with_roll(&mut self, person: &str, minute: i64, also_dying: impl Fn(&str) -> bool) -> io::Result<()> {
+        if self.population.death_minute(person) == Some(minute) && self.estates.settled(person) {
+            return Ok(());
+        }
+        // Domicile and family links must be resolved before deleting the residence.
+        let title = self.estate_title(person, minute, also_dying)?;
         self.stop_character_actions_on_death(person, minute)?;
         self.population.record_death(person, minute)?;
         self.identities.get_mut(person).expect("registered resident").record_death();
@@ -578,7 +591,7 @@ impl InitialWorld {
         self.households.leave(person);
         self.remove_deceased_from_ranks(person)?;
         self.service.release_named(person);
-        Ok(())
+        self.settle_estate(person, title)
     }
 
     fn settle_transport_arrivals(&mut self, minute: i64) -> io::Result<()> {

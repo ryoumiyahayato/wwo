@@ -40,7 +40,7 @@ impl SettlementMode {
         if matches!(self, Self::DirectAllocation) { 0 } else { plan.fare_centimes() }
     }
 
-    pub(super) fn payer(&self, market: &str) -> Option<Cow<'_, str>> {
+    pub(crate) fn payer(&self, market: &str) -> Option<Cow<'_, str>> {
         match self {
             Self::OpenMarket => Some(Cow::Owned(Ledger::market_account_id(market))),
             Self::InternalReference(terms) => Some(Cow::Borrowed(&terms.buyer.account)),
@@ -100,7 +100,8 @@ impl Shipment {
 }
 
 impl MacroEconomy {
-    pub(super) fn settle_dispatch(&mut self, row: &Shipment, source: &str, destination: &str, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+    pub(super) fn settle_dispatch(&mut self, row: &Shipment, source: &str, destination: &str,
+        ledger: &mut Ledger, now: i64, buyer: Option<&mut DailyBuyer>) -> io::Result<()> {
         let c = row.carriage.as_ref().unwrap();
         let (origin, receiver) = (row.origin.as_str(), row.destination.as_str());
         let (id, value, fare) = (row.id.as_str(), row.value_centimes, c.fare_centimes);
@@ -115,51 +116,56 @@ impl MacroEconomy {
             }
         };
         let goods_id = format!("goods:{id}");
-        let fare_id = format!("carriage:{}", c.reservation);
-        let legs = [
-            PaymentLeg { id: &goods_id, from: &payer, to: &seller, amount: value, kind: "goods", reference: id },
-            PaymentLeg { id: &fare_id, from: &payer, to: TRANSPORT_ACCOUNT, amount: fare, kind: "freight", reference: id },
-        ];
+        let duty = Ledger::import_quote_total(c.import_duties.as_deref().unwrap_or_default())?;
         if matches!(c.settlement, SettlementMode::InternalReference(_)) {
-            return ledger.batch_payment(id, &legs, now, &BTreeMap::new());
+            // Signed firm-to-firm terms. The supplied market must not pay
+            // for this buyer's fare, merchandise or tariff.
+            let limit = value.checked_add(fare).and_then(|x| x.checked_add(duty))
+                .ok_or_else(|| invalid("invalid reference total"))?;
+            return ledger.checkout_cargo(id, destination, &row.commodity, &payer, &seller,
+                c.reservation, value, fare, duty, limit, now);
         }
+
+        let buyer = buyer.ok_or_else(|| invalid("market purchase requires a budget"))?;
+        let room = buyer.check(now, receiver, destination, &row.commodity)?;
         let internal = origin == receiver;
+        let principal = if internal { 0 } else { value };
+        let bill = principal.checked_add(fare).and_then(|n| n.checked_add(duty))
+            .filter(|n| (1..=MAX_AMOUNT).contains(n)).ok_or_else(|| invalid("invalid landed cost"))?;
         let receipts_due = Self::producer_receipts_due(&self.producer_receipts, receiver);
         let seller_market = self.markets[origin].id.clone();
         let market = self.markets.get_mut(receiver).unwrap();
+        // Retain the original protected-cash -> staple import -> cash ->
+        // cleared local retail -> goods-only import -> convertible priority.
+        // The corresponding buyer's remaining grant also caps every draw.
+        let staple = market.staple_deficit && super::local::staple(&row.commodity);
+        let earmark = if staple { room.staple.min(bill) } else { 0 };
+        let reserved_cash = market.staple_cash.min(market.total_free_cash(ledger, receipts_due)).min(earmark);
+        let special = market.import_budget().min(earmark - reserved_cash);
+        let free = market.available_cash(ledger, receipts_due).min(room.ordinary).min(bill - reserved_cash - special);
+        let shortfall = bill - reserved_cash - special - free;
+        let draw = self.reorders.get_mut(destination);
+        let used = draw.as_ref().map_or(0, |r| r.left().min(shortfall).min(room.reorder));
+        let deficit = shortfall - used;
+        let import = if market.staple_deficit { 0 }
+            else { deficit.min(principal).min(market.import_budget()).min(room.import) };
+        let regular = deficit - import;
+        if regular > market.convertible() { return Err(invalid("unfunded wholesale purchase")); }
+        let closing = buyer.debit(bill, value, purchase_budget::Room {
+            ordinary: free + regular, staple: reserved_cash + special, import, reorder: used,
+        })?;
+        let market_id = market.id.clone();
         let pay = |ledger: &mut Ledger, _: &str| {
             ledger.with_market_seller(&seller_market, |l| {
-                l.batch_payment(id, if internal { &legs[1..] } else { &legs }, now, &BTreeMap::new())
+                l.checkout_cargo(id, destination, &row.commodity, &payer, &seller,
+                    c.reservation, principal, fare, duty, buyer.amount(), now)
             })
         };
-        // First the market's own free cash, then this shop's posted receipts,
-        // finally finite specie. The goods leg alone may use import specie.
-        let bill = if internal { fare } else {
-            value.checked_add(fare).filter(|n| (0..=MAX_AMOUNT).contains(n))
-                .ok_or_else(|| invalid("invalid landed cost"))?
-        };
-        let staple = market.staple_deficit && super::local::staple(&row.commodity);
-        let free = market.available_cash(ledger, receipts_due);
-        let reserved_cash = if staple { market.staple_cash.min(market.total_free_cash(ledger, receipts_due)).min(bill) } else { 0 };
-        let special = if staple { market.import_budget().min(bill - reserved_cash) } else { 0 };
-        let shortfall = (bill - reserved_cash - special - free).max(0);
-        let draw = self.reorders.get_mut(destination);
-        let used = draw.as_ref().map_or(0, |r| r.left().min(shortfall));
-        let market_id = market.id.clone();
-        // shortfall already excludes all prior seller claims and reservations.
-        // Repricing the market's free cash after the transfer would pledge
-        // this order's earmarked proceeds against those same claims again.
-        // The callback is reached only after the exact draw has been posted.
+        // Shortfall already excludes all prior seller claims and live holds.
+        // Do not re-price the free cash after posting this buyer's proceeds.
         let mut dispatch = |ledger: &mut Ledger| -> io::Result<()> {
-            let deficit = shortfall - used;
-            let imports = if staple { special } else if internal || market.staple_deficit { 0 }
-                else { deficit.min(value).min(market.import_budget()) };
-            let regular = if staple { deficit } else { deficit - imports };
-            if regular > market.convertible() {
-                return Err(invalid(if internal { "market cannot fund the purchase" } else { "import not funded" }));
-            }
             let ordinary = &mut market.convertible;
-            ledger.pay_with_market_reserve(&market_id, &mut market.import_specie, imports, &goods_id, now, |ledger, _| {
+            ledger.pay_with_market_reserve(&market_id, &mut market.import_specie, special + import, &goods_id, now, |ledger, _| {
                 ledger.pay_with_market_reserve(&market_id, ordinary, regular, id, now, pay)
             })?;
             market.withdraw_float(regular as f64);
@@ -173,6 +179,7 @@ impl MacroEconomy {
         } else {
             dispatch(ledger)?;
         }
+        buyer.commit(bill, closing);
         market.staple_cash -= reserved_cash;
         self.local.get_mut(destination).unwrap().producer_cash -= value as f64;
         let producer = self.local.get_mut(source).unwrap();
@@ -231,6 +238,10 @@ impl MacroEconomy {
             transport.earn_line_fare(c.reservation, supplier);
         }
         Ok(())
+    }
+
+    pub(crate) fn credit_import_duty_revenue(&mut self, unit: &str, amount: i64) {
+        self.markets.get_mut(unit).expect("validated fiscal market").tariff_revenue_centimes += amount;
     }
 
     // All lots in this arrival group are on the shelf. Add only the new

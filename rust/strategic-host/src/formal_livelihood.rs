@@ -314,7 +314,9 @@ impl InitialWorld {
                             errors.push(error(person, &format!("{field}.quantity_milli"), "消费分配数量必须为正")
                                 .with_actual(allocation.quantity_milli.to_string()));
                         }
-                        if !self.ledger().has_purchase(portion.donor.as_deref().unwrap_or(person), &allocation.purchase_record_id) {
+                        let consumer = portion.donor.as_deref().unwrap_or(person);
+                        if !self.ledger().has_purchase(consumer, &allocation.purchase_record_id)
+                            && !self.inherited_purchase(consumer, &allocation.purchase_record_id) {
                             errors.push(error(person, &format!("{field}.purchase_record_id"), "食物消费找不到所有者的采购凭据")
                                 .with_dependency(&allocation.purchase_record_id));
                         }
