@@ -14,6 +14,12 @@ use std::{
     io,
 };
 
+// Read-only inspection uses the same pre-rounding loss divisor, not
+// a second set of defence rules or a new fort bonus.
+pub(crate) fn cover_divisor(ground: GameParcel) -> u128 {
+    if ground.provides_cover() { 2 } else { 1 }
+}
+
 const TEAMS: [LandTeam; 2] = [LandTeam::Friendly, LandTeam::Opposing];
 
 fn index(team: LandTeam) -> usize {
@@ -112,6 +118,15 @@ impl TacticalForce {
         {
             return Err(invalid("battle roster and army strength disagree"));
         }
+        Self::from_army(world, id, roster.ammunition)
+    }
+
+    fn from_army(world: &InitialWorld, id: &str, volleys: u32) -> io::Result<Self> {
+        let army = world.armies().get(id).ok_or_else(|| invalid("missing tactical army"))?;
+        let composition = army.effective_composition();
+        if composition.total() != Some(army.strength) {
+            return Err(invalid("invalid standing army composition"));
+        }
         let mut supplies_milli = army.ordnance.field_stores_milli.clone();
         let ammunition_milli = supplies_milli.remove("ammunition").unwrap_or(0);
         Ok(Self {
@@ -121,7 +136,7 @@ impl TacticalForce {
             morale: army.morale,
             ammunition_milli,
             supplies_milli,
-            volleys: roster.ammunition,
+            volleys,
             wound_terms: world.battle_wound_terms(id),
             readiness_bp: army.combat_readiness_bp(),
             rail: army.ordnance.rail_supported,
@@ -140,6 +155,23 @@ pub struct TacticalEntrySnapshot {
     occupation: Option<BattleControlChange>,
     forces: [TacticalForce; 2],
     routes: [Vec<Tile>; 2],
+}
+
+pub(in crate::formal_bootstrap) fn field_round(world: &InitialWorld, cell: MilitaryCell, ids: [&str; 2])
+    -> io::Result<[TacticalForceState; 2]>
+{
+    let mut battle = TacticalEntrySnapshot {
+        battle_id: 0,
+        at: world.clock.snapshot(),
+        elapsed_steps: 0,
+        grid: if cell.size_km == 5 { GridScale::Grid5x5 } else { GridScale::Grid25x25 },
+        objective: cell,
+        occupation: None,
+        forces: [TacticalForce::from_army(world, ids[0], 1)?, TacticalForce::from_army(world, ids[1], 1)?],
+        routes: std::array::from_fn(|_| vec![Tile { cell, ground: GameParcel::default() }]),
+    }.start();
+    battle.step_turn();
+    Ok(battle.sides)
 }
 
 impl TacticalEntrySnapshot {
@@ -305,7 +337,7 @@ impl TacticalBattle {
         }
         let terrain = self.tile(i).terrain(self.tile(1 - i));
         let power = force.composition.modifiers(force.rail).firepower_bp(terrain);
-        let cover = if self.tile(1 - i).ground.provides_cover() { 2 } else { 1 };
+        let cover = cover_divisor(self.tile(1 - i).ground);
         let effect = u128::from(side.surviving)
             * u128::from(power)
             * u128::from(force.readiness_bp)
@@ -507,15 +539,19 @@ impl TacticalWritebackDelta {
         // Check both sides and stage the district transition before the first debit.
         let settled = self.settled_roster(state)?;
         let mut admin = world.administrative_state.clone();
+        let mut transferred = false;
         if let Some(change) = self.control_change() {
             if !state
                 .engagement
                 .as_ref()
                 .is_some_and(|e| e.attacker_won(self.outcome) && e.objective_is_held(&settled, &terrain))
-                || !AdminStateTable::apply_battle_control(&mut admin, change)
+
             {
                 return Err(invalid("tactical control transfer rejected"));
             }
+            let keys = world.military_district_keys(change.admin_id)?;
+            transferred = AdminStateTable::capture_site(&mut admin, change, &keys)
+                .ok_or_else(|| invalid("invalid or leased tactical site"))?;
         }
         for team in TEAMS {
             let Some(id) = &self.entry.force(team).army_id else {
@@ -561,11 +597,11 @@ impl TacticalWritebackDelta {
         }
         let state = world.land_battle.as_mut().unwrap();
         state.battle = settled;
-        state.control_change = self.control_change().cloned();
+        state.control_change = self.control_change().filter(|_| transferred).cloned();
         state.record_end(world.clock);
         InitialWorld::clear_battle_contests(state, &mut admin);
         world.administrative_state = admin;
-        if self.control_change().is_some() {
+        if transferred {
             world.refresh_crisis_response_governments();
             world.refresh_transport_technology();
         }

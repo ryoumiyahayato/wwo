@@ -49,6 +49,7 @@ mod ui;
 mod resource_map;
 mod resource_overlay;
 mod freight_overlay;
+mod staff_map;
 #[cfg(test)]
 mod wave9_overlay_export;
 mod world;

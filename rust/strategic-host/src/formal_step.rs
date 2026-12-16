@@ -433,7 +433,10 @@ impl InitialWorld {
             let job = self.work.contract(&self.work_opening, worker).expect("booking has a live contract");
             self.wages.record_shift(worker, job, i64::from(day), &self.ledger)?;
         }
+        let player_active = !self.service.field_duty(&self.player).is_some_and(|d| d.condition == crate::formal_service::DutyCondition::Captured);
+        self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted, player_active)?;
         self.wages.settle_due(&mut self.ledger, boundary, |_| false)?;
+        self.post_military_mood(i64::from(day))?;
         mark("prep_wages");
         checkpoint()?;
         #[cfg(any(test, feature = "baseline-profile"))]
@@ -572,6 +575,7 @@ impl InitialWorld {
         self.stop_transport_on_death(person);
         self.homes.remove(person);
         self.households.leave(person);
+        self.remove_deceased_from_ranks(person)?;
         self.service.release_named(person);
         Ok(())
     }

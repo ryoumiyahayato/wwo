@@ -111,6 +111,11 @@ pub struct LandUnit {
     pub id: UnitId,
     pub team: LandTeam,
     pub formation: u8,
+    // Explicit scenario identity or confirmed homogeneous deployment, never
+    // inferred from a percentage of a mixed strategic formation.
+    // Unclassified pieces (including older saves) cannot damage city parcels.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) artillery: bool,
     pub position: [f32; 2],
     pub heading: f32,
     pub turret_heading: f32,
@@ -167,7 +172,7 @@ pub struct LandBattleControls {
 
 pub(crate) enum LandBattleActivity {
     Fired([f32; 2]),
-    Impact([f32; 2]),
+    Impact([f32; 2], bool),
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -217,6 +222,7 @@ impl LandBattle {
                     id: UnitId((units.len() + 1) as u32),
                     team,
                     formation: formation as u8,
+                    artillery: false,
                     position: position.to_array(),
                     heading,
                     turret_heading: heading,
@@ -631,7 +637,7 @@ impl LandBattle {
                 .min_by(|left, right| left.1.total_cmp(&right.1));
             if let Some((index, impact)) = target {
                 let point = from.lerp(to, impact);
-                activity(LandBattleActivity::Impact([point.x, point.z]));
+                activity(LandBattleActivity::Impact([point.x, point.z], shot.source.0.checked_sub(1).and_then(|i| units.get(i as usize)).is_some_and(|unit| unit.artillery)));
                 if units[index].team != shot.team {
                     let shooter = shot.source.0 as usize - 1;
                     let damage = modifiers[shot.team.index()]
@@ -648,7 +654,7 @@ impl LandBattle {
             }
             if obstruction <= 1.0 {
                 let point = from.lerp(to, obstruction);
-                activity(LandBattleActivity::Impact([point.x, point.z]));
+                activity(LandBattleActivity::Impact([point.x, point.z], shot.source.0.checked_sub(1).and_then(|i| units.get(i as usize)).is_some_and(|unit| unit.artillery)));
             }
             shot.previous_position = shot.position;
             shot.position = to.to_array();
@@ -658,7 +664,7 @@ impl LandBattle {
     }
 }
 
-fn formation_terrain(terrain: &BattlefieldTerrain, [x,z]: [f32;2]) -> FormationTerrain {
+pub(crate) fn formation_terrain(terrain: &BattlefieldTerrain, [x,z]: [f32;2]) -> FormationTerrain {
     use crate::battlefield_terrain::{BuildingState, GameGround};
     if terrain.parcel_at(f64::from(x),f64::from(z)).is_some_and(|p|
         p.ground == GameGround::Street || matches!(p.building, BuildingState::Standing | BuildingState::Damaged)) {
@@ -869,7 +875,7 @@ mod tests {
 
         let mut impacts = Vec::new();
         battle.update_projectiles(&terrain, [LandCombatModifiers::default(); 2], &mut |event| {
-            if let LandBattleActivity::Impact(point) = event { impacts.push(point); }
+            if let LandBattleActivity::Impact(point, _) = event { impacts.push(point); }
         });
 
         assert_eq!(battle.units[UNIT_COUNT / 2].health, HEALTH - HIT_DAMAGE);

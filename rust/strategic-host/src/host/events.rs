@@ -448,6 +448,7 @@ impl Host {
             self.select_transport(None);
             self.military_pick=None;
             self.selected_army=None;
+            self.staff_map=Default::default();
             self.battle_terrain = None;
             if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
             if connected && self.lobby_page == lobby::Page::Prologue {

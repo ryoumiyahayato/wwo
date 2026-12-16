@@ -556,6 +556,7 @@ pub struct Renderer {
 }
 
 pub struct BattleFrame<'a> {
+    pub exercise: bool,
     pub view: &'a crate::battle_view::Camera,
     pub state: &'a wwo_map_lab::land_battle::LandBattle,
     pub terrain: &'a wwo_map_lab::battlefield_terrain::BattlefieldTerrain,
@@ -2755,7 +2756,7 @@ impl Renderer {
         }
         if let Some(battle) = battle {
             let scene = self.battle.as_mut().ok_or_else(|| io::Error::other("battle renderer not initialized"))?;
-            scene.draw(&self.device, &self.queue, &mut encoder, &image, size, battle.view, battle.state, battle.terrain);
+            scene.draw(&self.device, &self.queue, &mut encoder, &image, size, battle.view, battle.state, battle.terrain, battle.exercise);
         } else if audit_overview && show_map {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("WWO audit world overview"),

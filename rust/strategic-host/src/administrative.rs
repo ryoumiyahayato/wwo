@@ -42,6 +42,12 @@ pub struct AdminState {
     pub occupation: Occupation,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub contested: bool,
+    // A victory is not a provincial transfer. Store only the exceptional
+    // controller for each occupied local site; never one vote per soldier.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) occupied_sites: Vec<(MilitaryCell, String)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) concessions: Vec<MilitaryConcession>,
     #[serde(default)]
     pub unrest_bp: u16,
     pub market_id: Option<String>,
@@ -611,6 +617,9 @@ impl AdminStateTable {
 
     pub(crate) fn set_control(&mut self, id: AdminId, organization: &str, occupation: Occupation) {
         let row = Arc::make_mut(self.rows[id.index()].as_mut().expect("validated administrative ID"));
+        if row.controlling_government_org_id.as_deref() != Some(organization) {
+            row.occupied_sites.clear();
+        }
         row.controlling_government_org_id = Some(organization.to_owned());
         row.occupation = occupation;
     }
@@ -801,6 +810,16 @@ impl AdminState {
     }
 
     fn valid_references(&self) -> bool {
+        let mut seen = BTreeSet::new();
+        if self.occupied_sites.iter().any(|(cell, who)| cell.size_km != 5 || !cell.is_valid()
+            || who.trim().is_empty() || !seen.insert(*cell)
+            || self.controlling_government_org_id.as_ref() == Some(who)) { return false; }
+        seen.clear();
+        if self.concessions.iter().any(|lease| lease.cell.size_km != 5 || !lease.cell.is_valid()
+            || lease.reserve.trim().is_empty() || lease.host.is_empty() || lease.foreign.is_empty()
+            || lease.host == lease.foreign || lease.branch.as_str().is_empty() || !seen.insert(lease.cell)) {
+            return false;
+        }
         [
             &self.legal_polity_id,
             &self.controlling_government_org_id,
@@ -926,5 +945,173 @@ mod tests {
         assert_eq!(state.legal_polity_id.as_deref(), Some("polity"));
         assert_eq!(previous.get(id).unwrap().commodity, quoted);
         assert!(std::ptr::eq(table.get(unbound).unwrap(), previous.get(unbound).unwrap()));
+    }
+}
+
+/// Foreign use of an existing host reserve. The district's legal title and
+/// controller are not derived from a lease. Its source must still be active.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct MilitaryConcession {
+    pub(crate) reserve: String,
+    pub(crate) cell: MilitaryCell,
+    pub(crate) host: String,
+    pub(crate) foreign: String,
+    pub(crate) branch: crate::formal_bootstrap::market_party::OrgId,
+}
+
+impl MilitaryConcession {
+    pub(crate) fn permits(&self, mover: &str, cell: MilitaryCell, war: bool) -> bool {
+        mover != self.host || cell != self.cell || war
+    }
+}
+
+impl AdminState {
+    pub fn occupation_restricts_recruitment(&self) -> bool {
+        self.contested || self.occupation == Occupation::Occupied
+    }
+
+    /// Residents are slot zero of a government. Alienation removes only
+    /// their share of the local tax base; do not reassign it to another payer.
+    pub(crate) fn collectible_share_bp(&self, residents: Option<&crate::org_core::Faction>) -> u16 {
+        if self.contested { return 0; }
+        if self.occupation != Occupation::Occupied { return 10_000; }
+        residents.map_or(0, |f| {
+            10_000 - u16::from(f.discontent.get()) * u16::from(f.control.get())
+        })
+    }
+}
+
+impl AdminStateTable {
+    pub(crate) fn concessions(&self) -> impl Iterator<Item=(AdminId,&MilitaryConcession)> {
+        self.rows.iter().enumerate().filter_map(|(i,row)| {
+            Some((AdminId::from_pixel(i.try_into().ok()?)?,row.as_ref()?))
+        }).flat_map(|(id,row)| row.concessions.iter().map(move |lease| (id,lease)))
+    }
+
+    pub(crate) fn grant_concession(table: &mut Arc<Self>, district: AdminId, lease: MilitaryConcession) -> bool {
+        let Some(row) = table.get(district) else { return false };
+        if row.controlling_government_org_id.as_ref() != Some(&lease.host) || row.contested
+            || row.occupation == Occupation::Occupied || lease.host == lease.foreign
+            || lease.cell.size_km != 5 || !lease.cell.is_valid()
+            || row.concessions.iter().any(|x| x.cell == lease.cell || x.reserve == lease.reserve) {
+            return false;
+        }
+        let row = Arc::make_mut(table).rows[district.index()].as_mut().unwrap();
+        let rows = &mut Arc::make_mut(row).concessions;
+        rows.push(lease);
+        rows.sort_by_key(|r| r.cell);
+        true
+    }
+
+    pub(crate) fn release_concession(table: &mut Arc<Self>, id: &str) {
+        if !table.rows.iter().flatten().any(|r| r.concessions.iter().any(|x| x.reserve == id)) { return; }
+        for row in Arc::make_mut(table).rows.iter_mut().flatten() {
+            if row.concessions.iter().any(|x| x.reserve == id) {
+                Arc::make_mut(row).concessions.retain(|x| x.reserve != id);
+            }
+        }
+    }
+
+    /// None = invalid claim. Some(false) = recorded a local change only.
+    /// Existing native territorial replay accepts only the resulting transfer.
+    pub(crate) fn capture_site(table: &mut Arc<Self>, change: &BattleControlChange,
+        keys: &BTreeSet<MilitaryCell>) -> Option<bool>
+    {
+        let district = change.admin_id;
+        let cell = match change.objective.size_km {
+            5 => change.objective,
+            1 => change.objective.parent()?, // legacy active battle only
+            _ => return None,
+        };
+        let claimant = &change.controlling_government_org_id;
+        let current = table.get(district)?;
+        if current.controlling_government_org_id.as_ref() != Some(&change.previous_government_org_id)
+            || claimant == &change.previous_government_org_id || claimant.trim().is_empty()
+            || table.retired_governments.contains(claimant) || !cell.is_valid() || !keys.contains(&cell)
+            || current.concessions.iter().any(|l| l.cell == cell) { return None; }
+        let row = Arc::make_mut(table).rows[district.index()].as_mut()?;
+        let sites = &mut Arc::make_mut(row).occupied_sites;
+        sites.retain(|(site, _)| *site != cell && keys.contains(site));
+        sites.push((cell, claimant.clone()));
+        sites.sort_by_key(|(key, _)| *key);
+        let held = sites.iter().filter(|(_, who)| who == claimant).count();
+        if held <= keys.len() / 2 { return Some(false); }
+        Some(Self::apply_battle_control(table, change))
+    }
+}
+
+#[cfg(test)]
+mod p75_occupation {
+    use super::*;
+    fn table() -> (AdminId, Arc<AdminStateTable>, BTreeSet<MilitaryCell>) {
+        let id = AdminId::from_pixel(13).unwrap();
+        let state = AdminState {
+            legal_polity_id: Some("lawful".into()), occupation: Occupation::Unoccupied,
+            controlling_government_org_id: Some("home".into()), ..Default::default()
+        };
+        let table = AdminStateTable::from_records(vec![AdminStateRecord {
+            admin_id: id, region_id: "r".into(), state,
+        }], 14, |_,_| true).unwrap();
+        let keys = (0..4).map(|x| MilitaryCell::at([10. + f64::from(x)*0.2, 10.], 5).unwrap()).collect();
+        (id, Arc::new(table), keys)
+    }
+    #[test]
+    fn p75_site_majority_not_visits_or_loose_coalitions() {
+        let (id, mut table, keys) = table();
+        let cell: Vec<_> = keys.iter().copied().collect();
+        let change = |i:usize, who:&str| BattleControlChange {
+            admin_id:id, objective:cell[i], previous_government_org_id:"home".into(),
+            controlling_government_org_id:who.into(),
+            at:ClockSnapshot{total_minutes:0,minute_remainder:0,subminute_millis:0}
+        };
+        for (i, who) in [(0,"a"), (0,"a"), (1,"a"), (2,"b")] {
+            assert_eq!(AdminStateTable::capture_site(&mut table,&change(i,who),&keys),Some(false));
+            assert_eq!(table.battle_control_count(), 0);
+        }
+        let posted = table.get(id).unwrap();
+        assert_eq!(posted.occupied_sites.len(), 3);
+        let saved: AdminState = serde_json::from_value(serde_json::to_value(posted).unwrap()).unwrap();
+        assert_eq!(posted.occupied_sites, saved.occupied_sites);
+        assert_eq!(AdminStateTable::capture_site(&mut table,&change(2,"a"),&keys), Some(true));
+        assert_eq!(table.battle_control_count(), 1);
+        let taken = table.get(id).unwrap();
+        assert!(taken.occupied_sites.is_empty());
+        assert_eq!(taken.controlling_government_org_id.as_deref(), Some("a"));
+        assert_eq!(taken.legal_polity_id.as_deref(), Some("lawful"));
+        assert_eq!(taken.occupation,Occupation::Occupied);
+        assert!(taken.occupation_restricts_recruitment());
+        assert_eq!(AdminStateTable::capture_site(&mut table,&change(3,"a"),&keys),None);
+    }
+    #[test]
+    fn p75_reserve_lease_cannot_transfer_a_district_and_checks_war() {
+        let (id,mut table,keys) = table();
+        let cell = *keys.first().unwrap();
+        let lease = MilitaryConcession{ reserve:"r01".into(), host:"home".into(), foreign:"other".into(),
+            branch:crate::formal_bootstrap::market_party::OrgId::military_unit("army:foreign"), cell };
+        assert!(!lease.permits("home",cell,false));
+        assert!(lease.permits("home",cell,true));
+        assert!(lease.permits("home",*keys.last().unwrap(),false));
+        assert!(AdminStateTable::grant_concession(&mut table,id,lease.clone()));
+        assert!(!AdminStateTable::grant_concession(&mut table,id,lease));
+        let district=table.get(id).unwrap();
+        assert_eq!(district.occupation,Occupation::Unoccupied);
+        assert_eq!(district.legal_polity_id.as_deref(),Some("lawful"));
+        assert_eq!(district.controlling_government_org_id.as_deref(),Some("home"));
+        AdminStateTable::release_concession(&mut table,"r01");
+        assert!(table.get(id).unwrap().concessions.is_empty());
+    }
+    #[test]
+    fn p75_occupied_resident_faction_and_contested_hours_dont_become_taxable_again() {
+        let mut row=AdminState::default();
+        use crate::org_core::{Faction, Percent};
+        let mut residents=Faction{control:Percent::new(60).unwrap(),discontent:Percent::new(30).unwrap(),traits:Default::default()};
+        assert_eq!(row.collectible_share_bp(Some(&residents)),10_000);
+        row.occupation=Occupation::Occupied;
+        assert_eq!(row.collectible_share_bp(Some(&residents)),8_200);
+        residents.discontent=Percent::new(100).unwrap();
+        assert_eq!(row.collectible_share_bp(Some(&residents)),4_000);
+        row.contested=true;
+        assert_eq!(row.collectible_share_bp(Some(&residents)),0);
     }
 }

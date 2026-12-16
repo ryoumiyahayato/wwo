@@ -8,6 +8,8 @@ use std::io;
 pub struct OrgId(String);
 
 impl OrgId {
+    pub(crate) fn military_unit(id: &str) -> Self { Self(id.to_owned()) }
+    pub(crate) fn legacy_army() -> Self { Self(String::new()) }
     pub fn as_str(&self) -> &str { &self.0 }
     pub(crate) fn into_string(self) -> String { self.0 }
 }

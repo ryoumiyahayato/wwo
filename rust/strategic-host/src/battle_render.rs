@@ -318,7 +318,7 @@ impl Scene {
 
     pub fn draw(
         &mut self, device: &wgpu::Device, queue: &wgpu::Queue, encoder: &mut wgpu::CommandEncoder,
-        image: &wgpu::TextureView, size: [u32; 2], camera: &Camera, battle: &LandBattle, terrain: &BattlefieldTerrain,
+        image: &wgpu::TextureView, size: [u32; 2], camera: &Camera, battle: &LandBattle, terrain: &BattlefieldTerrain, exercise: bool,
     ) {
         queue.write_buffer(&self.view, 0, bytemuck::bytes_of(&View {
             clip: camera.view_projection(size).to_cols_array_2d(),
@@ -326,7 +326,9 @@ impl Scene {
         }));
         self.visible.clear();
         self.visible.push(Instance::new(Mat4::IDENTITY, [0.; 4], 0.));
-        for unit in battle.units.iter().filter(|_| camera.view == Scale::Vehicle) {
+        // Formal slots are group markers, not an equipment inventory. Only
+        // the explicit exercise has a vehicle per slot (including wrecks).
+        for unit in battle.units.iter().filter(|_| exercise && camera.view == Scale::Vehicle) {
             let point = Vec2::from_array(unit.position);
             if point.distance(camera.center) > camera.span * 1.5 { continue; }
             let height = ground_height(terrain, point);

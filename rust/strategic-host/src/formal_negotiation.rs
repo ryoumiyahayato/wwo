@@ -277,7 +277,7 @@ impl Negotiator {
             LeverageRef::Dossier(id) => self.dossiers.get(&id).is_some_and(|d| {
                 d.id == id
                     && d.owner == self.person
-                    && d.government == against.organization
+                    && d.targets(&against.person, &against.organization)
                     && d.used.is_none()
                     && (d.collected_minute..d.expires_minute).contains(&minute)
             }),
@@ -745,6 +745,27 @@ mod tests {
         assert!(settle_negotiation(&ctx).is_none());
         ctx.offered.push(cash(54));
         assert_eq!(evaluate_negotiation(&ctx).decision, Decision::Blocked(BlockReason::InsufficientAssets));
+        assert!(settle_negotiation(&ctx).is_none());
+    }
+
+    #[test]
+    fn p75_dossier_desertion_follows_the_person_not_their_former_government() {
+        let mut ctx = proposal(38);
+        let evidence = LeverageRef::Dossier(7);
+        ctx.proposer.dossiers.insert(7, LeverageDossier {
+            id: 7, owner: "a".into(), government: "org:former".into(),
+            source: LeverageSource::ArmyDesertion {
+                person: "b".into(), from: "army:old".into(), to: "army:new".into(),
+            },
+            collected_minute: 10, expires_minute: 20, used: None,
+        });
+        ctx.offered.push(Leverage(evidence));
+        assert_eq!(settle_negotiation(&ctx).unwrap().consumed_leverage, [("a".into(), evidence)]);
+        ctx.respondent.person = "c".into();
+        ctx.respondent.organization = "org:former".into();
+        assert_eq!(evaluate_negotiation(&ctx).decision, Decision::Blocked(BlockReason::UnavailableLeverage));
+        ctx.respondent.person = "b".into();
+        ctx.minute = 20;
         assert!(settle_negotiation(&ctx).is_none());
     }
 

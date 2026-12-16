@@ -317,7 +317,7 @@ impl WorldBootstrap {
         // Keep the input slot's header migration evidence before other domain
         // migrations register residents and replace the typed character state.
         let legacy_written_access = world.character.legacy_written_access();
-        world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor))?;
+        world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor), &saved.armies.units)?;
         world.ledger = ledger;
         world.holdings = saved.holdings;
         world.next_living_record = saved.next_living_record;
@@ -452,7 +452,10 @@ impl WorldBootstrap {
         world.validate_navy()?;
         world.refresh_naval_access()?;
         world.restore_army_supply()?;
+        world.migrate_legacy_army_organizations()?;
+        world.validate_military_finance()?;
         world.validate_armies()?;
+        world.validate_military_freight()?;
         // Weekly industrial credit observations reference local market centers.
         // Rebuild and restore those markets before validating the finance book.
         world.administrative_market_book = None;

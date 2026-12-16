@@ -174,7 +174,7 @@ impl InitialWorld {
         let holds_office = self.challenge_cabinet_seat(&order.incumbent, person);
         let serving = match self.service.named_target(person) {
             Some(ServiceTarget::Strategic(id)) => self.armies().get(id).is_some_and(|army|
-                army.organization == order.incumbent && army.strength > 0 && order.regions.contains(&army.district)),
+                army.government == order.incumbent && army.strength > 0 && order.regions.contains(&army.district)),
             _ => false,
         };
         match order.kind {

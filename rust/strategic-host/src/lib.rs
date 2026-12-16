@@ -19,6 +19,7 @@ pub mod formal_macro;
 pub mod formal_negotiation;
 pub mod formal_population;
 pub mod formal_ledger;
+pub mod org_core;
 mod formal_purchase;
 pub mod formal_save;
 pub mod formal_service;

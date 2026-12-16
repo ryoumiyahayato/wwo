@@ -12,6 +12,7 @@ mod restore;
 #[path = "formal_character_actions/intrigue.rs"]
 mod intrigue;
 pub use intrigue::{LeverageDossier, LeverageSource, LeverageUse, SubversionTarget};
+pub(super) use intrigue::LEVERAGE_LIFETIME;
 #[cfg(test)]
 #[path = "formal_character_actions/tests.rs"]
 mod tests;

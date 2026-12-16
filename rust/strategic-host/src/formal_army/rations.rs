@@ -1,0 +1,224 @@
+//! The last daily distribution is a receipt, not a second stockpile. Each lot
+//! is bought and immediately issued once; it is never a tactical consumable.
+use super::*;
+use crate::{
+    formal_clock::MINUTES_PER_DAY, formal_household::demand::precise_expense,
+    formal_ledger::MAX_AMOUNT, formal_livelihood::STAPLES, formal_macro::PRICE_SCALE,
+};
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RationIssue {
+    pub payer: String,
+    pub personnel: u64,
+    pub required_milli: i64,
+    pub linked: bool,
+    pub lots: Vec<RationLot>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RationLot {
+    pub center: String,
+    pub market: String,
+    pub good: String,
+    pub quantity_milli: i64,
+    pub price_ticks: i64,
+    pub paid: i64,
+}
+
+impl RationIssue {
+    pub fn issued_milli(&self) -> i64 {
+        self.lots.iter().map(|l| l.quantity_milli).sum()
+    }
+
+    pub fn shortfall_milli(&self) -> i64 {
+        self.required_milli - self.issued_milli()
+    }
+
+    pub fn spending(&self) -> i64 {
+        self.lots.iter().map(|l| l.paid).sum()
+    }
+
+    // Authenticate quantities as well as money: a rounded invoice alone does
+    // not uniquely identify a quantity. Prices and headcounts are historical.
+    pub(super) fn reference(&self, id: &str, lot: &RationLot) -> String {
+        format!(
+            "{}:{}:{}:{}:{}",
+            id, self.personnel, self.required_milli, lot.quantity_milli, lot.price_ticks
+        )
+    }
+
+    pub(super) fn valid(&self, world: &InitialWorld, id: &str, o: &ArmyOrdnance) -> bool {
+        let Some(day) = o.last_day else { return false };
+        if self.personnel == 0
+            || !(1..=MAX_AMOUNT).contains(&self.required_milli)
+            || i128::from(self.personnel) * i128::from(world.staple_weight_target())
+                != i128::from(self.required_milli)
+            || !self.linked && !self.lots.is_empty()
+        {
+            return false;
+        }
+        // A valid subset of receipts is not a valid full daily issue. Restrict
+        // the cross-check to this payer's recent history, not all transactions.
+        let prefix = format!("ration:{id}:{day}:");
+        let posted = world
+            .ledger
+            .personal_receipts(&self.payer)
+            .take_while(|row| row.minute / MINUTES_PER_DAY >= day)
+            .filter(|row| !row.incoming && row.id.starts_with(&prefix))
+            .count();
+        if posted != self.lots.len() || world.ledger.default_account(&self.payer).is_none() {
+            return false;
+        }
+        let mut seen = BTreeSet::new();
+        let mut quantity = 0i128;
+        let mut spending = 0i128;
+        for lot in &self.lots {
+            let key = lot.key(id, day);
+            let Some(payment) = world.ledger.payment(&key) else {
+                return false;
+            };
+            if !STAPLES.contains(&lot.good.as_str())
+                || !seen.insert((&lot.center, &lot.good))
+                || !(1..=MAX_AMOUNT).contains(&lot.quantity_milli)
+                || lot.price_ticks < PRICE_SCALE
+                || lot.paid <= 0
+                || precise_expense(lot.quantity_milli as u64, lot.price_ticks as u64)
+                    != lot.paid as u64
+                || payment.minute / MINUTES_PER_DAY != day
+                || !world.ledger.has_payment(
+                    &key,
+                    &format!("account:treasury:{}", self.payer),
+                    &lot.seller(),
+                    lot.paid,
+                    "purchase",
+                    &self.reference(id, lot),
+                )
+            {
+                return false;
+            }
+            quantity += i128::from(lot.quantity_milli);
+            spending += i128::from(lot.paid);
+        }
+        quantity <= i128::from(self.required_milli) && spending <= i128::from(o.last_spending)
+    }
+}
+
+impl RationLot {
+    pub(super) fn key(&self, id: &str, day: i64) -> String {
+        format!("ration:{id}:{day}:{}:{}", self.center, self.good)
+    }
+
+    fn seller(&self) -> String {
+        format!("account:market_receipts:{}", self.market)
+    }
+}
+
+impl InitialWorld {
+    /// Same reachable stock centres as the existing land supply chain. The
+    /// scenario's staple weight per person is in milli-tonnes (kilograms).
+    /// Wounded still draw food; captured and released personnel do not.
+    pub(super) fn issue_land_rations(
+        &mut self,
+        id: &str,
+        sources: &[(String, String, bool)],
+        payer: &str,
+    ) -> io::Result<RationIssue> {
+        let army = &self.armies.units[id];
+        let personnel = army
+            .strength
+            .checked_add(army.condition.wounded)
+            .ok_or_else(|| invalid("army ration headcount overflow"))?;
+        let required_milli =
+            i64::try_from(i128::from(personnel) * i128::from(self.staple_weight_target()))
+                .ok()
+                .filter(|n| (1..=MAX_AMOUNT).contains(n))
+                .ok_or_else(|| invalid("invalid army ration requirement"))?;
+        let mut issue = RationIssue {
+            payer: army.government.clone(),
+            personnel,
+            required_milli,
+            linked: !sources.is_empty(),
+            lots: Vec::new(),
+        };
+        let minute = self.clock.snapshot().total_minutes;
+        let day = self.clock.current_day();
+        let mut remaining = required_milli;
+        // A poor treasury can buy a partial issue. Compare only reachable,
+        // stocked staples at their actual local prices, with route order as tie-breaker.
+        let mut offers = Vec::new();
+        for (rank, (unit, center, _)) in sources.iter().enumerate() {
+            for good in STAPLES {
+                let Some(stock) = self.macro_economy.local_good(center, good) else {
+                    continue;
+                };
+                if !stock.inventory.is_finite() || stock.inventory < 0.001 {
+                    continue;
+                }
+                let Some(price) = self.army_supply_price(id, unit, center, good) else { continue };
+                let ticks = stock.price_ticks_at(price);
+                let available = (stock.inventory * 1000.).floor().min(MAX_AMOUNT as f64) as i64;
+                offers.push((ticks, rank, good, available, price));
+            }
+        }
+        offers.sort_unstable();
+        for (ticks, rank, good, available, price) in offers {
+            if remaining == 0 {
+                break;
+            }
+            let Some(account) = self
+                .ledger
+                .default_account(&issue.payer)
+                .filter(|a| a.account_id == payer && a.available > 0)
+            else {
+                break;
+            };
+            let affordable =
+                i128::from(account.available) * 1000 * i128::from(PRICE_SCALE) / i128::from(ticks);
+            let quantity = remaining
+                .min(available)
+                .min(affordable.min(i128::from(MAX_AMOUNT)) as i64);
+            if quantity == 0 {
+                continue;
+            }
+            let (unit, center, _) = &sources[rank];
+            let quote = self
+                .macro_economy
+                .retail_quote(unit, center, good, quantity, price)?;
+            let market = &self.macro_economy.markets()[unit].id;
+            let lot = RationLot {
+                center: center.clone(),
+                market: market.clone(),
+                good: good.into(),
+                quantity_milli: quantity,
+                price_ticks: ticks,
+                paid: quote.amount_centimes,
+            };
+            let key = lot.key(id, day);
+            if self.ledger.payment(&key).is_some() {
+                return Err(invalid("duplicate army ration receipt"));
+            }
+            self.ledger.ensure_market_seller(&lot.market)?;
+            let ledger = &mut self.ledger;
+            let reference = issue.reference(id, &lot);
+            // The seller verifies stock and quote before posting; failed
+            // payment cannot reduce inventory or appear in the issue.
+            self.macro_economy
+                .sell_existing_stock(unit, &lot.market, quote, price, |amount| {
+                    ledger.transfer(
+                        &key,
+                        payer,
+                        &lot.seller(),
+                        amount,
+                        minute,
+                        "purchase",
+                        &reference,
+                    )
+                })?;
+            issue.lots.push(lot);
+            remaining -= quantity;
+        }
+        Ok(issue)
+    }
+}

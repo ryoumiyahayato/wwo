@@ -642,7 +642,15 @@ impl InitialWorld {
             for (center, districts) in centers {
                 let weight = unlocated + local_value(center) / districts.len() as f64;
                 for id in districts {
-                    *weights.entry(self.district_owner(id).map(str::to_owned)).or_default() += weight;
+                    let share_bp = self.occupation_tax_share_bp(id);
+                    let collectable = if share_bp == 10_000 { weight } else {
+                        let reduced = weight * f64::from(share_bp) / 10_000.;
+                        // Retain the original denominator. Untaxable activity is not
+                        // redistributed to any other district, government or treasury.
+                        *weights.entry(None).or_default() += weight - reduced;
+                        reduced
+                    };
+                    *weights.entry(self.district_owner(id).map(str::to_owned)).or_default() += collectable;
                 }
             }
         }
@@ -670,9 +678,7 @@ impl InitialWorld {
             } else {
                 assessment
             };
-            let treasury = self.ledger.treasury_account(&owner)?;
-            self.macro_economy
-                .remit_levy(&area.unit, &mut self.ledger, &treasury, day, amount)?;
+            self.remit_garrison_levy(&area.unit, &area.districts, &owner, day, amount)?;
             owners.push(owner);
         }
         Ok(owners)

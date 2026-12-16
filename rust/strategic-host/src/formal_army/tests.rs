@@ -18,25 +18,25 @@ const CASES: [(&str, &str, u16, u8); 3] = [
     (
         "place:london",
         "organization:gov_british_isles_1900",
-        257,
+        531,
         50,
     ),
-    ("place:tokyo", "organization:gov_empire_of_japan", 516, 25),
+    ("place:tokyo", "organization:gov_empire_of_japan", 9544, 25),
     (
         "place:new_york",
         "organization:gov_united_states_1900",
-        810,
+        9671,
         5,
     ),
 ];
 const LAND_MARCH_CASES: [(&str, &str, u16, u8); 3] = [
     CASES[0],
-    ("place:kyoto", "organization:gov_empire_of_japan", 516, 25),
-    ("place:washington", "organization:gov_united_states_1900", 810, 5),
+    ("place:kyoto", "organization:gov_empire_of_japan", 9557, 25),
+    ("place:washington", "organization:gov_united_states_1900", 9643, 5),
 ];
 const WARLORD: &str = "organization:gov_army_test";
 
-fn opening() -> WorldBootstrap {
+pub(super) fn opening() -> WorldBootstrap {
     opening_for(CASES)
 }
 
@@ -45,11 +45,23 @@ fn opening_for(cases: [(&str, &str, u16, u8); 3]) -> WorldBootstrap {
     let mut regions = Vec::new();
     let mut rows = Vec::new();
     let mut places = BTreeMap::new();
-    // Source-only checkouts have no released world.json. Bind the real opening
-    // settlements and their real census pools through the formal region decoder.
+    // The officer registry validates seats against the real opening districts.
+    // Keep a second domestic district for secession without inventing admin IDs.
+    let registry: BTreeMap<String, u16> = serde_json::from_slice(include_bytes!(
+        "../../../../data/world_map/historical/admin_id_registry.json"
+    )).unwrap();
+    let names: BTreeMap<_, _> = registry.iter().map(|(name, &id)| (id, name)).collect();
     for (place, owner, id, _) in cases {
-        for number in [id, id + 1] {
-            let name = format!("district_{number}");
+        let other = match place {
+            "place:london" => registry["administrative_region:gb_historic_middlesex"],
+            "place:tokyo" => LAND_MARCH_CASES[1].2,
+            "place:kyoto" => CASES[1].2,
+            "place:new_york" => LAND_MARCH_CASES[2].2,
+            "place:washington" => CASES[2].2,
+            _ => unreachable!(),
+        };
+        for number in [id, other] {
+            let name = names[&number];
             regions.push(json!({"id": name, "admin_id": number, "level": 2}));
             rows.push(json!({"region_id": name, "admin_id": number, "state": {
                 "controlling_government_org_id": owner, "occupation": "unoccupied"
@@ -68,10 +80,14 @@ fn opening_for(cases: [(&str, &str, u16, u8); 3]) -> WorldBootstrap {
 }
 
 fn territory(w: &mut InitialWorld, id: &str, change: TerritorialChange) {
+    let occupation = match &change {
+        TerritorialChange::Secede { .. } => Occupation::Unoccupied,
+        _ => Occupation::Occupied,
+    };
     w.apply_territorial_order(TerritorialOrder {
         id: id.into(),
         change,
-        occupation: Occupation::Occupied,
+        occupation,
     })
     .unwrap();
 }
@@ -193,7 +209,8 @@ fn march_crosses_clipped_bands_and_date_line_one_cell_per_day() {
     for (start, end) in [([179.93, 2.], [-179.93, 2.]), ([5.93, 2.], [6.07, 2.])] {
         let goal = MilitaryCell::at(end, 5).unwrap();
         let mut army = StrategicArmy {
-            organization: String::new(),
+            organization: OrgId::legacy_army(),
+            government: String::new(),
             recruiting_place: String::new(),
             district: AdminId::from_pixel(1).unwrap(),
             pool: String::new(),
@@ -252,7 +269,20 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
             away
         };
         let pool = w.armies()[army].pool.clone();
-        let population = w.population().resident_pool(&pool);
+        // The host clock settles civilian births, deaths and migration on the
+        // march. Reconcile the exact pool against journal flows, not today's
+        // observed balance. A parent scope includes its separate leaf pools.
+        let opening = w.population().resident_pool(&pool).unwrap();
+        let journal_net = |world: &InitialWorld| {
+            let net = |scope: &str| {
+                let rows = world.population().recorded_population_days(Some(scope), world.clock(), 31);
+                assert_eq!(rows.len() as i64, world.clock().current_day() + 1);
+                assert!(rows.iter().all(|row| row.journal_covers_day));
+                rows.iter().map(|row| row.net()).sum::<i64>()
+            };
+            net(&pool) - world.population().partitions(&pool).map(|(leaf, _, _)| net(leaf)).sum::<i64>()
+        };
+        let initial_net = journal_net(&w);
         let serving = |w: &InitialWorld| {
             w.service
                 .assigned_cohorts(&pool, &ServiceTarget::Strategic(army.into()))
@@ -292,7 +322,22 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
         }
         assert!(w.land_battle_in_progress());
         assert_eq!(w.clock().snapshot().total_minutes, contact_minute);
+        let delta = journal_net(&w) - initial_net;
+        let population = Some(opening.checked_add_signed(delta).unwrap());
+        assert_eq!(w.population().resident_pool(&pool), population);
+        assert_eq!(serving(&w), 13);
+        println!("{place}: residents={opening} journal_net={delta} at_contact={population:?}");
+        // One engagement takes one registered site. Make this the decisive
+        // victory and carry the earlier minority through the native save.
+        let (_, _, _, objective, target) = w.land_battle_record().unwrap().active_parties().unwrap();
+        assert_eq!(target, district);
+        super::super::battle::stage_previous_site_victories(&mut w, district, objective, owner);
+        let total = w.military_district_keys(district).unwrap().len();
+        let previous = w.administration().get(district).unwrap().occupied_sites.clone();
+        assert_eq!(previous.len(), total / 2);
+        assert!(previous.iter().all(|(site, who)| *site != objective && who == owner));
         let mut loaded = resume(&b, &w, id);
+        assert_eq!(loaded.administration().get(district).unwrap().occupied_sites, previous);
         for game in [&mut w, &mut loaded] {
             game.advance_active_land_battle(1, None, Default::default())
                 .unwrap();
@@ -400,6 +445,7 @@ fn tactical_2d_conserves_personnel_and_stores_and_writes_back_once() {
         }
         let cell = w.armies()[attacker].cell;
         let goal = MilitaryCell::at(w.place_coordinates(place).unwrap(), 1).unwrap();
+        super::super::battle::stage_previous_site_victories(&mut w, district, goal, owner);
         w.deploy_armies(attacker, Some(defender), cell, Some((goal, district))).unwrap();
         let pool = w.armies()[attacker].pool.clone();
         let before = w.population.resident_pool(&pool).unwrap();
@@ -503,7 +549,7 @@ fn warlord_army_contact_respects_peace_and_writes_cohort_losses_once() {
     // The tactical state supplies the loss, through the normal #316 fixed step.
     let pool = w.armies()["army:old"].pool.clone();
     let before = w.population().resident_pool(&pool).unwrap();
-    let contact = w.armies.contact.as_ref().unwrap();
+    let contact = w.armies.active_contact().unwrap();
     assert_eq!(contact.attacker.id, "army:old");
     assert_eq!(contact.defender.as_ref().unwrap().id, "army:new");
     for unit in &mut w.land_battle_mut().unwrap().units {
@@ -701,6 +747,9 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
     }
 }
 
+#[path = "ration_tests.rs"]
+mod ration_tests;
+
 #[path = "wave5_tests.rs"]
 mod wave5;
 
@@ -760,7 +809,10 @@ fn military_market_procurement_and_demobilization_over_60_days() {
             w.clock, w.population.totals(), &managed, &mut w.transport, &mut w.ledger,
         ).unwrap();
         let local = w.local_economic_inputs(&managed);
-        w.macro_economy.finish_settlement(w.clock, &local).unwrap();
+        // This is a live bootstrap, not a standalone price fixture. Settle
+        // resident wallets through the same ledger used by the world step.
+        w.macro_economy.finish_resident_settlement(w.clock, &local, &mut w.ledger).unwrap();
+        w.macro_economy.close_trade_day(w.clock.current_day());
         // A trailing market rate decays after peace. Only a new paid lot can raise it.
         ammo_rate = (ammo_rate * 6. + ammo_sold as f64 / 1000.) / 7.;
         if ammo_rate < 0.001 { ammo_rate = 0.; }
@@ -801,6 +853,17 @@ fn military_market_procurement_and_demobilization_over_60_days() {
             assert_eq!(receipt.is_some(), sold > 0);
             invoices += receipt.unwrap_or(0);
             volume[phase] += sold;
+        }
+        // Still reconcile every industrial invoice above. The only other
+        // debit now allowed is a separately posted and itemised staple issue.
+        if let Some(rations) = &issue.rations {
+            for lot in &rations.lots {
+                assert_eq!(lot.center, center);
+                let receipt = w.ledger.posted_amount(&lot.key(id, day), &treasury, &receipts,
+                    "purchase", &rations.reference(id, lot)).unwrap();
+                assert_eq!(receipt, lot.paid);
+                invoices += receipt;
+            }
         }
         assert_eq!(paid, invoices);
         equipment = issue.equipment_milli.clone();
@@ -854,4 +917,210 @@ fn military_market_procurement_and_demobilization_over_60_days() {
     assert!(spending[0] > 0 && volume[0] > 0 && stores[0] > 0);
     assert_eq!((spending[1], volume[1], stores[1]), (0, 0, 0));
     println!("spending={spending:?} volume={volume:?} stores={stores:?} cash={cash} population={residents}");
+}
+
+#[test]
+fn staff_real_stocks_change_one_day_cover_but_never_credit_a_field_issue() {
+    use crate::formal_livelihood::STAPLES;
+    let mut w = opening().create("empire_of_japan").unwrap();
+    let (place, owner, _, size) = CASES[2];
+    let id = "army:food_cover";
+    w.recruit_army(id, owner, place, 1000, size).unwrap();
+    w.refresh_administrative_markets();
+    let cold = w.staff_readings(id, std::iter::empty()).unwrap();
+    let sites = w.army_sites().unwrap();
+    assert_eq!(w.staff_readings(id, std::iter::empty()).unwrap(), cold);
+    let sources = sites.procurement_sources(&w, &w.armies()[id]);
+    assert!(!sources.is_empty());
+    for (_, center, _) in &sources {
+        for good in STAPLES {
+            if w.macro_economy.local_good(center, good).is_some() {
+                w.macro_economy.set_test_local_inventory(center, good, 0.);
+            }
+        }
+    }
+    let center = &sources[0].1;
+    let target = w.staple_weight_target() as f64;
+    for (stock, expected) in [(target * 2., 10_000), (target / 4., 2500), (0., 0)] {
+        w.macro_economy.set_test_local_inventory(center, "potatoes", stock);
+        let revision = w.macro_economy.stock_revision();
+        let before = w.ledger.default_account(owner).map(|a| a.available);
+        let facts = w.staff_readings(id, std::iter::empty()).unwrap();
+        assert_eq!(facts.reachable_food_bp, Some(expected));
+        assert_eq!(facts.field_rations_bp, None);
+        assert_eq!(w.ledger.default_account(owner).map(|a| a.available), before);
+        assert_eq!(w.macro_economy.stock_revision(), revision);
+        assert!(w.armies()[id].ordnance.field_stores_milli.is_empty());
+    }
+    w.macro_economy.set_test_local_inventory(center, "potatoes", target * 2.);
+    w.armies.units.get_mut(id).unwrap().supply = ArmySupply::CutOff;
+    assert_eq!(w.staff_readings(id, std::iter::empty()).unwrap().reachable_food_bp, Some(0));
+}
+
+#[test]
+fn staff_fort_is_local_to_the_defender_and_does_not_grant_phantom_cover() {
+    let mut w = opening().create("empire_of_japan").unwrap();
+    let (place, owner, id, scale) = CASES[2];
+    let point = w.place_coordinates(place).unwrap();
+    let district = AdminId::from_pixel(id).unwrap();
+    let objective = MilitaryCell::at(point, 1).unwrap();
+    let attacker = "army:earlier";
+    let defender = "army:later";
+    w.recruit_army(attacker, owner, place, 113, scale).unwrap();
+    territory(&mut w, "secede", TerritorialChange::Secede {
+        regions: [district].into(),
+        from: owner.into(),
+        founded: PoliticalOrganizationSeed {
+            id: WARLORD.into(),
+            name: "Test council".into(),
+            kind: PoliticalOrganizationKind::Warlord,
+        },
+    });
+    w.recruit_army(defender, WARLORD, place, 79, scale).unwrap();
+    diplomacy(&mut w, "war", owner, WARLORD, DiplomaticAction::DeclareWar);
+    let cell = w.armies()[attacker].cell;
+    w.deploy_armies(attacker, Some(defender), cell, Some((objective, district))).unwrap();
+    // On the source-only opening, the place register supplies the district.
+    let at = |id| w.staff_readings(id, [(place, point)].into_iter()).unwrap();
+    assert_eq!(at(attacker).friendly_fort, Some(false));
+    assert!(!at(attacker).defending_objective);
+    let held = at(defender);
+    assert!(held.defending_objective);
+    assert!(held.fort_on_tile);
+    assert_eq!(held.friendly_fort, Some(true));
+    assert_eq!(held.cover_reduction_bp, Some(0));
+    let other = objective.same_band_neighbors().into_iter().flatten().next().unwrap();
+    let away = [(place, other.interior_point().unwrap())];
+    assert_eq!(w.staff_readings(defender, away.into_iter()).unwrap().friendly_fort, Some(false));
+    let none = w.staff_readings(defender, std::iter::empty()).unwrap();
+    assert!(!none.fort_on_tile);
+    assert_eq!(none.friendly_fort, Some(false));
+    assert_eq!(w.armies()[w.staff_force(LandTeam::Friendly).unwrap()].strength, 113);
+    assert_eq!(w.armies()[w.staff_force(LandTeam::Opposing).unwrap()].strength, 79);
+    assert_ne!(w.land_battle().unwrap().report(LandTeam::Friendly).operational, 113);
+}
+
+#[test]
+fn p75_registered_roster_is_the_only_strategic_source_for_parcel_damage() {
+    use crate::battlefield_terrain::{BattlefieldTerrain, BattleWorldSite, BuildingState, CityParcelId};
+    use crate::land_battle::LandBattleControls;
+
+    let b = opening();
+    let members = 5;
+    let attacker = "army:source";
+    let defender = "army:witness";
+    let mut base = b.create("empire_of_japan").unwrap();
+    // Use the actual recruitment/specialist cap, not a manually planted
+    // composition on a tactical marker. The opening census varies by scope.
+    let (place, owner, district_id, _) = CASES.into_iter().find(|(place, _, _, _)| {
+        base.army_recruitment_site(place)
+            .and_then(|(_, pool)| base.population.service_skills(pool, base.clock))
+            .is_some_and(|skills| skills.maximum(members, 0) == members)
+    }).expect("fixture must include a pool permitting a homogeneous specialist formation");
+    let district = AdminId::from_pixel(district_id).unwrap();
+    base.recruit_army(attacker, owner, place, members, 5).unwrap();
+    base.refresh_administrative_markets();
+    let center = base.stock_center(base.market_unit_at(place).unwrap(), place);
+    for good in MILITARY_GOODS {
+        base.macro_economy.set_test_local_inventory(&center, good, 100.);
+    }
+    wave5::fund(&mut base, owner, 1_000_000, "source");
+    let cell = base.armies()[attacker].cell;
+    let region = cell.region();
+    let [x, z] = region.local_at(cell.interior_point().unwrap()).unwrap();
+    let parcel = CityParcelId { city_id: place.into(), parcel_id: [34, -6] };
+    let key = parcel.clone();
+    let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap()
+        .with_world_sites(move |point| BattleWorldSite {
+            admin_id: (MilitaryCell::at(point, 5) == Some(cell)).then_some(district),
+            building_parcel: region.local_at(point).filter(|[px, pz]| {
+                (px - x).abs() < 10. && (1. ..10.).contains(&(pz - z))
+            }).map(|_| key.clone()),
+        });
+
+    for (count, supplied, expected) in [(1, true, false), (members, false, false), (members, true, true)] {
+        let mut w = b.restore_native(serde_json::from_value(base.snapshot()).unwrap()).unwrap();
+        w.set_army_composition(owner, attacker, ArmyComposition {
+            infantry: members - count, artillery: count, ..Default::default()
+        }).unwrap();
+        if supplied {
+            let sites = w.army_sites().unwrap();
+            w.procure_army_day(attacker, &sites).unwrap();
+            let a = &w.armies()[attacker];
+            assert!(a.ordnance.last_spending > 0);
+            assert_eq!(a.equipment_coverage(), 10_000);
+            assert!(a.ordnance.field_stores_milli["ammunition"] > 0);
+            assert!(!a.deploys_artillery(w.clock.current_day() + 1));
+        }
+        territory(&mut w, "secede", TerritorialChange::Secede {
+            regions: [district].into(), from: owner.into(),
+            founded: PoliticalOrganizationSeed {
+                id: WARLORD.into(), name: "Test council".into(), kind: PoliticalOrganizationKind::Warlord,
+            },
+        });
+        w.recruit_army(defender, WARLORD, place, 50, 5).unwrap();
+        diplomacy(&mut w, "war", owner, WARLORD, DiplomaticAction::DeclareWar);
+        w.deploy_armies(attacker, Some(defender), cell, Some((cell, district))).unwrap();
+        let roster = &w.land_battle().unwrap().units;
+        assert!(roster.iter().any(|u| u.team == LandTeam::Friendly && u.health > 0));
+        assert!(roster.iter().any(|u| u.team == LandTeam::Friendly && u.health == 0));
+        for unit in roster {
+            assert_eq!(unit.artillery, expected && unit.team == LandTeam::Friendly && unit.health > 0);
+        }
+        let mut loaded = resume(&b, &w, 7510);
+        assert_eq!(loaded.snapshot()["land_battle"], w.snapshot()["land_battle"]);
+        if count != members {
+            let mut bad = w.snapshot();
+            bad["land_battle"]["battle"]["units"][0]["artillery"] = true.into();
+            assert!(b.restore_native(serde_json::from_value(bad).unwrap()).is_err());
+        }
+        let simulate = |world: &mut InitialWorld| {
+            let battle = world.land_battle_mut().unwrap();
+            battle.units[0].position = [x, z];
+            let other = battle.units.iter_mut().find(|u| u.team == LandTeam::Opposing).unwrap();
+            other.position = [x, z + 8.];
+            other.ammo = 0;
+            world.advance_active_land_battle(1, Some((region, &terrain)), LandBattleControls {
+                manual: true, fire_once: true, ..Default::default()
+            }).unwrap();
+            assert!(world.land_battle().unwrap().report(LandTeam::Friendly).hits > 0);
+            world.city_parcel_battle_event(&parcel).map(|event| event.building)
+        };
+        assert_eq!(simulate(&mut loaded), expected.then_some(BuildingState::Damaged));
+        if expected {
+            let mut legacy = w.snapshot();
+            for unit in legacy["land_battle"]["battle"]["units"].as_array_mut().unwrap() {
+                unit.as_object_mut().unwrap().remove("artillery");
+            }
+            let mut prior = b.restore_native(serde_json::from_value(legacy).unwrap()).unwrap();
+            assert_eq!(simulate(&mut prior), None, "do not backfill unknown attribution on load");
+        }
+    }
+}
+
+#[test]
+fn military_wiring_uses_stable_org_and_reports_only_posted_tactical_loss() {
+    let b = opening();
+    let mut w = b.create("british_isles_1900").unwrap();
+    let (place, government, _, size) = CASES[0];
+    let id = "army:p75_notice";
+    w.recruit_army(id, government, place, 200, size).unwrap();
+    let unit = w.armies()[id].organization.clone();
+    assert_eq!(unit.as_str(), id);
+    assert_eq!(w.armies()[id].government, government);
+    assert_eq!(w.military_organization(&unit).unwrap().kind(), crate::org_core::Kind::MilitaryUnit);
+    assert_eq!(w.recent_tactical_losses().count(), 0);
+    assert!(w.record_tactical_losses(id, 201, 0).is_err());
+    assert_eq!(w.recent_tactical_losses().count(), 0);
+    w.record_tactical_losses(id, 20, 5).unwrap();
+    let event = w.recent_tactical_losses().next().unwrap();
+    assert_eq!(event.unit, unit);
+    assert_eq!(event.initial_strength, 200);
+    assert_eq!(event.killed + event.wounded, 20);
+    assert_eq!(event.captured, 5);
+    assert_eq!(w.armies()[id].strength, 175);
+    let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    assert_eq!(restored.armies()[id].organization, unit);
+    assert!(restored.military_organization(&unit).is_some());
+    assert_eq!(restored.recent_tactical_losses().count(), 0);
 }

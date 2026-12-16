@@ -273,7 +273,7 @@ impl InitialWorld {
                         .armies()
                         .iter()
                         .find(|(k, a)| {
-                            a.organization == owner
+                            a.government == owner
                                 && self.can_police(owner, id, k)
                                 && cash >= 14 * a.strength.min(500) as i64
                         })

@@ -258,6 +258,7 @@ impl InitialWorld {
         let row = self.organization_members.military_reserves.get_mut(id).unwrap();
         row.governance_at_release = governance_at_release;
         row.released = Some((actor.into(), now));
+        crate::administrative::AdminStateTable::release_concession(&mut self.administrative_state, id);
         self.parcel_revision = super::next_parcel_revision();
         Ok(())
     }
