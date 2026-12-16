@@ -951,6 +951,12 @@ impl Host {
             };
             self.candidate.retain(active);
             self.visible.retain(active);
+            // The 50 km political view can intersect dozens of city surveys.
+            // Upload only pages that can actually contribute at this scale.
+            if needs_political && (450.0..1450.0).contains(&self.camera.mpp) {
+                self.visible.retain(|&id| self.index.scissor(id,&self.camera,self.size).is_some());
+                self.candidate.clone_from(&self.visible);
+            }
             self.tile_view=Some((self.camera.clone(),self.size,show_streets,needs_political));
         }
         for id in &self.candidate {if let Some(p)=self.cached.get_mut(id){p.used=now;}}
@@ -971,7 +977,11 @@ impl Host {
             }
         }
         let near=self.picking_only();
-        if !near { self.cached.retain(|_,p| !p.page.near_only()); }
+        if near {
+            // Keep CPU picking data for the current area, but do not carry
+            // unrelated political textures through a jump to street scale.
+            self.cached.retain(|id,p| p.page.near_only() || self.candidate.contains(id));
+        } else { self.cached.retain(|_,p| !p.page.near_only()); }
         if self.reader.inflight.is_some(){return;}
         let city_first=self.renderer.as_ref().is_some_and(|r|r.terrain_max_level()>0);
         let unloaded=|id:&usize| !self.cached.contains_key(id)&&!self.failed.contains(id);

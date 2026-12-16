@@ -394,13 +394,13 @@ fn flag_visibility(span:f32,viewport:vec2f) -> f32 {
 fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
     let aspect=flag_aspect();
     let plane=flag_plane(bounds,center,ll,mpp,aspect);
-    let print=flag_visibility(plane.z,view.viewport.xy)*mix(.78,.69,regional)*flag_band(mpp);
+    let print=mix(1.,.82,regional)*flag_band(mpp);
     if print<=0. { return vec4f(0.); }
     let slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
-    // Keep the existing mainland centre and physical aspect. Avoid extending
-    // a single colour stripe to the edges of a continental polity.
-    let scale=max(1.,plane.z/(.42*min(view.viewport.x,view.viewport.y)));
-    let flag=political_flag(slot,flag_uv_from_plane(plane.xy*scale,aspect));
+    // Keep the geographic print at its native scale. Continue the outer
+    // colours to the exact piece boundary, inside the atlas cell's fade.
+    let uv=flag_uv_from_plane(plane.xy,aspect);
+    let flag=political_flag(slot,clamp(uv,vec2f(.04),vec2f(.96)));
     return vec4f(flag.rgb,flag.a*print);
 }
 // Reserved occupation bits 18..20 select read-only daily thematic ink.
@@ -462,7 +462,8 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         if x!=id || y!=id || l!=id || b!=id {
             state_edge=(x!=id && control_boundary(state,x)) || (y!=id && control_boundary(state,y))
                 || (l!=id && control_boundary(state,l)) || (b!=id && control_boundary(state,b));
-            if state_edge || show_internal { border_id=id; }
+            if state_edge || (show_internal && ((x!=0u && x!=id) || (y!=0u && y!=id)
+                || (l!=0u && l!=id) || (b!=0u && b!=id))) { border_id=id; }
         }
     }
     if view.settings.y>1.5 {
@@ -494,7 +495,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
             color=mix(color,mix(vec3f(.19,.20,.18),legal.rgb,legal.a*.65),.19*hatching);
         }
     }
-    var outline=width*(1.-select(0.,country_filter_strength(mpp),state_edge));
+    var outline=width*(1.-select(0.,.45*country_filter_strength(mpp),state_edge));
     if !thematic && id!=0u && width>0. && mpp>1025. && !state_edge {
         let outer=control_boundary(state,fixed_admin_id(ids(at+vec2i(2,0),dims)))
             || control_boundary(state,fixed_admin_id(ids(at-vec2i(2,0),dims)))
@@ -1690,7 +1691,11 @@ fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:
         if all(country_region(pixel,fixed)==region) {continue;}
         var neighbor=base;
         if fixed {
-            neighbor=admin_color(base,ll,tap,dims,pixel,mpp,u32(view.map_style.x),regional,relief,0.);
+            // Filter the stroke only. QWG handles water and unassigned
+            // texels must not outline pinholes or borrow a foreign flag.
+            if region.w==0u || fixed_admin_id(pixel)==0u {continue;}
+            own_coverage-=weight;
+            continue;
         } else if pixel.x!=0u {
             let datum=country_ink(pixel.x);
             neighbor=legacy_country_fill(base,ll,uv,tap,dims,pixel,mpp,regional,relief,datum);
@@ -1702,10 +1707,8 @@ fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:
         color+=(neighbor-painted)*weight*strength;
     }
     let d=abs(own_coverage-.5);
-    let border=1.-smoothstep(.07,.39,d);
-    let rim=(1.-smoothstep(.39,.5,d))*strength*flag_band(mpp);
-    let inset=mix(color,vec3f(.89,.82,.65),.43*rim);
-    return mix(inset,vec3f(.14,.125,.10),border*strength*.89);
+    let border=1.-smoothstep(.025,.22,d);
+    return mix(color,vec3f(.16,.145,.13),border*strength*.72);
 }
 
 // Resolve once in the cached ground pass. One texel stores two independent
@@ -2131,6 +2134,11 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         let id=ids(at,dims_id);
         if view.administration.x!=0u {
             if view.settings.z>.5 {
+                // A water-masked regional page can be empty over QWG land.
+                // Keep the overview at this exact point instead of painting bare ground.
+                if view.settings.y<1.5 && tile.options.w<.5 && land_piece(id)==0u && use_natural {
+                    discard;
+                }
                 let spacing=metres/vec2f(dims_id);
                 color=admin_color(color,ll,at,dims_id,id,base_mpp,u32(view.map_style.x),regional,
                     relief_light,clamp(base_mpp/max(spacing.x,spacing.y),.035,1.));

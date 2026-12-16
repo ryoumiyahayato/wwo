@@ -154,7 +154,11 @@ fn palette(city: &str, origin: Geo) -> crate::terrain::TownColors {
         Some("hamburg" | "liverpool" | "nyc" | "chicago") => port,
         Some("rome" | "istanbul") => southern,
         Some("spb" | "moscow") => russian,
-        Some("beijing" | "shanghai" | "tokyo" | "guangzhou") => far_east,
+        Some("beijing") => TownColors {
+            stone: [133, 132, 115],
+            ..far_east
+        },
+        Some("shanghai" | "tokyo" | "guangzhou") => far_east,
         Some(_) => western,
         None if (-118.0..-32.).contains(&lon) && lat < 32. && (lat < 25. || lon < -97.) => {
             TownColors {

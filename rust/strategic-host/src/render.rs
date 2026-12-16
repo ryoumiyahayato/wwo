@@ -759,6 +759,7 @@ struct GroundSurface {
     city_materials:wgpu::TextureView,
     water:wgpu::Buffer,
     city_water:wgpu::Buffer,
+    city_source:Vec<u8>,
     district_offset:u64,
     road_bounds:Vec<[f64;4]>,
     city_masks:Vec<crate::cold_scene::CityMask>,
@@ -830,14 +831,30 @@ impl GroundSurface {
         city_geometry.extend_from_slice(&road_directory.to_le_bytes());
         city_geometry.extend_from_slice(&historic_surface_offset.to_le_bytes());
         city_geometry.extend_from_slice(&park_offset.to_le_bytes());
-        let city_water=device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label:Some("Near-map city streets, parks, and ground coverage"),
-            contents:&city_geometry,
-            usage:wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-        });
+        let city_water=Self::city_buffer(device,&city_geometry);
         let water_pixels=water_pixels(device,4);
         let group=Self::bind(device,&layout,&repeat,&pbr_details,&landscape,&materials,&water,&water_pixels,&city_water);
-        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,district_offset,road_bounds,city_masks,water_pixels,water_raster:None,loaded:false,custom_art:false}
+        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,city_source:city_geometry,district_offset,road_bounds,city_masks,water_pixels,water_raster:None,loaded:false,custom_art:false}
+    }
+
+    fn city_buffer(device:&wgpu::Device,contents:&[u8])->wgpu::Buffer {
+        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label:Some("Near-map city streets, parks, and ground coverage"),
+            contents,usage:wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+        })
+    }
+
+    fn update_city_ground(&mut self,device:&wgpu::Device,view:&View,mpp:f64) {
+        // The political overview samples city silhouettes from the tile atlas.
+        // Streets and district ground fade out by 310 m/px. Restore early.
+        let resident=self.city_water.size()==self.city_source.len() as u64;
+        let needed=view.settings[1]!=1. || view.road_layer[0]!=0
+            || mpp<if resident {450.} else {360.};
+        if needed==resident {return;}
+        // The four trailing directory offsets point to empty tables when distant.
+        self.city_water=Self::city_buffer(device,if needed {&self.city_source} else {&[0;16]});
+        self.group=Self::bind(device,&self.layout,&self.repeat,&self.pbr_details,&self.landscape,
+            &self.materials,&self.water,&self.water_pixels,&self.city_water);
     }
 
     fn bind(device:&wgpu::Device, layout:&wgpu::BindGroupLayout, repeat:&wgpu::Sampler,
@@ -1984,7 +2001,12 @@ impl Renderer {
         if words.len()>crate::terrain::CITY_WORDS {return Err(io::Error::other("P77 surface capacity exceeded"));}
         let encode_ms=indexing.elapsed().as_secs_f64()*1000.;
         let upload=Instant::now();
-        self.queue.write_buffer(&self.surface.city_water,self.surface.district_offset,bytemuck::cast_slice(&words));
+        let district=bytemuck::cast_slice(&words);
+        let first=self.surface.district_offset as usize;
+        self.surface.city_source[first..first+district.len()].copy_from_slice(district);
+        if self.surface.city_water.size()==self.surface.city_source.len() as u64 {
+            self.queue.write_buffer(&self.surface.city_water,self.surface.district_offset,district);
+        }
         // Only at cold start, before the scene is made visible.
         let submitted=self.queue.submit([]);
         let _=self.device.poll(wgpu::Maintain::WaitForSubmissionIndex(submitted));
@@ -2792,6 +2814,14 @@ impl Renderer {
     }
 
     pub fn update_overview(&mut self,base:&mut Page,view:&View,mpp:f64) {
+        // Drop the outgoing bind groups before allocating the incoming
+        // buffers on a long jump. Never block an interactive frame on a fence.
+        if mpp>=450. {self.surface.update_city_ground(&self.device,view,mpp);}
+        self.update_political_overview(base,view,mpp);
+        if mpp<450. {self.surface.update_city_ground(&self.device,view,mpp);}
+    }
+
+    fn update_political_overview(&mut self,base:&mut Page,view:&View,mpp:f64) {
         let Some(cpu)=&mut base.overview else {return;};
         // Normal map politics starts fading in at 312.5 m/px. Restore early
         // and use hysteresis. Thematic modes can show IDs at any scale.
