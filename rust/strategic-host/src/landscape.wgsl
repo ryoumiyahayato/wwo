@@ -721,10 +721,8 @@ fn height_convexity(t: f32) -> vec4f {
     return vec4f(t-1.,2.-3.*t,3.*t-1.,-t);
 }
 
-fn closeup_form(page: LandscapePage, latitude: f32) -> vec3f {
-    let p = page.texel - .5;
-    let cell = vec2i(floor(p)) - vec2i(1);
-    let t = fract(p);
+fn height_stencil(page: LandscapePage) -> mat4x4f {
+    let cell = vec2i(floor(page.texel - .5)) - vec2i(1);
     var rows: mat4x4f;
     for (var i = 0; i < 4; i++) {
         let q = cell + vec2i(0,i);
@@ -733,6 +731,12 @@ fn closeup_form(page: LandscapePage, latitude: f32) -> vec3f {
                         landscape_height_texel(q+vec2i(2,0),page.slot),
                         landscape_height_texel(q+vec2i(3,0),page.slot));
     }
+    return rows;
+}
+
+fn closeup_form(page: LandscapePage, latitude: f32) -> vec3f {
+    let rows = height_stencil(page);
+    let t = fract(page.texel - .5);
     let east = rows * cover_spline(t.y);
     let south = cover_spline(t.x) * rows;
     let span = (PI*EARTH)/f32(256u<<7u) * vec2f(max(.12,cos(radians(latitude))),1.);
@@ -775,10 +779,9 @@ fn closeup_surface(color: vec3f, world: vec3f, land: LandCover, form: vec3f,
         let soil = grain + .65*fleck;
         lit += meadow * soil * mix(vec3f(.074,.087,.039),vec3f(.113,.083,.042),land.crop);
 
-        // Break exposed faces along elevation bands and leave snow in
-        // concavities. The observed snow fraction anchors the transition.
-        let strata = sin(height*.038 + grain*3.2) * (1.-smoothstep(32.,80.,grade*mpp));
-        let fracture = .18*soil + .047*strata + .13*dot(rock_normal,sun.xy);
+        // Keep rock grain fixed to the surface. Periodic elevation bands
+        // bunch together on steep faces under an oblique projection.
+        let fracture = .18*soil + .047*(crest-hollow) + .13*dot(rock_normal,sun.xy);
         let face = stone * (1.-land.forest) * (1.-land.snow*.79);
         lit *= 1. + face*fracture;
         let edge = 4.*land.snow*(1.-land.snow);
@@ -791,8 +794,30 @@ fn closeup_surface(color: vec3f, world: vec3f, land: LandCover, form: vec3f,
     return clamp(color + min(gain,vec3f(0.)) + max(gain,vec3f(0.))*headroom,vec3f(0.),vec3f(1.));
 }
 
+// These scans contain long straight seams in both colour and displacement.
+// The rotated broad octave projects them across entire valleys. At oblique
+// scales keep their mean material and vary it with isotropic ground grain.
+fn ground_sample(world:vec3f, mpp:f32, layer:i32) -> PbrSample {
+    let period=biome_span(layer);
+    let tilt=1.-smoothstep(.86,.995,view.chart_origin.z);
+    if (layer==BIOME_MARSH_WET || layer==BIOME_STEEP_ROCK) && tilt>0. {
+        let mean=pbr_at(vec2f(.5),layer,period,period);
+        let reach=mpp/max(.5,view.chart_origin.z);
+        let grain=ground_field(world*(EARTH/317.))*(1.-smoothstep(94.,212.,reach));
+        let mottling=ground_field(world.yzx*(EARTH/963.))*(1.-smoothstep(300.,650.,reach));
+        let variation=.13*grain+.07*mottling;
+        let surface=PbrSample(mean.albedo*(1.+variation),mean.height+variation,
+            vec2f(0.),mean.roughness,mean.ao);
+        if tilt>=1. {return surface;}
+        let scan=sample_pbr_layer(world,mpp,layer,period);
+        return PbrSample(mix(scan.albedo,surface.albedo,tilt),mix(scan.height,surface.height,tilt),
+            scan.normal_xy*(1.-tilt),mix(scan.roughness,surface.roughness,tilt),mix(scan.ao,surface.ao,tilt));
+    }
+    return sample_pbr_layer(world,mpp,layer,period);
+}
+
 fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
-                slope: vec2f, height: f32, fine: LandscapeLayer, water: f32, mpp: f32,
+                slope: vec2f, height: f32, form: vec3f, fine: LandscapeLayer, water: f32, mpp: f32,
                 unrecorded: f32, ground_gain: f32) -> vec3f {
     if view.road_layer.x==4u {return vec3f(land.urban,land.grass+land.crop,land.forest);}
     let near_gain = closeup_weight(mpp)*fine.weight*(1.-smoothstep(.02,.28,water))
@@ -806,9 +831,9 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
     var p0 = neutral;
     var p1 = neutral;
     var p2 = neutral;
-    if top_w.x > 0. { p0 = sample_pbr_layer(world,mpp,idx.x,biome_span(idx.x)); }
-    if top_w.y > 0. { p1 = sample_pbr_layer(world,mpp,idx.y,biome_span(idx.y)); }
-    if top_w.z > 0. { p2 = sample_pbr_layer(world,mpp,idx.z,biome_span(idx.z)); }
+    if top_w.x > 0. { p0 = ground_sample(world,mpp,idx.x); }
+    if top_w.y > 0. { p1 = ground_sample(world,mpp,idx.y); }
+    if top_w.z > 0. { p2 = ground_sample(world,mpp,idx.z); }
 
     let h_vec = vec3f(p0.height,p1.height,p2.height);
     let h_mod = mix(vec3f(1.),.72 + .56 * h_vec,1. - smoothstep(35.,180.,mpp));
@@ -830,17 +855,7 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
     let theme = map_theme();
     let damp = smoothstep(.04,.50,land.damp);
     let substrate = max(.72,land.regional);
-    var detail_slope = slope;
-    var form = vec3f(slope,0.);
-    if near_gain > 0. {
-        form = closeup_form(fine.page,ll.y);
-        // Retain the direction of the wider hillslope on narrow spurs.
-        form = vec3f(mix(form.xy,slope,.19),form.z);
-    }
-    let fine_detail = fine.weight * (1. - smoothstep(25.,54.,mpp));
-    if fine_detail > 0. {
-        detail_slope = mix(slope,landscape_slope(fine.page,ll.y,.48,7u),.72 * fine_detail);
-    }
+    let detail_slope = mix(slope,form.xy,near_gain);
     if theme.realistic < .5 {
         let m = view.viewport.z*EARTH;
         let zoom = oil_zoom_weights(m);
@@ -865,7 +880,8 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
         let index_ink = atlas_elevation_ink(height,grade,mpp,500.);
         let contours = (fine_ink * (1. - contour_mix) * .10 + index_ink * .14)
             * (1. - smoothstep(340.,760.,mpp)) * (1. - land.snow * .36);
-        paint *= 1.-contours*ground_gain;
+        // Reserve contour ink for the overhead atlas.
+        paint *= 1.-contours*ground_gain*smoothstep(.90,.995,view.chart_origin.z);
         paint = mix(paint,paint*vec3f(.73,.86,.82),damp*scan_support*.36);
         if near_gain > 0. {
             paint = mix(paint,closeup_surface(paint,world,land,form,height,mpp,pbr_nxy,0.),near_gain*ground_gain);
@@ -1121,7 +1137,8 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let pigment=turf+sand*w.open.z+stone*w.open.w
         +high*w.upland.x+wood*w.upland.y+base*w.soil;
     let rock=smoothstep(.115,.46,grade+.033*fine);
-    let beds=sin(h*.073+drift*3.)*(1.-smoothstep(20.,65.,grade*mpp));
+    let footprint=mpp/max(.5,view.chart_origin.z);
+    let beds=(.56*grit+.44*ridge)*(1.-smoothstep(54.,128.,footprint));
     let granite=mix(vec3f(.449,.452,.469),vec3f(.665,.64,.565),smoothstep(-.45,.55,drift));
     let cliff=mix(granite,vec3f(.422,.288,.207),site.desert)*(1.+.124*fine+.071*beds);
     let texture_relief=(.21*fine+.095*grit)*smoothstep(.045,.37,grade);
@@ -1219,16 +1236,27 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     let alpine=smoothstep(3200.,4400.,height/weight)*(1.-smoothstep(90.,190.,mpp));
     let detail_gain=(1.-smoothstep(90.,210.,mpp))*detailed/weight
         *(1.-max(farm,alpine)*ground_gain);
+    // Reuse the mesh's cubic basis in the alpine pass too. Differencing
+    // bilinear heights for curvature otherwise lights entire DEM rows.
+    let near=closeup_weight(mpp)*layers.fine.weight;
+    var form=vec3f(slope/weight,0.);
+    if near>.001 {
+        let fine=closeup_form(layers.fine.page,ll.y);
+        form=vec3f(mix(fine.xy,slope/weight,.19),fine.z);
+    }
     var motif=base;
     if detail_gain>.001 || view.road_layer.x==4u {
-        let close=ground_motif(base,ll,world,cover,slope/weight,height/weight,layers.fine,water,
+        let close=ground_motif(base,ll,world,cover,slope/weight,height/weight,form,layers.fine,water,
             mpp,unrecorded,ground_gain);
         motif=mix(base,close,select(detail_gain,1.,view.road_layer.x==4u));
     }
     var ground=motif;
     if view.road_layer.x!=4u && mpp<1250. {
         let ridge=clamp((height-surrounding)/(weight*95.),-1.,1.);
-        let strata=natural_strata(motif,ll,world,cover,slope/weight,height/weight,ridge,mpp,farm);
+        let mountain=near*smoothstep(.05,.19,grade);
+        let normal_slope=mix(slope/weight,form.xy,mountain);
+        let crest=mix(ridge,clamp(form.z,-1.,1.),mountain);
+        let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,mpp,farm);
         ground=mix(motif,strata,ground_gain*(1.-smoothstep(660.,1250.,mpp)));
     }
     if mpp<145. {
