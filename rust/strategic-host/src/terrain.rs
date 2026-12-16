@@ -1492,6 +1492,11 @@ impl Terrain {
                 if let Some(previous)=&mut page.landscape_fade {*previous=(*previous).max(fade);}
             }
             if before!=page.index() {
+                // Forest selection reads the visible Z7 fade. Refresh even when
+                // the camera has stopped before the first nonzero fade.
+                if key.0==MAX_LEVEL && page.landscape_fade.is_some() {
+                    self.landscape_revision=self.landscape_revision.wrapping_add(1);
+                }
                 self.ground_revision=self.ground_revision.wrapping_add(1);
                 Self::write_index(&self.table,queue,key,page.index());
             }

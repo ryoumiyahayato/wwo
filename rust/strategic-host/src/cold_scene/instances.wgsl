@@ -19,9 +19,15 @@ fn pose_weights(phase:f32)->vec4f {
 }
 
 @vertex
-fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
+fn vs(@builtin(vertex_index) vertex:u32,
+      @location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
       @location(3) x: vec4f, @location(4) y: vec4f,
       @location(5) z: vec4f, @location(6) origin: vec4f) -> InstanceOut {
+    // Phase -4 reuses just the central tree of global_forest_broadleaf
+    // v2. Its disjoint vertices start at 658 after the base and four trees.
+    if origin.w<0. && x.w== -4. && vertex<658u {
+        return InstanceOut(vec4f(0.,0.,2.,1.),vec4f(0.),origin.w,0.);
+    }
     let district = origin.w > 1.;
     let rise = p.y;
     let foot = origin.xyz + x.xyz * p.x + z.xyz * p.z;
@@ -59,6 +65,13 @@ fn vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
             opacity*=1.-.83*w.w*canopy*(1.-snow);
         } else if x.w== -1. {
             leaves=mix(color.rgb,vec3f(.020,.063,.039),.74);
+        } else if x.w== -2. {
+            leaves=vec3f(.038,.161,.043)*(.68+1.43*color.g);
+        } else if x.w== -4. {
+            leaves=vec3f(.071,.145,.024)*(.73+1.65*color.g);
+        } else if x.w== -3. {
+            // Olive date-palm fronds on the mixed tropical cluster.
+            leaves=vec3f(.087,.225,.044)*(.62+1.9*color.g);
         }
         shaded=mix(lit,mix(leaves,vec3f(.78,.80,.79),snow)*light,canopy);
     }
@@ -113,8 +126,14 @@ fn base(@builtin(vertex_index) index: u32, @location(3) x: vec4f, @location(4) y
     let corners = array<vec2f,6>(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(1.,1.),
         vec2f(1.,1.),vec2f(-1.,1.),vec2f(-1.,-1.));
     let uv = corners[index];
-    let span=select(vec2f(x.w,z.w),vec2f(1.52),origin.w<0. && origin.w!= -2.);
-    let offset = (uv.x*x.xyz*span.x + uv.y*z.xyz*span.y)*1.38;
+    let span=select(vec2f(x.w,z.w),vec2f(select(1.52,.72,x.w== -4.)),origin.w<0. && origin.w!= -2.);
+    var offset = (uv.x*x.xyz*span.x + uv.y*z.xyz*span.y)*1.38;
+    if origin.w<0. && origin.w!= -2. {
+        // Offset the grove shadow down-sun in the ground plane, independent
+        // of the randomly rotated cluster axes.
+        let east=normalize(vec2f(x.x,z.x));
+        offset+=x.xyz*(.58*east.x-.46*east.y)+z.xyz*(.58*east.y+.46*east.x);
+    }
     return InstanceOut(vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.),vec4f(uv,0.,y.w),origin.w,0.);
 }
 
@@ -127,7 +146,7 @@ fn shadow(input: InstanceOut) -> @location(0) vec4f {
     if input.tint < 0. {
         let r=length(d);
         let veil=1.-smoothstep(.04,1.,r);
-        return vec4f(.115,.105,.072,.29*veil*veil*input.rgba.w);
+        return vec4f(.115,.105,.072,.44*veil*input.rgba.w);
     }
     let radius = mix(max(d.x,d.y),length(d),.45);
     return vec4f(.048,.035,.027,.56*(1.-smoothstep(.35,1.,radius))*input.rgba.w);
