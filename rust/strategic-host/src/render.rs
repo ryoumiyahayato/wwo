@@ -338,23 +338,35 @@ struct WindowSurface {
     surface: Arc<wgpu::Surface<'static>>,
     acquire: mpsc::Sender<()>,
     pending: bool,
+    queue_idle: Arc<AtomicBool>,
     reconfigure: bool,
     ready: Option<wgpu::SurfaceTexture>,
 }
 
 impl WindowSurface {
-    fn new(surface: wgpu::Surface<'static>, events: winit::event_loop::EventLoopProxy<crate::HostEvent>) -> io::Result<Self> {
+    fn new(surface: wgpu::Surface<'static>, events: winit::event_loop::EventLoopProxy<crate::HostEvent>,
+           device:wgpu::Device, queue:wgpu::Queue) -> io::Result<Self> {
         let surface = Arc::new(surface);
         let worker = surface.clone();
+        let queue_idle = Arc::new(AtomicBool::new(true));
+        let idle = queue_idle.clone();
         let (acquire, requests) = mpsc::channel();
         std::thread::Builder::new().name("map-present".into()).spawn(move || {
+            let mut last = Instant::now();
             while let Ok(()) = requests.recv() {
                 let start = Instant::now();
+                // Retire old submissions before reusing the presentation
+                // semaphores. Only wake the queue when a new frame is due.
+                idle.store(device.poll(wgpu::Maintain::Poll).is_queue_empty(), Ordering::Relaxed);
+                if start.duration_since(last) >= Duration::from_millis(500) {
+                    let _ = queue.submit([]);
+                }
+                last = start;
                 let result = worker.get_current_texture();
                 if events.send_event(crate::HostEvent::FrameReady(result, start.elapsed())).is_err() { break; }
             }
         })?;
-        Ok(Self {surface, acquire, pending:false, reconfigure:false, ready:None})
+        Ok(Self {surface, acquire, pending:false, queue_idle, reconfigure:false, ready:None})
     }
 }
 
@@ -2252,15 +2264,11 @@ impl Renderer {
             let config=wgpu::SurfaceConfiguration {
                 usage:wgpu::TextureUsages::RENDER_ATTACHMENT|(caps.usages&wgpu::TextureUsages::COPY_SRC),
                 format,width,height,
-                // The host paces interaction and sleeps on pause. Allow a
-                // spare image while the compositor still owns the last one.
-                present_mode:if caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
-                    wgpu::PresentMode::Mailbox
-                } else {wgpu::PresentMode::Fifo},
-                desired_maximum_frame_latency:2,alpha_mode:caps.alpha_modes[0],view_formats:Vec::new()
+                present_mode:wgpu::PresentMode::Fifo,
+                desired_maximum_frame_latency:1,alpha_mode:caps.alpha_modes[0],view_formats:Vec::new()
             };
             surface.configure(&device,&config);
-            (RenderTarget::Window(WindowSurface::new(surface,events.clone())?,config),format)
+            (RenderTarget::Window(WindowSurface::new(surface,events.clone(),device.clone(),queue.clone())?,config),format)
         }else{
             if size.into_iter().any(|n|n==0||n>device.limits().max_texture_dimension_2d) {
                 return Err(Diagnostic::error("GPU_VIEWPORT_INVALID", "render", "renderer.init", "无法创建离屏渲染目标。", "Invalid offscreen viewport size")
@@ -2830,6 +2838,13 @@ impl Renderer {
 
     pub fn frame_pending(&self) -> bool {
         matches!(&self.target, RenderTarget::Window(s,_) if s.pending)
+    }
+
+    pub fn queue_idle_at_acquire(&self) -> Option<bool> {
+        match &self.target {
+            RenderTarget::Window(s,_) => Some(s.queue_idle.load(Ordering::Relaxed)),
+            _ => None,
+        }
     }
 
     pub fn request_frame(&mut self) -> io::Result<bool> {

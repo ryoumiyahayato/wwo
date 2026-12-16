@@ -799,7 +799,11 @@ impl ApplicationHandler<HostEvent> for Host {
                     if let Err(error)=renderer.frame_ready(result,elapsed) {
                         self.set_fatal("render.acquire",&error);
                         event_loop.exit();
-                    } else if let Some(window)=&self.window { window.request_redraw(); }
+                    } else if !self.trial.timing || self.trial.passive_timing
+                        || self.last_activity.elapsed()<Duration::from_millis(500)
+                        || self.last_frame_start.elapsed()>=IDLE_FRAME || self.dirty {
+                        if let Some(window)=&self.window { window.request_redraw(); }
+                    }
                 }
                 return;
             }
@@ -1310,17 +1314,23 @@ impl ApplicationHandler<HostEvent> for Host {
                 // Acquire concurrently with the remaining frame interval. A
                 // pending acquire wakes us via FrameReady. The draw handler
                 // still enforces ACTIVE_FRAME. Never acquire on static pause.
-                if changed && now<due && !self.loading() && self.battle_view.is_none() && !self.meeting_active() {
+                if !self.loading() && self.battle_view.is_none() && !self.meeting_active() {
                     if let Some(renderer)=&mut self.renderer {
-                        if let Err(error)=renderer.request_frame() {
-                            self.set_fatal("render.acquire",&error);
-                            event_loop.exit();
-                            return;
+                        match renderer.request_frame() {
+                            Ok(false) => { redraw_deadline=Some(due.max(now+Duration::from_millis(16))); }
+                            Ok(true) => {}
+                            Err(error) => {
+                                self.set_fatal("render.acquire",&error);
+                                event_loop.exit();
+                                return;
+                            }
                         }
                     }
                 }
-                if now>=due { window.request_redraw(); }
-                else { redraw_deadline=Some(due); }
+                if redraw_deadline.is_none() {
+                    if now>=due { window.request_redraw(); }
+                    else { redraw_deadline=Some(due); }
+                }
             }
         } else if self.config.offscreen() && self.renderer.is_some() {
             let pending = self.dirty || fading || gpu_uploading || (self.trial.timing && !self.trial.passive_timing);
