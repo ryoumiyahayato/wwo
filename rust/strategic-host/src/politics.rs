@@ -1,4 +1,5 @@
 mod historical;
+pub(crate) const FLAG_VECTORS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/flag_vectors.rs"));
 pub(crate) use historical::restore_opening_politics;
 use crate::{compact::Raster, ui::active, world::{World, POLITICAL_OPENING_DATE}};
 use bytemuck::{Pod, Zeroable};
@@ -10,7 +11,8 @@ use std::{fs::File, io::{self, Read}, path::Path};
 pub struct FlagUniform {
     bounds: [f32; 4],
     transform: [f32; 4],
-    rotation: [f32; 4],
+    pub(crate) rotation: [f32; 4],
+    pub(crate) vector: [f32; 4],
 }
 
 #[derive(Deserialize)]
@@ -20,6 +22,8 @@ pub struct PoliticalVisual {
     #[serde(skip)]
     flag_ink: Option<[u8; 4]>,
     pub flag: u8,
+    #[serde(skip)]
+    vector: [f32; 4],
     #[serde(default, deserialize_with = "deserialize_visual")]
     pub(crate) visual: String,
     #[serde(default)]
@@ -115,6 +119,7 @@ impl PoliticalVisuals {
             result[i + 1] = FlagUniform {
                 bounds: flag.bounds.map(|x| x as f32),
                 transform: [sx, sy, ox, oy],
+                vector: flag.vector,
                 rotation: [cosine, sine, f32::from(flag.flag), 0.],
             };
         }

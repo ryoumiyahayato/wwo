@@ -12,6 +12,7 @@ pub(super) struct Relief {
     pub group: wgpu::BindGroup,
     output: wgpu::BindGroup,
     sample: wgpu::ComputePipeline,
+    limit: [wgpu::ComputePipeline; 2],
     mesh: wgpu::RenderPipeline,
     material: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -66,14 +67,17 @@ impl Relief {
                 push_constant_ranges: &[],
             })
         };
-        let sample = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("Sample elevation"),
-            layout: Some(&stages(&[groups[0], &writer, groups[1], groups[2]])),
+        let layout = stages(&[groups[0], &writer, groups[1], groups[2]]);
+        let compute = |name| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some(name),
+            layout: Some(&layout),
             module: map,
-            entry_point: Some("sample_relief"),
+            entry_point: Some(name),
             compilation_options: Default::default(),
             cache: None,
         });
+        let sample = compute("sample_relief");
+        let limit = [compute("limit_columns"), compute("limit_rows")];
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Terrain mesh"),
             source: wgpu::ShaderSource::Wgsl(
@@ -118,6 +122,7 @@ impl Relief {
             group,
             output,
             sample,
+            limit,
             mesh,
             material,
             sampler,
@@ -217,6 +222,10 @@ impl Relief {
                 pass.set_bind_group(i as u32, g, &[]);
             }
             pass.dispatch_workgroups((x + 1).div_ceil(8), (y + 1).div_ceil(8), 1);
+            for (pipeline, lines) in self.limit.iter().zip([x + 1, y + 1]) {
+                pass.set_pipeline(pipeline);
+                pass.dispatch_workgroups(lines.div_ceil(64), 1, 1);
+            }
         }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Drape ground and infrastructure"),

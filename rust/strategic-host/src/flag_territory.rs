@@ -1169,6 +1169,7 @@ mod historical_audit {
             let r = art.record(i);
             assert!(r.active("1900-01-01") && r.flag != 0, "{}", r.id);
             let expected_visual = match r.id.as_str() {
+                "kingdom_of_bhutan" => "bhutan_1949",
                 "austria_hungary" => "austria_hungary_civil_1869",
                 "sweden_norway_union" => "sweden_norway_union_1844",
                 _ => u["flag_id"].as_str().unwrap(),

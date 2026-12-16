@@ -775,10 +775,9 @@ fn closeup_surface(color: vec3f, world: vec3f, land: LandCover, form: vec3f,
         let soil = grain + .65*fleck;
         lit += meadow * soil * mix(vec3f(.074,.087,.039),vec3f(.113,.083,.042),land.crop);
 
-        // Break exposed faces along elevation bands and leave snow in
-        // concavities. The observed snow fraction anchors the transition.
-        let strata = sin(height*.038 + grain*3.2) * (1.-smoothstep(32.,80.,grade*mpp));
-        let fracture = .18*soil + .047*strata + .13*dot(rock_normal,sun.xy);
+        // Use world-space fractures. Periodic elevation bands collapse
+        // together on the foreshortened side of a steep ridge.
+        let fracture = .18*soil + .13*dot(rock_normal,sun.xy);
         let face = stone * (1.-land.forest) * (1.-land.snow*.79);
         lit *= 1. + face*fracture;
         let edge = 4.*land.snow*(1.-land.snow);
@@ -1030,9 +1029,8 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let pigment=herb*w.open.x+savanna*blade*w.open.y+sand*w.open.z+stone*w.open.w
         +high*w.upland.x+wood*w.upland.y+base*w.soil;
     let rock=smoothstep(.115,.46,grade+.033*fine);
-    let beds=sin(h*.073+drift*3.)*(1.-smoothstep(20.,65.,grade*mpp));
     let granite=mix(vec3f(.449,.452,.469),vec3f(.665,.64,.565),smoothstep(-.45,.55,drift));
-    let cliff=mix(granite,vec3f(.422,.288,.207),site.desert)*(1.+.124*fine+.071*beds);
+    let cliff=mix(granite,vec3f(.422,.288,.207),site.desert)*(1.+.124*fine);
     let texture_relief=(.21*fine+.095*grit)*smoothstep(.045,.37,grade);
     let retain=1.-smoothstep(.22,.78,grade+texture_relief);
     let line=h+drift*154.+fine*93.-grade*345.-ridge*85.;

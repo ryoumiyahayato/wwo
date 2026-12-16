@@ -41,6 +41,77 @@ pub(crate) struct PoliticalRuns {
 }
 
 impl PoliticalRuns {
+    // Index the exact stroke segments in small map-space bins. A cell on
+    // either side supplies the piece, never an interpolated country ID.
+    fn pack_curves(
+        &mut self,
+        paths: &[Vec<V3>],
+        [sx, sy]: [f64; 2],
+        [west, south, east, north]: [f64; 4],
+        masks: &[&Mask],
+        pieces: &[(u16, super::Bounds)],
+        owners: &[u64],
+    ) -> u32 {
+        if paths.is_empty() {
+            return 0;
+        }
+        let cols = ((east - west) / (sx * 12.)).ceil() as usize;
+        let rows = ((north - south) / (sy * 12.)).ceil() as usize;
+        let mut bins = vec![Vec::new(); cols * rows];
+        let start = self.texels.len() as u32;
+        self.texels
+            .push([west, north, sx, sy].map(|x| (x as f32).to_bits()));
+        self.texels.push([cols as u32, rows as u32, 0, 0]);
+        self.texels.resize(start as usize + 2 + bins.len(), [0; 4]);
+        let sample = |p: Vec2| {
+            let lon = (west + sx * p.x as f64 + 180.).rem_euclid(360.) - 180.;
+            let lat = north - sy * p.y as f64;
+            masks.iter().rev().find_map(|m| {
+                if lon < m.core[0] || lon >= m.core[2] || lat < m.core[1] || lat >= m.core[3] {
+                    return None;
+                }
+                let piece = m.piece_at(lon, lat)?;
+                let owner = *owners.get(pieces[piece as usize].0 as usize)? as u32;
+                (owner != 0).then_some((owner, piece))
+            })
+        };
+        let point = |v| {
+            let [lon, lat] = crate::camera::geographic(v);
+            let lon = lon + 360. * (((west + east) * 0.5 - lon) / 360.).round();
+            Vec2::new(((lon - west) / sx) as f32, ((north - lat) / sy) as f32)
+        };
+        for path in paths {
+            for segment in path.windows(2) {
+                let a = point(segment[0]);
+                let b = point(segment[1]);
+                let mid = (a + b) * 0.5;
+                let normal = (b - a).normalize_or_zero().perp();
+                let Some(((o, p), (u, q))) = [0.6, 1.2, 2., 3.].into_iter().find_map(|r| {
+                    let pair = (sample(mid + normal * r)?, sample(mid - normal * r)?);
+                    (pair.0 .0 != pair.1 .0).then_some(pair)
+                }) else {
+                    continue;
+                };
+                let lo = (a.min(b) - 3.) / 12.;
+                let hi = (a.max(b) + 3.) / 12.;
+                for y in lo.y as usize..=(hi.y as usize).min(rows - 1) {
+                    for x in lo.x as usize..=(hi.x as usize).min(cols - 1) {
+                        bins[y * cols + x]
+                            .push(([a.x, a.y, b.x, b.y].map(f32::to_bits), [o, p, u, q]));
+                    }
+                }
+            }
+        }
+        for (i, bin) in bins.into_iter().enumerate() {
+            self.texels[start as usize + 2 + i] =
+                [self.texels.len() as u32, bin.len() as u32, 0, 0];
+            for (line, sides) in bin {
+                self.texels.extend([line, sides]);
+            }
+        }
+        start
+    }
+
     fn pack(
         &mut self,
         ids: &[usize],
@@ -48,11 +119,14 @@ impl PoliticalRuns {
         [w, s, e, n]: [f64; 4],
         pieces: &[(u16, super::Bounds)],
         owners: &[u64],
+        paths: &[Vec<V3>],
+        step: [f64; 2],
     ) {
         self.version += 1;
         self.layers.clear();
         self.texels.clear();
         self.texels.resize(3 * ids.len(), [0; 4]);
+        let curves = self.pack_curves(paths, step, [w, s, e, n], masks, pieces, owners);
         for (&id, &mask) in ids.iter().zip(masks) {
             if mask.core[1] >= n || mask.core[3] <= s {
                 continue;
@@ -95,6 +169,7 @@ impl PoliticalRuns {
             self.layers.push(id);
             self.texels[at] = mask.bounds.map(|v| (v as f32).to_bits());
             self.texels[at + 1] = mask.core.map(|v| (v as f32).to_bits());
+            self.texels.push([curves, 0, 0, 0]);
             let start = self.texels.len();
             self.texels[at + 2] = [mask.size[0], mask.size[1], start as u32, y0 as u32];
             self.texels.resize(start + y1 - y0, [0; 4]);
@@ -132,6 +207,60 @@ impl Borders {
 impl TerritoryFrames {
     pub fn political_runs(&self) -> &PoliticalRuns {
         &self.borders.runs
+    }
+
+    // Only request SVG texels intersecting actual land runs. Keep the frame
+    // on the component, even when just a thin peninsula enters the view.
+    pub(crate) fn flag_spans(
+        &self,
+        [west, south, east, north]: [f64; 4],
+        mut emit: impl FnMut(usize, [f32; 4], [f32; 4]),
+    ) {
+        for id in &self.borders.runs.layers {
+            let mask = &self.borders.pages[id];
+            let [dx, dy] = mask.spacing();
+            // The overview also supplies uncovered QWG land. A visible island
+            // may use a seed outside the viewport or a different SVG page.
+            let halo = if *id == 0 { super::COAST_REACH_KM / 111.2 } else { 0. };
+            let pad = halo / (north.abs().max(south.abs()) + halo)
+                .min(90.).to_radians().cos().max(0.001);
+            let start = ((mask.bounds[3] - (north + halo).min(mask.core[3])) / dy) as usize;
+            let end = (((mask.bounds[3] - (south - halo).max(mask.core[1])) / dy).ceil() as usize)
+                .min(mask.rows.len());
+            if start >= end {
+                continue;
+            }
+            for shift in [-360., 0., 360.] {
+                let left = (west - shift - pad).max(mask.core[0]);
+                let right = (east - shift + pad).min(mask.core[2]);
+                if left >= right {
+                    continue;
+                }
+                let first = ((left - mask.bounds[0]) / dx) as u32;
+                for (i, row) in mask.rows[start..end].iter().enumerate() {
+                    let top = mask.latitude((start + i) as u32);
+                    for r in &row[row.partition_point(|r| r.end <= first)..] {
+                        let a = mask.longitude(r.left).max(left);
+                        if a >= right {
+                            break;
+                        }
+                        let b = mask.longitude(r.end).min(right);
+                        let [info, frame] = self.rows[r.piece as usize];
+                        let admin = if info[3] != 0 { info[3] } else { info[0] };
+                        let owner = self.owners.get(admin as usize).copied().unwrap_or(0) as u32;
+                        if owner != 0 {
+                            emit(
+                                owner as usize,
+                                frame.map(f32::from_bits),
+                                [(a - pad).max(west - shift), (top - dy - halo).max(south),
+                                 (b + pad).min(east - shift), (top + halo).min(north)]
+                                    .map(|v| v as f32),
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     pub fn local_borders(
@@ -176,7 +305,7 @@ impl TerritoryFrames {
         // Quantize the polar safeguard as well. Latitude changes continuously
         // during a pan and must not change the tracing grid each frame.
         let sx = sy * (dx / (2200. * sy)).max(1.).log2().ceil().exp2();
-        let flags = m > 312.5 && m <= 650.;
+        let flags = m > 187.5 && m <= 650.;
         if visible != cache.visible
             || flags != !cache.runs.layers.is_empty()
             || cache.step != [sx, sy]
@@ -258,9 +387,15 @@ impl TerritoryFrames {
             ];
             cache.step = [sx, sy];
             if flags {
-                cache
-                    .runs
-                    .pack(&visible, &masks, cache.bounds, &self.pieces, &self.owners);
+                cache.runs.pack(
+                    &visible,
+                    &masks,
+                    cache.bounds,
+                    &self.pieces,
+                    &self.owners,
+                    &cache.national,
+                    cache.step,
+                );
             } else {
                 cache.runs.layers.clear();
                 cache.runs.texels.clear();
@@ -594,7 +729,15 @@ fn national_paths(blocks: &HashMap<(i32, i32), Block>, [sx, sy]: [f64; 2]) -> Ve
     let mut paths = Vec::new();
     graph.chains(|ids| {
         let mut points: Vec<_> = ids.iter().copied().map(point).collect();
-        smooth_path(&mut points);
+        // A coarse regional cell spans several tracing steps. Smooth on
+        // both sides of each turn while preserving junctions and short rings.
+        let original = points.clone();
+        for _ in 0..5 {
+            smooth_path(&mut points);
+        }
+        for (p, base) in points.iter_mut().zip(original) {
+            *p = base + (*p - base).clamp_length_max(if ids.len() <= 9 { 0.32 } else { 2. });
+        }
         let mut path = Vec::new();
         simplify(&points, &mut path);
         path.push(*points.last().unwrap());
@@ -805,11 +948,11 @@ mod tests {
             ],
         };
         let mut runs = PoliticalRuns::default();
-        runs.pack(&[8], &[&mask], [3., 0., 7., 1.], &[], &[]);
+        runs.pack(&[8], &[&mask], [3., 0., 7., 1.], &[], &[], &[], [1., 1.]);
         assert_eq!(runs.layers, [8]);
-        assert_eq!(runs.texels[2], [10, 2, 3, 1]);
-        assert_eq!(runs.texels[3], [4, 2, 0, 0]);
-        assert_eq!(runs.texels[4..6], [[2, 4, 70000, 0], [6, 9, 99, 0]]);
+        assert_eq!(runs.texels[2], [10, 2, 4, 1]);
+        assert_eq!(runs.texels[4], [5, 2, 0, 0]);
+        assert_eq!(runs.texels[5..7], [[2, 4, 70000, 0], [6, 9, 99, 0]]);
     }
 
     #[test]

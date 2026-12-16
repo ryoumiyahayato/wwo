@@ -9,11 +9,8 @@ struct ReliefGrid {
 fn relief_vertex(ij:vec2u)->f32 {
     let n=relief.cells;
     let stride=n.x+1u;
-    let h=relief.metres[ij.y*stride+ij.x]-relief.metres[stride*(n.y+1u)];
-    // Keep the outer silhouette inside the available chart. The interior
-    // has exact 1:1 vertical scale, including the shared edges of DEM pages.
-    let margin=f32(min(ij.y,n.y-ij.y))/f32(n.y)*relief.chart.y*relief.chart.z;
-    return clamp(h,-margin,margin);
+    // Already conditioned in projected pixels, shared by drape and footings.
+    return relief.metres[ij.y*stride+ij.x]-relief.metres[stride*(n.y+1u)];
 }
 
 fn vertical_offset(h:f32)->vec3f {

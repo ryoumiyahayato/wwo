@@ -45,6 +45,8 @@ struct Liveries {
 #[derive(Deserialize)]
 struct Livery {
     asset_path: Option<String>,
+    #[serde(default)]
+    components: Vec<String>,
     valid_from: String,
     valid_to: String,
 }
@@ -175,6 +177,15 @@ impl PoliticalVisuals {
             self.historical_cells.push((slot, art));
             slots.insert(id.as_str(), slot);
         }
+        // Cross-period identification only. No change to the 1900 registry, dates or control.
+        // Reconstruction of the 1949-56 flag, CC BY-SA 3.0, original SVG and author history:
+        // https://commons.wikimedia.org/wiki/File:Flag_of_Bhutan_(1949%E2%80%931956).svg
+        // https://creativecommons.org/licenses/by-sa/3.0/
+        let bhutan = "bhutan_1949";
+        let slot = free.next().ok_or_else(|| io::Error::other("no identification flag slot"))?;
+        let art = ASSETS.iter().find(|(id, _)| *id == bhutan)
+            .ok_or_else(|| io::Error::other("missing Bhutan identification flag"))?;
+        self.historical_cells.push((slot, Some(art.1)));
         for (row, polity) in self.polities.iter_mut().zip(&world.polities) {
             if !polity.active(OPENING) {
                 row.flag = 0;
@@ -219,6 +230,12 @@ impl PoliticalVisuals {
                     .embedded("data/world_map/historical/political_units_1900.json"));
                 continue;
             };
+            if row.id == "kingdom_of_bhutan" && unit.flag_id == "no_single_standard_flag" {
+                row.flag = slot;
+                row.visual = bhutan.into();
+                row.scale = [1., 1.];
+                continue;
+            }
             let resolved_flag_id = if unit.flag_id == "no_single_standard_flag" {
                 match row.id.as_str() {
                     "austria_hungary" => "austria_hungary_civil_1869",
@@ -261,6 +278,26 @@ impl PoliticalVisuals {
             }
         }
         if report.has_errors() { return Err(report.into_io()); }
+        // A local display ID can alias a differently named historical SVG.
+        let mut sizes = BTreeMap::new();
+        for row in &mut self.polities {
+            let livery = liveries.records.get(&row.visual);
+            let key = match livery.map(|l| l.components.as_slice()) {
+                Some([single]) => single.as_str(),
+                _ => livery.and_then(|l| l.asset_path.as_deref())
+                    .and_then(|p| std::path::Path::new(p).file_stem()?.to_str())
+                    .unwrap_or(&row.visual),
+            };
+            if let Some((i, (_, bytes))) = super::FLAG_VECTORS.iter().enumerate().find(|(_, (id, _))| *id == key) {
+                if let std::collections::btree_map::Entry::Vacant(entry) = sizes.entry(i) {
+                    let tree = resvg::usvg::Tree::from_data(bytes, &Default::default())
+                        .map_err(|e| io::Error::other(format!("{}: {e}", row.visual)))?;
+                    let size = tree.size();
+                    entry.insert([(i + 1) as f32, size.width() / size.height(), 0., 0.]);
+                }
+                row.vector = sizes[&i];
+            }
+        }
         Ok(())
     }
 
