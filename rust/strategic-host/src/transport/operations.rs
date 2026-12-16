@@ -755,6 +755,7 @@ impl Operations {
             Status::Moving => reservation.stop_at_next = true,
             Status::Returning | Status::Held | Status::Arrived => return Ok(()),
         }
+        if reservation.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
         self.release_unused(id);
         Ok(())
     }
@@ -767,7 +768,7 @@ impl Operations {
             for (index, edge) in edges.iter().enumerate() { self.release_edge(edge, id, index); }
         }
         if let Some(reservation) = self.state.reservations.remove(&id) {
-            if reservation.freight && reservation.status.aboard() {
+            if reservation.freight && (reservation.status.aboard() || reservation.status == Status::Held) {
                 self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1);
             }
             if let Some(event) = reservation.next_event() { self.events.remove(&(event, id)); }
@@ -890,6 +891,7 @@ impl Operations {
                 } else {
                     let r = self.state.reservations.get_mut(&id).unwrap();
                     r.status = Status::Held;
+                    if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
                     if r.traffic == Traffic::Trade { self.trade_events.insert(id); }
                     self.release_unused(id);
                 }
@@ -1026,6 +1028,15 @@ impl Operations {
                 traffic: reservation.traffic,
             }
         })
+    }
+
+    pub(crate) fn freight_leg(&self, id: u64) -> Option<(&RouteLeg, u32, bool)> {
+        let r = self.state.reservations.get(&id)?;
+        if !r.freight || matches!(r.status, Status::Scheduled | Status::Arrived) {
+            return None;
+        }
+        let interrupted = r.stop_at_next || matches!(r.status, Status::Returning | Status::Held);
+        Some((r.plan.route.legs.get(r.leg)?, r.plan.load_units(), interrupted))
     }
 
     pub(crate) fn held_leg(&self, id: u64) -> Option<&RouteLeg> {

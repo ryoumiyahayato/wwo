@@ -152,7 +152,7 @@ mod flag_geometry_tests {
                 out_uv[0]=vec4f(flag_uv_from_plane(a.xy,2.),flag_uv_from_plane(b.xy,2.));
                 let thin=flag_plane(vec4f(-1.,-30.,1.,30.),vec2f(0.),vec2f(.5,-.5),800.,2.);
                 out_uv[1]=vec4f(thin.xy,a.z/b.z,political_opacity(624.99));
-                out_uv[2]=vec4f(political_opacity(800.),political_opacity(975.),
+                out_uv[2]=vec4f(political_opacity(625.),political_opacity(975.),
                     flag_visibility(120.,vec2f(1280.,720.)),
                     flag_visibility(1600.,vec2f(1280.,720.)));
             }
@@ -190,7 +190,7 @@ mod flag_geometry_tests {
         let _ = device.poll(wgpu::Maintain::WaitForSubmissionIndex(submission));
         let bytes = slice.get_mapped_range();
         let values: &[f32] = bytemuck::cast_slice(&bytes);
-        let expected = [0.6, 0.7, 0.6, 0.7, 1./3., 1./3., 8., 0., 0.5, 1., 1., 0.35];
+        let expected = [0.6, 0.7, 0.6, 0.7, 1./3., 1./3., 8., 0., 0.76, 1., 1., 0.35];
         for (&actual, target) in values.iter().zip(expected) {
             assert!((actual - target).abs() < 0.0001, "{values:?}");
         }

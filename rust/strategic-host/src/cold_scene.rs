@@ -16,14 +16,17 @@ use wwo_map_lab::{
 
 pub(crate) mod corridors;
 mod forests;
+pub(crate) mod live_traffic;
 mod placement;
 pub(crate) use placement::CityMask;
 #[cfg(test)]
 mod tests;
-mod traffic;
+pub(crate) mod traffic;
 
 type Geo = [f64; 2];
 const SITE_PIGMENT: u32 = u32::MAX;
+const BRIDGE: u32 = u32::MAX - 2;
+const LOCOMOTIVE: u32 = u32::MAX - 3;
 const GARDEN: u32 = u32::MAX - 1;
 const ROW: u32 = 1 << 24;
 const CORNER: u32 = 2 << 24;
@@ -265,7 +268,9 @@ impl View {
             2. * x / w - 1.,
             1. - 2. * y / h + pose.lift * vertical[1],
             0.5 + (0.5 - y / h) * self.sin / (4. * self.cos) + pose.lift * vertical[2],
-            if pose.pigment == SITE_PIGMENT {
+            if matches!(pose.pigment, BRIDGE | LOCOMOTIVE) {
+                1.
+            } else if pose.pigment == SITE_PIGMENT {
                 0.5
             } else if pose.pigment == GARDEN {
                 -0.76
@@ -286,11 +291,78 @@ impl View {
         ];
         // Affine transforms leave three spare components for base radii and opacity.
         let extent = pose.asset.extent();
+        // Make the trusses and rolling stock legible at the 5 km ruler.
+        // Never stretch a bridge past its banks or beyond its tested footprint.
+        // Even the longest locomotive half remains within the 600 m turn margin.
+        if matches!(pose.pigment, BRIDGE | LOCOMOTIVE) {
+            let t = camera::smooth(28., 62.5, self.mpp);
+            let factors = if pose.pigment == BRIDGE {
+                [((48. + 90. * t) / pose.scale).min(1.), 1., 1.]
+            } else {
+                [1. + 1.9 * t, 1. + 1.6 * t, 1. + 0.28 * t]
+            };
+            for (column, factor) in columns.iter_mut().zip(factors) {
+                for v in &mut column[..3] {
+                    *v *= factor as f32;
+                }
+            }
+        }
         columns[0][3] = extent.x as f32;
         columns[2][3] = extent.z as f32;
-        columns[1][3] =
-            if village {1.} else {(1. - camera::smooth(pose.limit_mpp * 0.62, pose.limit_mpp, self.mpp)) as f32};
+        columns[1][3] = if village {
+            1.
+        } else {
+            (1. - camera::smooth(pose.limit_mpp * 0.62, pose.limit_mpp, self.mpp)) as f32
+        };
         Some(Matrix(columns))
+    }
+}
+
+// Three camera-facing puffs per visible stack. These share the shadow
+// quad and matrix stream. Their age is pinned to the paused scene clock.
+const MAX_PUFFS: usize = 192;
+fn plume(
+    rows: &mut Vec<Matrix>,
+    source: &Matrix,
+    cap: [f32; 3],
+    clock: f64,
+    view: &View,
+    train: bool,
+) {
+    if rows.len() + 3 > MAX_PUFFS {
+        return;
+    }
+    let [x, y, z, mut origin] = source.0;
+    for i in 0..3 {
+        origin[i] += x[i] * cap[0] + y[i] * cap[1] + z[i] * cap[2];
+    }
+    origin[3] = -2.;
+    let [w, h] = view.size.map(|n| (n * view.mpp) as f32);
+    let period = if train { 3.2 } else { 6. };
+    for i in 0..3 {
+        let t = (clock / period + i as f64 / 3. + cap[2] as f64).rem_euclid(1.) as f32;
+        let radius = 42. + 90. * t;
+        let mut p = origin;
+        let rise = t * if train { 150. } else { 230. };
+        let trail = if train {
+            t * 200.
+                / (view.mpp as f32
+                    * (z[0] * view.size[0] as f32 * 0.5)
+                        .hypot(z[1] * view.size[1] as f32 * 0.5)
+                        .max(0.01))
+        } else {
+            0.
+        };
+        p[0] += t * t * 170. / w - z[0] * trail;
+        p[1] += 2. * rise / h - z[1] * trail;
+        p[2] -= rise / (4. * h) + z[2] * trail;
+        let alpha = 0.21 * (1. - t) * (1. - camera::smooth(26., 40., view.mpp) as f32) * y[3];
+        rows.push(Matrix([
+            [2. * radius / w, 0., 0., 1.],
+            [0., 0., 0., alpha],
+            [0., 2. * radius / h, 0., 1.],
+            p,
+        ]));
     }
 }
 
@@ -379,6 +451,9 @@ pub(crate) struct Scene {
     opaque: wgpu::RenderPipeline,
     wake: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
+    stacks: BTreeMap<GpuMeshId, [f32; 3]>,
+    smoke: Vec<Matrix>,
+    smoke_range: Range<u32>,
     kit: BTreeMap<GpuMeshId, String>,
     city_counts: [usize; 5],
     startup_ms: f64,
@@ -431,18 +506,19 @@ impl Scene {
         let mut kit = BTreeMap::new();
         let mut totals = BTreeMap::new();
         for (&name, (asset, _)) in &catalog.0 {
-            if meshes.id("world-kit", name) == Some(asset.id) {
+            if meshes.id("world-kit", name) == Some(asset.id)
+                || meshes.id("bridges-v1", name) == Some(asset.id)
+            {
                 kit.insert(asset.id, name.to_owned());
                 totals.insert(name, 0usize);
             }
         }
-        let mut count = |pose: Pose| {
+        let count = |pose: Pose| {
             if let Some(name) = kit.get(&pose.asset.id) {
                 *totals.get_mut(name.as_str()).unwrap() += 1;
             }
         };
-        plan.instances.iter().copied().for_each(&mut count);
-        traffic.visit(0., &corridors::Opening, count);
+        plan.instances.iter().copied().for_each(count);
         eprintln!("P77 opening world kit {totals:?}");
         *ground = plan.ground;
         let mut supercities = BTreeMap::new();
@@ -476,12 +552,17 @@ impl Scene {
             }
         }
         eprintln!("supercity resident and placed {}/64", supercities.len());
-        let fixed = plan.instances;
+        let mut fixed = plan.instances;
         let corners = fixed
             .iter()
             .filter(|p| p.pigment & !PAINT == CORNER)
             .count();
-        let capacity = (fixed.len() + corners + traffic.max_instances()).max(1);
+        let capacity = (fixed.len()
+            + plan.crossings.models.len()
+            + corners
+            + MAX_PUFFS
+            + traffic.max_instances())
+        .max(1);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("WWO resident instance matrices"),
             size: (capacity * size_of::<Matrix>()) as u64,
@@ -503,6 +584,7 @@ impl Scene {
             &fixed,
             legacy,
         )?;
+        fixed.extend(plan.crossings.models);
         Ok(Self {
             forest,
             fixed,
@@ -517,6 +599,13 @@ impl Scene {
             opaque: pipeline(device, format, "solid"),
             wake: pipeline(device, format, "wake"),
             shadow: pipeline(device, format, "shadow"),
+            stacks: catalog
+                .0
+                .values()
+                .filter_map(|(a, _)| Some((a.id, meshes.mesh(a.id)?.stack?)))
+                .collect(),
+            smoke: Vec::with_capacity(MAX_PUFFS),
+            smoke_range: 0..0,
             kit,
             city_counts: plan.placed,
             startup_ms: start.elapsed().as_secs_f64() * 1000.,
@@ -531,8 +620,12 @@ impl Scene {
         let (ships, trains) = self.traffic.counts();
         serde_json::json!({
             "city_tiers":self.city_counts, "fixed":self.fixed.len(),
-            "ships":ships,"trains":trains,"total_instances":self.fixed.len()+self.traffic.max_instances(),
-            "visible_instances":self.rows.len(),
+            "ships":ships,"trains":trains,"instance_capacity":self.fixed.len()+self.traffic.max_instances(),
+            "total_instances":self.fixed.len()+self.traffic.instances(),
+            "visible_instances":self.rows.len()-self.smoke_range.len(),
+            "smoke_quads":self.smoke_range.len(),"traffic_seconds":self.clock.elapsed,
+            "visible_trains_ndc":self.batches.iter().filter(|(id,_)|self.kit.get(id).is_some_and(|name|name=="unit_steam_train"))
+                .flat_map(|(_,range)|range.clone().map(|i|self.rows[i as usize].0[3][..2].to_vec())).collect::<Vec<_>>(),
             "visible_world_kit":self.batches.iter().filter_map(|(id, range)| {
                 self.kit.get(id).map(|name|(name, range.len()))
             }).collect::<BTreeMap<_,_>>(),
@@ -559,16 +652,26 @@ impl Scene {
     ) {
         let clock = self.clock.update(phase, paused);
         self.rows.clear();
+        self.smoke_range = 0..0;
         self.batches.clear();
-        let Some(network) = active.filter(|_| camera.mpp < placement::MAX_MPP) else {
+        let Some(network) = active.filter(|_| camera.mpp < traffic::MAX_MPP) else {
+            self.traffic.clear(clock);
             return;
         };
         let view = View::new(camera, size);
         let buckets = &mut self.buckets;
         let mut stage = |pose: Pose, stationary: bool| {
             if let Some(matrix) = view.matrix(pose) {
-                if stationary && covered(camera::geographic(pose.up.to_array())) {
+                if stationary
+                    && pose.pigment != BRIDGE
+                    && covered(camera::geographic(pose.up.to_array()))
+                {
                     return;
+                }
+                if camera.mpp < 40. {
+                    if let Some(&cap) = self.stacks.get(&pose.asset.id) {
+                        plume(&mut self.smoke, &matrix, cap, clock, &view, !stationary);
+                    }
                 }
                 let batch = buckets.get_mut(&pose.asset.id).unwrap();
                 // Split a reserved plot into two perpendicular wings or one
@@ -592,13 +695,17 @@ impl Scene {
                 }
             }
         };
-        for &pose in &self.fixed {
-            stage(pose, true);
+        if camera.mpp < placement::MAX_MPP {
+            for &pose in &self.fixed {
+                stage(pose, true);
+            }
         }
-        if camera.mpp <= traffic::MAX_MPP {
-            self.traffic
-                .visit(clock, network, |pose| stage(pose, false));
-        }
+        self.traffic.visit_services(
+            clock,
+            &live_traffic::LiveTraffic::new(network),
+            true,
+            |pose| stage(pose, false),
+        );
         for (&id, part) in &mut self.buckets {
             if part.is_empty() {
                 continue;
@@ -607,6 +714,9 @@ impl Scene {
             self.rows.append(part);
             self.batches.push((id, start..self.rows.len() as u32));
         }
+        let start = self.rows.len() as u32;
+        self.rows.append(&mut self.smoke);
+        self.smoke_range = start..self.rows.len() as u32;
         if !self.rows.is_empty() {
             queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&self.rows));
         }
@@ -662,6 +772,11 @@ impl Scene {
                     slot += 1;
                 }
             }
+        }
+        if !self.smoke_range.is_empty() {
+            pass.set_pipeline(&self.shadow);
+            pass.set_vertex_buffer(0, self.buffer.slice(..));
+            pass.draw(0..6, self.smoke_range.clone());
         }
     }
 }

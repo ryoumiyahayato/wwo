@@ -34,9 +34,9 @@ pub(crate) struct Leg {
     corridor_to: String,
     leg: usize,
     mode: String,
-    edge_id: String,
+    pub(super) edge_id: String,
     grade_1900: Option<u8>,
-    lon_lat: Vec<Geo>,
+    pub(super) lon_lat: Vec<Geo>,
 }
 
 fn rows<T: DeserializeOwned>(bytes: &[u8]) -> impl Iterator<Item = io::Result<T>> + '_ {
@@ -95,24 +95,12 @@ pub(crate) trait CorridorState {
     fn grade(&self, _edge: &str, opening: u8) -> u8 {
         opening
     }
-    fn density(&self, _edge: &str) -> f64 {
-        1.
+    fn flow(&self, _edge: &str) -> super::live_traffic::Flow {
+        Default::default()
     }
 }
 pub(crate) struct Opening;
 impl CorridorState for Opening {}
-impl CorridorState for TransportNetwork {
-    fn density(&self, edge: &str) -> f64 {
-        if self
-            .availability(edge)
-            .is_some_and(|a| a.open && a.capacity_units > 0)
-        {
-            1.
-        } else {
-            0.
-        }
-    }
-}
 
 // Adjacent chords share endpoints. A bucket stores runs into that vertex stream,
 // not copies of the chords. High two bits hold the grade, low 30 the metre chainage.
@@ -349,5 +337,110 @@ impl Route {
         let line = &mut self.legs[0].lon_lat;
         line.drain(..j);
         line[0] = p;
+    }
+}
+
+#[derive(Deserialize)]
+struct Binding {
+    edge_id: String,
+    leg: usize,
+}
+
+#[derive(Deserialize)]
+struct Bridge {
+    #[serde(flatten)]
+    main: Binding,
+    #[serde(default)]
+    shared_edges: Vec<Binding>,
+    bridge_id: String,
+    banks_lon_lat: [Geo; 2],
+    lon: f64,
+    lat: f64,
+    bearing_deg: f64,
+    span_meters: f64,
+}
+
+#[derive(Default)]
+pub(super) struct Crossings {
+    pub(super) models: Vec<Pose>,
+    bindings: BTreeMap<String, BTreeMap<usize, ([Geo; 2], f64)>>,
+}
+
+impl Crossings {
+    pub(super) fn read(catalog: &Catalog) -> io::Result<Self> {
+        let mut out = Self::default();
+        for row in rows::<Bridge>(include_bytes!(
+            "../../../../data/world_map/corridors_1900/bridges_1900.jsonl.gz"
+        )) {
+            let b = row?;
+            let asset = catalog.get(&b.bridge_id)?;
+            let deck = catalog.0[b.bridge_id.as_str()].1["deck_y"]
+                .as_f64()
+                .ok_or_else(|| invalid("bridge deck"))?;
+            let (east, north) = b.bearing_deg.to_radians().sin_cos();
+            // Preserve the surveyed endpoints. Cap width and height separately
+            // on long spans so a viaduct never becomes a wall across a valley.
+            let scale = b.span_meters / 12.;
+            let height = scale.min(19.);
+            out.models.push(Pose {
+                scale,
+                roof: height / scale,
+                pigment: BRIDGE,
+                ..Pose::ground(asset, [b.lon, b.lat], DVec2::new(east, north), 145.)
+            });
+            for key in std::iter::once(b.main).chain(b.shared_edges) {
+                out.bindings
+                    .entry(key.edge_id)
+                    .or_default()
+                    .insert(key.leg, (b.banks_lon_lat, deck * height));
+            }
+        }
+        eprintln!("P78 bridge placements={}", out.models.len());
+        Ok(out)
+    }
+
+    // Keep disconnected pieces separate. A ferry is traversable on the map
+    // only when this exact pair of dry ends matches a bound span, either way.
+    pub(super) fn rail_paths<'a>(&self, legs: &'a [Leg]) -> BTreeMap<&'a str, traffic::Track> {
+        let mut result = BTreeMap::new();
+        for group in legs.chunk_by(|a, b| a.edge_id == b.edge_id) {
+            if group[0].grade_1900.unwrap_or(0) < 2 {
+                continue;
+            }
+            let id = group[0].edge_id.as_str();
+            let mut path = traffic::Track::new(&group[0].lon_lat);
+            let mut best = traffic::Track::new(&[]);
+            for pair in group.windows(2) {
+                let (a, b) = (&pair[0], &pair[1]);
+                let from = *a.lon_lat.last().unwrap();
+                let to = b.lon_lat[0];
+                let same = |x, y| radial(x).distance(radial(y)) * EARTH < 2.;
+                let span = self
+                    .bindings
+                    .get(id)
+                    .and_then(|map| map.get(&(a.leg + 1)))
+                    .filter(|(banks, _)| {
+                        b.leg == a.leg + 2
+                            && ((same(from, banks[0]) && same(to, banks[1]))
+                                || (same(from, banks[1]) && same(to, banks[0])))
+                    });
+                if let Some(&(_, height)) = span {
+                    path.extend(&[from, to], height);
+                    path.extend(&b.lon_lat, 0.);
+                } else {
+                    if path.length > best.length {
+                        best = path;
+                    }
+                    path = traffic::Track::new(&b.lon_lat);
+                }
+            }
+            if path.length > best.length {
+                best = path;
+            }
+            if best.length >= 2200. {
+                result.insert(id, best);
+            }
+        }
+        result
     }
 }

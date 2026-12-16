@@ -306,6 +306,7 @@ pub(super) struct Plan<'a> {
     pub(super) instances: Vec<Pose>,
     pub(super) landmarks: BTreeMap<&'a str, usize>,
     pub(super) elevation: Option<crate::terrain::ElevationSampler<'a>>,
+    pub(super) crossings: corridors::Crossings,
     pub(super) ground: crate::terrain::CityGround,
     pub(super) placed: [usize; 5],
 }
@@ -331,6 +332,7 @@ impl<'a> Plan<'a> {
             elevation: None,
             landmarks: BTreeMap::new(),
             placed: [0; 5],
+            crossings: Default::default(),
             ground: Default::default(),
         }
     }
@@ -879,6 +881,7 @@ impl<'a> Plan<'a> {
         districts: &BTreeMap<&str, (DVec3, f64)>,
     ) -> io::Result<()> {
         let station = self.catalog.get("railhead_1900")?;
+        self.crossings = corridors::Crossings::read(self.catalog)?;
         let mut heads: Vec<Geo> = Vec::new();
         let mut ends = 0;
         for mut route in corridors::routes()? {

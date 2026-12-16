@@ -4,7 +4,7 @@ use super::*;
 use serde::Deserialize;
 use wwo_map_lab::transport::TransportMode;
 
-pub(super) const MAX_MPP: f64 = 265.;
+pub(crate) const MAX_MPP: f64 = 265.;
 const SEA_SCALE: f64 = 3.5;
 const TRAIN_SCALE: f64 = 8.;
 
@@ -210,6 +210,7 @@ struct Leg {
     delta: Geo,
     s: f64,
     length: f64,
+    height: f64,
 }
 impl Leg {
     fn new(a: Geo, b: Geo, s: f64) -> Self {
@@ -222,6 +223,7 @@ impl Leg {
             delta: [dx, dy],
             s,
             length,
+            height: 0.,
         }
     }
     fn at(self, d: f64) -> Geo {
@@ -242,17 +244,43 @@ pub(super) struct Track {
 }
 impl Track {
     pub(super) fn new(points: &[Geo]) -> Self {
-        let mut length = 0.;
-        let mut legs = Vec::new();
+        let mut track = Self {
+            legs: Vec::new(),
+            length: 0.,
+        };
+        track.extend(points, 0.);
+        track
+    }
+    pub(super) fn extend(&mut self, points: &[Geo], height: f64) {
         for w in points.windows(2) {
-            let leg = Leg::new(w[0], w[1], length);
+            let mut leg = Leg::new(w[0], w[1], self.length);
             if leg.length < 0.01 {
                 continue;
             }
-            length += leg.length;
-            legs.push(leg);
+            leg.height = height;
+            self.length += leg.length;
+            self.legs.push(leg);
         }
-        Self { legs, length }
+    }
+    pub(super) fn height(&self, s: f64) -> f64 {
+        let i = self
+            .legs
+            .partition_point(|l| l.s + l.length < s)
+            .min(self.legs.len() - 1);
+        let l = self.legs[i];
+        if l.height > 0. {
+            return l.height;
+        }
+        // Ease onto and off the deck along the last 160 m of each approach.
+        let ramp = |distance: f64| 1. - camera::smooth(0., 160., distance);
+        let before = i
+            .checked_sub(1)
+            .map_or(0., |j| self.legs[j].height * ramp(s - l.s));
+        before.max(
+            self.legs
+                .get(i + 1)
+                .map_or(0., |next| next.height * ramp(next.s - s)),
+        )
     }
     pub(super) fn sample(&self, s: f64) -> (DVec3, DVec3) {
         let i = self
@@ -388,24 +416,38 @@ impl Consist {
         matches!(self, Self::Ship { .. } | Self::Kit { water: true, .. })
     }
 
-    pub(super) fn visit(&self, track: &Track, clock: f64, phase: f64, mut emit: impl FnMut(Pose)) {
-        let distance = track.length - 1200.;
+    #[cfg(test)]
+    pub(super) fn visit(&self, track: &Track, clock: f64, phase: f64, emit: impl FnMut(Pose)) {
+        self.visit_span(track, clock, phase, 0, 1, emit);
+    }
+
+    fn visit_span(
+        &self,
+        track: &Track,
+        clock: f64,
+        phase: f64,
+        slot: usize,
+        count: usize,
+        mut emit: impl FnMut(Pose),
+    ) {
+        let span = track.length / count as f64;
+        let distance = span - 1200.;
         let speed = if self.on_water() { 38. } else { 74. };
         let u = (phase * distance * 2. + clock * speed).rem_euclid(2. * distance);
         let sign = if u < distance { 1. } else { -1. };
-        let mut s = 600. + distance - (distance - u).abs();
+        let mut s = span * slot as f64 + 600. + distance - (distance - u).abs();
         let (mut pivot, tangent) = track.sample(s);
         match *self {
-            Self::Kit { asset, scale, .. } => {
+            Self::Kit { asset, scale, water } => {
                 emit(Pose {
                     asset,
                     up: pivot,
                     forward: tangent * sign,
                     scale,
-                    lift: 0.,
+                    lift: track.height(s),
                     roof: 1.,
-                    pigment: 0,
-                    limit_mpp: 150.,
+                    pigment: if water { 0 } else { LOCOMOTIVE },
+                    limit_mpp: MAX_MPP,
                 });
             }
             Self::Ship {
@@ -451,7 +493,7 @@ impl Consist {
                         up: center,
                         forward,
                         scale: TRAIN_SCALE,
-                        lift: 0.,
+                        lift: track.height(s + sign * car.rear * TRAIN_SCALE),
                         roof: 1.,
                         pigment: 0,
                         limit_mpp: MAX_MPP,
@@ -468,8 +510,10 @@ struct Actor {
     path: Track,
     body: Consist,
     phase: f64,
+    elapsed: f64,
+    active: usize,
 }
-pub(super) struct Traffic(Vec<Actor>);
+pub(super) struct Traffic(Vec<Actor>, f64);
 
 impl Traffic {
     pub(super) fn build(
@@ -479,6 +523,7 @@ impl Traffic {
         plan: &placement::Plan,
     ) -> io::Result<Self> {
         let mut actors = Vec::new();
+        let mut rails = plan.crossings.rail_paths(&plan.ground.1);
         for (mode, paths) in [
             (TransportMode::Shipping, routes.sea),
             (TransportMode::Rail, routes.rails),
@@ -486,8 +531,31 @@ impl Traffic {
         ] {
             let sea = mode != TransportMode::Rail;
             for (i, (id, coords)) in paths.into_iter().enumerate() {
-                let path = Track::new(&coords);
                 let phase = f64::from(seed(&id)) / f64::from(u32::MAX);
+                if !sea && !plan.ground.1.is_empty() {
+                    // Rail geometry is shared with the rendered, trimmed P77 roadbed.
+                    if let Some(path) = rails.remove(id.as_str()) {
+                        let body = if i % 2 == 0 {
+                            Consist::Kit {
+                                asset: catalog.get("unit_steam_train")?,
+                                water: false,
+                                scale: 60.,
+                            }
+                        } else {
+                            Consist::new(catalog, false, i)?
+                        };
+                        actors.push(Actor {
+                            route: id,
+                            path,
+                            body,
+                            phase,
+                            elapsed: 0.,
+                            active: 0,
+                        });
+                    }
+                    continue;
+                }
+                let path = Track::new(&coords);
                 let half = if sea { 15_000. } else { 7_500. };
                 // On narrow, curved approaches try shorter stretches before
                 // omitting the service. Every candidate still needs clearance.
@@ -514,39 +582,67 @@ impl Traffic {
                                     scale: 15.,
                                 },
                                 TransportMode::Shipping if i % 2 == 0 => Consist::Kit {
-                                    asset: catalog.get(if i % 10 == 0 {
-                                        "unit_predreadnought"
-                                    } else {
-                                        "unit_cargo_steamer"
-                                    })?,
+                                    asset: catalog.get("unit_cargo_steamer")?,
                                     water: true,
                                     scale: 18.,
                                 },
-                                _ => Consist::new(catalog, sea, i)?,
+                                _ => Consist::new(catalog, sea, i / 2 % 3)?,
                             },
                             phase,
+                            elapsed: 0.,
+                            active: 0,
                         });
                         break;
                     }
                 }
             }
         }
-        Ok(Self(actors))
+        Ok(Self(actors, 0.))
     }
-    pub(super) fn counts(&self) -> (usize, usize) {
-        let ships = self.0.iter().filter(|actor| actor.body.on_water()).count();
-        (ships, self.0.len() - ships)
+    #[cfg(test)]
+    pub(super) fn catalogue(&self, mut count: impl FnMut(Pose)) {
+        for a in &self.0 {
+            a.body.visit(&a.path, 0., a.phase, &mut count);
+        }
     }
 
-    pub(super) fn max_instances(&self) -> usize {
+    pub(super) fn clear(&mut self, clock: f64) {
+        self.1 = clock;
+        for actor in &mut self.0 {
+            actor.active = 0;
+        }
+    }
+
+    pub(super) fn counts(&self) -> (usize, usize) {
+        let mut counts = (0, 0);
+        for actor in &self.0 {
+            if actor.body.on_water() {
+                counts.0 += actor.active;
+            } else {
+                counts.1 += actor.active;
+            }
+        }
+        counts
+    }
+
+    fn instance_count(&self, count: impl Fn(&Actor) -> usize) -> usize {
         self.0
             .iter()
-            .map(|a| match a.body {
-                Consist::Kit { .. } => 1,
-                Consist::Ship { .. } => 2,
-                Consist::Train(_) => 5,
+            .map(|a| {
+                count(a)
+                    * match a.body {
+                        Consist::Kit { .. } => 1,
+                        Consist::Ship { .. } => 2,
+                        Consist::Train(_) => 5,
+                    }
             })
             .sum()
+    }
+    pub(super) fn instances(&self) -> usize {
+        self.instance_count(|a| a.active)
+    }
+    pub(super) fn max_instances(&self) -> usize {
+        self.instance_count(Actor::capacity)
     }
     #[cfg(test)]
     pub(super) fn paths(&self) -> impl Iterator<Item = (&str, bool, &Track)> {
@@ -554,16 +650,58 @@ impl Traffic {
             .iter()
             .map(|actor| (actor.route.as_str(), actor.body.on_water(), &actor.path))
     }
+    #[cfg(test)]
     pub(super) fn visit(
-        &self,
+        &mut self,
         clock: f64,
         network: &dyn corridors::CorridorState,
+        emit: impl FnMut(Pose),
+    ) {
+        self.visit_services(clock, network, false, emit);
+    }
+    pub(super) fn visit_services(
+        &mut self,
+        clock: f64,
+        network: &dyn corridors::CorridorState,
+        opening: bool,
         mut emit: impl FnMut(Pose),
     ) {
-        for actor in &self.0 {
-            if actor.phase < network.density(&actor.route).clamp(0., 1.) {
-                actor.body.visit(&actor.path, clock, actor.phase, &mut emit);
+        let dt = (clock - self.1).max(0.);
+        self.1 = clock;
+        for actor in &mut self.0 {
+            let mut flow = network.flow(&actor.route);
+            // The 123 scheduled kit trains and civilian shipping are map
+            // services. Freight adds density, never synthetic reservations.
+            if opening
+                && !flow.interrupted
+                && flow.count == 0
+                && (actor.body.on_water()
+                    || matches!(actor.body, Consist::Kit { water: false, .. }))
+            {
+                flow.count = 1;
+                flow.speed = 1.;
+            }
+            actor.active = flow.count.min(actor.capacity());
+            actor.elapsed += dt * flow.speed;
+            for slot in 0..actor.active {
+                actor.body.visit_span(
+                    &actor.path,
+                    actor.elapsed,
+                    actor.phase,
+                    slot,
+                    actor.active,
+                    &mut emit,
+                );
             }
         }
+    }
+}
+
+impl Actor {
+    fn capacity(&self) -> usize {
+        // Keep the original 600 m turn margins at both ends of each span.
+        (self.path.length / 2200.)
+            .floor()
+            .min(live_traffic::MAX_ACTORS as f64) as usize
     }
 }

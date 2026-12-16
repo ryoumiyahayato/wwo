@@ -1,6 +1,16 @@
 // Embedded from the exact archived runtime files. Append a pack to extend the catalog.
 const PACKS: &[Pack] = &[
     Pack {
+        id: "bridges-v1",
+        manifest: include_bytes!("../../../assets/models/1900/bridges-v1/manifest.json"),
+        files: &[
+            ("glb/bridge_iron_truss.glb", include_bytes!("../../../assets/models/1900/bridges-v1/glb/bridge_iron_truss.glb")),
+            ("glb/bridge_stone_arch.glb", include_bytes!("../../../assets/models/1900/bridges-v1/glb/bridge_stone_arch.glb")),
+            ("glb/bridge_timber_truss.glb", include_bytes!("../../../assets/models/1900/bridges-v1/glb/bridge_timber_truss.glb")),
+            ("glb/bridge_viaduct_rail.glb", include_bytes!("../../../assets/models/1900/bridges-v1/glb/bridge_viaduct_rail.glb")),
+        ],
+    },
+    Pack {
         id: "railhead",
         manifest: include_bytes!("../../../assets/models/1900/railhead/manifest.json"),
         files: &[("railhead_1900.glb", include_bytes!("../../../assets/models/1900/railhead/railhead_1900.glb"))],

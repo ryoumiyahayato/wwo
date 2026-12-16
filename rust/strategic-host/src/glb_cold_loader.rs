@@ -139,6 +139,7 @@ pub struct ResidentMesh {
     pub index_count: u32,
     pub bounds: MeshBounds,
     pub alpha_blend: bool,
+    pub(crate) stack: Option<[f32;3]>,
     pack: String,
     metadata: Value,
 }
@@ -170,6 +171,15 @@ impl ColdMeshes {
                 bytemuck::cast_slice(&mesh.indices),
                 wgpu::BufferUsages::INDEX,
             );
+            // Use the highest chimney cap of the actual mesh. Only the local
+            // anchor survives upload, no second copy of the vertex stream.
+            let stack = (label.ends_with("_factory") || label.ends_with("/site_heavy_mill")
+                || label.ends_with("/unit_steam_train") || label.ends_with("/steam_locomotive_1900"))
+                .then(|| {
+                    let cap = mesh.vertices.iter().filter(|v| v.position[1] >= mesh.bounds.max[1] - 0.001)
+                        .max_by(|a,b| a.position[2].total_cmp(&b.position[2])).unwrap();
+                    cap.position
+                });
             meshes.insert(
                 id,
                 ResidentMesh {
@@ -178,6 +188,7 @@ impl ColdMeshes {
                     index_count: mesh.indices.len() as u32,
                     bounds: mesh.bounds,
                     alpha_blend: mesh.alpha_blend,
+                    stack,
                     pack: label
                         .split_once('/')
                         .expect("catalog label includes pack")
@@ -358,10 +369,10 @@ fn visit_catalog_timed(
                 .ok_or_else(|| invalid(format!("{label}: missing embedded asset {path}")))?;
             let mesh = decode(bytes)
                 .and_then(|mesh| {
-                    if pack.id == "world-kit" {
+                    if matches!(pack.id, "world-kit" | "bridges-v1") {
                         // The kit records a local AABB and triangle count, without byte counts.
                         if meta["triangles"].as_u64() != Some(mesh.indices.len() as u64 / 3)
-                            || !close(mesh.bounds.min[1], if meta["group"] == "unit" {0.} else {-0.35})
+                            || !close(mesh.bounds.min[1], if pack.id == "bridges-v1" {-0.5} else if meta["group"] == "unit" {0.} else {-0.35})
                         {
                             return Err(invalid("kit triangles or datum mismatch"));
                         }
@@ -717,6 +728,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(counts["world-kit"], 14);
+        assert_eq!(counts["bridges-v1"], 4);
         assert_eq!(counts["ships_trains"], 8);
         assert_eq!(counts["resources_forts"], 10);
         assert_eq!(counts["city_kits"], 98);
@@ -724,8 +736,8 @@ mod tests {
         for pack in PACKS.iter().filter(|p| p.id.starts_with("supercities-")) {
             assert_eq!(counts[pack.id], 16);
         }
-        assert_eq!(triangles, 84_588);
-        assert_eq!(gpu_bytes, 6_710_872);
+        assert_eq!(triangles, 86_036);
+        assert_eq!(gpu_bytes, 6_802_216);
         assert_eq!(PackVertex::layout().array_stride, 28);
         assert_eq!(PackVertex::layout().attributes[2].offset, 24);
         assert_eq!(ColdMeshes::INDEX_FORMAT, wgpu::IndexFormat::Uint16);
@@ -733,7 +745,7 @@ mod tests {
 
     #[test]
     #[ignore = "requires a Vulkan device for the full 1900 cold upload"]
-    fn cold_upload_resides_on_device_for_all_235_models() {
+    fn cold_upload_resides_on_device_for_all_239_models() {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
             ..Default::default()
@@ -746,7 +758,7 @@ mod tests {
             &wgpu::DeviceDescriptor::default(), None,
         )).unwrap();
         let resident = ColdMeshes::upload(&device).unwrap();
-        assert_eq!(resident.meshes.len(), 235);
+        assert_eq!(resident.meshes.len(), 239);
         let mut counts = BTreeMap::new();
         let mut indices = 0usize;
         for mesh in resident.meshes.values() {
@@ -757,7 +769,7 @@ mod tests {
             indices += mesh.index_count as usize;
         }
         assert_eq!((counts["ships_trains"], counts["resources_forts"], counts["city_kits"]), (8, 10, 98));
-        assert_eq!(indices, 84_588 * 3);
+        assert_eq!(indices, 86_036 * 3);
         eprintln!("Vulkan {} resident={} packs={counts:?} triangles={}",
             adapter.get_info().name, resident.meshes.len(), indices / 3);
     }

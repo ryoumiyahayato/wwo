@@ -28,7 +28,7 @@ fn with_catalog(test: impl FnOnce(&Catalog)) {
             })
             .collect(),
     );
-    assert_eq!(catalog.0.len(), 235);
+    assert_eq!(catalog.0.len(), 239);
     test(&catalog);
 }
 
@@ -115,8 +115,8 @@ fn census_tiers_build_deterministically_with_one_core_per_identity() {
                 assert_ne!(pose.pigment, 0);
             }
             assert!(headings.len() > 24);
-            let (words,atlas) = plan.ground.encode().unwrap();
-            assert!(atlas.len()/(256*256*4)+2<=256);
+            let (words, atlas) = plan.ground.encode().unwrap();
+            assert!(atlas.len() / (256 * 256 * 4) + 2 <= 256);
             assert!(words.len() <= crate::terrain::CITY_WORDS);
             assert!(plan.instances.len() < 131_072);
             plan.instances
@@ -272,7 +272,7 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
             let selected = Traffic::build(catalog, &AllLand, routes, &plan).unwrap();
             assert!(selected.paths().count() > 0);
             assert!(selected.paths().all(|(_, sea, _)| !sea));
-            verify_closure(&mut network, &selected);
+            verify_closure(&mut network, selected);
         });
         return;
     };
@@ -420,15 +420,29 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
         ] {
             assert!(tally(key) > 0, "missing {key}");
         }
-        let traffic = Traffic::build(catalog, &mask, routes, &plan).unwrap();
+        assert_eq!(plan.crossings.models.len(), 10_216);
+        let mut traffic = Traffic::build(catalog, &mask, routes, &plan).unwrap();
+        let live = live_traffic::LiveTraffic::new(&network);
+        let mut opening = Vec::new();
+        traffic.visit_services(0., &live, true, |p| opening.push(p));
+        let mut running = Vec::new();
+        traffic.visit_services(1., &live, true, |p| running.push(p));
+        let mut paused = Vec::new();
+        traffic.visit_services(1., &live, true, |p| paused.push(p));
+        assert_eq!(opening.len(), running.len());
+        assert_eq!(running, paused);
+        for (a, b) in opening.iter().zip(&running) {
+            assert!(a.up.distance(b.up) * EARTH > 1.);
+        }
+        assert_eq!(traffic.counts().1, 123);
         let mut units = BTreeSet::new();
-        traffic.visit(0., &corridors::Opening, |p| {
+        traffic.catalogue(|p| {
             units.insert(p.asset.id);
         });
         for name in [
             "unit_steam_train",
             "unit_river_barge",
-            "unit_predreadnought",
+            "cargo_steamer_1900",
             "unit_cargo_steamer",
         ] {
             assert!(
@@ -444,10 +458,12 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
             for n in 1..20 {
                 let p =
                     camera::geographic(path.sample(path.length * f64::from(n) / 20.).0.to_array());
-                assert_ne!(mask.point_is_land(p).unwrap(), sea, "{id} {p:?}");
+                if path.height(path.length * f64::from(n) / 20.) == 0. {
+                    assert_ne!(mask.point_is_land(p).unwrap(), sea, "{id} {p:?}");
+                }
             }
         }
-        verify_closure(&mut network, &traffic);
+        verify_closure(&mut network, traffic);
     });
 }
 
@@ -469,6 +485,14 @@ fn check_landmarks(plan: &Plan) {
         let size = pose.asset.extent() * pose.scale;
         let radius = size.x.hypot(size.z);
         if let Some(anchor) = plan.catalog.0[name].1.get("anchor") {
+            for crossing in &plan.crossings.models {
+                if pose.up.distance_squared(crossing.up) < (1600. / EARTH).powi(2) {
+                    assert!(
+                        placement::separated(pose, *crossing),
+                        "{name} overlaps bridge"
+                    );
+                }
+            }
             let point: Geo = serde_json::from_value(anchor.clone()).unwrap();
             if placement::bridge(name) || plan.water.land(point).unwrap() {
                 assert_eq!(pose.up, radial(point));
@@ -536,22 +560,151 @@ fn new_cores_replace_paired_details_and_leave_unrelated_sites_reserved() {
             camera.axes = camera::frame(camera::geographic(pose.up.to_array()));
             for mpp in [camera::MIN_MPP, 40., 110., 155., 250.] {
                 camera.mpp = mpp;
-                assert_eq!(View::new(&camera, [1280, 720]).matrix(pose).is_some(), mpp < placement::MAX_MPP);
+                assert_eq!(
+                    View::new(&camera, [1280, 720]).matrix(pose).is_some(),
+                    mpp < placement::MAX_MPP
+                );
             }
         }
     });
 }
 
-fn verify_closure(network: &mut TransportNetwork, traffic: &Traffic) {
-    let count = |network: &TransportNetwork| {
-        let mut n = 0;
-        traffic.visit(2., network, |_| n += 1);
-        n
-    };
-    let initial = count(network);
-    assert!(initial > 0);
+fn verify_closure(network: &mut TransportNetwork, mut traffic: Traffic) {
+    use wwo_map_lab::formal_bootstrap::economy_read::CorridorLoad;
+    let loads: wwo_map_lab::formal_bootstrap::economy_read::CorridorLoads = traffic
+        .paths()
+        .map(|(id, _, _)| {
+            (
+                id.to_owned(),
+                CorridorLoad {
+                    moving_units: 1,
+                    ..Default::default()
+                },
+            )
+        })
+        .collect();
+    let mut before = 0;
+    traffic.visit(
+        2.,
+        &live_traffic::LiveTraffic::with_loads(network, loads.clone()),
+        |_| before += 1,
+    );
+    assert!(before > 0);
+    let mut after = 0;
     for (id, _, _) in traffic.paths() {
         network.set_availability(id, false, 0).unwrap();
     }
-    assert_eq!(count(network), 0);
+    traffic.visit(
+        2.,
+        &live_traffic::LiveTraffic::with_loads(network, loads),
+        |_| after += 1,
+    );
+    assert_eq!(after, 0);
+}
+
+#[test]
+fn p78_live_slots_change_train_barge_and_freighter_instances() {
+    use wwo_map_lab::{formal_bootstrap::economy_read::CorridorLoad, transport::TransportMode};
+    // Only isolate the shoreline test. Use canonical routes, meshes and scheduling units.
+    struct Clear;
+    impl Surface for Clear {
+        fn land(&self, _: Geo) -> io::Result<bool> {
+            Ok(true)
+        }
+        fn clear(&self, _: Geo, _: Geo, _: bool) -> io::Result<bool> {
+            Ok(true)
+        }
+    }
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let network = load_world_network(bootstrap.sources(), 0).unwrap();
+    let routes = Routes::opening(&network).unwrap();
+    with_catalog(|catalog| {
+        let mut traffic =
+            Traffic::build(catalog, &Clear, routes, &Plan::new(catalog, &Clear)).unwrap();
+        let edges = [
+            TransportMode::Rail,
+            TransportMode::InlandWaterway,
+            TransportMode::Shipping,
+        ]
+        .map(|mode| {
+            traffic
+                .paths()
+                .find(|(id, _, path)| {
+                    network.segment(id).unwrap().mode == mode && path.length >= 6600.
+                })
+                .unwrap()
+                .0
+                .to_owned()
+        });
+        for (moving_units, detained_units, expected) in [
+            (0, 0, 0),
+            (1, 0, 1),
+            (10, 0, 2),
+            (100, 0, 3),
+            (0, 100, 0),
+            (0, 0, 0),
+        ] {
+            let loads = edges
+                .iter()
+                .map(|id| {
+                    (
+                        id.clone(),
+                        CorridorLoad {
+                            moving_units,
+                            detained_units,
+                        },
+                    )
+                })
+                .collect();
+            let live = live_traffic::LiveTraffic::with_loads(&network, loads);
+            let mut poses = Vec::new();
+            traffic.visit(1., &live, |p| poses.push(p));
+            assert_eq!(traffic.counts(), (2 * expected, expected));
+            assert_eq!(poses.len(), traffic.instances());
+            assert!(poses.len() <= traffic.max_instances());
+            let mut paused = Vec::new();
+            traffic.visit(1., &live, |p| paused.push(p));
+            assert_eq!(poses, paused);
+        }
+    });
+}
+
+#[test]
+fn p78_booked_rail_lot_appears_only_between_departure_and_delivery() {
+    use wwo_map_lab::transport::{ModeSet, TransportMode};
+    let mut w = WorldBootstrap::load()
+        .unwrap()
+        .create("country_fra")
+        .unwrap();
+    let price = w.quote_stock("potatoes", 1000).unwrap().unit_centimes;
+    let lot = w.buy_freight("potatoes", 1000, price).unwrap();
+    let plan = w
+        .quote_freight(lot, "place:rouen", ModeSet::only(TransportMode::Rail))
+        .unwrap();
+    let departure = plan.first_departure_minute();
+    let arrival = plan.arrival_minute();
+    let mut routes = Routes::opening(w.transport()).unwrap();
+    let edge = &plan.route().legs[0].segment_id;
+    routes.rails.retain(|id, _| id == edge);
+    routes.rivers.clear();
+    routes.sea.clear();
+    with_catalog(|catalog| {
+        let mut traffic =
+            Traffic::build(catalog, &AllLand, routes, &Plan::new(catalog, &AllLand)).unwrap();
+        let mut trains = |world: &InitialWorld| {
+            let live = live_traffic::LiveTraffic::new(world.map_freight_network());
+            traffic.visit(0., &live, |_| {});
+            traffic.counts().1
+        };
+        assert_eq!(trains(&w), 0);
+        w.dispatch_quoted_freight(lot, plan).unwrap();
+        if departure > 0 {
+            w.advance_migrated_domains(departure, &BTreeMap::new())
+                .unwrap();
+        }
+        assert_eq!(trains(&w), 1);
+        w.advance_migrated_domains(arrival - departure, &BTreeMap::new())
+            .unwrap();
+        assert_eq!(trains(&w), 0);
+    });
 }

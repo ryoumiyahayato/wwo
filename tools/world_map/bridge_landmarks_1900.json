@@ -1,0 +1,290 @@
+{
+  "伦敦": {
+    "london_westminster": [
+      -0.1248,
+      51.4995
+    ],
+    "london_st_pauls": [
+      -0.0984,
+      51.5138
+    ],
+    "london_tower_bridge": [
+      -0.0754,
+      51.5055
+    ],
+    "london_docklands": [
+      -0.025,
+      51.506
+    ]
+  },
+  "巴黎": {
+    "paris_eiffel": [
+      2.2945,
+      48.8584
+    ],
+    "paris_louvre_notre_dame": [
+      2.345,
+      48.8566
+    ],
+    "paris_arc_triomphe": [
+      2.295,
+      48.8738
+    ],
+    "paris_opera_gare": [
+      2.3316,
+      48.872
+    ]
+  },
+  "柏林": {
+    "berlin_reichstag_gate": [
+      13.377,
+      52.5175
+    ],
+    "berlin_dom_palace": [
+      13.4015,
+      52.518
+    ],
+    "berlin_siegessaule": [
+      13.3501,
+      52.5145
+    ],
+    "berlin_rail_works": [
+      13.3818,
+      52.5035
+    ]
+  },
+  "维也纳": {
+    "vienna_hofburg": [
+      16.3653,
+      48.2065
+    ],
+    "vienna_stephansdom": [
+      16.3731,
+      48.2085
+    ],
+    "vienna_parliament_rathaus": [
+      16.358,
+      48.2095
+    ],
+    "vienna_schonbrunn": [
+      16.3122,
+      48.1845
+    ]
+  },
+  "圣彼得堡": {
+    "spb_winter_palace": [
+      30.3146,
+      59.9398
+    ],
+    "spb_isaac_admiralty": [
+      30.3075,
+      59.9355
+    ],
+    "spb_peter_paul": [
+      30.3167,
+      59.95
+    ],
+    "spb_putilov_port": [
+      30.265,
+      59.92
+    ]
+  },
+  "莫斯科": {
+    "moscow_kremlin": [
+      37.6175,
+      55.752
+    ],
+    "moscow_st_basil": [
+      37.6231,
+      55.7525
+    ],
+    "moscow_christ_saviour": [
+      37.6055,
+      55.7446
+    ],
+    "moscow_rail_hub": [
+      37.655,
+      55.7755
+    ]
+  },
+  "罗马": {
+    "rome_st_peters": [
+      12.4539,
+      41.9022
+    ],
+    "rome_colosseum_forum": [
+      12.4922,
+      41.8902
+    ],
+    "rome_vittoriano_pantheon": [
+      12.48,
+      41.8965
+    ],
+    "rome_castel_sant_angelo": [
+      12.4663,
+      41.9031
+    ]
+  },
+  "君士坦丁堡": {
+    "istanbul_hagia_blue": [
+      28.978,
+      41.007
+    ],
+    "istanbul_topkapi_walls": [
+      28.9834,
+      41.0115
+    ],
+    "istanbul_galata_pera": [
+      28.9742,
+      41.0256
+    ],
+    "istanbul_sirkeci_port": [
+      28.97819885,
+      41.01321486
+    ]
+  },
+  "北京": {
+    "beijing_forbidden_city": [
+      116.3972,
+      39.9163
+    ],
+    "beijing_qianmen_wall": [
+      116.3978,
+      39.899
+    ],
+    "beijing_temple_heaven": [
+      116.4066,
+      39.8822
+    ],
+    "beijing_bell_drum_legation": [
+      116.3958,
+      39.9403
+    ]
+  },
+  "上海": {
+    "shanghai_bund_customs": [
+      121.49110373,
+      31.23893314
+    ],
+    "shanghai_old_walled_city": [
+      121.4922,
+      31.2272
+    ],
+    "shanghai_jiangnan_arsenal": [
+      121.4885,
+      31.2005
+    ],
+    "shanghai_hongkou_docks": [
+      121.4945,
+      31.246
+    ]
+  },
+  "东京": {
+    "tokyo_imperial_palace": [
+      139.7528,
+      35.6852
+    ],
+    "tokyo_marunouchi_brick": [
+      139.761,
+      35.678
+    ],
+    "tokyo_asakusa_pagoda": [
+      139.7967,
+      35.7148
+    ],
+    "tokyo_shinbashi_port": [
+      139.7585,
+      35.666
+    ]
+  },
+  "广州": {
+    "guangzhou_zhenhai_wall": [
+      113.265,
+      23.1408
+    ],
+    "guangzhou_shamian_bund": [
+      113.2435,
+      23.10967899
+    ],
+    "guangzhou_sacred_heart": [
+      113.25882268,
+      23.11669485
+    ],
+    "guangzhou_whampoa_docks": [
+      113.41159418,
+      23.09623045
+    ]
+  },
+  "纽约": {
+    "nyc_lower_manhattan": [
+      -74.0085,
+      40.7105
+    ],
+    "nyc_brooklyn_bridge": [
+      -73.9969,
+      40.7061
+    ],
+    "nyc_liberty_ellis": [
+      -74.0445,
+      40.6892
+    ],
+    "nyc_hudson_piers": [
+      -74.012,
+      40.728
+    ]
+  },
+  "芝加哥": {
+    "chicago_loop_towers": [
+      -87.6298,
+      41.8818
+    ],
+    "chicago_water_tower": [
+      -87.6244,
+      41.8972
+    ],
+    "chicago_union_stockyards": [
+      -87.655,
+      41.818
+    ],
+    "chicago_lake_port": [
+      -87.61802654,
+      41.88852597
+    ]
+  },
+  "汉堡": {
+    "hamburg_rathaus": [
+      9.9924,
+      53.5504
+    ],
+    "hamburg_speicherstadt": [
+      9.9918,
+      53.5438
+    ],
+    "hamburg_st_michael": [
+      9.9788,
+      53.5484
+    ],
+    "hamburg_blohm_voss": [
+      9.961,
+      53.5405
+    ]
+  },
+  "利物浦": {
+    "liverpool_pier_head": [
+      -2.9958,
+      53.4055
+    ],
+    "liverpool_albert_dock": [
+      -2.992,
+      53.4
+    ],
+    "liverpool_st_george": [
+      -2.9802,
+      53.4084
+    ],
+    "liverpool_mersey_yards": [
+      -3.001,
+      53.421
+    ]
+  }
+}

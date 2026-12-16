@@ -1335,7 +1335,10 @@ impl Host {
         }
         let city_models=&self.city_models;
         renderer.prepare_cold_instances(&self.camera,self.size,
-            written_world.filter(|_|show_city_plan).map(|w|w.transport()),self.water_phase,!sim_running,
+            written_world.filter(|_|show_city_plan && resident_map).map(|w| {
+                if self.camera.mpp < crate::cold_scene::traffic::MAX_MPP { w.map_freight_network() }
+                else { w.transport() }
+            }),self.water_phase,!sim_running,
             |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
         let vehicle_markers;
         let transport=if let (Some(world),Some(scene))=(transport_world,self.transport_scene.as_mut()) {

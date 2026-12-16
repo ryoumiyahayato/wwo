@@ -379,7 +379,9 @@ fn flag_uv_from_plane(offset:vec2f,aspect:f32) -> vec2f {
 // The 80 px HUD ruler floors to 1/2/5. The entire 20 km band ends at 50,000 / 80.
 // Fade the composed political layer once, including borders and filtered neighbours.
 fn political_opacity(mpp:f32) -> f32 {
-    return smoothstep(625.,975.,mpp);
+    // The first 50 km tick is already political. Keep the whole 20 km
+    // band clear, including the last frame just before the tick changes.
+    return select(0.,.76+.24*smoothstep(625.,975.,mpp),mpp>=625.);
 }
 fn flag_visibility(span:f32,viewport:vec2f) -> f32 {
     // Keep the print geographically anchored. Fade into the country ink as
@@ -442,7 +444,8 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         return economic;
     }
     let display=state.x>>24u;
-    let show_internal=home_admin_lines(display,home);
+    let show_internal=home_admin_lines(display,home)
+        || (!thematic && view.settings.y==1. && display!=0u && mpp<1550.);
     // id gates only the outline in the thematic pass, not heat or crisis fills.
     let own_thematic=thematic && show_internal;
     var border_id=select(0u,id,own_thematic);
@@ -492,8 +495,9 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         return thematic_admin_color(color,ll,at,dims,border_id,state,mpp,regional,relief,outline);
     }
     if border_id!=0u {
-        let boundary=mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional);
-        color=mix(color,boundary,outline*select(.36,.83,state_edge));
+        let internal=select(.28,.46,home_admin_lines(display,home))*(1.-smoothstep(950.,1550.,mpp));
+        let boundary=select(vec3f(.30,.27,.21),vec3f(.16,.145,.13),state_edge);
+        color=mix(color,boundary,outline*select(internal,.92,state_edge));
     }
     return color;
 }
@@ -709,7 +713,50 @@ fn bank_field(anchor:vec2f, grid:vec2f, dx:vec2f, dy:vec2f, size:vec2i, center:u
     return field;
 }
 
+// Straight reaches fitted to QWG cross sections, stopping before bends,
+// lakes and sea mouths. Fit only the antialiasing band of each existing
+// bank. Keep the QWG sample, class, navigation and coastal pigment intact.
+fn cut_coverage(raw:Shore, ll:vec2f, a:vec2f, b:vec2f, radius:f32, mpp:f32) -> Shore {
+    let metric=vec2f(cos(radians(ll.y)),1.)*111195.;
+    let v=(b-a)*metric;
+    let d=(ll-a)*metric;
+    let t=clamp(dot(d,v)/dot(v,v),0.,1.);
+    let edge=length(d-v*t)-radius;
+    let aa=max(6.,.65*mpp/max(.5,view.chart_origin.z));
+    let fade=smoothstep(0.,360.,min(t,1.-t)*length(v))*(1.-smoothstep(82.,125.,mpp))
+        *(1.-smoothstep(65.,115.,abs(edge)));
+    let coverage=1.-smoothstep(-aa,aa,edge);
+    return Shore(raw.sample,raw.basin,mix(raw.wet,coverage,fade));
+}
 fn screen_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
+    let raw=bank_shore(pixel,ll,earth);
+    let mpp=view.viewport.z*EARTH;
+    if mpp>=125. || raw.wet<=0. || raw.wet>=1. {return raw;}
+    // Suez shares QWG class 2 with the sea. Only adjust the isolated
+    // inland cuts between Port Said, Lake Timsah and the Bitter Lakes.
+    if ll.y>30.07 && ll.y<31.21 && ll.x>32.29 && ll.x<32.59 {
+        if ll.y>30.82 && ll.x<32.322 && ll.x>32.30 {
+            return cut_coverage(raw,ll,vec2f(32.31776,30.82),vec2f(32.30453,31.21),185.,mpp);
+        }
+        if ll.y>30.62 && ll.y<30.70 && ll.x<32.35 && ll.x>32.32 {
+            return cut_coverage(raw,ll,vec2f(32.32486,30.62),vec2f(32.34361,30.70),162.,mpp);
+        }
+        if ll.y>30.46 && ll.y<30.51 && ll.x<32.354 && ll.x>32.334 {
+            return cut_coverage(raw,ll,vec2f(32.34872,30.46),vec2f(32.3385,30.51),148.,mpp);
+        }
+        if ll.y<30.17 && ll.x>32.564 && ll.x<32.577 {
+            return cut_coverage(raw,ll,vec2f(32.57162,30.07),vec2f(32.569,30.17),149.,mpp);
+        }
+    }
+    // Grand Canal, Jiangsu. Leave lake margins and bends alone.
+    if raw.basin==3u && ll.y>33.07 && ll.y<33.21 && ll.x>119.31 && ll.x<119.401 {
+        if ll.y<33.14 {return cut_coverage(raw,ll,vec2f(119.39842,33.07),vec2f(119.36769,33.14),68.,mpp);}
+        if ll.y>33.17 {return cut_coverage(raw,ll,vec2f(119.32748,33.17),vec2f(119.31342,33.21),64.,mpp);}
+    }
+    return raw;
+}
+
+fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
     let center=screen_water(pixel);
     if center==0u {return Shore(0u,0u,0.);}
     let size=vec2i(view.viewport.xy);
@@ -1032,8 +1079,18 @@ fn land_pigment(color:vec3f, earth:vec3f, water:f32, mpp:f32) -> vec3f {
     let dry=1.-smoothstep(.01,.28,water);
     let chroma=land_chroma(color);
     let cover=smoothstep(.04,.19,chroma.y)*(1.-smoothstep(.10,.27,-chroma.x));
+    // Earth-fixed speckle and temperature drift need no new sampler,
+    // page or time input. Exclude wet pixels before changing the palette.
+    var ground=color;
+    if water<=.001 && mpp<180. {
+        let stamp=floor(earth*(EARTH/34.));
+        let grain=hash(stamp.xy+stamp.z*vec2f(.37,.69))-.5;
+        let drift=ground_field(earth*(EARTH/4110.));
+        ground+=(vec3f(.039,.009,-.032)*drift+grain*.021*(1.-smoothstep(28.,86.,mpp)))
+            *(1.-smoothstep(86.,180.,mpp));
+    }
     let amount=dry*cover*(1.-smoothstep(2300.,5400.,mpp));
-    if amount<=.001 {return color;}
+    if amount<=.001 {return ground;}
     let luma=dot(color,vec3f(.24,.65,.11));
     var tone=(color-vec3f(luma))*.17;
     let p=earth*(EARTH/2170.);
@@ -1042,7 +1099,7 @@ fn land_pigment(color:vec3f, earth:vec3f, water:f32, mpp:f32) -> vec3f {
             +ground_field(p.zxy*3.17+vec3f(3.2,1.7,6.8))*.28*(1.-smoothstep(82.,290.,mpp));
         tone+=soil*vec3f(.085,.057,.022)*(1.-smoothstep(240.,720.,mpp));
     }
-    return clamp(color+tone*amount,vec3f(0.),vec3f(1.));
+    return clamp(ground+tone*amount,vec3f(0.),vec3f(1.));
 }
 
 const BIOME_FOREST_BROADLEAF:i32=0;
@@ -1616,9 +1673,8 @@ fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:
         own_coverage-=weight;
         color+=(neighbor-painted)*weight*strength;
     }
-    let border=1.-smoothstep(.025,.22,abs(own_coverage-.5));
-    let boundary=mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional);
-    return mix(color,boundary,border*strength*.26);
+    let border=1.-smoothstep(.07,.47,abs(own_coverage-.5));
+    return mix(color,vec3f(.16,.14,.12),border*strength*.87);
 }
 
 // Resolve once in the cached ground pass. One texel stores two independent
@@ -2064,7 +2120,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
                 let l=ids(at-vec2i(1,0),dims_id);
                 let b=ids(at-vec2i(0,1),dims_id);
                 let national=(x.x!=id.x || y.x!=id.x || l.x!=id.x || b.x!=id.x) && id.x!=0u;
-                let show_internal=home_admin_lines(id.x,u32(view.map_style.x));
+                let show_internal=home_admin_lines(id.x,u32(view.map_style.x)) || (id.x!=0u && base_mpp<1550.);
                 var admin=false;
                 if show_internal && !national && view.settings.y<1.5 && base_mpp<2400. {
                     admin=administrative_edge(id,x) || administrative_edge(id,y)
@@ -2085,7 +2141,8 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
                 if national || admin {
                     let linewidth=clamp(base_mpp/max(dx,dy),.035,1.);
                     let boundary=mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional);
-                    let edge_alpha=select(select(.34,.52,id.x!=0u && id.x==u32(view.selection.x)),.74,national);
+                    let edge_alpha=select(select(.30,.50,id.x!=0u && id.x==u32(view.selection.x))
+                        *(1.-smoothstep(950.,1550.,base_mpp)),.74,national);
                     let near=select(0.,country_filter_strength(base_mpp),national && view.settings.y<1.5);
                     color=mix(color,boundary,linewidth*edge_alpha*(1.-near));
                 }

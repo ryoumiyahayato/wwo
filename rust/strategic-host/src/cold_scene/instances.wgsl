@@ -66,7 +66,12 @@ fn encode(input: InstanceOut) -> vec4f {
 
 @fragment
 fn solid(input: InstanceOut) -> @location(0) vec4f {
-    if input.tint<0. && input.height<0. {discard;}
+    if input.tint<0. {
+        if input.height<=0. {discard;}
+        let leaf=smoothstep(0.,.34,input.height);
+        let rgba=encode(input);
+        return vec4f(mix(vec3f(.22,.21,.14),rgba.rgb,leaf),rgba.a*leaf);
+    }
     return encode(input);
 }
 
@@ -82,12 +87,15 @@ fn base(@builtin(vertex_index) index: u32, @location(3) x: vec4f, @location(4) y
         vec2f(1.,1.),vec2f(-1.,1.),vec2f(-1.,-1.));
     let uv = corners[index];
     let offset = (uv.x*x.xyz*x.w + uv.y*z.xyz*z.w)*1.38;
-    return InstanceOut(vec4f(origin.xyz+offset,1.),vec4f(uv,0.,y.w),1.,0.);
+    return InstanceOut(vec4f(origin.xyz+offset,1.),vec4f(uv,0.,y.w),origin.w,0.);
 }
 
 @fragment
 fn shadow(input: InstanceOut) -> @location(0) vec4f {
     let d = abs(input.rgba.xy);
+    if input.tint == -2. {
+        return vec4f(.76,.74,.69,input.rgba.w*(1.-smoothstep(.04,1.,length(d))));
+    }
     let radius = mix(max(d.x,d.y),length(d),.45);
     return vec4f(.048,.035,.027,.56*(1.-smoothstep(.35,1.,radius))*input.rgba.w);
 }

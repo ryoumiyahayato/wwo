@@ -1,4 +1,9 @@
 use super::InitialWorld;
+
+#[path = "formal_economy_read/corridors.rs"]
+mod corridors;
+pub use corridors::{CorridorLoad, CorridorLoads};
+pub(crate) use corridors::CorridorCache;
 use crate::{
     formal_clock::MINUTES_PER_HOUR,
     formal_ledger::LedgerPayment,
