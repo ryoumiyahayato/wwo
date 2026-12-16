@@ -23,6 +23,8 @@ pub(crate) struct PopulationSnapshot {
 
 #[derive(Clone, Default)]
 pub(super) struct History {
+    // Derived from the immutable, expired prefix. Never written to a slot.
+    pruning: Option<rollup::Pruning>,
     rollup: Option<Rollup>,
     migrated: Option<MigratedPopulation>,
     journal: Vec<PopulationEvent>,

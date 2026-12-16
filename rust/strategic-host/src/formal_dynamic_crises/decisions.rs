@@ -248,20 +248,18 @@ impl InitialWorld {
             .any(|r| r.signal.scope == Scope::Bank(bank.into()))
     }
     pub(super) fn apply_crisis_price_caps(&mut self) -> bool {
-        let mut applied = false;
+        let mut caps = std::collections::BTreeMap::new();
         for row in &self.dynamic_crises.log {
             if row.policy(self.clock.current_day()) != Some(&Decision::PriceCap) {
                 continue;
             }
             if let Scope::Commodity { unit, good } = &row.signal.scope {
                 if let Some(base) = self.macro_economy.crisis_base_price(good) {
-                    self.macro_economy
-                        .cap_crisis_price(unit, good, (base * 11 / 10).max(1));
-                    applied = true;
+                    caps.insert((unit.as_str(), good.as_str()), (base * 11 / 10).max(1));
                 }
             }
         }
-        applied
+        self.macro_economy.set_crisis_caps(&caps)
     }
     pub(crate) fn crisis_famine_at(&self, center: &str) -> bool {
         self.active_dynamic_crises().any(|r| {

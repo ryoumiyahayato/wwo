@@ -25,6 +25,7 @@ pub struct NativeSession {
     bootstrap: WorldBootstrap,
     world: Option<InitialWorld>,
     closing: Option<DaySettlement>,
+    save_after_step: bool,
     // Session capability, not part of the world or of any save/bridge format.
     observer: bool,
     pub revision: u64,
@@ -110,6 +111,15 @@ impl NativeSession {
         self.world.as_ref()
     }
 
+    pub fn request_close(&self) {
+        if let Some(job) = &self.closing { job.request_close(); }
+    }
+
+    pub fn read_panel(&mut self, read: impl FnOnce(&InitialWorld) + Send + 'static) -> io::Result<()> {
+        self.closing = Some(DaySettlement::read(&mut self.world, read)?);
+        Ok(())
+    }
+
     pub fn settling_day(&self) -> bool {
         self.closing.is_some()
     }
@@ -149,7 +159,7 @@ impl NativeSession {
 
     fn from_bootstrap(bootstrap: WorldBootstrap, save_dir: PathBuf, preferences: PathBuf, lock: File) -> Self {
         Self {
-            bootstrap, world: None, closing: None, observer: false, revision: 0, save_dir, preferences, _lock: lock,
+            bootstrap, world: None, closing: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock,
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
             lobby_status: String::new(), departure: None, exit: false, market: None, market_serial: 0,
@@ -317,8 +327,12 @@ impl NativeSession {
 
     fn leave(&mut self) {
         self.exit = self.departure.take() == Some(true);
-        self.world = None;
-        self.closing = None;
+        if let Some(job) = &self.closing { job.cancel(); }
+        // A completed reply may already own an entire world. Destructors
+        // for the map and ledger must not run inside the close callback.
+        let retired = (self.world.take().map(Box::new), self.closing.take());
+        let _ = std::thread::Builder::new().name("wwo-retire".into()).spawn(move || drop(retired));
+        self.save_after_step = false;
         self.observer = false;
         self.slot_error.clear();
     }
@@ -335,6 +349,28 @@ impl NativeSession {
                 }
                 Request::Clock { .. } => (),
                 _ => return Ok(()),
+            }
+        }
+        if let (Some(job), Request::HostAction { action }) = (&self.closing, &request) {
+            match *action {
+                "system:quit" | "system:main_menu" => {
+                    job.request_close();
+                    self.departure = Some(*action == "system:quit");
+                    self.slot_error.clear();
+                    return Ok(());
+                }
+                "departure:discard" if self.departure.is_some() => {
+                    job.cancel();
+                    self.leave();
+                    return Ok(());
+                }
+                "departure:save" | "departure:cancel" if self.departure.is_some() => {
+                    self.save_after_step = *action == "departure:save";
+                    if !self.save_after_step { self.departure = None; }
+                    job.resume();
+                    return Ok(());
+                }
+                _ => {}
             }
         }
         if self.closing.is_some() && !matches!(request, Request::Clock { .. }) {
@@ -429,21 +465,30 @@ impl NativeSession {
         // Finish an already-started day even if the user pressed pause.
         if let Some(job) = &self.closing {
             let was_traveling = job.was_traveling;
+            let previous_day = job.previous_day;
+            let reading = job.reading;
             let ready = job.poll(&mut self.world);
             if matches!(ready, Ok(false)) { return Ok(false); }
             self.closing = None;
-            self.reset_world_tick();
+            let save = std::mem::take(&mut self.save_after_step);
             if let Err(error) = ready {
                 self.control.paused = true;
                 return Err(error);
             }
-            return self.finish_tick(was_traveling, true);
+            if !reading {
+                let day_changed = self.world.as_ref().unwrap().clock().current_day() != previous_day;
+                self.finish_tick(was_traveling, day_changed)?;
+            }
+            if save { self.host_action("departure:save"); }
+            return Ok(true);
         }
         let Some(world) = self.world.as_mut() else { return Ok(false); };
         if self.departure.is_some() || self.slot_open || now < self.next_tick { return Ok(false); }
         let Some(minutes) = self.control.tick() else { return Ok(false); };
         let battle = world.land_battle_in_progress();
-        if !battle && world.clock().snapshot().total_minutes % MINUTES_PER_DAY + minutes >= MINUTES_PER_DAY {
+        if !battle {
+            // Charge a step from submission. Completion costs no extra clock interval.
+            self.next_tick = now + TICK_INTERVAL;
             match DaySettlement::start(&mut self.world, minutes) {
                 Ok(job) => self.closing = Some(job),
                 Err(error) => {
@@ -455,11 +500,7 @@ impl NativeSession {
         }
         let was_traveling = world.passenger_in_transit();
         let previous_day = world.clock().current_day();
-        let advanced = if battle {
-            world.advance_active_land_battle(self.control.speed as u64, terrain, controls)
-        } else {
-            world.advance_migrated_domains(minutes, &Default::default())
-        };
+        let advanced = world.advance_active_land_battle(self.control.speed as u64, terrain, controls);
         self.next_tick = if battle && world.land_battle_in_progress() {
             (self.next_tick + land_battle::TICK_INTERVAL).max(now)
         } else {
@@ -724,8 +765,8 @@ impl NativeSession {
                 let is_offer = verb == "offer";
                 if is_offer && (id != page.good || site != market.id) { return Ok(()); }
                 if !is_offer && page.quote.is_none() { return Ok(()); }
-                let Some(row) = market.commodities.get(&page.good) else { return Ok(()); };
-                let quantity = if is_offer { ((row.inventory * 1000.).floor() as i64).clamp(1, 1000) }
+                let Some(row) = world.player_market_quote(&page.unit, &page.good) else { return Ok(()); };
+                let quantity = if is_offer { row.stock_milli().clamp(1, 1000) }
                     else { i64::try_from(quantity).unwrap_or(0) };
                 let quoted = if world.market_unit_for_person(&world.player().id) == Some(page.unit.as_str()) {
                     world.quote_stock(&page.good, quantity).map_err(|error| error.to_string())
@@ -776,6 +817,8 @@ impl NativeSession {
     pub fn update_view(&self, state: &mut State) -> io::Result<()> {
         if self.closing.is_some() {
             if let Some(view) = &mut state.session {
+                view.departure = self.departure.map_or("", |quit| if quit { "quit" } else { "main_menu" }).into();
+                view.saving = self.save_after_step;
                 view.clock_ack = self.clock_ack;
                 view.paused = self.control.paused;
                 view.speed = self.control.speed as u32;
@@ -920,7 +963,10 @@ impl NativeSession {
     }
 
     pub fn update_after_tick(&mut self, state: &mut State, need_full_view: bool) -> io::Result<()> {
-        if self.observer { return self.update_view(state); }
+        if self.observer || self.world.is_none() || self.departure.is_some()
+            || state.session.as_ref().is_some_and(|s| !s.departure.is_empty()) {
+            return self.update_view(state);
+        }
         let world = self.world.as_ref().unwrap();
         let clock = world.clock();
         state.install_native_administration(world);
@@ -1396,11 +1442,13 @@ impl MarketPage {
         let minute = world.clock().snapshot().total_minutes;
         let mut book = Vec::new();
         let mut catalog = Vec::new();
-        for (id, goods) in &market.commodities {
+        for id in market.commodities.keys() {
             let (name, category, unit) = economy.commodity_info(id).unwrap();
-            let item = json!({"id":id,"label":names::entity_or("commodities", id, name, false),"price":goods.price_centimes.to_string(),
-                              "quantity":format!("{} {unit}",crate::market_ui::format_quantity((goods.inventory * 1000.).floor() as i64,1000))});
-            if economy.purchasable(id) && goods.inventory > 0.0 { book.push(item.clone()); }
+            let quote = world.player_market_quote(&self.unit, id);
+            let item = json!({"id":id,"label":names::entity_or("commodities", id, name, false),
+                "price":quote.map_or_else(|| "—".into(), |q| q.unit_centimes.to_string()),
+                "quantity":quote.map_or_else(|| "—".into(), |q| format!("{} {unit}", crate::market_ui::format_quantity(q.stock_milli(), 1000)))});
+            if economy.purchasable(id) && quote.is_some_and(|q| !q.out_of_stock()) { book.push(item.clone()); }
             let matches_group = match self.group.as_str() {
                 "谷物、薯类与干豆" => category == "agricultural_food",
                 "工业制品" => category.starts_with("industrial"),
@@ -1432,11 +1480,12 @@ impl MarketPage {
                 "name":employer_label(world, offer.firm),"price":offer.price,"stock":offer.quantity,
                 "affordable":world.balance().is_some_and(|cash| cash.available >= offer.price)
             }));
-        let offers = market.commodities.get(&self.good).filter(|_| local && shown.is_some_and(|r| r.ask.is_some())).map(|row| {
+        let published = world.player_market_quote(&self.unit, &self.good);
+        let offers = published.filter(|_| local && shown.is_some_and(|r| r.ask.is_some())).map(|row| {
             let (_, _, unit) = info.unwrap();
             json!([{"good":self.good,"commodity":self.good,"site":market.id,"place":place,
-                    "seller":"当地市场","price":row.price_centimes.to_string(),
-                    "currency":"模拟货币","unit":unit,"available":(row.inventory*1000.).floor() as i64}])
+                    "seller":"当地市场","price":row.unit_centimes.to_string(),
+                    "currency":"模拟货币","unit":unit,"available":row.stock_milli()}])
         }).unwrap_or_else(|| json!([]));
         let quote = self.quote.as_ref().map(|row| json!({
             "token":row.token,"accepted":row.amount.is_ok(),"commodity":self.good,"site":market.id,
@@ -1475,8 +1524,8 @@ impl MarketPage {
                     economy.commodity_info(&shipment.commodity).map_or("", |(name,_,_)| name), false)),
                 "details":details})
         }).collect();
-        let chart = market.commodities.get(&self.good).map(|row| json!([{"minute":minute,
-            "value":if self.chart == "supply" {row.inventory} else {row.price_centimes as f64}}])).unwrap_or_else(|| json!([]));
+        let chart = published.map(|row| json!([{"minute":row.observed_minute,
+            "value":if self.chart == "supply" {row.inventory} else {row.unit_centimes as f64}}])).unwrap_or_else(|| json!([]));
         let orders: Vec<_> = world.firm_material_orders((self.scope != "international").then_some(self.unit.as_str()))
             .map(|row| {
                 let paid = row.goods_payment.as_ref();

@@ -16,6 +16,7 @@ struct PoolBase {
 
 type PopulationCell = (String, Option<CohortId>);
 type Counts = BTreeMap<PopulationCell, [u64; 3]>;
+type Births = BTreeMap<i64, (i64, BTreeMap<String, u64>)>;
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -27,7 +28,7 @@ pub(super) struct Rollup {
     pools: BTreeMap<String, PoolBase>,
     // v1 input. New closes absorb all years into resident counts.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    births: BTreeMap<i64, (i64, BTreeMap<String, u64>)>,
+    births: Births,
     // Deaths, inward transfers and outward transfers. Gross outflow matters
     // for the surviving share of the opening social distribution.
     #[serde(with = "cells")]
@@ -110,19 +111,18 @@ impl Rollup {
     }
 }
 
+#[derive(Clone)]
+pub(super) struct Pruning {
+    today: i64,
+    end: usize,
+    routes: BTreeMap<String, (usize, usize, String, bool)>,
+    births: Births,
+    daily: BTreeMap<(String, i64), (u64, u64)>,
+}
+
 impl Population {
-    pub(crate) fn close_population_history(&mut self, today: i64) -> io::Result<()> {
-        if today < 2 {
-            return Ok(());
-        }
-        let current = year(today * MINUTES_PER_DAY)?;
-        let classified = self.opening_version().is_some_and(|v| v >= 2);
+    pub(crate) fn prepare_population_pruning(&mut self, today: i64) -> io::Result<()> {
         let history = &mut self.history;
-        let roll = history.rollup.get_or_insert_with(Default::default);
-        let mut origins = BTreeMap::new();
-        let mut kept = Vec::new();
-        // Keep one net relocation per person before the 31-day reporting window.
-        // Preserve identity creation and death, including the original minute.
         let mut routes = BTreeMap::new();
         for (i, event) in history.journal.iter().enumerate() {
             if event.minute / MINUTES_PER_DAY >= today - 30 {
@@ -135,6 +135,58 @@ impl Population {
                 path.1 = i;
                 path.3 = path.2 != *destination;
             }
+        }
+        // Only expired rows can contribute. A legacy rollup may still carry
+        // births awaiting absorption. Do not publish these counts mid-day.
+        let mut births = history.rollup.as_ref().map(|r| r.births.clone()).unwrap_or_default();
+        let mut daily = BTreeMap::<_, (u64, u64)>::new();
+        let mut birth_year = None;
+        let end = history.journal.partition_point(|e| e.minute / MINUTES_PER_DAY < today - 1);
+        for event in &history.journal[..end] {
+            let day = event.minute / MINUTES_PER_DAY;
+            match &event.change {
+                Change::AnonymousBirths { unit, members } => {
+                    let born = match birth_year {
+                        Some((prior, y)) if prior == day => y,
+                        _ => year(event.minute)?,
+                    };
+                    birth_year = Some((day, born));
+                    let (_, pools) = births.entry(born).or_insert_with(|| (event.minute, BTreeMap::new()));
+                    *pools.entry(unit.clone()).or_default() += members;
+                    daily.entry((unit.clone(), day)).or_default().0 += members;
+                }
+                Change::AnonymousDeaths { unit, members, .. } => {
+                    daily.entry((unit.clone(), day)).or_default().1 += members;
+                }
+                _ => {}
+            }
+        }
+        history.pruning = Some(Pruning { today, end, routes, births, daily });
+        Ok(())
+    }
+
+    pub(crate) fn close_population_history(&mut self, today: i64) -> io::Result<()> {
+        if today < 2 {
+            return Ok(());
+        }
+        let end = self.history.journal.partition_point(|e| e.minute / MINUTES_PER_DAY < today - 1);
+        if self.history.pruning.as_ref().is_none_or(|p| p.today != today || p.end != end) {
+            self.prepare_population_pruning(today)?;
+        }
+        let current = year(today * MINUTES_PER_DAY)?;
+        let classified = self.opening_version().is_some_and(|v| v >= 2);
+        let history = &mut self.history;
+        let roll = history.rollup.get_or_insert_with(Default::default);
+        let mut origins = BTreeMap::new();
+        let mut kept = Vec::with_capacity(history.journal.len() - end);
+        // Keep one net relocation per person before the 31-day reporting window.
+        // Preserve identity creation and death, including the original minute.
+        let Pruning { routes, births, daily, .. } = history.pruning.take().expect("prepared above");
+        roll.births = births;
+        for ((unit, day), (born, dead)) in daily {
+            let counts = roll.daily.entry(unit).or_default().entry(day).or_default();
+            counts.0 += born;
+            counts.1 += dead;
         }
         for (i, event) in std::mem::take(&mut history.journal).into_iter().enumerate() {
             let day = event.minute / MINUTES_PER_DAY;
@@ -151,15 +203,9 @@ impl Population {
                         continue;
                     }
                 }
-                Change::AnonymousBirths { unit, members } if day < today - 1 => {
-                    let (_, births) =
-                        roll.births.entry(year(event.minute)?).or_insert_with(|| (event.minute, BTreeMap::new()));
-                    *births.entry(unit.clone()).or_default() += members;
-                    roll.daily.entry(unit.clone()).or_default().entry(day).or_default().0 += members;
-                }
-                Change::AnonymousDeaths { unit, cohort, members } if day < today - 1 => {
+                Change::AnonymousBirths { .. } if i < end => {} // included in the prepared totals
+                Change::AnonymousDeaths { unit, cohort, members } if i < end => {
                     roll.counts.entry((unit.clone(), cohort.clone())).or_default()[0] += members;
-                    roll.daily.entry(unit.clone()).or_default().entry(day).or_default().1 += members;
                 }
                 Change::Transfer { source, destination, cohort, members } if day < today - 1 => {
                     roll.migration.entry(day).or_default().push((source.clone(), destination.clone(), *members));
@@ -179,7 +225,9 @@ impl Population {
         roll.absorb(current, classified)?;
         roll.migration.retain(|&day, _| day >= today - 30);
         roll.daily.retain(|_, days| {
-            days.retain(|&day, _| day >= today - 30);
+            while days.first_key_value().is_some_and(|(&day, _)| day < today - 30) {
+                days.pop_first();
+            }
             !days.is_empty()
         });
         history.named_event_origins = origins;

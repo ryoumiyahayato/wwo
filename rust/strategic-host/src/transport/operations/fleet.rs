@@ -211,12 +211,28 @@ impl Operations {
             })
     }
 
+    // Equipment and directional technology determine supply. Reservations
+    // keep accruing until midnight and are read only during the live review.
+    pub(crate) fn prepare_fleet_limits(&mut self) {
+        use rayon::prelude::*;
+        if !self.fleet_limits.is_empty() { return; }
+        self.fleet_limits = self.network.segments.par_iter().enumerate().map(|(i, edge)| {
+            if !eligible(edge.mode) { return [0; 2]; }
+            [&edge.from, &edge.to].map(|from| {
+                let node = self.network.node_ids[from];
+                let bonus = self.freight_technology.get(node).copied().unwrap_or_default();
+                self.network.freight_limits(i, edge.profile.capacity_units, bonus).cargo_limit
+            })
+        }).collect();
+    }
+
     pub(crate) fn review_fleet(
         &mut self,
         now: i64,
         economy: &mut MacroEconomy,
         ledger: &mut Ledger,
     ) -> io::Result<()> {
+        self.prepare_fleet_limits();
         let fleet = &mut self.state.fleet;
         if now <= fleet.through || now % MINUTES_PER_DAY != 0 {
             return Ok(());
@@ -237,7 +253,7 @@ impl Operations {
         }
         fleet.through = now;
         let day = now / MINUTES_PER_DAY;
-        let mut changed = false;
+        let mut changed = Vec::new();
         for (id, line) in &mut fleet.lines {
             let i = self.network.segment_ids[id];
             let edge = &self.network.segments[i];
@@ -251,17 +267,10 @@ impl Operations {
             let mut load = 0.0_f64;
             let mut used = 0.;
             let mut room = 0;
-            for from in [&edge.from, &edge.to] {
+            for (from, cargo) in [&edge.from, &edge.to].into_iter().zip(self.fleet_limits[i]) {
                 if from == &edge.to && !edge.bidirectional {
                     continue;
                 }
-                let node = self.network.node_ids[from];
-                let bonus = self
-                    .freight_technology
-                    .get(node)
-                    .copied()
-                    .unwrap_or_default();
-                let cargo = self.network.freight_limits(i, n, bonus).cargo_limit;
                 let slots =
                     work.get(from).copied().unwrap_or_default() as f64 / MINUTES_PER_DAY as f64;
                 used += slots;
@@ -290,7 +299,7 @@ impl Operations {
                 // Old receipts remain cash but no longer justify new investment.
                 line.retained = 0;
                 line.idle = 0;
-                changed = true;
+                changed.push(i);
             }
             if line.busy < 7 || room == 0 || line.retained == 0 {
                 continue;
@@ -320,15 +329,75 @@ impl Operations {
             });
             self.network.freight_slots[i] += slots as i32;
             line.busy = 0;
-            changed = true;
+            changed.push(i);
         }
-        if changed {
-            self.network.cache.clear();
-            self.bulk_routes.clear();
-            self.bulk_trees.clear();
-            self.freight_rates.get_mut().unwrap().clear();
-            self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
+        if !changed.is_empty() {
+            let previous = changed.into_iter().map(|i| (i, self.fleet_limits[i])).collect();
+            self.refresh_cargo_limits(previous);
         }
         Ok(())
+    }
+
+    // Fleet purchases/retirements and transport research both change cargo
+    // limits, never fares, travel time or the one-slot graph.
+    pub(super) fn refresh_cargo_limits(&mut self, changed: Vec<(usize, [u32; 2])>) {
+        use rayon::prelude::*;
+        self.network.cache.clear();
+        self.fleet_limits.clear();
+        self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
+        if changed.is_empty() { return; }
+        let network = &self.network;
+        let technology = &self.freight_technology;
+        let mut dirty = vec![false; network.segments.len()];
+        let mut changes = Vec::new();
+        for (i, limits) in changed {
+            dirty[i] = true;
+            let edge = &network.segments[i];
+            let a = network.node_ids[&edge.from];
+            let b = network.node_ids[&edge.to];
+            for ((from, to), old) in [(a, b), (b, a)].into_iter().zip(limits) {
+                if from == b && !edge.bidirectional { continue; }
+                let bonus = technology.get(from).copied().unwrap_or_default();
+                let new = network.freight_limits(i, edge.profile.capacity_units, bonus).cargo_limit;
+                let access = network.availability[i];
+                if access.open && old != new {
+                    changes.push((i, from, to, old.min(access.capacity_units), new.min(access.capacity_units)));
+                }
+            }
+        }
+        // Removing a non-parent arc preserves the chosen tree. An added arc
+        // must be checked even for cached misses. Invalidate ties as well.
+        self.bulk_trees.retain(|&(_, load), tree| load == 1 || !changes.iter().any(|&(i, from, to, old, new)| {
+            if old >= load && new < load {
+                tree.0[to].parent == from && tree.0[to].edge == i
+            } else if old < load && new >= load {
+                let minutes = tree.0[from].minutes;
+                minutes != u64::MAX && minutes + u64::from(network.segments[i].profile.travel_minutes) <= tree.0[to].minutes
+            } else { false }
+        }));
+        let trees = &self.bulk_trees;
+        let restricted = network.has_naval_restrictions();
+        self.bulk_routes.retain(|&(start, _, modes, load), path| {
+            if restricted || modes != ModeSet::ALL.0 || load == 0 { return false; }
+            if load != 1 && !trees.contains_key(&(start, load)) { return false; }
+            if let Some(route) = path {
+                if route.lines.iter().any(|&i| dirty[i]) {
+                    let ceiling = Self::bulk_ceiling(network, technology, &route.lines, &route.departures);
+                    if ceiling != route.ceiling { Arc::make_mut(route).ceiling = ceiling; }
+                }
+            }
+            true
+        });
+        self.freight_rates.get_mut().unwrap().par_iter_mut().for_each(|(key, tree)| {
+            let rates = Arc::make_mut(&mut tree.rates);
+            for &(from, next, edge) in &tree.edges {
+                let n = network.segments[edge].profile.capacity_units;
+                let line = if key.2 { n } else { network.availability[edge].capacity_units };
+                let bonus = technology.get(from).copied().unwrap_or_default();
+                let cargo = network.freight_limits(edge, n, bonus).cargo_limit;
+                let downstream = rates[next].as_ref().map_or(u32::MAX, |r| r.slots);
+                rates[from].as_mut().unwrap().slots = downstream.min(line).min(cargo);
+            }
+        });
     }
 }

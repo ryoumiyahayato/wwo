@@ -107,6 +107,11 @@ impl TradeHistory {
         *slot = Some(slot.map_or(trade, |bar| bar.merge(trade)));
     }
 
+    #[cfg(test)]
+    pub(crate) fn pending_volume(&self, index: usize) -> f64 {
+        self.pending.get(index).and_then(Option::as_ref).map_or(0., |bar| bar.volume)
+    }
+
     fn close(&mut self, day: i64) {
         let mut rows = if self.days.len() == DAYS {
             self.days.pop_front().unwrap().1
@@ -147,7 +152,19 @@ impl TradeHistory {
     }
 }
 
+impl LocalMarket {
+    /// Catalogue indices on the last closed tape, without constructing a price series.
+    pub(crate) fn closed_volumes(&self, day: i64) -> Option<impl Iterator<Item = (usize, f64)> + '_> {
+        let (date, rows) = self.history.days.back()?;
+        (*date == day).then(|| rows.iter().map(|(i, bar)| (*i, bar.volume)))
+    }
+}
+
 impl MacroEconomy {
+    pub(crate) fn trade_index(&self, good: &str) -> Option<usize> {
+        self.inputs.indexes.get(good).copied()
+    }
+
     pub(crate) fn trade_catalogue(&self) -> Vec<&str> {
         self.inputs.commodities.iter().map(|g| g.commodity_id.as_str()).collect()
     }

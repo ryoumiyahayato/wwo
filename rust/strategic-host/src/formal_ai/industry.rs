@@ -43,13 +43,15 @@ impl InitialWorld {
         let mut glut = true;
         let wage_bp = crisis.wage_bp(plant.district_id);
         let mut value = -self.macro_economy.industrial_wage_bill(plant, &center, plant.workers_per_batch, wage_bp);
+        let room = self.macro_economy.joint_capacity(plant, &center, -value);
         let batches = plant.daily_capacity as f64 * REVIEW_DAYS as f64;
         let mut working_cost = -value * batches;
         let mut feasible = !self
             .administration()
             .get(plant.district_id)
             .is_some_and(|s| s.contested) && !crisis.strikes(plant.district_id);
-        let mut can_restart = feasible && plant.daily_capacity > 0;
+        let mut can_restart = feasible && plant.daily_capacity > 0 && room > 0;
+        feasible &= room > plant.daily_capacity;
         for (good, qty) in &plant.outputs {
             let row = local.goods.get(good)?;
             let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
@@ -95,7 +97,7 @@ impl InitialWorld {
             working_reserve: working_cost.ceil() as i64,
             feasible,
             can_restart,
-            glut,
+            glut: glut || room == 0,
         })
     }
 
@@ -188,6 +190,11 @@ impl InitialWorld {
                 && !busy.contains(id) && !self.enterprises.stopped.contains(&firm)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm);
             let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
+            #[cfg(test)]
+            if plant.outputs.contains_key("steel") {
+                eprintln!("steel_review day={day} firm={firm} margin={} gap={} glut={} can_restart={} repeated_loss={repeated_loss}",
+                    signal.margin, signal.gap, signal.glut, signal.can_restart);
+            }
             // The firm receives only a positive net wholesale payout. Its ledger
             // can therefore show zero while its producer pool bears a current
             // operating loss; review that margin directly at this AI boundary.

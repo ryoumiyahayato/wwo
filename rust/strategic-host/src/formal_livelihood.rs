@@ -535,7 +535,7 @@ impl InitialWorld {
                 let quantity = (stock.inventory * 1000.).floor() as i64;
                 let price = self.retail_quote_at(&unit, &center, good, 1).ok()?.unit_centimes;
                 (quantity > 0).then_some((
-                    stock.price_ticks_at(price),
+                    stock.ask_ticks_at(price),
                     price,
                     good,
                     quantity,

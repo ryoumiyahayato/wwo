@@ -14,7 +14,49 @@ fn daily_vitals(exposure: u64, monthly: [f64; 3], carry: &mut [f64; 3], day: i64
     })
 }
 
+pub(super) struct Exposure {
+    groups: Vec<(Option<crate::formal_population::CohortId>, u64)>,
+    mothers: f64,
+    available: u64,
+}
+pub(super) type ExposurePlan = ((i64, usize, u64, u64), Vec<(String, Exposure)>);
+
 impl InitialWorld {
+    fn exposure_stamp(&self, boundary: GameClock) -> (i64, usize, u64, u64) {
+        (boundary.current_day(), self.population.journal_revision(), self.service.cohort_revision(), self.migration.revision)
+    }
+
+    pub(super) fn prepare_exposure(&mut self, boundary: GameClock) {
+        let Some(book) = &self.administrative_market_book else { return };
+        let pools: Vec<_> = book.pool_markets.keys().collect();
+        let rows = pools.into_par_iter().map(|pool| (pool.clone(), self.pool_exposure(pool, boundary))).collect();
+        self.intraday.exposure = Some((self.exposure_stamp(boundary), rows));
+    }
+
+    fn pool_exposure(&self, pool: &str, boundary: GameClock) -> Exposure {
+        let unclassified = self
+            .population
+            .unclassified(pool)
+            .unwrap_or(0)
+            .saturating_sub(self.migration_reserved_at(pool));
+        let mut mothers = unclassified as f64 * 0.23;
+        let mut groups: Vec<_> = self
+            .population
+            .cohorts_in(pool)
+            .map(|(id, definition, n)| {
+                let n = n
+                    .saturating_sub(self.service.cohort_serving(pool, id))
+                    .saturating_sub(self.migration_reserved_cohort(pool, Some(id)));
+                mothers +=
+                    self.population.reproductive_share(id, definition, boundary) * n as f64;
+                (Some(id.clone()), n)
+            })
+            .collect();
+        groups.push((None, unclassified));
+        let available: u64 = groups.iter().map(|(_, n)| n).sum();
+        Exposure { groups, mothers, available }
+    }
+
     pub(super) fn local_economic_inputs(
         &mut self,
         managed: &BTreeMap<String, u64>,
@@ -107,33 +149,20 @@ impl InitialWorld {
     ) -> io::Result<()> {
         let minute = boundary.snapshot().total_minutes;
         let day = boundary.current_day();
+        let cache = self.intraday.exposure.take().filter(|(stamp, _)| *stamp == self.exposure_stamp(boundary));
         let book = self.administrative_market_book.as_ref().unwrap();
         // Births and deaths only change membership in their own pool. Compute
         // exposure and cohort rounding independently, then post in census order.
-        let pools: Vec<_> = book.pool_markets.iter().collect();
-        let changes: Vec<_> = pools.into_par_iter().map(|(pool, center)| {
+        let mut prepared = cache.map(|(_, rows)| rows.into_iter());
+        let pools: Vec<_> = book.pool_markets.iter().map(|(pool, center)| {
+            let cached = prepared.as_mut().and_then(|rows| rows.next())
+                .filter(|(id, _)| id == pool).map(|(_, e)| e);
+            (pool, center, cached)
+        }).collect();
+        let changes: Vec<_> = pools.into_par_iter().map(|(pool, center, cached)| {
             let node = &self.macro_economy.local[center];
             let external = protected.get(&node.unit).copied().unwrap_or(0);
-            let unclassified = self
-                .population
-                .unclassified(pool)
-                .unwrap_or(0)
-                .saturating_sub(self.migration_reserved_at(pool));
-            let mut mothers = unclassified as f64 * 0.23;
-            let mut groups: Vec<_> = self
-                .population
-                .cohorts_in(pool)
-                .map(|(id, definition, n)| {
-                    let n = n
-                        .saturating_sub(self.service.cohort_serving(pool, id))
-                        .saturating_sub(self.migration_reserved_cohort(pool, Some(id)));
-                    mothers +=
-                        self.population.reproductive_share(id, definition, boundary) * n as f64;
-                    (Some(id.clone()), n)
-                })
-                .collect();
-            groups.push((None, unclassified));
-            let available: u64 = groups.iter().map(|(_, n)| n).sum();
+            let Exposure { groups, mothers, available } = cached.unwrap_or_else(|| self.pool_exposure(pool, boundary));
             let exposure = available.saturating_sub(external);
             // Monthly scenario rates. Persistent undernutrition suppresses births and elevates mortality.
             let health = 1. + inputs[center].technology.health;

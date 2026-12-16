@@ -18,10 +18,20 @@ pub struct ArmyOrdnance {
     pub last_day: Option<i64>,
     pub last_demand_milli: BTreeMap<String, i64>,
     pub last_bought_milli: BTreeMap<String, i64>,
+    /// Freight was paid for when dispatched. Keep real receipts apart from
+    /// retail purchases, and never count undelivered units as issued stores.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub last_allocated_milli: BTreeMap<String, i64>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub last_delayed_milli: BTreeMap<String, i64>,
     /// Unspent part of today's field issue. Procurement history and durable
     /// equipment are never debited by a tactical settlement.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub field_stores_milli: BTreeMap<String, i64>,
+    /// Daily staple issues are consumed on distribution, never part of field stores.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rations: Option<RationIssue>,
+    /// Total paid by this unit on last_day, including staple purchases.
     pub last_spending: i64,
     pub mobilized: bool,
     pub peacetime: bool,
@@ -32,7 +42,7 @@ impl Default for ArmyOrdnance {
     fn default() -> Self {
         Self { equipment_milli: BTreeMap::new(), equipment_bp: 0, ammunition_bp: 0, maintenance_bp: 0,
             rail_supported: false, last_day: None, last_demand_milli: BTreeMap::new(), last_bought_milli: BTreeMap::new(),
-            field_stores_milli: BTreeMap::new(), last_spending: 0, mobilized: false, peacetime: false, demobilized: 0, march_credit: 0 }
+            last_allocated_milli: BTreeMap::new(), last_delayed_milli: BTreeMap::new(), field_stores_milli: BTreeMap::new(), rations: None, last_spending: 0, mobilized: false, peacetime: false, demobilized: 0, march_credit: 0 }
     }
 }
 impl ArmyOrdnance {
@@ -41,6 +51,8 @@ impl ArmyOrdnance {
         // Keep the paid receipt and day stamp for accounting and retry protection.
         self.mobilized = false;
         self.last_demand_milli.clear();
+        self.last_delayed_milli.clear();
+        self.last_allocated_milli.clear();
         self.field_stores_milli.clear();
         self.ammunition_bp = 0;
         self.maintenance_bp = 0;
@@ -54,10 +66,11 @@ impl ArmyOrdnance {
             && self.march_credit < 10_000
             && self.field_stores_milli.iter().all(|(good, n)| {
                 matches!(good.as_str(), "ammunition" | "coal" | "coke" | "pig_iron" | "steel" | "crude_petroleum")
-                    && *n > 0 && self.last_bought_milli.get(good).is_some_and(|bought| n <= bought)
+                    && *n > 0 && *n <= self.last_bought_milli.get(good).copied().unwrap_or(0)
+                        .saturating_add(self.last_allocated_milli.get(good).copied().unwrap_or(0))
             })
             && self.equipment_milli.iter().all(|(g,n)| EQUIPMENT.contains(&g.as_str()) && (0..=MAX_AMOUNT).contains(n))
-            && [&self.last_demand_milli, &self.last_bought_milli].into_iter().all(|m|
+            && [&self.last_demand_milli, &self.last_bought_milli, &self.last_allocated_milli, &self.last_delayed_milli].into_iter().all(|m|
                 m.iter().all(|(g,n)| MILITARY_GOODS.contains(&g.as_str()) && (0..=MAX_AMOUNT).contains(n)))
     }
     pub(super) fn march_metres(&mut self, metres: u64, mobility_bp: u64) -> u64 {
@@ -100,18 +113,38 @@ impl StrategicArmy {
     }
 }
 impl InitialWorld {
+    pub(super) fn army_delivery_delayed(&self, id: &str) -> bool {
+        let ordnance = &self.armies.units[id].ordnance;
+        ordnance.last_day == Some(self.clock.current_day())
+            && !ordnance.last_delayed_milli.is_empty()
+            && ordnance.ammunition_bp.min(ordnance.maintenance_bp).min(ordnance.equipment_bp) < 10_000
+    }
+
     pub(super) fn procure_army_day(&mut self, id: &str, sites: &board::Sites) -> io::Result<()> {
+        self.procure_army_day_with_freight(id,sites,None)
+    }
+
+    pub(super) fn procure_army_day_with_freight(&mut self, id: &str, sites: &board::Sites,
+        delivery:Option<fn(&mut Self,&str,&str,i64)->(i64,i64)>
+    ) -> io::Result<()> {
         let day = self.clock.current_day();
         if self.armies.units[id].ordnance.last_day == Some(day) { return Ok(()); }
         if self.armies.units[id].strength == 0 {
+            let army = &self.armies.units[id];
+            let rations = if army.condition.wounded > 0 {
+                let sources = sites.procurement_sources(self, army);
+                let payer = self.ledger.treasury_account(&army.government)?;
+                Some(self.issue_land_rations(id, &sources, &payer)?)
+            } else { None };
             let issue = &mut self.armies.units.get_mut(id).unwrap().ordnance;
             issue.last_day = Some(day);
-            issue.last_spending = 0;
+            issue.last_spending = rations.as_ref().map_or(0, RationIssue::spending);
+            issue.rations = rations;
             issue.last_bought_milli.clear();
             issue.close_field_issue();
             return Ok(());
         }
-        let owner = self.armies.units[id].organization.clone();
+        let owner = self.armies.units[id].government.clone();
         let war = self.active_opponent(&owner).is_some() && !self.armies.units[id].ordnance.peacetime;
         let mut demand = self.armies.units[id].daily_military_demand(war);
         let consumables = demand.clone();
@@ -133,12 +166,28 @@ impl InitialWorld {
         }
         let payer = self.ledger.treasury_account(&owner)?;
         let opening_cash = self.ledger.default_account(&owner).unwrap().available;
+        let mut allocated = BTreeMap::<String,i64>::new();
+        let mut delayed = BTreeMap::<String,i64>::new();
+        for (good, &n) in &demand {
+            let Some(draw) = delivery else { break };
+            let (delivered, outstanding) = draw(self, id, good, n);
+            if !(0..=n).contains(&delivered) || outstanding<0 {
+                return Err(invalid("invalid army freight delivery"));
+            }
+            if delivered > 0 { allocated.insert(good.clone(), delivered); }
+            // Do not instantly replace an allocated shipment on a long or
+            // interrupted route by purchasing the very same order again.
+            let held = outstanding.min(n - delivered);
+            if held > 0 { delayed.insert(good.clone(), held); }
+        }
         let mut bought = BTreeMap::<String,i64>::new();
         let mut spending = 0i64;
-        for (source, center, _) in sources {
+        for (source, center, _) in sources.iter().cloned() {
             let market = self.macro_economy.markets()[&source].id.clone();
             for (good, requested) in &demand {
-                let left = *requested - bought.get(good).copied().unwrap_or(0);
+                let left = *requested - bought.get(good).copied().unwrap_or(0)
+                    - allocated.get(good).copied().unwrap_or(0)
+                    - delayed.get(good).copied().unwrap_or(0);
                 if left <= 0 { continue; }
                 let Some(stock) = self.macro_economy.local_good(&center, good) else { continue };
                 let available = (stock.inventory * 1000.).floor().clamp(0., MAX_AMOUNT as f64) as i64;
@@ -163,12 +212,19 @@ impl InitialWorld {
                 *bought.entry(good.clone()).or_default() += n;
             }
         }
+        // Keep existing commitments ahead of new spending. No duplicate
+        // routing search, no direct access to a national pool or free rations.
+        let rations = self.issue_land_rations(id, &sources, &payer)?;
+        spending += rations.spending();
         let army = self.armies.units.get_mut(id).unwrap();
+        army.ordnance.rations = Some(rations);
+        let issued = |good:&str| bought.get(good).copied().unwrap_or(0)
+            + allocated.get(good).copied().unwrap_or(0);
         let mut ammo = 10_000u16;
         let mut maintenance = 10_000u16;
         army.ordnance.field_stores_milli.clear();
         for (good, n) in &consumables {
-            let got = bought.get(good).copied().unwrap_or(0).min(*n);
+            let got = issued(good).min(*n);
             if got > 0 {
                 army.ordnance.field_stores_milli.insert(good.clone(), got);
             }
@@ -176,7 +232,7 @@ impl InitialWorld {
             if good == "ammunition" { ammo = ratio; } else { maintenance = maintenance.min(ratio); }
         }
         for good in EQUIPMENT {
-            let received = bought.get(good).copied().unwrap_or(0)
+            let received = issued(good)
                 .saturating_sub(consumables.get(good).copied().unwrap_or(0)).max(0);
             *army.ordnance.equipment_milli.entry(good.into()).or_default() += received;
         }
@@ -187,6 +243,8 @@ impl InitialWorld {
         army.ordnance.rail_supported = rail;
         army.ordnance.last_demand_milli = demand;
         army.ordnance.last_bought_milli = bought;
+        army.ordnance.last_allocated_milli = allocated;
+        army.ordnance.last_delayed_milli = delayed;
         army.ordnance.last_spending = spending;
         army.ordnance.mobilized = war;
         let shortage = 10_000 - ammo.min(maintenance).min(army.ordnance.equipment_bp);

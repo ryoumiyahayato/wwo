@@ -1,7 +1,7 @@
 //! One resident account per catchment and social class. Only posted funds
 //! can pay for orders, including the first day's purchases.
 use super::{Account, Ledger, PaymentLeg, CURRENCY, MAX_AMOUNT};
-use crate::formal_save::invalid;
+use crate::{formal_bootstrap::market_party::LocalPopulation, formal_save::invalid};
 use std::{collections::BTreeMap, io};
 
 const CLASSES: [usize; 5] = [0, 1, 2, 3, 4];
@@ -92,7 +92,7 @@ impl Ledger {
     /// The collector remits the full invoice immediately. LocalMarket already
     /// recognizes these sales, so they must never also enter receipts_due.
     pub(crate) fn pay_household_orders(
-        &mut self, center: &str, market: &str, minute: i64, spent: [i64; 5],
+        &mut self, LocalPopulation { center }: LocalPopulation<'_>, market: &str, minute: i64, spent: [i64; 5],
     ) -> io::Result<()> {
         let batch = format!("household-retail:{center}:{minute}");
         let redemption = format!("producer-receipts:retail:{center}:{minute}");
@@ -107,7 +107,7 @@ impl Ledger {
             return Err(invalid("household remittance exceeds clearing capacity"));
         }
         let accounts = CLASSES.map(|c| format!("account:{}", owner(center, c)));
-        let seller = format!("account:market_receipts:{market}");
+        let seller = Ledger::market_account_id(market);
         let ids = CLASSES.map(|c| format!("{batch}:{c}"));
         let mut legs = Vec::new();
         for c in CLASSES {

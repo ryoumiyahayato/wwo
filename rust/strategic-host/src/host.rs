@@ -122,6 +122,7 @@ struct Host {
     loading_fade:Option<Instant>,loading_status:String,
     debug:bool,perf_at:Instant,perf_frames:u32,perf:Diagnostics,
     population_debug:Option<pop_debug_ui::Panel>,
+    published_desk: Option<(formal_ui::gameplay::Drawer, [u32; 2], Vec<(crate::overlay::Mesh, ui::Ink)>, Vec<ui::Hit>)>,
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
     last_frame_start:Instant,last_activity:Instant,
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
@@ -129,6 +130,7 @@ struct Host {
     last_camera_input:Option<Instant>,
     sim_deferred_since:Option<Instant>,
     selected_army:Option<String>,
+    staff_map:crate::staff_map::Layer,
     battle_terrain:Option<(MilitaryCell,Arc<BattlefieldTerrain>)>,
     battle_view:Option<battle_view::View>,
     battle_pointer_release:bool,
@@ -359,11 +361,11 @@ impl Host {
             opening_nav: lobby::Selection::default(),
             lobby_page:lobby::Page::Home,lobby_country,lobby_request:false,country_directory:lobby::Directory::default(),
             bridge_wait:Instant::now(),seen_lobby_busy:false,departure_requested:false,
-            loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,
+            loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,published_desk:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,last_present:started,employment,market_focus_serial:0,
             military_pick:None,last_camera_input:None,sim_deferred_since:None,
-            selected_army:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
+            staff_map:Default::default(),selected_army:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
         host.sync_diagnostics();
         Ok(host)
@@ -373,6 +375,11 @@ impl Host {
         let changes_thematic=crate::thematic_map::changes_metrics(&request);
         #[cfg(windows)]
         if let Some(native)=&mut self.config.native {
+            // Native inspection only selects the local drawer. The bridge still needs its request.
+            if matches!(request, Request::Inspect { .. }) {
+                self.dirty = true;
+                return;
+            }
             self.transport_detail=None;
             let had_session=self.state.session.is_some();
             let revision=native.revision;
@@ -692,6 +699,13 @@ impl Host {
         let id=id.strip_prefix("state:").unwrap_or(id);
         self.world.polities.iter().position(|p|p.id==id)
     }
+    fn native_session_active(&self) -> bool {
+        #[cfg(windows)]
+        if let Some(native) = &self.config.native {
+            return native.settling_day() || native.active_world().is_some();
+        }
+        false
+    }
     fn written_world(&self) -> Option<&wwo_map_lab::formal_bootstrap::InitialWorld> {
         #[cfg(windows)]
         if let Some(native) = &self.config.native {
@@ -710,11 +724,9 @@ impl Host {
     }
 
     fn military_grid_size(&self) -> u8 {
-        // Keep the 1 km transition at the same grid width in pixels as the 5 km transition.
-        if self.camera.mpp < 36. {
-            1
-        } else if self.camera.mpp < 180. {
-            5
+        if self.camera.mpp < 180. {
+            let focus = self.camera.vector(self.cursor,self.size).map(camera::geographic).or(self.military_pick);
+            focus.and_then(|p| self.written_world()?.military_site_grid(p,5)).map_or(25, |c| c.size_km)
         } else if self.camera.mpp < 800. {
             25
         } else {
@@ -727,7 +739,7 @@ impl Host {
             return None;
         }
         let coordinates = self.military_pick?;
-        let cell = MilitaryCell::at(coordinates, self.military_grid_size())?;
+        let cell = self.written_world()?.military_site_grid(coordinates,if self.camera.mpp < 180. {5} else {self.military_grid_size()})?;
         Some(SelectedMilitaryCell { cell, coordinates })
     }
 
@@ -743,7 +755,7 @@ impl Host {
                 let world = self.written_world()?;
                 Some((world, world.armies().get(id)?))
             }) {
-                let organization = world.organization_display_name(&army.organization, self.skin.english());
+                let organization = world.organization_display_name(&army.government, self.skin.english());
                 let label = self.skin.choose("军团", "army");
                 let people = self.skin.choose("人", "troops");
                 message.push_str(&format!("  {organization} · {label} ({} {people})", army.strength));
@@ -1226,15 +1238,41 @@ impl Host {
         }
         let mut hits=hits;
         let mut journal = Vec::new();
+        if let Some(world)=transport_world.filter(|_| self.staff_visible()) {
+            let staff=crate::staff_map::View{world,places:&self.world.places,date:&date,camera:&self.camera,size:self.size,skin:&self.skin,
+                phase:self.water_phase as f32,readable:may_read};
+            self.staff_map.draw(staff,&hits,&mut meshes[0].0,&mut journal,|id|{
+                let i=self.world.polities.iter().position(|p|p.id==id)?;
+                let record=self.visuals.record(i);
+                record.active(&date).then_some(record.flag)
+            },|ll| self.renderer.as_ref()?.political_water_at(ll));
+        } else { self.staff_map.hide(); }
         if !loading && !self.in_lobby() && self.gameplay_visible() {
-            if let Some(world) = written_world {
+            let drawer = self.hud.desk.drawer;
+            let current = self.published_desk.as_ref().is_some_and(|(page, size, ..)| *page == drawer && *size == self.size);
+            if written_world.is_some() || !current {
+                let start = hits.len();
                 let (mut surface,mut text)=(crate::overlay::Mesh::default(),crate::overlay::Mesh::default());
-                formal.gameplay(&self.world,world,&self.thematic,&mut surface,&mut text,&mut hits);
-                journal.extend([(surface,ui::Ink::Solid),(text,ui::Ink::HudText)]);
+                if let Some(world) = written_world {
+                    formal.gameplay(&self.world,world,&self.thematic,&mut surface,&mut text,&mut hits);
+                } else if let formal_ui::gameplay::Drawer::Region(i) = drawer {
+                    let name = self.world.admin.get(i).filter(|_| may_read || self.home_map_object(home, Object::Administration(i)))
+                        .map(|r| self.skin.division_name(r));
+                    formal.pending_region(name, &mut surface, &mut text, &mut hits);
+                }
+                self.published_desk = Some((drawer, self.size,
+                    vec![(surface,ui::Ink::Solid),(text,ui::Ink::HudText)], hits[start..].to_vec()));
+            } else if let Some((.., published)) = &self.published_desk {
+                hits.extend_from_slice(published);
             }
+        } else {
+            self.published_desk = None;
         }
         if let Some(panel)=self.population_debug.as_ref().filter(|_|!loading&&!self.in_lobby()) {
             let (layers,text)=meshes.split_at_mut(12);
+            let _draw = wwo_map_lab::runtime_perf::span(if panel.page == pop_debug_ui::Page::Market {
+                "ui_f6_draw"
+            } else { "ui_f7_draw" });
             panel.draw(self.size,&self.skin,&mut layers[11].0,&mut text[0].0,written_world);
         }
         if let Some((_,status))=&self.screenshot_status {
@@ -1375,8 +1413,12 @@ impl Host {
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
             catalogue.plan_mesh(&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
-        if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
-            (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)? {
+        let render_time = wwo_map_lab::runtime_perf::span("wgpu_render");
+        if let Some((_, _, layers, _)) = &self.published_desk { journal.extend(layers.iter().map(|(mesh, ink)| (crate::overlay::Mesh { vertices: mesh.vertices.clone(), indices: mesh.indices.clone() }, *ink))); }
+        let rendered = renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
+            (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)?;
+        drop(render_time);
+        if let Some(result) = rendered {
             #[cfg(windows)]
             if !loading && self.config.native.is_some() {
                 crate::desktop_start::notify_program_update("ready");
@@ -1424,10 +1466,14 @@ impl Host {
             return Ok(());
         }
         #[cfg(windows)]
-        let fixture = self.config.native.as_ref().and_then(native_start::NativeSession::active_world)
-            .and_then(|world| world.land_battle_record());
+        let world = self.config.native.as_ref().and_then(native_start::NativeSession::active_world);
         #[cfg(not(windows))]
-        let fixture: Option<&wwo_map_lab::formal_bootstrap::WorldLandBattle> = None;
+        let world: Option<&wwo_map_lab::formal_bootstrap::InitialWorld> = None;
+        let Some(world) = world else {
+            self.leave_battle_view();
+            return Ok(());
+        };
+        let fixture = world.land_battle_record();
         let (Some(view), Some(terrain), Some(fixture)) = (
             self.battle_view.as_ref(), self.battle_terrain.as_ref().map(|(_,terrain)|terrain.as_ref()), fixture,
         ) else {
@@ -1439,7 +1485,8 @@ impl Host {
             return Ok(());
         }
         let renderer = self.renderer.as_mut().unwrap();
-        let meshes = battle_view::hud(self.size, &self.skin, view, fixture, terrain, renderer.battle_uses_original_model(),
+        let roster = battle_view::Roster::read(world, fixture, self.state.session.as_ref());
+        let meshes = battle_view::hud(self.size, &self.skin, view, fixture, &roster, terrain, renderer.battle_uses_original_model(),
             self.debug.then_some(self.perf.rate), self.state.session.as_ref());
         let map_view = View::new(&self.camera, self.size);
         let battle_frame = render::BattleFrame { view: &view.camera, state: &fixture.battle, terrain };

@@ -128,7 +128,7 @@ impl InitialWorld {
             .map(|(id, node)| (id.clone(), node.hours))
             .collect();
         let mut labor = self.shift_labor(boundary);
-        #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::mark("shift_labor");
+        crate::formal_bootstrap::step::mark("shift_labor");
         // Reservations remain residents at the origin until arrival. They are
         // absent from its workforce even when another pool supplies market hours.
         let mut shifts = Vec::new();
@@ -178,11 +178,12 @@ impl InitialWorld {
             // inactive operator and credit suspension still take precedence.
             let stopped = stopped && mandate.is_none();
             // A funded order can arrive between capital reviews. Allow
-            // one trial batch for the original AI operator under the same
-            // recovery conditions. Only actual production reopens the site.
+            // one trial batch for the original AI operator. The shift below
+            // checks net margin with today's productive crew, not the nominal
+            // headcount used in capital reviews. Only production reopens it.
             let trial = stopped && operator == plant.organization()
                 && self.industrial_opportunity(plant, &crisis)
-                    .is_some_and(|s| s.margin > 0. && s.gap > 0. && s.can_restart);
+                    .is_some_and(|s| s.gap > 0. && s.can_restart);
             let autonomous = review && !self.player_directs(&operator)
                 && !self.enterprises.equity.contains_key(&operator)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm)
@@ -380,16 +381,16 @@ impl InitialWorld {
                 self.enterprises.industry_batches.as_mut().unwrap().insert(firm, prior + completed);
             }
         }
-        #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::mark("industrial_shifts");
+        crate::formal_bootstrap::step::mark("industrial_shifts");
         self.macro_economy.settle_producer_payouts(
             &mut self.ledger, boundary.snapshot().total_minutes, invoices,
         )?;
-        #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::mark("settle_producer_payouts");
+        crate::formal_bootstrap::step::mark("settle_producer_payouts");
         for payment in distributions {
             payment.settle(&mut self.ledger, boundary.snapshot().total_minutes)?;
         }
         self.macro_economy.price_workshop_shortages();
-        #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::mark("price_workshop_shortages");
+        crate::formal_bootstrap::step::mark("price_workshop_shortages");
         Ok(())
     }
 }

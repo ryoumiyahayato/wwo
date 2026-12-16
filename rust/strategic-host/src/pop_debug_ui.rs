@@ -527,7 +527,10 @@ struct PanelFrame {
     text: Mesh,
 }
 
+type PanelUpdate = Box<dyn FnOnce(&mut Panel) + Send>;
+
 pub struct Panel {
+    pending: Option<std::sync::mpsc::Receiver<PanelUpdate>>,
     observer: bool,
     pub observer_polity: Option<usize>,
     frame: RefCell<PanelFrame>,
@@ -553,7 +556,7 @@ pub struct Panel {
 impl Default for Panel {
     fn default() -> Self {
         Self {
-            observer: false, observer_polity: None, frame: RefCell::default(),
+            pending: None, observer: false, observer_polity: None, frame: RefCell::default(),
             input: String::new(), query: "world".into(), scroll: 0, page: Page::Overview,
             place_name: None, revision: None, overview: Overview::default(),
             structure: Structure::default(), needs: Needs::default(), days: Vec::new(),
@@ -575,11 +578,91 @@ impl Panel {
     }
 
     pub fn switch_page(&mut self, page: Page) {
+        self.pending = None;
+        self.revision = None;
         self.page = page;
         self.chart_cursor = None;
         self.scroll = 0;
         self.input.clear();
         self.market = MarketMonitor::default();
+    }
+
+    pub fn request_market(&mut self) {
+        self.pending = None;
+        self.market.day = None;
+    }
+
+    pub fn publish_read(&mut self) -> bool {
+        let Some(rx) = &self.pending else { return false };
+        let result = rx.try_recv();
+        if matches!(result, Err(std::sync::mpsc::TryRecvError::Empty)) { return false; }
+        self.pending = None;
+        if let Ok(update) = result { update(self); } else { self.set_error(); }
+        true
+    }
+
+    // Keep the last published report responsive. Changing location or page
+    // drops its receiver, so an old reply cannot replace a newer selection.
+    pub fn prepare_read(&mut self, world: &InitialWorld) -> Option<impl FnOnce(&InitialWorld) + Send + 'static> {
+        let page = self.page;
+        if self.pending.is_some() || if page == Page::Market { !self.market_due(world) }
+            else { self.revision == Some((world.clock().current_day(), world.population().journal_revision())) }
+        { return None; }
+        let (send, recv) = std::sync::mpsc::channel::<PanelUpdate>();
+        self.pending = Some(recv);
+        let query = self.query.clone();
+        let place_name = self.place_name.clone();
+        let baseline = self.market.baseline;
+        Some(move |world: &InitialWorld| {
+            let mut panel = Panel { page, place_name, ..Default::default() };
+            if page == Page::Market {
+                panel.market.baseline = baseline;
+                panel.refresh_market(world);
+                let MarketMonitor { day, reading, baseline, products, .. } = panel.market;
+                let _ = send.send(Box::new(move |current| {
+                    current.market.day = day;
+                    current.market.baseline = baseline;
+                    current.market.reading = reading;
+                    if current.market.products.is_empty() { current.market.products = products; }
+                    current.market.chart.invalidate();
+                }));
+                return;
+            }
+            let population = world.population();
+            let clock = world.clock();
+            panel.revision = Some((clock.current_day(), population.journal_revision()));
+            match world.inspect_population_brief(&query) {
+                Ok(report) => {
+                    let social = (report.population_total.is_some() && matches!(panel.page,
+                        Page::Structure | Page::Needs))
+                        .then(|| population.social_distribution(report.account_id)).flatten();
+                    let needs = (panel.page == Page::Needs)
+                        .then(|| world.population_household_needs_with_social(&report, social.as_ref())).flatten();
+                    let labour = (panel.page == Page::Structure).then(|| {
+                        report.structure.as_ref().map(|structure| {
+                            population.labor_supply(report.account_id, structure, social.as_ref())
+                        })
+                    }).flatten();
+                    let days = if panel.page == Page::Changes && report.population_total.is_some() {
+                        population.recorded_population_days(report.account_id, clock, 14)
+                    } else {
+                        Vec::new()
+                    };
+                    panel.set_report(&report, social.as_ref(), needs.as_ref(), labour.as_ref(), world.macro_economy(), days);
+                }
+                Err(_) => panel.set_error(),
+            }
+            let Panel { overview, revision, structure, needs, days, failed, .. } = panel;
+            let _ = send.send(Box::new(move |current| {
+                current.overview = overview;
+                current.revision = revision;
+                current.structure = structure;
+                current.needs = needs;
+                current.days = days;
+                current.failed = failed;
+                current.class = current.class.min(current.needs.classes.len());
+            }));
+        })
     }
 
     pub fn market_due(&self, world: &InitialWorld) -> bool {
@@ -644,6 +727,7 @@ impl Panel {
     // Coalesce clicks while the settlement thread owns the world. The published
     // report and rendered frame stay intact until the next successful read.
     pub fn defer_query(&mut self, query: String, clear_input: bool) {
+        self.pending = None;
         if self.query != query { self.reset_location(); }
         self.query = query;
         self.revision = None;

@@ -110,7 +110,7 @@ impl InitialWorld {
             && !self.army_unavailable_for_land(army)
             && !self.armies.pending.iter().any(|id| id == army)
             && self.armies().get(army).is_some_and(|a| {
-                a.organization == owner
+                a.government == owner
                     && a.strength >= 50
                     && a.supply == ArmySupply::Connected
                     && a.destination.is_none()
@@ -234,7 +234,7 @@ impl InitialWorld {
                     if self
                         .armies()
                         .get(army)
-                        .is_none_or(|a| a.organization != r.order.government)
+                        .is_none_or(|a| a.government != r.order.government)
                         || !(350..=3500).contains(&r.paid)
                         || r.paid % 7 != 0
                         || r.price != 1 || r.price_ticks.is_some()

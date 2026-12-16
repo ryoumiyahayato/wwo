@@ -51,6 +51,7 @@ mod administration;
 mod economic_population;
 mod population_lookup;
 pub(crate) mod bulk_trade;
+pub mod market_party;
 pub(crate) use save::WorldSnapshot;
 #[cfg(test)]
 use step::day_measurement;
@@ -60,6 +61,7 @@ mod travel_live;
 pub mod freight;
 #[path = "formal_economy_read.rs"]
 pub mod economy_read;
+pub mod market_quotes;
 #[path = "thematic_overlays.rs"]
 pub mod thematic_overlays;
 #[path = "formal_migration.rs"]
@@ -365,6 +367,7 @@ pub struct InitialWorld {
     administrative_state: Arc<AdminStateTable>,
     administrative_markets: Option<BTreeMap<AdminId, Arc<MarketStatus>>>,
     administrative_market_book: Option<administration::MarketBook>,
+    market_quotes: market_quotes::Archive,
     organization_directory: Arc<OrganizationDirectory>,
     organization_members: OrganizationMembers,
     regime: regime::RegimeState,
@@ -390,6 +393,7 @@ pub struct InitialWorld {
     clock: GameClock,
     // Runtime-only: a failed day cannot be advanced again or written as a save.
     pending_day_start: Option<GameClock>,
+    intraday: step::Intraday,
     pub(crate) population: Population,
     macro_economy: MacroEconomy,
     character: CharacterOutput,
@@ -1038,7 +1042,8 @@ impl InitialWorld {
     }
 
     pub(crate) fn local_bread_offer_for(&self, person: &str, qty: i64) -> Option<BreadOffer<'_>> {
-        self.enterprises.bread_offer(&self.enterprise_opening, self.current_place(person)?, qty)
+        self.enterprises.bread_offer(&self.enterprise_opening, self.current_place(person)?, qty,
+            |firm| self.market_firm_by_alias(firm).ok())
     }
 
     pub fn buy_local_bread(&mut self, qty: i64) -> io::Result<i64> {
@@ -1051,7 +1056,8 @@ impl InitialWorld {
     ) -> io::Result<Option<i64>> {
         if qty <= 0 { return Err(invalid("bread quantity must be positive")); }
         let Some(place) = self.current_place(person) else { return Ok(None); };
-        let Some(offer) = self.enterprises.bread_offer(&self.enterprise_opening, place, qty) else { return Ok(None); };
+        let Some(offer) = self.enterprises.bread_offer(&self.enterprise_opening, place, qty,
+            |firm| self.market_firm_by_alias(firm).ok()) else { return Ok(None); };
         observe_offer(&offer);
         let record = format!("personal_life:{}", self.next_living_record);
         if let Some(holding) = self.holdings.get(person).and_then(|goods| goods.get("bread")) {

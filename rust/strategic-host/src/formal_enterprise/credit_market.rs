@@ -68,7 +68,7 @@ impl MacroEconomy {
             return Err(invalid("insufficient local inventory for funded investment"));
         }
         let amount = stock.quote(milli)?;
-        Ok((stock.price_centimes, amount))
+        Ok((stock.ask_cap_centimes.map_or(stock.price_centimes, |cap| cap.min(stock.price_centimes)), amount))
     }
     pub(crate) fn credit_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64,
         pay: impl FnOnce(i64) -> io::Result<()>) -> io::Result<(i64, i64)> {
@@ -113,11 +113,12 @@ impl MacroEconomy {
     fn apply_spot_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64, amount: i64) {
         let quantity = milli as f64 / 1000.;
         let local = self.local.get_mut(center).unwrap();
+        let ticks = local.goods[good].ask_ticks();
         local.history.fill(&mut self.trade_sequence, self.inputs.indexes[good],
-            local.goods[good].unit_price(), quantity);
+            ticks as f64 / super::PRICE_SCALE as f64, quantity);
         local.goods.get_mut(good).unwrap().inventory -= quantity;
         #[cfg(test)]
-        super::soak::spot(good, quantity, local.goods[good].price_ticks(), amount);
+        super::soak::spot(good, quantity, ticks, amount);
         local.record_paid_order(good, quantity);
         Self::update_producer_receipts(&mut self.producer_receipts, local, amount);
         let aggregate = self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap();

@@ -225,8 +225,15 @@ pub(super) struct CustomsEndpoint {
 }
 
 impl CustomsEndpoint {
+    pub(super) fn uniform_rate(&self, source: &Self, domestic: bool) -> Option<u16> {
+        if self.total == 0 || source.total == 0 || domestic && !(self.located && source.located) { return Some(0); }
+        if self.shares.len() != 1 || source.shares.len() != 1 { return None; }
+        let (owner, &(_, rate)) = self.shares.first_key_value().unwrap();
+        Some(if source.known == 0 || source.shares.contains_key(owner) { 0 } else { rate })
+    }
+
     pub(super) fn duty_from(&self, source: &Self, domestic: bool, value: i64) -> i64 {
-        if self.total == 0 || source.total == 0 || domestic && !(self.located && source.located) { return 0; }
+        if let Some(rate) = self.uniform_rate(source, domestic) { return Self::duty(value, rate); }
         self.shares.iter().map(|(owner, &(share, rate))| {
             if rate == 0 { return 0; }
             let foreign = source.known - source.shares.get(owner).map_or(0, |(n, _)| *n);
@@ -635,7 +642,15 @@ impl InitialWorld {
             for (center, districts) in centers {
                 let weight = unlocated + local_value(center) / districts.len() as f64;
                 for id in districts {
-                    *weights.entry(self.district_owner(id).map(str::to_owned)).or_default() += weight;
+                    let share_bp = self.occupation_tax_share_bp(id);
+                    let collectable = if share_bp == 10_000 { weight } else {
+                        let reduced = weight * f64::from(share_bp) / 10_000.;
+                        // Retain the original denominator. Untaxable activity is not
+                        // redistributed to any other district, government or treasury.
+                        *weights.entry(None).or_default() += weight - reduced;
+                        reduced
+                    };
+                    *weights.entry(self.district_owner(id).map(str::to_owned)).or_default() += collectable;
                 }
             }
         }
@@ -663,9 +678,7 @@ impl InitialWorld {
             } else {
                 assessment
             };
-            let treasury = self.ledger.treasury_account(&owner)?;
-            self.macro_economy
-                .remit_levy(&area.unit, &mut self.ledger, &treasury, day, amount)?;
+            self.remit_garrison_levy(&area.unit, &area.districts, &owner, day, amount)?;
             owners.push(owner);
         }
         Ok(owners)
@@ -674,11 +687,17 @@ impl InitialWorld {
     // Cache the controllers and rates, preserving both fractional rounding
     // steps for mixed jurisdictions. Settlement still assesses the actual lot.
     pub(super) fn customs_endpoint(&self, unit: &str, place: &str) -> CustomsEndpoint {
+        self.cached_customs_endpoint(unit, place, &mut BTreeMap::new())
+    }
+
+    pub(super) fn cached_customs_endpoint(&self, unit: &str, place: &str,
+        rates: &mut BTreeMap<String, u16>) -> CustomsEndpoint {
         let shares = self.customs_shares(unit, Some(place));
         let total = shares.values().sum();
         let known = total - shares.get(&None).copied().unwrap_or(0);
         let shares = shares.into_iter().map(|(owner, n)| {
-            let rate = owner.as_deref().and_then(|id| self.tax_rates(id)).map_or(0, |rates| rates.import_bp);
+            let rate = owner.as_ref().map_or(0, |id| *rates.entry(id.clone())
+                .or_insert_with(|| self.tax_rates(id).map_or(0, |rates| rates.import_bp)));
             (owner, (n, rate))
         }).collect();
         CustomsEndpoint { shares, total, known, located: self.administrative_opening.places.contains_key(place) }
@@ -773,11 +792,14 @@ impl InitialWorld {
     pub(super) fn assess_arrivals(&mut self, first: usize) -> io::Result<()> {
         for i in first..self.macro_economy.last_arrivals().len() {
             let row = &self.macro_economy.last_arrivals()[i];
+            if matches!(row.settlement(), crate::formal_macro::SettlementMode::DirectAllocation) { continue; }
             let places = row.carriage.as_ref().and_then(|c| c.centers.as_ref()).map(|[a,b]| (a.as_str(), b.as_str()));
             let dues = self.import_duties(&row.origin, &row.destination, places, row.value_centimes);
             if !dues.is_empty() {
                 let destination = row.destination.clone();
+                let duty = dues.iter().map(|(_, value)| *value).sum::<i64>();
                 let balances = self.assessed_balances(&destination, dues)?;
+                self.macro_economy.capitalize_duty(i, duty);
                 self.record_duties(&destination, balances);
             }
         }

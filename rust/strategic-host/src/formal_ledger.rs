@@ -525,8 +525,10 @@ impl Ledger {
         result
     }
 
+    pub(crate) fn market_account_id(market: &str) -> String { format!("account:market_receipts:{market}") }
+
     fn market_receipts_account(&mut self, market: &str) -> io::Result<(String, bool)> {
-        let to = format!("account:market_receipts:{market}");
+        let to = Self::market_account_id(market);
         let created = !self.accounts.contains_key(&to);
         if created {
             if self.default_account(market).is_some() {
@@ -535,7 +537,7 @@ impl Ledger {
             self.insert_account(to.clone(), Account::new(market, MARKET_ROLE, 0));
         } else {
             let seller = &self.accounts[&to];
-            if seller.role != MARKET_ROLE || seller.owner != market {
+            if seller.role != MARKET_ROLE || seller.owner != market || seller.denomination != CURRENCY {
                 return Err(invalid("invalid market receipt account"));
             }
         }
@@ -605,10 +607,7 @@ impl Ledger {
     ) -> io::Result<()> {
         if reserve == 0 { return pay(self, market); }
         let id = format!("reserve_conversion:{market}:{reference}");
-        let account = format!("account:market_receipts:{market}");
-        let created = !self.accounts.contains_key(&account);
-        if created { self.insert_account(account.clone(), Account::new(market, MARKET_ROLE, 0)); }
-        if self.accounts[&account].owner != market || self.accounts[&account].role != MARKET_ROLE { return Err(invalid("invalid market reserve account")); }
+        let (account, created) = self.market_receipts_account(market)?;
         let previous_minute = self.last_minute;
         if let Err(error) = self.fund_from_issue(&id, &account, reserve, minute, "reserve_conversion", market) {
             if created { self.remove_account(&account); }
@@ -631,26 +630,18 @@ impl Ledger {
     pub(crate) fn redeem_producer_receipts(&mut self, market:&str, center:&str, due:i64, minute:i64) -> io::Result<i64> {
         let paid = due.min(self.market_cash(market));
         if paid > 0 {
-            self.transfer(&format!("producer-receipts:{center}:{minute}"), &format!("account:market_receipts:{market}"),
+            self.transfer(&format!("producer-receipts:{center}:{minute}"), &Self::market_account_id(market),
                 SOURCE,paid,minute,"producer_receipts",center)?;
         }
         Ok(paid)
     }
 
     pub(crate) fn ensure_market_seller(&mut self, market: &str) -> io::Result<()> {
-        let id = format!("account:market_receipts:{market}");
-        if !self.accounts.contains_key(&id) {
-            self.insert_account(id.clone(), Account::new(market, MARKET_ROLE, 0));
-        }
-        let account = &self.accounts[&id];
-        if account.owner != market || account.role != MARKET_ROLE || account.denomination != CURRENCY {
-            return Err(invalid("invalid market receipt account"));
-        }
-        Ok(())
+        self.market_receipts_account(market).map(|_| ())
     }
 
     pub(crate) fn market_cash(&self, market: &str) -> i64 {
-        self.accounts.get(&format!("account:market_receipts:{market}"))
+        self.accounts.get(&Self::market_account_id(market))
             .filter(|a| a.owner == market && a.role == MARKET_ROLE)
             .map_or(0, |a| a.balance - a.reserved)
     }
@@ -757,7 +748,7 @@ impl Ledger {
         if self.transaction_indexes.contains_key(&id) {
             return Err(invalid("freight sale has already been settled"));
         }
-        let from = format!("account:market_receipts:{market}");
+        let from = Self::market_account_id(market);
         let market_account = self.accounts.get(&from).filter(|a| a.role == MARKET_ROLE && a.owner == market && a.denomination == CURRENCY)
             .ok_or_else(|| invalid("目的地市场尚无实收资金。"))?;
         if amount > market_account.balance - market_account.reserved {
@@ -1466,15 +1457,15 @@ mod tests {
     }
 
     #[test]
-    fn account_index_keeps_the_first_id_and_removes_a_rolled_back_market_account() {
+    fn account_index_rejects_a_second_market_account_before_reserve_conversion() {
         let mut ledger = Ledger::initialize_people([("person:buyer", 0)]).unwrap();
         let owner = "organization:index_test";
         let treasury = ledger.treasury_account(owner).unwrap();
         let market = format!("account:market_receipts:{owner}");
         assert_eq!(ledger.default_account(owner).unwrap().account_id, treasury);
-        assert!(ledger.pay_with_market_reserve(owner, 1, "account_index", 0, |ledger, _| {
-            assert_eq!(ledger.default_account(owner).unwrap().account_id, market);
-            Err(invalid("cancel the temporary account"))
+        assert!(ledger.ensure_market_seller(owner).is_err());
+        assert!(ledger.pay_with_market_reserve(owner, 1, "account_index", 0, |_, _| {
+            panic!("ambiguous owner reached settlement")
         }).is_err());
         assert_eq!(ledger.default_account(owner).unwrap().account_id, treasury);
         assert!(!ledger.accounts.contains_key(&market));

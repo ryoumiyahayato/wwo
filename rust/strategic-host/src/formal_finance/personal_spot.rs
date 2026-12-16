@@ -34,7 +34,7 @@ impl MacroEconomy {
         let to = ledger.default_account(seller).ok_or_else(|| invalid("missing seller account"))?.account_id.to_owned();
         let posted_id = format!("{sale}:market");
         let cleared_id = format!("{sale}:producer");
-        let market_account = format!("account:market_receipts:{}", market.id);
+        let market_account = Ledger::market_account_id(&market.id);
         let mut legs = Vec::with_capacity(2);
         if free > 0 {
             legs.push(PaymentLeg { id: &posted_id, from: &market_account, to: &to, amount: free,

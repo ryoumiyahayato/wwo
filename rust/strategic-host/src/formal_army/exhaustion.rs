@@ -17,6 +17,8 @@ pub struct WarExhaustion {
 pub struct DistrictWarEffects {
     pub war_exhaustion: u16,
     pub unrest_bp: u16,
+    #[serde(default)]
+    pub draft_pressure_bp: u16,
     pub antiwar_bp: u16,
     pub radicalization_bp: u16,
     pub(super) pending_deaths: u64,
@@ -30,7 +32,7 @@ pub(super) struct WarBook {
 }
 impl InitialWorld {
     pub fn demobilize_player_army(&mut self, id: &str, proportion_bp: u16) -> io::Result<u64> {
-        let owner = self.armies().get(id).map(|army| army.organization.clone())
+        let owner = self.armies().get(id).map(|army| army.government.clone())
             .ok_or_else(|| invalid("军团已不存在"))?;
         if !self.player_alive() || !self.player_directs(&owner) {
             return Err(invalid("没有该军团的指挥权限"));
@@ -42,7 +44,7 @@ impl InitialWorld {
     pub fn district_war_effects(&self, district: AdminId) -> Option<&DistrictWarEffects> { self.armies.war.districts.get(&district) }
     pub fn military_depot(&self, owner: &str) -> Option<&BTreeMap<String,i64>> { self.armies.depots.get(owner) }
     pub(crate) fn war_unrest_bp(&self, district: AdminId) -> u16 {
-        self.district_war_effects(district).map_or(0, |w| w.unrest_bp)
+        self.district_war_effects(district).map_or(0, |w| w.unrest_bp.saturating_add(w.draft_pressure_bp).min(10_000))
     }
     pub fn recruitment_response_bp(&self, owner: &str, district: AdminId) -> u16 {
         let country = self.war_exhaustion(owner).map_or(0, |w| w.war_exhaustion);
@@ -52,7 +54,7 @@ impl InitialWorld {
     /// Release survivors from their original service/cohort reservations. They
     /// already belong to Population: adding them again would duplicate residents.
     pub fn demobilize_army(&mut self, owner: &str, id: &str, proportion_bp: u16) -> io::Result<u64> {
-        let a = self.armies.units.get(id).filter(|a| a.organization == owner)
+        let a = self.armies.units.get(id).filter(|a| a.government == owner)
             .ok_or_else(|| invalid("organization does not command this army"))?;
         if proportion_bp == 0 || proportion_bp > 10_000 || self.armies.engaged(id) || self.army_unavailable_for_land(id) || self.political_successor(owner).is_some() {
             return Err(invalid("invalid demobilization or army is still engaged"));
@@ -106,14 +108,14 @@ impl InitialWorld {
     pub fn mobilize_army(&mut self, owner: &str, id: &str) -> io::Result<()> {
         if self.political_successor(owner).is_some() { return Err(invalid("former government cannot mobilize an army")); }
         if self.army_unavailable_for_land(id) { return Err(invalid("army is embarked or detained")); }
-        let army = self.armies.units.get_mut(id).filter(|a| a.organization == owner && a.strength > 0)
+        let army = self.armies.units.get_mut(id).filter(|a| a.government == owner && a.strength > 0)
             .ok_or_else(|| invalid("organization does not command a living army"))?;
         army.ordnance.peacetime = false;
         Ok(())
     }
     pub fn disband_army(&mut self, owner: &str, id: &str) -> io::Result<u64> {
         // Keep the zero-strength historical record referenced by battle history.
-        if self.armies.units.get(id).is_some_and(|a| a.organization == owner && a.strength == 0 && a.condition.wounded == 0)
+        if self.armies.units.get(id).is_some_and(|a| a.government == owner && a.strength == 0 && a.condition.wounded == 0)
             && !self.armies.engaged(id) && !self.army_unavailable_for_land(id) && self.political_successor(owner).is_none() {
             return Ok(0);
         }
@@ -121,9 +123,9 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap) fn demobilize_after_peace(&mut self, parties: &[String; 2]) -> io::Result<()> {
         let ids: Vec<_> = self.armies.units.iter().filter(|(id,a)| (a.strength > 0 || a.condition.wounded > 0)
-            && !self.army_unavailable_for_land(id) && parties.contains(&a.organization)
-            && !self.government_roster().any(|g| self.bilateral_relation(&a.organization, &g.identity.id)
-                .is_some_and(|r| r.conflict != Conflict::Peace))).map(|(id,a)| (id.clone(),a.organization.clone())).collect();
+            && !self.army_unavailable_for_land(id) && parties.contains(&a.government)
+            && !self.government_roster().any(|g| self.bilateral_relation(&a.government, &g.identity.id)
+                .is_some_and(|r| r.conflict != Conflict::Peace))).map(|(id,a)| (id.clone(),a.government.clone())).collect();
         for (id,owner) in ids { self.demobilize_army(&owner,&id,10_000)?; }
         Ok(())
     }
@@ -131,7 +133,7 @@ impl InitialWorld {
         let day = self.clock.current_day();
         if self.armies.war.last_day == Some(day) { return Ok(()); }
         let mut owners: BTreeSet<_> = self.armies.war.countries.keys().cloned().collect();
-        owners.extend(self.armies.units.values().map(|a| a.organization.clone()));
+        owners.extend(self.armies.units.values().map(|a| a.government.clone()));
         for event in self.diplomatic_events() {
             owners.insert(event.order.issuer.clone()); owners.insert(event.order.counterparty.clone());
         }
@@ -140,12 +142,12 @@ impl InitialWorld {
             .map(|district| (*district, (false, 0, 0, false))).collect();
         for owner in owners {
             let war = self.active_opponent(&owner).is_some();
-            let soldiers = self.armies.units.values().filter(|a| a.organization == owner).map(|a| u128::from(a.strength)).sum::<u128>();
+            let soldiers = self.armies.units.values().filter(|a| a.government == owner).map(|a| u128::from(a.strength)).sum::<u128>();
             let blockaded = self.naval_blockade_pressure(&owner);
-            let short = blockaded || self.armies.units.values().any(|a| a.organization == owner && a.strength > 0
+            let short = blockaded || self.armies.units.values().any(|a| a.government == owner && a.strength > 0
                 && (a.supply == ArmySupply::CutOff || a.ordnance.ammunition_bp < 5000
                     || a.ordnance.equipment_bp < 5000 || a.ordnance.maintenance_bp < 5000));
-            let spending = self.armies.units.values().filter(|a| a.organization == owner && a.ordnance.last_day == Some(day))
+            let spending = self.armies.units.values().filter(|a| a.government == owner && a.ordnance.last_day == Some(day))
                 .fold(0i64, |n,a| n.saturating_add(a.ordnance.last_spending).min(MAX_AMOUNT));
             let state = self.armies.war.countries.entry(owner.clone()).or_default();
             state.daily_spending = spending;
@@ -163,7 +165,7 @@ impl InitialWorld {
             state.pending_deaths = 0;
             state.fiscal_pressure = false;
             // Recruitment homes and fighting districts bear the concentrated cost.
-            let mut districts: BTreeSet<_> = self.armies.units.values().filter(|a| a.organization == owner).flat_map(|a|
+            let mut districts: BTreeSet<_> = self.armies.units.values().filter(|a| a.government == owner).flat_map(|a|
                 [Some(a.district), (a.strength > 0 || a.condition.wounded > 0).then(|| self.administrative_opening.district_at(a.point)).flatten()]
                     .into_iter().flatten()).collect();
             if blockaded { districts.extend(self.administrative_opening.places.values().copied().filter(|d| self.administrative_state.get(*d).is_some_and(|r|r.controlling_government_org_id.as_deref()==Some(owner.as_str())))); }
@@ -180,6 +182,7 @@ impl InitialWorld {
                 else { effects.war_exhaustion.saturating_sub(80) };
             effects.pending_deaths = 0;
             effects.unrest_bp = effects.war_exhaustion.saturating_sub(3000);
+            effects.draft_pressure_bp = effects.draft_pressure_bp.saturating_sub(1);
             effects.antiwar_bp = effects.war_exhaustion / 2;
             effects.radicalization_bp = effects.war_exhaustion.saturating_sub(5000) / 2;
         }
@@ -191,7 +194,7 @@ impl InitialWorld {
             && self.armies.war.countries.iter().all(|(o,s)| self.political_organization(o).is_some()
                 && s.war_exhaustion <= 10_000 && (0..=MAX_AMOUNT).contains(&s.daily_spending))
             && self.armies.war.districts.iter().all(|(d,s)| self.administration().get(*d).is_some()
-                && s.war_exhaustion <= 10_000 && s.unrest_bp == s.war_exhaustion.saturating_sub(3000)
+                && s.war_exhaustion <= 10_000 && s.draft_pressure_bp <= 10_000 && s.unrest_bp == s.war_exhaustion.saturating_sub(3000)
                 && s.antiwar_bp == s.war_exhaustion / 2 && s.radicalization_bp == s.war_exhaustion.saturating_sub(5000) / 2)
             && self.armies.depots.iter().all(|(o,goods)| self.political_organization(o).is_some()
                 && goods.iter().all(|(g,n)| ["small_arms","steel","machinery"].contains(&g.as_str()) && (0..=MAX_AMOUNT).contains(n)));

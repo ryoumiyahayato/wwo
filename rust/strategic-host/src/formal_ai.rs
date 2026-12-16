@@ -218,9 +218,9 @@ impl InitialWorld {
             }
         }
         self.review_diplomacy(day)?;
-        #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::mark("government_diplomacy");
+        crate::formal_bootstrap::step::mark("government_diplomacy");
         self.review_industrial_capital(batch)?;
-        #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::mark("review_industrial_capital");
+        crate::formal_bootstrap::step::mark("review_industrial_capital");
         if batch.enterprises.iter().any(|id| self.organization(id).is_some()) {
             // A multi-day advance must observe the same center quotes as individual day advances.
             self.refresh_administrative_markets();

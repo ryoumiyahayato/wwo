@@ -24,10 +24,49 @@ impl ServiceTarget {
 
 type CohortAssignments = BTreeMap<ServiceTarget, u64>;
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub enum DutyCondition {
+    #[default]
+    Active,
+    Wounded,
+    Captured,
+}
+
+/// Named personnel are reserved by ServiceRoster, not a second manpower pool.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FieldDuty {
+    pub joined_minute: i64,
+    pub condition: DutyCondition,
+    pub completed_days: u64,
+    pub through_day: i64,
+    pub loss_serial: u64,
+    #[serde(default)]
+    pub commanding: bool,
+    #[serde(default)]
+    pub last_claim_day: Option<i64>,
+}
+
+impl FieldDuty {
+    pub(crate) fn new(joined_minute: i64) -> Self {
+        Self { joined_minute, condition: DutyCondition::Active, completed_days: 0,
+            through_day: joined_minute / crate::formal_clock::MINUTES_PER_DAY, loss_serial: 0, commanding: false, last_claim_day: None }
+    }
+    pub(crate) fn settle(&mut self, day: i64) {
+        if day > self.through_day {
+            if self.condition != DutyCondition::Captured {
+                self.completed_days = self.completed_days.saturating_add(1);
+            }
+            self.through_day = day;
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct ServiceRoster {
     cohort_revision: u64,
     named: BTreeMap<String, ServiceTarget>,
+    pub(crate) duties: BTreeMap<String, FieldDuty>,
     cohorts: BTreeMap<String, BTreeMap<CohortId, CohortAssignments>>,
 }
 
@@ -45,7 +84,11 @@ impl Default for ServiceSnapshot {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct NamedAssignment { person: String, target: ServiceTarget }
+struct NamedAssignment {
+    person: String, target: ServiceTarget,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    duty: Option<FieldDuty>,
+}
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -118,7 +161,25 @@ impl ServiceRoster {
     }
 
     pub(crate) fn release_named(&mut self, person: &str) -> Option<ServiceTarget> {
+        self.duties.remove(person);
         self.named.remove(person)
+    }
+
+    pub(crate) fn transfer_named_wounded(&mut self, id: &str, condition: DutyCondition) {
+        if let Some(person) = self.serving_in(id).map(str::to_owned) {
+            let duty = self.duties.get_mut(&person).unwrap();
+            if duty.condition == DutyCondition::Wounded { duty.condition = condition; }
+        }
+    }
+
+    pub fn field_duty(&self, person: &str) -> Option<&FieldDuty> {
+        self.duties.get(person)
+    }
+
+    pub(crate) fn serving_in(&self, id: &str) -> Option<&str> {
+        self.duties.keys().find(|person|
+            matches!(self.named_target(person), Some(ServiceTarget::Strategic(unit)) if unit == id)
+        ).map(String::as_str)
     }
 
     /// Authorization and civilian commitments come from their owning domains.
@@ -188,7 +249,7 @@ impl ServiceRoster {
 
     pub(crate) fn snapshot(&self) -> ServiceSnapshot {
         let named = self.named.iter().map(|(person, target)| NamedAssignment {
-            person: person.clone(), target: target.clone(),
+            person: person.clone(), target: target.clone(), duty: self.duties.get(person).cloned(),
         }).collect();
         let mut cohorts = Vec::new();
         for (unit, assignments) in &self.cohorts {
@@ -208,6 +269,17 @@ impl ServiceRoster {
         let mut roster = Self::default();
         for row in snapshot.named {
             if !known_target(&row.target) { return Err(invalid("unknown named service target")); }
+            if let Some(duty) = row.duty {
+                let ServiceTarget::Strategic(ref id) = row.target else { return Err(invalid("field duty requires a strategic unit")); };
+                let start_day = duty.joined_minute / crate::formal_clock::MINUTES_PER_DAY;
+                if duty.joined_minute < 0 || duty.through_day < start_day
+                    || duty.completed_days > (duty.through_day - start_day) as u64
+                    || duty.last_claim_day.is_some_and(|day| day <= start_day || day > duty.through_day)
+                    || roster.serving_in(id).is_some() {
+                    return Err(invalid("invalid field service history"));
+                }
+                roster.duties.insert(row.person.clone(), duty);
+            }
             roster.assign_named(population, row.person, row.target)?;
         }
         for row in snapshot.cohorts {

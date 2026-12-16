@@ -32,7 +32,79 @@ pub(in crate::formal_bootstrap) fn mark(stage: &'static str) {
     });
 }
 
+#[derive(Default)]
+struct LogisticsDays {
+    streaks: BTreeMap<(String, String), (usize, usize)>,
+    orders: [f64; 2],
+    steel: BTreeMap<String, BTreeMap<String, usize>>,
+    operator_stops: [usize; 4],
+}
+
+impl LogisticsDays {
+    fn record(&mut self, world: &InitialWorld, day: i64) {
+        let economy = world.macro_economy();
+        let mut stocks = [0.; 2];
+        for (center, node) in &economy.local {
+            for (id, row) in &node.goods {
+                let (paid, open) = economy.commissioned_orders(center, id);
+                let filled = paid - node.paid_order_rate(id);
+                if day > 60 {
+                    if let Some(i) = ["livestock", "hides"].iter().position(|&g| g == id) {
+                        self.orders[i] += filled + open;
+                        stocks[i] += row.inventory;
+                    }
+                }
+                let gap = open - node.export_bids.get(id).copied().unwrap_or_default();
+                let empty = gap >= 0.001 && filled - row.exports < 0.001 && row.inventory < 0.001;
+                let (streak, peak) = self.streaks.entry((center.clone(), id.clone())).or_default();
+                *streak = if empty { *streak + 1 } else { 0 };
+                *peak = (*peak).max(*streak);
+            }
+        }
+        let held = economy.shipments().iter().filter(|s| s.carriage.as_ref().is_some_and(|c| c.held)).count();
+        let mut active = 0;
+        for (plant, _) in world.industrial_plants().filter(|(p, _)| p.outputs.contains_key("steel")) {
+            let firm = plant.firm();
+            let stop = world.stopped_plant_attributions().get(&firm);
+            active += usize::from(stop.is_none());
+            let reason = stop.map_or_else(|| "Running".to_string(), |s| format!("{:?}", s.reason));
+            let counts = self.steel.entry(firm.clone()).or_default();
+            if reason == "OperatorStopped" {
+                let q = stop.and_then(|s| s.assessment.as_ref());
+                let bucket = match q {
+                    Some(q) if q.replacement_margin <= 0. => 0,
+                    Some(q) if q.commissioned_batches == Some(0) => 1,
+                    Some(q) if !q.missing_materials.is_empty() => 2,
+                    _ => 3,
+                };
+                self.operator_stops[bucket] += 1;
+            }
+            if !counts.contains_key(&reason) || matches!(day, 30 | 60 | 90) {
+                eprintln!("steel day={day} firm={firm} reason={reason} data={:?}", stop.and_then(|s| s.assessment.as_ref()));
+            }
+            *counts.entry(reason).or_default() += 1;
+        }
+        eprintln!("logistics day={day} held={held} steel={active}/{}", self.steel.len());
+        if day == 90 {
+            eprintln!("operator stops by margin/orders/inputs/other {:?}", self.operator_stops);
+            for limit in [30, 60, 90] {
+                let rows = self.streaks.iter().filter(|(_, (_, peak))| *peak >= limit);
+                let items = rows.clone().map(|((_, id), _)| id).collect::<std::collections::BTreeSet<_>>();
+                eprintln!("outage days={limit} combinations={} commodities={}", rows.count(), items.len());
+            }
+            for (i, id) in ["livestock", "hides"].iter().enumerate() {
+                eprintln!("cover {id} stock={} orders={} days={}", stocks[i], self.orders[i], stocks[i] * 30. / self.orders[i]);
+            }
+            for (firm, counts) in &self.steel { eprintln!("mill {firm} {counts:?}"); }
+        }
+    }
+}
+
 fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
+    use crate::formal_bootstrap::market_stability_soak;
+    let opening: Vec<_> = world.macro_economy.local.values()
+        .flat_map(|node| node.goods.values().map(|row| row.price_ticks())).collect();
+    market_stability_soak::begin_market_day(world, day);
     if day == 1 {
         let book = world.administrative_market_book().unwrap();
         let network = world.transport.network();
@@ -60,14 +132,18 @@ fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
     }
     let managed = BTreeMap::new();
     let afternoon = Instant::now();
-    for _ in 0..95 {
+    let mut hours = [0.; 24];
+    for tick in 0..95 {
+        let t = Instant::now();
         world.advance_migrated_domains(15, &managed)?;
+        hours[tick / 4] += t.elapsed().as_secs_f64() * 1000.;
     }
     let other_ticks = afternoon.elapsed().as_secs_f64() * 1000.;
     assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY - 15);
-    let measure = matches!(day, 1 | 2 | 7 | 13 | 15 | 22 | 26 | 28 | 30);
+    let measure = matches!(day, 1 | 2 | 7 | 13 | 15 | 22 | 26 | 28 | 30 | 60 | 90);
     COUNTS.set([0; 5]);
-    if measure { TIMINGS.set(Some((Instant::now(), Vec::with_capacity(24)))); }
+    // The slowest close can fall outside the market snapshot sample.
+    TIMINGS.set(Some((Instant::now(), Vec::with_capacity(256))));
     let start = Instant::now();
     world.advance_migrated_domains(15, &managed)?;
     let total = start.elapsed().as_secs_f64() * 1000.;
@@ -75,7 +151,15 @@ fn trace_day(world: &mut InitialWorld, day: i64) -> io::Result<()> {
     assert_eq!(world.macro_economy.last_settlement_hour(), day * 24);
     let (cash, budget) = world.ledger.cash_conservation();
     assert_eq!(cash - budget, 0, "day {day}");
-    let stages = TIMINGS.take().map(|(_, rows)| rows.iter().map(|(id, ms)| format!(" {id}={ms:.3}")).collect::<String>()).unwrap_or_default();
+    hours[23] += total;
+    if matches!(day, 1 | 30 | 60 | 90) {
+        eprintln!("day={day} hourly_ms={hours:.3?} day_ms={:.3} 23:45_ms={total:.3}", other_ticks + total);
+    }
+    let timings = TIMINGS.take();
+    market_stability_soak::report_market_day(world, day, &opening);
+    let quotes = timings.as_ref().unwrap().1.iter().find(|(name, _)| *name == "quote_snapshots").unwrap().1;
+    eprintln!("day={day} close_excluding_quotes_ms={:.4} quote_increment_ms={quotes:.4}", total - quotes);
+    let stages = timings.map(|(_, rows)| rows.iter().map(|(id, ms)| format!(" {id}={ms:.3}")).collect::<String>()).unwrap_or_default();
     eprintln!("day={day} 23:45_ms={total:.3} other_ticks_ms={other_ticks:.3} plants={} shipments={} ledger={} cash={}{}",
         world.industrial_plants().count(), world.macro_economy.shipments().len(), world.ledger.posting_count(), cash - budget, stages);
     if measure || day == 12 {
@@ -119,13 +203,15 @@ fn formal_map_settlement_30_days() -> io::Result<()> {
     let mut world = bootstrap.create(source)?;
     let size = (world.administrative_opening.market_regions.len(), world.macro_economy.local.len(),
         world.industrial_plants().count());
-    eprintln!("source={source} regions/markets/factories={size:?}");
+    eprintln!("source={source} regions/markets/factories={size:?} rayon={}", rayon::current_num_threads());
     assert_eq!(size, (9058, 331, 460));
     let suffix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     let slot = std::env::temp_dir().join(format!("wwo-formal-day15-{}-{suffix}.json", std::process::id()));
     let mut observed = false;
+    let mut logistics = LogisticsDays::default();
     for day in 1..=30 {
         trace_day(&mut world, day)?;
+        logistics.record(&world, day);
         if day == 15 {
             write_native_slot(&slot, &world)?;
             let bytes = std::fs::read(&slot)?;
@@ -183,7 +269,7 @@ fn formal_map_settlement_30_days() -> io::Result<()> {
     std::fs::remove_file(&day30)?;
     assert!(expected_file == resumed_file, "15+15 binary native file drift");
     eprintln!("native 15+15 WWOB v2 full file identical, {} bytes, daily cash difference=0", resumed_file.len());
-    let replay = serde_json::to_vec(&restored.unwrap().snapshot())?;
+    let replay = serde_json::to_vec(&restored.as_ref().unwrap().snapshot())?;
     if replay != continuous {
         let at = replay.iter().zip(&continuous).position(|(x, y)| x != y).unwrap_or(replay.len().min(continuous.len()));
         for bytes in [&continuous, &replay] {
@@ -192,6 +278,37 @@ fn formal_map_settlement_30_days() -> io::Result<()> {
     }
     assert!(continuous == replay, "15+15 snapshot drift");
     eprintln!("native 15+15 full snapshot identical, {} bytes", replay.len());
+    drop((expected_file, resumed_file, replay, continuous));
+    for day in 31..=90 {
+        trace_day(restored.as_mut().unwrap(), day)?;
+        logistics.record(restored.as_ref().unwrap(), day);
+    }
+    if let Some(path) = std::env::var_os("WWO_DAY90_OUTPUT") {
+        write_native_slot(&PathBuf::from(path), restored.as_ref().unwrap())?;
+    }
+    Ok(())
+}
+
+#[test]
+fn runtime_perf_window_close() -> io::Result<()> {
+    let mut world = Some(WorldBootstrap::load()?.create("british_isles_1900")?);
+    let (started, ready) = std::sync::mpsc::channel();
+    let (go, wait) = std::sync::mpsc::channel();
+    let (finished, result) = std::sync::mpsc::channel();
+    let job = DaySettlement::read(&mut world, move |_| {
+        started.send(()).unwrap();
+        wait.recv().unwrap();
+        finished.send(checkpoint().unwrap_err().kind()).unwrap();
+    })?;
+    let timeout = std::time::Duration::from_secs(2);
+    ready.recv_timeout(timeout).unwrap();
+    job.request_close();
+    assert!(job.stop.requested.load(Ordering::Acquire));
+    assert!(!job.poll(&mut world)?);
+    job.cancel();
+    go.send(()).unwrap();
+    assert_eq!(result.recv_timeout(timeout).unwrap(), io::ErrorKind::Interrupted);
+    assert!(world.is_none());
     Ok(())
 }
 
@@ -347,6 +464,17 @@ fn formal_freight_90_days() -> io::Result<()> {
             }
             assert!(expected == actual, "native day 15+15 drift");
             eprintln!("native 15+15 identical, {} bytes", actual.len());
+            let continuous_path = slot.with_extension("continuous.wwob");
+            let resumed_path = slot.with_extension("resumed.wwob");
+            write_native_slot(&continuous_path, &world)?;
+            write_native_slot(&resumed_path, &replay)?;
+            let expected_binary = std::fs::read(&continuous_path)?;
+            let actual_binary = std::fs::read(&resumed_path)?;
+            std::fs::remove_file(&continuous_path)?;
+            std::fs::remove_file(&resumed_path)?;
+            assert!(expected_binary.starts_with(b"WWOB\x02"), "expected native binary v2");
+            assert!(actual_binary == expected_binary, "native WWOB v2 day 15+15 drift");
+            eprintln!("WWOB v2 15+15 identical, {} bytes", actual_binary.len());
         }
         if !matches!(day, 30 | 60 | 90) { continue; }
         let mut caps = BTreeMap::new();

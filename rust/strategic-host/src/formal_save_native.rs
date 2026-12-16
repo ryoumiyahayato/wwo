@@ -51,6 +51,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     trade_catalogue: Option<Vec<String>>,
     #[serde(default)]
+    market_quotes: Option<market_quotes::Archive>,
+    #[serde(default)]
     local_markets: Option<BTreeMap<String, crate::formal_macro::LocalMarket>>,
     #[serde(default)]
     last_arrivals: Vec<Shipment>,
@@ -169,6 +171,9 @@ impl InitialWorld {
             "navy": self.navy,
             "land_battle_history": self.land_battle_history,
         });
+        if !self.market_quotes.is_empty() {
+            snapshot["market_quotes"] = serde_json::json!(&self.market_quotes);
+        }
         snapshot["regime"] = serde_json::json!(&self.regime);
         if !self.negotiations.is_empty() {
             snapshot["negotiations"] = serde_json::json!(&self.negotiations);
@@ -307,7 +312,7 @@ impl WorldBootstrap {
         // Keep the input slot's header migration evidence before other domain
         // migrations register residents and replace the typed character state.
         let legacy_written_access = world.character.legacy_written_access();
-        world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor))?;
+        world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor), &saved.armies.units)?;
         world.ledger = ledger;
         world.holdings = saved.holdings;
         world.next_living_record = saved.next_living_record;
@@ -345,6 +350,16 @@ impl WorldBootstrap {
         world.homes = saved.homes;
         world.validate_freight()?;
         world.macro_economy.validate_transport(&world.transport, &world.ledger)?;
+        for row in world.macro_economy.shipment_rows().chain(world.macro_economy.last_arrivals())
+            .chain(world.macro_economy.settled_cargo()) {
+            if let crate::formal_macro::SettlementMode::InternalReference(terms) = row.settlement() {
+                for party in [&terms.seller, &terms.buyer] {
+                    if world.market_firm(party.organization())? != *party {
+                        return Err(invalid("invalid internal trade party"));
+                    }
+                }
+            }
+        }
         world.armies = saved.armies;
         if let Some(navy) = saved.navy { world.navy = navy; }
         world.service = ServiceRoster::restore(saved.service, &world.population, |target|
@@ -426,12 +441,18 @@ impl WorldBootstrap {
         world.validate_navy()?;
         world.refresh_naval_access()?;
         world.restore_army_supply()?;
+        world.migrate_legacy_army_organizations()?;
+        world.validate_military_finance()?;
         world.validate_armies()?;
+        world.validate_military_freight()?;
         // Weekly industrial credit observations reference local market centers.
         // Rebuild and restore those markets before validating the finance book.
         world.administrative_market_book = None;
         world.refresh_administrative_markets();
         world.validate_organization_procurements(saved.local_markets.is_some())?;
+        if saved.market_quotes.is_some() && saved.trade_catalogue.is_none() {
+            return Err(invalid("market quote catalogue missing"));
+        }
         if saved.trade_catalogue.is_some_and(|ids| ids != world.macro_economy.trade_catalogue()) {
             return Err(invalid("trade catalogue order differs from the opening"));
         }
@@ -474,7 +495,14 @@ impl WorldBootstrap {
         world.restore_negotiations(saved.negotiations, &saved.ledger)?;
         world.telegraph = saved.world_telegraph;
         world.restore_armistice_expiration_dispatches()?;
-        world.refresh_administrative_markets();
+        if let Some(archive) = saved.market_quotes {
+            archive.validate(&world)?;
+            world.market_quotes = archive;
+            world.refresh_administrative_markets();
+        } else {
+            // Legacy slots have no observations before the restored time.
+            world.sync_market_quotes();
+        }
         Ok(world)
     }
 }

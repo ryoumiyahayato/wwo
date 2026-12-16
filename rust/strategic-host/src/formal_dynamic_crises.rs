@@ -507,7 +507,7 @@ impl InitialWorld {
             .filter_map(|r| Some((r.signal.government.clone(), r.signal.center.clone()?)))
             .collect();
         let signals = self.dynamic_crisis_signals();
-        #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::mark("dynamic_crisis_signals");
+        crate::formal_bootstrap::step::mark("dynamic_crisis_signals");
         for signal in signals {
             if signal.kind == CrisisKind::Famine && signal.stressed {
                 if let (Scope::District(id), Some(center)) = (&signal.scope, signal.center.as_ref()) {

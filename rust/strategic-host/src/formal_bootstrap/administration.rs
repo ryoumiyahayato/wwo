@@ -1,7 +1,6 @@
 use super::InitialWorld;
 use crate::administrative::{
-    AdminStateTable, CommodityState, MarketObservation, MarketQuote,
-    MarketStatus, MarketTerms,
+    AdminStateTable, CommodityState, MarketStatus,
 };
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -58,12 +57,12 @@ impl InitialWorld {
     }
 
     pub fn select_administrative_commodity(&mut self, commodity: &str) {
-        self.publish_market_status(Some(commodity));
+        self.publish_market_status(Some(commodity), false);
     }
 
     pub fn refresh_administrative_markets(&mut self) {
         let commodity = self.administrative_state.commodity_id().map(str::to_owned);
-        self.publish_market_status(commodity.as_deref());
+        self.publish_market_status(commodity.as_deref(), false);
     }
 
     pub fn administrative_markets_cached(&self) -> bool {
@@ -74,7 +73,9 @@ impl InitialWorld {
         self.administrative_market_book.as_ref()
     }
 
-    fn publish_market_status(&mut self, selected: Option<&str>) {
+    pub(super) fn publish_market_status(&mut self, selected: Option<&str>, capture: bool) {
+        let view = selected.filter(|_| self.can_read_translated_records()).and_then(|_| self.player_quote_center())
+            .map(|observer| (observer, self.clock.snapshot().total_minutes / super::MINUTES_PER_HOUR));
         let mut book = self
             .administrative_market_book
             .take()
@@ -91,10 +92,17 @@ impl InitialWorld {
                 }
             }
         }
-        if book.refresh(self)
+        let changed = book.refresh(self);
+        if capture {
+            super::step::mark("before_quotes");
+            self.market_quotes.capture(self.clock, &book, &self.macro_economy, &self.ledger);
+            super::step::mark("quote_snapshots");
+        }
+        if changed || view != book.quote_view || (capture && selected.is_some())
             || self.administrative_state.commodity_id() != selected
             || self.administrative_markets.is_none()
         {
+            book.quote_view = view;
             self.publish_market_rows(selected, &book);
         }
         self.administrative_market_book = Some(book);
@@ -102,12 +110,15 @@ impl InitialWorld {
 
     fn publish_market_rows(&mut self, selected: Option<&str>, book: &MarketBook) {
         use rayon::prelude::*;
-        let mut observations = BTreeMap::new();
-        if let Some(good) = selected {
-            for (market, _) in book.districts.values() {
-                let unit = &book.nodes[market].unit;
-                if book.readable.contains(unit) {
-                    observations.entry(unit).or_insert_with(|| self.aggregate_market_observation(unit, good));
+        // Only the selected good is projected. Keep the simulation's price index independent.
+        let mut quotes = BTreeMap::new();
+        if let (Some(good), Some((observer, _))) = (selected, &book.quote_view) {
+            if let Some((_, _, unit)) = self.macro_economy.commodity_info(good) {
+                for (center, node) in &book.nodes {
+                    if !book.readable.contains(&node.unit) { continue; }
+                    if let Some(q) = self.market_quote_snapshot(observer, center, good) {
+                        quotes.insert(center, Arc::new(q.district(unit)));
+                    }
                 }
             }
         }
@@ -118,30 +129,17 @@ impl InitialWorld {
             .par_iter()
             .map(|(&id, (market_id, scope))| {
                 let node = &book.nodes[market_id];
-                let readable = book.readable.contains(&node.unit);
-                let quote = selected
-                    .filter(|_| readable)
-                    .and_then(|good| node.quotes.get(good))
-                    .cloned();
-                let observation = observations.get(&node.unit).cloned().flatten();
-                let commodity = match (selected, observation.as_ref()) {
-                    (None, _) => CommodityState::Unselected,
-                    (Some(good), _) if quote.is_some() => CommodityState::Quoted {
+                let quote = quotes.get(market_id).cloned();
+                let commodity = match selected {
+                    None => CommodityState::Unselected,
+                    Some(good) if quote.is_some() => CommodityState::Quoted {
                         commodity_id: good.into(),
                         quote_ref: format!("{market_id}:{good}"),
                     },
-                    (Some(good), Some(observation))
-                        if observation.terms.ask.is_some() || observation.terms.bid.is_some() =>
-                    {
-                        CommodityState::Quoted {
-                            commodity_id: good.into(),
-                            quote_ref: format!("{}:{good}", scope.domestic_market_id),
-                        }
-                    }
-                    (Some(good), Some(_)) => CommodityState::NoQuote {
+                    Some(good) if book.readable.contains(&node.unit) => CommodityState::NoQuote {
                         commodity_id: good.into(),
                     },
-                    (Some(good), None) => CommodityState::NoCoverage {
+                    Some(good) => CommodityState::NoCoverage {
                         commodity_id: good.into(),
                     },
                 };
@@ -149,10 +147,10 @@ impl InitialWorld {
                     id,
                     Arc::new(MarketStatus {
                         unrest_bp: self.district_unrest_with_crises(id, self.macro_economy.local[market_id].unrest_bp(), crisis_effects(id).0),
-                        quote_expired: quote.as_ref().is_some_and(|q| !q.valid_at(self.clock().snapshot().total_minutes)),
+                        quote_expired: false, // Last delivered observation, never an executable offer.
                         market_id: market_id.clone(),
                         commodity,
-                        observation,
+                        observation: None,
                         quote,
                         scope: Some(Arc::clone(scope)),
                         price_index_bp: node
@@ -168,47 +166,5 @@ impl InitialWorld {
                 .update_markets(selected, previous, &markets);
             self.administrative_markets = Some(markets);
         }
-    }
-
-    fn aggregate_market_observation(
-        &self,
-        unit: &str,
-        good: &str,
-    ) -> Option<Arc<MarketObservation>> {
-        let economy = &self.macro_economy;
-        let (_, _, name) = economy
-            .commodity_info(good)
-            .filter(|(_, _, name)| !name.is_empty())?;
-        let row = economy.markets()[unit].commodities.get(good)?;
-        let quantity_milli = ((row.inventory * 1000.).floor() as i64).min(1000);
-        let ask = (quantity_milli > 0)
-            .then(|| economy.quote(unit, good, quantity_milli).ok())
-            .flatten()
-            .map(|amount_centimes| MarketQuote {
-                quantity_milli,
-                unit_centimes: row.price_centimes,
-                amount_centimes,
-            });
-        // The national observation is a statistical benchmark, not an executable
-        // offer at any particular delivery point.
-        let bid = (economy.purchasable(good) && row.price_centimes > 0
-            && economy.bid_budget(unit, good, &self.ledger) >= row.price_centimes)
-            .then_some(MarketQuote {
-                quantity_milli: 1000,
-                unit_centimes: row.price_centimes,
-                amount_centimes: row.price_centimes,
-            });
-        let last_settlement_hour = economy.last_settlement_hour();
-        Some(Arc::new(MarketObservation {
-            minute: self.clock().snapshot().total_minutes,
-            terms: MarketTerms {
-                unit: name.into(),
-                stock_units: row.inventory,
-                last_settlement_hour,
-                unmet_units: (last_settlement_hour > 0).then_some(row.unmet),
-                ask,
-                bid,
-            },
-        }))
     }
 }

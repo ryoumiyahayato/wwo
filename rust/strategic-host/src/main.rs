@@ -50,6 +50,7 @@ mod ui;
 mod resource_map;
 mod resource_overlay;
 mod freight_overlay;
+mod staff_map;
 #[cfg(test)]
 mod wave9_overlay_export;
 mod world;
@@ -137,6 +138,10 @@ fn main() {
         } else {
             None
         };
+        #[cfg(windows)]
+        if !std::env::args_os().any(|arg| matches!(arg.to_str(), Some("--offscreen" | "--smoke" | "--audit-output" | "--background"))) {
+            wwo_map_lab::runtime_perf::start_gui()?;
+        }
         host::run()
     };
     if let Err(e)=result(){

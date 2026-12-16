@@ -1,6 +1,7 @@
 pub mod administrative;
 pub mod display_names;
 pub mod diagnostics;
+pub mod runtime_perf;
 pub mod negotiation_balance;
 pub mod battlefield_terrain;
 pub mod land_battle;
@@ -18,6 +19,7 @@ pub mod formal_macro;
 pub mod formal_negotiation;
 pub mod formal_population;
 pub mod formal_ledger;
+pub mod org_core;
 mod formal_purchase;
 pub mod formal_save;
 pub mod formal_service;
