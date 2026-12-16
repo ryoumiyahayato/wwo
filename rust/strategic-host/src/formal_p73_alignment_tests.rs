@@ -1,6 +1,8 @@
 //! Installed-world regression. No probes in the matching, settlement or production paths.
 use super::*;
 use std::collections::BTreeSet;
+#[path = "formal_p73_cash_audit.rs"]
+mod cash_audit;
 
 const CITIES: [&str; 7] = [
     "beijing", "tianjin", "shanghai", "nanking", "hankow", "canton", "berlin",
@@ -319,8 +321,11 @@ fn p73_formal_90days() -> io::Result<()> {
     let slot = logs.join(format!("p73-{suffix}-15.bin"));
     let original = logs.join(format!("p73-{suffix}-30.bin"));
     let replay = logs.join(format!("p73-{suffix}-15plus15.bin"));
+    let mut audit = cash_audit::Audit::default();
+    audit.sample(&world, 0);
     for day in 1..=90 {
         advance(&mut world, day, "continuous")?;
+        audit.sample(&world, day);
         if day == 15 {
             write_native_slot(&slot, &world)?;
             assert!(std::fs::read(&slot)?.starts_with(b"WWOB\x02"));

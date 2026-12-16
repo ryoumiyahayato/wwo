@@ -146,7 +146,7 @@ impl InitialWorld {
     // reserve into newly issued money or draw on receipts owed to producers.
     fn spot_cash(&self, unit: &str) -> i64 {
         let market = &self.macro_economy.markets()[unit];
-        (self.macro_economy.trade_budget(unit, &self.ledger) - market.gold_reserve_units.floor() as i64).max(0)
+        (self.macro_economy.trade_budget(unit, &self.ledger) - market.convertible()).max(0)
     }
 
     // Producer receipts cleared by begin_settlement are already in the
@@ -451,6 +451,7 @@ impl InitialWorld {
             quantity_milli: quantity,
             purchase_unit_price: ask.unit_centimes,
             arbitrage: Some(terms),
+            equipment: None,
             purchase_centimes: ask.amount_centimes,
             freight_centimes: 0,
             carrier_account_id: None,

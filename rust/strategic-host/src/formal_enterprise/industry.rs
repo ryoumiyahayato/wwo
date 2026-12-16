@@ -257,7 +257,7 @@ impl EnterpriseOpening {
 
     pub(crate) fn has_market_subscriptions(ledger: &Ledger) -> bool {
         ledger.opening_subscriptions() || ledger.monetary_vouchers().iter().any(|v| v.minute == 0
-            && v.id.starts_with("issuance:reserve_conversion:") && v.id.contains(":market_subscription:firm:market_opening_"))
+            && (v.id.starts_with("issuance:reserve_conversion:") || v.id.starts_with("issuance:opening_cash:")) && v.id.contains(":market_subscription:firm:market_opening_"))
     }
 
     pub(crate) fn with_market_plants(
@@ -295,12 +295,10 @@ impl EnterpriseOpening {
                 if economy.local[center].producer_cash < amount as f64 {
                     return Err(invalid("insufficient local producer capital"));
                 }
-                // As in industrial settlement, convert statistical cash to a posted
-                // payment exactly once, debiting its originating catchment on success.
-                ledger.pay_with_market_reserve(&market, amount, &id, 0, |ledger, _| {
+                let till = &mut economy.local.get_mut(center).unwrap().producer_cash;
+                ledger.subscribe_opening_capital(&market, till, amount, &id, |ledger, _| {
                     ledger.transfer(&id, &payer, &account, amount, 0, "equity_issue", center)
                 })?;
-                economy.local.get_mut(center).unwrap().producer_cash -= amount as f64;
             }
             for (good, quote) in purchases {
                 let purchase = format!("market_material:{firm}:{good}");

@@ -1,6 +1,9 @@
 //! Personally owned and company-owned merchandise stays in one lot from market purchase through delivery and sale.
 #[path = "formal_trade_arbitrage.rs"]
 mod trade_arbitrage;
+#[path = "formal_freight/equipment.rs"]
+mod equipment;
+use equipment::OwnedEquipment;
 
 use super::{InitialWorld, market_party::FreightOwner};
 use crate::{
@@ -46,6 +49,8 @@ pub struct FreightLot {
     // Only automated consignments sign the precise market price in the receipt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     arbitrage: Option<trade_arbitrage::Consignment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    equipment: Option<OwnedEquipment>,
     dispatches: Vec<Dispatch>,
 }
 
@@ -173,6 +178,10 @@ impl InitialWorld {
         self.freight.lots.retain(|id, lot| {
             let mut ids = vec![format!("purchase:{}", lot.purchase_reference()), format!("arbitrage-funding:{id}")];
             for dispatch in &lot.dispatches {
+                if let Some(equipment) = &lot.equipment {
+                    ids.push(equipment.hold.clone());
+                    for i in 0..equipment.duties.len() { ids.push(format!("equipment-duty:{}:{i}",dispatch.reservation_id)); }
+                }
                 for kind in ["fare", "refund", "carrier"] {
                     ids.push(format!("transport:{kind}:{}", dispatch.reservation_id));
                 }
@@ -202,7 +211,7 @@ impl InitialWorld {
     }
 
     fn can_manage_lot(&self, lot: &FreightLot) -> bool {
-        self.player_alive() && (lot.owner == self.player || self.work_opening.organization(&lot.owner)
+        lot.equipment.is_none() && self.player_alive() && (lot.owner == self.player || self.work_opening.organization(&lot.owner)
             .is_some_and(|org| self.organization_can_manage(org, &self.player)))
     }
 
@@ -270,6 +279,7 @@ impl InitialWorld {
             quantity_milli,
             purchase_unit_price: quoted_unit_price,
             arbitrage: None,
+            equipment: None,
             purchase_centimes: 0,
             freight_centimes: 0,
             carrier_account_id: None,
@@ -506,6 +516,7 @@ impl InitialWorld {
                 self.try_arbitrage_sale(id, current)?;
             }
         }
+        self.settle_equipment_arrivals()?;
         Ok(())
     }
 
@@ -580,7 +591,7 @@ impl InitialWorld {
         for (&id, lot) in &self.freight.lots {
             let account = self.ledger.default_account(&lot.owner).ok_or_else(|| invalid("货主账户缺失。"))?.account_id;
             let company = self.work_opening.organization(&lot.owner).and_then(|id| self.organization(id));
-            if company.is_some() { self.market_firm_by_alias(&lot.owner)?; }
+            if company.is_some() && lot.equipment.is_none() { self.market_firm_by_alias(&lot.owner)?; }
             let mass = self.macro_economy.freight_mass(&lot.good)?;
             if !(1..=MAX_AMOUNT).contains(&lot.quantity_milli) { return Err(invalid("invalid saved freight quantity")); }
             let unit = self.market_unit_at(&lot.origin)
@@ -596,11 +607,12 @@ impl InitialWorld {
                 .is_some_and(|minute| self.was_controller_at(&lot.owner, minute));
             let expected_purchase = match &lot.arbitrage {
                 Some(order) => order.invoice(lot, account, &self.ledger)?,
+                None if lot.equipment.is_some() => self.equipment_invoice(lot, account, &reference)?,
                 None => (i128::from(lot.quantity_milli) * i128::from(lot.purchase_unit_price) + 999) / 1000,
             };
             if !(1..next).contains(&id)
                 || lot.id != id
-                || (!personal_owner && !company.is_some_and(|org| org.is_merchant()
+                || (lot.equipment.is_none() && !personal_owner && !company.is_some_and(|org| org.is_merchant()
                     && org.place == lot.origin && org.goods.contains(&lot.good)))
                 || !self.macro_economy.purchasable(&lot.good)
                 || lot.purchase_unit_price <= 0

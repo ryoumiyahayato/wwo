@@ -7,6 +7,8 @@ use std::{collections::BTreeMap, io};
 pub(super) const EQUIPMENT_PER_BATCH: i64 = 10_000;
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn equipment_book_value(&self) -> i64 { EQUIPMENT_PER_BATCH }
+
     fn publish_liquidity_notices(&mut self) {
         for bank in std::mem::take(&mut self.finance.private_credit.liquidity_notices) {
             self.report_firm(format!("bank-liquidity:{bank}"), &bank, None, "现款告绌",
@@ -137,15 +139,21 @@ impl InitialWorld {
         let org = loan.order.borrower.clone();
         let expansion = loan.order.purpose == LoanPurpose::Expansion;
         if loan.closed { return Err(invalid("loan is closed")); }
-        self.purchase_plant_investment(id, &org, expansion, commodity, quantity_milli)
+        self.purchase_plant_investment(id, &org, expansion, commodity, quantity_milli, None)
     }
 
     /// A retained-earnings machinery order uses the same inventory, invoice and capacity ledger as credit.
     pub fn expand_with_retained_earnings(&mut self, id: &str, org: &str) -> io::Result<()> {
+        self.fill_machine_order(id, org, None)
+    }
+
+    pub(in crate::formal_bootstrap) fn fill_machine_order(
+        &mut self, id: &str, org: &str, hold: Option<&str>,
+    ) -> io::Result<()> {
         let plant = self.credit_plant(org)?.clone();
         self.credit_center(&plant)?;
         let enrolled = self.enroll_plant(org, &plant)?;
-        let result = self.purchase_plant_investment(id, org, true, "machinery", 1000);
+        let result = self.purchase_plant_investment(id, org, true, "machinery", 1000, hold);
         if enrolled && result.is_err() {
             self.finance.private_credit.sites.remove(org);
             self.finance.private_credit.rebuild_operator_assets();
@@ -153,7 +161,37 @@ impl InitialWorld {
         result
     }
 
-    fn purchase_plant_investment(&mut self, id: &str, org: &str, expansion: bool, commodity: &str, quantity_milli: i64) -> io::Result<()> {
+
+    pub(in crate::formal_bootstrap) fn install_imported_machine(
+        &mut self, lot: u64, org: &str, destination: &str, amount: i64, minute: i64,
+    ) -> io::Result<bool> {
+        let id = format!("equipment-import:{lot}");
+        if self.finance.private_credit.investments.contains_key(&id) { return Ok(false); }
+        let plant = self.credit_plant(org)?.clone();
+        if self.credit_center(&plant)? != destination
+            || !(1..=crate::formal_ledger::MAX_AMOUNT).contains(&amount)
+            || self.enterprises.stopped.contains(&plant.firm())
+            || self.administration().get(plant.district_id).is_some_and(|row| row.contested)
+            || self.private_credit().sites.get(org).is_some_and(|site|
+                site.operator != org || site.status != EnterpriseStatus::Operating)
+        { return Ok(false); }
+        self.enroll_plant(org,&plant)?;
+        let c = &mut self.finance.private_credit;
+        let site = c.sites.get_mut(org).expect("enrolled equipment owner");
+        if site.daily_capacity >= 1000 || site.equipment_value > crate::formal_ledger::MAX_AMOUNT - amount {
+            return Ok(false);
+        }
+        site.daily_capacity += 1;
+        site.peak_capacity += 1;
+        site.equipment_value += amount;
+        c.investments.insert(id.clone(),Investment {id,organization:org.into(),commodity:"machinery".into(),
+            quantity_milli:1000,unit_price:amount,unit_price_ticks:None,amount,minute,expansion:true});
+        Ok(true)
+    }
+
+    fn purchase_plant_investment(&mut self, id: &str, org: &str, expansion: bool,
+        commodity: &str, quantity_milli: i64, hold: Option<&str>) -> io::Result<()> {
+        if id.starts_with("equipment-import:") { return Err(invalid("reserved equipment investment ID")); }
         if let Some(old) = self.finance.private_credit.investments.get(id) {
             return if old.organization == org && old.commodity == commodity && old.quantity_milli == quantity_milli && old.expansion == expansion {
                 Ok(())
@@ -170,6 +208,14 @@ impl InitialWorld {
             return Err(invalid("investment is inconsistent with the funded purpose or site"));
         }
         let center = self.credit_center(&plant)?;
+        if let Some(key) = hold {
+            if !expansion || commodity != "machinery" || quantity_milli != 1000
+                || !self.machine_order_matches(&org, &center, key, id)? {
+                return Err(invalid("equipment reservation no longer matches the investment"));
+            }
+            // Both the local shelf and its parent stock ledger must cover the lot.
+            self.macro_economy.construction_input_quote(&plant.polity, &center, commodity, quantity_milli)?;
+        }
         let (quoted_price, invoice) = self.macro_economy.credit_spot_quote(&plant.polity, &center, commodity, quantity_milli)?;
         let ticks = self.macro_economy.local[&center].goods[commodity].price_ticks();
         let unit_price_ticks = (ticks != quoted_price * crate::formal_macro::PRICE_SCALE).then_some(ticks);
@@ -186,6 +232,9 @@ impl InitialWorld {
         let minute = self.clock.snapshot().total_minutes;
         let credit = &mut self.finance.private_credit;
         let (unit_price, amount) = self.macro_economy.credit_purchase(&plant.polity, &center, commodity, quantity_milli, |amount| {
+            if let Some(key) = hold {
+                return credit.pay_reserved_machine(&mut self.ledger, key, &from, &to, amount, minute, id);
+            }
             credit.pay(&mut self.ledger, &format!("investment:{id}"), &from, &to, amount, minute,
                 if expansion { "capital_equipment" } else { "goods" }, id).map(|_| ())
         })?;

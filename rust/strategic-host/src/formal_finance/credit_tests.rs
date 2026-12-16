@@ -408,8 +408,8 @@ fn private_credit_liquidation_clears_sub_minor_unit_stock_without_minting_cash()
     world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("pig_iron").unwrap().set_price(100.);
     let before = world.ledger.cash_conservation();
     let stock = world.macro_economy.local[&center].goods["pig_iron"].inventory;
-    let result = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "pig_iron", 1,
-        |_| panic!("a sub-minor-unit lot cannot create a cash receipt")).unwrap();
+    let result = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "pig_iron", 1, &mut world.ledger,
+        |_, _, _, _| panic!("a sub-minor-unit lot cannot create a cash receipt")).unwrap();
     assert_eq!(result, (1, 0)); // One thousandth at a 70-minor-unit price is below one minor unit.
     assert!((world.macro_economy.local[&center].goods["pig_iron"].inventory - stock - 0.001).abs() < 1e-9);
     assert_eq!(world.ledger.cash_conservation(), before);

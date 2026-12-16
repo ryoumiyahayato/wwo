@@ -54,6 +54,7 @@ impl InitialWorld {
         let busy: BTreeSet<_> = credit.loans().filter(|l| !l.closed).map(|l| &l.order.borrower)
             .chain(credit.investments.values().filter(|i| i.minute / MINUTES_PER_DAY == day)
                 .map(|i| &i.organization)).collect();
+        let reserved = self.pending_machine_firms()?;
         let previous = self.finance.weekly_shortages.as_ref().filter(|s| s.day == day - WEEK);
         let mut current = WeeklyShortages { day, lines: BTreeSet::new() };
         let crisis = self.dynamic_crises.industry_effects(day);
@@ -86,7 +87,7 @@ impl InitialWorld {
                     current.lines.insert(line);
                 }
             }
-            if day < 2 * WEEK || busy.contains(&id) { continue; }
+            if day < 2 * WEEK || busy.contains(&id) || reserved.contains(&id) { continue; }
             let income = week.min(self.ledger.operating_result(&account, day - 2 * WEEK + 1) - week);
             if income <= 0 { continue; }
             let expand = sustained && signal.feasible;

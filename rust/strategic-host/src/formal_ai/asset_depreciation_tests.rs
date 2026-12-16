@@ -31,6 +31,10 @@ fn fixture(firms: &[&str]) -> InitialWorld {
         let node = world.macro_economy.local.get_mut(&center).unwrap();
         node.producer_cash = 10_000_000.;
         node.set_test_factory_order("steel", 100.);
+        // These isolated shifts do not run the retail cycle. Back the fixture's
+        // standing order from existing buyer funds rather than minting a new
+        // voucher on each of its 20 lines. Even the longest case spans <100 days.
+        world.prepay_test_order(firm, &center, "steel", 1_000_000);
         opening.industry.insert(firm.to_owned(), plant);
     }
     world.enterprise_opening = Arc::new(opening);
@@ -246,6 +250,7 @@ fn native_slot_replays_unpaid_wear_and_rounding_and_legacy_starts_intact() -> io
             world.macro_economy.set_test_local_inventory(&center, good, stock);
             world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(price);
         }
+        world.prepay_test_order(FIRM, &center, "cotton_cloth", 100 * 1_100);
         world.macro_economy.local.get_mut(&center).unwrap().set_test_factory_order("cotton_cloth", 100.);
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
         assert!(world.enterprises.industry_daily_batches.contains_key(FIRM), "day {day}");

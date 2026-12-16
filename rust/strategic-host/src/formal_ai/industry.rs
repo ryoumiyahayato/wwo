@@ -15,7 +15,61 @@ pub(in crate::formal_bootstrap) struct Opportunity {
     pub working_reserve: i64,
 }
 
+// A proposal is persisted only as an earmark of the firm's own money.
+// No equipment, seller balance, income or transport capacity is reserved.
+struct MachineOrder {
+    hold: String,
+    placed: i64,
+    center: String,
+    cap: i64,
+}
+
 impl InitialWorld {
+    fn machine_orders(&self) -> io::Result<BTreeMap<String, MachineOrder>> {
+        let mut plans = BTreeMap::new();
+        for (key, account, cap) in self.ledger.machine_holds() {
+            let bad = || invalid("invalid or duplicate industrial equipment reservation");
+            let mut parts = key["machine-order:".len()..].split('|');
+            let placed = parts.next().and_then(|s| s.parse::<i64>().ok()).ok_or_else(bad)?;
+            let firm = parts.next().ok_or_else(bad)?;
+            let center = parts.next().ok_or_else(bad)?;
+            let plant = self.enterprise_opening.industry.get(firm).ok_or_else(bad)?;
+            if key != format!("machine-order:{placed}|{firm}|{center}")
+                || !(2 * REVIEW_DAYS..=self.clock.current_day()).contains(&placed)
+                || account != plant.account() || plant.firm() != firm
+                || !self.ledger.default_account(firm).is_some_and(|a| a.account_id == account)
+                || !self.macro_economy.local.get(center).is_some_and(|m| m.unit == plant.polity)
+                || cap <= 0 || self.ledger.has_payment_batch(key)
+                || plans.insert(plant.organization(), MachineOrder {
+                    hold: key.into(), placed, center: center.into(), cap,
+                }).is_some() {
+                return Err(bad());
+            }
+        }
+        Ok(plans)
+    }
+
+    pub(in crate::formal_bootstrap) fn validate_machine_orders(&self) -> io::Result<()> {
+        for (org, row) in self.machine_orders()? {
+            if self.clock.current_day() - row.placed >= REVIEW_DAYS
+                || self.private_credit().investments.contains_key(&machine_id(&org, row.placed)) {
+                return Err(invalid("stale industrial equipment reservation"));
+            }
+        }
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn machine_order_matches(
+        &self, org: &str, center: &str, key: &str, id: &str,
+    ) -> io::Result<bool> {
+        Ok(self.machine_orders()?.get(org).is_some_and(|r| r.hold == key && r.center == center
+            && self.clock.current_day() - r.placed < REVIEW_DAYS && machine_id(org, r.placed) == id))
+    }
+
+    pub(in crate::formal_bootstrap) fn pending_machine_firms(&self) -> io::Result<BTreeSet<String>> {
+        Ok(self.machine_orders()?.into_keys().collect())
+    }
+
     pub(in crate::formal_bootstrap) fn industrial_opportunity(
         &self, plant: &IndustrialPlant, crisis: &super::super::dynamic_crises::IndustryEffects<'_>,
     ) -> Option<Opportunity> {
@@ -137,11 +191,19 @@ impl InitialWorld {
             .filter(|l| !l.closed)
             .map(|l| l.order.borrower.clone())
             .collect();
+        self.settle_equipment_arrivals()?;
         let crisis = self.dynamic_crises.industry_effects(day);
         let mut distressed = Vec::new();
         let mut candidates = Vec::new();
-        for id in &batch.plants {
-            if self.player_directs(id)
+        let mut direct_imports = Vec::new();
+        let pending = self.machine_orders()?;
+        let mut keep = BTreeSet::new();
+        // Reconsider outstanding orders alongside normally scheduled investors,
+        // with the same eligibility tests, score, physical quote and stock races.
+        for id in batch.plants.iter().chain(pending.keys().filter(|id| !batch.plants.contains(*id))) {
+            let held = pending.get(id);
+            if held.is_some_and(|r| day - r.placed >= REVIEW_DAYS) { continue; }
+            if self.player_directs(id) || self.has_owned_equipment(id)
                 || self
                     .private_credit()
                     .sites
@@ -170,6 +232,13 @@ impl InitialWorld {
                 // The next shift rechecks the appropriation against actual lots.
                 continue;
             }
+            // An early cancellation is not an extra policy review or closure.
+            if held.is_some_and(|r| busy.contains(id) || self.enterprises.stopped.contains(&firm)
+                || self.enterprises.industry_restart_limits.contains_key(&firm)
+                || r.center != signal.center || result <= 0 || previous <= 0
+                || signal.margin <= 0. || !signal.feasible || signal.gap <= 0. || signal.glut) {
+                continue;
+            }
             if repeated_loss && self.ledger.default_account(&firm).is_some_and(|a| a.cash == 0) {
                 if let Some(shortfall) = self.uncovered_losses(&firm, previous, result) {
                     let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
@@ -189,10 +258,14 @@ impl InitialWorld {
             // The firm receives only a positive net wholesale payout. Its ledger
             // can therefore show zero while its producer pool bears a current
             // operating loss; review that margin directly at this AI boundary.
-            if signal.glut || signal.margin <= 0. || repeated_loss && !recovery {
+            if signal.margin <= 0. || repeated_loss && !recovery {
                 self.enterprises.set_operating(&firm, false);
                 continue;
             }
+            // Sufficient stock is a pause in orders, not an operator closure.
+            // The shift still needs a funded *net* commission every morning.
+            // Never authorize expansion into an already covered book.
+            if signal.glut { continue; }
             // Old losses restrict expansion below, but must not veto a currently
             // profitable, demanded and physically possible recovery batch.
             if self.enterprises.stopped.contains(&firm) && recovery {
@@ -200,16 +273,48 @@ impl InitialWorld {
                 self.enterprises.industry_restart_limits.insert(firm.clone(), 1);
             }
             if !eligible || !signal.feasible || signal.gap <= 0. { continue; }
-            let Ok((_, price)) = self
-                .macro_economy
-                .credit_spot_quote(&plant.polity, &signal.center, "machinery", 1000)
-            else {
-                continue;
-            };
-            let cash = self.ledger.default_account(&firm).map_or(0, |b| b.available);
-            // One incremental batch per day, capped by earnings actually received.
+            let Some(balance) = self.ledger.default_account(&firm).filter(|b| b.account_id == plant.account()) else { continue };
+            let cash = balance.available + held.map_or(0, |r| r.cap);
             let projected = signal.margin.min(result as f64 / REVIEW_DAYS as f64);
             let annual_rate_bp = 800;
+            let site = self.private_credit().sites.get(id);
+            if site.map_or(plant.daily_capacity, |s| s.daily_capacity) >= 1000 { continue; }
+            if let Some(order) = held {
+                if expansion_principal(order.cap, cash, signal.working_reserve, projected, annual_rate_bp) != Some(0)
+                    || site.is_some_and(|s| s.equipment_value > crate::formal_ledger::MAX_AMOUNT - order.cap) {
+                    continue;
+                }
+                keep.insert(id.clone());
+            }
+            let Ok((_, price)) = self.macro_economy.credit_spot_quote(
+                &plant.polity, &signal.center, "machinery", 1000)
+            else {
+                if let Some(order) = held {
+                    direct_imports.push((id.clone(),order.hold.clone(),order.center.clone(),order.cap));
+                }
+                if held.is_none() && !self.private_credit().banks.contains_key(id)
+                    && !self.private_credit().investments.contains_key(&machine_id(id, day)) {
+                    // One machine at a self-financed limit. A missing shelf is
+                    // not a sale. Use at most the normal equipment book value
+                    // or today's higher ask, never borrow against a forecast.
+                    let ask = self.macro_economy.machine_limit_price(&signal.center);
+                    let cap = self.equipment_book_value().max(ask)
+                        .min(cash / 2).min(cash - signal.working_reserve);
+                    if ask > 0 && cap >= ask
+                        && expansion_principal(cap, cash, signal.working_reserve, projected, annual_rate_bp) == Some(0)
+                        && !site.is_some_and(|s| s.equipment_value > crate::formal_ledger::MAX_AMOUNT - cap) {
+                        let key = format!("machine-order:{day}|{firm}|{}", signal.center);
+                        if !self.ledger.has_payment_batch(&key) {
+                            self.ledger.reserve(&key, &plant.account(), cap)?;
+                        }
+                    }
+                }
+                continue;
+            };
+            if held.is_some_and(|r| price > r.cap
+                || self.macro_economy.construction_input_quote(&plant.polity, &signal.center, "machinery", 1000).is_err()) {
+                continue;
+            }
             let Some(principal) = expansion_principal(price, cash, signal.working_reserve, projected, annual_rate_bp) else {
                 continue;
             };
@@ -225,6 +330,14 @@ impl InitialWorld {
                 principal,
                 annual_rate_bp,
             ));
+        }
+        for (org, order) in &pending {
+            if !keep.contains(org) { self.ledger.release(&order.hold, order.cap)?; }
+        }
+        for (org, hold, center, cap) in direct_imports {
+            if let Some(quote) = self.quote_equipment_import(&center,cap)? {
+                self.dispatch_owned_equipment(&org,&hold,quote)?;
+            }
         }
         for (plant, shortfall, recovery) in distressed {
             self.resolve_private_distress(&plant, shortfall, recovery)?;
@@ -255,7 +368,11 @@ impl InitialWorld {
             }
             let key = format!("ai_{}_{}", borrower.trim_start_matches("organization:"), day);
             if principal == 0 {
-                self.expand_with_retained_earnings(&format!("machine:{key}"), &borrower)?;
+                if let Some(order) = pending.get(&borrower) {
+                    self.fill_machine_order(&machine_id(&borrower, order.placed), &borrower, Some(&order.hold))?;
+                } else {
+                    self.expand_with_retained_earnings(&format!("machine:{key}"), &borrower)?;
+                }
                 continue;
             }
             for lender in banks.get(&unit).into_iter().flatten() {
@@ -279,6 +396,10 @@ impl InitialWorld {
     }
 }
 
+
+fn machine_id(org: &str, day: i64) -> String {
+    format!("machine:ai_{}_{}", org.trim_start_matches("organization:"), day)
+}
 
 /// Four equal principal installments. Keep operating funds liquid and require both
 /// trailing earnings and the marginal batch to cover the first payment with headroom.
@@ -335,6 +456,15 @@ mod tests {
                 println!("{} {} {} {}", r.minute / MINUTES_PER_DAY, firm, good, r.amount);
             }
         }
+        // A privately imported machine is paid against its actual source market,
+        // not the plant's local market. Count it only after validated installation.
+        let imported = world.assert_test_equipment_investment_receipts(54 * MINUTES_PER_DAY);
+        for (day, firm, amount) in imported {
+            let row = totals.entry("machinery".to_owned()).or_default();
+            row.0 += 1;
+            row.1 += amount;
+            println!("{day} {firm} machinery {amount} (paid import, installed)");
+        }
         println!("days 55..84 {totals:?}");
         assert!(UPKEEP.iter().any(|(good, _)| totals.contains_key(*good)));
         assert!(totals.contains_key("machinery"));
@@ -359,6 +489,134 @@ mod tests {
     }
 
     #[test]
+    fn p73b_machine_limit_is_one_own_cash_hold_until_actual_delivery() {
+        use crate::formal_ledger::Ledger;
+        let mut world = WorldBootstrap::load().unwrap().create("empire_of_japan").unwrap();
+        let firm = "firm:carnegie_steel";
+        let plant = world.enterprise_opening.industry[firm].clone();
+        let org = plant.organization();
+        let center = world.credit_center(&plant).unwrap();
+        let seller = world.macro_economy.markets()[&plant.polity].id.clone();
+        let batch = Batch { plants: vec![org.clone()], ..Default::default() };
+        for good in ["coal", "pig_iron", "lumber"] {
+            world.macro_economy.set_test_local_inventory(&center, good, 1000.);
+        }
+        for good in ["steel", "machinery"] {
+            world.macro_economy.set_test_local_inventory(&center, good, 0.);
+        }
+        // Actual wholesale payments in both windows, not a synthetic profit flag.
+        for (prior, price) in [(0, 15_000.), (2, 5_000.)] {
+            world.clock.advance_minutes(REVIEW_DAYS * MINUTES_PER_DAY).unwrap();
+            let bill = (2. * plant.outputs["steel"] as f64 * price / 1000.).ceil() as i64;
+            world.prepay_test_order(firm, &center, "steel", bill);
+            let node = world.macro_economy.local.get_mut(&center).unwrap();
+            node.goods.get_mut("steel").unwrap().set_price(price);
+            node.set_test_factory_order("steel", 100.);
+            let made = world.macro_economy.process_industrial_materials(&plant, &center, prior, 2,
+                plant.workers_per_batch, &mut world.ledger, world.clock.snapshot().total_minutes).unwrap();
+            assert_eq!(made, 2);
+        }
+        world.enterprises.industry_batches.as_mut().unwrap().insert(firm.into(), 4);
+        let account = plant.account();
+        let cash = world.ledger.default_account(firm).unwrap().available;
+        let original = world.ledger.cash_conservation();
+        let proceeds = world.ledger.market_cash(&seller);
+        world.ledger.reserve("test:earmarked", &account, cash - 1).unwrap();
+        world.review_industrial_capital(&batch).unwrap();
+        assert_eq!(world.ledger.machine_holds().count(), 0);
+        world.ledger.release("test:earmarked", cash - 1).unwrap();
+        world.review_industrial_capital(&batch).unwrap();
+        let pending = world.machine_orders().unwrap();
+        assert_eq!(pending.len(), 1);
+        let request = &pending[&org];
+        let cap = request.cap;
+        let key = request.hold.as_str();
+        let id = machine_id(&org, request.placed);
+        assert!(cap > 0 && cap <= cash / 2);
+        assert_eq!(world.ledger.default_account(firm).unwrap().available, cash - cap);
+        assert_eq!(world.ledger.market_cash(&seller), proceeds);
+        assert!(world.private_credit().investments.is_empty());
+        let installed = |world: &InitialWorld| world.private_credit().sites.get(&org)
+            .map_or(plant.daily_capacity, |s| s.daily_capacity);
+        assert_eq!(installed(&world), plant.daily_capacity);
+        let snapshot = world.ledger.snapshot();
+        world.review_industrial_capital(&batch).unwrap();
+        assert_eq!(world.ledger.snapshot(), snapshot, "a repeat enlarged the order");
+        assert!(world.fill_machine_order(&id, &org, Some(key)).is_err());
+        assert_eq!(world.ledger.snapshot(), snapshot, "no delivery may release cash");
+        world.ledger = Ledger::restore(&snapshot, true).unwrap();
+        world.validate_machine_orders().unwrap();
+        assert_eq!(world.ledger.snapshot(), snapshot);
+        assert!(!world.machine_order_matches("another", &center, key, &id).unwrap());
+        assert!(!world.machine_order_matches(&org, "another", key, &id).unwrap());
+        let other = world.ledger.cash_accounts().filter(|(_, role, _)| *role == "r1_cohort")
+            .max_by_key(|(_, _, cash)| *cash).unwrap().0.to_owned();
+        world.ledger.release(key, cap).unwrap();
+        world.ledger.reserve(key, &other, cap).unwrap();
+        assert!(world.validate_machine_orders().is_err(), "wrong owner's hold loaded");
+        world.ledger = Ledger::restore(&snapshot, true).unwrap();
+        let bids = world.macro_economy.capital_bids(&world.ledger);
+        assert_eq!(bids[&center], 1.);
+        let paired = (center.clone(), "machinery".to_owned());
+        let before = world.macro_economy.commissioning_shortfall(&center, "machinery");
+        world.macro_economy.offer_machine_work(bids.clone(), &BTreeMap::from([(paired.clone(), 1.)]));
+        assert_eq!(before, world.macro_economy.commissioning_shortfall(&center, "machinery"));
+        world.macro_economy.offer_machine_work(bids.clone(), &BTreeMap::from([(paired, 0.4)]));
+        assert!((world.macro_economy.commissioning_shortfall(&center, "machinery") - before - 0.6).abs() < 1e-9);
+        // A hold earmarks cash only: a third party can still buy the same
+        // partial stock at the same quote before and after cancellation.
+        world.macro_economy.set_test_local_inventory(&center, "machinery", 0.5);
+        let quote = world.macro_economy.credit_spot_quote(&plant.polity, &center, "machinery", 500).unwrap();
+        assert!(world.fill_machine_order(&id, &org, Some(key)).is_err());
+        assert_eq!(world.ledger.snapshot(), snapshot);
+        assert_eq!(installed(&world), plant.daily_capacity);
+        // A closed line cancels instead of requesting a restart or drawing a loan.
+        world.enterprises.set_operating(firm, false);
+        world.review_industrial_capital(&Batch::default()).unwrap();
+        assert_eq!(world.ledger.default_account(firm).unwrap().available, cash);
+        assert_eq!(world.ledger.machine_holds().count(), 0);
+        let minute = world.clock.snapshot().total_minutes;
+        let receipt = Ledger::market_account_id(&seller);
+        let sold = world.macro_economy.credit_purchase(&plant.polity, &center, "machinery", 500,
+            |amount| world.ledger.transfer("test:other", &other, &receipt, amount,
+                minute, "goods", "machinery")).unwrap();
+        assert_eq!(sold, quote);
+        assert_eq!(world.ledger.market_cash(&seller), proceeds + sold.1);
+        assert_eq!(world.ledger.default_account(firm).unwrap().available, cash);
+        assert_eq!(world.macro_economy.local[&center].goods["machinery"].inventory, 0.);
+        let proceeds = world.ledger.market_cash(&seller);
+        world.enterprises.set_operating(firm, true);
+        world.review_industrial_capital(&batch).unwrap();
+        assert_eq!(world.ledger.machine_holds().count(), 1);
+        assert_eq!(installed(&world), plant.daily_capacity);
+        let snapshot = world.ledger.snapshot();
+        let clock = world.clock;
+        world.clock.advance_minutes(REVIEW_DAYS * MINUTES_PER_DAY).unwrap();
+        assert!(world.validate_machine_orders().is_err(), "expired hold loaded");
+        world.review_industrial_capital(&Batch::default()).unwrap();
+        assert_eq!(world.ledger.default_account(firm).unwrap().available, cash);
+        assert_eq!(world.ledger.machine_holds().count(), 0);
+        world.clock = clock;
+        world.ledger = Ledger::restore(&snapshot, true).unwrap();
+        world.macro_economy.set_test_local_inventory(&center, "machinery", 1.);
+        let ask = world.macro_economy.machine_limit_price(&center);
+        assert!(ask > 0 && ask <= cap);
+        world.review_industrial_capital(&Batch::default()).unwrap();
+        assert_eq!(world.ledger.machine_holds().count(), 0);
+        assert_eq!(world.ledger.default_account(firm).unwrap().available, cash - ask);
+        assert_eq!(world.ledger.market_cash(&seller), proceeds + ask);
+        assert_eq!(world.macro_economy.local[&center].goods["machinery"].inventory, 0.);
+        assert_eq!(world.private_credit().sites[&org].daily_capacity, plant.daily_capacity + 1);
+        assert_eq!(world.private_credit().investments[&id].amount, ask);
+        assert_eq!(world.ledger.cash_conservation(), original);
+        assert!(world.ledger.has_payment_batch(key));
+        let done = world.ledger.snapshot();
+        world.fill_machine_order(&id, &org, Some(key)).unwrap();
+        assert_eq!(world.ledger.snapshot(), done);
+        assert_eq!(Ledger::restore(&done, true).unwrap().snapshot(), done);
+    }
+
+    #[test]
     fn expansion_requires_realized_profits_and_never_bills_two_shifts_for_upkeep() {
         let bootstrap = WorldBootstrap::load().unwrap();
         for case in ["loss", "reserved", "funded"] {
@@ -375,6 +633,8 @@ mod tests {
             // forward quote in all three cases to isolate cash and history.
             for (prior, price) in [(0, 15_000.), (2, 5_000.)] {
                 world.clock.advance_minutes(REVIEW_DAYS * MINUTES_PER_DAY).unwrap();
+                let bill = (2. * plant.outputs["steel"] as f64 * price / 1000.).ceil() as i64;
+                world.prepay_test_order(firm, &center, "steel", bill);
                 let node = world.macro_economy.local.get_mut(&center).unwrap();
                 node.goods.get_mut("steel").unwrap().set_price(price);
                 node.set_test_factory_order("steel", 100.);
@@ -396,6 +656,22 @@ mod tests {
                         world.clock.snapshot().total_minutes, "goods", "pig_iron")
                 }).unwrap();
             }
+            // Under net commissioning the 1,000 tonnes on the shelf
+            // already cover the 100-tonne bid. A profitable quotation
+            // alone must not warrant expansion. Actually clear the stock
+            // from an existing buyer's wallet before the forward review.
+            assert_eq!(world.macro_economy.commissioning_shortfall(&center, "steel"), 0.);
+            let buyer = world.ledger.cash_accounts().filter(|(_, role, _)| *role == "r1_cohort")
+                .max_by_key(|(_, _, cash)| *cash).unwrap().0.to_owned();
+            let before_sale = world.ledger.cash_conservation();
+            let receipt = format!("account:market_receipts:{seller}");
+            let minute = world.clock.snapshot().total_minutes;
+            let (_, paid) = world.macro_economy.credit_purchase(&plant.polity, &center, "steel",
+                1_000_000, |amount| world.ledger.transfer("test:shelf", &buyer, &receipt, amount,
+                    minute, "goods", "steel")).unwrap();
+            assert!(paid > 0);
+            assert_eq!(world.ledger.cash_conservation(), before_sale);
+            assert_eq!(world.macro_economy.local[&center].goods["steel"].inventory, 0.);
             let signal = world.industrial_opportunity(&plant, &world.dynamic_crises.industry_effects(56)).unwrap();
             assert!(signal.gap > 0. && signal.feasible && signal.margin > 0.);
             assert_eq!(world.ledger.operating_result(&account, 29) < 0, case == "loss");

@@ -41,6 +41,25 @@ fn eligible(mode: TransportMode) -> bool {
     )
 }
 
+// Working assumptions, per occupied tonne-slot day, not nominal route
+// capacity. Fittings weigh 1 kg, machine spares 3.5 kg, rail sections
+// 18 kg per milli-unit. Ships do not consume track.
+fn running_parts(mode: TransportMode, slot_days: f64) -> [(&'static str, i64); 3] {
+    let load = slot_days.max(0.).floor() as i64;
+    let rails = matches!(mode, TransportMode::Rail);
+    [("steel", if rails { load / 2 } else { load }),
+     ("machinery", load / 10),
+     ("railway_equipment", if rails { load / 25 } else { 0 })]
+}
+
+#[cfg(test)]
+#[test]
+fn p73b_maintenance_depends_on_carriage_not_nameplate_capacity() {
+    assert_eq!(running_parts(TransportMode::Rail,0.).map(|x| x.1), [0,0,0]);
+    assert_eq!(running_parts(TransportMode::Rail,100.).map(|x| x.1), [50,10,4]);
+    assert_eq!(running_parts(TransportMode::Shipping,100.).map(|x| x.1), [100,10,0]);
+}
+
 impl Fleet {
     pub(super) fn empty(&self) -> bool {
         self.lines.is_empty() && self.through == 0
@@ -301,6 +320,16 @@ impl Operations {
                 line.idle = 0;
                 changed.push(i);
             }
+            // Routine running repairs, never an expansion or a capacity
+            // bonus. Only active, fare-earning lines buy at the recorded
+            // supplier, out of their own remaining share of completed fares.
+            if used > 0. && line.retained > 0 && !line.supplier.is_empty() {
+                let parts = running_parts(edge.mode, used);
+                let cost = economy.service_consumables(ledger, &line.supplier,
+                    "service:formal_transport", line.retained, &format!("line-service:{day}:{id}"),
+                    now, &parts)?;
+                line.retained -= cost;
+            }
             if line.busy < 7 || room == 0 || line.retained == 0 {
                 continue;
             }
@@ -320,6 +349,7 @@ impl Operations {
                 continue;
             };
             line.retained -= cost;
+            economy.cap_service_request(&format!("line-service:{day}:{id}"), line.retained);
             line.purchases.push(Purchase {
                 day,
                 slots,
