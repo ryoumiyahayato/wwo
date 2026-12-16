@@ -18,6 +18,7 @@ use wwo_map_lab::diagnostics::{self, Diagnostic};
 use wwo_map_lab::military_grid::{MilitaryCell, BAND_COUNT, BAND_LONGITUDE_DEGREES, GRID_EARTH_RADIUS_M, MAX_GRID_LATITUDE_DEGREES};
 
 mod blocks;
+mod flag_pages;
 const OWNER_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Uint;
 const FLAG_POSE_ROW_BYTES: usize = std::mem::size_of::<FlagUniform>();
 const FLAG_POSE_TEXEL_BYTES: u32 = 16;
@@ -658,6 +659,7 @@ struct NearGround {
 }
 
 struct PoliticalTarget {
+    flags: flag_pages::Pages,
     size: [u32;2],
     pieces: wgpu::TextureView,
     page: wgpu::BindGroup,
@@ -684,9 +686,12 @@ impl PoliticalTarget {
             label:Some("Resolved political page"),contents:bytemuck::bytes_of(&state),
             usage:wgpu::BufferUsages::UNIFORM,
         });
-        let page=bind(device,layout,&[buf_resource(0,&uniform),tex_resource(1,&fallback[0]),
-            tex_resource(2,&fallback[0]),tex_resource(3,&fallback[1]),tex_resource(4,&pieces)]);
-        Self{size,pieces,page,source:None,draws:Vec::new()}
+        let flags=flag_pages::Pages::new(device);
+        let page=bind(device,layout,&[buf_resource(0,&uniform),
+            tex_resource(1,&flags.table.create_view(&Default::default())),
+            tex_resource(2,&flags.ink.create_view(&Default::default())),
+            tex_resource(3,&fallback[1]),tex_resource(4,&pieces)]);
+        Self{size,pieces,page,flags,source:None,draws:Vec::new()}
     }
 }
 
@@ -2714,7 +2719,7 @@ impl Renderer {
     pub fn terrain_status(&self) -> Option<serde_json::Value> {
         self.terrain.as_ref().map(|terrain|{
             let mut status=terrain.status();
-            status["flag_bytes"]=self.map_flag_bytes.into();
+            status["flag_bytes"]=(self.map_flag_bytes+self.near.political.as_ref().map_or(0,|_|flag_pages::BYTES)).into();
             status["district_mask_bytes"]=self.district_bytes.into();
             status["city_ground_bytes"]=self.surface.city_water.size().into();
             status["near_ground_bytes"]=self.near.target.as_ref().map_or(0,|t|t.size[0]*t.size[1]*4).into();
@@ -2883,7 +2888,7 @@ impl Renderer {
                            index:&crate::world::Index,frames:&crate::flag_territory::TerritoryFrames) {
         let mpp=camera.mpp;
         let runs=frames.political_runs();
-        let resolve=mpp>312.5 && mpp<=650. && !runs.layers.is_empty()
+        let resolve=mpp>187.5 && mpp<=650. && !runs.layers.is_empty()
             && view.settings[1]==1. && view.settings[2]>0.5 && view.administration[0]!=0
             && view.viewport[3]==1. && view.map_style[1]>0.5 && view.projection_origin[3]==0.
             && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;
@@ -2911,10 +2916,18 @@ impl Renderer {
                 tex_resource(3,&self.fallback[1]),tex_resource(4,&data)]);
             target.source=Some((runs.version,source));
         }
+        if let Ok(flags)=bytemuck::try_cast_slice(&self.uploaded_flag_poses) {
+            target.flags.update(&self.queue,frames,flags,camera,size,self.pending_palette.is_some());
+        }
         target.draws.clear();
         for (i,&id) in runs.layers.iter().enumerate() {
             let rect=if id==0 {Some([0,0,size[0],size[1]])} else {index.scissor(id,camera,size)};
             if let Some(r)=rect {target.draws.push((i as u32,r));}
+        }
+        // Only legacy records without an individual SVG need the bitmap.
+        let bitmap=target.flags.needs_bitmap;
+        if bitmap!=(self.map_flag_bytes!=0) {
+            self.update_flag_atlas(bitmap);
         }
     }
 
@@ -2923,8 +2936,8 @@ impl Renderer {
         // Do not overlap the large street buffer with the political atlas.
         // Thematic modes can show IDs at any scale.
         let flags=view.settings[1]>=1.5 || view.selection[1]!=0. || view.selection[2]!=0. || view.road_layer[1]!=0
-            || mpp>312.5;
-        if flags!=(self.map_flag_bytes!=0) {
+            || mpp>312.5 || (view.settings[1]==1. && mpp>187.5);
+        if !resolve && flags!=(self.map_flag_bytes!=0) {
             self.update_flag_atlas(flags);
         }
         let visible=flags && !resolve;
@@ -3391,7 +3404,7 @@ impl Renderer {
             let mask_ground = draw_city_plan && replaces_survey && view.map_style[1] > 0.5 && view.settings[1] < 0.5;
             // At this scale political_opacity is zero. All non-city pages
             // would redraw the identical natural ground under their ID masks.
-            let no_fill=camera.mpp<=65. || (view.settings[1]==1. && camera.mpp<=312.5);
+            let no_fill=camera.mpp<=65. || (view.settings[1]==1. && camera.mpp<=187.5);
             let use_near=show_map && !mask_ground && no_fill && view.viewport[3]==1.
                 && view.projection_origin[3]==0. && (view.map_style[2]>=7. || view.settings[1]==1.) && view.settings[1]<1.5
                 && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;

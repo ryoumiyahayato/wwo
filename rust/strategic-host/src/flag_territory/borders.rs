@@ -16,16 +16,20 @@ pub(super) struct Borders {
     step: [f64; 2],
     blocks: HashMap<(i32, i32), Block>,
     runs: PoliticalRuns,
+    national: Vec<Vec<V3>>,
 }
 
 struct Block {
     pages: Vec<usize>,
-    paths: [Vec<Vec<V3>>; 2],
+    districts: Vec<Vec<V3>>,
+    contacts: Vec<Contact>,
 }
 
 const SIDE: i32 = 384;
-// Eight smoothing passes can read up to eight original vertices away.
-const HALO: i32 = 10;
+// The search for a registered land neighbour and the eight smoothing
+// passes must see the same samples from either side of a block seam.
+const SEARCH: i32 = 32;
+const HALO: i32 = SEARCH + 10;
 
 // One integer texel per row header or nonempty land run. Retain exact
 // subcell coordinates, including gaps over water and the 32-bit piece ID.
@@ -37,16 +41,111 @@ pub(crate) struct PoliticalRuns {
 }
 
 impl PoliticalRuns {
-    fn pack(&mut self, ids: &[usize], masks: &[&Mask], [w, s, e, n]: [f64; 4]) {
+    // Index the exact stroke segments in small map-space bins. A cell on
+    // either side supplies the piece, never an interpolated country ID.
+    fn pack_curves(
+        &mut self,
+        paths: &[Vec<V3>],
+        [sx, sy]: [f64; 2],
+        [west, south, east, north]: [f64; 4],
+        masks: &[&Mask],
+        pieces: &[(u16, super::Bounds)],
+        owners: &[u64],
+    ) -> u32 {
+        if paths.is_empty() {
+            return 0;
+        }
+        let cols = ((east - west) / (sx * 12.)).ceil() as usize;
+        let rows = ((north - south) / (sy * 12.)).ceil() as usize;
+        let mut bins = vec![Vec::new(); cols * rows];
+        let start = self.texels.len() as u32;
+        self.texels
+            .push([west, north, sx, sy].map(|x| (x as f32).to_bits()));
+        self.texels.push([cols as u32, rows as u32, 0, 0]);
+        self.texels.resize(start as usize + 2 + bins.len(), [0; 4]);
+        let sample = |p: Vec2| {
+            let lon = (west + sx * p.x as f64 + 180.).rem_euclid(360.) - 180.;
+            let lat = north - sy * p.y as f64;
+            masks.iter().rev().find_map(|m| {
+                if lon < m.core[0] || lon >= m.core[2] || lat < m.core[1] || lat >= m.core[3] {
+                    return None;
+                }
+                let piece = m.piece_at(lon, lat)?;
+                let owner = *owners.get(pieces[piece as usize].0 as usize)? as u32;
+                (owner != 0).then_some((owner, piece))
+            })
+        };
+        let point = |v| {
+            let [lon, lat] = crate::camera::geographic(v);
+            let lon = lon + 360. * (((west + east) * 0.5 - lon) / 360.).round();
+            Vec2::new(((lon - west) / sx) as f32, ((north - lat) / sy) as f32)
+        };
+        for path in paths {
+            for segment in path.windows(2) {
+                let a = point(segment[0]);
+                let b = point(segment[1]);
+                let mid = (a + b) * 0.5;
+                let normal = (b - a).normalize_or_zero().perp();
+                let Some(((o, p), (u, q))) = [0.6, 1.2, 2., 3.].into_iter().find_map(|r| {
+                    let pair = (sample(mid + normal * r)?, sample(mid - normal * r)?);
+                    (pair.0 .0 != pair.1 .0).then_some(pair)
+                }) else {
+                    continue;
+                };
+                let lo = (a.min(b) - 3.) / 12.;
+                let hi = (a.max(b) + 3.) / 12.;
+                for y in lo.y as usize..=(hi.y as usize).min(rows - 1) {
+                    for x in lo.x as usize..=(hi.x as usize).min(cols - 1) {
+                        bins[y * cols + x]
+                            .push(([a.x, a.y, b.x, b.y].map(f32::to_bits), [o, p, u, q]));
+                    }
+                }
+            }
+        }
+        for (i, bin) in bins.into_iter().enumerate() {
+            self.texels[start as usize + 2 + i] =
+                [self.texels.len() as u32, bin.len() as u32, 0, 0];
+            for (line, sides) in bin {
+                self.texels.extend([line, sides]);
+            }
+        }
+        start
+    }
+
+    fn pack(
+        &mut self,
+        ids: &[usize],
+        masks: &[&Mask],
+        [w, s, e, n]: [f64; 4],
+        pieces: &[(u16, super::Bounds)],
+        owners: &[u64],
+        paths: &[Vec<V3>],
+        step: [f64; 2],
+    ) {
         self.version += 1;
         self.layers.clear();
         self.texels.clear();
         self.texels.resize(3 * ids.len(), [0; 4]);
+        let curves = self.pack_curves(paths, step, [w, s, e, n], masks, pieces, owners);
         for (&id, &mask) in ids.iter().zip(masks) {
             if mask.core[1] >= n || mask.core[3] <= s {
                 continue;
             }
             let [dx, dy] = mask.spacing();
+            // The global layer is the only fallback. Keep a halo wider than
+            // the nearest-neighbour search so dragging cannot change its seeds.
+            let halo = if id == 0 {
+                super::COAST_REACH_KM / 111.2 + dy
+            } else {
+                0.
+            };
+            let pad = halo
+                / (n.abs().max(s.abs()) + halo)
+                    .min(90.)
+                    .to_radians()
+                    .cos()
+                    .max(0.001);
+            let (w, s, e, n) = (w - pad, s - halo, e + pad, n + halo);
             let y0 = ((mask.bounds[3] - n) / dy).floor() as usize;
             let y1 = (((mask.bounds[3] - s) / dy).ceil() as usize).min(mask.rows.len());
             if y0 >= y1 {
@@ -70,6 +169,7 @@ impl PoliticalRuns {
             self.layers.push(id);
             self.texels[at] = mask.bounds.map(|v| (v as f32).to_bits());
             self.texels[at + 1] = mask.core.map(|v| (v as f32).to_bits());
+            self.texels.push([curves, 0, 0, 0]);
             let start = self.texels.len();
             self.texels[at + 2] = [mask.size[0], mask.size[1], start as u32, y0 as u32];
             self.texels.resize(start + y1 - y0, [0; 4]);
@@ -79,6 +179,17 @@ impl PoliticalRuns {
                 self.texels[start + i] = [self.texels.len() as u32, (b - a) as u32, 0, 0];
                 self.texels
                     .extend(row[a..b].iter().map(|p| [p.left, p.end, p.piece, 0]));
+                if id == 0 {
+                    // Secondary sorted runs contain only live display owners.
+                    let first = self.texels.len();
+                    self.texels.extend(row[a..b].iter().filter_map(|p| {
+                        let admin = pieces[p.piece as usize].0;
+                        let owner = owners.get(admin as usize).copied().unwrap_or(0);
+                        (owner as u32 != 0).then_some([p.left, p.end, p.piece, 0])
+                    }));
+                    let count = self.texels.len() - first;
+                    self.texels[start + i][2..].copy_from_slice(&[first as u32, count as u32]);
+                }
             }
         }
         self.texels
@@ -96,6 +207,60 @@ impl Borders {
 impl TerritoryFrames {
     pub fn political_runs(&self) -> &PoliticalRuns {
         &self.borders.runs
+    }
+
+    // Only request SVG texels intersecting actual land runs. Keep the frame
+    // on the component, even when just a thin peninsula enters the view.
+    pub(crate) fn flag_spans(
+        &self,
+        [west, south, east, north]: [f64; 4],
+        mut emit: impl FnMut(usize, [f32; 4], [f32; 4]),
+    ) {
+        for id in &self.borders.runs.layers {
+            let mask = &self.borders.pages[id];
+            let [dx, dy] = mask.spacing();
+            // The overview also supplies uncovered QWG land. A visible island
+            // may use a seed outside the viewport or a different SVG page.
+            let halo = if *id == 0 { super::COAST_REACH_KM / 111.2 } else { 0. };
+            let pad = halo / (north.abs().max(south.abs()) + halo)
+                .min(90.).to_radians().cos().max(0.001);
+            let start = ((mask.bounds[3] - (north + halo).min(mask.core[3])) / dy) as usize;
+            let end = (((mask.bounds[3] - (south - halo).max(mask.core[1])) / dy).ceil() as usize)
+                .min(mask.rows.len());
+            if start >= end {
+                continue;
+            }
+            for shift in [-360., 0., 360.] {
+                let left = (west - shift - pad).max(mask.core[0]);
+                let right = (east - shift + pad).min(mask.core[2]);
+                if left >= right {
+                    continue;
+                }
+                let first = ((left - mask.bounds[0]) / dx) as u32;
+                for (i, row) in mask.rows[start..end].iter().enumerate() {
+                    let top = mask.latitude((start + i) as u32);
+                    for r in &row[row.partition_point(|r| r.end <= first)..] {
+                        let a = mask.longitude(r.left).max(left);
+                        if a >= right {
+                            break;
+                        }
+                        let b = mask.longitude(r.end).min(right);
+                        let [info, frame] = self.rows[r.piece as usize];
+                        let admin = if info[3] != 0 { info[3] } else { info[0] };
+                        let owner = self.owners.get(admin as usize).copied().unwrap_or(0) as u32;
+                        if owner != 0 {
+                            emit(
+                                owner as usize,
+                                frame.map(f32::from_bits),
+                                [(a - pad).max(west - shift), (top - dy - halo).max(south),
+                                 (b + pad).min(east - shift), (top + halo).min(north)]
+                                    .map(|v| v as f32),
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     pub fn local_borders(
@@ -140,7 +305,7 @@ impl TerritoryFrames {
         // Quantize the polar safeguard as well. Latitude changes continuously
         // during a pan and must not change the tracing grid each frame.
         let sx = sy * (dx / (2200. * sy)).max(1.).log2().ceil().exp2();
-        let flags = m > 312.5 && m <= 650.;
+        let flags = m > 187.5 && m <= 650.;
         if visible != cache.visible
             || flags != !cache.runs.layers.is_empty()
             || cache.step != [sx, sy]
@@ -195,7 +360,7 @@ impl TerritoryFrames {
                     {
                         continue;
                     }
-                    let paths = trace(
+                    let (districts, contacts) = trace(
                         &layers,
                         [west, north],
                         [sx, sy],
@@ -203,9 +368,17 @@ impl TerritoryFrames {
                         &self.pieces,
                         &self.owners,
                     );
-                    cache.blocks.insert((i, j), Block { pages, paths });
+                    cache.blocks.insert(
+                        (i, j),
+                        Block {
+                            pages,
+                            districts,
+                            contacts,
+                        },
+                    );
                 }
             }
+            cache.national = national_paths(&cache.blocks, [sx, sy]);
             cache.bounds = [
                 start[0],
                 start[1] - height as f64 * sy,
@@ -214,7 +387,15 @@ impl TerritoryFrames {
             ];
             cache.step = [sx, sy];
             if flags {
-                cache.runs.pack(&visible, &masks, cache.bounds);
+                cache.runs.pack(
+                    &visible,
+                    &masks,
+                    cache.bounds,
+                    &self.pieces,
+                    &self.owners,
+                    &cache.national,
+                    cache.step,
+                );
             } else {
                 cache.runs.layers.clear();
                 cache.runs.texels.clear();
@@ -232,12 +413,19 @@ impl TerritoryFrames {
                 * if i == 0 {
                     61. * town
                 } else {
-                    50. + 61. * town + 83. * region
+                    50. + 61. * town + 106. * region
                 };
             if alpha < 1. {
                 continue;
             }
-            for path in cache.blocks.values().flat_map(|block| &block.paths[i]) {
+            let mut districts = cache.blocks.values().flat_map(|block| &block.districts);
+            let mut national = cache.national.iter();
+            let paths: &mut dyn Iterator<Item = &Vec<V3>> = if i == 0 {
+                &mut districts
+            } else {
+                &mut national
+            };
+            for path in paths {
                 points.clear();
                 let mut lo = limit + 4.;
                 let mut hi = Vec2::splat(-4.);
@@ -262,9 +450,9 @@ impl TerritoryFrames {
                 let half = if i == 0 {
                     0.12
                 } else {
-                    0.20 + 0.39 * region as f32
+                    0.20 + 1.05 * region as f32
                 };
-                stroke(&points, half, alpha as u8, ink);
+                stroke(&points, half, alpha as u8, i == 1, ink);
             }
         }
     }
@@ -279,10 +467,10 @@ fn trace(
     [w, h]: [usize; 2],
     pieces: &[(u16, super::Bounds)],
     owners: &[u64],
-) -> [Vec<Vec<V3>>; 2] {
-    let mut graphs = [Graph::default(), Graph::default()];
-    let mut row = vec![0u16; w];
-    let mut last = vec![0u16; w];
+) -> (Vec<Vec<V3>>, Vec<Contact>) {
+    let mut graph = Graph::default();
+    let mut contacts = Vec::new();
+    let mut land = vec![0u16; w * h];
     let east = west + w as f64 * sx;
     let mut layers = Vec::new();
     for &mask in masks {
@@ -306,12 +494,31 @@ fn trace(
     }
     let mut contact = |a: u16, b: u16, p: u32, q: u32| {
         let [x, y] = [a, b].map(|id| owners.get(id as usize).copied().unwrap_or(0));
-        if x != 0 && y != 0 {
-            graphs[usize::from(x != y)].link(p, q);
+        if x == 0 || y == 0 {
+            return;
+        }
+        if x == y {
+            graph.link(p, q);
+            return;
+        }
+        // Own the north and west edges of every core cell exactly once.
+        let col = (p as usize % (w + 1)) as i32 - HALO;
+        let row = (p as usize / (w + 1)) as i32 - HALO;
+        if (0..SIDE).contains(&col) && (0..SIDE).contains(&row) {
+            // Orient all contacts with the lower owner on the same side.
+            let ends = if (x < y) == (q == p + 1) {
+                [p, q]
+            } else {
+                [q, p]
+            };
+            contacts.push(Contact {
+                ends,
+                owners: [x.min(y), x.max(y)],
+            });
         }
     };
     for y in 0..h {
-        row.fill(0);
+        let row = &mut land[y * w..(y + 1) * w];
         let lat = north - (y as f64 + 0.5) * sy;
         for &(mask, offset, dx, dy, left, right, x0) in &layers {
             if lat <= mask.core[1] || lat > mask.core[3] {
@@ -327,65 +534,225 @@ fn trace(
                     break;
                 }
                 let b = offset + span.end as f64 * dx;
-                row[column(a.max(left))..column(b.min(right))].fill(pieces[span.piece as usize].0);
+                let id = pieces[span.piece as usize].0;
+                let target = &mut row[column(a.max(left))..column(b.min(right))];
+                if owners.get(id as usize).copied().unwrap_or(0) != 0 {
+                    target.fill(id);
+                } else {
+                    // A finer unregistered district must not erase an existing contact.
+                    for cell in target.iter_mut().filter(|v| **v == 0) {
+                        *cell = id;
+                    }
+                }
             }
         }
+    }
+    let radius = (0.12 / sx.max(sy)).ceil().min(SEARCH as f64) as usize;
+    resolve_land_gaps(&mut land, w, owners, radius);
+    for (y, row) in land.chunks_exact(w).enumerate() {
         for x in 0..w {
             let id = row[x];
             if id == 0 {
                 continue;
             }
             let p = (y * (w + 1) + x) as u32;
-            if last[x] != id && last[x] != 0 {
-                contact(id, last[x], p, p + 1);
+            if y > 0 {
+                let above = land[(y - 1) * w + x];
+                if above != id && above != 0 {
+                    contact(id, above, p, p + 1);
+                }
             }
             if x > 0 && row[x - 1] != id && row[x - 1] != 0 {
                 contact(id, row[x - 1], p, p + w as u32 + 1);
             }
         }
-        std::mem::swap(&mut last, &mut row);
     }
-    graphs.map(|graph| {
-        let mut paths = Vec::new();
-        graph.chains(|ids| {
-            let mut points: Vec<_> = ids
-                .iter()
-                .map(|&id| {
-                    Vec2::new(
-                        (id as usize % (w + 1)) as f32,
-                        (id as usize / (w + 1)) as f32,
-                    )
-                })
-                .collect();
-            smooth_path(&mut points);
-            // Assign each original edge to exactly one half-open block.
-            // Its smoothed endpoints agree with adjacent blocks via the halo.
-            let mut first = None;
-            for i in 0..ids.len() {
-                let inside = if i + 1 == ids.len() {
-                    false
-                } else {
-                    let x = (ids[i] as usize % (w + 1)) + (ids[i + 1] as usize % (w + 1));
-                    let y = (ids[i] as usize / (w + 1)) + (ids[i + 1] as usize / (w + 1));
-                    let range = 2 * HALO as usize..2 * (SIDE + HALO) as usize;
-                    range.contains(&x) && range.contains(&y)
-                };
-                if inside {
-                    first.get_or_insert(i);
-                } else if let Some(begin) = first.take() {
-                    let mut path = Vec::new();
-                    simplify(&points[begin..=i], &mut path);
-                    path.push(points[i]);
-                    paths.push(
-                        path.into_iter()
-                            .map(|p| frame([west + p.x as f64 * sx, north - p.y as f64 * sy])[2])
-                            .collect(),
-                    );
+    let mut paths = Vec::new();
+    graph.chains(|ids| {
+        let mut points: Vec<_> = ids
+            .iter()
+            .map(|&id| {
+                Vec2::new(
+                    (id as usize % (w + 1)) as f32,
+                    (id as usize / (w + 1)) as f32,
+                )
+            })
+            .collect();
+        smooth_path(&mut points);
+        // Assign each original edge to exactly one half-open block.
+        // Its smoothed endpoints agree with adjacent blocks via the halo.
+        let mut first = None;
+        for i in 0..ids.len() {
+            let inside = if i + 1 == ids.len() {
+                false
+            } else {
+                let x = (ids[i] as usize % (w + 1)) + (ids[i + 1] as usize % (w + 1));
+                let y = (ids[i] as usize / (w + 1)) + (ids[i + 1] as usize / (w + 1));
+                let range = 2 * HALO as usize..2 * (SIDE + HALO) as usize;
+                range.contains(&x) && range.contains(&y)
+            };
+            if inside {
+                first.get_or_insert(i);
+            } else if let Some(begin) = first.take() {
+                let mut path = Vec::new();
+                simplify(&points[begin..=i], &mut path);
+                path.push(points[i]);
+                paths.push(
+                    path.into_iter()
+                        .map(|p| frame([west + p.x as f64 * sx, north - p.y as f64 * sy])[2])
+                        .collect(),
+                );
+            }
+        }
+    });
+    (paths, contacts)
+}
+
+// Unregistered survey slivers can be many kilometres long. Propagate
+// perpendicular to the gap from both banks, never through a water cell.
+// Only this temporary line grid changes. The ownership palette stays exact.
+fn resolve_land_gaps(land: &mut [u16], width: usize, owners: &[u64], radius: usize) {
+    let known = |id: u16| owners.get(id as usize).copied().unwrap_or(0) != 0;
+    let mut front = Vec::new();
+    let neighbors = |i: usize| {
+        [
+            i.wrapping_sub(width),
+            i + width,
+            if i % width != 0 { i - 1 } else { usize::MAX },
+            if i % width != width - 1 {
+                i + 1
+            } else {
+                usize::MAX
+            },
+        ]
+    };
+    for (i, &id) in land.iter().enumerate() {
+        if id == 0 || known(id) {
+            continue;
+        }
+        if let Some(seed) = neighbors(i)
+            .into_iter()
+            .filter_map(|n| land.get(n).copied())
+            .find(|&v| known(v))
+        {
+            front.push((i, seed));
+        }
+    }
+    let mut next = Vec::new();
+    for _ in 0..radius {
+        if front.is_empty() {
+            break;
+        }
+        for (i, seed) in front.drain(..) {
+            if known(land[i]) {
+                continue;
+            }
+            land[i] = seed;
+            for n in neighbors(i) {
+                if land.get(n).is_some_and(|&v| v != 0 && !known(v)) {
+                    next.push((n, seed));
                 }
             }
-        });
-        paths
-    })
+        }
+        std::mem::swap(&mut front, &mut next);
+    }
+}
+
+struct Contact {
+    ends: [u32; 2],
+    owners: [u64; 2],
+}
+
+// Join on lattice vertices before smoothing. Shared vertices across blocks
+// then have one join normal and a single running dash phase even on bends.
+fn national_paths(blocks: &HashMap<(i32, i32), Block>, [sx, sy]: [f64; 2]) -> Vec<Vec<V3>> {
+    let mut keys: Vec<_> = blocks.keys().copied().collect();
+    keys.sort_unstable();
+    let left = keys.iter().map(|k| k.0).min().unwrap_or(0) * SIDE;
+    let top = keys.iter().map(|k| k.1).min().unwrap_or(0) * SIDE;
+    let stride = keys.iter().map(|k| k.0).max().unwrap_or(0) * SIDE - left + SIDE + 1;
+    let mut graph = Graph::default();
+    let mut pairs = Vec::new();
+    for (i, j) in keys {
+        let width = SIDE + 2 * HALO + 1;
+        for edge in &blocks[&(i, j)].contacts {
+            let [a, b] = edge.ends.map(|id| {
+                let x = i * SIDE + id as i32 % width - HALO - left;
+                let y = j * SIDE + id as i32 / width - HALO - top;
+                (y * stride + x) as u32
+            });
+            graph.link(a, b);
+            pairs.push(edge.owners);
+        }
+    }
+    let point = |p: u32| Vec2::new((p % stride as u32) as f32, (p / stride as u32) as f32);
+    // Repair short gaps only between facing ends of the same directed
+    // land contact. Keep triple points and unmatched coastal ends pinned.
+    let mut ends: Vec<_> = graph
+        .nodes
+        .iter()
+        .filter_map(|(&v, e)| (e.len() == 1).then(|| (v, e[0])))
+        .collect();
+    ends.sort_unstable();
+    let radius = (0.02 / sx.max(sy)).min(6.) as f32;
+    let mut links = Vec::new();
+    for (index, &(a, i)) in ends.iter().enumerate() {
+        for &(b, j) in &ends[index + 1..] {
+            let delta = point(b) - point(a);
+            if delta.y > radius {
+                break;
+            }
+            if i == j || pairs[i] != pairs[j] || delta.length_squared() > radius * radius {
+                continue;
+            }
+            let [p, q] = graph.edges[i];
+            let [r, s] = graph.edges[j];
+            if (a == p) == (b == r) {
+                continue;
+            }
+            let incoming = point(a) - point(if a == p { q } else { p });
+            let outgoing = point(if b == r { s } else { r }) - point(b);
+            if incoming.dot(delta) >= 0.
+                && outgoing.dot(delta) >= 0.
+                && (incoming + outgoing).dot(delta) > 0.
+            {
+                links.push((delta.length_squared() as u32, a, b));
+            }
+        }
+    }
+    links.sort_unstable();
+    for (_, a, b) in links {
+        if graph.nodes[&a].len() == 1 && graph.nodes[&b].len() == 1 {
+            graph.link(a, b);
+        }
+    }
+    let mut paths = Vec::new();
+    graph.chains(|ids| {
+        let mut points: Vec<_> = ids.iter().copied().map(point).collect();
+        // A coarse regional cell spans several tracing steps. Smooth on
+        // both sides of each turn while preserving junctions and short rings.
+        let original = points.clone();
+        for _ in 0..5 {
+            smooth_path(&mut points);
+        }
+        for (p, base) in points.iter_mut().zip(original) {
+            *p = base + (*p - base).clamp_length_max(if ids.len() <= 9 { 0.32 } else { 2. });
+        }
+        let mut path = Vec::new();
+        simplify(&points, &mut path);
+        path.push(*points.last().unwrap());
+        paths.push(
+            path.into_iter()
+                .map(|p| {
+                    frame([
+                        (left as f64 + p.x as f64) * sx,
+                        -(top as f64 + p.y as f64) * sy,
+                    ])[2]
+                })
+                .collect(),
+        );
+    });
+    paths
 }
 
 // At a junction stop rather than arbitrarily pairing unrelated branches.
@@ -496,15 +863,19 @@ fn simplify(points: &[Vec2], out: &mut Vec<Vec2>) {
 
 // Continuous triangle strip with bounded miter joins and a pixel of
 // interpolated coverage on either side. No opaque overlapping line caps.
-fn stroke(points: &[Vec2], half: f32, alpha: u8, ink: &mut Mesh) {
+fn stroke(points: &[Vec2], half: f32, alpha: u8, national: bool, ink: &mut Mesh) {
     if points.len() < 2 {
         return;
     }
     let n = points.len() - 1;
     let ring = points[0] == points[n];
     let normal = |i: usize| (points[i + 1] - points[i]).normalize_or_zero().perp();
+    let mut length = 0.;
     let mut prev = normal(if ring { n - 1 } else { 0 });
     for (i, &p) in points.iter().enumerate() {
+        if i > 0 {
+            length += p.distance(points[i - 1]);
+        }
         let next = if i < n {
             normal(i)
         } else if ring {
@@ -524,8 +895,16 @@ fn stroke(points: &[Vec2], half: f32, alpha: u8, ink: &mut Mesh) {
         ] {
             ink.vertices.push(Vertex {
                 position: (p + offset * miter).to_array(),
-                color: [58, 43, 34, a],
-                uv: [0.; 2],
+                color: if national {
+                    [107, 40, 42, a]
+                } else {
+                    [58, 43, 34, a]
+                },
+                uv: if national {
+                    [length, -8. + offset]
+                } else {
+                    [0.; 2]
+                },
             });
         }
         if i > 0 {
@@ -569,11 +948,11 @@ mod tests {
             ],
         };
         let mut runs = PoliticalRuns::default();
-        runs.pack(&[8], &[&mask], [3., 0., 7., 1.]);
+        runs.pack(&[8], &[&mask], [3., 0., 7., 1.], &[], &[], &[], [1., 1.]);
         assert_eq!(runs.layers, [8]);
-        assert_eq!(runs.texels[2], [10, 2, 3, 1]);
-        assert_eq!(runs.texels[3], [4, 2, 0, 0]);
-        assert_eq!(runs.texels[4..6], [[2, 4, 70000, 0], [6, 9, 99, 0]]);
+        assert_eq!(runs.texels[2], [10, 2, 4, 1]);
+        assert_eq!(runs.texels[4], [5, 2, 0, 0]);
+        assert_eq!(runs.texels[5..7], [[2, 4, 70000, 0], [6, 9, 99, 0]]);
     }
 
     #[test]
