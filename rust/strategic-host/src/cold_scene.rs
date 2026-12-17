@@ -14,6 +14,7 @@ use wwo_map_lab::{
     formal_bootstrap::InitialWorld, transport::TransportNetwork, water_geometry::WaterGeometry,
 };
 
+mod city_walls;
 pub(crate) mod corridors;
 mod forests;
 pub(crate) mod live_traffic;
@@ -442,6 +443,7 @@ impl Clock {
 
 pub(crate) struct Scene {
     pub(crate) forest: forests::Forest,
+    walls: city_walls::Walls,
     fixed: Vec<Pose>,
     landmarks: BTreeMap<String, usize>,
     supercities: BTreeMap<GpuMeshId, String>,
@@ -521,6 +523,7 @@ impl Scene {
         };
         plan.instances.iter().copied().for_each(count);
         eprintln!("P77 opening world kit {totals:?}");
+        let walls = city_walls::Walls::upload(device, &plan)?;
         *ground = plan.ground;
         let mut supercities = BTreeMap::new();
         for (&name, &i) in &plan.landmarks {
@@ -559,6 +562,7 @@ impl Scene {
             .filter(|p| p.pigment & !PAINT == CORNER)
             .count();
         let capacity = (fixed.len()
+            + walls.count
             + plan.crossings.models.len()
             + corners
             + MAX_PUFFS
@@ -588,6 +592,7 @@ impl Scene {
         fixed.extend(plan.crossings.models);
         Ok(Self {
             forest,
+            walls,
             fixed,
             traffic,
             landmarks: plan
@@ -619,10 +624,12 @@ impl Scene {
 
     pub(crate) fn status(&self) -> Value {
         let (ships, trains) = self.traffic.counts();
+        let fixed = self.fixed.len() + self.walls.count;
         serde_json::json!({
-            "city_tiers":self.city_counts, "fixed":self.fixed.len(),
-            "ships":ships,"trains":trains,"instance_capacity":self.fixed.len()+self.traffic.max_instances(),
-            "total_instances":self.fixed.len()+self.traffic.instances(),
+            "city_tiers":self.city_counts, "fixed":fixed, "city_wall_instances":self.walls.count,
+            "visible_city_wall_instances":if self.rows.is_empty() {0} else {self.walls.visible()},
+            "ships":ships,"trains":trains,"instance_capacity":fixed+self.traffic.max_instances(),
+            "total_instances":fixed+self.traffic.instances(),
             "visible_instances":self.rows.len()-self.smoke_range.len(),
             "smoke_quads":self.smoke_range.len(),"traffic_seconds":self.clock.elapsed,
             "visible_trains_ndc":self.batches.iter().filter(|(id,_)|self.kit.get(id).is_some_and(|name|name=="unit_steam_train"))
@@ -715,6 +722,7 @@ impl Scene {
             self.rows.append(part);
             self.batches.push((id, start..self.rows.len() as u32));
         }
+        self.walls.stage(&view, &mut self.rows);
         let start = self.rows.len() as u32;
         self.rows.append(&mut self.smoke);
         self.smoke_range = start..self.rows.len() as u32;
@@ -744,6 +752,7 @@ impl Scene {
         }
         pass.set_pipeline(&self.shadow);
         pass.set_vertex_buffer(0, self.buffer.slice(..));
+        self.walls.shadows(pass);
         for (id, range) in &self.batches {
             if !meshes.is_vehicle(*id) {
                 pass.draw(0..6, range.clone());
@@ -759,6 +768,9 @@ impl Scene {
             (true, false, &self.wake),
         ] {
             pass.set_pipeline(pipeline);
+            if sites {
+                self.walls.draw(pass);
+            }
             for (id, range) in &self.batches {
                 let mesh = meshes.mesh(*id).expect("resident opening asset");
                 if mesh.alpha_blend != blended || self.supercities.contains_key(id) != sites {

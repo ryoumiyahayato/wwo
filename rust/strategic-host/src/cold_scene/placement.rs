@@ -288,6 +288,7 @@ pub(super) fn separated(a: Pose, b: Pose) -> bool {
 pub(super) struct Plan<'a> {
     pub(super) catalog: &'a Catalog<'a>,
     pub(super) water: &'a dyn Surface,
+    pub(super) walls: Vec<city_walls::Line>,
     pub(super) masks: &'a [CityMask],
     occupied: HashMap<[i32; 3], Vec<(DVec3, f64, Option<usize>)>>,
     pub(super) instances: Vec<Pose>,
@@ -313,6 +314,7 @@ impl<'a> Plan<'a> {
         Self {
             catalog,
             water,
+            walls: Vec::new(),
             masks: &[],
             occupied: HashMap::new(),
             instances: Vec::new(),
@@ -331,7 +333,7 @@ impl<'a> Plan<'a> {
 
     // Circumscribed radii are intentionally conservative: no corner can
     // escape after rotation, including across the longitude seam.
-    fn reserve(&mut self, p: Geo, r: f64, slot: Option<usize>) {
+    pub(super) fn reserve(&mut self, p: Geo, r: f64, slot: Option<usize>) {
         let up = radial(p);
         let [[x, y, z], [u, v, w]] = cells(up, r);
         for i in x..=u {
@@ -1297,6 +1299,7 @@ impl<'a> Plan<'a> {
             );
         }
         self.approaches(&mut layouts, &owners, &radii)?;
+        self.walls = city_walls::reserve(self)?;
         for (anchors, tier, city) in districts {
             let layout = layouts.remove(&city).ok_or_else(|| invalid(&city))?;
             let plants = factories(anchors[0]);
