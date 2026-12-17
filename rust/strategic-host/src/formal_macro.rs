@@ -257,6 +257,7 @@ pub struct Market {
     pub commodities: BTreeMap<String, CommodityState>,
     pub gold_reserve_units: f64,
     convertible: Redeemable,
+    pub(crate) currency_specie: i64,
     import_specie: Redeemable,
     staple_cash: i64,
     staple_deficit: bool,
@@ -394,6 +395,7 @@ impl MacroEconomy {
                 commodities,
                 gold_reserve_units,
                 convertible: Redeemable(gold_reserve_units.floor() as i64),
+                currency_specie: 0,
                 import_specie: Redeemable(imports),
                 staple_cash: 0,
                 staple_deficit: false,
@@ -404,6 +406,16 @@ impl MacroEconomy {
             });
         }
         Self { trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+    }
+
+    // Only existing domestic specie can fund the currency counter.
+    pub(crate) fn earmark_currency_specie(&mut self, unit: &str) -> i64 {
+        let market = self.markets.get_mut(unit).expect("registered currency market");
+        let amount = market.convertible() / 10;
+        market.convertible.spend(amount);
+        market.withdraw_float(amount as f64);
+        market.currency_specie += amount;
+        amount
     }
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {
@@ -1723,9 +1735,13 @@ impl Market {
         // It is still working capital, never a fresh issuance entitlement.
         let domestic = lookup(row, "remaining_specie").map(integer).transpose()?.unwrap_or(0);
         let imports = lookup(row, "import_specie").map(integer).transpose()?.unwrap_or(0);
-        if !(0..=self.convertible()).contains(&domestic) || !(0..=self.import_budget()).contains(&imports) {
+        let currency = lookup(row, "currency_specie").map(integer).transpose()?.unwrap_or(0);
+        if !(0..=self.convertible.amount() / 10).contains(&currency)
+            || !(0..=self.convertible().min(self.convertible.amount() - currency)).contains(&domestic)
+            || !(0..=self.import_budget()).contains(&imports) {
             return Err(invalid("saved specie exceeds wholesale backing"));
         }
+        self.currency_specie = currency;
         self.convertible.0 = domestic;
         self.import_specie.0 = imports;
         self.staple_cash = lookup(row, "staple_cash").map(integer).transpose()?.unwrap_or(0);
@@ -1784,7 +1800,7 @@ impl Market {
             ("trade_balance_centimes", typed_int(self.trade_balance_centimes)),
             ("tariff_revenue_centimes", typed_int(self.tariff_revenue_centimes)),
             ("last_settlement_hour", typed_int(hour)),
-        ])
+        ].into_iter().chain((self.currency_specie > 0).then(|| ("currency_specie", typed_int(self.currency_specie)))))
     }
 }
 

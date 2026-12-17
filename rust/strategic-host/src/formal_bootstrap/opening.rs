@@ -292,6 +292,7 @@ impl WorldBootstrap {
         }
         world.initialize_governance()?;
         world.initialize_official_support()?;
+        world.open_banknotes()?;
         world.settle_will_succession()?;
         let mut report = DiagnosticReport::new("world.assembly");
         report.extend(world.opening_market_reference_diagnostics());
