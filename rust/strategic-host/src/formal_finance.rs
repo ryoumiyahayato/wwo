@@ -11,6 +11,8 @@ use std::{collections::BTreeMap, io};
 
 const BP: i64 = 10_000;
 
+#[path = "formal_currency/banknotes.rs"]
+pub mod banknotes;
 #[path = "formal_finance/private_credit.rs"]
 pub mod private_credit;
 #[path = "formal_finance/personal_market.rs"]
@@ -129,6 +131,8 @@ struct IssuedBond {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Finance {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    currency: Option<banknotes::Book>,
     // Physical balances rebuilt from paid government lots, like the debt index below.
     #[serde(skip)]
     pub(super) government_stores_milli: BTreeMap<String, BTreeMap<String, i64>>,
@@ -569,6 +573,7 @@ impl InitialWorld {
             debt.defaulted |= debt.arrears(self.clock.current_day());
         }
         self.finance = book;
+        self.restore_banknotes()?;
         self.restore_private_credit_resolution()
     }
 

@@ -1,0 +1,239 @@
+use super::*;
+use std::collections::BTreeSet;
+
+impl InitialWorld {
+    // A census market or change of territorial control cannot charter a bank.
+    fn currency_units(&self) -> BTreeMap<String, String> {
+        self.government_roster()
+            .filter_map(|g| {
+                let polity = g.opening_polity_id.as_deref()?.strip_prefix("state:")?;
+                let unit = self.sources.polity_population_bindings().get(polity)?;
+                Some((g.identity.id.clone(), unit.clone()))
+            })
+            .collect()
+    }
+
+    pub(in crate::formal_bootstrap) fn open_banknotes(&mut self) -> io::Result<()> {
+        if self.finance.currency.is_some()
+            || self
+                .macro_economy
+                .markets()
+                .values()
+                .any(|m| m.currency_specie != 0)
+        {
+            return Err(invalid("currency reserve already assigned"));
+        }
+        let mut book = Book::default();
+        for (id, unit) in self.currency_units() {
+            let stock = self.macro_economy.earmark_currency_specie(&unit);
+            let mut bank = Issuer::open(
+                stock,
+                self.sources.population_income[&unit],
+                &mut book.dealer,
+                &id,
+            );
+            if self.active_opponent(&id).is_some() {
+                bank.suspension = Some(Suspension::War);
+            }
+            book.issuers.insert(id, bank);
+        }
+        self.finance.currency = Some(book);
+        self.validate_banknotes()
+    }
+
+    pub(in crate::formal_bootstrap::finance) fn restore_banknotes(&mut self) -> io::Result<()> {
+        if self.finance.currency.is_none() {
+            // Migrate old slots from surviving redeemable balances only.
+            return self.open_banknotes();
+        }
+        self.validate_banknotes()
+    }
+
+    pub fn banknote_issuers(&self) -> impl Iterator<Item = &str> {
+        self.finance
+            .currency
+            .iter()
+            .flat_map(|book| book.issuers.keys().map(String::as_str))
+    }
+    pub fn player_currency(&self) -> Wallet {
+        self.finance
+            .currency
+            .as_ref()
+            .and_then(|b| b.holders.get(&self.player))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    fn currency_emergency(&self, id: &str, bank: &Issuer) -> Option<Suspension> {
+        if self.active_opponent(id).is_some() {
+            return Some(Suspension::War);
+        }
+        if !self.diplomatic_actor(id)
+            || self
+                .finance
+                .debts
+                .values()
+                .any(|d| d.government == id && d.defaulted && d.late(self.clock.current_day()))
+        {
+            return Some(Suspension::Default);
+        }
+        if bank.cover().is_some_and(|bp| bp < RUN_BP) {
+            return Some(Suspension::Run);
+        }
+        bank.stress
+    }
+    pub fn banknote_quote(&self, id: &str) -> Option<Quote> {
+        let bank = self.finance.currency.as_ref()?.issuers.get(id)?;
+        Some(bank.quote(
+            self.currency_emergency(id, bank),
+            self.fiscal_standing(id)?.credit_bp,
+        ))
+    }
+
+    /// A player may proclaim a stop only for their government and a real
+    /// emergency. Restoration requires cleared stress and a 40% gold buffer.
+    pub fn set_player_convertibility(&mut self, id: &str, convertible: bool) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        if !self.player_commands_government(id) {
+            return Err(invalid("no monetary mandate"));
+        }
+        let bank = self
+            .finance
+            .currency
+            .as_ref()
+            .and_then(|b| b.issuers.get(id))
+            .ok_or_else(|| invalid("unknown issuer"))?;
+        let reason = self.currency_emergency(id, bank);
+        let next = if convertible {
+            if reason.is_some() || bank.cover().is_some_and(|c| c < 4_000) {
+                return Err(invalid("unsafe resumption"));
+            }
+            None
+        } else {
+            Some(reason.ok_or_else(|| invalid("no grounds for suspension"))?)
+        };
+        let bank = self
+            .finance
+            .currency
+            .as_mut()
+            .unwrap()
+            .issuers
+            .get_mut(id)
+            .unwrap();
+        bank.suspension = next;
+        if convertible {
+            bank.suspended_days = 0;
+        }
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn settle_banknotes(&mut self) -> io::Result<()> {
+        if self.finance.currency.is_none() {
+            self.open_banknotes()?;
+        }
+        let mut rates = BTreeMap::new();
+        for loan in self.private_credit().loans().filter(|l| !l.closed) {
+            if let Some(org) = self.organization(&loan.order.lender) {
+                let rate = rates.entry(&org.unit).or_insert(0u16);
+                *rate = (*rate).max(loan.order.annual_rate_bp);
+            }
+        }
+        let failures: BTreeSet<_> = self
+            .private_credit()
+            .banks()
+            .filter(|b| b.deposit_haircuts > 0 && !b.deposit_haircut_claims.is_empty())
+            .filter_map(|b| self.organization(&b.organization).map(|o| &o.unit))
+            .collect();
+        let observations: Vec<_> = self
+            .currency_units()
+            .into_iter()
+            .map(|(id, unit)| {
+                let prices = self.macro_economy.markets()[&unit]
+                    .commodities
+                    .values()
+                    .map(|g| g.price_centimes)
+                    .sum::<i64>();
+                let rate = rates.get(&unit).copied().unwrap_or(0);
+                (id, prices, rate, failures.contains(&unit))
+            })
+            .collect();
+        for (id, prices, rate, defaulted) in observations {
+            let mut bank = self.finance.currency.as_ref().unwrap().issuers[&id].clone();
+            bank.observe(prices, rate, defaulted);
+            bank.suspension = bank.suspension.or(self.currency_emergency(&id, &bank));
+            if bank.suspension.is_some() {
+                bank.suspended_days = (bank.suspended_days + 1).min(100);
+            }
+            self.finance
+                .currency
+                .as_mut()
+                .unwrap()
+                .issuers
+                .insert(id, bank);
+        }
+        Ok(())
+    }
+
+    pub(super) fn validate_banknotes(&self) -> io::Result<()> {
+        let b = self
+            .finance
+            .currency
+            .as_ref()
+            .ok_or_else(|| invalid("missing currency book"))?;
+        let units = self.currency_units();
+        let mut face = BTreeMap::<&str, i128>::new();
+        if !units.keys().eq(b.issuers.keys())
+            || b.cash != self.ledger.market_cash(DEALER)
+            || b.holders
+                .keys()
+                .any(|p| self.person(p).is_none() || self.ledger.default_account(p).is_none())
+        {
+            return Err(invalid(
+                "unknown issuer, holder or unfunded currency counter",
+            ));
+        }
+        let (mut gold, mut silver) = (0i128, 0i128);
+        for wallet in b.holders.values().chain([&b.dealer]) {
+            if !wallet.specie.valid() {
+                return Err(invalid("invalid specie balance"));
+            }
+            gold += i128::from(wallet.specie.gold);
+            silver += i128::from(wallet.specie.silver);
+            for (id, &n) in &wallet.notes {
+                if !(1..=MAX_AMOUNT).contains(&n) || !b.issuers.contains_key(id) {
+                    return Err(invalid("invalid bearer claim"));
+                }
+                *face.entry(id).or_default() += i128::from(n);
+            }
+        }
+        for (id, bank) in &b.issuers {
+            let unit = &units[id];
+            let stock = self.macro_economy.markets()[unit].currency_specie;
+            if !bank.reserves.valid()
+                || !(0..=MAX_AMOUNT).contains(&bank.issued)
+                || !(0..=bank.issued).contains(&bank.retired)
+                || !bank.funded(stock, self.sources.population_income[unit])
+                || bank.issued - bank.retired != bank.liability
+                || face.get(id.as_str()).copied().unwrap_or(0) != i128::from(bank.liability)
+                || bank.suspended_days > 100
+                || (bank.suspension.is_none() && bank.suspended_days > 0)
+                || bank.prices.len() > 7
+                || bank.prices.iter().any(|p| !(0..=MAX_AMOUNT).contains(p))
+                || matches!(bank.stress, Some(Suspension::War | Suspension::Run))
+            {
+                return Err(invalid("banknote liability or price history mismatch"));
+            }
+            gold += i128::from(bank.reserves.gold);
+            silver += i128::from(bank.reserves.silver);
+        }
+        for market in self.macro_economy.markets().values() {
+            let n = i128::from(market.currency_specie);
+            gold -= n - n / 5;
+            silver -= n / 5;
+        }
+        if (gold, silver) != (0, 0) {
+            return Err(invalid("unfunded gold or silver"));
+        }
+        Ok(())
+    }
+}

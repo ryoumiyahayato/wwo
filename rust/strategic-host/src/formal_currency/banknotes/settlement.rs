@@ -1,0 +1,171 @@
+use super::*;
+
+impl InitialWorld {
+    fn currency_trader(&self) -> io::Result<&Book> {
+        self.ensure_no_incomplete_day()?;
+        if !self.player_alive() || self.player_current_place().is_none() {
+            return Err(invalid("currency trader unavailable"));
+        }
+        self.finance
+            .currency
+            .as_ref()
+            .ok_or_else(|| invalid("no banknote market"))
+    }
+
+    /// Positive buys existing dealer specie with available cash. Negative
+    /// sells it back, limited by the dealer's accumulated sale receipts.
+    pub fn trade_player_specie(&mut self, metal: Metal, quantity: i64) -> io::Result<()> {
+        let book = self.currency_trader()?;
+        let mut dealer = book.dealer.specie;
+        let mut wallet = self.player_currency();
+        let mut cash = book.cash;
+        let n = quantity
+            .checked_abs()
+            .ok_or_else(|| invalid("invalid specie lot"))?;
+        let sequence = book
+            .cash_sequence
+            .checked_add(1)
+            .ok_or_else(|| invalid("currency sequence overflow"))?;
+        let id = format!("specie:{sequence}");
+        let account = self
+            .ledger
+            .default_account(&self.player)
+            .ok_or_else(|| invalid("no personal account"))?;
+        let mut free = account.available;
+        let person = account.account_id.to_owned();
+        let counter = Ledger::market_account_id(DEALER);
+        let (from, to) = if quantity > 0 {
+            move_units(dealer.at(metal), wallet.specie.at(metal), n)?;
+            move_units(&mut free, &mut cash, n)?;
+            (person, counter)
+        } else {
+            move_units(wallet.specie.at(metal), dealer.at(metal), n)?;
+            move_units(&mut cash, &mut free, n)?;
+            (counter, person)
+        };
+        let now = self.clock.snapshot().total_minutes;
+        if self.ledger.payment_minute(&id).is_some() {
+            return Err(invalid("duplicate counter receipt"));
+        }
+        self.ledger.with_market_seller(DEALER, |l| {
+            l.transfer(&id, &from, &to, n, now, "asset_trade", DEALER)
+        })?;
+        let book = self.finance.currency.as_mut().unwrap();
+        book.cash_sequence = sequence;
+        book.cash = cash;
+        book.dealer.specie = dealer;
+        book.holders.insert(self.player.clone(), wallet);
+        Ok(())
+    }
+
+    /// Positive face subscribes a new issue. Negative face redeems and
+    /// cancels. During suspension the secondary market remains available.
+    pub fn convert_player_notes(&mut self, id: &str, metal: Metal, face: i64) -> io::Result<i64> {
+        let book = self.currency_trader()?;
+        let q = self
+            .banknote_quote(id)
+            .ok_or_else(|| invalid("unknown issuer"))?;
+        if q.suspension.is_some() {
+            return Err(invalid("convertibility suspended"));
+        }
+        let mut bank = book.issuers[id].clone();
+        let mut wallet = self.player_currency();
+        let n = lot(face)?;
+        let amount = if face > 0 {
+            // Cover the maximum redemption premium even if this very
+            // subscription improves the rating. Always round the ask up.
+            let cost = ask(n, 10_200);
+            move_units(wallet.specie.at(metal), bank.reserves.at(metal), cost)?;
+            record(bank.subscribed.at(metal), cost)?;
+            bank.issue(&mut wallet, id, n)?;
+            cost
+        } else {
+            let payout = fraction(n, q.price_bp, BP);
+            bank.cancel(&mut wallet, id, n)?;
+            record(bank.paid_out.at(metal), payout)?;
+            move_units(bank.reserves.at(metal), wallet.specie.at(metal), payout)?;
+            payout
+        };
+        if bank.cover().is_some_and(|bp| bp < RUN_BP) {
+            bank.suspension = Some(Suspension::Run);
+        }
+        let book = self.finance.currency.as_mut().unwrap();
+        book.issuers.insert(id.into(), bank);
+        book.holders.insert(self.player.clone(), wallet);
+        Ok(amount)
+    }
+
+    /// Positive face buys notes. Selling transfers the entire claim to
+    /// the dealer, even at a deep discount. Issuer reserves never fund it.
+    pub fn trade_player_notes(&mut self, id: &str, metal: Metal, face: i64) -> io::Result<i64> {
+        let book = self.currency_trader()?;
+        let q = self
+            .banknote_quote(id)
+            .ok_or_else(|| invalid("unknown issuer"))?;
+        let mut wallet = self.player_currency();
+        let mut dealer = book.dealer.specie;
+        let (mut held, mut offered) = (wallet.face(id), book.dealer.face(id));
+        let n = lot(face)?;
+        let amount = if face > 0 {
+            let cost = ask(n, q.price_bp);
+            move_units(&mut offered, &mut held, n)?;
+            move_units(wallet.specie.at(metal), dealer.at(metal), cost)?;
+            cost
+        } else {
+            let bid = fraction(n, q.price_bp, BP);
+            move_units(&mut held, &mut offered, n)?;
+            move_units(dealer.at(metal), wallet.specie.at(metal), bid)?;
+            bid
+        };
+        wallet.set_face(id, held);
+        let book = self.finance.currency.as_mut().unwrap();
+        book.dealer.set_face(id, offered);
+        book.dealer.specie = dealer;
+        book.holders.insert(self.player.clone(), wallet);
+        Ok(amount)
+    }
+
+    /// Player-selected face ceiling per issuer. Keep full exposure at A
+    /// and above, half at B, and move into the chosen metal at C or a stop.
+    pub fn rebalance_player_notes(
+        &mut self,
+        id: &str,
+        metal: Metal,
+        ceiling: i64,
+    ) -> io::Result<i64> {
+        self.currency_trader()?;
+        if !(0..=MAX_AMOUNT).contains(&ceiling) {
+            return Err(invalid("invalid note limit"));
+        }
+        let q = self
+            .banknote_quote(id)
+            .ok_or_else(|| invalid("unknown issuer"))?;
+        let target = match q.rating {
+            Rating::Aaa | Rating::A => ceiling,
+            Rating::B => ceiling / 2,
+            _ => 0,
+        };
+        let delta = target - self.player_currency().face(id);
+        if delta != 0 {
+            self.trade_player_notes(id, metal, delta)?;
+        }
+        Ok(delta)
+    }
+}
+
+fn record(total: &mut i64, n: i64) -> io::Result<()> {
+    if *total > MAX_AMOUNT - n {
+        return Err(invalid("currency turnover exceeds limit"));
+    }
+    *total += n;
+    Ok(())
+}
+
+fn lot(face: i64) -> io::Result<i64> {
+    face.checked_abs()
+        .filter(|n| (1..=MAX_AMOUNT).contains(n))
+        .ok_or_else(|| invalid("invalid note lot"))
+}
+fn ask(face: i64, price: i64) -> i64 {
+    ((i128::from(face) * i128::from(price) + i128::from(BP - 1)) / i128::from(BP)) as i64
+}

@@ -1,0 +1,267 @@
+//! Disjoint metal stocks measured in minor units of value. Banknotes are
+//! bearer claims outside M0. Cash trades use the existing settlement ledger.
+use super::{fraction, invalid, InitialWorld, Ledger, BP, MAX_AMOUNT};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, io};
+
+#[path = "banknotes/settlement.rs"]
+mod settlement;
+#[cfg(test)]
+#[path = "banknotes/tests.rs"]
+mod tests;
+#[path = "banknotes/world.rs"]
+mod world;
+
+const DEALER: &str = "market:specie_exchange";
+const RUN_BP: i64 = 2_500;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Metal {
+    Gold,
+    Silver,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Specie {
+    pub gold: i64,
+    pub silver: i64,
+}
+
+impl Specie {
+    fn at(&mut self, metal: Metal) -> &mut i64 {
+        match metal {
+            Metal::Gold => &mut self.gold,
+            Metal::Silver => &mut self.silver,
+        }
+    }
+    fn valid(self) -> bool {
+        [self.gold, self.silver]
+            .into_iter()
+            .all(|n| (0..=MAX_AMOUNT).contains(&n))
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wallet {
+    pub specie: Specie,
+    pub notes: BTreeMap<String, i64>,
+}
+
+impl Wallet {
+    pub fn face(&self, government: &str) -> i64 {
+        self.notes.get(government).copied().unwrap_or(0)
+    }
+    fn set_face(&mut self, government: &str, amount: i64) {
+        if amount == 0 {
+            self.notes.remove(government);
+        } else {
+            self.notes.insert(government.into(), amount);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Suspension {
+    War,
+    Deflation,
+    Default,
+    RateShock,
+    Run,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Rating {
+    Aaa,
+    A,
+    B,
+    C,
+    Suspended,
+    Unissued,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Quote {
+    pub reserves: Specie,
+    pub outstanding: i64,
+    pub gold_cover_bp: Option<i64>,
+    pub rating: Rating,
+    pub suspension: Option<Suspension>,
+    pub price_bp: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Issuer {
+    reserves: Specie,
+    liability: i64,
+    issued: i64,
+    retired: i64,
+    // Cumulative primary-market legs. No secondary transfer can change these.
+    subscribed: Specie,
+    paid_out: Specie,
+    suspension: Option<Suspension>,
+    // Continued nonpayment erodes the secondary bid for up to 100 days.
+    suspended_days: u8,
+    prices: Vec<i64>,
+    last_rate_bp: u16,
+    stress: Option<Suspension>,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Book {
+    issuers: BTreeMap<String, Issuer>,
+    dealer: Wallet,
+    holders: BTreeMap<String, Wallet>,
+    cash_sequence: u64,
+    cash: i64,
+}
+
+fn move_units(from: &mut i64, to: &mut i64, n: i64) -> io::Result<()> {
+    if !(1..=MAX_AMOUNT).contains(&n) || *from < n || *to > MAX_AMOUNT - n {
+        return Err(invalid(
+            "insufficient free currency or amount out of bounds",
+        ));
+    }
+    *from -= n;
+    *to += n;
+    Ok(())
+}
+
+impl Issuer {
+    // Development assumptions. Split existing bimetallic value 4:1. Two
+    // thirds go to the issuer. Higher income raises assumed demand for
+    // notes relative to the same stock. No historical claims are implied.
+    fn opening_terms(stock: i64, income: u64) -> (Specie, i64) {
+        let silver = stock / 5;
+        let reserves = Specie {
+            gold: (stock - silver) * 2 / 3,
+            silver: silver * 2 / 3,
+        };
+        let face = fraction(
+            reserves.gold + reserves.silver,
+            7_000 + income.min(6_000) as i64,
+            BP,
+        );
+        (reserves, face)
+    }
+
+    fn funded(&self, stock: i64, income: u64) -> bool {
+        let (opening, face) = Self::opening_terms(stock, income);
+        if !self.subscribed.valid() || !self.paid_out.valid() || self.issued < face {
+            return false;
+        }
+        let new_face = self.issued - face;
+        let received = self.subscribed.gold + self.subscribed.silver;
+        let paid = self.paid_out.gold + self.paid_out.silver;
+        // Each issue rounds 102% up, each positive redemption rounds the
+        // prevailing 82–102% bid down. Allow for separate one-unit lots.
+        received >= new_face + ((new_face + 49) / 50)
+            && received <= new_face * 2
+            && paid >= self.retired / 2
+            && paid <= fraction(self.retired, 10_200, BP)
+            && opening.gold + self.subscribed.gold == self.reserves.gold + self.paid_out.gold
+            && opening.silver + self.subscribed.silver
+                == self.reserves.silver + self.paid_out.silver
+    }
+
+    fn open(stock: i64, income: u64, dealer: &mut Wallet, id: &str) -> Self {
+        let silver = stock / 5;
+        let gold = stock - silver;
+        let (reserves, face) = Self::opening_terms(stock, income);
+        dealer.specie.gold += gold - reserves.gold;
+        dealer.specie.silver += silver - reserves.silver;
+        let mut bank = Self {
+            reserves,
+            liability: 0,
+            issued: 0,
+            retired: 0,
+            subscribed: Specie::default(),
+            paid_out: Specie::default(),
+            suspension: None,
+            suspended_days: 0,
+            prices: Vec::new(),
+            last_rate_bp: 0,
+            stress: None,
+        };
+
+        if face > 0 {
+            bank.issue(dealer, id, face).expect("bounded opening issue");
+        }
+        bank
+    }
+
+    fn issue(&mut self, wallet: &mut Wallet, id: &str, face: i64) -> io::Result<()> {
+        if !(1..=MAX_AMOUNT - self.issued).contains(&face) {
+            return Err(invalid("invalid banknote issue"));
+        }
+        self.issued += face;
+        self.liability += face;
+        wallet.set_face(id, wallet.face(id) + face);
+        Ok(())
+    }
+    fn cancel(&mut self, wallet: &mut Wallet, id: &str, face: i64) -> io::Result<()> {
+        if !(1..=wallet.face(id)).contains(&face) {
+            return Err(invalid("insufficient notes"));
+        }
+        self.retired += face;
+        self.liability -= face;
+        wallet.set_face(id, wallet.face(id) - face);
+        Ok(())
+    }
+    fn cover(&self) -> Option<i64> {
+        (self.liability > 0).then(|| fraction(self.reserves.gold, BP, self.liability))
+    }
+    fn quote(&self, emergency: Option<Suspension>, credit: u16) -> Quote {
+        let gold_cover_bp = self.cover();
+        let cover = gold_cover_bp.unwrap_or(BP);
+        let suspension = self.suspension.or(emergency);
+        let quality = fraction(cover.min(BP), i64::from(credit), BP);
+        let (rating, price_bp) = if suspension.is_some() {
+            let penalty = if emergency.is_some() { 1_000 } else { 0 };
+            (
+                Rating::Suspended,
+                3_000 + quality / 2 - penalty - 10 * i64::from(self.suspended_days),
+            )
+        } else if self.liability == 0 {
+            (Rating::Unissued, BP)
+        } else {
+            let grade = match quality {
+                9_000.. => Rating::Aaa,
+                7_500.. => Rating::A,
+                5_000.. => Rating::B,
+                _ => Rating::C,
+            };
+            (grade, 8_200 + quality / 5)
+        };
+        Quote {
+            reserves: self.reserves,
+            outstanding: self.liability,
+            gold_cover_bp,
+            rating,
+            suspension,
+            price_bp,
+        }
+    }
+
+    fn observe(&mut self, prices: i64, rate: u16, defaulted: bool) {
+        let deflation =
+            self.prices.len() == 7 && i128::from(prices) * 100 <= i128::from(self.prices[0]) * 85;
+        if self.prices.len() == 7 {
+            self.prices.remove(0);
+        }
+        self.prices.push(prices);
+        self.stress = if defaulted {
+            Some(Suspension::Default)
+        } else if deflation {
+            Some(Suspension::Deflation)
+        } else if rate >= 2_000 || rate.saturating_sub(self.last_rate_bp) >= 1_000 {
+            Some(Suspension::RateShock)
+        } else {
+            None
+        };
+        self.last_rate_bp = rate;
+    }
+}

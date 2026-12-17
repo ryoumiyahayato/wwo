@@ -334,6 +334,7 @@ impl InitialWorld {
                 self.service_government_debt()?;
                 mark("service_government_debt");
                 self.service_private_credit()?;
+                self.settle_banknotes()?;
                 mark("credit");
                 self.plan_household_orders()?;
                 mark("plan_household_orders");
