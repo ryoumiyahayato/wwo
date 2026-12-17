@@ -16,6 +16,7 @@ use wwo_map_lab::{
 
 pub(crate) mod corridors;
 mod forests;
+mod great_walls;
 pub(crate) mod live_traffic;
 mod placement;
 pub(crate) use placement::CityMask;
@@ -362,7 +363,7 @@ fn plume(
     }
 }
 
-const SHADER: &str = concat!(include_str!("ground_frame.wgsl"),"\n",include_str!("cold_scene/instances.wgsl"));
+const SHADER: &str = concat!(include_str!("ground_frame.wgsl"),"\n",include_str!("cold_scene/instances.wgsl"),"\n",include_str!("cold_scene/great_walls.wgsl"));
 
 fn pipeline(
     device: &wgpu::Device,
@@ -395,7 +396,7 @@ fn pipeline(
         },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: wgpu::TextureFormat::Depth32Float,
-            depth_write_enabled: fragment == "solid",
+            depth_write_enabled: matches!(fragment, "solid" | "frontier"),
             depth_compare: wgpu::CompareFunction::LessEqual,
             stencil: Default::default(),
             bias: Default::default(),
@@ -405,7 +406,7 @@ fn pipeline(
         cache: None,
         vertex: wgpu::VertexState {
             module: &shader,
-            entry_point: Some(if shadow { "base" } else { "vs" }),
+            entry_point: Some(match fragment { "shadow" => "base", "frontier" => "frontier_vertex", _ => "vs" }),
             compilation_options: Default::default(),
             buffers: &layouts[usize::from(shadow)..],
         },
@@ -442,6 +443,7 @@ impl Clock {
 
 pub(crate) struct Scene {
     pub(crate) forest: forests::Forest,
+    walls: great_walls::Walls,
     fixed: Vec<Pose>,
     landmarks: BTreeMap<String, usize>,
     supercities: BTreeMap<GpuMeshId, String>,
@@ -588,6 +590,7 @@ impl Scene {
         fixed.extend(plan.crossings.models);
         Ok(Self {
             forest,
+            walls: great_walls::Walls::new(device, format, grid, water, elevation)?,
             fixed,
             traffic,
             landmarks: plan
@@ -638,7 +641,7 @@ impl Scene {
     }
 
     pub(crate) fn visible(&self) -> bool {
-        !self.rows.is_empty() || self.forest.visible()
+        !self.rows.is_empty() || self.forest.visible() || self.walls.visible()
     }
 
     pub(crate) fn prepare(
@@ -655,11 +658,12 @@ impl Scene {
         self.rows.clear();
         self.smoke_range = 0..0;
         self.batches.clear();
+        let view = View::new(camera, size);
+        self.walls.prepare(queue, &view, active.is_some());
         let Some(network) = active.filter(|_| camera.mpp < traffic::MAX_MPP) else {
             self.traffic.clear(clock);
             return;
         };
-        let view = View::new(camera, size);
         let buckets = &mut self.buckets;
         let mut stage = |pose: Pose, stationary: bool| {
             if let Some(matrix) = view.matrix(pose) {
@@ -739,6 +743,7 @@ impl Scene {
     ) {
         pass.set_bind_group(0,grid,&[]);
         self.forest.draw(pass, meshes, &self.shadow, &self.opaque);
+        self.walls.draw(pass);
         if self.rows.is_empty() {
             return;
         }
