@@ -615,6 +615,78 @@ mod tests {
     }
 
     #[test]
+    fn p492_split_machinery_debits_each_source_and_restores_one_order() -> io::Result<()> {
+        let (b, mut w) = funded()?;
+        let farm = w.enterprises.lines[FARM].plant.clone();
+        let center = w
+            .credit_center(&farm)
+            .unwrap_or_else(|_| w.macro_economy.markets()[&farm.polity].id.clone());
+        let lines = farm.daily_capacity as u32;
+        let options = catalog().site_options(&farm.recipe, lines, farm.batch_scale());
+        let target = options.method("farm_wheat.tractor")?;
+        let need = i64::from(target.equipment_milli["machinery"]);
+        let shelf = need as f64 * 0.0006;
+        let markets = w.macro_economy.local.keys().cloned().collect::<Vec<_>>();
+        for source in &markets {
+            w.macro_economy
+                .set_test_local_inventory(source, "kerosene", 100.);
+            w.macro_economy
+                .set_test_local_inventory(source, "machinery", shelf);
+        }
+        let cash = w.ledger.default_account(FARM).unwrap().available;
+        let before = w.ledger.cash_conservation();
+        let kit = w
+            .quote_kit(&farm, &center, target, lines, FARM, cash)?
+            .expect("no individual seller can supply the equipment");
+        let cost = kit.total;
+        assert!(w
+            .quote_kit(&farm, &center, target, lines, FARM, cost - 1)?
+            .is_none());
+        for source in &markets {
+            w.macro_economy
+                .set_test_local_inventory(source, "machinery", 0.);
+        }
+        w.order_kit(kit, &farm.account())?;
+        for source in &markets {
+            assert_eq!(
+                w.macro_economy.local[source].goods["kerosene"].inventory,
+                100.
+            );
+            w.macro_economy
+                .set_test_local_inventory(source, "machinery", shelf);
+        }
+        let kit = w
+            .quote_kit(&farm, &center, target, lines, FARM, cost)?
+            .unwrap();
+        assert_eq!(w.ledger.default_account(FARM).unwrap().available, cash);
+        assert!(w.pending_kit(&farm.organization()).is_none());
+        w.order_kit(kit, &farm.account())?;
+        let withdrawals = markets
+            .iter()
+            .map(|source| shelf - w.macro_economy.local[source].goods["machinery"].inventory)
+            .collect::<Vec<_>>();
+        assert!(withdrawals.iter().filter(|&&q| q > 0.).count() >= 2);
+        assert!((withdrawals.iter().sum::<f64>() * 1000. - need as f64).abs() < 1e-8);
+        assert_eq!(
+            w.macro_economy.local[&center].goods["machinery"].inventory,
+            shelf
+        );
+        assert_eq!(
+            w.ledger.default_account(FARM).unwrap().available,
+            cash - cost
+        );
+        assert_eq!(w.ledger.cash_conservation(), before);
+        assert_eq!(w.retrofit_counts(), (1, 0, 0, 0));
+        w.validate_freight()?;
+        w.validate_kits()?;
+        let restored = b.restore_native(serde_json::from_value(w.snapshot())?)?;
+        let pending = restored.pending_kit(&farm.organization()).unwrap();
+        assert!(!pending.ready);
+        assert_eq!(pending.machinery, need);
+        Ok(())
+    }
+
+    #[test]
     fn production_switch_pays_once_requires_power_and_stops_for_full_days() -> io::Result<()> {
         let (_, mut w) = funded()?;
         let plant = &w.enterprise_opening.industry[MINE];

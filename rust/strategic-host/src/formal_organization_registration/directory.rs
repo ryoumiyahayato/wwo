@@ -25,6 +25,9 @@ struct Industry { id: String, name: String, goods: Vec<String> }
 #[derive(Default, Deserialize)]
 struct Preference {
     industry: Option<String>,
+    #[serde(default)]
+    trade_goods: Vec<String>,
+    trade_name: Option<String>,
     founder: Option<String>,
     coordinator: Option<String>,
     member: Option<String>,
@@ -88,10 +91,21 @@ impl OrganizationDirectory {
             if population == 0 { continue; }
             let preference = templates.local_preferences.get(city);
             if !existing.contains(place.as_str()) {
-                if let Some((industry, goods)) = templates.choose_industry(preference, markets, unit, population) {
+                if let Some((industry, mut goods)) = templates.choose_industry(preference, markets, unit, population) {
+                    // Wholesale lines can have zero household demand (mill inputs and steel).
+                    // Only the base business qualifies the shop for registration.
+                    if let Some(pref) = preference {
+                        for good in &pref.trade_goods {
+                            if markets.opening_demand_value(unit, good, population).is_none() || goods.contains(good) {
+                                return Err(invalid("unknown or duplicate merchant commodity"));
+                            }
+                            goods.push(good.clone());
+                        }
+                    }
+                    let name = preference.and_then(|p| p.trade_name.as_deref()).unwrap_or(&industry.name);
                     let key = format!("opening_{city}_merchant");
                     directory.insert(Organization {
-                        id: format!("organization:{key}"), name: format!("{}{}", city_row.name, industry.name),
+                        id: format!("organization:{key}"), name: format!("{}{}", city_row.name, name),
                         place: place.clone(), unit: unit.into(), kind: OrganizationKind::Enterprise,
                         basis: "依据正式市场与当地人口设立的模拟商号", firm: Some(format!("firm:{key}")),
                         site: Some(format!("site:{key}:{city}")), account: Some(format!("account:{key}")), goods,

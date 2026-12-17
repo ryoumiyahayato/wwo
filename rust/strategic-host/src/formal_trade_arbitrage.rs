@@ -837,6 +837,25 @@ mod tests {
     }
 
     #[test]
+    fn p492_merchant_scan_includes_configured_bulk_lines() {
+        let mut w = WorldBootstrap::load().unwrap().create("british_isles_1900").unwrap();
+        advance(&mut w, 1440);
+        let shops = w.freight_merchants();
+        for (city, lines) in [
+            ("london", &["kerosene", "wheat", "sugar"][..]),
+            ("berlin", &["paper", "steel"][..]),
+            ("st_petersburg", &["flour", "wheat"][..]),
+            ("tokyo", &["fish", "rice", "sugar"][..]),
+        ] {
+            let owner = shops.iter().find(|m| m.place == format!("place:{city}")).unwrap();
+            for &good in lines {
+                assert_eq!(owner.goods.iter().filter(|id| *id == good).count(), 1, "{city} {good}");
+                assert!(w.macro_economy.freight_terms(good).is_some());
+            }
+        }
+    }
+
+    #[test]
     fn p491_one_time_opening_draw_includes_the_merchants_duty() {
         let mut b = WorldBootstrap::load().unwrap();
         b.residents.insert(b.opening_people["british_isles_1900"].id.clone(), 10_000);
