@@ -2961,7 +2961,7 @@ impl Renderer {
                            index:&crate::world::Index,frames:&crate::flag_territory::TerritoryFrames) {
         let mpp=camera.mpp;
         let runs=frames.political_runs();
-        let resolve=mpp>187.5 && mpp<=650. && !runs.layers.is_empty()
+        let resolve=crate::flag_territory::vector_flags(mpp) && !runs.layers.is_empty()
             && view.settings[1]==1. && view.settings[2]>0.5 && view.administration[0]!=0
             && view.viewport[3]==1. && view.map_style[1]>0.5 && view.projection_origin[3]==0.
             && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;

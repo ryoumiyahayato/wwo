@@ -933,7 +933,7 @@ impl Host {
             || self.country.is_some()
     }
     fn picking_only(&self) -> bool {
-        self.camera.mpp<=650. && self.camera.blend()==1. && self.mode==Mode::Political
+        self.camera.mpp<crate::flag_territory::FLAG_END_MPP && self.camera.blend()==1. && self.mode==Mode::Political
             && !self.in_lobby() && self.country.is_none() && self.state.timeline.is_none()
             && (self.camera.mpp<=312.5 || self.fixed_administrative_view())
             && !matches!(self.selected,Some(Object::Administration(_)))

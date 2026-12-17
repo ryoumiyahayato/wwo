@@ -265,6 +265,12 @@ fn political_dimensions(fixed: bool) -> vec2i {
     return vec2i(dimensions.x,i32(tile.administration.y))*select(1,4,fixed);
 }
 fn ids(p: vec2i, size: vec2i) -> vec4u {
+    // The resolved layer is a screen-sized R32Uint texture. Its neighbours
+    // must not be addressed as packed geographic atlas cells.
+    if tile.administration.x==4u {
+        let q=clamp(p,vec2i(0),vec2i(view.viewport.xy)-vec2i(1));
+        return vec4u(0u,0u,resolved_land_piece(q),0u);
+    }
     var x=clamp(p.x,0,size.x-1);
     if tile.options.w>.5 {x=((p.x%size.x)+size.x)%size.x;}
     let at=vec2i(x,clamp(p.y,0,size.y-1));
@@ -467,7 +473,7 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
         return fallback;
     }
     let flag=political_flag(slot,cover_uv(bounds,center,ll));
-    return vec4f(flag.rgb,flag.a*flag_band(mpp));
+    return flag;
 }
 // Preserve the source hue. Relief changes only the brightness.
 fn terrain_print(ground:vec3f, pigment:vec3f) -> vec3f {
@@ -586,7 +592,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         if show_flag {
             let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
             let flag=fixed_flag(display,bounds,center,ll,mpp,regional);
-            color=mix(color,terrain_print(base,flag.rgb),flag.a);
+            color=mix(color,terrain_print(base,flag.rgb),flag.a*flag_band(mpp));
         }
         if occupied {
             let point=admin_wrapped_point(bounds,ll);
@@ -2296,8 +2302,10 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
                 // The close political view uses one continuous vector stroke
                 // across pages. Keep thematic and distant outlines independent.
                 let raster=select(1.,smoothstep(650.,800.,base_mpp),view.settings.y<1.5);
-                color=admin_color(color,ll,at,dims_id,id,base_mpp,u32(view.map_style.x),regional,
-                    relief_light,raster*clamp(base_mpp/max(spacing.x,spacing.y),.035,1.));
+                let resolved=tile.administration.x==4u;
+                color=admin_color(color,ll,select(at,vec2i(pixel),resolved),select(dims_id,vec2i(view.viewport.xy),resolved),
+                    id,base_mpp,u32(view.map_style.x),regional,relief_light,
+                    raster*select(clamp(base_mpp/max(spacing.x,spacing.y),.035,1.),1.,resolved));
             }
         } else {
             let index=(u32(view.settings.y)-1u)*256u+id.x;
@@ -2351,8 +2359,10 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             if view.administration.x==0u {
                 color=mix(lit_terrain,color,mix(.10,.64,flag_band(base_mpp)));
             }
-            color=smooth_country_fill(color,lit_terrain,ll,uv,at,dims_id,id,view.administration.x!=0u,
-                base_mpp,regional,relief_light);
+            if tile.administration.x!=4u {
+                color=smooth_country_fill(color,lit_terrain,ll,uv,at,dims_id,id,view.administration.x!=0u,
+                    base_mpp,regional,relief_light);
+            }
         }
         // A resident QWG water centre is outside the print even where
         // shore antialiasing includes a fraction of the neighbouring land.
@@ -3135,9 +3145,8 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
     discard;
 }
 
-// Paused regional political layer only (187.5..650 m/px, no selection).
-// Here the chart is planar, the raster outline and solar terms are zero,
-// and QWG uses pixel_shore. Keep the costly general globe path off this pass.
+// Paused regional political layer through the 50 km ruler. The planar
+// chart uses QWG pixel_shore and screen-space IDs for the distant outline.
 @fragment fn political_surface(@builtin(position) p:vec4f) -> @location(0) vec4f {
     let world=near_world(p.xy);
     let mpp=view.viewport.z*EARTH;
@@ -3168,7 +3177,7 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
     if (sample&2u)!=0u {return vec4f(base,1.);}
     let id=vec4u(0u,0u,resolved_land_piece(vec2i(p.xy)),0u);
     let ink=admin_color(base,ll,vec2i(p.xy),vec2i(view.viewport.xy),id,mpp,
-        u32(view.map_style.x),1.,light,0.);
+        u32(view.map_style.x),1.,light,smoothstep(650.,800.,mpp));
     return vec4f(mix(base,ink,political_opacity(mpp)*(1.-wet)),1.);
 }
 

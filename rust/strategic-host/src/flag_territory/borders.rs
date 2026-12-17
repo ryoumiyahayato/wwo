@@ -299,7 +299,8 @@ impl TerritoryFrames {
     ) {
         let m = camera.mpp;
         let opacity = 1. - smooth(650., 800., m);
-        if opacity <= 0. || self.owners.is_empty() {
+        let flags = super::vector_flags(m);
+        if (!flags && opacity <= 0.) || self.owners.is_empty() {
             self.cancel_border_refresh();
             return;
         }
@@ -332,7 +333,6 @@ impl TerritoryFrames {
         // Quantize the polar safeguard as well. Latitude changes continuously
         // during a pan and must not change the tracing grid each frame.
         let sx = sy * (dx / (2200. * sy)).max(1.).log2().ceil().exp2();
-        let flags = m > 187.5 && m <= 650.;
         let covers = |frame: &BorderFrame| {
             let [w, s, e, n] = frame.bounds;
             !frame.visible.is_empty() && frame.step == [sx, sy]
@@ -464,6 +464,9 @@ impl TerritoryFrames {
                 build(&mut cache.frame, &self.pieces, &self.owners);
             }
         }
+        // The resolved land layer still supplies SVG ownership above 800 m/px.
+        // Only the separate line mesh is invisible there.
+        if opacity <= 0. { return; }
         let cache = &cache.frame;
 
         let town = smooth(45., 75., m);

@@ -8,6 +8,13 @@ use std::{
 type Bounds = [f32; 4];
 mod borders;
 
+// The HUD keeps the 50 km ruler until 100 km fits in the target width.
+// Border opacity has its own transition and must not evict SVG pages.
+pub(crate) const FLAG_END_MPP: f64 = 100_000. / crate::camera::SCALE_TARGET_PIXELS;
+pub(crate) fn vector_flags(mpp: f64) -> bool {
+    mpp > 187.5 && mpp < FLAG_END_MPP
+}
+
 #[derive(Clone, Copy)]
 struct Span {
     left: u32,
