@@ -103,6 +103,7 @@ struct Sales {
     household: f64,
     household_centimes: i128,
     spot: f64,
+    stock_transfer: f64,
     dispatch: f64,
     resale: f64,
     factory: f64,
@@ -126,6 +127,17 @@ impl Sales {
     fn vwap(&self) -> Option<f64> {
         ratio(self.notional, self.units)
     }
+}
+
+// Physical movements include non-public dispatches and returned lots.
+pub(crate) fn stock_transfer(id: &str, signed_units: f64) {
+    observe(id, |row| row.stock_transfer += signed_units);
+}
+
+pub(crate) fn take_stock_flows() -> BTreeMap<String, f64> {
+    TAPE.take().unwrap().into_iter().map(|(id, r)| {
+        (id, r.stock_transfer + r.resale - r.spot - r.factory - r.internal)
+    }).collect()
 }
 
 pub(crate) fn recording() -> bool {
@@ -202,6 +214,7 @@ pub(crate) fn dispatch(id: &str, units: f64, cents: i64) {
 }
 pub(crate) fn resale(id: &str, milli: i64, cents: i64) {
     if cents == 0 {
+        stock_transfer(id, milli as f64 / 1000.);
         return;
     } // residual dust is transferred, not purchased
     observe(id, |row| {

@@ -107,6 +107,9 @@ impl MacroEconomy {
             self.stock_revision += 1;
         } else {
             self.credit_purchase(unit, center, good, milli, pay)?;
+            // The spot leg is already observed. Relief stays in the same warehouse.
+            #[cfg(test)]
+            soak::stock_transfer(good, quantity);
         }
         *self
             .local
@@ -357,8 +360,10 @@ mod tests {
             let row = node.goods["wheat"];
             assert_eq!(row.produced, 0.);
             if s.clock.current_day() == 1 {
-                assert_eq!(row.inventory, 1.);
-                assert_eq!(row.consumed, 1.);
+                let loss = node.warehouse.as_ref().unwrap().last_day.lost_units["wheat"];
+                assert!(loss > 0. && (row.inventory + row.consumed + loss - 2.).abs() < 1e-8);
+                // The shelf checkout trades whole milli-units after the free ration.
+                assert!((row.consumed - 1.).abs() < 0.001);
                 assert!(node.relief_food.is_empty());
             }
             let (days, price) = s.economy.crisis_food_metrics("local");
@@ -382,13 +387,23 @@ mod tests {
             let node = &s.economy.local["local"];
             let row = node.goods["wheat"];
             peak_stock = peak_stock.max(row.inventory);
+            let loss = node.warehouse.as_ref().unwrap().last_day.lost_units.get("wheat").copied().unwrap_or(0.);
             assert!(
-                (previous.inventory + row.produced - row.consumed - row.inventory).abs() < 1e-8
+                (previous.inventory + row.produced - row.consumed - loss - row.inventory).abs() < 1e-8
             );
             assert!(row.unit_price() >= previous.unit_price() * 0.96 - 1e-6);
             if day == 1 {
                 assert!(row.produced > row.consumed && row.inventory > 0.);
-                assert_eq!(row.price_ticks(), trough.price_ticks());
+                // A positive shelf is still below the restock target. Paid
+                // withdrawals confirm a bid even after a net delivery.
+                assert!(row.price_ticks() > trough.price_ticks());
+                assert!(row.unit_price() <= trough.unit_price() * 1.06 + 1e-6);
+            } else if day == 28 {
+                // Check the markdown while fresh deliveries still exceed sales
+                // and stock covers the target. Later withdrawals can bid again.
+                let target = s.economy.target_stock_days("wheat").unwrap();
+                assert!(row.produced > row.consumed && row.inventory > row.consumed * target);
+                assert!(row.price_ticks() < previous.price_ticks(), "prior={previous:?}, glut={row:?}");
             }
             let (days, price) = s.economy.crisis_food_metrics("local");
             if node.nutrition >= 0.8 && days >= 4. && price <= 12_000 {
@@ -402,7 +417,7 @@ mod tests {
             healthy >= recovery,
             "healthy={healthy}, closing={previous:?}"
         );
-        assert!(previous.unit_price() < trough.unit_price());
+        assert!(previous.unit_price() <= base * 1.2 + 1e-6, "closing={previous:?}");
         assert!(previous.inventory < peak_stock && previous.unmet == 0.);
     }
 
@@ -452,9 +467,11 @@ mod tests {
         s.settle(true, 0, 0., BTreeMap::new());
         let closing = s.economy.local["local"].goods["lumber"];
         assert_eq!(closing.produced, 0.);
-        assert_eq!(closing.inventory, peak.inventory);
-        assert!(closing.unit_price() < peak.unit_price());
-        assert!(closing.unit_price() >= peak.unit_price() * 0.96 - 1e-6);
+        let loss = s.economy.warehouse("local").unwrap().last_day.lost_units["lumber"];
+        assert!(loss > 0.);
+        assert_eq!(closing.inventory, peak.inventory - loss);
+        // Storage loss is neither a funded order nor new supply.
+        assert_eq!(closing.price_ticks(), peak.price_ticks());
         let market = s.economy.markets[UNIT].id.clone();
         let minute = s.clock.snapshot().total_minutes;
         let (_, paid) = s

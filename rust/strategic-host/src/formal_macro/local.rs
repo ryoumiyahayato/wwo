@@ -149,6 +149,9 @@ pub(crate) struct LocalInputs {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LocalMarket {
+    // Old WWOB v2 slots inherit the site's opening warehouse on restore.
+    #[serde(default)]
+    pub warehouse: Option<warehouse::Warehouse>,
     #[serde(default, skip_serializing_if = "history::TradeHistory::is_empty")]
     pub(super) history: history::TradeHistory,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -501,6 +504,7 @@ impl MacroEconomy {
             self.local.insert(
                 id.into(),
                 LocalMarket {
+                    warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
                     internal_use: BTreeMap::new(),
                     private_exports: BTreeMap::new(),
                     cargo_losses: BTreeMap::new(),
@@ -609,8 +613,13 @@ impl MacroEconomy {
             return Err(invalid("saved market catchments differ"));
         }
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
-        for (id, node) in &local {
+        for (id, node) in &mut local {
             let expected = &self.local[id];
+            if let Some(store) = &node.warehouse {
+                store.validate(&node.goods)?;
+            } else {
+                node.warehouse = expected.warehouse.clone();
+            }
             if node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
                 || node.class_accounts.is_some_and(|accounts| {
                 accounts.iter().any(|a| {
@@ -1135,6 +1144,9 @@ impl LocalMarket {
             _ => None,
         };
         self.residents_served = pop.people;
+        if let Some(store) = &mut self.warehouse {
+            store.set_shares(pop.classes);
+        }
         let goods = &catalog.commodities;
         let mut household = Vec::with_capacity(goods.len());
         let mut free_meals = Vec::with_capacity(goods.len());
@@ -1987,6 +1999,7 @@ mod migration_cash_tests {
 
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
+            warehouse: None,
             internal_use: BTreeMap::new(),
             private_exports: BTreeMap::new(),
             cargo_losses: BTreeMap::new(),

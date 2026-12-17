@@ -84,6 +84,20 @@ impl InitialWorld {
             book.collect_population(self);
             let seeds = book.nodes.iter().map(|(id,n)| (id.as_str(), n.unit.as_str(), n.population.residents));
             self.macro_economy.open_local(seeds);
+            for (id, node) in &book.nodes {
+                let latitude = id.strip_prefix("market:center:")
+                    .or_else(|| self.transport.network().area_node(&node.unit))
+                    .and_then(|place| self.place_coordinates(place)).map(|point| point[1])
+                    .or_else(|| {
+                        let districts = &node.resources.districts;
+                        (!districts.is_empty()).then(|| districts.iter().map(|d| d.point[1]).sum::<f64>()
+                            / districts.len() as f64)
+                    });
+                let pop = &node.population;
+                let store = self.macro_economy.local.get_mut(id).unwrap().warehouse.as_mut().unwrap();
+                store.set_site(latitude);
+                store.set_shares(pop.classes.map(|n| n as f64 / pop.residents.max(1) as f64));
+            }
             if self.macro_economy.last_settlement_hour() == 0 {
                 book.refresh(self);
                 for (id,node) in &book.nodes {
