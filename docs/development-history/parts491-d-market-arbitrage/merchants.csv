@@ -1,0 +1,5 @@
+merchant,sold,wins,flat,losses,net_centimes
+firm:opening_london_merchant,38,38,0,0,80020
+firm:opening_st_petersburg_merchant,34,34,0,0,57451
+firm:opening_berlin_merchant,8,8,0,0,8011
+firm:opening_beijing_merchant,7,7,0,0,6828

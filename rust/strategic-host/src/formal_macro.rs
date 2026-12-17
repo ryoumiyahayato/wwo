@@ -859,7 +859,9 @@ impl MacroEconomy {
             return Err(invalid("目的地无法登记这批库存。"));
         }
         if let Some((id, signed_bid)) = reserved {
-            ledger.settle_destination_order(id, &market.id, signed_bid, seller, reference, amount, now)?;
+            // Only unencumbered posted cash may supplement the original voucher.
+            let free = market.available_cash(ledger, receipts_due);
+            ledger.settle_destination_order(id, &market.id, signed_bid, seller, reference, amount, now, free)?;
         } else {
             market.pay_order(ledger, amount, receipts_due, reference, now, |ledger, market| {
                 ledger.pay_market_bid(market, seller, reference, amount, now)
