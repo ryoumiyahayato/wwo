@@ -412,3 +412,91 @@ fn p73_formal_90days() -> io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "installed 331-market world, 90 autonomous days"]
+fn p492_joint_90_days() -> io::Result<()> {
+    use crate::formal_bootstrap::freight::FreightState;
+    use crate::formal_macro::StopReason;
+    const UK: &str = "organization:gov_british_isles_1900";
+    let (bootstrap, mut world) = installed()?;
+    world.validate_banknotes()?;
+    let balances = world.currency_balances();
+    let uk = world.banknote_quote(UK).unwrap();
+    assert_eq!(uk.suspension, None);
+    assert_eq!(physical_stocks(&world).len(), 65);
+    eprintln!("492 opening cash={} UK={uk:?}", world.ledger.base_money());
+    // Test occupation on a separate administrative state; preserve the
+    // exact opening state before the first autonomous tick.
+    let original = world.administrative_state.clone();
+    let london = world.administrative_opening.places["place:london"];
+    std::sync::Arc::make_mut(&mut world.administrative_state).set_control(
+        london, "organization:gov_empire_of_japan", crate::administrative::Occupation::Occupied);
+    assert_eq!(world.banknote_quote(UK).unwrap().suspension,
+        Some(crate::formal_bootstrap::finance::banknotes::Suspension::War));
+    world.administrative_state = original;
+    assert_eq!(world.banknote_quote(UK).unwrap(), uk);
+    let mut blocked_firm_days = 0;
+    let mut bulk_sales = 0;
+    let mut bought = BTreeSet::new();
+    let mut sold = BTreeSet::new();
+    let (mut running, mut shifts, mut blocked, mut all_blocked) = (0, 0, 0, 0);
+    for day in 1..=90 {
+        use crate::formal_ledger::MonetaryVoucherKind::*;
+        let opening = world.ledger.base_money();
+        let start = (day - 1) * MINUTES_PER_DAY;
+        let prior = world.ledger.monetary_vouchers().iter().rev()
+            .take_while(|v| v.minute == start).count();
+        advance(&mut world, day, "492")?;
+        let mut net = 0;
+        for v in world.ledger.monetary_vouchers().iter().skip_while(|v| v.minute < start).skip(prior) {
+            match v.kind {
+                CurrencyIssuance => {
+                    assert!(v.id.starts_with("issuance:reserve_conversion:"), "{}", v.id);
+                    net += v.amount;
+                }
+                CurrencyRetirement => net -= v.amount,
+                BankDepositCreation => {}
+            }
+        }
+        assert_eq!(opening + net, world.ledger.base_money(), "cash day {day}");
+        world.validate_banknotes()?;
+        // No player orders. A change in any wallet, reserve or issuer's
+        // circulation would need a matching issue/redemption on this path.
+        assert_eq!(world.currency_balances(), balances, "currency day {day}");
+        let (actual, authorized) = world.ledger.cash_conservation();
+        assert_eq!(actual, i128::from(world.ledger.base_money()));
+        assert_eq!(actual, authorized);
+        assert_eq!(world.banknote_quote(UK).unwrap().suspension, None, "UK day {day}");
+        for lot in world.arbitrage_lots() {
+            bought.insert(lot.id);
+            if matches!(lot.state, FreightState::Sold { .. }) && sold.insert(lot.id)
+                && matches!(lot.good.as_str(), "wheat" | "rice" | "sugar" | "coal" | "steel" | "kerosene") {
+                bulk_sales += 1;
+            }
+        }
+        let reasons = world.stopped_plant_attributions();
+        let mut machines = 0;
+        let mut insufficient = false;
+        for (plant, _) in world.industrial_plants().filter(|(p, _)| p.recipe == "machine_works") {
+            let firm = plant.firm();
+            if world.enterprises.industry_daily_batches.get(&firm).copied().unwrap_or(0) > 0 {
+                machines += 1;
+            } else if reasons.get(&firm).is_some_and(|r| r.reason == StopReason::InsufficientBacking) {
+                insufficient = true;
+                blocked_firm_days += 1;
+            }
+        }
+        running += usize::from(machines > 0);
+        shifts += machines;
+        blocked += usize::from(insufficient);
+        all_blocked += usize::from(reasons.values().any(|r| r.reason == StopReason::InsufficientBacking));
+        if day == 15 {
+            assert!(!world.macro_economy.shipments().is_empty());
+            world.check_492_reload(&bootstrap)?;
+        }
+        eprintln!("492 day={day} bought={} sold={} bulk={bulk_sales} machine_days={running} firm_days={shifts} blocked={blocked} blocked_firm_days={blocked_firm_days} all_blocked={all_blocked} retrofit={:?}",
+            bought.len(), sold.len(), world.retrofit_counts());
+    }
+    Ok(())
+}

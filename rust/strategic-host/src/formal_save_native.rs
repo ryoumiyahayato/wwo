@@ -469,7 +469,12 @@ impl WorldBootstrap {
         world.restore_diplomacy(saved.diplomacy)?;
         world.restore_landing_reservations()?;
         world.validate_navy()?;
-        world.refresh_naval_access()?;
+        // Local markets must be restored before finance. The loaded book
+        // validates the counter for any pending detention refund meanwhile.
+        world.rebuild_naval_access()?;
+        world.macro_economy.settle_held_transport(
+            &world.transport, saved.finance.restoring_trade_ledger(&mut world.ledger)?, minute,
+        )?;
         world.restore_army_supply()?;
         world.migrate_legacy_army_organizations()?;
         world.validate_military_finance()?;

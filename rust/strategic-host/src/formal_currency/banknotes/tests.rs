@@ -93,6 +93,8 @@ fn war_floats_claims_and_player_rebalances_without_cancelling_deposits() -> io::
         counterparty: US.into(),
         decision: DiplomaticAction::DeclareWar,
     })?;
+    assert_eq!(w.banknote_quote(US).unwrap().suspension, None);
+    close_port(&mut w, US, "port_new_york")?;
     let stop = w.banknote_quote(US).unwrap();
     assert_eq!(stop.suspension, Some(Suspension::War));
     assert!(stop.price_bp < before.price_bp);
@@ -304,13 +306,16 @@ fn banknotes_331_markets_90_days() -> io::Result<()> {
     );
     w.trade_player_specie(Gold, 600)?;
     w.trade_player_specie(Silver, 100)?;
-    // A war already exists in the dated opening. Hold these floating
-    // notes through the native replay as well as a convertible position.
+    // Exercise the floating-claim replay with an actual home blockade.
+    assert_eq!(w.banknote_quote(UK).unwrap().suspension, None);
+    close_port(&mut w, UK, "port_london")?;
+    w.settle_banknotes()?;
     assert_eq!(
         w.banknote_quote(UK).unwrap().suspension,
         Some(Suspension::War)
     );
     w.trade_player_notes(UK, Gold, 100)?;
+    w.refresh_naval_access()?;
     w.rebalance_player_notes(JP, Gold, 100)?;
     let slot = std::env::temp_dir().join(format!("492-currency-{}.bin", std::process::id()));
     let replay = slot.with_extension("replay");
@@ -337,4 +342,90 @@ fn banknotes_331_markets_90_days() -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+fn close_port(w: &mut InitialWorld, id: &str, port: &str) -> io::Result<()> {
+    let edges = crate::formal_bootstrap::navy::catalogue()?.routes.values()
+        .filter(|r| r.from_port_id == port || r.to_port_id == port)
+        .map(|r| r.id.clone()).collect();
+    w.transport.set_naval_access(BTreeMap::new(), [(id.to_owned(), edges)].into())
+}
+
+#[test]
+fn p492_boer_war_keeps_london_convertible_until_home_blockade() -> io::Result<()> {
+    let mut w = world()?;
+    assert!(w.active_opponent(UK).is_some());
+    assert_eq!(w.banknote_quote(UK).unwrap().suspension, None);
+    w.trade_player_specie(Gold, 100)?;
+    w.trade_player_notes(UK, Gold, 20)?;
+    assert!(w.convert_player_notes(UK, Gold, -10)? > 0);
+    close_port(&mut w, UK, "port_bombay")?;
+    assert_eq!(w.banknote_quote(UK).unwrap().suspension, None);
+    close_port(&mut w, UK, "port_london")?;
+    w.settle_banknotes()?;
+    assert_eq!(w.banknote_quote(UK).unwrap().suspension, Some(Suspension::War));
+    assert!(w.convert_player_notes(UK, Gold, -10).is_err());
+    w.refresh_naval_access()?;
+    w.settle_banknotes()?;
+    assert_eq!(w.banknote_quote(UK).unwrap().suspension, None);
+    assert!(w.convert_player_notes(UK, Gold, -10)? > 0);
+    w.validate_banknotes()
+}
+
+#[test]
+fn p492_war_requires_pressure_and_low_combined_reserves() -> io::Result<()> {
+    let mut w = world()?;
+    let mut bank = w.finance.currency.as_ref().unwrap().issuers[UK].clone();
+    bank.liability = 10_000;
+    bank.reserves = Specie {gold: 2_000, silver: 499};
+    assert!(!w.war_emergency(UK, &bank));
+    w.finance.debts.insert("test:arrears".into(), super::super::Debt {
+        government: UK.into(), creditor_account: String::new(), start_day: -1,
+        interval: 1, periods: 2, interest_per_period: 1, principal_per_period: 0,
+        maturity_principal: 0, paid: Default::default(), defaulted: false,
+    });
+    assert_eq!(w.currency_emergency(UK, &bank), Some(Suspension::War));
+    bank.reserves.silver = 500;
+    assert!(!w.war_emergency(UK, &bank));
+    assert_eq!(w.currency_emergency(UK, &bank), Some(Suspension::Run));
+    bank.settle_suspension(Some(Suspension::War));
+    bank.reserves.gold = 3_999;
+    assert!(!bank.can_resume());
+    bank.settle_suspension(None);
+    assert_eq!(bank.suspension, Some(Suspension::War));
+    bank.reserves.gold = 4_000;
+    assert!(bank.can_resume());
+    bank.settle_suspension(None);
+    assert_eq!((bank.suspension, bank.suspended_days), (None, 0));
+    Ok(())
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn currency_balances(&self) -> serde_json::Value {
+        let book = self.finance.currency.as_ref().unwrap();
+        serde_json::json!({
+            "dealers": book.dealer, "cash": book.cash, "holders": book.holders,
+            "issuers": book.issuers.iter().map(|(id, b)|
+                (id, (b.reserves, b.liability, b.issued, b.retired, b.subscribed, b.paid_out))
+            ).collect::<BTreeMap<_, _>>()
+        })
+    }
+
+    pub(in crate::formal_bootstrap) fn check_492_reload(&self, b: &WorldBootstrap) -> io::Result<()> {
+        let slot = std::env::temp_dir().join(format!("wwo-492-state-{}.bin", std::process::id()));
+        write_native_slot(&slot, self)?;
+        let loaded = read_native_slot(&slot, b)?;
+        std::fs::remove_file(slot)?;
+        loaded.validate_banknotes()?;
+        assert_eq!(self.clock().snapshot(), loaded.clock().snapshot());
+        assert_eq!(self.currency_balances(), loaded.currency_balances());
+        assert_eq!(self.ledger.cash_conservation(), loaded.ledger.cash_conservation());
+        assert_eq!(self.macro_economy.shipments(), loaded.macro_economy.shipments());
+        assert_eq!(serde_json::to_value(&self.freight)?, serde_json::to_value(&loaded.freight)?);
+        assert!(self.enterprises.lines.keys().eq(loaded.enterprises.lines.keys()));
+        for (firm, line) in &self.enterprises.lines {
+            assert_eq!(line.state, loaded.enterprises.lines[firm].state, "{firm}");
+        }
+        Ok(())
+    }
 }

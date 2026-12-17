@@ -524,7 +524,7 @@ impl InitialWorld {
         // Freight already at the midnight boundary and receipts already paid
         // by customers must be available to the shift that starts here.
         let first_arrival = self.macro_economy.begin_settlement(
-            boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger,
+            boundary, self.population.totals(), &managed, &mut self.transport, self.finance.trade_ledger(&mut self.ledger)?,
         )?;
         // Capitalize the arrival duty before factories or residents draw stock.
         self.assess_arrivals(first_arrival)?;
@@ -602,7 +602,7 @@ impl InitialWorld {
         self.settle_freight()?;
         let first_arrival = self.macro_economy.last_arrivals().len();
         mark("settle_freight");
-        self.macro_economy.settle_transport(&mut self.transport, &mut self.ledger, minute)?;
+        self.macro_economy.settle_transport(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, minute)?;
         mark("settle_transport");
         self.assess_arrivals(first_arrival)?;
         mark("assess_arrivals");

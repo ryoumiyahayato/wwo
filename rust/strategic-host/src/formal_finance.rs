@@ -824,7 +824,7 @@ impl InitialWorld {
             .ok_or_else(|| invalid("tariff total overflow or unknown fiscal market"))?;
         // The complete invoice was frozen, so no treasury is paid a partial
         // share and no centime can be charged to a sibling budget or reserve.
-        let paid = self.ledger.settle_import_duty(id, payer, unit, &dues, now)?;
+        let paid = self.finance.trade_ledger(&mut self.ledger)?.settle_import_duty(id, payer, unit, &dues, now)?;
         assert_eq!(paid, dues);
         self.macro_economy.credit_import_duty_revenue(unit, duty);
         Ok(duty)

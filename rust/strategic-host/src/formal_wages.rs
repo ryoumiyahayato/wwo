@@ -79,6 +79,11 @@ impl WageClaims {
             .map(|c| (c.amount - c.paid) as u64).sum()
     }
 
+    pub(crate) fn military_pay_overdue(&self, government: &str, day: i64) -> bool {
+        self.claims.values().any(|c| c.employer == government && c.paid < c.amount
+            && c.due_day <= day && crate::formal_work::Job::volunteer_terms(&c.job).is_some())
+    }
+
     pub(crate) fn oldest_unpaid_day(&self, person: &str, employer: &str) -> Option<i64> {
         self.claims.values().filter(|claim| claim.worker == person && claim.employer == employer && claim.paid < claim.amount)
             .map(|claim| claim.due_day).min()

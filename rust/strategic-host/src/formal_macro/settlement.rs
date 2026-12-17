@@ -100,6 +100,29 @@ impl Shipment {
 }
 
 impl MacroEconomy {
+    /// These are limits on the same posted producer receipts, never an
+    /// independent source of money. Recheck both centers before checkout.
+    pub(crate) fn settle_consignment(
+        &mut self, unit: &str, market: &str, quote: RetailQuote, price: i64,
+        advances: &[crate::formal_ledger::PaymentLeg<'_>],
+        pay: impl FnOnce(i64) -> io::Result<()>,
+    ) -> io::Result<()> {
+        let mut draws = BTreeMap::new();
+        for leg in advances {
+            let total = draws.entry(leg.reference).or_insert(0_i64);
+            *total = total.checked_add(leg.amount).ok_or_else(|| invalid("advance overflow"))?;
+            if leg.amount <= 0 || !self.local.get(leg.reference)
+                .is_some_and(|m| m.producer_cash >= *total as f64) {
+                return Err(invalid("unfunded local merchant advance"));
+            }
+        }
+        self.sell_existing_stock(unit, market, quote, price, pay)?;
+        for (center, amount) in draws {
+            self.local.get_mut(center).unwrap().producer_cash -= amount as f64;
+        }
+        Ok(())
+    }
+
     pub(super) fn settle_dispatch(&mut self, row: &Shipment, source: &str, destination: &str,
         ledger: &mut Ledger, now: i64, buyer: Option<&mut DailyBuyer>) -> io::Result<()> {
         let c = row.carriage.as_ref().unwrap();

@@ -551,7 +551,7 @@ impl InitialWorld {
                     // If a subsequent customs ledger write fails, retry only
                     // that write; do not pay the successful carrier again.
                     if !self.ledger.has_payment(&payment_id, TRANSPORT_ACCOUNT, carrier, paid, "freight", &reference) {
-                        self.ledger.transfer(&payment_id, TRANSPORT_ACCOUNT, carrier, paid,
+                        self.finance.trade_ledger(&mut self.ledger)?.transfer(&payment_id, TRANSPORT_ACCOUNT, carrier, paid,
                             self.clock.snapshot().total_minutes, "freight", &reference)?;
                     }
                 }
@@ -578,15 +578,15 @@ impl InitialWorld {
                     } else { buyer.clone() };
                     if refund.is_some() {
                         // The onward dispatch is not this contract's delivery.
-                        if merchant_pays { self.ledger.cancel_import_duty(&duty_id, &importer)?; }
-                        self.ledger.cancel_destination_order(&duty_id, &key, &buyer, amount, if merchant_pays { 0 } else { due })?;
+                        if merchant_pays { self.finance.trade_ledger(&mut self.ledger)?.cancel_import_duty(&duty_id, &importer)?; }
+                        self.finance.trade_ledger(&mut self.ledger)?.cancel_destination_order(&duty_id, &key, &buyer, amount, if merchant_pays { 0 } else { due })?;
                     } else {
                         self.book_arrival_duty(&duty_id, &importer, &unit, Some(due), dues,
                             self.clock.snapshot().total_minutes)?;
                         // Keep the signed buyer's price earmarked until resale.
                     }
                 } else {
-                    self.ledger.release(&key, amount)?;
+                    self.finance.trade_ledger(&mut self.ledger)?.release(&key, amount)?;
                 }
             }
             let lot = self.freight.lots.get_mut(&id).expect("indexed freight lot");
@@ -687,10 +687,10 @@ impl InitialWorld {
         let revenue = self.macro_economy.receive_player_freight_reserved(
             &unit, bid,
             quoted_unit_price,
-            &mut self.ledger, &seller.ledger_owner(), &reference, self.clock.snapshot().total_minutes, escrow,
+            self.finance.trade_ledger(&mut self.ledger)?, &seller.ledger_owner(), &reference, self.clock.snapshot().total_minutes, escrow,
         )?;
         if let Some((payer, carrier)) = charge {
-            self.ledger.transfer(&supplement, &payer, carrier, extra, self.clock.snapshot().total_minutes,
+            self.finance.trade_ledger(&mut self.ledger)?.transfer(&supplement, &payer, carrier, extra, self.clock.snapshot().total_minutes,
                 "cargo_extra_freight", &reference)?;
         }
         let net = revenue - lot.purchase_centimes - lot.freight_centimes - extra - tax;
@@ -1806,5 +1806,12 @@ mod p75_army_freight {
         assert_eq!(stock(&w,&target),initial+1.);
         assert_eq!(w.take_army_allocation(HIDDEN,GOOD,1000),0);
         assert_eq!(w.ledger.cash_conservation(),balance);
+    }
+}
+
+#[cfg(test)]
+impl InitialWorld {
+    pub(super) fn arbitrage_lots(&self) -> impl Iterator<Item = &FreightLot> {
+        self.freight.lots.values().filter(|lot| lot.arbitrage.is_some())
     }
 }

@@ -244,37 +244,6 @@ impl InitialWorld {
         clearing.min(local.producer_cash.floor() as i64)
     }
 
-    fn fund_consignment(&mut self, owner: &Merchant, funding: Funding, buyer: &str, id: u64) -> io::Result<()> {
-        let Funding { supplier, customer, capital, restock, .. } = funding;
-        if capital == 0 && restock == 0 {
-            return Ok(());
-        }
-        let payer = self.ledger.default_account(CLEARING)
-            .ok_or_else(|| invalid("missing producer clearing account"))?
-            .account_id.to_owned();
-        let capital_id = format!("merchant-opening:{}", owner.party.firm);
-        let funding_id = format!("arbitrage-funding:{id}");
-        let mut legs = Vec::with_capacity(2);
-        if capital > 0 {
-            legs.push(PaymentLeg {
-                id: &capital_id, from: &payer, to: &owner.party.account, amount: capital,
-                kind: "employer_reserve", reference: &supplier.stock,
-            });
-        }
-        if restock > 0 {
-            legs.push(PaymentLeg {
-                id: &funding_id, from: &payer, to: buyer, amount: restock,
-                kind: "producer_receipts", reference: &customer.stock,
-            });
-        }
-        // The ledger disallows spending the credits in the same batch.
-        // Both allocations post together before the market hold and purchase.
-        self.ledger.batch_payment(&funding_id, &legs, self.clock.snapshot().total_minutes, &BTreeMap::new())?;
-        self.macro_economy.local.get_mut(&supplier.stock).unwrap().producer_cash -= capital as f64;
-        self.macro_economy.local.get_mut(&customer.stock).unwrap().producer_cash -= restock as f64;
-        Ok(())
-    }
-
     // Only new merchant contracts float with the current rate for the same
     // origin, terminal and load. No available service means no new charge.
     pub(super) fn freight_supplement(&mut self, id: u64, policy: &TradePolicy) -> i64 {
@@ -646,51 +615,58 @@ impl InitialWorld {
         let now = self.clock.snapshot().total_minutes;
         let fare = plan.fare_centimes();
         self.ledger.ensure_market_seller(&market)?;
-        let reservation = self.transport.reserve_freight(plan)?;
-        if let Err(err) = self.fund_consignment(owner, funding, &buyer, id) {
-            self.transport.finish(reservation);
-            return Err(err);
+        let daily_room = self.spot_cash(&target).saturating_add(funding.restock).min(authorized);
+        let Funding { supplier, customer, capital, restock, .. } = funding;
+        let capital_id = format!("merchant-opening:{}", owner.party.firm);
+        let funding_id = format!("arbitrage-funding:{id}");
+        let mut advances = Vec::with_capacity(2);
+        if capital > 0 {
+            advances.push(PaymentLeg {
+                id: &capital_id, from: crate::formal_ledger::SOURCE, to: &owner.party.account,
+                amount: capital, kind: "employer_reserve", reference: &supplier.stock,
+            });
+        }
+        if restock > 0 {
+            advances.push(PaymentLeg {
+                id: &funding_id, from: crate::formal_ledger::SOURCE, to: &buyer,
+                amount: restock, kind: "producer_receipts", reference: &customer.stock,
+            });
         }
         let duty_id = format!("freight-lot:{id}");
         let hold = Ledger::destination_order_key(&duty_id);
-        let daily_room = self.spot_cash(&target).min(authorized);
-        if let Err(err) = self.ledger.lock_destination_order(&duty_id, &hold, &buyer,
-            bid, 0, daily_room, now, &center, &lot.good) {
-            self.transport.finish(reservation);
-            return Err(err);
-        }
-        if let Err(err) = self.ledger.lock_import_duty(&duty_id, &owner.party.account, duty) {
-            self.transport.finish(reservation);
-            self.ledger.cancel_destination_order(&duty_id, &hold, &buyer, bid, 0)?;
-            return Err(err);
-        }
-        // sell_existing_stock debits inventory only after the entire payment succeeds.
-        let purchase =
-            self.macro_economy.sell_existing_stock(&unit, &market, ask, lot.purchase_unit_price, |amount| {
+        let ledger = self.finance.trade_ledger(&mut self.ledger)?;
+        let reservation = self.transport.reserve_freight(plan)?;
+        let purchase = self.macro_economy.settle_consignment(
+            &unit, &market, ask, lot.purchase_unit_price, &advances, |amount| {
                 let legs = [
                     PaymentLeg {
-                        id: &format!("purchase:{reference}"),
-                        from: &owner.party.account,
-                        to: &Ledger::market_account_id(&market),
-                        amount,
-                        kind: "purchase",
+                        id: &format!("purchase:{reference}"), from: &owner.party.account,
+                        to: &Ledger::market_account_id(&market), amount, kind: "purchase",
                         reference: &reference,
                     },
                     PaymentLeg {
-                        id: &format!("transport:fare:{reservation}"),
-                        from: &owner.party.account,
-                        to: TRANSPORT_ACCOUNT,
-                        amount: fare,
-                        kind: "transport_fare",
+                        id: &format!("transport:fare:{reservation}"), from: &owner.party.account,
+                        to: TRANSPORT_ACCOUNT, amount: fare, kind: "transport_fare",
                         reference: &format!("transport:{reservation}"),
                     },
                 ];
-                self.ledger.batch_payment(&format!("spot:{reference}"), &legs, now, &BTreeMap::new())
+                ledger.with_merchant_advances(&funding_id, &advances, now, |ledger| {
+                    ledger.lock_destination_order(&duty_id, &hold, &buyer,
+                        bid, 0, daily_room, now, &center, &lot.good)?;
+                    if let Err(err) = ledger.lock_import_duty(&duty_id, &owner.party.account, duty) {
+                        ledger.cancel_destination_order(&duty_id, &hold, &buyer, bid, 0)?;
+                        return Err(err);
+                    }
+                    if let Err(err) = ledger.batch_payment(&format!("spot:{reference}"), &legs, now, &BTreeMap::new()) {
+                        ledger.cancel_import_duty(&duty_id, &owner.party.account)?;
+                        ledger.cancel_destination_order(&duty_id, &hold, &buyer, bid, 0)?;
+                        return Err(err);
+                    }
+                    Ok(())
+                })
             });
         if let Err(err) = purchase {
             self.transport.finish(reservation);
-            self.ledger.cancel_import_duty(&duty_id, &owner.party.account)?;
-            self.ledger.cancel_destination_order(&duty_id, &hold, &buyer, bid, 0)?;
             return Err(err);
         }
         self.freight.lots.insert(id, lot);
@@ -884,6 +860,15 @@ mod tests {
         assert_eq!(order.funding.capital, funded);
         assert_eq!(order.plan.load_units(), 1);
         let owner = w.freight_merchants().into_iter().find(|m| m.party.firm == OWNER).unwrap();
+        // A declined invoice must not consume the opening advance or the duty.
+        let mut short = offer(&mut w, available);
+        short.funding.capital -= 1;
+        let opening = w.ledger.snapshot();
+        let float = w.macro_economy.local[&stock].producer_cash;
+        assert!(w.book_arbitrage(&owner, short).is_err());
+        assert_eq!(opening, w.ledger.snapshot());
+        assert_eq!(float, w.macro_economy.local[&stock].producer_cash);
+        w.validate_banknotes().unwrap();
         assert!(w.book_arbitrage(&owner, order).unwrap());
         assert!(w.ledger.has_payment(&format!("merchant-opening:{OWNER}"), &clearing, &owner.party.account,
             funded, "employer_reserve", &stock));

@@ -416,7 +416,7 @@ impl InitialWorld {
             knows,
             close,
             RetrofitResources {
-                ledger: &mut self.ledger,
+                ledger: self.finance.trade_ledger(&mut self.ledger)?,
                 payer: &payer,
                 contractor: &contractor,
                 free_machinery_milli: &mut order.machinery,
@@ -869,6 +869,26 @@ mod tests {
         assert!((stock["wheat"].inventory - (covered - 0.9)).abs() < 1e-9);
         assert_eq!(stock["phosphate_guano"].inventory, 99.15);
         Ok(())
+    }
+
+    #[test]
+    fn p492_native_currency_cargo_and_active_contract() -> io::Result<()> {
+        use crate::formal_bootstrap::finance::banknotes::Metal;
+        let (b, mut w) = funded()?;
+        w.trade_player_specie(Metal::Gold, 100)?;
+        w.trade_player_notes("organization:gov_british_isles_1900", Metal::Gold, 20)?;
+        squeeze(&mut w, MINE)?;
+        w.settle_production_methods()?;
+        assert!(w.pending_kit(&w.enterprises.lines[MINE].plant.organization()).is_some());
+        w.check_492_reload(&b)?;
+        for _ in 0..15 {
+            w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+            deliver_power_to_mine(&mut w)?;
+            if w.production_method(MINE).unwrap().retrofit().is_some() {
+                return w.check_492_reload(&b);
+            }
+        }
+        panic!("no active contract after delivery");
     }
 
     #[test]

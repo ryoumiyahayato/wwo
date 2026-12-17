@@ -147,6 +147,50 @@ impl Ledger {
         Ok(())
     }
 
+    /// Opening capital and restocking proceeds must precede the invoice
+    /// (a single batch cannot spend incoming credits). Undo only these
+    /// advances if the atomic checkout rejects a hold or a payment leg.
+    pub(crate) fn with_merchant_advances(
+        &mut self, batch: &str, legs: &[PaymentLeg<'_>], minute: i64,
+        checkout: impl FnOnce(&mut Self) -> io::Result<()>,
+    ) -> io::Result<()> {
+        if legs.is_empty() { return checkout(self); }
+        if !batch.starts_with("arbitrage-funding:") || legs.len() > 2
+            || legs.iter().any(|l| l.from != SOURCE
+                || !matches!(l.kind, "employer_reserve" | "producer_receipts")) {
+            return Err(invalid("invalid merchant advances"));
+        }
+        let previous = self.last_minute;
+        let positions = self.producer_clearing.clone();
+        let recipients = legs.iter().map(|l| {
+            let a = self.accounts.get(l.to).ok_or_else(|| invalid("missing advance recipient"))?;
+            Ok((l.to, a.summary.clone()))
+        }).collect::<io::Result<Vec<_>>>()?;
+        self.batch_payment(batch, legs, minute, &BTreeMap::new())?;
+        if let Err(err) = checkout(self) {
+            let reversals = legs.iter().map(|leg| Receipt {
+                id: leg.id, from: leg.to, to: SOURCE, currency: CURRENCY,
+                amount: leg.amount, minute,
+            }).collect::<Vec<_>>();
+            self.apply_receipts(&reversals, &BTreeMap::new())?;
+            self.regional.as_mut().unwrap().payment_batches.remove(batch);
+            for (leg, (to, summary)) in legs.iter().zip(recipients).rev() {
+                let receipt = self.transactions.pop().unwrap();
+                assert_eq!(receipt.id.as_ref(), leg.id);
+                self.transaction_indexes.remove(leg.id);
+                let source = self.accounts.get_mut(SOURCE).unwrap();
+                source.receipts.pop();
+                let target = self.accounts.get_mut(to).unwrap();
+                target.receipts.pop();
+                target.summary = summary;
+            }
+            self.producer_clearing = positions;
+            self.last_minute = previous;
+            return Err(err);
+        }
+        Ok(())
+    }
+
     /// Close yesterday after both merchant advances have posted. Keep the
     /// current redemption window liquid for today's arbitrage. A center may
     /// have borrowed more than it sold, so also cap the whole book, pro rata.

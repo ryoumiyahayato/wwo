@@ -342,6 +342,7 @@ impl InitialWorld {
             self.ledger
                 .ensure_market_seller(&self.macro_economy.markets()[unit].id)?;
         }
+        let ledger = self.finance.trade_ledger(&mut self.ledger)?;
         let mut booked = Vec::new();
         let mut invoices = Vec::new();
         for (lot, plan, seller) in &kit.cargo {
@@ -390,7 +391,7 @@ impl InitialWorld {
             })
             .collect::<Vec<_>>();
         let key = &kit.cargo[0].0.equipment.as_ref().unwrap().hold;
-        if let Err(err) = self.ledger.batch_payment(key, &legs, now, &BTreeMap::new()) {
+        if let Err(err) = ledger.batch_payment(key, &legs, now, &BTreeMap::new()) {
             for id in booked {
                 self.transport.finish(id);
             }

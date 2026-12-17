@@ -1,5 +1,30 @@
 use super::*;
 
+impl super::super::Finance {
+    /// Freight invoices are denominated in posted base money. Bearer notes
+    /// stay in their owners' wallets until an explicit trade or redemption.
+    /// Reconcile the shared dealer account before granting ledger access.
+    pub(in crate::formal_bootstrap) fn trade_ledger<'a>(
+        &self, ledger: &'a mut Ledger,
+    ) -> io::Result<&'a mut Ledger> {
+        let book = self.currency.as_ref().ok_or_else(|| invalid("missing currency book"))?;
+        if book.cash != ledger.market_cash(DEALER) {
+            return Err(invalid("currency counter disagrees with settlement ledger"));
+        }
+        Ok(ledger)
+    }
+
+    pub(in crate::formal_bootstrap) fn restoring_trade_ledger<'a>(
+        &self, ledger: &'a mut Ledger,
+    ) -> io::Result<&'a mut Ledger> {
+        if self.currency.is_none() && ledger.market_cash(DEALER) == 0 {
+            // A pre-banknote slot is migrated by restore_finance below.
+            return Ok(ledger);
+        }
+        self.trade_ledger(ledger)
+    }
+}
+
 impl InitialWorld {
     fn currency_trader(&self) -> io::Result<&Book> {
         self.ensure_no_incomplete_day()?;
@@ -86,9 +111,7 @@ impl InitialWorld {
             move_units(bank.reserves.at(metal), wallet.specie.at(metal), payout)?;
             payout
         };
-        if bank.cover().is_some_and(|bp| bp < RUN_BP) {
-            bank.suspension = Some(Suspension::Run);
-        }
+        bank.suspension = self.currency_emergency(id, &bank);
         let book = self.finance.currency.as_mut().unwrap();
         book.issuers.insert(id.into(), bank);
         book.holders.insert(self.player.clone(), wallet);

@@ -14,6 +14,7 @@ mod world;
 
 const DEALER: &str = "market:specie_exchange";
 const RUN_BP: i64 = 2_500;
+const RESUME_BP: i64 = 4_000;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Metal {
@@ -214,6 +215,29 @@ impl Issuer {
     fn cover(&self) -> Option<i64> {
         (self.liability > 0).then(|| fraction(self.reserves.gold, BP, self.liability))
     }
+    fn wartime_shortfall(&self) -> bool {
+        self.liability > 0
+            && fraction(self.reserves.gold + self.reserves.silver, BP, self.liability) < RUN_BP
+    }
+
+    fn can_resume(&self) -> bool {
+        self.cover().is_none_or(|bp| bp >= RESUME_BP)
+    }
+
+    fn settle_suspension(&mut self, emergency: Option<Suspension>) {
+        // Old war stops can clear at the next safe close. Other grounds
+        // retain the existing mandate and resumption rules.
+        if self.suspension == Some(Suspension::War) && emergency.is_none() && self.can_resume() {
+            self.suspension = None;
+            self.suspended_days = 0;
+        } else {
+            self.suspension = self.suspension.or(emergency);
+        }
+        if self.suspension.is_some() {
+            self.suspended_days = (self.suspended_days + 1).min(100);
+        }
+    }
+
     fn quote(&self, emergency: Option<Suspension>, credit: u16) -> Quote {
         let gold_cover_bp = self.cover();
         let cover = gold_cover_bp.unwrap_or(BP);

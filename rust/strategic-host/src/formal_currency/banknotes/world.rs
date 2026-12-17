@@ -32,7 +32,7 @@ impl InitialWorld {
                 &mut book.dealer,
                 &id,
             );
-            if self.active_opponent(&id).is_some() {
+            if self.war_emergency(&id, &bank) {
                 bank.suspension = Some(Suspension::War);
             }
             book.issuers.insert(id, bank);
@@ -64,8 +64,46 @@ impl InitialWorld {
             .unwrap_or_default()
     }
 
-    fn currency_emergency(&self, id: &str, bank: &Issuer) -> Option<Suspension> {
-        if self.active_opponent(id).is_some() {
+    // Use the dated sovereign, never the current controller of a colony.
+    // A closed through-route (e.g. Suez) need not cut off the home port.
+    fn home_front_crisis(&self, id: &str) -> bool {
+        use crate::administrative::Occupation;
+        let Some(polity) = self.political_organization(id)
+            .and_then(|g| g.opening_polity_id.as_deref()) else { return false };
+        if self.administrative_opening.market_regions.keys().any(|&district| {
+            self.administration().get(district).is_some_and(|row| {
+                row.occupation == Occupation::Occupied
+                    && row.controlling_government_org_id.as_deref() != Some(id)
+                    // Some counties have no explicit legal_polity_id. Use
+                    // the same dated district crosswalk as government offices.
+                    && self.district_government_scaffold(district)
+                        .is_some_and(|home| home.organization == id)
+            })
+        }) {
+            return true;
+        }
+        if !self.naval_blockade_pressure(id) { return false; }
+        let Some(unit) = polity.strip_prefix("state:")
+            .and_then(|p| self.sources.polity_population_bindings().get(p)) else { return false };
+        let Ok(c) = crate::formal_bootstrap::navy::catalogue() else { return false };
+        c.ports.values().filter(|p| p.market_unit == *unit && p.naval_government == id)
+            .any(|port| {
+                let mut routes = c.routes.values().filter(|r|
+                    r.from_port_id == port.id || r.to_port_id == port.id).peekable();
+                routes.peek().is_some() && routes.all(|r| !self.naval_segment_open(id, &r.id))
+            })
+    }
+
+    pub(super) fn war_emergency(&self, id: &str, bank: &Issuer) -> bool {
+        self.home_front_crisis(id)
+            || (bank.wartime_shortfall()
+                && self.active_opponent(id).is_some()
+                && (self.fiscal_standing(id).is_some_and(|f| f.under_pressure)
+                    || self.wages.military_pay_overdue(id, self.clock.current_day())))
+    }
+
+    pub(super) fn currency_emergency(&self, id: &str, bank: &Issuer) -> Option<Suspension> {
+        if self.war_emergency(id, bank) {
             return Some(Suspension::War);
         }
         if !self.diplomatic_actor(id)
@@ -105,7 +143,7 @@ impl InitialWorld {
             .ok_or_else(|| invalid("unknown issuer"))?;
         let reason = self.currency_emergency(id, bank);
         let next = if convertible {
-            if reason.is_some() || bank.cover().is_some_and(|c| c < 4_000) {
+            if reason.is_some() || !bank.can_resume() {
                 return Err(invalid("unsafe resumption"));
             }
             None
@@ -160,10 +198,7 @@ impl InitialWorld {
         for (id, prices, rate, defaulted) in observations {
             let mut bank = self.finance.currency.as_ref().unwrap().issuers[&id].clone();
             bank.observe(prices, rate, defaulted);
-            bank.suspension = bank.suspension.or(self.currency_emergency(&id, &bank));
-            if bank.suspension.is_some() {
-                bank.suspended_days = (bank.suspended_days + 1).min(100);
-            }
+            bank.settle_suspension(self.currency_emergency(&id, &bank));
             self.finance
                 .currency
                 .as_mut()
@@ -171,10 +206,10 @@ impl InitialWorld {
                 .issuers
                 .insert(id, bank);
         }
-        Ok(())
+        self.validate_banknotes()
     }
 
-    pub(super) fn validate_banknotes(&self) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn validate_banknotes(&self) -> io::Result<()> {
         let b = self
             .finance
             .currency

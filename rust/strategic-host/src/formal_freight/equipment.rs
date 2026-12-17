@@ -74,7 +74,7 @@ impl InitialWorld {
         let reservation = self.transport.reserve_freight(quote.plan.clone())?;
         let result = self.macro_economy.credit_purchase(&source_unit,&quote.source,"machinery",1000,|amount| {
             if amount != quote.value { return Err(invalid_invoice()); }
-            quote.debit_reserved_invoice(&mut self.ledger,hold,&buyer,&seller,
+            quote.debit_reserved_invoice(self.finance.trade_ledger(&mut self.ledger)?,hold,&buyer,&seller,
                 &lot.equipment.as_ref().unwrap().duties,&reference,reservation,now)
         });
         if let Err(error) = result { self.transport.finish(reservation); return Err(error); }

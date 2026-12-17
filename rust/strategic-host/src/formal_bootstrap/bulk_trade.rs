@@ -174,7 +174,7 @@ impl InitialWorld {
             }
         }
         let first = self.macro_economy.last_arrivals().len();
-        self.macro_economy.settle_transport(&mut self.transport, &mut self.ledger, self.clock.snapshot().total_minutes)?;
+        self.macro_economy.settle_transport(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, self.clock.snapshot().total_minutes)?;
         self.assess_arrivals(first)
     }
 
@@ -199,8 +199,8 @@ impl InitialWorld {
         let now = self.clock.snapshot().total_minutes;
         let policy = self.trade_policy();
         self.hold_restricted_trade(&policy)?;
-        self.macro_economy.retry_held(&mut self.transport, &mut self.ledger, now, &policy)?;
-        self.transport.review_fleet(now, &mut self.macro_economy, &mut self.ledger)?;
+        self.macro_economy.retry_held(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, now, &policy)?;
+        self.transport.review_fleet(now, &mut self.macro_economy, self.finance.trade_ledger(&mut self.ledger)?)?;
         self.macro_economy.publish_service_requests(&self.ledger);
         self.refresh_administrative_markets();
         super::step::mark("policy_admin");
@@ -530,7 +530,7 @@ impl InitialWorld {
                 let cargo = Cargo { origin, receiver, commodity: &offer.good, units, centers,
                     stock_markets: (!offer.aggregate).then(|| [offer.origin.pool.stock.clone(), offer.destination.pool.stock.clone()]) };
                 self.macro_economy.dispatch_order(cargo, plan, SettlementMode::OpenMarket, value,
-                    &mut self.transport, &mut self.ledger, self.clock.snapshot().total_minutes,
+                    &mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, self.clock.snapshot().total_minutes,
                     Some(duties), buyers[offer.target].as_mut())?;
                 budgets[offer.destination.budget_index] = None;
                 budgets[offer.origin.budget_index] = None;

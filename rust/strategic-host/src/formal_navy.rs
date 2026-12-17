@@ -439,7 +439,7 @@ impl InitialWorld {
     pub(super) fn naval_segment_open(&self, owner: &str, edge: &str) -> bool {
         self.transport.network().sea_access_for(owner, edge)
     }
-    pub(super) fn refresh_naval_access(&mut self) -> io::Result<()> {
+    pub(super) fn rebuild_naval_access(&mut self) -> io::Result<()> {
         let c = catalogue()?;
         let mut restrictions: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for f in self.navy.fleets.values() {
@@ -503,11 +503,15 @@ impl InitialWorld {
                 }
             }
         }
-        self.transport.set_naval_access(owners, restrictions)?;
+        self.transport.set_naval_access(owners, restrictions)
+    }
+
+    pub(super) fn refresh_naval_access(&mut self) -> io::Result<()> {
+        self.rebuild_naval_access()?;
         // A command may be followed immediately by a native save. Keep held
         // manifests and refunds consistent without delivering pending arrivals.
         self.macro_economy.settle_held_transport(
-            &self.transport, &mut self.ledger, self.clock.snapshot().total_minutes,
+            &self.transport, self.finance.trade_ledger(&mut self.ledger)?, self.clock.snapshot().total_minutes,
         )
     }
     pub(super) fn naval_blockade_pressure(&self, owner: &str) -> bool {
