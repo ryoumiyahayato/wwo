@@ -593,6 +593,223 @@
       "losses_milli": {}, "source_kg": {}, "residue_kg": 1870,
       "retrofit_centimes": 19500, "retrofit_days": 16,
       "equipment_zh": "柴油发电机与滤油设备", "equipment_milli": {"machinery": 2200}
+    },
+    {
+      "id": "oil_refinery", "recipe": "oil_refinery", "name_zh": "原油分馏",
+      "requires": ["petroleum_distillation"],
+      "inputs_milli": {"crude_petroleum": 10000, "coal": 500},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 540},
+        {"occupation_id": "skilled_worker", "workers": 310},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 50}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 1,
+      "primary_output": "kerosene", "outputs_milli": {"kerosene": 5200, "industrial_chemicals": 500},
+      "losses_milli": {}, "source_kg": {}, "residue_kg": 4800,
+      "retrofit_centimes": 21000, "retrofit_days": 25,
+      "equipment_zh": "分馏釜与冷凝管", "equipment_milli": {"machinery": 3200}
+    },
+    {
+      "id": "oil_refinery.cracking", "recipe": "oil_refinery", "name_zh": "重馏分热裂化",
+      "requires": ["petroleum_distillation", "refinery_cracking"],
+      "inputs_milli": {"crude_petroleum": 10000, "coal": 880, "machinery": 12},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 290},
+        {"occupation_id": "skilled_worker", "workers": 340},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 110}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 1,
+      "primary_output": "kerosene", "outputs_milli": {"kerosene": 6100, "industrial_chemicals": 820},
+      "losses_milli": {}, "source_kg": {}, "residue_kg": 4002,
+      "retrofit_centimes": 39000, "retrofit_days": 38,
+      "equipment_zh": "加压裂化釜与分馏塔", "equipment_milli": {"machinery": 5000}
+    },
+    {
+      "id": "farm_maize", "recipe": "farm_maize", "name_zh": "常规玉米田作",
+      "requires": ["field_trials"],
+      "inputs_milli": {},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 200},
+        {"occupation_id": "skilled_worker", "workers": 15},
+        {"occupation_id": "farmer", "workers": 435}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 1,
+      "primary_output": "maize", "outputs_milli": {"maize": 20000},
+      "losses_milli": {}, "source_kg": {"field": 23000}, "residue_kg": 3000,
+      "retrofit_centimes": 2400, "retrofit_days": 7,
+      "equipment_zh": "播种犁与脱粒器", "equipment_milli": {"machinery": 280}
+    },
+    {
+      "id": "farm_maize.hybrid", "recipe": "farm_maize", "name_zh": "双交玉米制种与播种",
+      "requires": ["double_cross_maize", "seed_testing"],
+      "inputs_milli": {"maize": 650, "phosphate_guano": 440},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 160},
+        {"occupation_id": "skilled_worker", "workers": 55},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 25},
+        {"occupation_id": "farmer", "workers": 380}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 1,
+      "primary_output": "maize", "outputs_milli": {"maize": 21500},
+      "losses_milli": {"maize": 420}, "source_kg": {"field": 23000}, "residue_kg": 2170,
+      "retrofit_centimes": 4800, "retrofit_days": 12,
+      "equipment_zh": "亲本隔离圃与种穗筛选机", "equipment_milli": {"machinery": 520}
+    },
+    {
+      "id": "farm_maize.row_crop", "recipe": "farm_maize", "name_zh": "内燃机中耕与机械播种",
+      "requires": ["row_crop_tractors", "internal_combustion"],
+      "inputs_milli": {"maize": 810, "kerosene": 660, "machinery": 14},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 50},
+        {"occupation_id": "skilled_worker", "workers": 70},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 20},
+        {"occupation_id": "farmer", "workers": 140}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 2,
+      "primary_output": "maize", "outputs_milli": {"maize": 20400},
+      "losses_milli": {}, "source_kg": {"field": 23000}, "residue_kg": 4119,
+      "retrofit_centimes": 21500, "retrofit_days": 27,
+      "equipment_zh": "中耕拖拉机与条播机", "equipment_milli": {"machinery": 3500}
+    },
+    {
+      "id": "farm_wheat.screened", "recipe": "farm_wheat", "name_zh": "种麦净选与发芽试验",
+      "requires": ["seed_testing"],
+      "inputs_milli": {"wheat": 1100, "machinery": 4},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 185},
+        {"occupation_id": "skilled_worker", "workers": 48},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 12},
+        {"occupation_id": "farmer", "workers": 380}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 1,
+      "primary_output": "wheat", "outputs_milli": {"wheat": 20800},
+      "losses_milli": {"wheat": 180}, "source_kg": {"field": 23000}, "residue_kg": 3134,
+      "retrofit_centimes": 3800, "retrofit_days": 8,
+      "equipment_zh": "筛选机与发芽试验盘", "equipment_milli": {"machinery": 450}
+    },
+    {
+      "id": "farm_wheat.spring", "recipe": "farm_wheat", "name_zh": "早熟春麦杂交选育",
+      "requires": ["mendelian_breeding", "early_wheat"],
+      "inputs_milli": {"wheat": 950, "phosphate_guano": 290},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 180},
+        {"occupation_id": "skilled_worker", "workers": 40},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 25},
+        {"occupation_id": "farmer", "workers": 390}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 1,
+      "primary_output": "wheat", "outputs_milli": {"wheat": 21600},
+      "losses_milli": {"wheat": 280}, "source_kg": {"field": 23000}, "residue_kg": 2360,
+      "retrofit_centimes": 5300, "retrofit_days": 12,
+      "equipment_zh": "育种圃与单穗脱粒器", "equipment_milli": {"machinery": 540}
+    },
+    {
+      "id": "farm_wheat.zoned", "recipe": "farm_wheat", "name_zh": "推广站测土分区施肥",
+      "requires": ["soil_survey", "farm_extension"],
+      "inputs_milli": {"wheat": 850, "phosphate_guano": 480, "nitrates": 220},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 120},
+        {"occupation_id": "skilled_worker", "workers": 60},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 40},
+        {"occupation_id": "farmer", "workers": 290}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 1,
+      "primary_output": "wheat", "outputs_milli": {"wheat": 22100},
+      "losses_milli": {}, "source_kg": {"field": 23000}, "residue_kg": 2450,
+      "retrofit_centimes": 8700, "retrofit_days": 15,
+      "equipment_zh": "土样分析台与分区施肥器", "equipment_milli": {"machinery": 900}
+    },
+    {
+      "id": "farm_wheat.graded", "recipe": "farm_wheat", "name_zh": "商品麦分级与剔除",
+      "requires": ["grain_grading"],
+      "inputs_milli": {"wheat": 880, "electricity_service": 280, "machinery": 6},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 115},
+        {"occupation_id": "skilled_worker", "workers": 65},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 20},
+        {"occupation_id": "farmer", "workers": 300}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 1,
+      "primary_output": "wheat", "outputs_milli": {"wheat": 20700},
+      "losses_milli": {"wheat": 690}, "source_kg": {"field": 23000}, "residue_kg": 2511,
+      "retrofit_centimes": 10000, "retrofit_days": 17,
+      "equipment_zh": "电动风筛与容重仪", "equipment_milli": {"machinery": 1250}
+    },
+    {
+      "id": "farm_livestock.separated", "recipe": "farm_livestock", "name_zh": "离心分乳与搅制黄油",
+      "requires": ["cream_separator", "butterfat_testing"],
+      "inputs_milli": {"maize": 850, "electricity_service": 210, "machinery": 4},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 25},
+        {"occupation_id": "skilled_worker", "workers": 65},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 10},
+        {"occupation_id": "farmer", "workers": 155}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 1,
+      "primary_output": "milk", "outputs_milli": {"milk": 5500, "butter": 240},
+      "losses_milli": {"milk": 260}, "source_kg": {"pasture": 6000}, "residue_kg": 864,
+      "retrofit_centimes": 8500, "retrofit_days": 14,
+      "equipment_zh": "离心分离机与搅乳机", "equipment_milli": {"machinery": 950}
+    },
+    {
+      "id": "copper_mine.flotation", "recipe": "copper_mine", "name_zh": "铜矿破碎与泡沫浮选",
+      "requires": ["froth_flotation", "ac_distribution"],
+      "inputs_milli": {"timber": 250, "electricity_service": 1800, "industrial_chemicals": 160, "machinery": 12},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 130},
+        {"occupation_id": "skilled_worker", "workers": 245},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 95}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 2,
+      "primary_output": "copper_ore", "outputs_milli": {"copper_ore": 12800},
+      "losses_milli": {"copper_ore": 2200}, "source_kg": {"deposit": 15000}, "residue_kg": 452,
+      "retrofit_centimes": 32500, "retrofit_days": 32,
+      "equipment_zh": "磨矿机与浮选槽", "equipment_milli": {"machinery": 4300}
+    },
+    {
+      "id": "cement_works.precipitator", "recipe": "cement_works", "name_zh": "窑灰静电捕集与回窑",
+      "requires": ["electrostatic_collection", "ac_distribution"],
+      "inputs_milli": {"limestone": 9600, "coal": 2680, "jute": 40, "electricity_service": 620, "machinery": 8},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 165},
+        {"occupation_id": "skilled_worker", "workers": 210},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 70}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 2,
+      "primary_output": "cement", "outputs_milli": {"cement": 8000},
+      "losses_milli": {}, "source_kg": {}, "residue_kg": 4348,
+      "retrofit_centimes": 26000, "retrofit_days": 32,
+      "equipment_zh": "高压集尘极与回灰输送机", "equipment_milli": {"machinery": 3700}
+    },
+    {
+      "id": "machine_works.ground", "recipe": "machine_works", "name_zh": "公制量规与磨轮精加工",
+      "requires": ["machine_tools", "metric_standards", "abrasive_wheels"],
+      "inputs_milli": {"steel": 3240, "copper": 300, "natural_rubber": 50, "electricity_service": 840, "machinery": 16},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 310},
+        {"occupation_id": "skilled_worker", "workers": 510},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 115}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 1,
+      "primary_output": "machinery", "outputs_milli": {"machinery": 1000},
+      "losses_milli": {"steel": 120}, "source_kg": {}, "residue_kg": 26,
+      "retrofit_centimes": 22600, "retrofit_days": 26,
+      "equipment_zh": "公制量规与磨床", "equipment_milli": {"machinery": 3000}
+    },
+    {
+      "id": "steelworks.inspected", "recipe": "steelworks", "name_zh": "钢样晶体检验与废品剔除",
+      "requires": ["ironworks", "crystal_analysis"],
+      "inputs_milli": {"pig_iron": 8000, "coal": 1450, "limestone": 500, "electricity_service": 300, "machinery": 6},
+      "labor": [
+        {"occupation_id": "laborer", "workers": 240},
+        {"occupation_id": "skilled_worker", "workers": 350},
+        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 120}
+      ],
+      "hours_per_worker": 8, "batches_per_day": 2,
+      "primary_output": "steel", "outputs_milli": {"steel": 7650},
+      "losses_milli": {"steel": 210}, "source_kg": {}, "residue_kg": 2111,
+      "retrofit_centimes": 36500, "retrofit_days": 40,
+      "equipment_zh": "晶体分析仪与试样切割机", "equipment_milli": {"machinery": 4800}
     }
   ]
 }

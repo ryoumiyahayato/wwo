@@ -126,6 +126,9 @@ impl ProductionMethodCatalog {
         wages: &WageLookup<'_>,
         horizon_days: u32,
     ) -> io::Result<Decision<'a>> {
+        if !world.player_controls_research(owner) {
+            return Err(invalid("production method evaluation requires control of the organization"));
+        }
         let quote = |good: &str| match market {
             MarketPrices::Local { unit, center } => world
                 .local_market_quote(unit, center, good)

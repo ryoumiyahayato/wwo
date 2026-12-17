@@ -2,6 +2,10 @@
 //! slot for whole simulation days. Orders after midnight begin the following day.
 use super::{invalid, local_id, GameClock, InitialWorld, OrganizationDirectory, MINUTES_PER_DAY};
 use crate::diagnostics::Diagnostic;
+
+#[path = "formal_personal_tech.rs"]
+mod personal;
+pub use personal::{MethodStatus, OrganizationTechnology, ResearchOrder};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 
@@ -18,7 +22,7 @@ pub enum Modifier {
     MilitaryProtection,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Technology {
     pub name: String,
@@ -31,14 +35,14 @@ pub struct Technology {
     pub source: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Opening {
     unlocked: BTreeSet<String>,
     agenda: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TechnologyCatalog {
     #[serde(rename = "basis")]
@@ -165,7 +169,7 @@ impl InitialWorld {
         }).collect()
     }
 
-    pub fn technologies(&self) -> &BTreeMap<String, Technology> { &self.technology.catalog.technologies }
+    pub(super) fn technologies(&self) -> &BTreeMap<String, Technology> { &self.technology.catalog.technologies }
 
     // A state and its opening government refer to one owner. Other registered
     // organizations (including political organizations founded during play) have their own records.
@@ -176,19 +180,19 @@ impl InitialWorld {
     }
 
     pub(super) fn technology_known_by(&self, owner: &str, id: &str, day: i64) -> bool {
-        self.research_owner(owner).and_then(|key| self.technology.research.get(key)
-            .and_then(|state| self.technology.catalog.unlocked_on(key, state, id)))
-            .is_some_and(|when| when <= day)
+        let Some(key) = self.research_owner(owner) else { return false };
+        let empty = OwnerResearch::default();
+        let state = self.technology.research.get(key).unwrap_or(&empty);
+        self.technology.catalog.unlocked_on(key, state, id).is_some_and(|when| when <= day)
     }
 
-    pub fn technology_unlocked(&self, owner: &str, id: &str) -> Option<bool> {
+    pub(crate) fn technology_unlocked(&self, owner: &str, id: &str) -> Option<bool> {
         let owner = self.research_owner(owner)?;
         self.technologies().get(id)?;
-        Some(self.technology.research.get(owner).is_some_and(|state|
-            self.technology.catalog.unlocked_on(owner, state, id).is_some()))
+        Some(self.technology_known_by(owner, id, self.clock.current_day()))
     }
 
-    pub fn technology_modifier_basis_points(&self, owner: &str, target: Modifier) -> Option<u64> {
+    pub(crate) fn technology_modifier_basis_points(&self, owner: &str, target: Modifier) -> Option<u64> {
         self.modifier_at_day(owner, target, i64::MAX)
     }
 
@@ -263,7 +267,7 @@ impl InitialWorld {
         self.transport_departure_technology(Some(&former))
     }
 
-    pub fn research_progress(&self, owner: &str) -> Option<ResearchProgress<'_>> {
+    pub(super) fn research_progress(&self, owner: &str) -> Option<ResearchProgress<'_>> {
         let state = self.technology.research.get(self.research_owner(owner)?)?;
         let project = state.active.as_ref()?;
         Some(ResearchProgress {
@@ -293,7 +297,8 @@ impl InitialWorld {
         self.assign_research(owner, id, false)
     }
 
-    pub fn research_available(&self, owner: &str, id: &str) -> bool {
+    #[cfg(test)]
+    pub(super) fn research_available(&self, owner: &str, id: &str) -> bool {
         let Some(owner) = self.research_owner(owner) else { return false };
         self.political_successor(owner).is_none() && self.technology.catalog.eligible(
             owner, self.technology.research.get(owner).unwrap_or(&OwnerResearch::default()), id,
@@ -302,13 +307,13 @@ impl InitialWorld {
     }
 
     /// Invalid replacements leave the active project intact. Unfinished days do not transfer.
-    pub fn switch_research(&mut self, owner: &str, id: &str) -> io::Result<()> {
+    pub(super) fn switch_research(&mut self, owner: &str, id: &str) -> io::Result<()> {
         let owner = self.player_research_owner(owner)?.to_owned();
         if self.research_progress(&owner).is_some_and(|p| p.technology == id) { return Ok(()) }
         self.assign_research(&owner, id, true)
     }
 
-    pub fn cancel_research(&mut self, owner: &str) -> io::Result<()> {
+    pub(super) fn cancel_research(&mut self, owner: &str) -> io::Result<()> {
         let owner = self.player_research_owner(owner)?.to_owned();
         self.technology.research.get_mut(&owner).and_then(|state| state.active.take())
             .ok_or_else(|| invalid("no active research project"))?;
@@ -318,6 +323,10 @@ impl InitialWorld {
     fn player_research_owner(&self, owner: &str) -> io::Result<&str> {
         let owner = self.research_owner(owner).ok_or_else(|| invalid("unknown research owner"))?;
         if self.political_successor(owner).is_some() { return Err(invalid("research organization has merged")); }
+        if self.organization(owner).and_then(|org| org.firm.as_deref())
+            .is_some_and(|firm| self.enterprises.construction.removed(firm)) {
+            return Err(invalid("research organization has closed"));
+        }
         if !self.player_alive() || !(self.serves_government(owner, &self.player)
             || self.organization_can_manage(owner, &self.player)) {
             return Err(invalid("research orders require a serving officer or the organization's manager"));

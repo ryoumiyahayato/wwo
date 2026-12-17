@@ -43,16 +43,18 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld) {
     button(list, "返回企业列表", Control::Tab(Panel::Finance, 0));
     let site = w.private_credit().sites().find(|s| s.organization == id);
     let mut capacity = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
-    if let Some(method) = &plant.method {
+    let may_view = w.player_controls_research(&id);
+    if let Some(line) = w.player_production_method(&plant.firm()) {
+        let method = wwo_map_lab::tech_pm::catalog().method(line.current_id()).unwrap();
         capacity *= i64::from(method.batches_per_day);
-        list.text(format!("生产方式 · {} · 每批 {} 人", method.name_zh, method.crew()));
-        if let Some(job) = w.production_method(&plant.firm()).and_then(|m| m.retrofit()) {
+        list.text(format!("生产方式 · {} · 每批 {} 人", method.name_zh, plant.workers_per_batch));
+        if let Some(job) = line.retrofit() {
             let target = wwo_map_lab::tech_pm::catalog().method(&job.target_id).unwrap();
             list.note(format!("改造为{} · 还需停工 {} 天", target.name_zh, job.remaining_days));
             capacity = 0;
         }
     }
-    list.text(format!("日产能 {capacity} 批 · 累计完成 {batches} 批"));
+    if may_view { list.text(format!("日产能 {capacity} 批 · 累计完成 {batches} 批")); }
     if let Some(shift) = w.production_shift(&plant.firm()) {
         let jobs = shift.jobs().map(|(job, count)| {
             let name = match (job.occupation_id.as_str(), job.skill_id.as_deref()) {

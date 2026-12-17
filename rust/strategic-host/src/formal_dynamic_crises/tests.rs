@@ -559,3 +559,33 @@ fn ai_crises_auto_respond_and_expire_without_affecting_player() {
     assert!(!us_row.active());
     assert!(de_row.active());
 }
+
+#[test]
+fn personal_tech_first_report_grants_no_pm_bonus_and_hides_joint_discoveries() {
+    use crate::formal_bootstrap::telegraph::{DispatchQuery, Section};
+    let mut w = WorldBootstrap::load().unwrap().create_sovereign("german_empire").unwrap();
+    let mut signal = detector_signal(CrisisKind::TechFirstBreakthrough);
+    signal.leader = Some(DE.into());
+    for id in crate::tech_pm::catalog().methods().flat_map(|m| &m.requires).collect::<BTreeSet<_>>() {
+        signal.scope = Scope::Technology(id.clone());
+        let mut book = CrisisBook::default();
+        assert!(book.observe(1, signal.clone()).is_some());
+        assert_eq!(book.industry_effects(1).industry_bonus(DE), 0., "{id}");
+    }
+    let visible = |w: &InitialWorld| w.player_telegraph(DispatchQuery {
+        section: Some(Section::Science), ..Default::default()
+    }).filter(|r| r.source_id.starts_with("dynamic_crisis:")).count();
+    signal.scope = Scope::Technology("ironworks".into());
+    w.observe_news(1, signal.clone()).unwrap();
+    assert_eq!(visible(&w), 1);
+    signal.scope = Scope::Technology("seed_testing".into());
+    signal.leader = Some(format!("{DE}|{US}"));
+    w.observe_news(1, signal.clone()).unwrap();
+    signal.government = US.into();
+    signal.scope = Scope::Technology("petroleum_distillation".into());
+    signal.leader = Some(US.into());
+    w.observe_news(1, signal).unwrap();
+    assert_eq!(visible(&w), 1);
+    assert!(!w.has_external_public_crises());
+    assert_eq!(w.player_active_crises().map(|r| r.signal.leader.as_deref()).collect::<Vec<_>>(), [Some(DE)]);
+}

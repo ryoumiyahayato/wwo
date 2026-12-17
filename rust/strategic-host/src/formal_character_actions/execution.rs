@@ -78,7 +78,7 @@ impl InitialWorld {
             let capacity = (units * 1000.).ceil() as u64;
             if !self.district_resources.districts.get(&district)
                 .is_some_and(|d| d.supports_working_capacity(index, capacity)) {
-                return Err(invalid("workshop lacks local pasture"));
+                return Err(invalid("workshop lacks local agricultural capacity"));
             }
         }
         if plant.inputs.keys().chain(plant.outputs.keys()).any(|id| self.macro_economy.commodity_index(id).is_none()) {

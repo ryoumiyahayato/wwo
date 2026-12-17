@@ -67,7 +67,7 @@ fn decision_name(decision: &Decision) -> &'static str {
     }
 }
 fn dispatch(world: &InitialWorld, id: u64) -> Option<&TelegraphDispatch> {
-    world.world_telegraph().query(DispatchQuery::default()).find(|row| row.dispatch_id == id)
+    world.player_telegraph(DispatchQuery::default()).find(|row| row.dispatch_id == id)
 }
 fn district_point(map: &World, id: AdminId) -> Option<[f64; 2]> {
     let [west, south, east, north] = map.admin.get(map.fixed_admin_index(id)?)?.bounds;
@@ -116,8 +116,9 @@ fn scope_name(world: &InitialWorld, map: &World, row: &Occurrence) -> String {
         Scope::District(id) => map.fixed_admin_index(*id).and_then(|i| map.admin.get(i))
             .map(|r| names::entity_or("admin1", &r.id, &r.name, false)).unwrap_or_else(|| "受影响政区".into()),
         Scope::Bank(id) | Scope::Government(id) => world.organization_display_name(id, false),
-        Scope::Technology(id) => names::entity_or("technologies", id,
-            world.technologies().get(id).map_or("", |t| t.name.as_str()), false),
+        Scope::Technology(id) => world.player_technology_name(&row.signal.government, id)
+            .map(|name| names::entity_or("technologies", id, name, false))
+            .unwrap_or_else(|| "内部研究".into()),
         Scope::Commodity { good, .. } => names::entity_or("commodities", good,
             world.macro_economy().commodity_info(good).map_or("", |c| c.0), false),
     };
@@ -159,12 +160,12 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, world: &
             list.note(if row.choice.is_some() { "已提交决定，等待危机恢复" } else { "等待处理" });
         }
         if count == 0 { list.note("当前没有由你处置的活跃危机。"); }
-        if world.active_dynamic_crises().count() > count {
+        if world.has_external_public_crises() {
             list.note("其他地区的活跃危机由当地政府处置，你没有决策权限。");
         }
         return;
     };
-    let Some(row) = world.dynamic_crisis_log().iter().find(|row| row.id == id) else {
+    let Some(row) = world.player_active_crises().find(|row| row.id == id) else {
         button(list, "返回危机列表", Control::Back);
         list.note("该危机记录已失效，请重新选择。");
         return;
@@ -232,7 +233,7 @@ fn draw_telegraph(state: &State, list: &mut List, map: &World, world: &InitialWo
         else { button(list, section_name(section), Control::Section(section)); }
     }
     let mut any = false;
-    for row in world.world_telegraph().query(DispatchQuery { section: state.section, ..Default::default() }) {
+    for row in world.player_telegraph(DispatchQuery { section: state.section, ..Default::default() }) {
         any = true;
         button(list, row.title.clone(), Control::Read(row.dispatch_id));
         list.note(format!("{} · {}", row.date, section_name(Some(row.section))));
@@ -260,7 +261,7 @@ pub(crate) fn apply(control: Control, desk: &mut Desk, world: &mut InitialWorld,
         Control::Back => { state.dismiss(); },
         Control::LocateNews(id) => { location = news_point(world, map, dispatch(world, id).ok_or_else(invalid)?); },
         Control::LocateCrisis(id) => {
-            let row = world.dynamic_crisis_log().iter().find(|row| row.id == id).ok_or_else(invalid)?;
+            let row = world.player_active_crises().find(|row| row.id == id).ok_or_else(invalid)?;
             location = crisis_point(world, map, row);
         },
         Control::Share(share) => {

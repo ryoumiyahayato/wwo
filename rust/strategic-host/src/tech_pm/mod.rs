@@ -236,7 +236,7 @@ impl ProductionMethodCatalog {
             };
             let expected_source = match m.recipe.as_str() {
                 "coal_mine" | "iron_mine" | "copper_mine" => Some("deposit"),
-                "farm_wheat" => Some("field"),
+                "farm_wheat" | "farm_maize" => Some("field"),
                 "farm_livestock" => Some("pasture"),
                 _ if m.id == "chemical_works.haber" => Some("air_water"),
                 _ => None,

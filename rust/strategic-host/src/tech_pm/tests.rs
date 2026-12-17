@@ -622,3 +622,73 @@ fn coke_byproducts_and_woven_jute_sacks_are_accounted_once() -> io::Result<()> {
     assert!(ProductionMethodCatalog::parse(&broken.to_string()).is_err());
     Ok(())
 }
+
+#[test]
+fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> {
+    let catalog = ProductionMethodCatalog::load()?;
+    let groups = [
+        ("steelworks", "puddling converter open_hearth electric_arc inspected"),
+        ("chemical_works", "leblanc solvay haber"),
+        ("paper_mill", "electric"),
+        ("machine_works", "assembly inspected ground"),
+        ("coal_mine", "electric"),
+        ("iron_mine", "electric"),
+        ("copper_mine", "electric flotation"),
+        ("farm_wheat", "reaper tractor precision screened spring zoned graded"),
+        ("farm_livestock", "dairy chilled beef separated"),
+        ("coke_works", "recovery"),
+        ("cotton_mill", "electric"),
+        ("wool_mill", "electric"),
+        ("cement_works", "jute_sacks precipitator"),
+        ("thermal_power", "turbine diesel"),
+        ("oil_refinery", "cracking"),
+        ("farm_maize", "hybrid row_crop"),
+    ];
+    assert_eq!(groups.len(), 16);
+    assert_eq!(catalog.methods().count(), 53);
+    for (group, suffixes) in groups {
+        let expected: BTreeSet<_> = suffixes.split_whitespace().map(|s| format!("{group}.{s}"))
+            .chain([group.to_string()]).collect();
+        let actual: BTreeSet<_> = catalog.methods().filter(|m| m.recipe == group)
+            .map(|m| m.id.clone()).collect();
+        assert_eq!(actual, expected, "{group}");
+    }
+    let tree: Value = serde_json::from_str(TECH)?;
+    // All 40 production technologies must remain multiplier-free. Meat
+    // inspection is a separate public health prerequisite for the beef line.
+    let prerequisites: BTreeSet<_> = catalog.methods().flat_map(|m| &m.requires)
+        .filter(|id| id.as_str() != "meat_inspection").collect();
+    assert_eq!(prerequisites.len(), 40);
+    for id in prerequisites {
+        assert_eq!(tree["technologies"][id]["modifiers"], json!({}), "{id}");
+    }
+    let links = [
+        ("metric_standards", "machine_works.ground"),
+        ("abrasive_wheels", "machine_works.ground"),
+        ("froth_flotation", "copper_mine.flotation"),
+        ("electrostatic_collection", "cement_works.precipitator"),
+        ("refinery_cracking", "oil_refinery.cracking"),
+        ("crystal_analysis", "steelworks.inspected"),
+        ("mendelian_breeding", "farm_wheat.spring"),
+        ("soil_survey", "farm_wheat.zoned"),
+        ("seed_testing", "farm_wheat.screened"),
+        ("cream_separator", "farm_livestock.separated"),
+        ("early_wheat", "farm_wheat.spring"),
+        ("farm_extension", "farm_wheat.zoned"),
+        ("grain_grading", "farm_wheat.graded"),
+        ("double_cross_maize", "farm_maize.hybrid"),
+        ("row_crop_tractors", "farm_maize.row_crop"),
+        ("petroleum_distillation", "oil_refinery"),
+        ("internal_combustion", "farm_maize.row_crop"),
+    ];
+    assert_eq!(links.iter().map(|p| p.0).collect::<BTreeSet<_>>().len(), 17);
+    let mut clock = GameClock::default();
+    clock.advance_minutes(25 * 366 * MINUTES_PER_DAY)?;
+    for (tech, method) in links {
+        assert_eq!(tree["technologies"][tech]["modifiers"], json!({}), "{tech}");
+        let m = catalog.method(method)?;
+        assert!(m.unlocked(clock, |_| true));
+        assert!(!m.unlocked(clock, |id| id != tech), "{method} requires {tech}");
+    }
+    Ok(())
+}

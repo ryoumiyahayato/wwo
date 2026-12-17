@@ -32,7 +32,7 @@ struct SiteRecord {
 #[serde(deny_unknown_fields)]
 pub struct IndustrialPlant {
     #[serde(skip)]
-    pub method: Option<std::sync::Arc<crate::tech_pm::ProductionMethod>>,
+    pub(crate) method: Option<std::sync::Arc<crate::tech_pm::ProductionMethod>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) settlement_account: Option<String>,
     pub(super) key: String,
@@ -607,7 +607,7 @@ impl Enterprises {
 mod pm_tests {
     use super::*;
     #[test]
-    fn production_switch_installs_all_39_bills_without_inheriting_old_goods() -> io::Result<()> {
+    fn production_switch_installs_all_53_bills_without_inheriting_old_goods() -> io::Result<()> {
         let world = crate::formal_bootstrap::WorldBootstrap::load()?.create("united_states_1900")?;
         let mut seen = 0;
         for m in crate::tech_pm::catalog().methods() {
@@ -637,7 +637,7 @@ mod pm_tests {
             assert_eq!(site.resource_lot().is_some(), m.source_kg.keys().any(|k| k != "air_water"), "{}", m.id);
             seen += 1;
         }
-        assert_eq!(seen, 39);
+        assert_eq!(seen, 53);
         Ok(())
     }
 }

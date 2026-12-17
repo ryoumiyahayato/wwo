@@ -231,3 +231,19 @@ fn native_slot_preserves_delivery_and_does_not_buy_again_on_resume() {
     save["enterprises"]["construction"][&p.id].as_object_mut().unwrap().remove("economy");
     assert!(b.restore_native(serde_json::from_value(save).unwrap()).is_err());
 }
+
+#[test]
+fn personal_tech_commissioned_branch_follows_current_sponsor_management() {
+    use crate::formal_bootstrap::tech::Category;
+    let (_b, mut w, _plans) = opening();
+    let (project, actor, _) = order(&mut w, CITIES[1]);
+    let parent = project.organization.clone();
+    w.start_enterprise_construction(&actor, project.clone()).unwrap();
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    let branch = w.enterprises.construction.0[&project.id].economy.as_ref().unwrap().plant.organization();
+    assert!(w.player_organization_technology(&branch, Category::Industry).is_none());
+    w.player = actor;
+    assert!(w.player_controls_research(&parent));
+    assert!(w.player_technology(Category::Industry).iter().any(|r| r.owner == branch));
+    assert!(!w.player_controls_research("organization:opening_berlin_merchant"));
+}

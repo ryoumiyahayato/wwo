@@ -2,7 +2,7 @@ use super::*;
 use wwo_map_lab::display_names as names;
 use wwo_map_lab::formal_bootstrap::{
     organization_diplomacy::Conflict,
-    tech::{Category, Modifier},
+    tech::{Category, MethodStatus},
 };
 
 const CATEGORIES: [(Category, &str); 4] = [
@@ -10,15 +10,6 @@ const CATEGORIES: [(Category, &str); 4] = [
     (Category::AgriculturePopulation, "农业与人口"),
     (Category::Transport, "交通"),
     (Category::Military, "军事"),
-];
-const BONUSES: [(Modifier, &str); 7] = [
-    (Modifier::TransportCapacity, "运力"),
-    (Modifier::CensusEfficiency, "普查效率"),
-    (Modifier::PopulationHealth, "人口健康"),
-    (Modifier::MilitaryCommunications, "军事通信"),
-    (Modifier::MilitaryObservation, "军事观察"),
-    (Modifier::MilitaryMedicalSupport, "战地医疗"),
-    (Modifier::MilitaryProtection, "防护"),
 ];
 
 pub(super) fn instant(minute: i64) -> String {
@@ -211,107 +202,57 @@ impl Display<'_> {
     }
 
     pub(super) fn research(&self, list: &mut List, w: &InitialWorld) {
-        let gov = owner(w);
-        if let Some(p) = w.research_progress(&gov) {
-            list.heading(format!("在研   {}", names::entity_or("technologies", p.technology,
-                &w.technologies()[p.technology].name, self.skin.english())));
-            list.0.push(Entry::Progress(
-                format!("{} / {} 天", p.elapsed_days, p.required_days),
-                p.elapsed_days as f32 / f32::from(p.required_days),
-            ));
-            if w.appointed_government()==Some(gov.as_str()) { list.button("取消研究并放弃未完成进度", Control::CancelResearch); }
-        } else {
-            list.note("当前研究槽空闲");
+        let desk = &self.hud.desk;
+        let mut orders = desk.research_orders.borrow_mut();
+        orders.clear();
+        if !self.can_read_world() {
+            list.note("当前无法阅读研发记录。");
+            return;
         }
-        let bonuses: Vec<_> = BONUSES
-            .iter()
-            .filter_map(|&(modifier, label)| {
-                let bp = w.technology_modifier_basis_points(&gov, modifier)?;
-                (bp > 0).then(|| format!("{label} +{:.2}%", bp as f64 / 100.))
-            })
-            .collect();
-        list.text(format!(
-            "累计加成   {}",
-            if bonuses.is_empty() {
-                "暂无".into()
-            } else {
-                bonuses.join("  ·  ")
-            }
-        ));
         for (i, (_, name)) in CATEGORIES.iter().enumerate() {
-            list.button(
-                format!(
-                    "{} {name}",
-                    if self.hud.desk.category == i {
-                        "−"
-                    } else {
-                        "+"
-                    }
-                ),
-                Control::Category(i),
-            );
+            let mark = if desk.category == i { "−" } else { "+" };
+            list.button(format!("{mark} {name}"), Control::Category(i));
         }
-        let i = self.hud.desk.category;
-        {
-            for (index, (id, row)) in w
-                .technologies()
-                .iter()
-                .enumerate()
-                .filter(|(_, (_, r))| r.category == CATEGORIES[i].0)
-            {
-                let unlocked = w.technology_unlocked(&gov, id) == Some(true);
-                let active = w
-                    .research_progress(&gov)
-                    .is_some_and(|p| p.technology == id);
-                if !active && w.appointed_government()==Some(gov.as_str()) && w.research_available(&gov, id) {
-                    list.button(
-                        format!(
-                            "{} · {} 天 · {}",
-                            names::entity_or("technologies", id, &row.name, self.skin.english()),
-                            row.research_days,
-                            if w.research_progress(&gov).is_some() {
-                                "切换研究"
-                            } else {
-                                "开始研究"
-                            }
-                        ),
-                        Control::Research(index),
-                    );
-                } else {
-                    list.text(format!(
-                        "{}   {}",
-                        names::entity_or("technologies", id, &row.name, self.skin.english()),
-                        if unlocked {
-                            "已解锁"
-                        } else if active {
-                            "在研"
-                        } else {
-                            "尚未解锁"
-                        }
-                    ));
-                }
-                let methods: Vec<_> = wwo_map_lab::tech_pm::catalog().methods()
-                    .filter(|m| m.requires.contains(id))
-                    .map(|m| if self.skin.english() { m.id.as_str() } else { m.name_zh.as_str() })
-                    .collect();
-                if !methods.is_empty() {
-                    list.note(format!("相关工艺 · {}", methods.join("、")));
-                }
-                let prereqs: Vec<_> = row
-                    .prerequisites
-                    .iter()
-                    .map(|id| names::entity_or("technologies", id,
-                        w.technologies().get(id).map_or("", |r| r.name.as_str()), self.skin.english()))
-                    .collect();
-                list.note(format!(
-                    "{} 年 · 前置 {}",
-                    row.available_from,
-                    if prereqs.is_empty() {
-                        "无".into()
-                    } else {
-                        prereqs.join("、")
-                    }
+        let (category, field) = CATEGORIES[desk.category];
+        let records = w.player_technology(category);
+        if records.is_empty() {
+            list.note("当前没有你能管理的研发机构或企业。");
+        }
+        for record in records {
+            list.heading(w.organization_display_name(record.owner, self.skin.english()));
+            if let Some((p, tech)) = record.active {
+                let name = names::entity_or("technologies", p.technology, &tech.name, self.skin.english());
+                list.text(format!("在研 · {name}"));
+                list.0.push(Entry::Progress(
+                    format!("{} / {} 天", p.elapsed_days, p.required_days),
+                    p.elapsed_days as f32 / f32::from(p.required_days),
                 ));
+            }
+            if let Some(order) = record.order {
+                let label = if order.days == 0 {
+                    "取消研究并放弃未完成进度".to_string()
+                } else {
+                    format!("委托{field}研究 · {} 天 · {} 生丁", order.days, order.days)
+                };
+                list.button(label, Control::Research(orders.len()));
+                orders.push(order);
+            }
+            if record.known.is_empty() && record.methods.is_empty() {
+                list.note("本领域暂无已掌握的科技或工艺。");
+            }
+            for (id, tech) in record.known {
+                let name = names::entity_or("technologies", id, &tech.name, self.skin.english());
+                list.text(format!("已掌握 · {name}"));
+            }
+            for (method, status) in record.methods {
+                let label = match status {
+                    MethodStatus::Installed => "已安装",
+                    MethodStatus::Converting => "改造中",
+                    MethodStatus::Mastered => "已掌握",
+                    MethodStatus::Researching => "在研",
+                };
+                let name = if self.skin.english() { &method.id } else { &method.name_zh };
+                list.text(format!("工艺 · {label} · {name}"));
             }
         }
     }
