@@ -42,8 +42,11 @@ impl Retrofit {
     pub(crate) fn receipt(&self, site: &str) -> String {
         format!("tech_pm:{site}:{}", self.started_minute)
     }
-    pub(crate) fn has_purchase(&self, seller: &str) -> bool {
-        self.equipment_cost > 0 && self.contractor == seller
+    pub(crate) fn contractor_is(&self, seller: &str) -> bool {
+        self.contractor == seller
+    }
+    pub(crate) fn uses_freight(&self) -> bool {
+        self.equipment_cost == 0
     }
     fn reference(&self, current: &str) -> String {
         format!("{current}:{}", self.target_id)

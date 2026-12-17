@@ -3,6 +3,8 @@
 mod trade_arbitrage;
 #[path = "formal_freight/equipment.rs"]
 mod equipment;
+#[path = "formal_freight/retrofit.rs"]
+mod retrofit;
 use equipment::OwnedEquipment;
 
 use super::{InitialWorld, market_party::FreightOwner};

@@ -15,8 +15,9 @@ use std::{
     io,
 };
 
-// Scenario assumption: require a positive net gain within one operating year.
-const HORIZON: u32 = 365;
+#[path = "retrofit_propensity.rs"]
+mod propensity;
+use propensity::HORIZON;
 
 impl InitialWorld {
     pub fn player_production_method(&self, firm: &str) -> Option<&FacilityPmState> {
@@ -80,7 +81,7 @@ impl InitialWorld {
             );
             for job in state.contracts() {
                 if job.scale != plant.batch_scale()
-                    || !job.has_purchase(&seller)
+                    || !job.contractor_is(&seller)
                     || job.started_minute % MINUTES_PER_DAY != 0
                 {
                     return Err(invalid("invalid site retrofit contract"));
@@ -120,14 +121,37 @@ impl InitialWorld {
         // Detach the component while receipts and local stocks change. Firm order
         // settles competing claims on the same last machine deterministically.
         let mut lines = std::mem::take(&mut self.enterprises.lines);
+        let mut suppliers = BTreeMap::new();
+        for (firm, line) in &lines {
+            if line.state.retrofit().is_some()
+                || self.enterprises.stopped.contains(firm)
+                || self.enterprises.construction.removed(firm)
+            {
+                continue;
+            }
+            let center = self
+                .credit_center(&line.plant)
+                .unwrap_or_else(|_| self.macro_economy.markets()[&line.plant.polity].id.clone());
+            for good in line.plant.outputs.keys() {
+                suppliers
+                    .entry((center.clone(), good.clone()))
+                    .or_insert_with(BTreeSet::new)
+                    .insert(firm.clone());
+            }
+        }
         let result = lines
             .iter_mut()
-            .try_for_each(|(firm, line)| self.review_method(firm, line));
+            .try_for_each(|(firm, line)| self.review_method(firm, line, &suppliers));
         self.enterprises.lines = lines;
         result
     }
 
-    fn review_method(&mut self, firm: &str, line: &mut Line) -> io::Result<()> {
+    fn review_method(
+        &mut self,
+        firm: &str,
+        line: &mut Line,
+        suppliers: &BTreeMap<(String, String), BTreeSet<String>>,
+    ) -> io::Result<()> {
         let plant = &line.plant;
         let clock = self.clock;
         let now = clock.snapshot().total_minutes;
@@ -144,6 +168,23 @@ impl InitialWorld {
                     .or_else(|| self.enterprises.construction.plant(firm))
                     .ok_or_else(|| invalid("missing commissioned factory"))?;
                 line.plant = Line::project(base, &line.state)?;
+                // For sites yet to produce, the projected bill supplies the first opening balance.
+                if self
+                    .enterprises
+                    .industry_batches
+                    .as_ref()
+                    .is_some_and(|b| b.contains_key(firm))
+                {
+                    let stocks = self
+                        .enterprises
+                        .industry_materials_milli
+                        .get_or_insert_with(BTreeMap::new);
+                    if line.plant.initial_materials().is_empty() {
+                        stocks.remove(firm);
+                    } else {
+                        stocks.insert(firm.into(), line.plant.initial_materials().clone());
+                    }
+                }
             }
             return Ok(());
         }
@@ -179,12 +220,19 @@ impl InitialWorld {
             .ledger
             .default_account(owner)
             .filter(|b| b.account_id == payer)
-            .map(|b| b.available)
+            .map(|b| b.available - self.ledger.dividend_guard(&payer, firm))
         else {
             return Ok(());
         };
         let lines = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
         if !(1..=1000).contains(&lines) || cash <= 0 {
+            return Ok(());
+        }
+        let pending = self.pending_kit(&org);
+        if pending
+            .as_ref()
+            .is_some_and(|o| !o.ready || i64::from(o.lines) != lines)
+        {
             return Ok(());
         }
         let scale = plant.batch_scale();
@@ -250,28 +298,22 @@ impl InitialWorld {
             &terms,
             HORIZON,
             |m| {
-                let fuel = m.inputs_milli.iter().all(|(id, &qty)| {
-                    !matches!(
-                        id.as_str(),
-                        "coal" | "coke" | "kerosene" | "crude_petroleum"
-                    ) || available(id) >= u64::from(qty) * u64::from(m.batches_per_day)
-                });
-                if !fuel {
-                    return None;
-                }
                 if m.id == line.state.current_id() {
-                    return Some(0);
+                    return m
+                        .inputs_milli
+                        .iter()
+                        .all(|(id, &qty)| {
+                            !matches!(
+                                id.as_str(),
+                                "coal" | "coke" | "kerosene" | "crude_petroleum"
+                            ) || available(id) >= u64::from(qty) * u64::from(m.batches_per_day)
+                        })
+                        .then_some(0);
                 }
-                let qty = i64::from(m.equipment_milli["machinery"]);
-                self.macro_economy
-                    .construction_input_quote(&plant.polity, &center, "machinery", qty)
-                    .ok()
-                    .filter(|&cost| {
-                        cost > 0
-                            && cost + i64::from(m.retrofit_centimes)
-                                <= cash.min(MAX_AMOUNT - node.receipts_due)
-                    })
-                    .map(|cost| i128::from(cost) * 1000)
+                // Upper bound before requesting routes. A paid order can only authorize its own bill.
+                (i64::from(m.retrofit_centimes) <= cash.min(MAX_AMOUNT - node.receipts_due)
+                    && pending.as_ref().is_none_or(|order| order.target == m.id))
+                .then_some(0)
             },
             |m| {
                 let mut daily = m.daily_account(&terms)?;
@@ -300,8 +342,59 @@ impl InitialWorld {
         if target == line.state.current_id() {
             return Ok(());
         }
+        let Some(mut order) = pending else {
+            let active = options.method(line.state.current_id())?;
+            let competitors = plant
+                .outputs
+                .keys()
+                .filter_map(|id| suppliers.get(&(center.clone(), id.clone())))
+                .map(|firms| firms.len() - usize::from(firms.contains(firm)))
+                .max()
+                .unwrap_or_default();
+            if let Some(old) = decision.estimates.iter().find(|e| e.method_id == active.id) {
+                if !propensity::motivated(self, &center, active, &old.daily, competitors) {
+                    return Ok(());
+                }
+            }
+            let owner = owner.to_owned();
+            let mut best = None;
+            let mut surplus = 0;
+            for estimate in decision
+                .estimates
+                .iter()
+                .filter(|e| e.horizon_gain_milli > 0)
+            {
+                let method = options.method(estimate.method_id)?;
+                let budget = cash - i64::from(method.retrofit_centimes);
+                let Some(kit) =
+                    self.quote_kit(plant, &center, method, lines as u32, &owner, budget)?
+                else {
+                    continue;
+                };
+                // Daily accounts already charge fuel. Replace the first day's local cost with its invoice.
+                let fuel = method
+                    .starting_fuel(active)
+                    .iter()
+                    .map(|(id, q)| {
+                        (self.macro_economy.local[&center].goods[id].input_price() * *q as f64)
+                            .round() as i128
+                    })
+                    .sum::<i128>();
+                let transit = (kit.arrival - now + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
+                let net = estimate.horizon_gain_milli + fuel
+                    - i128::from(kit.total) * 1000
+                    - i128::from(transit) * estimate.daily_gain_milli;
+                if net > surplus {
+                    surplus = net;
+                    best = Some(kit);
+                }
+            }
+            if let Some(kit) = best {
+                self.order_kit(kit, &payer)?;
+            }
+            return Ok(());
+        };
         let method = options.method(target)?;
-        let quantity = i64::from(method.equipment_milli["machinery"]);
         self.ledger.ensure_market_seller(&market)?;
         let contractor = Ledger::market_account_id(&market);
         let current = line.state.current_id().to_owned();
@@ -315,32 +408,24 @@ impl InitialWorld {
             undelivered_output_milli: 0,
             unpaid_centimes: unpaid,
         };
-        self.macro_economy.credit_purchase(
-            &plant.polity,
-            &center,
-            "machinery",
-            quantity,
-            |cost| {
-                let mut delivered = quantity;
-                line.state.begin_funded(
-                    &options,
-                    target,
-                    &decision,
-                    clock,
-                    knows,
-                    close,
-                    RetrofitResources {
-                        ledger: &mut self.ledger,
-                        payer: &payer,
-                        contractor: &contractor,
-                        free_machinery_milli: &mut delivered,
-                    },
-                    lines as u32,
-                    scale,
-                    cost,
-                )
+        line.state.begin_funded(
+            &options,
+            target,
+            &decision,
+            clock,
+            knows,
+            close,
+            RetrofitResources {
+                ledger: &mut self.ledger,
+                payer: &payer,
+                contractor: &contractor,
+                free_machinery_milli: &mut order.machinery,
             },
+            lines as u32,
+            scale,
+            0,
         )?;
+        self.install_kit(order, now);
         self.macro_economy
             .record_conversion_fee(&center, i64::from(method.retrofit_centimes));
         Ok(())
@@ -403,7 +488,130 @@ mod tests {
                     .set_price(price);
             }
         }
+        // Supply real sellers outside the buyers' own terminals.
+        for center in w.macro_economy.local.keys().cloned().collect::<Vec<_>>() {
+            w.macro_economy
+                .set_test_local_inventory(&center, "machinery", 100.);
+            w.macro_economy
+                .local
+                .get_mut(&center)
+                .unwrap()
+                .goods
+                .get_mut("machinery")
+                .unwrap()
+                .set_price(100.);
+        }
         Ok((b, w))
+    }
+
+    fn squeeze(w: &mut InitialWorld, firm: &str) -> io::Result<()> {
+        let plant = &w.enterprises.lines[firm].plant;
+        let center = w
+            .credit_center(plant)
+            .unwrap_or_else(|_| w.macro_economy.markets()[&plant.polity].id.clone());
+        let method = plant.method.as_ref().unwrap();
+        let (good, qty) = method.outputs_milli.first_key_value().unwrap();
+        let payroll = method
+            .daily_account(&LocalTerms {
+                unit_centimes: &|_| Some(1),
+                hourly_wage_milli: &w.macro_economy.pm_wages(&center, &plant.recipe, 10000),
+                available_electricity_milli: 0,
+            })?
+            .payroll_milli;
+        let output = w
+            .macro_economy
+            .local
+            .get_mut(&center)
+            .unwrap()
+            .goods
+            .get_mut(good)
+            .unwrap();
+        output.set_price(0.95 * payroll as f64 / f64::from(*qty));
+        assert!(output.unit_price() * f64::from(*qty) < payroll as f64);
+        Ok(())
+    }
+
+    fn deliver_power_to_mine(w: &mut InitialWorld) -> io::Result<()> {
+        let plant = &w.enterprises.lines[MINE].plant;
+        if !w
+            .pending_kit(&plant.organization())
+            .is_some_and(|o| o.ready)
+        {
+            return Ok(());
+        }
+        // Electricity expires at the daily close. Supply the receiving day's
+        // 9.2 MWh only after the transport book reports actual delivery.
+        let center = w
+            .credit_center(plant)
+            .unwrap_or_else(|_| w.macro_economy.markets()[&plant.polity].id.clone());
+        w.macro_economy
+            .set_test_local_inventory(&center, "electricity_service", 9.2);
+        let goods = &mut w.macro_economy.local.get_mut(&center).unwrap().goods;
+        goods.get_mut("electricity_service").unwrap().set_price(1.);
+        goods.get_mut("coal").unwrap().set_price(1000.);
+        let mut mine = w.enterprises.lines.remove(MINE).unwrap();
+        w.review_method(MINE, &mut mine, &BTreeMap::new())?;
+        w.enterprises.lines.insert(MINE.into(), mine);
+        assert!(
+            w.production_method(MINE).unwrap().retrofit().is_some(),
+            "delivered and powered mine, balance={:?}, unpaid={}",
+            w.ledger.default_account(MINE).unwrap().available,
+            w.wages
+                .unpaid_for(&w.enterprises.lines[MINE].plant.account())
+        );
+        Ok(())
+    }
+
+    fn start_day(w: &InitialWorld, firm: &str) -> i64 {
+        w.production_method(firm)
+            .unwrap()
+            .contracts()
+            .next()
+            .unwrap()
+            .started_minute
+            / MINUTES_PER_DAY
+    }
+
+    #[test]
+    fn tractor_needs_both_cargoes_and_the_full_landed_budget() -> io::Result<()> {
+        let (_, mut w) = funded()?;
+        let farm = w.enterprises.lines[FARM].plant.clone();
+        let center = w
+            .credit_center(&farm)
+            .unwrap_or_else(|_| w.macro_economy.markets()[&farm.polity].id.clone());
+        let lines = farm.daily_capacity as u32;
+        let options = catalog().site_options(&farm.recipe, lines, farm.batch_scale());
+        let target = options.method("farm_wheat.tractor")?;
+        let markets = w.macro_economy.local.keys().cloned().collect::<Vec<_>>();
+        for source in &markets {
+            w.macro_economy
+                .set_test_local_inventory(source, "kerosene", 0.);
+        }
+        let cash = w.ledger.default_account(FARM).unwrap().available;
+        let budget = cash - i64::from(target.retrofit_centimes);
+        assert!(w
+            .quote_kit(&farm, &center, target, lines, FARM, budget)?
+            .is_none());
+        for source in &markets {
+            w.macro_economy
+                .set_test_local_inventory(source, "kerosene", 100.);
+        }
+        let kit = w
+            .quote_kit(&farm, &center, target, lines, FARM, budget)?
+            .expect("whole tractor kit");
+        assert!(w
+            .quote_kit(&farm, &center, target, lines, FARM, kit.total - 1)?
+            .is_none());
+        assert_eq!(w.ledger.default_account(FARM).unwrap().available, cash);
+        let total = kit.total;
+        w.order_kit(kit, &farm.account())?;
+        assert_eq!(
+            w.ledger.default_account(FARM).unwrap().available,
+            cash - total
+        );
+        assert!(!w.pending_kit(&farm.organization()).unwrap().ready);
+        w.validate_freight()?;
+        w.validate_kits()
     }
 
     #[test]
@@ -414,6 +622,16 @@ mod tests {
             .credit_center(plant)
             .unwrap_or_else(|_| w.macro_economy.markets()[&plant.polity].id.clone());
         let before = w.ledger.default_account(MINE).unwrap().available;
+        let org = plant.organization();
+        let mut line = w.enterprises.lines.remove(MINE).unwrap();
+        w.review_method(MINE, &mut line, &BTreeMap::new())?;
+        w.enterprises.lines.insert(MINE.into(), line);
+        assert!(
+            w.pending_kit(&org).is_none(),
+            "high-margin monopoly should wait"
+        );
+        squeeze(&mut w, MINE)?;
+        squeeze(&mut w, FARM)?;
         w.macro_economy
             .set_test_local_inventory(&center, "electricity_service", 9.199);
         w.settle_production_methods()?;
@@ -421,41 +639,69 @@ mod tests {
         assert_eq!(w.ledger.default_account(MINE).unwrap().available, before);
         w.macro_economy
             .set_test_local_inventory(&center, "electricity_service", 9.2);
-        w.settle_production_methods()?;
-        let job = w.production_method(MINE).unwrap().retrofit().unwrap();
+        let rivals = BTreeMap::from([(
+            (center.clone(), "coal".to_owned()),
+            BTreeSet::from(["firm:rival".into()]),
+        )]);
+        let mut line = w.enterprises.lines.remove(MINE).unwrap();
+        w.review_method(MINE, &mut line, &rivals)?;
+        w.enterprises.lines.insert(MINE.into(), line);
+        let paid = before - w.ledger.default_account(MINE).unwrap().available;
+        assert!(paid > 0);
+        let order = w.pending_kit(&org).expect("loss-making mine should order");
+        assert!(!order.ready);
+        assert_eq!(order.machinery, 7600);
         assert_eq!(
-            (job.target_id.as_str(), job.remaining_days),
-            ("coal_mine.electric", 31)
-        );
-        assert_eq!(
-            w.ledger.default_account(MINE).unwrap().available,
-            before - 50_760
+            w.production_method(MINE).unwrap().operating_id(),
+            Some("coal_mine")
         );
         assert_eq!(
             w.macro_economy.local[&center].goods["machinery"].inventory,
-            92.4
+            100.
         );
         w.settle_production_methods()?;
         assert_eq!(
             w.ledger.default_account(MINE).unwrap().available,
-            before - 50_760
+            before - paid
         );
-        for day in 1..=11 {
+        w.validate_freight()?;
+        w.validate_kits()?;
+        let mut idle_days = 0;
+        for _ in 0..60 {
+            let idle = w.production_method(FARM).unwrap().retrofit().is_some();
             w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
-            assert_eq!(
-                w.stopped_plant_attributions()[FARM].reason,
-                StopReason::Retrofit
-            );
-            assert!(!w.enterprises.industry_daily_batches.contains_key(FARM));
-            assert_eq!(
-                w.production_method(MINE)
+            deliver_power_to_mine(&mut w)?;
+            if idle {
+                assert_eq!(
+                    w.stopped_plant_attributions()[FARM].reason,
+                    StopReason::Retrofit
+                );
+                assert!(!w.enterprises.industry_daily_batches.contains_key(FARM));
+                idle_days += 1;
+            }
+            if idle_days == 11
+                && w.production_method(MINE)
                     .unwrap()
-                    .retrofit()
-                    .unwrap()
-                    .remaining_days,
-                31 - day
-            );
+                    .contracts()
+                    .next()
+                    .is_some()
+            {
+                break;
+            }
         }
+        assert_eq!(idle_days, 11);
+        let job = w
+            .production_method(MINE)
+            .unwrap()
+            .contracts()
+            .next()
+            .unwrap();
+        assert_eq!(job.target_id, "coal_mine.electric");
+        assert_eq!(job.paid_centimes, 50_000);
+        assert_eq!(job.machinery_milli, 7600);
+        assert!(start_day(&w, MINE) > 0);
+        w.validate_freight()?;
+        w.validate_kits()?;
         let farm = &w.enterprises.lines[FARM].plant;
         assert_eq!(farm.method.as_ref().unwrap().id, "farm_wheat.reaper");
         assert_eq!(farm.inputs["wheat"], 900);
@@ -484,10 +730,14 @@ mod tests {
         let node = w.macro_economy.local.get_mut(&center).unwrap();
         node.producer_cash = 1_000_000.;
         node.set_test_factory_order("wheat", 100.);
-        // The original 100-unit order is entirely covered by the shelf.
+        // Delivery changes the date and hence household and processor demand.
+        // Cover the full outstanding book, including the 100-unit export bid.
+        w.macro_economy.set_test_local_inventory(&center, "wheat", 0.);
+        let covered = w.macro_economy.commissioning_shortfall(&center, "wheat");
+        w.macro_economy.set_test_local_inventory(&center, "wheat", covered);
         // A converted farm must still wait for an uncovered, paid lot.
         use crate::formal_macro::{IndustrialRun, ShiftCapacity};
-        let minute = 12 * MINUTES_PER_DAY;
+        let minute = (w.clock.current_day() + 1) * MINUTES_PER_DAY;
         let shift = ShiftCapacity {
             batches: 1,
             crew: plant.workers_per_batch,
@@ -496,7 +746,16 @@ mod tests {
         };
         let before = w.ledger.cash_conservation();
         let invoice = match w.macro_economy.process_industrial_materials_with_wages(
-            &plant, &center, shift, 10_000, true, None, None, &mut w.ledger, minute, None,
+            &plant,
+            &center,
+            shift,
+            10_000,
+            true,
+            None,
+            None,
+            &mut w.ledger,
+            minute,
+            None,
         )? {
             IndustrialRun::Stopped(reason, Some(quote)) => {
                 assert_eq!(reason, StopReason::NoFundedDemand, "{quote:?}");
@@ -508,15 +767,19 @@ mod tests {
         };
         let lot = plant.outputs["wheat"];
         let node = w.macro_economy.local.get_mut(&center).unwrap();
-        node.set_test_factory_order("wheat", node.goods["wheat"].inventory + lot as f64 / 1000.);
+        node.set_test_factory_order("wheat", 100. + lot as f64 / 1000.);
         assert_eq!(w.macro_economy.commission_batches(&center, "wheat", lot), 1);
         // The working balance above is statistical. Fund the net invoice
         // from the same investor's wallet, not from a currency issue.
         let market = w.macro_economy.markets()[&plant.polity].id.clone();
         let cash = w.ledger.market_cash(&market);
         let wallet = w.ledger.default_account(INVESTOR).unwrap().available;
-        w.ledger.buy_from_market(INVESTOR, &market, "test:reaper", invoice, minute)?;
-        assert_eq!(w.ledger.default_account(INVESTOR).unwrap().available, wallet - invoice);
+        w.ledger
+            .buy_from_market(INVESTOR, &market, "test:reaper", invoice, minute)?;
+        assert_eq!(
+            w.ledger.default_account(INVESTOR).unwrap().available,
+            wallet - invoice
+        );
         assert_eq!(w.ledger.market_cash(&market), cash + invoice);
         let produced = w.macro_economy.process_industrial_materials(
             &plant,
@@ -525,13 +788,13 @@ mod tests {
             1,
             plant.workers_per_batch,
             &mut w.ledger,
-            12 * MINUTES_PER_DAY,
+            minute,
         )?;
         assert_eq!(produced, 1);
         assert_eq!(w.ledger.market_cash(&market), cash);
         assert_eq!(w.ledger.cash_conservation(), before);
         let stock = &w.macro_economy.local[&center].goods;
-        assert_eq!(stock["wheat"].inventory, 99.1);
+        assert!((stock["wheat"].inventory - (covered - 0.9)).abs() < 1e-9);
         assert_eq!(stock["phosphate_guano"].inventory, 99.15);
         Ok(())
     }
@@ -539,11 +802,19 @@ mod tests {
     #[test]
     fn tech_pm_wwob_v2_15_plus_15_bytes() -> io::Result<()> {
         let (b, mut w) = funded()?;
+        squeeze(&mut w, MINE)?;
+        squeeze(&mut w, FARM)?;
         w.settle_production_methods()?;
+        assert!(w
+            .pending_kit(&w.enterprises.lines[MINE].plant.organization())
+            .is_some());
+        let saved = w.snapshot();
+        w = b.restore_native(serde_json::from_value(saved)?)?;
         let slot = std::env::temp_dir().join(format!("wwo-pm-{}.bin", std::process::id()));
         let run = |w: &mut InitialWorld| -> io::Result<()> {
             for _ in 0..15 {
                 w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+                deliver_power_to_mine(w)?;
                 let (cash, budget) = w.ledger.cash_conservation();
                 assert_eq!(cash, budget);
             }
@@ -556,12 +827,14 @@ mod tests {
                 .retrofit()
                 .unwrap()
                 .remaining_days,
-            16
+            (16 + start_day(&w, MINE)) as u16
         );
-        assert_eq!(
-            w.production_method(FARM).unwrap().current_id(),
-            "farm_wheat.reaper"
-        );
+        assert!(w
+            .production_method(FARM)
+            .unwrap()
+            .contracts()
+            .next()
+            .is_some());
         let mut broken = w.snapshot();
         broken["production_methods"][MINE]["retrofit"]["remaining_days"] = 1.into();
         assert!(b.restore_native(serde_json::from_value(broken)?).is_err());
@@ -586,7 +859,14 @@ mod tests {
             "WWOB v2 day 30 differs after day 15 restore"
         );
         println!("WWOB v2 day 30 identical, {} bytes", resumed.len());
-        restored.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+        let start = start_day(&restored, MINE);
+        while restored.clock.current_day() < start + 31 {
+            restored.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+        }
+        assert_eq!(
+            restored.production_method(FARM).unwrap().current_id(),
+            "farm_wheat.reaper"
+        );
         let mine = &restored.enterprises.lines[MINE];
         assert_eq!(mine.state.operating_id(), Some("coal_mine.electric"));
         assert_eq!(mine.plant.shift_capacity(), 4);
@@ -594,9 +874,12 @@ mod tests {
         assert_eq!(mine.plant.inputs["machinery"], 10);
         assert_eq!(mine.plant.workers_per_batch, 580);
         assert_eq!(mine.plant.resource_lot(), Some(("coal", 25.)));
-        assert_eq!(mine.batches_between(0, 31), 0);
-        assert_eq!(mine.batches_between(0, 32), 2);
-        assert!(!restored.enterprises.industry_daily_batches.contains_key(MINE));
+        assert_eq!(mine.batches_between(start, start + 31), 0);
+        assert_eq!(mine.batches_between(start, start + 32), 2);
+        assert!(!restored
+            .enterprises
+            .industry_daily_batches
+            .contains_key(MINE));
         Ok(())
     }
 }

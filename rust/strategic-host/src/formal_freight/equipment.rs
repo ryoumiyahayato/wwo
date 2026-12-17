@@ -6,13 +6,13 @@ use crate::formal_bootstrap::bulk_trade::EquipmentFreightQuote;
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct OwnedEquipment {
-    organization: String,
-    source_stock: String,
-    destination_stock: String,
+    pub(super) organization: String,
+    pub(super) source_stock: String,
+    pub(super) destination_stock: String,
     pub(super) hold: String,
     pub(super) duties: Vec<(String, i64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    installed_minute: Option<i64>,
+    pub(super) installed_minute: Option<i64>,
 }
 
 impl InitialWorld {
@@ -94,7 +94,7 @@ impl InitialWorld {
         let now = self.clock.snapshot().total_minutes;
         let ready: Vec<_> = self.freight.lots.iter().filter_map(|(&id,lot)| {
             let e = lot.equipment.as_ref()?;
-            (e.installed_minute.is_none() && matches!(lot.state,FreightState::Delivered{..}))
+            (!e.is_conversion() && e.installed_minute.is_none() && matches!(lot.state,FreightState::Delivered{..}))
                 .then(|| (id,e.organization.clone(),e.destination_stock.clone(),lot.purchase_centimes))
         }).collect();
         for (id,org,destination,amount) in ready {
@@ -117,6 +117,9 @@ impl InitialWorld {
 
     pub(super) fn equipment_invoice(&self, lot: &FreightLot, payer: &str, reference: &str) -> io::Result<i128> {
         let e = lot.equipment.as_ref().ok_or_else(|| invalid("missing saved equipment terms"))?;
+        if e.is_conversion() {
+            return self.kit_invoice(lot, payer, reference);
+        }
         let plant = self.enterprise_opening.industry.get(&lot.owner).ok_or_else(|| invalid("unknown equipment buyer"))?;
         let unit = self.market_unit_at(&lot.origin).ok_or_else(|| invalid("unknown equipment origin"))?;
         let dispatch = lot.dispatches.first().ok_or_else(|| invalid("equipment never dispatched"))?;
@@ -150,6 +153,7 @@ impl InitialWorld {
         let mut paid = Vec::new();
         for (id, lot) in &self.freight.lots {
             let Some(terms) = &lot.equipment else { continue };
+            if terms.is_conversion() { continue; }
             let Some(minute) = terms.installed_minute else { continue };
             if minute <= after_minute { continue; }
             let key = format!("equipment-import:{id}");

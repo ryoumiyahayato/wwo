@@ -1,0 +1,473 @@
+//! Site-owned capital orders use the freight book. One signed payment batch
+//! covers every cargo, carrier and duty. Only delivered lots can be installed.
+use super::*;
+use crate::formal_bootstrap::bulk_trade::export_reserve;
+use crate::{
+    formal_enterprise::IndustrialPlant,
+    formal_ledger::PaymentLeg,
+    tech_pm::{catalog, ProductionMethod},
+};
+
+const PREFIX: &str = "pm-order:";
+pub(in crate::formal_bootstrap) struct Kit {
+    cargo: Vec<(FreightLot, Plan, String)>,
+    pub total: i64,
+    pub arrival: i64,
+}
+
+pub(in crate::formal_bootstrap) struct Order {
+    pub target: String,
+    pub lines: u32,
+    pub ready: bool,
+    pub machinery: i64,
+    key: String,
+}
+
+fn terminal(world: &InitialWorld, center: &str) -> Option<String> {
+    let unit = &world.macro_economy.local.get(center)?.unit;
+    center
+        .strip_prefix("market:center:")
+        .or_else(|| world.transport.network().area_node(unit))
+        .map(str::to_owned)
+}
+
+fn bill(active: &ProductionMethod, target: &ProductionMethod) -> BTreeMap<String, i64> {
+    let mut goods = target.starting_fuel(active);
+    goods.insert(
+        "machinery".into(),
+        i64::from(target.equipment_milli["machinery"]),
+    );
+    goods
+}
+
+impl OwnedEquipment {
+    pub(super) fn is_conversion(&self) -> bool {
+        self.hold.starts_with(PREFIX)
+    }
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn quote_kit(
+        &mut self,
+        plant: &IndustrialPlant,
+        center: &str,
+        target: &ProductionMethod,
+        lines: u32,
+        owner: &str,
+        budget: i64,
+    ) -> io::Result<Option<Kit>> {
+        let Some(to) = terminal(self, center) else {
+            return Ok(None);
+        };
+        let now = self.clock.snapshot().total_minutes;
+        let key = format!("{PREFIX}{now}|{}|{}|{lines}", plant.firm(), target.id);
+        let policy = self.trade_policy();
+        let mut kit = Kit {
+            cargo: Vec::new(),
+            total: 0,
+            arrival: now,
+        };
+        // Quote non-overlapping windows. A second cargo must not promise the same
+        // remaining slots while both plans are still unsigned.
+        let mut receipts = BTreeMap::<String, i64>::new();
+        for (good, qty) in bill(plant.method.as_ref().unwrap(), target) {
+            let Some((mass, days, _)) = self.macro_economy.freight_terms(&good) else {
+                return Ok(None);
+            };
+            let slots = mass.slots_milli(qty)?;
+            let mut best = None;
+            let mut limit = budget - kit.total;
+            for (source, node) in &self.macro_economy.local {
+                if source == center {
+                    continue;
+                }
+                let Some(stock) = node.goods.get(&good) else {
+                    continue;
+                };
+                let surplus = if source.starts_with("market:center:") {
+                    stock.inventory
+                        - export_reserve(node.funded_daily_orders(&good), stock.produced, days)
+                } else {
+                    self.macro_economy.aggregate_surplus(&node.unit, &good)
+                };
+                if surplus * 1000. < qty as f64 {
+                    continue;
+                }
+                let Ok(value) = self
+                    .macro_economy
+                    .construction_input_quote(&node.unit, source, &good, qty)
+                else {
+                    continue;
+                };
+                if value <= 0
+                    || value >= limit
+                    || node.receipts_due
+                        > MAX_AMOUNT - value - receipts.get(source).copied().unwrap_or(0)
+                {
+                    continue;
+                }
+                let Some(from) = terminal(self, source) else {
+                    continue;
+                };
+                let Some(modes) =
+                    policy.modes(&node.unit, &plant.polity, Some(&[from.clone(), to.clone()]))
+                else {
+                    continue;
+                };
+                let Some(route) = self.transport.bulk_route_for_load(&from, &to, modes, slots)
+                else {
+                    continue;
+                };
+                let Ok(plan) = self.transport.quote_bulk(
+                    &route,
+                    slots,
+                    kit.arrival,
+                    kit.arrival + MINUTES_PER_DAY - 1,
+                ) else {
+                    continue;
+                };
+                if plan.fare_centimes() <= 0
+                    || self.market_unit_at(&plan.route().from) != Some(node.unit.as_str())
+                {
+                    continue;
+                }
+                let places = (source.starts_with("market:center:")
+                    && center.starts_with("market:center:"))
+                .then_some((from.as_str(), to.as_str()));
+                let dues = self.import_duties(&node.unit, &plant.polity, places, value);
+                let cost = value + plan.fare_centimes() + dues.iter().map(|(_, a)| a).sum::<i64>();
+                if cost > limit {
+                    continue;
+                }
+                let duties = dues
+                    .into_iter()
+                    .map(|(gov, amt)| Ok((self.ledger.treasury_account(&gov)?, amt)))
+                    .collect::<io::Result<_>>()?;
+                best = Some((source, value, plan, duties, cost));
+                limit = cost - 1;
+            }
+            let Some((source, value, plan, duties, cost)) = best else {
+                return Ok(None);
+            };
+            *receipts.entry(source.clone()).or_default() += value;
+            let unit = &self.macro_economy.local[source].unit;
+            let (price, _) = self
+                .macro_economy
+                .credit_spot_quote(unit, source, &good, qty)?;
+            let seller = Ledger::market_account_id(&self.macro_economy.markets()[unit].id);
+            kit.total += cost;
+            kit.arrival = kit.arrival.max(plan.arrival_minute());
+            let lot = FreightLot {
+                id: self.freight.next_id()? + kit.cargo.len() as u64,
+                good,
+                quantity_milli: qty,
+                owner: owner.into(),
+                origin: plan.route().from.clone(),
+                purchase_unit_price: price,
+                purchase_centimes: value,
+                freight_centimes: 0,
+                carrier_account_id: None,
+                state: FreightState::Purchased,
+                dispatches: Vec::new(),
+                arbitrage: None,
+                equipment: Some(OwnedEquipment {
+                    organization: plant.organization(),
+                    source_stock: source.clone(),
+                    destination_stock: center.into(),
+                    hold: key.clone(),
+                    duties,
+                    installed_minute: None,
+                }),
+            };
+            kit.cargo.push((lot, plan, seller));
+        }
+        Ok(Some(kit))
+    }
+
+    pub(in crate::formal_bootstrap) fn order_kit(
+        &mut self,
+        kit: Kit,
+        payer: &str,
+    ) -> io::Result<()> {
+        let now = self.clock.snapshot().total_minutes;
+        for (lot, _, _) in &kit.cargo {
+            let e = lot.equipment.as_ref().unwrap();
+            let unit = &self.macro_economy.local[&e.source_stock].unit;
+            self.ledger
+                .ensure_market_seller(&self.macro_economy.markets()[unit].id)?;
+        }
+        let mut booked = Vec::new();
+        let mut invoices = Vec::new();
+        for (lot, plan, seller) in &kit.cargo {
+            let Ok(id) = self.transport.reserve_freight(plan.clone()) else {
+                for id in booked {
+                    self.transport.finish(id);
+                }
+                return Ok(());
+            };
+            booked.push(id);
+            let reference = lot.purchase_reference();
+            invoices.push((
+                format!("purchase:{reference}"),
+                seller.as_str(),
+                lot.purchase_centimes,
+                "purchase",
+                reference.clone(),
+            ));
+            invoices.push((
+                format!("transport:fare:{id}"),
+                TRANSPORT_ACCOUNT,
+                plan.fare_centimes(),
+                "transport_fare",
+                format!("transport:{id}"),
+            ));
+            for (i, (account, amount)) in lot.equipment.as_ref().unwrap().duties.iter().enumerate()
+            {
+                invoices.push((
+                    format!("equipment-duty:{id}:{i}"),
+                    account.as_str(),
+                    *amount,
+                    "import_duty",
+                    reference.clone(),
+                ));
+            }
+        }
+        let legs = invoices
+            .iter()
+            .map(|(id, to, amount, kind, reference)| PaymentLeg {
+                id,
+                from: payer,
+                to,
+                amount: *amount,
+                kind,
+                reference,
+            })
+            .collect::<Vec<_>>();
+        let key = &kit.cargo[0].0.equipment.as_ref().unwrap().hold;
+        if let Err(err) = self.ledger.batch_payment(key, &legs, now, &BTreeMap::new()) {
+            for id in booked {
+                self.transport.finish(id);
+            }
+            return Err(err);
+        }
+        // All distinct inputs were preflighted under this exclusive world borrow.
+        for ((lot, _, _), reservation) in kit.cargo.into_iter().zip(booked) {
+            let source = &lot.equipment.as_ref().unwrap().source_stock;
+            let unit = self.macro_economy.local[source].unit.clone();
+            self.macro_economy.credit_purchase(
+                &unit,
+                source,
+                &lot.good,
+                lot.quantity_milli,
+                |_| Ok(()),
+            )?;
+            let id = lot.id;
+            self.freight.lots.insert(id, lot);
+            self.record_dispatch(id, reservation);
+        }
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn pending_kit(&self, org: &str) -> Option<Order> {
+        let mut lots = self
+            .freight
+            .lots
+            .values()
+            .filter(|lot| {
+                lot.equipment.as_ref().is_some_and(|e| {
+                    e.organization == org && e.is_conversion() && e.installed_minute.is_none()
+                })
+            })
+            .peekable();
+        let key = lots.peek()?.equipment.as_ref()?.hold.clone();
+        let (_, _, target, lines) = parse_key(&key)?;
+        let mut order = Order {
+            target: target.into(),
+            lines,
+            ready: true,
+            machinery: 0,
+            key,
+        };
+        for lot in lots {
+            order.ready &= matches!(lot.state, FreightState::Delivered { .. });
+            if lot.good == "machinery" {
+                order.machinery = lot.quantity_milli;
+            }
+        }
+        Some(order)
+    }
+
+    pub(in crate::formal_bootstrap) fn install_kit(&mut self, order: Order, now: i64) {
+        for e in self
+            .freight
+            .lots
+            .values_mut()
+            .filter_map(|l| l.equipment.as_mut())
+            .filter(|e| e.hold == order.key)
+        {
+            e.installed_minute = Some(now);
+        }
+    }
+}
+
+fn parse_key(key: &str) -> Option<(i64, &str, &str, u32)> {
+    let mut parts = key.strip_prefix(PREFIX)?.split('|');
+    let result = (
+        parts.next()?.parse().ok()?,
+        parts.next()?,
+        parts.next()?,
+        parts.next()?.parse().ok()?,
+    );
+    parts.next().is_none().then_some(result)
+}
+
+impl InitialWorld {
+    pub(super) fn kit_invoice(
+        &self,
+        lot: &FreightLot,
+        payer: &str,
+        reference: &str,
+    ) -> io::Result<i128> {
+        let bad = || invalid("invalid retrofit shipment");
+        let e = lot.equipment.as_ref().ok_or_else(bad)?;
+        let (minute, firm, _, _) = parse_key(&e.hold).ok_or_else(bad)?;
+        let plant = &self.enterprises.lines.get(firm).ok_or_else(bad)?.plant;
+        let [dispatch] = lot.dispatches.as_slice() else {
+            return Err(bad());
+        };
+        if e.organization != plant.organization()
+            || lot.arbitrage.is_some()
+            || self.ledger.payment_minute(&format!("purchase:{reference}")) != Some(minute)
+            || !self.ledger.has_payment_batch(&e.hold)
+            || e.installed_minute.is_some_and(|m| {
+                m <= minute || !matches!(lot.state, FreightState::Delivered { .. })
+            })
+        {
+            return Err(bad());
+        }
+        for (i, (account, amount)) in e.duties.iter().enumerate() {
+            if !self.ledger.has_payment(
+                &format!("equipment-duty:{}:{i}", dispatch.reservation_id),
+                payer,
+                account,
+                *amount,
+                "import_duty",
+                reference,
+            ) {
+                return Err(bad());
+            }
+        }
+        Ok(i128::from(lot.purchase_centimes))
+    }
+
+    // Native restore reconstructs local markets after the transport book.
+    // Check endpoints against those stocks, never against the empty opening map.
+    pub(crate) fn validate_kits(&self) -> io::Result<()> {
+        let bad = || invalid("retrofit order does not match delivered inputs or contract");
+        let mut kits = BTreeMap::<_, BTreeMap<_, _>>::new();
+        for lot in self.freight.lots.values() {
+            let Some(e) = lot.equipment.as_ref().filter(|e| e.is_conversion()) else {
+                continue;
+            };
+            let (_, firm, _, _) = parse_key(&e.hold).ok_or_else(bad)?;
+            let plant = &self.enterprises.lines.get(firm).ok_or_else(bad)?.plant;
+            let from = terminal(self, &e.source_stock).ok_or_else(bad)?;
+            let to = terminal(self, &e.destination_stock).ok_or_else(bad)?;
+            let market = &self.macro_economy.markets()[&plant.polity].id;
+            let [dispatch] = lot.dispatches.as_slice() else {
+                return Err(bad());
+            };
+            if self.credit_center(plant).as_ref().unwrap_or(market) != &e.destination_stock
+                || self.market_unit_at(&lot.origin)
+                    != Some(self.macro_economy.local[&e.source_stock].unit.as_str())
+                || self.transport.freight_terminal(&from) != Some(dispatch.from.as_str())
+                || self.transport.freight_terminal(&to) != Some(dispatch.to.as_str())
+            {
+                return Err(invalid(
+                    "retrofit endpoints differ from the contracting markets",
+                ));
+            }
+            if kits
+                .entry((&e.hold, e.installed_minute))
+                .or_default()
+                .insert(lot.good.clone(), lot.quantity_milli)
+                .is_some()
+            {
+                return Err(bad());
+            }
+        }
+        let mut installed = BTreeSet::new();
+        let mut pending = BTreeSet::new();
+        for ((key, start), goods) in kits {
+            let (minute, firm, target, lines) = parse_key(key).ok_or_else(bad)?;
+            let line = self.enterprises.lines.get(firm).ok_or_else(bad)?;
+            if !(1..=1000).contains(&lines) || minute % MINUTES_PER_DAY != 0 {
+                return Err(bad());
+            }
+            let options =
+                catalog().site_options(&line.plant.recipe, lines, line.plant.batch_scale());
+            let mut previous = line.plant.recipe.as_str();
+            if let Some(start) = start {
+                let job = line
+                    .state
+                    .contracts()
+                    .find(|job| {
+                        if job.started_minute == start {
+                            return true;
+                        }
+                        previous = &job.target_id;
+                        false
+                    })
+                    .ok_or_else(bad)?;
+                if !job.uses_freight()
+                    || job.target_id != target
+                    || job.lines != lines
+                    || !installed.insert((firm, start))
+                {
+                    return Err(bad());
+                }
+            } else {
+                if line.state.retrofit().is_some() || !pending.insert(firm) {
+                    return Err(bad());
+                }
+                previous = line.state.current_id();
+            }
+            if target == previous
+                || goods != bill(options.method(previous)?, options.method(target)?)
+            {
+                return Err(bad());
+            }
+        }
+        for (firm, line) in &self.enterprises.lines {
+            if line.state.contracts().any(|j| {
+                j.uses_freight() && !installed.contains(&(firm.as_str(), j.started_minute))
+            }) {
+                return Err(bad());
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn retrofit_counts(&self) -> (usize, usize, usize, usize) {
+        let orders = self.freight.lots.values().filter(|lot| {
+            lot.good == "machinery" && lot.equipment.as_ref().is_some_and(|e| e.is_conversion())
+        });
+        let mut count = (0, 0, 0, 0);
+        for lot in orders {
+            count.0 += 1;
+            count.1 += usize::from(matches!(lot.state, FreightState::Delivered { .. }));
+        }
+        for job in self
+            .enterprises
+            .lines
+            .values()
+            .flat_map(|line| line.state.contracts())
+            .filter(|j| j.uses_freight())
+        {
+            count.2 += 1;
+            count.3 += usize::from(job.remaining_days == 0);
+        }
+        count
+    }
+}
