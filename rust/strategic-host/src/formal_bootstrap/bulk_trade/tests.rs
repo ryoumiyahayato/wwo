@@ -1404,3 +1404,38 @@ fn p490_slot_fallback_respects_late_window_and_requotes_without_priority_leak() 
         assert!(!closed);
     }
 }
+
+#[test]
+fn p492_machine_works_pool_only_payable_uncovered_orders() {
+    let mut w = three_continent_bootstrap().create("german_empire").unwrap();
+    let good = "machinery";
+    let mut bids = competing_buyers(&mut w, good, 8.);
+    let source = bids[0].origin.pool.stock.clone();
+    w.macro_economy.set_test_local_inventory(&source, good, 0.);
+    w.macro_economy.local.get_mut(&source).unwrap().input_orders.remove(good);
+    for bid in &mut bids {
+        let target = &bid.destination.pool.stock;
+        w.macro_economy.set_test_local_inventory(target, good, 0.005);
+        let node = w.macro_economy.local.get_mut(target).unwrap();
+        node.input_orders.insert(good.into(), 0.021);
+        bid.bid = 1_000_000.;
+    }
+    let cash = w.ledger.cash_conservation();
+    let mut inbound = InboundBook::default();
+    let key = (bids[0].destination.pool.stock.clone(), good.to_owned());
+    inbound.all.insert(key.clone(), 0.016);
+    w.place_restock_bids(bids.clone(), &inbound).unwrap();
+    assert_eq!(w.macro_economy.commission_batches(&source, good, 1000), 0);
+    inbound.all.clear();
+    let duplicate = bids[0].clone();
+    bids.push(duplicate);
+    w.place_restock_bids(bids.clone(), &inbound).unwrap();
+    assert!((w.macro_economy.local[&source].export_bids[good] - 0.032).abs() < 1e-9);
+    assert_eq!(w.macro_economy.commission_batches(&source, good, 1000), 1);
+    w.macro_economy.local.get_mut(&key.0).unwrap().producer_cash = 0.;
+    bids[1].bid = bids[1].ask + 1.;
+    w.place_restock_bids(bids, &inbound).unwrap();
+    assert!(!w.macro_economy.local[&source].export_bids.contains_key(good));
+    assert_eq!(w.ledger.cash_conservation(), cash);
+    assert!(w.macro_economy.shipments().is_empty());
+}

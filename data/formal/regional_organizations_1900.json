@@ -11,11 +11,11 @@
   ],
   "local_preferences": {
     "paris":{"coordinator":"露易丝·莫罗","member":"埃米尔·佩兰"},
-    "london":{"industry":"fuel","founder":"埃莉诺·克拉克","coordinator":"托马斯·摩尔","member":"艾丽斯·埃文斯"},
-    "berlin":{"industry":"paper","founder":"玛尔塔·韦伯","coordinator":"卡尔·克莱因","member":"保罗·费舍尔"},
-    "st_petersburg":{"industry":"grain","founder":"安娜·彼得罗娃","coordinator":"尼古拉·索科洛夫","member":"伊万·别洛夫"},
+    "london":{"trade_goods":["wheat","sugar"],"trade_name":"综合商行","industry":"fuel","founder":"埃莉诺·克拉克","coordinator":"托马斯·摩尔","member":"艾丽斯·埃文斯"},
+    "berlin":{"trade_goods":["steel"],"trade_name":"钢材与纸品商行","industry":"paper","founder":"玛尔塔·韦伯","coordinator":"卡尔·克莱因","member":"保罗·费舍尔"},
+    "st_petersburg":{"trade_goods":["wheat"],"trade_name":"粮食商行","industry":"grain","founder":"安娜·彼得罗娃","coordinator":"尼古拉·索科洛夫","member":"伊万·别洛夫"},
     "beijing":{"industry":"textiles","founder":"周瑞和","coordinator":"李秀英","member":"陈永泰"},
-    "tokyo":{"industry":"fish","founder":"松田清","coordinator":"小川春","member":"田中正夫"}
+    "tokyo":{"trade_goods":["rice","sugar"],"trade_name":"综合商行","industry":"fish","founder":"松田清","coordinator":"小川春","member":"田中正夫"}
   },
   "paris_firm_names": {
     "firm:opening_paris_workshop":{"name":"巴黎粮食工坊","founder":"马塞尔·罗贝尔"},
