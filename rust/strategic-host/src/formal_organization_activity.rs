@@ -378,6 +378,7 @@ impl InitialWorld {
     }
 
     pub(crate) fn settle_organization_employment(&mut self) -> io::Result<()> {
+        self.book_merchant_managers()?;
         let offices: Vec<_> = self.organizations().filter(|org| matches!(org.kind, OrganizationKind::MutualAid))
             .map(|org| (org.id.clone(), org.place.clone())).collect();
         let officers: BTreeSet<_> = self.appointed_officers().collect();

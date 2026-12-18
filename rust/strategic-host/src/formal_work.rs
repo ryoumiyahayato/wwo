@@ -10,6 +10,9 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 #[derive(Clone, Default, Deserialize)]
 pub(crate) struct WorkOpening {
     jobs: Vec<Job>,
+    // Appointed posts share the shop's terms, never its public counter vacancy.
+    #[serde(skip)]
+    managers: BTreeMap<String, Job>,
     firms: Vec<Firm>,
     #[serde(default)]
     market_employers: BTreeMap<String, String>,
@@ -134,9 +137,13 @@ impl WorkOpening {
             // draw once from settled working capital when it has a real order.
             self.firms.push(Firm { id: firm.clone(), account_id: account.clone(), cash: 0,
                 host_organization_id: organization.id.clone(), regional: true });
-            self.jobs.push(Job { id: id.clone(), label: None, employer: firm.clone(), place: organization.place.clone(),
+            let counter = Job { id: id.clone(), label: None, employer: firm.clone(), place: organization.place.clone(),
                 positions: terms.positions, hours: terms.hours, wage_per_hour: terms.wage_per_hour,
-                wage_delay: terms.wage_delay, skill: terms.skill, notice_delay: 0 });
+                wage_delay: terms.wage_delay, skill: terms.skill, notice_delay: 0 };
+            let manager = Job { id: format!("manager:{firm}"), label: Some("商号经理".into()),
+                positions: 1, ..counter.clone() };
+            self.managers.insert(manager.id.clone(), manager);
+            self.jobs.push(counter);
         }
         Ok(())
     }
@@ -189,6 +196,10 @@ impl WorkOpening {
 
     pub(crate) fn entry_job(&self, id: &str) -> Option<&Job> {
         self.job(id).filter(|job| job.skill <= 1)
+    }
+
+    pub(crate) fn manager_job(&self, id: &str) -> Option<&Job> {
+        self.managers.get(id)
     }
 
     pub(crate) fn job(&self, id: &str) -> Option<&Job> {
@@ -260,7 +271,21 @@ impl WorkState {
 
     pub(crate) fn contract<'a>(&self, opening: &'a WorkOpening, actor: &str) -> Option<&'a Job> {
         let id = self.contracts.get(actor)?;
-        opening.jobs.iter().find(|job| &job.id == id)
+        opening.manager_job(id).or_else(|| opening.job(id))
+    }
+
+    pub(crate) fn merchant_manager(&self, firm: &str) -> Option<&str> {
+        let post = format!("manager:{firm}");
+        self.contracts.iter().find_map(|(person, job)| (*job == post).then_some(person.as_str()))
+    }
+
+    pub(crate) fn appoint_manager(&mut self, opening: &WorkOpening, firm: &str, person: &str) -> io::Result<()> {
+        let id = format!("manager:{firm}");
+        if opening.manager_job(&id).is_none() || self.has_contract(person) || self.merchant_manager(firm).is_some() {
+            return Err(invalid("经理岗位未登记或已有合同。"));
+        }
+        self.contracts.insert(person.into(), id);
+        Ok(())
     }
 
     pub(crate) fn booking(&self, actor: &str) -> Option<i64> {
@@ -372,10 +397,10 @@ impl WorkState {
             if !alive(actor) {
                 errors.push(error(actor, "contracts.actor", "受雇人物不在存活人口登记中").with_dependency(actor));
             }
-            match opening.jobs.iter().find(|job| job.id == *id) {
+            match opening.manager_job(id).or_else(|| opening.job(id)) {
                 None => errors.push(error(actor, "contracts.job", "合同岗位未登记").with_dependency(id)),
                 Some(job) => {
-                    if !self.knows_job(opening, actor, job, clock.current_day()) {
+                    if opening.manager_job(id).is_none() && !self.knows_job(opening, actor, job, clock.current_day()) {
                         errors.push(error(actor, "contracts.job", "合同缺少有效岗位知情记录").with_dependency(id));
                     }
                     if self.contracts.values().filter(|other| *other == id).count() > job.positions {

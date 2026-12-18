@@ -98,6 +98,8 @@ fn clearing_grants(
 pub(super) struct Consignment {
     pub(super) ticks: i64,
     pub(super) bid: i64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) fills: Vec<super::PartialSale>,
     /// The signed dispatch assessment. None is an older, unreserved lot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) duties: Option<Vec<(String, i64)>>,
@@ -119,7 +121,7 @@ impl FreightLot {
 
     pub(super) fn arbitrage_hold(&self) -> Option<(String, i64)> {
         let order = self.arbitrage.as_ref()?;
-        if self.dispatches.len() != 1 { return None; }
+        if self.dispatches.len() != 1 || !order.fills.is_empty() { return None; }
         if order.duties.is_some() {
             matches!(self.state, FreightState::InTransit { .. } | FreightState::Delivered { .. })
                 .then(|| (Ledger::destination_order_key(&format!("freight-lot:{}", self.id)), order.bid))
@@ -166,7 +168,7 @@ impl Consignment {
             return Err(invalid("自动采购的成交价、付款批次或承运人无效。"));
         }
         let scale = 1000 * i128::from(PRICE_SCALE);
-        Ok((i128::from(lot.quantity_milli) * i128::from(ticks) + scale - 1) / scale)
+        Ok((i128::from(lot.purchase_quantity()) * i128::from(ticks) + scale - 1) / scale)
     }
 }
 
@@ -204,10 +206,8 @@ impl InitialWorld {
         self.organizations()
             .filter(|org| org.is_merchant() && self.counter_open(&org.id))
             .filter_map(|org| {
-                let manager = org.principal()?;
-                if self.current_place(manager)? != org.place
-                    || !self.organization_can_manage(&org.id, manager)
-                    || !self.transport.has_cargo_service(&org.place)
+                self.merchant_operator(org)?;
+                if !self.transport.has_cargo_service(&org.place)
                 {
                     return None;
                 }
@@ -248,7 +248,7 @@ impl InitialWorld {
     // origin, terminal and load. No available service means no new charge.
     pub(super) fn freight_supplement(&mut self, id: u64, policy: &TradePolicy) -> i64 {
         let lot = &self.freight.lots[&id];
-        if lot.dispatches.len() != 1 || !lot.spot_contract(&self.ledger) { return 0; }
+        if lot.dispatches.len() != 1 || !lot.fills().is_empty() || !lot.spot_contract(&self.ledger) { return 0; }
         let dispatch = &lot.dispatches[0];
         let Some(slots) = dispatch.mass_slots else { return 0 };
         let Some(modes) = policy.modes(&dispatch.from, &dispatch.to, None) else { return 0 };
@@ -259,19 +259,19 @@ impl InitialWorld {
 
     pub(super) fn try_arbitrage_sale(&mut self, id: u64, policy: &TradePolicy) -> io::Result<()> {
         let lot = &self.freight.lots[&id];
-        let Ok((price, amount)) = self.lot_sale_quote(lot, policy) else { return Ok(()) };
+        let Ok((price, amount, quantity)) = self.lot_sale_quote(lot, policy) else { return Ok(()) };
         if lot.arbitrage.as_ref().is_some_and(|order| order.duties.is_some()) {
             let extra = self.freight_supplement(id, policy);
             let seller = self.ledger.default_account(&self.freight.lots[&id].owner)
                 .ok_or_else(|| invalid("missing merchant for resale"))?;
             if seller.available + amount < extra { return Ok(()); }
-            return self.settle_lot_sale(id, price, amount, extra).map(|_| ());
+            return self.settle_lot_sale(id, price, amount, quantity, extra).map(|_| ());
         }
         let unit = self.market_unit_at(lot.delivery()?).expect("quoted market");
         let cash = self.spot_cash(unit);
         let floor = lot.arbitrage.as_ref().map_or(amount, |order| order.bid);
         if cash >= amount.min(floor) {
-            self.settle_lot_sale(id, price, amount.min(cash), 0)?;
+            self.settle_lot_sale(id, price, amount.min(cash), quantity, 0)?;
         }
         Ok(())
     }
@@ -300,7 +300,8 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn settle_arbitrage_with(&mut self,
         mut book: crate::formal_bootstrap::bulk_trade::InboundBook) -> io::Result<()> {
         let policy = self.trade_policy();
-        let pending = self.freight.awaiting_bid.len();
+        self.appoint_merchant_managers()?;
+        let before_retry = self.macro_economy.stock_revision();
         for id in self.freight.awaiting_bid.clone() {
             self.try_arbitrage_sale(id, &policy)?;
         }
@@ -323,7 +324,7 @@ impl InitialWorld {
             stations.insert(m.station.clone(), Some(m.party.account.clone()));
         }
         let terminals = stations.into_iter().map(|(station, agent)| Terminal { station, agent }).collect::<Vec<_>>();
-        if self.freight.awaiting_bid.len() != pending { book = self.inbound_book(); }
+        if self.macro_economy.stock_revision() != before_retry { book = self.inbound_book(); }
         let mut incoming = book.all;
         let mut soon = book.soon;
         // Plan a single candidate per shop against one opening snapshot.
@@ -548,7 +549,7 @@ impl InitialWorld {
             let risk = expected_loss(good, bid, &plan)?.max(1);
             Some(Order {
                 merchant: owner.party.org.clone(), good: good.into(), quantity,
-                terms: Consignment { ticks, bid, duties: Some(dues) },
+                terms: Consignment { ticks, bid, duties: Some(dues), fills: Vec::new() },
                 ask, plan: plan.clone(), profit: bid - landed - risk,
                 funding: Funding {
                     supplier: BackgroundPool { stock: from_stock.clone(), unit: source.clone() },
@@ -813,6 +814,76 @@ mod tests {
     }
 
     #[test]
+    fn p494_manager_payroll_uses_funded_contract_and_survives_reload() {
+        let b = WorldBootstrap::load().unwrap();
+        let mut w = b.create("british_isles_1900").unwrap();
+        let manager = w.organization(SHOP).unwrap().principal().unwrap().to_owned();
+        assert_eq!(w.work.merchant_manager(OWNER), Some(manager.as_str()));
+        let job = w.work.contract(&w.work_opening, &manager).unwrap();
+        assert_eq!(job.employer, OWNER);
+        let amount = job.hours * job.wage_per_hour;
+        let payment = format!("work:1:{manager}:{}", job.id);
+        w.accept_organization_partnership(SHOP).unwrap();
+        w.contribute_to_business(SHOP, 500).unwrap();
+        w.book_merchant_managers().unwrap();
+        advance(&mut w, 1440);
+        let mut w = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+        let transaction = format!("r1:wage:{payment}:0");
+        assert!(w.ledger.payment(&transaction).is_none());
+        advance(&mut w, 1440);
+        assert!(w.ledger.has_payment(&transaction, w.ledger.default_account(OWNER).unwrap().account_id,
+            w.ledger.default_account(&manager).unwrap().account_id, amount, "wage", &payment));
+        assert!(w.person_livelihood(&manager).unwrap().last_day.unwrap().food_received_milli > 0);
+        assert_eq!(w.current_place(&manager), Some(FROM));
+    }
+
+    #[test]
+    fn p494_deceased_manager_replaced_before_arbitrage() {
+        let b = WorldBootstrap::load().unwrap();
+        let mut w = london_market(&b, false);
+        let payer = w.balance().unwrap().account_id.to_owned();
+        let account = w.ledger.default_account(OWNER).unwrap().account_id.to_owned();
+        w.ledger.transfer("fixture:working-capital", &payer, &account, 500, w.clock.snapshot().total_minutes,
+            "purchase", OWNER).unwrap();
+        check_succession(&b, w, false);
+    }
+
+    #[test]
+    fn p494_present_partner_precedes_deputy() {
+        let b = WorldBootstrap::load().unwrap();
+        check_succession(&b, fixture(&b), true);
+    }
+
+    fn check_succession(b: &WorldBootstrap, mut w: InitialWorld, partner: bool) {
+        let founder = w.organization(SHOP).unwrap().principal().unwrap().to_owned();
+        let character = crate::formal_character::political_death(&w.player, &w.identities, w.character.day,
+            &w.character, &founder, "merchant succession").unwrap();
+        w.settle_person_death(&founder, w.clock.snapshot().total_minutes).unwrap();
+        w.character = character;
+        w.settle_will_succession().unwrap();
+        assert_eq!(w.current_place(&founder), None);
+        let cash = w.ledger.cash_conservation();
+        w.settle_trade_arbitrage().unwrap();
+        let next = w.merchant_operator(w.organization(SHOP).unwrap()).unwrap();
+        assert_ne!(next, founder);
+        if partner {
+            assert_eq!(next, w.player);
+        } else {
+            assert_ne!(next, w.player);
+            assert_eq!(w.work.merchant_manager(OWNER), Some(next));
+        }
+        assert_ne!(w.estate_owner(&founder), next);
+        assert_eq!(w.current_place(next), Some(FROM));
+        assert!(w.organization_can_manage(SHOP, next));
+        assert!(w.arbitrage_lots().any(|lot| lot.owner == OWNER));
+        let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+        assert_eq!(restored.work.merchant_manager(OWNER), w.work.merchant_manager(OWNER));
+        assert_eq!(restored.merchant_operator(restored.organization(SHOP).unwrap()), Some(next));
+        assert!(restored.organization_can_manage(SHOP, next));
+        assert_eq!(restored.ledger.cash_conservation(), cash);
+    }
+
+    #[test]
     fn p492_merchant_scan_includes_configured_bulk_lines() {
         let mut w = WorldBootstrap::load().unwrap().create("british_isles_1900").unwrap();
         advance(&mut w, 1440);
@@ -1037,6 +1108,61 @@ mod tests {
     }
 
     #[test]
+    fn p494_partial_sale_retains_goods_and_replays_without_double_payment() {
+        let mut b = WorldBootstrap::load().unwrap();
+        b.residents.insert(b.opening_people["british_isles_1900"].id.clone(), 50_000);
+        let mut w = fixture(&b);
+        book_berlin(&mut w);
+        let lot = &w.freight.lots[&1];
+        let original = lot.quantity_milli;
+        let signed = lot.arbitrage.as_ref().unwrap().bid;
+        let arrival = w.transport.plan(lot.dispatches[0].reservation_id).unwrap().arrival_minute();
+        let now = w.clock.snapshot().total_minutes;
+        advance(&mut w, arrival - now - 1);
+        let unit = w.market_unit_at(TO).unwrap().to_owned();
+        let market = w.macro_economy.markets()[&unit].id.clone();
+        let buyer = Ledger::market_account_id(&market);
+        let target = center(&w, TO);
+        let stock = w.macro_economy.local[&target].goods[GOOD].inventory;
+        w.macro_economy.local.get_mut(&target).unwrap().goods.get_mut(GOOD).unwrap().set_price(2400.);
+        let other = w.ledger.market_cash(&market);
+        if other > 0 { w.ledger.reserve("fixture:other", &buyer, other).unwrap(); }
+        let before = cash(&w, OWNER);
+        let supply = w.ledger.cash_conservation();
+        advance(&mut w, 1);
+        w.try_arbitrage_sale(1, &w.trade_policy()).unwrap();
+        let lot = &w.freight.lots[&1];
+        assert!(lot.auto_sale_pending());
+        assert_eq!(lot.fills().len(), 1);
+        let part = &lot.fills()[0];
+        assert_eq!(original, lot.quantity_milli + part.quantity);
+        assert_eq!(w.macro_economy.local[&target].goods[GOOD].inventory, stock + part.quantity as f64 / 1000.);
+        assert!((1..=signed).contains(&part.revenue));
+        let extra = w.ledger.payment("spot-freight:1").map_or(0, |p| p.amount);
+        let tax = lot.merchant_tax(&w.ledger).unwrap();
+        assert_eq!(cash(&w, OWNER) - before, part.revenue - extra - tax);
+        assert_eq!(w.ledger.held_destination_order("freight-lot:1", &buyer).unwrap(), 0);
+        if other > 0 { w.ledger.release("fixture:other", other).unwrap(); }
+        let mut replay = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+        for world in [&mut w, &mut replay] {
+            assert!(world.freight.awaiting_bid.contains(&1));
+            let payer = world.balance().unwrap().account_id.to_owned();
+            world.ledger.transfer("fixture:spot", &payer, &buyer, 20_000, arrival, "purchase", &market).unwrap();
+            world.try_arbitrage_sale(1, &world.trade_policy()).unwrap();
+            let lot = &world.freight.lots[&1];
+            let FreightState::Sold { revenue_centimes, net_centimes, .. } = lot.state else { panic!("pending") };
+            assert_eq!(lot.quantity_milli, original);
+            assert_eq!(cash(world, OWNER) - before, revenue_centimes - extra - tax);
+            assert_eq!(net_centimes, revenue_centimes - lot.freight_centimes - lot.purchase_centimes - tax);
+            assert_eq!(world.ledger.cash_conservation(), supply);
+            world.validate_freight().unwrap();
+        }
+        assert_eq!(w.snapshot()["freight"], replay.snapshot()["freight"]);
+        assert!(w.ledger.snapshot() == replay.ledger.snapshot());
+        b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    }
+
+    #[test]
     fn p490_consignment_duty_survives_reload_and_repricing_with_no_other_cash() {
         use crate::formal_bootstrap::finance::TaxRates;
         const GERMANY: &str = "organization:gov_german_empire";
@@ -1082,7 +1208,9 @@ mod tests {
             world.settle_freight().unwrap();
             world.settle_freight().unwrap();
             assert!(matches!(world.freight.lots[&1].state, FreightState::Delivered { .. }));
-            assert_eq!(world.ledger.held_destination_order(duty_id, &buyer).unwrap(), signed_bid);
+            let part = &world.freight.lots[&1].fills()[0];
+            assert!((1..=signed_bid).contains(&part.revenue));
+            assert_eq!(world.ledger.held_destination_order(duty_id, &buyer).unwrap(), 0);
             world.validate_freight().unwrap();
             // Another buyer's cash is unavailable, even when a spot price rises.
             if remaining > 0 { world.ledger.release("fixture:another-buyer", remaining).unwrap(); }
