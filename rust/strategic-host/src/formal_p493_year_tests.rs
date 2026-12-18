@@ -224,3 +224,31 @@ fn build494_formal_90_days() -> io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires installed formal data; read-only first-lot probes"]
+fn build494_formal_opening_first_lots() -> io::Result<()> {
+    let (_, mut world) = installed()?;
+    let opening = world.ledger.cash_conservation();
+    let metals = world.currency_balances();
+    let goods = physical_stocks(&world);
+    let rows = world.build494_quote_first_lots()?;
+    assert_eq!(rows.len(),13);
+    let mut unique = BTreeSet::new();
+    for row in rows {
+        assert!(unique.insert(row.firm.clone()));
+        match row.status {
+            "QUOTED_NOT_RESERVED" => {
+                assert!(row.seller.is_some());
+                assert!(row.cost.is_some_and(|c| c > 0));
+                assert!(row.arrival_minute.is_some_and(|t| t > 0));
+            }
+            _ => assert!(row.seller.is_none() && row.cost.is_none() && row.arrival_minute.is_none()),
+        }
+        eprintln!("{row:?}");
+    }
+    assert_eq!(world.ledger.cash_conservation(),opening);
+    assert_eq!(world.currency_balances(),metals);
+    assert_eq!(physical_stocks(&world),goods);
+    Ok(())
+}

@@ -9,3 +9,9 @@ Source: [pinned Build 494 specification](https://github.com/ryoumiyahayato/wwo/b
 - firms.json, wages.json: diagnosis and source-gated review lists only. Gap is own-cash pressure inferred in the audit, not authorized spending or a signed voucher.
 
 The longest old offset was 197.2 km. The published maximum candidate offset rounds to 2.10 km; the available Fontainebleau/Avon coordinate pair yields approximately 2.100423 km, not a proof of the strict physical cut-off. Pending lines and funding cannot be promoted from diagnosis to available inventory or cash.
+
+## Current to-be-verified runtime boundaries
+
+- D/H first-lot inquiries use live available wholesale shelf stock (after senior orders), the ordinary dated/allowed physical route, whole-lot capacity, landed price and the legal operator's free balance. This is a shadow report. `QUOTED_NOT_RESERVED` does not imply stock is reserved, payment is accepted or the factory is ready. Existing factory consignment and payroll systems are not credited from this report.
+- T group evidence: a rejoin of the recorded implementation baseline evidence (489 archive) found 23/51 T plants with 204 paid, same-destination and same-ingredient dispatches on/before first completion. 28 had no such match. The dispatch export lacks a firm beneficiary, arrival and quantity join; these are market provenance candidates, not 23 proven firm deliveries or opening stocks.
+- 348 wages rows are still pressure observations, not legally committed vouchers. The 72 cash-zero rows include 63 D1 producers with other coverage; avoid allocating twice. No idle historical site or candidate supplier is replaced by invented data.
