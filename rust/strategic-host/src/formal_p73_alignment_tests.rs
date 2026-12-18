@@ -3,6 +3,8 @@ use super::*;
 use std::collections::BTreeSet;
 #[path = "formal_p73_cash_audit.rs"]
 mod cash_audit;
+#[path = "formal_p493_year_tests.rs"]
+mod year;
 
 const CITIES: [&str; 7] = [
     "beijing", "tianjin", "shanghai", "nanking", "hankow", "canton", "berlin",
@@ -292,7 +294,7 @@ fn physical_stocks(world: &InitialWorld) -> BTreeMap<String, f64> {
     totals
 }
 
-fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<()> {
+fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<f64> {
     use crate::formal_bootstrap::market_stability_soak;
     let opening = physical_stocks(world);
     market_stability_soak::begin_market_day(world, day);
@@ -361,7 +363,7 @@ fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<()> {
     if sample {
         inspect(world, day, &hours);
     }
-    Ok(())
+    Ok(max_error)
 }
 
 #[test]
