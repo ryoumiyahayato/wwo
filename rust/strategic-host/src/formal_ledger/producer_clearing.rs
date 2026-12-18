@@ -74,16 +74,77 @@ pub(crate) struct PlantInvoice {
 
 impl PlantInvoice {
     pub(crate) fn pay(&self, ledger: &mut Ledger, market: &str, minute: i64, funded: i64) -> io::Result<()> {
-        // Existing plant payments convert statistical working cash. Only the
-        // uncovered part still needs conversion. Keep one original goods receipt.
-        ledger.pay_with_market_reserve(market, self.surplus - funded, &self.reference, minute, |ledger, _| {
-            ledger.transfer(&self.reference, &Ledger::market_account_id(market),
-                &self.account, self.surplus, minute, "goods", &self.site)
-        })
+        if funded != self.surplus { return Err(invalid("unfunded plant invoice")); }
+        ledger.transfer(&self.reference, &Ledger::market_account_id(market),
+            &self.account, self.surplus, minute, "goods", &self.site)
     }
 }
 
+/// Temporary authorization, not a balance. Cash stays with this seller
+/// until an actual booking uses it. Nothing can be carried to the next auction.
+pub(crate) struct Reorder {
+    center: String,
+    market: String,
+    minute: i64,
+    protected: i64,
+    left: i64,
+}
+
+impl Reorder {
+    pub(crate) fn left(&self) -> i64 { self.left }
+}
+
 impl Ledger {
+    /// Protect earned pay, yesterday's unpaid claims and other centers. Neither
+    /// unsold stock nor an unfilled request can back the first centime.
+    pub(crate) fn reorder_limit(&self, center: &str, market: &str, minute: i64,
+        requested: i64, protected: i64) -> Option<Reorder> {
+        if requested <= 0 || protected < 0 { return None; }
+        let id = format!("producer-receipts:retail:{center}:{minute}");
+        let sold = self.payment(&id)?.amount;
+        let account = Ledger::market_account_id(market);
+        if !self.has_payment(&id,&account,SOURCE,sold,"producer_receipts",center) { return None; }
+        let cash = &self.accounts[SOURCE];
+        let net = self.producer_clearing.sellers.get(center)?.net;
+        let limit = sold.min(requested).min(cash.balance - cash.reserved);
+        let left = (net - i128::from(protected)).clamp(0,i128::from(limit)) as i64;
+        (left > 0).then(|| Reorder { center: center.into(), market: market.into(), minute, protected, left })
+    }
+
+    /// The booking callback is atomic. A failed quote keeps no reservation,
+    /// payment record, or claim against the real sale. Unlike post_conversion,
+    /// this leg uses existing cash, not an issue or a currency voucher.
+    pub(crate) fn pay_reorder(&mut self, cap: &mut Reorder, center: &str, market: &str,
+        minute: i64, reference: &str, amount: i64, pay: impl FnOnce(&mut Self) -> io::Result<()>) -> io::Result<()> {
+        if cap.center != center || cap.market != market || cap.minute != minute
+            || !(1..=cap.left).contains(&amount)
+            || self.producer_clearing.sellers.get(center)
+                .is_none_or(|s| s.net - i128::from(cap.protected) < i128::from(amount)) {
+            return Err(invalid("invalid reorder authorization"));
+        }
+        let account = Self::market_account_id(market);
+        let id = format!("reorder:{reference}");
+        let previous = self.last_minute;
+        self.transfer(&id, SOURCE, &account, amount, minute, "producer_receipts", center)?;
+        if let Err(error) = pay(self) {
+            // Both endpoints are cashbooks, not firms. Reverse exactly the
+            // indexes touched by index_receipt, including the seller position.
+            self.transactions.pop();
+            self.transaction_indexes.remove(&id);
+            let source = self.accounts.get_mut(SOURCE).unwrap();
+            source.receipts.pop();
+            source.balance += amount;
+            let receiver = self.accounts.get_mut(&account).unwrap();
+            receiver.receipts.pop();
+            receiver.balance -= amount;
+            self.producer_clearing.sellers.get_mut(center).unwrap().net += i128::from(amount);
+            self.last_minute = previous;
+            return Err(error);
+        }
+        cap.left -= amount;
+        Ok(())
+    }
+
     /// Close yesterday after both merchant advances have posted. Keep the
     /// current redemption window liquid for today's arbitrage. A center may
     /// have borrowed more than it sold, so also cap the whole book, pro rata.
@@ -134,6 +195,9 @@ impl Ledger {
             return Err(invalid("invalid producer claims"));
         }
         let due = claims.iter().map(|&n| i128::from(n)).sum::<i128>() + i128::from(business);
+        if business > 0 && due > i128::from(budget) {
+            return Err(invalid("producer budget cannot cover contracted invoices"));
+        }
         let payout = i128::from(budget).min(due) as i64;
         let mut shares = apportion(payout, claims.into_iter().chain([business]));
         let earnings = std::array::from_fn::<_, 5, _>(|_| shares.next().unwrap());
@@ -165,6 +229,25 @@ impl Ledger {
         let earnings = std::array::from_fn(|_| shares.next().unwrap());
         self.post_producer_payout(&batch, center, market, minute, earnings, 0)?;
         Ok(earnings)
+    }
+
+    /// Finance real market restocking out of the collector's posted sales.
+    /// Neither an unpaid seller's claim nor tomorrow's carry is free cash.
+    pub(crate) fn wholesale_cash(&mut self, center: &str, market: &str, minute: i64,
+        maximum: i64, protected: i64) -> io::Result<i64> {
+        if maximum < 0 || protected < 0 { return Err(invalid("invalid wholesale claim")); }
+        let Some(sale) = self.payment(&format!("producer-receipts:retail:{center}:{minute}"))
+            else { return Ok(0); };
+        let source = &self.accounts[SOURCE];
+        let net = self.producer_clearing.sellers.get(center).map_or(0, |s| s.net);
+        let limit = maximum.min(sale.amount).min(source.balance - source.reserved);
+        let free = (net - i128::from(protected)).clamp(0, i128::from(limit)) as i64;
+        let batch = format!("wholesale-funding:{center}:{minute}");
+        if self.has_payment_batch(&batch) { return Err(invalid("wholesale already funded")); }
+        if free > 0 {
+            self.post_producer_payout(&batch, center, market, minute, [0; 5], free)?;
+        }
+        Ok(free)
     }
 
     fn post_producer_payout(&mut self, batch: &str, center: &str, market: &str, minute: i64,
@@ -314,6 +397,51 @@ mod tests {
         assert_eq!(restored.producer_budgets(3 * DAY)[CENTER], 199);
         assert_eq!(restored.monetary_vouchers().len(), vouchers);
         assert_eq!(restored.cash_conservation(), (1_000, 1_000));
+    }
+
+    #[test]
+    fn p73b_reorder_is_local_spend_once_and_atomic() {
+        let mut book = ledger();
+        book.redeem_producer_receipts(MARKET, CENTER, 500, DAY).unwrap();
+        let now = 2 * DAY;
+        book.settle_producer_income(CENTER, MARKET, now, 500, [500,0,0,0,0], &[]).unwrap();
+        assert!(book.reorder_limit(CENTER, MARKET, now, 500, 0).is_none());
+        book.pay_household_orders(LocalPopulation {center:CENTER}, MARKET, now, [400,0,0,0,0]).unwrap();
+        assert!(book.reorder_limit(CENTER, MARKET, now, 500, 400).is_none());
+        assert!(book.reorder_limit("peer", MARKET, now, 500, 0).is_none());
+        let opening = book.snapshot();
+        let mut cap = book.reorder_limit(CENTER, MARKET, now, 500, 250).unwrap();
+        assert_eq!(cap.left(), 150);
+        assert!(book.pay_reorder(&mut cap, "peer", MARKET, now, "id", 30, |_| panic!()).is_err());
+        assert!(book.pay_reorder(&mut cap, CENTER, MARKET, now+1, "id", 30, |_| panic!()).is_err());
+        assert!(book.pay_reorder(&mut cap, CENTER, MARKET, now, "id", 151, |_| panic!()).is_err());
+        assert!(book.pay_reorder(&mut cap, CENTER, MARKET, now, "id", 150, |l|
+            l.pay_market_bid(MARKET, "person:missing", "bad", 150, now)).is_err());
+        assert_eq!(book.snapshot(), opening);
+        assert_eq!(book.reorder_limit(CENTER, MARKET, now, 500, 250).unwrap().left(),150);
+        assert_eq!(cap.left(),150);
+        book.pay_reorder(&mut cap, CENTER, MARKET, now, "id", 150, |l|
+            l.pay_market_bid(MARKET, "person:buyer", "real", 150, now)).unwrap();
+        assert_eq!(cap.left(),0);
+        assert!(book.reorder_limit(CENTER, MARKET, now, 500, 250).is_none());
+        assert!(book.pay_reorder(&mut cap, CENTER, MARKET, now, "extra", 1, |_| panic!()).is_err());
+        assert_eq!(cash(&book, SOURCE_OWNER),250);
+        assert_eq!(book.cash_conservation(),(1000,1000));
+        assert_eq!(Ledger::restore(&book.snapshot(),true).unwrap().snapshot(),book.snapshot());
+    }
+
+    #[test]
+    fn p73b_only_earned_wholesale_cash_can_leave_the_clearing_account() {
+        let mut book = ledger();
+        book.redeem_producer_receipts(MARKET, CENTER, 500, DAY).unwrap();
+        book.settle_producer_income(CENTER, MARKET, 2 * DAY, 500, [500,0,0,0,0], &[]).unwrap();
+        book.pay_household_orders(LocalPopulation {center:CENTER},MARKET,2*DAY,[400,0,0,0,0]).unwrap();
+        let market_cash = book.market_cash(MARKET);
+        assert_eq!(book.wholesale_cash(CENTER, MARKET, 2*DAY, 100, 370).unwrap(), 30);
+        assert_eq!(book.market_cash(MARKET), market_cash + 30);
+        assert_eq!(cash(&book, SOURCE_OWNER),370);
+        assert!(book.wholesale_cash(CENTER, MARKET, 2*DAY, 100, 0).is_err());
+        assert_eq!(book.cash_conservation(),(1000,1000));
     }
 
     #[test]

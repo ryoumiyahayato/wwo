@@ -22,6 +22,26 @@ use std::{
     sync::Arc,
 };
 
+#[cfg(test)]
+impl InitialWorld {
+    // Positive production fixtures use synthetic bids without a retail cash
+    // cycle. Pay the wholesale desk first, then mirror only that actual credit
+    // in the local order budget, just as for a settled sale.
+    fn prepay_test_order(&mut self, firm: &str, center: &str, good: &str, amount: i64) {
+        use crate::formal_ledger::Ledger;
+        let minute = self.clock.snapshot().total_minutes;
+        let market = &self.macro_economy.markets()[&self.macro_economy.local[center].unit].id;
+        let buyer = self.ledger.cash_accounts().filter(|(_, role, _)| *role == "r1_cohort")
+            .max_by_key(|(_, _, cash)| *cash).unwrap().0.to_owned();
+        let before = self.ledger.cash_conservation();
+        self.ledger.ensure_market_seller(market).unwrap();
+        self.ledger.transfer(&format!("fixture:advance:{firm}:{minute}"), &buyer,
+            &Ledger::market_account_id(market), amount, minute, "goods", good).unwrap();
+        assert_eq!(self.ledger.cash_conservation(), before);
+        self.macro_economy.local.get_mut(center).unwrap().producer_cash += amount as f64;
+    }
+}
+
 #[path = "formal_ai/industry.rs"]
 mod industry;
 #[path = "formal_ai/asset_depreciation.rs"]

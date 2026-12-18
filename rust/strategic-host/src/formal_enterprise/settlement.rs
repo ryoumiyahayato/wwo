@@ -106,6 +106,11 @@ impl InitialWorld {
         local: &mut BTreeMap<String, crate::formal_macro::LocalInputs>,
     ) -> std::io::Result<()> {
         use super::organization_registration::OrganizationKind;
+        let bids = self.macro_economy.capital_bids(&self.ledger);
+        if !bids.is_empty() {
+            let inbound = self.inbound_book();
+            self.macro_economy.offer_machine_work(bids, &inbound.all);
+        }
         // Use the same ownership boundary as the six cash pools, including
         // government-sponsored sites and the operator after a takeover.
         let public: std::collections::BTreeSet<_> = self.organizations().filter(|org| {
@@ -114,7 +119,16 @@ impl InitialWorld {
                 .is_some_and(|org| org.kind == OrganizationKind::Government)
         }).filter_map(|org| org.account.clone()).collect();
         let mut invoices = BTreeMap::new();
+        // This book stays fixed through the shift. A claim on yesterday's
+        // net receipts may back a private invoice only after accrued payroll.
+        let mut room = self.ledger.producer_budgets(boundary.snapshot().total_minutes);
+        for (id, amount) in &mut room {
+            let prior = self.macro_economy.local[id].class_accounts.unwrap_or_default()
+                .iter().map(|a| a.unpaid_income.unwrap_or(a.income).ceil() as i64).sum::<i64>();
+            *amount = (*amount - prior).max(0);
+        }
         let mut distributions = Vec::new();
+        let mut service = Vec::new();
         let crisis = self.dynamic_crises.industry_effects(boundary.current_day());
         self.enterprises.industry_daily_batches.clear();
         let previous_stops = std::mem::take(&mut self.enterprises.industry_daily_stops);
@@ -181,9 +195,13 @@ impl InitialWorld {
             // one trial batch for the original AI operator. The shift below
             // checks net margin with today's productive crew, not the nominal
             // headcount used in capital reviews. Only production reopens it.
+            // The capital review checks shelf stock only. A trial may also
+            // source a real missing lot at the mine today. The shift enforces
+            // contest, crew, resources, margin, demand and payment before
+            // extracting anything, and only a completed batch reopens it.
             let trial = stopped && operator == plant.organization()
-                && self.industrial_opportunity(plant, &crisis)
-                    .is_some_and(|s| s.gap > 0. && s.can_restart);
+                && !crisis.strikes(plant.district_id)
+                && self.industrial_opportunity(plant, &crisis).is_some_and(|s| s.gap > 0.);
             let autonomous = review && !self.player_directs(&operator)
                 && !self.enterprises.equity.contains_key(&operator)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm)
@@ -248,6 +266,14 @@ impl InitialWorld {
             let labor_batches = if wage_bp > base_bp {
                 ((*adults + documented + *recruitable) / crew).min(hours_limit)
             } else { regular };
+            // Review private retained earnings before the scheduling decision.
+            // A missed shift is not a cancellation of prior sales. Exclude
+            // player/equity decisions, troubled credit, takeovers and debt.
+            if review && private && autonomous && !borrowers.contains(&plant.account()) && inputs.classes[3] > 0. {
+                distributions.push(private_distribution::Distribution::for_shift(
+                    &self.macro_economy, plant, &center, crew, wage_bp, plant.daily_capacity,
+                ));
+            }
             let mut shift = ShiftCapacity {
                 batches: plant.daily_capacity, crew, labor_batches,
                 blocked_by: (plant.daily_capacity <= 0).then_some(StopReason::CapacityLimit),
@@ -301,7 +327,7 @@ impl InitialWorld {
                 Some((inputs, remaining)),
                 &mut self.ledger,
                 boundary.snapshot().total_minutes,
-                private.then(|| (invoices.entry(center.clone()).or_default(), base_bp)),
+                private.then(|| (invoices.entry(center.clone()).or_default(), base_bp, room.entry(center.clone()).or_default())),
             )?;
             let completed = match run {
                 IndustrialRun::Produced(batches) => batches,
@@ -348,11 +374,6 @@ impl InitialWorld {
             }
             if completed > 0 {
                 if mandate.is_some() { self.enterprises.stopped.remove(&firm); }
-                if private && autonomous && !borrowers.contains(&plant.account()) && inputs.classes[3] > 0. {
-                    distributions.push(private_distribution::Distribution::for_shift(
-                        &self.macro_economy, plant, &center, crew, wage_bp, completed,
-                    ));
-                }
                 if let Some(limit) = self.enterprises.industry_restart_limits.get_mut(&firm) {
                     // Grow only from an actually completed recovery shift. Normal
                     // operating factories have no restart limit.
@@ -372,6 +393,13 @@ impl InitialWorld {
                     );
                 }
                 let assigned = completed * crew;
+                // Routine shop supplies are distinct from the major overhaul:
+                // a shift of 40 workers wears 1 kg of steel fittings; 350
+                // worker-shifts wear 3.5 kg (one milli-unit) of machine parts.
+                // Quantize down, never charge for an unworked shift.
+                if assigned >= 40 {
+                    service.push((center.clone(), operating_firm.to_owned(), firm.clone(), assigned));
+                }
                 let classified = assigned.min(*adults);
                 let registered = (assigned - classified).min(documented);
                 *remaining -= (assigned * 8) as f64;
@@ -383,9 +411,15 @@ impl InitialWorld {
         }
         crate::formal_bootstrap::step::mark("industrial_shifts");
         self.macro_economy.settle_producer_payouts(
-            &mut self.ledger, boundary.snapshot().total_minutes, invoices,
+            &mut self.ledger, boundary.snapshot().total_minutes, invoices, local,
         )?;
         crate::formal_bootstrap::step::mark("settle_producer_payouts");
+        let minute = boundary.snapshot().total_minutes;
+        for (center, operator, firm, worked) in service {
+            self.macro_economy.service_consumables(&mut self.ledger, &center, &operator,
+                crate::formal_ledger::MAX_AMOUNT, &format!("facility-service:{firm}:{day}"), minute,
+                &[("steel", worked / 40), ("machinery", worked / 350)])?;
+        }
         for payment in distributions {
             payment.settle(&mut self.ledger, boundary.snapshot().total_minutes)?;
         }
@@ -458,7 +492,7 @@ mod tests {
         use StopReason::*;
 
         let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
-        let mut counts = [0_u64; 17];
+        let mut counts = [0_u64; 18];
         let mut observed = [0_u64; 5];
         let mut cloth_sales = 0;
         let mut cloth_batches = 0;
@@ -530,7 +564,7 @@ mod tests {
                     ZeroMargin => 6, NegativeRoundedSurplus => 7, InactiveOperator => 8,
                     Removed => 9, CreditSuspension => 10, Contested => 11, CapacityLimit => 12,
                     ResourceLimit => 13, Strike => 14, MissingMarket => 15,
-                    SubsidySuspended => 16,
+                    SubsidySuspended => 16, InsufficientBacking => 17,
                 };
                 counts[index] += 1;
                 let Some(q) = &stop.assessment else {
@@ -554,6 +588,11 @@ mod tests {
                 }
                 if matches!(stop.reason, MissingMaterials | InsufficientWorkingCash) {
                     assert_ne!(q.commissioned_batches, Some(0));
+                }
+                if stop.reason == InsufficientBacking {
+                    assert!(q.available_cash.is_some_and(|cash| cash >= q.required_cash));
+                    assert_ne!(q.commissioned_batches, Some(0));
+                    assert!(q.labor_batches > 0);
                 }
                 if stop.reason == ZeroMargin { assert_eq!(q.replacement_margin, 0.); }
                 if stop.reason == NegativeRoundedSurplus { assert!(q.rounded_surplus < 0); }

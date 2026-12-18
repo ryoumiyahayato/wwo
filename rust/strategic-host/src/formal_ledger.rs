@@ -241,6 +241,51 @@ impl Ledger {
     #[cfg(test)]
     pub(crate) fn posting_count(&self) -> usize { self.transactions.len() }
 
+    #[cfg(test)]
+    pub(crate) fn p73_consumables(&self, day: i64) -> ([i64; 2], [u64; 3]) {
+        let minute = day * crate::formal_clock::MINUTES_PER_DAY;
+        let mut cost = [0; 2];
+        let mut deliveries = [0; 3];
+        for r in self.transactions.iter().rev().take_while(|r| r.minute == minute) {
+            let payer = if r.id.starts_with("facility-service:") { 0 }
+                else if r.id.starts_with("line-service:") { 1 } else { continue };
+            let good = match r.reference.as_ref() {
+                "steel" => 0, "machinery" => 1, "railway_equipment" => 2,
+                _ => panic!("unexpected maintenance input"),
+            };
+            assert!(r.amount > 0 && r.to.starts_with("account:market_receipts:"));
+            cost[payer] += r.amount;
+            deliveries[good] += 1;
+        }
+        (cost, deliveries)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn p73_reorders(&self, day: i64) -> BTreeMap<String, i64> {
+        let minute = day * crate::formal_clock::MINUTES_PER_DAY;
+        let mut spent = BTreeMap::new();
+        for r in self.transactions.iter().rev().take_while(|r| r.minute == minute) {
+            let Some(id) = r.id.strip_prefix("reorder:formal_shipment:") else { continue };
+            assert_eq!(r.from.as_ref(), SOURCE);
+            assert!(r.amount > 0 && self.has_payment_batch(&format!("formal_shipment:{id}")));
+            *spent.entry(r.reference.to_string()).or_default() += r.amount;
+        }
+        spent
+    }
+
+    /// P70 audit definition: actual receipts to the manual wallet. A settlement
+    /// boundary can share its timestamp with the following day's first posting.
+    #[cfg(test)]
+    pub(crate) fn p73_manual_receipts(&self, day: i64, skip: usize) -> (usize, i64) {
+        let end = day * crate::formal_clock::MINUTES_PER_DAY;
+        let start = self.transactions.partition_point(|r| r.minute < end - crate::formal_clock::MINUTES_PER_DAY);
+        let amount = self.transactions.iter().skip(start + skip).filter(|r| {
+            r.currency.as_ref() == CURRENCY && r.to.starts_with("account:cohort:producers:")
+                && r.to.ends_with(":0") && matches!(r.kind.as_ref(), "wage" | "dividend" | "producer_receipts")
+        }).map(|r| r.amount).sum();
+        (self.transactions.iter().rev().take_while(|r| r.minute == end).count(), amount)
+    }
+
     /// Account-only reads must not materialize the historical journal.
     pub(crate) fn cash_accounts(&self) -> impl Iterator<Item = (&str, &str, i64)> {
         self.accounts.iter().filter(|(_, a)| a.denomination == CURRENCY)
@@ -550,6 +595,14 @@ impl Ledger {
             .map(|(id, row)| (id.as_str(), row.account_id.as_str(), row.amount))
     }
 
+    // The ledger hold is the only persistent equipment request. It carries
+    // a buyer budget, not a claim on any seller's stock or cargo capacity.
+    pub(crate) fn machine_holds(&self) -> impl Iterator<Item = (&str, &str, i64)> {
+        self.regional.iter().flat_map(|r| r.reservations.range("machine-order:".to_owned()..))
+            .take_while(|(id, _)| id.starts_with("machine-order:"))
+            .map(|(id, row)| (id.as_str(), row.account_id.as_str(), row.amount))
+    }
+
     pub(crate) fn counter_holds(&self) -> impl Iterator<Item = (&str, &str, i64)> {
         self.regional.iter().flat_map(|r| r.reservations.range("counter:".to_owned()..))
             .take_while(|(id, _)| id.starts_with("counter:"))
@@ -599,17 +652,40 @@ impl Ledger {
         self.last_minute = previous;
     }
 
-    /// Fund one atomic payment or payment batch from the statistical reserve.
-    /// The callback must leave the ledger unchanged on failure.
+    /// Whole-world initialization only. The subscription converts a specific
+    /// opening endowment; it is not an ongoing line of wholesale credit.
+    pub(crate) fn subscribe_opening_capital(&mut self, market: &str, till: &mut f64, amount: i64,
+        reference: &str, pay: impl FnOnce(&mut Self, &str) -> io::Result<()>) -> io::Result<()> {
+        if self.last_minute != 0 || !reference.starts_with("market_subscription:firm:market_opening_")
+            || !(1..=MAX_AMOUNT).contains(&amount) || !till.is_finite() || *till < amount as f64 {
+            return Err(invalid("insufficient or invalid opening capital"));
+        }
+        self.post_conversion(market, amount, reference, 0, "opening_cash", pay)?;
+        *till -= amount as f64;
+        Ok(())
+    }
+
+    /// The callback must leave the ledger unchanged on failure. Never debit
+    /// backing until both the issuance and the actual payment have succeeded.
     pub(crate) fn pay_with_market_reserve(
-        &mut self, market: &str, reserve: i64, reference: &str, minute: i64,
-        pay: impl FnOnce(&mut Self, &str) -> io::Result<()>,
+        &mut self, market: &str, stock: &mut crate::formal_macro::Redeemable, reserve: i64,
+        reference: &str, minute: i64, pay: impl FnOnce(&mut Self, &str) -> io::Result<()>,
     ) -> io::Result<()> {
+        if !(0..=stock.amount().min(MAX_AMOUNT)).contains(&reserve) {
+            return Err(invalid("insufficient redeemable wholesale reserve"));
+        }
         if reserve == 0 { return pay(self, market); }
-        let id = format!("reserve_conversion:{market}:{reference}");
+        self.post_conversion(market, reserve, reference, minute, "reserve_conversion", pay)?;
+        stock.spend(reserve);
+        Ok(())
+    }
+
+    fn post_conversion(&mut self, market: &str, reserve: i64, reference: &str, minute: i64,
+        kind: &str, pay: impl FnOnce(&mut Self, &str) -> io::Result<()>) -> io::Result<()> {
+        let id = format!("{kind}:{market}:{reference}");
         let (account, created) = self.market_receipts_account(market)?;
         let previous_minute = self.last_minute;
-        if let Err(error) = self.fund_from_issue(&id, &account, reserve, minute, "reserve_conversion", market) {
+        if let Err(error) = self.fund_from_issue(&id, &account, reserve, minute, kind, market) {
             if created { self.remove_account(&account); }
             return Err(error);
         }
@@ -638,6 +714,16 @@ impl Ledger {
 
     pub(crate) fn ensure_market_seller(&mut self, market: &str) -> io::Result<()> {
         self.market_receipts_account(market).map(|_| ())
+    }
+
+    /// Opening a previously unused seller is part of the payment. A refused
+    /// batch must not leave even an empty account or an owner index behind.
+    pub(crate) fn with_market_seller(&mut self, market: &str,
+        post: impl FnOnce(&mut Self) -> io::Result<()>) -> io::Result<()> {
+        let (account, created) = self.market_receipts_account(market)?;
+        let result = post(self);
+        if created && result.is_err() { self.remove_account(&account); }
+        result
     }
 
     pub(crate) fn market_cash(&self, market: &str) -> i64 {
@@ -1464,7 +1550,7 @@ mod tests {
         let market = format!("account:market_receipts:{owner}");
         assert_eq!(ledger.default_account(owner).unwrap().account_id, treasury);
         assert!(ledger.ensure_market_seller(owner).is_err());
-        assert!(ledger.pay_with_market_reserve(owner, 1, "account_index", 0, |_, _| {
+        assert!(ledger.pay_with_market_reserve(owner, &mut crate::formal_macro::Redeemable::fixture(1), 1, "account_index", 0, |_, _| {
             panic!("ambiguous owner reached settlement")
         }).is_err());
         assert_eq!(ledger.default_account(owner).unwrap().account_id, treasury);
@@ -1533,14 +1619,19 @@ mod tests {
         let before = ledger.snapshot();
         let market = "market:destination";
         let reference = "freight-lot:1:destination";
-        assert!(ledger.pay_with_market_reserve(market, 100, reference, 10, |ledger, market| {
+        let mut stock = crate::formal_macro::Redeemable::fixture(100);
+        assert!(ledger.pay_with_market_reserve(market, &mut stock, 100, reference, 10, |ledger, market| {
             ledger.pay_market_bid(market, "person:unknown", reference, 100, 10)
         }).is_err());
         assert_eq!(ledger.snapshot(), before);
 
-        ledger.pay_with_market_reserve(market, 100, reference, 10, |ledger, market| {
+        assert_eq!(stock.amount(),100);
+        ledger.pay_with_market_reserve(market, &mut stock, 100, reference, 10, |ledger, market| {
             ledger.pay_market_bid(market, "person:seller", reference, 100, 10)
         }).unwrap();
+        assert_eq!(stock.amount(),0);
+        assert!(ledger.pay_with_market_reserve(market, &mut stock, 1, "next", 11,
+            |_, _| panic!("no backing")).is_err());
         assert_eq!(ledger.default_account("person:seller").unwrap().cash, 120);
         let after = ledger.snapshot();
         assert_eq!(Ledger::restore(&after, false).unwrap().cash_conservation(), (120, 120));

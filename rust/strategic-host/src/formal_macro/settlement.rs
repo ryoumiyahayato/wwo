@@ -111,7 +111,6 @@ impl MacroEconomy {
                 if self.local[destination].producer_cash < value as f64 {
                     return Err(invalid("importer working capital exhausted"));
                 }
-                ledger.ensure_market_seller(&self.markets[origin].id)?;
                 Cow::Owned(Ledger::market_account_id(&self.markets[origin].id))
             }
         };
@@ -126,18 +125,48 @@ impl MacroEconomy {
         }
         let internal = origin == receiver;
         let receipts_due = Self::producer_receipts_due(&self.producer_receipts, receiver);
+        let seller_market = self.markets[origin].id.clone();
         let market = self.markets.get_mut(receiver).unwrap();
         let pay = |ledger: &mut Ledger, _: &str| {
-            ledger.batch_payment(id, if internal { &legs[1..] } else { &legs }, now, &BTreeMap::new())
+            ledger.with_market_seller(&seller_market, |l| {
+                l.batch_payment(id, if internal { &legs[1..] } else { &legs }, now, &BTreeMap::new())
+            })
         };
-        // Spend imported working capital first. Protect producer receipts when funding the remaining fare.
-        if internal {
-            market.pay_order(ledger, fare, receipts_due, id, now, pay)?;
-        } else {
-            let market_id = market.id.clone();
-            ledger.pay_with_market_reserve(&market_id, value, &goods_id, now, |ledger, _| {
-                market.pay_order(ledger, value + fare, receipts_due, id, now, pay)
+        // First the market's own free cash, then this shop's posted receipts,
+        // finally finite specie. The goods leg alone may use import specie.
+        let bill = if internal { fare } else {
+            value.checked_add(fare).filter(|n| (0..=MAX_AMOUNT).contains(n))
+                .ok_or_else(|| invalid("invalid landed cost"))?
+        };
+        let shortfall = (bill - market.available_cash(ledger, receipts_due)).max(0);
+        let draw = self.reorders.get_mut(destination);
+        let used = draw.as_ref().map_or(0, |r| r.left().min(shortfall));
+        let market_id = market.id.clone();
+        // shortfall already excludes all prior seller claims and reservations.
+        // Repricing the market's free cash after the transfer would pledge
+        // this order's earmarked proceeds against those same claims again.
+        // The callback is reached only after the exact draw has been posted.
+        let mut dispatch = |ledger: &mut Ledger| -> io::Result<()> {
+            let deficit = shortfall - used;
+            let imports = if internal { 0 } else { deficit.min(value).min(market.import_budget()) };
+            let regular = deficit - imports;
+            if regular > market.convertible() {
+                return Err(invalid(if internal { "market cannot fund the purchase" } else { "import not funded" }));
+            }
+            let ordinary = &mut market.convertible;
+            ledger.pay_with_market_reserve(&market_id, &mut market.import_specie, imports, &goods_id, now, |ledger, _| {
+                ledger.pay_with_market_reserve(&market_id, ordinary, regular, id, now, pay)
             })?;
+            market.withdraw_float(regular as f64);
+            Ok(())
+        };
+        if used > 0 {
+            ledger.pay_reorder(draw.unwrap(), destination, &market_id, now, id, used, dispatch)?;
+            // Unused proceeds stay in the original account and remain in
+            // sales for tomorrow. Never distribute today's consumed draw.
+            self.local.get_mut(destination).unwrap().sales -= used as f64;
+        } else {
+            dispatch(ledger)?;
         }
         self.local.get_mut(destination).unwrap().producer_cash -= value as f64;
         let producer = self.local.get_mut(source).unwrap();

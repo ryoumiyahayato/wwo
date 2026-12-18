@@ -5,10 +5,10 @@ use std::io;
 
 /// Convert exactly the local purchaser's payment into the formal ledger. The
 /// market receipt balance is only a bridge; existing sellers retain every unit.
-fn pay_liquidation_purchase(credit: &mut PrivateCredit, ledger: &mut Ledger, market: &str,
+fn pay_liquidation_purchase(credit: &mut PrivateCredit, ledger: &mut Ledger, market: &mut crate::formal_macro::Market, due: i64,
     suffix: &str, to: &str, amount: i64, minute: i64, kind: &str, estate: &str) -> io::Result<bool> {
     let id = format!("private_credit:{suffix}");
-    let from = format!("account:market_receipts:{market}");
+    let from = format!("account:market_receipts:{}", market.id);
     if credit.flows.contains_key(&id) {
         return credit.pay(ledger, suffix, &from, to, amount, minute, kind, estate);
     }
@@ -16,7 +16,7 @@ fn pay_liquidation_purchase(credit: &mut PrivateCredit, ledger: &mut Ledger, mar
     if !(1..=MAX_AMOUNT).contains(&amount) || case.proceeds > MAX_AMOUNT - amount {
         return Err(invalid("liquidation proceeds exceed numeric bounds"));
     }
-    ledger.pay_with_market_reserve(market, amount, &id, minute, |ledger, _| {
+    market.pay_order(ledger, amount, due, &id, minute, |ledger, _| {
         if credit.pay(ledger, suffix, &from, to, amount, minute, kind, estate)? {
             Ok(())
         } else {
@@ -71,8 +71,6 @@ impl InitialWorld {
             return Ok(true);
         }
         let center = self.credit_center(&plant)?;
-        let market = self.macro_economy.markets().get(&plant.polity)
-            .ok_or_else(|| invalid("unknown liquidation polity market"))?.id.clone();
         let minute = self.ledger.last_minute().max(day * MINUTES_PER_DAY);
         let mut complete = true;
         for good in plant.inputs.keys() {
@@ -91,8 +89,8 @@ impl InitialWorld {
             }
             let credit = &mut self.finance.private_credit;
             let ledger = &mut self.ledger;
-            let (sold, amount) = self.macro_economy.credit_liquidation_sale(&plant.polity, &center, good, offered,
-                |amount| pay_liquidation_purchase(credit, ledger, &market, &suffix, &to, amount, minute, "goods", estate))?;
+            let (sold, amount) = self.macro_economy.credit_liquidation_sale(&plant.polity, &center, good, offered, ledger,
+                |ledger, market, due, amount| pay_liquidation_purchase(credit, ledger, market, due, &suffix, &to, amount, minute, "goods", estate))?;
             if sold > 0 {
                 *credit.sites.get_mut(asset).unwrap().disposed_materials_milli.entry(good.clone()).or_default() += sold;
                 credit.cases.get_mut(estate).unwrap().proceeds += amount;
@@ -114,8 +112,8 @@ impl InitialWorld {
             .ok_or_else(|| invalid("liquidation market has no machinery quote"))?.price_centimes;
         let credit = &mut self.finance.private_credit;
         let ledger = &mut self.ledger;
-        let (sold, amount) = self.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", offered,
-            |amount| pay_liquidation_purchase(credit, ledger, &market, &suffix, &to, amount, minute, "asset_trade", estate))?;
+        let (sold, amount) = self.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", offered, ledger,
+            |ledger, market, due, amount| pay_liquidation_purchase(credit, ledger, market, due, &suffix, &to, amount, minute, "asset_trade", estate))?;
         if sold > 0 {
             let cumulative_book = i128::from(equipment_value) * (disposed_quantity + i128::from(sold))
                 / i128::from(equipment_quantity);
@@ -163,9 +161,9 @@ mod tests {
         let estate_cash = world.ledger.default_account(FOREST_FIRM).unwrap().cash;
         let ledger_cash = world.ledger.cash_conservation().0;
         let ledger = &mut world.ledger;
-        let sold = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", 1_000, |amount| {
+        let sold = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", 1_000, ledger, |ledger, market, due, amount| {
             assert_eq!(amount, 700);
-            ledger.pay_with_market_reserve(&market, amount, "local_liquidation_test", 0, |ledger, _| {
+            market.pay_order(ledger, amount, due, "local_liquidation_test", 0, |ledger, _| {
                 ledger.transfer("local_liquidation_test", &seller, &plant.account(), amount, 0, "asset_trade", FOREST)
             })?;
             Ok(true)
@@ -194,8 +192,8 @@ mod tests {
         let before = serde_json::to_value(&world.macro_economy.local).unwrap();
         let stock = world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory;
         let ledger = world.ledger.snapshot();
-        assert_eq!(world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", 1_000,
-            |amount| { assert_eq!(amount, 700); Ok(false) }).unwrap(), (0, 0));
+        assert_eq!(world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", 1_000, &mut world.ledger,
+            |_, _, _, amount| { assert_eq!(amount, 700); Ok(false) }).unwrap(), (0, 0));
         assert_eq!(serde_json::to_value(&world.macro_economy.local).unwrap(), before);
         assert_eq!(world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory, stock);
         assert_eq!(world.ledger.snapshot(), ledger);

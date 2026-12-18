@@ -6,6 +6,7 @@ pub(crate) use market_production::{IndustrialRun, ShiftCapacity, CARRIAGE};
 use crate::formal_bootstrap::market_stability_soak as soak;
 mod catalog;
 mod settlement;
+mod service;
 mod detention;
 pub use settlement::{Agreement, SettlementMode};
 #[path = "formal_enterprise/credit_market.rs"]
@@ -142,6 +143,8 @@ pub(crate) struct MarketInputs {
 
 #[derive(Clone, Copy, Default)]
 struct MaterialOrder {
+    // Units, not a daily rate: at most one whole machine per cash hold.
+    pending_assets: f64,
     ordered: f64,
     taken: f64,
     direct: f64,
@@ -170,6 +173,10 @@ pub struct MacroEconomy {
     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
     industrial_orders: BTreeMap<String, BTreeMap<String, MaterialOrder>>,
     industrial_bids: BTreeMap<String, BTreeMap<String, IndustrialBid>>,
+    // Same-boundary quote ceilings only. The original cash is never moved
+    // until the carrier and stock are committed, and never via a voucher.
+    reorders: BTreeMap<String, crate::formal_ledger::producer_clearing::Reorder>,
+    service_requests: BTreeMap<String, service::ServiceRequest>,
     industrial_payroll: BTreeMap<String,f64>,
     industrial_hours: BTreeMap<String,f64>,
 }
@@ -226,10 +233,26 @@ impl DistrictCommodity<'_> {
     }
 }
 
+/// A non-clonable right to redeem a specific, already existing stock of
+/// wholesale specie. Statistical sales and turnover never create this right.
+pub(crate) struct Redeemable(i64);
+
+impl Redeemable {
+    pub(crate) fn amount(&self) -> i64 { self.0 }
+    pub(crate) fn spend(&mut self, n: i64) {
+        assert!((0..=self.0).contains(&n));
+        self.0 -= n;
+    }
+    #[cfg(test)]
+    pub(crate) fn fixture(n: i64) -> Self { Self(n) }
+}
+
 pub struct Market {
     pub id: String,
     pub commodities: BTreeMap<String, CommodityState>,
     pub gold_reserve_units: f64,
+    convertible: Redeemable,
+    import_specie: Redeemable,
     pub trade_balance_centimes: i64,
     pub tariff_revenue_centimes: i64,
     daily_totals: Option<DailyTotals>,
@@ -350,27 +373,54 @@ impl MacroEconomy {
             }).collect();
             let confidence = (country.confidence as f64 / BASIS_POINTS as f64).max(0.1);
             let gold_reserve_units = (population as f64 * country.income as f64 * confidence / 1_000_000.0).max(1.0);
+            // One day's imported goods float out of the existing seven-day
+            // wholesale reserve (same horizon as local working advances).
+            // Remove that day's backing from the general till, not in addition.
+            let imports = gold_reserve_units.floor() as i64 / 7;
+            let gold_reserve_units = gold_reserve_units - imports as f64;
             markets.insert(unit.clone(), Market {
                 id: format!("market:legacy_aggregate:{unit}"),
                 commodities,
                 gold_reserve_units,
+                convertible: Redeemable(gold_reserve_units.floor() as i64),
+                import_specie: Redeemable(imports),
                 trade_balance_centimes: 0,
                 tariff_revenue_centimes: 0,
                 daily_totals: None,
                 wholesale_reserve_audit: None,
             });
         }
-        Self { trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(),industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+        Self { trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     pub fn markets(&self) -> &BTreeMap<String, Market> {
         &self.markets
     }
 
+    pub(crate) fn reorder_cash(&self, center: &str) -> i64 {
+        self.reorders.get(center).map_or(0, |r| r.left())
+    }
+
+    pub(crate) fn close_reorders(&mut self) { self.reorders.clear(); }
+
     /// Posted seller receipts remain payable to the producing catchments.
     /// Only the market's unencumbered cash and wholesale reserve fund new orders.
     pub(crate) fn trade_budget(&self, unit: &str, ledger: &Ledger) -> i64 {
         self.markets[unit].available_trade_budget(ledger, Self::producer_receipts_due(&self.producer_receipts, unit))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_only_reorder_funding(&mut self, ledger: &Ledger, center: &str, sale: i64) {
+        // Model exhausted backing; the test must use posted retail cash alone.
+        let local = self.local.get_mut(center).unwrap();
+        let market = self.markets.get_mut(&local.unit).unwrap();
+        market.convertible.0 = 0;
+        market.import_specie.0 = 0;
+        let r = ledger.reorder_limit(center, &market.id, 0, sale, 0).unwrap();
+        assert_eq!(r.left(), sale);
+        self.reorders.insert(center.into(), r);
+        local.sales += sale as f64;
+        local.producer_cash += sale as f64;
     }
 
     #[cfg(test)]
@@ -430,6 +480,32 @@ impl MacroEconomy {
 
     pub(crate) fn target_stock_days(&self, good: &str) -> Option<f64> {
         self.inputs.indexes.get(good).map(|&index| self.inputs.commodities[index].target_stock_days)
+    }
+
+    pub(crate) fn machine_limit_price(&self, center: &str) -> i64 {
+        // An indication for setting a buyer limit, never an executable quote.
+        let ticks = self.local[center].goods["machinery"].ask_ticks();
+        crate::formal_household::demand::precise_expense(1000, ticks.max(0) as u64) as i64
+    }
+
+    pub(crate) fn capital_bids(&self, ledger: &Ledger) -> BTreeMap<String, f64> {
+        let mut count = BTreeMap::new();
+        for (key, _, limit) in ledger.machine_holds() {
+            let Some((_, center)) = key.rsplit_once('|') else { continue };
+            if self.local.contains_key(center) && self.machine_limit_price(center) <= limit {
+                *count.entry(center.to_owned()).or_default() += 1.;
+            }
+        }
+        count
+    }
+
+    pub(crate) fn offer_machine_work(&mut self, bids: BTreeMap<String, f64>,
+        inbound: &BTreeMap<(String, String), f64>) {
+        for (center, quantity) in bids {
+            let arriving = inbound.get(&(center.clone(), "machinery".into())).copied().unwrap_or_default();
+            self.industrial_orders.entry(center).or_default().entry("machinery".into())
+                .or_default().pending_assets = (quantity - arriving).max(0.);
+        }
     }
 
     pub(crate) fn note_replacement_cost(&mut self, center: String, good: String, cost: f64) {
@@ -868,6 +944,8 @@ impl MacroEconomy {
         }
         self.check_responsibility(population, managed_population)?;
         self.industrial_bids.clear();
+        self.reorders.clear();
+        self.service_requests.clear();
         let hour = clock.current_hour();
         for market in self.markets.values_mut() {
             for state in market.commodities.values_mut() {
@@ -1216,7 +1294,7 @@ impl MacroEconomy {
 
     /// The aggregate fallback buys for two settlements out of its own warehouse.
     /// Count only orders backed by wallets once the first clearing is available.
-    pub(crate) fn aggregate_shortages(&self, receiver: &str, inbound: &BTreeMap<(String, String), f64>)
+    pub(crate) fn aggregate_shortages(&self, receiver: &str, inbound: &BTreeMap<(String, String), f64>, machines: f64)
         -> Vec<(String, f64, FreightMass)>
     {
         let market = &self.markets[receiver].id;
@@ -1231,7 +1309,8 @@ impl MacroEconomy {
             } else {
                 (node.funded_daily_orders(id), node.funded_household_orders(id)[1])
             };
-            let target = pending + (SPOT_DAYS * (daily - stock.produced) - stock.inventory).max(0.);
+            let assets = if id == "machinery" { machines } else { 0. };
+            let target = pending + (SPOT_DAYS * (daily - stock.produced).max(0.) + assets - stock.inventory).max(0.);
             if target <= QUANTITY_EPSILON { return None; }
             let due = inbound.get(&(market.clone(), id.clone())).copied().unwrap_or_default();
             let unmet = target.min(liquidity) - due;
@@ -1337,6 +1416,47 @@ mod producer_receipts_tests {
     use crate::formal_bootstrap::WorldBootstrap;
 
     #[test]
+    fn p73b_backing_is_one_stock_not_recharged_by_turnover() {
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let unit = world.player_market_unit().unwrap();
+        let people = world.population_units();
+        let mut economy = MacroEconomy::initialize(Arc::clone(&world.macro_economy().inputs), people);
+        let country = &economy.inputs.countries[unit];
+        let opening = (people[unit] as f64 * country.income as f64 *
+            (country.confidence as f64 / BASIS_POINTS as f64).max(0.1) / 1_000_000.).max(1.);
+        let market = economy.markets.get_mut(unit).unwrap();
+        assert_eq!(market.convertible() + market.import_budget(), opening.floor() as i64);
+        let mut book = Ledger::initialize_people([("person:buyer", 31), ("person:seller", 0)]).unwrap();
+        book.buy_from_market("person:buyer", &market.id, "stock", 31, 0).unwrap();
+        let initial = market.convertible();
+        market.pay_order(&mut book,31,0,"ordinary",1,|l,id|
+            l.pay_market_bid(id,"person:seller","ordinary",31,1)).unwrap();
+        assert_eq!((market.convertible(),book.base_money()),(initial,31));
+        let saved = book.snapshot();
+        assert!(market.pay_order(&mut book,initial + 1,0,"excess",2,|_,_| panic!()).is_err());
+        assert!(market.pay_order(&mut book,1,0,"sale",2,|_,_| Err(invalid("cancel"))).is_err());
+        assert_eq!((book.snapshot(),market.convertible()),(saved,initial));
+        market.pay_order(&mut book,1,0,"sale",2,|l,id|
+            l.pay_market_bid(id,"person:seller","sale",1,2)).unwrap();
+        assert_eq!((book.base_money(),market.convertible()),(32,initial - 1));
+        market.gold_reserve_units += 100_000.;
+        assert_eq!(market.convertible(),initial - 1);
+        let row = market.snapshot(unit,0);
+        market.restore(map(&row).unwrap()).unwrap();
+        assert_eq!(market.convertible(),initial - 1);
+        assert_eq!(book.cash_conservation(),(32,32));
+        // A high statistical balance in the payload must not permit even
+        // one extra centime of domestic or import backing.
+        for (field, cap) in [("remaining_specie", initial), ("import_specie", market.import_budget())] {
+            let mut bad = row.clone();
+            let fields = bad[1].as_array_mut().unwrap();
+            fields.iter_mut().find(|r| r[0] == field).unwrap()[1] = typed_int(cap + 1);
+            assert!(market.restore(map(&bad).unwrap()).is_err());
+            assert_eq!(market.convertible(), initial - 1);
+        }
+    }
+
+    #[test]
     fn producer_totals_follow_posting_redemption_and_rebuild() {
         let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
         let unit = world.player_market_unit().unwrap();
@@ -1363,23 +1483,37 @@ impl Market {
         self.available_trade_budget(ledger, 0)
     }
 
+    pub(crate) fn import_budget(&self) -> i64 { self.import_specie.amount() }
+
+    pub(crate) fn convertible(&self) -> i64 {
+        self.convertible.amount().min(self.gold_reserve_units.floor() as i64)
+    }
+
+    // Loss of actual float (rebate or working advance) can only lower the
+    // remaining backing. A future accounting inflow cannot undo that loss.
+    fn withdraw_float(&mut self, amount: f64) {
+        self.gold_reserve_units -= amount;
+        self.convertible.0 = self.convertible();
+    }
+
     fn available_cash(&self, ledger: &Ledger, receipts_due: i64) -> i64 {
         ledger.market_cash(&self.id).saturating_sub(receipts_due).max(0)
     }
 
     fn available_trade_budget(&self, ledger: &Ledger, receipts_due: i64) -> i64 {
         self.available_cash(ledger, receipts_due)
-            .saturating_add(self.gold_reserve_units.floor() as i64).min(MAX_AMOUNT)
+            .saturating_add(self.convertible()).min(MAX_AMOUNT)
     }
 
-    fn pay_order(
+    pub(crate) fn pay_order(
         &mut self, ledger: &mut Ledger, amount: i64, receipts_due: i64, reference: &str, now: i64,
         pay: impl FnOnce(&mut Ledger, &str) -> io::Result<()>,
     ) -> io::Result<()> {
+        if !(0..=MAX_AMOUNT).contains(&amount) { return Err(invalid("invalid order amount")); }
         let shortfall = (amount - self.available_cash(ledger, receipts_due)).max(0);
-        if shortfall > self.gold_reserve_units.floor() as i64 { return Err(invalid("market cannot fund the purchase")); }
-        ledger.pay_with_market_reserve(&self.id, shortfall, reference, now, pay)?;
-        self.gold_reserve_units -= shortfall as f64;
+        if shortfall > self.convertible() { return Err(invalid("market cannot fund the purchase")); }
+        ledger.pay_with_market_reserve(&self.id, &mut self.convertible, shortfall, reference, now, pay)?;
+        self.withdraw_float(shortfall as f64);
         Ok(())
     }
 
@@ -1410,6 +1544,15 @@ impl Market {
             }
         }
         self.gold_reserve_units = nonnegative(row, "gold_reserve_units")?;
+        // Older saves do not carry the provenance of their statistical float.
+        // It is still working capital, never a fresh issuance entitlement.
+        let domestic = lookup(row, "remaining_specie").map(integer).transpose()?.unwrap_or(0);
+        let imports = lookup(row, "import_specie").map(integer).transpose()?.unwrap_or(0);
+        if !(0..=self.convertible()).contains(&domestic) || !(0..=self.import_budget()).contains(&imports) {
+            return Err(invalid("saved specie exceeds wholesale backing"));
+        }
+        self.convertible.0 = domestic;
+        self.import_specie.0 = imports;
         self.wholesale_reserve_audit = None;
         self.trade_balance_centimes = integer(field(row, "trade_balance_centimes")?)?;
         self.tariff_revenue_centimes = integer(field(row, "tariff_revenue_centimes")?)?;
@@ -1452,6 +1595,8 @@ impl Market {
             ("daily_metrics", metrics),
             ("daily_totals", totals),
             ("gold_reserve_units", encode_number(self.gold_reserve_units)),
+            ("remaining_specie", typed_int(self.convertible())),
+            ("import_specie", typed_int(self.import_budget())),
             ("trade_balance_centimes", typed_int(self.trade_balance_centimes)),
             ("tariff_revenue_centimes", typed_int(self.tariff_revenue_centimes)),
             ("last_settlement_hour", typed_int(hour)),
