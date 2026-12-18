@@ -119,6 +119,7 @@ impl InitialWorld {
     }
 
     fn freight_merchants(&self) -> Vec<Merchant> {
+        #[cfg(test)] let _dt_30=crate::diag_timer::scope(30,(0) as usize);
         self.organizations()
             .filter(|org| org.is_merchant() && self.counter_open(&org.id))
             .filter_map(|org| {
@@ -228,6 +229,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn settle_arbitrage_with(&mut self,
         mut book: crate::formal_bootstrap::bulk_trade::InboundBook) -> io::Result<()> {
+        #[cfg(test)] let _dt_27=crate::diag_timer::scope(27,(0) as usize);
         let policy = self.trade_policy();
         let pending = self.freight.awaiting_bid.len();
         for id in self.freight.awaiting_bid.clone() {
@@ -289,6 +291,7 @@ impl InitialWorld {
         incoming: &BTreeMap<(String, String), f64>,
         soon: &BTreeMap<(String, String), f64>,
     ) -> Option<Order> {
+        #[cfg(test)] let _dt_28=crate::diag_timer::scope(28,(0) as usize);
         let to = &carrier.station;
         let modes = policy.modes(&owner.station, to, None)?;
         let source = self.market_unit_at(&owner.place)?.to_owned();
@@ -430,6 +433,7 @@ impl InitialWorld {
     }
 
     fn book_arbitrage(&mut self, owner: &Merchant, order: Order) -> io::Result<()> {
+        #[cfg(test)] let _dt_29=crate::diag_timer::scope(29,(0) as usize);
         let target = self.market_unit_at(&order.plan.route().to).ok_or_else(|| invalid("missing bid market"))?;
         if order.merchant != owner.party.org || order.funding.customer.unit != target
             || self.market_unit_at(&owner.place) != Some(order.funding.supplier.unit.as_str()) {

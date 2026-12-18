@@ -168,6 +168,7 @@ impl Ledger {
     }
 
     fn expired_batches(&self, cutoff: i64) -> ExpiredBatches {
+        #[cfg(test)] let _dt_24=crate::diag_timer::scope(24,(self.regional.as_ref().map_or(0,|r|r.payment_batches.len())) as usize);
         let end = self.transactions.partition_point(|r| r.minute < cutoff);
         let rows = self.regional.iter().flat_map(|r| &r.payment_batches).filter_map(|(id, batch)| {
             let fields = map(batch).unwrap();
@@ -179,6 +180,7 @@ impl Ledger {
     }
 
     pub(crate) fn prepare_receipt_history(&self, now: i64) -> Retention {
+        #[cfg(test)] let _dt_25=crate::diag_timer::scope(25,(self.transactions.len()) as usize);
         let cutoff = now - WINDOW;
         let previous = self.carry.as_ref().map_or(0, |c| c.cutoff);
         if cutoff <= previous { return Retention::default(); }
@@ -413,6 +415,7 @@ impl Ledger {
     }
 
     pub(crate) fn close_history(&mut self, now: i64, mut live: Retention) -> io::Result<()> {
+        #[cfg(test)] let _dt_26=crate::diag_timer::scope(26,(self.transactions.len()) as usize);
         use MonetaryVoucherKind::*;
         let cutoff = now - WINDOW;
         if cutoff <= self.carry.as_ref().map_or(0, |c| c.cutoff) {
@@ -458,6 +461,7 @@ impl Ledger {
             carry.producers = prefix.producers;
         }
         use rayon::prelude::*;
+        #[cfg(test)] let _dt_40=crate::diag_timer::scope(40,(end) as usize);
         let mut keep: Vec<_> = self.transactions[..end].par_iter().with_min_len(256)
             .map(|r| live.ids.contains(&*r.id) || live.references.contains(&*r.reference)).collect();
         if let Some(regional) = &mut self.regional {
@@ -479,6 +483,7 @@ impl Ledger {
                 if id.starts_with("organization_fund:") { carry.fund_orders.insert(id); }
             }
         }
+        #[cfg(test)] drop(_dt_40);
         let money = &mut self.money;
         let count = money.monetary_vouchers.partition_point(|v| v.minute < cutoff);
         for v in money.monetary_vouchers.drain(..count) {
@@ -500,6 +505,7 @@ impl Ledger {
         for v in &mut money.monetary_vouchers {
             v.after_payments -= removed;
         }
+        #[cfg(test)] let _dt_41=crate::diag_timer::scope(41,(self.transactions.len()) as usize);
         let mut remap = vec![usize::MAX; self.transactions.len()];
         let mut retained = Vec::with_capacity(self.transactions.len() - removed);
         for (index, r) in self.transactions.drain(..).enumerate() {
@@ -535,6 +541,7 @@ impl Ledger {
         for rows in carry.fiscal.values_mut() {
             rows.retain(|&m, _| m > now - REVIEW_DAYS * MINUTES_PER_DAY);
         }
+        #[cfg(test)] drop(_dt_41);
         self.transactions = retained;
         // Preserve both account order and receipt order without re-searching
         // three string-keyed maps for every surviving transaction.

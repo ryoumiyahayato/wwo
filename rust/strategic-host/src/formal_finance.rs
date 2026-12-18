@@ -583,6 +583,7 @@ impl InitialWorld {
     // With only a market of origin/destination, use fractions of its level-two
     // jurisdictions. Unknown shares carry no claim. Place-specific freight uses its district.
     pub(super) fn customs_shares(&self, unit: &str, place: Option<&str>) -> BTreeMap<Option<String>, i64> {
+        #[cfg(test)] let _dt_16=crate::diag_timer::scope(16,(usize::from(place.is_none())) as usize);
         let mut shares = BTreeMap::new();
         if let Some(&id) = place.and_then(|p| self.administrative_opening.places.get(p)) {
             shares.insert(self.district_owner(id).map(str::to_owned), 1);
@@ -710,6 +711,7 @@ impl InitialWorld {
         places: Option<(&str, &str)>,
         value: i64,
     ) -> Vec<(String, i64)> {
+        #[cfg(test)] let _dt_15=crate::diag_timer::scope(15,(usize::from(places.is_none())) as usize);
         if origin == destination
             && !places.is_some_and(|(a, b)| {
                 a != b
@@ -790,6 +792,7 @@ impl InitialWorld {
     }
 
     pub(super) fn assess_arrivals(&mut self, first: usize) -> io::Result<()> {
+        #[cfg(test)] let _dt_17=crate::diag_timer::scope(17,(self.macro_economy.last_arrivals().len().saturating_sub(first)) as usize);
         for i in first..self.macro_economy.last_arrivals().len() {
             let row = &self.macro_economy.last_arrivals()[i];
             if matches!(row.settlement(), crate::formal_macro::SettlementMode::DirectAllocation) { continue; }
@@ -807,6 +810,7 @@ impl InitialWorld {
     }
 
     pub(super) fn settle_customs(&mut self) -> io::Result<()> {
+        #[cfg(test)] let _dt_18=crate::diag_timer::scope(18,(self.finance.customs_due.len()) as usize);
         let day = self.clock.current_day();
         for (unit, claims) in &mut self.finance.customs_due {
             for (government, due) in claims.iter_mut() {

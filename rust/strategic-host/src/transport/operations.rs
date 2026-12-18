@@ -574,6 +574,7 @@ impl Operations {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn quote_service_from_origin(&mut self, from: &str, to: &str, naval_origin: &str,
         modes: ModeSet, load: u32, departure: i64, traffic: Traffic) -> io::Result<Plan> {
+        #[cfg(test)] let _dt_36=crate::diag_timer::scope(36,(0) as usize);
         if self.network.routing_node(naval_origin).is_none() { return Err(invalid("货物原始出发地无效。")); }
         self.quote_service_origin(from, to, Some(naval_origin), modes, load, departure, traffic)
     }

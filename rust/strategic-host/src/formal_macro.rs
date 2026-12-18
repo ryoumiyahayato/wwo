@@ -1049,6 +1049,7 @@ impl MacroEconomy {
     pub(crate) fn dispatch_cargo(&mut self, cargo: Cargo<'_>, plan: Plan, settlement: SettlementMode,
         value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
     ) -> io::Result<()> {
+        #[cfg(test)] let _dt_11=crate::diag_timer::scope(11,(0) as usize);
         let Cargo { origin, receiver, commodity, units, centers, stock_markets } = cargo;
         let source = stock_markets.as_ref().map_or(&self.markets[origin].id, |ids| &ids[0]).clone();
         let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
@@ -1166,6 +1167,7 @@ impl MacroEconomy {
     }
 
     pub(crate) fn validate_transport(&self, transport: &Operations, ledger: &Ledger) -> io::Result<()> {
+        #[cfg(test)] let _dt_13=crate::diag_timer::scope(13,(self.shipments.len()) as usize);
         transport.validate_fleet(ledger)?;
         for shipment in self.shipments.values().chain(&self.last_arrivals).chain(&self.settled_cargo) {
             let Some(c) = &shipment.carriage else { continue };
@@ -1219,6 +1221,7 @@ impl MacroEconomy {
     }
 
     pub(crate) fn settle_transport(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_12=crate::diag_timer::scope(12,(self.shipments.len()) as usize);
         if !transport.trade_event_pending() { return Ok(()); }
         self.settle_held_transport(transport, ledger, now)?;
         // Refunds precede deliveries. Commit the same successful prefix on

@@ -101,6 +101,7 @@ impl Shipment {
 
 impl MacroEconomy {
     pub(super) fn settle_dispatch(&mut self, row: &Shipment, source: &str, destination: &str, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_14=crate::diag_timer::scope(14,(0) as usize);
         let c = row.carriage.as_ref().unwrap();
         let (origin, receiver) = (row.origin.as_str(), row.destination.as_str());
         let (id, value, fare) = (row.id.as_str(), row.value_centimes, c.fare_centimes);

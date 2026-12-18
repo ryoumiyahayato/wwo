@@ -165,6 +165,7 @@ pub(super) struct Intraday {
 
 impl InitialWorld {
     fn prepare_hour(&mut self, hour: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_1=crate::diag_timer::scope(1,(0) as usize);
         checkpoint()?;
         let slot = hour % 24;
         if let Some(book) = &self.administrative_market_book {
@@ -214,6 +215,7 @@ impl InitialWorld {
         minutes: i64,
         managed_population: &BTreeMap<String, u64>,
     ) -> io::Result<()> {
+        #[cfg(test)] let _dt_0=crate::diag_timer::scope(0,(minutes) as usize);
         self.ensure_no_incomplete_day()?;
         let mut target = self.clock;
         target.advance_minutes(minutes)?;
@@ -401,6 +403,7 @@ impl InitialWorld {
     }
 
     fn settle_day(&mut self, boundary: GameClock, managed_population: &BTreeMap<String, u64>) -> io::Result<()> {
+        #[cfg(test)] let _dt_2=crate::diag_timer::scope(2,(0) as usize);
         // Recruiting invalidates catchments; opening registrations can also
         // outdate an existing population snapshot. Refresh once before the first
         // day's counter/livelihood batch, instead of rebuilding per buyer.
@@ -582,6 +585,7 @@ impl InitialWorld {
     }
 
     fn settle_transport_arrivals(&mut self, minute: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_3=crate::diag_timer::scope(3,(0) as usize);
         self.settle_passenger()?;
         self.settle_named_passengers()?;
         mark("passengers");

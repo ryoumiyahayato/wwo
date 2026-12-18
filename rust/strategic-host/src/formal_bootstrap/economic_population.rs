@@ -145,6 +145,7 @@ impl InitialWorld {
         protected: &BTreeMap<String, u64>,
         inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>,
     ) -> io::Result<()> {
+        #[cfg(test)] let _dt_34=crate::diag_timer::scope(34,(0) as usize);
         let minute = boundary.snapshot().total_minutes;
         let day = boundary.current_day();
         let cache = self.intraday.exposure.take().filter(|(stamp, _)| *stamp == self.exposure_stamp(boundary));
@@ -178,6 +179,15 @@ impl InitialWorld {
             let mut carry = node.demographic_remainders.get(pool).copied().unwrap_or_default();
             let [births, natural, famine] = daily_vitals(exposure, rates, &mut carry, day);
             let deaths = (natural + famine).min(exposure);
+            if day%30==0 {
+                for (src,n) in book.portions(pool,center,exposure) {
+                    let u=&self.macro_economy.local[src];
+                    let h=1.+inputs[src].technology.health;
+                    let mult=if self.crisis_famine_at(src) {1.25} else {1.};
+                    let r=0.035*((0.8-u.nutrition).max(0.)/0.8).powi(2)/h*mult;
+                    crate::diag_ab::log("pool",format_args!("{day},{pool},{center},{exposure},{},{src},{n},{},{h},{mult},{r},{}",deaths.saturating_sub(natural),u.nutrition,rates[2]));
+                }
+            }
             // Rotate the rounding point through [0, available) so that a small
             // daily loss does not always fall on the last (often newborn) cohort.
             let offset = (u128::from((day as u64).reverse_bits()) * u128::from(available)) >> 64;

@@ -153,6 +153,7 @@ impl FreightBook {
 
 impl InitialWorld {
     pub(super) fn close_receipts(&mut self, now: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_20=crate::diag_timer::scope(20,(self.freight.lots.len()) as usize);
         use crate::formal_ledger::WINDOW;
         if now <= WINDOW { return Ok(()); }
         let mut live = self.intraday.receipts.take().unwrap_or_default();
@@ -451,6 +452,7 @@ impl InitialWorld {
     }
 
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
+        #[cfg(test)] let _dt_19=crate::diag_timer::scope(19,(self.freight.lots.len()) as usize);
         if !self.freight.army_orders.is_empty() { self.settle_army_allocations()?; }
         if self.freight.moving.is_empty() { return Ok(()); }
         // Transit alone needs no customs lookup. Re-evaluate every completed

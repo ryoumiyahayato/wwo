@@ -88,6 +88,7 @@ impl InitialWorld {
         boundary: GameClock,
         local: &mut BTreeMap<String, LocalInputs>,
     ) -> io::Result<()> {
+        #[cfg(test)] let _dt_32=crate::diag_timer::scope(32,(0) as usize);
         // Settlement already applies the lower of installed capacity and a
         // per-firm batch limit. Overlay only stricter limits for this shift.
         // A real restart below the wear ceiling keeps its ordinary ramp-up.

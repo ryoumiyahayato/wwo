@@ -196,6 +196,7 @@ impl InitialWorld {
     }
 
     pub(super) fn settle_market_orders(&mut self) -> io::Result<InboundBook> {
+        #[cfg(test)] let _dt_4=crate::diag_timer::scope(4,(0) as usize);
         let now = self.clock.snapshot().total_minutes;
         let policy = self.trade_policy();
         self.hold_restricted_trade(&policy)?;
@@ -230,6 +231,7 @@ impl InitialWorld {
     // Only solicit production for orders that could pay for a real departure
     // after the next clearing. Do not reserve the train or move money for a bid.
     fn place_restock_bids(&mut self, bids: Vec<Offer>, inbound: &InboundBook) -> io::Result<()> {
+        #[cfg(test)] let _dt_5=crate::diag_timer::scope(5,(bids.len()) as usize);
         for node in self.macro_economy.local.values_mut() { node.export_bids.clear(); }
         let mut capital = BTreeMap::new();
         let mut budgets = BTreeMap::new();
@@ -303,6 +305,7 @@ impl InitialWorld {
     }
 
     fn clear_offers(&mut self, offers: Vec<Offer>, book: &mut InboundBook) -> io::Result<()> {
+        #[cfg(test)] let _dt_6=crate::diag_timer::scope(6,(offers.len()) as usize);
         #[cfg(test)] super::step::settlement_tests::count(2, offers.len());
         let carriers = self.bulk_carriers();
         // A catchment and its fallback station share the same stock and incoming cargo.
@@ -379,11 +382,13 @@ impl InitialWorld {
             // topology is shared. Recheck the live timetable in auction order.
             phases[0] += start.elapsed();
             let start = std::time::Instant::now();
-            let limits: Vec<_> = batch.par_iter().with_min_len(32).map(|(candidate, amount, budget)| {
+            #[cfg(test)] let _dt_37=crate::diag_timer::scope(37,(batch.len()) as usize);
+        let limits: Vec<_> = batch.par_iter().with_min_len(32).map(|(candidate, amount, budget)| {
                 let offer = &offers[candidate.index];
                 offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], *amount, *budget)
             }).collect();
-            let wide: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).filter_map(|((candidate, ..), limit)| {
+            #[cfg(test)] drop(_dt_37);
+        let wide: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).filter_map(|((candidate, ..), limit)| {
                 if !candidate.spot { return None; }
                 let offer = &offers[candidate.index];
                 let path = &paths[offer.pair];
@@ -407,7 +412,8 @@ impl InitialWorld {
             super::step::checkpoint()?;
             phases[1] += start.elapsed();
             let start = std::time::Instant::now();
-            let quotes: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).map(|((candidate, ..), limit)| {
+            #[cfg(test)] let _dt_38=crate::diag_timer::scope(38,(batch.len()) as usize);
+        let quotes: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).map(|((candidate, ..), limit)| {
                 let offer = &offers[candidate.index];
                 let path = &paths[offer.pair];
                 let route = path.primary.as_ref()?;
@@ -421,9 +427,11 @@ impl InitialWorld {
                     path.wider.as_deref().filter(|_| compare), &mut wider_full);
                 Some((lot, full, wider_full, compare))
             }).collect();
-            phases[2] += start.elapsed();
+            #[cfg(test)] drop(_dt_38);
+        phases[2] += start.elapsed();
             let start = std::time::Instant::now();
-            let mut touched = vec![false; budgets.len()];
+            #[cfg(test)] let _dt_39=crate::diag_timer::scope(39,(batch.len()) as usize);
+        let mut touched = vec![false; budgets.len()];
             let mut sold = vec![false; used.len()];
             let mut occupied = vec![false; self.transport.line_count()];
             let mut pending = batch.into_iter().zip(quotes).peekable();
@@ -480,6 +488,17 @@ impl InitialWorld {
                 }
                 #[cfg(test)] super::step::settlement_tests::count(4, 1);
                 let plan = assign_carrier(plan, &carriers);
+                if self.clock.current_day()<=35 {
+                    let d=&offer.destination.pool;
+                    let e=&self.macro_economy;
+                    let m=&e.markets()[&d.unit];
+                    let a=self.ledger.default_account(&m.id);
+                    let b=e.trade_budget(&d.unit,&self.ledger);
+                    let st=e.staple_trade_budget(&d.unit,&offer.good,&self.ledger);
+                    let re=e.reorder_cash(&d.stock);
+                    let im=e.discretionary_import_budget(&d.unit);
+                    crate::diag_ab::log("accepted",format_args!("{},{},{},{},{},{},{},{},{units},{value},{},{},{},{},{},{b},{st},{re},{im},{}", self.clock.current_day(), offer.origin.pool.stock,d.stock,offer.good,offer.origin.pool.unit,d.unit,crate::formal_ledger::Ledger::market_account_id(&m.id),candidate.spot,plan.fare_centimes(),landed-value-plan.fare_centimes(),a.as_ref().map_or(0,|x|x.cash),a.as_ref().map_or(0,|x|x.reserved),capital[offer.target%n],plan.arrival_minute()));
+                }
                 self.macro_economy.book_trade(&offer.origin.pool.unit, &offer.destination.pool.unit, &offer.good, units, value, plan,
                     (!offer.aggregate).then(|| [offer.origin.place.clone(), offer.destination.place.clone()]),
                     (!offer.aggregate).then(|| [offer.origin.pool.stock.clone(), offer.destination.pool.stock.clone()]),
@@ -499,7 +518,8 @@ impl InitialWorld {
                 }
                 ordered.insert(key, incoming[offer.target]);
             }
-            phases[3] += start.elapsed();
+            #[cfg(test)] drop(_dt_39);
+        phases[3] += start.elapsed();
         }
         for (label, elapsed) in ["dispatch_primary", "dispatch_wider", "quote_routes", "commit_auction"].into_iter().zip(phases) {
             crate::runtime_perf::stage(self.clock.snapshot().total_minutes - 15, label, elapsed);
@@ -521,6 +541,7 @@ impl InitialWorld {
 
     fn aggregate_offers(&self, policy: &TradePolicy, center_units: &BTreeSet<String>,
         inbound: &Inbound, offers: &mut Vec<Offer>) {
+        #[cfg(test)] let _dt_7=crate::diag_timer::scope(7,(0) as usize);
         let indices = self.stock_indices();
         let stations: BTreeMap<_, _> = self.macro_economy.markets().iter().filter_map(|(unit, market)| {
             let place = self.transport.network().area_node(unit)?;
@@ -602,6 +623,7 @@ impl InitialWorld {
     pub(super) fn inbound_book(&self) -> InboundBook { self.inbound_by(self.spot_cutoff()) }
 
     fn inbound_by(&self, cutoff: i64) -> InboundBook {
+        #[cfg(test)] let _dt_8=crate::diag_timer::scope(8,(0) as usize);
         let mut orders = InboundBook::default();
         for row in self.macro_economy.fulfillable_shipments() {
             let eta = row.carriage.as_ref().map_or_else(|| row.arrival_hour.saturating_mul(60), |c| c.arrival_minute);
@@ -770,6 +792,7 @@ impl Offer {
     }
 
     fn quote_stock(&self, world: &mut InitialWorld, limit: LotLimit, unfilled: bool, cache: &mut DispatchPath) -> io::Result<Option<Lot>> {
+        #[cfg(test)] let _dt_10=crate::diag_timer::scope(10,(0) as usize);
         if cache.primary.is_none() {
             cache.primary = world.transport.bulk_route(&self.origin.place, &self.destination.place, self.modes);
         }
@@ -848,6 +871,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     mut orders: Option<&mut Vec<Offer>>, mut premiums: Option<&mut Premiums>, mut bids: Option<&mut Vec<Offer>>,
     existing_inbound: Option<&InboundBook>,
 ) -> Vec<(String, String, f64)> {
+        #[cfg(test)] let _dt_9=crate::diag_timer::scope(9,(0) as usize);
     let mut replacement_quotes = Vec::new();
     let pricing = orders.is_none() && premiums.is_none() && bids.is_none();
     let net = world.transport.network();
