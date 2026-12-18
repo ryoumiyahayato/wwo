@@ -909,7 +909,10 @@ mod tests {
         let mut w = london_market(&b, false);
         // Isolate the opening draw from prior counter fees and carrier receipts.
         // Use the scenario's untraded accounts with the fixture's published prices.
-        w.ledger = b.create("british_isles_1900").unwrap().ledger;
+        // The dealer's cash and its note book must come from the same close.
+        let opening = b.create("british_isles_1900").unwrap();
+        w.ledger = opening.ledger;
+        w.finance = opening.finance;
         let market = &w.macro_economy.markets()[w.market_unit_at(TO).unwrap()].id;
         let payer = w.balance().unwrap().account_id.to_owned();
         w.ledger.ensure_market_seller(market).unwrap();

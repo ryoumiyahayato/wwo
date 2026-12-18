@@ -26,6 +26,10 @@ pub(super) fn regime(id: &str) -> Option<Regime> {
     rows.get(id.strip_prefix("organization:gov_").unwrap_or(id)).copied()
 }
 
+pub(super) fn permits_subscription(id: &str) -> bool {
+    matches!(regime(id), Some(Regime::K | Regime::G | Regime::Q))
+}
+
 pub(super) fn strength(unit: &str) -> Option<(u128, u64)> {
     #[derive(Deserialize)]
     struct Macro { field_order: Vec<String>, rows: Vec<Vec<serde_json::Value>> }

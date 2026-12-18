@@ -134,6 +134,11 @@ impl InitialWorld {
         };
         let change = (target - wallet.face(id)).clamp(-limit, limit);
         if change >= 2 {
+            // Eligibility must precede the purchase of backing gold. Existing
+            // notes remain redeemable under the normal suspension rules.
+            if !sovereign::permits_subscription(id) {
+                return Ok(());
+            }
             let cost = settlement::ask(change, 10_200);
             let buy = (cost - wallet.specie.gold).max(0);
             if buy > 0 {

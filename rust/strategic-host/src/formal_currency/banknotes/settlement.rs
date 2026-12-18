@@ -117,7 +117,7 @@ impl InitialWorld {
             else { book.holders.get(owner).cloned().unwrap_or_default() };
         let n = lot(face)?;
         let amount = if face > 0 {
-            if !matches!(sovereign::regime(id), Some(sovereign::Regime::K | sovereign::Regime::G | sovereign::Regime::Q)) {
+            if !sovereign::permits_subscription(id) {
                 return Err(invalid("new subscription unavailable for this issuer regime"));
             }
             // Cover the maximum redemption premium even if this very
