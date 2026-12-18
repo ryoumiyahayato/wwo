@@ -122,7 +122,22 @@ impl InitialWorld {
         }
         bank.stress
     }
-    /// Sovereign designation is not the legacy banknote dealing score.
+    pub(in crate::formal_bootstrap) fn discount_rates(&self) -> BTreeMap<String, i64> {
+        let Some(book) = &self.finance.currency else { return BTreeMap::new() };
+        self.currency_units().into_iter().filter_map(|(id, unit)| {
+            let bank = book.issuers.get(&id)?;
+            (bank.suspension.is_none() && bank.liability > 0).then(|| (unit, bank.discount_bp()))
+        }).collect()
+    }
+
+    // Merchants can finance longer import inventories where discount
+    // money is cheap. This changes neither the invoice nor buyer cash.
+    pub(in crate::formal_bootstrap) fn import_credit_bp(&self) -> BTreeMap<String, i64> {
+        self.discount_rates().into_iter().filter_map(|(unit, rate)| {
+            (rate < 500).then_some((unit, 10 * (500 - rate)))
+        }).collect()
+    }
+
     pub fn banknote_sovereign_rating(&self, id: &str) -> Option<SovereignRating> {
         let bank = self.finance.currency.as_ref()?.issuers.get(id)?;
         let org = self.political_organization(id)?;
@@ -149,6 +164,7 @@ impl InitialWorld {
         Some(bank.quote(
             self.currency_emergency(id, bank),
             self.fiscal_standing(id)?.credit_bp,
+            self.banknote_sovereign_rating(id)?,
         ))
     }
 

@@ -80,6 +80,25 @@ impl InitialWorld {
         let added = |recipe: &str| matches!(recipe, "oil_refinery" | "farm_maize");
         let legacy = saved.as_ref().is_some_and(|rows| !self.industrial_plants()
             .any(|(p, _)| added(&p.recipe) && rows.contains_key(&p.firm())));
+        // A pre-495 save lacks this whole cohort. Never infer a missing
+        // individual line in an otherwise upgraded save.
+        let added_495 = |recipe: &str| matches!(recipe,
+            "cotton_plantation" |
+            "oil_press" |
+            "flour_mill" |
+            "freight_network" |
+            "arms_factory" |
+            "railway_works" |
+            "blast_furnace" |
+            "copper_smelter" |
+            "glassworks" |
+            "meat_processing" |
+            "oil_well" |
+            "soap_works" |
+            "timber_camp" |
+            "preserving");
+        let before_495 = saved.as_ref().is_some_and(|rows| !self.industrial_plants()
+            .any(|(p, _)| added_495(&p.recipe) && rows.contains_key(&p.firm())));
         let mut lines = BTreeMap::new();
         for plant in self
             .enterprise_opening
@@ -91,7 +110,7 @@ impl InitialWorld {
             if catalog().method(&plant.recipe).is_err() {
                 continue;
             }
-            let Some(rows) = saved.as_mut().filter(|_| !(legacy && added(&plant.recipe))) else {
+            let Some(rows) = saved.as_mut().filter(|_| !(legacy && added(&plant.recipe) || before_495 && added_495(&plant.recipe))) else {
                 Line::register(&mut lines, plant)?;
                 continue;
             };

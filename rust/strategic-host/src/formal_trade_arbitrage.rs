@@ -19,6 +19,7 @@ struct Merchant {
 }
 
 struct Terminal {
+    import_credit_bp: i64,
     station: String,
     agent: Option<String>,
 }
@@ -35,12 +36,20 @@ struct Order {
 }
 
 impl Order {
-    fn better_destination(&self, other: &Self) -> bool {
+    fn landed(&self) -> io::Result<i64> {
+        Ok(self.ask.amount_centimes + self.plan.fare_centimes() + self.terms.duty_total()?)
+    }
+
+    fn earnings_cmp(&self, other: &Self) -> std::cmp::Ordering {
         // Rank the actual affordable lot by expected net earnings per day of capital tied up.
         let duration = |o: &Self| i128::from((o.plan.arrival_minute() - o.plan.departure_minute())
             .max(crate::formal_clock::MINUTES_PER_DAY));
         (i128::from(self.profit) * duration(other)).cmp(&(i128::from(other.profit) * duration(self)))
-            .then(self.profit.cmp(&other.profit)).is_gt()
+            .then(self.profit.cmp(&other.profit))
+    }
+
+    fn better_destination(&self, other: &Self) -> bool {
+        self.earnings_cmp(other).is_gt()
     }
 }
 
@@ -323,11 +332,16 @@ impl InitialWorld {
         for m in &merchants {
             stations.insert(m.station.clone(), Some(m.party.account.clone()));
         }
-        let terminals = stations.into_iter().map(|(station, agent)| Terminal { station, agent }).collect::<Vec<_>>();
+        let credit = self.import_credit_bp();
+        let terminals = stations.into_iter().map(|(station, agent)| {
+            let import_credit_bp = self.market_unit_at(&station)
+                .and_then(|unit| credit.get(unit)).copied().unwrap_or(0);
+            Terminal { station, agent, import_credit_bp }
+        }).collect::<Vec<_>>();
         if self.macro_economy.stock_revision() != before_retry { book = self.inbound_book(); }
         let mut incoming = book.all;
         let mut soon = book.soon;
-        // Plan a single candidate per shop against one opening snapshot.
+        // Plan all bids against one opening snapshot per shop.
         // No receipt that these orders generate is visible to the allocator.
         let mut proposed = Vec::new();
         for (shop, owner) in merchants.iter().enumerate() {
@@ -340,7 +354,7 @@ impl InitialWorld {
             if cash <= 1 {
                 continue;
             }
-            let mut best: Option<(usize, Order)> = None;
+            let mut lines = Vec::new();
             for good in &owner.goods {
                 let mut destination: Option<(usize, Order)> = None;
                 for (desk, carrier) in terminals.iter().enumerate() {
@@ -351,11 +365,19 @@ impl InitialWorld {
                         }
                     }
                 }
-                if let Some((desk, order)) = destination {
-                    if best.as_ref().is_none_or(|(_, b)| order.better_destination(b)) { best = Some((desk, order)); }
-                }
+                if let Some(line) = destination { lines.push(line); }
             }
-            if let Some((desk, order)) = best { proposed.push((shop, desk, order)); }
+            // Rank whole lots by daily net proceeds after duty, freight and
+            // spoilage. Do not pledge sales in transit or reuse opening funds.
+            lines.sort_by(|a, b| b.1.earnings_cmp(&a.1));
+            for (desk, order) in lines {
+                let cost = order.landed()?;
+                if cost > cash { continue; }
+                let opening = order.funding.capital > 0;
+                proposed.push((shop, desk, order));
+                cash -= cost;
+                if opening || cash <= 1 { break; }
+            }
         }
         let day = self.clock.current_day();
         let mut wallets = Needs::new();
@@ -386,6 +408,8 @@ impl InitialWorld {
         }
         let funds = self.ledger.default_account(CLEARING).map_or(0, |account| account.available);
         let cleared = clearing_grants(day, funds, &clearing, |center| self.producer_float(center));
+        #[cfg(test)]
+        let mut dispatched = std::collections::BTreeSet::new();
         for (shop, desk, proposed) in proposed {
             let name = key(shop, &proposed);
             let room = Room {
@@ -396,7 +420,7 @@ impl InitialWorld {
             let owner = &merchants[shop];
             let account = self.ledger.default_account(&owner.party.firm).expect("merchant account");
             let cash = if proposed.funding.capital > 0 { room.opening.min(self.producer_float(&proposed.funding.supplier.stock)) }
-                else { account.available };
+                else { account.available.min(proposed.landed()?) };
             if cash <= 1 || room.posted + room.restock == 0 { continue; }
             // Stock, deadlines, reservations and protected cash can only
             // tighten this grant; never replace it with a sibling's share.
@@ -407,9 +431,16 @@ impl InitialWorld {
             let name = order.good.clone();
             let quantity = order.quantity as f64 / 1000.;
             if self.book_arbitrage(owner, order)? {
+                #[cfg(test)]
+                dispatched.insert(name.clone());
                 if arrives_soon { *soon.entry((center.clone(), name.clone())).or_default() += quantity; }
                 *incoming.entry((center, name)).or_default() += quantity;
             }
+        }
+        // Closed lots can leave the live book before the observation date.
+        #[cfg(test)]
+        if !dispatched.is_empty() && std::env::var_os("WWO_YEAR_DIR").is_some() {
+            eprintln!("P495B dispatch day={day} goods={dispatched:?}");
         }
         Ok(())
     }
@@ -419,7 +450,7 @@ impl InitialWorld {
         &mut self, owner: &Merchant, carrier: &Merchant, good: &str, cash: i64,
         policy: &TradePolicy, incoming: &BTreeMap<(String, String), f64>, soon: &BTreeMap<(String, String), f64>,
     ) -> Option<Order> {
-        let terminal = Terminal { station: carrier.station.clone(), agent: Some(carrier.party.account.clone()) };
+        let terminal = Terminal { import_credit_bp: 0, station: carrier.station.clone(), agent: Some(carrier.party.account.clone()) };
         self.arbitrage_offer_with_room(owner, &terminal, good, cash, policy, incoming, soon, None)
     }
 
@@ -458,7 +489,8 @@ impl InitialWorld {
         // A stale inventory report cannot replace this live quantity limit.
         let daily = demand(&to_stock, sale.demand);
         let on_hand = self.macro_economy.local[&to_stock].goods[good].inventory;
-        let target_units = days * daily - on_hand;
+        let financing = if source == target { 1. } else { 1. + carrier.import_credit_bp as f64 / 10_000. };
+        let target_units = days * financing * daily - on_hand;
         let total = incoming.get(&key).copied().unwrap_or_default();
         let need = crate::formal_bootstrap::bulk_trade::uncovered(target_units,
             crate::formal_macro::SPOT_DAYS * daily - on_hand,
@@ -895,7 +927,8 @@ mod tests {
             ("tokyo", &["fish", "rice", "sugar"][..]),
         ] {
             let owner = shops.iter().find(|m| m.place == format!("place:{city}")).unwrap();
-            for &good in lines {
+            for &good in lines.iter().chain(&["paper", "soap", "kerosene", "preserved_food",
+                "salt", "clothing", "steel", "coal", "cement", "lumber"]) {
                 assert_eq!(owner.goods.iter().filter(|id| *id == good).count(), 1, "{city} {good}");
                 assert!(w.macro_economy.freight_terms(good).is_some());
             }

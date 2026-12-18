@@ -110,6 +110,9 @@ pub(crate) struct Enterprises {
     contested_sales: BTreeMap<String, BTreeMap<String, ContestedSale>>,
     #[serde(default, skip_serializing_if = "ConstructionBook::is_empty")]
     pub(crate) construction: ConstructionBook,
+    /// Consecutive closes with a funded net shortage, capped at one week.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) expansion_gaps: BTreeMap<String, BTreeMap<String, u8>>,
 }
 
 #[derive(Deserialize, Serialize)]

@@ -624,14 +624,16 @@ impl Enterprises {
 mod pm_tests {
     use super::*;
     #[test]
-    fn production_switch_installs_all_53_bills_without_inheriting_old_goods() -> io::Result<()> {
+    fn production_switch_installs_all_81_bills_without_inheriting_old_goods() -> io::Result<()> {
         let world = crate::formal_bootstrap::WorldBootstrap::load()?.create("united_states_1900")?;
         let mut seen = 0;
         for m in crate::tech_pm::catalog().methods() {
             let mut site = world.industrial_plants().map(|(p,_)| p).find(|p| p.recipe == m.recipe && p.batch_scale() == 1)
                 .cloned().map(Ok).unwrap_or_else(|| {
                     let p = world.industrial_plants().find(|(p,_)| p.recipe == "steelworks").unwrap().0;
-                    IndustrialPlant::workshop_plant(1, "PM", &p.polity, &p.district, p.district_id, &p.labor_pool, &m.recipe)
+                    let recipe = production_recipe(&m.recipe).unwrap();
+                    IndustrialPlant::market_plant("pm", "PM", &p.polity, &p.district, p.district_id,
+                        &p.labor_pool, recipe, 1., 100_000).map(|site| site.unwrap())
                 })?;
             let scale = site.batch_scale();
             site = site.with_method(m);
@@ -654,7 +656,7 @@ mod pm_tests {
             assert_eq!(site.resource_lot().is_some(), m.source_kg.keys().any(|k| k != "air_water"), "{}", m.id);
             seen += 1;
         }
-        assert_eq!(seen, 53);
+        assert_eq!(seen, 81);
         Ok(())
     }
 }

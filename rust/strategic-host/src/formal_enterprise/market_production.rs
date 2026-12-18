@@ -195,7 +195,11 @@ impl MacroEconomy {
     /// replacement margin or freight. The plant and its prepaid lots stay intact.
     pub(crate) fn shift_recipe(&self, plant: &IndustrialPlant, center: &str,
         resources: Option<&super::resources::ResourceDay>) -> Option<IndustrialPlant> {
-        if plant.method.is_some() { return None; }
+        // The newly catalogued mills still buy equivalent grain or
+        // replacement heat under the same physical substitution rules.
+        if plant.method.as_ref().is_some_and(|m| !matches!(m.id.as_str(), "flour_mill" | "oil_press")) {
+            return None;
+        }
         let node = self.local.get(center)?;
         let recipe = crate::formal_population::workforce::production_recipe(&plant.recipe)?;
         if plant.recipe == "farm_livestock" {

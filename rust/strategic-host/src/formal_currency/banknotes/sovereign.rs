@@ -1,4 +1,4 @@
-//! Build 494 sovereign credit is a designation, not an exchange-price input.
+//! Sovereign grades feed the dealing haircut after the existing confirmation window.
 use super::*;
 use std::sync::OnceLock;
 
@@ -7,6 +7,20 @@ pub(super) enum Regime { K, G, Q, P, L, M }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum SovereignRating { C, B, Bbb, A, APlus, Aa, AaPlus, Aaa, DomesticB, DomesticC, Nr, Unissued, Suspended }
+
+impl SovereignRating {
+    // Scenario haircuts, not interest payments. Keep an unrated domestic
+    // claim distinct from a default and from an empty issue.
+    pub(super) fn credit_bp(self) -> i64 {
+        use SovereignRating::*;
+        match self {
+            Aaa => 10_000, AaPlus => 9_800, Aa => 9_600,
+            APlus => 9_300, A => 9_000, Bbb => 8_500,
+            B | DomesticB => 7_500, C | DomesticC => 5_000,
+            Nr => 7_000, Unissued => 0, Suspended => 3_000,
+        }
+    }
+}
 
 const RANK: [SovereignRating; 8] = [
     SovereignRating::C, SovereignRating::B, SovereignRating::Bbb, SovereignRating::A,

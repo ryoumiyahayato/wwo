@@ -153,24 +153,54 @@ impl Book {
 
     fn settle_net(&mut self) -> io::Result<()> {
         let net = self.net_trade()?;
-        // Development assumption: ship up to 5% of available bullion each
-        // week. Unsettled principal carries into the next multilateral net.
-        let claims = net
-            .iter()
-            .filter(|(_, n)| **n > 0)
-            .map(|(id, n)| (id.clone(), *n))
-            .collect();
-        let payments = net
-            .iter()
-            .filter(|(_, n)| **n < 0)
-            .map(|(id, n)| (id, (-*n).min((self.issuers[id].reserves.total() + 19) / 20)))
-            .collect::<Vec<_>>();
-        let budget = payments.iter().map(|(_, n)| *n).sum();
-        let mut creditors = super::super::private_credit::apportion(&claims, budget)
+        // Surplus markets roll export proceeds into trade credit. Both
+        // legs remain in net_trade until offset by imports or paid later.
+        // No cash is minted, no interest is booked on sight claims.
+        use super::super::private_credit::apportion;
+        let mut claims = BTreeMap::new();
+        let mut payments = BTreeMap::new();
+        let mut rates = 0_i128;
+        let mut principal = 0_i128;
+        for (id, &n) in &net {
+            if n >= 0 { continue; }
+            let bank = &self.issuers[id];
+            // Keep the resumption buffer for convertibility. Tight money
+            // slows shipments progressively below the neutral cover.
+            let buffer = bank.liability - fraction(bank.liability, BP - RESUME_BP, BP);
+            let free = (bank.reserves.gold - buffer).max(0);
+            let rate = bank.discount_bp();
+            let cap = (bank.reserves.total() + 19) / 20;
+            let send = (-n).min(free).min(fraction(cap, 500, rate.max(500)));
+            if send > 0 {
+                payments.insert(id.clone(), send);
+                rates += i128::from(send) * i128::from(rate);
+                principal += i128::from(send);
+            }
+        }
+        if principal == 0 { return Ok(()); }
+        let foreign = (rates / principal) as i64;
+        for (id, &n) in &net {
+            if n <= 0 { continue; }
+            let bank = &self.issuers[id];
+            let mut call = n;
+            if bank.liability > 0 && bank.suspension.is_none() {
+                // Call less metal when foreign bills yield more. Above
+                // parity carry the whole balance as export credit.
+                let room = (bank.liability - bank.reserves.gold).max(0);
+                let spread = (foreign - bank.discount_bp()).max(0);
+                let weekly = (bank.reserves.total() + 19) / 20;
+                call = call.min(room).min(fraction(weekly, 200, 200 + spread));
+            }
+            if call > 0 { claims.insert(id.clone(), call); }
+        }
+        let budget = payments.values().sum::<i64>().min(claims.values().sum());
+        let payments = apportion(&payments, budget);
+        let mut creditors = apportion(&claims, budget)
             .into_iter()
             .filter(|(_, n)| *n > 0)
             .collect::<Vec<_>>();
-        for (id, mut left) in payments {
+        for (id, &amount_due) in &payments {
+            let mut left = amount_due;
             while left > 0 {
                 let Some((to, claim)) = creditors.last_mut() else {
                     break;
@@ -425,4 +455,31 @@ impl InitialWorld {
         }
         Ok(net)
     }
+}
+
+#[test]
+fn p495_surplus_rolls_into_credit_and_reverse_invoices_cancel_principal() -> io::Result<()> {
+    let mut book = Book::default();
+    for name in ["importer", "exporter"] {
+        let mut issuer = Issuer::open(30_000, 3_000, &mut book.dealer, name);
+        if name == "exporter" {
+            issuer.reserves.gold = issuer.liability;
+        }
+        book.issuers.insert(name.into(), issuer);
+    }
+    let week = |ending, payer: &str, receiver: &str| TradeWeek {
+        ending,
+        paid: BTreeMap::from([(payer.to_owned(), BTreeMap::from([(receiver.to_owned(), 500)]))]),
+    };
+    book.clearing.day = 7;
+    book.clearing.weeks.push(week(7, "importer", "exporter"));
+    book.settle_net()?;
+    assert!(book.clearing.transfers.is_empty());
+    assert_eq!(book.net_trade()?["exporter"], 500);
+    book.clearing.day = 14;
+    book.clearing.weeks.push(week(14, "exporter", "importer"));
+    book.settle_net()?;
+    assert!(book.net_trade()?.values().all(|&v| v == 0));
+    assert!(book.clearing.transfers.is_empty());
+    Ok(())
 }

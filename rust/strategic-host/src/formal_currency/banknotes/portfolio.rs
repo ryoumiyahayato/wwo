@@ -71,7 +71,7 @@ impl InitialWorld {
             let standing = self.fiscal_standing(&id).unwrap();
             // Development assumptions: convenience yield of transferable
             // paper less the round-trip spread and local cost of funds.
-            let margin = 2_000 - (10_200 - q.price_bp) - i64::from(bank.last_rate_bp);
+            let margin = 2_000 - (10_200 - q.price_bp) - bank.discount_bp();
             let sound = standing.credit_bp >= 8_000
                 && !standing.under_pressure
                 && margin > 0
@@ -93,7 +93,11 @@ impl InitialWorld {
                 .count() as i64;
             let liquidity = 2 * ((active + 9) / 10).max(1);
             let buffer = (opening / 10).max(2);
-            let target = if sound {
+            let target = if !sovereign::permits_subscription(&id) {
+                // Run down legacy dealing inventory according to the bid
+                // discount. Never issue replacement claims in this regime.
+                opening - fraction(opening, (BP - q.price_bp).clamp(0, 1_000), BP)
+            } else if sound {
                 opening + liquidity + fraction(opening / 10, 8_000 + margin + growth, BP)
             } else {
                 opening.saturating_sub(buffer).max(0)
@@ -105,7 +109,7 @@ impl InitialWorld {
                         0
                     } else {
                         let divisor = if row.bank.is_some() { 100 } else { 150 };
-                        (row.free / divisor).min(limit).min(100)
+                        fraction(row.free / divisor, BP - (10_200 - q.price_bp), BP).min(limit).min(100)
                     };
                     self.adjust_notes(&id, &row.owner, row.bank.as_deref(), target, limit)?;
                 }

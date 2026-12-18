@@ -81,9 +81,9 @@ impl MacroEconomy {
     /// Check the entire order before debiting the payer. Distinct goods make the
     /// withdrawals independent. No fallible operation remains after settlement.
     pub(crate) fn purchase_construction_inputs(&mut self, unit: &str, center: &str,
-        lots: [(&str, i64); 3], pay: impl FnOnce([i64; 3]) -> io::Result<()>) -> io::Result<()> {
-        let mut amounts = [0; 3];
-        for (i, (good, milli)) in lots.into_iter().enumerate() {
+        lots: &[(&str, i64)], pay: impl FnOnce(&[i64]) -> io::Result<()>) -> io::Result<()> {
+        let mut amounts = vec![0; lots.len()];
+        for (i, (good, milli)) in lots.iter().copied().enumerate() {
             if lots[..i].iter().any(|(other, _)| *other == good) {
                 return Err(invalid("duplicate construction input"));
             }
@@ -92,8 +92,8 @@ impl MacroEconomy {
         if self.local[center].receipts_due > MAX_AMOUNT - amounts.iter().sum::<i64>() {
             return Err(invalid("construction seller receipts overflow"));
         }
-        pay(amounts)?;
-        for ((good, milli), amount) in lots.into_iter().zip(amounts) {
+        pay(&amounts)?;
+        for ((good, milli), amount) in lots.iter().copied().zip(amounts) {
             self.apply_spot_purchase(unit, center, good, milli, amount);
         }
         Ok(())

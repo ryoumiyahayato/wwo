@@ -643,9 +643,23 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
         ("thermal_power", "turbine diesel"),
         ("oil_refinery", "cracking"),
         ("farm_maize", "hybrid row_crop"),
+        ("cotton_plantation", "gin"),
+        ("oil_press", "hydraulic"),
+        ("flour_mill", "roller"),
+        ("freight_network", "compound"),
+        ("arms_factory", "gauges"),
+        ("railway_works", "pneumatic"),
+        ("blast_furnace", "hot_blast"),
+        ("copper_smelter", "converter"),
+        ("glassworks", "tank"),
+        ("meat_processing", "rail"),
+        ("oil_well", "pump"),
+        ("soap_works", "steam"),
+        ("timber_camp", "winch"),
+        ("preserving", "retort"),
     ];
-    assert_eq!(groups.len(), 16);
-    assert_eq!(catalog.methods().count(), 53);
+    assert_eq!(groups.len(), 30);
+    assert_eq!(catalog.methods().count(), 81);
     for (group, suffixes) in groups {
         let expected: BTreeSet<_> = suffixes.split_whitespace().map(|s| format!("{group}.{s}"))
             .chain([group.to_string()]).collect();
