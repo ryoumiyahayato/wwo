@@ -1,0 +1,167 @@
+//! Routine consumables, separate from the scheduled 28-shift overhaul.
+//! No stock means no sale. Only a still-funded, physically missing repair
+//! input may reach the next production/transport book as a request.
+use super::*;
+
+pub(super) struct ServiceRequest {
+    center: String,
+    owner: String,
+    limit: i64,
+    missing: Vec<(String, i64)>,
+}
+
+impl MacroEconomy {
+    pub(crate) fn cap_service_request(&mut self, reference: &str, retained: i64) {
+        if let Some(request) = self.service_requests.get_mut(reference) {
+            request.limit = request.limit.min(retained);
+        }
+    }
+
+    /// This is an indication of demand, not a purchase or a claim on cash.
+    /// Recheck the shift's own cash after any other expenses. A shared owner
+    /// cannot post its entire cash balance for each of several active lines.
+    pub(crate) fn publish_service_requests(&mut self, ledger: &Ledger) {
+        let mut balances = BTreeMap::new();
+        for request in self.service_requests.values_mut() {
+            let available = balances.entry(request.owner.clone())
+                .or_insert_with(|| ledger.default_account(&request.owner).map_or(0, |a| a.available));
+            let mut room = std::mem::take(&mut request.limit).min(*available);
+            if room <= 0 { continue; }
+            let Some(node) = self.local.get_mut(&request.center) else { continue };
+            for (id, requested) in &request.missing {
+                if room <= 0 { break; }
+                let shelf = node.goods[id];
+                let ticks = shelf.ask_ticks() as u64;
+                let cost = |milli: i64| crate::formal_household::demand::precise_expense(milli as u64, ticks);
+                let stock = (shelf.inventory.max(0.) * 1000.).floor() as i64;
+                let (mut low, mut high) = (0, (*requested - stock).max(0));
+                while low < high {
+                    let trial = low + (high - low + 1) / 2;
+                    if cost(trial) <= room as u64 { low = trial; } else { high = trial - 1; }
+                }
+                if low <= 0 { continue; }
+                let value = cost(low) as i64;
+                if value <= 0 { continue; }
+                room -= value;
+                *available -= value;
+                *node.input_orders.entry(id.clone()).or_default() += low as f64 / 1000.;
+            }
+        }
+    }
+
+    pub(crate) fn service_consumables(
+        &mut self, ledger: &mut Ledger, center: &str, owner: &str, budget: i64,
+        reference: &str, minute: i64, lots: &[(&str, i64)],
+    ) -> io::Result<i64> {
+        let Some(balance) = ledger.default_account(owner) else { return Ok(0) };
+        let Some(local) = self.local.get(center) else { return Ok(0) };
+        let from = balance.account_id.to_owned();
+        let unit = local.unit.clone();
+        let market = self.markets[&unit].id.clone();
+        let to = Ledger::market_account_id(&market);
+        let limit = budget.min(balance.available).min(MAX_AMOUNT - local.receipts_due);
+        if limit <= 0 || from == to || ledger.has_payment_batch(reference)
+            || self.service_requests.contains_key(reference) { return Ok(0); }
+        let mut missing = Vec::new();
+        let mut room = limit;
+        let mut cart = Vec::new();
+        for (i, &(good, requested)) in lots.iter().enumerate() {
+            if lots[..i].iter().any(|(other, _)| *other == good) {
+                return Err(invalid("duplicate service item"));
+            }
+            if requested <= 0 || room <= 0 { continue; }
+            let Some(stock) = local.goods.get(good) else { continue };
+            let Some(total) = self.markets[&unit].commodities.get(good) else { continue };
+            let physical = (stock.inventory.min(total.inventory) * 1000.).floor() as i64;
+            let (mut low, mut high) = (0, requested.min(physical).min(1_000_000_000));
+            while low < high {
+                let milli = low + (high - low + 1) / 2;
+                if self.construction_input_quote(&unit, center, good, milli)
+                    .is_ok_and(|cost| cost <= room) {
+                    low = milli;
+                } else {
+                    high = milli - 1;
+                }
+            }
+            if low == physical && requested > low {
+                missing.push((good.to_owned(), (requested - low).min(1_000_000_000)));
+            }
+            if low == 0 { continue; }
+            let amount = self.construction_input_quote(&unit, center, good, low)?;
+            if amount <= 0 { continue; }
+            room -= amount;
+            cart.push((format!("{reference}:{good}"), good, low, amount));
+        }
+        if !cart.is_empty() {
+            let legs: Vec<_> = cart.iter().map(|(id, good, _, amount)| PaymentLeg {
+                id, from: &from, to: &to, kind: "goods", amount: *amount, reference: good,
+            }).collect();
+            ledger.with_market_seller(&market,
+                |l| l.batch_payment(reference, &legs, minute, &BTreeMap::new()))?;
+            // All lots are distinct and preflighted at the actual spot quote.
+            // As in purchase_construction_inputs, nothing can fail after debit.
+            for (_, good, milli, cost) in cart {
+                self.apply_spot_purchase(&unit, center, good, milli, cost);
+            }
+        }
+        if room > 0 && !missing.is_empty() {
+            self.service_requests.insert(reference.into(), ServiceRequest {
+                center: center.into(), owner: owner.into(), limit: room, missing,
+            });
+        }
+        Ok(limit - room)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn p73b_service_requires_real_budget_and_depletes_stock_once() {
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let unit = world.player_market_unit().unwrap();
+        let mut e = MacroEconomy::initialize(Arc::clone(&world.macro_economy().inputs), world.population_units());
+        let center = e.markets[unit].id.clone();
+        e.open_local(std::iter::once((center.as_str(),unit,world.population_units()[unit])));
+        let mut book = Ledger::initialize_people([]).unwrap();
+        book.open_firm("firm:line", "account:line", 2000).unwrap();
+        for id in ["steel","machinery","railway_equipment"] {
+            e.set_test_local_inventory(&center,id,1.);
+        }
+        let kit = [("steel",100),("machinery",10),("railway_equipment",5)];
+        let funds = book.cash_conservation();
+        book.reserve("hold","account:line",2000).unwrap();
+        assert_eq!(e.service_consumables(&mut book,&center,"firm:line",2000,"kit",10,&kit).unwrap(),0);
+        book.release("hold",2000).unwrap();
+        let paid = e.service_consumables(&mut book,&center,"firm:line",2000,"kit",10,&kit).unwrap();
+        assert!(paid > 0);
+        assert_eq!(book.default_account("firm:line").unwrap().cash,2000-paid);
+        assert_eq!(book.market_cash(&center),paid);
+        assert_eq!(e.local[&center].receipts_due,paid);
+        assert_eq!(e.service_consumables(&mut book,&center,"firm:line",2000,"kit",10,&kit).unwrap(),0);
+        for (id,milli) in kit {
+            assert!((e.local[&center].goods[id].inventory - (1. - milli as f64/1000.)).abs()<1e-8);
+        }
+        e.set_test_local_inventory(&center,"steel",0.);
+        assert_eq!(e.service_consumables(&mut book,&center,"firm:line",2000,"empty",10,&[("steel",10)]).unwrap(),0);
+        assert_eq!(book.cash_conservation(),funds);
+        let before = book.snapshot();
+        assert_eq!(e.service_consumables(&mut book,&center,"firm:line",2000,"empty",10,&[("steel",10)]).unwrap(),0);
+        assert_eq!(e.service_consumables(&mut book,&center,"firm:line",0,"broke",10,&[("steel",10)]).unwrap(),0);
+        assert_eq!(e.service_consumables(&mut book,&center,"firm:line",2000,"spent",10,&[("steel",10)]).unwrap(),0);
+        e.cap_service_request("spent",0);
+        e.publish_service_requests(&book);
+        e.publish_service_requests(&book);
+        assert_eq!(e.local[&center].input_orders["steel"],0.010);
+        assert_eq!(e.local[&center].goods["steel"].inventory,0.);
+        assert!(!book.has_payment_batch("empty"));
+        assert_eq!(book.snapshot(),before);
+        let available = book.default_account("firm:line").unwrap().available;
+        assert_eq!(e.service_consumables(&mut book,&center,"firm:line",available,"later",10,&[("steel",10)]).unwrap(),0);
+        book.reserve("held-again","account:line",available).unwrap();
+        e.publish_service_requests(&book);
+        assert_eq!(e.local[&center].input_orders["steel"],0.010);
+    }
+}

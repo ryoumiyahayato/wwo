@@ -431,6 +431,7 @@ fn stop_label(reason: StopReason) -> Words {
         Removed => ("已移除", "Removed"),
         CreditSuspension => ("信贷暂停", "Credit suspended"),
         SubsidySuspended => ("国库不足，断补限产", "Treasury shortfall, subsidy suspended"),
+        InsufficientBacking => ("买方结算余额不足", "Buyer settlement shortfall"),
         Contested => ("争议中", "Contested"),
         CapacityLimit => ("产能受限", "Capacity limit"),
         ResourceLimit => ("资源受限", "Resource limit"),

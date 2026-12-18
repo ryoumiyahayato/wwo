@@ -462,7 +462,7 @@ fn freight_lot_shrinks_to_fit_duties_without_charging_for_quotes() {
         let assessed = w.import_duties(&offer.origin.pool.unit, &offer.destination.pool.unit, Some((&offer.origin.place, &offer.destination.place)), value);
         assert_eq!(offer.duties(value), assessed.iter().map(|(_, amount)| amount).sum::<i64>());
     }
-    let limit = LotLimit { mass, amount: 2., ask: 100., capital: 200., budget, whole_units: true };
+    let limit = LotLimit { mass, amount: 2., ask: 100., capital: 200., budget, separate: 200, whole_units: true };
     let before = w.ledger.cash_conservation();
     let lot = limit.quote(&w, &path, |value| offer.duties(value)).unwrap().unwrap();
     assert_eq!(lot.units, 1.);
@@ -474,6 +474,8 @@ fn freight_lot_shrinks_to_fit_duties_without_charging_for_quotes() {
     let partial = fractional.quote(&w, &path, |value| offer.duties(value)).unwrap().unwrap();
     assert_eq!(partial.units, 0.116);
     assert!(partial.units <= fractional.amount);
+    let unbacked = LotLimit { budget: fees, separate: 0, ..limit };
+    assert!(unbacked.quote(&w, &path, |value| offer.duties(value)).unwrap().is_none());
     let insufficient = LotLimit { budget: fees - 1, ..limit };
     assert!(insufficient.quote(&w, &path, |value| offer.duties(value)).unwrap().is_none());
     let unfunded = LotLimit { capital: 99., ..limit };
@@ -531,6 +533,79 @@ fn aggregate_shortages_can_use_a_fifth_supplier_and_an_eleventh_good() {
     w.macro_economy.validate_transport(&w.transport, &w.ledger).unwrap();
     let (actual, authorized) = w.ledger.cash_conservation();
     assert_eq!(actual, authorized);
+}
+
+#[test]
+fn p73b_cash_only_booking_is_atomic_for_missing_goods_or_unpaid_fare() {
+    use crate::formal_bootstrap::market_party::LocalPopulation;
+    use crate::formal_ledger::Ledger;
+    let (_, mut w) = opening(false);
+    let origin = w.market_unit_at(NEW_YORK).unwrap().to_owned();
+    let receiver = w.market_unit_at(BERLIN).unwrap().to_owned();
+    let source = w.stock_center(&origin, NEW_YORK);
+    let destination = w.stock_center(&receiver, BERLIN);
+    let market = w.macro_economy.markets()[&receiver].id.clone();
+    let quote = |w: &mut InitialWorld| w.transport.quote_service(
+        NEW_YORK, BERLIN, ModeSet::ALL, 1, 1, Traffic::Trade).unwrap();
+    let fare = quote(&mut w).fare_centimes();
+    assert!(fare > 0);
+    let proceeds = 300 + fare;
+    let held = w.ledger.market_cash(&market);
+    if held > 0 {
+        w.ledger.reserve("other-claims", &Ledger::market_account_id(&market), held).unwrap();
+    }
+    let buyers = w.ledger.household_wallets(&destination, 0).unwrap();
+    let c = buyers.iter().position(|p| p.cash >= proceeds).unwrap();
+    let mut paid = [0; 5];
+    paid[c] = proceeds;
+    w.ledger.pay_household_orders(LocalPopulation { center: &destination },
+        &market, 0, paid).unwrap();
+    let local = w.macro_economy.local.get_mut(&destination).unwrap();
+    local.class_accounts.as_mut().unwrap()[c].cash -= proceeds as f64;
+    local.household_cash -= proceeds as f64;
+    w.macro_economy.test_only_reorder_funding(&w.ledger, &destination, proceeds);
+    assert_eq!(w.macro_economy.trade_budget(&receiver, &w.ledger), 0);
+    let attempt = |w: &mut InitialWorld, value: i64| {
+        let plan = quote(w);
+        w.macro_economy.book_trade(&origin, &receiver, SUGAR, 1., value, plan,
+            Some([NEW_YORK.into(), BERLIN.into()]), Some([source.clone(), destination.clone()]),
+            &mut w.transport, &mut w.ledger, 0)
+    };
+    let funds = w.ledger.cash_conservation();
+    let ledger = w.ledger.snapshot();
+    let reservations = w.transport.reservation_ids().collect::<Vec<_>>();
+    let sales = w.macro_economy.local[&destination].sales;
+    let prior_claims = |w: &InitialWorld| {
+        let balance = w.ledger.default_account(&market).unwrap();
+        let due = w.macro_economy.local.values().filter(|node| node.unit == receiver)
+            .map(|node| i128::from(node.receipts_due)).sum::<i128>();
+        (balance.cash, balance.reserved, balance.available, due)
+    };
+    let protected = prior_claims(&w);
+    assert_eq!(protected.2, 0);
+    assert!(protected.3 > 0);
+    for (stock, value) in [(0., 300), (1., 301)] {
+        // First no stock, then the buyer can afford the goods but the fare
+        // would overdraw actual posted proceeds by one centime.
+        w.macro_economy.set_test_local_inventory(&source, SUGAR, stock);
+        assert!(attempt(&mut w, value).is_err());
+        assert_eq!(w.ledger.snapshot(), ledger);
+        assert_eq!(w.transport.reservation_ids().collect::<Vec<_>>(), reservations);
+        assert_eq!(w.macro_economy.local[&source].goods[SUGAR].inventory, stock);
+        assert_eq!(w.macro_economy.local[&destination].sales, sales);
+        assert_eq!(w.macro_economy.reorder_cash(&destination), proceeds);
+        assert_eq!(prior_claims(&w), protected);
+        assert!(w.macro_economy.shipments().is_empty());
+    }
+    attempt(&mut w,300).unwrap();
+    assert_eq!(prior_claims(&w), protected);
+    assert_eq!(w.macro_economy.reorder_cash(&destination), 0);
+    assert_eq!(w.macro_economy.local[&destination].sales, sales - proceeds as f64);
+    assert_eq!(w.macro_economy.local[&source].goods[SUGAR].inventory, 0.);
+    assert_eq!(w.macro_economy.shipments().len(), 1);
+    assert_eq!(w.transport.reservation_ids().count(), reservations.len() + 1);
+    assert_eq!(w.ledger.cash_conservation(), funds);
+    w.macro_economy.validate_transport(&w.transport, &w.ledger).unwrap();
 }
 
 #[test]
@@ -1169,3 +1244,76 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
 mod district_resources;
 
 mod settlement;
+
+// The only offer has genuine transport costs. The exact invoice is eligible,
+// a one-centime shortfall and a half machine never are; quoting has no side effects.
+#[test]
+fn p73b_equipment_import_quotes_one_real_lot_against_its_own_cap() {
+    let mut world = three_continent_bootstrap().create("german_empire").unwrap();
+    let unit = world.market_unit_at(BERLIN).unwrap().to_owned();
+    let destination = world.macro_economy.markets()[&unit].id.clone();
+    let (start, buyer) = (world.ledger.cash_conservation(), world.macro_economy.shipments().len());
+    let to = world.transport.network().area_node(&unit).unwrap();
+    let rates = world.transport.freight_rates(world.transport.freight_station(to).unwrap(), ModeSet::ALL, false);
+    let supplier = world.macro_economy.markets().iter().filter_map(|(origin, market)| {
+        if origin == &unit { return None; }
+        let from = world.transport.network().area_node(origin)?;
+        let rate = rates[world.transport.freight_station(from)?]?;
+        Some((rate.fare, market.id.clone()))
+    }).min().unwrap().1;
+    for node in world.macro_economy.local.values_mut() {
+        node.input_orders.remove("machinery");
+        let row = node.goods.get_mut("machinery").unwrap();
+        row.demanded = 0.;
+        row.unmet = 0.;
+        row.produced = 0.;
+        row.inventory = 0.;
+        row.set_price(2500.);
+    }
+    world.macro_economy.set_test_local_inventory(&supplier, "machinery", 0.5);
+    assert!(world.quote_equipment_import(&destination, 1_000_000).unwrap().is_none());
+    world.macro_economy.set_test_local_inventory(&supplier, "machinery", 1.);
+    let quote = world.quote_equipment_import(&destination, 1_000_000).unwrap().unwrap();
+    assert_eq!(quote.source, supplier);
+    assert_eq!(quote.destination, destination);
+    assert!(quote.plan.fare_centimes() > 0);
+    assert_eq!(quote.total, quote.value + quote.duty + quote.plan.fare_centimes());
+    assert!(world.quote_equipment_import(&destination, quote.total - 1).unwrap().is_none());
+    assert_eq!(world.quote_equipment_import(&destination, quote.total).unwrap().unwrap().total, quote.total);
+    assert_eq!(world.ledger.cash_conservation(), start);
+    assert_eq!(world.macro_economy.shipments().len(), buyer);
+    assert_eq!(world.macro_economy.local[&supplier].goods["machinery"].inventory, 1.);
+    // Keep the route just quoted. Check the atomic money step in isolation from
+    // stock withdrawal, and prove a rejected invoice preserves the whole hold.
+    use crate::formal_ledger::{Ledger, TRANSPORT_ACCOUNT};
+    let buyer_account = "account:equipment_fixture_buyer";
+    world.ledger.open_firm("firm:equipment_fixture_buyer", buyer_account, quote.total + 51).unwrap();
+    let supplier_unit = world.macro_economy.local[&supplier].unit.clone();
+    let market = world.macro_economy.markets()[&supplier_unit].id.clone();
+    world.ledger.ensure_market_seller(&market).unwrap();
+    let seller = Ledger::market_account_id(&market);
+    let now = world.clock.snapshot().total_minutes;
+    let cash_before = world.ledger.cash_conservation();
+    let fees_before = world.ledger.posted_amount("transport:fare:999", buyer_account,
+        TRANSPORT_ACCOUNT, "transport_fare", "transport:999");
+    assert!(fees_before.is_none());
+    let hold = "machine-order:0|firm:equipment_fixture_buyer|fixture";
+    world.ledger.reserve(hold, buyer_account, quote.total - 1).unwrap();
+    let before = world.ledger.snapshot();
+    assert!(quote.debit_reserved_invoice(&mut world.ledger, hold, buyer_account, &seller,
+        &[], "equipment:fixture", 999, now).is_err());
+    assert_eq!(world.ledger.snapshot(), before);
+    world.ledger.release(hold, quote.total - 1).unwrap();
+    world.ledger.reserve(hold, buyer_account, quote.total + 20).unwrap();
+    let duties = if quote.duty > 0 {
+        vec![(world.ledger.treasury_account("organization:fixture_equipment_customs").unwrap(), quote.duty)]
+    } else { vec![] };
+    quote.debit_reserved_invoice(&mut world.ledger, hold, buyer_account, &seller,
+        &duties, "equipment:fixture", 999, now).unwrap();
+    assert_eq!(world.ledger.cash_conservation(), cash_before);
+    assert_eq!(world.ledger.default_account("firm:equipment_fixture_buyer").unwrap().available, 51);
+    assert!(world.ledger.has_payment("purchase:equipment:fixture", buyer_account, &seller,
+        quote.value, "purchase", "equipment:fixture"));
+    let committed = world.ledger.snapshot();
+    assert_eq!(Ledger::restore(&committed, true).unwrap().snapshot(), committed);
+}

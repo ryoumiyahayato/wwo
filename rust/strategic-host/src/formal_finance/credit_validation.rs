@@ -244,6 +244,12 @@ impl InitialWorld {
                 || i128::from(i.amount) != (i128::from(i.quantity_milli) * price + denominator - 1) / denominator {
                 return Err(invalid("invalid investment asset record"));
             }
+            if id.starts_with("equipment-import:") {
+                if !i.expansion || i.quantity_milli != 1000 || !self.equipment_installation_matches(id,&i.organization,i.amount,i.minute) {
+                    return Err(invalid("investment has no delivered company-owned machine"));
+                }
+                continue;
+            }
             let flow = credit.flows.get(&format!("private_credit:investment:{id}")).ok_or_else(|| invalid("investment has no payment"))?;
             let market = &self.macro_economy.markets()[&plant.polity].id;
             if flow.amount != i.amount || flow.minute != i.minute || flow.from != plant.account()

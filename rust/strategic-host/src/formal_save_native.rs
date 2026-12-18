@@ -249,6 +249,10 @@ impl WorldBootstrap {
         let dead = deaths.iter().map(|notice| notice.person_id.as_str()).collect::<BTreeSet<_>>();
         if dead.iter().any(|id| saved.work.has_contract(id))
         { return Err(invalid("formal population or employment disagrees with mortality")); }
+        // Use exactly the same endowment census as opening_with_controller.
+        // For versions before the frozen calibration, retain the reconstructed
+        // opening totals before applying the saved day's demographic changes.
+        let legacy_market_seed = (version.unwrap_or_default() < 5).then(|| world.population.totals().clone());
         world.population = match saved.population {
             NativePopulation::Versioned(snapshot) => world.population.restore_native(snapshot, saved.clock.total_minutes)?,
             NativePopulation::Legacy(totals) => world.population.migrate_native(totals, dead.iter().copied())?,
@@ -262,7 +266,8 @@ impl WorldBootstrap {
         {
             return Err(invalid("population and character death dates differ"));
         }
-        world.macro_economy = MacroEconomy::restore(Arc::clone(&self.markets), world.population.totals(), &saved.markets, clock)?;
+        let market_seed = legacy_market_seed.as_ref().unwrap_or(&self.market_opening_population);
+        world.macro_economy = MacroEconomy::restore(Arc::clone(&self.markets), market_seed, &saved.markets, clock)?;
         world.macro_economy.restore_arrivals(saved.last_arrivals, saved.settled_cargo, clock.snapshot().total_minutes)?;
         ledger.ensure_transport_account()?;
         catalog_migration.open_accounts(&self.enterprise_opening, &mut ledger)?;
@@ -465,6 +470,7 @@ impl WorldBootstrap {
         }
         world.restore_finance(saved.finance)?;
         world.validate_private_credit()?;
+        world.validate_machine_orders()?;
         world.restore_personal_pledges()?;
         world.restore_district_policy()?;
         world.validate_organization_activity()?;

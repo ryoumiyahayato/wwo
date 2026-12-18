@@ -1,6 +1,6 @@
-//! Development assumptions: review weekly, pay at most half the weaker of
-//! two positive operating weeks, and reserve a week's shift costs plus one
-//! machine. The hiring premium is capped at 5% and a quarter of unit margin.
+//! Development assumptions: review weekly, retain a week's shift costs
+//! plus one machine and never distribute debt or subscribed capital.
+//! Hiring remains capped at 5% and a quarter of unit margin.
 use crate::{
     formal_clock::MINUTES_PER_DAY, formal_enterprise::IndustrialPlant,
     formal_ledger::Ledger, formal_macro::{MacroEconomy, StopReason, StoppedPlantAttribution},
@@ -90,14 +90,22 @@ impl Distribution {
         if free <= 0 { return Ok(()); }
         let week = ledger.operating_result(&self.account, day - WEEK + 1);
         let previous = ledger.operating_result(&self.account, day - 2 * WEEK + 1) - week;
-        let cap = (week.min(previous) / 2).min(i128::from(free));
-        if cap <= 0 { return Ok(()); }
-        // Exclude opening subscriptions, borrowings and subsequent capital
-        // raises. Past payouts and losses reduce retained profit on replay.
+        // Pay only from the real, cumulative operating surplus. Losses,
+        // wages, old dividends and reserved cash stay senior. Do not base
+        // the size of a distribution solely on last week's production.
         let retained = ledger.retained_for_dividend(&self.account, minute);
-        if retained > 0 {
-            ledger.pay_private_income(&self.account, &self.center, &self.firm, minute,
-                cap.min(retained) as i64, "dividend")?;
+        let liquid = i128::from(free).min(retained);
+        if liquid <= 0 { return Ok(()); }
+        let regular = week.min(previous).max(0) / 2;
+        // Every four weeks let older profits return gradually even if the
+        // review day is idle. Exclude the two latest weeks; a current loss
+        // defers the catch-up, not merely a lack of production.
+        let backlog = if day % (4 * WEEK) == 0 && week >= 0 && previous >= 0 {
+            (retained - week - previous).max(0) / 2
+        } else { 0 };
+        let cap = liquid.min(regular + backlog);
+        if cap > 0 {
+            ledger.pay_private_income(&self.account, &self.center, &self.firm, minute, cap as i64, "dividend")?;
         }
         Ok(())
     }
@@ -107,6 +115,25 @@ impl Distribution {
 mod tests {
     use super::*;
     use crate::formal_ledger::producer_clearing::PlantInvoice;
+
+    #[test]
+    fn p73b_idle_review_releases_only_prior_earnings_once() {
+        let mut ledger = Ledger::initialize_people([("person:customer", 800)]).unwrap();
+        ledger.open_firm("firm:mill", "account:mill", 400).unwrap();
+        let plan = Distribution { firm: "firm:mill".into(), account: "account:mill".into(),
+            center: "town".into(), reserve: 400 };
+        let from = ledger.default_account("person:customer").unwrap().account_id.to_owned();
+        ledger.transfer("past", &from, &plan.account, 600, MINUTES_PER_DAY, "goods", "mill").unwrap();
+        ledger.reserve("materials", &plan.account, 400).unwrap();
+        let mark = 28 * MINUTES_PER_DAY;
+        plan.settle(&mut ledger, mark).unwrap();
+        assert_eq!(ledger.default_account("cohort:producers:town:3").unwrap().cash,200);
+        assert_eq!(ledger.default_account(&plan.firm).unwrap().available,400);
+        let mut restored = Ledger::restore(&ledger.snapshot(),true).unwrap();
+        plan.settle(&mut restored,mark).unwrap();
+        assert_eq!(restored.snapshot(),ledger.snapshot());
+        assert_eq!(restored.cash_conservation(),(1200,1200));
+    }
 
     #[test]
     fn resident_payout_requires_two_profitable_weeks_and_preserves_reserves() {

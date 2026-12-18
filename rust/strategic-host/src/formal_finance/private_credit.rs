@@ -356,7 +356,7 @@ impl PrivateCredit {
             || !closed.contains(&f.reference));
         self.investments.retain(|id, inv| {
             let payment = format!("private_credit:investment:{id}");
-            if inv.minute >= cutoff || ledger.disputed(&payment) ||
+            if id.starts_with("equipment-import:") || inv.minute >= cutoff || ledger.disputed(&payment) ||
                 self.loans.values().any(|l| l.order.borrower == inv.organization && l.issued_minute == inv.minute) {
                 return true;
             }
@@ -377,6 +377,22 @@ impl PrivateCredit {
         let id = format!("private_credit:{suffix}");
         self.post_payment(ledger, Cashflow { id, from: from.into(), to: to.into(), amount,
             minute, kind: kind.into(), reference: reference.into(), external_order: false })
+    }
+    pub(super) fn pay_reserved_machine(&mut self, ledger: &mut Ledger, hold: &str,
+        from: &str, to: &str, amount: i64, minute: i64, reference: &str) -> io::Result<()> {
+        let id = format!("private_credit:investment:{reference}");
+        let Some((_, _, cap)) = ledger.machine_holds().find(|&(key, payer, _)| key == hold && payer == from)
+            else { return Err(invalid("equipment order belongs to another account")); };
+        if amount > cap || self.flows.contains_key(&id) {
+            return Err(invalid("duplicate or over-limit equipment invoice"));
+        }
+        // Debit, full hold release (including any change), and seller credit
+        // are one ledger commit. Never release first and then try to pay.
+        let leg = PaymentLeg { id: &id, from, to, amount, kind: "capital_equipment", reference };
+        ledger.batch_payment(hold, &[leg], minute, &BTreeMap::from([(hold, cap)]))?;
+        self.flows.insert(id.clone(), Cashflow { id, from: from.into(), to: to.into(),
+            amount, minute, kind: "capital_equipment".into(), reference: reference.into(), external_order: false });
+        Ok(())
     }
     fn pay_external(&mut self, ledger: &mut Ledger, order: &str, from: &str, to: &str, amount: i64,
         minute: i64, kind: &str, reference: &str) -> io::Result<bool> {

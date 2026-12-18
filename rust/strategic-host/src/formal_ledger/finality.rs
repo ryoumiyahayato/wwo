@@ -474,7 +474,7 @@ impl Ledger {
             money.ids.remove(&v.id);
             carry.last_minute = carry.last_minute.max(v.minute);
             carry.subscriptions |= v.minute == 0
-                && v.id.starts_with("issuance:reserve_conversion:")
+                && (v.id.starts_with("issuance:reserve_conversion:") || v.id.starts_with("issuance:opening_cash:"))
                 && v.id.contains(":market_subscription:firm:market_opening_");
             let signed = if v.kind == CurrencyRetirement { -v.amount } else { v.amount };
             *carry.balances.entry(v.account).or_default() += signed;

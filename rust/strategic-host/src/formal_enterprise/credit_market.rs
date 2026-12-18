@@ -110,7 +110,7 @@ impl MacroEconomy {
         Ok(amount)
     }
 
-    fn apply_spot_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64, amount: i64) {
+    pub(super) fn apply_spot_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64, amount: i64) {
         let quantity = milli as f64 / 1000.;
         let local = self.local.get_mut(center).unwrap();
         let ticks = local.goods[good].ask_ticks();
@@ -126,7 +126,9 @@ impl MacroEconomy {
         self.stock_revision += 1;
     }
     pub(crate) fn credit_liquidation_sale(&mut self, unit: &str, center: &str, good: &str, offered_milli: i64,
-        pay: impl FnOnce(i64) -> io::Result<bool>) -> io::Result<(i64, i64)> {
+        ledger: &mut crate::formal_ledger::Ledger,
+        pay: impl FnOnce(&mut crate::formal_ledger::Ledger, &mut super::Market, i64, i64)
+            -> io::Result<bool>) -> io::Result<(i64, i64)> {
         let node = self.local.get(center).filter(|n| n.unit == unit).ok_or_else(|| invalid("unknown liquidation market"))?;
         let stock = node.goods.get(good).ok_or_else(|| invalid("unknown liquidation commodity"))?;
         let price = stock.price_centimes;
@@ -139,7 +141,7 @@ impl MacroEconomy {
         }
         // This purchaser is the plant's local producer pool. National market
         // receipts belong to existing sellers and cannot fund a second purchase.
-        let budget = (node.producer_cash.floor() as i64).min(MAX_AMOUNT);
+        let budget = (node.producer_cash.floor() as i64).min(self.trade_budget(unit, ledger));
         // 70% of the local quote. A cash-short market buys only the funded part.
         let dust = offered_milli > 0 && i128::from(offered_milli) * i128::from(price) * 7 < 10_000;
         let quantity = if dust { offered_milli } else {
@@ -150,7 +152,10 @@ impl MacroEconomy {
         // The final sub-minor-unit lot passes to the market at zero cash value.
         // It still leaves the estate's physical inventory; no zero-value receipt
         // or perpetual liquidation is created for unsellable rounding dust.
-        if amount > 0 && !pay(amount)? { return Ok((0, 0)); }
+        let due = Self::producer_receipts_due(&self.producer_receipts, unit);
+        if amount > 0 && !pay(ledger, self.markets.get_mut(unit).unwrap(), due, amount)? {
+            return Ok((0, 0));
+        }
         let local = self.local.get_mut(center).unwrap();
         #[cfg(test)]
         super::soak::resale(good, quantity, amount);
