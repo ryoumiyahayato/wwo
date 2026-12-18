@@ -15,6 +15,8 @@ const BP: i64 = 10_000;
 pub mod banknotes;
 #[path = "formal_finance/private_credit.rs"]
 pub mod private_credit;
+#[path = "formal_finance/retrofit_loan.rs"]
+pub mod retrofit_loan;
 #[path = "formal_finance/personal_market.rs"]
 pub mod personal_market;
 #[path = "formal_finance/bankruptcy.rs"]

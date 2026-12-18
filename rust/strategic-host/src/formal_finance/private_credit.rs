@@ -278,6 +278,8 @@ pub struct PrivateCredit {
     pub(crate) liquidity_notices: Vec<String>,
     pub(crate) banks: BTreeMap<String, CommercialBank>,
     pub(crate) loans: BTreeMap<String, EnterpriseLoan>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) retrofits: BTreeMap<String, super::retrofit_loan::RetrofitLoan>,
     pub(crate) sites: BTreeMap<String, FinancedSite>,
     pub(crate) cases: BTreeMap<String, BankruptcyCase>,
     pub(crate) flows: BTreeMap<String, Cashflow>,
@@ -297,7 +299,7 @@ pub struct PrivateCredit {
 impl Default for PrivateCredit {
     fn default() -> Self {
         Self { site_carry: Default::default(), loan_carry: Default::default(), liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
-            banks: BTreeMap::new(), loans: BTreeMap::new(), sites: BTreeMap::new(), cases: BTreeMap::new(),
+            retrofits: BTreeMap::new(), banks: BTreeMap::new(), loans: BTreeMap::new(), sites: BTreeMap::new(), cases: BTreeMap::new(),
             flows: BTreeMap::new(), external_orders: BTreeMap::new(), investments: BTreeMap::new(), production: Vec::new(), settled_day: 0,
             insolvency_review_day: 0 }
     }
@@ -474,9 +476,7 @@ impl PrivateCredit {
         Ok(())
     }
     pub(crate) fn update_reserve(&mut self, ledger: &mut Ledger, bank: &str) -> io::Result<()> {
-        let (portfolio, overdue) = self.loans.values().filter(|l| l.order.lender == bank && !l.closed)
-            .fold((0i128, 0i128), |(all, late), l| (all + i128::from(l.remaining_principal),
-                late + if l.first_overdue_day.is_some() { i128::from(l.remaining_principal) } else { 0 }));
+        let (portfolio, overdue) = self.portfolio(bank);
         let impaired = portfolio > 0 && overdue * 10_000 > portfolio * 2_500;
         let row = &self.banks[bank];
         let balance = ledger.default_account(&row.owner()).ok_or_else(|| invalid("bank account missing"))?;
@@ -551,7 +551,7 @@ impl PrivateCredit {
         bank.check_reserve(ledger)?;
         let balance = ledger.default_account(&bank.owner()).unwrap();
         let limit = bank.single_borrower_limit();
-        if own_exposure + order.principal > limit
+        if own_exposure + self.retrofit_exposure(&order.lender, &order.borrower) + order.principal > limit
             || collateral.is_some_and(|value| exposure + order.principal > fraction(value, COLLATERAL_LENDING_BP, BP))
             || order.principal > balance.available { return Err(invalid("loan exceeds cash reserve, single-name or collateral limit")); }
         let value = collateral.unwrap_or(0);

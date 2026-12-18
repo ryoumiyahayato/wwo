@@ -437,6 +437,7 @@ fn p492_joint_90_days() -> io::Result<()> {
     world.administrative_state = original;
     assert_eq!(world.banknote_quote(UK).unwrap(), uk);
     let mut blocked_firm_days = 0;
+    let mut issues = BTreeSet::new();
     let mut bulk_sales = 0;
     let mut bought = BTreeSet::new();
     let mut sold = BTreeSet::new();
@@ -495,7 +496,12 @@ fn p492_joint_90_days() -> io::Result<()> {
             assert!(!world.macro_economy.shipments().is_empty());
             world.check_492_reload(&bootstrap)?;
         }
-        eprintln!("492 day={day} bought={} sold={} bulk={bulk_sales} machine_days={running} firm_days={shifts} blocked={blocked} blocked_firm_days={blocked_firm_days} all_blocked={all_blocked} retrofit={:?}",
+        for flow in world.private_credit().flows.values().filter(|f| f.kind == "loan_issue") {
+            issues.insert(flow.id.clone());
+        }
+        let bank_issues = issues.len();
+        let retrofit_issues = world.private_credit().retrofit_loans().count();
+        eprintln!("492 day={day} bank_issues={bank_issues} retrofit_issues={retrofit_issues} bought={} sold={} bulk={bulk_sales} machine_days={running} firm_days={shifts} blocked={blocked} blocked_firm_days={blocked_firm_days} all_blocked={all_blocked} retrofit={:?}",
             bought.len(), sold.len(), world.retrofit_counts());
     }
     Ok(())

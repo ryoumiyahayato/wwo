@@ -192,6 +192,8 @@ impl InitialWorld {
             .loans()
             .filter(|l| !l.closed)
             .map(|l| l.order.borrower.clone())
+            .chain(self.private_credit().retrofit_loans().filter(|l| l.remaining_principal() > 0)
+                .map(|l| l.borrower.clone()))
             .collect();
         self.settle_equipment_arrivals()?;
         let crisis = self.dynamic_crises.industry_effects(day);

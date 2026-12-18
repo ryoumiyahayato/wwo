@@ -1,0 +1,317 @@
+use super::*;
+use crate::formal_bootstrap::finance::{
+    private_credit::BankPolicy,
+    retrofit_loan::{PERIODS, PERIOD_DAYS},
+};
+
+const BANK: &str = "organization:civic_us_morgan";
+
+fn fixture(extra: i64, tight: bool) -> io::Result<(WorldBootstrap, InitialWorld, i64)> {
+    let (b, mut w) = funded_by(100_000_000)?;
+    squeeze(&mut w, FARM)?;
+    let plant = w.enterprises.lines[FARM].plant.clone();
+    let center = w
+        .credit_center(&plant)
+        .unwrap_or_else(|_| w.macro_economy.markets()[&plant.polity].id.clone());
+    let lines = plant.daily_capacity as u32;
+    let options = catalog().site_options(&plant.recipe, lines, plant.batch_scale());
+    let target = options.method("farm_wheat.reaper")?;
+    let active = options.method("farm_wheat")?;
+    let payroll = active
+        .daily_account(&LocalTerms {
+            unit_centimes: &|_| Some(1),
+            hourly_wage_milli: &w.macro_economy.pm_wages(&center, &plant.recipe, 10000),
+            available_electricity_milli: 0,
+        })?
+        .payroll_milli;
+    let week = ((payroll * 7 + 999) / 1000) as i64;
+    let price = (week * 3000) as f64 / f64::from(target.equipment_milli["machinery"]);
+    for node in w.macro_economy.local.values_mut() {
+        node.goods.get_mut("machinery").unwrap().set_price(price);
+    }
+    let kit = w
+        .quote_kit(&plant, &center, target, lines, FARM, MAX_AMOUNT)?
+        .unwrap();
+    let principal = kit.total * 7 / 10;
+    let capital = principal * 6;
+    assert!(principal > week);
+    let policy = BankPolicy {
+        minimum_cash: if tight { capital - principal + 1 } else { 100 },
+        ..Default::default()
+    };
+    w.register_commercial_bank(BANK, policy)?;
+    w.subscribe_bank_capital("retrofit-test", BANK, INVESTOR, capital)?;
+    let needed = week + i64::from(target.retrofit_centimes) + kit.total - principal + extra;
+    let diff = w.ledger.default_account(FARM).unwrap().available - needed;
+    let person = w
+        .ledger
+        .default_account(INVESTOR)
+        .unwrap()
+        .account_id
+        .to_owned();
+    let account = plant.account();
+    if diff != 0 {
+        let (from, to) = if diff > 0 {
+            (&account, &person)
+        } else {
+            (&person, &account)
+        };
+        w.ledger
+            .transfer("adjust", from, to, diff.abs(), 0, "asset_trade", FARM)?;
+    }
+    Ok((b, w, kit.total))
+}
+
+fn order(w: &mut InitialWorld) -> io::Result<()> {
+    let mut line = w.enterprises.lines.remove(FARM).unwrap();
+    w.review_method(FARM, &mut line, &BTreeMap::new())?;
+    w.enterprises.lines.insert(FARM.into(), line);
+    Ok(())
+}
+
+fn bank_cash(w: &InitialWorld) -> i64 {
+    w.ledger
+        .default_account(&w.private_credit().banks[BANK].owner())
+        .unwrap()
+        .cash
+}
+
+fn reject(extra: i64, tight: bool) -> io::Result<()> {
+    let (_, mut w, _) = fixture(extra, tight)?;
+    let bank = bank_cash(&w);
+    let own = w.ledger.default_account(FARM).unwrap().cash;
+    order(&mut w)?;
+    assert_eq!(bank_cash(&w), bank);
+    assert_eq!(w.ledger.default_account(FARM).unwrap().cash, own);
+    assert_eq!(w.retrofit_counts().0, 0);
+    assert_eq!(w.private_credit().retrofit_loans().count(), 0);
+    Ok(())
+}
+
+#[test]
+fn reserve_short_by_one() -> io::Result<()> {
+    reject(0, true)
+}
+
+#[test]
+fn down_payment_short_by_one() -> io::Result<()> {
+    reject(-1, false)
+}
+
+#[test]
+fn full_cash_never_borrows() -> io::Result<()> {
+    let (_, mut w, _) = fixture(10_000_000, false)?;
+    order(&mut w)?;
+    assert_eq!(w.retrofit_counts().0, 1);
+    assert_eq!(w.private_credit().retrofit_loans().count(), 0);
+    Ok(())
+}
+
+#[test]
+fn funded_delivery_switch_and_native_reload() -> io::Result<()> {
+    let (b, mut w, bill) = fixture(0, false)?;
+    let bank = bank_cash(&w);
+    let money = w.ledger.cash_conservation();
+    let own = w.ledger.default_account(FARM).unwrap().cash;
+    order(&mut w)?;
+    let principal = bill * 7 / 10;
+    assert_eq!(bank - bank_cash(&w), principal);
+    assert_eq!(
+        own - w.ledger.default_account(FARM).unwrap().cash,
+        bill - principal
+    );
+    assert_eq!(w.ledger.cash_conservation(), money);
+    assert_eq!(w.retrofit_counts(), (1, 0, 0, 0));
+    w.check_492_reload(&b)?;
+    // Leave enough operating cash for the first coupon even if the
+    // receiving plant has not sold its first upgraded batch.
+    let from = w
+        .ledger
+        .default_account(INVESTOR)
+        .unwrap()
+        .account_id
+        .to_owned();
+    let to = w
+        .ledger
+        .default_account(FARM)
+        .unwrap()
+        .account_id
+        .to_owned();
+    w.ledger
+        .transfer("opening-sale", &from, &to, bill, 0, "purchase", FARM)?;
+    for _ in 0..31 {
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+    }
+    assert_eq!(
+        w.production_method(FARM).unwrap().operating_id(),
+        Some("farm_wheat.reaper")
+    );
+    let loan = w.private_credit().retrofit_loans().next().unwrap();
+    assert!(loan.paid_principal > 0 && loan.paid_interest > 0);
+    w.check_492_reload(&b)
+}
+
+#[test]
+fn annuity_debits_and_returns_principal_and_interest() -> io::Result<()> {
+    let (_, mut w, _) = fixture(0, false)?;
+    let bank = bank_cash(&w);
+    order(&mut w)?;
+    let loan = w.private_credit().retrofit_loans().next().unwrap().clone();
+    let from = w
+        .ledger
+        .default_account(INVESTOR)
+        .unwrap()
+        .account_id
+        .to_owned();
+    let to = w
+        .ledger
+        .default_account(FARM)
+        .unwrap()
+        .account_id
+        .to_owned();
+    w.ledger.transfer(
+        "operating-income",
+        &from,
+        &to,
+        loan.total_due,
+        0,
+        "purchase",
+        FARM,
+    )?;
+    let money = w.ledger.cash_conservation();
+    for n in 1..=PERIODS {
+        w.clock.advance_minutes(PERIOD_DAYS * MINUTES_PER_DAY)?;
+        let before = bank_cash(&w);
+        w.service_retrofits()?;
+        w.service_retrofits()?;
+        let received = bank_cash(&w) - before;
+        assert!((received * PERIODS - loan.total_due).abs() < PERIODS);
+        let current = &w.private_credit().retrofits[&loan.kit];
+        assert!(current.first_overdue_day.is_none());
+        assert_eq!(
+            current.paid_principal + current.paid_interest,
+            loan.total_due * n / PERIODS
+        );
+        assert_eq!(w.ledger.cash_conservation(), money);
+    }
+    let closed = &w.private_credit().retrofits[&loan.kit];
+    assert_eq!(closed.remaining_principal(), 0);
+    assert!(closed.paid_interest > 0);
+    assert_eq!(bank_cash(&w), bank + closed.paid_interest);
+    w.validate_retrofits()
+}
+
+#[test]
+fn consecutive_arrears_freeze_only_the_unpaid_claim() -> io::Result<()> {
+    let (_, mut w, _) = fixture(0, false)?;
+    order(&mut w)?;
+    let loan = w.private_credit().retrofit_loans().next().unwrap().clone();
+    let account = w.ledger.default_account(FARM).unwrap();
+    let from = account.account_id.to_owned();
+    let to = w
+        .ledger
+        .default_account(INVESTOR)
+        .unwrap()
+        .account_id
+        .to_owned();
+    let amount = account.available - 1;
+    w.ledger
+        .transfer("cost", &from, &to, amount, 0, "purchase", FARM)?;
+    for n in 1..=3 {
+        w.clock.advance_minutes(PERIOD_DAYS * MINUTES_PER_DAY)?;
+        w.service_retrofits()?;
+        assert_eq!(
+            w.private_credit().retrofit_default_claims().count(),
+            usize::from(n == 3)
+        );
+    }
+    let claim = w.private_credit().retrofit_default_claims().next().unwrap();
+    assert_eq!(claim.loan.first_overdue_day, Some(30));
+    assert_eq!(claim.loan.default_day, Some(90));
+    assert_eq!(claim.principal, loan.principal);
+    assert_eq!(claim.unpaid_interest, loan.due(90).1 - 1);
+    assert!(w.retrofit_offer(&w.enterprises.lines[FARM].plant).is_none());
+    assert_eq!(w.private_credit().bankruptcies().count(), 0);
+    w.validate_retrofits()?;
+    let balance = bank_cash(&w);
+    w.ledger.transfer(
+        "recovery",
+        &to,
+        &from,
+        loan.total_due,
+        90 * MINUTES_PER_DAY,
+        "purchase",
+        FARM,
+    )?;
+    w.clock.advance_minutes(PERIOD_DAYS * MINUTES_PER_DAY)?;
+    w.service_retrofits()?;
+    assert_eq!(bank_cash(&w), balance);
+    assert_eq!(w.private_credit().retrofit_default_claims().count(), 1);
+    Ok(())
+}
+
+#[test]
+fn rejected_kit_rolls_back_the_bank_advance() -> io::Result<()> {
+    let (_, mut w, _) = fixture(0, false)?;
+    let plant = &w.enterprises.lines[FARM].plant;
+    let key = format!(
+        "pm-order:0|{FARM}|farm_wheat.reaper|{}",
+        plant.daily_capacity
+    );
+    w.ledger.batch_payment(&key, &[], 0, &BTreeMap::new())?;
+    let bank = bank_cash(&w);
+    let own = w.ledger.default_account(FARM).unwrap().cash;
+    assert!(order(&mut w).is_err());
+    assert_eq!(bank_cash(&w), bank);
+    assert_eq!(w.ledger.default_account(FARM).unwrap().cash, own);
+    assert_eq!(w.retrofit_counts().0, 0);
+    assert!(!w
+        .ledger
+        .has_payment_batch(&format!("retrofit-funding:{key}")));
+    w.validate_private_credit()
+}
+
+#[test]
+fn nonpositive_gain_never_borrows() -> io::Result<()> {
+    let (_, mut w, _) = fixture(0, false)?;
+    let plant = &w.enterprises.lines[FARM].plant;
+    let center = w
+        .credit_center(plant)
+        .unwrap_or_else(|_| w.macro_economy.markets()[&plant.polity].id.clone());
+    w.macro_economy
+        .local
+        .get_mut(&center)
+        .unwrap()
+        .goods
+        .get_mut("wheat")
+        .unwrap()
+        .set_price(1.);
+    order(&mut w)?;
+    assert_eq!(w.retrofit_counts().0, 0);
+    assert_eq!(w.private_credit().retrofit_loans().count(), 0);
+    Ok(())
+}
+
+#[test]
+fn curing_a_late_coupon_resets_the_default_clock() -> io::Result<()> {
+    let (_, mut w, _) = fixture(0, false)?;
+    order(&mut w)?;
+    let loan = w.private_credit().retrofit_loans().next().unwrap().clone();
+    let cash = w.ledger.default_account(FARM).unwrap();
+    let amount = cash.available;
+    let account = cash.account_id.to_owned();
+    w.ledger.reserve("operating-expense", &account, amount)?;
+    w.clock.advance_minutes(30 * MINUTES_PER_DAY)?;
+    w.service_retrofits()?;
+    assert_eq!(
+        w.private_credit().retrofits[&loan.kit].first_overdue_day,
+        Some(30)
+    );
+    w.ledger.release("operating-expense", amount)?;
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    w.service_retrofits()?;
+    let cured = &w.private_credit().retrofits[&loan.kit];
+    assert_eq!(cured.first_overdue_day, None);
+    assert_eq!(cured.due(31), (0, 0));
+    Ok(())
+}
