@@ -1,0 +1,370 @@
+//! Deterministic, host-independent technology section. A fact reported here
+//! does not post a payment, manufacture a machine or advance the simulation clock.
+pub mod blueprints;
+pub mod catalog_audit;
+pub mod diffusion;
+pub mod milestones;
+pub mod prototyping;
+
+use blueprints::{BlueprintError, BlueprintRegistry, HolderKind};
+use diffusion::{
+    Activity, DaySnapshot, Diffusion, Discovery, Observation, Site, Thresholds, Transfer,
+};
+use milestones::{
+    AwarenessSignal, ChronicleLog, MilestoneCatalog, MilestoneCometEvent, MilestoneObserver,
+};
+use prototyping::{Actor, Block, Catalogue, Crew, Prototyper, SavedTrials, Update};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
+
+pub const SCHEMA_VERSION: u16 = 1;
+fn catalog() -> Result<&'static Catalogue, CoreError> {
+    static CATALOG: OnceLock<Result<Catalogue, String>> = OnceLock::new();
+    CATALOG
+        .get_or_init(Catalogue::built_in)
+        .as_ref()
+        .map_err(|s| CoreError::Invalid(s.clone()))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum CoreError {
+    Invalid(String),
+    Trial(Block),
+    Blueprint(BlueprintError),
+    Diffusion(diffusion::StepError),
+}
+impl From<Block> for CoreError {
+    fn from(b: Block) -> Self {
+        Self::Trial(b)
+    }
+}
+impl From<BlueprintError> for CoreError {
+    fn from(b: BlueprintError) -> Self {
+        Self::Blueprint(b)
+    }
+}
+impl From<diffusion::StepError> for CoreError {
+    fn from(b: diffusion::StepError) -> Self {
+        Self::Diffusion(b)
+    }
+}
+
+/// Evidence for path 3 is checked against actual custody or the person's retained
+/// knowledge, not against an offer. The host attests physical presence at this
+/// locality for this day; a holder cannot be at two distinct sites that day.
+#[derive(Clone, Copy)]
+pub enum HolderEvidence<'a> {
+    Engineer,
+    Paper(&'a str),
+}
+pub struct HolderContact<'a> {
+    pub event_id: u64,
+    pub at: Site,
+    pub technology: &'a str,
+    pub holder: &'a str,
+    pub evidence: HolderEvidence<'a>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Archive {
+    version: u16,
+    // Crosswalk, not a guessed parse of a world country or display label.
+    countries: BTreeMap<u16, String>,
+    // Stable inventor/organization ID -> site, settled work, active proposals.
+    trials: BTreeMap<String, SavedTrials>,
+    blueprints: BlueprintRegistry,
+    diffusion: Diffusion,
+    milestones: MilestoneObserver,
+    // Appended chronologically; same-day comets arrive sorted by milestone ID.
+    pending_comets: Vec<MilestoneCometEvent>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct TechV2State(#[serde(deserialize_with = "checked_archive")] Archive);
+
+fn checked_archive<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Archive, D::Error> {
+    use serde::de::Error;
+    let a = Archive::deserialize(d)?;
+    if a.version != SCHEMA_VERSION {
+        return Err(D::Error::custom("unsupported technology section version"));
+    }
+    let mut names = BTreeSet::new();
+    for id in a.countries.values() {
+        if id.trim().is_empty() || id.trim() != id || !names.insert(id) {
+            return Err(D::Error::custom("invalid country crosswalk"));
+        }
+    }
+    let catalogue = catalog().map_err(|e| D::Error::custom(format!("{e:?}")))?;
+    for (holder, q) in &a.trials {
+        a.blueprints.kind(holder).map_err(D::Error::custom)?;
+        q.validate(catalogue).map_err(D::Error::custom)?;
+    }
+    let history = a.milestones.chronicle().entries();
+    let mut previous = None;
+    for c in &a.pending_comets {
+        let key = (c.day, c.milestone_id.as_str());
+        let found = history
+            .binary_search_by_key(&key, |e| (e.day, e.milestone_id.as_str()))
+            .ok()
+            .map(|i| &history[i]);
+        if previous.is_some_and(|p| p >= key)
+            || !found.is_some_and(|e| {
+                e.origin == c.origin
+                    && e.color == c.color
+                    && e.title == c.title
+                    && e.summary == c.chronicle_summary
+            })
+        {
+            return Err(D::Error::custom("unmatched or unordered pending comet"));
+        }
+        previous = Some(key);
+    }
+    Ok(a)
+}
+
+impl Default for TechV2State {
+    fn default() -> Self {
+        Self(Archive {
+            version: SCHEMA_VERSION,
+            countries: BTreeMap::new(),
+            trials: BTreeMap::new(),
+            blueprints: BlueprintRegistry::default(),
+            diffusion: Diffusion::default(),
+            milestones: MilestoneObserver::default(),
+            pending_comets: Vec::new(),
+        })
+    }
+}
+
+impl TechV2State {
+    /// Validate both historical catalogs and the full PM bridge once at setup.
+    /// A proposed/blocked PM does not become live as a result of this audit.
+    pub fn audit_definitions() -> Result<catalog_audit::AuditCounts, CoreError> {
+        catalog()?;
+        MilestoneCatalog::historical().map_err(CoreError::Invalid)?;
+        catalog_audit::audit_catalog(catalog_audit::BRIDGE).map_err(CoreError::Invalid)
+    }
+    pub fn blueprints(&self) -> &BlueprintRegistry {
+        &self.0.blueprints
+    }
+    pub fn blueprints_mut(&mut self) -> &mut BlueprintRegistry {
+        &mut self.0.blueprints
+    }
+    pub fn diffusion(&self) -> &Diffusion {
+        &self.0.diffusion
+    }
+    pub fn chronicle(&self) -> &ChronicleLog {
+        self.0.milestones.chronicle()
+    }
+    pub fn pending_comets(&self) -> &[MilestoneCometEvent] {
+        &self.0.pending_comets
+    }
+    pub fn take_comets(&mut self) -> Vec<MilestoneCometEvent> {
+        std::mem::take(&mut self.0.pending_comets)
+    }
+
+    pub fn bind_country(&mut self, numeric: u16, stable: &str) -> Result<(), CoreError> {
+        if self
+            .0
+            .countries
+            .get(&numeric)
+            .is_some_and(|id| id == stable)
+        {
+            return Ok(());
+        }
+        if stable.is_empty()
+            || stable.trim() != stable
+            || self.0.countries.contains_key(&numeric)
+            || self.0.countries.values().any(|id| id == stable)
+        {
+            return Err(CoreError::Invalid(
+                "invalid or conflicting country binding".into(),
+            ));
+        }
+        self.0.countries.insert(numeric, stable.into());
+        Ok(())
+    }
+    pub fn open_trials(
+        &mut self,
+        holder: &str,
+        actor: Actor,
+        site: prototyping::Site,
+    ) -> Result<(), CoreError> {
+        self.0.blueprints.kind(holder)?;
+        if self.0.trials.contains_key(holder) {
+            return Err(CoreError::Invalid("trial site already open".into()));
+        }
+        self.0.trials.insert(
+            holder.into(),
+            Prototyper::new(catalog()?, actor, site).into_saved(),
+        );
+        Ok(())
+    }
+    fn load_trials(&self, holder: &str) -> Result<Prototyper<'static>, CoreError> {
+        Ok(self
+            .0
+            .trials
+            .get(holder)
+            .ok_or_else(|| CoreError::Invalid("unknown trial site".into()))?
+            .clone()
+            .bind(catalog()?))
+    }
+    fn edit_trials<T>(
+        &mut self,
+        holder: &str,
+        edit: impl FnOnce(&mut Prototyper<'_>) -> Result<T, Block>,
+    ) -> Result<T, CoreError> {
+        let mut engine = self.load_trials(holder)?;
+        let outcome = edit(&mut engine)?;
+        self.0.trials.insert(holder.into(), engine.into_saved());
+        Ok(outcome)
+    }
+    pub fn begin_trial_day(
+        &mut self,
+        holder: &str,
+        day: u32,
+        crews: BTreeMap<String, Crew>,
+    ) -> Result<(), CoreError> {
+        self.edit_trials(holder, |e| e.begin_day(day, crews))
+    }
+    pub fn propose(&mut self, holder: &str, technology: &str) -> Result<(), CoreError> {
+        self.edit_trials(holder, |e| e.propose(technology))
+    }
+    pub fn record_operation(
+        &mut self,
+        holder: &str,
+        activity: &str,
+        daily_settled: u64,
+    ) -> Result<Vec<String>, CoreError> {
+        self.edit_trials(holder, |e| e.record_operation(activity, daily_settled))
+    }
+    pub fn trial_progress(&self, holder: &str, technology: &str) -> Result<Option<u8>, CoreError> {
+        Ok(self.load_trials(holder)?.progress(technology))
+    }
+    /// The caller supplies the stable physical item ID to use *on completion*.
+    /// Stage the local trial and, only on verification, its two outputs. Any
+    /// rejected publication leaves materials, hours, attempts and custody unchanged.
+    pub fn advance_trial(
+        &mut self,
+        holder: &str,
+        tech: &str,
+        hours: u32,
+        observed: Option<prototyping::Observation>,
+        paper_id: &str,
+    ) -> Result<Update, CoreError> {
+        let mut engine = self.load_trials(holder)?;
+        let update = engine.advance(tech, hours, observed)?;
+        if let Update::Verified { technology_id } = &update {
+            self.0
+                .blueprints
+                .publish_invention(holder, technology_id, paper_id)?;
+        }
+        self.0.trials.insert(holder.into(), engine.into_saved());
+        Ok(update)
+    }
+
+    /// Paths 1/2/4 use the host's settled local observations. Only the checked
+    /// holdings adapter may supply path 3; duplicate fact IDs abort the whole day.
+    pub fn advance_diffusion(
+        &mut self,
+        day: u32,
+        rules: &BTreeMap<String, Thresholds>,
+        ordinary: &DaySnapshot,
+        holders: &[HolderContact<'_>],
+    ) -> Result<Discovery, CoreError> {
+        if ordinary
+            .events
+            .values()
+            .any(|o| matches!(o.activity, Activity::Acquired(_)))
+        {
+            return Err(CoreError::Invalid(
+                "holder evidence must be checked against custody".into(),
+            ));
+        }
+        let mut snapshot = ordinary.clone();
+        let mut whereabouts = BTreeMap::new();
+        for h in holders {
+            if whereabouts
+                .insert(h.holder, h.at)
+                .is_some_and(|s| s != h.at)
+            {
+                return Err(CoreError::Invalid("holder observed at two sites".into()));
+            }
+            let country = self
+                .0
+                .countries
+                .get(&h.at.country)
+                .ok_or_else(|| CoreError::Invalid("unbound country".into()))?;
+            let k = self
+                .0
+                .blueprints
+                .knowledge_eligibility(h.holder, country, h.technology)?;
+            let transfer = match h.evidence {
+                HolderEvidence::Engineer
+                    if k.retained_knowledge
+                        && self.0.blueprints.kind(h.holder)? == HolderKind::Person =>
+                {
+                    Transfer::EngineerArrived {
+                        knows_process: true,
+                    }
+                }
+                HolderEvidence::Paper(id) if k.legible_copies.contains(id) => {
+                    Transfer::CopyInCustody { legible: true }
+                }
+                _ => {
+                    return Err(CoreError::Invalid(
+                        "missing local holder or legible copy".into(),
+                    ))
+                }
+            };
+            if snapshot
+                .events
+                .insert(
+                    h.event_id,
+                    Observation {
+                        at: h.at,
+                        tech: h.technology.into(),
+                        activity: Activity::Acquired(transfer),
+                    },
+                )
+                .is_some()
+            {
+                return Err(CoreError::Invalid("duplicate diffusion event".into()));
+            }
+        }
+        Ok(self.0.diffusion.advance(day, rules, &snapshot)?)
+    }
+    /// Record pre-scenario firsts silently; nothing is queued for replay.
+    pub fn seed_history(
+        &mut self,
+        day: i32,
+        facts: &[milestones::Observation],
+        definitions: &MilestoneCatalog,
+    ) -> Result<(), CoreError> {
+        self.0
+            .milestones
+            .seed_history(day, facts, definitions)
+            .map_err(CoreError::Invalid)
+    }
+    /// Effects deliberately limited to this observer and the presentation queue.
+    pub fn close_milestone_day(
+        &mut self,
+        day: i32,
+        facts: &[milestones::Observation],
+        definitions: &MilestoneCatalog,
+    ) -> Result<Vec<AwarenessSignal>, CoreError> {
+        let bulletin = self
+            .0
+            .milestones
+            .close_day(day, facts, definitions)
+            .map_err(CoreError::Invalid)?;
+        self.0.pending_comets.extend(bulletin.comets);
+        Ok(bulletin.signals)
+    }
+}
+
+#[cfg(test)]
+mod integration_tests;

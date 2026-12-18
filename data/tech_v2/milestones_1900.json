@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "milestones": [
+    {
+      "id": "integrated_steelworks",
+      "category": "industry_energy",
+      "title": "联合钢厂连续出钢",
+      "summary": "同一钢厂从冶炼到轧制的联合作业已交付多个合格批次。",
+      "requires": {
+        "kind": "integrated_steelworks",
+        "linked_process_stages": 3,
+        "accepted_rolled_batches": 3
+      }
+    },
+    {
+      "id": "public_electric_grid",
+      "category": "industry_energy",
+      "title": "公共电网投运",
+      "summary": "同一电网已连续向不同用户区供电。",
+      "requires": {
+        "kind": "public_electric_grid",
+        "customer_districts_supplied": 2,
+        "consecutive_public_supply_days": 30
+      }
+    },
+    {
+      "id": "industrial_nitrogen_fixation",
+      "category": "industry_energy",
+      "title": "工业固氮走出试验场",
+      "summary": "该厂合成氮肥已分批出厂，并由农用买方签收。",
+      "requires": {
+        "kind": "industrial_nitrogen_fixation",
+        "accepted_synthetic_fertilizer_batches": 3,
+        "distinct_farm_buyers_served": 2
+      }
+    },
+    {
+      "id": "moving_assembly_line",
+      "category": "industry_energy",
+      "title": "移动流水线量产",
+      "summary": "移动工位的顺序作业已在多个班次交付合格成品。",
+      "requires": {
+        "kind": "moving_assembly_line",
+        "linked_moving_line_stations": 3,
+        "shifts_with_accepted_line_output": 5
+      }
+    },
+    {
+      "id": "first_working_locomotive",
+      "category": "transport_communication",
+      "title": "机车完成可重复牵引",
+      "summary": "同一台自走机车已多次独立牵引有载列车。",
+      "requires": {
+        "kind": "first_working_locomotive",
+        "unassisted_loaded_rail_runs": 2,
+        "distinct_operating_days": 2
+      }
+    },
+    {
+      "id": "interregional_rail_network",
+      "category": "transport_communication",
+      "title": "跨区铁路网贯通",
+      "summary": "同一连通铁路网已在不同区域之间完成定期货运。",
+      "requires": {
+        "kind": "interregional_rail_network",
+        "regions_on_connected_rail_network": 3,
+        "completed_scheduled_interregional_freights": 5
+      }
+    },
+    {
+      "id": "ocean_steam_service",
+      "category": "transport_communication",
+      "title": "定期远洋汽船通航",
+      "summary": "同一远洋汽船航线已完成定期往返，两岸港口均有交付记录。",
+      "requires": {
+        "kind": "ocean_steam_service",
+        "scheduled_ocean_steam_round_trips": 2,
+        "ocean_terminal_ports_served": 2
+      }
+    },
+    {
+      "id": "public_telephone_network",
+      "category": "transport_communication",
+      "title": "公共电话跨局互通",
+      "summary": "来自不同公共交换局的用户已实际接通跨局电话。",
+      "requires": {
+        "kind": "public_telephone_network",
+        "public_exchanges_in_service": 2,
+        "completed_interexchange_subscriber_calls": 5
+      }
+    },
+    {
+      "id": "wireless_ocean_link",
+      "category": "transport_communication",
+      "title": "远洋无线电讯获回执",
+      "summary": "分隔大洋的两岸台站已交换并确认收到无线电报。",
+      "requires": {
+        "kind": "wireless_ocean_link",
+        "ocean_shores_with_receipts": 2,
+        "confirmed_transoceanic_wireless_messages": 2
+      }
+    },
+    {
+      "id": "powered_flight",
+      "category": "transport_communication",
+      "title": "动力载人飞行获复验",
+      "summary": "同一具动力飞行器已多次载人飞行并安全返回。",
+      "requires": {
+        "kind": "powered_flight",
+        "piloted_powered_flights_returned": 2,
+        "distinct_flight_days": 2
+      }
+    },
+    {
+      "id": "mechanized_formation",
+      "category": "warfare",
+      "title": "装甲编队实际成军",
+      "summary": "装甲编队已作为完整单位履行常设任务，而非单件装备展示。",
+      "requires": {
+        "kind": "mechanized_formation",
+        "active_armored_units_in_formation": 2,
+        "completed_formation_assignments": 2
+      }
+    },
+    {
+      "id": "operational_military_aviation",
+      "category": "warfare",
+      "title": "军用航空进入常设勤务",
+      "summary": "正式编制的航空单位已连续服役，并完成有记录的勤务。",
+      "requires": {
+        "kind": "operational_military_aviation",
+        "standing_air_unit_service_days": 30,
+        "completed_air_service_assignments": 3
+      }
+    },
+    {
+      "id": "fleet_subsurface_service",
+      "category": "warfare",
+      "title": "水下舰艇进入舰队常备序列",
+      "summary": "同一舰队已有多艘水下舰艇编入常备序列并完成勤务。",
+      "requires": {
+        "kind": "fleet_subsurface_service",
+        "active_subsurface_vessels_in_fleet": 2,
+        "completed_subsurface_fleet_service_periods": 2
+      }
+    },
+    {
+      "id": "constitutional_settlement",
+      "category": "institutions_ideas",
+      "title": "新政体经受稳定期",
+      "summary": "已生效的修正案确立了不同于旧制的政体，新制度已持续实施。",
+      "requires": {
+        "kind": "constitutional_settlement",
+        "enacted_regime_changing_amendments": 1,
+        "consecutive_days_new_regime_in_force": 180
+      }
+    },
+    {
+      "id": "mass_electoral_participation",
+      "category": "institutions_ideas",
+      "title": "扩权后的公民参加普选",
+      "summary": "全国选权改革已生效，新获选权群体参加了改革后的全国选举。",
+      "requires": {
+        "kind": "mass_electoral_participation",
+        "new_voter_groups_casting_ballots": 1,
+        "completed_national_elections_under_expanded_franchise": 1
+      }
+    },
+    {
+      "id": "national_social_insurance",
+      "category": "institutions_ideas",
+      "title": "全国社会保险开始履约",
+      "summary": "全国法定社会保险已经在多个辖区实际支付待遇。",
+      "requires": {
+        "kind": "national_social_insurance",
+        "national_statutory_schemes_paying": 1,
+        "districts_with_settled_claims": 3
+      }
+    },
+    {
+      "id": "universal_primary_schooling",
+      "category": "institutions_ideas",
+      "title": "普及初等教育落地",
+      "summary": "普及初等教育已覆盖多数适龄儿童，并有连续完整学期的到校记录。",
+      "requires": {
+        "kind": "universal_primary_schooling",
+        "eligible_children_attending_per_thousand": 900,
+        "completed_terms_above_coverage": 2
+      }
+    }
+  ]
+}
