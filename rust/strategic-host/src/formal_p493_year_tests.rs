@@ -314,5 +314,7 @@ fn build494_formal_d0_sentinels() -> io::Result<()> {
     assert_eq!(world.sources().places()["place:istanbul"].lon_lat,Some(expected));
     assert_eq!(world.transport.network().node_coordinates("place:istanbul"),Some(expected));
     assert_ne!(world.transport.freight_terminal("place:bourges"),Some("place:paris"));
+    assert_eq!(world.transport.freight_unit("place:bourges"), None);
+    assert_eq!(world.industrial_plants().count(), 503);
     Ok(())
 }

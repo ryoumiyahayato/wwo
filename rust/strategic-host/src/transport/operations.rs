@@ -1072,6 +1072,10 @@ impl Operations {
         })
     }
 
+    pub(crate) fn holds_build494_dispatch(&self, place: &str) -> bool {
+        Self::pending_494_attachments().contains(place)
+    }
+
     // Administrative openings also contain settlements outside the station
     // catalogue. Use the same local catchment radius as resource markets.
     // Bind once from geography, never from today's closures or spare capacity.
