@@ -1492,9 +1492,9 @@ impl Terrain {
                 if let Some(previous)=&mut page.landscape_fade {*previous=(*previous).max(fade);}
             }
             if before!=page.index() {
-                // Forest selection reads the visible Z7 fade. Refresh even when
+                // Forest selection reads the visible Z6 or Z7 fade. Refresh even when
                 // the camera has stopped before the first nonzero fade.
-                if key.0==MAX_LEVEL && page.landscape_fade.is_some() {
+                if key.0>=6 && page.landscape_fade.is_some() {
                     self.landscape_revision=self.landscape_revision.wrapping_add(1);
                 }
                 self.ground_revision=self.ground_revision.wrapping_add(1);
@@ -1502,9 +1502,13 @@ impl Terrain {
             }
         }
         let exact=self.exact();
+        let forest_level=self.view_max();
         for (index,transition) in self.transitions.iter_mut().enumerate() {
             let level=GROUPED_LOD_START+index as u32;
             transition.update(&self.pages,level,!exact && self.view_max>=level,camera.mpp,now);
+        }
+        if self.view_max()!=forest_level {
+            self.landscape_revision=self.landscape_revision.wrapping_add(1);
         }
         self.requests_this_frame=0;
         self.request_page(now);

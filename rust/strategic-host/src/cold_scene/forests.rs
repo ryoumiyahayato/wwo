@@ -235,7 +235,8 @@ impl Forest {
         water: u64,
         month: f32,
     ) {
-        if !enabled || camera.mpp >= 20_000. / camera::SCALE_TARGET_PIXELS {
+        // Match the end of forest_select's fade, beyond the 20 km ruler.
+        if !enabled || camera.mpp >= 300. {
             self.previous = None;
             self.requested.clear();
             self.dirty = false;

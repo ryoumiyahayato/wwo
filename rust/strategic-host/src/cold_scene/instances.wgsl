@@ -18,6 +18,18 @@ fn pose_weights(phase:f32)->vec4f {
     return 1.-smoothstep(vec4f(.20),vec4f(.80),min(d,4.-d));
 }
 
+// The three cold forest meshes have an 80-vertex base followed by disjoint
+// trees. Keep each trunk, its branches and all crown facets on one transform.
+fn forest_tree(vertex:u32,phase:f32)->u32 {
+    if phase== -1. {return (vertex-80u)/84u;}
+    if phase== -2. || phase== -3. {
+        if vertex<368u {return (vertex-80u)/144u;}
+        return 2u+(vertex-368u)/126u;
+    }
+    if vertex<514u {return min(2u,(vertex-80u)/144u);}
+    return 3u+(vertex-514u)/144u;
+}
+
 @vertex
 fn vs(@builtin(vertex_index) vertex:u32,
       @location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
@@ -29,15 +41,31 @@ fn vs(@builtin(vertex_index) vertex:u32,
         return InstanceOut(vec4f(0.,0.,2.,1.),vec4f(0.),origin.w,0.);
     }
     let district = origin.w > 1.;
-    let rise = p.y;
-    let foot = origin.xyz + x.xyz * p.x + z.xyz * p.z;
+    let grove = origin.w < 0.;
+    var rise = p.y;
+    var plan = p.xz;
+    var normal = normalize(n);
+    var warmth=0.;
+    if grove && vertex>=80u {
+        // Tint is persistent per stand. Rotate each tree slightly around
+        // the stand centre, preserving its radial clearance and ground contact.
+        let tree=f32(forest_tree(vertex,x.w));
+        let v=fract(vec3f(7.13,11.71,17.43)*(-origin.w)+tree*vec3f(.618,.414,.732))-.5;
+        let a=.36*v.x;
+        let turn=mat2x2f(cos(a),sin(a),-sin(a),cos(a));
+        plan=turn*plan;
+        let size=1.+.34*v.y;
+        rise=.055+(rise-.055)*size;
+        let facing=turn*normal.xz;
+        normal=normalize(vec3f(facing.x,normal.y/size,facing.y));
+        warmth=clamp((-origin.w-1.)*4.+v.z,-1.,1.);
+    }
+    let foot = origin.xyz + x.xyz * plan.x + z.xyz * plan.y;
     let position = foot + y.xyz * rise + floor_offset(foot.xy);
     // Project a single key light onto the rotated axes of every district.
     let east = normalize(vec2f(x.x,z.x));
-    let normal = normalize(n);
     let sun = dot(normal,vec3f(-.54*east.x-.42*east.y,.73,-.54*east.y+.42*east.x));
     // The forest matrix marks its buried plinth with a negative tint.
-    let grove = origin.w < 0.;
     let site = origin.w == .5;
     let architecture = origin.w == 0. || district || site;
     let height = rise - select(0.,.055,grove);
@@ -73,6 +101,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
             // Olive date-palm fronds on the mixed tropical cluster.
             leaves=vec3f(.087,.225,.044)*(.62+1.9*color.g);
         }
+        leaves*=vec3f(1.)+warmth*vec3f(.14,.012,-.11);
         shaded=mix(lit,mix(leaves,vec3f(.78,.80,.79),snow)*light,canopy);
     }
     if district {
