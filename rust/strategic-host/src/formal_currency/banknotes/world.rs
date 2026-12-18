@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 
 impl InitialWorld {
     // A census market or change of territorial control cannot charter a bank.
-    fn currency_units(&self) -> BTreeMap<String, String> {
+    pub(super) fn currency_units(&self) -> BTreeMap<String, String> {
         self.government_roster()
             .filter_map(|g| {
                 let polity = g.opening_polity_id.as_deref()?.strip_prefix("state:")?;
@@ -195,6 +195,8 @@ impl InitialWorld {
                 (id, prices, rate, failures.contains(&unit))
             })
             .collect();
+        let autonomous = self.finance.currency.as_ref().unwrap().needs_close(self.clock.current_day());
+        self.clear_reserves()?;
         for (id, prices, rate, defaulted) in observations {
             let mut bank = self.finance.currency.as_ref().unwrap().issuers[&id].clone();
             bank.observe(prices, rate, defaulted);
@@ -205,6 +207,9 @@ impl InitialWorld {
                 .unwrap()
                 .issuers
                 .insert(id, bank);
+        }
+        if autonomous {
+            self.allocate_notes()?;
         }
         self.validate_banknotes()
     }
@@ -219,9 +224,10 @@ impl InitialWorld {
         let mut face = BTreeMap::<&str, i128>::new();
         if !units.keys().eq(b.issuers.keys())
             || b.cash != self.ledger.market_cash(DEALER)
-            || b.holders
-                .keys()
-                .any(|p| self.person(p).is_none() || self.ledger.default_account(p).is_none())
+            || b.holders.keys().any(|p| {
+                (self.person(p).is_none() && !self.private_credit().banks().any(|bank| bank.owner() == *p))
+                    || self.ledger.default_account(p).is_none()
+            })
         {
             return Err(invalid(
                 "unknown issuer, holder or unfunded currency counter",
@@ -241,13 +247,14 @@ impl InitialWorld {
                 *face.entry(id).or_default() += i128::from(n);
             }
         }
+        let movements = self.reserve_movements(b)?;
         for (id, bank) in &b.issuers {
             let unit = &units[id];
             let stock = self.macro_economy.markets()[unit].currency_specie;
             if !bank.reserves.valid()
                 || !(0..=MAX_AMOUNT).contains(&bank.issued)
                 || !(0..=bank.issued).contains(&bank.retired)
-                || !bank.funded(stock, self.sources.population_income[unit])
+                || !bank.funded(stock, self.sources.population_income[unit], movements[id])
                 || bank.issued - bank.retired != bank.liability
                 || face.get(id.as_str()).copied().unwrap_or(0) != i128::from(bank.liability)
                 || bank.suspended_days > 100

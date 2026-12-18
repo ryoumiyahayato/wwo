@@ -6,9 +6,16 @@ use std::{collections::BTreeMap, io};
 
 #[path = "banknotes/settlement.rs"]
 mod settlement;
+#[path = "banknotes/reserves.rs"]
+mod reserves;
+#[path = "banknotes/portfolio.rs"]
+mod portfolio;
 #[cfg(test)]
 #[path = "banknotes/tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "banknotes/reserve_tests.rs"]
+mod reserve_tests;
 #[path = "banknotes/world.rs"]
 mod world;
 
@@ -116,6 +123,8 @@ pub(super) struct Book {
     issuers: BTreeMap<String, Issuer>,
     dealer: Wallet,
     holders: BTreeMap<String, Wallet>,
+    #[serde(default)]
+    clearing: reserves::Clearing,
     cash_sequence: u64,
     cash: i64,
 }
@@ -149,7 +158,7 @@ impl Issuer {
         (reserves, face)
     }
 
-    fn funded(&self, stock: i64, income: u64) -> bool {
+    fn funded(&self, stock: i64, income: u64, net: Specie) -> bool {
         let (opening, face) = Self::opening_terms(stock, income);
         if !self.subscribed.valid() || !self.paid_out.valid() || self.issued < face {
             return false;
@@ -163,8 +172,8 @@ impl Issuer {
             && received <= new_face * 2
             && paid >= self.retired / 2
             && paid <= fraction(self.retired, 10_200, BP)
-            && opening.gold + self.subscribed.gold == self.reserves.gold + self.paid_out.gold
-            && opening.silver + self.subscribed.silver
+            && opening.gold + self.subscribed.gold + net.gold == self.reserves.gold + self.paid_out.gold
+            && opening.silver + self.subscribed.silver + net.silver
                 == self.reserves.silver + self.paid_out.silver
     }
 

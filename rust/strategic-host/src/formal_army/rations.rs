@@ -167,6 +167,9 @@ impl InitialWorld {
             if remaining == 0 {
                 break;
             }
+            let bill = (remaining.min(available) as u128 * ticks as u128)
+                .div_ceil(1000 * PRICE_SCALE as u128).min(MAX_AMOUNT as u128) as i64;
+            self.finance_shortfall(&issue.payer, bill, minute, &format!("rations:{id}:{day}:{rank}:{good}"), false)?;
             let Some(account) = self
                 .ledger
                 .default_account(&issue.payer)

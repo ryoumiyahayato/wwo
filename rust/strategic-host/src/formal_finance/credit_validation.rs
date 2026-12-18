@@ -59,6 +59,12 @@ impl InitialWorld {
                 "bank_capital" | "bank_deposit" | "bank_withdrawal" | "bank_liquidation" | "bank_rescue" | "bank_equity_return" => credit.banks.contains_key(&flow.reference),
                 "capital_equipment" => credit.investments.contains_key(&flow.reference),
                 "goods" => credit.investments.contains_key(&flow.reference) || credit.cases.contains_key(&flow.reference) || self.auctions().archived(&flow.reference),
+                "asset_trade" if flow.id.starts_with("private_credit:specie:") => {
+                    let counter = crate::formal_ledger::Ledger::market_account_id("market:specie_exchange");
+                    credit.banks.get(&flow.reference).is_some_and(|bank|
+                        (flow.from == bank.account && flow.to == counter)
+                        || (flow.to == bank.account && flow.from == counter))
+                }
                 "asset_trade" | "estate_equity_return" => credit.cases.contains_key(&flow.reference) || self.auctions().archived(&flow.reference),
                 "equity_issue" => flow.id.starts_with("private_credit:restart:") && self.auctions().archived(&flow.reference),
                 _ => false,

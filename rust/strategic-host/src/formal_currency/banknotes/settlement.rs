@@ -40,9 +40,14 @@ impl InitialWorld {
     /// Positive buys existing dealer specie with available cash. Negative
     /// sells it back, limited by the dealer's accumulated sale receipts.
     pub fn trade_player_specie(&mut self, metal: Metal, quantity: i64) -> io::Result<()> {
-        let book = self.currency_trader()?;
+        self.currency_trader()?;
+        self.trade_specie(&self.player.clone(), None, metal, quantity)
+    }
+
+    pub(super) fn trade_specie(&mut self, owner: &str, bank: Option<&str>, metal: Metal, quantity: i64) -> io::Result<()> {
+        let book = self.finance.currency.as_ref().unwrap();
         let mut dealer = book.dealer.specie;
-        let mut wallet = self.player_currency();
+        let mut wallet = book.holders.get(owner).cloned().unwrap_or_default();
         let mut cash = book.cash;
         let n = quantity
             .checked_abs()
@@ -54,8 +59,8 @@ impl InitialWorld {
         let id = format!("specie:{sequence}");
         let account = self
             .ledger
-            .default_account(&self.player)
-            .ok_or_else(|| invalid("no personal account"))?;
+            .default_account(owner)
+            .ok_or_else(|| invalid("missing specie trader account"))?;
         let mut free = account.available;
         let person = account.account_id.to_owned();
         let counter = Ledger::market_account_id(DEALER);
@@ -72,21 +77,35 @@ impl InitialWorld {
         if self.ledger.payment_minute(&id).is_some() {
             return Err(invalid("duplicate counter receipt"));
         }
-        self.ledger.with_market_seller(DEALER, |l| {
-            l.transfer(&id, &from, &to, n, now, "asset_trade", DEALER)
-        })?;
+        if let Some(org) = bank {
+            self.ledger.ensure_market_seller(DEALER)?;
+            let credit = &mut self.finance.private_credit;
+            if !credit.pay(&mut self.ledger, &id, &from, &to, n, now, "asset_trade", org)? {
+                return Err(invalid("duplicate bank specie receipt"));
+            }
+            credit.update_reserve(&mut self.ledger, org)?;
+        } else {
+            self.ledger.with_market_seller(DEALER, |l| {
+                l.transfer(&id, &from, &to, n, now, "asset_trade", DEALER)
+            })?;
+        }
         let book = self.finance.currency.as_mut().unwrap();
         book.cash_sequence = sequence;
         book.cash = cash;
         book.dealer.specie = dealer;
-        book.holders.insert(self.player.clone(), wallet);
+        book.holders.insert(owner.into(), wallet);
         Ok(())
     }
 
     /// Positive face subscribes a new issue. Negative face redeems and
     /// cancels. During suspension the secondary market remains available.
     pub fn convert_player_notes(&mut self, id: &str, metal: Metal, face: i64) -> io::Result<i64> {
-        let book = self.currency_trader()?;
+        self.currency_trader()?;
+        self.convert_notes(&self.player.clone(), id, metal, face)
+    }
+
+    pub(super) fn convert_notes(&mut self, owner: &str, id: &str, metal: Metal, face: i64) -> io::Result<i64> {
+        let book = self.finance.currency.as_ref().unwrap();
         let q = self
             .banknote_quote(id)
             .ok_or_else(|| invalid("unknown issuer"))?;
@@ -94,7 +113,8 @@ impl InitialWorld {
             return Err(invalid("convertibility suspended"));
         }
         let mut bank = book.issuers[id].clone();
-        let mut wallet = self.player_currency();
+        let mut wallet = if owner == DEALER { book.dealer.clone() }
+            else { book.holders.get(owner).cloned().unwrap_or_default() };
         let n = lot(face)?;
         let amount = if face > 0 {
             // Cover the maximum redemption premium even if this very
@@ -114,7 +134,8 @@ impl InitialWorld {
         bank.suspension = self.currency_emergency(id, &bank);
         let book = self.finance.currency.as_mut().unwrap();
         book.issuers.insert(id.into(), bank);
-        book.holders.insert(self.player.clone(), wallet);
+        if owner == DEALER { book.dealer = wallet; }
+        else { book.holders.insert(owner.into(), wallet); }
         Ok(amount)
     }
 
@@ -189,6 +210,6 @@ fn lot(face: i64) -> io::Result<i64> {
         .filter(|n| (1..=MAX_AMOUNT).contains(n))
         .ok_or_else(|| invalid("invalid note lot"))
 }
-fn ask(face: i64, price: i64) -> i64 {
+pub(super) fn ask(face: i64, price: i64) -> i64 {
     ((i128::from(face) * i128::from(price) + i128::from(BP - 1)) / i128::from(BP)) as i64
 }

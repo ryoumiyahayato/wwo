@@ -296,6 +296,9 @@ impl BondOrder {
 
 impl Finance {
     pub(super) fn close_debts(&mut self, ledger: &Ledger, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
+        if let Some(book) = &self.currency {
+            book.keep_fiscal_receipts(live);
+        }
         for (reference, _, id, _, _, minute, _) in ledger.debt_receipts() {
             if minute >= cutoff || ledger.disputed(id) {
                 live.references.insert(reference.to_owned());
@@ -447,6 +450,16 @@ impl InitialWorld {
     pub(super) fn service_government_debt(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         let minute = day * MINUTES_PER_DAY;
+        let mut dues = BTreeMap::<String, i64>::new();
+        for debt in self.finance.debts.values().filter(|d| d.late(day)) {
+            let due = debt.due(day);
+            let total = dues.entry(debt.government.clone()).or_default();
+            *total = total.saturating_add(due.interest - debt.paid.interest)
+                .saturating_add(due.principal - debt.paid.principal);
+        }
+        for (issuer, amount) in dues {
+            self.finance_shortfall(&issuer, amount, minute, "debt", false)?;
+        }
         for (reference, debt) in &mut self.finance.debts {
             if !debt.late(day) {
                 continue;
