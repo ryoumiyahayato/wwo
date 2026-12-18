@@ -4,7 +4,7 @@ Source: [pinned Build 494 specification](https://github.com/ryoumiyahayato/wwo/b
 
 - market.json, hubs.json: planning assignments; not stock moves or newly active routes. No physical anchor is inferred for missing data.
 - station.json: 41 historical candidates awaiting operability evidence, plus the existing Córdoba alias. Build 494 retains the 41 legacy connectors. No candidate connector is enabled; replacement is deferred to Build 495 after local freight service is verified.
-- coordinates.json: nine documented anchor/terminal checks. Political offices, the city anchor and the port remain separate.
+- coordinates.json: nine documented anchor/terminal checks. Istanbul's cartographic city point is corrected; its legacy simulation and freight anchor remain unchanged until the Build 495 connector replacement.
 - credit.json: issuer regimes and expected opening fixtures; reserve columns are test evidence, never seeds for account balances.
 - firms.json, wages.json: diagnosis and source-gated review lists only. Gap is own-cash pressure inferred in the audit, not authorized spending or a signed voucher.
 

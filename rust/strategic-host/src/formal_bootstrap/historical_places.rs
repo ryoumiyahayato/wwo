@@ -198,7 +198,24 @@ fn decode_map() -> io::Result<OpeningMap> {
     let countries = read_list::<Country>(include_bytes!("../../../../data/world_map/countries.json"), "countries")?;
     let countries: BTreeSet<_> = countries.into_iter().map(|country| country.id).collect();
     let regions = read_list::<Place>(include_bytes!("../../../../data/world_map/regions.json"), "regions")?;
-    let cities = read_list::<Place>(include_bytes!("../../../../data/world_map/cities.json"), "cities")?;
+    #[derive(Deserialize)]
+    struct City {
+        #[serde(flatten)]
+        place: Place,
+        legacy_simulation_lon_lat: Option<[f64; 2]>,
+    }
+    // The catalogue point remains the cartographic label. A city whose
+    // physical connector is still on the legacy network must keep its
+    // original simulation anchor until the connector is actually replaced.
+    let cities: Vec<Place> = read_list::<City>(
+        include_bytes!("../../../../data/world_map/cities.json"), "cities",
+    )?.into_iter().map(|city| {
+        let mut place = city.place;
+        if let Some(legacy) = city.legacy_simulation_lon_lat {
+            place.lon_lat = Some(legacy);
+        }
+        place
+    }).collect();
     let ports: Vec<Port> = read_list::<serde_json::Value>(include_bytes!("../../../../data/world_map/ports.json"), "ports")?
         .into_iter().filter(|p| p.get("catalogue_only").and_then(|v| v.as_bool()) != Some(true))
         .map(serde_json::from_value).collect::<Result<_,_>>()?;

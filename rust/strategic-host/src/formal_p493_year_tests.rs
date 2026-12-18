@@ -295,7 +295,12 @@ fn print_494_d0_inputs(world: &InitialWorld) -> io::Result<()> {
     let root = std::fs::canonicalize(PathBuf::from(
         std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA")
     ))?;
-    let display = world.sources().places().get("place:istanbul").and_then(|p|p.lon_lat);
+    let catalogue: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../data/world_map/cities.json"
+    ))?;
+    let city = catalogue["cities"].as_array().expect("city catalogue")
+        .iter().find(|row| row["id"].as_str() == Some("istanbul")).expect("Istanbul city");
+    let display: [f64; 2] = serde_json::from_value(city["lon_lat"].clone())?;
     let freight = world.transport.network().node_coordinates("place:istanbul");
     let seat = world.administrative_opening.places.get("place:istanbul").map(|id|id.index());
     let bourges = world.transport.freight_terminal("place:bourges");
@@ -317,9 +322,15 @@ fn build494_formal_d0_sentinels() -> io::Result<()> {
         (Rating::B, 9579, 5452, 1362, 7904));
     assert_eq!(world.banknote_sovereign_rating(uk),Some(SovereignRating::Aaa));
     assert_eq!(world.administrative_opening.places["place:istanbul"].index(),8459);
-    let expected = [28.974277,41.017602];
-    assert_eq!(world.sources().places()["place:istanbul"].lon_lat,Some(expected));
-    assert_eq!(world.transport.network().node_coordinates("place:istanbul"),Some(expected));
+    let catalogue: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../data/world_map/cities.json"
+    ))?;
+    let city = catalogue["cities"].as_array().expect("city catalogue")
+        .iter().find(|row| row["id"].as_str() == Some("istanbul")).expect("Istanbul city");
+    assert_eq!(city["lon_lat"], serde_json::json!([28.974277, 41.017602]));
+    let legacy = Some([28.5, 41.1]);
+    assert_eq!(world.sources().places()["place:istanbul"].lon_lat, legacy);
+    assert_eq!(world.transport.network().node_coordinates("place:istanbul"), legacy);
     let stations: Vec<serde_json::Value> = serde_json::from_str(include_str!(
         "../../../data/formal/build494/station.json"
     ))?;
