@@ -47,6 +47,27 @@ impl InitialWorld {
             CharacterAction::SubvertTroops { army, government, funds } => self.validate_subversion(actor, army, government, *funds),
             CharacterAction::Train { trait_id } if self.character_resources(actor).unwrap().traits.contains(trait_id) =>
                 Err(invalid("trait already unlocked")),
+            CharacterAction::TrainCatalogTrait { trait_id } => {
+                let Some(def) = wwo_character_core::trait_def(trait_id) else {
+                    return Err(invalid("unknown catalog trait"));
+                };
+                if def.scope != wwo_character_core::TraitScope::Universal
+                    || def.acquisition != wwo_character_core::TraitAcquisition::Trainable {
+                    return Err(invalid("trait cannot be learned through training"));
+                }
+                if self.person_age_years(actor)? < u32::from(def.min_age) {
+                    return Err(invalid("actor below trait minimum age"));
+                }
+                let mut owned: BTreeSet<String> = self.character.person_trait_ids(actor).into_iter().collect();
+                owned.extend(self.character_resources(actor).unwrap().catalog_traits);
+                if owned.contains(trait_id) {
+                    return Err(invalid("trait already unlocked"));
+                }
+                if wwo_character_core::exclusive_conflict(&owned, trait_id).is_some() {
+                    return Err(invalid("trait conflicts with an existing trait"));
+                }
+                Ok(())
+            }
             CharacterAction::FoundWorkshop { name, recipe, capital } => {
                 if !(100..=MAX_AMOUNT / 2).contains(capital) { return Err(invalid("workshop requires at least 100 minor units of paid capital")); }
                 self.prepare_workshop(actor, self.character_actions.sequence.saturating_add(1), name, recipe).map(|_| ())
@@ -93,7 +114,8 @@ impl InitialWorld {
             return Err(invalid("actor already has a timed commitment"));
         }
         let resources = self.character_resources(actor).unwrap();
-        let mut quote = ActionQuote::for_traits(order, &resources);
+        let core_traits: BTreeSet<String> = self.character.person_trait_ids(actor).into_iter().collect();
+        let mut quote = ActionQuote::for_traits_with_core(order, &resources, &core_traits);
         quote.capital = match order {
             CharacterAction::FoundWorkshop { capital, .. } => *capital,
             CharacterAction::Invest { offer } => self.character_actions.offers[offer].amount,
@@ -114,9 +136,10 @@ impl InitialWorld {
         let end = start.checked_add(quote.duration_minutes).filter(|&t| t <= MAX_AMOUNT)
             .ok_or_else(|| invalid("character action exceeds supported clock"))?;
         let intrigue = self.character_intrigue_context(actor, &order)?;
+        let core_traits: BTreeSet<String> = self.character.person_trait_ids(actor).into_iter().collect();
         let record = CharacterActionRecord { id, actor: actor.into(), order, place: self.current_place(actor).unwrap().into(),
             start_minute: start, end_minute: end, completed_minute: None, quote,
-            resources_before: self.character_resources(actor).unwrap(), roll_bps: draw(actor, id, start),
+            resources_before: self.character_resources(actor).unwrap(), core_traits, roll_bps: draw(actor, id, start),
             outcome: ActionOutcome::Pending, reason: "行动进行中".into(), settled: None, intrigue };
         if self.ledger.default_account(SERVICE).is_none() { self.ledger.open_firm(SERVICE, SERVICE_ACCOUNT, 0)?; }
         let from = self.ledger.default_account(actor).unwrap().account_id.to_owned();
@@ -163,7 +186,10 @@ impl InitialWorld {
         Ok(())
     }
     pub(crate) fn recover_character_exposure(&mut self) {
-        for r in self.character_actions.people.values_mut() { r.exposure = r.exposure.saturating_sub(25); }
+        for r in self.character_actions.people.values_mut() {
+            let bonus = wwo_character_core::action_modifiers_from_owned(&r.catalog_traits, "infiltration").exposure_daily_decay_bonus;
+            r.exposure = r.exposure.saturating_sub(25 + bonus);
+        }
     }
     pub(crate) fn settle_character_actions(&mut self) -> io::Result<()> {
         let now = self.clock.snapshot().total_minutes;
@@ -201,6 +227,7 @@ impl InitialWorld {
     }
     fn apply_character_success(&mut self, r: &CharacterActionRecord) -> io::Result<()> {
         let now = self.clock.snapshot().total_minutes;
+        let mods = action_mods_for_record(r);
         match &r.order {
             CharacterAction::GatherLeverage { .. } | CharacterAction::SubvertTroops { .. } => self.complete_character_intrigue(r)?,
             CharacterAction::Join { organization, covert } => {
@@ -211,7 +238,8 @@ impl InitialWorld {
             CharacterAction::Organize { organization } => {
                 self.gain_influence(&r.actor, organization, 700);
                 let p = self.character_actions.people.get_mut(&r.actor).unwrap();
-                p.contacts = p.contacts.saturating_add(150).min(BP);
+                let gain = (150 * u32::from(mods.contacts_gain_mul_bps) / 10_000).clamp(1, u32::from(BP)) as u16;
+                p.contacts = p.contacts.saturating_add(gain).min(BP);
             }
             CharacterAction::Campaign { organization } => {
                 // The previous historical leader remains an ordinary member after an election.
@@ -238,7 +266,15 @@ impl InitialWorld {
                     underground: *underground, paper_milli: *paper_milli, founded_minute: now, next_issue_minute: now + ISSUE_INTERVAL, closed: false, issues: Vec::new(), settled_through: 0, archived: 0, printed: false });
                 self.gain_influence(&r.actor, organization, 300);
             }
-            CharacterAction::Train { trait_id } => { self.character_actions.people.get_mut(&r.actor).unwrap().traits.insert(*trait_id); }
+            CharacterAction::Train { trait_id } => {
+                self.character_actions.people.get_mut(&r.actor).unwrap().traits.insert(*trait_id);
+                let _ = self.character.grant_trait(&r.actor, trait_id.catalog_id(), &format!("action:{}", r.id));
+            }
+            CharacterAction::TrainCatalogTrait { trait_id } => {
+                self.character.grant_trait(&r.actor, trait_id, &format!("action:{}", r.id))
+                    .map_err(|e| invalid(e.to_string()))?;
+                self.character_actions.people.get_mut(&r.actor).unwrap().catalog_traits.insert(trait_id.clone());
+            }
             CharacterAction::FoundWorkshop { name, recipe, .. } => {
                 let plant = self.prepare_workshop(&r.actor, r.id, name, recipe)?;
                 let from = self.ledger.default_account(&r.actor).unwrap().account_id.to_owned();
@@ -268,7 +304,8 @@ impl InitialWorld {
             }
         }
         let p = self.character_actions.people.get_mut(&r.actor).unwrap();
-        p.reputation = p.reputation.saturating_add(120).min(BP);
+        let rep_gain = (120 * u32::from(mods.reputation_gain_mul_bps) / 10_000).clamp(1, u32::from(BP)) as u16;
+        p.reputation = p.reputation.saturating_add(rep_gain).min(BP);
         Ok(())
     }
     fn commit_character_capital(&mut self, r: &CharacterActionRecord, from: &str, to: &str, organization: &str) -> io::Result<()> {
@@ -310,9 +347,19 @@ impl InitialWorld {
             return Err(invalid("editor is absent or lacks organization access"));
         }
         let resources = self.character_resources(&p.editor).unwrap();
+        let (core_traits_owned, mods) = match self.character_actions.records.get(&p.action_id) {
+            Some(found_record) => (
+                found_record.core_traits.clone(),
+                action_mods_for_record(found_record),
+            ),
+            None => (
+                self.character_trait_ids(&p.editor).into_iter().collect(),
+                wwo_character_core::ActionTraitModifiers::default(),
+            ),
+        };
         let order = CharacterAction::FoundPress { organization: p.organization.clone(), district: p.district,
             ideology: p.ideology, underground: p.underground, paper_milli: p.paper_milli };
-        let exposure = ActionQuote::for_traits(&order, &resources).exposure / 2;
+        let exposure = ActionQuote::for_traits_with_core(&order, &resources, &core_traits_owned).exposure / 2;
         if resources.exposure.saturating_add(exposure) > 9000 { return Err(invalid("exposure too high for another issue")); }
         let unit = self.market_unit_at(&p.place).ok_or_else(|| invalid("press has no local market"))?.to_owned();
         let center = self.stock_center(&unit, &p.place);
@@ -324,12 +371,13 @@ impl InitialWorld {
         let (paid, ()) = self.macro_economy.sell_existing_stock(&unit, &market, quote, price,
             |amount| ledger.buy_from_market(&p.editor, &market, &reference, amount, issue.minute))?;
         // No fallible mutations after the atomic purchase.
-        let after = shift_ideology(issue.before, p.ideology, publication_shift(p.paper_milli)).expect("validated distribution");
+        let shift = publication_shift_with_mods(p.paper_milli, mods.press_shift_mul_bps);
+        let after = shift_ideology(issue.before, p.ideology, shift).expect("validated distribution");
         let index = IDEOLOGIES.iter().position(|&i| i == p.ideology).unwrap();
         issue.shift_bps = after[index] - issue.before[index];
         issue.after = after; issue.paper_milli = p.paper_milli; issue.paid = paid; issue.exposure = exposure;
         self.character_actions.district_ideology.insert(p.district, after);
-        self.gain_influence(&p.editor, &p.organization, publication_shift(p.paper_milli) * 2);
+        self.gain_influence(&p.editor, &p.organization, shift * 2);
         let r = self.character_actions.people.get_mut(&p.editor).unwrap();
         r.exposure += exposure; r.reputation = r.reputation.saturating_add(30).min(BP);
         Ok(())

@@ -137,7 +137,11 @@ impl InitialWorld {
                 witnesses: Default::default(),
             }));
         }
-        let ctx = NegotiationContext {
+        let proposer_mods = self.character.proposer_modifiers(player);
+        let respondent_appetite = self.character.negotiation_appetite(peer);
+        let military_profile = self.character.military_profile(player);
+        let base_threshold = (12 - service_days.min(11) as i64 + military_profile.bargain_threshold_delta).max(1);
+        let mut ctx = NegotiationContext {
             minute: now,
             proposer,
             respondent,
@@ -145,16 +149,13 @@ impl InitialWorld {
             offered,
             requested,
             quotes: Default::default(),
-            sensitivity: ChipSensitivity {
-                material: 100,
-                power_promissory: 100,
-                ideology_resonance: 100,
-                leverage_threat: 100,
-            },
+            sensitivity: ChipSensitivity::NEUTRAL,
+            proposer_weights: ChipSensitivity::NEUTRAL,
             // Credited service eases acceptance; it never mints spendable cash.
-            threshold: 12 - service_days.min(11) as i64,
+            threshold: base_threshold,
             counteroffer_margin: 5,
         };
+        ctx.apply_character_profiles(&proposer_mods, &respondent_appetite);
         let signed = self.propose_negotiation(player, terms.deal, ctx)?;
         Ok((signed, service_days, arrears_due))
     }

@@ -23,6 +23,10 @@ const SERVICE_ACCOUNT: &str = "account:character_action_services";
 const ISSUE_INTERVAL: i64 = 7 * MINUTES_PER_DAY;
 fn default_print_run() -> i64 { 100 }
 fn publication_shift(paper_milli: i64) -> u16 { (paper_milli * 3 / 5).clamp(1, 600) as u16 }
+fn publication_shift_with_mods(paper_milli: i64, press_shift_mul_bps: u16) -> u16 {
+    let base = i64::from(publication_shift(paper_milli));
+    (base * i64::from(press_shift_mul_bps) / 10_000).clamp(1, 1500) as u16
+}
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
@@ -43,6 +47,17 @@ pub struct TraitEffect {
     pub exposure_reduction_bps: u16,
 }
 impl CharacterTrait {
+    pub fn catalog_id(self) -> &'static str {
+        match self {
+            Self::Orator => "orator",
+            Self::UndergroundCourier => "underground_courier",
+            Self::MilitaryContacts => "military_contacts",
+            Self::FinancialBroker => "financial_broker",
+            Self::ClandestineEditor => "clandestine_editor",
+            Self::LaborOrganizer => "labor_organizer",
+        }
+    }
+
     pub fn effect(self, action: ActionKind) -> TraitEffect {
         use ActionKind::*;
         let (success, time, cost, cover) = match (self, action) {
@@ -62,6 +77,8 @@ impl CharacterTrait {
 #[serde(deny_unknown_fields)]
 pub struct CharacterResources {
     #[serde(default)] pub traits: BTreeSet<CharacterTrait>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub catalog_traits: BTreeSet<String>,
     #[serde(default)] pub reputation: u16,
     #[serde(default)] pub influence: BTreeMap<String, u16>,
     #[serde(default = "initial_contacts")] pub contacts: u16,
@@ -69,7 +86,16 @@ pub struct CharacterResources {
 }
 fn initial_contacts() -> u16 { 1000 }
 impl Default for CharacterResources {
-    fn default() -> Self { Self { traits: BTreeSet::new(), reputation: 0, influence: BTreeMap::new(), contacts: initial_contacts(), exposure: 0 } }
+    fn default() -> Self {
+        Self {
+            traits: BTreeSet::new(),
+            catalog_traits: BTreeSet::new(),
+            reputation: 0,
+            influence: BTreeMap::new(),
+            contacts: initial_contacts(),
+            exposure: 0,
+        }
+    }
 }
 impl CharacterResources { pub fn concealment(&self) -> u16 { BP - self.exposure } }
 
@@ -87,13 +113,25 @@ pub enum CharacterAction {
     GatherLeverage { government: String },
     SubvertTroops { army: String, government: String, funds: i64 },
     Train { trait_id: CharacterTrait },
+    TrainCatalogTrait { trait_id: String },
 }
 impl CharacterAction {
     pub fn kind(&self) -> ActionKind {
         match self { Self::Join { .. } | Self::GatherLeverage { .. } | Self::SubvertTroops { .. } => ActionKind::Infiltration, Self::Organize { .. } => ActionKind::Organize,
             Self::Campaign { .. } => ActionKind::Campaign, Self::Lobby { .. } => ActionKind::Lobby,
             Self::FoundPress { .. } => ActionKind::Press, Self::FoundWorkshop { .. } | Self::Invest { .. } => ActionKind::Business,
-            Self::Train { .. } => ActionKind::Train }
+            Self::Train { .. } | Self::TrainCatalogTrait { .. } => ActionKind::Train }
+    }
+    pub fn kind_key(&self) -> &'static str {
+        match self.kind() {
+            ActionKind::Business => "business",
+            ActionKind::Infiltration => "infiltration",
+            ActionKind::Campaign => "campaign",
+            ActionKind::Press => "press",
+            ActionKind::Organize => "organize",
+            ActionKind::Lobby => "lobby",
+            ActionKind::Train => "train",
+        }
     }
     pub fn organization(&self) -> Option<&str> {
         match self { Self::Join { organization, .. } | Self::Organize { organization } | Self::Campaign { organization }
@@ -113,6 +151,14 @@ pub struct ActionQuote {
 }
 impl ActionQuote {
     pub fn for_traits(action: &CharacterAction, resources: &CharacterResources) -> Self {
+        Self::for_traits_with_core(action, resources, &BTreeSet::new())
+    }
+
+    pub fn for_traits_with_core(
+        action: &CharacterAction,
+        resources: &CharacterResources,
+        core_traits: &BTreeSet<String>,
+    ) -> Self {
         let (days, fee, contacts, exposure, success) = match action {
             CharacterAction::Join { covert: false, .. } => (2, 8, 0, 80, 8500),
             CharacterAction::Join { covert: true, .. } => (7, 20, 100, 800, 5500),
@@ -125,25 +171,41 @@ impl ActionQuote {
             CharacterAction::GatherLeverage { .. } => (5, 20, 100, 600, 6500),
             CharacterAction::SubvertTroops { .. } => (7, 30, 250, 1500, 4500),
             CharacterAction::Train { .. } => (5, 10, 0, 0, 9000),
+            CharacterAction::TrainCatalogTrait { trait_id } => {
+                match wwo_character_core::trait_def(trait_id).map(|d| d.tier) {
+                    Some(wwo_character_core::TraitTier::Minor) => (4, 8, 0, 0, 9200),
+                    Some(wwo_character_core::TraitTier::Standard) => (6, 15, 0, 0, 8800),
+                    Some(wwo_character_core::TraitTier::Notable) => (10, 30, 0, 0, 8400),
+                    _ => (5, 10, 0, 0, 9000),
+                }
+            }
         };
-        let mut effect = TraitEffect::default();
-        for t in &resources.traits {
-            let e = t.effect(action.kind());
-            effect.success_bonus_bps = effect.success_bonus_bps.saturating_add(e.success_bonus_bps);
-            effect.time_reduction_bps = effect.time_reduction_bps.saturating_add(e.time_reduction_bps);
-            effect.cost_reduction_bps = effect.cost_reduction_bps.saturating_add(e.cost_reduction_bps);
-            effect.exposure_reduction_bps = effect.exposure_reduction_bps.saturating_add(e.exposure_reduction_bps);
-        }
-        let reduced = |n: i64, reduction: u16| (n * i64::from(BP - reduction.min(7500)) + 9999) / 10000;
+        let mut combined: BTreeSet<&str> = resources.traits.iter().map(|t| t.catalog_id()).collect();
+        combined.extend(resources.catalog_traits.iter().map(String::as_str));
+        combined.extend(core_traits.iter().map(String::as_str));
+        let mods = wwo_character_core::action_modifiers_for_ids(&combined, action.kind_key());
+        let reduced = |n: i64, reduction: i32| {
+            let clamped = reduction.clamp(-5000, 7500);
+            (n * i64::from(i32::from(BP) - clamped) + 9999) / 10000
+        };
         let influence = action.organization().and_then(|o| resources.influence.get(o)).copied().unwrap_or(0);
         Self {
-            duration_minutes: reduced(days * MINUTES_PER_DAY, effect.time_reduction_bps),
-            fee: reduced(fee, effect.cost_reduction_bps), capital: 0, contacts,
-            exposure: reduced(exposure, effect.exposure_reduction_bps) as u16,
-            success_bps: (success + i32::from(effect.success_bonus_bps) + i32::from(influence / 10)
+            duration_minutes: reduced(days * MINUTES_PER_DAY, mods.time_reduction_bps),
+            fee: reduced(fee, mods.cost_reduction_bps),
+            capital: 0,
+            contacts,
+            exposure: reduced(exposure, mods.exposure_reduction_bps).clamp(0, i64::from(BP)) as u16,
+            success_bps: (success + mods.success_bonus_bps + i32::from(influence / 10)
                 + i32::from(resources.reputation / 20) - i32::from(resources.exposure / 5)).clamp(500, 9800) as u16,
         }
     }
+}
+
+fn action_mods_for_record(r: &CharacterActionRecord) -> wwo_character_core::ActionTraitModifiers {
+    let mut combined: BTreeSet<&str> = r.resources_before.traits.iter().map(|t| t.catalog_id()).collect();
+    combined.extend(r.resources_before.catalog_traits.iter().map(String::as_str));
+    combined.extend(r.core_traits.iter().map(String::as_str));
+    wwo_character_core::action_modifiers_for_ids(&combined, r.order.kind_key())
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -161,6 +223,8 @@ pub struct CharacterActionRecord {
     pub completed_minute: Option<i64>,
     pub quote: ActionQuote,
     pub resources_before: CharacterResources,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub core_traits: BTreeSet<String>,
     pub roll_bps: u16,
     pub outcome: ActionOutcome,
     pub reason: String,

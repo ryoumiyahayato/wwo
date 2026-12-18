@@ -22,6 +22,8 @@ struct SavedPerson {
     literacy: Option<Literacy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     player: Option<PlayerDevelopment>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    traits: BTreeMap<String, wwo_character_core::TraitInstance>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -99,6 +101,7 @@ impl CharacterOutput {
                 registered_day: record.registered_day, health: record.health,
                 capabilities: record.identity.capabilities, experiences: record.experiences,
                 event_sequence: record.event_sequence, literacy: Some(record.literacy), player: record.player,
+                traits: record.traits,
             })).collect(),
         }).map_err(|error| Error(error.to_string()))
     }
@@ -113,6 +116,43 @@ impl CharacterOutput {
 
     pub(crate) fn legacy_written_access(&self) -> Option<bool> {
         (self.migrated_legacy_literacy && self.development.is_none()).then_some(true)
+    }
+
+    pub(crate) fn grant_trait(&mut self, person: &str, trait_id: &str, source: &str) -> Result<bool> {
+        let granted = self.system.grant_trait(person, trait_id, source)?;
+        if granted && person == self.profile.id {
+            let social = self.profile.social.clone();
+            self.profile = self.person_profile(person, social)?;
+        }
+        Ok(granted)
+    }
+
+    pub(crate) fn seed_npc_traits(&mut self, person: &str, role: wwo_character_core::NpcRoleHint) -> Result<Vec<String>> {
+        self.system.seed_npc_traits(person, role)
+    }
+
+    pub(crate) fn person_trait_ids(&self, person: &str) -> Vec<String> {
+        self.system.person_trait_ids(person).unwrap_or_default()
+    }
+
+    pub(crate) fn negotiation_appetite(&self, person: &str) -> wwo_character_core::NegotiationAppetite {
+        self.system.negotiation_appetite(person).unwrap_or_default()
+    }
+
+    pub(crate) fn proposer_modifiers(&self, person: &str) -> wwo_character_core::ProposerModifiers {
+        self.system.proposer_modifiers(person).unwrap_or_default()
+    }
+
+    pub(crate) fn org_leader_profile(&self, person: &str) -> wwo_character_core::OrgLeaderProfile {
+        self.system.org_leader_profile(person).unwrap_or_default()
+    }
+
+    pub(crate) fn military_profile(&self, person: &str) -> wwo_character_core::MilitaryTraitProfile {
+        self.system.military_profile(person).unwrap_or_default()
+    }
+
+    pub(crate) fn research_and_succession(&self, person: &str) -> wwo_character_core::ResearchSuccessionProfile {
+        self.system.research_and_succession(person).unwrap_or_default()
     }
 
     pub(crate) fn refresh_player(&mut self, player: &str) -> Result<()> {
@@ -170,9 +210,18 @@ pub(crate) fn assess_purchase(
 pub(crate) fn opening_with_prologue(
     player: &str, people: &BTreeMap<String, Identity>, development: PlayerDevelopment,
 ) -> Result<CharacterOutput> {
+    opening_with_prologue_and_golden_finger(player, people, development, None)
+}
+
+pub(crate) fn opening_with_prologue_and_golden_finger(
+    player: &str, people: &BTreeMap<String, Identity>, development: PlayerDevelopment, golden_finger: Option<&str>,
+) -> Result<CharacterOutput> {
     let input = RuntimeRequest::new("restore", player, people, 0);
     let (mut system, _) = restore_system(SHARED_WORLD, 0, "", &input)?;
     system.create_player(player, development)?;
+    if let Some(trait_id) = golden_finger {
+        system.grant_trait(player, trait_id, "prologue:golden_finger")?;
+    }
     execute(system, &input)
 }
 
@@ -387,7 +436,7 @@ fn restore_system(world: &str, day: u32, state: &str, input: &RuntimeRequest<'_>
         Ok(PersonRecord {
             identity: identity.seed(&id, saved.capabilities), registered_day: saved.registered_day,
             health: saved.health, experiences: saved.experiences, event_sequence: saved.event_sequence,
-            literacy, player: saved.player,
+            literacy, player: saved.player, traits: saved.traits,
         })
     }).collect::<Result<Vec<_>>>()?;
     let system = CharacterSystem::from_snapshot(CharacterSnapshot {

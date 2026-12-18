@@ -111,6 +111,7 @@ impl CharacterSystem {
             event_sequence: 0,
             literacy: Literacy::default(),
             player: None,
+            traits: BTreeMap::new(),
         };
         person.health.recovery_ceiling = self.rules.ceiling(&person, self.day);
         person.health.current = person.health.recovery_ceiling;
@@ -163,6 +164,153 @@ impl CharacterSystem {
         person.validate(self.day)?;
         self.people.insert(id.into(), person);
         Ok(())
+    }
+
+    pub fn grant_trait(&mut self, id: &str, trait_id: &str, source: &str) -> Result<bool> {
+        let def = trait_def(trait_id).ok_or_else(|| Error("unknown trait".into()))?;
+        let mut person = self.record(id)?.clone();
+        require(person.health.death.is_none(), "cannot grant trait to deceased person")?;
+        require(valid_text(source), "invalid trait source")?;
+        if person.effective_trait_ids().contains(def.id.as_str()) {
+            return Ok(false);
+        }
+        let age_years = person.age_days(self.day) / DAYS_PER_YEAR;
+        require(age_years >= u32::from(def.min_age), "person does not meet trait min_age")?;
+        require(
+            def.scope == TraitScope::Universal
+                || person.player.is_some()
+                || source.starts_with("prologue:")
+                || source.starts_with("succession:")
+                || source.starts_with("office:")
+                || source.starts_with("player:"),
+            "player-only trait cannot be granted to ordinary NPC",
+        )?;
+        require(
+            exclusive_conflict(person.effective_trait_ids(), &def.id).is_none(),
+            "conflicting trait exclusive group",
+        )?;
+        require(person.traits.len() < MAX_RECORDS, "person trait limit reached")?;
+        for eff in &def.effects {
+            if eff.trigger == "health.creation_ceiling" && eff.value < 0 {
+                let penalty = (-eff.value).min(i32::from(SCALE)) as u16;
+                person.health.permanent_loss = person.health.permanent_loss.saturating_add(penalty).min(SCALE);
+                person.health.recovery_ceiling = self.rules.ceiling(&person, self.day);
+                person.health.current = person.health.current.min(person.health.recovery_ceiling);
+            }
+        }
+        person.traits.insert(
+            def.id.clone(),
+            TraitInstance {
+                id: def.id.clone(),
+                source: source.to_owned(),
+                granted_day: self.day,
+            },
+        );
+        person.validate(self.day)?;
+        self.people.insert(id.to_owned(), person);
+        Ok(true)
+    }
+
+    pub fn revoke_trait(&mut self, id: &str, trait_id: &str) -> Result<bool> {
+        let mut person = self.record(id)?.clone();
+        let removed = person.traits.remove(trait_id).is_some();
+        if removed {
+            person.validate(self.day)?;
+            self.people.insert(id.to_owned(), person);
+        }
+        Ok(removed)
+    }
+
+    pub fn seed_npc_traits(&mut self, id: &str, role: NpcRoleHint) -> Result<Vec<String>> {
+        let person = self.record(id)?;
+        if person.health.death.is_some() || !person.traits.is_empty() || person.player.is_some() {
+            return Ok(self.person_trait_ids(id)?);
+        }
+        let age_years = person.age_days(self.day) / DAYS_PER_YEAR;
+        let ids = deterministic_npc_trait_ids(self.seed, id, role, age_years);
+        for trait_id in ids {
+            let _ = self.grant_trait(id, trait_id, "world:npc_seed")?;
+        }
+        self.person_trait_ids(id)
+    }
+
+    pub fn person_trait_ids(&self, id: &str) -> Result<Vec<String>> {
+        Ok(self
+            .record(id)?
+            .effective_trait_ids()
+            .into_iter()
+            .map(str::to_owned)
+            .collect())
+    }
+
+    pub fn negotiation_appetite(&self, id: &str) -> Result<NegotiationAppetite> {
+        Ok(self.record(id)?.negotiation_appetite())
+    }
+
+    pub fn proposer_modifiers(&self, id: &str) -> Result<ProposerModifiers> {
+        Ok(self.record(id)?.proposer_modifiers())
+    }
+
+    pub fn org_leader_profile(&self, id: &str) -> Result<OrgLeaderProfile> {
+        Ok(self.record(id)?.org_leader_profile())
+    }
+
+    pub fn action_modifiers(&self, id: &str, kind: &str) -> Result<ActionTraitModifiers> {
+        Ok(self.record(id)?.action_modifiers(kind))
+    }
+
+    pub fn military_profile(&self, id: &str) -> Result<MilitaryTraitProfile> {
+        Ok(self.record(id)?.military_profile())
+    }
+
+    pub fn research_and_succession(&self, id: &str) -> Result<ResearchSuccessionProfile> {
+        Ok(self.record(id)?.research_and_succession())
+    }
+
+    /// Transfers player-only golden fingers and legacy imprints from predecessor
+    /// to successor without forging `PlayerDevelopment` or literacy provenance.
+    pub fn transfer_player_mantle(
+        &mut self,
+        predecessor: &str,
+        successor: &str,
+        martyr: bool,
+        source: &str,
+    ) -> Result<Vec<String>> {
+        require(valid_text(source), "invalid succession source")?;
+        let inherited_ids: Vec<String> = self
+            .record(predecessor)?
+            .effective_trait_ids()
+            .into_iter()
+            .filter(|id| {
+                trait_def(id).is_some_and(|def| {
+                    def.scope == TraitScope::PlayerOnly
+                        || def.effects.iter().any(|eff| eff.trigger == "succession.heir_imprint")
+                })
+            })
+            .map(str::to_owned)
+            .collect();
+        let successor_age = self.record(successor)?.age_days(self.day) / DAYS_PER_YEAR;
+        if self.record(successor)?.health.death.is_some() || successor_age < 18 {
+            return Ok(Vec::new());
+        }
+        let mantle_source = if source.starts_with("succession:") {
+            source.to_owned()
+        } else {
+            format!("succession:{source}")
+        };
+        let mut granted = Vec::new();
+        for id in inherited_ids {
+            if self.grant_trait(successor, &id, &mantle_source).unwrap_or(false) {
+                granted.push(id);
+            }
+        }
+        if self.grant_trait(successor, "heir_of_the_cause", &mantle_source).unwrap_or(false) {
+            granted.push("heir_of_the_cause".into());
+        }
+        if martyr && self.grant_trait(successor, "martyrs_torch", &mantle_source).unwrap_or(false) {
+            granted.push("martyrs_torch".into());
+        }
+        Ok(granted)
     }
 
     pub fn player_development(&self, id: &str) -> Option<&PlayerDevelopment> {
@@ -325,10 +473,16 @@ impl CharacterSystem {
                 }
                 // Constitution reduces the response to the incident, not the
                 // host's asset/money/opportunity requirements.
-                let permanent_loss = person.player.as_ref().map_or(permanent_loss, |player| {
-                    (f64::from(permanent_loss) * player.injury_rate()).round().min(f64::from(SCALE)) as u16
-                });
-                let resistance = 500 + u32::from(person.identity.constitution);
+                let attr_rate = person.player.as_ref().map_or(1.0, |player| player.injury_attribute_rate());
+                let health_mods = person.health_modifiers();
+                let trait_rate = f64::from(health_mods.injury_permanent_loss_mul_bps) / 10_000.0;
+                let permanent_loss = (f64::from(permanent_loss) * attr_rate * trait_rate)
+                    .round()
+                    .min(f64::from(SCALE)) as u16;
+                let resistance = (500
+                    + i32::from(person.identity.constitution)
+                    + health_mods.constitution_delta)
+                    .clamp(100, 1500) as u32;
                 let effective_damage = (u32::from(damage) * 1000 / resistance).min(1000) as u16;
                 person.health.permanent_loss = person
                     .health
@@ -467,9 +621,19 @@ impl CharacterSystem {
         if person.identity.constitution >= 800 {
             traits.push("体质强健".into());
         }
-        if let Some(player) = &person.player {
-            traits.extend(player.trait_labels().map(str::to_owned));
-        }
+        let mut trait_details: Vec<TraitView> = person
+            .effective_trait_ids()
+            .into_iter()
+            .filter_map(trait_def)
+            .map(TraitView::from)
+            .collect();
+        trait_details.sort_by(|a, b| {
+            b.is_golden_finger
+                .cmp(&a.is_golden_finger)
+                .then_with(|| a.category.cmp(&b.category))
+                .then_with(|| a.label_zh.cmp(&b.label_zh))
+        });
+        traits.extend(trait_details.iter().map(|t| t.label_zh.clone()));
         traits.extend(person.health.injuries.clone());
         if let Some(disease) = &person.health.disease {
             traits.push(disease.label.clone());
@@ -483,6 +647,7 @@ impl CharacterSystem {
             age_years: person.age_days(age_day) / DAYS_PER_YEAR,
             health_status: person.health.status().into(),
             traits,
+            trait_details,
             history: person
                 .experiences
                 .values()

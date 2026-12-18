@@ -1474,10 +1474,29 @@ impl Display<'_> {
             skin.paragraph(t, &format!("{} · {history}", say("经历","History")),
                 0, [x+22.,y+193.+extra,w-44.,history_height], IVORY, 1.);
         }
-        let conditions = profile.traits.iter().filter(|value| !profile.history.contains(value)).map(String::as_str).collect::<Vec<_>>();
+        let mut detail_tags = profile.trait_details.iter().map(|t| {
+            if t.is_golden_finger {
+                format!("★{}", t.label_zh)
+            } else {
+                t.label_zh.clone()
+            }
+        }).collect::<Vec<_>>();
+        for value in profile.traits.iter().filter(|value| !profile.history.contains(value)) {
+            if !detail_tags.iter().any(|existing| existing == value) {
+                detail_tags.push(value.clone());
+            }
+        }
         let traits_y = y + (h - 140.).clamp(221., 282.);
-        if !conditions.is_empty() && (!oral_work || traits_y + 21. <= y+h-139.) {
-            skin.text(t,&conditions.join("、"),0,[x+22.,traits_y],w-44.,IVORY);
+        let trait_area_bottom = if self.session.is_some_and(|session| session.activities.is_some()) {
+            y + h - 153.
+        } else if character.assessment.is_some() {
+            y + h - 98.
+        } else {
+            y + h - 50.
+        };
+        let trait_area_h = (trait_area_bottom - traits_y).max(21.);
+        if !detail_tags.is_empty() && (!oral_work || traits_y + 21. <= y+h-139.) {
+            skin.paragraph(t, &detail_tags.join("、"), 0, [x+22., traits_y, w-44., trait_area_h], IVORY, 1.);
         }
         if self.session.is_some_and(|session| session.activities.is_some()) {
             self.personal_activities(m,t,hits,[x,y+h-151.,w,151.]);

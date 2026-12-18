@@ -615,10 +615,11 @@ impl Host {
         let place = draft.place.clone();
         let prologue = draft.opening;
         let health = draft.health;
+        let golden_finger = draft.golden_finger.clone();
         self.lobby_request = true;
         self.bridge_wait = Instant::now();
         self.seen_lobby_busy = false;
-        self.emit(Request::NewPlayer { polity: &polity, place: &place, prologue, health });
+        self.emit(Request::NewPlayer { polity: &polity, place: &place, prologue, health, golden_finger: golden_finger.as_deref() });
         if self.state.session.is_none() {
             self.lobby_request = false;
             self.opening_nav.departure_cloud = None;

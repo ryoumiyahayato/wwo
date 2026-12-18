@@ -16,6 +16,14 @@ impl Default for Percent {
 }
 
 impl Traits {
+    pub fn from_org_leader_profile(profile: &wwo_character_core::OrgLeaderProfile) -> Self {
+        Self {
+            greed: Percent::new(profile.greed.min(100)).unwrap_or_default(),
+            zeal: Percent::new(profile.zeal.min(100)).unwrap_or_default(),
+            gratitude: Percent::new(profile.gratitude.min(100)).unwrap_or_default(),
+        }
+    }
+
     fn net(self) -> i32 {
         i32::from(self.zeal.0) + i32::from(self.gratitude.0) - i32::from(self.greed.0)
     }

@@ -377,3 +377,36 @@ fn character_actions_npc_death_cancels_work_and_releases_reserved_capital() {
     assert!(world.next_character_action_minute().is_none());
     assert_restore(&bootstrap, &world);
 }
+
+#[test]
+fn character_actions_train_catalog_trait_persists_and_modifies_quotes() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("country_fra").unwrap();
+    let actor = world.player.clone();
+    let probe = CharacterAction::FoundWorkshop {
+        name: "Catalog probe".into(),
+        recipe: "bakery".into(),
+        capital: 100,
+    };
+    let before = world.quote_character_action(&actor, &probe).unwrap();
+    let _ = complete_eventually(
+        &mut world,
+        &actor,
+        CharacterAction::TrainCatalogTrait {
+            trait_id: "financial_broker".into(),
+        },
+    );
+    assert!(world
+        .character_trait_ids(&actor)
+        .iter()
+        .any(|id| id == "financial_broker"));
+    let after = world.quote_character_action(&actor, &probe).unwrap();
+    assert!(after.duration_minutes < before.duration_minutes);
+    assert!(after.fee < before.fee);
+    assert!(after.success_bps > before.success_bps);
+    let restored = assert_restore(&bootstrap, &world);
+    assert!(restored
+        .character_trait_ids(&actor)
+        .iter()
+        .any(|id| id == "financial_broker"));
+}

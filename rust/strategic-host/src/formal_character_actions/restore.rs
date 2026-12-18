@@ -95,6 +95,17 @@ impl InitialWorld {
                 CharacterAction::Join { organization, covert: false } if self.civic_organization(organization).unwrap().legality
                     != super::super::organization_registration::CivicLegality::Legal => return Err(invalid("nonlegal public admission")),
                 CharacterAction::Train { trait_id } if r.resources_before.traits.contains(trait_id) => return Err(invalid("duplicate trait training")),
+                CharacterAction::TrainCatalogTrait { trait_id } => {
+                    let Some(def) = wwo_character_core::trait_def(trait_id) else {
+                        return Err(invalid("unknown trained catalog trait"));
+                    };
+                    if def.scope != wwo_character_core::TraitScope::Universal
+                        || def.acquisition != wwo_character_core::TraitAcquisition::Trainable
+                        || r.resources_before.catalog_traits.contains(trait_id)
+                        || r.core_traits.contains(trait_id) {
+                        return Err(invalid("invalid or duplicate catalog trait training"));
+                    }
+                }
                 _ => (),
             }
             let capital = match &r.order {
@@ -106,7 +117,7 @@ impl InitialWorld {
                 CharacterAction::FoundWorkshop { .. } => return Err(invalid("invalid workshop capital")),
                 _ => 0,
             };
-            let mut quote = ActionQuote::for_traits(&r.order, &r.resources_before); quote.capital = capital;
+            let mut quote = ActionQuote::for_traits_with_core(&r.order, &r.resources_before, &r.core_traits); quote.capital = capital;
             if quote != r.quote { return Err(invalid("saved action terms differ from booked traits and resources")); }
             let from = self.ledger.default_account(&r.actor).unwrap().account_id;
             if let Some((fee, paid)) = r.settled {
@@ -249,8 +260,12 @@ impl InitialWorld {
             }
             if minute >= start {
             let day = minute / MINUTES_PER_DAY;
-            let recovery = ((day - last_day) * 25).min(10000) as u16;
-            for p in people.values_mut() { p.exposure = p.exposure.saturating_sub(recovery); }
+            let elapsed = day - last_day;
+            for p in people.values_mut() {
+                let bonus = wwo_character_core::action_modifiers_from_owned(&p.catalog_traits, "infiltration").exposure_daily_decay_bonus;
+                let recovery = (elapsed * (25 + i64::from(bonus))).min(10000) as u16;
+                p.exposure = p.exposure.saturating_sub(recovery);
+            }
             last_day = day;
             }
             if event == 1 {
@@ -263,6 +278,7 @@ impl InitialWorld {
                 intervals.insert(r.actor.clone(), r.completed_minute.unwrap_or(r.end_minute));
                 state.contacts -= r.quote.contacts; state.exposure += r.quote.exposure;
             } else if event == 2 && r.outcome == ActionOutcome::Succeeded {
+                let mods = action_mods_for_record(r);
                 match &r.order {
                     CharacterAction::GatherLeverage { .. } | CharacterAction::SubvertTroops { .. } => (),
                     CharacterAction::Join { organization, covert: hidden } => {
@@ -271,7 +287,9 @@ impl InitialWorld {
                     },
                     CharacterAction::Organize { organization } => {
                         influence(&mut people, &r.actor, organization, 700);
-                        let p = people.get_mut(&r.actor).unwrap(); p.contacts = p.contacts.saturating_add(150).min(BP);
+                        let p = people.get_mut(&r.actor).unwrap();
+                        let gain = (150 * u32::from(mods.contacts_gain_mul_bps) / 10_000).clamp(1, u32::from(BP)) as u16;
+                        p.contacts = p.contacts.saturating_add(gain).min(BP);
                     }
                     CharacterAction::Campaign { organization } => {
                         covert.entry(organization.clone()).or_default().remove(&r.actor);
@@ -290,6 +308,9 @@ impl InitialWorld {
                         if minute >= start { influence(&mut people, &r.actor, organization, 300); }
                     }
                     CharacterAction::Train { trait_id } => { people.get_mut(&r.actor).unwrap().traits.insert(*trait_id); }
+                    CharacterAction::TrainCatalogTrait { trait_id } => {
+                        people.get_mut(&r.actor).unwrap().catalog_traits.insert(trait_id.clone());
+                    }
                     CharacterAction::FoundWorkshop { name, recipe, .. } => {
                         let firm = format!("firm:character_workshop_{id}");
                         let w = self.enterprises.workshops.get(&firm).ok_or_else(|| invalid("missing founded workshop"))?;
@@ -323,7 +344,9 @@ impl InitialWorld {
                     }
                 }
                 if minute < start { continue; }
-                let p = people.get_mut(&r.actor).unwrap(); p.reputation = p.reputation.saturating_add(120).min(BP);
+                let p = people.get_mut(&r.actor).unwrap();
+                let rep_gain = (120 * u32::from(mods.reputation_gain_mul_bps) / 10_000).clamp(1, u32::from(BP)) as u16;
+                p.reputation = p.reputation.saturating_add(rep_gain).min(BP);
             } else if event == 3 {
                 let p = &b.publications[&id];
                 let issue = p.issues.iter().find(|i| i.minute == minute).unwrap();
@@ -336,8 +359,10 @@ impl InitialWorld {
                         || self.ledger.has_purchase(&p.editor, &reference) { return Err(invalid("unprinted issue changed resources")); }
                 } else {
                     let resources = &people[&p.editor];
-                    let exposure = ActionQuote::for_traits(&r.order, resources).exposure / 2;
-                    let after = shift_ideology(before, p.ideology, publication_shift(p.paper_milli))?;
+                    let mods = action_mods_for_record(r);
+                    let exposure = ActionQuote::for_traits_with_core(&r.order, resources, &r.core_traits).exposure / 2;
+                    let shift = publication_shift_with_mods(p.paper_milli, mods.press_shift_mul_bps);
+                    let after = shift_ideology(before, p.ideology, shift)?;
                     let target = IDEOLOGIES.iter().position(|&i| i == p.ideology).unwrap();
                     if issue.paper_milli != p.paper_milli || issue.paid <= 0 || issue.after != after
                         || issue.shift_bps != after[target] - before[target] || issue.exposure != exposure
@@ -348,14 +373,18 @@ impl InitialWorld {
                         return Err(invalid("printed issue lacks conserved ideology or paid paper"));
                     }
                     districts.insert(p.district, after);
-                    influence(&mut people, &p.editor, &p.organization, publication_shift(p.paper_milli) * 2);
+                    influence(&mut people, &p.editor, &p.organization, shift * 2);
                     let resources = people.get_mut(&p.editor).unwrap();
                     resources.exposure += exposure; resources.reputation = resources.reputation.saturating_add(30).min(BP);
                 }
             }
         }
-        let recovery = ((now / MINUTES_PER_DAY - last_day) * 25).min(10000) as u16;
-        for p in people.values_mut() { p.exposure = p.exposure.saturating_sub(recovery); }
+        let recovery_days = now / MINUTES_PER_DAY - last_day;
+        for p in people.values_mut() {
+            let bonus = wwo_character_core::action_modifiers_from_owned(&p.catalog_traits, "infiltration").exposure_daily_decay_bonus;
+            let recovery = (recovery_days * (25 + i64::from(bonus))).min(10000) as u16;
+            p.exposure = p.exposure.saturating_sub(recovery);
+        }
         // Successful investments remain in action history, but a later funded
         // insolvency resolution extinguishes the former owners' current rights.
         equity.retain(|id, _| !self.finance.private_credit.sites().any(|s|

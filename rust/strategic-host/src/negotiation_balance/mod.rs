@@ -23,14 +23,24 @@ pub struct ChipSensitivity {
 }
 
 impl ChipSensitivity {
-    pub fn multiplier(self, kind: ChipKind) -> f64 {
-        let percent = match kind {
+    pub const NEUTRAL: Self = Self {
+        material: 100,
+        power_promissory: 100,
+        ideology_resonance: 100,
+        leverage_threat: 100,
+    };
+
+    pub fn percent(self, kind: ChipKind) -> u16 {
+        match kind {
             ChipKind::Material => self.material,
             ChipKind::PowerPromissory => self.power_promissory,
             ChipKind::IdeologyResonance => self.ideology_resonance,
             ChipKind::LeverageThreat => self.leverage_threat,
-        };
-        f64::from(percent) / 100.
+        }
+    }
+
+    pub fn multiplier(self, kind: ChipKind) -> f64 {
+        f64::from(self.percent(kind)) / 100.
     }
 
     /// Positive terms are offered value. Negative terms are concessions requested of the recipient.

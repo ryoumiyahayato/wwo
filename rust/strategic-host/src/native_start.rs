@@ -389,10 +389,10 @@ impl NativeSession {
                 };
                 if let Err(error) = result { self.lobby_status = format!("无法进入世界：{error}"); }
             }
-            Request::NewPlayer { polity, place, prologue, health } if self.world.is_none() => {
+            Request::NewPlayer { polity, place, prologue, health, golden_finger } if self.world.is_none() => {
                 self.lobby_status.clear();
-                if let Err(error) = self.install(self.bootstrap.create_at_with_prologue(
-                    polity.strip_prefix("state:").unwrap_or(polity), place, prologue, health)) {
+                if let Err(error) = self.install(self.bootstrap.create_at_with_prologue_and_golden_finger(
+                    polity.strip_prefix("state:").unwrap_or(polity), place, prologue, health, golden_finger)) {
                     self.lobby_status = format!("无法进入世界：{error}");
                 }
             }

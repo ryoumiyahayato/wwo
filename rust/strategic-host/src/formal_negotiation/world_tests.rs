@@ -32,9 +32,8 @@ fn terms(world: &InitialWorld, other: &str, amount: i64) -> NegotiationContext {
         proposer: party(&world.player().id), respondent: party(other),
         charter_bans: BTreeMap::new(), offered: vec![cash(amount)], requested: vec![],
         quotes: BTreeMap::new(),
-        sensitivity: ChipSensitivity {
-            material: 100, power_promissory: 100, ideology_resonance: 100, leverage_threat: 100,
-        },
+        sensitivity: ChipSensitivity::NEUTRAL,
+        proposer_weights: ChipSensitivity::NEUTRAL,
         threshold: 1, counteroffer_margin: 0,
     }
 }
@@ -251,4 +250,92 @@ fn deadline_pays_guarantee_once_and_native_slot_keeps_default_credit_and_witness
     let restored = bootstrap.restore_native(serde_json::from_value(restored.snapshot()).unwrap()).unwrap();
     assert_eq!(restored.negotiation_breaches(&player).count(), 0);
     assert_eq!(restored.negotiation_breaches(JAPAN).count(), 1);
+}
+
+#[test]
+fn npc_traits_shape_chip_sensitivity_counterparty_insight_and_bargain_verdicts() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let site = bootstrap
+        .opening_sites("country_fra")
+        .iter()
+        .find(|s| s.unavailable.is_none())
+        .unwrap()
+        .id
+        .clone();
+    let opening = wwo_character_core::Prologue {
+        age: 20,
+        family: wwo_character_core::Family::Ordinary,
+        education: wwo_character_core::Education::ReadingLessons,
+        youth: wwo_character_core::Youth::CommercialAssistant,
+        temperament: wwo_character_core::Temperament::Practice,
+    };
+
+    // 1) Without transparent_insight: counterparty insight is concealed.
+    let blind_world = bootstrap
+        .create_at_with_prologue_and_golden_finger("country_fra", &site, opening, None, None)
+        .unwrap();
+    assert!(!blind_world.inspect_negotiation_counterparty(JAPAN).revealed);
+    assert!(blind_world.inspect_negotiation_counterparty(JAPAN).appetite.is_none());
+
+    // 2) With transparent_insight & greedy vs incorruptible/zealous NPCs:
+    let mut world = bootstrap
+        .create_at_with_prologue_and_golden_finger(
+            "country_fra",
+            &site,
+            opening,
+            None,
+            Some("transparent_insight"),
+        )
+        .unwrap();
+    let _ = world.grant_character_trait(JAPAN, "greedy", "test");
+    let _ = world.grant_character_trait(BRITAIN, "incorruptible", "test");
+    let _ = world.grant_character_trait(BRITAIN, "zealous_fanatic", "test");
+
+    let insight_japan = world.inspect_negotiation_counterparty(JAPAN);
+    assert!(insight_japan.revealed);
+    let greedy_appetite = insight_japan.appetite.unwrap();
+    let pure_appetite = world.character_negotiation_appetite(BRITAIN);
+    assert!(greedy_appetite.material_pct > pure_appetite.material_pct);
+    assert!(pure_appetite.ideology_pct > greedy_appetite.ideology_pct);
+    assert!(pure_appetite.threshold_delta > greedy_appetite.threshold_delta);
+
+    let player = world.player().id.clone();
+    let player_mods = world.character_proposer_modifiers(&player);
+    assert!(player_mods.reveals_npc_appetite);
+
+    // Same cash offer (2 centimes, threshold 2): Accepted by greedy NPC, Rejected by incorruptible+zealous NPC.
+    let mut deal_greedy = terms(&world, JAPAN, 2);
+    deal_greedy.threshold = 2;
+    deal_greedy.apply_character_profiles(&player_mods, &greedy_appetite);
+    assert_eq!(evaluate_negotiation(&deal_greedy).decision, Decision::Accepted);
+
+    let mut deal_incorruptible = terms(&world, BRITAIN, 2);
+    deal_incorruptible.threshold = 2;
+    deal_incorruptible.apply_character_profiles(&player_mods, &pure_appetite);
+    assert_eq!(evaluate_negotiation(&deal_incorruptible).decision, Decision::Rejected);
+
+    // 3) Golden-finger / trait proposer multiplier lifts valuation past threshold without minting cash on ledger.
+    let mut probe_deal = terms(&world, BRITAIN, 80);
+    probe_deal.apply_character_profiles(&player_mods, &pure_appetite);
+    let base_score = evaluate_negotiation(&probe_deal).total;
+    let nominal_threshold = (base_score + 1 - pure_appetite.threshold_delta).max(1);
+
+    let mut unboosted_deal = terms(&world, BRITAIN, 80);
+    unboosted_deal.threshold = nominal_threshold;
+    unboosted_deal.apply_character_profiles(&player_mods, &pure_appetite);
+    assert_ne!(evaluate_negotiation(&unboosted_deal).decision, Decision::Accepted);
+
+    let _ = world.grant_character_trait(&player, "financial_broker", "test");
+    let boosted_mods = world.character_proposer_modifiers(&player);
+    assert!(boosted_mods.material_mul_bps > player_mods.material_mul_bps);
+    let mut boosted_deal = terms(&world, BRITAIN, 80);
+    boosted_deal.threshold = nominal_threshold;
+    boosted_deal.apply_character_profiles(&boosted_mods, &pure_appetite);
+    assert!(evaluate_negotiation(&boosted_deal).total > base_score);
+    let before_player = balance(&world, &player);
+    let before_npc = balance(&world, BRITAIN);
+    sign(&mut world, 1, boosted_deal).unwrap();
+    assert_eq!(world.negotiation_agreement(1).unwrap().offered_cash, 80);
+    assert_eq!(balance(&world, &player), (before_player.0 - 80, before_player.1));
+    assert_eq!(balance(&world, BRITAIN), (before_npc.0 + 80, before_npc.1));
 }

@@ -13,11 +13,12 @@ use wwo_character_core::{
 
 pub const CHAPTER_FADE: std::time::Duration = std::time::Duration::from_millis(340);
 
-const STAGES: [(&str, &str); 5] = [
+const STAGES: [(&str, &str); 6] = [
     ("家庭", "Family"),
     ("教育", "Schooling"),
     ("青年经历", "Early work and study"),
     ("往事", "A past experience"),
+    ("破局天赋", "Protagonist edge"),
     ("人物确认", "Review character"),
 ];
 const FAMILIES: [Family; 3] = [Family::Poor, Family::Ordinary, Family::Wealthy];
@@ -70,6 +71,8 @@ pub struct Draft {
     pub changed: Instant,
     pub opening: Prologue,
     pub health: Option<OpeningHealth>,
+    pub golden_finger: Option<String>,
+    pub golden_page: usize,
     language: Option<Language>,
 }
 
@@ -82,6 +85,10 @@ impl Draft {
             place,
             changed: Instant::now(),
             health: None,
+            golden_finger: wwo_character_core::golden_finger_starters()
+                .next()
+                .map(|row| row.id.clone()),
+            golden_page: 0,
             language,
             opening: Prologue {
                 age: 20,
@@ -134,6 +141,21 @@ impl Draft {
                 if let Some(event) = EXPERIENCES.get(index) {
                     self.opening.temperament = event.temperament;
                     self.health = event.health;
+                }
+            }
+            4 => {
+                let starters: Vec<_> = wwo_character_core::golden_finger_starters().collect();
+                if !starters.is_empty() {
+                    let per_page = 5usize;
+                    let pages = starters.len().div_ceil(per_page).max(1);
+                    let page = self.golden_page % pages;
+                    let start = page * per_page;
+                    let page_len = starters.len().saturating_sub(start).min(per_page);
+                    if index < page_len {
+                        self.golden_finger = Some(starters[start + index].id.clone());
+                    } else if index == page_len && pages > 1 {
+                        self.golden_page = (page + 1) % pages;
+                    }
                 }
             }
             _ => (),
@@ -357,9 +379,16 @@ impl Display<'_> {
         let context = format!("{place}  ·  1880–1900");
         let context_lines = skin.wrapped_lines(&context, 0, text_width, scale).len().max(1);
         let header_height = (57. + context_lines as f32 * 23.) * scale;
-        let prompt_height = if draft.stage == 4 { 53. } else { 70. } * scale;
+        let prompt_height = if draft.stage == 5 { 53. } else { 70. } * scale;
         let stride = if width < 1040. || skin.english() { 48. } else { 40. } * scale;
-        let option_count = [3, 2, 4, EXPERIENCES.len(), 4][draft.stage];
+        let starters: Vec<_> = wwo_character_core::golden_finger_starters().collect();
+        let gf_per_page = 5usize;
+        let gf_pages = starters.len().div_ceil(gf_per_page).max(1);
+        let gf_page = draft.golden_page % gf_pages;
+        let gf_start = gf_page * gf_per_page;
+        let gf_page_len = starters.len().saturating_sub(gf_start).min(gf_per_page);
+        let gf_options = if gf_pages > 1 { gf_page_len + 1 } else { gf_page_len.max(1) };
+        let option_count = [3, 2, 4, EXPERIENCES.len(), gf_options, 5][draft.stage];
         let card_h = header_height + prompt_height + option_count as f32 * stride + 57. * scale;
         let card_y = (height * vertical - card_h * 0.5).clamp(12., (height - card_h - 28.).max(12.));
         paper.image([card_x, card_y, card_w, card_h], [0., 0., 1., 1.], [255, 255, 255, 148]);
@@ -378,6 +407,8 @@ impl Display<'_> {
                 title, enabled.then_some(Command::PrologueChoice(index)), selected, scale);
         };
         let family_intro;
+        let gf_hint;
+        let gf_labels;
         let prompt: &str = match draft.stage {
             0 => {
                 let choices = [
@@ -487,6 +518,44 @@ impl Display<'_> {
                 }
                 say("独立生活前，你记得一件事。", "One event stands out from the years before you set out on your own.")
             }
+            4 => {
+                let slice = &starters[gf_start..gf_start + gf_page_len];
+                gf_labels = slice.iter().map(|def| {
+                    if skin.english() {
+                        format!("{} — {}", def.label_en, def.description_en)
+                    } else {
+                        format!("{} — {}", def.label_zh, def.description_zh)
+                    }
+                }).collect::<Vec<_>>();
+                for (i, label) in gf_labels.iter().enumerate() {
+                    let selected = draft.golden_finger.as_deref() == Some(slice[i].id.as_str());
+                    choice(i, label, true, selected);
+                }
+                if gf_pages > 1 {
+                    let next_label = if skin.english() {
+                        format!("Next page of gifts ({}/{gf_pages})", gf_page + 1)
+                    } else {
+                        format!("换一批破局天赋（第 {}/{gf_pages} 页）", gf_page + 1)
+                    };
+                    choice(gf_page_len, &next_label, true, false);
+                }
+                let selected_def = draft.golden_finger.as_deref().and_then(wwo_character_core::trait_def);
+                gf_hint = match selected_def {
+                    Some(def) if skin.english() => format!(
+                        "Willpower gift ({}) — {}",
+                        def.label_en, def.description_en
+                    ),
+                    Some(def) => format!(
+                        "破局核心（{}）：{}",
+                        def.label_zh, def.description_zh
+                    ),
+                    None => say(
+                        "选择一项随你的意志承继并在时代中成长的主角破局天赋。",
+                        "Choose a willpower edge carried into the world and across succession.",
+                    ).to_owned(),
+                };
+                &gf_hint
+            }
             _ => {
                 if let Ok(development) = chosen.build_with_health(draft.language, draft.health) {
                     let health = match draft.health {
@@ -506,6 +575,10 @@ impl Display<'_> {
                         say("家中帮工", "Work at home")
                     };
                     let traits = development.trait_labels().collect::<Vec<_>>().join("、");
+                    let golden = draft.golden_finger.as_deref()
+                        .and_then(wwo_character_core::trait_def)
+                        .map(|def| if skin.english() { def.label_en.as_str() } else { def.label_zh.as_str() })
+                        .unwrap_or_else(|| say("无", "None"));
                     let youth_en = [
                         "Manual work",
                         "Apprenticeship",
@@ -527,6 +600,7 @@ impl Display<'_> {
                         story.to_owned(),
                         format!("{} · {}   |   {}", say("健康", "Health"), health, wealth),
                         format!("{} · {}", say("特质", "Traits"), traits),
+                        format!("{} · {}", say("破局天赋", "Protagonist edge"), golden),
                     ];
                     for (i, label) in details.iter().enumerate() {
                         skin.paragraph(
@@ -562,7 +636,7 @@ impl Display<'_> {
         let next_label = if draft.confirm() { say("进入世界", "Enter world") } else { say("继续", "Continue") };
         paper_choice(skin, surface, text, hits, next, next_label,
             Some(Command::PrologueNext), true, scale);
-        let progress_x = (back[0] + back[2] + next[0]) * 0.5 - 29.;
+        let progress_x = (back[0] + back[2] + next[0]) * 0.5 - 36.;
         for i in 0..STAGES.len() {
             let color = if i <= draft.stage { [107, 65, 31, 255] } else { [152, 125, 92, 141] };
             surface.rect(progress_x + i as f32 * 13., foot + 13. * scale, 8., 3., color);

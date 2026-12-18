@@ -317,8 +317,14 @@ impl InitialWorld {
         let contacts = self.regime.succession.legacy.contacts.clone();
         let deputy = self.recruit_will_deputy(&next, &contacts)?;
         let mut character = self.character.clone();
-        character.refresh_player(&next).map_err(io::Error::other)?;
         let previous = self.player.clone();
+        let martyr = matches!(cause, SuccessionCause::PoliticalDeath { .. });
+        let succession_source = format!("succession:{}", self.clock.snapshot().total_minutes);
+        let _ = character
+            .system
+            .transfer_player_mantle(&previous, &next, martyr, &succession_source)
+            .map_err(io::Error::other)?;
+        character.refresh_player(&next).map_err(io::Error::other)?;
         let office = self.regime_office_for(&next).map(str::to_owned);
         self.travel.hand_over_player(&previous, &next, self.player_alive());
         let book = &mut self.regime.succession;

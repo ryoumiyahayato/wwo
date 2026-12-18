@@ -397,6 +397,54 @@ impl InitialWorld {
         }
         Ok(())
     }
+
+    pub fn character_negotiation_appetite(&self, person: &str) -> wwo_character_core::NegotiationAppetite {
+        let ids = self.character.person_trait_ids(person);
+        if !ids.is_empty() {
+            return self.character.negotiation_appetite(person);
+        }
+        let age = self.person_age_years(person).unwrap_or(30);
+        let role = if self.regime_office_for(person).is_some() {
+            wwo_character_core::NpcRoleHint::GovernmentMinister
+        } else {
+            wwo_character_core::NpcRoleHint::CommonResident
+        };
+        let fallback = wwo_character_core::deterministic_npc_trait_ids(0, person, role, age);
+        let refs: BTreeSet<&str> = fallback.into_iter().collect();
+        wwo_character_core::negotiation_appetite_for_ids(&refs)
+    }
+
+    pub fn character_proposer_modifiers(&self, person: &str) -> wwo_character_core::ProposerModifiers {
+        self.character.proposer_modifiers(person)
+    }
+
+    pub fn inspect_negotiation_counterparty(&self, target: &str) -> CounterpartyInsight {
+        let reveals = self.character.proposer_modifiers(&self.player).reveals_npc_appetite;
+        let traits = self.character.person_trait_ids(target);
+        if reveals {
+            CounterpartyInsight {
+                revealed: true,
+                appetite: Some(self.character_negotiation_appetite(target)),
+                trait_labels: traits
+                    .iter()
+                    .filter_map(|id| wwo_character_core::trait_def(id).map(|d| d.label_zh.clone()))
+                    .collect(),
+            }
+        } else {
+            CounterpartyInsight {
+                revealed: false,
+                appetite: None,
+                trait_labels: Vec::new(),
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CounterpartyInsight {
+    pub revealed: bool,
+    pub appetite: Option<wwo_character_core::NegotiationAppetite>,
+    pub trait_labels: Vec<String>,
 }
 
 fn motion_subject(org: &str, motion: &GovernmentMotion) -> String {

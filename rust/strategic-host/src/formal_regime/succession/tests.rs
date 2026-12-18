@@ -169,3 +169,67 @@ fn formal_regime_berlin_partners_estate_preserves_payer_and_stock_owner() {
     fs::remove_file(path).unwrap();
     assert_eq!(second.unwrap().snapshot(), migrated.snapshot());
 }
+
+#[test]
+fn will_succession_transfers_golden_finger_and_legacy_traits_without_fabricating_player_profile() {
+    use wwo_character_core::{Education, Family, Prologue, Temperament, Youth};
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let site = bootstrap
+        .opening_sites("german_empire")
+        .iter()
+        .find(|s| s.unavailable.is_none())
+        .unwrap()
+        .id
+        .clone();
+    let world = bootstrap
+        .create_at_with_prologue_and_golden_finger(
+            "german_empire",
+            &site,
+            Prologue {
+                age: 20,
+                family: Family::Ordinary,
+                education: Education::ReadingLessons,
+                youth: Youth::Apprentice,
+                temperament: Temperament::Practice,
+            },
+            None,
+            Some("transparent_insight"),
+        )
+        .unwrap();
+    let former = world.player.clone();
+    assert!(world
+        .character_trait_ids(&former)
+        .iter()
+        .any(|id| id == "transparent_insight"));
+    let heir = world.will_deputy().unwrap().to_owned();
+    let mut world = restore_with_terminal_disease(&bootstrap, &world);
+    world
+        .advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())
+        .unwrap();
+    assert_eq!(world.player, heir);
+    assert!(world.character.system.player_development(&heir).is_none());
+    assert_eq!(world.political_prestige(&heir), 0);
+    let heir_traits = world.character_trait_ids(&heir);
+    assert!(heir_traits.iter().any(|id| id == "transparent_insight"));
+    assert!(heir_traits.iter().any(|id| id == "heir_of_the_cause"));
+    assert!(!heir_traits.iter().any(|id| id == "martyrs_torch"));
+
+    // Second handoff via PoliticalDeath also grants martyrs_torch while keeping prestige increment = 1.
+    let second_heir = world.will_deputy().unwrap().to_owned();
+    world
+        .pass_player_will(SuccessionCause::PoliticalDeath {
+            event: "test-martyr".into(),
+        })
+        .unwrap();
+    assert_eq!(world.player, second_heir);
+    assert!(world
+        .character
+        .system
+        .player_development(&second_heir)
+        .is_none());
+    assert_eq!(world.political_prestige(&second_heir), 1);
+    let martyr_traits = world.character_trait_ids(&second_heir);
+    assert!(martyr_traits.iter().any(|id| id == "transparent_insight"));
+    assert!(martyr_traits.iter().any(|id| id == "heir_of_the_cause"));
+    assert!(martyr_traits.iter().any(|id| id == "martyrs_torch"));
+}

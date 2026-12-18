@@ -6,12 +6,14 @@ mod health;
 mod model;
 mod player;
 mod system;
+mod traits;
 
 pub use action::*;
 pub use health::*;
 pub use model::*;
 pub use player::*;
 pub use system::*;
+pub use traits::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error(pub String);

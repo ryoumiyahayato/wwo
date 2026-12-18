@@ -26,7 +26,7 @@ impl Panel { fn index(self) -> usize { self as usize } }
 #[derive(Clone, Copy)]
 pub(crate) enum Control {
     Tab(Panel, usize), Choose(usize), Confirm, Cancel,
-    Amount(i64), Interest(i16), Term(i32), Ideology(usize), Picker(Picker), Leverage(Option<u64>),
+    Amount(i64), Interest(i16), Term(i32), Ideology(usize), TraitCategory(usize), Picker(Picker), Leverage(Option<u64>),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -48,13 +48,14 @@ pub(crate) struct State {
     offers: RefCell<Vec<Offer>>,
     pending: Option<Offer>,
     army_cash: i64,
+    trait_category: usize,
     pub(crate) military: Option<Box<army::MilitaryMeeting>>,
 }
 impl Default for State {
     fn default() -> Self {
         Self { tabs: [0; 4], selected: Default::default(), audit_enterprise: None, picker: Picker::None, amount: 100,
             annual_rate_bp: 600, periods: 6, ideology: 1, bank: None, landing_army: None,
-            offers: RefCell::new(Vec::new()), pending: None, army_cash: 0, military: None }
+            offers: RefCell::new(Vec::new()), pending: None, army_cash: 0, trait_category: 0, military: None }
     }
 }
 impl State {
@@ -208,6 +209,10 @@ pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, red
         Control::Interest(change) => { state.annual_rate_bp = state.annual_rate_bp.saturating_add_signed(change).clamp(100, 3000); None }
         Control::Term(change) => { state.periods = state.periods.saturating_add_signed(change).clamp(1, 120); None }
         Control::Ideology(index) => { state.ideology = index.min(4); None }
+        Control::TraitCategory(index) => {
+            state.trait_category = index.min(wwo_character_core::TraitCategory::ALL.len().saturating_sub(1));
+            None
+        }
         Control::Leverage(id) => {
             if id.is_some_and(|id| !w.character_leverage_available(actor(w),id)) {
                 return Err(io::Error::other("这份情报筹码已失效"));

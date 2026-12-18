@@ -15,6 +15,20 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
 
 fn overview(list: &mut List, state: &State, w: &InitialWorld) {
     list.person(person_name(w, actor(w)), super::super::BRASS);
+    let core_profile = w.character();
+    let owned_core = w.character_trait_ids(actor(w));
+    let golden_traits: Vec<_> = core_profile.trait_details.iter().filter(|t| t.is_golden_finger).collect();
+    if !golden_traits.is_empty() {
+        list.heading("破局天赋");
+        for t in golden_traits {
+            list.text(format!("★ {} — {}", t.label_zh, t.description_zh));
+        }
+    }
+    let regular_traits: Vec<_> = core_profile.trait_details.iter().filter(|t| !t.is_golden_finger).collect();
+    if !regular_traits.is_empty() {
+        let joined = regular_traits.iter().map(|t| t.label_zh.as_str()).collect::<Vec<_>>().join(" · ");
+        list.text(format!("人物特质（{}）：{joined}", regular_traits.len()));
+    }
     let Some(resources) = w.character_resources(actor(w)) else { list.note("人物资源尚未登记"); return; };
     let traits = resources.traits.iter().map(|t| trait_label(*t)).collect::<Vec<_>>().join(" · ");
     list.text(if traits.is_empty() { "破局特质：尚未习得".into() } else { format!("破局特质：{traits}") });
@@ -31,6 +45,31 @@ fn overview(list: &mut List, state: &State, w: &InitialWorld) {
     list.heading("培养特质");
     for t in TRAITS.into_iter().filter(|t| !resources.traits.contains(t)) {
         character_offer(list, state, w, format!("培养 · {}", trait_label(t)), CharacterAction::Train { trait_id: t });
+    }
+
+    list.heading(format!("特质图谱与研习（共 {} 项）", wwo_character_core::all_traits().len()));
+    let cats = wwo_character_core::TraitCategory::ALL;
+    let selected_cat_idx = state.trait_category.min(cats.len().saturating_sub(1));
+    for chunk in [0..6, 6..cats.len()] {
+        list.tabs(chunk.map(|i| {
+            let cat = cats[i];
+            (cat.label_zh().to_string(), super::super::Control::Operations(Control::TraitCategory(i)), selected_cat_idx == i)
+        }).collect());
+    }
+    let active_cat = cats[selected_cat_idx];
+    for def in wwo_character_core::traits_in_category(active_cat) {
+        let owned = owned_core.iter().any(|id| id == &def.id);
+        let polarity = def.polarity.label_zh();
+        let acq = def.acquisition.label_zh();
+        if owned {
+            list.text(format!("[已拥有] {} · {} · {} — {}", def.label_zh, polarity, acq, def.description_zh));
+        } else if def.acquisition == wwo_character_core::TraitAcquisition::Trainable {
+            character_offer(list, state, w, format!("研习 · {}（{polarity}）", def.label_zh),
+                CharacterAction::TrainCatalogTrait { trait_id: def.id.clone() });
+            list.note(&def.description_zh);
+        } else {
+            list.disabled(format!("{} · {polarity} · {acq}", def.label_zh), &def.description_zh);
+        }
     }
 }
 
@@ -171,5 +210,6 @@ fn action_label(value: &CharacterAction) -> &'static str {
         CharacterAction::Organize { .. } => "组织动员", CharacterAction::Campaign { .. } => "竞选领导",
         CharacterAction::Lobby { .. } => "政治游说", CharacterAction::FoundPress { .. } => "创办报刊",
         CharacterAction::FoundWorkshop { .. } => "经商办厂", CharacterAction::Invest { .. } => "股权投资",
-        CharacterAction::Train { .. } => "培养特质",CharacterAction::GatherLeverage{..}=>"搜集把柄",CharacterAction::SubvertTroops{..}=>"策反官兵" }
+        CharacterAction::Train { .. } => "培养特质", CharacterAction::TrainCatalogTrait { .. } => "研习特质",
+        CharacterAction::GatherLeverage{..}=>"搜集把柄",CharacterAction::SubvertTroops{..}=>"策反官兵" }
 }

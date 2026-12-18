@@ -1,6 +1,10 @@
-use crate::{require, valid_text, Health, Result};
+use crate::{
+    exclusive_conflict, require, trait_def, valid_text, ActionTraitModifiers, Health,
+    HealthTraitModifiers, MilitaryTraitProfile, NegotiationAppetite, OrgLeaderProfile,
+    ProposerModifiers, ResearchSuccessionProfile, Result, TraitInstance, TraitScope, TraitView,
+};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const SCALE: u16 = 1000;
 pub const MAX_RECORDS: usize = 128;
@@ -110,21 +114,85 @@ pub struct PersonRecord {
     pub literacy: crate::Literacy,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub player: Option<crate::PlayerDevelopment>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub traits: BTreeMap<String, TraitInstance>,
 }
 impl PersonRecord {
     pub fn age_days(&self, day: u32) -> u32 {
         u32::try_from((i64::from(day) - self.identity.birth_day).max(0)).unwrap_or(u32::MAX)
     }
+
+    pub fn effective_trait_ids(&self) -> BTreeSet<&str> {
+        let mut set: BTreeSet<&str> = self.traits.keys().map(String::as_str).collect();
+        if let Some(player) = &self.player {
+            set.extend(player.trait_ids());
+        }
+        set
+    }
+
+    pub fn negotiation_appetite(&self) -> NegotiationAppetite {
+        crate::negotiation_appetite_for_ids(&self.effective_trait_ids())
+    }
+
+    pub fn proposer_modifiers(&self) -> ProposerModifiers {
+        crate::proposer_modifiers_for_ids(&self.effective_trait_ids())
+    }
+
+    pub fn org_leader_profile(&self) -> OrgLeaderProfile {
+        crate::org_leader_profile_for_ids(&self.effective_trait_ids())
+    }
+
+    pub fn action_modifiers(&self, kind: &str) -> ActionTraitModifiers {
+        crate::action_modifiers_for_ids(&self.effective_trait_ids(), kind)
+    }
+
+    pub fn military_profile(&self) -> MilitaryTraitProfile {
+        crate::military_profile_for_ids(&self.effective_trait_ids())
+    }
+
+    pub fn health_modifiers(&self) -> HealthTraitModifiers {
+        crate::health_modifiers_for_ids(&self.effective_trait_ids())
+    }
+
+    pub fn research_and_succession(&self) -> ResearchSuccessionProfile {
+        crate::research_and_succession_for_ids(&self.effective_trait_ids())
+    }
+
     pub(crate) fn validate(&self, day: u32) -> Result<()> {
         self.identity.validate(self.registered_day)?;
         require(
-            self.registered_day <= day && self.experiences.len() <= MAX_RECORDS,
+            self.registered_day <= day
+                && self.experiences.len() <= MAX_RECORDS
+                && self.traits.len() <= MAX_RECORDS,
             "invalid person record",
         )?;
         self.health.validate(day, self.registered_day)?;
         self.literacy.validate()?;
         if let Some(player) = &self.player {
             player.validate(self.identity.birth_day, day, &self.literacy)?;
+        }
+        let age_years = self.age_days(day) / DAYS_PER_YEAR;
+        let effective = self.effective_trait_ids();
+        for (id, inst) in &self.traits {
+            inst.validate(day)?;
+            let def = trait_def(id).ok_or_else(|| crate::Error("unknown trait".into()))?;
+            require(
+                id == &inst.id
+                    && age_years >= u32::from(def.min_age)
+                    && (def.scope == TraitScope::Universal
+                        || self.player.is_some()
+                        || inst.source.starts_with("prologue:")
+                        || inst.source.starts_with("succession:")
+                        || inst.source.starts_with("office:")
+                        || inst.source.starts_with("player:")),
+                "invalid person trait or scope",
+            )?;
+        }
+        for id in &effective {
+            require(
+                exclusive_conflict(effective.iter().copied(), id).is_none(),
+                "conflicting person traits",
+            )?;
         }
         for (id, experience) in &self.experiences {
             experience.validate()?;
@@ -165,6 +233,8 @@ pub struct PersonView {
     pub age_years: u32,
     pub health_status: String,
     pub traits: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trait_details: Vec<TraitView>,
     pub history: Vec<String>,
     pub social: SocialFacts,
 }

@@ -741,3 +741,111 @@ fn unknown_people_and_invalid_events_do_not_mutate_state() {
         .is_err());
     assert_eq!(s, before);
 }
+
+#[test]
+fn unified_trait_catalog_has_174_traits_across_12_categories() {
+    use std::collections::BTreeSet;
+    let traits = all_traits();
+    assert_eq!(traits.len(), 174);
+    let unique_ids: BTreeSet<_> = traits.iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(unique_ids.len(), 174);
+    for cat in TraitCategory::ALL {
+        let count = traits_in_category(cat).count();
+        assert!(count >= 10, "category {:?} has too few traits: {count}", cat);
+    }
+    assert_eq!(golden_finger_starters().count(), 10);
+}
+
+#[test]
+fn npc_and_player_traits_persist_enforce_rules_and_drive_domain_profiles() {
+    let host = Host::default();
+    let mut s = system();
+    s.register(seed("npc_greedy", 30, 500, 500), &host).unwrap();
+    s.register(seed("npc_zealot", 30, 500, 500), &host).unwrap();
+    s.register(seed("youth", 19, 500, 500), &host).unwrap();
+
+    // PlayerOnly golden fingers cannot be granted to ordinary NPCs.
+    assert!(s
+        .grant_trait("person:npc_greedy", "transparent_insight", "illegal")
+        .is_err());
+    // Exclusive group and min_age constraints are enforced.
+    assert!(s.grant_trait("person:npc_greedy", "greedy", "npc:init").unwrap());
+    assert!(s
+        .grant_trait("person:npc_greedy", "incorruptible", "npc:conflict")
+        .is_err());
+    assert!(s.grant_trait("person:youth", "organizer", "too_young").is_err());
+
+    assert!(s
+        .grant_trait("person:npc_zealot", "zealous_fanatic", "npc:init")
+        .unwrap());
+    let greedy_appetite = s.negotiation_appetite("person:npc_greedy").unwrap();
+    let zealot_appetite = s.negotiation_appetite("person:npc_zealot").unwrap();
+    assert!(greedy_appetite.material_pct > 130);
+    assert!(greedy_appetite.ideology_pct < 80);
+    assert!(zealot_appetite.ideology_pct > 140);
+    assert!(zealot_appetite.material_pct <= 100);
+
+    let greedy_org = s.org_leader_profile("person:npc_greedy").unwrap();
+    assert!(greedy_org.greed >= 25 && greedy_org.tax_leakage_bps > 0);
+    let zealot_org = s.org_leader_profile("person:npc_zealot").unwrap();
+    assert!(zealot_org.zeal >= 30 && zealot_org.greed == 0);
+
+    // Deterministic seeding gives distinct, valid traits by role and survives JSON round-trip.
+    let seeded = s
+        .seed_npc_traits("person:p", NpcRoleHint::MilitaryCommander)
+        .unwrap();
+    assert!(!seeded.is_empty());
+    let bytes = s.to_json().unwrap();
+    let restored = CharacterSystem::from_json(&bytes, "test-world", 0, &host).unwrap();
+    assert_eq!(restored, s);
+    let view = restored.view("person:npc_greedy", SocialFacts::default()).unwrap();
+    assert!(view.traits.iter().any(|t| t == "贪婪"));
+    assert_eq!(view.trait_details[0].id, "greedy");
+}
+
+#[test]
+fn player_golden_fingers_and_will_mantle_transfer_without_forging_literacy() {
+    let host = Host::default();
+    let mut s = CharacterSystem::new("test-world".into(), 0, 7, rules()).unwrap();
+    let mut pioneer = seed("pioneer", 25, 500, 500);
+    pioneer.birth_day = -9131;
+    s.register(pioneer, &host).unwrap();
+    s.register(seed("heir", 22, 200, 200), &host).unwrap();
+    let dev = Prologue {
+        age: 25,
+        family: Family::Poor,
+        education: Education::HomeWork,
+        youth: Youth::Labor,
+        temperament: Temperament::Persist,
+    }
+    .build(Language::French)
+    .unwrap();
+    s.create_player("person:pioneer", dev).unwrap();
+    assert!(s
+        .grant_trait("person:pioneer", "transparent_insight", "prologue:golden_finger")
+        .unwrap());
+    assert!(s
+        .grant_trait("person:pioneer", "zeitgeist_catalyst", "prologue:golden_finger")
+        .unwrap());
+
+    let proposer = s.proposer_modifiers("person:pioneer").unwrap();
+    assert!(proposer.reveals_npc_appetite);
+    assert!(proposer.ideology_mul_bps >= 17_500);
+    let press = s.action_modifiers("person:pioneer", "press").unwrap();
+    assert!(press.press_shift_mul_bps >= 13_500);
+
+    let inherited = s
+        .transfer_player_mantle("person:pioneer", "person:heir", true, "succession:test")
+        .unwrap();
+    assert!(inherited.contains(&"transparent_insight".to_owned()));
+    assert!(inherited.contains(&"zeitgeist_catalyst".to_owned()));
+    assert!(inherited.contains(&"heir_of_the_cause".to_owned()));
+    assert!(inherited.contains(&"martyrs_torch".to_owned()));
+    // Must not fabricate PlayerDevelopment or literacy on the heir.
+    assert!(s.player_development("person:heir").is_none());
+    assert!(!s.can_read("person:heir", Language::French));
+    let heir_mods = s.proposer_modifiers("person:heir").unwrap();
+    assert!(heir_mods.reveals_npc_appetite);
+    let heir_res = s.research_and_succession("person:heir").unwrap();
+    assert_eq!(heir_res.martyr_prestige_bonus, 3);
+}

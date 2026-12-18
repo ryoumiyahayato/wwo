@@ -1,54 +1,14 @@
-use crate::{Error, Result, SCALE, require, valid_text};
-use serde::{Deserialize, Serialize};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::LazyLock,
+use crate::{
+    exclusive_conflict, trait_catalog, trait_def, Error, Result, TraitDef, SCALE, require, valid_text,
 };
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const ASSUMPTION: &str = "GENERATED_SIMULATION_ASSUMPTION";
 const EPOCH_YEAR: u16 = 1900;
 
-#[derive(Deserialize)]
-struct Catalog {
-    attributes: Vec<AttributeRule>,
-    traits: Vec<TraitRule>,
-}
-
-#[derive(Deserialize)]
-struct AttributeRule {
-    id: String,
-    baseline: u16,
-    modifier: Modifier,
-}
-
-#[derive(Deserialize)]
-struct Modifier {
-    trigger: String,
-    operation: String,
-    value: i32,
-}
-
-#[derive(Deserialize)]
-struct TraitRule {
-    id: String,
-    label_zh: String,
-    min_age: u8,
-    exclusive_group: Option<String>,
-    effects: Vec<Modifier>,
-}
-
-static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
-    let catalog: Catalog = serde_json::from_str(include_str!(
-        "../../../data/character/player_traits_v0_2.json"
-    ))
-    .expect("revised player trait data");
-    assert_eq!(catalog.attributes.len(), 8);
-    assert_eq!(catalog.traits.len(), 22);
-    catalog
-});
-
-fn trait_rule(id: &str) -> Option<&'static TraitRule> {
-    CATALOG.traits.iter().find(|rule| rule.id == id)
+fn trait_rule(id: &str) -> Option<&'static TraitDef> {
+    trait_def(id)
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -465,7 +425,7 @@ impl Prologue {
             birth_year,
             language,
             opening_health: health,
-            attributes: std::array::from_fn(|index| CATALOG.attributes[index].baseline),
+            attributes: std::array::from_fn(|index| trait_catalog().attributes[index].baseline),
             traits: BTreeMap::new(),
             history: Vec::new(),
             service: Vec::new(),
@@ -611,6 +571,10 @@ impl PlayerDevelopment {
         let writing = reading.keys().copied().collect();
         Literacy { language: self.language, reading, writing, ..Literacy::default() }
     }
+    pub fn trait_ids(&self) -> impl Iterator<Item = &str> + '_ {
+        self.traits.keys().map(String::as_str)
+    }
+
     pub fn trait_labels(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.traits
             .keys()
@@ -682,6 +646,7 @@ impl PlayerDevelopment {
                 }) && self.sources.contains(source)
                     && (opening.traits.contains_key(id)
                         || matches!(id.as_str(), "literacy" | "veteran"))
+                    && exclusive_conflict(self.traits.keys(), id).is_none()
             }),
             "invalid player trait or source",
         )?;
@@ -747,7 +712,7 @@ impl PlayerDevelopment {
     }
 
     fn attribute_delta(&self, index: usize, relative: bool) -> f64 {
-        let rule = &CATALOG.attributes[index];
+        let rule = &trait_catalog().attributes[index];
         debug_assert!(!rule.id.is_empty());
         let steps = (f64::from(self.attributes[index]) - f64::from(rule.baseline)) / 100.0;
         let rate = f64::from(rule.modifier.value);
@@ -830,9 +795,14 @@ impl PlayerDevelopment {
             _ => 0,
         }
     }
+    pub(crate) fn injury_attribute_rate(&self) -> f64 {
+        self.attribute_delta(7, true)
+    }
+    #[allow(dead_code)]
     pub(crate) fn injury_rate(&self) -> f64 {
         self.attribute_delta(7, true) * self.rate("injury.permanent_loss")
     }
+    #[allow(dead_code)]
     pub(crate) fn recovery_rate(&self) -> f64 {
         self.rate("health.daily_recovery")
     }

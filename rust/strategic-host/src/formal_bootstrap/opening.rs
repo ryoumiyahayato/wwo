@@ -263,10 +263,16 @@ impl WorldBootstrap {
     }
 
     pub fn create_at_with_prologue(&self, source: &str, place: &str, prologue: Prologue, health: Option<wwo_character_core::OpeningHealth>) -> io::Result<InitialWorld> {
+        self.create_at_with_prologue_and_golden_finger(source, place, prologue, health, None)
+    }
+
+    pub fn create_at_with_prologue_and_golden_finger(&self, source: &str, place: &str, prologue: Prologue,
+        health: Option<wwo_character_core::OpeningHealth>, golden_finger: Option<&str>) -> io::Result<InitialWorld> {
         if prologue.age != 20 || !self.opening_sites(source).iter().any(|site| site.id == place && site.unavailable.is_none()) {
             return Err(invalid("出生地当前不可开局，或人物年龄无效。"));
         }
-        let world = self.base_opening_version_at(source, Some(place), Some(prologue), health, Some(self.historical_population.version()))?;
+        let world = self.base_opening_version_at_with_edge(source, Some(place), Some(prologue), health,
+            Some(self.historical_population.version()), golden_finger)?;
         Self::finish_opening(world)
     }
 
@@ -293,6 +299,7 @@ impl WorldBootstrap {
         world.initialize_governance()?;
         world.initialize_official_support()?;
         world.settle_will_succession()?;
+        world.seed_opening_npc_traits()?;
         let mut report = DiagnosticReport::new("world.assembly");
         report.extend(world.opening_market_reference_diagnostics());
         report.extend(world.historical_event_reference_diagnostics());
@@ -336,9 +343,21 @@ impl WorldBootstrap {
         self.opening_with_controller(source_id, place, prologue, health, version, false, None)
     }
 
+    pub(super) fn base_opening_version_at_with_edge(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
+        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, golden_finger: Option<&str>) -> io::Result<InitialWorld> {
+        self.opening_with_controller_and_edge(source_id, place, prologue, health, version, false, None, golden_finger)
+    }
+
     pub(super) fn opening_with_controller(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
         saved_ledger: Option<&Ledger>) -> io::Result<InitialWorld> {
+        self.opening_with_controller_and_edge(source_id, place, prologue, health, version, office, saved_ledger, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn opening_with_controller_and_edge(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
+        health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
+        saved_ledger: Option<&Ledger>, golden_finger: Option<&str>) -> io::Result<InitialWorld> {
         let requested = version.unwrap_or(1);
         let sources = if requested == self.historical_population.version() {
             &self.world
@@ -441,7 +460,8 @@ impl WorldBootstrap {
                 &player_origin.place_id, opening_avatar_pool.as_deref().unwrap_or(source_id)));
         population.seed_opening_demography()?;
         let mut character = match development {
-            Some(development) => formal_character::opening_with_prologue(&player, &identities, development),
+            Some(development) => formal_character::opening_with_prologue_and_golden_finger(
+                &player, &identities, development, golden_finger),
             None => formal_character::opening_profile(&player, &identities, 0, ""),
         }.map_err(io::Error::other)?;
         if office && !historical {

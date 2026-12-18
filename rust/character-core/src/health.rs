@@ -221,12 +221,16 @@ impl LifeRules {
             return;
         }
         person.health.recovery_ceiling = self.ceiling(person, day);
+        let health_mods = person.health_modifiers();
         let severity = person
             .health
             .disease
             .as_ref()
             .map_or(0, |d| u32::from(d.severity));
-        let resistance = 500 + u32::from(person.identity.constitution);
+        let resistance = (500
+            + i32::from(person.identity.constitution)
+            + health_mods.constitution_delta)
+            .clamp(100, 1500) as u32;
         let recovery = match (conditions.nutrition, conditions.rest, conditions.medical_care) {
             (Some(nutrition), Some(rest), Some(care)) => {
                 u32::from(self.recovery_per_day) * u32::from(nutrition) / 1000
@@ -235,9 +239,15 @@ impl LifeRules {
             _ => 0,
         };
         let recovery = if recovery > 0 {
-            (f64::from(recovery) * person.player.as_ref().map_or(1.0, |player| player.recovery_rate())).round() as u32
-        } else { 0 };
-        let illness = u32::from(self.disease_damage_per_day) * severity / resistance;
+            (f64::from(recovery) * f64::from(health_mods.daily_recovery_mul_bps) / 10_000.0)
+                .round() as u32
+        } else {
+            0
+        };
+        let illness = (u64::from(self.disease_damage_per_day)
+            * u64::from(severity)
+            * u64::from(health_mods.disease_damage_mul_bps)
+            / (10_000 * u64::from(resistance))) as u32;
         let deprivation = conditions.nutrition.map_or(0, |food| u32::from(300u16.saturating_sub(food)) / 30);
         person.health.current = (u32::from(person.health.current) + recovery)
             .saturating_sub(illness + deprivation)
@@ -253,7 +263,9 @@ impl LifeRules {
         let risk = if baseline == 1_000_000 {
             baseline
         } else {
-            ((u64::from(baseline) * 1000 / u64::from(resistance))
+            (((u64::from(baseline) * 1000 / u64::from(resistance))
+                * u64::from(health_mods.mortality_risk_mul_bps)
+                / 10_000)
                 + conditions.medical_care.map_or(0, |care| u64::from(severity) * u64::from(1000 - care) / 100)
                 + conditions.safety.map_or(0, |safety| u64::from(1000 - safety) / 10))
                 .min(1_000_000) as u32

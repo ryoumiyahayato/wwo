@@ -926,6 +926,36 @@ impl InitialWorld {
         &self.character.profile
     }
 
+    pub fn grant_character_trait(&mut self, person: &str, trait_id: &str, source: &str) -> io::Result<bool> {
+        self.character.grant_trait(person, trait_id, source).map_err(io::Error::other)
+    }
+
+    pub fn character_trait_ids(&self, person: &str) -> Vec<String> {
+        self.character.person_trait_ids(person)
+    }
+
+    pub(super) fn seed_opening_npc_traits(&mut self) -> io::Result<()> {
+        let people: Vec<String> = self.identities.keys().cloned().collect();
+        for id in people {
+            if id == self.player {
+                continue;
+            }
+            let role = if self.regime_office_for(&id).is_some() {
+                wwo_character_core::NpcRoleHint::GovernmentMinister
+            } else if self.will_deputy() == Some(id.as_str()) {
+                wwo_character_core::NpcRoleHint::DeputyHeir
+            } else if self.appointed_officers().any(|person| person == id)
+                || self.referral_members().any(|person| person == id)
+            {
+                wwo_character_core::NpcRoleHint::CivicLeader
+            } else {
+                wwo_character_core::NpcRoleHint::CommonResident
+            };
+            self.character.seed_npc_traits(&id, role).map_err(io::Error::other)?;
+        }
+        Ok(())
+    }
+
     pub fn character_for_player(&self) -> wwo_character_core::PersonView {
         let mut profile = self.character().clone();
         profile.social.nationality = self.sources.polities.get(&self.player().opening_source_id).map(|row| row.name_zh.clone());

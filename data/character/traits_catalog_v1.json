@@ -1,0 +1,6539 @@
+{
+  "schema": "wwo_character_traits_catalog_v1",
+  "version": 1,
+  "attributes": [
+    {
+      "id": "wu_xing",
+      "label_zh": "悟性",
+      "domain_zh": "学习",
+      "baseline": 500,
+      "modifier": {
+        "trigger": "learning.any",
+        "operation": "relative_rate_per_10",
+        "value": 600
+      },
+      "description_zh": "学习进度每高于基准10点提高6%"
+    },
+    {
+      "id": "pan_duan",
+      "label_zh": "判断",
+      "domain_zh": "辨识",
+      "baseline": 500,
+      "modifier": {
+        "trigger": "information.assessment",
+        "operation": "percentage_points_tenths_per_10",
+        "value": 35
+      },
+      "description_zh": "证据判断相关判定每10点提高3.5个百分点"
+    },
+    {
+      "id": "mou_lue",
+      "label_zh": "谋略",
+      "domain_zh": "筹划",
+      "baseline": 500,
+      "modifier": {
+        "trigger": "plan.resolution",
+        "operation": "percentage_points_tenths_per_10",
+        "value": 35
+      },
+      "description_zh": "计划执行相关判定每10点提高3.5个百分点"
+    },
+    {
+      "id": "kou_cai",
+      "label_zh": "口才",
+      "domain_zh": "沟通",
+      "baseline": 500,
+      "modifier": {
+        "trigger": "social.persuasion",
+        "operation": "percentage_points_tenths_per_10",
+        "value": 35
+      },
+      "description_zh": "说服谈判相关判定每10点提高3.5个百分点"
+    },
+    {
+      "id": "qin_he",
+      "label_zh": "亲和",
+      "domain_zh": "关系",
+      "baseline": 500,
+      "modifier": {
+        "trigger": "relation.gain",
+        "operation": "relative_rate_per_10",
+        "value": 800
+      },
+      "description_zh": "正向关系积累每10点提高8%"
+    },
+    {
+      "id": "tong_yu",
+      "label_zh": "统御",
+      "domain_zh": "组织",
+      "baseline": 500,
+      "modifier": {
+        "trigger": "organization.coordination",
+        "operation": "percentage_points_tenths_per_10",
+        "value": 35
+      },
+      "description_zh": "协同行动相关判定每10点提高3.5个百分点"
+    },
+    {
+      "id": "yi_zhi",
+      "label_zh": "意志",
+      "domain_zh": "抗压",
+      "baseline": 500,
+      "modifier": {
+        "trigger": "stress.interruption",
+        "operation": "percentage_points_tenths_per_10",
+        "value": 35
+      },
+      "description_zh": "抵抗行动中断的判定每10点提高3.5个百分点"
+    },
+    {
+      "id": "ti_zhi",
+      "label_zh": "体质",
+      "domain_zh": "身体",
+      "baseline": 500,
+      "modifier": {
+        "trigger": "injury.permanent_loss",
+        "operation": "relative_loss_per_10",
+        "value": -1000
+      },
+      "description_zh": "同等损伤造成的永久健康上限损失每10点相对减少10%"
+    }
+  ],
+  "categories": [
+    {
+      "id": "innate_mind",
+      "label_zh": "先天禀赋与心智",
+      "label_en": "Innate Mind & Aptitude",
+      "summary_zh": "决定人物学习速率、研判直觉、算学与语言天赋"
+    },
+    {
+      "id": "body_health",
+      "label_zh": "体格、伤病与生死",
+      "label_en": "Body, Injury & Mortality",
+      "summary_zh": "影响体格上限、日恢复、永久损伤、疾病恶化与战地存活"
+    },
+    {
+      "id": "personality",
+      "label_zh": "性格与行事风格",
+      "label_en": "Personality & Temperament",
+      "summary_zh": "直接驱动四筹码天平胃口倍率、组织贪腐/狂热与决策节奏"
+    },
+    {
+      "id": "origin_background",
+      "label_zh": "出身、阶层与早期履历",
+      "label_en": "Origin & Early Background",
+      "summary_zh": "塑造识字起点、初始人脉倾向与跨阶层起步条件"
+    },
+    {
+      "id": "commerce_industry",
+      "label_zh": "商业、工业与金融",
+      "label_en": "Commerce, Industry & Finance",
+      "summary_zh": "影响办厂成本、商贸谈判、信贷信用与物质筹码估值"
+    },
+    {
+      "id": "organization_governance",
+      "label_zh": "组织经营与官僚治理",
+      "label_en": "Organization & Governance",
+      "summary_zh": "改变组织效率、控制力增长、派系不满、税款漏损与人事任免"
+    },
+    {
+      "id": "ideology_press",
+      "label_zh": "舆论、演说与思想传播",
+      "label_en": "Ideology & Press",
+      "summary_zh": "强化演说、办报思潮偏移、游说动员与理念共鸣权重"
+    },
+    {
+      "id": "intrigue_clandestine",
+      "label_zh": "秘密斗争与地下网络",
+      "label_en": "Intrigue & Clandestine Network",
+      "summary_zh": "改变渗透、搜集把柄、策反、隐蔽消退与威慑筹码效力"
+    },
+    {
+      "id": "military_warfare",
+      "label_zh": "军事服役、统帅与战地",
+      "label_en": "Military & Warfare",
+      "summary_zh": "影响战地伤亡存活、服役资历、军中交涉门槛与游击/逃亡"
+    },
+    {
+      "id": "diplomacy_international",
+      "label_zh": "外交与跨国秩序",
+      "label_en": "Diplomacy & International",
+      "summary_zh": "塑造条约谈判、外债斡旋、多语沟通与跨境协作"
+    },
+    {
+      "id": "science_invention",
+      "label_zh": "科技试制与知识扩散",
+      "label_en": "Science & Invention",
+      "summary_zh": "加速技术研发、工艺改良与试制蓝图洞察"
+    },
+    {
+      "id": "golden_finger_legacy",
+      "label_zh": "破局金手指与意志遗产",
+      "label_en": "Protagonist Edge & Will Legacy",
+      "summary_zh": "玩家专属破局能力与跨代意志继承烙印"
+    }
+  ],
+  "traits": [
+    {
+      "id": "quick_study",
+      "label_zh": "敏学",
+      "label_en": "Quick Study",
+      "category": "innate_mind",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "learning_tempo",
+      "description_zh": "更容易掌握新知识，学习所得增加15%，语言学习加快12%。",
+      "description_en": "Absorbs new knowledge rapidly: +15% overall learning and +12% language study.",
+      "lore_tags": [
+        "智识",
+        "学习"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.any",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "learning.language",
+          "operation": "mul_bps",
+          "value": 11200
+        }
+      ]
+    },
+    {
+      "id": "slow_study",
+      "label_zh": "迟学",
+      "label_en": "Slow Study",
+      "category": "innate_mind",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "learning_tempo",
+      "description_zh": "掌握新知识较慢，学习所得减少10%，但按部就班使计划失误略降。",
+      "description_en": "Learns slowly (-10% learning gain), though methodical habits steady execution.",
+      "lore_tags": [
+        "智识",
+        "学习"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.any",
+          "operation": "mul_bps",
+          "value": 9000
+        },
+        {
+          "trigger": "decision.risk_detect",
+          "operation": "add_pp_tenths",
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": "curious",
+      "label_zh": "好学",
+      "label_en": "Curious",
+      "category": "innate_mind",
+      "tier": "minor",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "主动求知欲旺盛，主动学习进度增加10%，特质培养成功率提升4%。",
+      "description_en": "Inquisitive mind: +10% active study progress and +4% trait training success.",
+      "lore_tags": [
+        "求知",
+        "阅读"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.study",
+          "operation": "mul_bps",
+          "value": 11000
+        },
+        {
+          "trigger": "action.train.success",
+          "operation": "add_bps",
+          "value": 400
+        }
+      ]
+    },
+    {
+      "id": "focused",
+      "label_zh": "专注",
+      "label_en": "Focused",
+      "category": "innate_mind",
+      "tier": "minor",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "attention_style",
+      "description_zh": "做事聚精会神，主动学习进度增加12%，抵抗工作中断判定提高3个百分点。",
+      "description_en": "Deep concentration: +12% study progress and +3 pp resistance to interruption.",
+      "lore_tags": [
+        "自律",
+        "定力"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.study",
+          "operation": "mul_bps",
+          "value": 11200
+        },
+        {
+          "trigger": "stress.interruption",
+          "operation": "add_pp_tenths",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "eidetic_memory",
+      "label_zh": "博闻强记",
+      "label_en": "Eidetic Memory",
+      "category": "innate_mind",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "过目不忘的记忆力：学习提升18%，识破欺骗+5个百分点，研发速度+6%。",
+      "description_en": "Retains every ledger and face: +18% learning, +5 pp fraud detection, +6% research speed.",
+      "lore_tags": [
+        "记忆",
+        "学者"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.any",
+          "operation": "mul_bps",
+          "value": 11800
+        },
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 600
+        }
+      ]
+    },
+    {
+      "id": "analytical_mind",
+      "label_zh": "推演成竹",
+      "label_en": "Analytical Mind",
+      "category": "innate_mind",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "擅长拆解复杂因果：计划推演+6个百分点，风险辨识+4个百分点，不易受空洞理念打动。",
+      "description_en": "Dissects motives and logistics: +6 pp planning, +4 pp risk check, -15% ideology susceptibility.",
+      "lore_tags": [
+        "谋略",
+        "理性"
+      ],
+      "effects": [
+        {
+          "trigger": "plan.resolution",
+          "operation": "add_pp_tenths",
+          "value": 60
+        },
+        {
+          "trigger": "decision.risk_detect",
+          "operation": "add_pp_tenths",
+          "value": 40
+        },
+        {
+          "trigger": "negotiation.appetite.ideology",
+          "operation": "add_pct",
+          "value": -15
+        }
+      ]
+    },
+    {
+      "id": "sharp_intuition",
+      "label_zh": "直觉敏锐",
+      "label_en": "Sharp Intuition",
+      "category": "innate_mind",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "极擅长察言观色：识破欺骗+6个百分点，暗中搜集线索成功率+8%。",
+      "description_en": "Reads unspoken motives: +6 pp fraud detection and +8% intrigue action success.",
+      "lore_tags": [
+        "洞察",
+        "世故"
+      ],
+      "effects": [
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 60
+        },
+        {
+          "trigger": "action.infiltration.success",
+          "operation": "add_bps",
+          "value": 800
+        }
+      ]
+    },
+    {
+      "id": "obsessive_tunnel_vision",
+      "label_zh": "偏执钻牛角",
+      "label_en": "Obsessive Focus",
+      "category": "innate_mind",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 20,
+      "exclusive_group": "attention_style",
+      "description_zh": "认准一件事便死磕到底：抗中断+7个百分点，研发速度+10%，但组织协调-4个百分点。",
+      "description_en": "Fixates relentlessly: +7 pp interruption resistance and +10% research speed, at -4 pp coordination.",
+      "lore_tags": [
+        "偏执",
+        "钻研"
+      ],
+      "effects": [
+        {
+          "trigger": "stress.interruption",
+          "operation": "add_pp_tenths",
+          "value": 70
+        },
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "organization.coordination",
+          "operation": "add_pp_tenths",
+          "value": -40
+        }
+      ]
+    },
+    {
+      "id": "pragmatic_realist",
+      "label_zh": "审时度势",
+      "label_en": "Pragmatic Realist",
+      "category": "innate_mind",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 20,
+      "exclusive_group": "worldview_axis",
+      "description_zh": "极少为教条所困：看重物质与实权筹码（+15%），轻视空泛理念（-25%），商业谈判+4个百分点。",
+      "description_en": "Values tangible leverage over slogans (+15% material/power appetite, -25% ideology), +4 pp commerce.",
+      "lore_tags": [
+        "实用",
+        "现实"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.appetite.material",
+          "operation": "add_pct",
+          "value": 15
+        },
+        {
+          "trigger": "negotiation.appetite.power",
+          "operation": "add_pct",
+          "value": 15
+        },
+        {
+          "trigger": "negotiation.appetite.ideology",
+          "operation": "add_pct",
+          "value": -25
+        },
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 40
+        }
+      ]
+    },
+    {
+      "id": "dull_witted",
+      "label_zh": "迟钝木讷",
+      "label_en": "Slow-Witted",
+      "category": "innate_mind",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "反应较慢：说服与欺骗辨识各下降4个百分点，学习语言速度降低15%。",
+      "description_en": "Slow on the uptake: -4 pp persuasion and fraud detection, -15% language learning.",
+      "lore_tags": [
+        "迟钝"
+      ],
+      "effects": [
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": -40
+        },
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": -40
+        },
+        {
+          "trigger": "learning.language",
+          "operation": "mul_bps",
+          "value": 8500
+        }
+      ]
+    },
+    {
+      "id": "math_prodigy",
+      "label_zh": "算学奇才",
+      "label_en": "Mathematical Prodigy",
+      "category": "innate_mind",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "对数字、账簿与炮兵弹道天生敏感：商业谈判+6个百分点，研发速度+8%，建厂成本省8%。",
+      "description_en": "Natural grasp of ledgers and ballistics: +6 pp commerce, +8% research speed, -8% workshop cost.",
+      "lore_tags": [
+        "算学",
+        "金融"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 60
+        },
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 800
+        },
+        {
+          "trigger": "commerce.workshop_cost",
+          "operation": "mul_bps",
+          "value": 9200
+        }
+      ]
+    },
+    {
+      "id": "polyglot_gift",
+      "label_zh": "语言天才",
+      "label_en": "Polyglot Gift",
+      "category": "innate_mind",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "对异邦文法与方言触类旁通：语言学习速度+45%，外交说服+3个百分点。",
+      "description_en": "Picks up foreign scripts effortlessly: +45% language learning speed and +3 pp persuasion.",
+      "lore_tags": [
+        "语言",
+        "跨国"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.language",
+          "operation": "mul_bps",
+          "value": 14500
+        },
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "farsighted_vision",
+      "label_zh": "目光如炬",
+      "label_en": "Farsighted",
+      "category": "innate_mind",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "能从蛛丝马迹预判大势：计划推演+5个百分点，风险辨识+5个百分点，可更早洞察试制原型条件。",
+      "description_en": "Spots structural shifts early: +5 pp planning and risk check, plus prototype insight.",
+      "lore_tags": [
+        "远见",
+        "战略"
+      ],
+      "effects": [
+        {
+          "trigger": "plan.resolution",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "decision.risk_detect",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "tech.prototype_insight",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "neurasthenia",
+      "label_zh": "神经衰弱",
+      "label_en": "Neurasthenia",
+      "category": "innate_mind",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "长期思虑过度导致心神不宁：抗中断-6个百分点，紧迫决策-3个百分点，日恢复率略降5%。",
+      "description_en": "Chronic mental fatigue: -6 pp interruption resistance, -3 pp urgent execution, -5% daily recovery.",
+      "lore_tags": [
+        "衰弱",
+        "焦虑"
+      ],
+      "effects": [
+        {
+          "trigger": "stress.interruption",
+          "operation": "add_pp_tenths",
+          "value": -60
+        },
+        {
+          "trigger": "decision.deadline",
+          "operation": "add_pp_tenths",
+          "value": -30
+        },
+        {
+          "trigger": "health.daily_recovery",
+          "operation": "mul_bps",
+          "value": 9500
+        }
+      ]
+    },
+    {
+      "id": "robust",
+      "label_zh": "强健",
+      "label_en": "Robust",
+      "category": "body_health",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "body_type",
+      "description_zh": "身板结实：同等伤势的永久健康上限损失降低15%，体质基础+80。",
+      "description_en": "Sturdy frame: -15% permanent health ceiling loss from injuries and +80 constitution.",
+      "lore_tags": [
+        "体质",
+        "强健"
+      ],
+      "effects": [
+        {
+          "trigger": "injury.permanent_loss",
+          "operation": "mul_bps",
+          "value": 8500
+        },
+        {
+          "trigger": "health.constitution",
+          "operation": "add_scale",
+          "value": 80
+        }
+      ]
+    },
+    {
+      "id": "frail",
+      "label_zh": "体弱",
+      "label_en": "Frail",
+      "category": "body_health",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "body_type",
+      "description_zh": "底子单薄：同等伤势永久健康上限损失增加20%，体质基础-70。",
+      "description_en": "Delicate build: +20% permanent ceiling loss on injury and -70 constitution.",
+      "lore_tags": [
+        "体质",
+        "虚弱"
+      ],
+      "effects": [
+        {
+          "trigger": "injury.permanent_loss",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "health.constitution",
+          "operation": "add_scale",
+          "value": -70
+        }
+      ]
+    },
+    {
+      "id": "resilient",
+      "label_zh": "坚韧",
+      "label_en": "Resilient",
+      "category": "body_health",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "recovery_type",
+      "description_zh": "恢复力出众：具备休息与营养条件时日恢复量增加10%，战地生存+5%。",
+      "description_en": "Bounces back fast: +10% daily health recovery and +5% battlefield survival.",
+      "lore_tags": [
+        "韧性",
+        "恢复"
+      ],
+      "effects": [
+        {
+          "trigger": "health.daily_recovery",
+          "operation": "mul_bps",
+          "value": 11000
+        },
+        {
+          "trigger": "military.battle_survival",
+          "operation": "add_bps",
+          "value": 500
+        }
+      ]
+    },
+    {
+      "id": "slow_healing",
+      "label_zh": "慢愈",
+      "label_en": "Slow Healing",
+      "category": "body_health",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "recovery_type",
+      "description_zh": "伤口与病体难愈：具备恢复条件时日恢复量减少15%，疾病伤害+10%。",
+      "description_en": "Wounds linger: -15% daily recovery and +10% disease damage.",
+      "lore_tags": [
+        "伤病",
+        "恢复"
+      ],
+      "effects": [
+        {
+          "trigger": "health.daily_recovery",
+          "operation": "mul_bps",
+          "value": 8500
+        },
+        {
+          "trigger": "disease.damage",
+          "operation": "mul_bps",
+          "value": 11000
+        }
+      ]
+    },
+    {
+      "id": "old_injury",
+      "label_zh": "旧伤",
+      "label_en": "Old Injury",
+      "category": "body_health",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "开局健康上限降低20点（2%），留下既往损伤的身体烙印。",
+      "description_en": "Carries an old scar: -20 starting health ceiling.",
+      "lore_tags": [
+        "旧伤",
+        "往事"
+      ],
+      "effects": [
+        {
+          "trigger": "health.creation_ceiling",
+          "operation": "add_scale",
+          "value": -20
+        }
+      ]
+    },
+    {
+      "id": "chronic_illness",
+      "label_zh": "久病",
+      "label_en": "Chronic Illness",
+      "category": "body_health",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "宿疾缠身：生理恢复效率下降10%，日常死亡风险略升10%。",
+      "description_en": "Lingering ailment: -10% daily recovery and +10% baseline mortality risk.",
+      "lore_tags": [
+        "宿疾",
+        "健康"
+      ],
+      "effects": [
+        {
+          "trigger": "health.daily_recovery",
+          "operation": "mul_bps",
+          "value": 9000
+        },
+        {
+          "trigger": "mortality.risk",
+          "operation": "mul_bps",
+          "value": 11000
+        }
+      ]
+    },
+    {
+      "id": "iron_constitution",
+      "label_zh": "铁打筋骨",
+      "label_en": "Iron Constitution",
+      "category": "body_health",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "经历严寒饥馑而不倒：体质+150，永久伤损减少25%，死亡风险降低20%。",
+      "description_en": "Unbreakable physique: +150 constitution, -25% permanent injury loss, -20% mortality risk.",
+      "lore_tags": [
+        "体魄",
+        "硬汉"
+      ],
+      "effects": [
+        {
+          "trigger": "health.constitution",
+          "operation": "add_scale",
+          "value": 150
+        },
+        {
+          "trigger": "injury.permanent_loss",
+          "operation": "mul_bps",
+          "value": 7500
+        },
+        {
+          "trigger": "mortality.risk",
+          "operation": "mul_bps",
+          "value": 8000
+        }
+      ]
+    },
+    {
+      "id": "disease_hardened",
+      "label_zh": "百病难侵",
+      "label_en": "Disease Hardened",
+      "category": "body_health",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "在疫区与兵营摸爬滚打过：疾病每日伤害降低30%，日常死亡风险降低10%。",
+      "description_en": "Survived bad water and camp fevers: -30% disease damage and -10% mortality risk.",
+      "lore_tags": [
+        "免疫",
+        "生存"
+      ],
+      "effects": [
+        {
+          "trigger": "disease.damage",
+          "operation": "mul_bps",
+          "value": 7000
+        },
+        {
+          "trigger": "mortality.risk",
+          "operation": "mul_bps",
+          "value": 9000
+        }
+      ]
+    },
+    {
+      "id": "latent_consumption",
+      "label_zh": "肺痨潜伏",
+      "label_en": "Latent Consumption",
+      "category": "body_health",
+      "tier": "standard",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "世纪之交常见的肺疾阴影：日恢复下降15%，疾病伤害提高35%，死亡风险上升25%。",
+      "description_en": "Consumptive cough: -15% recovery, +35% disease damage, +25% mortality risk.",
+      "lore_tags": [
+        "肺痨",
+        "绝症阴影"
+      ],
+      "effects": [
+        {
+          "trigger": "health.daily_recovery",
+          "operation": "mul_bps",
+          "value": 8500
+        },
+        {
+          "trigger": "disease.damage",
+          "operation": "mul_bps",
+          "value": 13500
+        },
+        {
+          "trigger": "mortality.risk",
+          "operation": "mul_bps",
+          "value": 12500
+        }
+      ]
+    },
+    {
+      "id": "trench_foot",
+      "label_zh": "战壕足疾",
+      "label_en": "Trench Foot",
+      "category": "body_health",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "久蹲湿冷战壕留下的脚疾：健康上限-35，行动耗时延长8%。",
+      "description_en": "Cold-damp march injury: -35 health ceiling and +8% action duration.",
+      "lore_tags": [
+        "战伤",
+        "战壕"
+      ],
+      "effects": [
+        {
+          "trigger": "health.creation_ceiling",
+          "operation": "add_scale",
+          "value": -35
+        },
+        {
+          "trigger": "action.any.time_reduction",
+          "operation": "add_bps",
+          "value": -800
+        }
+      ]
+    },
+    {
+      "id": "maimed_limb",
+      "label_zh": "断指残臂",
+      "label_en": "Maimed Limb",
+      "category": "body_health",
+      "tier": "standard",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "工伤或炮火留下的残缺：健康上限-80，体力实践学习降低20%，但战地老兵自带3点威慑。",
+      "description_en": "Visible mutilation: -80 health ceiling, -20% manual work learning, minor grim prestige.",
+      "lore_tags": [
+        "残缺",
+        "工伤"
+      ],
+      "effects": [
+        {
+          "trigger": "health.creation_ceiling",
+          "operation": "add_scale",
+          "value": -80
+        },
+        {
+          "trigger": "learning.work",
+          "operation": "mul_bps",
+          "value": 8000
+        },
+        {
+          "trigger": "negotiation.offer_weight.leverage",
+          "operation": "mul_bps",
+          "value": 11000
+        }
+      ]
+    },
+    {
+      "id": "embedded_shrapnel",
+      "label_zh": "弹片留体",
+      "label_en": "Embedded Shrapnel",
+      "category": "body_health",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "无法取出的弹片时常隐痛：健康上限-40，抗中断-3个百分点，但面对生死压力更镇定。",
+      "description_en": "Metal near a nerve: -40 health ceiling and -3 pp interruption resistance, yet nerves hold under fire.",
+      "lore_tags": [
+        "炮火",
+        "战伤"
+      ],
+      "effects": [
+        {
+          "trigger": "health.creation_ceiling",
+          "operation": "add_scale",
+          "value": -40
+        },
+        {
+          "trigger": "stress.interruption",
+          "operation": "add_pp_tenths",
+          "value": -30
+        },
+        {
+          "trigger": "military.morale_retention",
+          "operation": "add_bps",
+          "value": 400
+        }
+      ]
+    },
+    {
+      "id": "dissipated_body",
+      "label_zh": "酒色掏空",
+      "label_en": "Dissipated",
+      "category": "body_health",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 22,
+      "exclusive_group": "lifestyle_discipline",
+      "description_zh": "声色犬马耗空元气：体质-90，日恢复-15%，抵抗中断-4个百分点。",
+      "description_en": "Burned out by excess: -90 constitution, -15% recovery, -4 pp interruption resistance.",
+      "lore_tags": [
+        "颓废",
+        "享乐"
+      ],
+      "effects": [
+        {
+          "trigger": "health.constitution",
+          "operation": "add_scale",
+          "value": -90
+        },
+        {
+          "trigger": "health.daily_recovery",
+          "operation": "mul_bps",
+          "value": 8500
+        },
+        {
+          "trigger": "stress.interruption",
+          "operation": "add_pp_tenths",
+          "value": -40
+        }
+      ]
+    },
+    {
+      "id": "ascetic_discipline",
+      "label_zh": "苦行禁欲",
+      "label_en": "Ascetic Discipline",
+      "category": "body_health",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": "lifestyle_discipline",
+      "description_zh": "清教徒般的严苛作息：抗中断+6个百分点，物质贿赂难动其心（-20%），亲和积累略缓。",
+      "description_en": "Spartan self-denial: +6 pp interruption resistance, -20% material susceptibility, slower warmth.",
+      "lore_tags": [
+        "禁欲",
+        "自律"
+      ],
+      "effects": [
+        {
+          "trigger": "stress.interruption",
+          "operation": "add_pp_tenths",
+          "value": 60
+        },
+        {
+          "trigger": "negotiation.appetite.material",
+          "operation": "add_pct",
+          "value": -20
+        },
+        {
+          "trigger": "relation.gain",
+          "operation": "mul_bps",
+          "value": 9000
+        }
+      ]
+    },
+    {
+      "id": "boundless_stamina",
+      "label_zh": "精力过人",
+      "label_en": "Boundless Stamina",
+      "category": "body_health",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "日理万机而不倦：所有主动行动耗时缩短15%，日恢复率提高15%。",
+      "description_en": "Tireless workhorse: -15% duration on all character actions and +15% daily recovery.",
+      "lore_tags": [
+        "精力",
+        "效率"
+      ],
+      "effects": [
+        {
+          "trigger": "action.any.time_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "health.daily_recovery",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "premature_ageing",
+      "label_zh": "未老先衰",
+      "label_en": "Premature Ageing",
+      "category": "body_health",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "风霜早摧：健康上限-60，死亡风险增加20%。",
+      "description_en": "Worn beyond years: -60 health ceiling and +20% mortality risk.",
+      "lore_tags": [
+        "衰老"
+      ],
+      "effects": [
+        {
+          "trigger": "health.creation_ceiling",
+          "operation": "add_scale",
+          "value": -60
+        },
+        {
+          "trigger": "mortality.risk",
+          "operation": "mul_bps",
+          "value": 12000
+        }
+      ]
+    },
+    {
+      "id": "hardworking",
+      "label_zh": "勤奋",
+      "label_en": "Hardworking",
+      "category": "personality",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "work_temperament",
+      "description_zh": "踏实肯干：完成真实工作后实践所得增加10%，组织效率+4%。",
+      "description_en": "Diligent laborer: +10% work practice gain and +4% organization efficiency.",
+      "lore_tags": [
+        "勤劳",
+        "性格"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.work",
+          "operation": "mul_bps",
+          "value": 11000
+        },
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": 400
+        }
+      ]
+    },
+    {
+      "id": "careless_work",
+      "label_zh": "散漫",
+      "label_en": "Careless",
+      "category": "personality",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "work_temperament",
+      "description_zh": "敷衍塞责：完成真实工作后实践所得减少10%，组织效率-4%，跳过复核更易出错。",
+      "description_en": "Sloppy habits: -10% work practice, -4% org efficiency, +3 pp error risk when skipping review.",
+      "lore_tags": [
+        "散漫",
+        "性格"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.work",
+          "operation": "mul_bps",
+          "value": 9000
+        },
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": -400
+        },
+        {
+          "trigger": "decision.skipped_review_error_risk",
+          "operation": "add_pp_tenths",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "eloquent",
+      "label_zh": "善辩",
+      "label_en": "Eloquent",
+      "category": "personality",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "口若悬河：说服判定增加6个百分点，公开演说与游说成功率+8%。",
+      "description_en": "Silver tongue: +6 pp persuasion and +8% campaign/lobby action success.",
+      "lore_tags": [
+        "口才",
+        "交涉"
+      ],
+      "effects": [
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": 60
+        },
+        {
+          "trigger": "action.campaign.success",
+          "operation": "add_bps",
+          "value": 800
+        },
+        {
+          "trigger": "action.lobby.success",
+          "operation": "add_bps",
+          "value": 800
+        }
+      ]
+    },
+    {
+      "id": "affable",
+      "label_zh": "亲善",
+      "label_en": "Affable",
+      "category": "personality",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "平易近人：正向关系积累增加12%，感恩指数+15，更难记仇（违约怒意减20%）。",
+      "description_en": "Warm manner: +12% relation gain, +15 leader gratitude, -20% breach grudge.",
+      "lore_tags": [
+        "亲和",
+        "人脉"
+      ],
+      "effects": [
+        {
+          "trigger": "relation.gain",
+          "operation": "mul_bps",
+          "value": 11200
+        },
+        {
+          "trigger": "org.leader.gratitude",
+          "operation": "add_pp",
+          "value": 15
+        },
+        {
+          "trigger": "negotiation.breach_grudge",
+          "operation": "mul_bps",
+          "value": 8000
+        }
+      ]
+    },
+    {
+      "id": "suspicious",
+      "label_zh": "多疑",
+      "label_en": "Suspicious",
+      "category": "personality",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "生性猜忌：识破欺骗+5个百分点，初交信任增长减少20%；但威慑把柄额外敏锐，不易轻信期票。",
+      "description_en": "Guarded mind: +5 pp fraud detect, -20% initial trust gain, skeptical of promises (-15% power appetite).",
+      "lore_tags": [
+        "多疑",
+        "防备"
+      ],
+      "effects": [
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "relation.new_contact_trust_gain",
+          "operation": "mul_bps",
+          "value": 8000
+        },
+        {
+          "trigger": "negotiation.appetite.power",
+          "operation": "add_pct",
+          "value": -15
+        }
+      ]
+    },
+    {
+      "id": "prudent",
+      "label_zh": "审慎",
+      "label_en": "Prudent",
+      "category": "personality",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "三思而后行：风险辨识+5个百分点，核查时间延长20%（向上取整），谈判反价余地+2。",
+      "description_en": "Measures twice: +5 pp risk check, +20% review duration, +2 counteroffer margin.",
+      "lore_tags": [
+        "审慎",
+        "稳健"
+      ],
+      "effects": [
+        {
+          "trigger": "decision.risk_detect",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "decision.review_time",
+          "operation": "mul_bps_ceil",
+          "value": 12000
+        },
+        {
+          "trigger": "negotiation.counteroffer_margin",
+          "operation": "add_points",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "decisive",
+      "label_zh": "果断",
+      "label_en": "Decisive",
+      "category": "personality",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "decision_tempo",
+      "description_zh": "当机立断：紧迫执行判定+5个百分点，但跳过复核失误风险+4个百分点，行动耗时缩减6%。",
+      "description_en": "Cuts knots fast: +5 pp deadline execution, -6% action time, +4 pp skipped-review error.",
+      "lore_tags": [
+        "果断",
+        "决断"
+      ],
+      "effects": [
+        {
+          "trigger": "decision.deadline",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "decision.skipped_review_error_risk",
+          "operation": "add_pp_tenths",
+          "value": 40
+        },
+        {
+          "trigger": "action.any.time_reduction",
+          "operation": "add_bps",
+          "value": 600
+        }
+      ]
+    },
+    {
+      "id": "greedy",
+      "label_zh": "贪婪",
+      "label_en": "Greedy",
+      "category": "personality",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "greed_axis",
+      "description_zh": "重利轻义：物质筹码胃口+45%（极易被金钱收买），理念胃口-30%；掌管组织时贪欲+30、税款漏损+8%。",
+      "description_en": "Follows the coin: +45% material appetite, -30% ideology appetite; +30 leader greed and +8% tax leakage.",
+      "lore_tags": [
+        "贪财",
+        "收买窗口"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.appetite.material",
+          "operation": "add_pct",
+          "value": 45
+        },
+        {
+          "trigger": "negotiation.appetite.ideology",
+          "operation": "add_pct",
+          "value": -30
+        },
+        {
+          "trigger": "org.leader.greed",
+          "operation": "add_pp",
+          "value": 30
+        },
+        {
+          "trigger": "org.tax_leakage",
+          "operation": "add_bps",
+          "value": 800
+        },
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 40
+        }
+      ]
+    },
+    {
+      "id": "incorruptible",
+      "label_zh": "廉洁",
+      "label_en": "Incorruptible",
+      "category": "personality",
+      "tier": "notable",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 20,
+      "exclusive_group": "greed_axis",
+      "description_zh": "油盐不进的清流：物质筹码胃口-55%（砸钱极难收买），威慑底线硬朗；组织贪欲-25、不漏税。",
+      "description_en": "Immune to bribes (-55% material appetite), raises bargaining threshold (+4), cuts org greed (-25).",
+      "lore_tags": [
+        "清廉",
+        "硬骨头"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.appetite.material",
+          "operation": "add_pct",
+          "value": -55
+        },
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": 4
+        },
+        {
+          "trigger": "org.leader.greed",
+          "operation": "add_pp",
+          "value": -25
+        },
+        {
+          "trigger": "org.tax_leakage",
+          "operation": "add_bps",
+          "value": -500
+        }
+      ]
+    },
+    {
+      "id": "zealous_fanatic",
+      "label_zh": "教条狂热",
+      "label_en": "Zealous Fanatic",
+      "category": "personality",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "worldview_axis",
+      "description_zh": "为信仰倾尽一切：理念共鸣胃口+60%、政治狂热+35；但跨路线谈判门槛+4、违约记恨倍增。",
+      "description_en": "Burns for the creed: +60% ideology appetite, +35 org zeal, +4 negotiation threshold, +40% grudge.",
+      "lore_tags": [
+        "狂热",
+        "信念"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.appetite.ideology",
+          "operation": "add_pct",
+          "value": 60
+        },
+        {
+          "trigger": "org.leader.zeal",
+          "operation": "add_pp",
+          "value": 35
+        },
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": 4
+        },
+        {
+          "trigger": "negotiation.breach_grudge",
+          "operation": "mul_bps",
+          "value": 14000
+        }
+      ]
+    },
+    {
+      "id": "opportunist_fence_sitter",
+      "label_zh": "投机骑墙",
+      "label_en": "Opportunist",
+      "category": "personality",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 20,
+      "exclusive_group": "worldview_axis",
+      "description_zh": "哪边风大往哪边倒：权力期票胃口+30%、物质+15%、理念-35%，反价余地+4，极少因理念翻脸。",
+      "description_en": "Sails with the wind: +30% power and +15% material appetite, -35% ideology, +4 counteroffer margin.",
+      "lore_tags": [
+        "投机",
+        "骑墙"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.appetite.power",
+          "operation": "add_pct",
+          "value": 30
+        },
+        {
+          "trigger": "negotiation.appetite.material",
+          "operation": "add_pct",
+          "value": 15
+        },
+        {
+          "trigger": "negotiation.appetite.ideology",
+          "operation": "add_pct",
+          "value": -35
+        },
+        {
+          "trigger": "negotiation.counteroffer_margin",
+          "operation": "add_points",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "iron_fisted",
+      "label_zh": "铁腕",
+      "label_en": "Iron-Fisted",
+      "category": "personality",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 22,
+      "exclusive_group": "authority_style",
+      "description_zh": "高压驭下：组织效率+8%、抗中断+5个百分点；但激起下属不满+8、派系诉求推进加快15%。",
+      "description_en": "Rules with fear: +8% org efficiency and +5 pp resolve, at +8 discontent and +15% demand pace.",
+      "lore_tags": [
+        "铁腕",
+        "强权"
+      ],
+      "effects": [
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": 800
+        },
+        {
+          "trigger": "stress.interruption",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 8
+        },
+        {
+          "trigger": "org.demand_pace",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "merciful_lenient",
+      "label_zh": "宽厚",
+      "label_en": "Lenient",
+      "category": "personality",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 20,
+      "exclusive_group": "authority_style",
+      "description_zh": "待人宽仁：降低组织不满-8、缓和派系冲突节奏-15%，感恩+15；但对把柄威慑稍显心软。",
+      "description_en": "Spares rivals: -8 org discontent, -15% demand pace, +15 gratitude, though harsh threats carry less fear (-15%).",
+      "lore_tags": [
+        "宽厚",
+        "仁政"
+      ],
+      "effects": [
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": -8
+        },
+        {
+          "trigger": "org.demand_pace",
+          "operation": "mul_bps",
+          "value": 8500
+        },
+        {
+          "trigger": "org.leader.gratitude",
+          "operation": "add_pp",
+          "value": 15
+        },
+        {
+          "trigger": "negotiation.appetite.leverage",
+          "operation": "add_pct",
+          "value": -15
+        }
+      ]
+    },
+    {
+      "id": "vindictive",
+      "label_zh": "记仇",
+      "label_en": "Vindictive",
+      "category": "personality",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "grudge_axis",
+      "description_zh": "睚眦必报：对方违约后记恨翻倍（+80%），谈判起始门槛+2，但自身使用把柄威慑更具杀伤力。",
+      "description_en": "Never forgets a slight: +80% breach grudge and +2 threshold, +15% leverage offer weight.",
+      "lore_tags": [
+        "记仇",
+        "报复"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.breach_grudge",
+          "operation": "mul_bps",
+          "value": 18000
+        },
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": 2
+        },
+        {
+          "trigger": "negotiation.offer_weight.leverage",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "forgiving_nature",
+      "label_zh": "宽容大度",
+      "label_en": "Forgiving",
+      "category": "personality",
+      "tier": "minor",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "grudge_axis",
+      "description_zh": "不念旧恶：违约记恨-45%，谈判门槛-2，正向关系积累+10%。",
+      "description_en": "Lets old debts pass: -45% breach grudge, -2 threshold, +10% relation gain.",
+      "lore_tags": [
+        "宽容"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.breach_grudge",
+          "operation": "mul_bps",
+          "value": 5500
+        },
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": -2
+        },
+        {
+          "trigger": "relation.gain",
+          "operation": "mul_bps",
+          "value": 11000
+        }
+      ]
+    },
+    {
+      "id": "vain_glory_seeker",
+      "label_zh": "虚荣好名",
+      "label_en": "Vain",
+      "category": "personality",
+      "tier": "minor",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "嗜好头衔与排场：权力期票胃口+35%，声望获取+20%，但容易被捧杀（风险辨识-3个百分点）。",
+      "description_en": "Hungers for titles: +35% power-promise appetite and +20% reputation gain, -3 pp risk check.",
+      "lore_tags": [
+        "虚荣",
+        "名位"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.appetite.power",
+          "operation": "add_pct",
+          "value": 35
+        },
+        {
+          "trigger": "action.reputation_gain",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "decision.risk_detect",
+          "operation": "add_pp_tenths",
+          "value": -30
+        }
+      ]
+    },
+    {
+      "id": "scheming_fox",
+      "label_zh": "老谋深算",
+      "label_en": "Scheming Fox",
+      "category": "personality",
+      "tier": "notable",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "深谙权谋：把柄筹码胃口-20%（老狐狸不易被吓住），但自身打把柄与期票权重+25%，谋略+6个百分点。",
+      "description_en": "Master of intrigue: harder to intimidate (-20% leverage appetite), +25% own leverage/power weight, +6 pp planning.",
+      "lore_tags": [
+        "权谋",
+        "城府"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.appetite.leverage",
+          "operation": "add_pct",
+          "value": -20
+        },
+        {
+          "trigger": "negotiation.offer_weight.leverage",
+          "operation": "mul_bps",
+          "value": 12500
+        },
+        {
+          "trigger": "negotiation.offer_weight.power",
+          "operation": "mul_bps",
+          "value": 12500
+        },
+        {
+          "trigger": "plan.resolution",
+          "operation": "add_pp_tenths",
+          "value": 60
+        }
+      ]
+    },
+    {
+      "id": "reckless_hothead",
+      "label_zh": "莽撞冲动",
+      "label_en": "Reckless",
+      "category": "personality",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "急躁冒进：紧迫执行+3个百分点，但风险辨识-6个百分点、暴露度消退更慢、跳过复核失误+6个百分点。",
+      "description_en": "Charges before looking: +3 pp deadline speed, -6 pp risk detection, +6 pp skipped-review error.",
+      "lore_tags": [
+        "莽撞",
+        "激进"
+      ],
+      "effects": [
+        {
+          "trigger": "decision.deadline",
+          "operation": "add_pp_tenths",
+          "value": 30
+        },
+        {
+          "trigger": "decision.risk_detect",
+          "operation": "add_pp_tenths",
+          "value": -60
+        },
+        {
+          "trigger": "decision.skipped_review_error_risk",
+          "operation": "add_pp_tenths",
+          "value": 60
+        }
+      ]
+    },
+    {
+      "id": "stubborn_reactionary",
+      "label_zh": "顽固守旧",
+      "label_en": "Stubborn",
+      "category": "personality",
+      "tier": "minor",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "拒绝妥协：谈判门槛+5、反价余地-3、组织需求爆发放缓，但学习新事物慢10%。",
+      "description_en": "Resists all change: +5 negotiation threshold, -3 counteroffer margin, -10% learning.",
+      "lore_tags": [
+        "顽固",
+        "守旧"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": 5
+        },
+        {
+          "trigger": "negotiation.counteroffer_margin",
+          "operation": "add_points",
+          "value": -3
+        },
+        {
+          "trigger": "learning.any",
+          "operation": "mul_bps",
+          "value": 9000
+        }
+      ]
+    },
+    {
+      "id": "indecisive_hesitant",
+      "label_zh": "优柔寡断",
+      "label_en": "Indecisive",
+      "category": "personality",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": "decision_tempo",
+      "description_zh": "临阵狐疑：紧迫执行-5个百分点，核查耗时+35%，交涉易被反客为主。",
+      "description_en": "Paralyzed by doubt: -5 pp urgent execution and +35% decision review time.",
+      "lore_tags": [
+        "犹豫"
+      ],
+      "effects": [
+        {
+          "trigger": "decision.deadline",
+          "operation": "add_pp_tenths",
+          "value": -50
+        },
+        {
+          "trigger": "decision.review_time",
+          "operation": "mul_bps_ceil",
+          "value": 13500
+        }
+      ]
+    },
+    {
+      "id": "literacy",
+      "label_zh": "识字",
+      "label_en": "Literate",
+      "category": "origin_background",
+      "tier": "standard",
+      "polarity": "neutral",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "按具体语言掌握阅读；不识字时遮蔽世界内所有未经口述获得的书面信息。",
+      "description_en": "Reads and writes a world language; unlocks written records, dispatches and decrees.",
+      "lore_tags": [
+        "教育",
+        "识字"
+      ],
+      "effects": [
+        {
+          "trigger": "information.reading",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "apprentice",
+      "label_zh": "学徒",
+      "label_en": "Apprentice",
+      "category": "origin_background",
+      "tier": "minor",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "拥有真实工场学徒履历：相关岗位实践所得额外增加10%，办厂成本省5%。",
+      "description_en": "Workshop apprenticeship: +10% matching work practice and -5% workshop setup cost.",
+      "lore_tags": [
+        "工匠",
+        "履历"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.work",
+          "operation": "mul_bps",
+          "value": 11000
+        },
+        {
+          "trigger": "commerce.workshop_cost",
+          "operation": "mul_bps",
+          "value": 9500
+        }
+      ]
+    },
+    {
+      "id": "impoverished_scholar",
+      "label_zh": "寒门苦读",
+      "label_en": "Impoverished Scholar",
+      "category": "origin_background",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 18,
+      "exclusive_group": "class_origin",
+      "description_zh": "出身清寒仍手不释卷：学习速度+15%，对贫困群体更易共情（说服+3 pp），但资金行动费用敏感。",
+      "description_en": "Studied by candlelight: +15% learning and +3 pp persuasion, though low initial standing.",
+      "lore_tags": [
+        "寒门",
+        "读书人"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.any",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": 30
+        },
+        {
+          "trigger": "org.leader.zeal",
+          "operation": "add_pp",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "aristocratic_lineage",
+      "label_zh": "世家门阀",
+      "label_en": "Aristocratic Lineage",
+      "category": "origin_background",
+      "tier": "notable",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 20,
+      "exclusive_group": "class_origin",
+      "description_zh": "名门之后自带门第光环：声望获取+25%、政治期票权重+15%，但对底层工运与平民拉拢略逊。",
+      "description_en": "Old-name pedigree: +25% reputation gain and +15% power promise weight, -10% labor organizing.",
+      "lore_tags": [
+        "世家",
+        "贵族"
+      ],
+      "effects": [
+        {
+          "trigger": "action.reputation_gain",
+          "operation": "mul_bps",
+          "value": 12500
+        },
+        {
+          "trigger": "negotiation.offer_weight.power",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "action.organize.success",
+          "operation": "add_bps",
+          "value": -1000
+        }
+      ]
+    },
+    {
+      "id": "merchant_house_scion",
+      "label_zh": "商贾门第",
+      "label_en": "Merchant Scion",
+      "category": "origin_background",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 18,
+      "exclusive_group": "class_origin",
+      "description_zh": "自幼耳濡目染账本与行市：商业行动费用降12%，商业谈判+4个百分点，信贷信任+10。",
+      "description_en": "Raised among ledgers: -12% business fees, +4 pp commerce negotiation, +10 credit trust.",
+      "lore_tags": [
+        "商帮",
+        "家族"
+      ],
+      "effects": [
+        {
+          "trigger": "action.business.cost_reduction",
+          "operation": "add_bps",
+          "value": 1200
+        },
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 40
+        },
+        {
+          "trigger": "commerce.credit_trust",
+          "operation": "add_pp",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "officer_family",
+      "label_zh": "军官世家",
+      "label_en": "Officer Family",
+      "category": "origin_background",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 18,
+      "exclusive_group": "class_origin",
+      "description_zh": "将门之风：军事筹划+4个百分点，参军晋升资历增长+15%，军中交涉门槛-2。",
+      "description_en": "Raised in garrison quarters: +4 pp military planning, +15% merit gain, -2 military bargain threshold.",
+      "lore_tags": [
+        "军门",
+        "将门"
+      ],
+      "effects": [
+        {
+          "trigger": "plan.military_relevant",
+          "operation": "add_pp_tenths",
+          "value": 40
+        },
+        {
+          "trigger": "military.merit_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "military.bargain_threshold",
+          "operation": "add_points",
+          "value": -2
+        }
+      ]
+    },
+    {
+      "id": "seminary_trained",
+      "label_zh": "教士出身",
+      "label_en": "Seminary Trained",
+      "category": "origin_background",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 20,
+      "exclusive_group": "class_origin",
+      "description_zh": "神学院的经院辩论训练：说服+4 pp，理念演说+6%，语言学习+15%，但对世俗贪贿抗拒。",
+      "description_en": "Trained in rhetoric and scripture: +4 pp persuasion, +6% lobby success, +15% language study.",
+      "lore_tags": [
+        "神职",
+        "修道"
+      ],
+      "effects": [
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": 40
+        },
+        {
+          "trigger": "action.lobby.success",
+          "operation": "add_bps",
+          "value": 600
+        },
+        {
+          "trigger": "learning.language",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "negotiation.appetite.material",
+          "operation": "add_pct",
+          "value": -15
+        }
+      ]
+    },
+    {
+      "id": "guild_artisan",
+      "label_zh": "工坊匠籍",
+      "label_en": "Guild Artisan",
+      "category": "origin_background",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 18,
+      "exclusive_group": "class_origin",
+      "description_zh": "熟稔行会规矩与车床手艺：作坊成本降10%，工作实践+12%，工业组织协调+3 pp。",
+      "description_en": "Master of guild craft: -10% workshop cost, +12% work practice, +3 pp coordination.",
+      "lore_tags": [
+        "手工业",
+        "行会"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.workshop_cost",
+          "operation": "mul_bps",
+          "value": 9000
+        },
+        {
+          "trigger": "learning.work",
+          "operation": "mul_bps",
+          "value": 11200
+        },
+        {
+          "trigger": "organization.coordination",
+          "operation": "add_pp_tenths",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "political_exile_roots",
+      "label_zh": "流亡侨民",
+      "label_en": "Political Exile",
+      "category": "origin_background",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 20,
+      "exclusive_group": "class_origin",
+      "description_zh": "辗转租界与异国流亡：地下隐蔽度削减暴露+15%，多语学习+20%，秘密办报更稳。",
+      "description_en": "Lived across borders in exile: +15% exposure reduction, +20% language learning, +8% press success.",
+      "lore_tags": [
+        "流亡",
+        "侨民"
+      ],
+      "effects": [
+        {
+          "trigger": "action.any.exposure_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "learning.language",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "action.press.success",
+          "operation": "add_bps",
+          "value": 800
+        }
+      ]
+    },
+    {
+      "id": "comprador_background",
+      "label_zh": "殖民买办",
+      "label_en": "Comprador Background",
+      "category": "origin_background",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 20,
+      "exclusive_group": "class_origin",
+      "description_zh": "周旋于洋行与本地官场之间：商业成功率+10%、人脉获取+15%，但本地民意不满略增。",
+      "description_en": "Broker between foreign houses and local officials: +10% business success, +15% contacts, +5 discontent.",
+      "lore_tags": [
+        "买办",
+        "洋行"
+      ],
+      "effects": [
+        {
+          "trigger": "action.business.success",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.contacts_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "rural_gentry",
+      "label_zh": "乡绅地主",
+      "label_en": "Rural Gentry",
+      "category": "origin_background",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 22,
+      "exclusive_group": "class_origin",
+      "description_zh": "扎根地方宗族田产：组织动员+6%，地方感恩+10，但对激进变革天然警惕。",
+      "description_en": "Rooted in provincial estates: +6% organize success and +10 gratitude, yet wary of radical promises.",
+      "lore_tags": [
+        "乡绅",
+        "地方"
+      ],
+      "effects": [
+        {
+          "trigger": "action.organize.success",
+          "operation": "add_bps",
+          "value": 600
+        },
+        {
+          "trigger": "org.leader.gratitude",
+          "operation": "add_pp",
+          "value": 10
+        },
+        {
+          "trigger": "negotiation.appetite.ideology",
+          "operation": "add_pct",
+          "value": -20
+        }
+      ]
+    },
+    {
+      "id": "dockyard_coolie",
+      "label_zh": "码头苦力出身",
+      "label_en": "Dockyard Laborer",
+      "category": "origin_background",
+      "tier": "minor",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 18,
+      "exclusive_group": "class_origin",
+      "description_zh": "扛大包熬出来的硬身板：体质+90，底层工运组织+8%，初接触读书较吃力。",
+      "description_en": "Hardened on the wharves: +90 constitution and +8% labor organizing, -10% academic study.",
+      "lore_tags": [
+        "苦力",
+        "码头"
+      ],
+      "effects": [
+        {
+          "trigger": "health.constitution",
+          "operation": "add_scale",
+          "value": 90
+        },
+        {
+          "trigger": "action.organize.success",
+          "operation": "add_bps",
+          "value": 800
+        },
+        {
+          "trigger": "learning.study",
+          "operation": "mul_bps",
+          "value": 9000
+        }
+      ]
+    },
+    {
+      "id": "petty_clerk_roots",
+      "label_zh": "官僚书吏出身",
+      "label_en": "Petty Clerk",
+      "category": "origin_background",
+      "tier": "minor",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 18,
+      "exclusive_group": "class_origin",
+      "description_zh": "熟背公文格式与衙门门道：游说与渗透耗时减10%，风险辨识+3个百分点。",
+      "description_en": "Knows every stamp and ledger slot: -10% lobby/infiltration time and +3 pp risk check.",
+      "lore_tags": [
+        "书吏",
+        "文书"
+      ],
+      "effects": [
+        {
+          "trigger": "action.lobby.time_reduction",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.infiltration.time_reduction",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "decision.risk_detect",
+          "operation": "add_pp_tenths",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "street_orphan",
+      "label_zh": "孤儿流浪出身",
+      "label_en": "Street Orphan",
+      "category": "origin_background",
+      "tier": "minor",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 18,
+      "exclusive_group": "class_origin",
+      "description_zh": "街头求生练就警觉：识破欺骗+4 pp，地下隐蔽+15%，但对陌生人极度防备（初交信任-25%）。",
+      "description_en": "Grew up in alleys: +4 pp fraud check and +15% stealth, -25% initial trust gain.",
+      "lore_tags": [
+        "底层",
+        "警觉"
+      ],
+      "effects": [
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 40
+        },
+        {
+          "trigger": "action.any.exposure_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "relation.new_contact_trust_gain",
+          "operation": "mul_bps",
+          "value": 7500
+        }
+      ]
+    },
+    {
+      "id": "financial_broker",
+      "label_zh": "金融掮客",
+      "label_en": "Financial Broker",
+      "category": "commerce_industry",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "熟稔票号、银行贴现与股权撮合：商业行动成功率+18%、耗时-25%、费用-30%，物质筹码权重+10%。",
+      "description_en": "Connects credit and capital: +18% business success, -25% time, -30% fee, +10% material weight.",
+      "lore_tags": [
+        "金融",
+        "掮客"
+      ],
+      "effects": [
+        {
+          "trigger": "action.business.success",
+          "operation": "add_bps",
+          "value": 1800
+        },
+        {
+          "trigger": "action.business.time_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.business.cost_reduction",
+          "operation": "add_bps",
+          "value": 3000
+        },
+        {
+          "trigger": "action.business.exposure_reduction",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "negotiation.offer_weight.material",
+          "operation": "mul_bps",
+          "value": 11000
+        }
+      ]
+    },
+    {
+      "id": "merchant",
+      "label_zh": "商历",
+      "label_en": "Merchant Experience",
+      "category": "commerce_industry",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "有真实经商履历：商业谈判+6个百分点，信贷信任+8。",
+      "description_en": "Proven trade track record: +6 pp commercial negotiation and +8 credit trust.",
+      "lore_tags": [
+        "商贸",
+        "履历"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 60
+        },
+        {
+          "trigger": "commerce.credit_trust",
+          "operation": "add_pp",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "id": "master_accountant",
+      "label_zh": "精算账房",
+      "label_en": "Master Accountant",
+      "category": "commerce_industry",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "寸分必究：识破欺诈+5 pp，查账反贪减少组织漏损-6%，商业行动费用-15%。",
+      "description_en": "Audits every centime: +5 pp fraud check, -6% org tax leakage, -15% business action cost.",
+      "lore_tags": [
+        "审计",
+        "账房"
+      ],
+      "effects": [
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "org.tax_leakage",
+          "operation": "add_bps",
+          "value": -600
+        },
+        {
+          "trigger": "action.business.cost_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        }
+      ]
+    },
+    {
+      "id": "hoarder_speculator",
+      "label_zh": "囤积居奇",
+      "label_en": "Hoarder & Speculator",
+      "category": "commerce_industry",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "专趁青黄不接与战乱囤货：商业谈判+5 pp、物质筹码胃口+25%，但民怨+6。",
+      "description_en": "Corners scarce grain and coal: +5 pp commerce and +25% material appetite, +6 org discontent.",
+      "lore_tags": [
+        "投机",
+        "市场"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "negotiation.appetite.material",
+          "operation": "add_pct",
+          "value": 25
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "id": "industrial_magnate_mind",
+      "label_zh": "实业狂人",
+      "label_en": "Industrial Magnate",
+      "category": "commerce_industry",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "大机器与垂直整合信徒：设厂成本省18%、组织效率+6%、研发速度+8%。",
+      "description_en": "Builds integrated plants: -18% workshop cost, +6% org efficiency, +8% research speed.",
+      "lore_tags": [
+        "工业",
+        "实业"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.workshop_cost",
+          "operation": "mul_bps",
+          "value": 8200
+        },
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": 600
+        },
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 800
+        }
+      ]
+    },
+    {
+      "id": "union_buster",
+      "label_zh": "工会死敌",
+      "label_en": "Union Buster",
+      "category": "commerce_industry",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": "labor_relations",
+      "description_zh": "严禁车间串联：组织压制不满暂时提效+6%，但工人积怨+12、罢工诉求节奏+25%。",
+      "description_en": "Crushes shop-floor organizing: +6% short-run efficiency, at +12 discontent and +25% demand pace.",
+      "lore_tags": [
+        "劳资",
+        "强硬"
+      ],
+      "effects": [
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": 600
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 12
+        },
+        {
+          "trigger": "org.demand_pace",
+          "operation": "mul_bps",
+          "value": 12500
+        }
+      ]
+    },
+    {
+      "id": "paternal_employer",
+      "label_zh": "良心东家",
+      "label_en": "Paternal Employer",
+      "category": "commerce_industry",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": "labor_relations",
+      "description_zh": "按时足额发薪并设学徒夜校：降低组织不满-10、缓和诉求-20%、信贷信任+10，利润略让渡。",
+      "description_en": "Fair wages and night school: -10 discontent, -20% demand pace, +10 credit trust.",
+      "lore_tags": [
+        "劳资",
+        "改良"
+      ],
+      "effects": [
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": -10
+        },
+        {
+          "trigger": "org.demand_pace",
+          "operation": "mul_bps",
+          "value": 8000
+        },
+        {
+          "trigger": "commerce.credit_trust",
+          "operation": "add_pp",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "veteran_smuggler",
+      "label_zh": "走私老手",
+      "label_en": "Veteran Smuggler",
+      "category": "commerce_industry",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "熟悉关隘暗道：所有行动暴露度降低15%，渗透与商业隐蔽+20%，税关漏损+5%。",
+      "description_en": "Runs contraband past customs: -15% action exposure, -20% business/infiltration exposure.",
+      "lore_tags": [
+        "走私",
+        "黑市"
+      ],
+      "effects": [
+        {
+          "trigger": "action.any.exposure_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "action.business.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "org.tax_leakage",
+          "operation": "add_bps",
+          "value": 500
+        }
+      ]
+    },
+    {
+      "id": "railway_baron_eye",
+      "label_zh": "铁路大亨眼界",
+      "label_en": "Railway Baron",
+      "category": "commerce_industry",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "一眼看穿干线节点与运力瓶颈：计划推演+5 pp，商业行动时间-18%，组织协调+4 pp。",
+      "description_en": "Sees freight corridors at a glance: +5 pp planning, -18% business duration, +4 pp coordination.",
+      "lore_tags": [
+        "铁路",
+        "物流"
+      ],
+      "effects": [
+        {
+          "trigger": "plan.resolution",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "action.business.time_reduction",
+          "operation": "add_bps",
+          "value": 1800
+        },
+        {
+          "trigger": "organization.coordination",
+          "operation": "add_pp_tenths",
+          "value": 40
+        }
+      ]
+    },
+    {
+      "id": "labor_contractor",
+      "label_zh": "包工头手腕",
+      "label_en": "Labor Contractor",
+      "category": "commerce_industry",
+      "tier": "minor",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "擅长凑齐短工与压低工钱：开办作坊成本省10%，组织效率+4%，但下属不满+7。",
+      "description_en": "Marshals day labor cheaply: -10% workshop cost and +4% efficiency, +7 discontent.",
+      "lore_tags": [
+        "招工",
+        "车间"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.workshop_cost",
+          "operation": "mul_bps",
+          "value": 9000
+        },
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": 400
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "id": "usurer_shark",
+      "label_zh": "高利贷主",
+      "label_en": "Loan Shark",
+      "category": "commerce_industry",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "钱生钱、利滚利：物质筹码权重+15%、商业谈判+4 pp，但违约记恨+50%、关系积累-15%。",
+      "description_en": "Collects every penny with interest: +15% material offer weight, +4 pp commerce, +50% grudge, -15% relation gain.",
+      "lore_tags": [
+        "高利贷",
+        "冷酷"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.offer_weight.material",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 40
+        },
+        {
+          "trigger": "negotiation.breach_grudge",
+          "operation": "mul_bps",
+          "value": 15000
+        },
+        {
+          "trigger": "relation.gain",
+          "operation": "mul_bps",
+          "value": 8500
+        }
+      ]
+    },
+    {
+      "id": "golden_credit_name",
+      "label_zh": "信用金字招牌",
+      "label_en": "Golden Credit",
+      "category": "commerce_industry",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 25,
+      "exclusive_group": "credit_reputation",
+      "description_zh": "十里八乡皆知其签字必兑：信贷信任+25，权力期票权重+15%，谈判起始门槛-2。",
+      "description_en": "Word as good as bullion: +25 credit trust, +15% promissory weight, -2 threshold.",
+      "lore_tags": [
+        "信用",
+        "商誉"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.credit_trust",
+          "operation": "add_pp",
+          "value": 25
+        },
+        {
+          "trigger": "negotiation.offer_weight.power",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": -2
+        }
+      ]
+    },
+    {
+      "id": "serial_defaulter",
+      "label_zh": "破产老赖",
+      "label_en": "Serial Defaulter",
+      "category": "commerce_industry",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 22,
+      "exclusive_group": "credit_reputation",
+      "description_zh": "债主避之唯恐不及：信贷信任-30，商业费用+15%，他人对其期票几乎不信（门槛+5）。",
+      "description_en": "Burned too many creditors: -30 credit trust, +15% business costs, +5 bargaining threshold.",
+      "lore_tags": [
+        "失信",
+        "破产"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.credit_trust",
+          "operation": "add_pp",
+          "value": -30
+        },
+        {
+          "trigger": "action.business.cost_reduction",
+          "operation": "add_bps",
+          "value": -1500
+        },
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "maritime_shipping_hand",
+      "label_zh": "航运通",
+      "label_en": "Maritime Hand",
+      "category": "commerce_industry",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "熟悉港口装卸与远洋提单：商业与组织协调+4 pp，商业行动耗时-12%。",
+      "description_en": "Knows port customs and shipping bills: +4 pp commerce/coordination and -12% business time.",
+      "lore_tags": [
+        "航运",
+        "外贸"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 40
+        },
+        {
+          "trigger": "organization.coordination",
+          "operation": "add_pp_tenths",
+          "value": 40
+        },
+        {
+          "trigger": "action.business.time_reduction",
+          "operation": "add_bps",
+          "value": 1200
+        }
+      ]
+    },
+    {
+      "id": "ore_prospector",
+      "label_zh": "矿脉猎手",
+      "label_en": "Ore Prospector",
+      "category": "commerce_industry",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "擅识矿石与地层：重工与矿冶相关作坊成本-12%，研究速度+6%。",
+      "description_en": "Reads strata for coal and iron: -12% workshop cost and +6% research speed.",
+      "lore_tags": [
+        "矿业",
+        "勘探"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.workshop_cost",
+          "operation": "mul_bps",
+          "value": 8800
+        },
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 600
+        }
+      ]
+    },
+    {
+      "id": "patent_hunter",
+      "label_zh": "专利捕手",
+      "label_en": "Patent Hunter",
+      "category": "commerce_industry",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "紧盯各国最新专利公报：研发速度+10%，商业行动成功率+8%，商业谈判+3 pp。",
+      "description_en": "Scouts new industrial patents: +10% research speed, +8% business success, +3 pp commerce.",
+      "lore_tags": [
+        "专利",
+        "技术商业"
+      ],
+      "effects": [
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.business.success",
+          "operation": "add_bps",
+          "value": 800
+        },
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "organizer",
+      "label_zh": "任职",
+      "label_en": "Seasoned Official",
+      "category": "organization_governance",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "曾在组织担任实职：组织协作判定+5个百分点，组织控制力获取+15%。",
+      "description_en": "Held formal office: +5 pp organization coordination and +15% influence gain.",
+      "lore_tags": [
+        "任职",
+        "履历"
+      ],
+      "effects": [
+        {
+          "trigger": "organization.coordination",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "org.influence_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "iron_bureaucrat",
+      "label_zh": "铁腕官僚",
+      "label_en": "Iron Bureaucrat",
+      "category": "organization_governance",
+      "tier": "notable",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "把科层机器拧紧到极致：组织效率+10%、协作+5 pp、防贪漏-5%；但死板引起不满+5。",
+      "description_en": "Drives the ministry like clockwork: +10% efficiency, +5 pp coordination, -5% leakage, +5 discontent.",
+      "lore_tags": [
+        "官僚",
+        "高效"
+      ],
+      "effects": [
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "organization.coordination",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "org.tax_leakage",
+          "operation": "add_bps",
+          "value": -500
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "cadre_kingmaker",
+      "label_zh": "人事操盘手",
+      "label_en": "Cadre Kingmaker",
+      "category": "organization_governance",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "擅长把握组织人事、发展基层骨干：组织控制力获取+35%，组织动员成功率+15%，竞选耗时-20%。",
+      "description_en": "Places loyal cadres at every desk: +35% influence gain, +15% organize success, -20% campaign time.",
+      "lore_tags": [
+        "人事",
+        "组织部"
+      ],
+      "effects": [
+        {
+          "trigger": "org.influence_gain",
+          "operation": "mul_bps",
+          "value": 13500
+        },
+        {
+          "trigger": "action.organize.success",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "action.campaign.time_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        }
+      ]
+    },
+    {
+      "id": "clean_administrator",
+      "label_zh": "清廉干吏",
+      "label_en": "Clean Administrator",
+      "category": "organization_governance",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": "fiscal_integrity",
+      "description_zh": "一钱不私：税务漏损-10%、组织贪欲-20、降低不满-6，但难以用重金私贿他人。",
+      "description_en": "Keeps public ledgers spotless: -10% leakage, -20 leader greed, -6 discontent.",
+      "lore_tags": [
+        "廉吏",
+        "财政"
+      ],
+      "effects": [
+        {
+          "trigger": "org.tax_leakage",
+          "operation": "add_bps",
+          "value": -1000
+        },
+        {
+          "trigger": "org.leader.greed",
+          "operation": "add_pp",
+          "value": -20
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": -6
+        }
+      ]
+    },
+    {
+      "id": "embezzling_rat",
+      "label_zh": "硕鼠贪墨",
+      "label_en": "Embezzling Official",
+      "category": "organization_governance",
+      "tier": "standard",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 22,
+      "exclusive_group": "fiscal_integrity",
+      "description_zh": "雁过拔毛：税款漏损+15%、组织贪欲+35、激起民众不满+10；但极易被重金或把柄拿捏。",
+      "description_en": "Siphons treasury funds: +15% tax leakage, +35 greed, +10 discontent; vulnerable to bribes and blackmail.",
+      "lore_tags": [
+        "贪腐",
+        "把柄"
+      ],
+      "effects": [
+        {
+          "trigger": "org.tax_leakage",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "org.leader.greed",
+          "operation": "add_pp",
+          "value": 35
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 10
+        },
+        {
+          "trigger": "negotiation.appetite.material",
+          "operation": "add_pct",
+          "value": 35
+        },
+        {
+          "trigger": "negotiation.appetite.leverage",
+          "operation": "add_pct",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "faction_mediator",
+      "label_zh": "派系调停人",
+      "label_en": "Faction Mediator",
+      "category": "organization_governance",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "能在对立山头间找到最大公约数：延缓诉求爆发-25%、不满-5、说服+4 pp。",
+      "description_en": "Reconciles rival wings: -25% demand pace, -5 discontent, +4 pp persuasion.",
+      "lore_tags": [
+        "调停",
+        "议会"
+      ],
+      "effects": [
+        {
+          "trigger": "org.demand_pace",
+          "operation": "mul_bps",
+          "value": 7500
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": -5
+        },
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": 40
+        }
+      ]
+    },
+    {
+      "id": "red_tape_pedant",
+      "label_zh": "文牍主义者",
+      "label_en": "Red-Tape Pedant",
+      "category": "organization_governance",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "凡事必走三道审批：决策核查耗时+30%，所有行动耗时延长10%，但跳过复核几乎不发生。",
+      "description_en": "Worships forms and stamps: +30% review time and +10% action duration, -2 pp fraud error.",
+      "lore_tags": [
+        "官僚主义",
+        "低效"
+      ],
+      "effects": [
+        {
+          "trigger": "decision.review_time",
+          "operation": "mul_bps_ceil",
+          "value": 13000
+        },
+        {
+          "trigger": "action.any.time_reduction",
+          "operation": "add_bps",
+          "value": -1000
+        },
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 20
+        }
+      ]
+    },
+    {
+      "id": "emergency_mobilizer",
+      "label_zh": "紧急动员专家",
+      "label_en": "Emergency Mobilizer",
+      "category": "organization_governance",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "危机时刻能迅速拉起队伍与物资：紧迫执行+6 pp，组织动员耗时-25%，效率+6%。",
+      "description_en": "Rallies stalled departments in crisis: +6 pp urgent execution, -25% organize time, +6% efficiency.",
+      "lore_tags": [
+        "动员",
+        "危机"
+      ],
+      "effects": [
+        {
+          "trigger": "decision.deadline",
+          "operation": "add_pp_tenths",
+          "value": 60
+        },
+        {
+          "trigger": "action.organize.time_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": 600
+        }
+      ]
+    },
+    {
+      "id": "secret_society_mentor",
+      "label_zh": "秘密结社导师",
+      "label_en": "Secret Society Mentor",
+      "category": "organization_governance",
+      "tier": "notable",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "深谙地下支部与单线联系：渗透耗时-20%、隐蔽+25%、成员控制力+20%，公开竞选稍逊。",
+      "description_en": "Builds cellular branches: -20% infiltration time, +25% stealth, +20% influence gain.",
+      "lore_tags": [
+        "秘密结社",
+        "地下党"
+      ],
+      "effects": [
+        {
+          "trigger": "action.infiltration.time_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "org.influence_gain",
+          "operation": "mul_bps",
+          "value": 12000
+        }
+      ]
+    },
+    {
+      "id": "brotherhood_loyalty",
+      "label_zh": "草莽义气",
+      "label_en": "Brotherhood Loyalty",
+      "category": "organization_governance",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "重情重义、抱团护短：感恩+30、军团士气保持+8%、人脉+15%，但极其痛恨背叛（记恨+60%）。",
+      "description_en": "Stands by sworn comrades: +30 gratitude, +8% morale retention, +15% contacts, +60% betrayal grudge.",
+      "lore_tags": [
+        "义气",
+        "帮会"
+      ],
+      "effects": [
+        {
+          "trigger": "org.leader.gratitude",
+          "operation": "add_pp",
+          "value": 30
+        },
+        {
+          "trigger": "military.morale_retention",
+          "operation": "add_bps",
+          "value": 800
+        },
+        {
+          "trigger": "action.contacts_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "negotiation.breach_grudge",
+          "operation": "mul_bps",
+          "value": 16000
+        }
+      ]
+    },
+    {
+      "id": "oligarch_client",
+      "label_zh": "寡头门客",
+      "label_en": "Oligarch Client",
+      "category": "organization_governance",
+      "tier": "minor",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "background",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "背靠大财阀或权臣行事：商业费用-10%、物质胃口+20%，但缺乏独立号召力（理念-15%）。",
+      "description_en": "Backed by big patrons: -10% business fee and +20% material sensitivity, -15% ideology resonance.",
+      "lore_tags": [
+        "门客",
+        "依附"
+      ],
+      "effects": [
+        {
+          "trigger": "action.business.cost_reduction",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "negotiation.appetite.material",
+          "operation": "add_pct",
+          "value": 20
+        },
+        {
+          "trigger": "negotiation.appetite.ideology",
+          "operation": "add_pct",
+          "value": -15
+        }
+      ]
+    },
+    {
+      "id": "customs_veteran",
+      "label_zh": "税关老手",
+      "label_en": "Customs Veteran",
+      "category": "organization_governance",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "火眼金睛查私货与假账：税款漏损-8%、识破欺诈+5 pp、商业谈判+3 pp。",
+      "description_en": "Spots smuggling and cooked invoices: -8% tax leakage, +5 pp fraud check, +3 pp commerce.",
+      "lore_tags": [
+        "海关",
+        "税务"
+      ],
+      "effects": [
+        {
+          "trigger": "org.tax_leakage",
+          "operation": "add_bps",
+          "value": -800
+        },
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "provincial_strongman",
+      "label_zh": "地方实权派",
+      "label_en": "Provincial Strongman",
+      "category": "organization_governance",
+      "tier": "notable",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "在地方盘根错节：地方组织控制力+25%、感恩+15、权力期票胃口+20%，但对中央命令打折扣。",
+      "description_en": "Entrenched regional boss: +25% influence gain, +15 gratitude, +20% power appetite, +3 threshold.",
+      "lore_tags": [
+        "地方派",
+        "实权"
+      ],
+      "effects": [
+        {
+          "trigger": "org.influence_gain",
+          "operation": "mul_bps",
+          "value": 12500
+        },
+        {
+          "trigger": "org.leader.gratitude",
+          "operation": "add_pp",
+          "value": 15
+        },
+        {
+          "trigger": "negotiation.appetite.power",
+          "operation": "add_pct",
+          "value": 20
+        },
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "charter_drafter",
+      "label_zh": "制度起草人",
+      "label_en": "Charter Drafter",
+      "category": "organization_governance",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "懂得把实际权力写进修正案条款：游说成功率+15%、组织协调+5 pp、计划推演+4 pp。",
+      "description_en": "Turns power balances into durable bylaws: +15% lobby success, +5 pp coordination, +4 pp planning.",
+      "lore_tags": [
+        "宪制",
+        "修正案"
+      ],
+      "effects": [
+        {
+          "trigger": "action.lobby.success",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "organization.coordination",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "plan.resolution",
+          "operation": "add_pp_tenths",
+          "value": 40
+        }
+      ]
+    },
+    {
+      "id": "ruthless_purger",
+      "label_zh": "冷酷清洗者",
+      "label_en": "Ruthless Purger",
+      "category": "organization_governance",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "不惜以极端手段清除异己：控制力+20%、叛变威胁威慑+25%，但组织不满+12、人脉增长-20%。",
+      "description_en": "Purges dissent without mercy: +20% influence gain and +25% leverage weight, +12 discontent and -20% contacts.",
+      "lore_tags": [
+        "清洗",
+        "肃反"
+      ],
+      "effects": [
+        {
+          "trigger": "org.influence_gain",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "negotiation.offer_weight.leverage",
+          "operation": "mul_bps",
+          "value": 12500
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 12
+        },
+        {
+          "trigger": "action.contacts_gain",
+          "operation": "mul_bps",
+          "value": 8000
+        }
+      ]
+    },
+    {
+      "id": "rubber_stamp_figurehead",
+      "label_zh": "橡皮图章",
+      "label_en": "Figurehead",
+      "category": "organization_governance",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "挂名高官实则无心无力：组织效率-8%、协调-4 pp，谈判门槛-3（容易顺水推舟签字）。",
+      "description_en": "Signs whatever reaches the desk: -8% org efficiency, -4 pp coordination, -3 threshold.",
+      "lore_tags": [
+        "傀儡",
+        "名义"
+      ],
+      "effects": [
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": -800
+        },
+        {
+          "trigger": "organization.coordination",
+          "operation": "add_pp_tenths",
+          "value": -40
+        },
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": -3
+        }
+      ]
+    },
+    {
+      "id": "orator",
+      "label_zh": "演说家",
+      "label_en": "Orator",
+      "category": "ideology_press",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "广场与议会的声音主宰：竞选与游说成功率+16%、耗时-20%、费用-15%、暴露-10%，理念权重+15%。",
+      "description_en": "Commands halls and crowds: +16% campaign/lobby success, -20% time, -15% cost, +15% ideology weight.",
+      "lore_tags": [
+        "演说",
+        "号召"
+      ],
+      "effects": [
+        {
+          "trigger": "action.campaign.success",
+          "operation": "add_bps",
+          "value": 1600
+        },
+        {
+          "trigger": "action.campaign.time_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.campaign.cost_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "action.campaign.exposure_reduction",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.lobby.success",
+          "operation": "add_bps",
+          "value": 1600
+        },
+        {
+          "trigger": "action.lobby.time_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.lobby.cost_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "action.lobby.exposure_reduction",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "negotiation.offer_weight.ideology",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "clandestine_editor",
+      "label_zh": "秘密报人",
+      "label_en": "Clandestine Editor",
+      "category": "ideology_press",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "一手办地下印刷厂的能手：办报成功率+18%、耗时-30%、费用-25%、暴露-50%，思潮偏移+25%。",
+      "description_en": "Runs hidden presses: +18% press success, -30% time, -25% cost, -50% exposure, +25% ideology shift.",
+      "lore_tags": [
+        "办报",
+        "地下"
+      ],
+      "effects": [
+        {
+          "trigger": "action.press.success",
+          "operation": "add_bps",
+          "value": 1800
+        },
+        {
+          "trigger": "action.press.time_reduction",
+          "operation": "add_bps",
+          "value": 3000
+        },
+        {
+          "trigger": "action.press.cost_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.press.exposure_reduction",
+          "operation": "add_bps",
+          "value": 5000
+        },
+        {
+          "trigger": "action.press_ideology_shift",
+          "operation": "mul_bps",
+          "value": 12500
+        }
+      ]
+    },
+    {
+      "id": "street_demagogue",
+      "label_zh": "街头煽动家",
+      "label_en": "Street Demagogue",
+      "category": "ideology_press",
+      "tier": "notable",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "在动荡人群中点燃怒火：竞选/煽动+15%、期票与威慑权重+20%、狂热+20，但暴露略增。",
+      "description_en": "Inflames street grievances: +15% campaign success, +20% power/leverage weight, +20 zeal.",
+      "lore_tags": [
+        "煽动",
+        "街头"
+      ],
+      "effects": [
+        {
+          "trigger": "action.campaign.success",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "negotiation.offer_weight.power",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "negotiation.offer_weight.leverage",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "org.leader.zeal",
+          "operation": "add_pp",
+          "value": 20
+        },
+        {
+          "trigger": "action.campaign.exposure_reduction",
+          "operation": "add_bps",
+          "value": -1000
+        }
+      ]
+    },
+    {
+      "id": "ideological_theorist",
+      "label_zh": "理论奠基人",
+      "label_en": "Ideological Theorist",
+      "category": "ideology_press",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "能写出传世小册子与纲领：游说+12%、报刊思潮偏移+30%、理念筹码权重+25%。",
+      "description_en": "Writes foundational manifestos: +12% lobby success, +30% press shift, +25% ideology weight.",
+      "lore_tags": [
+        "理论",
+        "纲领"
+      ],
+      "effects": [
+        {
+          "trigger": "action.lobby.success",
+          "operation": "add_bps",
+          "value": 1200
+        },
+        {
+          "trigger": "action.press_ideology_shift",
+          "operation": "mul_bps",
+          "value": 13000
+        },
+        {
+          "trigger": "negotiation.offer_weight.ideology",
+          "operation": "mul_bps",
+          "value": 12500
+        }
+      ]
+    },
+    {
+      "id": "underground_printer",
+      "label_zh": "地下印刷通",
+      "label_en": "Underground Printer",
+      "category": "ideology_press",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "熟稔油墨、蜡版与纸张调度：办报费用-20%、暴露-25%、思潮偏移+15%。",
+      "description_en": "Masters stencils and paper runs: -20% press cost, -25% press exposure, +15% shift.",
+      "lore_tags": [
+        "印刷",
+        "地下"
+      ],
+      "effects": [
+        {
+          "trigger": "action.press.cost_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.press.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.press_ideology_shift",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "satirical_pamphleteer",
+      "label_zh": "讽刺杂文家",
+      "label_en": "Satirical Pamphleteer",
+      "category": "ideology_press",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "笔锋如匕首刺穿官僚体面：报刊思潮偏移+20%、声望+15%，但容易被掌权者记恨。",
+      "description_en": "Mocks the mighty in sharp prose: +20% press shift and +15% reputation, +20% enemy grudge.",
+      "lore_tags": [
+        "杂文",
+        "讽刺"
+      ],
+      "effects": [
+        {
+          "trigger": "action.press_ideology_shift",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "action.reputation_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "negotiation.breach_grudge",
+          "operation": "mul_bps",
+          "value": 12000
+        }
+      ]
+    },
+    {
+      "id": "rigid_dogmatist",
+      "label_zh": "教条主义者",
+      "label_en": "Rigid Dogmatist",
+      "category": "ideology_press",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "逐字背诵教条却不懂变通：说服-4 pp，与异见者交涉门槛+4，但狂热+20。",
+      "description_en": "Quotes dogma verbatim: -4 pp persuasion and +4 bargaining threshold, +20 zeal.",
+      "lore_tags": [
+        "教条",
+        "僵化"
+      ],
+      "effects": [
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": -40
+        },
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": 4
+        },
+        {
+          "trigger": "org.leader.zeal",
+          "operation": "add_pp",
+          "value": 20
+        }
+      ]
+    },
+    {
+      "id": "united_front_master",
+      "label_zh": "统战大师",
+      "label_en": "United Front Master",
+      "category": "ideology_press",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "化敌为友、求同存异：说服+7 pp，游说+15%，理念与权力筹码权重+20%，关系增长+15%。",
+      "description_en": "Builds broad coalitions across lines: +7 pp persuasion, +15% lobby, +20% ideology/power weight, +15% relations.",
+      "lore_tags": [
+        "统战",
+        "联盟"
+      ],
+      "effects": [
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": 70
+        },
+        {
+          "trigger": "action.lobby.success",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "negotiation.offer_weight.ideology",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "negotiation.offer_weight.power",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "relation.gain",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "soapbox_preacher",
+      "label_zh": "街头布道者",
+      "label_en": "Soapbox Preacher",
+      "category": "ideology_press",
+      "tier": "minor",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "任何广场木箱都是讲台：竞选成本降15%，人脉获取+15%，说服+3 pp。",
+      "description_en": "Turns any crate into a podium: -15% campaign fee, +15% contacts gain, +3 pp persuasion.",
+      "lore_tags": [
+        "街头",
+        "宣传"
+      ],
+      "effects": [
+        {
+          "trigger": "action.campaign.cost_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "action.contacts_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "salon_celebrity",
+      "label_zh": "沙龙名士",
+      "label_en": "Salon Celebrity",
+      "category": "ideology_press",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "上流客厅与知识界红人：声望+25%、关系增长+15%、人脉+15%，但地下隐蔽度差（暴露+10%）。",
+      "description_en": "Darlings of salons and cafés: +25% reputation, +15% relation/contacts, poor secrecy (-10% exposure cover).",
+      "lore_tags": [
+        "沙龙",
+        "名士"
+      ],
+      "effects": [
+        {
+          "trigger": "action.reputation_gain",
+          "operation": "mul_bps",
+          "value": 12500
+        },
+        {
+          "trigger": "relation.gain",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "action.contacts_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": -1000
+        }
+      ]
+    },
+    {
+      "id": "press_censor",
+      "label_zh": "书刊审查官",
+      "label_en": "Press Censor",
+      "category": "ideology_press",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "熟知违禁词条与暗语：识破欺骗+4 pp，渗透抓把柄+10%，理念共鸣极低（-30%）。",
+      "description_en": "Hunts subversive subtext: +4 pp fraud check, +10% intrigue success, -30% ideology appetite.",
+      "lore_tags": [
+        "审查",
+        "官僚"
+      ],
+      "effects": [
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 40
+        },
+        {
+          "trigger": "action.infiltration.success",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "negotiation.appetite.ideology",
+          "operation": "add_pct",
+          "value": -30
+        }
+      ]
+    },
+    {
+      "id": "telegraph_cipher_clerk",
+      "label_zh": "密电译员",
+      "label_en": "Cipher Clerk",
+      "category": "ideology_press",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "能从海量电报截取信息：报刊/渗透暴露减20%，识破欺诈+3 pp，风险辨识+3 pp。",
+      "description_en": "Decodes dispatches swiftly: -20% press/infiltration exposure, +3 pp fraud and risk checks.",
+      "lore_tags": [
+        "电报",
+        "密码"
+      ],
+      "effects": [
+        {
+          "trigger": "action.press.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 30
+        },
+        {
+          "trigger": "decision.risk_detect",
+          "operation": "add_pp_tenths",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "leaflet_distributor",
+      "label_zh": "传单撒播者",
+      "label_en": "Leaflet Distributor",
+      "category": "ideology_press",
+      "tier": "minor",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "一夜之间贴满街角：办报与动员耗时-15%，每日暴露消退加快。",
+      "description_en": "Papers whole districts overnight: -15% press/organize time and faster exposure cooldown.",
+      "lore_tags": [
+        "传单",
+        "基层"
+      ],
+      "effects": [
+        {
+          "trigger": "action.press.time_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "action.organize.time_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "action.exposure_daily_decay",
+          "operation": "add_bps",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "mercenary_pen",
+      "label_zh": "双面笔杆子",
+      "label_en": "Mercenary Pen",
+      "category": "ideology_press",
+      "tier": "minor",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "谁出钱就替谁写社论：物质筹码胃口+30%、办报费用-15%、理念权重-15%。",
+      "description_en": "Writes fiery editorials for highest bidder: +30% material appetite, -15% press cost, -15% ideology sincerity.",
+      "lore_tags": [
+        "报界",
+        "投机"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.appetite.material",
+          "operation": "add_pct",
+          "value": 30
+        },
+        {
+          "trigger": "action.press.cost_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "negotiation.offer_weight.ideology",
+          "operation": "mul_bps",
+          "value": 8500
+        }
+      ]
+    },
+    {
+      "id": "vernacular_writer",
+      "label_zh": "大众通俗作家",
+      "label_en": "Vernacular Writer",
+      "category": "ideology_press",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "用贩夫走卒听得懂的话讲大道理：报刊思潮偏移+22%、人脉增长+15%。",
+      "description_en": "Writes plain prose workers read aloud: +22% press ideology shift and +15% contacts.",
+      "lore_tags": [
+        "通俗",
+        "文化"
+      ],
+      "effects": [
+        {
+          "trigger": "action.press_ideology_shift",
+          "operation": "mul_bps",
+          "value": 12200
+        },
+        {
+          "trigger": "action.contacts_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "heretic_prophet",
+      "label_zh": "异端先知",
+      "label_en": "Heretic Prophet",
+      "category": "ideology_press",
+      "tier": "notable",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "提出超越时代的危险学说：理念权重+30%、报刊偏移+25%、狂热+25，但开局便惹怒主流（门槛+3）。",
+      "description_en": "Preaches dangerous new truths: +30% ideology weight, +25% press shift, +25 zeal, +3 threshold.",
+      "lore_tags": [
+        "异端",
+        "思潮"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.offer_weight.ideology",
+          "operation": "mul_bps",
+          "value": 13000
+        },
+        {
+          "trigger": "action.press_ideology_shift",
+          "operation": "mul_bps",
+          "value": 12500
+        },
+        {
+          "trigger": "org.leader.zeal",
+          "operation": "add_pp",
+          "value": 25
+        },
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "underground_courier",
+      "label_zh": "地下交通员",
+      "label_en": "Underground Courier",
+      "category": "intrigue_clandestine",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "穿行封锁线如入无人之境：渗透与办报成功率+9%、耗时-25%、费用-10%、暴露-45%，日消退+15。",
+      "description_en": "Slips across cordons: +9% infiltration/press success, -25% time, -10% cost, -45% exposure.",
+      "lore_tags": [
+        "地下",
+        "交通"
+      ],
+      "effects": [
+        {
+          "trigger": "action.infiltration.success",
+          "operation": "add_bps",
+          "value": 900
+        },
+        {
+          "trigger": "action.infiltration.time_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.infiltration.cost_reduction",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 4500
+        },
+        {
+          "trigger": "action.press.success",
+          "operation": "add_bps",
+          "value": 900
+        },
+        {
+          "trigger": "action.press.time_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.press.cost_reduction",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.press.exposure_reduction",
+          "operation": "add_bps",
+          "value": 4500
+        },
+        {
+          "trigger": "action.exposure_daily_decay",
+          "operation": "add_bps",
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": "labor_organizer",
+      "label_zh": "工运组织者",
+      "label_en": "Labor Organizer",
+      "category": "intrigue_clandestine",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "深入车间与矿井串联：组织、渗透与游说成功率+14%、耗时-25%、费用-20%、暴露-20%。",
+      "description_en": "Organizes shop floors and unions: +14% organize/infiltration/lobby success, -25% time, -20% cost/exposure.",
+      "lore_tags": [
+        "工运",
+        "串联"
+      ],
+      "effects": [
+        {
+          "trigger": "action.organize.success",
+          "operation": "add_bps",
+          "value": 1400
+        },
+        {
+          "trigger": "action.organize.time_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.organize.cost_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.organize.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.infiltration.success",
+          "operation": "add_bps",
+          "value": 1400
+        },
+        {
+          "trigger": "action.infiltration.time_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.infiltration.cost_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.lobby.success",
+          "operation": "add_bps",
+          "value": 1400
+        },
+        {
+          "trigger": "action.lobby.time_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.lobby.cost_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.lobby.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        }
+      ]
+    },
+    {
+      "id": "kompromat_hunter",
+      "label_zh": "把柄猎手",
+      "label_en": "Kompromat Hunter",
+      "category": "intrigue_clandestine",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "专盯账目漏洞与私下密约：渗透成功率+16%、耗时-15%，自身威慑筹码权重+25%。",
+      "description_en": "Tracks secrets and broken pacts: +16% intrigue success, -15% time, +25% leverage offer weight.",
+      "lore_tags": [
+        "情报",
+        "把柄"
+      ],
+      "effects": [
+        {
+          "trigger": "action.infiltration.success",
+          "operation": "add_bps",
+          "value": 1600
+        },
+        {
+          "trigger": "action.infiltration.time_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "negotiation.offer_weight.leverage",
+          "operation": "mul_bps",
+          "value": 12500
+        }
+      ]
+    },
+    {
+      "id": "counter_surveillance_pro",
+      "label_zh": "反侦察老手",
+      "label_en": "Counter-Surveillance",
+      "category": "intrigue_clandestine",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "随时察觉暗探尾巴：所有行动暴露度减25%、每日暴露加速消退+25、风险辨识+4 pp。",
+      "description_en": "Shakes off tails cleanly: -25% exposure on actions, +25 daily exposure decay, +4 pp risk check.",
+      "lore_tags": [
+        "反侦察",
+        "隐蔽"
+      ],
+      "effects": [
+        {
+          "trigger": "action.any.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.exposure_daily_decay",
+          "operation": "add_bps",
+          "value": 25
+        },
+        {
+          "trigger": "decision.risk_detect",
+          "operation": "add_pp_tenths",
+          "value": 40
+        }
+      ]
+    },
+    {
+      "id": "double_agent",
+      "label_zh": "双面间谍",
+      "label_en": "Double Agent",
+      "category": "intrigue_clandestine",
+      "tier": "notable",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "在两派情报网中左右逢源：渗透+12%、暴露-20%、欺骗辨识+5 pp，但双方都难完全信任（初交信任-30%）。",
+      "description_en": "Plays both headquarters: +12% intrigue, -20% exposure, +5 pp fraud check, -30% initial trust gain.",
+      "lore_tags": [
+        "谍报",
+        "双面"
+      ],
+      "effects": [
+        {
+          "trigger": "action.infiltration.success",
+          "operation": "add_bps",
+          "value": 1200
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "relation.new_contact_trust_gain",
+          "operation": "mul_bps",
+          "value": 7000
+        }
+      ]
+    },
+    {
+      "id": "shadow_assassin_tie",
+      "label_zh": "暗杀阴影",
+      "label_en": "Shadow Operative",
+      "category": "intrigue_clandestine",
+      "tier": "notable",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "名字本身就让人夜不能寐：把柄威慑权重+30%、他人对其畏惧度+20%，但声望增长减20%。",
+      "description_en": "Carries a whispered reputation: +30% leverage offer weight, +20% target leverage sensitivity, -20% reputation gain.",
+      "lore_tags": [
+        "暗杀",
+        "威慑"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.offer_weight.leverage",
+          "operation": "mul_bps",
+          "value": 13000
+        },
+        {
+          "trigger": "negotiation.appetite.leverage",
+          "operation": "add_pct",
+          "value": 20
+        },
+        {
+          "trigger": "action.reputation_gain",
+          "operation": "mul_bps",
+          "value": 8000
+        }
+      ]
+    },
+    {
+      "id": "dead_drop_specialist",
+      "label_zh": "暗号专家",
+      "label_en": "Dead-Drop Specialist",
+      "category": "intrigue_clandestine",
+      "tier": "minor",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "从不在明面留字据：渗透与办报暴露-20%，每日暴露消退+12。",
+      "description_en": "Never meets couriers face to face: -20% infiltration/press exposure and +12 daily decay.",
+      "lore_tags": [
+        "暗号",
+        "秘密"
+      ],
+      "effects": [
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.press.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.exposure_daily_decay",
+          "operation": "add_bps",
+          "value": 12
+        }
+      ]
+    },
+    {
+      "id": "safehouse_keeper",
+      "label_zh": "安全屋网络",
+      "label_en": "Safehouse Keeper",
+      "category": "intrigue_clandestine",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "掌握一串后巷阁楼与地下室：每日暴露消退+30，行动暴露-15%，逃亡隐蔽+15%。",
+      "description_en": "Maintains bolt-holes across town: +30 daily exposure decay, -15% exposure, +15% desertion stealth.",
+      "lore_tags": [
+        "安全屋",
+        "庇护"
+      ],
+      "effects": [
+        {
+          "trigger": "action.exposure_daily_decay",
+          "operation": "add_bps",
+          "value": 30
+        },
+        {
+          "trigger": "action.any.exposure_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "military.desertion_stealth",
+          "operation": "add_bps",
+          "value": 1500
+        }
+      ]
+    },
+    {
+      "id": "wildcat_strike_spark",
+      "label_zh": "罢工火种",
+      "label_en": "Wildcat Strike Spark",
+      "category": "intrigue_clandestine",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "一声哨响就能停掉整座厂房：组织行动+12%、派系诉求推进+20%、不满+6。",
+      "description_en": "Halts whole shifts with one whistle: +12% organize success, +20% demand pace, +6 discontent.",
+      "lore_tags": [
+        "罢工",
+        "工潮"
+      ],
+      "effects": [
+        {
+          "trigger": "action.organize.success",
+          "operation": "add_bps",
+          "value": 1200
+        },
+        {
+          "trigger": "org.demand_pace",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "id": "concession_refuge_net",
+      "label_zh": "租界庇护网",
+      "label_en": "Concession Refuge",
+      "category": "intrigue_clandestine",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "借治外法权街区躲避本国军警：办报与渗透暴露-30%，日消退+15。",
+      "description_en": "Operates from treaty-port sanctuaries: -30% press/infiltration exposure and +15 daily decay.",
+      "lore_tags": [
+        "租界",
+        "庇护"
+      ],
+      "effects": [
+        {
+          "trigger": "action.press.exposure_reduction",
+          "operation": "add_bps",
+          "value": 3000
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 3000
+        },
+        {
+          "trigger": "action.exposure_daily_decay",
+          "operation": "add_bps",
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": "loose_lipped_informer",
+      "label_zh": "泄密叛徒",
+      "label_en": "Loose-Lipped",
+      "category": "intrigue_clandestine",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 18,
+      "exclusive_group": "secrecy_nerve",
+      "description_zh": "酒后或受压时管不住嘴：所有行动暴露度增加25%，把柄威慑极易吓住他（+40%）。",
+      "description_en": "Spills secrets under pressure: +25% exposure risk and +40% leverage susceptibility.",
+      "lore_tags": [
+        "泄密",
+        "叛徒"
+      ],
+      "effects": [
+        {
+          "trigger": "action.any.exposure_reduction",
+          "operation": "add_bps",
+          "value": -2500
+        },
+        {
+          "trigger": "negotiation.appetite.leverage",
+          "operation": "add_pct",
+          "value": 40
+        }
+      ]
+    },
+    {
+      "id": "iron_jawed_martyr",
+      "label_zh": "铁嘴死士",
+      "label_en": "Iron-Jawed",
+      "category": "intrigue_clandestine",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": "secrecy_nerve",
+      "description_zh": "严刑之下绝不吐字：威慑把柄胃口-45%（极难威胁），抗中断+7 pp，暴露消退+10。",
+      "description_en": "Breaks teeth before breaking silence: -45% leverage susceptibility, +7 pp resolve, +10 exposure decay.",
+      "lore_tags": [
+        "死士",
+        "保密"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.appetite.leverage",
+          "operation": "add_pct",
+          "value": -45
+        },
+        {
+          "trigger": "stress.interruption",
+          "operation": "add_pp_tenths",
+          "value": 70
+        },
+        {
+          "trigger": "action.exposure_daily_decay",
+          "operation": "add_bps",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "passport_forger",
+      "label_zh": "伪造证件手",
+      "label_en": "Document Forger",
+      "category": "intrigue_clandestine",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "通行证与商号介绍信以假乱真：渗透费用-20%、暴露-25%、逃兵脱逃隐蔽+20%。",
+      "description_en": "Forges passes and seals: -20% infiltration cost, -25% exposure, +20% desertion stealth.",
+      "lore_tags": [
+        "伪造",
+        "通行"
+      ],
+      "effects": [
+        {
+          "trigger": "action.infiltration.cost_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "military.desertion_stealth",
+          "operation": "add_bps",
+          "value": 2000
+        }
+      ]
+    },
+    {
+      "id": "black_market_arms_dealer",
+      "label_zh": "黑市军火商",
+      "label_en": "Arms Smuggler",
+      "category": "intrigue_clandestine",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "绕过官仓弄来步枪弹药：策反/渗透+10%、游击截流+15%，但暴露+15%且易招忌。",
+      "description_en": "Moves rifles off-ledger: +10% intrigue success, +15% guerrilla intercept, -15% stealth cover.",
+      "lore_tags": [
+        "军火",
+        "地下武装"
+      ],
+      "effects": [
+        {
+          "trigger": "action.infiltration.success",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "military.guerrilla_intercept",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": -1500
+        }
+      ]
+    },
+    {
+      "id": "veteran",
+      "label_zh": "军旅",
+      "label_en": "Veteran",
+      "category": "military_warfare",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "确有正式服役履历：相关军务计划执行+4个百分点，战地生存+6%。",
+      "description_en": "Documented field service: +4 pp relevant military execution and +6% battle survival.",
+      "lore_tags": [
+        "服役",
+        "履历"
+      ],
+      "effects": [
+        {
+          "trigger": "plan.military_relevant",
+          "operation": "add_pp_tenths",
+          "value": 40
+        },
+        {
+          "trigger": "military.battle_survival",
+          "operation": "add_bps",
+          "value": 600
+        }
+      ]
+    },
+    {
+      "id": "military_contacts",
+      "label_zh": "军中人脉",
+      "label_en": "Military Contacts",
+      "category": "military_warfare",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "军营里有旧部与同窗：渗透与竞选+10%、耗时-15%、费用-10%、暴露-25%，军中交涉门槛-3。",
+      "description_en": "Knows regimental adjutants: +10% intrigue/campaign, -15% time, -25% exposure, -3 army bargain threshold.",
+      "lore_tags": [
+        "人脉",
+        "军界"
+      ],
+      "effects": [
+        {
+          "trigger": "action.infiltration.success",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.infiltration.time_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "action.infiltration.cost_reduction",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.campaign.success",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.campaign.time_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "action.campaign.cost_reduction",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.campaign.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "military.bargain_threshold",
+          "operation": "add_points",
+          "value": -3
+        }
+      ]
+    },
+    {
+      "id": "battlefield_survivor",
+      "label_zh": "战地老兵",
+      "label_en": "Battlefield Survivor",
+      "category": "military_warfare",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "在绞肉机战线摸出保命门道：战地存活率+15%、军功资历获取+10%、士气保持+5%。",
+      "description_en": "Reads incoming shells by ear: +15% battle survival, +10% merit gain, +5% morale retention.",
+      "lore_tags": [
+        "老兵",
+        "求生"
+      ],
+      "effects": [
+        {
+          "trigger": "military.battle_survival",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "military.merit_gain",
+          "operation": "mul_bps",
+          "value": 11000
+        },
+        {
+          "trigger": "military.morale_retention",
+          "operation": "add_bps",
+          "value": 500
+        }
+      ]
+    },
+    {
+      "id": "trench_ghost",
+      "label_zh": "堑壕幽灵",
+      "label_en": "Trench Ghost",
+      "category": "military_warfare",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "炮火掩护下总能摸到侧翼或保住性命：战地存活+20%、游击截流+12%、暴露-15%。",
+      "description_en": "Vanishes in cratered mud: +20% battle survival, +12% guerrilla intercept, -15% exposure.",
+      "lore_tags": [
+        "堑壕",
+        "潜行"
+      ],
+      "effects": [
+        {
+          "trigger": "military.battle_survival",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "military.guerrilla_intercept",
+          "operation": "add_bps",
+          "value": 1200
+        },
+        {
+          "trigger": "action.any.exposure_reduction",
+          "operation": "add_bps",
+          "value": 1500
+        }
+      ]
+    },
+    {
+      "id": "shellproof_nerves",
+      "label_zh": "炮火免疫神经",
+      "label_en": "Shellproof Nerves",
+      "category": "military_warfare",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "炮弹落地也不眨眼：抗中断+8 pp，紧迫决断+5 pp，军团士气保持+10%。",
+      "description_en": "Steady under bombardment: +8 pp resolve, +5 pp urgent execution, +10% morale retention.",
+      "lore_tags": [
+        "胆识",
+        "抗压"
+      ],
+      "effects": [
+        {
+          "trigger": "stress.interruption",
+          "operation": "add_pp_tenths",
+          "value": 80
+        },
+        {
+          "trigger": "decision.deadline",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "military.morale_retention",
+          "operation": "add_bps",
+          "value": 1000
+        }
+      ]
+    },
+    {
+      "id": "quartermaster_mind",
+      "label_zh": "后勤管家",
+      "label_en": "Quartermaster",
+      "category": "military_warfare",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "清楚每一箱弹药和口粮的去向：军事计划+5 pp，军饷与采办漏损-6%，商业谈判+3 pp。",
+      "description_en": "Counts every cartridge and loaf: +5 pp military planning, -6% leakage, +3 pp commerce.",
+      "lore_tags": [
+        "后勤",
+        "军需"
+      ],
+      "effects": [
+        {
+          "trigger": "plan.military_relevant",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "org.tax_leakage",
+          "operation": "add_bps",
+          "value": -600
+        },
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "blocking_commissar",
+      "label_zh": "铁血督战官",
+      "label_en": "Blocking Commissar",
+      "category": "military_warfare",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "后退一步即军法处置：军团士气保持+15%、效率+6%，但士兵不满+10、哗变压力加快。",
+      "description_en": "Holds the line by decree: +15% morale retention and +6% org efficiency, +10 discontent.",
+      "lore_tags": [
+        "督战",
+        "军纪"
+      ],
+      "effects": [
+        {
+          "trigger": "military.morale_retention",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": 600
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "guerrilla_fox",
+      "label_zh": "游击之狐",
+      "label_en": "Guerrilla Fox",
+      "category": "military_warfare",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "专打敌后铁路与孤立据点：敌后补给截流+25%、地下行动暴露-25%、战地存活+10%。",
+      "description_en": "Bleeds enemy rail supply: +25% guerrilla intercept, -25% stealth exposure, +10% survival.",
+      "lore_tags": [
+        "游击",
+        "敌后"
+      ],
+      "effects": [
+        {
+          "trigger": "military.guerrilla_intercept",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "military.battle_survival",
+          "operation": "add_bps",
+          "value": 1000
+        }
+      ]
+    },
+    {
+      "id": "mutiny_agitator",
+      "label_zh": "哗变煽动者",
+      "label_en": "Mutiny Agitator",
+      "category": "military_warfare",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "欠饷断粮时最先点燃兵变：组织控制力+15%、士兵不满加速+20%、军中威慑权重+15%。",
+      "description_en": "Turns unpaid trenches into mutiny: +15% influence gain, +20% demand pace, +15% leverage weight.",
+      "lore_tags": [
+        "兵变",
+        "哗变"
+      ],
+      "effects": [
+        {
+          "trigger": "org.influence_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "org.demand_pace",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "negotiation.offer_weight.leverage",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "deserter_stigma",
+      "label_zh": "逃兵污点",
+      "label_en": "Deserter Stigma",
+      "category": "military_warfare",
+      "tier": "minor",
+      "polarity": "negative",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "曾在战线擅离职守：正规军交涉门槛+6、把柄威慑更痛（+30%），但逃亡隐蔽反倒熟门熟路。",
+      "description_en": "Fled the colors once: +6 military bargain threshold and +30% leverage sensitivity, +10% escape stealth.",
+      "lore_tags": [
+        "逃兵",
+        "污点"
+      ],
+      "effects": [
+        {
+          "trigger": "military.bargain_threshold",
+          "operation": "add_points",
+          "value": 6
+        },
+        {
+          "trigger": "negotiation.appetite.leverage",
+          "operation": "add_pct",
+          "value": 30
+        },
+        {
+          "trigger": "military.desertion_stealth",
+          "operation": "add_bps",
+          "value": 1000
+        }
+      ]
+    },
+    {
+      "id": "general_staff_graduate",
+      "label_zh": "参谋学院派",
+      "label_en": "Staff Academy Graduate",
+      "category": "military_warfare",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "沙盘推演与兵棋调度科班出身：军事与普通计划+7 pp，组织协调+5 pp。",
+      "description_en": "Trained in operational staff work: +7 pp planning/military execution and +5 pp coordination.",
+      "lore_tags": [
+        "参谋",
+        "兵棋"
+      ],
+      "effects": [
+        {
+          "trigger": "plan.resolution",
+          "operation": "add_pp_tenths",
+          "value": 70
+        },
+        {
+          "trigger": "plan.military_relevant",
+          "operation": "add_pp_tenths",
+          "value": 70
+        },
+        {
+          "trigger": "organization.coordination",
+          "operation": "add_pp_tenths",
+          "value": 50
+        }
+      ]
+    },
+    {
+      "id": "cavalry_dash",
+      "label_zh": "骑兵突击魂",
+      "label_en": "Cavalry Dash",
+      "category": "military_warfare",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "迷信一往无前的冲击：紧迫执行+6 pp、军功资历+15%，但风险辨识-4 pp。",
+      "description_en": "Lives for the charge: +6 pp urgent execution and +15% merit gain, -4 pp risk detection.",
+      "lore_tags": [
+        "骑兵",
+        "突击"
+      ],
+      "effects": [
+        {
+          "trigger": "decision.deadline",
+          "operation": "add_pp_tenths",
+          "value": 60
+        },
+        {
+          "trigger": "military.merit_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "decision.risk_detect",
+          "operation": "add_pp_tenths",
+          "value": -40
+        }
+      ]
+    },
+    {
+      "id": "scorched_earth_executor",
+      "label_zh": "焦土执行者",
+      "label_en": "Scorched Earth",
+      "category": "military_warfare",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "condition",
+      "min_age": 24,
+      "exclusive_group": null,
+      "description_zh": "撤退时炸毁铁路工厂毫不动容：军事效率+5%，但当地居民不满+15、民心极度对立。",
+      "description_en": "Burns rail yards in retreat: +5% military efficiency, +15 resident discontent.",
+      "lore_tags": [
+        "焦土",
+        "残酷"
+      ],
+      "effects": [
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": 500
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 15
+        },
+        {
+          "trigger": "relation.gain",
+          "operation": "mul_bps",
+          "value": 8500
+        }
+      ]
+    },
+    {
+      "id": "soldiers_beloved_officer",
+      "label_zh": "爱兵如子",
+      "label_en": "Beloved Officer",
+      "category": "military_warfare",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "与士卒同吃糙饭、抢着背伤员：士气保持+15%、降低不满-10、感恩+20、服役晋升门槛-2。",
+      "description_en": "Shares rations with privates: +15% morale retention, -10 discontent, +20 gratitude, -2 army threshold.",
+      "lore_tags": [
+        "士气",
+        "带兵"
+      ],
+      "effects": [
+        {
+          "trigger": "military.morale_retention",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": -10
+        },
+        {
+          "trigger": "org.leader.gratitude",
+          "operation": "add_pp",
+          "value": 20
+        },
+        {
+          "trigger": "military.bargain_threshold",
+          "operation": "add_points",
+          "value": -2
+        }
+      ]
+    },
+    {
+      "id": "warlord_retainer_chief",
+      "label_zh": "军阀私兵主",
+      "label_en": "Warlord Retainer",
+      "category": "military_warfare",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "靠发饷赏银维系私人部队：物质筹码胃口+30%、军事指令门槛-3，但贪腐漏损+8%。",
+      "description_en": "Commands troops via personal payroll: +30% material appetite, -3 army threshold, +8% tax leakage.",
+      "lore_tags": [
+        "军阀",
+        "私兵"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.appetite.material",
+          "operation": "add_pct",
+          "value": 30
+        },
+        {
+          "trigger": "military.bargain_threshold",
+          "operation": "add_points",
+          "value": -3
+        },
+        {
+          "trigger": "org.tax_leakage",
+          "operation": "add_bps",
+          "value": 800
+        }
+      ]
+    },
+    {
+      "id": "field_medic_hand",
+      "label_zh": "战地医护熟手",
+      "label_en": "Field Medic",
+      "category": "military_warfare",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "在炮火下保住断肢与感染士兵的性命：日恢复+15%，伤病永久损失-15%，战地存活+8%。",
+      "description_en": "Saves limbs under shellfire: +15% recovery, -15% permanent injury loss, +8% battle survival.",
+      "lore_tags": [
+        "医疗",
+        "战地"
+      ],
+      "effects": [
+        {
+          "trigger": "health.daily_recovery",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "injury.permanent_loss",
+          "operation": "mul_bps",
+          "value": 8500
+        },
+        {
+          "trigger": "military.battle_survival",
+          "operation": "add_bps",
+          "value": 800
+        }
+      ]
+    },
+    {
+      "id": "career_diplomat",
+      "label_zh": "职业外交官",
+      "label_en": "Career Diplomat",
+      "category": "diplomacy_international",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "老练的外交礼仪与条约起草者：说服+6 pp，反价余地+3，关系积累+15%，语言学习+15%。",
+      "description_en": "Polished envoy: +6 pp persuasion, +3 counteroffer margin, +15% relation gain and language speed.",
+      "lore_tags": [
+        "外交",
+        "使馆"
+      ],
+      "effects": [
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": 60
+        },
+        {
+          "trigger": "negotiation.counteroffer_margin",
+          "operation": "add_points",
+          "value": 3
+        },
+        {
+          "trigger": "relation.gain",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "learning.language",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "treaty_calculator",
+      "label_zh": "条约精算师",
+      "label_en": "Treaty Calculator",
+      "category": "diplomacy_international",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "逐字抠清关税、租界与赔款条款：商业谈判+5 pp、识破欺诈+5 pp、物质权重+10%。",
+      "description_en": "Prices every tariff clause: +5 pp commerce/fraud detect and +10% material offer weight.",
+      "lore_tags": [
+        "条约",
+        "法务"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "negotiation.offer_weight.material",
+          "operation": "mul_bps",
+          "value": 11000
+        }
+      ]
+    },
+    {
+      "id": "colonial_proconsul",
+      "label_zh": "殖民总督做派",
+      "label_en": "Colonial Proconsul",
+      "category": "diplomacy_international",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "习惯用炮舰与总督令压人：权力权重+15%、组织效率+5%，但激起地方不满+10、说服-3 pp。",
+      "description_en": "Expects deference: +15% power offer weight and +5% efficiency, +10 discontent and -3 pp persuasion.",
+      "lore_tags": [
+        "殖民",
+        "强权"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.offer_weight.power",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": 500
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 10
+        },
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": -30
+        }
+      ]
+    },
+    {
+      "id": "internationalist_envoy",
+      "label_zh": "国际主义者",
+      "label_en": "Internationalist",
+      "category": "diplomacy_international",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": "national_stance",
+      "description_zh": "跨越国界联络工人与进步团体：多语学习+25%、理念权重+15%、办报偏移+15%，受沙文派排斥。",
+      "description_en": "Links movements across borders: +25% language study, +15% ideology weight and press shift.",
+      "lore_tags": [
+        "国际主义",
+        "思潮"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.language",
+          "operation": "mul_bps",
+          "value": 12500
+        },
+        {
+          "trigger": "negotiation.offer_weight.ideology",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "action.press_ideology_shift",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "chauvinist_hawk",
+      "label_zh": "民族沙文主义者",
+      "label_en": "Chauvinist Hawk",
+      "category": "diplomacy_international",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "innate",
+      "min_age": 20,
+      "exclusive_group": "national_stance",
+      "description_zh": "煽动排外与强硬扩张：狂热+25、竞选+10%、军人交涉门槛-2，但外语学习-25%、他国交涉门槛+4。",
+      "description_en": "Preaches national supremacy: +25 zeal and +10% campaign success, -25% foreign language and +4 diplomacy threshold.",
+      "lore_tags": [
+        "主战",
+        "排外"
+      ],
+      "effects": [
+        {
+          "trigger": "org.leader.zeal",
+          "operation": "add_pp",
+          "value": 25
+        },
+        {
+          "trigger": "action.campaign.success",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "learning.language",
+          "operation": "mul_bps",
+          "value": 7500
+        },
+        {
+          "trigger": "negotiation.threshold",
+          "operation": "add_points",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "multilingual_interpreter",
+      "label_zh": "通晓多语",
+      "label_en": "Multilingual Interpreter",
+      "category": "diplomacy_international",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "能直接阅读并翻译多国电报与合同：学习语言+35%，人脉增长+12%，说服+3 pp。",
+      "description_en": "Bridges language barriers cleanly: +35% language study, +12% contacts, +3 pp persuasion.",
+      "lore_tags": [
+        "翻译",
+        "多语"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.language",
+          "operation": "mul_bps",
+          "value": 13500
+        },
+        {
+          "trigger": "action.contacts_gain",
+          "operation": "mul_bps",
+          "value": 11200
+        },
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "sovereign_debt_broker",
+      "label_zh": "外债斡旋人",
+      "label_en": "Sovereign Debt Broker",
+      "category": "diplomacy_international",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "周旋于国际银团与财政部之间：信贷信任+20、商业行动+12%、物质筹码权重+15%。",
+      "description_en": "Places treasury bonds abroad: +20 credit trust, +12% business success, +15% material weight.",
+      "lore_tags": [
+        "国债",
+        "银团"
+      ],
+      "effects": [
+        {
+          "trigger": "commerce.credit_trust",
+          "operation": "add_pp",
+          "value": 20
+        },
+        {
+          "trigger": "action.business.success",
+          "operation": "add_bps",
+          "value": 1200
+        },
+        {
+          "trigger": "negotiation.offer_weight.material",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "extraterritorial_fixer",
+      "label_zh": "领事特权通",
+      "label_en": "Consular Fixer",
+      "category": "diplomacy_international",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "深谙领事裁判权与租界灰区：商业与渗透暴露-20%、人脉+15%，但引发民族不满+5。",
+      "description_en": "Navigates treaty-port courts: -20% business/infiltration exposure, +15% contacts, +5 discontent.",
+      "lore_tags": [
+        "租界",
+        "领事"
+      ],
+      "effects": [
+        {
+          "trigger": "action.business.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.contacts_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "secret_treaty_architect",
+      "label_zh": "秘密协定推手",
+      "label_en": "Secret Treaty Architect",
+      "category": "diplomacy_international",
+      "tier": "notable",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "桌面之下敲定密约：权力期票与威慑权重+15%，暴露-20%，违约被揭露时记恨+50%。",
+      "description_en": "Drafts backchannel pacts: +15% power/leverage weight, -20% exposure, +50% breach scandal.",
+      "lore_tags": [
+        "密约",
+        "外交"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.offer_weight.power",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "negotiation.offer_weight.leverage",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "action.any.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "negotiation.breach_grudge",
+          "operation": "mul_bps",
+          "value": 15000
+        }
+      ]
+    },
+    {
+      "id": "exile_comintern_link",
+      "label_zh": "流亡国际联络人",
+      "label_en": "Exile Networker",
+      "category": "diplomacy_international",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "联络各国流亡支部与印刷所：地下交通暴露-20%，办报与组织+10%，人脉+15%。",
+      "description_en": "Connects emigre cells and presses: -20% exposure, +10% press/organize, +15% contacts.",
+      "lore_tags": [
+        "流亡",
+        "联络"
+      ],
+      "effects": [
+        {
+          "trigger": "action.any.exposure_reduction",
+          "operation": "add_bps",
+          "value": 2000
+        },
+        {
+          "trigger": "action.press.success",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.organize.success",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.contacts_gain",
+          "operation": "mul_bps",
+          "value": 11500
+        }
+      ]
+    },
+    {
+      "id": "mechanical_tinkerer",
+      "label_zh": "机械巧匠",
+      "label_en": "Mechanical Tinkerer",
+      "category": "science_invention",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "动手改装齿轮与锅炉：研发速度+12%、工作实践+15%、办厂成本-8%。",
+      "description_en": "Improves lathes and boilers: +12% research speed, +15% work practice, -8% workshop cost.",
+      "lore_tags": [
+        "机械",
+        "试制"
+      ],
+      "effects": [
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 1200
+        },
+        {
+          "trigger": "learning.work",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "commerce.workshop_cost",
+          "operation": "mul_bps",
+          "value": 9200
+        }
+      ]
+    },
+    {
+      "id": "chemical_experimenter",
+      "label_zh": "化学实验狂",
+      "label_en": "Chemical Experimenter",
+      "category": "science_invention",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "在烧瓶与硝化槽边试错：研发速度+18%、技术洞察，但偶尔伤身（健康上限-15）。",
+      "description_en": "Tests acids and explosives: +18% research speed and prototype insight, -15 health ceiling.",
+      "lore_tags": [
+        "化学",
+        "实验"
+      ],
+      "effects": [
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 1800
+        },
+        {
+          "trigger": "tech.prototype_insight",
+          "operation": "grant_flag",
+          "value": 1
+        },
+        {
+          "trigger": "health.creation_ceiling",
+          "operation": "add_scale",
+          "value": -15
+        }
+      ]
+    },
+    {
+      "id": "ordnance_designer",
+      "label_zh": "军工设计局灵魂",
+      "label_en": "Ordnance Designer",
+      "category": "science_invention",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 24,
+      "exclusive_group": null,
+      "description_zh": "能把内燃机、履带和火炮拼成新武器：研发速度+15%、军务计划+5 pp、原型洞察。",
+      "description_en": "Integrates engines, armor and guns: +15% research speed, +5 pp military planning, prototype insight.",
+      "lore_tags": [
+        "军工",
+        "设计局"
+      ],
+      "effects": [
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "plan.military_relevant",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "tech.prototype_insight",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "agronomy_reformer",
+      "label_zh": "农艺改良家",
+      "label_en": "Agronomy Reformer",
+      "category": "science_invention",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "钻研良种轮作与化肥：研发速度+10%、作坊与农垦成本-10%、降低地方不满-5。",
+      "description_en": "Improves yields and soil rotation: +10% research speed, -10% workshop cost, -5 discontent.",
+      "lore_tags": [
+        "农业",
+        "改良"
+      ],
+      "effects": [
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "commerce.workshop_cost",
+          "operation": "mul_bps",
+          "value": 9000
+        },
+        {
+          "trigger": "org.discontent_delta",
+          "operation": "add_pp",
+          "value": -5
+        }
+      ]
+    },
+    {
+      "id": "metallurgy_master",
+      "label_zh": "冶金行家",
+      "label_en": "Metallurgy Master",
+      "category": "science_invention",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "精通平炉炼钢与合金配比：研发速度+12%、设厂成本-12%、工作实践+10%。",
+      "description_en": "Masters open-hearth steel: +12% research speed, -12% workshop cost, +10% work practice.",
+      "lore_tags": [
+        "冶金",
+        "钢铁"
+      ],
+      "effects": [
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 1200
+        },
+        {
+          "trigger": "commerce.workshop_cost",
+          "operation": "mul_bps",
+          "value": 8800
+        },
+        {
+          "trigger": "learning.work",
+          "operation": "mul_bps",
+          "value": 11000
+        }
+      ]
+    },
+    {
+      "id": "electrical_pioneer",
+      "label_zh": "电气先驱",
+      "label_en": "Electrical Pioneer",
+      "category": "science_invention",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "走在1900年发电与无线电前沿：研发速度+18%、学习+12%、原型洞察。",
+      "description_en": "Pioneers dynamos and telegraphy: +18% research speed, +12% learning, prototype insight.",
+      "lore_tags": [
+        "电气",
+        "前沿"
+      ],
+      "effects": [
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 1800
+        },
+        {
+          "trigger": "learning.any",
+          "operation": "mul_bps",
+          "value": 11200
+        },
+        {
+          "trigger": "tech.prototype_insight",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "medical_innovator",
+      "label_zh": "医学革新者",
+      "label_en": "Medical Innovator",
+      "category": "science_invention",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 22,
+      "exclusive_group": null,
+      "description_zh": "推广消毒与血清疗法：自身与随行恢复+25%、疾病伤害-25%、研发速度+10%。",
+      "description_en": "Advances antisepsis and vaccines: +25% recovery, -25% disease damage, +10% research speed.",
+      "lore_tags": [
+        "医学",
+        "公共卫生"
+      ],
+      "effects": [
+        {
+          "trigger": "health.daily_recovery",
+          "operation": "mul_bps",
+          "value": 12500
+        },
+        {
+          "trigger": "disease.damage",
+          "operation": "mul_bps",
+          "value": 7500
+        },
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 1000
+        }
+      ]
+    },
+    {
+      "id": "blueprint_smuggler",
+      "label_zh": "图纸窃取者",
+      "label_en": "Blueprint Smuggler",
+      "category": "science_invention",
+      "tier": "standard",
+      "polarity": "mixed",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "跳过漫长摸索直接弄来他国蓝图：研发速度+14%、渗透+12%、曝光风险+10%。",
+      "description_en": "Acquires foreign blueprints covertly: +14% research speed, +12% infiltration, -10% stealth cover.",
+      "lore_tags": [
+        "窃图",
+        "技术转移"
+      ],
+      "effects": [
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 1400
+        },
+        {
+          "trigger": "action.infiltration.success",
+          "operation": "add_bps",
+          "value": 1200
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": -1000
+        }
+      ]
+    },
+    {
+      "id": "academic_authority",
+      "label_zh": "学术权威",
+      "label_en": "Academic Authority",
+      "category": "science_invention",
+      "tier": "notable",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "experience",
+      "min_age": 25,
+      "exclusive_group": null,
+      "description_zh": "著作等身的院系泰斗：学习速度+15%、游说+10%、声望+20%、研发+10%。",
+      "description_en": "Commands academy respect: +15% learning, +10% lobby, +20% reputation, +10% research speed.",
+      "lore_tags": [
+        "学术",
+        "声望"
+      ],
+      "effects": [
+        {
+          "trigger": "learning.any",
+          "operation": "mul_bps",
+          "value": 11500
+        },
+        {
+          "trigger": "action.lobby.success",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.reputation_gain",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 1000
+        }
+      ]
+    },
+    {
+      "id": "tech_evangelist",
+      "label_zh": "技术布道者",
+      "label_en": "Tech Evangelist",
+      "category": "science_invention",
+      "tier": "standard",
+      "polarity": "positive",
+      "scope": "universal",
+      "acquisition": "trainable",
+      "min_age": 20,
+      "exclusive_group": null,
+      "description_zh": "善于把新工艺推广到各地工场：报刊与游说+10%、组织效率+5%、研发+8%。",
+      "description_en": "Spreads new methods across workshops: +10% press/lobby, +5% efficiency, +8% research speed.",
+      "lore_tags": [
+        "扩散",
+        "推广"
+      ],
+      "effects": [
+        {
+          "trigger": "action.press.success",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "action.lobby.success",
+          "operation": "add_bps",
+          "value": 1000
+        },
+        {
+          "trigger": "org.efficiency",
+          "operation": "add_bps",
+          "value": 500
+        },
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 800
+        }
+      ]
+    },
+    {
+      "id": "transparent_insight",
+      "label_zh": "明牌洞察",
+      "label_en": "Transparent Insight",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "golden_finger",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "玩家破局核心：在四筹码天平上直接看穿交涉对象的4项胃口倍率、底线门槛与性格弱点；识破欺诈+8 pp。",
+      "description_en": "Protagonist edge: reveals counterparties' 4 appetite multipliers and threshold on the bargaining scale; +8 pp fraud check.",
+      "lore_tags": [
+        "金手指",
+        "明牌"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.reveal_npc_appetite",
+          "operation": "grant_flag",
+          "value": 1
+        },
+        {
+          "trigger": "information.fraud_detect",
+          "operation": "add_pp_tenths",
+          "value": 80
+        },
+        {
+          "trigger": "decision.risk_detect",
+          "operation": "add_pp_tenths",
+          "value": 50
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "zeitgeist_catalyst",
+      "label_zh": "时代弄潮儿",
+      "label_en": "Zeitgeist Catalyst",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "golden_finger",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "玩家破局：你的理念共鸣在天平上自带1.75倍权重，游说与办报思潮偏移+35%。",
+      "description_en": "Protagonist edge: 1.75x ideology resonance weight in bargaining; +35% lobby and press shift.",
+      "lore_tags": [
+        "金手指",
+        "思想领袖"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.offer_weight.ideology",
+          "operation": "mul_bps",
+          "value": 17500
+        },
+        {
+          "trigger": "action.press_ideology_shift",
+          "operation": "mul_bps",
+          "value": 13500
+        },
+        {
+          "trigger": "action.lobby.success",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "empty_handed_broker",
+      "label_zh": "空手套白狼",
+      "label_en": "Empty-Handed Broker",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "golden_finger",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "玩家破局：在权力期票与人情交换上自带1.70倍说服权重（不凭空印钱），商业与人脉谈判+8 pp。",
+      "description_en": "Protagonist edge: 1.70x promissory-power weight in bargaining (never mints cash); +8 pp commerce/persuasion.",
+      "lore_tags": [
+        "金手指",
+        "统战破局"
+      ],
+      "effects": [
+        {
+          "trigger": "negotiation.offer_weight.power",
+          "operation": "mul_bps",
+          "value": 17000
+        },
+        {
+          "trigger": "commerce.negotiation",
+          "operation": "add_pp_tenths",
+          "value": 80
+        },
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": 80
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "mass_line_mobilizer",
+      "label_zh": "群众路线",
+      "label_en": "Mass-Line Mobilizer",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "golden_finger",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "玩家破局：从农工草根迅速拉起骨干班底——组织动员+25%、耗时-30%、控制力增长+50%。",
+      "description_en": "Protagonist edge: rallies grassroots from scratch: +25% organize success, -30% time, +50% influence gain.",
+      "lore_tags": [
+        "金手指",
+        "草根崛起"
+      ],
+      "effects": [
+        {
+          "trigger": "action.organize.success",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "action.organize.time_reduction",
+          "operation": "add_bps",
+          "value": 3000
+        },
+        {
+          "trigger": "org.influence_gain",
+          "operation": "mul_bps",
+          "value": 15000
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "iron_will_protagonist",
+      "label_zh": "钢铁意志",
+      "label_en": "Iron Will",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "golden_finger",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "玩家破局：抗中断+12 pp，日恢复+25%，永久伤损-25%，压低无意义战地随机暴毙风险-30%。",
+      "description_en": "Protagonist edge: +12 pp resolve, +25% recovery, -25% permanent injury loss, -30% mortality risk.",
+      "lore_tags": [
+        "金手指",
+        "意志"
+      ],
+      "effects": [
+        {
+          "trigger": "stress.interruption",
+          "operation": "add_pp_tenths",
+          "value": 120
+        },
+        {
+          "trigger": "health.daily_recovery",
+          "operation": "mul_bps",
+          "value": 12500
+        },
+        {
+          "trigger": "injury.permanent_loss",
+          "operation": "mul_bps",
+          "value": 7500
+        },
+        {
+          "trigger": "mortality.risk",
+          "operation": "mul_bps",
+          "value": 7000
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "historical_foresight",
+      "label_zh": "历史先见",
+      "label_en": "Historical Foresight",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "golden_finger",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "玩家破局：在条件尚不完备时提前看见试制蓝图，研发速度+25%，学习+20%，计划推演+8 pp。",
+      "description_en": "Protagonist edge: spots technological prototypes ahead of peers; +25% research, +20% learning, +8 pp planning.",
+      "lore_tags": [
+        "金手指",
+        "先知"
+      ],
+      "effects": [
+        {
+          "trigger": "tech.prototype_insight",
+          "operation": "grant_flag",
+          "value": 1
+        },
+        {
+          "trigger": "tech.research_speed",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "learning.any",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "plan.resolution",
+          "operation": "add_pp_tenths",
+          "value": 80
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "tribune_of_the_people",
+      "label_zh": "天命演说",
+      "label_en": "Tribune of the People",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "golden_finger",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "玩家破局：极强的个人号召力——说服+10 pp、竞选耗时-30%、理念与期票权重各+45%。",
+      "description_en": "Protagonist edge: electric mass appeal: +10 pp persuasion, -30% campaign time, +45% ideology/power weight.",
+      "lore_tags": [
+        "金手指",
+        "演讲"
+      ],
+      "effects": [
+        {
+          "trigger": "social.persuasion",
+          "operation": "add_pp_tenths",
+          "value": 100
+        },
+        {
+          "trigger": "action.campaign.time_reduction",
+          "operation": "add_bps",
+          "value": 3000
+        },
+        {
+          "trigger": "negotiation.offer_weight.ideology",
+          "operation": "mul_bps",
+          "value": 14500
+        },
+        {
+          "trigger": "negotiation.offer_weight.power",
+          "operation": "mul_bps",
+          "value": 14500
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "clandestine_architect",
+      "label_zh": "密网宗师",
+      "label_en": "Clandestine Architect",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "golden_finger",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "玩家破局：渗透/把柄/策反成功率+22%、暴露-40%、把柄威慑权重+50%，每日暴露迅速消退。",
+      "description_en": "Protagonist edge: +22% intrigue success, -40% exposure, +50% leverage weight, +30 daily exposure decay.",
+      "lore_tags": [
+        "金手指",
+        "密战"
+      ],
+      "effects": [
+        {
+          "trigger": "action.infiltration.success",
+          "operation": "add_bps",
+          "value": 2200
+        },
+        {
+          "trigger": "action.infiltration.exposure_reduction",
+          "operation": "add_bps",
+          "value": 4000
+        },
+        {
+          "trigger": "negotiation.offer_weight.leverage",
+          "operation": "mul_bps",
+          "value": 15000
+        },
+        {
+          "trigger": "action.exposure_daily_decay",
+          "operation": "add_bps",
+          "value": 30
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "born_commander",
+      "label_zh": "将星降世",
+      "label_en": "Born Commander",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "golden_finger",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "玩家破局：大头兵或基层军官破局王牌——战地存活+25%、军功资历+50%、军中交涉门槛-4。",
+      "description_en": "Protagonist edge: +25% battle survival, +50% service merit gain, -4 military bargain threshold, +8 pp military plans.",
+      "lore_tags": [
+        "金手指",
+        "名将"
+      ],
+      "effects": [
+        {
+          "trigger": "military.battle_survival",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "military.merit_gain",
+          "operation": "mul_bps",
+          "value": 15000
+        },
+        {
+          "trigger": "military.bargain_threshold",
+          "operation": "add_points",
+          "value": -4
+        },
+        {
+          "trigger": "plan.military_relevant",
+          "operation": "add_pp_tenths",
+          "value": 80
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "class_breaker",
+      "label_zh": "阶层跃迁者",
+      "label_en": "Class Breaker",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "golden_finger",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "玩家破局：出身低微也能跨行成事——所有行动费用-25%、办厂成本-20%、学习与实践各+20%。",
+      "description_en": "Protagonist edge: breaks rigid class barriers: -25% action fee, -20% workshop cost, +20% study & work.",
+      "lore_tags": [
+        "金手指",
+        "跨阶层"
+      ],
+      "effects": [
+        {
+          "trigger": "action.any.cost_reduction",
+          "operation": "add_bps",
+          "value": 2500
+        },
+        {
+          "trigger": "commerce.workshop_cost",
+          "operation": "mul_bps",
+          "value": 8000
+        },
+        {
+          "trigger": "learning.any",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "learning.work",
+          "operation": "mul_bps",
+          "value": 12000
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "martyrs_torch",
+      "label_zh": "烈士遗志",
+      "label_en": "Martyr's Torch",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "legacy",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "前任在政治斗争或战火中殉道后留下的火种：政治威望+3、理念权重+40%、组织动员+15%。",
+      "description_en": "Ignited by a predecessor's martyrdom: +3 political prestige, +40% ideology weight, +15% organize success.",
+      "lore_tags": [
+        "意志继承",
+        "烈士"
+      ],
+      "effects": [
+        {
+          "trigger": "succession.martyr_prestige",
+          "operation": "add_points",
+          "value": 3
+        },
+        {
+          "trigger": "negotiation.offer_weight.ideology",
+          "operation": "mul_bps",
+          "value": 14000
+        },
+        {
+          "trigger": "action.organize.success",
+          "operation": "add_bps",
+          "value": 1500
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "heir_of_the_cause",
+      "label_zh": "衣钵传人",
+      "label_en": "Heir of the Cause",
+      "category": "golden_finger_legacy",
+      "tier": "golden_finger",
+      "polarity": "positive",
+      "scope": "player_only",
+      "acquisition": "legacy",
+      "min_age": 18,
+      "exclusive_group": null,
+      "description_zh": "亲近圈意志继承人烙印：承接前任政治遗产、组织控制力增长+25%、全行动成功率+8%。",
+      "description_en": "Carries the predecessor's mantle: +25% influence gain, +8% action success, +10% relation gain.",
+      "lore_tags": [
+        "意志继承",
+        "传承"
+      ],
+      "effects": [
+        {
+          "trigger": "org.influence_gain",
+          "operation": "mul_bps",
+          "value": 12500
+        },
+        {
+          "trigger": "action.any.success",
+          "operation": "add_bps",
+          "value": 800
+        },
+        {
+          "trigger": "relation.gain",
+          "operation": "mul_bps",
+          "value": 11000
+        },
+        {
+          "trigger": "succession.heir_imprint",
+          "operation": "grant_flag",
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

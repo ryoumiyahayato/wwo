@@ -132,6 +132,9 @@ pub struct NegotiationContext {
     /// Points per whole good or entire enterprise. Cash is the numeraire.
     pub quotes: BTreeMap<Asset, i64>,
     pub sensitivity: ChipSensitivity,
+    /// Proposer-side persuasion/golden-finger weight multipliers (in percent, 100 = 1.0x).
+    /// Only affects bargaining valuation of offered terms, never mints cash or assets.
+    pub proposer_weights: ChipSensitivity,
     pub threshold: i64,
     pub counteroffer_margin: i64,
 }
@@ -227,6 +230,27 @@ pub struct NegotiationSettlement {
 }
 
 impl NegotiationContext {
+    pub fn apply_character_profiles(
+        &mut self,
+        proposer: &wwo_character_core::ProposerModifiers,
+        respondent: &wwo_character_core::NegotiationAppetite,
+    ) {
+        self.sensitivity = ChipSensitivity {
+            material: respondent.material_pct,
+            power_promissory: respondent.power_pct,
+            ideology_resonance: respondent.ideology_pct,
+            leverage_threat: respondent.leverage_pct,
+        };
+        self.proposer_weights = ChipSensitivity {
+            material: (proposer.material_mul_bps / 100).clamp(50, 300),
+            power_promissory: (proposer.power_mul_bps / 100).clamp(50, 300),
+            ideology_resonance: (proposer.ideology_mul_bps / 100).clamp(50, 300),
+            leverage_threat: (proposer.leverage_mul_bps / 100).clamp(50, 300),
+        };
+        self.threshold = (self.threshold + respondent.threshold_delta).max(1);
+        self.counteroffer_margin = (self.counteroffer_margin + respondent.counteroffer_margin_delta).max(0);
+    }
+
     fn sides(&self) -> [(Side, &Negotiator, &Negotiator, &[NegotiationChip]); 2] {
         [
             (Side::Offered, &self.proposer, &self.respondent, &self.offered),
@@ -407,7 +431,13 @@ impl<'a> Commitments<'a> {
             }
         };
         // Round benefits down and costs up so splitting a term cannot improve the deal.
-        let numerator = value.abs() * i128::from(percent);
+        let effective_pct = if side == Side::Offered {
+            let p = u128::from(ctx.proposer_weights.percent(chip.kind()));
+            (i128::from(percent) * p as i128 / 100).max(1)
+        } else {
+            i128::from(percent)
+        };
+        let numerator = value.abs() * effective_pct;
         let denominator = units * 100;
         let points = if side == Side::Requested || value < 0 {
             -((numerator + denominator - 1) / denominator)
@@ -585,12 +615,8 @@ mod tests {
             offered: vec![cash(amount)],
             requested: vec![],
             quotes: BTreeMap::new(),
-            sensitivity: ChipSensitivity {
-                material: 100,
-                power_promissory: 100,
-                ideology_resonance: 100,
-                leverage_threat: 100,
-            },
+            sensitivity: ChipSensitivity::NEUTRAL,
+            proposer_weights: ChipSensitivity::NEUTRAL,
             threshold: 50,
             counteroffer_margin: 4,
         }

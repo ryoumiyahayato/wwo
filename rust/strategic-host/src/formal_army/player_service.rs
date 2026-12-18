@@ -436,7 +436,10 @@ impl InitialWorld {
         let arrears = self.soldier_wage_breach(id).is_some();
         // Scenario tuning: 5 points per credited day, 0..10 from the weighted
         // unit mood and 5 from an active wage breach. Calls cannot farm days.
-        let increment = Percent::new(5 + (resentment / 10) as u8 + 5 * u8::from(arrears))?;
+        let base_increment = 5 + (resentment / 10) as u16 + 5 * u16::from(arrears);
+        let merit_mul = self.character.military_profile(&self.player).merit_gain_mul_bps;
+        let scaled = (u32::from(base_increment) * u32::from(merit_mul) / 10_000).clamp(1, 100) as u8;
+        let increment = Percent::new(scaled)?;
         let demand = self.armies.military_organizations.advance(
             &parent,
             slot,
@@ -804,7 +807,13 @@ impl InitialWorld {
                     .current;
                 // An injury in this partition survived. Character constitution
                 // may at most double the raw damage; never turn it into a kill.
-                let damage = (current.saturating_sub(1) / 2).min(250);
+                let raw_damage = (current.saturating_sub(1) / 2).min(250);
+                let survival = self.character.military_profile(&person).battle_survival_bps.clamp(0, 5000);
+                let damage = if raw_damage > 0 && survival > 0 {
+                    (u32::from(raw_damage) * u32::from(10_000 - survival as u16) / 10_000).max(1) as u16
+                } else {
+                    raw_damage
+                };
                 LifeEvent::Injury {
                     label: "服役负伤".into(),
                     damage,
