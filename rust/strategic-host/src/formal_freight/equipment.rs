@@ -121,18 +121,12 @@ impl InitialWorld {
             return self.kit_invoice(lot, payer, reference);
         }
         let plant = self.enterprise_opening.industry.get(&lot.owner).ok_or_else(|| invalid("unknown equipment buyer"))?;
-        let unit = self.market_unit_at(&lot.origin).ok_or_else(|| invalid("unknown equipment origin"))?;
         let dispatch = lot.dispatches.first().ok_or_else(|| invalid("equipment never dispatched"))?;
         if plant.organization() != e.organization || plant.account() != payer
             || lot.good != "machinery" || lot.quantity_milli != 1000 || lot.arbitrage.is_some()
-            || !self.macro_economy.local.get(&e.source_stock).is_some_and(|n| n.unit == unit)
-            || !self.macro_economy.local.get(&e.destination_stock).is_some_and(|n| n.unit == plant.polity)
             || !e.hold.starts_with("machine-order:") || !self.ledger.has_payment_batch(&e.hold)
             || lot.dispatches.len() != 1
             || e.installed_minute.is_some_and(|m| !matches!(lot.state, FreightState::Delivered{..})
-                || !self.private_credit().investments.get(&format!("equipment-import:{}",lot.id)).is_some_and(|i|
-                    i.organization == e.organization && i.amount == lot.purchase_centimes
-                    && i.minute == m && i.expansion && i.commodity == "machinery" && i.quantity_milli == 1000)
                 || m > self.clock.snapshot().total_minutes
                 || self.ledger.payment_minute(&format!("purchase:{reference}")).is_none_or(|paid| m < paid))
         { return Err(invalid("invalid saved equipment ownership or invoice")); }
@@ -143,6 +137,52 @@ impl InitialWorld {
         }
         Ok(i128::from(lot.purchase_centimes))
     }
+
+    // The reverse investment -> delivery check in validate_private_credit
+    // cannot detect a missing investment for an installed machine.
+    pub(in crate::formal_bootstrap) fn validate_equipment_books(&self) -> io::Result<()> {
+        for lot in self.freight.lots.values() {
+            let Some(e) = lot.equipment.as_ref().filter(|e| !e.is_conversion()) else { continue };
+            let plant = self.enterprise_opening.industry.get(&lot.owner).ok_or_else(|| invalid("unknown equipment buyer"))?;
+            let unit = self.market_unit_at(&lot.origin).ok_or_else(|| invalid("unknown equipment origin"))?;
+            if !self.macro_economy.local.get(&e.source_stock).is_some_and(|n| n.unit == unit)
+                || !self.macro_economy.local.get(&e.destination_stock).is_some_and(|n| n.unit == plant.polity)
+            {
+                return Err(invalid("invalid saved equipment stock endpoints"));
+            }
+            if let Some(minute) = e.installed_minute {
+                let key = format!("equipment-import:{}", lot.id);
+                if !self.private_credit().investments.get(&key).is_some_and(|i|
+                    i.organization == e.organization && i.amount == lot.purchase_centimes
+                    && i.minute == minute && i.expansion && i.commodity == "machinery" && i.quantity_milli == 1000)
+                {
+                    return Err(invalid("missing or mismatched equipment investment"));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "installed formal map and a native slot with installed imported machinery"]
+fn p494_equipment_invoice_reload() -> io::Result<()> {
+    let data = std::path::PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").unwrap());
+    let slot = std::path::PathBuf::from(std::env::var_os("WWO_LEGACY_SLOT").unwrap());
+    let bootstrap = crate::formal_bootstrap::WorldBootstrap::load_from(&data)?;
+    let mut world = crate::formal_save::read_native_slot(&slot, &bootstrap)?;
+    let id = world.freight.lots.values().find(|lot| lot.equipment.as_ref()
+        .is_some_and(|e| !e.is_conversion() && e.installed_minute.is_some()))
+        .expect("installed import").id;
+    let key = format!("equipment-import:{id}");
+    let invoice = world.finance.private_credit.investments.remove(&key).unwrap();
+    assert_eq!(world.validate_equipment_books().unwrap_err().to_string(), "missing or mismatched equipment investment");
+    world.finance.private_credit.investments.insert(key, invoice);
+    world.validate_equipment_books()?;
+    world.freight.lots.get_mut(&id).unwrap().equipment.as_mut().unwrap().source_stock.clear();
+    assert_eq!(world.validate_equipment_books().unwrap_err().to_string(), "invalid saved equipment stock endpoints");
+    Ok(())
 }
 
 #[cfg(test)]

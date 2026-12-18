@@ -713,7 +713,13 @@ impl InitialWorld {
         self.freight.moving.keys().copied()
     }
 
+    #[cfg(test)]
     pub(crate) fn validate_freight(&mut self) -> io::Result<()> {
+        self.restore_freight_routes()?;
+        self.validate_equipment_books()
+    }
+
+    pub(super) fn restore_freight_routes(&mut self) -> io::Result<()> {
         let mut used = BTreeSet::new();
         let mut moving = BTreeMap::new();
         let mut sales = 0;
