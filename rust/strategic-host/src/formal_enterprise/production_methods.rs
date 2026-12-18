@@ -7,7 +7,8 @@ use super::{
 use crate::{
     formal_enterprise::Line,
     tech_pm::{
-        catalog, FacilityPmState, FacilitySnapshot, LocalTerms, OldMethodClose, RetrofitResources,
+        catalog, FacilityPmState, FacilitySnapshot, LocalTerms, OldMethodClose, ProductionMethod,
+        RetrofitResources,
     },
 };
 use std::{
@@ -18,6 +19,34 @@ use std::{
 #[path = "retrofit_propensity.rs"]
 mod propensity;
 use propensity::HORIZON;
+
+// Supply gates affect the projected margin, not the cost of restarting.
+// Only paid plant stock offsets purchases. Market inventory belongs to sellers.
+fn operating_week(
+    method: &ProductionMethod,
+    terms: &LocalTerms<'_>,
+    stock: &BTreeMap<String, i64>,
+    landed: impl Fn(&str) -> Option<f64>,
+) -> Option<i64> {
+    let batches = i128::from(method.batches_per_day) * 7;
+    let mut payroll = 0;
+    for post in &method.labor {
+        let rate = (terms.hourly_wage_milli)(&post.occupation_id, post.skill_id.as_deref())
+            .filter(|rate| *rate > 0)?;
+        payroll += i128::from(rate) * i128::from(post.workers)
+            * i128::from(method.hours_per_worker) * batches;
+    }
+    let mut inputs = 0.;
+    for (good, qty) in &method.inputs_milli {
+        let paid = stock.get(good).copied().unwrap_or(0).max(0);
+        let need = i128::from(*qty) * batches - i128::from(paid);
+        if need > 0 {
+            inputs += need as f64 * landed(good).filter(|p| p.is_finite() && *p > 0.)?;
+        }
+    }
+    let week = payroll.checked_add(inputs.ceil() as i128)?.checked_add(999)? / 1000;
+    (week <= i128::from(MAX_AMOUNT)).then_some(week as i64)
+}
 
 impl InitialWorld {
     pub fn player_production_method(&self, firm: &str) -> Option<&FacilityPmState> {
@@ -248,8 +277,8 @@ impl InitialWorld {
 
         // P73-B settles the actual bill, including substitutions. Do not
         // reconstruct prepaid balances from nominal completed batch counts.
-        let reserved = plant
-            .shift_stock(self.enterprises.material_stock(firm), site)
+        let paid_stock = plant.shift_stock(self.enterprises.material_stock(firm), site);
+        let reserved = paid_stock
             .initial_materials()
             .values()
             .map(|&qty| qty as u64)
@@ -357,18 +386,12 @@ impl InitialWorld {
                 }
             }
             let owner = owner.to_owned();
-            let offer = (owner == firm && payer == plant.account())
+            let cushion = operating_week(active, &terms, paid_stock.initial_materials(), |id| {
+                node.goods.get(id).map(|row| row.input_price())
+            });
+            let offer = (owner == firm && payer == plant.account() && cushion.is_some())
                 .then(|| self.retrofit_offer(plant))
                 .flatten();
-            // Grants and wage claims are already unavailable. Keep a full
-            // operating week at the current line's landed costs as well.
-            let cushion = decision
-                .estimates
-                .iter()
-                .find(|e| e.method_id == active.id)
-                .map(|e| ((e.daily.inputs_milli + e.daily.payroll_milli) * 7 + 999) / 1000)
-                .unwrap_or(i128::from(MAX_AMOUNT))
-                .clamp(0, i128::from(MAX_AMOUNT)) as i64;
             let mut best = None;
             let mut surplus = 0;
             for estimate in decision
@@ -378,13 +401,22 @@ impl InitialWorld {
             {
                 let method = options.method(estimate.method_id)?;
                 let full = cash - i64::from(method.retrofit_centimes);
-                let own = (full - cushion).max(0);
+                let own = cushion.map_or(0, |week| (full - week).max(0));
                 let budget = offer.as_ref().map_or(full, |o| full.max(o.budget(own)));
-                let Some(kit) =
-                    self.quote_kit(plant, &center, method, lines as u32, &owner, budget)?
-                else {
-                    continue;
-                };
+                let quote = self.quote_kit(plant, &center, method, lines as u32, &owner, budget)?;
+                #[cfg(test)]
+                if std::env::var_os("WWO_YEAR_DIR").is_some() {
+                    // Match the 493 diagnostic's unrestricted quote, without
+                    // reserving capacity or passing it to checkout.
+                    let invoice = match &quote {
+                        Some(kit) => Some(kit.total),
+                        None => self.quote_kit(plant, &center, method, lines as u32, &owner, MAX_AMOUNT)?.map(|kit| kit.total),
+                    };
+                    let limit = offer.as_ref().map_or(0, |o| o.limit());
+                    let active_estimate = decision.estimates.iter().any(|e| e.method_id == active.id);
+                    eprintln!("P494B candidate day={} firm={firm} target={} active={active_estimate} cushion={cushion:?} own={own} full={full} limit={limit} budget={budget} invoice={invoice:?} quoted={}", clock.current_day(), method.id, quote.is_some());
+                }
+                let Some(kit) = quote else { continue };
                 // Daily accounts already charge fuel. Replace the first day's local cost with its invoice.
                 let fuel = method
                     .starting_fuel(active)
@@ -408,7 +440,7 @@ impl InitialWorld {
                 } else {
                     None
                 };
-                let interest = loan.as_ref().map_or(0, |l| l.total_due - l.principal);
+                let interest: i64 = loan.iter().flatten().map(|l| l.total_due - l.principal).sum();
                 let net = net - i128::from(interest) * 1000;
                 if net > surplus {
                     surplus = net;

@@ -3,7 +3,7 @@
 use super::{invalid, private_credit::*, InitialWorld, MINUTES_PER_DAY};
 use crate::{
     formal_enterprise::IndustrialPlant,
-    formal_ledger::{Exception, PaymentLeg, MAX_AMOUNT},
+    formal_ledger::{Exception, Ledger, PaymentLeg, MAX_AMOUNT},
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
@@ -78,6 +78,12 @@ fn annuity(principal: i64) -> i64 {
 }
 
 impl RetrofitLoan {
+    pub(in crate::formal_bootstrap) fn order(&self) -> &str {
+        self.kit
+            .split_once("|share:")
+            .map_or(&self.kit, |(order, _)| order)
+    }
+
     pub(super) fn issue_id(&self) -> String {
         format!("private_credit:issue:{}", self.kit)
     }
@@ -110,22 +116,86 @@ impl RetrofitLoan {
             (interest - self.paid_interest).max(0),
         )
     }
+}
 
-    fn settle(&mut self, day: i64, cash: i64) -> (i64, i64) {
-        let (debt, coupon) = self.due(day);
-        let interest = cash.min(coupon);
-        let principal = (cash - interest).min(debt);
-        self.paid_interest += interest;
-        self.paid_principal += principal;
-        if (principal, interest) == (debt, coupon) {
-            self.first_overdue_day = None;
-        } else {
-            let start = self.first_overdue_day.get_or_insert(day);
-            if day - *start >= (DEFAULT_PERIODS_IN_ARREARS - 1) * PERIOD_DAYS {
-                self.default_day = Some(day);
+// Split limited cash by original contributions. A bank already current
+// cannot collect a second time. Redistribute any excess to unpaid members.
+fn distribute(
+    weights: &BTreeMap<String, i64>,
+    due: &BTreeMap<String, i64>,
+    cash: i64,
+) -> BTreeMap<String, i64> {
+    if cash >= due.values().sum::<i64>() {
+        return due.clone();
+    }
+    let mut eligible = weights.clone();
+    let mut paid = BTreeMap::new();
+    let mut remaining = cash;
+    loop {
+        let split = weighted_split(&eligible, remaining);
+        let n = eligible.len();
+        eligible.retain(|id, _| {
+            if split[id] <= due[id] {
+                return true;
             }
+            paid.insert(id.clone(), due[id]);
+            remaining -= due[id];
+            false
+        });
+        if eligible.len() == n {
+            paid.extend(split);
+            return paid;
         }
-        (principal, interest)
+    }
+}
+
+// One payment clock per order. Interest clears before principal.
+fn settle(shares: &mut [RetrofitLoan], day: i64, cash: i64) -> Vec<(i64, i64)> {
+    let mut weights = BTreeMap::new();
+    let mut debts = BTreeMap::new();
+    let mut coupons = BTreeMap::new();
+    for loan in shares.iter() {
+        let (p, i) = loan.due(day);
+        weights.insert(loan.lender.clone(), loan.principal);
+        debts.insert(loan.lender.clone(), p);
+        coupons.insert(loan.lender.clone(), i);
+    }
+    let interest = distribute(&weights, &coupons, cash);
+    let principal = distribute(&weights, &debts, cash - interest.values().sum::<i64>());
+    let current = principal == debts && interest == coupons;
+    shares
+        .iter_mut()
+        .map(|loan| {
+            let p = principal[&loan.lender];
+            let i = interest[&loan.lender];
+            loan.paid_principal += p;
+            loan.paid_interest += i;
+            if current {
+                loan.first_overdue_day = None;
+            } else {
+                let start = loan.first_overdue_day.get_or_insert(day);
+                if day - *start >= (DEFAULT_PERIODS_IN_ARREARS - 1) * PERIOD_DAYS {
+                    loan.default_day = Some(day);
+                }
+            }
+            (p, i)
+        })
+        .collect()
+}
+
+// Nested advances use the ledger's existing rollback for every participating
+// bank. Only publish contracts after the last advance and the kit both post.
+pub(in crate::formal_bootstrap) fn fund(
+    ledger: &mut Ledger,
+    issues: &[Cashflow],
+    minute: i64,
+    checkout: &dyn Fn(&mut Ledger) -> io::Result<()>,
+) -> io::Result<()> {
+    match issues.split_first() {
+        None => checkout(ledger),
+        Some((issue, rest)) => ledger.with_retrofit_advance(issue.leg(), minute, |book| {
+            fund(book, rest, minute, checkout)
+        }),
     }
 }
 
@@ -176,11 +246,16 @@ impl PrivateCredit {
 }
 
 pub(in crate::formal_bootstrap) struct Offer {
-    lender: String,
+    limits: BTreeMap<String, i64>,
     limit: i64,
 }
 
 impl Offer {
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn limit(&self) -> i64 {
+        self.limit
+    }
+
     pub(in crate::formal_bootstrap) fn budget(&self, own: i64) -> i64 {
         (own * 10 / 3).min(own + self.limit).min(MAX_AMOUNT)
     }
@@ -192,26 +267,43 @@ impl Offer {
         day: i64,
         invoice: i64,
         own: i64,
-    ) -> Option<RetrofitLoan> {
+    ) -> Option<Vec<RetrofitLoan>> {
         let principal = advance(invoice);
         if principal > self.limit || invoice - principal > own || principal < PERIODS {
             return None;
         }
-        Some(RetrofitLoan {
-            kit: kit.into(),
-            borrower: plant.organization(),
-            firm: plant.firm(),
-            lender: self.lender.clone(),
-            issued_day: day,
-            invoice,
-            principal,
-            total_due: annuity(principal),
-            paid_principal: 0,
-            paid_interest: 0,
-            first_overdue_day: None,
-            default_day: None,
-            estate_day: None,
-        })
+        let largest = self.limits.iter().max_by_key(|(_, limit)| *limit)?;
+        let shares = if *largest.1 >= principal {
+            BTreeMap::from([(largest.0.clone(), principal)])
+        } else {
+            apportion(&self.limits, principal)
+        };
+        let joint = shares.len() > 1;
+        Some(
+            shares
+                .into_iter()
+                .filter(|(_, n)| *n > 0)
+                .map(|(lender, principal)| RetrofitLoan {
+                    kit: if joint {
+                        format!("{kit}|share:{lender}")
+                    } else {
+                        kit.into()
+                    },
+                    borrower: plant.organization(),
+                    firm: plant.firm(),
+                    lender,
+                    issued_day: day,
+                    invoice,
+                    principal,
+                    total_due: annuity(principal),
+                    paid_principal: 0,
+                    paid_interest: 0,
+                    first_overdue_day: None,
+                    default_day: None,
+                    estate_day: None,
+                })
+                .collect(),
+        )
     }
 }
 
@@ -237,57 +329,93 @@ impl InitialWorld {
         {
             return None;
         }
-        credit
-            .banks()
-            .filter_map(|bank| {
-                let id = &bank.organization;
-                if bank.status != BankStatus::Operating
-                    || self.player_directs(id)
-                    || self.crisis_bank_restricted(id)
-                    || self.organization(id)?.unit != plant.polity
+        let candidates = credit.banks().filter_map(|bank| {
+            let id = &bank.organization;
+            if bank.status != BankStatus::Operating
+                || self.player_directs(id)
+                || self.crisis_bank_restricted(id)
+            {
+                return None;
+            }
+            bank.check_reserve(&self.ledger).ok()?;
+            let balance = self.ledger.default_account(&bank.owner())?;
+            let used: i64 = credit
+                .loans()
+                .filter(|l| !l.closed && l.order.lender == *id && l.order.borrower == org)
+                .map(|l| l.remaining_principal)
+                .sum();
+            let limit = (bank.single_borrower_limit() - used)
+                .min(balance.available)
+                .min(balance.cash - bank.reserve_commitment());
+            let unit = self.organization(id)?.unit.clone();
+            (limit > 0).then(|| (id.clone(), unit, limit))
+        });
+        let policy = self.trade_policy();
+        let destination = self
+            .credit_center(plant)
+            .ok()
+            .and_then(|center| center.strip_prefix("market:center:").map(str::to_owned))
+            .or_else(|| {
+                self.transport
+                    .network()
+                    .area_node(&plant.polity)
+                    .map(str::to_owned)
+            });
+        let mut limits = BTreeMap::new();
+        for (id, unit, cap) in candidates {
+            if unit != plant.polity {
+                let Some(to) = &destination else { continue };
+                let Some(from) = self.transport.network().area_node(&unit).map(str::to_owned)
+                else {
+                    continue;
+                };
+                let Some(modes) =
+                    policy.modes(&unit, &plant.polity, Some(&[from.clone(), to.clone()]))
+                else {
+                    continue;
+                };
+                // Use the live reverse route tree, including closures and
+                // naval restrictions. Looking up credit consumes no slots.
+                let (Some(start), Some(end)) = (
+                    self.transport.freight_station(&from),
+                    self.transport.freight_station(to),
+                ) else {
+                    continue;
+                };
+                if start != end
+                    && self.transport.freight_rates_from(start, end, modes, false)[start].is_none()
                 {
-                    return None;
+                    continue;
                 }
-                bank.check_reserve(&self.ledger).ok()?;
-                let balance = self.ledger.default_account(&bank.owner())?;
-                let used: i64 = credit
-                    .loans()
-                    .filter(|l| !l.closed && l.order.lender == *id && l.order.borrower == org)
-                    .map(|l| l.remaining_principal)
-                    .sum();
-                let limit = (bank.single_borrower_limit() - used)
-                    .min(balance.available)
-                    .min(balance.cash - bank.reserve_commitment());
-                (limit >= PERIODS).then(|| Offer {
-                    lender: id.clone(),
-                    limit,
-                })
-            })
-            .max_by_key(|o| o.limit)
+            }
+            limits.insert(id, cap);
+        }
+        let limit = limits
+            .values()
+            .fold(0i64, |n, cap| (n + cap).min(MAX_AMOUNT));
+        (limit >= PERIODS).then_some(Offer { limits, limit })
     }
 
     pub(in crate::formal_bootstrap) fn service_retrofits(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         let minute = self.clock.snapshot().total_minutes;
-        let due: Vec<_> = self
-            .private_credit()
-            .retrofit_loans()
-            .filter(|l| {
-                l.default_day.is_none()
-                    && l.remaining_principal() > 0
-                    && day > l.issued_day
-                    && (l.first_overdue_day.is_some() || (day - l.issued_day) % PERIOD_DAYS == 0)
-            })
-            .map(|l| l.kit.clone())
-            .collect();
-        for key in due {
-            let mut loan = self.private_credit().retrofits[&key].clone();
-            let batch = format!("retrofit-service:{key}:{day}");
-            if self.ledger.has_payment_batch(&batch) {
+        let mut groups = BTreeMap::<String, Vec<RetrofitLoan>>::new();
+        for l in self.private_credit().retrofit_loans() {
+            if l.default_day.is_none()
+                && day > l.issued_day
+                && (l.first_overdue_day.is_some() || (day - l.issued_day) % PERIOD_DAYS == 0)
+            {
+                groups.entry(l.order().into()).or_default().push(l.clone());
+            }
+        }
+        for (order, mut loans) in groups {
+            let batch = format!("retrofit-service:{order}:{day}");
+            if loans.iter().all(|l| l.remaining_principal() == 0)
+                || self.ledger.has_payment_batch(&batch)
+            {
                 continue;
             }
-            let bank = &self.private_credit().banks[&loan.lender];
-            bank.check_reserve(&self.ledger)?;
+            let loan = &loans[0];
             let balance = self
                 .ledger
                 .default_account(&loan.firm)
@@ -298,27 +426,34 @@ impl InitialWorld {
             } else {
                 (balance.available - self.ledger.dividend_guard(payer, &loan.firm)).max(0)
             };
-            let (principal, interest) = loan.settle(day, cash);
-            if bank.interest_received > MAX_AMOUNT - interest {
-                return Err(invalid("retrofit interest exceeds bank limits"));
+            let mut flows = Vec::new();
+            let paid = settle(&mut loans, day, cash);
+            for (loan, &(principal, interest)) in loans.iter().zip(&paid) {
+                let key = &loan.kit;
+                let bank = &self.private_credit().banks[&loan.lender];
+                bank.check_reserve(&self.ledger)?;
+                if bank.interest_received > MAX_AMOUNT - interest {
+                    return Err(invalid("retrofit interest exceeds bank limits"));
+                }
+                flows.extend(
+                    [
+                        ("private_loan_interest", interest),
+                        ("loan_repayment", principal),
+                    ]
+                    .into_iter()
+                    .filter(|(_, n)| *n > 0)
+                    .map(|(kind, amount)| Cashflow {
+                        id: format!("private_credit:{kind}:{key}:{day}"),
+                        from: payer.into(),
+                        to: bank.account.clone(),
+                        amount,
+                        minute,
+                        kind: kind.into(),
+                        reference: key.clone(),
+                        external_order: false,
+                    }),
+                );
             }
-            let flows: Vec<_> = [
-                ("private_loan_interest", interest),
-                ("loan_repayment", principal),
-            ]
-            .into_iter()
-            .filter(|(_, n)| *n > 0)
-            .map(|(kind, amount)| Cashflow {
-                id: format!("private_credit:{kind}:{key}:{day}"),
-                from: payer.into(),
-                to: bank.account.clone(),
-                amount,
-                minute,
-                kind: kind.into(),
-                reference: key.clone(),
-                external_order: false,
-            })
-            .collect();
             let legs: Vec<_> = flows.iter().map(|f| f.leg()).collect();
             self.finance.trade_ledger(&mut self.ledger)?.batch_payment(
                 &batch,
@@ -326,18 +461,20 @@ impl InitialWorld {
                 minute,
                 &BTreeMap::new(),
             )?;
-            if loan.default_day.is_some() {
-                self.ledger
-                    .mark_exception(&loan.issue_id(), Exception::Default)?;
-            }
             let credit = &mut self.finance.private_credit;
-            let lender = loan.lender.clone();
-            credit.banks.get_mut(&lender).unwrap().interest_received += interest;
+            for (loan, (_, interest)) in loans.into_iter().zip(paid) {
+                if loan.default_day.is_some() {
+                    self.ledger
+                        .mark_exception(&loan.issue_id(), Exception::Default)?;
+                }
+                let lender = loan.lender.clone();
+                credit.banks.get_mut(&lender).unwrap().interest_received += interest;
+                credit.retrofits.insert(loan.kit.clone(), loan);
+                credit.update_reserve(&mut self.ledger, &lender)?;
+            }
             for f in flows {
                 credit.flows.insert(f.id.clone(), f);
             }
-            credit.retrofits.insert(key, loan);
-            credit.update_reserve(&mut self.ledger, &lender)?;
         }
         Ok(())
     }
@@ -345,134 +482,184 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_retrofits(&self) -> io::Result<()> {
         let credit = self.private_credit();
         let bad = || invalid("retrofit credit differs from freight, contract or settlement");
+        let mut groups = BTreeMap::<&str, Vec<&RetrofitLoan>>::new();
         for (key, loan) in &credit.retrofits {
-            let bank = credit.banks.get(&loan.lender).ok_or_else(bad)?;
-            let plant = &self
-                .enterprises
-                .lines
-                .get(&loan.firm)
-                .ok_or_else(bad)?
-                .plant;
-            let payer = plant.account();
-            let issue = credit.flows.get(&loan.issue_id()).ok_or_else(bad)?;
-            if key != &loan.kit
-                || loan.borrower != plant.organization()
-                || loan.borrower == loan.lender
-                || !self
-                    .ledger
-                    .has_payment_batch(&format!("retrofit-funding:{key}"))
-                || !(0..=self.clock.current_day()).contains(&loan.issued_day)
-                || !(1..=MAX_AMOUNT).contains(&loan.invoice)
-                || loan.principal != advance(loan.invoice)
-                || loan.principal < PERIODS
-                || loan.total_due != annuity(loan.principal)
-                || self.retrofit_invoice(key, &loan.firm, loan.issued_day) != Some(loan.invoice)
-                || issue.from != bank.account
-                || issue.to != payer
-                || issue.kind != "loan_issue"
-                || issue.amount != loan.principal
-                || issue.reference != *key
-                || issue.minute != loan.issued_day * MINUTES_PER_DAY
+            if key != &loan.kit {
+                return Err(bad());
+            }
+            groups.entry(loan.order()).or_default().push(loan);
+        }
+        for (order, loans) in groups {
+            let first = loans[0];
+            if !(1..=MAX_AMOUNT).contains(&first.invoice)
+                || advance(first.invoice) < PERIODS
+                || loans.iter().map(|l| i128::from(l.principal)).sum::<i128>()
+                    != i128::from(advance(first.invoice))
             {
                 return Err(bad());
             }
-            let mut replay = RetrofitLoan {
-                paid_principal: 0,
-                paid_interest: 0,
-                first_overdue_day: None,
-                default_day: None,
-                ..loan.clone()
-            };
-            let mut count = 1;
+            for &loan in &loans {
+                let key = &loan.kit;
+                let bank = credit.banks.get(&loan.lender).ok_or_else(bad)?;
+                let plant = &self
+                    .enterprises
+                    .lines
+                    .get(&loan.firm)
+                    .ok_or_else(bad)?
+                    .plant;
+                let payer = plant.account();
+                let issue = credit.flows.get(&loan.issue_id()).ok_or_else(bad)?;
+                let expected = if loans.len() == 1 {
+                    order.to_owned()
+                } else {
+                    format!("{order}|share:{}", loan.lender)
+                };
+                if *key != expected
+                    || loan.invoice != first.invoice
+                    || loan.issued_day != first.issued_day
+                    || loan.estate_day != first.estate_day
+                    || loan.borrower != plant.organization()
+                    || loan.borrower == loan.lender
+                    || !self
+                        .ledger
+                        .has_payment_batch(&format!("retrofit-funding:{key}"))
+                    || !(0..=self.clock.current_day()).contains(&loan.issued_day)
+                    || !(1..=MAX_AMOUNT).contains(&loan.invoice)
+                    || !(1..=advance(loan.invoice)).contains(&loan.principal)
+                    || loan.total_due != annuity(loan.principal)
+                    || self.retrofit_invoice(order, &loan.firm, loan.issued_day)
+                        != Some(loan.invoice)
+                    || issue.from != bank.account
+                    || issue.to != payer
+                    || issue.kind != "loan_issue"
+                    || issue.amount != loan.principal
+                    || issue.reference != *key
+                    || issue.minute != loan.issued_day * MINUTES_PER_DAY
+                {
+                    return Err(bad());
+                }
+            }
+            let mut replay: Vec<_> = loans
+                .iter()
+                .map(|&loan| RetrofitLoan {
+                    paid_principal: 0,
+                    paid_interest: 0,
+                    first_overdue_day: None,
+                    default_day: None,
+                    ..loan.clone()
+                })
+                .collect();
+            let loan = first;
+            let mut counts = vec![1usize; loans.len()];
             let last = self
                 .clock
                 .current_day()
                 .min(loan.issued_day + PERIOD_DAYS * (PERIODS + DEFAULT_PERIODS_IN_ARREARS));
             for day in loan.issued_day + PERIOD_DAYS..=last {
-                if replay.default_day.is_some() || replay.remaining_principal() == 0 {
+                if replay[0].default_day.is_some()
+                    || replay.iter().all(|l| l.remaining_principal() == 0)
+                {
                     break;
                 }
-                if replay.first_overdue_day.is_none() && (day - loan.issued_day) % PERIOD_DAYS != 0
+                if replay[0].first_overdue_day.is_none()
+                    && (day - loan.issued_day) % PERIOD_DAYS != 0
                 {
                     continue;
                 }
-                let mut paid = |kind: &str| -> io::Result<i64> {
-                    let id = format!("private_credit:{kind}:{key}:{day}");
-                    let Some(f) = credit.flows.get(&id) else {
-                        return Ok(0);
+                let mut actual = Vec::new();
+                let mut total = 0i64;
+                for (loan, count) in loans.iter().zip(&mut counts) {
+                    let key = &loan.kit;
+                    let bank = &credit.banks[&loan.lender];
+                    let payer = self.enterprises.lines[&loan.firm].plant.account();
+                    let mut paid = |kind: &str| -> io::Result<i64> {
+                        let id = format!("private_credit:{kind}:{key}:{day}");
+                        let Some(f) = credit.flows.get(&id) else {
+                            return Ok(0);
+                        };
+                        if f.kind != kind
+                            || f.from != payer
+                            || f.to != bank.account
+                            || f.reference != *key
+                            || f.minute != day * MINUTES_PER_DAY
+                        {
+                            return Err(bad());
+                        }
+                        *count += 1;
+                        Ok(f.amount)
                     };
-                    if f.kind != kind
-                        || f.from != payer
-                        || f.to != bank.account
-                        || f.reference != *key
-                        || f.minute != day * MINUTES_PER_DAY
-                    {
-                        return Err(bad());
-                    }
-                    count += 1;
-                    Ok(f.amount)
-                };
-                let principal = paid("loan_repayment")?;
-                let interest = paid("private_loan_interest")?;
-                if replay.settle(day, principal + interest) != (principal, interest) {
+                    let principal = paid("loan_repayment")?;
+                    let interest = paid("private_loan_interest")?;
+                    total = total
+                        .checked_add(principal)
+                        .and_then(|v| v.checked_add(interest))
+                        .ok_or_else(bad)?;
+                    actual.push((principal, interest));
+                }
+                if settle(&mut replay, day, total) != actual {
                     return Err(bad());
                 }
             }
-            let estate = self
-                .auctions()
-                .listings()
-                .map(|(_, lot)| lot)
-                .chain(self.auctions().sales().map(|(lot, _)| lot))
-                .find(|lot| lot.loans.contains(key));
-            if loan.estate_day != estate.map(|lot| lot.listed) {
-                return Err(bad());
-            }
-            if let Some(lot) = estate {
-                let default = replay.default_day.ok_or_else(bad)?;
-                if default > lot.listed || lot.firm != loan.firm {
+            for ((loan, mut replay), mut count) in loans.into_iter().zip(replay).zip(counts) {
+                let key = &loan.kit;
+                let bank = &credit.banks[&loan.lender];
+                let payer = self.enterprises.lines[&loan.firm].plant.account();
+                let estate = self
+                    .auctions()
+                    .listings()
+                    .map(|(_, lot)| lot)
+                    .chain(self.auctions().sales().map(|(lot, _)| lot))
+                    .find(|lot| lot.loans.contains(key));
+                if loan.estate_day != estate.map(|lot| lot.listed) {
                     return Err(bad());
                 }
-                for f in credit.flows.values().filter(|f| {
-                    f.reference == *key
-                        && (f.id.starts_with("private_credit:recovery:")
-                            || f.id.starts_with("private_credit:estate_interest:"))
-                }) {
-                    let day = f.minute / MINUTES_PER_DAY;
-                    if f.from != payer
-                        || f.to != bank.account
-                        || day < lot.listed
-                        || lot.sale.as_ref().is_some_and(|s| day > s.day)
-                    {
+                if let Some(lot) = estate {
+                    let default = replay.default_day.ok_or_else(bad)?;
+                    if default > lot.listed || lot.firm != loan.firm {
                         return Err(bad());
                     }
-                    match f.kind.as_str() {
-                        "loan_repayment"
-                            if f.id.starts_with("private_credit:recovery:")
-                                && f.amount <= replay.remaining_principal() =>
+                    for f in credit.flows.values().filter(|f| {
+                        f.reference == *key
+                            && (f.id.starts_with("private_credit:recovery:")
+                                || f.id.starts_with("private_credit:estate_interest:"))
+                    }) {
+                        let day = f.minute / MINUTES_PER_DAY;
+                        if f.from != payer
+                            || f.to != bank.account
+                            || day < lot.listed
+                            || lot.sale.as_ref().is_some_and(|s| day > s.day)
                         {
-                            replay.paid_principal += f.amount
+                            return Err(bad());
                         }
-                        "private_loan_interest"
-                            if f.id.starts_with("private_credit:estate_interest:")
-                                && f.amount <= replay.due(default).1 =>
-                        {
-                            replay.paid_interest += f.amount
+                        match f.kind.as_str() {
+                            "loan_repayment"
+                                if f.id.starts_with("private_credit:recovery:")
+                                    && f.amount <= replay.remaining_principal() =>
+                            {
+                                replay.paid_principal += f.amount
+                            }
+                            "private_loan_interest"
+                                if f.id.starts_with("private_credit:estate_interest:")
+                                    && f.amount <= replay.due(default).1 =>
+                            {
+                                replay.paid_interest += f.amount
+                            }
+                            _ => return Err(bad()),
                         }
-                        _ => return Err(bad()),
+                        count += 1;
                     }
-                    count += 1;
                 }
-            }
-            if replay != *loan
-                || count
-                    != credit
-                        .flows
-                        .values()
-                        .filter(|f| f.reference == *key)
-                        .count()
-                || loan.default_day.is_some() && !self.ledger.has_default(&loan.issue_id())
-            {
-                return Err(bad());
+                if replay != *loan
+                    || count
+                        != credit
+                            .flows
+                            .values()
+                            .filter(|f| f.reference == *key)
+                            .count()
+                    || loan.default_day.is_some() && !self.ledger.has_default(&loan.issue_id())
+                {
+                    return Err(bad());
+                }
             }
         }
         Ok(())

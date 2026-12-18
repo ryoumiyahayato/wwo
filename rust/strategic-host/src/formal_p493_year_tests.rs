@@ -8,6 +8,16 @@ use std::io::{BufWriter, Write};
 #[test]
 #[ignore = "installed British opening, 365 autonomous days"]
 fn p493_formal_year() -> io::Result<()> {
+    formal_days(365)
+}
+
+#[test]
+#[ignore = "installed British opening, retrofit comparison at 90 and 180 days"]
+fn p494_b_formal_retrofits() -> io::Result<()> {
+    formal_days(180)
+}
+
+fn formal_days(days: i64) -> io::Result<()> {
     let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
     let (_, mut world) = installed()?;
     world.validate_banknotes()?;
@@ -23,7 +33,16 @@ fn p493_formal_year() -> io::Result<()> {
     let mut sold = BTreeSet::new();
     let mut bulk = 0;
     let timer = Instant::now();
-    for day in 0..=365 {
+    if days == 180 {
+        let mut missing = BTreeMap::new();
+        for (plant, _) in world.industrial_plants() {
+            if world.production_method(&plant.firm()).is_none() {
+                *missing.entry(&plant.recipe).or_insert(0usize) += 1;
+            }
+        }
+        eprintln!("P494B missing={missing:?}");
+    }
+    for day in 0..=days {
         let opening = world.ledger.base_money();
         let mut net = 0;
         let mut error = 0.;
@@ -94,6 +113,18 @@ fn p493_formal_year() -> io::Result<()> {
             .map(|n| n.famine_deaths)
             .sum::<u64>();
         let (orders, delivered, started, switched) = world.retrofit_counts();
+        if days == 180 && matches!(day, 90 | 180) {
+            world.validate_kits()?;
+            world.validate_retrofits()?;
+            let shares = world.private_credit().retrofit_loans().count();
+            let loans = world
+                .private_credit()
+                .retrofit_loans()
+                .map(|l| l.order())
+                .collect::<BTreeSet<_>>()
+                .len();
+            eprintln!("P494B day={day} loans={loans} shares={shares} orders={orders} delivered={delivered} started={started} switched={switched}");
+        }
         writeln!(daily, "{day},{:.3},{cash},{authorized},{net},{goods},{error:e},{famine},{},{},{bulk},{orders},{delivered},{started},{switched}",
             timer.elapsed().as_secs_f64(), bought.len(), sold.len())?;
         reserves.flush()?;
