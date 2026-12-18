@@ -58,6 +58,7 @@ pub(super) struct Pages {
     recent: BTreeMap<Key, u64>,
     generation: u64,
     last: Option<(u64, Camera)>,
+    coverage: Option<(u64, f64, [f64; 4])>,
 }
 
 impl Pages {
@@ -74,6 +75,7 @@ impl Pages {
             recent: BTreeMap::new(),
             generation: 0,
             last: None,
+            coverage: None,
         }
     }
 
@@ -204,6 +206,23 @@ impl Pages {
                 bounds[3].max(90. * lat.signum()),
             ];
         }
+        // A completed, fully covered rectangle remains valid across pans and
+        // fractional zooms at this SVG scale. Never reuse a truncated request.
+        if local
+            && !changed
+            && !self.pending()
+            && self.coverage.is_some_and(|(v, scale, area)| {
+                v == version
+                    && scale == ink_mpp
+                    && area[0] <= bounds[0]
+                    && area[1] <= bounds[1]
+                    && area[2] >= bounds[2]
+                    && area[3] >= bounds[3]
+            })
+        {
+            return;
+        }
+        self.coverage = None;
         // Conservatively cull hidden globe runs before budgeting SVG ink.
         // The chord to any point of a run is bounded by its angular radius.
         let (axes, origin) = camera.projection(size);
@@ -235,8 +254,9 @@ impl Pages {
             // Reuse only identical geographic frames and fully covered ranges.
             let mut projections = [None::<Projection>; 256];
             let mut covered = [None; 256];
-            let mut limit = COUNT;
+
             let mut collect = |area, wanted: &mut BTreeSet<Key>, limit: usize| {
+                covered.fill(None);
                 let mut emit = |owner: usize,
                                 [west, south, mut east, north]: [f32; 4],
                                 [a, b, c, d]: [f32; 4]| {
@@ -367,16 +387,25 @@ impl Pages {
                     frames.flag_spans(area, resolved, &mut emit);
                 }
             };
-            collect(bounds, &mut wanted, limit);
+            collect(bounds, &mut wanted, COUNT);
             if wanted.len() <= COUNT {
                 if camera.mpp >= start {
                     required.clone_from(&wanted);
                 }
-                // A speculative request never takes capacity from visible ink.
-                // Bound lookahead for densely fragmented coastlines.
-                if local && wanted.len() < 512 {
-                    limit = 512;
-                    collect(ahead, &mut wanted, limit - 1);
+                // Cover all edges symmetrically. On dense coastlines back
+                // off the margin instead of dropping the southern rows.
+                if local && wanted.len() < 640 && bias == 0 {
+                    let core = wanted.clone();
+                    for fraction in [1., 0.4, 0.15] {
+                        let area =
+                            std::array::from_fn(|i| bounds[i] + fraction * (ahead[i] - bounds[i]));
+                        collect(area, &mut wanted, 640);
+                        if wanted.len() <= 640 {
+                            self.coverage = Some((version, ink_mpp, area));
+                            break;
+                        }
+                        wanted.clone_from(&core);
+                    }
                 }
                 break;
             }
@@ -432,14 +461,21 @@ impl Pages {
                 self.recent.insert(*key, self.generation);
             }
             self.wanted = wanted;
+            let rebias = self.bias != bias;
             self.bias = bias;
-            self.advance(queue, true);
+            self.advance(queue, rebias);
         } else if self.pending() {
             self.advance(queue, false);
         }
     }
 
-    fn advance(&mut self, queue: &wgpu::Queue, mut dirty: bool) {
+    fn advance(&mut self, queue: &wgpu::Queue, rebias: bool) {
+        let mut changed = [false; 256];
+        if rebias {
+            for key in self.resident.keys() {
+                changed[key.source] = true;
+            }
+        }
         if let Some((trees, batches)) = self.job.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.job = None;
             self.trees = trees;
@@ -461,6 +497,7 @@ impl Pages {
                         .collect();
                     stale.sort_unstable();
                     for (_, key) in stale.into_iter().take(evict) {
+                        changed[key.source] = true;
                         self.resident.remove(&key);
                         self.recent.remove(&key);
                     }
@@ -479,7 +516,7 @@ impl Pages {
                     let slot = free.next().unwrap() as u32;
                     self.resident.insert(k, slot);
                     self.recent.insert(k, self.generation);
-                    dirty = true;
+                    changed[k.source] = true;
                     let offset = ((k.y - y) * w + (k.x - x)) * SIDE * 4;
                     queue.write_texture(
                         wgpu::TexelCopyTextureInfo {
@@ -529,7 +566,7 @@ impl Pages {
                 use rayon::prelude::*;
                 let mut count = 0;
                 for ((source, _, _, _), group) in &groups {
-                    if count >= 128 {
+                    if count >= 64 {
                         break;
                     }
                     count += group.len();
@@ -573,41 +610,53 @@ impl Pages {
                 let _ = tx.send((trees, batches));
             });
         }
-        if !dirty {
+        if !changed.contains(&true) {
             return;
         }
-        let mut table = vec![0u32; STRIDE * 256];
-        // Cache a 16x16 window of exact page addresses for each drawing.
-        // If multiple levels overlap, the sorted directory still covers all.
-        for row in table.chunks_exact_mut(STRIDE) {
-            row[DIRECT..].fill(u32::MAX);
-        }
-        for (&k, &slot) in &self.resident {
-            let row = k.source * STRIDE;
-            table[row] += 1;
-            let index = row + table[row] as usize;
-            table[index] = k.level << 18 | k.y << 9 | k.x;
-            table[index + COUNT] = slot;
-            let direct = row + DIRECT + ((k.y % 16) * 16 + k.x % 16) as usize;
-            if table[direct] == u32::MAX || self.wanted.contains(&k) {
-                table[direct] = table[row];
-            }
-        }
-        for row in table.chunks_exact_mut(STRIDE) {
-            let count = row[0] as usize;
-            if count == 0 {
+        // Only inserted/evicted sources and scale changes invalidate the
+        // directory. A direct-window collision falls back to exact search.
+        let mut rows = BTreeMap::new();
+        for (source, dirty) in changed.iter().enumerate() {
+            if !dirty {
                 continue;
             }
-            row[0] |= self.bias << 16;
+            let mut row = vec![0u32; STRIDE];
+            row[DIRECT..].fill(u32::MAX);
+            rows.insert(source, row);
         }
-        write_texture_region(
-            queue,
-            &self.ink,
-            [STRIDE as u32, 256, 1],
-            4,
-            bytemuck::cast_slice(&table),
-            0,
-            wgpu::Origin3d { x: 16, y: 0, z: 0 },
-        );
+        for (&k, &slot) in &self.resident {
+            let Some(row) = rows.get_mut(&k.source) else {
+                continue;
+            };
+            row[0] += 1;
+            let i = row[0] as usize;
+            row[i] = k.level << 18 | k.y << 9 | k.x;
+            row[i + COUNT] = slot;
+            let direct = DIRECT + ((k.y % 16) * 16 + k.x % 16) as usize;
+            if row[direct] == u32::MAX || self.wanted.contains(&k) {
+                row[direct] = row[0];
+            }
+        }
+        for (source, mut row) in rows {
+            row[0] |= self.bias << 16;
+            write_texture_region(
+                queue,
+                &self.ink,
+                [STRIDE as u32, 1, 1],
+                4,
+                bytemuck::cast_slice(&row),
+                0,
+                wgpu::Origin3d {
+                    x: 16,
+                    y: source as u32,
+                    z: 0,
+                },
+            );
+        }
+        // Deferred presentation does not submit draws. Flush staged uploads
+        // per batch so they don't accumulate behind a long SVG raster job.
+        if self.missing_visible() {
+            queue.submit([]);
+        }
     }
 }

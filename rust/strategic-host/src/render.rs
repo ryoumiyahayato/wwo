@@ -19,6 +19,7 @@ use wwo_map_lab::military_grid::{MilitaryCell, BAND_COUNT, BAND_LONGITUDE_DEGREE
 
 mod blocks;
 mod flag_pages;
+mod ground_bands;
 const OWNER_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Uint;
 const FLAG_POSE_ROW_BYTES: usize = std::mem::size_of::<FlagUniform>();
 const FLAG_POSE_TEXEL_BYTES: u32 = 4;
@@ -897,6 +898,8 @@ struct GroundSurface {
     survey_bounds:Vec<[f64;4]>,
     local_surveys:Option<[LocalSurvey;2]>,
     active_site:Option<usize>,
+    bands:Vec<Vec<u32>>,
+    active_band:Option<usize>,
     district_offset:u64,
     road_bounds:Vec<[f64;4]>,
     city_masks:Vec<crate::cold_scene::CityMask>,
@@ -997,7 +1000,7 @@ impl GroundSurface {
         let city_water=Self::city_buffer(device,&initial);
         let water_pixels=water_pixels(device,4);
         let group=Self::bind(device,&layout,&repeat,&pbr_details,&landscape,&materials,&water,&water_pixels,&city_water);
-        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,city_source:city_geometry,survey_bounds,local_surveys,active_site:None,district_offset,road_bounds,city_masks,water_pixels,water_raster:None,loaded:false,custom_art:false}
+        Self{layout,group,repeat,landscape,pbr_details,materials,city_materials,water,city_water,city_source:city_geometry,survey_bounds,local_surveys,active_site:None,bands:Vec::new(),active_band:None,district_offset,road_bounds,city_masks,water_pixels,water_raster:None,loaded:false,custom_art:false}
     }
 
     fn city_buffer(device:&wgpu::Device,contents:&[u8])->wgpu::Buffer {
@@ -1026,27 +1029,41 @@ impl GroundSurface {
         } else {None};
         // District offsets are relative to their own root. A zero prefix
         // provides empty survey directories without dropping any road in view.
-        let start=if survey {0} else if district {self.district_offset as usize}
-            else {self.city_source.len()-crate::terrain::CLIMATE_BYTES-16};
-        let len=self.city_source.len()-start+if survey {0} else {16};
-        if self.active_site==site && (site.is_some() || len as u64==self.city_water.size()) {return;}
+        let band=if district && !full && !self.bands.is_empty() && (!survey || site.is_some()) {
+            ground_bands::select(camera,size,self.active_band)
+        } else {None};
+        let distant=self.city_source.len()-crate::terrain::CLIMATE_BYTES-16;
+        let district_start=self.district_offset as usize;
+        let suffix=district_start+crate::terrain::CITY_WORDS*4;
+        let prefix=site.map(|i|&self.local_surveys.as_ref().unwrap()[i]);
+        let start=if district {district_start} else {distant};
+        let tail=&self.city_source[start..];
+        let len=if survey && site.is_none() {self.city_source.len()} else {
+            prefix.map_or(16,|local|local.prefix.len()) + tail.len()
+                - band.map_or(0,|i|4*(crate::terrain::CITY_WORDS-self.bands[i].len()))
+        };
+        if self.active_site==site && self.active_band==band && len as u64==self.city_water.size() {return;}
         self.active_site=site;
-        self.city_water=if let Some(i)=site {
-            let local=&self.local_surveys.as_ref().unwrap()[i];
-            let tail=&self.city_source[self.district_offset as usize..];
-            let mut bytes=Vec::with_capacity(local.prefix.len()+tail.len());
-            bytes.extend_from_slice(&local.prefix);
-            bytes.extend_from_slice(&tail[..tail.len()-16]);
-            bytes.extend_from_slice(&((local.prefix.len()/4) as u32).to_le_bytes());
-            bytes.extend_from_slice(bytemuck::cast_slice(&local.offsets));
+        self.active_band=band;
+        self.city_water=if survey && site.is_none() {Self::city_buffer(device,&self.city_source)} else {
+            let mut bytes=Vec::with_capacity(len);
+            let offsets=if let Some(local)=prefix {
+                bytes.extend_from_slice(&local.prefix);
+                local.offsets
+            } else {
+                bytes.resize(16,0);
+                [0;3]
+            };
+            let root=if district {(bytes.len()/4) as u32} else {0};
+            if let Some(i)=band {
+                bytes.extend_from_slice(bytemuck::cast_slice(&self.bands[i]));
+                bytes.extend_from_slice(&self.city_source[suffix..self.city_source.len()-16]);
+            } else {
+                bytes.extend_from_slice(&tail[..tail.len()-16]);
+            }
+            bytes.extend_from_slice(&root.to_le_bytes());
+            bytes.extend_from_slice(bytemuck::cast_slice(&offsets));
             Self::city_buffer(device,&bytes)
-        } else if survey {Self::city_buffer(device,&self.city_source)} else {
-            let mut words=Vec::with_capacity(len);
-            words.resize(16,0);
-            words.extend_from_slice(&self.city_source[start..]);
-            words[len-16..].fill(0);
-            if district { words[len-16..len-12].copy_from_slice(&4u32.to_le_bytes()); }
-            Self::city_buffer(device,&words)
         };
         self.group=Self::bind(device,&self.layout,&self.repeat,&self.pbr_details,&self.landscape,
             &self.materials,&self.water,&self.water_pixels,&self.city_water);
@@ -2189,6 +2206,7 @@ impl Renderer {
             [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground)?);
         let indexing=Instant::now();
         let (words,masks)=ground.encode()?;
+        self.surface.bands=ground_bands::build(&words);
         let mut art=std::mem::take(&mut self.scenario_pixels);
         art.resize(256*256*4*2,0);
         art.extend_from_slice(&masks);
