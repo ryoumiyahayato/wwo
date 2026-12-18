@@ -205,3 +205,258 @@ fn formal_days(days: i64) -> io::Result<()> {
     }
     Ok(())
 }
+
+/// Test the published asset figures against the 493 formal opening, not a
+/// made-up light fixture. The legacy quote remains independent of the label.
+#[test]
+#[ignore = "requires installed formal data; run with WWO_FORMAL_MAP_DATA"]
+fn build494_formal_opening_credit() -> io::Result<()> {
+    use crate::formal_bootstrap::finance::banknotes::SovereignRating::*;
+    let (_, world) = installed()?;
+    let table: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../../data/formal/build494/credit.json"
+    ))?;
+    assert_eq!(table.len(),45);
+    let mut seen = BTreeSet::new();
+    for row in table {
+        let key = row["issuer"].as_str().unwrap();
+        let id = format!("organization:gov_{key}");
+        assert!(seen.insert(id.clone()));
+        let quote = world.banknote_quote(&id).expect(key);
+        assert_eq!([quote.reserves.gold,quote.reserves.silver,quote.outstanding],
+            ["gold","silver","circulating"].map(|k| row[k].as_i64().unwrap()), "{key}");
+        let expected = match row["expected"].as_str().unwrap() {
+            "AAA"=>Aaa,"AA+"=>AaPlus,"AA"=>Aa,"A+"=>APlus,"A"=>A,"BBB"=>Bbb,
+            "B*"=>DomesticB,"NR"=>Nr,_=>panic!("invalid credit fixture"),
+        };
+        assert_eq!(world.banknote_sovereign_rating(&id), Some(expected), "{key}");
+    }
+    for id in world.banknote_issuers().filter(|&id| !seen.contains(id)) {
+        assert_eq!(world.banknote_sovereign_rating(id), Some(Unissued), "{id}");
+    }
+    assert_eq!(world.banknote_issuers().count(),55);
+    world.validate_banknotes()
+}
+
+#[test]
+fn build494_opening_plan_data() -> io::Result<()> {
+    use serde_json::Value;
+    fn check(data: &str, key: &str, n: usize) -> io::Result<Vec<Value>> {
+        let rows: Vec<Value> = serde_json::from_str(data)?;
+        assert_eq!(rows.len(), n);
+        assert_eq!(rows.iter().map(|r| r[key].as_str().unwrap()).collect::<BTreeSet<_>>().len(),n);
+        Ok(rows)
+    }
+    let markets = check(include_str!("../../../data/formal/build494/market.json"),"market_id",331)?;
+    let hubs = check(include_str!("../../../data/formal/build494/hubs.json"),"city",77)?;
+    let stations = check(include_str!("../../../data/formal/build494/station.json"),"city",42)?;
+    let _ = check(include_str!("../../../data/formal/build494/coordinates.json"),"name",9)?;
+    let plants = check(include_str!("../../../data/formal/build494/firms.json"),"firm",138)?;
+    let budgets = check(include_str!("../../../data/formal/build494/wages.json"),"firm",348)?;
+    let nodes: BTreeMap<_,_> = markets.iter().chain(&hubs)
+        .map(|row| (row["city"].as_str().unwrap(),row)).collect();
+    assert_eq!(nodes.len(),369);
+    for (tier,count) in [(1,72),(2,249),(3,48)] {
+        assert_eq!(nodes.values().filter(|r| r["tier"] == tier).count(),count);
+    }
+    for (evidence,count) in [("E",243),("H",68),("U",58)] {
+        assert_eq!(nodes.values().filter(|r| r["evidence"] == evidence).count(),count);
+    }
+    assert!(stations.iter().all(|r| r["dispatch_authorized"] == false));
+    assert_eq!(stations.iter().map(|r| r["old_km"].as_f64().unwrap()).fold(0.0,f64::max),197.2);
+    assert_eq!(stations.iter().map(|r| r["offset_km"].as_f64().unwrap()).fold(0.0,f64::max),2.10);
+    for (group,count) in [("R",29),("D",12),("T",51),("M",9),("U",36),("H",1)] {
+        assert_eq!(plants.iter().filter(|r| r["group"] == group).count(),count);
+    }
+    assert_eq!(plants.iter().filter(|r| r["days"] == 0).count(),80);
+    assert_eq!(budgets.iter().filter(|r| r["cash"] == 0).count(),72);
+    assert_eq!(budgets.iter().filter(|r| r["cash"] == 0 &&
+        r["baseline_d1_batches"].as_i64().unwrap() > 0).count(),63);
+    for row in &budgets {
+        assert_eq!(row["wage"].as_i64().unwrap() - row["cash"].as_i64().unwrap(),
+            row["unbacked_gap"].as_i64().unwrap());
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "installed 331-market world, 90 autonomous days"]
+fn build494_formal_90_days() -> io::Result<()> {
+    use crate::formal_macro::StopReason;
+    let (bootstrap, mut world) = installed()?;
+    print_494_d0_inputs(&world)?;
+    let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
+    let path = out.join("p494_daily.csv");
+    let mut report = BufWriter::new(std::fs::File::create_new(path)?);
+    writeln!(report,"day,opening_roster,operating,missing_material,machinery_operating,cash,cash_authorized,max_inventory_error")?;
+    let roster: BTreeMap<_,_> = world.industrial_plants().map(|(p,_)|
+        (p.firm(), p.recipe == "machine_works")).collect();
+    assert_eq!(roster.len(),503);
+    let balances = world.currency_balances();
+    let mut save = None;
+    let mut operating_plant_days = 0usize;
+    for day in 1..=90 {
+        let error = advance(&mut world, day, "494")?;
+        world.validate_banknotes()?;
+        assert_eq!(world.currency_balances(), balances, "currency at {day}");
+        let (cash, authorized) = world.ledger.cash_conservation();
+        assert_eq!(cash, authorized, "cash at {day}");
+        assert_eq!(cash, i128::from(world.ledger.base_money()), "base money at {day}");
+        assert_eq!(physical_stocks(&world).len(),65, "goods at {day}");
+        let operating = |firm: &str| world.enterprises.industry_daily_batches.get(firm).is_some_and(|x| *x > 0);
+        let live = roster.keys().filter(|k| operating(k)).count();
+        operating_plant_days += live;
+        let machines = roster.iter().filter(|(k,m)| **m && operating(k)).count();
+        let missing = world.stopped_plant_attributions().iter().filter(|(k,s)|
+            roster.contains_key(k.as_str()) && s.reason == StopReason::MissingMaterials).count();
+        writeln!(report,"{day},{},{live},{missing},{machines},{cash},{authorized},{error:e}",roster.len())?;
+        report.flush()?;
+        if day == 15 {
+            let slot = out.join("p494_day15.wwob");
+            write_native_slot(&slot,&world)?;
+            save = Some(slot);
+        }
+        if day == 30 {
+            let slot = save.take().expect("day 15 save");
+            let mut restored = read_native_slot(&slot,&bootstrap)?;
+            for n in 16..=30 { advance(&mut restored,n,"494 replay")?; }
+            let direct = out.join("p494_day30.wwob");
+            let replay = out.join("p494_day30_replay.wwob");
+            write_native_slot(&direct,&world)?;
+            write_native_slot(&replay,&restored)?;
+            let expected = std::fs::read(&direct)?;
+            assert!(expected.starts_with(b"WWOB\x02"));
+            assert_eq!(std::fs::read(&replay)?,expected,"15+15 differs");
+        }
+    }
+    const BASELINE_10CDE318_PLANT_DAYS: usize = 11_038;
+    assert!(
+        operating_plant_days >= BASELINE_10CDE318_PLANT_DAYS,
+        "D90 operating plant-days {operating_plant_days} below 10cde318 baseline {BASELINE_10CDE318_PLANT_DAYS}"
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires installed formal data; read-only first-lot probes"]
+fn build494_formal_opening_first_lots() -> io::Result<()> {
+    let (_, mut world) = installed()?;
+    let opening = world.ledger.cash_conservation();
+    let metals = world.currency_balances();
+    let goods = physical_stocks(&world);
+    let rows = world.build494_quote_first_lots()?;
+    assert_eq!(rows.len(),13);
+    let mut unique = BTreeSet::new();
+    for row in rows {
+        assert!(unique.insert(row.firm.clone()));
+        match row.status {
+            "QUOTED_NOT_RESERVED" => {
+                assert!(row.seller.is_some());
+                assert!(row.cost.is_some_and(|c| c > 0));
+                assert!(row.arrival_minute.is_some_and(|t| t > 0));
+            }
+            _ => assert!(row.seller.is_none() && row.cost.is_none() && row.arrival_minute.is_none()),
+        }
+        eprintln!("{row:?}");
+    }
+    assert_eq!(world.ledger.cash_conservation(),opening);
+    assert_eq!(world.currency_balances(),metals);
+    assert_eq!(physical_stocks(&world),goods);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires installed formal data; read-only legal payer and senior cash audit"]
+fn build494_formal_opening_paychecks() -> io::Result<()> {
+    let (_, world) = installed()?;
+    let baseline = world.ledger.cash_conservation();
+    let capacities = world.build494_opening_paycheck_capacity()?;
+    assert_eq!(capacities.len(),348);
+    let mut accounts = BTreeMap::<_,i64>::new();
+    assert_eq!(capacities.iter().filter(|r|r.historical_zero_cash_but_worked).count(),63);
+    let mut firm_keys = BTreeSet::new();
+    for r in capacities {
+        assert!(firm_keys.insert(r.firm));
+        assert!((0..=7).contains(&r.days_observed));
+        assert_eq!(r.own_cash_observed_capacity,r.nominal_wage*r.days_observed/7);
+        if let Some(payer) = r.payer {
+            *accounts.entry(payer).or_default() += r.own_cash_observed_capacity;
+        } else {
+            assert_eq!(r.own_cash_observed_capacity,0);
+        }
+    }
+    for (account,_,free) in world.ledger.cash_accounts() {
+        if let Some(assigned) = accounts.remove(account) {
+            assert!(assigned <= free, "{account} duplicated in planning");
+        }
+    }
+    assert!(accounts.is_empty());
+    assert_eq!(world.ledger.cash_conservation(),baseline);
+    Ok(())
+}
+
+fn print_494_d0_inputs(world: &InitialWorld) -> io::Result<()> {
+    let root = std::fs::canonicalize(PathBuf::from(
+        std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA")
+    ))?;
+    let catalogue: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../data/world_map/cities.json"
+    ))?;
+    let city = catalogue["cities"].as_array().expect("city catalogue")
+        .iter().find(|row| row["id"].as_str() == Some("istanbul")).expect("Istanbul city");
+    let display: [f64; 2] = serde_json::from_value(city["lon_lat"].clone())?;
+    let freight = world.transport.network().node_coordinates("place:istanbul");
+    let seat = world.administrative_opening.places.get("place:istanbul").map(|id|id.index());
+    let bourges = world.transport.freight_terminal("place:bourges");
+    let uk = world.banknote_quote("organization:gov_british_isles_1900");
+    eprintln!("494 INPUTS root={} Istanbul display={display:?} freight={freight:?} seat={seat:?}; Bourges={bourges:?}; UK old quote={uk:?}", root.display());
+    Ok(())
+}
+
+
+#[test]
+#[ignore = "installed Build 494 distinctive opening anchors and legacy UK quote"]
+fn build494_formal_d0_sentinels() -> io::Result<()> {
+    use crate::formal_bootstrap::finance::banknotes::{Rating, SovereignRating};
+    let (_, world) = installed()?;
+    print_494_d0_inputs(&world)?;
+    let uk = "organization:gov_british_isles_1900";
+    let quote = world.banknote_quote(uk).expect("UK quote");
+    assert_eq!((quote.rating, quote.price_bp, quote.reserves.gold, quote.reserves.silver, quote.outstanding),
+        (Rating::B, 9579, 5452, 1362, 7904));
+    assert_eq!(world.banknote_sovereign_rating(uk),Some(SovereignRating::Aaa));
+    assert_eq!(world.administrative_opening.places["place:istanbul"].index(),8459);
+    let catalogue: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../data/world_map/cities.json"
+    ))?;
+    let city = catalogue["cities"].as_array().expect("city catalogue")
+        .iter().find(|row| row["id"].as_str() == Some("istanbul")).expect("Istanbul city");
+    assert_eq!(city["lon_lat"], serde_json::json!([28.974277, 41.017602]));
+    let legacy = Some([28.5, 41.1]);
+    assert_eq!(world.sources().places()["place:istanbul"].lon_lat, legacy);
+    assert_eq!(world.transport.network().node_coordinates("place:istanbul"), legacy);
+    let stations: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../../data/formal/build494/station.json"
+    ))?;
+    let mut cross_city = 0;
+    let mut same_city_aliases = 0;
+    for row in stations {
+        let city = row["city"].as_str().expect("station city");
+        let legacy = row["legacy"].as_str().expect("legacy terminal");
+        assert_eq!(row["dispatch_authorized"].as_bool(), Some(false), "new connector at {city}");
+        assert_eq!(
+            world.transport.freight_terminal(&format!("place:{city}")),
+            Some(legacy),
+            "retain the legacy terminal at {city} until its replacement is ready"
+        );
+        if row["old_km"].as_f64().expect("old offset") > 5.0 {
+            cross_city += 1;
+        } else {
+            assert_eq!(city, "cordoba");
+            same_city_aliases += 1;
+        }
+    }
+    assert_eq!((cross_city, same_city_aliases), (41, 1));
+    assert_eq!(world.industrial_plants().count(), 503);
+    Ok(())
+}

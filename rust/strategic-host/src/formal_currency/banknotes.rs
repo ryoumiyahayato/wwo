@@ -18,6 +18,9 @@ mod tests;
 mod reserve_tests;
 #[path = "banknotes/world.rs"]
 mod world;
+#[path = "banknotes/sovereign.rs"]
+mod sovereign;
+pub use sovereign::SovereignRating;
 
 const DEALER: &str = "market:specie_exchange";
 const RUN_BP: i64 = 2_500;
@@ -115,6 +118,8 @@ struct Issuer {
     prices: Vec<i64>,
     last_rate_bp: u16,
     stress: Option<Suspension>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sovereign: Option<sovereign::Standing>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -195,6 +200,7 @@ impl Issuer {
             prices: Vec::new(),
             last_rate_bp: 0,
             stress: None,
+            sovereign: None,
         };
 
         if face > 0 {
