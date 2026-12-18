@@ -185,7 +185,7 @@ fn build494_formal_90_days() -> io::Result<()> {
     let mut report = BufWriter::new(std::fs::File::create_new(path)?);
     writeln!(report,"day,opening_roster,operating,missing_material,machinery_operating,cash,cash_authorized,max_inventory_error")?;
     let roster: BTreeMap<_,_> = world.industrial_plants().map(|(p,_)|
-        (p.firm(), p.outputs.contains_key("machinery"))).collect();
+        (p.firm(), p.recipe == "machine_works")).collect();
     assert_eq!(roster.len(),503);
     let balances = world.currency_balances();
     let mut save = None;
