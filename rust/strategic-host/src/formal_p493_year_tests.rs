@@ -17,7 +17,6 @@ fn p494_merchant_180_days() -> io::Result<()> {
     formal_days(180)
 }
 
-
 #[test]
 #[ignore = "installed British opening, retrofit comparison at 90 and 180 days"]
 fn p494_b_formal_retrofits() -> io::Result<()> {
@@ -28,6 +27,80 @@ fn p494_b_formal_retrofits() -> io::Result<()> {
 #[ignore = "installed British opening, 180 autonomous days"]
 fn p494_formal_reserves() -> io::Result<()> {
     formal_days(180)
+}
+
+#[derive(Default)]
+struct AnnualGood {
+    produced: f64,
+    consumed: f64,
+    wholesale: f64,
+    merchant: f64,
+    equipment: f64,
+    unmet: f64,
+    shortage_market_days: usize,
+    waiting: usize,
+    closing: f64,
+    factory: f64,
+    workshop: f64,
+}
+
+#[derive(Default)]
+pub(super) struct YearBook {
+    goods: BTreeMap<String, AnnualGood>,
+    lots: BTreeSet<u64>,
+    pub(super) max_relative: f64,
+}
+
+impl YearBook {
+    pub(super) fn record_sales(&mut self, id: &str, wholesale: f64, factory: f64, workshop: f64) {
+        let row = self.goods.entry(id.to_owned()).or_default();
+        row.wholesale += wholesale;
+        row.factory += factory;
+        row.workshop += workshop;
+    }
+
+    fn close_day(&mut self, world: &InitialWorld) {
+        let economy = world.macro_economy();
+        for id in economy.trade_catalogue() {
+            let row = self.goods.entry(id.to_owned()).or_default();
+            row.closing = 0.;
+            row.waiting = 0;
+            for n in economy.local.values() {
+                let g = n.goods[id];
+                row.produced += g.produced;
+                row.consumed += g.consumed;
+                row.unmet += g.unmet;
+                row.shortage_market_days += usize::from(g.unmet > 0.);
+                row.closing += g.inventory + n.relief_food.get(id).copied().unwrap_or_default();
+            }
+        }
+        for (lot, quantity, equipment) in world.commercial_dispatches() {
+            let row = self.goods.get_mut(&lot.good).unwrap();
+            if self.lots.insert(lot.id) {
+                let units = quantity as f64 / 1000.;
+                if equipment { row.equipment += units; } else { row.merchant += units; }
+            }
+            if !equipment && matches!(lot.state, FreightState::Delivered { .. }) {
+                row.waiting += 1;
+            }
+        }
+    }
+
+    fn export(&self, world: &InitialWorld, out: &std::path::Path) -> io::Result<()> {
+        let mut file = BufWriter::new(std::fs::File::create_new(out.join("goods.csv"))?);
+        writeln!(file, "\u{feff}commodity_id,name_zh,unit_zh,category,produced,local_consumed,cross_market_dispatch,unmet_units,shortage_market_days,delivered_unsold_lots,closing_stock,wholesale_dispatch,merchant_dispatch,equipment_dispatch,factory_netted_inputs,workshop_inputs")?;
+        let economy = world.macro_economy();
+        for id in economy.trade_catalogue() {
+            let (name, category, unit) = economy.commodity_info(id).unwrap();
+            let r = &self.goods[id];
+            let escape = |s: &str| s.replace('"', "\"\"");
+            writeln!(file, "{id},\"{}\",\"{}\",{category},{},{},{},{},{},{},{},{},{},{},{},{}",
+                escape(name), escape(unit), r.produced, r.consumed, r.wholesale + r.merchant + r.equipment,
+                r.unmet, r.shortage_market_days, r.waiting, r.closing, r.wholesale, r.merchant, r.equipment,
+                r.factory, r.workshop)?;
+        }
+        file.flush()
+    }
 }
 
 fn formal_days(days: i64) -> io::Result<()> {
@@ -56,8 +129,20 @@ fn formal_days(days: i64) -> io::Result<()> {
     let mut previous = 0;
     let mut active = 0;
 
+    let roster: BTreeMap<_,_> = world.industrial_plants().map(|(p,_)|
+        (p.firm(), p.recipe == "machine_works")).collect();
+    assert_eq!(roster.len(),503);
+    let mut plants = BufWriter::new(std::fs::File::create_new(out.join("plants.csv"))?);
+    writeln!(plants,"day,operating,missing_material,machinery_operating")?;
+    let mut plant_days = 0usize;
+    let mut book = YearBook::default();
+    let mut d90 = 0;
+    // Keep the exact D90 and D180 observations. Evaluate the milestone
+    // assertions after exporting the complete annual ledger.
+    let mut d180 = None;
+    eprintln!("Joint run {days} days begins");
     let timer = Instant::now();
-    if days == 180 {
+    {
         let mut missing = BTreeMap::new();
         for (plant, _) in world.industrial_plants() {
             if world.production_method(&plant.firm()).is_none() {
@@ -82,7 +167,17 @@ fn formal_days(days: i64) -> io::Result<()> {
                 .rev()
                 .take_while(|v| v.minute == start)
                 .count();
-            error = advance(&mut world, day, "493")?;
+            error = advance_observed(&mut world, day, "494 joint", Some(&mut book))?;
+            book.close_day(&world);
+            let operating = |firm: &str| world.enterprises.industry_daily_batches.get(firm).is_some_and(|x| *x > 0);
+            let live = roster.keys().filter(|k| operating(k)).count();
+            plant_days += live;
+            let machines = roster.iter().filter(|(k,m)| **m && operating(k)).count();
+            let missing = world.stopped_plant_attributions().iter().filter(|(k,s)|
+                roster.contains_key(k.as_str()) && s.reason == crate::formal_macro::StopReason::MissingMaterials).count();
+            writeln!(plants,"{day},{live},{missing},{machines}")?;
+            plants.flush()?;
+            if day == 90 { d90 = plant_days; }
             for v in world
                 .ledger
                 .monetary_vouchers()
@@ -172,7 +267,30 @@ fn formal_days(days: i64) -> io::Result<()> {
             .map(|n| n.famine_deaths)
             .sum::<u64>();
         let (orders, delivered, started, switched) = world.retrofit_counts();
-        if days == 180 && matches!(day, 90 | 180) {
+        if day == 15 {
+            let slot = out.join("p494_day15.wwob");
+            write_native_slot(&slot, &world)?;
+        }
+        if day == 30 {
+            let slot = out.join("p494_day15.wwob");
+            eprintln!("WWOB v2 replay begins");
+            let mut restored = read_native_slot(&slot, &bootstrap)?;
+            for n in 16..=30 { advance(&mut restored,n,"494 replay")?; }
+            let direct = out.join("p494_day30.wwob");
+            let replay = out.join("p494_day30_replay.wwob");
+            write_native_slot(&direct,&world)?;
+            write_native_slot(&replay,&restored)?;
+            let expected = std::fs::read(&direct)?;
+            assert!(expected.starts_with(b"WWOB\x02"));
+            assert_eq!(std::fs::read(&replay)?,expected,"15+15 differs");
+            eprintln!("WWOB v2 15+15 identical, {} bytes", expected.len());
+        }
+        if day == 180 {
+            world.check_492_reload(&bootstrap)?;
+            eprintln!("WWOB D180 full reload OK");
+            d180 = Some((changed.len(), world.reserve_totals(), active, post_100_days, !partial.is_empty(), wages.clone()));
+        }
+        if matches!(day, 90 | 180 | 365) {
             world.validate_kits()?;
             world.validate_retrofits()?;
             let shares = world.private_credit().retrofit_loans().count();
@@ -192,17 +310,28 @@ fn formal_days(days: i64) -> io::Result<()> {
         reserves.flush()?;
         daily.flush()?;
     }
+    book.export(&world, &out)?;
+    eprintln!("Joint run {days} days ends");
+    eprintln!("D90 plant-days={d90} year={plant_days} max_relative={:e}", book.max_relative);
     eprintln!("494A manager_pay={wages:?} fed_days={meals:?}");
     assert!(wages.values().all(|paid| *paid > 0));
     assert_eq!(active, 5);
     assert!(post_100_days > 0);
     assert!(!partial.is_empty());
+    let (changed_at_180, totals, active_at_180, buying, partial_sales, pay) = d180.unwrap();
+    assert!(pay.values().all(|paid| *paid > 0));
+    assert_eq!(active_at_180, 5);
+    assert!(buying > 0);
+    assert!(partial_sales);
+    let (subscriptions, redemptions, cleared, _, _, _) = totals;
+    assert!(subscriptions > 0 && redemptions > 0 && cleared > 0);
+    // The standalone reserve regression reports its own failure even when
+    // the joint run also missed the opening roster's production threshold.
     if days == 180 {
-        world.check_492_reload(&bootstrap)?;
         assert_eq!(changed.len(), 55);
-        let (subscriptions, redemptions, cleared, _, _, _) = world.reserve_totals();
-        assert!(subscriptions > 0 && redemptions > 0 && cleared > 0);
     }
+    assert!(d90 >= 11_038, "D90 operating plant-days {d90} below 10cde318 baseline 11038");
+    assert_eq!(changed_at_180, 55);
     Ok(())
 }
 

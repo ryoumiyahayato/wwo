@@ -134,8 +134,9 @@ pub(crate) fn stock_transfer(id: &str, signed_units: f64) {
     observe(id, |row| row.stock_transfer += signed_units);
 }
 
-pub(crate) fn take_stock_flows() -> BTreeMap<String, f64> {
+pub(crate) fn take_stock_flows(mut record: impl FnMut(&str, f64, f64, f64)) -> BTreeMap<String, f64> {
     TAPE.take().unwrap().into_iter().map(|(id, r)| {
+        record(&id, r.dispatch, r.factory, r.internal);
         (id, r.stock_transfer + r.resale - r.spot - r.factory - r.internal)
     }).collect()
 }

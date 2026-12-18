@@ -1962,6 +1962,14 @@ mod p75_army_freight {
 
 #[cfg(test)]
 impl InitialWorld {
+    // Count the original paid load once, even after partial delivery or forwarding.
+    pub(super) fn commercial_dispatches(&self) -> impl Iterator<Item = (&FreightLot, i64, bool)> {
+        self.freight.lots.values().filter_map(|lot| {
+            let equipment = lot.equipment.as_ref().is_some_and(|e| e.source_stock != e.destination_stock);
+            (lot.arbitrage.is_some() || equipment).then(|| (lot, lot.purchase_quantity(), equipment))
+        })
+    }
+
     pub(super) fn arbitrage_lots(&self) -> impl Iterator<Item = &FreightLot> {
         self.freight.lots.values().filter(|lot| lot.arbitrage.is_some())
     }

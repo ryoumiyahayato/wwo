@@ -295,6 +295,10 @@ fn physical_stocks(world: &InitialWorld) -> BTreeMap<String, f64> {
 }
 
 fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<f64> {
+    advance_observed(world, day, path, None)
+}
+
+fn advance_observed(world: &mut InitialWorld, day: i64, path: &str, mut book: Option<&mut year::YearBook>) -> io::Result<f64> {
     use crate::formal_bootstrap::market_stability_soak;
     let opening = physical_stocks(world);
     market_stability_soak::begin_market_day(world, day);
@@ -326,7 +330,11 @@ fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<f64> {
         .sum::<u64>();
     eprintln!("P73 DAILY path={path} day={day} cash={cash} budget={budget} difference={} cumulative_famine={deaths}", cash - budget);
     assert_eq!(cash, budget, "{path} day={day}");
-    let mut flows = market_stability_soak::take_stock_flows();
+    let mut flows = market_stability_soak::take_stock_flows(|id, shipped, factory, workshop| {
+        if let Some(book) = book.as_deref_mut() {
+            book.record_sales(id, shipped, factory, workshop);
+        }
+    });
     // The district's same-day relief is a spot sale AND part of consumed.
     // Remove that overlap using the accepted orders, never a balance residual.
     for entry in world.district_decisions().filter(|r| r.minute == day * MINUTES_PER_DAY) {
@@ -352,6 +360,9 @@ fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<f64> {
         let error = (start + produced + other - consumed - loss - end).abs();
         assert!(error <= (start + produced + other.abs()).max(1.) * 1e-12,
             "{path} day={day} {good}: start={start} produced={produced} net={other} consumed={consumed} lost={loss} end={end} error={error}");
+        if let Some(book) = book.as_deref_mut() {
+            book.max_relative = book.max_relative.max(error / (start + produced + other.abs()).max(1.));
+        }
         max_error = max_error.max(error);
     }
     let stores = || economy.local.values().map(|n| &n.warehouse.as_ref().unwrap().last_day);
