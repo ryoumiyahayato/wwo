@@ -12,6 +12,25 @@ pub(in crate::formal_bootstrap) struct EquipmentFreightQuote {
 }
 
 impl InitialWorld {
+    // Stock stays at the contracting market. Its assigned physical departure
+    // must also identify the seller's market when the invoice is restored.
+    pub(in crate::formal_bootstrap) fn equipment_route_matches(
+        &self, origin: &str, from: &str, to: &str, plan: &Plan,
+    ) -> io::Result<bool> {
+        Ok(self.transport.freight_terminal(from) == Some(plan.route().from.as_str())
+            && self.transport.freight_terminal(to) == Some(plan.route().to.as_str())
+            && self.market_unit_at(&plan.route().from) == Some(origin)
+            && self.macro_economy.freight_mass("machinery")?.slots_milli(1000)? == plan.load_units())
+    }
+
+    pub(in crate::formal_bootstrap) fn equipment_duties(
+        &self, origin: &str, receiver: &str, source: &str, destination: &str, value: i64,
+    ) -> Vec<(String, i64)> {
+        let places = source.strip_prefix("market:center:")
+            .zip(destination.strip_prefix("market:center:"));
+        self.import_duties(origin, receiver, places, value)
+    }
+
     pub(in crate::formal_bootstrap) fn quote_equipment_import(
         &mut self, destination: &str, cash_limit: i64,
     ) -> io::Result<Option<EquipmentFreightQuote>> {
@@ -24,8 +43,6 @@ impl InitialWorld {
             .filter(|place| self.transport.freight_station(place).is_some()).map(str::to_owned)
         else { return Ok(None); };
         let is_aggregate = |key: &str| !key.starts_with("market:center:");
-        let endpoint = |key: &str, place: &str| if is_aggregate(key) { String::new() } else { place.to_owned() };
-        let target_customs = self.customs_endpoint(&target_unit, &endpoint(destination, &to));
         let policy = self.trade_policy();
         let mass = self.macro_economy.freight_mass(GOOD)?;
         let slots = mass.slots_milli(1000)?;
@@ -41,7 +58,7 @@ impl InitialWorld {
             if key == destination || stock.inventory < 1. || surplus < 1. { return None; }
             let from = key.strip_prefix("market:center:")
                 .or_else(|| self.transport.network().area_node(&node.unit))?;
-            let (_, invoice) = self.macro_economy.credit_spot_quote(&node.unit, key, GOOD, 1000).ok()?;
+            let invoice = self.macro_economy.construction_input_quote(&node.unit, key, GOOD, 1000).ok()?;
             let ask = invoice as f64;
             (ask.is_finite() && ask > 0. && ask <= cash_limit as f64)
                 .then(|| (key.clone(), node.unit.clone(), from.to_owned(), ask))
@@ -51,14 +68,21 @@ impl InitialWorld {
             let places = [from.clone(), to.clone()];
             let Some(modes) = policy.modes(&origin, &target_unit, Some(&places)) else { continue; };
             let Some(path) = self.transport.bulk_route_for_load(&from, &to, modes, slots) else { continue; };
-            let customs = self.customs_endpoint(&origin, &endpoint(&source, &from));
-            let duty = |value| target_customs.duty_from(&customs, origin == target_unit, value);
+            let duty = |value| self.equipment_duties(&origin, &target_unit, &source, destination, value)
+                .into_iter().map(|(_, amount)| amount).sum::<i64>();
             let limit = LotLimit { mass, ask, budget: cash_limit, capital: cash_limit as f64,
                 separate: 0, amount: 1., whole_units: true };
             let Some(lot) = limit.quote_at(self, &path, now, duty)? else { continue; };
             if best.as_ref().is_none_or(|prior| lot.landed < prior.total) {
+                if !self.equipment_route_matches(&origin, &from, &to, &lot.plan)? {
+                    #[cfg(test)]
+                    eprintln!("equipment quote rejected day={} source={source} unit={origin} departure={} market={:?} destination={destination}",
+                        self.clock.current_day(), lot.plan.route().from, self.market_unit_at(&lot.plan.route().from));
+                    continue;
+                }
+                let duty = duty(lot.value);
                 best = Some(EquipmentFreightQuote { source, destination: destination.to_owned(),
-                    value: lot.value, duty: duty(lot.value), total: lot.landed, plan: lot.plan });
+                    value: lot.value, duty, total: lot.landed, plan: lot.plan });
             }
         }
         Ok(best)

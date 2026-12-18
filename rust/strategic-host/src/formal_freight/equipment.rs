@@ -29,7 +29,7 @@ impl InitialWorld {
                     hold.strip_prefix("machine-order:").and_then(|s| s.split('|').next())
                     .and_then(|s| s.parse::<i64>().ok()).ok_or_else(invalid_invoice)?))?
             || self.has_owned_equipment(organization)
-        { return Err(invalid_invoice()); }
+        { return Err(invalid(format!("invalid own-account machine consignment: order {hold}, organization {organization}, destination {}", quote.destination))); }
         let buyer = plant.account();
         let source_unit = self.macro_economy.local.get(&quote.source).ok_or_else(invalid_invoice)?.unit.clone();
         let destination_unit = plant.polity.clone();
@@ -37,22 +37,14 @@ impl InitialWorld {
             .or_else(|| self.transport.network().area_node(&source_unit)).ok_or_else(invalid_invoice)?.to_owned();
         let destination_place = quote.destination.strip_prefix("market:center:")
             .or_else(|| self.transport.network().area_node(&destination_unit)).ok_or_else(invalid_invoice)?;
-        // Bulk quotes route through the assigned freight catchment, which need
-        // not be the market's identity node. Keep customs and stock at the
-        // contracting places, but validate both physical terminals exactly.
-        if self.transport.freight_terminal(&source_place) != Some(quote.plan.route().from.as_str())
-            || self.transport.freight_terminal(destination_place) != Some(quote.plan.route().to.as_str())
-            || self.market_unit_at(&quote.plan.route().from) != Some(source_unit.as_str())
-            || self.macro_economy.freight_mass("machinery")?.slots_milli(1000)? != quote.plan.load_units()
-        { return Err(invalid_invoice()); }
+        if !self.equipment_route_matches(&source_unit, &source_place, destination_place, &quote.plan)? {
+            return Err(invalid_invoice());
+        }
         let (price, invoice) = self.macro_economy.credit_spot_quote(&source_unit,&quote.source,"machinery",1000)?;
         if invoice != quote.value || self.macro_economy.construction_input_quote(&source_unit,&quote.source,"machinery",1000)? != invoice {
             return Err(invalid_invoice());
         }
-        let places = if quote.source.starts_with("market:center:") && quote.destination.starts_with("market:center:") {
-            Some((source_place.as_str(),destination_place))
-        } else { None };
-        let dues = self.import_duties(&source_unit,&destination_unit,places,invoice);
+        let dues = self.equipment_duties(&source_unit, &destination_unit, &quote.source, &quote.destination, invoice);
         if dues.iter().map(|(_, amount)| i128::from(*amount)).sum::<i128>() != i128::from(quote.duty) {
             return Err(invalid_invoice());
         }
