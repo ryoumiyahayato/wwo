@@ -24,7 +24,7 @@
     {"id":"dover","name":"多佛","native_name":"Dover","object_level":"city","parent_country_id":"british_empire","parent_region_id":"","lon_lat":[1.3134,51.1279],"label_priority":70,"min_zoom":6.4,"max_zoom":200.0,"major":false},
     {"id":"berlin","name":"柏林","object_level":"city","parent_country_id":"german_empire","parent_region_id":"","lon_lat":[13.405,52.52],"label_priority":94,"min_zoom":0.85,"max_zoom":200.0,"major":true},
     {"id":"vienna","name":"维也纳","object_level":"city","parent_country_id":"austro_hungarian_empire","parent_region_id":"","lon_lat":[16.3738,48.2082],"label_priority":86,"min_zoom":0.95,"max_zoom":200.0,"major":true},
-    {"id":"istanbul","name":"君士坦丁堡","object_level":"city","parent_country_id":"ottoman_empire","parent_region_id":"","lon_lat":[28.5,41.1],"label_priority":84,"min_zoom":1.0,"max_zoom":200.0,"major":true},
+    {"id":"istanbul","name":"君士坦丁堡","object_level":"city","parent_country_id":"ottoman_empire","parent_region_id":"","lon_lat":[28.974277,41.017602],"label_priority":84,"min_zoom":1.0,"max_zoom":200.0,"major":true},
     {"id":"st_petersburg","name":"圣彼得堡","object_level":"city","parent_country_id":"russian_empire","parent_region_id":"","lon_lat":[30.3351,59.9343],"label_priority":90,"min_zoom":0.9,"max_zoom":200.0,"major":true},
     {"id":"moscow","name":"莫斯科","object_level":"city","parent_country_id":"russian_empire","parent_region_id":"","lon_lat":[37.6173,55.7558],"label_priority":82,"min_zoom":1.2,"max_zoom":200.0,"major":true},
     {"id":"washington","name":"华盛顿","object_level":"city","parent_country_id":"united_states","parent_region_id":"","lon_lat":[-77.0369,38.9072],"label_priority":90,"min_zoom":0.9,"max_zoom":200.0,"major":true},

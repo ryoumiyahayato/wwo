@@ -35,6 +35,8 @@ impl InitialWorld {
             if self.war_emergency(&id, &bank) {
                 bank.suspension = Some(Suspension::War);
             }
+            bank.sovereign = self.sovereign_inputs(&id, &unit, &bank)
+                .map(|(_, normal, _)| sovereign::Standing::new(normal));
             book.issuers.insert(id, bank);
         }
         self.finance.currency = Some(book);
@@ -120,6 +122,28 @@ impl InitialWorld {
         }
         bank.stress
     }
+    /// Sovereign designation is not the legacy banknote dealing score.
+    pub fn banknote_sovereign_rating(&self, id: &str) -> Option<SovereignRating> {
+        let bank = self.finance.currency.as_ref()?.issuers.get(id)?;
+        let org = self.political_organization(id)?;
+        let polity = org.opening_polity_id.as_deref()?.strip_prefix("state:")?;
+        let unit = self.sources.polity_population_bindings().get(polity)?;
+        let (pressure, normal, _) = self.sovereign_inputs(id, unit, bank)?;
+        let rating = bank.sovereign.map_or(normal, |s| s.current(normal));
+        Some(if pressure && matches!(rating, SovereignRating::Bbb | SovereignRating::A |
+            SovereignRating::APlus | SovereignRating::Aa | SovereignRating::AaPlus | SovereignRating::Aaa) {
+            SovereignRating::B
+        } else { rating })
+    }
+    fn sovereign_inputs(&self, id: &str, unit: &str, bank: &Issuer)
+        -> Option<(bool, SovereignRating, SovereignRating)> {
+        let fiscal = self.fiscal_standing(id)?;
+        let stopped = bank.suspension.is_some() || self.currency_emergency(id, bank).is_some();
+        let grade = |buffered| sovereign::candidate(sovereign::regime(id), sovereign::strength(unit),
+            bank.cover(), fiscal.credit_bp, stopped, fiscal.under_pressure, buffered);
+        Some((fiscal.under_pressure, grade(false), grade(true)))
+    }
+
     pub fn banknote_quote(&self, id: &str) -> Option<Quote> {
         let bank = self.finance.currency.as_ref()?.issuers.get(id)?;
         Some(bank.quote(
@@ -192,13 +216,19 @@ impl InitialWorld {
                     .map(|g| g.price_centimes)
                     .sum::<i64>();
                 let rate = rates.get(&unit).copied().unwrap_or(0);
-                (id, prices, rate, failures.contains(&unit))
+                let defaulted = failures.contains(&unit);
+                (id, unit, prices, rate, defaulted)
             })
             .collect();
-        for (id, prices, rate, defaulted) in observations {
+        for (id, unit, prices, rate, defaulted) in observations {
             let mut bank = self.finance.currency.as_ref().unwrap().issuers[&id].clone();
             bank.observe(prices, rate, defaulted);
             bank.settle_suspension(self.currency_emergency(&id, &bank));
+            if let Some((pressure, normal, buffered)) = self.sovereign_inputs(&id, &unit, &bank) {
+                let mut standing = bank.sovereign.unwrap_or_else(|| sovereign::Standing::new(normal));
+                standing.close(normal, buffered, pressure);
+                bank.sovereign = Some(standing);
+            }
             self.finance
                 .currency
                 .as_mut()
