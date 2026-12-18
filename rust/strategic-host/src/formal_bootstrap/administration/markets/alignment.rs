@@ -117,13 +117,7 @@ fn sites<'a>(
         let Some(point) = world.place_coordinates(place) else {
             continue;
         };
-        // A verified administrative city remains a local economic anchor when
-        // its old freight connector is held. This does not register a station,
-        // let freight use the old connector, or create a new transport leg.
-        let local_held = world.transport.holds_build494_dispatch(place)
-            && world.administrative_opening.places.contains_key(place)
-            && world.market_unit_at(place) == Some(unit);
-        if !local_held && !routed(world, unit, place) {
+        if !routed(world, unit, place) {
             continue;
         }
         let route = net.routing_node(place).unwrap_or(place);

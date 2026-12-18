@@ -1052,30 +1052,6 @@ impl Operations {
     }
     pub(crate) fn clear_trade_event(&mut self) { self.trade_events.clear(); }
 
-    // The pinned Build 494 annex locates the local terminals, but finding a
-    // station is not proof of an operable 1900 freight leg. Reject the specific
-    // old cross-city catchments until evidenced local legs can take their place.
-    fn pending_494_attachments() -> &'static BTreeSet<String> {
-        #[derive(Deserialize)]
-        struct Attachment {
-            city: String,
-            old_km: f64,
-            dispatch_authorized: bool,
-        }
-        static PENDING: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
-        PENDING.get_or_init(|| {
-            let rows: Vec<Attachment> = serde_json::from_str(include_str!(
-                "../../../../data/formal/build494/station.json"
-            )).expect("pinned Build 494 local station annex");
-            rows.into_iter().filter(|row| row.old_km > 5.0 && !row.dispatch_authorized)
-                .map(|row| format!("place:{}", row.city)).collect()
-        })
-    }
-
-    pub(crate) fn holds_build494_dispatch(&self, place: &str) -> bool {
-        Self::pending_494_attachments().contains(place)
-    }
-
     // Administrative openings also contain settlements outside the station
     // catalogue. Use the same local catchment radius as resource markets.
     // Bind once from geography, never from today's closures or spare capacity.
@@ -1091,7 +1067,6 @@ impl Operations {
         }
         let mut served = BTreeMap::new();
         for (id, unit) in sources.freight_market_places() {
-            if Self::pending_494_attachments().contains(id) { continue; }
             if net.unit_at(id).is_some() || net.routing_node(id).is_some_and(|station| station != id)
                 || net.node(id).is_some_and(|n| n.kind != super::NodeKind::Identity)
                 || net.node_ids.get(id).is_some_and(|&i| !net.outgoing[i].is_empty()) { continue; }
@@ -1869,13 +1844,4 @@ mod tests {
         assert_eq!(ops.completed(onward), Some(to.as_str()));
     }
 
-}
-
-#[cfg(test)]
-#[test]
-fn build494_cross_city_fallback_quarantined() {
-    let held = Operations::pending_494_attachments();
-    assert_eq!(held.len(), 41);
-    assert!(held.contains("place:bourges"));
-    assert!(!held.contains("place:cordoba")); // same-city spelling alias
 }

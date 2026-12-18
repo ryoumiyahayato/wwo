@@ -190,6 +190,7 @@ fn build494_formal_90_days() -> io::Result<()> {
     assert_eq!(roster.len(),503);
     let balances = world.currency_balances();
     let mut save = None;
+    let mut operating_plant_days = 0usize;
     for day in 1..=90 {
         let error = advance(&mut world, day, "494")?;
         world.validate_banknotes()?;
@@ -200,6 +201,7 @@ fn build494_formal_90_days() -> io::Result<()> {
         assert_eq!(physical_stocks(&world).len(),65, "goods at {day}");
         let operating = |firm: &str| world.enterprises.industry_daily_batches.get(firm).is_some_and(|x| *x > 0);
         let live = roster.keys().filter(|k| operating(k)).count();
+        operating_plant_days += live;
         let machines = roster.iter().filter(|(k,m)| **m && operating(k)).count();
         let missing = world.stopped_plant_attributions().iter().filter(|(k,s)|
             roster.contains_key(k.as_str()) && s.reason == StopReason::MissingMaterials).count();
@@ -223,6 +225,11 @@ fn build494_formal_90_days() -> io::Result<()> {
             assert_eq!(std::fs::read(&replay)?,expected,"15+15 differs");
         }
     }
+    const BASELINE_10CDE318_PLANT_DAYS: usize = 11_038;
+    assert!(
+        operating_plant_days >= BASELINE_10CDE318_PLANT_DAYS,
+        "D90 operating plant-days {operating_plant_days} below 10cde318 baseline {BASELINE_10CDE318_PLANT_DAYS}"
+    );
     Ok(())
 }
 
@@ -313,8 +320,28 @@ fn build494_formal_d0_sentinels() -> io::Result<()> {
     let expected = [28.974277,41.017602];
     assert_eq!(world.sources().places()["place:istanbul"].lon_lat,Some(expected));
     assert_eq!(world.transport.network().node_coordinates("place:istanbul"),Some(expected));
-    assert_ne!(world.transport.freight_terminal("place:bourges"),Some("place:paris"));
-    assert_eq!(world.transport.freight_unit("place:bourges"), None);
+    let stations: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../../data/formal/build494/station.json"
+    ))?;
+    let mut cross_city = 0;
+    let mut same_city_aliases = 0;
+    for row in stations {
+        let city = row["city"].as_str().expect("station city");
+        let legacy = row["legacy"].as_str().expect("legacy terminal");
+        assert_eq!(row["dispatch_authorized"].as_bool(), Some(false), "new connector at {city}");
+        assert_eq!(
+            world.transport.freight_terminal(&format!("place:{city}")),
+            Some(legacy),
+            "retain the legacy terminal at {city} until its replacement is ready"
+        );
+        if row["old_km"].as_f64().expect("old offset") > 5.0 {
+            cross_city += 1;
+        } else {
+            assert_eq!(city, "cordoba");
+            same_city_aliases += 1;
+        }
+    }
+    assert_eq!((cross_city, same_city_aliases), (41, 1));
     assert_eq!(world.industrial_plants().count(), 503);
     Ok(())
 }
