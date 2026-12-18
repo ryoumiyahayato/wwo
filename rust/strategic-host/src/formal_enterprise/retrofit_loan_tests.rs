@@ -464,3 +464,287 @@ fn joint_working_capital_and_retrofit_share_one_distribution() -> io::Result<()>
     );
     w.validate_private_credit()
 }
+
+#[test]
+fn p494_b_fuel_shortage_preserves_payroll_and_offsets_paid_inputs() -> io::Result<()> {
+    let steel = catalog().method("steelworks")?;
+    let terms = LocalTerms {
+        unit_centimes: &|_| Some(100),
+        hourly_wage_milli: &|_, _| Some(10),
+        available_electricity_milli: 0,
+    };
+    let payroll = steel.daily_account(&terms)?.payroll_milli * 7 / 1000;
+    let mut stock = BTreeMap::from([
+        ("pig_iron".to_string(), 56000),
+        ("limestone".to_string(), 7000),
+    ]);
+    // No coke on hand. Buy seven days of fuel, not another week's paid ore.
+    assert_eq!(
+        operating_week(steel, &terms, &stock, |_| Some(100.)),
+        Some(payroll as i64 + 1400)
+    );
+    stock.insert("coke".into(), 15000);
+    assert_eq!(
+        operating_week(steel, &terms, &stock, |_| None),
+        Some(payroll as i64)
+    );
+    Ok(())
+}
+
+#[test]
+fn p494_b_collect_same_supplier_over_multiple_days() -> io::Result<()> {
+    let (b, mut w) = funded()?;
+    squeeze(&mut w, FARM)?;
+    let plant = w.enterprises.lines[FARM].plant.clone();
+    let center = w
+        .credit_center(&plant)
+        .unwrap_or_else(|_| w.macro_economy.markets()[&plant.polity].id.clone());
+    let lines = plant.daily_capacity as u32;
+    let options = catalog().site_options(&plant.recipe, lines, plant.batch_scale());
+    let target = options.method("farm_wheat.reaper")?;
+    let need = i64::from(target.equipment_milli["machinery"]);
+    let cash = w.ledger.default_account(FARM).unwrap().available;
+    let kit = w
+        .quote_kit(&plant, &center, target, lines, FARM, cash)?
+        .unwrap();
+    let (source, _, plan) = kit.test_shipments().next().unwrap();
+    let to = &plan.route().to;
+    let edges: Vec<_> = w
+        .transport
+        .network()
+        .segments()
+        .filter(|s| &s.from == to || &s.to == to)
+        .map(|s| (s.id.clone(), s.profile.capacity_units))
+        .collect();
+    for (edge, _) in &edges {
+        w.transport.set_access(edge, true, 1)?;
+    }
+    for id in w.macro_economy.local.keys().cloned().collect::<Vec<_>>() {
+        if id != source {
+            // Below one tradable milli-unit. Keep aggregate floating point
+            // inventory positive when the fixture subtracts opening stocks.
+            w.macro_economy
+                .set_test_local_inventory(&id, "machinery", 0.0005);
+        }
+    }
+    let split = w
+        .quote_kit(&plant, &center, target, lines, FARM, cash)?
+        .unwrap();
+    let shipments: Vec<_> = split.test_shipments().collect();
+    assert!(shipments.len() > 1);
+    assert!(
+        shipments
+            .windows(2)
+            .all(|pair| pair[1].2.departure_minute()
+                >= pair[0].2.departure_minute() + MINUTES_PER_DAY)
+    );
+    assert_eq!(shipments.iter().map(|s| s.1).sum::<i64>(), need);
+    let first = shipments[0].2.arrival_minute();
+    let last = split.arrival;
+    let invoice = split.total;
+    let money = w.ledger.cash_conservation();
+    w.order_kit(split, &plant.account())?;
+    // Lift the temporary bottleneck after signing. Existing load sizes and
+    // dispatch dates remain binding, also on native restore.
+    for (edge, capacity) in edges {
+        w.transport.set_access(&edge, true, capacity)?;
+    }
+    assert_eq!(
+        w.ledger.default_account(FARM).unwrap().available,
+        cash - invoice
+    );
+    assert_eq!(w.ledger.cash_conservation(), money);
+    assert!(
+        ((100. - w.macro_economy.local[source].goods["machinery"].inventory) * 1000. - need as f64)
+            .abs()
+            < 1e-8
+    );
+    w.advance_migrated_domains(first, &BTreeMap::new())?;
+    let delivered = w.delivered_machinery(FARM);
+    assert!(delivered > 0 && delivered < need);
+    assert!(!w.pending_kit(&plant.organization()).unwrap().ready);
+    assert!(w.production_method(FARM).unwrap().retrofit().is_none());
+    w.check_492_reload(&b)?;
+    let end = (last / MINUTES_PER_DAY + 1) * MINUTES_PER_DAY;
+    w.advance_migrated_domains(end - first, &BTreeMap::new())?;
+    let job = w
+        .production_method(FARM)
+        .unwrap()
+        .contracts()
+        .next()
+        .unwrap();
+    assert!(job.started_minute >= last);
+    assert_eq!(i64::from(job.machinery_milli), need);
+    w.check_492_reload(&b)
+}
+
+const SECOND: &str = "organization:civic_us_standard";
+
+fn syndicate() -> io::Result<(WorldBootstrap, InitialWorld, i64)> {
+    let (b, mut w, bill) = fixture(0, true)?;
+    let principal = bill * 7 / 10;
+    // First bank is cash-constrained, second is capped by its single-name limit.
+    w.register_commercial_bank(SECOND, BankPolicy::default())?;
+    w.subscribe_bank_capital("second", SECOND, INVESTOR, 3 * principal)?;
+    Ok((b, w, principal))
+}
+
+fn lender_cash(w: &InitialWorld, id: &str) -> i64 {
+    w.ledger
+        .default_account(&w.private_credit().banks[id].owner())
+        .unwrap()
+        .cash
+}
+
+#[test]
+fn p494_b_joint_advance_repayment_and_rollback() -> io::Result<()> {
+    let (b, mut w, principal) = syndicate()?;
+    let before = [lender_cash(&w, BANK), lender_cash(&w, SECOND)];
+    let money = w.ledger.cash_conservation();
+    order(&mut w)?;
+    let loans: Vec<_> = w.private_credit().retrofit_loans().cloned().collect();
+    assert_eq!(loans.len(), 2);
+    assert_eq!(loans.iter().map(|l| l.principal).sum::<i64>(), principal);
+    assert!(
+        (loans[0].principal * (principal - 1 + 3 * principal / 5) - principal * (principal - 1))
+            .abs()
+            < principal * 2
+    );
+    for (loan, old) in loans.iter().zip(before) {
+        assert_eq!(old - lender_cash(&w, &loan.lender), loan.principal);
+        let bank = &w.private_credit().banks[&loan.lender];
+        assert!(lender_cash(&w, &loan.lender) >= bank.reserve_commitment());
+    }
+    assert_eq!(money, w.ledger.cash_conservation());
+    w.check_492_reload(&b)?;
+    let from = w
+        .ledger
+        .default_account(INVESTOR)
+        .unwrap()
+        .account_id
+        .to_string();
+    let to = w
+        .ledger
+        .default_account(FARM)
+        .unwrap()
+        .account_id
+        .to_string();
+    w.ledger
+        .transfer("sales", &from, &to, principal, 0, "purchase", FARM)?;
+    for _ in 0..30 {
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+    }
+    for loan in w.private_credit().retrofit_loans() {
+        let (p, i) = loans
+            .iter()
+            .find(|old| old.kit == loan.kit)
+            .unwrap()
+            .due(30);
+        assert_eq!((loan.paid_principal, loan.paid_interest), (p, i));
+        assert!(p > 0 && i > 0);
+    }
+    w.check_492_reload(&b)?;
+
+    // Leave a partial coupon, then retry the day to rule out double collection.
+    let free =
+        w.ledger.default_account(FARM).unwrap().available - w.ledger.dividend_guard(&to, FARM);
+    let partial = loans.iter().map(|l| l.due(30).1).sum::<i64>() / 2;
+    w.ledger.reserve("cash-committed", &to, free - partial)?;
+    w.clock.advance_minutes(30 * MINUTES_PER_DAY)?;
+    let prior = [lender_cash(&w, BANK), lender_cash(&w, SECOND)];
+    w.service_retrofits()?;
+    w.service_retrofits()?;
+    let mut sum = 0;
+    for (loan, old) in loans.iter().zip(prior) {
+        let delta = lender_cash(&w, &loan.lender) - old;
+        sum += delta;
+        assert!((delta * principal - loan.principal * partial).abs() < principal);
+    }
+    assert_eq!(sum, partial);
+    w.validate_retrofits()?;
+
+    let (_, mut w, _) = syndicate()?;
+    w.ledger
+        .batch_payment(loans[0].order(), &[], 0, &BTreeMap::new())?;
+    assert!(order(&mut w).is_err());
+    assert_eq!([lender_cash(&w, BANK), lender_cash(&w, SECOND)], before);
+    assert_eq!(w.private_credit().retrofit_loans().count(), 0);
+    assert_eq!(w.retrofit_counts().0, 0);
+    w.validate_private_credit()
+}
+
+#[test]
+fn p494_b_joint_estate_reverses_each_banks_loss() -> io::Result<()> {
+    let (b, mut w, principal) = syndicate()?;
+    order(&mut w)?;
+    let to = w
+        .ledger
+        .default_account(INVESTOR)
+        .unwrap()
+        .account_id
+        .to_owned();
+    let mut frozen = BTreeMap::new();
+    for day in 1..=120 {
+        let a = w.ledger.default_account(FARM).unwrap();
+        if day <= 119 && a.available > 0 {
+            let from = a.account_id.to_owned();
+            let amount = a.available;
+            w.ledger.transfer(
+                &format!("expense-{day}"),
+                &from,
+                &to,
+                amount,
+                (day - 1) * MINUTES_PER_DAY,
+                "purchase",
+                FARM,
+            )?;
+        }
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+        let (cash, authorized) = w.ledger.cash_conservation();
+        assert_eq!(cash, authorized);
+        if day == 90 {
+            assert_eq!(w.private_credit().retrofit_default_claims().count(), 2);
+        }
+        if day == 119 {
+            for l in w.private_credit().retrofit_loans() {
+                assert_eq!(l.estate_day, Some(119));
+                assert_eq!(
+                    l.written_off(),
+                    w.private_credit().banks[&l.lender].principal_written_off
+                );
+                frozen.insert(
+                    l.lender.clone(),
+                    (l.written_off(), l.due(day).1, lender_cash(&w, &l.lender)),
+                );
+            }
+            w.check_492_reload(&b)?;
+        }
+    }
+    let (lot, case) = w
+        .auctions()
+        .sales()
+        .find(|(lot, _)| lot.firm == FARM)
+        .unwrap();
+    assert_eq!(lot.loans.len(), 2);
+    assert_eq!(
+        case.principal_recovered + case.principal_written_off,
+        principal
+    );
+    let weights = frozen.values().map(|(p, i, _)| p + i).sum::<i64>();
+    let paid = frozen
+        .iter()
+        .map(|(id, (_, _, old))| lender_cash(&w, id) - old)
+        .sum::<i64>();
+    for l in w.private_credit().retrofit_loans() {
+        let (loss, interest, old) = frozen[&l.lender];
+        let receipt = lender_cash(&w, &l.lender) - old;
+        assert!(loss > l.written_off());
+        assert_eq!(receipt, loss - l.written_off() + l.paid_interest);
+        assert_eq!(
+            l.written_off(),
+            w.private_credit().banks[&l.lender].principal_written_off
+        );
+        assert!((receipt * weights - paid * (loss + interest)).abs() < weights);
+    }
+    w.check_492_reload(&b)
+}
