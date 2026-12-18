@@ -35,3 +35,7 @@ pub mod resource_geography;
 mod market_health_tests;
 
 pub use formal_bootstrap::thematic_overlays;
+
+#[cfg(test)] pub(crate) mod diag_timer;
+
+#[cfg(test)] pub(crate) mod diag_ab;

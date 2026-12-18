@@ -435,6 +435,7 @@ impl MacroEconomy {
     /// If the wallet is already short of senior claims, a merchant's
     /// earmarked funding cannot be used to cure a different debt.
     pub(crate) fn spot_cash_shortfall(&self, unit: &str, ledger: &Ledger) -> i64 {
+        #[cfg(test)] let _dt_13=crate::diag_timer::scope(13,(0) as usize);
         let m = &self.markets[unit];
         Self::producer_receipts_due(&self.producer_receipts, unit)
             .saturating_add(m.staple_cash).saturating_sub(ledger.market_cash(&m.id)).max(0)
@@ -1077,6 +1078,7 @@ impl MacroEconomy {
     pub(crate) fn dispatch_cargo(&mut self, cargo: Cargo<'_>, plan: Plan, settlement: SettlementMode,
         value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
     ) -> io::Result<()> {
+        #[cfg(test)] let _dt_14=crate::diag_timer::scope(14,(0) as usize);
         self.dispatch_cargo_with_duty(cargo, plan, settlement, value, transport, ledger, now, None)
     }
 
@@ -1104,6 +1106,8 @@ impl MacroEconomy {
         value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
         import_duties: Option<Vec<(String, i64)>>, budget: Option<&mut DailyBuyer>,
     ) -> io::Result<()> {
+        #[cfg(test)] let _dt_15=crate::diag_timer::scope(15,(0) as usize);
+        let import_duties=if *crate::diag_ab::DUTY {import_duties} else {None};
         if import_duties.is_some() && (matches!(settlement, SettlementMode::DirectAllocation)
             || Ledger::import_quote_total(import_duties.as_ref().unwrap())? > value) {
             return Err(invalid("invalid contracted import tax"));
@@ -1225,6 +1229,7 @@ impl MacroEconomy {
     }
 
     pub(crate) fn validate_arrival_duties(&self, ledger: &Ledger) -> io::Result<()> {
+        #[cfg(test)] let _dt_17=crate::diag_timer::scope(17,(0) as usize);
         for row in self.last_arrivals.iter().chain(&self.settled_cargo) {
             let Some(c) = &row.carriage else { continue };
             let Some(dues) = c.import_duties.as_deref() else { continue };
@@ -1246,6 +1251,7 @@ impl MacroEconomy {
     }
 
     pub(crate) fn validate_transport(&self, transport: &Operations, ledger: &Ledger) -> io::Result<()> {
+        #[cfg(test)] let _dt_18=crate::diag_timer::scope(18,(self.shipments.len()) as usize);
         transport.validate_fleet(ledger)?;
         let mut open: BTreeMap<_, _> = ledger.all_import_duty_holds()
             .filter(|(id, ..)| id.starts_with("formal_shipment:"))
@@ -1328,6 +1334,7 @@ impl MacroEconomy {
     }
 
     pub(crate) fn settle_transport(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_16=crate::diag_timer::scope(16,(self.shipments.len()) as usize);
         if !transport.trade_event_pending() { return Ok(()); }
         self.settle_held_transport(transport, ledger, now)?;
         // Refunds precede deliveries. Commit the same successful prefix on
@@ -2037,5 +2044,11 @@ mod staple_funding_tests {
         assert_eq!(market.staple_trade_budget(&book, 25, "wheat"), 60 + imports);
         assert_eq!(economy.discretionary_import_budget(unit), 0);
         assert_eq!(book.cash_conservation(), (100, 100));
+    }
+}
+
+impl MacroEconomy {
+    pub(crate) fn ab_due(&self,unit:&str)->(i64,i64){
+        (Self::producer_receipts_due(&self.producer_receipts,unit),self.markets[unit].staple_cash)
     }
 }

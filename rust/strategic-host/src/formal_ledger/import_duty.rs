@@ -32,6 +32,7 @@ impl Ledger {
     }
 
     pub(crate) fn lock_import_duty(&mut self, id: &str, payer: &str, amount: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_33=crate::diag_timer::scope(33,(usize::from(amount>0)) as usize);
         cargo_id(id)?;
         if amount == 0 {
             if self.held_import_duty(id, payer)? != 0 { return Err(invalid("import duty already locked")); }
@@ -42,10 +43,13 @@ impl Ledger {
                 && matches!(a.role.as_str(), MARKET_ROLE | "r1_firm")) {
             return Err(invalid("invalid importer or settled duty"));
         }
-        self.reserve_checked(&format!("{HOLD}{id}"), payer, amount)
+        self.reserve_checked(&format!("{HOLD}{id}"), payer, amount)?;
+        crate::diag_ab::log("duty",format_args!("freeze,{id},{payer},{amount},{}",self.last_minute));
+        Ok(())
     }
 
     pub(crate) fn held_import_duty(&self, id: &str, payer: &str) -> io::Result<i64> {
+        #[cfg(test)] let _dt_35=crate::diag_timer::scope(35,(0) as usize);
         cargo_id(id)?;
         match self.regional.as_ref().and_then(|r| r.reservations.get(&format!("{HOLD}{id}"))) {
             Some(hold) if hold.account_id != payer => Err(invalid("import duty has another payer")),
@@ -65,7 +69,9 @@ impl Ledger {
 
     pub(crate) fn cancel_import_duty(&mut self, id: &str, payer: &str) -> io::Result<()> {
         let amount = self.held_import_duty(id, payer)?;
-        if amount > 0 { self.release_checked(&format!("{HOLD}{id}"), amount)?; }
+        if amount > 0 { self.release_checked(&format!("{HOLD}{id}"), amount)?;
+            crate::diag_ab::log("duty",format_args!("cancel,{id},{payer},{amount},{}",self.last_minute));
+        }
         Ok(())
     }
 
@@ -73,6 +79,7 @@ impl Ledger {
     /// Validate every custody/payment leg before touching any of the balances.
     pub(crate) fn settle_import_duty(&mut self, id: &str, payer: &str, unit: &str,
         dues: &[(String, i64)], minute: i64) -> io::Result<Vec<(String, i64)>> {
+        #[cfg(test)] let _dt_34=crate::diag_timer::scope(34,(dues.len()) as usize);
         let amount = Self::import_quote_total(dues)?;
         if self.held_import_duty(id, payer)? != amount || self.has_settled_import_duty(id) || unit.is_empty() {
             return Err(invalid("import duty does not match its funded contract"));
@@ -101,6 +108,7 @@ impl Ledger {
         if result.is_err() {
             for key in created { self.remove_account(&key); }
         }
+        if result.is_ok() {crate::diag_ab::log("duty",format_args!("settle,{id},{payer},{amount},{minute}"));}
         result.map(|()| dues.to_vec())
     }
 }

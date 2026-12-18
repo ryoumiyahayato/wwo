@@ -196,6 +196,7 @@ impl InitialWorld {
     }
 
     pub(super) fn settle_market_orders(&mut self) -> io::Result<InboundBook> {
+        #[cfg(test)] let _dt_5=crate::diag_timer::scope(5,(0) as usize);
         let now = self.clock.snapshot().total_minutes;
         let policy = self.trade_policy();
         self.hold_restricted_trade(&policy)?;
@@ -230,6 +231,7 @@ impl InitialWorld {
     // Only solicit production for orders that could pay for a real departure
     // after the next clearing. Do not reserve the train or move money for a bid.
     fn place_restock_bids(&mut self, bids: Vec<Offer>, inbound: &InboundBook) -> io::Result<()> {
+        #[cfg(test)] let _dt_6=crate::diag_timer::scope(6,(bids.len()) as usize);
         for node in self.macro_economy.local.values_mut() { node.export_bids.clear(); }
         let mut capital = BTreeMap::new();
         let mut budgets = BTreeMap::new();
@@ -303,6 +305,7 @@ impl InitialWorld {
     }
 
     fn clear_offers(&mut self, offers: Vec<Offer>, book: &mut InboundBook) -> io::Result<()> {
+        #[cfg(test)] let _dt_7=crate::diag_timer::scope(7,(offers.len()) as usize);
         #[cfg(test)] super::step::settlement_tests::count(2, offers.len());
         let carriers = self.bulk_carriers();
         // A catchment and its fallback station share the same stock and incoming cargo.
@@ -353,6 +356,7 @@ impl InitialWorld {
         // destination and good. No payment, supplier receipt, re-quote or
         // stock change can raise a sibling's allowance during this auction.
         let day = self.clock.current_day();
+        #[cfg(test)] let _dt_55=crate::diag_timer::scope(55,(queue.len()) as usize);
         let mut buyers = BTreeMap::new();
         for candidate in &queue {
             let o = &offers[candidate.index];
@@ -363,6 +367,10 @@ impl InitialWorld {
                 .consider(requested, o.origin.pool.unit != d.unit);
         }
         self.macro_economy.approve_buyers(day, &mut buyers, &self.ledger);
+        #[cfg(test)] drop(_dt_55);
+        let mut ab_keys = if *crate::diag_ab::OBS {
+            Some(ab_read_targets(day,&offers,&queue))
+        }else{None};
         queue.par_sort_unstable();
         let mut queue = Auction { initial: queue, revised: BinaryHeap::new() };
         super::step::mark("priorities");
@@ -393,11 +401,13 @@ impl InitialWorld {
             // topology is shared. Recheck the live timetable in auction order.
             phases[0] += start.elapsed();
             let start = std::time::Instant::now();
-            let limits: Vec<_> = batch.par_iter().with_min_len(32).map(|(candidate, amount, budget)| {
+            #[cfg(test)] let _dt_56=crate::diag_timer::scope(56,(batch.len()) as usize);
+        let limits: Vec<_> = batch.par_iter().with_min_len(32).map(|(candidate, amount, budget)| {
                 let offer = &offers[candidate.index];
                 offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], *amount, *budget, &buyers[&offer.target])
             }).collect();
-            let wide: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).filter_map(|((candidate, ..), limit)| {
+            #[cfg(test)] drop(_dt_56);
+        let wide: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).filter_map(|((candidate, ..), limit)| {
                 if !candidate.spot { return None; }
                 let offer = &offers[candidate.index];
                 let path = &paths[offer.pair];
@@ -421,7 +431,8 @@ impl InitialWorld {
             super::step::checkpoint()?;
             phases[1] += start.elapsed();
             let start = std::time::Instant::now();
-            let quotes: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).map(|((candidate, ..), limit)| {
+            #[cfg(test)] let _dt_57=crate::diag_timer::scope(57,(batch.len()) as usize);
+        let quotes: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).map(|((candidate, ..), limit)| {
                 let offer = &offers[candidate.index];
                 let path = &paths[offer.pair];
                 let route = path.primary.as_ref()?;
@@ -435,9 +446,11 @@ impl InitialWorld {
                     path.wider.as_deref().filter(|_| compare), &mut wider_full);
                 Some((lot, full, wider_full, compare))
             }).collect();
-            phases[2] += start.elapsed();
+            #[cfg(test)] drop(_dt_57);
+        phases[2] += start.elapsed();
             let start = std::time::Instant::now();
-            let mut touched = vec![false; budgets.len()];
+            #[cfg(test)] let _dt_58=crate::diag_timer::scope(58,(batch.len()) as usize);
+        let mut touched = vec![false; budgets.len()];
             let mut sold = vec![false; used.len()];
             let mut occupied = vec![false; self.transport.line_count()];
             let mut pending = batch.into_iter().zip(quotes).peekable();
@@ -449,12 +462,24 @@ impl InitialWorld {
                     // An absent route stays absent for the clearing. A failed
                     // lot limit can improve only if the buyer receives cash.
                     let offer = &offers[candidate.index];
-                    if prepared.is_none() && !touched[offer.destination.budget_index] { continue; }
+                    if prepared.is_none() && !touched[offer.destination.budget_index] {
+                        if let Some(keys)=&mut ab_keys {
+                            if let Some(r)=keys.remove(&(candidate.index,candidate.spot)) {
+                                offer.ab_trace(self,&candidate,&paths[offer.pair],inventory[offer.source].unwrap(),capital[offer.target%n],used[offer.source],incoming[offer.target],near[offer.target],cutoff,&buyers[&offer.target],r)?;
+                            }
+                        }
+                        continue;
+                    }
                     (candidate, prepared)
                 };
                 let offer = &offers[candidate.index];
                 let path = &mut paths[offer.pair];
                 if path.full && (!candidate.spot || path.wider_full) { continue; }
+                if let Some(keys)=&mut ab_keys {
+                    if let Some(r)=keys.remove(&(candidate.index,candidate.spot)) {
+                        offer.ab_trace(self,&candidate,path,inventory[offer.source].unwrap(),capital[offer.target%n],used[offer.source],incoming[offer.target],near[offer.target],cutoff,&buyers[&offer.target],r)?;
+                    }
+                }
                 let result = if let Some((lot, full, wider_full, _)) = prepared.filter(|(_, _, _, compare)| {
                     let clean = |p: &BulkRoute| p.lines.iter().all(|&i| !occupied[i]);
                     !sold[offer.source] && !touched[offer.destination.budget_index]
@@ -494,6 +519,17 @@ impl InitialWorld {
                 }
                 #[cfg(test)] super::step::settlement_tests::count(4, 1);
                 let plan = assign_carrier(plan, &carriers);
+                if self.clock.current_day()<=35 {
+                    let d=&offer.destination.pool;
+                    let e=&self.macro_economy;
+                    let m=&e.markets()[&d.unit];
+                    let a=self.ledger.default_account(&m.id);
+                    let b=e.trade_budget(&d.unit,&self.ledger);
+                    let st=e.staple_trade_budget(&d.unit,&offer.good,&self.ledger);
+                    let re=e.reorder_cash(&d.stock);
+                    let im=e.discretionary_import_budget(&d.unit);
+                    crate::diag_ab::log("accepted",format_args!("{},{},{},{},{},{},{},{},{units},{value},{},{},{},{},{},{b},{st},{re},{im},{}", self.clock.current_day(), offer.origin.pool.stock,d.stock,offer.good,offer.origin.pool.unit,d.unit,crate::formal_ledger::Ledger::market_account_id(&m.id),candidate.spot,plan.fare_centimes(),landed-value-plan.fare_centimes(),a.as_ref().map_or(0,|x|x.cash),a.as_ref().map_or(0,|x|x.reserved),capital[offer.target%n],plan.arrival_minute()));
+                }
                 let origin = &offer.origin.pool.unit;
                 let receiver = &offer.destination.pool.unit;
                 let centers = (!offer.aggregate).then(|| [offer.origin.place.clone(), offer.destination.place.clone()]);
@@ -522,7 +558,8 @@ impl InitialWorld {
                 }
                 ordered.insert(key, incoming[offer.target]);
             }
-            phases[3] += start.elapsed();
+            #[cfg(test)] drop(_dt_58);
+        phases[3] += start.elapsed();
         }
         for (label, elapsed) in ["dispatch_primary", "dispatch_wider", "quote_routes", "commit_auction"].into_iter().zip(phases) {
             crate::runtime_perf::stage(self.clock.snapshot().total_minutes - 15, label, elapsed);
@@ -544,6 +581,7 @@ impl InitialWorld {
 
     fn aggregate_offers(&self, policy: &TradePolicy, center_units: &BTreeSet<String>,
         inbound: &Inbound, offers: &mut Vec<Offer>) {
+        #[cfg(test)] let _dt_8=crate::diag_timer::scope(8,(0) as usize);
         let indices = self.stock_indices();
         let stations: BTreeMap<_, _> = self.macro_economy.markets().iter().filter_map(|(unit, market)| {
             let place = self.transport.network().area_node(unit)?;
@@ -625,6 +663,7 @@ impl InitialWorld {
     pub(super) fn inbound_book(&self) -> InboundBook { self.inbound_by(self.spot_cutoff()) }
 
     fn inbound_by(&self, cutoff: i64) -> InboundBook {
+        #[cfg(test)] let _dt_9=crate::diag_timer::scope(9,(0) as usize);
         let mut orders = InboundBook::default();
         for row in self.macro_economy.fulfillable_shipments() {
             let eta = row.carriage.as_ref().map_or_else(|| row.arrival_hour.saturating_mul(60), |c| c.arrival_minute);
@@ -794,6 +833,7 @@ impl Offer {
     }
 
     fn quote_stock(&self, world: &mut InitialWorld, limit: LotLimit, unfilled: bool, cache: &mut DispatchPath) -> io::Result<Option<Lot>> {
+        #[cfg(test)] let _dt_11=crate::diag_timer::scope(11,(0) as usize);
         if cache.primary.is_none() {
             cache.primary = world.transport.bulk_route(&self.origin.place, &self.destination.place, self.modes);
         }
@@ -872,6 +912,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     mut orders: Option<&mut Vec<Offer>>, mut premiums: Option<&mut Premiums>, mut bids: Option<&mut Vec<Offer>>,
     existing_inbound: Option<&InboundBook>,
 ) -> Vec<(String, String, f64)> {
+        #[cfg(test)] let _dt_10=crate::diag_timer::scope(10,(0) as usize);
     let mut replacement_quotes = Vec::new();
     let pricing = orders.is_none() && premiums.is_none() && bids.is_none();
     let net = world.transport.network();
@@ -1196,4 +1237,157 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
         }
     }
     replacement_quotes
+}
+
+#[derive(Clone,Copy)]
+struct AbTicket{index:usize,units:f64}
+fn ab_read_targets(day:i64,offers:&[Offer],queue:&[Candidate])->std::collections::HashMap<(usize,bool),AbTicket>{
+    let mut queued=std::collections::HashMap::new();
+    let mut refs=std::collections::HashMap::new();
+    let p=std::path::PathBuf::from(std::env::var_os("AB_ARCHIVE").unwrap());
+    let file=std::fs::read_to_string(p.join(format!("refs/r{day}.csv"))).unwrap();
+    for line in file.lines(){
+        let c:Vec<_>=line.split(',').collect();
+        refs.insert((c[0],c[1],c[2],c[3]=="true"),AbTicket{index:c[4].parse().unwrap(),units:c[5].parse().unwrap()});
+    }
+    for c in queue{
+        let o=&offers[c.index];
+        if let Some(r)=refs.get(&(o.origin.pool.stock.as_str(),o.destination.pool.stock.as_str(),o.good.as_str(),c.spot)){
+            queued.insert((c.index,c.spot),*r);
+        }
+    }
+    queued
+}
+
+impl Offer{
+    fn ab_trace(&self,world:&InitialWorld,c:&Candidate,path:&DispatchPath,inv:f64,cap:f64,used:f64,incoming:f64,near:f64,cutoff:i64,b:&DailyBuyer,r:AbTicket)->io::Result<()>{
+        let d=&self.destination.pool;let e=&world.macro_economy;
+        let day=world.clock.current_day();
+        let id=r.index;
+        let q=r.units;
+        let domestic=self.origin.pool.unit==d.unit;
+        let avail=(self.supply-used).min(inv);
+        let need=c.need-if c.spot{near}else{incoming};
+        let miss=|cause:&str|{crate::diag_ab::log("reject",format_args!("{id},{day},{cause},{avail},{need}"));Ok(())};
+        if q>avail || q>need {return miss("stock_or_need");}
+        let Some(route)=path.primary.as_deref() else{return miss("no_primary")};
+        let slots=self.mass.slots(q)?;
+        let now=world.clock.snapshot().total_minutes;
+        let Some(plan)=std::iter::once(route).chain(path.wider.as_deref()).filter(|r|r.ceiling>=slots)
+            .filter_map(|r|world.transport.quote_bulk(r,slots,now,now+MINUTES_PER_DAY-1).ok())
+            .filter(|p|p.arrival_minute()<=cutoff || q<=self.need-incoming).min_by_key(|p|p.fare_centimes()) else{return miss("route_or_deadline")};
+        let value=(q*self.ask).ceil() as i64;
+        let fare=plan.fare_centimes();
+        let duty=self.duties(value);
+        let landed=value+fare+duty;
+        if landed as f64>=self.bid*q {return miss("landed_margin");}
+        let principal=if domestic {0}else{value};
+        let bill=principal+fare+duty;
+        let market=&e.markets()[&d.unit];
+        let payer=crate::formal_ledger::Ledger::market_account_id(&market.id);
+        let a=world.ledger.default_account(&market.id);
+        let cash=a.as_ref().map_or(0,|a|a.cash);
+        let locked=a.as_ref().map_or(0,|a|a.reserved);
+        let common=e.trade_budget(&d.unit,&world.ledger);
+        let staple=e.staple_trade_budget(&d.unit,&self.good,&world.ledger);
+        let reorder=e.reorder_cash(&d.stock);
+        let imports=if domestic {0}else{e.discretionary_import_budget(&d.unit)};
+        let (due,protected)=e.ab_due(&d.unit);
+        let (budget,separate)=b.limits(domestic,common,staple,reorder,imports);
+        let [left,cq,c0,c1,c2,c3]=b.ab_line();
+        let room=common+staple+reorder+imports.min(principal);
+        let quota_room=budget+separate.min(principal);
+        let matched_fee_room=common.min(c0)+staple.min(c1)+reorder.min(c2);
+        let matched=left.min(matched_fee_room+imports.min(c3).min(principal));
+        let effective=cap.min(cq as f64);
+        let outcome=if room<bill {"cash"}else if cap<value as f64 {"live_capital"}
+            else if effective<value as f64 && quota_room<bill {"both_caps"}
+            else if effective<value as f64 {"receiving_cap"}
+            else if quota_room<bill {"source_cap"}else{"unchanged_limit"};
+        let local_reorder=reorder>=bill;
+        let backing=market.convertible();
+        let a_duty:i64=if locked>0 {world.ledger.all_import_duty_holds().filter_map(|(_,p,n)|(p==payer.as_str()).then_some(n)).sum()}else{0};
+        let old_limit=LotLimit{mass:self.mass,amount:avail.min(need),ask:self.ask,capital:cap,budget:common+staple+reorder,separate:if domestic{MAX_AMOUNT}else{imports},whole_units:false};
+        let new_limit=self.limit(world,inv,cap,(self.supply-used).min(need),common,b);
+        let quote=|l:&LotLimit|->io::Result<f64>{
+            let wider=path.wider.as_deref().filter(|_| c.spot && l.mass.tonnes(l.amount.min(l.capital/l.ask))>f64::from(route.ceiling));
+            let lot=self.quote_routes(world,l,route,&mut path.full.clone(),wider,&mut path.wider_full.clone())?;
+            Ok(lot.filter(|x|x.plan.arrival_minute()<=cutoff || x.units<=self.need-incoming).map_or(0.,|x|x.units))
+        };
+        let old_units=quote(&old_limit)?;
+        let new_units=if let Some(l)=&new_limit{quote(l)?}else{0.};
+        if matches!(id, 1428 | 2182 | 4483 | 10552 | 14279) {
+            if let Some(l)=&new_limit {
+                let window = DeliveryWindow { cutoff, ordinary: self.need - incoming };
+                let compare = c.spot && l.mass.tonnes(l.amount.min(l.capital/l.ask)) > f64::from(route.ceiling);
+                let mut chosen: Option<Lot> = None;
+                for (label, route, mut full) in std::iter::once(("primary",route,path.full))
+                    .chain(path.wider.as_deref().filter(|_| compare).map(|w|("wider",w,path.wider_full))) {
+                    let mut legacy_full = full;
+                    let before = l.quote_departure(world,route,now,|v|self.duties(v),&mut legacy_full)?;
+                    let after = self.ab_fixed_quote_path(world,l,route,&mut full,window)?;
+                    let gauge = |lot:&Lot| (lot.units,lot.value,lot.landed,lot.plan.load_units(),lot.plan.arrival_minute(),
+                        window.admits(lot),(lot.landed as f64)<self.bid*lot.units);
+                    crate::diag_ab::log("proof",format_args!("{id},{day},{label}, {q}, {}, {}, {}, {}, {cutoff}, {}, {:?}, {:?}",
+                        self.ask,self.bid,l.budget,l.capital,window.ordinary,
+                        before.as_ref().map(gauge),after.as_ref().map(gauge)));
+                    if let Some(a)=after {
+                        let fees = |lot:&Lot| (lot.landed - lot.value) as f64 / lot.units;
+                        if chosen.as_ref().is_none_or(|first|fees(&a)<fees(first)) {chosen=Some(a);}
+                    }
+                }
+                crate::diag_ab::log("proof_filled",format_args!("{id},{day},{q},{old_units},{new_units},{}",chosen.map_or(0.,|x|x.units)));
+            }
+        }
+        crate::diag_ab::log("reject",format_args!("{id},{day},{outcome},{avail},{need},{payer},{q},{value},{fare},{duty},{principal},{bill},{cash},{locked},{a_duty},{due},{protected},{backing},{common},{staple},{reorder},{imports},{cap},{left},{cq},{c0},{c1},{c2},{c3},{room},{quota_room},{matched},{local_reorder},{old_units},{new_units}"));
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy)]
+struct DeliveryWindow {
+    cutoff: i64,
+    ordinary: f64,
+}
+
+impl DeliveryWindow {
+    fn admits(self, lot: &Lot) -> bool {
+        lot.plan.arrival_minute() <= self.cutoff || lot.units <= self.ordinary
+    }
+}
+
+
+impl Offer {
+    fn ab_fixed_quote_path(&self, world: &InitialWorld, limit: &LotLimit, route: &BulkRoute, full: &mut bool,
+        window: DeliveryWindow) -> io::Result<Option<Lot>> {
+        if *full { return Ok(None); }
+        let units = limit.amount.min(limit.capital / limit.ask).min(limit.mass.units_fitting(route.ceiling));
+        if !can_pay_freight(units, self.ask, self.bid, self.mass, route.route.cost_units, self.duty_bp) { return Ok(None); }
+        let now = world.clock.snapshot().total_minutes;
+        let duties = |value| self.duties(value);
+        let Some(lot) = limit.quote_departure(world, route, now, duties, full)? else { return Ok(None); };
+        let accepts = |lot: &Lot| (lot.landed as f64) < self.bid * lot.units && window.admits(lot);
+        if accepts(&lot) { return Ok(Some(lot)); }
+
+        // An affordable lot can have negative margin just above a whole-slot
+        // boundary, or be too large for the timely schedule. Try the adjacent
+        // slot boundary and the smallest whole load. Reuse the original quote
+        // engine against the same voucher; this never frees or moves any hold.
+        let load = lot.plan.load_units();
+        let previous = if load > 1 { limit.mass.units_fitting(load - 1) } else { 0. };
+        let first = if load > 2 { limit.mass.units_fitting(1) } else { 0. };
+        let ordinary = if window.admits(&lot) { 0. } else { window.ordinary };
+        let mut sizes = [previous, first, ordinary];
+        sizes.sort_unstable_by(|a, b| b.total_cmp(a));
+        for (i, &amount) in sizes.iter().enumerate() {
+            if amount <= 0. || amount >= lot.units || i > 0 && amount == sizes[i - 1] { continue; }
+            let reduced = LotLimit { amount, ..*limit };
+            if let Some(smaller) = reduced.quote_departure(world, route, now, duties, full)?.filter(&accepts) {
+                return Ok(Some(smaller));
+            }
+        }
+        Ok(None)
+    }
+
+
 }

@@ -942,6 +942,7 @@ impl Ledger {
     }
 
     fn reserve_checked(&mut self, id: &str, account_id: &str, amount: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_36=crate::diag_timer::scope(36,(0) as usize);
         let regional = self.regional.as_mut().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
         if id.is_empty() || !(1..=MAX_AMOUNT).contains(&amount) {
             return Err(invalid("invalid reservation"));
@@ -986,6 +987,7 @@ impl Ledger {
     pub fn batch_payment(
         &mut self, id: &str, legs: &[PaymentLeg<'_>], minute: i64, releases: &BTreeMap<&str, i64>,
     ) -> io::Result<()> {
+        #[cfg(test)] let _dt_38=crate::diag_timer::scope(38,(legs.len()) as usize);
         if protected_payment(id) || legs.iter().any(|l| protected_payment(l.id)) || releases.keys().any(|key| protected_payment(key)) {
             return Err(invalid("protected budget payment"));
         }
@@ -995,6 +997,7 @@ impl Ledger {
     fn commit_batch(
         &mut self, id: &str, legs: &[PaymentLeg<'_>], minute: i64, releases: &BTreeMap<&str, i64>,
     ) -> io::Result<()> {
+        #[cfg(test)] let _dt_37=crate::diag_timer::scope(37,(legs.len()) as usize);
         let regional = self.regional.as_ref().ok_or_else(|| invalid("regional ledger support is unavailable"))?;
         if id.is_empty() || self.carry.as_ref().is_some_and(|c| minute < c.cutoff)
             || self.retired_order(id) || regional.payment_batches.contains_key(id) || legs.len() > payment_batch_limit(id)

@@ -173,6 +173,7 @@ impl InitialWorld {
     }
 
     pub(super) fn settle_estate(&mut self, person: &str, title: Title) -> io::Result<()> {
+        #[cfg(test)] let _dt_48=crate::diag_timer::scope(48,(0) as usize);
         let minute = title.minute;
         if title.public {
             self.ledger.treasury_account(&title.recipient)?;
@@ -218,6 +219,7 @@ impl InitialWorld {
     /// the contract/receipts unchanged. Route only a coupon actually due to
     /// that clearing account, before servicing it; never transfer a new loan.
     pub(super) fn fund_inherited_coupons(&mut self, day: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_47=crate::diag_timer::scope(47,(self.estates.titles.len()) as usize);
         if self.estates.titles.is_empty() || self.ledger.has_payment_batch(&format!("private_credit:service:{day}")) {
             return Ok(());
         }
@@ -243,6 +245,7 @@ impl InitialWorld {
     }
 
     pub(super) fn sweep_estate_receipts(&mut self, minute: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_46=crate::diag_timer::scope(46,(self.estates.titles.len()) as usize);
         if self.estates.titles.is_empty() { return Ok(()); }
         let due: Vec<_> = self.estates.titles.keys().filter(|p|
             self.ledger.default_account(p).is_some_and(|a| a.available > 0)).cloned().collect();

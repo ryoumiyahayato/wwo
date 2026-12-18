@@ -35,6 +35,7 @@ impl InitialWorld {
     }
 
     pub(crate) fn freight_bid_at(&self, unit: &str, center: &str, good: &str, quantity: i64) -> std::io::Result<crate::formal_macro::FreightBid> {
+        #[cfg(test)] let _dt_53=crate::diag_timer::scope(53,(0) as usize);
         let price = self.local_market_quote(unit, center, good)?.unit_centimes;
         self.macro_economy.freight_bid(unit, center, good, quantity, price)
     }

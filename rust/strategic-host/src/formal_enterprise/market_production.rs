@@ -576,6 +576,12 @@ impl MacroEconomy {
                 self.commission_batches(center, good, *qty)
             }).max().unwrap_or_default()
         });
+        if plant.recipe=="machine_works" && !matches!(&funding,ShiftFunding::Measure(..)) && self.local.contains_key(center) {
+            let good="machinery";let (turn,open)=self.commissioned_orders(center,good);let s=&self.local[center].goods[good];let shelf=s.inventory.max(0.);let reserve=if weekly_restock(good){6.*(turn-s.exports).max(0.)}else{0.};
+            let pending=self.industrial_orders.get(center).and_then(|orders|orders.get(good)).map_or(0.,|o|o.pending_assets);let done=self.committed_output(center,good);
+            let need=self.commissioning_shortfall(center,good);let lot=plant.outputs.get(good).copied().unwrap_or_default();
+            crate::diag_ab::log("machines",format_args!("MCHR minute={minute} firm={} center={center} turn={turn} open={open} stock={shelf} reserve={reserve} pending={pending} done={done} need={need} lot_milli={lot} order={commission:?}",plant.firm()));
+        }
         let Some(market) = self.markets.get_mut(&plant.polity) else {
             return Ok(IndustrialRun::Stopped(StopReason::MissingMarket, None));
         };
@@ -600,6 +606,9 @@ impl MacroEconomy {
         let materials = plant.inputs.iter()
             .map(|(good, qty)| stock(good).input_price() * *qty as f64 / 1000.).sum::<f64>();
         let replacement_margin = revenue - materials - wages;
+        if plant.recipe=="machine_works" && !matches!(&funding,ShiftFunding::Measure(..)) {
+            crate::diag_ab::log("machines",format_args!("MCHM minute={minute} firm={} revenue={revenue} materials={materials} wages={wages} margin={replacement_margin} buyer={buyer}",plant.firm()));
+        }
         let available = local.map(|node| {
             (node.producer_cash - self.industrial_payroll.get(center).copied().unwrap_or(0.))
                 .max(0.)

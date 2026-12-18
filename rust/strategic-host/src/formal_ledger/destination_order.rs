@@ -29,6 +29,7 @@ impl Ledger {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn lock_destination_order(&mut self, id: &str, hold: &str, payer: &str,
         bid: i64, duty: i64, daily_room: i64, minute: i64, center: &str, good: &str) -> io::Result<()> {
+        #[cfg(test)] let _dt_31=crate::diag_timer::scope(31,(0) as usize);
         let bill = bid.checked_add(duty)
             .filter(|n| *n <= daily_room && *n <= MAX_AMOUNT)
             .ok_or_else(|| invalid("destination order exceeds posted daily budget"))?;
@@ -76,6 +77,7 @@ impl Ledger {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn settle_destination_order(&mut self, id: &str, market: &str, bid: i64, seller: &str,
         reference: &str, amount: i64, minute: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_32=crate::diag_timer::scope(32,(0) as usize);
         let payer = Self::market_account_id(market);
         if !(1..=bid).contains(&amount) || self.held_destination_order(id, &payer)? != bid
             || self.held_import_duty(id, &payer)? != 0

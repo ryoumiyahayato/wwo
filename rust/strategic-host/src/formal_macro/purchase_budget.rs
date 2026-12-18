@@ -52,6 +52,9 @@ impl DailyBuyer {
     // import grant can cover goods, never freight, duties or domestic lots.
     pub(crate) fn limits(&self, domestic: bool, ordinary: i64, staple: i64,
         reorder: i64, import: i64) -> (i64, i64) {
+        if !*crate::diag_ab::QUOTA {
+            return ((ordinary+staple+reorder).min(MAX_AMOUNT),if domestic{MAX_AMOUNT}else{import});
+        }
         let fee_room = ordinary.min(self.room.ordinary) + staple.min(self.room.staple)
             + reorder.min(self.room.reorder);
         let ordinary = fee_room.min(self.left);
@@ -61,6 +64,7 @@ impl DailyBuyer {
     }
 
     pub(crate) fn receiving_cap(&self, live: f64) -> f64 {
+        if !*crate::diag_ab::QUOTA {return live;}
         live.min(self.capital as f64)
     }
 
@@ -133,6 +137,7 @@ fn allocate(day: i64, requests: &mut BTreeMap<usize, DailyBuyer>,
 
 impl MacroEconomy {
     pub(crate) fn approve_buyers(&self, day: i64, requests: &mut BTreeMap<usize, DailyBuyer>, ledger: &Ledger) {
+        #[cfg(test)] let _dt_12=crate::diag_timer::scope(12,(requests.len()) as usize);
         allocate(day, requests, |unit| (self.trade_budget(unit, ledger),
             self.any_staple_budget(unit, ledger), self.discretionary_import_budget(unit)),
             |center| (self.reorder_cash(center), self.local.get(center)
@@ -253,5 +258,16 @@ mod tests {
         allocate(4, &mut single, |_| (20, 0, 30), |_| (0, 100));
         assert_eq!(single[&0].room.import, 30);
         assert_eq!(single[&1].room.import, 0);
+    }
+}
+
+impl DailyBuyer {
+    pub(crate) fn ab_line(&self)->[i64;6] {
+        [self.left,self.capital,self.room.ordinary,self.room.staple,self.room.reorder,self.room.import]
+    }
+    pub(super) fn ab_live(&mut self,ordinary:i64,staple:i64,reorder:i64,import:i64,cap:i64) {
+        self.room=Room{ordinary,staple,reorder,import};
+        self.capital=cap;
+        self.left=(ordinary+staple+reorder+import).min(MAX_AMOUNT);
     }
 }

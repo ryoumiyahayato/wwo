@@ -153,6 +153,7 @@ impl FreightBook {
 
 impl InitialWorld {
     pub(super) fn close_receipts(&mut self, now: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_26=crate::diag_timer::scope(26,(self.freight.lots.len()) as usize);
         use crate::formal_ledger::WINDOW;
         if now <= WINDOW { return Ok(()); }
         let mut live = self.intraday.receipts.take().unwrap_or_default();
@@ -483,6 +484,7 @@ impl InitialWorld {
     }
 
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
+        #[cfg(test)] let _dt_25=crate::diag_timer::scope(25,(self.freight.lots.len()) as usize);
         if !self.freight.army_orders.is_empty() { self.settle_army_allocations()?; }
         if self.freight.moving.is_empty() { return Ok(()); }
         // Transit alone needs no customs lookup. Re-evaluate every completed
@@ -642,7 +644,7 @@ impl InitialWorld {
         let reference = format!("freight-lot:{id}:{destination}");
         // A completed reserved delivery cleared customs at the port. Do not
         // tax it again on resale even if the market bid moved in transit.
-        let prepaid = lot.arbitrage.as_ref().is_some_and(|t| t.duties.is_some())
+        let prepaid = *crate::diag_ab::DUTY && lot.arbitrage.as_ref().is_some_and(|t| t.duties.is_some())
             && lot.dispatches.first().is_some_and(|leg| leg.landed.as_ref().is_some_and(|arrived| {
                 self.transport.network().routing_node(arrived) == self.transport.network().routing_node(&leg.to)
                     && self.market_unit_at(&leg.to) == Some(unit.as_str())

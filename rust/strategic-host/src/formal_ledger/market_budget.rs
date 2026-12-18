@@ -13,6 +13,7 @@ impl Ledger {
     /// Commission bills already have a single awarded day/site and a single
     /// funding book. Keep the original receipt and idempotence on replay.
     pub(super) fn checkout_invoice(&mut self, bill: &PlantInvoice, market: &str, now: i64, funded: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_30=crate::diag_timer::scope(30,(0) as usize);
         let payer = Self::market_account_id(market);
         if funded != bill.surplus || !bill.site.starts_with("site:")
             || !self.accounts.get(&bill.account).is_some_and(|a| a.role == "r1_firm") {
@@ -30,6 +31,7 @@ impl Ledger {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn checkout_cargo(&mut self, id: &str, center: &str, good: &str, payer: &str, seller: &str,
         carriage: u64, value: i64, fare: i64, duty: i64, limit: i64, now: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_27=crate::diag_timer::scope(27,(usize::from(duty>0)) as usize);
         if !id.starts_with("formal_shipment:") || center.is_empty() || good.is_empty() || (value > 0 && payer == seller)
             || !(0..=MAX_AMOUNT).contains(&value) || !(1..=MAX_AMOUNT-value).contains(&fare)
             || !(0..=MAX_AMOUNT-value-fare).contains(&duty) || value + fare + duty > limit
@@ -59,6 +61,7 @@ impl Ledger {
     /// together; both legs must credit the same seller. Never treat one
     /// leg as working capital for another, even if the batch would net out.
     pub(crate) fn checkout_counter(&mut self, batch: &str, legs: &[PaymentLeg<'_>], now: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_28=crate::diag_timer::scope(28,(0) as usize);
         if !(1..=2).contains(&legs.len()) || protected_payment(batch)
             || self.has_payment_batch(batch) || self.regional.is_none() {
             return Err(invalid("invalid counter purchase"));
@@ -102,6 +105,7 @@ impl Ledger {
 
     fn checkout_frozen(&mut self, key: &str, batch: &str, payer: &str, amount: i64,
         legs: &[PaymentLeg<'_>], now: i64) -> io::Result<()> {
+        #[cfg(test)] let _dt_29=crate::diag_timer::scope(29,(0) as usize);
         if self.regional.as_ref().is_none_or(|r| r.reservations.contains_key(key))
             || legs.iter().any(|leg| leg.from != payer || protected_payment(leg.id))
             || legs.iter().map(|leg| i128::from(leg.amount)).sum::<i128>() != i128::from(amount) {

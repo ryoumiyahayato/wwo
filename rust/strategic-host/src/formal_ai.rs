@@ -208,6 +208,7 @@ impl InitialWorld {
     }
 
     pub(super) fn review_ai_day(&mut self) -> io::Result<()> {
+        #[cfg(test)] let _dt_49=crate::diag_timer::scope(49,(0) as usize);
         let calendar = Arc::clone(&self.ai_calendar);
         let day = self.clock.current_day();
         let batch = &calendar.days[((day - 1) % PERIOD as i64) as usize];

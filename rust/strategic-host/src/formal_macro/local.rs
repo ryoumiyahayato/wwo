@@ -770,6 +770,7 @@ impl MacroEconomy {
 
     pub(crate) fn finish_resident_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>,
         ledger: &mut Ledger) -> io::Result<()> {
+        #[cfg(test)] let _dt_51=crate::diag_timer::scope(51,(0) as usize);
         self.clear_local_markets(inputs, Some((ledger, clock.snapshot().total_minutes)))?;
         self.last_settlement_hour = clock.current_hour();
         self.stock_revision += 1;

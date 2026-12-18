@@ -102,6 +102,7 @@ impl Shipment {
 impl MacroEconomy {
     pub(super) fn settle_dispatch(&mut self, row: &Shipment, source: &str, destination: &str,
         ledger: &mut Ledger, now: i64, buyer: Option<&mut DailyBuyer>) -> io::Result<()> {
+        #[cfg(test)] let _dt_19=crate::diag_timer::scope(19,(0) as usize);
         let c = row.carriage.as_ref().unwrap();
         let (origin, receiver) = (row.origin.as_str(), row.destination.as_str());
         let (id, value, fare) = (row.id.as_str(), row.value_centimes, c.fare_centimes);
@@ -127,6 +128,11 @@ impl MacroEconomy {
         }
 
         let buyer = buyer.ok_or_else(|| invalid("market purchase requires a budget"))?;
+        if !*crate::diag_ab::QUOTA {
+            buyer.ab_live(self.trade_budget(receiver,ledger),self.staple_trade_budget(receiver,&row.commodity,ledger),
+                self.reorder_cash(destination),if origin==receiver {0}else{self.discretionary_import_budget(receiver)},
+                self.local[destination].producer_cash.floor() as i64);
+        }
         let room = buyer.check(now, receiver, destination, &row.commodity)?;
         let internal = origin == receiver;
         let principal = if internal { 0 } else { value };
