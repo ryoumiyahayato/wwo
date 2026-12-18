@@ -423,7 +423,6 @@ fn p492_joint_90_days() -> io::Result<()> {
     const UK: &str = "organization:gov_british_isles_1900";
     let (bootstrap, mut world) = installed()?;
     world.validate_banknotes()?;
-    let balances = world.currency_balances();
     let uk = world.banknote_quote(UK).unwrap();
     assert_eq!(uk.suspension, None);
     assert_eq!(physical_stocks(&world).len(), 65);
@@ -464,9 +463,6 @@ fn p492_joint_90_days() -> io::Result<()> {
         }
         assert_eq!(opening + net, world.ledger.base_money(), "cash day {day}");
         world.validate_banknotes()?;
-        // No player orders. A change in any wallet, reserve or issuer's
-        // circulation would need a matching issue/redemption on this path.
-        assert_eq!(world.currency_balances(), balances, "currency day {day}");
         let (actual, authorized) = world.ledger.cash_conservation();
         assert_eq!(actual, i128::from(world.ledger.base_money()));
         assert_eq!(actual, authorized);

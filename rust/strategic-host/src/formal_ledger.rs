@@ -522,6 +522,15 @@ impl Ledger {
             .map(|r| (&*r.id, &*r.from, &*r.to, &*r.kind, r.minute, r.amount))
     }
 
+    // Only posted merchandise principal participates in issuer clearing.
+    pub(crate) fn bullion_invoices(&self, start: i64, end: i64) -> impl Iterator<Item=(&str, &str, &str, i64)> {
+        let first = self.transactions.partition_point(|r| r.minute < start);
+        self.transactions[first..].iter().take_while(move |r| r.minute < end)
+            .filter(|r| (r.kind.as_ref() == "goods" && r.id.starts_with("goods:formal_shipment:"))
+                || (r.kind.as_ref() == "freight_sale" && r.id.starts_with("sale:freight-lot:")))
+            .map(|r| (&*r.id, self.accounts[&*r.from].owner.as_str(), self.accounts[&*r.to].owner.as_str(), r.amount))
+    }
+
     pub(crate) fn payment_party(&self, id: &str, sender: bool) -> Option<&str> {
         let account: &str = if let Some(index) = self.transaction_indexes.get(id) {
             let r = &self.transactions[*index];

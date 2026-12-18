@@ -1,0 +1,145 @@
+use super::*;
+use crate::formal_bootstrap::{
+    finance::{BondOrder, BondPurpose, TaxRates},
+    WorldBootstrap,
+};
+const US: &str = "organization:gov_united_states_1900";
+const JP: &str = "organization:gov_empire_of_japan";
+
+fn balanced(w: &InitialWorld) -> io::Result<()> {
+    w.validate_banknotes()?;
+    let (actual, authorized) = w.ledger.cash_conservation();
+    assert_eq!(actual, authorized);
+    assert_eq!(actual, i128::from(w.ledger.base_money()));
+    Ok(())
+}
+
+#[test]
+fn p494_bank_and_person_subscribe_then_redeem() -> io::Result<()> {
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("british_isles_1900")?;
+    let bank = "organization:civic_us_morgan";
+    w.register_commercial_bank(bank, Default::default())?;
+    let player = w.player.clone();
+    w.subscribe_bank_capital("reserve-capital", bank, &player, 1000)?;
+    w.deposit_in_bank("reserve-deposit", bank, &player, 400)?;
+    let base = w.ledger.base_money();
+    w.allocate_notes()?;
+    balanced(&w)?;
+    let (_, _, _, _, banks, people) = w.reserve_totals();
+    assert!(banks > 0 && people > 0, "banks={banks} people={people}");
+    assert_eq!(w.player_currency(), Wallet::default());
+    w.check_492_reload(&b)?;
+    w.request_bank_withdrawal(bank, &player, 400)?;
+    w.allocate_notes()?;
+    let (_, redeemed, _, _, after, _) = w.reserve_totals();
+    assert!(after < banks && redeemed > 0);
+    assert_eq!(w.ledger.base_money(), base);
+    balanced(&w)?;
+    w.check_492_reload(&b)
+}
+
+#[test]
+fn p494_war_bond_draw_stop_and_repayment() -> io::Result<()> {
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("british_isles_1900")?;
+    let id = "organization:gov_south_african_republic";
+    assert!(w.active_opponent(id).is_some());
+    w.set_tax_rates(
+        id,
+        TaxRates {
+            domestic_bp: 0,
+            import_bp: 0,
+        },
+    )?;
+    let q = w.banknote_quote(id).unwrap();
+    let amount = q.reserves.gold + q.reserves.silver;
+    assert!(amount > 0 && q.suspension.is_none());
+    w.trade_player_specie(Metal::Gold, amount)?;
+    let bond = |name: &str, period_days| BondOrder {
+        id: name.into(),
+        government: id.into(),
+        investor: "firm:opening_paris_workshop".into(),
+        purpose: BondPurpose::War,
+        principal: amount,
+        coupon_bp: 0,
+        period_days,
+        periods: 1,
+    };
+    w.issue_government_bond(bond("war494", 1))?;
+    let treasury = w.ledger.treasury_account(id)?;
+    let recipient = w.balance().unwrap().account_id.to_owned();
+    let free = w.ledger.default_account(id).unwrap().available;
+    w.ledger.transfer(
+        "fixture:war-spend",
+        &treasury,
+        &recipient,
+        free,
+        0,
+        "purchase",
+        "war-supply",
+    )?;
+    balanced(&w)?;
+    w.advance_migrated_domains(1440, &BTreeMap::new())?;
+    let stop = w.banknote_quote(id).unwrap();
+    assert_eq!(stop.suspension, Some(Suspension::War), "{stop:?}");
+    assert!(stop.gold_cover_bp.unwrap() < RUN_BP);
+    assert_eq!(w.bond_payments("war494").unwrap().principal, amount);
+    balanced(&w)?;
+    w.check_492_reload(&b)?;
+    w.issue_government_bond(bond("bridge494", 30))?;
+    w.advance_migrated_domains(1440, &BTreeMap::new())?;
+    let resumed = w.banknote_quote(id).unwrap();
+    assert_eq!(resumed.suspension, None, "{resumed:?}");
+    assert!(resumed.gold_cover_bp.unwrap() >= RESUME_BP);
+    balanced(&w)?;
+    w.check_492_reload(&b)
+}
+#[test]
+fn p494_deficit_settles_only_net_goods_principal() -> io::Result<()> {
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("british_isles_1900")?;
+    let units = w.currency_units();
+    let market = |id: &str| w.macro_economy.markets()[&units[id]].id.clone();
+    let (us, jp) = (market(US), market(JP));
+    let base = w.ledger.base_money();
+    for (from, to, cost, order) in [(&us, &jp, 50, "import"), (&jp, &us, 30, "export")] {
+        w.ledger.buy_from_market(&w.player, from, order, cost, 0)?;
+        w.ledger.ensure_market_seller(to)?;
+        let reference = format!("formal_shipment:{order}");
+        w.ledger.transfer(
+            &format!("goods:{reference}"),
+            &Ledger::market_account_id(from),
+            &Ledger::market_account_id(to),
+            cost,
+            0,
+            "goods",
+            &reference,
+        )?;
+    }
+    let before = w.banknote_quote(US).unwrap();
+    for _ in 0..7 {
+        w.clock.advance_minutes(1440)?;
+        w.clear_reserves()?;
+        balanced(&w)?;
+    }
+    let after = w.banknote_quote(US).unwrap();
+    let flows = w.reserve_movements(w.finance.currency.as_ref().unwrap())?;
+    assert_eq!(flows[US].gold + flows[US].silver, -20);
+    assert_eq!(flows[JP].gold + flows[JP].silver, 20);
+    assert!(before.gold_cover_bp > after.gold_cover_bp);
+    assert_eq!(before.outstanding, after.outstanding);
+    w.clear_reserves()?;
+    assert_eq!(w.banknote_quote(US).unwrap(), after);
+    assert_eq!(w.ledger.base_money(), base);
+    balanced(&w)?;
+    // Round-trip the clearing journal independently of this isolated clock.
+    let saved = serde_json::to_vec(w.finance.currency.as_ref().unwrap())?;
+    w.finance.currency = Some(serde_json::from_slice(&saved)?);
+    assert_eq!(w.banknote_quote(US).unwrap(), after);
+    assert_eq!(
+        w.reserve_movements(w.finance.currency.as_ref().unwrap())?,
+        flows
+    );
+    balanced(&w)
+}

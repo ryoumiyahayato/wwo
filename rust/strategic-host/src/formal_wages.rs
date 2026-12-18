@@ -96,6 +96,16 @@ impl WageClaims {
             .map(|c| (c.amount - c.paid - c.written_off) as u64).sum()
     }
 
+    pub(crate) fn military_pay_due(&self, day: i64) -> BTreeMap<String, i64> {
+        let mut due = BTreeMap::<String, i64>::new();
+        for c in self.claims.values().filter(|c| c.due_day <= day && c.from.starts_with("account:treasury:")
+            && crate::formal_work::Job::volunteer_terms(&c.job).is_some()) {
+            let amount = due.entry(c.employer.clone()).or_default();
+            *amount = amount.saturating_add(c.amount - c.paid - c.written_off);
+        }
+        due
+    }
+
     pub(crate) fn military_pay_overdue(&self, government: &str, day: i64) -> bool {
         self.claims.values().any(|c| c.employer == government && c.paid < c.amount - c.written_off
             && c.due_day <= day && crate::formal_work::Job::volunteer_terms(&c.job).is_some())

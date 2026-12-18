@@ -221,10 +221,14 @@ impl InitialWorld {
                 let available = (stock.inventory * 1000.).floor().clamp(0., MAX_AMOUNT as f64) as i64;
                 if available == 0 { continue; }
                 let Some(price) = self.army_supply_price(id, &source, &center, good) else { continue };
-                let cash = self.ledger.default_account(&owner).unwrap().available;
                 // Invert the same ceiling invoice used by the seller. The displayed
                 // price alone can overdraw a tight treasury by a centime.
                 let ticks = stock.price_ticks_at(price);
+                let bill = (left.min(available) as u128 * ticks as u128)
+                    .div_ceil(1000 * PRICE_SCALE as u128);
+                self.finance_shortfall(&owner, quantity(bill), self.clock.snapshot().total_minutes,
+                    &format!("ordnance:{id}:{day}:{center}:{good}"), false)?;
+                let cash = self.ledger.default_account(&owner).unwrap().available;
                 let affordable = quantity(cash.max(0) as u128 * 1000 * PRICE_SCALE as u128 / ticks as u128);
                 let n = left.min(available).min(affordable);
                 if n <= 0 { continue; }

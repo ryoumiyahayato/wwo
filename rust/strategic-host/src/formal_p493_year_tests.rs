@@ -8,10 +8,20 @@ use std::io::{BufWriter, Write};
 #[test]
 #[ignore = "installed British opening, 365 autonomous days"]
 fn p493_formal_year() -> io::Result<()> {
+    formal_days(365)
+}
+
+#[test]
+#[ignore = "installed British opening, 180 autonomous days"]
+fn p494_formal_reserves() -> io::Result<()> {
+    formal_days(180)
+}
+
+fn formal_days(days: i64) -> io::Result<()> {
     let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
-    let (_, mut world) = installed()?;
+    let (bootstrap, mut world) = installed()?;
     world.validate_banknotes()?;
-    let balances = world.currency_balances();
+    assert_eq!(world.banknote_issuers().count(), 55);
     assert!(world
         .banknote_quote("organization:gov_british_isles_1900")
         .is_some());
@@ -23,7 +33,9 @@ fn p493_formal_year() -> io::Result<()> {
     let mut sold = BTreeSet::new();
     let mut bulk = 0;
     let timer = Instant::now();
-    for day in 0..=365 {
+    let mut changed = BTreeSet::new();
+    let mut opening_quotes = BTreeMap::new();
+    for day in 0..=days {
         let opening = world.ledger.base_money();
         let mut net = 0;
         let mut error = 0.;
@@ -55,7 +67,7 @@ fn p493_formal_year() -> io::Result<()> {
                 }
             }
             world.validate_banknotes()?;
-            assert_eq!(world.currency_balances(), balances, "currency day {day}");
+            assert_eq!(world.banknote_issuers().count(), 55);
         }
         let (cash, authorized) = world.ledger.cash_conservation();
         assert_eq!(
@@ -69,6 +81,10 @@ fn p493_formal_year() -> io::Result<()> {
         assert_eq!(goods, 65);
         for id in world.banknote_issuers() {
             let q = world.banknote_quote(id).unwrap();
+            let first = opening_quotes.entry(id.to_owned()).or_insert(q);
+            if q.outstanding != first.outstanding && q.gold_cover_bp != first.gold_cover_bp {
+                changed.insert(id.to_owned());
+            }
             writeln!(
                 reserves,
                 "{day},{id},{},{},{},{:?}",
@@ -96,8 +112,17 @@ fn p493_formal_year() -> io::Result<()> {
         let (orders, delivered, started, switched) = world.retrofit_counts();
         writeln!(daily, "{day},{:.3},{cash},{authorized},{net},{goods},{error:e},{famine},{},{},{bulk},{orders},{delivered},{started},{switched}",
             timer.elapsed().as_secs_f64(), bought.len(), sold.len())?;
+        if day % 30 == 0 || day == days {
+            eprintln!("reserves day={day} changed={} (subscribed metal, redeemed metal, cleared, fiscal draws, bank face, personal face)={:?}", changed.len(),world.reserve_totals());
+        }
         reserves.flush()?;
         daily.flush()?;
+    }
+    if days == 180 {
+        world.check_492_reload(&bootstrap)?;
+        assert_eq!(changed.len(), 55);
+        let (subscriptions, redemptions, cleared, _, _, _) = world.reserve_totals();
+        assert!(subscriptions > 0 && redemptions > 0 && cleared > 0);
     }
     Ok(())
 }
