@@ -180,6 +180,7 @@ fn build494_opening_plan_data() -> io::Result<()> {
 fn build494_formal_90_days() -> io::Result<()> {
     use crate::formal_macro::StopReason;
     let (bootstrap, mut world) = installed()?;
+    print_494_d0_inputs(&world)?;
     let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
     let path = out.join("p494_daily.csv");
     let mut report = BufWriter::new(std::fs::File::create_new(path)?);
@@ -280,5 +281,38 @@ fn build494_formal_opening_paychecks() -> io::Result<()> {
     }
     assert!(accounts.is_empty());
     assert_eq!(world.ledger.cash_conservation(),baseline);
+    Ok(())
+}
+
+fn print_494_d0_inputs(world: &InitialWorld) -> io::Result<()> {
+    let root = std::fs::canonicalize(PathBuf::from(
+        std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA")
+    ))?;
+    let display = world.sources().places().get("place:istanbul").and_then(|p|p.lon_lat);
+    let freight = world.transport.network().node_coordinates("place:istanbul");
+    let seat = world.administrative_opening.places.get("place:istanbul").map(|id|id.index());
+    let bourges = world.transport.freight_terminal("place:bourges");
+    let uk = world.banknote_quote("organization:gov_british_isles_1900");
+    eprintln!("494 INPUTS root={} Istanbul display={display:?} freight={freight:?} seat={seat:?}; Bourges={bourges:?}; UK old quote={uk:?}", root.display());
+    Ok(())
+}
+
+
+#[test]
+#[ignore = "installed Build 494 distinctive opening anchors and legacy UK quote"]
+fn build494_formal_d0_sentinels() -> io::Result<()> {
+    use crate::formal_bootstrap::finance::banknotes::{Rating, SovereignRating};
+    let (_, world) = installed()?;
+    print_494_d0_inputs(&world)?;
+    let uk = "organization:gov_british_isles_1900";
+    let quote = world.banknote_quote(uk).expect("UK quote");
+    assert_eq!((quote.rating, quote.price_bp, quote.reserves.gold, quote.reserves.silver, quote.outstanding),
+        (Rating::B, 9579, 5452, 1362, 7904));
+    assert_eq!(world.banknote_sovereign_rating(uk),Some(SovereignRating::Aaa));
+    assert_eq!(world.administrative_opening.places["place:istanbul"].index(),8459);
+    let expected = [28.974277,41.017602];
+    assert_eq!(world.sources().places()["place:istanbul"].lon_lat,Some(expected));
+    assert_eq!(world.transport.network().node_coordinates("place:istanbul"),Some(expected));
+    assert_ne!(world.transport.freight_terminal("place:bourges"),Some("place:paris"));
     Ok(())
 }
