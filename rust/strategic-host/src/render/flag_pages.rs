@@ -48,6 +48,7 @@ struct Key {
 
 pub(super) struct Pages {
     wanted: BTreeSet<Key>,
+    required: BTreeSet<Key>,
     bias: u32,
     job: Option<Job>,
     pub(super) ink: wgpu::Texture,
@@ -63,6 +64,7 @@ impl Pages {
     pub fn new(texture: &wgpu::Texture) -> Self {
         Self {
             wanted: BTreeSet::new(),
+            required: BTreeSet::new(),
             bias: 0,
             job: None,
             ink: texture.clone(),
@@ -77,6 +79,12 @@ impl Pages {
 
     pub fn usage(&self) -> [usize; 3] {
         [self.wanted.len(), self.resident.len(), self.bias as usize]
+    }
+
+    pub fn missing_visible(&self) -> bool {
+        self.required
+            .iter()
+            .any(|key| !self.resident.contains_key(key))
     }
 
     pub fn pending(&self) -> bool {
@@ -124,10 +132,50 @@ impl Pages {
         let [lon, lat] = camera.coordinates();
         let mut bounds = [lon, lat, lon, lat];
         let [w, h] = size.map(f64::from);
+        // Use the finest scale on each side of the fade midpoint.
+        // Near the terrain boundary, prepare ink before the first visible tick.
+        let start = crate::flag_territory::FLAG_START_MPP;
+        let local = camera.blend() == 1. && camera.mpp < start * 2. && !legacy;
+        let ink_mpp = if local {
+            if camera.mpp < start * 1.5 {
+                start
+            } else {
+                start * 1.5
+            }
+        } else {
+            camera.mpp
+        };
+        let extent = camera.mpp.max(start);
+        let mut ahead = bounds;
         for i in 0..=8 {
             let t = i as f64 / 8.;
             for [x, y] in [[t, 0.], [t, 1.], [0., t], [1., t]] {
-                if let Some(p) = camera.vector([x * (w + 64.) - 32., y * (h + 64.) - 32.], size) {
+                let pixel = |scale: f64| {
+                    [
+                        w * 0.5 + (x - 0.5) * (w + 64.) * scale / camera.mpp,
+                        h * 0.5 + (y - 0.5) * (h + 64.) * scale / camera.mpp,
+                    ]
+                };
+                if local {
+                    if let Some(p) = camera.vector(
+                        pixel(if ink_mpp == start {
+                            start * 1.5
+                        } else {
+                            start * 2.
+                        }),
+                        size,
+                    ) {
+                        let [mut a, b] = geographic(p);
+                        a += 360. * ((lon - a) / 360.).round();
+                        ahead = [
+                            ahead[0].min(a),
+                            ahead[1].min(b),
+                            ahead[2].max(a),
+                            ahead[3].max(b),
+                        ];
+                    }
+                }
+                if let Some(p) = camera.vector(pixel(extent), size) {
                     let [mut a, b] = geographic(p);
                     a += 360. * ((lon - a) / 360.).round();
                     bounds = [
@@ -177,6 +225,7 @@ impl Pages {
                 && py <= h + margin * radius
         };
         let mut wanted = BTreeSet::new();
+        let mut required = BTreeSet::new();
         // Quantize the SVG scale in quarter octaves. Page coordinates and
         // raster origin never depend on the camera's fractional pixel phase.
         let mut bias = 0u32;
@@ -186,149 +235,187 @@ impl Pages {
             // Reuse only identical geographic frames and fully covered ranges.
             let mut projections = [None::<Projection>; 256];
             let mut covered = [None; 256];
-            let mut emit = |owner: usize,
-                            [west, south, mut east, north]: [f32; 4],
-                            [a, b, c, d]: [f32; 4]| {
-                let [source, aspect, pennant, _] = flags[owner].vector;
-                if source == 0. || !visible([a, b, c, d]) {
-                    return true;
-                }
-                let frame = [west, south, east, north];
-                let Projection {
-                    center,
-                    mid,
-                    metric,
-                    height,
-                    level,
-                    scale,
-                    pad,
-                    ..
-                } = match projections[owner] {
-                    Some(p) if p.frame == frame => p,
-                    _ => {
-                        if west > east {
-                            east += 360.;
-                        }
-                        let mut mid = (north + south) * 0.5;
-                        let center = (west + east) * 0.5;
-                        let metric = mid.to_radians().cos().max(0.001);
-                        let width_as_height = (east - west) * metric / aspect;
-                        let height = if pennant > 0. {
-                            mid -= 0.05 * (north - south);
-                            0.32 * (north - south).min(width_as_height)
-                        } else {
-                            (north - south).max(width_as_height)
-                        }
-                        .max(0.000001);
-                        let pixels = height * 111195. / camera.mpp as f32;
-                        let level = ((pixels.log2() * 4.).ceil() as u32)
-                            .min(63)
-                            .saturating_sub(bias);
-                        let scale = (level as f32 * 0.25).exp2();
-                        let pad = (scale / pixels.max(1.) * 6.).min(16.);
-                        let p = Projection {
-                            frame,
-                            center,
-                            mid,
-                            metric,
-                            height,
-                            level,
-                            scale,
-                            pad,
-                        };
-                        projections[owner] = Some(p);
-                        p
-                    }
-                };
-                let delta = 360. * ((center - (a + c) * 0.5) / 360.).round();
-                let x = |l: f32| ((l + delta - center) * metric / height + aspect * 0.5) * scale;
-                let y = |l: f32| ((mid - l) / height + 0.5) * scale;
-                let pages = |lo: f32, hi: f32, max: f32| {
-                    let last = (max.floor() - 1.).max(0.);
-                    ((lo - pad).clamp(0., last) as u32 / SIDE)
-                        ..=((hi + pad).clamp(0., last) as u32 / SIDE)
-                };
-                let xs = pages(x(a), x(c), aspect * scale);
-                let ys = pages(y(d), y(b), scale);
-                if let Some((z, left, right, top, bottom)) = covered[owner] {
-                    if level == z
-                        && *xs.start() >= left
-                        && *xs.end() <= right
-                        && *ys.start() >= top
-                        && *ys.end() <= bottom
-                    {
+            let mut limit = COUNT;
+            let mut collect = |area, wanted: &mut BTreeSet<Key>, limit: usize| {
+                let mut emit = |owner: usize,
+                                [west, south, mut east, north]: [f32; 4],
+                                [a, b, c, d]: [f32; 4]| {
+                    let [source, aspect, pennant, _] = flags[owner].vector;
+                    if source == 0. || !visible([a, b, c, d]) {
                         return true;
                     }
-                }
-                let mut rect = (level, *xs.start(), *xs.end(), *ys.start(), *ys.end());
-                if let Some((z, left, right, top, bottom)) = covered[owner] {
-                    // Merge only complete rectangles. A bounding box across
-                    // a gap would suppress requests for unseen flag texels.
-                    if level == z
-                        && rect.3 == top
-                        && rect.4 == bottom
-                        && rect.1 <= right + 1
-                        && rect.2 + 1 >= left
-                    {
-                        rect.1 = rect.1.min(left);
-                        rect.2 = rect.2.max(right);
-                    } else if level == z
-                        && rect.1 == left
-                        && rect.2 == right
-                        && rect.3 <= bottom + 1
-                        && rect.4 + 1 >= top
-                    {
-                        rect.3 = rect.3.min(top);
-                        rect.4 = rect.4.max(bottom);
-                    }
-                }
-                covered[owner] = Some(rect);
-                for iy in ys {
-                    for ix in xs.clone() {
-                        wanted.insert(Key {
-                            source: source as usize,
-                            level,
-                            x: ix,
-                            y: iy,
-                        });
-                        if wanted.len() > COUNT {
-                            return false;
+                    let frame = [west, south, east, north];
+                    let Projection {
+                        center,
+                        mid,
+                        metric,
+                        height,
+                        level,
+                        scale,
+                        pad,
+                        ..
+                    } = match projections[owner] {
+                        Some(p) if p.frame == frame => p,
+                        _ => {
+                            if west > east {
+                                east += 360.;
+                            }
+                            let mut mid = (north + south) * 0.5;
+                            let center = (west + east) * 0.5;
+                            let metric = mid.to_radians().cos().max(0.001);
+                            let width_as_height = (east - west) * metric / aspect;
+                            let height = if pennant > 0. {
+                                mid -= 0.05 * (north - south);
+                                0.32 * (north - south).min(width_as_height)
+                            } else {
+                                (north - south).max(width_as_height)
+                            }
+                            .max(0.000001);
+                            let pixels = height * 111195. / ink_mpp as f32;
+                            let level = ((pixels.log2() * 4.).ceil() as u32)
+                                .min(63)
+                                .saturating_sub(bias);
+                            let scale = (level as f32 * 0.25).exp2();
+                            let pad = (scale / pixels.max(1.) * 6.).min(16.);
+                            let p = Projection {
+                                frame,
+                                center,
+                                mid,
+                                metric,
+                                height,
+                                level,
+                                scale,
+                                pad,
+                            };
+                            projections[owner] = Some(p);
+                            p
+                        }
+                    };
+                    let delta = 360. * ((center - (a + c) * 0.5) / 360.).round();
+                    let x =
+                        |l: f32| ((l + delta - center) * metric / height + aspect * 0.5) * scale;
+                    let y = |l: f32| ((mid - l) / height + 0.5) * scale;
+                    let pages = |lo: f32, hi: f32, max: f32| {
+                        let last = (max.floor() - 1.).max(0.);
+                        ((lo - pad).clamp(0., last) as u32 / SIDE)
+                            ..=((hi + pad).clamp(0., last) as u32 / SIDE)
+                    };
+                    let xs = pages(x(a), x(c), aspect * scale);
+                    let ys = pages(y(d), y(b), scale);
+                    if let Some((z, left, right, top, bottom)) = covered[owner] {
+                        if level == z
+                            && *xs.start() >= left
+                            && *xs.end() <= right
+                            && *ys.start() >= top
+                            && *ys.end() <= bottom
+                        {
+                            return true;
                         }
                     }
+                    let mut rect = (level, *xs.start(), *xs.end(), *ys.start(), *ys.end());
+                    if let Some((z, left, right, top, bottom)) = covered[owner] {
+                        // Merge only complete rectangles. A bounding box across
+                        // a gap would suppress requests for unseen flag texels.
+                        if level == z
+                            && rect.3 == top
+                            && rect.4 == bottom
+                            && rect.1 <= right + 1
+                            && rect.2 + 1 >= left
+                        {
+                            rect.1 = rect.1.min(left);
+                            rect.2 = rect.2.max(right);
+                        } else if level == z
+                            && rect.1 == left
+                            && rect.2 == right
+                            && rect.3 <= bottom + 1
+                            && rect.4 + 1 >= top
+                        {
+                            rect.3 = rect.3.min(top);
+                            rect.4 = rect.4.max(bottom);
+                        }
+                    }
+                    covered[owner] = Some(rect);
+                    for iy in ys {
+                        for ix in xs.clone() {
+                            wanted.insert(Key {
+                                source: source as usize,
+                                level,
+                                x: ix,
+                                y: iy,
+                            });
+                            if wanted.len() > limit {
+                                return false;
+                            }
+                        }
+                    }
+                    true
+                };
+                if legacy {
+                    for (owner, pose) in flags.iter().enumerate() {
+                        if pose.vector[0] == 0. {
+                            continue;
+                        }
+                        let mut bbox = pose.bounds;
+                        if bbox[0] > bbox[2] {
+                            bbox[2] += 360.;
+                        }
+                        if !emit(owner, pose.bounds, bbox) {
+                            break;
+                        }
+                    }
+                } else {
+                    frames.flag_spans(area, resolved, &mut emit);
                 }
-                true
             };
-            if legacy {
-                for (owner, pose) in flags.iter().enumerate() {
-                    if pose.vector[0] == 0. {
-                        continue;
-                    }
-                    let mut bbox = pose.bounds;
-                    if bbox[0] > bbox[2] {
-                        bbox[2] += 360.;
-                    }
-                    if !emit(owner, pose.bounds, bbox) {
-                        break;
-                    }
-                }
-            } else {
-                frames.flag_spans(bounds, resolved, &mut emit);
-            }
+            collect(bounds, &mut wanted, limit);
             if wanted.len() <= COUNT {
+                if camera.mpp >= start {
+                    required.clone_from(&wanted);
+                }
+                // A speculative request never takes capacity from visible ink.
+                // Bound lookahead for densely fragmented coastlines.
+                if local && wanted.len() < 512 {
+                    limit = 512;
+                    collect(ahead, &mut wanted, limit - 1);
+                }
                 break;
             }
             bias += 1;
         }
+        self.required = required;
         if wanted.len().max(1) > self.capacity {
             // Grow only on demand, in 4 MiB increments. An overview and
             // a close survey never need simultaneous GPU allocations.
-            self.capacity = wanted.len().max(1).next_multiple_of(64);
+            self.capacity = (wanted.len() + if local { 48 } else { 1 })
+                .min(COUNT)
+                .next_multiple_of(64);
             let dims = [
                 COLUMNS * SLOT,
                 256 + self.capacity as u32 / COLUMNS * SLOT,
                 1,
             ];
-            self.ink = create_texture(device, dims, wgpu::TextureFormat::Rgba8Unorm);
+            let next = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("Visible SVG pages"),
+                size: super::extent(dims),
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING
+                    | wgpu::TextureUsages::COPY_SRC
+                    | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            if self.ink.width() > 16 {
+                let mut encoder = device.create_command_encoder(&Default::default());
+                encoder.copy_texture_to_texture(
+                    self.ink.as_image_copy(),
+                    next.as_image_copy(),
+                    self.ink.size(),
+                );
+                queue.submit([encoder.finish()]);
+            }
+            self.ink = next;
             write_texture_region(
                 queue,
                 &self.ink,
@@ -338,8 +425,6 @@ impl Pages {
                 0,
                 wgpu::Origin3d::ZERO,
             );
-            self.resident.clear();
-            self.recent.clear();
         }
         if self.wanted != wanted || self.bias != bias {
             self.generation += 1;
@@ -431,44 +516,64 @@ impl Pages {
             // A globe can expose a hundred small drawings. Coalesce them
             // without queuing additional jobs for outdated zoom levels.
             let mut groups: Vec<_> = groups.into_iter().collect();
-            groups.sort_by_key(|(_, pages)| std::cmp::Reverse(pages.len()));
+            groups.sort_by_key(|(_, pages)| {
+                (
+                    !pages.iter().any(|k| self.required.contains(k)),
+                    std::cmp::Reverse(pages.len()),
+                )
+            });
             let (tx, rx) = mpsc::channel();
             self.job = Some(rx);
             let mut trees = std::mem::take(&mut self.trees);
             rayon::spawn(move || {
-                let mut batches = Vec::new();
-                let mut bytes = 0;
-                for ((source, level, _, _), group) in groups {
-                    let tree = trees.entry(source).or_insert_with(|| {
+                use rayon::prelude::*;
+                let mut count = 0;
+                for ((source, _, _, _), group) in &groups {
+                    if count >= 128 {
+                        break;
+                    }
+                    count += group.len();
+                    trees.entry(*source).or_insert_with(|| {
                         resvg::usvg::Tree::from_data(
                             FLAG_VECTORS[source - 1].1,
                             &Default::default(),
                         )
                         .expect("validated flag SVG")
                     });
-                    let x = group.iter().map(|k| k.x).min().unwrap();
-                    let y = group.iter().map(|k| k.y).min().unwrap();
-                    let w = (group.iter().map(|k| k.x).max().unwrap() + 1 - x) * SIDE;
-                    let h = (group.iter().map(|k| k.y).max().unwrap() + 1 - y) * SIDE;
-                    let mut ink = tiny_skia::Pixmap::new(w + 2, h + 2).unwrap();
-                    let s = (level as f32 * 0.25).exp2() / tree.size().height();
-                    let tr = tiny_skia::Transform::from_scale(s, s)
-                        .post_translate(1. - (x * SIDE) as f32, 1. - (y * SIDE) as f32);
-                    resvg::render(tree, tr, &mut ink.as_mut());
-                    bytes += ink.data().len();
-                    batches.push(Batch {
-                        pixels: ink,
-                        origin: [x, y],
-                        pages: group,
-                    });
-                    if bytes >= 4 * 1024 * 1024 {
-                        break;
-                    }
                 }
+                let mut n = 0;
+                let groups: Vec<_> = groups
+                    .into_iter()
+                    .take_while(|(_, pages)| {
+                        let take = n < count;
+                        n += pages.len();
+                        take
+                    })
+                    .collect();
+                let batches = groups
+                    .into_par_iter()
+                    .map(|((source, level, _, _), group)| {
+                        let tree = &trees[&source];
+                        let x = group.iter().map(|k| k.x).min().unwrap();
+                        let y = group.iter().map(|k| k.y).min().unwrap();
+                        let w = (group.iter().map(|k| k.x).max().unwrap() + 1 - x) * SIDE;
+                        let h = (group.iter().map(|k| k.y).max().unwrap() + 1 - y) * SIDE;
+                        let mut ink = tiny_skia::Pixmap::new(w + 2, h + 2).unwrap();
+                        let s = (level as f32 * 0.25).exp2() / tree.size().height();
+                        let tr = tiny_skia::Transform::from_scale(s, s)
+                            .post_translate(1. - (x * SIDE) as f32, 1. - (y * SIDE) as f32);
+                        resvg::render(tree, tr, &mut ink.as_mut());
+                        Batch {
+                            pixels: ink,
+                            origin: [x, y],
+                            pages: group,
+                        }
+                    })
+                    .collect();
                 let _ = tx.send((trees, batches));
             });
         }
-        if !dirty || self.pending() {
+        if !dirty {
             return;
         }
         let mut table = vec![0u32; STRIDE * 256];

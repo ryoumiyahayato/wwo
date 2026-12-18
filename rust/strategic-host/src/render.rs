@@ -3059,7 +3059,7 @@ impl Renderer {
     }
 
     pub fn awaiting_flag_ink(&self)->bool {
-        self.svg_pages.as_ref().is_some_and(|pages|pages.pending())
+        self.svg_pages.as_ref().is_some_and(|pages|pages.missing_visible())
     }
 
     pub fn update_overview(&mut self,base:&mut Page,view:&View,camera:&Camera,size:[u32;2],
@@ -3079,7 +3079,7 @@ impl Renderer {
         let drop_streets=view.viewport[2]*(crate::camera::EARTH as f32)>=250.;
         if drop_streets {self.surface.update_city_ground(&self.device,view,camera,size);}
         let svg=view.settings[1]==1. && view.settings[2]>0.5
-            && mpp>=crate::flag_territory::FLAG_START_MPP;
+            && mpp>=250.;
         let mut rebind=false;
         if svg {
             let pages=self.svg_pages.get_or_insert_with(||flag_pages::Pages::new(&self.flag_poses));

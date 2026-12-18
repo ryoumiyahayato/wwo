@@ -473,7 +473,10 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
         }
         let row=i32(source.x);
         let header=flag_word(16+0,row);
-        let level=u32(max(0.,min(63.,ceil(log2(h*111195./mpp)*4.))-f32(header>>16u)));
+        // Match the Rust cache. Reuse the finest scale on each side of the fade midpoint.
+        let band=select(625.,937.5,mpp>=937.5);
+        let ink_mpp=select(mpp,band,view.viewport.w==1. && mpp<1250. && view.administration.x!=0u);
+        let level=u32(max(0.,min(63.,ceil(log2(h*111195./ink_mpp)*4.))-f32(header>>16u)));
         let count=header&65535u;
         let texel=flag_page(row,count,level,unit,source.y);
         if texel.a>=0. {
