@@ -226,8 +226,11 @@ impl InitialWorld {
                 ids.extend((0..dues.len()).map(|i| format!("arrival-duty:freight-lot:{id}:{i}")));
             }
             if let Some(place) = lot.dispatches.first().and_then(|d| d.landed.as_deref()) {
-                ids.extend(lot.fills().iter().enumerate().map(|(i, fill)|
-                    format!("sale:{}", fill.reference(*id, place, i))));
+                for (i, fill) in lot.fills().iter().enumerate() {
+                    let reference = fill.reference(*id, place, i);
+                    ids.push(format!("sale:{reference}"));
+                    if i > 0 { ids.push(format!("arbitrage-funding:{reference}")); }
+                }
             }
             for dispatch in &lot.dispatches {
                 if let Some(equipment) = &lot.equipment {
@@ -241,6 +244,7 @@ impl InitialWorld {
             if let FreightState::Sold { destination, .. } = &lot.state {
                 let sale = format!("sale:freight-lot:{id}:{destination}");
                 ids.push(sale.clone());
+                if !lot.fills().is_empty() { ids.push(format!("arbitrage-funding:freight-lot:{id}:{destination}")); }
                 if ledger.payment_minute(&sale).is_some_and(|m| m < now - WINDOW)
                     && !ids.iter().any(|id| ledger.disputed(id)) {
                     *retired += 1;
@@ -656,6 +660,22 @@ impl InitialWorld {
         self.lot_sale_quote(self.owned_lot(id)?, &self.trade_policy()).map(|(price, amount, _)| (price, amount))
     }
 
+    // A new replenishment authorization is possible only on a later day.
+    // An initial sale can never draw a second advance against its signed order.
+    fn remainder_funds(&self, lot: &FreightLot, unit: &str, center: &str) -> i64 {
+        let Some((i, last)) = lot.fills().iter().enumerate().next_back() else { return 0 };
+        if lot.dispatches.len() != 1 || self.macro_economy.spot_cash_shortfall(unit, &self.ledger) > 0 {
+            return 0;
+        }
+        let Ok(destination) = lot.delivery() else { return 0 };
+        let reference = last.reference(lot.id, destination, i);
+        if self.ledger.payment_minute(&format!("sale:{reference}"))
+            .is_none_or(|at| at / MINUTES_PER_DAY >= self.clock.current_day()) {
+            return 0;
+        }
+        self.producer_float(center)
+    }
+
     fn lot_sale_quote(&self, lot: &FreightLot, policy: &TradePolicy) -> io::Result<(i64, i64, i64)> {
         let destination = lot.delivery()?;
         let from = &lot.dispatches.last().expect("delivered freight lot").from;
@@ -677,7 +697,8 @@ impl InitialWorld {
                 return Err(invalid("destination order has no funded bid voucher"));
             }
             if lot.spot_contract(&self.ledger) {
-                let budget = limit.saturating_add(self.spot_cash(unit));
+                let budget = limit.saturating_add(self.spot_cash(unit))
+                    .saturating_add(self.remainder_funds(lot, unit, &center));
                 if bid.amount_centimes > budget {
                     // freight_bid rounds proceeds down. Keep at least one cent
                     // of saleable stock for a later retry at the same price.
@@ -745,11 +766,27 @@ impl InitialWorld {
             }
             Some((payer.account_id.to_owned(), carrier))
         } else { None };
-        let revenue = self.macro_economy.receive_player_freight_reserved(
-            &unit, bid,
-            quoted_unit_price,
-            self.finance.trade_ledger(&mut self.ledger)?, &seller.ledger_owner(), &reference, self.clock.snapshot().total_minutes, escrow,
-        )?;
+        let draw = if lot.dispatches.len() == 1 && !lot.fills().is_empty() {
+            (value - self.spot_cash(&unit)).max(0)
+        } else { 0 };
+        if draw > self.remainder_funds(lot, &unit, &center) {
+            return Err(invalid("余货补货资金已变动。"));
+        }
+        let now = self.clock.snapshot().total_minutes;
+        let buyer = Ledger::market_account_id(&self.macro_economy.markets()[&unit].id);
+        let funding = format!("arbitrage-funding:{reference}");
+        let advance = (draw > 0).then_some(crate::formal_ledger::PaymentLeg {
+            id: &funding, from: crate::formal_ledger::SOURCE, to: &buyer,
+            amount: draw, kind: "producer_receipts", reference: &center,
+        });
+        let ledger = self.finance.trade_ledger(&mut self.ledger)?;
+        ledger.with_merchant_advances(&funding, advance.as_slice(), now, |ledger| {
+            self.macro_economy.receive_player_freight_reserved(&unit, bid, quoted_unit_price,
+                ledger, &seller.ledger_owner(), &reference, now, escrow).map(|_| ())
+        })?;
+        if draw > 0 {
+            self.macro_economy.local.get_mut(&center).unwrap().producer_cash -= draw as f64;
+        }
         if let Some((payer, carrier)) = charge {
             self.finance.trade_ledger(&mut self.ledger)?.transfer(&supplement, &payer, carrier, extra, self.clock.snapshot().total_minutes,
                 "cargo_extra_freight", &reference)?;
@@ -761,7 +798,7 @@ impl InitialWorld {
         if let Some(part) = fill {
             sold.quantity_milli -= quantity;
             sold.arbitrage.as_mut().unwrap().fills.push(part);
-            return Ok(revenue - extra);
+            return Ok(value - extra);
         }
         self.freight.awaiting_bid.remove(&id);
         sold.quantity_milli = sold.purchase_quantity();

@@ -8,6 +8,16 @@ use std::io::{BufWriter, Write};
 #[test]
 #[ignore = "installed British opening, 365 autonomous days"]
 fn p493_formal_year() -> io::Result<()> {
+    run_merchant_scenario(365)
+}
+
+#[test]
+#[ignore = "installed British opening, manager payroll and trade after day 100"]
+fn p494_merchant_180_days() -> io::Result<()> {
+    run_merchant_scenario(180)
+}
+
+fn run_merchant_scenario(days: i64) -> io::Result<()> {
     let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
     let (_, mut world) = installed()?;
     world.validate_banknotes()?;
@@ -34,7 +44,7 @@ fn p493_formal_year() -> io::Result<()> {
     let mut active = 0;
 
     let timer = Instant::now();
-    for day in 0..=365 {
+    for day in 0..=days {
         let opening = world.ledger.base_money();
         let mut net = 0;
         let mut error = 0.;
@@ -98,6 +108,9 @@ fn p493_formal_year() -> io::Result<()> {
         active = managers.iter().filter(|(firm, person)| {
             world.current_place(person).is_some() && world.work.merchant_manager(firm) == Some(person.as_str())
         }).count();
+        if day == 100 || day == 180 {
+            eprintln!("494A day={day} manager_pay={wages:?} fed_days={meals:?}");
+        }
         let mut waiting = 0;
         let mut untouched = 0;
         let mut old = 0;

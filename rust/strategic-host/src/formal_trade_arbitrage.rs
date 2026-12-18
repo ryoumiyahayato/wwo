@@ -234,7 +234,7 @@ impl InitialWorld {
     // Producer receipts cleared by begin_settlement are already in the
     // ledger. The local till is the corresponding spending limit, not a
     // second source of cash. Never spend unpaid receipts or convert gold.
-    fn producer_float(&self, center: &str) -> i64 {
+    pub(super) fn producer_float(&self, center: &str) -> i64 {
         // The first day's wholesale trades clear at the next day boundary.
         if self.clock.current_day() < 2 {
             return 0;
@@ -1143,6 +1143,39 @@ mod tests {
         assert_eq!(cash(&w, OWNER) - before, part.revenue - extra - tax);
         assert_eq!(w.ledger.held_destination_order("freight-lot:1", &buyer).unwrap(), 0);
         if other > 0 { w.ledger.release("fixture:other", other).unwrap(); }
+
+        // A later restock may use cleared local income, but an overdue
+        // producer claim or a failed price check must leave it untouched.
+        let mut retry = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+        let tomorrow = ((arrival / 1440 + 1).max(2)) * 1440;
+        retry.clock.advance_minutes(tomorrow - arrival).unwrap();
+        retry.transport.advance(tomorrow);
+        let payer = retry.balance().unwrap().account_id.to_owned();
+        let clearing = retry.ledger.default_account(CLEARING).unwrap().account_id.to_owned();
+        retry.ledger.transfer("fixture:producer-float", &payer, &clearing, 100, tomorrow, "purchase", &target).unwrap();
+        retry.macro_economy.local.get_mut(&target).unwrap().producer_cash = 100.;
+        let free = retry.ledger.market_cash(&market);
+        if free > 0 { retry.ledger.reserve("fixture:other", &buyer, free).unwrap(); }
+        retry.macro_economy.add_test_producer_receipts(&target, 1);
+        let due = retry.macro_economy.spot_cash_shortfall(&unit, &retry.ledger);
+        assert!(due > 0);
+        let policy = retry.trade_policy();
+        assert!(retry.lot_sale_quote(&retry.freight.lots[&1], &policy).is_err());
+        retry.ledger.transfer("fixture:senior", &payer, &buyer, due, tomorrow, "purchase", &market).unwrap();
+        let (price, amount, quantity) = retry.lot_sale_quote(&retry.freight.lots[&1], &policy).unwrap();
+        assert!((1..=100).contains(&amount));
+        let prior = retry.ledger.snapshot();
+        assert!(retry.settle_lot_sale(1, price + 1, amount, quantity, 0).is_err());
+        assert!(prior == retry.ledger.snapshot());
+        assert_eq!(retry.macro_economy.local[&target].producer_cash, 100.);
+        let available = retry.ledger.default_account(CLEARING).unwrap().available;
+        retry.try_arbitrage_sale(1, &policy).unwrap();
+        assert_eq!(retry.ledger.default_account(CLEARING).unwrap().available, available - amount);
+        assert_eq!(retry.ledger.market_cash(&market), due);
+        assert_eq!(retry.macro_economy.local[&target].producer_cash, (100 - amount) as f64);
+        assert_eq!(retry.ledger.cash_conservation(), supply);
+        retry.validate_freight().unwrap();
+
         let mut replay = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
         for world in [&mut w, &mut replay] {
             assert!(world.freight.awaiting_bid.contains(&1));
