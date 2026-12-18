@@ -43,7 +43,7 @@
       [2.35944,48.81889,"Italie"], [2.36472,48.82,"Choisy"],
       [2.36917,48.82167,"Ivry"], [2.38144,48.82552,"Gare"]
    ]},
-  {"name": "Xi'an", "style": "Ming", "closed": true, "source": "Four Ming gates only. https://pdf.hanspub.org/SD20240300000_96095910.pdf", "geodata": "Gate positions or surviving alignments adapted from © OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright",
+  {"name": "Xi'an", "street_city": "reba:chandler:1552", "style": "Ming", "closed": true, "source": "Four Ming gates only. https://pdf.hanspub.org/SD20240300000_96095910.pdf", "geodata": "Gate positions or surviving alignments adapted from © OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright",
    "points":[
       [108.92056,34.2541,""], [108.92085,34.25363,""],
       [108.92145,34.25341,""], [108.94232,34.2534,"Yongning"],

@@ -17,6 +17,7 @@ enum Style {
 #[derive(Deserialize)]
 pub(super) struct Line {
     name: String,
+    street_city: Option<String>,
     style: Style,
     closed: bool,
     #[serde(default)]
@@ -25,6 +26,23 @@ pub(super) struct Line {
 }
 
 impl Line {
+    // Only plans registered to a street layout supply road terminals.
+    // The outward normal follows each gate's surveyed wall segment.
+    pub(super) fn connect_gates(&self, layouts: &mut BTreeMap<String, corridors::Layout>) -> io::Result<()> {
+        let Some(city) = &self.street_city else { return Ok(()) };
+        let layout = layouts.get_mut(city).ok_or_else(|| invalid(city))?;
+        for ((p, name), (q, _)) in self.nodes().zip(self.nodes().cycle().skip(1)) {
+            if name.is_empty() {
+                continue;
+            }
+            let [e, n, _] = camera::frame(p).map(DVec3::from_array);
+            let v = radial(q);
+            let outward = DVec2::new(v.dot(n), -v.dot(e)).normalize();
+            layout.gates.push((p, outward, false));
+        }
+        Ok(())
+    }
+
     fn nodes(&self) -> impl Iterator<Item = (Geo, &str)> + Clone {
         self.points.iter().map(|(x, y, n)| ([*x, *y], n.as_str()))
     }

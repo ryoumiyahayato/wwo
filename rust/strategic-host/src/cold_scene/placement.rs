@@ -1300,6 +1300,9 @@ impl<'a> Plan<'a> {
         }
         self.approaches(&mut layouts, &owners, &radii)?;
         self.walls = city_walls::reserve(self)?;
+        for line in &self.walls {
+            line.connect_gates(&mut layouts)?;
+        }
         for (anchors, tier, city) in districts {
             let layout = layouts.remove(&city).ok_or_else(|| invalid(&city))?;
             let plants = factories(anchors[0]);
