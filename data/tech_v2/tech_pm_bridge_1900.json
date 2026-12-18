@@ -1,0 +1,825 @@
+{
+  "version": 1,
+  "prerequisite_only": [
+    {"tech_id":"ac_distribution","requires":["electric_generators"]},
+    {"tech_id":"automatic_exchange","requires":["civil_telephone"]},
+    {"tech_id":"budget_audit","requires":["professional_civil_service"]},
+    {"tech_id":"cadastral_survey","requires":["triangulation_mapping"]},
+    {"tech_id":"chemical_processing","requires":[]},
+    {"tech_id":"civil_telegraph","requires":[]},
+    {"tech_id":"civil_telephone","requires":["civil_telegraph"]},
+    {"tech_id":"compression_ignition","requires":["internal_combustion"]},
+    {"tech_id":"electric_generators","requires":[]},
+    {"tech_id":"executive_budget","requires":["budget_audit","census_tabulation","tax_assessment"]},
+    {"tech_id":"high_pressure_catalysis","requires":["chemical_processing","machine_tools"]},
+    {"tech_id":"internal_combustion","requires":["machine_tools"]},
+    {"tech_id":"machine_tools","requires":[]},
+    {"tech_id":"mechanical_reaping","requires":[]},
+    {"tech_id":"petroleum_distillation","requires":["chemical_processing"]},
+    {"tech_id":"professional_civil_service","requires":[]},
+    {"tech_id":"rail_block_signalling","requires":["civil_telegraph","steam_railway"]},
+    {"tech_id":"rail_dispatch","requires":["civil_telegraph","rail_standard_time"]},
+    {"tech_id":"superphosphate","requires":["field_trials"]},
+    {"tech_id":"tax_assessment","requires":["professional_civil_service"]},
+    {"tech_id":"thermionic_triode","requires":["thermionic_diode"]}
+  ],
+  "entries": [
+    {
+      "tech_id": "abrasive_wheels",
+      "title": "碳化硅磨料加工",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["electric_generators"],
+      "binding": {"kind":"existing_pm","ids":["machine_works.ground"]},
+      "trial": {"materials":["industrial_chemicals","steel"],"tool":"grinding_equipment","site":"abrasives_shop","skill":"toolmaker","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "ac_mainline",
+      "title": "交流干线铁路电气化",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["ac_distribution","electric_tramway","steam_railway"],
+      "binding": {"kind":"proposed","asset_kind":"site","object":"electric_traction_substation"},
+      "trial": {"materials":["copper","electricity_service","railway_equipment"],"tool":"traction_substation","site":"rail_depot","skill":"traction_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "aerial_survey_photography",
+      "title": "航空摄影测图",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["military_aviation","triangulation_mapping"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"aerial_survey_camera"},
+      "trial": {"materials":["glass","paper"],"tool":"survey_camera","site":"survey_office","skill":"cartographer","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "aerodrome_control",
+      "title": "机场塔台调度",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["civil_air_navigation"],
+      "binding": {"kind":"proposed","asset_kind":"site","object":"aerodrome_control_tower"},
+      "trial": {"materials":["machinery","paper"],"tool":"control_console","site":"airfield","skill":"flight_dispatcher","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "air_medical_transport",
+      "title": "航空医疗后送",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["aviation_medicine","motor_ambulance"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"medical_transport_aircraft"},
+      "trial": {"materials":["cotton_cloth","machinery"],"tool":"medical_transport_aircraft","site":"airfield","skill":"medical_coordinator","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "aircrew_parachutes",
+      "title": "飞行员背负式救生伞",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["military_aviation"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"aircrew_lifesaving_parachute"},
+      "trial": {"materials":["paper","silk_goods"],"tool":"textile_inspection_bench","site":"inspection_workshop","skill":"safety_inspector","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "ambulance_trains",
+      "title": "铁路伤员后送",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_hospital","steam_railway"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"ambulance_train"},
+      "trial": {"materials":["cotton_cloth","lumber","railway_equipment"],"tool":"carriage_fitting_bay","site":"rail_depot","skill":"rail_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "aviation_medicine",
+      "title": "航空军医与飞行体检",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_hospital","military_aviation"],
+      "binding": {"kind":"proposed","asset_kind":"institution","object":"aviation_medical_board"},
+      "trial": {"materials":["glass","paper"],"tool":"clinical_kit","site":"aviation_clinic","skill":"aviation_clinician","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "birth_statistics",
+      "title": "跨地区出生登记汇编",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["vital_registers"],
+      "binding": {"kind":"proposed","asset_kind":"institution","object":"regional_birth_register"},
+      "trial": {"materials":["paper"],"tool":"registry_index","site":"statistical_office","skill":"statistician","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "butterfat_testing",
+      "title": "收奶乳脂定量检验",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"existing_pm","ids":["farm_livestock","farm_livestock.chilled","farm_livestock.dairy","farm_livestock.separated"]},
+      "trial": {"materials":["glass","milk"],"tool":"sample_measuring_set","site":"dairy_laboratory","skill":"dairy_examiner","min_level":1,"recommended_scale":"workshop"}
+    },
+    {
+      "tech_id": "census_tabulation",
+      "title": "穿孔卡人口制表",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"proposed","asset_kind":"institution","object":"punched_card_census_office"},
+      "trial": {"materials":["machinery","paper"],"tool":"card_tabulator","site":"census_office","skill":"statistician","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "centrifugal_chillers",
+      "title": "离心式集中制冷",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["process_air_control"],
+      "binding": {"kind":"existing_pm","ids":["farm_livestock.chilled"]},
+      "trial": {"materials":["electricity_service","machinery"],"tool":"compressor_unit","site":"refrigeration_plant","skill":"refrigeration_engineer","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "civil_air_navigation",
+      "title": "国际民航技术标准",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["powered_flight","triangulation_mapping"],
+      "binding": {"kind":"proposed","asset_kind":"institution","object":"civil_air_navigation_office"},
+      "trial": {"materials":["paper"],"tool":"route_chart","site":"aviation_office","skill":"navigation_officer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "coastal_lights",
+      "title": "沿岸透镜灯塔",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"proposed","asset_kind":"site","object":"coastal_lighthouse"},
+      "trial": {"materials":["glass","kerosene"],"tool":"lamp_station","site":"lighthouse_service","skill":"lighthouse_keeper","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "cream_separator",
+      "title": "乳品离心分离",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"existing_pm","ids":["farm_livestock.separated"]},
+      "trial": {"materials":["milk","steel"],"tool":"separator_bench","site":"dairy","skill":"dairy_mechanic","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "crop_reporting",
+      "title": "农情通讯员月报",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"proposed","asset_kind":"institution","object":"district_crop_report_office"},
+      "trial": {"materials":["paper"],"tool":"survey_ledger","site":"field_station","skill":"field_correspondent","min_level":1,"recommended_scale":"workshop"}
+    },
+    {
+      "tech_id": "crystal_analysis",
+      "title": "X射线晶体结构分析",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["chemical_processing"],
+      "binding": {"kind":"existing_pm","ids":["steelworks.inspected"]},
+      "trial": {"materials":["glass","paper"],"tool":"sample_instrument","site":"assay_laboratory","skill":"laboratory_analyst","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "double_cross_maize",
+      "title": "玉米双交制种",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["mendelian_breeding","seed_testing"],
+      "binding": {"kind":"existing_pm","ids":["farm_maize.hybrid"]},
+      "trial": {"materials":["maize","paper"],"tool":"trial_plot_tools","site":"trial_plot","skill":"plant_breeder","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "early_wheat",
+      "title": "短生育期春小麦选育",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["mendelian_breeding","seed_testing"],
+      "binding": {"kind":"existing_pm","ids":["farm_wheat.spring"]},
+      "trial": {"materials":["paper","wheat"],"tool":"trial_plot_tools","site":"trial_plot","skill":"plant_breeder","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "electric_canal_locks",
+      "title": "大型运河电动船闸",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["turbine_generation"],
+      "binding": {"kind":"proposed","asset_kind":"site","object":"powered_canal_lock"},
+      "trial": {"materials":["cement","machinery","steel"],"tool":"lock_test_bay","site":"canal_works","skill":"civil_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "electric_metro",
+      "title": "电力地下铁路",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["electric_generators","steam_railway"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"underground_electric_train","travel_mode_anchor":"urban_transit"},
+      "trial": {"materials":["electricity_service","railway_equipment"],"tool":"metro_test_track","site":"urban_rail_depot","skill":"traction_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "electric_tramway",
+      "title": "城市有轨电车",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["electric_generators"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"urban_electric_tram","travel_mode_anchor":"urban_transit"},
+      "trial": {"materials":["copper","railway_equipment","steel"],"tool":"traction_equipment","site":"tram_depot","skill":"traction_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "electrical_recording",
+      "title": "唱片电气录音",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["telephone_repeaters"],
+      "binding": {"kind":"held","object":"studio_recording_session","reason":"recorded_medium_not_catalogued"},
+      "trial": {"materials":["copper","paper"],"tool":"recording_console","site":"recording_studio","skill":"sound_technician","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "electrolytic_aluminium",
+      "title": "电解炼铝",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["electric_generators"],
+      "binding": {"kind":"held","object":"smelter_output","reason":"bauxite_and_aluminium_not_in_goods"},
+      "trial": {"materials":["electricity_service","steel"],"tool":"electrolytic_plant","site":"metallurgy_works","skill":"metallurgist","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "electrostatic_collection",
+      "title": "工业烟尘静电捕集",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["turbine_generation"],
+      "binding": {"kind":"existing_pm","ids":["cement_works.precipitator"]},
+      "trial": {"materials":["electricity_service","machinery"],"tool":"dust_collector","site":"cement_works","skill":"plant_engineer","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "experimental_plot_statistics",
+      "title": "田间试验方差分析",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_trials","soil_survey"],
+      "binding": {"kind":"existing_pm","ids":["farm_wheat.precision"]},
+      "trial": {"materials":["paper","wheat"],"tool":"plot_register","site":"trial_plot","skill":"agronomist","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "farm_extension",
+      "title": "农业试验与推广网络",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_trials"],
+      "binding": {"kind":"existing_pm","ids":["farm_wheat.zoned"]},
+      "trial": {"materials":["paper","wheat"],"tool":"demonstration_tools","site":"field_station","skill":"agronomist","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "farm_tractors",
+      "title": "批量制造农用拖拉机",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["internal_combustion","mechanical_reaping","moving_assembly"],
+      "binding": {"kind":"existing_pm","ids":["farm_wheat.precision","farm_wheat.tractor"]},
+      "trial": {"materials":["kerosene","machinery","steel"],"tool":"vehicle_test_bay","site":"tractor_works","skill":"vehicle_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "field_hospital",
+      "title": "野战医院与伤员收治",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"proposed","asset_kind":"site","object":"field_hospital_station"},
+      "trial": {"materials":["cotton_cloth","paper"],"tool":"clinical_kit","site":"medical_station","skill":"clinician","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "field_telegraph",
+      "title": "军用有线电报",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["civil_telegraph"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"field_telegraph_set"},
+      "trial": {"materials":["copper","paper"],"tool":"telegraph_terminal","site":"communications_office","skill":"telegraph_operator","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "field_telephone",
+      "title": "军用有线电话",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["civil_telephone","field_telegraph"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"field_telephone_set"},
+      "trial": {"materials":["copper","paper"],"tool":"telephone_terminal","site":"communications_office","skill":"telecom_technician","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "field_trials",
+      "title": "农事试验站与田间对照",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"existing_pm","ids":["farm_maize","farm_wheat"]},
+      "trial": {"materials":["paper","wheat"],"tool":"field_instruments","site":"trial_plot","skill":"agronomist","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "flying_boat_service",
+      "title": "水上飞机定期客运",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["powered_flight"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"passenger_flying_boat"},
+      "trial": {"materials":["lumber","machinery"],"tool":"trial_seaplane","site":"seaplane_harbour","skill":"aircraft_mechanic","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "foundry_reference_samples",
+      "title": "铸铁成分标准样品",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["ironworks"],
+      "binding": {"kind":"existing_pm","ids":["steelworks.open_hearth"]},
+      "trial": {"materials":["pig_iron","steel"],"tool":"sample_instruments","site":"foundry","skill":"foundry_worker","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "fracture_splints",
+      "title": "伤员转运骨折固定",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_hospital"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"transport_splint"},
+      "trial": {"materials":["cotton_cloth","lumber"],"tool":"pattern_jig","site":"medical_workshop","skill":"medical_fitter","min_level":1,"recommended_scale":"workshop"}
+    },
+    {
+      "tech_id": "froth_flotation",
+      "title": "泡沫浮选选矿",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["chemical_processing"],
+      "binding": {"kind":"existing_pm","ids":["copper_mine.flotation"]},
+      "trial": {"materials":["copper_ore","machinery"],"tool":"separation_plant","site":"ore_dressing_mill","skill":"mineral_dresser","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "gauge_blocks",
+      "title": "组合量块校准",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["abrasive_wheels","metric_standards"],
+      "binding": {"kind":"existing_pm","ids":["machine_works.assembly"]},
+      "trial": {"materials":["steel"],"tool":"comparison_gauge","site":"metrology_bench","skill":"toolmaker","min_level":1,"recommended_scale":"workshop"}
+    },
+    {
+      "tech_id": "grain_grading",
+      "title": "商品谷物统一分级",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["seed_testing"],
+      "binding": {"kind":"existing_pm","ids":["farm_wheat.graded"]},
+      "trial": {"materials":["paper","wheat"],"tool":"grading_sieves","site":"grain_store","skill":"grain_examiner","min_level":1,"recommended_scale":"workshop"}
+    },
+    {
+      "tech_id": "hospital_ships",
+      "title": "海上医院船",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_hospital"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"hospital_ship"},
+      "trial": {"materials":["cotton_cloth","machinery","steel"],"tool":"hospital_fitting_berth","site":"shipyard","skill":"marine_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "interregional_highways",
+      "title": "跨区干线公路衔接",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["road_inventory"],
+      "binding": {"kind":"proposed","asset_kind":"site","object":"linked_highway_section"},
+      "trial": {"materials":["cement","steel"],"tool":"roadway_survey_kit","site":"road_authority","skill":"civil_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "ironworks",
+      "title": "近代高炉炼铁",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"existing_pm","ids":["coal_mine","coke_works","copper_mine","iron_mine","steelworks","steelworks.converter","steelworks.electric_arc","steelworks.inspected","steelworks.open_hearth","steelworks.puddling"]},
+      "trial": {"materials":["coke","limestone","pig_iron"],"tool":"furnace_plant","site":"ironworks","skill":"metallurgist","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "lighted_airways",
+      "title": "灯标航路与夜间邮航",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["scheduled_airmail"],
+      "binding": {"kind":"proposed","asset_kind":"site","object":"airway_beacon_station"},
+      "trial": {"materials":["electricity_service","glass"],"tool":"beacon_array","site":"airway_station","skill":"aviation_electrician","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "marine_gyrocompass",
+      "title": "船用陀螺罗盘",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["gauge_blocks"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"ship_navigation_compass"},
+      "trial": {"materials":["copper","machinery"],"tool":"compass_bench","site":"navigation_workshop","skill":"instrument_maker","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "maritime_radio",
+      "title": "船岸无线电互通",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["civil_telegraph"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"ship_shore_radio_station"},
+      "trial": {"materials":["copper","machinery"],"tool":"radio_test_set","site":"coastal_station","skill":"radio_operator","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "meat_inspection",
+      "title": "屠宰与肉品卫生检验",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"existing_pm","ids":["farm_livestock.beef"]},
+      "trial": {"materials":["meat","paper"],"tool":"sample_case","site":"inspection_station","skill":"meat_inspector","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "mendelian_breeding",
+      "title": "孟德尔作物杂交育种",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_trials"],
+      "binding": {"kind":"existing_pm","ids":["farm_wheat.spring"]},
+      "trial": {"materials":["paper","wheat"],"tool":"trial_plot_tools","site":"trial_plot","skill":"plant_breeder","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "metric_standards",
+      "title": "公制长度基准传递",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"existing_pm","ids":["machine_works.ground"]},
+      "trial": {"materials":["paper","steel"],"tool":"length_reference","site":"metrology_bench","skill":"metrologist","min_level":1,"recommended_scale":"workshop"}
+    },
+    {
+      "tech_id": "military_aviation",
+      "title": "军用飞机与飞行员训练",
+      "category": "military",
+      "layer": "Layer2Milestone",
+      "milestone_fact": "operational_military_aviation",
+      "requires": ["powered_flight"],
+      "binding": {"kind":"proposed","asset_kind":"institution","object":"military_flight_training_unit"},
+      "trial": {"materials":["machinery","paper"],"tool":"training_aircraft","site":"training_aerodrome","skill":"flight_instructor","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "military_nursing",
+      "title": "常设军队护理队",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_hospital"],
+      "binding": {"kind":"proposed","asset_kind":"institution","object":"nursing_corps"},
+      "trial": {"materials":["cotton_cloth","paper"],"tool":"ward_equipment","site":"nursing_school","skill":"trained_nurse","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "military_rehabilitation",
+      "title": "军医院伤后功能康复",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["military_nursing"],
+      "binding": {"kind":"proposed","asset_kind":"site","object":"rehabilitation_ward"},
+      "trial": {"materials":["cotton_cloth","timber"],"tool":"therapy_equipment","site":"rehabilitation_ward","skill":"rehabilitation_clinician","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "military_switchboards",
+      "title": "军用交换台与接线勤务",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_telephone"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"field_switchboard"},
+      "trial": {"materials":["copper","machinery"],"tool":"telephone_exchange","site":"communications_office","skill":"switchboard_operator","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "milk_hygiene",
+      "title": "市售乳品卫生规程",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["butterfat_testing","meat_inspection"],
+      "binding": {"kind":"proposed","asset_kind":"institution","object":"milk_inspection_station"},
+      "trial": {"materials":["glass","milk"],"tool":"sample_case","site":"dairy_inspection_station","skill":"dairy_inspector","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "mobile_radiology",
+      "title": "流动放射诊断车",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["electric_generators","field_hospital"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"mobile_imaging_vehicle"},
+      "trial": {"materials":["glass","machinery"],"tool":"mobile_imaging_unit","site":"hospital_workshop","skill":"radiographer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "motor_ambulance",
+      "title": "汽车救护车队",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_hospital","internal_combustion"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"motor_ambulance_vehicle"},
+      "trial": {"materials":["cotton_cloth","leather_goods","machinery"],"tool":"vehicle_test_bay","site":"vehicle_depot","skill":"vehicle_mechanic","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "moving_assembly",
+      "title": "移动装配线",
+      "category": "industry",
+      "layer": "Layer2Milestone",
+      "milestone_fact": "moving_assembly_line",
+      "requires": ["machine_tools"],
+      "binding": {"kind":"existing_pm","ids":["machine_works.assembly","machine_works.inspected"]},
+      "trial": {"materials":["lumber","machinery","steel"],"tool":"conveyor_line","site":"assembly_works","skill":"plant_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "municipal_disinfection",
+      "title": "城市供水常规消毒",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["chemical_processing"],
+      "binding": {"kind":"proposed","asset_kind":"site","object":"municipal_water_treatment_works"},
+      "trial": {"materials":["cement","industrial_chemicals","machinery"],"tool":"water_treatment_plant","site":"waterworks","skill":"waterworks_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "naval_echo_survey",
+      "title": "海军水道回声测深",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["marine_gyrocompass","thermionic_triode"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"hydrographic_echo_sounder"},
+      "trial": {"materials":["machinery","paper"],"tool":"depth_survey_instrument","site":"survey_vessel","skill":"hydrographer","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "naval_wireless",
+      "title": "海军舰岸无线电报",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_telegraph"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"naval_radio_station"},
+      "trial": {"materials":["copper","machinery"],"tool":"radio_test_set","site":"naval_station","skill":"radio_operator","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "observation_balloon",
+      "title": "系留观测气球",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"observation_balloon_unit"},
+      "trial": {"materials":["cotton_cloth","paper"],"tool":"balloon_equipment","site":"aeronautical_station","skill":"balloon_operator","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "ocean_diesel",
+      "title": "远洋柴油机货轮",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["compression_ignition"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"diesel_cargo_ship"},
+      "trial": {"materials":["machinery","steel"],"tool":"marine_engine_berth","site":"shipyard","skill":"marine_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "phenolic_moulding",
+      "title": "酚醛树脂模塑",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["chemical_processing"],
+      "binding": {"kind":"held","object":"moulded_resin_component","reason":"resin_part_use_not_catalogued"},
+      "trial": {"materials":["industrial_chemicals","machinery"],"tool":"moulding_press","site":"moulding_shop","skill":"process_technician","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "powered_flight",
+      "title": "可控动力飞行",
+      "category": "transport",
+      "layer": "Layer2Milestone",
+      "milestone_fact": "powered_flight",
+      "requires": ["internal_combustion"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"powered_trial_aircraft"},
+      "trial": {"materials":["cotton_cloth","lumber","machinery"],"tool":"trial_aircraft","site":"trial_field","skill":"aviation_mechanic","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "process_air_control",
+      "title": "车间空气调湿",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["machine_tools"],
+      "binding": {"kind":"existing_pm","ids":["cotton_mill.electric","paper_mill.electric"]},
+      "trial": {"materials":["machinery","paper"],"tool":"humidity_recorder","site":"mill_plant","skill":"mill_engineer","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "qanat_irrigation",
+      "title": "坎儿井自流灌溉",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"held","object":"maintained_qanat","reason":"water_source_and_maintenance_required"},
+      "trial": {"materials":["paper","timber"],"tool":"survey_level","site":"irrigation_district","skill":"water_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "rail_air_brakes",
+      "title": "列车自动空气制动",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["steam_railway"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"train_brake_equipment"},
+      "trial": {"materials":["railway_equipment","steel"],"tool":"rail_service_bench","site":"rail_workshop","skill":"rail_mechanic","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "rail_standard_time",
+      "title": "铁路标准时刻制",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["steam_railway"],
+      "binding": {"kind":"proposed","asset_kind":"institution","object":"railway_time_office"},
+      "trial": {"materials":["paper"],"tool":"reference_clock","site":"railway_office","skill":"train_dispatcher","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "railway_post",
+      "title": "铁路邮车途中分拣",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["steam_railway"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"railway_sorting_car"},
+      "trial": {"materials":["lumber","paper"],"tool":"sorting_frame","site":"sorting_room","skill":"postal_clerk","min_level":1,"recommended_scale":"workshop"}
+    },
+    {
+      "tech_id": "refinery_cracking",
+      "title": "炼油厂热裂化",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["petroleum_distillation"],
+      "binding": {"kind":"existing_pm","ids":["oil_refinery.cracking"]},
+      "trial": {"materials":["crude_petroleum","machinery"],"tool":"refinery_plant","site":"refinery","skill":"refinery_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "refrigerated_shipping",
+      "title": "冷藏船舱运输",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"refrigerated_cargo_ship"},
+      "trial": {"materials":["lumber","machinery"],"tool":"cold_store_equipment","site":"dock_workshop","skill":"marine_engineer","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "road_inventory",
+      "title": "公路里程与路面调查",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["triangulation_mapping"],
+      "binding": {"kind":"proposed","asset_kind":"institution","object":"road_survey_office"},
+      "trial": {"materials":["paper"],"tool":"road_survey_kit","site":"survey_office","skill":"surveyor","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "row_crop_tractors",
+      "title": "中耕作物通用拖拉机",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["farm_tractors"],
+      "binding": {"kind":"existing_pm","ids":["farm_maize.row_crop"]},
+      "trial": {"materials":["machinery","steel"],"tool":"tractor_test_rig","site":"trial_farm","skill":"agricultural_mechanic","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "scheduled_airmail",
+      "title": "定班航空邮运",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["powered_flight","railway_post"],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"mail_aircraft"},
+      "trial": {"materials":["machinery","paper"],"tool":"mail_aircraft","site":"airfield","skill":"flight_dispatcher","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "seed_testing",
+      "title": "种子纯度与发芽检验",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"existing_pm","ids":["farm_maize.hybrid","farm_wheat.screened"]},
+      "trial": {"materials":["paper","wheat"],"tool":"seed_trays","site":"sample_room","skill":"seed_examiner","min_level":1,"recommended_scale":"workshop"}
+    },
+    {
+      "tech_id": "self_aligning_bearings",
+      "title": "调心球轴承",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["gauge_blocks"],
+      "binding": {"kind":"existing_pm","ids":["wool_mill.electric"]},
+      "trial": {"materials":["steel","vegetable_oil"],"tool":"precision_lathe","site":"machine_shop","skill":"machinist","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "service_weather",
+      "title": "军用气象观测勤务",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_telegraph"],
+      "binding": {"kind":"proposed","asset_kind":"site","object":"service_weather_station"},
+      "trial": {"materials":["glass","paper"],"tool":"meteorological_station","site":"weather_station","skill":"weather_observer","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "soil_survey",
+      "title": "农业土壤调查制图",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": ["field_trials"],
+      "binding": {"kind":"existing_pm","ids":["farm_wheat.zoned"]},
+      "trial": {"materials":["glass","paper"],"tool":"sample_case","site":"field_station","skill":"soil_surveyor","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "stainless_steel",
+      "title": "耐蚀铬钢冶炼",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["foundry_reference_samples"],
+      "binding": {"kind":"held","object":"corrosion_resistant_steel_grade","reason":"alloy_feed_and_steel_grade_absent"},
+      "trial": {"materials":["electricity_service","steel"],"tool":"alloy_furnace","site":"metallurgy_works","skill":"metallurgist","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "statistical_process_control",
+      "title": "生产质量控制图",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["gauge_blocks"],
+      "binding": {"kind":"existing_pm","ids":["machine_works.inspected"]},
+      "trial": {"materials":["paper","steel"],"tool":"measurement_gauge","site":"inspection_shop","skill":"quality_inspector","min_level":1,"recommended_scale":"workshop"}
+    },
+    {
+      "tech_id": "steam_railway",
+      "title": "蒸汽铁路运营",
+      "category": "transport",
+      "layer": "Layer2Milestone",
+      "milestone_fact": "first_working_locomotive",
+      "requires": [],
+      "binding": {"kind":"proposed","asset_kind":"carrier","object":"steam_passenger_train","travel_mode_anchor":"regional_train"},
+      "trial": {"materials":["coal","railway_equipment"],"tool":"locomotive_test_track","site":"rail_depot","skill":"railway_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "steel_helmet",
+      "title": "制式钢盔",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": ["ironworks"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"service_helmet"},
+      "trial": {"materials":["leather_goods","steel"],"tool":"sheet_press","site":"press_shop","skill":"metalworker","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "synthetic_graphite",
+      "title": "电炉人造石墨",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["abrasive_wheels"],
+      "binding": {"kind":"existing_pm","ids":["steelworks.electric_arc"]},
+      "trial": {"materials":["coke","electricity_service"],"tool":"electric_furnace","site":"furnace_shop","skill":"furnace_operator","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "synthetic_nitrogen",
+      "title": "合成氨氮肥工业",
+      "category": "agriculture_population",
+      "layer": "Layer2Milestone",
+      "milestone_fact": "industrial_nitrogen_fixation",
+      "requires": ["field_trials","high_pressure_catalysis"],
+      "binding": {"kind":"existing_pm","ids":["chemical_works.haber","farm_wheat.precision","farm_wheat.tractor"]},
+      "trial": {"materials":["industrial_chemicals","machinery","steel"],"tool":"industrial_pilot_plant","site":"chemical_works","skill":"process_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "telephone_repeaters",
+      "title": "长途电话电子管中继",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["civil_telephone","thermionic_triode"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"trunk_line_repeater"},
+      "trial": {"materials":["copper","glass"],"tool":"line_test_console","site":"telephone_exchange","skill":"telecom_technician","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "thermionic_diode",
+      "title": "热电子整流管",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["electric_generators"],
+      "binding": {"kind":"held","object":"rectifier_assembly","reason":"electronic_component_chain_absent"},
+      "trial": {"materials":["copper","glass"],"tool":"circuit_test_bench","site":"electrical_workshop","skill":"instrument_maker","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "triangulation_mapping",
+      "title": "军用三角测绘",
+      "category": "military",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"triangulation_survey_set"},
+      "trial": {"materials":["glass","paper"],"tool":"survey_instrument","site":"survey_office","skill":"surveyor","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "turbine_generation",
+      "title": "汽轮发电机组",
+      "category": "industry",
+      "layer": "Layer1Blueprint",
+      "requires": ["electric_generators","machine_tools"],
+      "binding": {"kind":"existing_pm","ids":["thermal_power.turbine"]},
+      "trial": {"materials":["copper","machinery","steel"],"tool":"generator_test_bay","site":"power_works","skill":"plant_engineer","min_level":4,"recommended_scale":"institution"}
+    },
+    {
+      "tech_id": "uniform_road_signs",
+      "title": "干线公路编号与标志",
+      "category": "transport",
+      "layer": "Layer1Blueprint",
+      "requires": ["interregional_highways"],
+      "binding": {"kind":"proposed","asset_kind":"equipment","object":"numbered_road_signpost"},
+      "trial": {"materials":["paper","steel"],"tool":"sign_stencil","site":"road_depot","skill":"highway_surveyor","min_level":2,"recommended_scale":"operating_unit"}
+    },
+    {
+      "tech_id": "vital_registers",
+      "title": "死亡登记与人口统计",
+      "category": "agriculture_population",
+      "layer": "Layer1Blueprint",
+      "requires": [],
+      "binding": {"kind":"proposed","asset_kind":"institution","object":"civil_death_registry"},
+      "trial": {"materials":["paper"],"tool":"civil_register","site":"registry_office","skill":"registrar","min_level":2,"recommended_scale":"operating_unit"}
+    }
+  ]
+}
