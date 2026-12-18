@@ -330,7 +330,7 @@ fn p73_formal_90days() -> io::Result<()> {
     audit.sample(&world, 0);
     for day in 1..=90 {
         advance(&mut world, day, "continuous")?;
-        audit.sample(&world, day);
+        audit.sample(&world, day); ab4_chart(&world,day)?; crate::diag_ab::flush();
         if day == 15 {
             write_native_slot(&slot, &world)?;
             assert!(std::fs::read(&slot)?.starts_with(b"WWOB\x02"));
@@ -339,7 +339,7 @@ fn p73_formal_90days() -> io::Result<()> {
             write_native_slot(&original, &world)?;
         }
     }
-    drop(world);
+    crate::diag_ab::REPLAY.store(true, std::sync::atomic::Ordering::Relaxed); drop(world);
     let mut restored = read_native_slot(&slot, &bootstrap)?;
     assert_eq!(restored.clock().snapshot().total_minutes, 15 * MINUTES_PER_DAY);
     for day in 16..=30 {
@@ -359,4 +359,63 @@ fn p73_formal_90days() -> io::Result<()> {
         std::fs::remove_file(replay)?;
     }
     Ok(())
+}
+
+// Read-only, after the day's 96 steps and outside the timing loop.
+// Include at p73_alignment module scope and call ab4_chart(&world, day)? once after audit.sample(&world, day).
+fn ab4_chart(world: &InitialWorld, day: i64) -> std::io::Result<()> {
+    use std::io::Write as _;
+    let dir = std::path::PathBuf::from(std::env::var_os("WWO_P73_SCRATCH").expect("WWO_P73_SCRATCH"));
+    let open = |file: &str| std::fs::OpenOptions::new().write(true).create(true)
+        .append(day != 1).truncate(day == 1).open(dir.join(file));
+    let mut table = open("chart.csv")?;
+    let mut reasons = open("chart-stops.csv")?;
+    let mut machines = open("chart-machines.jsonl")?;
+    let goods = ["wheat","rye","rice","maize","potatoes","pulses","flour","bread","coal","iron_ore","steel","raw_cotton","machinery","railway_equipment"];
+    if day == 1 {
+        writeln!(table, "day,markets,cash_delta,base_money,balances,cumulative_famine,arrivals,arrival_tonnes,plants,running,stopped,{}", goods.join(","))?;
+        writeln!(reasons, "day,reason,plants")?;
+    }
+    let econ = &world.macro_economy;
+    let n = econ.local.len();
+    let (cash, auth) = world.ledger.cash_conservation();
+    let balances: i128 = world.ledger.cash_accounts().map(|(_,_,v)| i128::from(v)).sum();
+    let famine: u64 = econ.local.values().map(|row| row.famine_deaths).sum();
+    let mut tonnes = 0.0_f64;
+    // The game's latest-day arrivals (including intraday deliveries), not outstanding contracts.
+    for lot in econ.last_arrivals() {
+        tonnes += econ.freight_mass(&lot.commodity)?.tonnes(lot.units);
+    }
+    let mut stopped: std::collections::BTreeMap<String,usize> = std::collections::BTreeMap::new();
+    let mut plants = 0usize;
+    let mut running = 0usize;
+    let details = world.stopped_plant_attributions();
+    for (plant,_) in world.industrial_plants() {
+        plants += 1;
+        let key = plant.firm();
+        let batches = world.enterprises.industry_daily_batches.get(&key).copied().unwrap_or_default();
+        let attribution = details.get(&key);
+        if batches > 0 {
+            running += 1;
+        } else {
+            let reason = attribution.map_or_else(|| "Unclassified".to_string(), |s| format!("{:?}",s.reason));
+            *stopped.entry(reason).or_default() += 1;
+        }
+        if plant.recipe == "machine_works" {
+            writeln!(machines, "{}", serde_json::json!({
+                "day":day, "firm":key, "name":&plant.name, "site":&plant.site_name,
+                "district":&plant.district, "polity":&plant.polity, "batches":batches,
+                "stop":attribution
+            }))?;
+        }
+    }
+    for (reason, count) in &stopped {
+        writeln!(reasons,"{day},{reason},{count}")?;
+    }
+    write!(table,"{day},{n},{},{cash},{balances},{famine},{},{tonnes:.9},{plants},{running},{}", cash - auth, econ.last_arrivals().len(), plants - running)?;
+    for id in goods {
+        let mean = econ.local.values().map(|m|m.goods[id].unit_price()).sum::<f64>() / n as f64;
+        write!(table,",{mean:.9}")?;
+    }
+    writeln!(table)
 }

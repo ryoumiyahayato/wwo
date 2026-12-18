@@ -496,6 +496,17 @@ impl InitialWorld {
                 }
                 #[cfg(test)] super::step::settlement_tests::count(4, 1);
                 let plan = assign_carrier(plan, &carriers);
+                {
+                    let d=&offer.destination.pool;
+                    let e=&self.macro_economy;
+                    let m=&e.markets()[&d.unit];
+                    let a=self.ledger.default_account(&m.id);
+                    let b=e.trade_budget(&d.unit,&self.ledger);
+                    let st=e.staple_trade_budget(&d.unit,&offer.good,&self.ledger);
+                    let re=e.reorder_cash(&d.stock);
+                    let im=e.discretionary_import_budget(&d.unit);
+                    crate::diag_ab::log("accepted",format_args!("{},{},{},{},{},{},{},{},{units},{value},{},{},{},{},{},{b},{st},{re},{im},{}", self.clock.current_day(), offer.origin.pool.stock,d.stock,offer.good,offer.origin.pool.unit,d.unit,crate::formal_ledger::Ledger::market_account_id(&m.id),candidate.spot,plan.fare_centimes(),landed-value-plan.fare_centimes(),a.as_ref().map_or(0,|x|x.cash),a.as_ref().map_or(0,|x|x.reserved),capital[offer.target%n],plan.arrival_minute()));
+                }
                 let origin = &offer.origin.pool.unit;
                 let receiver = &offer.destination.pool.unit;
                 let centers = (!offer.aggregate).then(|| [offer.origin.place.clone(), offer.destination.place.clone()]);
