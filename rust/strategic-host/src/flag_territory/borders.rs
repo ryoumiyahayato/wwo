@@ -298,7 +298,7 @@ impl TerritoryFrames {
         ink: &mut Mesh,
     ) {
         let m = camera.mpp;
-        let opacity = 1. - smooth(650., 800., m);
+        let opacity = smooth(super::FLAG_START_MPP, super::FLAG_END_MPP, m) * (1. - smooth(650., 800., m));
         let flags = super::vector_flags(m);
         if (!flags && opacity <= 0.) || self.owners.is_empty() {
             self.cancel_border_refresh();

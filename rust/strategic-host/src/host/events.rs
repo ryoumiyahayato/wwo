@@ -499,6 +499,7 @@ impl Host {
     // Event delivery can wake the loop many times per presentation.
     // Advance observer gestures once per drawable frame.
     fn advance_movement(&mut self) {
+        self.trial.drag_frame=self.trial.movement.is_some();
         if let Some((from,to,steps,mut i,wheel))=self.trial.movement.take() {
             let lerp=|t:f64|[from[0]+(to[0]-from[0])*t,from[1]+(to[1]-from[1])*t];
             let a=lerp(f64::from(i)/f64::from(steps));let b=lerp(f64::from(i+1)/f64::from(steps));self.rotate(a,b,false);

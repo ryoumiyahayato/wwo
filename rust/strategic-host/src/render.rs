@@ -795,17 +795,15 @@ impl NearGround {
                 && prev.month==key.month
                 && prev.road_layer==key.road_layer && prev.paused_phase==key.paused_phase
                 && prev.political==key.political;
-            // Streaming may change a remote page every frame. During a short
-            // gesture reuse interiors only, keeping QWG sampling live. A
-            // stationary view always rebakes after the last handoff.
+            // A colour sampled before a page or QWG handoff cannot be
+            // validated from its alpha. Reuse only the same settled inputs.
             let streaming=prev.pages!=key.pages || prev.water!=key.water || !settled || target.transient;
-            let zoom=key.viewport[2]!=prev.viewport[2];
-            if small && (!streaming || zoom || key.paused_phase.is_some()) && (prev.origin!=key.origin || prev.viewport!=key.viewport)
+            if small && !streaming && (prev.origin!=key.origin || prev.viewport!=key.viewport)
                 && target.moving.as_ref()!=Some(&key) {
                 let mut old=TileState::zeroed();
                 old.extent=[sx,sy,tx,ty];
                 target.transform=old.extent;
-                old.options[0]=if streaming {1.} else {0.};
+                old.options[0]=0.;
                 queue.write_buffer(&target.projection,0,bytemuck::bytes_of(&old));
                 target.moving=Some(key);
                 return (&target.page,&self.motion);
@@ -950,7 +948,9 @@ impl GroundSurface {
     fn update_city_ground(&mut self,device:&wgpu::Device,view:&View,camera:&Camera,size:[u32;2]) {
         // Match the outer guard in district_ground, including f32 rounding.
         // The inner town_ground fade is unreachable once district_ground exits.
-        let full=view.settings[1]!=1. || view.road_layer[0]!=0;
+        // Both geographic and political views use the same district,
+        // park and road guards. Other layers may inspect survey data directly.
+        let full=view.settings[1]>1. || view.road_layer[0]!=0;
         let district=full || view.viewport[2]*(crate::camera::EARTH as f32)<250.;
         // map_roads is a separate pass. Surveyed arterials outlive the
         // district fill and remain visible up to ROAD_MPP.
@@ -2709,6 +2709,18 @@ impl Renderer {
         Ok(())
     }
 
+    // A discontinuous jump has no overlapping ground to reproject. Keep
+    // the last presented image while the new page table and water settle.
+    // Queue writes must still drain even when we skip the draw.
+    pub fn jump_ready(&mut self, camera:&Camera, size:[u32;2], now:Instant) -> bool {
+        let Some(terrain)=self.terrain.as_mut() else {return true;};
+        if !Landscape::outside_model_scale(camera.mpp,size) {return true;}
+        terrain.reveal_pages(&HashSet::new(),now);
+        let ready=terrain.selected_ready() && !self.water_pages.as_ref().is_some_and(|p|p.pending());
+        if !ready { self.queue.submit([]); }
+        ready
+    }
+
     fn prepare_landscape(&mut self,camera:&Camera,size:[u32;2],enabled:bool,now:Instant,seconds:f32,month:f32) {
         let Some(terrain)=&mut self.terrain else {return;};
         let enabled=enabled&&terrain.view_max().max(terrain.view_demand())>=6;
@@ -2834,6 +2846,10 @@ impl Renderer {
             return Landscape::forest_counts(&self.device,&self.queue,scene.forest.commands());
         }
         self.landscape.as_ref().map_or(Ok(LandscapeCounts::default()),|layer|layer.counts(&self.device,&self.queue))
+    }
+
+    pub fn upload_pending(&self) -> bool {
+        self.models.city_upload_due || self.regional_upload_active()
     }
 
     pub fn frame_pending(&self) -> bool {
@@ -3005,7 +3021,7 @@ impl Renderer {
         // Do not overlap the large street buffer with the political atlas.
         // Thematic modes can show IDs at any scale.
         let flags=view.settings[1]>=1.5 || view.selection[1]!=0. || view.selection[2]!=0. || view.road_layer[1]!=0
-            || mpp>312.5 || (view.settings[1]==1. && mpp>187.5);
+            || (view.settings[1]==1. && mpp>crate::flag_territory::FLAG_START_MPP);
         // Keep the atlas across the vector transition for legacy records
         // and pending SVG fragments. Release it outside the flag band.
         let atlas=flags || resolve;
@@ -3481,7 +3497,7 @@ impl Renderer {
             let mask_ground = draw_city_plan && replaces_survey && view.map_style[1] > 0.5 && view.settings[1] < 0.5;
             // At this scale political_opacity is zero. All non-city pages
             // would redraw the identical natural ground under their ID masks.
-            let no_fill=camera.mpp<=65. || (view.settings[1]==1. && camera.mpp<=187.5);
+            let no_fill=camera.mpp<=65. || (view.settings[1]==1. && camera.mpp<=crate::flag_territory::FLAG_START_MPP);
             let use_near=show_map && !mask_ground && no_fill && view.viewport[3]==1.
                 && view.projection_origin[3]==0. && (view.map_style[2]>=7. || view.settings[1]==1.) && view.settings[1]<1.5
                 && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;

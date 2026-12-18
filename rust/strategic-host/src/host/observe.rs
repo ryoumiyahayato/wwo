@@ -12,6 +12,8 @@ use winit::{event_loop::ActiveEventLoop, keyboard::{Key, NamedKey}};
 
 #[derive(Default)]
 pub(super) struct Trial {
+    pub(super) presented:u64,
+    pub(super) drag_frame:bool,
     pub(super) last:String,pub(super) timing:bool,pub(super) passive_timing:bool,pub(super) times:Vec<f64>,pub(super) previous:Option<Instant>,pub(super) first:Option<f64>,pub(super) loads:Vec<(String,f64)>,
     pub(super) captures:VecDeque<ObservationCapture>,
     pub(super) terrain_decodes:Vec<f64>,
@@ -69,6 +71,7 @@ pub(super) struct BattleOpeningTiming {
 
 #[derive(serde::Serialize)]
 pub(super) struct FrameTiming {
+    drag_frame:bool,
     interval_ms:Option<f64>,
     draw_wall_ms:f64,
     simulation_tick_ms:f64,
@@ -109,7 +112,7 @@ impl Trial {
         if self.profile_frames {
             crate::map_timing::sample(|_|crate::map_timing::Event::Frame{index:self.frames.len()});
             self.frames.push(FrameTiming {
-                interval_ms:interval,
+                drag_frame:self.drag_frame, interval_ms:interval,
                 draw_wall_ms:presented.duration_since(started).as_secs_f64()*1000.,
                 simulation_tick_ms:std::mem::take(&mut self.tick_time).as_secs_f64()*1000.,
                 session_view_ms:std::mem::take(&mut self.session_view_time).as_secs_f64()*1000.,
@@ -381,6 +384,20 @@ impl Host {
         });
         let military_selection = self.visible_military_selection();
         serde_json::json!({
+            "presentation":{
+                "frames":self.trial.presented,
+                "moving":self.trial.movement.is_some() || self.focus.is_some() || self.velocity[0].hypot(self.velocity[1])>9.,
+                "jump":self.jump_started.is_some(),
+                "dirty":self.dirty,
+                "loading":self.loading(),
+                "transition":self.opening_transition_active() || self.loading_fade.is_some_and(|t| t.elapsed().as_millis()<320),
+                "pending":self.renderer.as_ref().is_some_and(|r| r.terrain_fading() || r.upload_pending()),
+                "acquiring":self.renderer.as_ref().is_some_and(Renderer::frame_pending),
+                "timed_frames":self.trial.frames.len(),
+                "fading":self.cached.values().any(|p|p.ready.elapsed().as_millis()<180),
+                "city_pending":self.city_models.as_ref().is_some_and(|c|c.pending_view()),
+                "failed":self.visible.iter().filter(|i|self.failed.contains(i)).count()
+            },
             "level":match self.camera.level{Level::World=>"WORLD",Level::Region=>"REGION",Level::Local=>"LOCAL"},
             "mode":self.mode.key(),"center":self.camera.coordinates(),"mpp":self.camera.mpp,"orientation":self.camera.axes,
             "viewport":self.size,"projection":if self.camera.blend()>0. {"azimuthal_equidistant"} else {"orthographic"},

@@ -80,7 +80,7 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     if height< -450. || height>5200. {return;}
     let grade=length(landscape_slope(page,ll.y,.83,7u));
     if grade>.75 {return;}
-    let cover=landscape_material(page,1.,1.,false);
+    let cover=rural_cover(landscape_material(page,1.,1.,false),grade,height,0.);
     let site=habitat_at(ll,height,grade,cover);
     if cover.snow>.07 || cover.urban>.12 || height>=site.treeline
         || height>=site.permanent {return;}
@@ -95,7 +95,8 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let closure=woodland_structure(world);
     let sparse=site.savanna*smoothstep(.09,.57,cover.grass+cover.shrub);
     let woodland=smoothstep(.14,.82,cover.forest)*mix(.34,1.,smoothstep(.19,.72,closure));
-    let cultivated=plain && hyde_cover(ll).x>.18;
+    let farm=historical_farm(ll,cover,grade,height,mpp);
+    let cultivated=farm>.5;
     // Break open woodland into stands on two scales. Opposing DEM taps
     // from landscape_slope distinguish gullies from inclined hillsides.
     let hollow=smoothstep(2.,20.,valley_height-height)*(1.-smoothstep(.06,.22,grade));
@@ -103,8 +104,8 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let grove=smoothstep(.60,.77,.74*woodland_structure(world*.19)+.26*closure+.19*moisture);
     let openWood=site.heat*(1.-smoothstep(.52,.77,site.moisture));
     let closed=woodland*(1.-site.desert)*mix(1.,.025+.975*grove,openWood);
-    let wild=max(closed*select(.94,.012,cultivated),
-        sparse*(.014+.91*grove)*select(1.,.04,cultivated));
+    let wild=max(closed*mix(.94,.012,farm),
+        sparse*(.014+.91*grove)*mix(1.,.04,farm));
     let chance=landscape_random(seed+7891u);
     if !bank && !cultivated && chance>wild {return;}
 
@@ -125,9 +126,12 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let represented=1.+min(3.,1./density-1.)*woodland*model;
     let breadth=select(680.*sqrt(represented),1040.,palm);
     let unit=vec3f(2.899,3.51,3.274)[kind];
-    let scale=mix(natural/unit,breadth/3.7,model)*variation;
+    // At closer stops a grove still represents a stand. Keep
+    // at least its 5 km screen footprint down to minimum mpp.
+    let stand=min(mpp/62.5,1.)*(1.-smoothstep(85.,225.,mpp));
+    let scale=mix(natural/unit,breadth/3.7,stand)*variation;
     let crown_height=select(552.+95.*woodland,858.,palm);
-    let rise=mix(natural,crown_height,model)*variation/unit;
+    let rise=mix(natural,crown_height,stand)*variation/unit;
     let radius=scale*2.;
     let margin=forest_margin(ll,metres,radius);
     if margin<0. {return;}

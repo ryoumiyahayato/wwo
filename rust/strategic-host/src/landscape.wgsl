@@ -1167,6 +1167,24 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     return clamp(lit+frost*detail,vec3f(0.),vec3f(.984));
 }
 
+// Ground colour and cold forest placement share the field mask.
+fn historical_farm(ll:vec2f, cover:LandCover, grade:f32, height:f32, mpp:f32) -> f32 {
+    // Use continuous historical cropland across isolated legacy cover
+    // cells. Preserve urban, bare and permanent snow cover.
+    var farm=0.;
+    if mpp<145. && grade<.13 && height<2200. {
+        // Keep historical acreage authoritative. In partially cultivated
+        // districts, continuous crop cover softens the transition to pasture.
+        let arable=hyde_cover(ll).x;
+        let fields=max(smoothstep(.048,.33,arable),
+            .67*smoothstep(.012,.16,arable)*smoothstep(.22,.81,cover.crop));
+        farm=fields*(1.-smoothstep(.03,.13,grade))
+            *(1.-smoothstep(80.,145.,mpp))*(1.-smoothstep(1600.,2200.,height))
+            *(1.-smoothstep(.14,.56,cover.urban+cover.bare+cover.snow));
+    }
+    return farm;
+}
+
 fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
                   unrecorded: f32) -> vec3f {
     let theme = map_theme();
@@ -1218,19 +1236,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     let ground_gain = strength*modern*weight;
     // At regional scale the top-three close materials are subpixel. Blend
     // out their texture reads before applying the shared biome and relief.
-    // Use continuous historical cropland across isolated legacy cover
-    // cells. Preserve urban, bare and permanent snow cover.
-    var farm=0.;
-    if mpp<145. && grade<.13 && height/weight<2200. {
-        // Keep historical acreage authoritative. In partially cultivated
-        // districts, continuous crop cover softens the transition to pasture.
-        let arable=hyde_cover(ll).x;
-        let fields=max(smoothstep(.048,.33,arable),
-            .67*smoothstep(.012,.16,arable)*smoothstep(.22,.81,cover.crop));
-        farm=fields*(1.-smoothstep(.03,.13,grade))
-            *(1.-smoothstep(80.,145.,mpp))*(1.-smoothstep(1600.,2200.,height/weight))
-            *(1.-smoothstep(.14,.56,cover.urban+cover.bare+cover.snow));
-    }
+    let farm=historical_farm(ll,cover,grade,height/weight,mpp);
     // Avoid three full material samples under the alpine rock/ice layer
     // and field interiors. Ease them back in at the regional transition.
     let alpine=smoothstep(3200.,4400.,height/weight)*(1.-smoothstep(90.,190.,mpp));

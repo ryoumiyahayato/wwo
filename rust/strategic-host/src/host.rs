@@ -123,7 +123,7 @@ struct Host {
     debug:bool,perf_at:Instant,perf_frames:u32,perf:Diagnostics,
     population_debug:Option<pop_debug_ui::Panel>,
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
-    last_frame_start:Instant,last_activity:Instant,
+    last_frame_start:Instant,last_activity:Instant,jump_started:Option<Instant>,
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
     last_camera_input:Option<Instant>,
@@ -361,7 +361,7 @@ impl Host {
             bridge_wait:Instant::now(),seen_lobby_busy:false,departure_requested:false,
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
-            screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,last_present:started,employment,market_focus_serial:0,
+            screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
             military_pick:None,last_camera_input:None,sim_deferred_since:None,
             selected_army:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
@@ -935,7 +935,7 @@ impl Host {
     fn picking_only(&self) -> bool {
         self.camera.mpp<crate::flag_territory::FLAG_END_MPP && self.camera.blend()==1. && self.mode==Mode::Political
             && !self.in_lobby() && self.country.is_none() && self.state.timeline.is_none()
-            && (self.camera.mpp<=312.5 || self.fixed_administrative_view())
+            && (self.camera.mpp<=crate::flag_territory::FLAG_START_MPP || self.fixed_administrative_view())
             && !matches!(self.selected,Some(Object::Administration(_)))
             && self.renderer.as_ref().is_some_and(|r|r.has_near_ground())
     }
@@ -1033,6 +1033,21 @@ impl Host {
                 catalogue.idle_plans();
             }
             return self.draw_battle(now).map(|_| false);
+        }
+        let mut terrain_updated=false;
+        if let Some(start)=self.jump_started.take() {
+            // Never hold an interactive gesture or wait forever on broken data.
+            if self.drag.is_none() && self.trial.movement.is_none() && self.focus.is_none()
+                && now.duration_since(start)<Duration::from_secs(2) && self.config.audit_output.is_none() {
+                let renderer=self.renderer.as_mut().unwrap();
+                renderer.update_terrain(&self.camera,self.size,now)?;
+                terrain_updated=true;
+                if !renderer.jump_ready(&self.camera,self.size,now) {
+                    self.jump_started=Some(start);
+                    self.dirty=true;
+                    return Ok(false);
+                }
+            }
         }
         self.refresh_tiles(now);
         #[cfg(windows)]
@@ -1397,7 +1412,7 @@ impl Host {
             for model in &mut models {model.lod_range[1]=model.lod_range[1].min(model_alpha);}
             models.retain(|m|m.lod_range[0]<m.lod_range[1]);
         }
-        if self.config.audit_output.is_none() {
+        if !terrain_updated && self.config.audit_output.is_none() {
             renderer.update_terrain(&self.camera,self.size,now)?;
         }
         view.map_style[2]=renderer.terrain_view_level() as f32;
@@ -1431,6 +1446,7 @@ impl Host {
             }
             let presented=Instant::now();
             self.last_present=presented;
+            self.trial.presented+=1;
             if self.trial.first.is_none(){self.trial.first=Some(ms(self.started));}
             if audit_png.is_some() {
                 return result.map(|_| true);

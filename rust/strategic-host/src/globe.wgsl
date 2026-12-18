@@ -183,9 +183,9 @@ fn close_wave_slope(earth:vec3f) -> vec2f {
     let t = view.east.w;
     let tau = 2. * PI;
     let packet = sin(tau * (fract(p / vec3f(1277.,1861.,1531.)) + fract(t * vec3f(.011,-.017,.013))));
-    let phase = fract(p / vec3f(390.,318.,475.)) + fract(t * vec3f(.050,-.056,.038));
+    let phase = fract(p / vec3f(273.,213.,337.)) + fract(t * vec3f(.071,-.083,.053));
     let crests = cos(tau * phase + packet.yzx * 1.35 + packet.zxy * .72);
-    let slope = axes * (crests * vec3f(.110,.072,.094));
+    let slope = axes * (crests * vec3f(.154,.133,.118));
     return vec2f(dot(slope,view.chart_east.xyz), dot(slope,view.chart_north.xyz));
 }
 
@@ -382,13 +382,10 @@ fn flag_aspect() -> f32 {
 fn flag_uv_from_plane(offset:vec2f,aspect:f32) -> vec2f {
     return .5+offset/vec2f(aspect,1.);
 }
-// HUD chart distance = 80 pixels * metres per pixel. Flags fade at
-// 15–20 km, then give way to a light national wash at 82–100 km.
+// Apply the fade once to the composed political layer. The 80 px
+// ruler reads 50 km throughout this transition. The atlas stays at 100 km+.
 fn political_opacity(mpp:f32) -> f32 {
-    return smoothstep(187.5,250.,mpp);
-}
-fn flag_band(mpp:f32) -> f32 {
-    return 1.-smoothstep(1025.,1250.,mpp);
+    return smoothstep(625.,1250.,mpp);
 }
 fn flag_visibility(span:f32,viewport:vec2f) -> f32 {
     // Keep the print geographically anchored. Fade into the country ink as
@@ -584,7 +581,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         ink=vec3f(.40)+.25*cos(6.283185*(vec3f(hue)+vec3f(0.,.666667,.333333)));
     }
     let form=mix(1.,relief,mix(.22,1.,regional));
-    var color=mix(base,ink*form,mix(.075,.135,flag_band(mpp)));
+    var color=mix(base,ink*form,.135);
     let show_flag=display!=0u;
     let occupied=((state.x>>16u)&3u)==2u;
     if show_flag || occupied {
@@ -592,7 +589,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         if show_flag {
             let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
             let flag=fixed_flag(display,bounds,center,ll,mpp,regional);
-            color=mix(color,terrain_print(base,flag.rgb),flag.a*flag_band(mpp));
+            color=mix(color,terrain_print(base,flag.rgb),flag.a);
         }
         if occupied {
             let point=admin_wrapped_point(bounds,ll);
@@ -618,7 +615,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         return thematic_admin_color(color,ll,at,dims,border_id,state,mpp,regional,relief,outline);
     }
     if border_id!=0u {
-        let internal=select(.22,.34,home_admin_lines(display,home))*flag_band(mpp);
+        let internal=select(.22,.34,home_admin_lines(display,home));
         let boundary=select(vec3f(.30,.27,.21),vec3f(.16,.145,.13),state_edge);
         color=mix(color,boundary,outline*select(internal,.92,state_edge));
     }
@@ -1549,7 +1546,9 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
     let ripple_share = 1. - smoothstep(30., 94., mpp);
     let swell_w = mix(.58, .26, middle_share) * mix(1., .70, ripple_share)
         * (1. - smoothstep(1400., 16000., mpp)) * smoothstep(.18, .82, openness);
-    let close_w = close_wave_share(mpp) * wm.sea_blend;
+    // Large lakes carry resolved crests too. Sheltered shore pixels
+    // retain the fetch attenuation and the marine keyline stays separate.
+    let close_w = close_wave_share(mpp) * max(wm.sea_blend, smoothstep(.18,.82,wm.fetch));
     let mid_w = .42 * middle_share * mix(1., .78, ripple_share) * mix(.38, 1., openness)
         * (1. - .30 * close_w);
     let fine_w = .34 * ripple_share * mix(.65, 1., openness) * (1. - close_w);
@@ -1755,12 +1754,12 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
         if visibility>0. { flag=political_flag(slot,flag_uv); }
         let print_strength=mix(.62,.82,smoothstep(.60,.96,emphasis))
             *mix(1.,.68,smoothstep(120.,340.,span));
-        let weight=mix(1.,flag_weight(base_mpp)*print_strength,regional)*visibility*flag.a*datum.a*flag_band(base_mpp);
+        let weight=mix(1.,flag_weight(base_mpp)*print_strength,regional)*visibility*flag.a*datum.a;
         let regional_tone=mix(vec3f(dot(flag.rgb,vec3f(.2126,.7152,.0722))),flag.rgb,mix(.76,.94,emphasis));
         let peak=max(regional_tone.r,max(regional_tone.g,regional_tone.b));
         let regional_print=regional_tone*(mix(.84,.98,emphasis)/(1.+.25*peak));
         let pigment=mix(flag.rgb,regional_print,regional);
-        let printed=mix(pigment*ink_form,terrain_print(base,pigment),flag_band(base_mpp));
+        let printed=mix(pigment*ink_form,terrain_print(base,pigment),regional);
         color=mix(backing,printed,weight);
     }
     return color;
@@ -2357,7 +2356,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         }
         if view.settings.y<1.5 && view.settings.z>.5 {
             if view.administration.x==0u {
-                color=mix(lit_terrain,color,mix(.10,.64,flag_band(base_mpp)));
+                color=mix(lit_terrain,color,.64);
             }
             if tile.administration.x!=4u {
                 color=smooth_country_fill(color,lit_terrain,ll,uv,at,dims_id,id,view.administration.x!=0u,

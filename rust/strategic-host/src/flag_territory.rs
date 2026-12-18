@@ -10,9 +10,10 @@ mod borders;
 
 // The HUD keeps the 50 km ruler until 100 km fits in the target width.
 // Border opacity has its own transition and must not evict SVG pages.
+pub(crate) const FLAG_START_MPP: f64 = 50_000. / crate::camera::SCALE_TARGET_PIXELS;
 pub(crate) const FLAG_END_MPP: f64 = 100_000. / crate::camera::SCALE_TARGET_PIXELS;
 pub(crate) fn vector_flags(mpp: f64) -> bool {
-    mpp > 187.5 && mpp < FLAG_END_MPP
+    mpp > FLAG_START_MPP && mpp < FLAG_END_MPP
 }
 
 #[derive(Clone, Copy)]

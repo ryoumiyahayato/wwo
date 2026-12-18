@@ -1320,7 +1320,7 @@ impl Terrain {
         }
     }
 
-    fn selected_ready(&self) -> bool {
+    pub(crate) fn selected_ready(&self) -> bool {
         self.selected.iter().all(|key|self.pages.get(key).is_some_and(|p|self.selection.exact()||p.fade==255))
             && self.transitions.iter().all(|transition|transition.mix==transition.goal)
     }

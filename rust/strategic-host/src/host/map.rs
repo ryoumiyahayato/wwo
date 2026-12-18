@@ -102,6 +102,7 @@ impl Host {
     }
     pub(super) fn locate(&mut self,target:[f64;2],mpp:f64) {
         self.focus=None;self.save_pose();self.camera.focus(target,mpp,self.size);
+        self.jump_started=(!self.in_lobby() && self.window.is_some()).then(Instant::now);
         self.velocity=[0.;2];self.details=false;self.search=None;self.dirty=true;
     }
     fn focus_on(&mut self,object:Object,(target,mpp):([f64;2],f64)) {

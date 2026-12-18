@@ -90,7 +90,7 @@ pub fn active(date:&str,from:&str,to:&str)->bool {(from.is_empty() || date>=from
 fn labels<'a>(world:&'a World,ui:&Ui<'a>,projection:&crate::camera::PointProjection)->Vec<Label<'a>> {
     let mut list=Vec::new();
     let threshold=ui.camera.mpp;
-    if ui.mode==Mode::Political && World::active_politics(ui.date) && threshold>312.5 {
+    if ui.mode==Mode::Political && World::active_politics(ui.date) && threshold>=crate::flag_territory::FLAG_START_MPP {
         for (i,p) in world.polities.iter().enumerate() {
             if !p.active(ui.date) {continue;}
             let territory = world.country_labels.get(i).and_then(Option::as_ref);

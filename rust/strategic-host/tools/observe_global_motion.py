@@ -10,6 +10,79 @@ import uuid
 from capture_z7_pages import Observer, png_size, read, write
 
 
+def wait_for_map(ask, *, foreground, timeout=20):
+    """Wait for this pose, including the final submitted frame, or abort the route."""
+    deadline = time.monotonic() + timeout
+    last = None
+    rates = []
+    since = 0.
+    while time.monotonic() < deadline:
+        state = ask('status')['state']
+        window = state['window']
+        if foreground and (window['background'] or window['offscreen']
+                           or not window['focused'] or not window['visible']):
+            raise RuntimeError('Foreground map lost focus')
+        p = state['presentation']
+        t = state['terrain'] or {}
+        if p['failed'] or (state.get('terrain_detail') or {}).get('failed_regions'):
+            raise RuntimeError(f"Map load failed at {state['center']}")
+        busy = [k for k in ('moving','jump','loading','transition','pending','fading','city_pending')
+                if p[k]]
+        busy.extend(k for k in ('loading','inflight_count','landscape_pending','pages_waiting_for_landscape',
+                                'water_geometry_handoff_active','borders_pending','flag_pages_pending')
+                    if t.get(k))
+        if not t.get('selected_ready') or state['ready'] != state['wanted'] or state['inflight']:
+            busy.append('tiles')
+        if (state.get('terrain_detail') or {}).get('loading'):
+            busy.append('detail')
+        # QWG pages outside the budget are not queued. Their QPK parents
+        # must be ready too. Keep the outside-budget count in the response.
+        if state['mpp'] < 4200 and t.get('water_geometry_view_resident') != t.get('water_geometry_view_wanted'):
+            busy.append('water')
+        if any(t.get(f'z{z}_view_missing_pages',0) for z in range(1,t.get('draw_max_level',0)+1)):
+            busy.append('ground')
+        if state.get('session') and not t.get('cold_scene'):
+            busy.append('cold_scene')
+        now = time.monotonic()
+        scene = t.get('cold_scene') or {}
+        key = (state['center'],state['mpp'],state['mode'],state['viewport'],state['orientation'],
+               state['pitch_degrees'],state['ready'],t.get('resident_by_level'),t.get('draw_max_level'),
+               scene.get('total_instances'),scene.get('visible_instances'),scene.get('visible_city_wall_instances'))
+        if busy or not last or key != last[0]:
+            since = now
+            rates.clear()
+            last = None if busy else (key,p['frames'],now)
+            continue
+        _, count, at = last
+        if p['frames'] == count:
+            # A settled pause submits no frames. Do not wake the renderer to time it.
+            if not p['dirty'] and not p['acquiring'] and now - at >= .18:
+                break
+        elif not foreground:
+            if now - since >= .18 and not p['dirty']:
+                break
+        elif now - at >= .12:
+            rates.append((now-at)/(p['frames']-count))
+            rates = rates[-3:]
+            last = key,p['frames'],now
+            if len(rates)==3 and max(rates)-min(rates) <= max(.005,.25*min(rates)):
+                break
+    else:
+        raise TimeoutError(f"Map did not settle at {state['center']} {state['mpp']} m/px: {busy}, {p}")
+    # Validate the submitted coverage, including the eight edge samples.
+    sample = ask('terrain-samples')
+    points = sample['extra']['samples']
+    if len(points)!=9:
+        raise RuntimeError('Incomplete terrain samples')
+    for point in points:
+        page = point.get('terrain')
+        if not page:  # Sky outside the globe.
+            continue
+        if page.get('missing_exact_page') or abs(sum(w for _,w in page['contributors'])-1.)>.001:
+            raise RuntimeError(f'Incomplete ground coverage: {point}')
+    return state
+
+
 def run(args, scratch):
     snapshots = []
     timings = {}
@@ -21,6 +94,8 @@ def run(args, scratch):
             return host.ask('status')['state']
 
         def capture(label, *, settled=None):
+            if not settled:
+                settled = settle()
             frame = host.ask('capture', label=label, value='terrain-samples')
             png = scratch / f'{label}.png'
             state = frame['state']
@@ -35,18 +110,9 @@ def run(args, scratch):
                   terrain.get('water_geometry_view_missing_outside_budget'), flush=True)
             return frame
 
-        def settle(seconds=6):
-            deadline = time.monotonic()+seconds
-            while True:
-                state = status()
-                terrain = state['terrain']
-                foreground = state['mpp'] < 4200
-                if terrain['selected_ready'] and (not foreground or (
-                        terrain.get('water_geometry_view_resident') == terrain.get('water_geometry_view_wanted')
-                        and not terrain.get('water_geometry_handoff_active',False))):
-                    return True
-                if time.monotonic() >= deadline:
-                    return False
+        def settle():
+            wait_for_map(host.ask, foreground=args.foreground)
+            return True
 
         def focus(point):
             lon,lat,mpp = point
@@ -55,33 +121,56 @@ def run(args, scratch):
             if abs(focused['pitch_degrees']) > 1e-6:
                 host.ask('key',value='v')
                 host.ask('focus',**camera)
-            return status()
+            return wait_for_map(host.ask, foreground=args.foreground)
 
         def stable(label, point):
             focus(point)
-            return capture(label, settled=settle())
+            return capture(label, settled=True)
 
         def wheel(count):
             x,y = (value/2 for value in extent)
             for _ in range(abs(count)):
                 host.ask('wheel',x=x,y=y,steps=-1 if count>0 else 1)
 
+        drag_frames = 0
+
         def pan(reverse=False, frames=18, offsets=(-430,430)):
+            nonlocal drag_frames
+            drag_frames += frames
             x,y = (value/2 for value in extent)
             positions = (x+offsets[0],x+offsets[1])
             start,end = reversed(positions) if reverse else positions
             host.ask('drag',x=start,y=y,to_x=end,to_y=y,frames=frames)
 
         def timed(label, route):
-            if args.foreground:
-                timing_mode = 'passive_profile' if args.profile_frames else 'passive'
-            else:
-                timing_mode = 'profile' if args.profile_frames else ''
-            host.ask('timing', value=timing_mode)
-            route()
-            frame = host.ask('timing')
+            nonlocal drag_frames
+            drag_frames = 0
+            if not args.foreground:
+                route()
+                settle()
+                return
+            settle()
+            # Establish a preceding presentation before the first drag.
+            # Idle measurement must never schedule continuous redraws.
+            moving = label != 'nile-idle'
+            host.ask('timing', value='profile' if moving else 'passive')
+            try:
+                if moving:
+                    deadline = time.monotonic()+10
+                    while status()['presentation']['timed_frames'] < 2:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError('No preceding frame for movement')
+                route()
+                settle()
+            finally:
+                frame = host.ask('timing')
             timing = frame['extra']
-            numbers = sorted(timing['interval_ms'])
+            drag = [f['interval_ms'] for f in timing['frames'] if f['drag_frame']]
+            if len(drag) != drag_frames or None in drag:
+                raise RuntimeError(f'{label}: expected {drag_frames} drag frames, got {len(drag)}')
+            numbers = sorted(drag if drag_frames else timing['interval_ms'])
+            if not args.profile_frames:
+                timing.pop('frames')
             timings[label] = dict(
                 frame_count=len(numbers),
                 p50_ms=median(numbers) if numbers else None,
@@ -109,14 +198,14 @@ def run(args, scratch):
         while (state := status())['lobby']['globe_center'] > .391:
             if time.monotonic() >= deadline:
                 raise RuntimeError('Country directory did not open')
-        host.ask('focus', lon=2.3522, lat=48.8566, mpp=1500, value='north')
+        focus((2.3522,48.8566,1500))
         host.ask('click', x=w*state['lobby']['globe_center'], y=h/2)
         deadline = time.monotonic() + 10
         while (state := status())['lobby']['opening_stage'] != 'Profile':
             if time.monotonic() >= deadline:
                 raise RuntimeError('Could not select the opening country')
-        time.sleep(1)
-        host.ask('focus', lon=2.3522, lat=48.8566, mpp=1100, value='north')
+        settle()
+        focus((2.3522,48.8566,1100))
         host.ask('click', x=w*state['lobby']['globe_center'], y=h/2)
         state = status()
         if not state['lobby']['birthplace'] and state['lobby']['birthplace_drawer']:
@@ -194,14 +283,13 @@ def run(args, scratch):
                 if close:
                     # Scroll through the user camera so per-location precision limits still apply.
                     host.ask('wheel',x=x,y=y,steps=30)
-                    time.sleep(.55)
-                    capture(f'{label}-max-zoom',settled=settle())
+                    capture(f'{label}-max-zoom')
 
                 def roundtrip():
                     pan(frames=20,offsets=(-180,180))
-                    time.sleep(.55)
+                    settle()
                     pan(True,frames=20,offsets=(-180,180))
-                    time.sleep(.55)
+                    settle()
 
                 timed(f'{label}-near-pan',roundtrip)
                 capture(f'{label}-pan-return',settled=settle())
@@ -209,7 +297,7 @@ def run(args, scratch):
                 def retreat():
                     for _,mpp in reversed(stages):
                         zoom_to(mpp)
-                        time.sleep(.38)
+                        settle()
 
                 timed(f'{label}-zoom-return',retreat)
                 capture(f'{label}-zoom-return',settled=settle())
@@ -237,11 +325,9 @@ def run(args, scratch):
             edge = (179.88,-16.77,135)
             stable('dateline-before',edge)
             pan(True)
-            time.sleep(.35)
             capture('dateline-across')
             pan()
-            time.sleep(.35)
-            capture('dateline-return', settled=settle())
+            capture('dateline-return')
             for label,lon,lat,mpp in (('normal-max-overview',89.2,21.85,29039.88),
                                      ('z0-observer-overview',89.2,21.85,88000)):
                 stable(label,(lon,lat,mpp))
@@ -263,12 +349,9 @@ def run(args, scratch):
                     focus((lon,lat,mpp))
                     settle()
                     pan()
-                    capture(label+'-pan-mid')
-                    time.sleep(.55)
                     capture(label+'-pan-end')
                     pan(True)
-                    time.sleep(.55)
-                    capture(label+'-pan-return', settled=settle())
+                    capture(label+'-pan-return')
             if args.section == 'views':
                 return
 
@@ -279,13 +362,13 @@ def run(args, scratch):
 
             def nile_motion():
                 wheel(22)
-                time.sleep(.30)
+                settle()
                 pan(frames=args.nile_drag_frames,offsets=drag_offsets)
-                time.sleep(.55)
+                settle()
                 pan(True,frames=args.nile_drag_frames,offsets=drag_offsets)
-                time.sleep(.55)
+                settle()
                 wheel(-22)
-                time.sleep(.45)
+                settle()
 
             timed('nile-idle',lambda: time.sleep(1.1))
             for repeat in range(1,4):
@@ -306,7 +389,7 @@ def run(args, scratch):
         previous_mpp = start_mpp
         for step in range(40):
             wheel(1)
-            state = status()
+            state = wait_for_map(host.ask, foreground=args.foreground)
             if abs(state['mpp']-previous_mpp)<1e-6:
                 break
             previous_mpp = state['mpp']
@@ -326,7 +409,7 @@ def run(args, scratch):
             steps = int(target_steps)
         for step in range(steps):
             wheel(-1)
-            state = status()
+            state = wait_for_map(host.ask, foreground=args.foreground)
             level = state['terrain']['target_level']
             if level != previous_level:
                 capture(f'zoom-in-z{level}')
