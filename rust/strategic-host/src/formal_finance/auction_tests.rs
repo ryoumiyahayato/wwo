@@ -1,0 +1,365 @@
+use super::*;
+use crate::formal_bootstrap::WorldBootstrap;
+
+const ORG: &str = "organization:finch_pruyn_forest";
+const FIRM: &str = "firm:finch_pruyn_forest";
+const BANK: &str = "organization:civic_us_morgan";
+const BUYER: &str = "person:formal_generated_country_fra_0001";
+const SUPPLIER: &str = "firm:carnegie_steel";
+const US: &str = "united_states_1900";
+
+fn advance(w: &mut InitialWorld) -> io::Result<()> {
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+    let (cash, auth) = w.ledger.cash_conservation();
+    assert_eq!(cash, auth);
+    Ok(())
+}
+
+#[test]
+fn historical_and_labor_law_have_distinct_minor_unit_waterfalls() {
+    use ClaimKind::*;
+    let mut lot = Lot {
+        market: "local".into(),
+        polity: US.into(),
+        firm: FIRM.into(),
+        pm: "logging".into(),
+        listed: 30,
+        replacement: 20000,
+        initial_condition: 10000,
+        priority: Priority::Historical1900,
+        claims: BTreeMap::from([
+            ("state".into(), Claim::new(Tax, "treasury", 100)),
+            ("worker".into(), Claim::new(Wage, "worker", 300)),
+            ("goods".into(), Claim::new(Supplier, "supplier", 200)),
+        ]),
+        loans: BTreeSet::new(),
+        inventory: BTreeMap::new(),
+        prepaid: BTreeMap::new(),
+        sale: None,
+    };
+    let pay = |l: &Lot, cash| {
+        let mut p = BTreeMap::from([("bank".into(), 400)]);
+        let mut i = BTreeMap::from([("bank".into(), 0)]);
+        let a = l.allocate(cash, &mut p, &mut i);
+        (a["state"], p["bank"], a["goods"], a["worker"])
+    };
+    assert_eq!(pay(&lot, 50), (50, 0, 0, 0));
+    assert_eq!(pay(&lot, 400), (100, 200, 100, 0));
+    assert_eq!(pay(&lot, 401), (100, 201, 100, 0));
+    assert_eq!(pay(&lot, 800), (100, 400, 200, 100));
+    lot.priority = Priority::WagesAfterTax;
+    assert_eq!(pay(&lot, 400), (100, 0, 0, 300));
+    assert_eq!(pay(&lot, 1001), (100, 400, 200, 300));
+    assert_eq!((lot.ask(59), lot.condition(59)), (10000, 10000));
+    assert_eq!((lot.ask(60), lot.condition(60)), (8000, 9000));
+    assert_eq!((lot.ask(90), lot.condition(90)), (6000, 8100));
+    assert_eq!((lot.ask(3000), lot.condition(3000)), (2000, 2000));
+    lot.sale = Some(Sale {
+        day: 60,
+        buyer: BUYER.into(),
+        price: 8000,
+        public: false,
+        cross_market: true,
+    });
+    let mut book = AuctionBook::default();
+    book.sold.push((lot, BankruptcyCase::default()));
+    book.owners.insert(FIRM.into(), 0);
+    assert_eq!((61..=70).map(|d| book.shift_limit(FIRM, d, 1)).sum::<i64>(), 9);
+}
+
+#[test]
+fn actual_default_reduces_bank_capital_and_late_sale_reverses_loss() -> io::Result<()> {
+    let (_, mut w) = super::super::credit_tests::funded_world();
+    w.request_enterprise_loan(LoanOrder {
+        id: "short".into(),
+        lender: BANK.into(),
+        borrower: ORG.into(),
+        principal: 2000,
+        annual_rate_bp: 1,
+        period_days: 1,
+        periods: 1,
+        purpose: LoanPurpose::WorkingCapital,
+    })?;
+    let firm = w.ledger.default_account(FIRM).unwrap().account_id.to_owned();
+    let supplier = w.ledger.default_account(SUPPLIER).unwrap().account_id.to_owned();
+    w.ledger.transfer("spent", &firm, &supplier, 2000, 0, "goods", ORG)?;
+    let total = w.ledger.cash_conservation();
+    let treasury = w.government_scaffold_for_polity(US).unwrap().organization.clone();
+    w.submit_default_bill(ORG, "tax", ClaimKind::Tax, &treasury, 100)?;
+    w.submit_default_bill(ORG, "coal", ClaimKind::Supplier, SUPPLIER, 1000)?;
+    let job = serde_json::from_value(serde_json::json!({
+        "id":"sawmill","employer":FIRM,"place":"place:new_york","positions":1,
+        "hours":10,"wage_per_hour":30,"wage_delay":0,"skill":0
+    }))?;
+    w.wages.record_shift(BUYER, &job, 1, &w.ledger)?;
+    w.submit_default_bill(ORG, "worker", ClaimKind::Wage, BUYER, 300)?;
+    assert!(w
+        .submit_default_bill(ORG, "worker", ClaimKind::Wage, BUYER, 300)
+        .is_err());
+    for d in 1..=30 {
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.service_private_credit()?;
+        if d < 30 {
+            assert_eq!(w.private_credit().sites[ORG].illiquid_days, d);
+            assert!(w.auctions().active.is_empty());
+        }
+    }
+    let bank = &w.private_credit().banks[BANK];
+    assert_eq!((bank.capital(), bank.principal_written_off), (12000, 2000));
+    assert_eq!(w.auctions().supplier_loss(SUPPLIER), 1000);
+    assert_eq!(w.auctions().wage_shocks().map(|(_, _, loss)| loss).sum::<i64>(), 600);
+    assert_eq!(w.wages.unpaid_for(&firm), 0);
+    assert_eq!(w.wages.wage_losses().next().unwrap().1, 300);
+    w.ledger
+        .transfer("late", &supplier, &firm, 1600, 30 * MINUTES_PER_DAY, "goods", ORG)?;
+    w.settle_auction(ORG, 30)?;
+    let lot = &w.auctions().active[ORG];
+    assert_eq!(lot.claims["tax"].paid, 100);
+    assert_eq!(lot.claims["coal"].paid, 500);
+    assert_eq!(lot.claims["worker"].paid, 0);
+    assert_eq!(w.private_credit().banks[BANK].capital(), 13000);
+    assert_eq!(w.auctions().supplier_loss(SUPPLIER), 500);
+    assert_eq!(w.ledger.cash_conservation(), total);
+    w.validate_private_credit()
+}
+
+#[test]
+fn cured_bill_breaks_the_thirty_day_clock() -> io::Result<()> {
+    let mut w = WorldBootstrap::load()?.create(US)?;
+    w.submit_default_bill(ORG, "first", ClaimKind::Wage, BUYER, 200)?;
+    for _ in 1..=29 {
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.service_private_credit()?;
+    }
+    assert_eq!(w.private_credit().sites[ORG].illiquid_days, 29);
+    let payer = w.ledger.default_account(BUYER).unwrap().account_id.to_owned();
+    let firm = w.ledger.default_account(FIRM).unwrap().account_id.to_owned();
+    w.ledger
+        .transfer("capital", &payer, &firm, 200, 29 * MINUTES_PER_DAY, "equity_issue", ORG)?;
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    w.service_private_credit()?;
+    assert!(w.auctions().active.is_empty());
+    assert_eq!(w.private_credit().sites[ORG].illiquid_days, 0);
+    w.submit_default_bill(ORG, "second", ClaimKind::Wage, BUYER, 200)?;
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    w.service_private_credit()?;
+    assert_eq!(w.private_credit().sites[ORG].illiquid_days, 1);
+    Ok(())
+}
+
+#[test]
+fn cross_market_purchase_restores_live_plant_and_native_ownership() -> io::Result<()> {
+    let mut bootstrap = WorldBootstrap::load()?;
+    *bootstrap.residents.get_mut(BUYER).unwrap() = 200_000;
+    let mut w = bootstrap.create(US)?;
+    let policy = Law {
+        priority: Priority::WagesAfterTax,
+        state_ownership: true,
+    };
+    w.set_insolvency_law(US, policy)?;
+    w.submit_default_bill(ORG, "coal", ClaimKind::Supplier, SUPPLIER, 100_000_000)?;
+    let worker = w.player.clone();
+    w.submit_default_bill(ORG, "pay", ClaimKind::Wage, &worker, 100)?;
+    let plant = w.enterprise_opening.industry[FIRM].clone();
+    let center = w.credit_center(&plant)?;
+    let restore = |w: &InitialWorld| -> io::Result<InitialWorld> {
+        let loaded = bootstrap.restore_native(serde_json::from_value(w.snapshot())?)?;
+        assert_eq!(loaded.auctions(), w.auctions());
+        assert_eq!(loaded.ledger.cash_conservation(), w.ledger.cash_conservation());
+        assert_eq!(loaded.private_credit().sites[ORG], w.private_credit().sites[ORG]);
+        assert_eq!(loaded.enterprise_equity(ORG), w.enterprise_equity(ORG));
+        Ok(loaded)
+    };
+    for day in 1..=30 {
+        for g in plant.outputs.keys() {
+            w.macro_economy
+                .local
+                .get_mut(&center)
+                .unwrap()
+                .goods
+                .get_mut(g)
+                .unwrap()
+                .set_price(1.);
+        }
+        advance(&mut w)?;
+        if day == 29 {
+            w = restore(&w)?;
+            assert_eq!(w.private_credit().sites[ORG].illiquid_days, 29);
+        }
+    }
+    let lot = &w.auctions().active[ORG];
+    assert_eq!(lot.priority, policy.priority);
+    assert_eq!(lot.market, center);
+    assert_eq!(w.private_credit().sites[ORG].employed, 0);
+    assert_eq!(w.private_credit().sites[ORG].daily_capacity, 0);
+    let pm = lot.pm.clone();
+    w = restore(&w)?;
+    advance(&mut w)?;
+    let (lot, case) = &w.auctions().sold[0];
+    assert_eq!(lot.pm, pm);
+    assert!(lot.sale.as_ref().unwrap().cross_market);
+    assert_eq!(case.acquirer.as_deref(), Some(BUYER));
+    assert_eq!(lot.claims["pay"].paid, 100);
+    assert_eq!(w.enterprise_equity(ORG).unwrap().manager, BUYER);
+    assert_eq!(w.private_credit().sites[ORG].status, EnterpriseStatus::Operating);
+    assert!(w.private_credit().sites[ORG].equipment_disposals.is_empty());
+    w = restore(&w)?;
+    let mut corrupt = w.snapshot();
+    corrupt["finance"]["auctions"]["sold"][0][0]["sale"]["price"] = 1.into();
+    assert!(bootstrap.restore_native(serde_json::from_value(corrupt)?).is_err());
+    w.prepay_test_order(FIRM, &center, plant.outputs.keys().next().unwrap(), 1_000_000);
+    for g in plant.outputs.keys() {
+        let node = w.macro_economy.local.get_mut(&center).unwrap();
+        node.goods.get_mut(g).unwrap().set_price(10000.);
+        node.goods.get_mut(g).unwrap().demanded = 1_000_000.;
+        node.set_test_factory_order(g, 1_000_000.);
+    }
+    advance(&mut w)?;
+    assert!(w.enterprises.industry_daily_batches.get(FIRM).is_some_and(|&n| n > 0));
+    restore(&w)?;
+    Ok(())
+}
+
+#[test]
+fn idle_plant_depreciates_until_government_is_authorized() -> io::Result<()> {
+    let mut bootstrap = WorldBootstrap::load()?;
+    for cash in bootstrap.residents.values_mut() {
+        *cash = (*cash).min(2000);
+    }
+    let mut w = bootstrap.create("country_fra")?;
+    let gov = w.government_scaffold_for_polity(US).unwrap().organization.clone();
+    let treasury = w.ledger.default_account(&gov).unwrap().account_id.to_owned();
+    w.ledger.open_firm("firm:taxpayer", "account:taxpayer", 1_000_000)?;
+    w.ledger.transfer(
+        "tax_receipt",
+        "account:taxpayer",
+        &treasury,
+        1_000_000,
+        0,
+        "market_levy",
+        US,
+    )?;
+    w.submit_default_bill(ORG, "insolvent", ClaimKind::Supplier, SUPPLIER, 100)?;
+    w.set_insolvency_law(
+        "country_fra",
+        Law {
+            priority: Priority::WagesAfterTax,
+            state_ownership: true,
+        },
+    )?;
+    let total = w.ledger.cash_conservation();
+    for _ in 1..=60 {
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.service_private_credit()?;
+    }
+    let l = &w.auctions().active[ORG];
+    assert_eq!(l.priority, Priority::Historical1900);
+    assert_eq!(l.ask(60), l.replacement * 4 / 10);
+    assert_eq!(l.condition(60), 9000);
+    assert_eq!(w.ledger.default_account(FIRM).unwrap().cash, 0);
+    let price = l.ask(60);
+    let before = w.ledger.default_account(&gov).unwrap().cash;
+    w.set_insolvency_law(
+        US,
+        Law {
+            state_ownership: true,
+            ..Law::default()
+        },
+    )?;
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    w.service_private_credit()?;
+    assert!(w.auctions().state_owned(FIRM));
+    assert_eq!(
+        before - w.ledger.default_account(&gov).unwrap().cash,
+        price + price / 10
+    );
+    assert_eq!(w.auctions().supplier_loss(SUPPLIER), 0);
+    assert_eq!(w.auctions().sold[0].1.unclaimed_equity, price - 100);
+    assert_eq!(w.ledger.cash_conservation(), total);
+    w.validate_private_credit()
+}
+
+#[test]
+fn new_working_credit_breaks_the_streak_even_when_payroll_is_larger() -> io::Result<()> {
+    let (_, mut w) = super::super::credit_tests::funded_world();
+    w.submit_default_bill(ORG, "unpaid", ClaimKind::Wage, BUYER, 10000)?;
+    for _ in 1..=29 {
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.service_private_credit()?;
+    }
+    assert_eq!(w.private_credit().sites[ORG].illiquid_days, 29);
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    w.request_enterprise_loan(LoanOrder {
+        id: "renewal".into(),
+        lender: BANK.into(),
+        borrower: ORG.into(),
+        principal: 1000,
+        annual_rate_bp: 800,
+        period_days: 30,
+        periods: 1,
+        purpose: LoanPurpose::WorkingCapital,
+    })?;
+    w.service_private_credit()?;
+    assert_eq!(w.private_credit().sites[ORG].illiquid_days, 0);
+    assert!(w.auctions().active.is_empty());
+    Ok(())
+}
+
+#[test]
+fn paid_stock_enters_the_market_once_and_installed_machinery_stays() -> io::Result<()> {
+    let (_, mut w) = super::super::credit_tests::funded_world();
+    let org = "organization:carnegie_steel";
+    let p = w.credit_plant(org)?.clone();
+    let center = w.credit_center(&p)?;
+    w.request_enterprise_loan(LoanOrder {
+        id: "iron".into(),
+        lender: BANK.into(),
+        borrower: org.into(),
+        principal: 2500,
+        annual_rate_bp: 1,
+        period_days: 1,
+        periods: 1,
+        purpose: LoanPurpose::WorkingCapital,
+    })?;
+    w.macro_economy
+        .local
+        .get_mut(&center)
+        .unwrap()
+        .goods
+        .get_mut("pig_iron")
+        .unwrap()
+        .set_price(25000.);
+    w.invest_enterprise_loan("paid_input", "iron", "pig_iron", 100)?;
+    let before = w.macro_economy.local[&center].goods["pig_iron"].inventory;
+    let installed = w.macro_economy.local[&center].goods["machinery"].inventory;
+    for good in p.inputs.keys() {
+        w.macro_economy
+            .local
+            .get_mut(&center)
+            .unwrap()
+            .goods
+            .get_mut(good)
+            .unwrap()
+            .set_price(5.);
+    }
+    w.prepay_test_order(SUPPLIER, &center, "pig_iron", 10000);
+    for _ in 1..=30 {
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.service_private_credit()?;
+    }
+    let iron = p.remaining_material_milli("pig_iron") + 100;
+    let site = &w.private_credit().sites[org];
+    assert_eq!(site.disposed_materials_milli["pig_iron"], iron);
+    assert_eq!(w.private_credit().cases[org].proceeds, 1078);
+    assert!(site.equipment_disposals.is_empty());
+    let supply = w.ledger.cash_conservation();
+    w.settle_auction(org, 30)?;
+    assert_eq!(
+        w.macro_economy.local[&center].goods["pig_iron"].inventory,
+        before + iron as f64 / 1000.
+    );
+    assert_eq!(w.macro_economy.local[&center].goods["machinery"].inventory, installed);
+    assert_eq!(w.ledger.cash_conservation(), supply);
+    assert_eq!(supply.0, supply.1);
+    w.validate_private_credit()
+}

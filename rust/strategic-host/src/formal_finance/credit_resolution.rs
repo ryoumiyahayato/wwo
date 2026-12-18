@@ -226,10 +226,10 @@ impl InitialWorld {
             let site = &credit.sites[id];
             let resolved = matches!(site.status, EnterpriseStatus::Closed | EnterpriseStatus::Acquired)
                 || site.liquidation_estate.is_some();
-            let finalized = resolved || case.legacy_resolved_day.is_some();
+            let finalized = resolved || case.legacy_resolved_day.is_some() || self.auctions().active.contains_key(id);
             if case.resolved_day.is_some() != resolved
                 || case.acquirer.is_some() != (site.status == EnterpriseStatus::Acquired || site.liquidation_estate.is_some())
-                || credit.loans.values().filter(|loan| loan.order.borrower == *id).any(|loan|
+                || credit.loans.values().filter(|loan| loan.order.borrower == *id && !self.auctions().archived_loan(&loan.order.id)).any(|loan|
                     finalized && !loan.closed
                     || loan.written_off > 0 && (!finalized || !loan.closed)
                     || (case.equity_returned > 0 || case.unclaimed_equity > 0)
@@ -257,7 +257,7 @@ impl InitialWorld {
             let recipients: BTreeSet<_> = shares.keys().map(|p| self.ledger.default_account(p).unwrap().account_id).collect();
             let mut named = 0i128;
             let mut unclaimed = 0i128;
-            for flow in credit.flows.values().filter(|f| f.kind == "estate_equity_return" && f.reference == *id) {
+            for flow in credit.flows.values().filter(|f| f.kind == "estate_equity_return" && f.reference == *id && f.minute / MINUTES_PER_DAY >= case.opened_day) {
                 if case.acquirer.is_some() || flow.from != from {
                     return Err(invalid("equity return is not funded by its liquidation estate"));
                 }
@@ -283,7 +283,7 @@ impl PrivateCredit {
         let balance = ledger.default_account(&self.sites[borrower].firm).ok_or_else(|| invalid("estate account missing"))?;
         let amount = balance.available;
         if amount == 0 { return Ok(()); }
-        if self.loans.values().any(|l| l.order.borrower == borrower
+        if self.loans.values().any(|l| l.order.borrower == borrower && (!l.closed || l.last_accrual_day >= case.opened_day)
             && (l.remaining_principal > 0 || l.written_off > 0 || l.accrued_interest > l.paid_interest)) {
             return Ok(());
         }
@@ -319,14 +319,15 @@ impl PrivateCredit {
             payments.extend(allocations.into_iter().filter(|r| r.2 > 0).map(|r| (r.1, r.2)));
         }
         let minute = ledger.last_minute().max(day * MINUTES_PER_DAY);
+        let opened=case.opened_day;
         let flows: Vec<_> = payments.into_iter().map(|(to, amount)| Cashflow {
-            id: format!("private_credit:estate_equity:{borrower}:{sequence}:{to}"),
+            id: format!("private_credit:estate_equity:{borrower}:{opened}:{sequence}:{to}"),
             from: from.clone(), to, amount, minute, kind: "estate_equity_return".into(), reference: borrower.into(),
             external_order: false,
         }).collect();
         let legs: Vec<_> = flows.iter().map(|f| PaymentLeg { id: &f.id, from: &f.from, to: &f.to,
             amount: f.amount, kind: &f.kind, reference: &f.reference }).collect();
-        ledger.batch_payment(&format!("estate_equity:{borrower}:{sequence}"), &legs, minute, &BTreeMap::new())?;
+        ledger.batch_payment(&format!("estate_equity:{borrower}:{opened}:{sequence}"), &legs, minute, &BTreeMap::new())?;
         for flow in flows { self.flows.insert(flow.id.clone(), flow); }
         let case = self.cases.get_mut(borrower).unwrap();
         if unnamed { case.unclaimed_equity += amount; } else { case.equity_returned += amount; }

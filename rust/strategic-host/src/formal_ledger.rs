@@ -42,6 +42,9 @@ fn payment_batch_limit(id: &str) -> usize {
 fn valid_batch_kind(id: &str, kind: &str) -> bool {
     if id.starts_with("arrival-duty:") { kind == "import_duty" }
     else if id.starts_with("estate_equity:") { kind == "estate_equity_return" }
+    else if id.starts_with("private_credit:service:estate:") {
+        matches!(kind, "loan_repayment" | "private_loan_interest" | "goods" | "wage" | "market_levy")
+    }
     else if id.starts_with("private_credit:service:") { matches!(kind, "loan_repayment" | "private_loan_interest") }
     else { true }
 }

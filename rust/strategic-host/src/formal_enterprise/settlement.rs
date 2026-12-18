@@ -289,10 +289,11 @@ impl InitialWorld {
                     crew = (crew as f64 / factor).ceil().max(1.) as i64;
                 } else { capacity = 0; }
             }
+            capacity = self.finance.auctions.shift_limit(&firm, day, capacity);
             let shift_hours = plant.shift_hours();
             let hours_limit = (*remaining / (shift_hours * crew) as f64).floor() as i64;
             let regular = ((*adults + documented) / crew).min(hours_limit);
-            let private = !public.contains(&plant.account());
+            let private = !public.contains(&plant.account()) && !self.finance.auctions.state_owned(&firm);
             let base_bp = crisis.wage_bp(plant.district_id);
             let wage_bp = if private && !stopped && !crisis.strikes(plant.district_id) {
                 let capacity = self.enterprises.industry_restart_limits.get(&firm)
@@ -863,6 +864,8 @@ mod tests {
                 assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Operating);
             }
         }
+        // The six-batch operator contract is specific to pre-auction saves.
+        crate::formal_bootstrap::finance::credit_tests::legacy_administration(&mut world, BORROWER);
         assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Administration);
         assert_eq!(world.private_credit().cases[BORROWER].opened_day, 4);
         assert_eq!(world.private_credit().cases[BORROWER].workers_at_filing, 12_000);

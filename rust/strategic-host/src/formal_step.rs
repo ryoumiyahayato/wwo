@@ -439,7 +439,9 @@ impl InitialWorld {
         }
         let player_active = !self.service.field_duty(&self.player).is_some_and(|d| d.condition == crate::formal_service::DutyCondition::Captured);
         self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted, player_active)?;
-        self.wages.settle_due(&mut self.ledger, boundary, |_| false)?;
+        let listed = &self.finance.auctions.active;
+        self.wages.settle_due(&mut self.ledger, boundary, |firm|
+            !listed.is_empty() && listed.values().any(|lot| lot.firm == firm))?;
         self.post_military_mood(i64::from(day))?;
         mark("prep_wages");
         checkpoint()?;

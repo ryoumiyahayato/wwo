@@ -124,7 +124,24 @@ fn private_credit_deposits_and_withdrawals_do_not_create_a_second_cash_balance()
     assert_eq!(ledger.cash_conservation(), before);
 }
 
-fn funded_world() -> (WorldBootstrap, InitialWorld) {
+// Recreate a pre-493 slot at its recorded filing date. These tests exercise
+// legacy equipment receipts and controlled-estate restoration, not today's clock.
+pub(in crate::formal_bootstrap) fn legacy_administration(world:&mut InitialWorld,id:&str){
+    let day=world.clock.current_day();
+    let site=world.finance.private_credit.sites.get_mut(id).unwrap();
+    assert_eq!(site.status,EnterpriseStatus::Operating);
+    let workers_at_filing=site.staffed_positions;
+    site.status=EnterpriseStatus::Administration;
+    site.employed=0;
+    world.finance.private_credit.cases.insert(id.into(),BankruptcyCase{
+        organization:id.into(),opened_day:day,workers_at_filing,..Default::default()
+    });
+    world.ledger.retire_factory_operator(id).unwrap();
+    world.capture_estate_equity().unwrap();
+    world.cascade_insolvent_assets().unwrap();
+}
+
+pub(super) fn funded_world() -> (WorldBootstrap, InitialWorld) {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("united_states_1900").unwrap();
     world.register_commercial_bank(BANK, BankPolicy::default()).unwrap();
@@ -499,6 +516,7 @@ fn private_credit_native_bad_debt_conserves_market_cash_and_replays_once() {
         assert_eq!(world.private_credit().loans[LOAN].first_overdue_day, Some(1));
         audit(&world, "arrears");
     }
+    legacy_administration(&mut world,BORROWER);
     assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Administration);
     assert_eq!(world.private_credit().banks[BANK].status, BankStatus::CreditRestricted);
     assert_eq!(world.private_credit().loans[LOAN].accrued_interest, 6);

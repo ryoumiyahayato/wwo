@@ -51,12 +51,15 @@ impl InitialWorld {
                 || !matches!(flow.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue")) {
                 return Err(invalid("invalid external private finance order receipt"));
             }
+            if flow.id.starts_with("private_credit:claim:") && self.auctions().claims()
+                .any(|(key,c)| *key==flow.reference && c.kind.payment()==flow.kind) {continue}
             let linked = match flow.kind.as_str() {
                 "loan_issue" | "loan_repayment" | "private_loan_interest" => credit.loans.contains_key(&flow.reference),
                 "bank_capital" | "bank_deposit" | "bank_withdrawal" | "bank_liquidation" | "bank_rescue" | "bank_equity_return" => credit.banks.contains_key(&flow.reference),
                 "capital_equipment" => credit.investments.contains_key(&flow.reference),
-                "goods" => credit.investments.contains_key(&flow.reference) || credit.cases.contains_key(&flow.reference),
-                "asset_trade" | "estate_equity_return" => credit.cases.contains_key(&flow.reference),
+                "goods" => credit.investments.contains_key(&flow.reference) || credit.cases.contains_key(&flow.reference) || self.auctions().archived(&flow.reference),
+                "asset_trade" | "estate_equity_return" => credit.cases.contains_key(&flow.reference) || self.auctions().archived(&flow.reference),
+                "equity_issue" => flow.id.starts_with("private_credit:restart:") && self.auctions().archived(&flow.reference),
                 _ => false,
             };
             if !linked { return Err(invalid("private financial receipt has no contract or asset event")); }
@@ -148,7 +151,7 @@ impl InitialWorld {
                                 && self.ledger.default_account(payer).is_some_and(|a| a.account_id == f.from))))
                 .map(|f| i128::from(f.amount)).sum() };
             if paid("loan_repayment") != i128::from(loan.paid_principal) || paid("private_loan_interest") != i128::from(loan.paid_interest)
-                || loan.written_off > 0 && !credit.cases.contains_key(&o.borrower) {
+                || loan.written_off > 0 && !credit.cases.contains_key(&o.borrower) && !self.auctions().archived_loan(id) {
                 return Err(invalid("loan payments or writeoffs lack matching receipts or insolvency"));
             }
             // Replay daily declining-balance interest, independently of saved accrual counters.
@@ -166,6 +169,7 @@ impl InitialWorld {
                 return Err(invalid("saved loan interest differs from daily accrual"));
             }
         }
+        self.validate_auctions()?;
         self.validate_credit_assets()?;
         self.validate_credit_resolution()
     }
@@ -207,6 +211,8 @@ impl InitialWorld {
             for good in materials {
                 let bought: i64 = investments.iter().filter(|i| !i.expansion && i.commodity == *good).map(|i| i.quantity_milli).sum();
                 let used: i64 = credit.production.iter().filter(|p| p.organization == *id).map(|p| p.prepaid_used.get(good).copied().unwrap_or(0)).sum();
+                let used = used + self.auctions().sold.iter().filter(|(_,c)| c.organization==*id)
+                    .map(|(l,_)|l.prepaid.get(good).copied().unwrap_or_default()).sum::<i64>();
                 let prepaid = site.prepaid_materials_milli.get(good).copied().unwrap_or(0);
                 let sold = site.disposed_materials_milli.get(good).copied().unwrap_or(0);
                 let bought = bought + prior.and_then(|c| c.purchased.get(good)).copied().unwrap_or(0);
@@ -280,7 +286,7 @@ impl InitialWorld {
         for (id, case) in &credit.cases {
             if !credit.sites.contains_key(id) || id != &case.organization || !(1..=day).contains(&case.opened_day)
                 || case.resolved_day.is_some_and(|d| d < case.opened_day || d > day)
-                || case.principal_written_off != credit.loans.values().filter(|l| l.order.borrower == *id).map(|l| l.written_off).sum::<i64>() {
+                || case.principal_written_off != credit.loans.values().filter(|l| l.order.borrower == *id && !self.auctions().archived_loan(&l.order.id)).map(|l| l.written_off).sum::<i64>() {
                 return Err(invalid("invalid insolvency case"));
             }
             if [case.workers_at_filing, case.workers_retained, case.workers_released].iter().any(|n| !(0..=1_000_000_000).contains(n))
@@ -291,12 +297,12 @@ impl InitialWorld {
                     && (case.workers_retained != 0 || case.workers_released != case.workers_at_filing) {
                 return Err(invalid("insolvency workforce release is inconsistent"));
             }
-            let proceeds: i128 = credit.flows.values().filter(|f| f.reference == *id
+            let proceeds: i128 = credit.flows.values().filter(|f| f.reference == *id && f.minute / MINUTES_PER_DAY >= case.opened_day
                 && (f.id.starts_with("private_credit:inventory:") || f.id.starts_with("private_credit:equipment:")
                     || f.id == format!("private_credit:acquire:{id}")))
                 .map(|f| i128::from(f.amount)).sum();
             let recovered: i128 = credit.flows.values().filter(|f| f.id.starts_with("private_credit:recovery:")
-                && credit.loans.get(&f.reference).is_some_and(|l| l.order.borrower == *id)).map(|f| i128::from(f.amount)).sum();
+                && f.minute / MINUTES_PER_DAY >= case.opened_day && credit.loans.get(&f.reference).is_some_and(|l| l.order.borrower == *id)).map(|f| i128::from(f.amount)).sum();
             if proceeds != i128::from(case.proceeds) || recovered != i128::from(case.principal_recovered) {
                 return Err(invalid("insolvency proceeds differ from funded receipts"));
             }

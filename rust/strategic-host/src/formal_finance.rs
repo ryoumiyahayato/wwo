@@ -17,6 +17,8 @@ pub mod banknotes;
 pub mod private_credit;
 #[path = "formal_finance/personal_market.rs"]
 pub mod personal_market;
+#[path = "formal_finance/auction.rs"]
+pub mod auction;
 #[path = "formal_finance/bankruptcy.rs"]
 mod bankruptcy;
 #[path = "formal_finance/credit_world.rs"]
@@ -34,7 +36,7 @@ mod credit_orders;
 pub use credit_orders::PrivateFinanceOrder;
 #[cfg(test)]
 #[path = "formal_finance/credit_tests.rs"]
-mod credit_tests;
+pub(super) mod credit_tests;
 #[cfg(test)]
 #[path = "formal_finance/credit_audit_investment_tests.rs"]
 mod credit_audit_investment_tests;
@@ -138,6 +140,8 @@ pub(super) struct Finance {
     pub(super) government_stores_milli: BTreeMap<String, BTreeMap<String, i64>>,
     #[serde(default)]
     pub(crate) private_credit: private_credit::PrivateCredit,
+    #[serde(default)]
+    pub(crate) auctions: auction::AuctionBook,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     weekly_shortages: Option<rolling_credit::WeeklyShortages>,
     rates: BTreeMap<String, TaxRates>,
