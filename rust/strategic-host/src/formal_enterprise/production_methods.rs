@@ -357,6 +357,18 @@ impl InitialWorld {
                 }
             }
             let owner = owner.to_owned();
+            let offer = (owner == firm && payer == plant.account())
+                .then(|| self.retrofit_offer(plant))
+                .flatten();
+            // Grants and wage claims are already unavailable. Keep a full
+            // operating week at the current line's landed costs as well.
+            let cushion = decision
+                .estimates
+                .iter()
+                .find(|e| e.method_id == active.id)
+                .map(|e| ((e.daily.inputs_milli + e.daily.payroll_milli) * 7 + 999) / 1000)
+                .unwrap_or(i128::from(MAX_AMOUNT))
+                .clamp(0, i128::from(MAX_AMOUNT)) as i64;
             let mut best = None;
             let mut surplus = 0;
             for estimate in decision
@@ -365,7 +377,9 @@ impl InitialWorld {
                 .filter(|e| e.horizon_gain_milli > 0)
             {
                 let method = options.method(estimate.method_id)?;
-                let budget = cash - i64::from(method.retrofit_centimes);
+                let full = cash - i64::from(method.retrofit_centimes);
+                let own = (full - cushion).max(0);
+                let budget = offer.as_ref().map_or(full, |o| full.max(o.budget(own)));
                 let Some(kit) =
                     self.quote_kit(plant, &center, method, lines as u32, &owner, budget)?
                 else {
@@ -384,13 +398,25 @@ impl InitialWorld {
                 let net = estimate.horizon_gain_milli + fuel
                     - i128::from(kit.total) * 1000
                     - i128::from(transit) * estimate.daily_gain_milli;
+                let loan = if kit.total > full {
+                    let Some(contract) = offer.as_ref().and_then(|o| {
+                        o.contract(plant, kit.key(), clock.current_day(), kit.total, own)
+                    }) else {
+                        continue;
+                    };
+                    Some(contract)
+                } else {
+                    None
+                };
+                let interest = loan.as_ref().map_or(0, |l| l.total_due - l.principal);
+                let net = net - i128::from(interest) * 1000;
                 if net > surplus {
                     surplus = net;
-                    best = Some(kit);
+                    best = Some((kit, loan));
                 }
             }
-            if let Some(kit) = best {
-                self.order_kit(kit, &payer)?;
+            if let Some((kit, loan)) = best {
+                self.checkout_kit(kit, &payer, loan)?;
             }
             return Ok(());
         };
@@ -446,8 +472,16 @@ mod tests {
     const INVESTOR: &str = "person:formal_generated_country_fra_0001";
 
     fn funded() -> io::Result<(WorldBootstrap, InitialWorld)> {
+        funded_by(1_000_000)
+    }
+
+    mod p493 {
+        include!("retrofit_loan_tests.rs");
+    }
+
+    fn funded_by(capital: i64) -> io::Result<(WorldBootstrap, InitialWorld)> {
         let mut b = WorldBootstrap::load()?;
-        *b.residents.get_mut(INVESTOR).unwrap() = 1_000_000;
+        *b.residents.get_mut(INVESTOR).unwrap() = capital;
         let mut w = b.create("united_states_1900")?;
         let source = w
             .ledger

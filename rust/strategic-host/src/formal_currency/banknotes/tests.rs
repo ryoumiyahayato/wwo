@@ -419,6 +419,7 @@ impl InitialWorld {
         loaded.validate_banknotes()?;
         assert_eq!(self.clock().snapshot(), loaded.clock().snapshot());
         assert_eq!(self.currency_balances(), loaded.currency_balances());
+        assert_eq!(self.private_credit().retrofits, loaded.private_credit().retrofits);
         assert_eq!(self.ledger.cash_conservation(), loaded.ledger.cash_conservation());
         assert_eq!(self.macro_economy.shipments(), loaded.macro_economy.shipments());
         assert_eq!(serde_json::to_value(&self.freight)?, serde_json::to_value(&loaded.freight)?);

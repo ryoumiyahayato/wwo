@@ -160,6 +160,24 @@ impl Ledger {
                 || !matches!(l.kind, "employer_reserve" | "producer_receipts")) {
             return Err(invalid("invalid merchant advances"));
         }
+        self.with_funding(batch, legs, minute, checkout)
+    }
+
+    pub(crate) fn with_retrofit_advance(
+        &mut self, leg: PaymentLeg<'_>, minute: i64,
+        checkout: impl FnOnce(&mut Self) -> io::Result<()>,
+    ) -> io::Result<()> {
+        if leg.kind != "loan_issue" || !leg.from.starts_with("account:private_bank:")
+            || !leg.reference.starts_with("pm-order:") || self.factory.tracks(leg.from) {
+            return Err(invalid("invalid retrofit lender"));
+        }
+        self.with_funding(&format!("retrofit-funding:{}", leg.reference), &[leg], minute, checkout)
+    }
+
+    fn with_funding(
+        &mut self, batch: &str, legs: &[PaymentLeg<'_>], minute: i64,
+        checkout: impl FnOnce(&mut Self) -> io::Result<()>,
+    ) -> io::Result<()> {
         let previous = self.last_minute;
         let positions = self.producer_clearing.clone();
         let recipients = legs.iter().map(|l| {
@@ -169,7 +187,7 @@ impl Ledger {
         self.batch_payment(batch, legs, minute, &BTreeMap::new())?;
         if let Err(err) = checkout(self) {
             let reversals = legs.iter().map(|leg| Receipt {
-                id: leg.id, from: leg.to, to: SOURCE, currency: CURRENCY,
+                id: leg.id, from: leg.to, to: leg.from, currency: CURRENCY,
                 amount: leg.amount, minute,
             }).collect::<Vec<_>>();
             self.apply_receipts(&reversals, &BTreeMap::new())?;
@@ -178,7 +196,7 @@ impl Ledger {
                 let receipt = self.transactions.pop().unwrap();
                 assert_eq!(receipt.id.as_ref(), leg.id);
                 self.transaction_indexes.remove(leg.id);
-                let source = self.accounts.get_mut(SOURCE).unwrap();
+                let source = self.accounts.get_mut(leg.from).unwrap();
                 source.receipts.pop();
                 let target = self.accounts.get_mut(to).unwrap();
                 target.receipts.pop();

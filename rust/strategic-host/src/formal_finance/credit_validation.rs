@@ -54,7 +54,8 @@ impl InitialWorld {
             if flow.id.starts_with("private_credit:claim:") && self.auctions().claims()
                 .any(|(key,c)| *key==flow.reference && c.kind.payment()==flow.kind) {continue}
             let linked = match flow.kind.as_str() {
-                "loan_issue" | "loan_repayment" | "private_loan_interest" => credit.loans.contains_key(&flow.reference),
+                "loan_issue" | "loan_repayment" | "private_loan_interest" => credit.loans.contains_key(&flow.reference)
+                    || credit.retrofits.contains_key(&flow.reference),
                 "bank_capital" | "bank_deposit" | "bank_withdrawal" | "bank_liquidation" | "bank_rescue" | "bank_equity_return" => credit.banks.contains_key(&flow.reference),
                 "capital_equipment" => credit.investments.contains_key(&flow.reference),
                 "goods" => credit.investments.contains_key(&flow.reference) || credit.cases.contains_key(&flow.reference) || self.auctions().archived(&flow.reference),
@@ -90,16 +91,16 @@ impl InitialWorld {
                 || bank.withdrawal_requests.iter().any(|(owner, n)| *n <= 0 || *n > bank.deposits.get(owner).copied().unwrap_or(0)) {
                 return Err(invalid("bank equity, deposits, reserve or losses differ from ledger"));
             }
-            let (portfolio, late) = credit.loans.values().filter(|l| l.order.lender == *id && !l.closed)
-                .fold((0i128, 0i128), |(all, late), l| (all + i128::from(l.remaining_principal),
-                    late + if l.first_overdue_day.is_some() { i128::from(l.remaining_principal) } else { 0 }));
+            let (portfolio, late) = credit.portfolio(id);
             let expected = if bank.capital() < 0 { BankStatus::Insolvent }
                 else if cash.cash < bank.reserve_commitment() { BankStatus::LiquidityCrisis }
                 else if portfolio > 0 && late * 10_000 > portfolio * 2_500 { BankStatus::CreditRestricted }
                 else { BankStatus::Operating };
             let unfunded_license = bank.capital_paid == 0 && cash.cash == 0 && bank.deposit_total() == 0 && portfolio == 0;
             if !unfunded_license && !matches!(bank.status, BankStatus::Closed | BankStatus::WindingDown) && bank.status != expected
-                || bank.status == BankStatus::Closed && portfolio != 0 {
+                // Closed banks can still receive deferred retrofit collections.
+                // The ordinary portfolio must have run off before closure.
+                || bank.status == BankStatus::Closed && credit.loans().any(|l| l.order.lender == *id && !l.closed && l.remaining_principal != 0) {
                 return Err(invalid("bank crisis state conflicts with its balance sheet"));
             }
             for (owner, &claim) in bank.deposits.iter().chain(bank.deposit_haircut_claims.iter()) {
@@ -170,6 +171,7 @@ impl InitialWorld {
             }
         }
         self.validate_auctions()?;
+        self.validate_retrofits()?;
         self.validate_credit_assets()?;
         self.validate_credit_resolution()
     }

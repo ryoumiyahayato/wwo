@@ -2,6 +2,7 @@
 //! covers every cargo, carrier and duty. Only delivered lots can be installed.
 use super::*;
 use crate::formal_bootstrap::bulk_trade::export_reserve;
+use crate::formal_bootstrap::finance::retrofit_loan::RetrofitLoan;
 use crate::{
     formal_enterprise::IndustrialPlant,
     formal_ledger::PaymentLeg,
@@ -13,6 +14,12 @@ pub(in crate::formal_bootstrap) struct Kit {
     cargo: Vec<(FreightLot, Plan, String)>,
     pub total: i64,
     pub arrival: i64,
+}
+
+impl Kit {
+    pub(in crate::formal_bootstrap) fn key(&self) -> &str {
+        &self.cargo[0].0.equipment.as_ref().unwrap().hold
+    }
 }
 
 pub(in crate::formal_bootstrap) struct Order {
@@ -315,12 +322,38 @@ impl InitialWorld {
         Ok(Some(kit))
     }
 
+    #[cfg(test)]
     pub(in crate::formal_bootstrap) fn order_kit(
         &mut self,
         kit: Kit,
         payer: &str,
     ) -> io::Result<()> {
+        self.checkout_kit(kit, payer, None)
+    }
+
+    pub(in crate::formal_bootstrap) fn checkout_kit(
+        &mut self,
+        kit: Kit,
+        payer: &str,
+        loan: Option<RetrofitLoan>,
+    ) -> io::Result<()> {
         let now = self.clock.snapshot().total_minutes;
+        if let Some(contract) = &loan {
+            let lot = &kit.cargo[0].0;
+            if contract.kit != kit.key()
+                || contract.invoice != kit.total
+                || contract.issued_day != self.clock.current_day()
+                || contract.firm != lot.owner
+                || contract.borrower != lot.equipment.as_ref().unwrap().organization
+                || self
+                    .ledger
+                    .default_account(&lot.owner)
+                    .is_none_or(|b| b.account_id != payer)
+                || self.private_credit().retrofits.contains_key(kit.key())
+            {
+                return Err(invalid("retrofit loan does not match purchase"));
+            }
+        }
         // A stale sub-order must invalidate the whole kit before any booking
         // or signed debit. Each (source, good) occurs at most once.
         let mut receipts = BTreeMap::new();
@@ -390,8 +423,21 @@ impl InitialWorld {
                 reference,
             })
             .collect::<Vec<_>>();
-        let key = &kit.cargo[0].0.equipment.as_ref().unwrap().hold;
-        if let Err(err) = ledger.batch_payment(key, &legs, now, &BTreeMap::new()) {
+        let key = kit.key();
+        let checkout = |l: &mut Ledger| l.batch_payment(key, &legs, now, &BTreeMap::new());
+        let credit = &mut self.finance.private_credit;
+        let result = if let Some(loan) = loan {
+            let issue = loan.funding(credit, payer);
+            ledger
+                .with_retrofit_advance(issue.leg(), now, checkout)
+                .map(|()| {
+                    credit.flows.insert(issue.id.clone(), issue);
+                    credit.retrofits.insert(key.into(), loan);
+                })
+        } else {
+            checkout(ledger)
+        };
+        if let Err(err) = result {
             for id in booked {
                 self.transport.finish(id);
             }
@@ -469,6 +515,31 @@ fn parse_key(key: &str) -> Option<(i64, &str, &str, u32)> {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn retrofit_invoice(
+        &self,
+        key: &str,
+        firm: &str,
+        day: i64,
+    ) -> Option<i64> {
+        let (minute, buyer, _, _) = parse_key(key)?;
+        if buyer != firm || minute != day * MINUTES_PER_DAY {
+            return None;
+        }
+        let mut total = 0i64;
+        for lot in self.freight.lots.values() {
+            let Some(e) = lot.equipment.as_ref().filter(|e| e.hold == key) else {
+                continue;
+            };
+            total = total
+                .checked_add(lot.purchase_centimes)?
+                .checked_add(lot.dispatches.first()?.fare_centimes)?;
+            for (_, duty) in &e.duties {
+                total = total.checked_add(*duty)?;
+            }
+        }
+        Some(total)
+    }
+
     pub(super) fn kit_invoice(
         &self,
         lot: &FreightLot,
