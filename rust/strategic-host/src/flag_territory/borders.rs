@@ -241,10 +241,14 @@ impl TerritoryFrames {
     pub(crate) fn flag_spans(
         &self,
         [west, south, east, north]: [f64; 4],
+        resolved: bool,
         mut emit: impl FnMut(usize, [f32; 4], [f32; 4]) -> bool,
     ) {
-        for id in &self.borders.frame.runs.layers {
-            let mask = &self.borders.pages[id];
+        // The orthographic globe has no screen-space ownership resolve.
+        // Walk the overview mask too, using the same component frames.
+        let layers = if resolved {self.borders.frame.runs.layers.as_slice()} else {&[0][..]};
+        for id in layers {
+            let Some(mask) = self.borders.pages.get(id) else {continue;};
             let [dx, dy] = mask.spacing();
             // The overview also supplies uncovered QWG land. A visible island
             // may use a seed outside the viewport or a different SVG page.
@@ -266,12 +270,17 @@ impl TerritoryFrames {
                 let first = ((left - mask.bounds[0]) / dx) as u32;
                 for (i, row) in mask.rows[start..end].iter().enumerate() {
                     let top = mask.latitude((start + i) as u32);
+                    // A view containing a pole must not expand every equatorial
+                    // run by the longitude radius at the pole.
+                    let pad = halo / ((top.abs().max((top-dy).abs()) + halo)
+                        .min(90.).to_radians().cos().max(0.001));
                     for r in &row[row.partition_point(|r| r.end <= first)..] {
                         let a = mask.longitude(r.left).max(left);
                         if a >= right {
                             break;
                         }
                         let b = mask.longitude(r.end).min(right);
+                        if b + pad < west - shift || a - pad > east - shift { continue; }
                         let [info, frame] = self.rows[r.piece as usize];
                         let admin = if info[3] != 0 { info[3] } else { info[0] };
                         let owner = self.owners.get(admin as usize).copied().unwrap_or(0) as u32;

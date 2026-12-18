@@ -228,7 +228,19 @@ fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
 fn sky(p: vec2f) -> vec3f {
     let size=vec2f(textureDimensions(galactic_chart));
     let fit=max(view.viewport.x/size.x,view.viewport.y/size.y);
-    return textureSampleLevel(galactic_chart,linear,(p-view.viewport.xy*.5)/(size*fit)+.5,0.).rgb;
+    let base=textureSampleLevel(galactic_chart,linear,(p-view.viewport.xy*.5)/(size*fit)+.5,0.).rgb;
+    let radius=1./view.viewport.z;
+    if radius>view.viewport.y*1.10/2.55 {return base;}
+    let center=view.viewport.xy*.5+vec2f(1.18,-.53)*radius;
+    let q=(p-center)/(.145*radius);
+    let r=dot(q,q);
+    if r>=1. { return base; }
+    let n=vec3f(q.x,-q.y,sqrt(1.-r));
+    let lit=smoothstep(-.18,.82,dot(n,CHART_SUN_VIEW));
+    let limb=pow(1.-n.z,2.4);
+    let surface=mix(vec3f(.10,.13,.15),mix(vec3f(.54,.56,.54),vec3f(.78,.78,.70),lit),lit)
+        +vec3f(.78,.78,.70)*limb*.045;
+    return mix(surface*1.14,base,smoothstep(.97,1.,r));
 }
 fn raw(uv: vec2f) -> vec4f {
     if tile.options.w>.5 { return textureSampleLevel(terrain_data,world_sampler,uv,0.); }
@@ -383,9 +395,11 @@ fn flag_uv_from_plane(offset:vec2f,aspect:f32) -> vec2f {
     return .5+offset/vec2f(aspect,1.);
 }
 // Apply the fade once to the composed political layer. The 80 px
-// ruler reads 50 km throughout this transition. The atlas stays at 100 km+.
+// ruler reads 50 km throughout this transition. SVG ink stays active at 100 km+.
 fn political_opacity(mpp:f32) -> f32 {
-    return smoothstep(625.,1250.,mpp);
+    // Names start at the first 50 km tick. Keep visible ink on
+    // that entire tick, and no overlay on the preceding 20 km tick.
+    return select(0.,.36+.64*smoothstep(625.,1250.,mpp),mpp>=625.);
 }
 fn flag_visibility(span:f32,viewport:vec2f) -> f32 {
     // Keep the print geographically anchored. Fade into the country ink as
@@ -406,6 +420,15 @@ fn cover_uv(bounds:vec4f,center:vec2f,ll:vec2f) -> vec2f {
     let offset=vec2f(dl-360.*round(dl/360.),center.y-ll.y)*metric;
     return .5+offset/(height*vec2f(aspect,1.));
 }
+// One RGBA8 texel stores one exact IEEE-754 word. Poses occupy
+// columns 0..15, followed by the per-SVG page directory.
+fn flag_word(x:i32,row:i32) -> u32 {
+    return pack4x8unorm(textureLoad(flag_poses,vec2i(x,row),0));
+}
+fn flag_pose(column:i32,row:i32) -> vec4f {
+    let x=column*4;
+    return bitcast<vec4f>(vec4u(flag_word(x,row),flag_word(x+1,row),flag_word(x+2,row),flag_word(x+3,row)));
+}
 // A negative alpha denotes a missing page. Zero alpha is valid SVG ink.
 fn flag_page(row:i32,count:u32,level:u32,unit:vec2f,aspect:f32) -> vec4f {
     let scale=exp2(f32(level)*.25);
@@ -414,27 +437,28 @@ fn flag_page(row:i32,count:u32,level:u32,unit:vec2f,aspect:f32) -> vec4f {
     let cell=vec2u(point)/126u;
     let key=(level<<18u)|(cell.y<<9u)|cell.x;
     if count==0u {return vec4f(0.,0.,0.,-1.);}
-    let direct=321u+(cell.y%16u)*16u+cell.x%16u;
-    var entry=pack4x8unorm(textureLoad(terrain_data,vec2i(i32(direct),row),0));
-    var a=1u;
-    var b=1u+count;
-    while (entry&0xffffffu)!=key {
-        if a>=b {return vec4f(0.,0.,0.,-1.);}
-        let mid=(a+b)>>1u;
-        entry=pack4x8unorm(textureLoad(terrain_data,vec2i(i32(mid),row),0));
-        let code=entry&0xffffffu;
-        if code<key {a=mid+1u;}
-        else if code>key {b=mid;}
+    let direct=1537u+(cell.y%16u)*16u+cell.x%16u;
+    var index=flag_word(16+i32(direct),row);
+    if index>count || flag_word(16+i32(index),row)!=key {
+        var a=1u;
+        var b=1u+count;
+        loop {
+            if a>=b {return vec4f(0.,0.,0.,-1.);}
+            index=(a+b)>>1u;
+            let entry=flag_word(16+i32(index),row);
+            if entry==key {break;}
+            if entry<key {a=index+1u;} else {b=index;}
+        }
     }
-    let page=entry>>24u;
+    let page=flag_word(16+768+i32(index),row);
     let local=point-vec2f(cell*126u)+1.;
     let address=vec2f(vec2u(page%16u,page/16u)*128u)+local;
-    return textureSampleLevel(material_data,linear,address/2048.,0.);
+    return textureSampleLevel(flag_poses,linear,(address+vec2f(0.,256.))/vec2f(textureDimensions(flag_poses)),0.);
 }
 fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
-    let source=textureLoad(flag_poses,vec2i(3,i32(controller)),0);
-    let slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
-    if tile.administration.x==4u && source.x>0. {
+    let source=flag_pose(3,i32(controller));
+    let slot=u32(flag_pose(2,i32(controller)).z);
+    if textureDimensions(flag_poses).x>16u && source.x>0. {
         let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
         let metric=max(.001,cos(radians(center.y)));
         let extent=vec2f((east-bounds.x)*metric/source.y,bounds.w-bounds.y);
@@ -448,26 +472,16 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
             return vec4f(backing,1.);
         }
         let row=i32(source.x);
-        let header=pack4x8unorm(textureLoad(terrain_data,vec2i(0,row),0));
+        let header=flag_word(16+0,row);
         let level=u32(max(0.,min(63.,ceil(log2(h*111195./mpp)*4.))-f32(header>>16u)));
         let count=header&65535u;
-        var texel=flag_page(row,count,level,unit,source.y);
-        if texel.a<0. && count>0u {
-            let alt=pack4x8unorm(textureLoad(terrain_data,vec2i(257+i32(level),row),0));
-            if alt!=0u {
-                texel=flag_page(row,count,alt-1u,unit,source.y);
-            }
-        }
+        let texel=flag_page(row,count,level,unit,source.y);
         if texel.a>=0. {
             if pennant {return vec4f(texel.rgb+backing*(1.-texel.a),1.);}
             return vec4f(texel.rgb/max(texel.a,1./255.),texel.a);
         }
-        // The atlas contains a centred, aspect-preserving fit in a 2:1
-        // cell. Reuse the SVG's geographic transform while the page loads.
-        let atlas_uv=vec2f(.5)+(unit-vec2f(source.y,1.)*.5)/vec2f(2.,1.)*min(1.,2./source.y);
-        let fallback=political_flag(slot,clamp(atlas_uv,vec2f(0.),vec2f(1.)));
-        if pennant {return vec4f(mix(backing,fallback.rgb,fallback.a),1.);}
-        return fallback;
+        // Never stretch an icon from the HUD atlas across a country.
+        return vec4f(backing,1.);
     }
     let flag=political_flag(slot,cover_uv(bounds,center,ll));
     return flag;
@@ -1697,6 +1711,7 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
         var flag_uv=vec2f(0.);
         var span=0.;
         var slot=0u;
+        var svg=vec4f(0.,0.,0.,-1.);
         var backing=datum.rgb;
         var resolved=false;
         if tile.administration.x!=0u && view.administration.w>128u {
@@ -1731,16 +1746,19 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
                 let plane=flag_plane(frame,center,ll,base_mpp,aspect);
                 flag_uv=cover_uv(frame,center,ll);
                 span=plane.z;
-                slot=u32(textureLoad(flag_poses,vec2i(2,i32(display)),0).z);
+                slot=u32(flag_pose(2,i32(display)).z);
+                if display!=0u && flag_pose(3,i32(display)).x>0. {
+                    svg=fixed_flag(display,frame,center,ll,base_mpp,regional);
+                }
                 backing=flag_backing(display,backing);
                 resolved=true;
             }
         }
         if !resolved {
             let row=i32(id.x);
-            let frame=textureLoad(flag_poses,vec2i(0,row),0);
-            let transform=textureLoad(flag_poses,vec2i(1,row),0);
-            let rotation=textureLoad(flag_poses,vec2i(2,row),0);
+            let frame=flag_pose(0,row);
+            let transform=flag_pose(1,row);
+            let rotation=flag_pose(2,row);
             let east=frame.z+select(0.,360.,frame.z<frame.x);
             let center=.5*vec2f(frame.x+east,frame.y+frame.w);
             let plane=flag_plane(frame,center,ll,base_mpp,aspect);
@@ -1748,10 +1766,11 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
             flag_uv=flag_uv_from_plane(rotated*sqrt(abs(transform.x*transform.y)),aspect)+transform.zw;
             span=plane.z;
             slot=u32(rotation.z);
+            if flag_pose(3,row).x>0. {svg=fixed_flag(id.x,frame,center,ll,base_mpp,regional);}
         }
-        let visibility=flag_visibility(span,view.viewport.xy);
-        var flag=vec4f(0.);
-        if visibility>0. { flag=political_flag(slot,flag_uv); }
+        let visibility=select(flag_visibility(span,view.viewport.xy),1.,svg.a>=0.);
+        var flag=svg;
+        if svg.a<0. {flag=political_flag(slot,flag_uv);}
         let print_strength=mix(.62,.82,smoothstep(.60,.96,emphasis))
             *mix(1.,.68,smoothstep(120.,340.,span));
         let weight=mix(1.,flag_weight(base_mpp)*print_strength,regional)*visibility*flag.a*datum.a;

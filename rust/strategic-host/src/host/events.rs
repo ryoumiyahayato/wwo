@@ -499,6 +499,8 @@ impl Host {
     // Event delivery can wake the loop many times per presentation.
     // Advance observer gestures once per drawable frame.
     fn advance_movement(&mut self) {
+        // A deferred presentation still owns its movement step.
+        if self.trial.drag_frame {return;}
         self.trial.drag_frame=self.trial.movement.is_some();
         if let Some((from,to,steps,mut i,wheel))=self.trial.movement.take() {
             let lerp=|t:f64|[from[0]+(to[0]-from[0])*t,from[1]+(to[1]-from[1])*t];
@@ -1006,7 +1008,13 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.dirty = true;
             }
             WindowEvent::CursorMoved{position,..}=>{
-                let next:[f64;2]=position.into();self.cursor=next;
+                let next:[f64;2]=position.into();
+                if next==self.cursor && self.drag.is_none() && !self.meeting_active()
+                    && self.battle_view.is_none() && self.hud.clock_drag.is_none()
+                    && !self.hud.volume_drag && self.opening_nav.drawer_drag.is_none()
+                    && self.country_directory.drag.is_none() {return;}
+                self.cursor=next;
+                self.trial.pointer_moves+=1;
                 if let Some(panel) = self.population_debug.as_mut().filter(|p| p.page == pop_debug_ui::Page::Changes) {
                     panel.chart_cursor = Some(next);
                 }
@@ -1274,7 +1282,8 @@ impl ApplicationHandler<HostEvent> for Host {
         let fading=self.renderer.as_ref().is_some_and(Renderer::terrain_fading)
             || (self.mode==Mode::Political && !self.in_lobby() && self.flag_frames.borders_pending())
             || self.cached.values().any(|p|now.saturating_duration_since(p.ready)<Duration::from_millis(180));
-        let expiry=self.cached.iter().any(|(id,p)|now.saturating_duration_since(p.used)>CACHE_TTL && !self.candidate.contains(id));
+        // Expiring an off-screen page changes no pixels.
+        self.cached.retain(|id,p|now.saturating_duration_since(p.used)<=CACHE_TTL || self.candidate.contains(id));
         let clock_animating=self.state.session.as_ref().is_some_and(|s|
             !self.hud.mechanical.hidden && (!s.paused || self.hud.mechanical.moving()));
         let focus = self.window.as_ref().is_none_or(|w| w.has_focus());
@@ -1303,7 +1312,7 @@ impl ApplicationHandler<HostEvent> for Host {
             let foreground_play = self.state.session.as_ref().is_some_and(|session| !session.paused)
                 && !self.config.background && window.has_focus()
                 && window.is_visible() != Some(false) && window.is_minimized() != Some(true);
-            let changed=foreground_play||self.dirty||expiry||periodic||self.trial.movement.is_some()
+            let changed=foreground_play||self.dirty||periodic||self.trial.movement.is_some()
                 ||!self.trial.captures.is_empty()||self.screenshot.is_some();
             if changed { self.last_activity=now; }
             // A paused, unchanged map sleeps entirely. Continuous observers

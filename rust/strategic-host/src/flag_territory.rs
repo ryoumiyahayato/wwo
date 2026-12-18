@@ -13,7 +13,7 @@ mod borders;
 pub(crate) const FLAG_START_MPP: f64 = 50_000. / crate::camera::SCALE_TARGET_PIXELS;
 pub(crate) const FLAG_END_MPP: f64 = 100_000. / crate::camera::SCALE_TARGET_PIXELS;
 pub(crate) fn vector_flags(mpp: f64) -> bool {
-    mpp > FLAG_START_MPP && mpp < FLAG_END_MPP
+    mpp >= FLAG_START_MPP && mpp < FLAG_END_MPP
 }
 
 #[derive(Clone, Copy)]

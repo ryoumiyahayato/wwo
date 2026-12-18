@@ -933,9 +933,15 @@ impl Host {
             || self.country.is_some()
     }
     fn picking_only(&self) -> bool {
+        // On geographic terrain the only regional draw is city_ink.
+        // It reads city_data, never the owner or the cover texture.
+        if self.mode==Mode::Geographic {
+            return !self.needs_regional_political_tiles() && self.trial.road_layer==0
+                && self.renderer.as_ref().is_some_and(|r|r.has_near_ground());
+        }
         self.camera.mpp<crate::flag_territory::FLAG_END_MPP && self.camera.blend()==1. && self.mode==Mode::Political
             && !self.in_lobby() && self.country.is_none() && self.state.timeline.is_none()
-            && (self.camera.mpp<=crate::flag_territory::FLAG_START_MPP || self.fixed_administrative_view())
+            && (self.camera.mpp<crate::flag_territory::FLAG_START_MPP || self.fixed_administrative_view())
             && !matches!(self.selected,Some(Object::Administration(_)))
             && self.renderer.as_ref().is_some_and(|r|r.has_near_ground())
     }
@@ -954,8 +960,10 @@ impl Host {
             self.visible.retain(active);
             // The 50 km political view can intersect dozens of city surveys.
             // Upload only pages that can actually contribute at this scale.
-            if needs_political && (300.0..1450.0).contains(&self.camera.mpp) {
-                self.visible.retain(|&id| self.index.scissor(id,&self.camera,self.size).is_some());
+            if needs_political && self.camera.mpp>=300. {
+                if self.camera.mpp<1450. {
+                    self.visible.retain(|&id| self.index.scissor(id,&self.camera,self.size).is_some());
+                }
                 self.candidate.clone_from(&self.visible);
             }
             self.tile_view=Some((self.camera.clone(),self.size,show_streets,needs_political));
@@ -995,7 +1003,10 @@ impl Host {
         let required=tile.data_size()-if self.reader.cover {0}else{tile.cover_size()};
         let mut occupied=self.cached.values().map(|p|p.page.bytes).sum::<usize>();
         if occupied+required>CACHE_BUDGET {
-            let mut evict:Vec<_>=self.cached.iter().filter(|(id,_)|!self.visible.contains(id))
+            // Never evict a requested neighbour to prefetch another one.
+            // Otherwise an oversized working set never reaches idle.
+            let protected=if self.visible.contains(&i) {&self.visible} else {&self.candidate};
+            let mut evict:Vec<_>=self.cached.iter().filter(|(id,_)|!protected.contains(id))
                 .map(|(id,p)|(*id,p.used,p.page.bytes)).collect();
             evict.sort_by_key(|row|row.1);
             for (id,_,n) in evict {
@@ -1438,6 +1449,12 @@ impl Host {
             catalogue.plan_mesh(&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
         crate::map_timing::timed("political_overview", || renderer.update_overview(
             self.base.as_mut().unwrap(),&view,&self.camera,self.size,&self.index,&self.flag_frames));
+        // Present names together with the matching visible SVG fragments.
+        // Keep the previous frame on screen while the worker prepares ink.
+        if !loading && renderer.awaiting_flag_ink() && self.config.audit_output.is_none() {
+            self.dirty=true;
+            return Ok(false);
+        }
         if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)? {
             #[cfg(windows)]
@@ -1470,6 +1487,7 @@ impl Host {
                 self.trial.record_frame(now,presented,&self.camera,renderer,false,city_query);
                 self.trial.record_city_memory(presented,&self.camera,self.city_models.as_ref(),renderer);
             }
+            self.trial.drag_frame=false;
             if self.debug {
                 self.perf.cpu_ms=ms(now);
                 self.perf_frames+=1;
@@ -1520,6 +1538,7 @@ impl Host {
             if self.trial.timing && !has_capture {
                 self.trial.record_frame(now,presented,&self.camera,renderer,true,None);
             }
+            self.trial.drag_frame=false;
             if let Some(path) = self.screenshot.take() {
                 let status = match result {
                     Ok(()) => format!("F12  Saved: {}", path.display()),

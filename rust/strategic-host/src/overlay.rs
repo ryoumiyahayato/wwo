@@ -194,7 +194,7 @@ mod flag_geometry_tests {
     fn land_flag_projection_keeps_aspect_across_dateline_and_zoom() {
         // Execute the map's own WGSL helpers on the device, without a camera or a world.
         let globe = include_str!("globe.wgsl");
-        let helpers = &globe[globe.find("fn flag_plane(").unwrap()..globe.find("fn fixed_flag(").unwrap()];
+        let helpers = &globe[globe.find("fn flag_plane(").unwrap()..globe.find("// One RGBA8 texel").unwrap()];
         let source = [helpers, r#"
             @group(0) @binding(0) var<storage,read_write> out_uv: array<vec4f,3>;
             @compute @workgroup_size(1) fn check_flag() {
@@ -204,7 +204,7 @@ mod flag_geometry_tests {
                 let b=flag_plane(bounds,center,vec2f(182.,59.),3200.,2.);
                 out_uv[0]=vec4f(flag_uv_from_plane(a.xy,2.),flag_uv_from_plane(b.xy,2.));
                 let thin=flag_plane(vec4f(-1.,-30.,1.,30.),vec2f(0.),vec2f(.5,-.5),800.,2.);
-                out_uv[1]=vec4f(thin.xy,a.z/b.z,political_opacity(625.));
+                out_uv[1]=vec4f(thin.xy,a.z/b.z,political_opacity(624.));
                 out_uv[2]=vec4f(political_opacity(937.5),political_opacity(1250.),
                     flag_visibility(120.,vec2f(1280.,720.)),
                     flag_visibility(1600.,vec2f(1280.,720.)));
@@ -243,7 +243,7 @@ mod flag_geometry_tests {
         let _ = device.poll(wgpu::Maintain::WaitForSubmissionIndex(submission));
         let bytes = slice.get_mapped_range();
         let values: &[f32] = bytemuck::cast_slice(&bytes);
-        let expected = [0.6, 0.7, 0.6, 0.7, 1./3., 1./3., 8., 0., 0.5, 1., 1., 0.35];
+        let expected = [0.6, 0.7, 0.6, 0.7, 1./3., 1./3., 8., 0., 0.68, 1., 1., 0.35];
         for (&actual, target) in values.iter().zip(expected) {
             assert!((actual - target).abs() < 0.0001, "{values:?}");
         }

@@ -13,6 +13,7 @@ use winit::{event_loop::ActiveEventLoop, keyboard::{Key, NamedKey}};
 #[derive(Default)]
 pub(super) struct Trial {
     pub(super) presented:u64,
+    pub(super) pointer_moves:u64,
     pub(super) drag_frame:bool,
     pub(super) last:String,pub(super) timing:bool,pub(super) passive_timing:bool,pub(super) times:Vec<f64>,pub(super) previous:Option<Instant>,pub(super) first:Option<f64>,pub(super) loads:Vec<(String,f64)>,
     pub(super) captures:VecDeque<ObservationCapture>,
@@ -386,7 +387,10 @@ impl Host {
         serde_json::json!({
             "presentation":{
                 "frames":self.trial.presented,
-                "moving":self.trial.movement.is_some() || self.focus.is_some() || self.velocity[0].hypot(self.velocity[1])>9.,
+                "pointer_moves":self.trial.pointer_moves,
+                "pointer":self.cursor,
+                "cache_expiring":self.cached.keys().any(|id| !self.candidate.contains(id)),
+                "moving":self.trial.drag_frame || self.trial.movement.is_some() || self.focus.is_some() || self.velocity[0].hypot(self.velocity[1])>9.,
                 "jump":self.jump_started.is_some(),
                 "dirty":self.dirty,
                 "loading":self.loading(),
