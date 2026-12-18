@@ -252,3 +252,33 @@ fn build494_formal_opening_first_lots() -> io::Result<()> {
     assert_eq!(physical_stocks(&world),goods);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires installed formal data; read-only legal payer and senior cash audit"]
+fn build494_formal_opening_paychecks() -> io::Result<()> {
+    let (_, world) = installed()?;
+    let baseline = world.ledger.cash_conservation();
+    let capacities = world.build494_opening_paycheck_capacity()?;
+    assert_eq!(capacities.len(),348);
+    let mut accounts = BTreeMap::<_,i64>::new();
+    assert_eq!(capacities.iter().filter(|r|r.historical_zero_cash_but_worked).count(),63);
+    let mut firm_keys = BTreeSet::new();
+    for r in capacities {
+        assert!(firm_keys.insert(r.firm));
+        assert!((0..=7).contains(&r.days_observed));
+        assert_eq!(r.own_cash_observed_capacity,r.nominal_wage*r.days_observed/7);
+        if let Some(payer) = r.payer {
+            *accounts.entry(payer).or_default() += r.own_cash_observed_capacity;
+        } else {
+            assert_eq!(r.own_cash_observed_capacity,0);
+        }
+    }
+    for (account,_,free) in world.ledger.cash_accounts() {
+        if let Some(assigned) = accounts.remove(account) {
+            assert!(assigned <= free, "{account} duplicated in planning");
+        }
+    }
+    assert!(accounts.is_empty());
+    assert_eq!(world.ledger.cash_conservation(),baseline);
+    Ok(())
+}

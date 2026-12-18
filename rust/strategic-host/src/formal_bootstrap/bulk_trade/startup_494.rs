@@ -68,7 +68,15 @@ impl InitialWorld {
             // No eligibility from the common market's receipts, frozen
             // collateral, unsigned loan proceeds, future invoices or notes.
             let available = *account_headroom.entry(account.clone()).or_insert(available);
-            let must_keep = wages.get(&result.firm).copied().unwrap_or(0);
+            let must_keep = wages.get(&result.firm).copied().or_else(|| {
+                self.industrial_plants().find(|(plant,_)| plant.firm() == result.firm)
+                    .map(|(plant,_)| {
+                        let per_batch = self.macro_economy.industrial_wage_bill(
+                            plant, &row.market, plant.workers_per_batch, 10_000,
+                        );
+                        7_i64.saturating_mul((plant.daily_capacity as f64 * per_batch).round() as i64)
+                    })
+            }).unwrap_or(i64::MAX);
             let free = available.saturating_sub(must_keep).max(0);
             let mut best: Option<(i64,i64,&Offer)> = None;
             for offer in offers.iter().filter(|o| !o.aggregate && o.destination.pool.stock == row.market
@@ -113,5 +121,60 @@ impl InitialWorld {
             results.push(result);
         }
         Ok(results)
+    }
+}
+
+
+#[derive(Debug)]
+pub(crate) struct OpeningPaycheckCapacity {
+    pub firm: String,
+    pub payer: Option<String>,
+    pub nominal_wage: i64,
+    pub own_cash_observed_capacity: i64,
+    pub days_observed: i64,
+    pub historical_zero_cash_but_worked: bool,
+}
+
+impl InitialWorld {
+    /// Each due day receives a single pass through legally distinct payers.
+    /// Senior accrued obligations get first claim. This is a funding-limit
+    /// evaluation only; a capacity row is never posted as wages or capital.
+    pub(crate) fn build494_opening_paycheck_capacity(&self) -> io::Result<Vec<OpeningPaycheckCapacity>> {
+        #[derive(serde::Deserialize)]
+        struct Pressure { firm: String, wage: i64, cash: i64, baseline_d1_batches: i64 }
+        let rows: Vec<Pressure> = serde_json::from_str(include_str!(
+            "../../../../../data/formal/build494/wages.json"
+        ))?;
+        let roster: BTreeMap<_, _> = self.factory_roster().into_iter()
+            .map(|(firm, _, owner)| (firm,owner)).collect();
+        let mut free = BTreeMap::new();
+        let mut plan = BTreeMap::new();
+        for row in rows {
+            let firm = format!("firm:{}",row.firm);
+            let account = roster.get(&firm).and_then(|owner| self.ledger.default_account(owner));
+            if let Some(account) = account {
+                free.entry(account.account_id.to_owned()).or_insert_with(|| {
+                    let senior = i64::try_from(self.wages.unpaid_for(account.account_id)).unwrap_or(i64::MAX);
+                    account.available.saturating_sub(senior).max(0)
+                });
+            }
+            let result = OpeningPaycheckCapacity { firm: firm.clone(),
+                payer: account.map(|a|a.account_id.to_owned()), nominal_wage: row.wage,
+                own_cash_observed_capacity: 0, days_observed: 0,
+                historical_zero_cash_but_worked: row.cash == 0 && row.baseline_d1_batches > 0 };
+            plan.insert(firm,result);
+        }
+        for day in 1..=7 {
+            for row in plan.values_mut().filter(|r|r.days_observed == day-1) {
+                let Some(left) = row.payer.as_ref().and_then(|id|free.get_mut(id)) else { continue; };
+                let due = row.nominal_wage * day / 7 - row.nominal_wage * (day-1) / 7;
+                if *left >= due {
+                    *left -= due;
+                    row.own_cash_observed_capacity += due;
+                    row.days_observed = day;
+                }
+            }
+        }
+        Ok(plan.into_values().collect())
     }
 }
