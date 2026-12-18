@@ -525,3 +525,102 @@ fn p492_joint_90_days() -> io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "installed British opening, 180 days and native replay"]
+fn p495c_britain() -> io::Result<()> {
+    use crate::formal_household::demand::{tier, Tier};
+    let (bootstrap, mut world) = installed()?;
+    let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").unwrap());
+    let prices = world.macro_economy.local.values().next().unwrap().goods.clone();
+    let mut tiers = [[0_f64; 2]; 2];
+    let mut crops = [0.; 6];
+    let mut peak = 0_f64;
+    let mut switches = BTreeSet::new();
+    let mut last = BTreeMap::new();
+    let mut first = [[0.;2];2];
+    let mut shifted = 0.;
+    let mut class_cash = [0i64;2];
+    for day in 0..=180 {
+        if day > 0 {
+            use crate::formal_ledger::MonetaryVoucherKind::*;
+            let opening = world.ledger.base_money();
+            let start = (day - 1) * MINUTES_PER_DAY;
+            let prior = world.ledger.monetary_vouchers().iter().rev().take_while(|v| v.minute == start).count();
+            let error = advance(&mut world, day, "495C")?;
+            let net: i64 = world.ledger.monetary_vouchers().iter()
+                .skip_while(|v| v.minute < start).skip(prior).map(|v| match v.kind {
+                    CurrencyIssuance => v.amount,
+                    CurrencyRetirement => -v.amount,
+                    BankDepositCreation => 0,
+                }).sum();
+            assert_eq!(opening + net, world.ledger.base_money(), "day {day}");
+            peak = peak.max(error);
+            world.validate_banknotes()?;
+            assert_eq!(world.ledger.cash_conservation().0, i128::from(world.ledger.base_money()));
+            assert_eq!(physical_stocks(&world).len(), 65);
+            for (center,node) in &world.macro_economy.local {
+                let supply = ["raw_cotton","sugar","oilseeds","tobacco","tea","coffee"]
+                    .map(|id| node.goods[id].produced);
+                let now = [node.goods["wheat"].unit_price(), supply.iter().sum::<f64>()];
+                let before = last.insert(center.clone(),now);
+                if node.crop_shift_hours() > 0. {
+                    if switches.insert(center.clone()) {
+                        for (sum, daily) in first.iter_mut().zip([before.unwrap(), now]) {
+                            for (v,x) in sum.iter_mut().zip(daily) { *v += x; }
+                        }
+                    }
+                    shifted += node.crop_shift_hours();
+                }
+                if day % 30 == 0 {
+                    for (from,to) in [(3,0),(2,0),(1,0),(2,3),(1,2),(0,2)] {
+                        let minute = day * MINUTES_PER_DAY;
+                        if let Some(p) = world.ledger.payment(&format!("class-shift:{center}:{minute}:{from}:{to}")) {
+                            class_cash[usize::from(to > from)] += p.amount;
+                        }
+                    }
+                }
+                for (id, row) in &node.goods {
+                    let t = match tier(id) {
+                        _ if world.macro_economy.commodity_info(id).unwrap().1 == "local_service" => 0,
+                        Some(Tier::Survival) => continue,
+                        Some(Tier::Ordinary) => 0,
+                        _ => 1,
+                    };
+                    tiers[t][0] += row.consumed * prices[id].unit_price();
+                    tiers[t][1] += row.demanded * prices[id].unit_price();
+                }
+                for (sum,x) in crops.iter_mut().zip(supply) { *sum += x; }
+            }
+        }
+        if matches!(day, 0 | 89 | 90 | 120 | 179 | 180) {
+            let mut classes = [0_u64; 5];
+            for (pool, n) in world.population.resident_pools() {
+                for (sum, x) in classes.iter_mut().zip(world.population.market_classes(pool, n)) {
+                    *sum += x;
+                }
+            }
+            let total = world.population.resident_pools().map(|(_,n)| n).sum::<u64>();
+            assert_eq!(total, classes.iter().sum::<u64>());
+            let wheat = world.macro_economy.local.values().map(|n| n.goods["wheat"].unit_price()).sum::<f64>() / 331.;
+            let fill = tiers.map(|[q,d]| q/d.max(1.));
+            let cash = world.ledger.base_money();
+            eprintln!("495C shifted_markets={} worked_hours={shifted} class_cash_down_up={class_cash:?} first_shift_wheat_supply_sums={first:?}", switches.len());
+            eprintln!("495C D{day} population={total} classes={classes:?} fill={fill:?} wheat={wheat} crops={crops:?} cash={cash} peak={peak:e}");
+        }
+        let slot = out.join("households15.wwob");
+        if day == 15 { write_native_slot(&slot,&world)?; }
+        if day == 30 {
+            let mut restored = read_native_slot(&slot,&bootstrap)?;
+            for n in 16..=30 { advance(&mut restored,n,"495C replay")?; }
+            let direct = out.join("households30.wwob");
+            let replay = out.join("households30_replay.wwob");
+            write_native_slot(&direct,&world)?;
+            write_native_slot(&replay,&restored)?;
+            let expected = std::fs::read(&direct)?;
+            assert!(expected.starts_with(b"WWOB\x02") && std::fs::read(&replay)? == expected);
+            eprintln!("495C WWOB v2 15+15 identical {} bytes",expected.len());
+        }
+    }
+    Ok(())
+}
