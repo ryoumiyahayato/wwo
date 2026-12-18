@@ -242,7 +242,8 @@ impl TryFrom<ObserverArchive> for MilestoneObserver {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MilestoneCometEvent {
     pub milestone_id: String,
     pub day: i32,

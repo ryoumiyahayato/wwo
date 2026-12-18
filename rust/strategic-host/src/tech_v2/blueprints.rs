@@ -192,6 +192,30 @@ impl BlueprintRegistry {
         self.0.holders.get(id).ok_or(BlueprintError::UnknownHolder)
     }
 
+    pub(super) fn kind(&self, holder: &str) -> Result<HolderKind, BlueprintError> {
+        Ok(self.holder(holder)?.kind)
+    }
+
+    /// Publish both invention outcomes as one transaction without cloning all
+    /// world holdings. No state is touched until each fallible check has passed.
+    pub(super) fn publish_invention(
+        &mut self, inventor: &str, technology: &str, paper: &str,
+    ) -> Result<(), BlueprintError> {
+        valid_id(technology)?;
+        valid_id(paper)?;
+        let h = self.0.holders.get_mut(inventor).ok_or(BlueprintError::UnknownHolder)?;
+        let Entry::Vacant(slot) = self.0.items.entry(paper.into()) else {
+            return Err(BlueprintError::DuplicateId);
+        };
+        h.knowledge.insert(KnowledgeRecord { technology_id: technology.into() });
+        slot.insert(BlueprintItem {
+            technology_id: technology.into(),
+            condition: PaperCondition::Legible,
+            custody: Custody::Held { holder_id: inventor.into() },
+        });
+        Ok(())
+    }
+
     pub fn item(&self, id: &str) -> Result<&BlueprintItem, BlueprintError> {
         self.0.items.get(id).ok_or(BlueprintError::UnknownItem)
     }

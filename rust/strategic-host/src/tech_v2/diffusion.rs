@@ -6,6 +6,7 @@
 //! The only output is technical eligibility: never equipment, workers, an
 //! owned blueprint, an operating factory or a production modifier.
 
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
@@ -13,7 +14,7 @@ const SCALE: u64 = 10_000;
 
 /// Locality is a stable market/site key supplied by the map adapter, not an
 /// ordinal indicating village, city, province or capital.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct Site {
     pub country: u16,
     pub locality: u32,
@@ -146,7 +147,7 @@ impl DaySnapshot {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub enum Path {
     IndependentTrial,
     ReversePractice,
@@ -154,7 +155,7 @@ pub enum Path {
     DirectContact,
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct LocalLearning {
     // Fixed point preserves small repeated contacts on almost-closed routes.
     earned: BTreeMap<Path, u64>,
@@ -174,10 +175,32 @@ impl LocalLearning {
 
 pub type Discovery = BTreeMap<(Site, String), BTreeSet<Path>>;
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Diffusion {
     last_day: Option<u32>,
+    #[serde(with = "ordered_local")]
     local: BTreeMap<(Site, String), LocalLearning>,
+}
+
+// JSON object keys cannot represent (site, technology). Encode strictly
+// ordered rows instead; corrupt duplicate keys must not overwrite learning.
+mod ordered_local {
+    use super::*;
+    type Key = (Site, String);
+    pub fn serialize<S: serde::Serializer>(map: &BTreeMap<Key, LocalLearning>, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(map)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<Key, LocalLearning>, D::Error> {
+        let rows = Vec::<(Key, LocalLearning)>::deserialize(d)?;
+        let mut map = BTreeMap::new();
+        for (key, value) in rows {
+            if key.1.trim().is_empty() || map.last_key_value().is_some_and(|(prev, _)| prev >= &key) {
+                return Err(serde::de::Error::custom("invalid or unordered local learning key"));
+            }
+            map.insert(key, value);
+        }
+        Ok(map)
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

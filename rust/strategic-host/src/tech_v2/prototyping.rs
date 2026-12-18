@@ -1,7 +1,7 @@
 //! Isolated physical trials. The host supplies real, disjoint stocks, crew allocations,
 //! completed operating throughput and dated observations. No cash or research bureau
 //! can substitute for an input. The output is a knowledge identifier, not equipment.
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 const PROJECTS: &str = include_str!("../../../../data/tech_v2/prototypes_1900.json");
@@ -129,7 +129,7 @@ impl Catalogue {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Actor {
     IndividualOrWorkshop,
     FactoryOrServiceUnit,
@@ -138,7 +138,7 @@ pub enum Actor {
 
 /// Exactly one site's assigned stock and installed capabilities, never actor-wide cash
 /// or a union of capabilities from unrelated sites. Installed equipment is not a consumable.
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize)]
 pub struct Site {
     pub kind: String,
     pub tools: BTreeSet<String>,
@@ -147,24 +147,24 @@ pub struct Site {
 
 /// Labour supplied by the host for the current day. Pools must represent disjoint
 /// assigned crews; do not count the same worker under two qualifications.
-#[derive(Debug)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Crew {
     pub level: u8,
     pub qualified_workers: u32,
     pub available_hours: u32,
 }
-#[derive(Debug)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct Day {
     number: u32,
     crews: BTreeMap<String, Crew>,
     reported: BTreeMap<String, u64>,
 }
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize)]
 struct Trial {
     start: u32,
     hours: u32,
 }
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize)]
 struct Attempt {
     consecutive: u8,
     trial: Option<Trial>,
@@ -434,6 +434,57 @@ impl<'a> Prototyper<'a> {
         let done =
             u64::from(s.consecutive) * target + u64::from(s.trial.as_ref().map_or(0, |t| t.hours));
         Some(((done * 100) / (target * u64::from(p.repeat_successes))).min(99) as u8)
+    }
+}
+
+
+/// Persistent, owned part of one site's engine. Definitions are immutable build
+/// data and are rebound by ID; no replay or re-issuance of consumed inputs.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SavedTrials {
+    actor: Actor,
+    site: Site,
+    day: Option<Day>,
+    attempts: BTreeMap<String, Attempt>,
+    experience: BTreeMap<String, u64>,
+}
+
+impl SavedTrials {
+    pub(super) fn bind(self, catalogue: &Catalogue) -> Prototyper<'_> {
+        let Self {actor, site, day, attempts, experience} = self;
+        Prototyper {catalogue, actor, site, day, attempts, experience}
+    }
+    pub(super) fn validate(&self, catalogue: &Catalogue) -> Result<(), String> {
+        let day = self.day.as_ref().map(|d| d.number);
+        for (id, a) in &self.attempts {
+            let p = catalogue.get(id).ok_or_else(|| format!("unknown trial {id}"))?;
+            if day.is_none()
+                || a.consecutive > p.repeat_successes
+                || a.finished != (a.consecutive == p.repeat_successes)
+                || (a.finished && a.trial.is_some())
+                || a.last_activity > day
+                || (a.consecutive > 0 && a.last_activity.is_none())
+                || a.trial.as_ref().is_some_and(|t| t.hours == 0
+                    || t.hours > p.labour_hours_per_trial || Some(t.start) > a.last_activity)
+            {
+                return Err(format!("invalid saved trial {id}"));
+            }
+        }
+        let known = |activity: &str| catalogue.definitions().any(|p| p.activity == activity);
+        if self.experience.keys().any(|a| !known(a))
+            || self.day.as_ref().is_some_and(|d| d.reported.iter().any(|(a, n)|
+                !known(a) || self.experience.get(a).is_none_or(|total| total < n))) {
+            return Err("invalid settled operation counters".into());
+        }
+        Ok(())
+    }
+}
+
+impl Prototyper<'_> {
+    pub(super) fn into_saved(self) -> SavedTrials {
+        let Self {actor, site, day, attempts, experience, ..} = self;
+        SavedTrials {actor, site, day, attempts, experience}
     }
 }
 
