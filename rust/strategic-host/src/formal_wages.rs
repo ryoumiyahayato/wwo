@@ -120,7 +120,8 @@ impl WageClaims {
     ) -> Vec<CompletedFirmWork<'a>> {
         let prefix = format!("work:{day}:");
         self.claims.range(prefix.clone()..).take_while(|(id, _)| id.starts_with(&prefix))
-            .filter(|(_, claim)| claim.employer == firm && claim.work_day == day)
+            // Management hours cannot fulfill a customer counter order.
+            .filter(|(_, claim)| claim.employer == firm && claim.work_day == day && !claim.job.starts_with("manager:"))
             .map(|(id, claim)| CompletedFirmWork {
                 work_id: id,
                 worker: &claim.worker,
@@ -160,7 +161,8 @@ impl WageClaims {
                 military_job = Some(terms);
             }
             let job = military_job.as_ref().or_else(|| opening.find(&claim.worker, &claim.job))
-                .or_else(|| opening.entry_job(&claim.job).filter(|_| named_actor(&claim.worker)))
+                .or_else(|| opening.entry_job(&claim.job).or_else(|| opening.manager_job(&claim.job))
+                    .filter(|_| named_actor(&claim.worker)))
                 .ok_or_else(|| invalid("unknown work terms"))?;
             // Existing per-person/day non-overlap remains absolute. Collective
             // labour is keyed by its distinct formal ServiceTarget, not wallet.

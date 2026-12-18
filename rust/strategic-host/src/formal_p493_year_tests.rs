@@ -8,6 +8,16 @@ use std::io::{BufWriter, Write};
 #[test]
 #[ignore = "installed British opening, 365 autonomous days"]
 fn p493_formal_year() -> io::Result<()> {
+    run_merchant_scenario(365)
+}
+
+#[test]
+#[ignore = "installed British opening, manager payroll and trade after day 100"]
+fn p494_merchant_180_days() -> io::Result<()> {
+    run_merchant_scenario(180)
+}
+
+fn run_merchant_scenario(days: i64) -> io::Result<()> {
     let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
     let (_, mut world) = installed()?;
     world.validate_banknotes()?;
@@ -22,8 +32,19 @@ fn p493_formal_year() -> io::Result<()> {
     let mut bought = BTreeSet::new();
     let mut sold = BTreeSet::new();
     let mut bulk = 0;
+    let managers: Vec<_> = world.organizations().filter(|o| o.is_merchant())
+        .map(|o| (o.firm.clone().unwrap(), o.principal().unwrap().to_owned())).collect();
+    assert_eq!(managers.len(), 5);
+    let mut wages = BTreeMap::<String, i64>::new();
+    let mut meals = BTreeMap::<String, usize>::new();
+    let mut first_arrival = BTreeMap::new();
+    let mut partial = BTreeSet::new();
+    let mut post_100_days = 0;
+    let mut previous = 0;
+    let mut active = 0;
+
     let timer = Instant::now();
-    for day in 0..=365 {
+    for day in 0..=days {
         let opening = world.ledger.base_money();
         let mut net = 0;
         let mut error = 0.;
@@ -75,7 +96,32 @@ fn p493_formal_year() -> io::Result<()> {
                 q.reserves.gold, q.reserves.silver, q.outstanding, q.suspension
             )?;
         }
+        for (firm, person) in &managers {
+            let earned = world.ledger.personal_receipts(person).filter(|r| r.incoming && r.kind == "wage"
+                && r.minute == day * MINUTES_PER_DAY && r.reference.ends_with(&format!(":manager:{firm}")))
+                .map(|r| r.amount).sum::<i64>();
+            *wages.entry(firm.clone()).or_default() += earned;
+            let fed = world.person_livelihood(person).and_then(|p| p.last_day)
+                .is_some_and(|d| d.food_received_milli >= d.food_required_milli);
+            *meals.entry(firm.clone()).or_default() += usize::from(fed);
+        }
+        active = managers.iter().filter(|(firm, person)| {
+            world.current_place(person).is_some() && world.work.merchant_manager(firm) == Some(person.as_str())
+        }).count();
+        if day == 100 || day == 180 {
+            eprintln!("494A day={day} manager_pay={wages:?} fed_days={meals:?}");
+        }
+        let mut waiting = 0;
+        let mut untouched = 0;
+        let mut old = 0;
         for lot in world.arbitrage_lots() {
+            if lot.has_partial_sale() { partial.insert(lot.id); }
+            if matches!(lot.state, FreightState::Delivered { .. }) {
+                waiting += 1;
+                untouched += usize::from(!lot.has_partial_sale());
+                let arrived = first_arrival.entry(lot.id).or_insert(day);
+                old += usize::from(*arrived <= 150);
+            }
             bought.insert(lot.id);
             if matches!(lot.state, FreightState::Sold { .. })
                 && sold.insert(lot.id)
@@ -87,6 +133,10 @@ fn p493_formal_year() -> io::Result<()> {
                 bulk += 1;
             }
         }
+        if day > 100 && bought.len() > previous { post_100_days += 1; }
+        previous = bought.len();
+        eprintln!("494A day={day} managers={active} bought={} sold={} buying_days_after_100={post_100_days} delivered_unsold={waiting} zero_fills={untouched} waiting_since_150={old} partial_lots={}",
+            bought.len(), sold.len(), partial.len());
         let famine = world
             .macro_economy
             .local
@@ -99,5 +149,10 @@ fn p493_formal_year() -> io::Result<()> {
         reserves.flush()?;
         daily.flush()?;
     }
+    eprintln!("494A manager_pay={wages:?} fed_days={meals:?}");
+    assert!(wages.values().all(|paid| *paid > 0));
+    assert_eq!(active, 5);
+    assert!(post_100_days > 0);
+    assert!(!partial.is_empty());
     Ok(())
 }
