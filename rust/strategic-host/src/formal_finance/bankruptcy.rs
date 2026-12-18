@@ -64,6 +64,19 @@ impl PrivateCredit {
             principal.insert(id.clone(), loan.remaining_principal + loan.written_off);
             interest.insert(id.clone(), loan.accrued_interest - loan.paid_interest);
         }
+        if let Some((lot, _)) = lot.as_ref() {
+            for id in &lot.loans {
+                if let Some(kit) = self.retrofits.get(id) {
+                    if kit.borrower != borrower || kit.default_day.is_none()
+                        || !ledger.has_default(&kit.issue_id()) || principal.contains_key(id)
+                        || kit.estate_day.is_some_and(|d| d != case.opened_day) {
+                        return Err(invalid("invalid retrofit estate claim"));
+                    }
+                    principal.insert(id.clone(), kit.remaining_principal());
+                    interest.insert(id.clone(), kit.due(day).1);
+                }
+            }
+        }
         let mut flows = Vec::new();
         let mut awards = BTreeMap::new();
         if let Some((lot, _)) = lot.as_ref() {
@@ -82,7 +95,7 @@ impl PrivateCredit {
             interest = apportion(&interest, cash - principal.values().sum::<i64>());
         }
         let recovered = principal.values().sum::<i64>();
-        let closing = finalize && principal.keys().any(|id| !self.loans[id].closed);
+        let closing = finalize && lot.is_none() && principal.keys().any(|id| !self.loans[id].closed);
         // An acquired estate also uses this sequence for late cash refunds.
         if lot.is_none() && !closing && recovered == 0 && !interest.values().any(|n| *n > 0)
             && !(case.acquirer.is_some() && cash > 0) {
@@ -97,11 +110,14 @@ impl PrivateCredit {
         // Stage only affected contracts and bank totals. Posting one leg at a
         // time would change the pro-rata weights on retry after a failed leg.
         let mut loans = BTreeMap::new();
+        let mut kits = BTreeMap::new();
         let mut banks = BTreeMap::new();
         let mut written_off = 0i64;
         for (id, paid) in principal {
-            let mut loan = self.loans[&id].clone();
-            let lender = &loan.order.lender;
+            let lender = match self.retrofits.get(&id) {
+                Some(kit) => &kit.lender,
+                None => &self.loans[&id].order.lender,
+            };
             let bank = self.banks.get(lender).ok_or_else(|| invalid("estate creditor missing"))?;
             let (loss, income) = banks.entry(lender.clone()).or_insert((bank.principal_written_off, bank.interest_received));
             for (amount, prefix, kind) in [(paid, "recovery", "loan_repayment"),
@@ -114,24 +130,35 @@ impl PrivateCredit {
             }
             // Late recoveries reverse the exact loss previously recognized.
             // Only the funded legs above move cash. The write-off never does.
-            let reversal = paid.min(loan.written_off);
-            loan.written_off -= reversal;
-            loan.remaining_principal -= paid - reversal;
-            loan.paid_principal += paid;
-            loan.paid_interest += interest[&id];
-            *loss -= reversal;
             *income += interest[&id];
-            if finalize && !loan.closed {
-                *loss += loan.remaining_principal;
-                loan.written_off += loan.remaining_principal;
-                loan.remaining_principal = 0;
-                loan.closed = true;
+            if let Some(mut kit) = self.retrofits.get(&id).cloned() {
+                let prior = kit.written_off();
+                kit.estate_day = Some(case.opened_day);
+                kit.paid_principal += paid;
+                kit.paid_interest += interest[&id];
+                *loss += kit.written_off() - prior;
+                written_off += kit.written_off();
+                kits.insert(id, kit);
+            } else {
+                let mut loan = self.loans[&id].clone();
+                let reversal = paid.min(loan.written_off);
+                loan.written_off -= reversal;
+                loan.remaining_principal -= paid - reversal;
+                loan.paid_principal += paid;
+                loan.paid_interest += interest[&id];
+                *loss -= reversal;
+                if finalize && !loan.closed {
+                    *loss += loan.remaining_principal;
+                    loan.written_off += loan.remaining_principal;
+                    loan.remaining_principal = 0;
+                    loan.closed = true;
+                }
+                written_off += loan.written_off;
+                loans.insert(id, loan);
             }
-            written_off += loan.written_off;
             if [*loss, *income, written_off].iter().any(|n| !(0..=MAX_AMOUNT).contains(n)) {
                 return Err(invalid("estate loss or bank income exceeds bounds"));
             }
-            loans.insert(id, loan);
         }
         if !flows.is_empty() {
             let legs: Vec<_> = flows.iter().map(|f| PaymentLeg { id: &f.id, from: &f.from, to: &f.to,
@@ -149,6 +176,7 @@ impl PrivateCredit {
             }
         }
         self.loans.extend(loans);
+        self.retrofits.extend(kits);
         for flow in flows { self.flows.insert(flow.id.clone(), flow); }
         let case = self.cases.get_mut(borrower).unwrap();
         case.recovery_batch = batch;

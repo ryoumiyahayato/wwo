@@ -260,6 +260,10 @@ impl InitialWorld {
             .iter()
             .map(|(org, bills)| (org.clone(), bills.values().map(|b| i128::from(b.amount)).sum()))
             .collect();
+        for claim in self.private_credit().retrofit_default_claims() {
+            *due.entry(claim.loan.borrower.clone()).or_default() +=
+                i128::from(claim.principal) + i128::from(claim.unpaid_interest);
+        }
         for (_, firm, _, amount) in self.wages.arrears(day) {
             if let Some(p) = self.enterprise_opening.industry.get(firm) {
                 *due.entry(p.organization()).or_default() += i128::from(amount);
@@ -359,6 +363,8 @@ impl InitialWorld {
                 .loans()
                 .filter(|l| l.order.borrower == org && !l.closed)
                 .map(|l| l.order.id.clone())
+                .chain(self.private_credit().retrofit_default_claims()
+                    .filter(|c| c.loan.borrower == org).map(|c| c.loan.kit.clone()))
                 .collect();
             self.ledger.retire_factory_operator(&org)?;
             self.begin_enterprise_liquidation(&org)?;
@@ -721,6 +727,12 @@ impl InitialWorld {
             condition.insert(org, lot.condition(day));
             let mut loss = 0i128;
             for id in &lot.loans {
+                if let Some(kit) = credit.retrofits.get(id) {
+                    if !loan_ids.insert(id) || kit.borrower != *org || kit.estate_day != Some(lot.listed)
+                        || credit.loans.contains_key(id) { return Err(fail()); }
+                    loss += i128::from(kit.written_off());
+                    continue;
+                }
                 let loan = credit.loans.get(id).ok_or_else(fail)?;
                 if !loan_ids.insert(id) || loan.order.borrower != *org || !loan.closed {
                     return Err(fail());

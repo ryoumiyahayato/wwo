@@ -287,6 +287,8 @@ impl PrivateCredit {
             && (l.remaining_principal > 0 || l.written_off > 0 || l.accrued_interest > l.paid_interest)) {
             return Ok(());
         }
+        if self.retrofit_loans().any(|kit| kit.borrower == borrower && kit.estate_day == Some(case.opened_day)
+            && (kit.written_off() > 0 || kit.due(day).1 > 0)) { return Ok(()); }
         let from = balance.account_id.to_owned();
         let shares = case.equity_snapshot.as_ref().ok_or_else(|| invalid("estate has no ownership snapshot"))?;
         let sequence = case.equity_returned.checked_add(case.unclaimed_equity)

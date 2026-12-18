@@ -428,6 +428,14 @@ impl InitialWorld {
         if day <= self.finance.private_credit.settled_day { return Ok(()); }
         // A deposit is an asset, not spendable cash. Request funded withdrawal before
         // declaring an otherwise solvent depositor late on its enterprise debt.
+        // A retrofit-only borrower may have no working-credit site yet.
+        let defaults: Vec<_> = self.private_credit().retrofit_default_claims()
+            .map(|c| (c.loan.borrower.clone(), c.loan.issue_id())).collect();
+        for (org, issue) in defaults {
+            if !self.ledger.has_default(&issue) { return Err(invalid("missing retrofit default receipt")); }
+            let plant = self.credit_plant(&org)?.clone();
+            self.register_financed_plant(&org, &plant);
+        }
         let invoice_dues = self.factory_invoice_dues(day);
         let sites: Vec<_> = self.finance.private_credit.sites.values()
             .map(|s| (s.organization.clone(), s.firm.clone(), s.status)).collect();

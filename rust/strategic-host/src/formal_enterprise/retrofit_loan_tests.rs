@@ -315,3 +315,152 @@ fn curing_a_late_coupon_resets_the_default_clock() -> io::Result<()> {
     assert_eq!(cured.due(31), (0, 0));
     Ok(())
 }
+
+#[test]
+fn joint_retrofit_default_auction_recovery() -> io::Result<()> {
+    let (b, mut w, _) = fixture(0, false)?;
+    order(&mut w)?;
+    let loan = w.private_credit().retrofit_loans().next().unwrap().clone();
+    let payee = w
+        .ledger
+        .default_account(INVESTOR)
+        .unwrap()
+        .account_id
+        .to_owned();
+    let mut loss = 0;
+    let mut before = 0;
+    for day in 1..=120 {
+        // The farm pays its operating expenses until the receiver takes control.
+        let account = w.ledger.default_account(FARM).unwrap();
+        if day <= 119 && account.available > 0 {
+            let from = account.account_id.to_owned();
+            let amount = account.available;
+            w.ledger.transfer(
+                &format!("farm-cost:{day}"),
+                &from,
+                &payee,
+                amount,
+                (day - 1) * MINUTES_PER_DAY,
+                "purchase",
+                FARM,
+            )?;
+        }
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+        let (cash, authorized) = w.ledger.cash_conservation();
+        assert_eq!(cash, authorized, "day {day}");
+        let kit = &w.private_credit().retrofits[&loan.kit];
+        if day == 30 || day == 60 || day == 90 {
+            assert_eq!(kit.first_overdue_day, Some(30));
+            assert_eq!(kit.default_day, (day == 90).then_some(90));
+        }
+        if day == 90 {
+            assert!(w
+                .ledger
+                .has_default(&format!("private_credit:issue:{}", loan.kit)));
+            assert_eq!(w.private_credit().retrofit_default_claims().count(), 1);
+        }
+        if day == 119 {
+            let lot = w
+                .auctions()
+                .listings()
+                .find(|(org, _)| **org == loan.borrower)
+                .unwrap()
+                .1;
+            assert!(lot.loans.contains(&loan.kit));
+            loss = kit.written_off();
+            assert!(loss > 0);
+            assert_eq!(w.private_credit().banks[BANK].principal_written_off, loss);
+            before = bank_cash(&w);
+            w.check_492_reload(&b)?;
+        }
+    }
+    let (lot, case) = w
+        .auctions()
+        .sales()
+        .find(|(lot, _)| lot.loans.contains(&loan.kit))
+        .unwrap();
+    assert_eq!(lot.sale.as_ref().unwrap().day, 120);
+    let kit = &w.private_credit().retrofits[&loan.kit];
+    let reversal = loss - kit.written_off();
+    assert!(reversal > 0);
+    assert_eq!(case.principal_written_off, kit.written_off());
+    assert_eq!(
+        w.private_credit().banks[BANK].principal_written_off,
+        kit.written_off()
+    );
+    assert_eq!(
+        case.principal_recovered + case.principal_written_off,
+        loan.principal
+    );
+    assert_eq!(bank_cash(&w) - before, reversal + kit.paid_interest);
+    assert_eq!(w.private_credit().retrofit_default_claims().count(), 0);
+    w.check_492_reload(&b)
+}
+
+// Both contracts mature into the same cash-constrained estate. Only actual
+// recovery receipts change the bank balance, in proportion to frozen dues.
+#[test]
+fn joint_working_capital_and_retrofit_share_one_distribution() -> io::Result<()> {
+    use crate::formal_bootstrap::finance::private_credit::{LoanOrder, LoanPurpose};
+    let (_, mut w, _) = fixture(0, false)?;
+    order(&mut w)?;
+    let kit = w.private_credit().retrofit_loans().next().unwrap().clone();
+    let principal = (kit.principal / 6).min(1000);
+    w.request_enterprise_loan(LoanOrder {
+        id: "joint-working".into(),
+        lender: BANK.into(),
+        borrower: kit.borrower.clone(),
+        principal,
+        annual_rate_bp: 1,
+        period_days: 90,
+        periods: 1,
+        purpose: LoanPurpose::WorkingCapital,
+    })?;
+    let farm = w.ledger.default_account(FARM).unwrap();
+    let account = farm.account_id.to_owned();
+    let cost = farm.available;
+    let seller = w
+        .ledger
+        .default_account(INVESTOR)
+        .unwrap()
+        .account_id
+        .to_owned();
+    w.ledger
+        .transfer("joint-cost", &account, &seller, cost, 0, "purchase", FARM)?;
+    let cash = w.ledger.cash_conservation();
+    let before = bank_cash(&w);
+    for day in 1..=119 {
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.service_retrofits()?;
+        if day == 119 {
+            w.ledger.transfer(
+                "joint-receipt",
+                &seller,
+                &account,
+                kit.principal / 2,
+                day * MINUTES_PER_DAY,
+                "goods",
+                FARM,
+            )?;
+        }
+        w.service_private_credit()?;
+        assert_eq!(w.ledger.cash_conservation(), cash);
+    }
+    let working = &w.private_credit().loans["joint-working"];
+    let retrofit = &w.private_credit().retrofits[&kit.kit];
+    let total = working.paid_principal + retrofit.paid_principal;
+    let weight = kit.principal + kit.due(90).1 + principal + working.accrued_interest;
+    assert!(working.paid_principal > 0 && working.written_off > 0);
+    assert!(retrofit.paid_principal > 0 && retrofit.written_off() > 0);
+    assert_eq!(bank_cash(&w) - before, total);
+    assert_eq!(
+        w.private_credit().banks[BANK].principal_written_off,
+        kit.principal + principal - total
+    );
+    // Largest-remainder rounding can change an award by less than one centime.
+    assert!(
+        (working.paid_principal * weight - total * (principal + working.accrued_interest)).abs()
+            < weight
+    );
+    w.validate_private_credit()
+}

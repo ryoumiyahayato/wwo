@@ -29,6 +29,9 @@ pub struct RetrofitLoan {
     pub paid_interest: i64,
     pub first_overdue_day: Option<i64>,
     pub default_day: Option<i64>,
+    /// After filing, unpaid principal is written off, recoverable only by this estate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estate_day: Option<i64>,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -75,12 +78,20 @@ fn annuity(principal: i64) -> i64 {
 }
 
 impl RetrofitLoan {
-    fn issue_id(&self) -> String {
+    pub(super) fn issue_id(&self) -> String {
         format!("private_credit:issue:{}", self.kit)
     }
 
     pub fn remaining_principal(&self) -> i64 {
         self.principal - self.paid_principal
+    }
+
+    pub fn written_off(&self) -> i64 {
+        if self.estate_day.is_some() {
+            self.remaining_principal()
+        } else {
+            0
+        }
     }
 
     pub fn due(&self, day: i64) -> (i64, i64) {
@@ -124,18 +135,20 @@ impl PrivateCredit {
     }
 
     pub fn retrofit_default_claims(&self) -> impl Iterator<Item = RetrofitClaim<'_>> {
-        self.retrofit_loans().filter_map(|loan| {
-            Some(RetrofitClaim {
-                principal: loan.remaining_principal(),
-                unpaid_interest: loan.due(loan.default_day?).1,
-                loan,
+        self.retrofit_loans()
+            .filter(|l| l.estate_day.is_none())
+            .filter_map(|loan| {
+                Some(RetrofitClaim {
+                    principal: loan.remaining_principal(),
+                    unpaid_interest: loan.due(loan.default_day?).1,
+                    loan,
+                })
             })
-        })
     }
 
     pub(super) fn retrofit_exposure(&self, lender: &str, borrower: &str) -> i64 {
         self.retrofit_loans()
-            .filter(|l| l.lender == lender && l.borrower == borrower)
+            .filter(|l| l.lender == lender && l.borrower == borrower && l.estate_day.is_none())
             .map(RetrofitLoan::remaining_principal)
             .sum()
     }
@@ -146,7 +159,7 @@ impl PrivateCredit {
             .map(|l| (l.remaining_principal, l.first_overdue_day))
             .chain(
                 self.retrofit_loans()
-                    .filter(|l| l.lender == bank)
+                    .filter(|l| l.lender == bank && l.estate_day.is_none())
                     .map(|l| (l.remaining_principal(), l.first_overdue_day)),
             )
             .fold((0, 0), |(all, late), (amount, overdue)| {
@@ -197,6 +210,7 @@ impl Offer {
             paid_interest: 0,
             first_overdue_day: None,
             default_day: None,
+            estate_day: None,
         })
     }
 }
@@ -404,6 +418,51 @@ impl InitialWorld {
                     return Err(bad());
                 }
             }
+            let estate = self
+                .auctions()
+                .listings()
+                .map(|(_, lot)| lot)
+                .chain(self.auctions().sales().map(|(lot, _)| lot))
+                .find(|lot| lot.loans.contains(key));
+            if loan.estate_day != estate.map(|lot| lot.listed) {
+                return Err(bad());
+            }
+            if let Some(lot) = estate {
+                let default = replay.default_day.ok_or_else(bad)?;
+                if default > lot.listed || lot.firm != loan.firm {
+                    return Err(bad());
+                }
+                for f in credit.flows.values().filter(|f| {
+                    f.reference == *key
+                        && (f.id.starts_with("private_credit:recovery:")
+                            || f.id.starts_with("private_credit:estate_interest:"))
+                }) {
+                    let day = f.minute / MINUTES_PER_DAY;
+                    if f.from != payer
+                        || f.to != bank.account
+                        || day < lot.listed
+                        || lot.sale.as_ref().is_some_and(|s| day > s.day)
+                    {
+                        return Err(bad());
+                    }
+                    match f.kind.as_str() {
+                        "loan_repayment"
+                            if f.id.starts_with("private_credit:recovery:")
+                                && f.amount <= replay.remaining_principal() =>
+                        {
+                            replay.paid_principal += f.amount
+                        }
+                        "private_loan_interest"
+                            if f.id.starts_with("private_credit:estate_interest:")
+                                && f.amount <= replay.due(default).1 =>
+                        {
+                            replay.paid_interest += f.amount
+                        }
+                        _ => return Err(bad()),
+                    }
+                    count += 1;
+                }
+            }
             if replay != *loan
                 || count
                     != credit
@@ -411,7 +470,7 @@ impl InitialWorld {
                         .values()
                         .filter(|f| f.reference == *key)
                         .count()
-                || loan.default_day.is_some() && !self.ledger.disputed(&loan.issue_id())
+                || loan.default_day.is_some() && !self.ledger.has_default(&loan.issue_id())
             {
                 return Err(bad());
             }

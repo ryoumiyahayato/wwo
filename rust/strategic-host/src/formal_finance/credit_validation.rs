@@ -78,7 +78,8 @@ impl InitialWorld {
             let outflow = |kind: &str| -> i128 { credit.flows.values().filter(|f| f.from == bank.account && f.kind == kind).map(|f| i128::from(f.amount)).sum() };
             let net: i128 = credit.flows.values().map(|f| if f.to == bank.account { i128::from(f.amount) }
                 else if f.from == bank.account { -i128::from(f.amount) } else { 0 }).sum();
-            let loss: i128 = credit.loans.values().filter(|l| l.order.lender == *id).map(|l| i128::from(l.written_off)).sum();
+            let loss: i128 = credit.loans.values().filter(|l| l.order.lender == *id).map(|l| i128::from(l.written_off))
+                .chain(credit.retrofit_loans().filter(|l| l.lender == *id).map(|l| i128::from(l.written_off()))).sum();
             let expected_reserve = if bank.status == BankStatus::Closed { 0 } else { bank.reserve_commitment().min(cash.cash) };
             let interest = credit.loan_carry.get(id).map_or(0, |c| i128::from(c.interest));
             if net + interest != i128::from(cash.cash) || cash.reserved != expected_reserve
@@ -288,7 +289,8 @@ impl InitialWorld {
         for (id, case) in &credit.cases {
             if !credit.sites.contains_key(id) || id != &case.organization || !(1..=day).contains(&case.opened_day)
                 || case.resolved_day.is_some_and(|d| d < case.opened_day || d > day)
-                || case.principal_written_off != credit.loans.values().filter(|l| l.order.borrower == *id && !self.auctions().archived_loan(&l.order.id)).map(|l| l.written_off).sum::<i64>() {
+                || case.principal_written_off != credit.loans.values().filter(|l| l.order.borrower == *id && !self.auctions().archived_loan(&l.order.id)).map(|l| l.written_off)
+                    .chain(credit.retrofit_loans().filter(|l| l.borrower == *id && l.estate_day == Some(case.opened_day)).map(|l| l.written_off())).sum::<i64>() {
                 return Err(invalid("invalid insolvency case"));
             }
             if [case.workers_at_filing, case.workers_retained, case.workers_released].iter().any(|n| !(0..=1_000_000_000).contains(n))
@@ -304,7 +306,8 @@ impl InitialWorld {
                     || f.id == format!("private_credit:acquire:{id}")))
                 .map(|f| i128::from(f.amount)).sum();
             let recovered: i128 = credit.flows.values().filter(|f| f.id.starts_with("private_credit:recovery:")
-                && f.minute / MINUTES_PER_DAY >= case.opened_day && credit.loans.get(&f.reference).is_some_and(|l| l.order.borrower == *id)).map(|f| i128::from(f.amount)).sum();
+                && f.minute / MINUTES_PER_DAY >= case.opened_day && (credit.loans.get(&f.reference).is_some_and(|l| l.order.borrower == *id)
+                    || credit.retrofits.get(&f.reference).is_some_and(|l| l.borrower == *id && l.estate_day == Some(case.opened_day)))).map(|f| i128::from(f.amount)).sum();
             if proceeds != i128::from(case.proceeds) || recovered != i128::from(case.principal_recovered) {
                 return Err(invalid("insolvency proceeds differ from funded receipts"));
             }

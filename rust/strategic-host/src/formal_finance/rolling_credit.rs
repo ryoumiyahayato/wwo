@@ -53,7 +53,7 @@ impl InitialWorld {
         // A closed facility releases its collateral. Do not finance a coupon or
         // buy a second machine after the ordinary AI review on the same day.
         let busy: BTreeSet<_> = credit.loans().filter(|l| !l.closed).map(|l| &l.order.borrower)
-            .chain(credit.retrofit_loans().filter(|l| l.remaining_principal() > 0).map(|l| &l.borrower))
+            .chain(credit.retrofit_loans().filter(|l| l.estate_day.is_none() && l.remaining_principal() > 0).map(|l| &l.borrower))
             .chain(credit.investments.values().filter(|i| i.minute / MINUTES_PER_DAY == day)
                 .map(|i| &i.organization)).collect();
         let reserved = self.pending_machine_firms()?;
