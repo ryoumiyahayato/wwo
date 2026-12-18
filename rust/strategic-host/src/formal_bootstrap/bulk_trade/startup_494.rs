@@ -152,7 +152,7 @@ impl InitialWorld {
         for row in rows {
             let firm = format!("firm:{}",row.firm);
             let account = roster.get(&firm).and_then(|owner| self.ledger.default_account(owner));
-            if let Some(account) = account {
+            if let Some(account) = account.as_ref() {
                 free.entry(account.account_id.to_owned()).or_insert_with(|| {
                     let senior = i64::try_from(self.wages.unpaid_for(account.account_id)).unwrap_or(i64::MAX);
                     account.available.saturating_sub(senior).max(0)
