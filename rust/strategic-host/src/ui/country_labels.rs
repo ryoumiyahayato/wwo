@@ -13,7 +13,7 @@ const OUTLINE: [Point; 8] = [
     [-1.5, 0.], [1.5, 0.], [0., -1.5], [0., 1.5],
     [-1., -1.], [1., -1.], [-1., 1.], [1., 1.],
 ];
-const INK: [u8; 4] = [13, 16, 19, 255];
+
 const MIN_SCALE: f32 = 0.78;
 const MAX_SCALE: f32 = 6.0;
 const FALLBACK_MAX_SCALE: f32 = 3.55;
@@ -34,19 +34,22 @@ struct LabelGlyph {
 
 pub(super) struct Layout {
     pub area: [f32; 4],
+    compact: f32,
     quads: Vec<Quad>,
 }
 
 impl Layout {
     pub fn draw(&self, map_type: &mut Mesh, hud_type: &mut Mesh, selected: bool) {
         // Draw every outline before the fill so adjacent glyphs cannot darken one another.
+        let stroke = 1. - 0.39 * self.compact;
+        let ink = [13, 16, 19, (255. - 116. * self.compact) as u8];
         for [dx, dy] in OUTLINE {
             for quad in &self.quads {
                 let mesh = if quad.dedicated { &mut *map_type } else { &mut *hud_type };
-                mesh.image_quad(quad.points.map(|[x, y]| [x + dx, y + dy]), quad.uv, INK);
+                mesh.image_quad(quad.points.map(|[x, y]| [x + dx * stroke, y + dy * stroke]), quad.uv, ink);
             }
         }
-        let color = if selected { [255, 222, 138, 255] } else { [255, 248, 227, 255] };
+        let color = if selected { [255, 222, 138, 255] } else { [255, 248, 227, (255. - 37. * self.compact) as u8] };
         for quad in &self.quads {
             let mesh = if quad.dedicated { &mut *map_type } else { &mut *hud_type };
             mesh.image_quad(quad.points, quad.uv, color);
@@ -59,7 +62,7 @@ pub(super) fn layout(
 ) -> Option<Layout> {
     let shape = match territory {
         Some(territory) => projected_territory(territory, projection)?,
-        None => Projected { room: [f32::INFINITY; 2], size: 0., slope: 0., curvature: 0. },
+        None => Projected { compact: 0., radius: 0., room: [f32::INFINITY; 2], size: 0., slope: 0., curvature: 0. },
     };
     let size = shape.size;
     let name = skin.country_label_text(name);
@@ -74,8 +77,10 @@ pub(super) fn layout(
     } else {
         0.86
     };
-    let tracking = (0.40 + 2.35 * weight).min(3.35);
-    let extra_tracking = 1.45 * large;
+    let compact = shape.compact;
+    let font_scale = font_scale.min(MAX_SCALE - (MAX_SCALE - 1.39) * compact);
+    let tracking = (0.40 + 2.35 * weight).min(3.35) * (1. - 0.60 * compact);
+    let extra_tracking = 1.45 * large * (1. - compact);
     let glyphs = |large_raster| name.chars().map(|character| {
         let use_kai = cjk(character) || cjk_name && (character.is_whitespace() || character.is_ascii_punctuation());
         if let Some(glyph) = fonts::glyph(character, use_kai, large_raster) {
@@ -123,19 +128,24 @@ pub(super) fn layout(
     // Limit the tangent even on the limb of the globe. Only the baseline
     // moves vertically. Glyphs remain upright in increasing screen x.
     let bend = (shape.curvature * width).clamp(-0.18, 0.18) / width;
+    // Keep the centre of a small flag free, even on a sloping baseline.
+    // Shift before computing both the collision box and the selection hit.
+    let shift = compact * (shape.radius + (hi[1] - lo[1]) * scale * 0.55);
     for quad in &mut quads {
         let x = ((quad.points[0][0] + quad.points[1][0]) * 0.5 - mid[0]) * scale;
         let dy = x * (shape.slope + bend * x);
         quad.points = quad.points.map(|[u, v]| [
-            center[0] + (u - mid[0]) * scale, center[1] + (v - mid[1]) * scale + dy,
+            center[0] + (u - mid[0]) * scale, center[1] + shift + (v - mid[1]) * scale + dy,
         ]);
     }
     let [lo, hi] = bounds(&quads)?;
     let area = [lo[0] - 4., lo[1] - 3., hi[0] - lo[0] + 8., hi[1] - lo[1] + 6.];
-    Some(Layout { area, quads })
+    Some(Layout { area, quads, compact })
 }
 
 struct Projected {
+    radius: f32,
+    compact: f32,
     room: Point,
     size: f32,
     slope: f32,
@@ -174,7 +184,13 @@ fn projected_territory(territory: &LabelTerritory, projection: &PointProjection)
         }
         _ => 0.,
     };
-    Some(Projected { room, size, slope, curvature })
+    // sqrt(det) is local pixels/km. Ease into the 50 km ruler and
+    // keep the offset through the entire flag fade before returning to atlas labels.
+    let mpp = 1000. / f64::from(det.sqrt());
+    let compact = (crate::camera::smooth(480., 625., mpp)
+        * (1. - crate::camera::smooth(1250., 1500., mpp))
+        * (1. - crate::camera::smooth(630., 880., size.into()))) as f32;
+    Some(Projected { room, size, slope, curvature, compact, radius: diameter * 0.5 })
 }
 
 fn typeset(glyphs: &[LabelGlyph], tracking: f32) -> Vec<Quad> {

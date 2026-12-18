@@ -17,6 +17,7 @@ use wwo_map_lab::{
 mod city_walls;
 pub(crate) mod corridors;
 mod forests;
+mod great_walls;
 pub(crate) mod live_traffic;
 mod placement;
 pub(crate) use placement::CityMask;
@@ -363,7 +364,7 @@ fn plume(
     }
 }
 
-const SHADER: &str = concat!(include_str!("ground_frame.wgsl"),"\n",include_str!("cold_scene/instances.wgsl"));
+const SHADER: &str = concat!(include_str!("ground_frame.wgsl"),"\n",include_str!("cold_scene/instances.wgsl"),"\n",include_str!("cold_scene/great_walls.wgsl"));
 
 fn pipeline(
     device: &wgpu::Device,
@@ -396,7 +397,7 @@ fn pipeline(
         },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: wgpu::TextureFormat::Depth32Float,
-            depth_write_enabled: fragment == "solid",
+            depth_write_enabled: matches!(fragment, "solid" | "frontier"),
             depth_compare: wgpu::CompareFunction::LessEqual,
             stencil: Default::default(),
             bias: Default::default(),
@@ -406,7 +407,7 @@ fn pipeline(
         cache: None,
         vertex: wgpu::VertexState {
             module: &shader,
-            entry_point: Some(if shadow { "base" } else { "vs" }),
+            entry_point: Some(match fragment { "shadow" => "base", "frontier" => "frontier_vertex", _ => "vs" }),
             compilation_options: Default::default(),
             buffers: &layouts[usize::from(shadow)..],
         },
@@ -443,7 +444,8 @@ impl Clock {
 
 pub(crate) struct Scene {
     pub(crate) forest: forests::Forest,
-    walls: city_walls::Walls,
+    city_walls: city_walls::Walls,
+    great_walls: great_walls::Walls,
     fixed: Vec<Pose>,
     landmarks: BTreeMap<String, usize>,
     supercities: BTreeMap<GpuMeshId, String>,
@@ -523,7 +525,7 @@ impl Scene {
         };
         plan.instances.iter().copied().for_each(count);
         eprintln!("P77 opening world kit {totals:?}");
-        let walls = city_walls::Walls::upload(device, &plan)?;
+        let city_walls = city_walls::Walls::upload(device, &plan)?;
         *ground = plan.ground;
         let mut supercities = BTreeMap::new();
         for (&name, &i) in &plan.landmarks {
@@ -562,7 +564,7 @@ impl Scene {
             .filter(|p| p.pigment & !PAINT == CORNER)
             .count();
         let capacity = (fixed.len()
-            + walls.count
+            + city_walls.count
             + plan.crossings.models.len()
             + corners
             + MAX_PUFFS
@@ -592,7 +594,8 @@ impl Scene {
         fixed.extend(plan.crossings.models);
         Ok(Self {
             forest,
-            walls,
+            city_walls,
+            great_walls: great_walls::Walls::new(device, format, grid, water, elevation)?,
             fixed,
             traffic,
             landmarks: plan
@@ -624,10 +627,10 @@ impl Scene {
 
     pub(crate) fn status(&self) -> Value {
         let (ships, trains) = self.traffic.counts();
-        let fixed = self.fixed.len() + self.walls.count;
+        let fixed = self.fixed.len() + self.city_walls.count;
         serde_json::json!({
-            "city_tiers":self.city_counts, "fixed":fixed, "city_wall_instances":self.walls.count,
-            "visible_city_wall_instances":if self.rows.is_empty() {0} else {self.walls.visible()},
+            "city_tiers":self.city_counts, "fixed":fixed, "city_wall_instances":self.city_walls.count,
+            "visible_city_wall_instances":if self.rows.is_empty() {0} else {self.city_walls.visible()},
             "ships":ships,"trains":trains,"instance_capacity":fixed+self.traffic.max_instances(),
             "total_instances":fixed+self.traffic.instances(),
             "visible_instances":self.rows.len()-self.smoke_range.len(),
@@ -645,7 +648,7 @@ impl Scene {
     }
 
     pub(crate) fn visible(&self) -> bool {
-        !self.rows.is_empty() || self.forest.visible()
+        !self.rows.is_empty() || self.forest.visible() || self.great_walls.visible()
     }
 
     pub(crate) fn prepare(
@@ -662,11 +665,12 @@ impl Scene {
         self.rows.clear();
         self.smoke_range = 0..0;
         self.batches.clear();
+        let view = View::new(camera, size);
+        self.great_walls.prepare(queue, &view, active.is_some());
         let Some(network) = active.filter(|_| camera.mpp < traffic::MAX_MPP) else {
             self.traffic.clear(clock);
             return;
         };
-        let view = View::new(camera, size);
         let buckets = &mut self.buckets;
         let mut stage = |pose: Pose, stationary: bool| {
             if let Some(matrix) = view.matrix(pose) {
@@ -722,7 +726,7 @@ impl Scene {
             self.rows.append(part);
             self.batches.push((id, start..self.rows.len() as u32));
         }
-        self.walls.stage(&view, &mut self.rows);
+        self.city_walls.stage(&view, &mut self.rows);
         let start = self.rows.len() as u32;
         self.rows.append(&mut self.smoke);
         self.smoke_range = start..self.rows.len() as u32;
@@ -747,12 +751,13 @@ impl Scene {
     ) {
         pass.set_bind_group(0,grid,&[]);
         self.forest.draw(pass, meshes, &self.shadow, &self.opaque);
+        self.great_walls.draw(pass);
         if self.rows.is_empty() {
             return;
         }
         pass.set_pipeline(&self.shadow);
         pass.set_vertex_buffer(0, self.buffer.slice(..));
-        self.walls.shadows(pass);
+        self.city_walls.shadows(pass);
         for (id, range) in &self.batches {
             if !meshes.is_vehicle(*id) {
                 pass.draw(0..6, range.clone());
@@ -769,7 +774,7 @@ impl Scene {
         ] {
             pass.set_pipeline(pipeline);
             if sites {
-                self.walls.draw(pass);
+                self.city_walls.draw(pass);
             }
             for (id, range) in &self.batches {
                 let mesh = meshes.mesh(*id).expect("resident opening asset");
