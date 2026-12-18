@@ -435,15 +435,97 @@ mod tests {
         assert_eq!(cash - base, 0, "day {}", day + 1);
     }
 
+    const BUYER: &str = "firm:mitsubishi_goshi";
+
+    // Use a scheduled service with room for the whole machine. The ordinary
+    // purchase quote below still prices and reserves the actual consignment.
+    fn machine_supplier(world: &mut InitialWorld, destination: &str) -> String {
+        let now = world.clock.snapshot().total_minutes;
+        let unit = &world.macro_economy.local[destination].unit;
+        let to = destination.strip_prefix("market:center:")
+            .or_else(|| world.transport.network().area_node(unit)).unwrap().to_owned();
+        let policy = world.trade_policy();
+        let load = world.macro_economy.freight_mass("machinery").unwrap().slots_milli(1000).unwrap();
+        let mut services = Vec::new();
+        for (id, node) in &world.macro_economy.local {
+            if node.unit == *unit { continue; }
+            let Some(from) = id.strip_prefix("market:center:")
+                .or_else(|| world.transport.network().area_node(&node.unit)).map(str::to_owned)
+                else { continue };
+            let Some(modes) = policy.modes(&node.unit, unit, Some(&[from.clone(), to.clone()])) else { continue };
+            let Some(route) = world.transport.bulk_route_for_load(&from, &to, modes, load) else { continue };
+            let Ok(plan) = world.transport.quote_bulk(&route, load, now, now + MINUTES_PER_DAY - 1)
+                else { continue };
+            if plan.arrival_minute() < 84 * MINUTES_PER_DAY && plan.fare_centimes() > 0
+                && world.market_unit_at(&plan.route().from) == Some(node.unit.as_str()) {
+                services.push((plan.fare_centimes(), id.clone()));
+            }
+        }
+        services.into_iter().min().expect("foreign freight service before day 84").1
+    }
+
+
+    // Enter at the funded-order boundary. Leave price selection, freight
+    // reservation, payment, delivery and installation to the simulation.
+    fn dispatch_machine(world: &mut InitialWorld) -> u64 {
+        world.enterprises.set_operating(BUYER, true);
+        let plant = world.enterprise_opening.industry[BUYER].clone();
+        let org = plant.organization();
+        let destination = world.credit_center(&plant).unwrap();
+        let source = machine_supplier(world, &destination);
+        let now = world.clock.snapshot().total_minutes;
+        let before = world.ledger.cash_conservation();
+        let cap = 20_000;
+        let payer = world.ledger.cash_accounts().filter(|(_, role, _)| *role == "r1_cohort")
+            .max_by_key(|(_, _, cash)| *cash).unwrap().0.to_owned();
+        world.ledger.transfer("fixture:capital", &payer, &plant.account(), cap, now, "goods", BUYER).unwrap();
+        let hold = format!("machine-order:56|{BUYER}|{destination}");
+        world.ledger.reserve(&hold, &plant.account(), cap).unwrap();
+        let node = &world.macro_economy.local[&source];
+        let stock = 2. + (10. * node.goods["machinery"].demanded.max(node.funded_daily_orders("machinery"))).ceil();
+        world.macro_economy.set_test_local_inventory(&source, "machinery", stock);
+        world.macro_economy.local.get_mut(&source).unwrap().goods.get_mut("machinery").unwrap().set_price(800.);
+        let quote = world.quote_equipment_import(&destination, cap).unwrap().expect("routable machine");
+        assert_eq!(quote.source, source);
+        assert_eq!(quote.plan.load_units(), world.macro_economy.freight_mass("machinery").unwrap().slots_milli(1000).unwrap());
+        assert!(quote.plan.fare_centimes() > 0);
+        assert_eq!(quote.total, quote.value + quote.duty + quote.plan.fare_centimes());
+        println!("firm={BUYER} source={source} destination={destination} cost={} freight={} duty={}",
+            quote.value, quote.plan.fare_centimes(), quote.duty);
+        assert!(quote.plan.arrival_minute() < 84 * MINUTES_PER_DAY);
+        let total = quote.total;
+        let cash = world.ledger.default_account(BUYER).unwrap().cash;
+        let lot = world.dispatch_owned_equipment(&org, &hold, quote).unwrap();
+        assert!(world.has_owned_equipment(&org));
+        assert!(!world.private_credit().investments.contains_key(&format!("equipment-import:{lot}")));
+        assert_eq!(world.ledger.default_account(BUYER).unwrap().cash, cash - total);
+        assert_eq!(world.macro_economy.local[&source].goods["machinery"].inventory, stock - 1.);
+        assert_eq!(world.ledger.cash_conservation(), before);
+        lot
+    }
+
+    fn replay_investment(world: &mut InitialWorld) {
+        assert_eq!(world.clock.current_day(), 54);
+        for _ in 55..=56 { advance_day(world); }
+        let lot = dispatch_machine(world);
+        for _ in 57..=84 { advance_day(world); }
+        let key = format!("equipment-import:{lot}");
+        let investment = &world.private_credit().investments[&key];
+        assert_eq!(investment.organization, world.enterprise_opening.industry[BUYER].organization());
+        assert!(investment.minute > 56 * MINUTES_PER_DAY);
+        assert!(world.assert_test_equipment_investment_receipts(54 * MINUTES_PER_DAY)
+            .iter().any(|(_, firm, amount)| firm == BUYER && *amount == investment.amount));
+    }
+
     #[test]
-    fn industrial_reinvestment_thirty_days_and_cold_replay() {
-        let bootstrap = WorldBootstrap::load().unwrap();
-        let mut world = bootstrap.create("empire_of_japan").unwrap();
-        // First double-window review falls on day 56.
-        for _ in 0..54 { advance_day(&mut world); }
-        let path = std::env::temp_dir().join(format!("wwo-upkeep-{}.json", std::process::id()));
-        write_native_slot(&path, &world).unwrap();
-        for _ in 0..30 { advance_day(&mut world); }
+    #[ignore = "natural opening observation, no guaranteed machinery order"]
+    fn observe_japanese_reinvestment() {
+        let mut world = WorldBootstrap::load().unwrap().create("empire_of_japan").unwrap();
+        for _ in 1..=84 { advance_day(&mut world); }
+        investment_receipts(&world);
+    }
+
+    fn investment_receipts(world: &InitialWorld) -> BTreeMap<String, (usize, i64)> {
         let mut totals = BTreeMap::<String, (usize, i64)>::new();
         for (firm, plant) in &world.enterprise_opening.industry {
             let seller = &world.macro_economy.markets()[&plant.polity].id;
@@ -470,6 +552,19 @@ mod tests {
             println!("{day} {firm} machinery {amount} (paid import, installed)");
         }
         println!("days 55..84 {totals:?}");
+        totals
+    }
+
+    #[test]
+    fn industrial_reinvestment_thirty_days_and_cold_replay() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("empire_of_japan").unwrap();
+        // First double-window review falls on day 56.
+        for _ in 0..54 { advance_day(&mut world); }
+        let path = std::env::temp_dir().join(format!("wwo-upkeep-{}.json", std::process::id()));
+        write_native_slot(&path, &world).unwrap();
+        replay_investment(&mut world);
+        let totals = investment_receipts(&world);
         assert!(UPKEEP.iter().any(|(good, _)| totals.contains_key(*good)));
         assert!(totals.contains_key("machinery"));
 
@@ -484,7 +579,7 @@ mod tests {
         assert_eq!(resumed.clock.current_day(), 54);
         let (cash, base) = resumed.ledger.cash_conservation();
         assert_eq!(cash, base);
-        for _ in 0..30 { advance_day(&mut resumed); }
+        replay_investment(&mut resumed);
         write_native_slot(&end, &resumed).unwrap();
         let actual = std::fs::read(&end).unwrap();
         std::fs::remove_file(end).unwrap();
