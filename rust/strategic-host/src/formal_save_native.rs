@@ -399,7 +399,7 @@ impl WorldBootstrap {
         // No candidate is returned to the session until this report and the
         // subsequent dependent restore steps have succeeded.
         let mut report = DiagnosticReport::new("save.restore.integrity");
-        report.extend(world.enterprises.diagnostics(&world.enterprise_opening, i64::from(day), &saved.finance.private_credit));
+        report.extend(world.enterprises.diagnostics(&world.enterprise_opening, i64::from(day), &saved.finance.private_credit, &saved.finance.auctions));
         report.extend(world.livelihood_diagnostics(day, world.activities.meal_milli_for_recovery));
         report.extend(world.households.diagnostics(minute,
             |person| world.population.unit_for_person(person).is_some(), |place| world.can_reside_at(place)));

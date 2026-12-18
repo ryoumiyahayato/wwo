@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    formal_bootstrap::{ai::Batch, finance::private_credit::BankPolicy, WorldBootstrap},
+    formal_bootstrap::{ai::Batch, finance::private_credit::{BankPolicy, EnterpriseStatus}, WorldBootstrap},
     formal_enterprise::{EnterpriseEquity, EnterpriseOpening},
     formal_ledger::Ledger,
     formal_macro::StopReason,
@@ -173,38 +173,13 @@ fn loss_fixture(bank_capital: i64) -> InitialWorld {
 }
 
 #[test]
-fn two_unfunded_losses_release_workers_pay_creditors_and_escrow_residue() {
-    // The initial loan already exhausts the lender's 20% single-name limit.
+fn two_losses_without_mature_debt_do_not_file() {
     let mut world = loss_fixture(1_000);
-    let site = &world.private_credit().sites[COMPANY];
-    assert_eq!(site.status, EnterpriseStatus::Liquidating);
-    assert_eq!((site.daily_capacity, site.employed, site.staffed_positions), (0, 0, 0));
-    assert!(world.enterprises.stopped.contains(FIRM));
-    assert!(!world.enterprises.industry_staffed_positions.contains_key(FIRM));
-    assert_eq!(world.private_credit().cases[COMPANY].workers_released, 10);
-    let center = world.credit_center(&world.enterprise_opening.industry[FIRM]).unwrap();
-    let cash = world.macro_economy.local[&center].producer_cash;
-    let bank = world.private_credit().banks[BANK].owner();
-    let before = world.ledger.default_account(&bank).unwrap().cash;
-    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
     world.service_private_credit().unwrap();
-    let credit = world.private_credit();
-    let case = &credit.cases[COMPANY];
-    assert_eq!(credit.sites[COMPANY].status, EnterpriseStatus::Closed);
-    assert_eq!(case.resolved_day, Some(57));
-    assert_eq!(case.principal_recovered, 200);
-    let loan = &credit.loans["initial"];
-    assert!(loan.closed && loan.paid_interest > 0 && loan.paid_interest == loan.accrued_interest);
-    assert_eq!(world.ledger.default_account(&bank).unwrap().cash - before, 200 + loan.paid_interest);
-    assert_eq!(world.macro_economy.local[&center].producer_cash, cash - case.proceeds as f64);
-    assert_eq!(case.unclaimed_equity, case.proceeds - 200 - loan.paid_interest);
-    assert_eq!(world.ledger.default_account(&format!("firm:estate_equity:{COMPANY}")).unwrap().cash, case.unclaimed_equity);
-    assert_eq!(world.ledger.default_account(FIRM).unwrap().cash, 0);
-    world.validate_private_credit().unwrap();
+    assert_eq!(world.private_credit().sites[COMPANY].status, EnterpriseStatus::Operating);
+    assert!(world.private_credit().cases.is_empty());
+    assert_eq!(world.private_credit().loans["initial"].remaining_principal, 200);
     conserved(&world.ledger);
-    let settled = world.ledger.snapshot();
-    world.service_private_credit().unwrap();
-    assert!(settled == world.ledger.snapshot());
 }
 
 #[test]
@@ -219,23 +194,10 @@ fn available_working_capital_prevents_liquidation() {
 }
 
 #[test]
-fn idle_debt_free_firm_returns_real_proceeds_to_registered_owner() {
+fn idle_debt_free_firm_keeps_its_equity() {
     let mut world = loss_fixture(0);
-    assert_eq!(world.private_credit().sites[COMPANY].status, EnterpriseStatus::Liquidating);
-    assert!(world.private_credit().loans.is_empty());
     world.service_private_credit().unwrap();
-    world.validate_private_credit().unwrap();
-    let owner = world.enterprise_equity(COMPANY).unwrap().manager.clone();
-    let before = world.ledger.default_account(&owner).unwrap().cash;
-    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
-    world.service_private_credit().unwrap();
-    let case = &world.private_credit().cases[COMPANY];
-    assert_eq!(world.private_credit().sites[COMPANY].status, EnterpriseStatus::Closed);
-    assert!(case.proceeds > 0);
-    assert_eq!(case.equity_returned, case.proceeds);
-    assert_eq!(world.ledger.default_account(&owner).unwrap().cash, before + case.proceeds);
-    assert!(world.enterprise_equity(COMPANY).is_none());
-    assert_eq!(case.equity_snapshot.as_ref().unwrap()[&owner], 10_000);
-    assert_eq!(world.ledger.default_account(FIRM).unwrap().cash, 0);
+    assert!(world.private_credit().cases.is_empty());
+    assert!(world.enterprise_equity(COMPANY).is_some());
     conserved(&world.ledger);
 }

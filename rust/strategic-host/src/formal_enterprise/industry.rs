@@ -548,7 +548,8 @@ impl Enterprises {
     }
 
     pub(super) fn industry_diagnostics(&self, opening: &EnterpriseOpening, day: i64,
-        credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> Vec<Diagnostic> {
+        credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit,
+        auctions: &crate::formal_bootstrap::finance::auction::AuctionBook) -> Vec<Diagnostic> {
         let mut errors = Vec::new();
         let empty = BTreeMap::new();
         let rows = self.industry_batches.as_ref().unwrap_or(&empty);
@@ -560,7 +561,14 @@ impl Enterprises {
                 let plant = opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant))
                     .or_else(|| self.construction.plant(firm));
                 let plant = self.lines.get(firm).map(|line| &line.plant).or(plant);
-                if !rows.contains_key(firm) || plant.is_none_or(|p| stock.len() != p.opening_stock_milli.len()
+                // Before the first shift only paid inventory sales reduce opening lots.
+                let cleared = auctions.last_sale(firm).is_some() && plant.is_some_and(|p| stock.iter().all(|(g,q)| {
+                    let sold: i128 = auctions.sales().filter(|(l,_)| l.firm == *firm)
+                        .map(|(l,_)| i128::from(l.inventory.get(g).copied().unwrap_or(0))
+                            - i128::from(l.prepaid.get(g).copied().unwrap_or(0))).sum();
+                    i128::from(*q) + sold == i128::from(p.remaining_material_milli(g))
+                }));
+                if !rows.contains_key(firm) && !cleared || plant.is_none_or(|p| stock.len() != p.opening_stock_milli.len()
                     || stock.iter().any(|(id, qty)| p.opening_stock_milli.get(id).is_none_or(|cap| !(0..=*cap).contains(qty)))) {
                     errors.push(enterprise_error(firm, "industry_materials_milli", "厂内预付料归属、品种或余额无效"));
                 }

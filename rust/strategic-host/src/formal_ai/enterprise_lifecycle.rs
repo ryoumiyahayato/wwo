@@ -2,7 +2,7 @@
 use super::{InitialWorld, REVIEW_DAYS};
 use crate::formal_bootstrap::{
     character_actions::{ActionOutcome, CharacterAction},
-    finance::private_credit::{BankStatus, BankruptcyCase, EnterpriseStatus, LoanOrder, LoanPurpose},
+    finance::private_credit::{BankStatus, LoanOrder, LoanPurpose},
 };
 #[cfg(test)]
 use crate::formal_clock::MINUTES_PER_DAY;
@@ -81,22 +81,7 @@ impl InitialWorld {
                 }
             }
         }
-        let credit = &mut self.finance.private_credit;
-        let site = credit.sites.get_mut(&id).unwrap();
-        site.status = EnterpriseStatus::Administration;
-        site.employed = 0;
-        credit.cases.insert(id.clone(), BankruptcyCase {
-            organization: id.clone(), opened_day: day, workers_at_filing: site.staffed_positions,
-            ..Default::default()
-        });
-        self.ledger.retire_factory_operator(&id)?;
-        self.begin_enterprise_liquidation(&id)?;
-        self.enterprises.industry_staffed_positions.remove(&firm);
-        self.enterprises.industry_restart_limits.remove(&firm);
-        // The daily estate dispatcher sells real lots, services principal
-        // and interest, then distributes or escrows the remaining equity.
-        self.report_firm(format!("bankruptcy:{id}"), &id, None, "停产清算",
-            "连续两期经营亏损，现款耗尽且无周转资金，已遣散工人并移交清算。".into());
+        // Losses justify a financing review. Only the daily arrears clock can file.
         Ok(())
     }
 }

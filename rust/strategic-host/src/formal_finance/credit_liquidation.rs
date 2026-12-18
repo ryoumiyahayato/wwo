@@ -74,7 +74,9 @@ impl InitialWorld {
         let center = self.credit_center(&plant)?;
         let minute = self.ledger.last_minute().max(day * MINUTES_PER_DAY);
         let mut complete = true;
-        for good in plant.inputs.keys() {
+        let materials: std::collections::BTreeSet<_> = plant.inputs.keys().chain(plant.initial_materials().keys())
+            .chain(site.prepaid_materials_milli.keys()).cloned().collect();
+        for good in &materials {
             let site = &self.finance.private_credit.sites[asset];
             let offered = (self.enterprises.opening_balance(&plant, good)
                 + site.prepaid_materials_milli.get(good).copied().unwrap_or(0)
@@ -99,6 +101,9 @@ impl InitialWorld {
             complete &= sold == offered;
         }
 
+        // New estates sell the installed plant intact. Only pre-auction slots
+        // with the legacy disposal contract may sell machinery as inventory.
+        if self.finance.auctions.active.contains_key(estate) { return Ok(complete); }
         let offered = equipment_quantity - disposed_quantity as i64;
         if offered == 0 { return Ok(complete); }
         if let Some(record) = self.finance.private_credit.sites[asset].equipment_disposals.get(&day) {
@@ -228,12 +233,13 @@ mod tests {
         assert_eq!(world.ledger.default_account(FOREST_FIRM).unwrap().cash, 0);
         for _ in 0..3 {
             // An actual quote shock makes logging unprofitable; the ordinary
-            // dispatcher records arrears and opens administration itself.
+            // dispatcher records arrears before the legacy filing below.
             for good in plant.outputs.keys() {
                 world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(1.);
             }
             world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         }
+        super::super::credit_tests::legacy_administration(&mut world,FOREST);
         assert_eq!(world.private_credit().sites[FOREST].status, EnterpriseStatus::Administration);
         assert_eq!(world.private_credit().sites[FOREST].peak_capacity, 3);
         assert_eq!(world.private_credit().sites[FOREST].equipment_value, 22_000);

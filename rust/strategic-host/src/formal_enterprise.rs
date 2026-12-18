@@ -221,8 +221,9 @@ impl Enterprises {
     }
 
     pub(crate) fn diagnostics(&self, opening: &EnterpriseOpening, day: i64,
-        credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> Vec<Diagnostic> {
-        let mut errors = self.industry_diagnostics(opening, day, credit);
+        credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit,
+        auctions: &crate::formal_bootstrap::finance::auction::AuctionBook) -> Vec<Diagnostic> {
+        let mut errors = self.industry_diagnostics(opening, day, credit, auctions);
         for (firm, wear) in &self.industry_wear {
             let batches = self.industry_batches.as_ref().and_then(|rows| rows.get(firm));
             let plant = opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant))
@@ -280,7 +281,7 @@ impl Enterprises {
     #[cfg(test)]
     pub(crate) fn validate(&self, opening: &EnterpriseOpening, day: i64,
         credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> bool {
-        self.diagnostics(opening, day, credit).is_empty()
+        self.diagnostics(opening, day, credit, &Default::default()).is_empty()
     }
 
     fn material_capacity(&self, firm: &Firm, site: &Site) -> i64 {

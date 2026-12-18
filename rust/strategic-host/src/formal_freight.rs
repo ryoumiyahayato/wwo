@@ -176,6 +176,9 @@ impl InitialWorld {
         }
         self.close_counter_history(now - WINDOW);
         self.ledger.wage_dependencies(now - WINDOW, &mut days, &mut live, self.intraday.wages.take());
+        // Estate payments may outlive fully paid shift records.
+        live.references.extend(self.finance.auctions.claims()
+            .filter(|(id, _)| id.starts_with("work:")).map(|(id, _)| id.clone()));
         self.wages.close_history(now - WINDOW, &days, &mut live);
         self.finance.close_debts(&self.ledger, now - WINDOW, &mut live);
         self.finance.private_credit.close_history(now - WINDOW, &self.ledger);

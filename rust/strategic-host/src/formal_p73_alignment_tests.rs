@@ -495,6 +495,16 @@ fn p492_joint_90_days() -> io::Result<()> {
             assert!(!world.macro_economy.shipments().is_empty());
             world.check_492_reload(&bootstrap)?;
         }
+        let pool=world.auctions();
+        let sold_count=pool.sales().count();
+        eprintln!("493A day={day} filed={} open={} sold={sold_count} cross={} auction_cash={} inventory_cash={} supplier_loss={} bank_loss={} wage_loss={}",
+            sold_count+pool.listings().count(),pool.listings().count(),
+            pool.sales().filter(|(l,_)|l.sale.as_ref().unwrap().cross_market).count(),
+            pool.sales().map(|(l,_)|l.sale.as_ref().unwrap().price).sum::<i64>(),
+            pool.sales().map(|(l,c)|c.proceeds-l.sale.as_ref().unwrap().price).sum::<i64>()+world.private_credit().bankruptcies().map(|c|c.proceeds).sum::<i64>(),
+            pool.claims().filter(|(_,c)| c.kind==crate::formal_bootstrap::finance::auction::ClaimKind::Supplier).map(|(_,c)|c.written_off).sum::<i64>(),
+            world.private_credit().banks().map(|b|b.principal_written_off).sum::<i64>(),
+            pool.wage_shocks().map(|(_,_,n)|n).sum::<i64>());
         eprintln!("492 day={day} bought={} sold={} bulk={bulk_sales} machine_days={running} firm_days={shifts} blocked={blocked} blocked_firm_days={blocked_firm_days} all_blocked={all_blocked} retrofit={:?}",
             bought.len(), sold.len(), world.retrofit_counts());
     }
