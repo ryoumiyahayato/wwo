@@ -498,6 +498,7 @@ impl Ledger {
         self.accounts.get_mut(&voucher.account).unwrap().balance += delta;
         self.last_minute = voucher.minute;
         self.money.ids.insert(voucher.id.clone());
+        #[cfg(test)] crate::shadow489::emit("voucher", "phase\tminute\tid\tkind\taccount\tdelta\tbalance", format_args!("{}\t{}\t{}\t{}\t{}\t{}\t{}", crate::shadow489::current(), voucher.minute, voucher.id, format!("{:?}",voucher.kind), voucher.account, delta, self.accounts[&voucher.account].balance));
         self.money.monetary_vouchers.push(voucher);
         Ok(())
     }
@@ -690,6 +691,7 @@ impl Ledger {
             return Err(error);
         }
         if let Err(error) = pay(self, market) {
+            #[cfg(test)] crate::shadow489::emit("rollback", "phase\tid", format_args!("{}\t{}", crate::shadow489::current(), id));
             self.transactions.pop();
             self.accounts.get_mut(SOURCE).unwrap().receipts.pop();
             self.accounts.get_mut(&account).unwrap().receipts.pop();
@@ -861,6 +863,7 @@ impl Ledger {
             return Err(invalid("invalid or out-of-order formal transaction"));
         }
         self.apply_receipts(std::slice::from_ref(&receipt), &BTreeMap::new())?;
+        #[cfg(test)] self.shadow_payment(&receipt,kind,reference,"",receipt.amount,0);
         self.append_receipt(receipt, kind, reference);
         Ok(())
     }
@@ -917,6 +920,7 @@ impl Ledger {
             return Err(invalid("reservation exceeds available funds"));
         }
         account.reserved += amount;
+        #[cfg(test)] crate::shadow489::emit("hold", "phase\tid\taccount\tbalance\tbefore\tafter", format_args!("{}\t{}\t{}\t{}\t{}\t{}", crate::shadow489::current(), id, account_id, account.balance, account.reserved-amount, account.reserved));
         regional.reservations.insert(id.to_owned(), Reservation { account_id: account_id.to_owned(), amount });
         Ok(())
     }
@@ -928,6 +932,7 @@ impl Ledger {
             return Err(invalid("invalid reservation release"));
         }
         self.accounts.get_mut(&reservation.account_id).unwrap().reserved -= amount;
+        #[cfg(test)] {let a=&self.accounts[&reservation.account_id]; crate::shadow489::emit("hold", "phase\tid\taccount\tbalance\tbefore\tafter", format_args!("{}\t{}\t{}\t{}\t{}\t{}", crate::shadow489::current(), id, reservation.account_id, a.balance, a.reserved+amount, a.reserved)); }
         reservation.amount -= amount;
         if reservation.amount == 0 {
             regional.reservations.remove(id);
@@ -980,6 +985,17 @@ impl Ledger {
             ("releases", typed_map(releases.iter().map(|(id, amount)| (id, typed_int(*amount))))),
             ("minute", typed_int(minute)),
         ]));
+        #[cfg(test)]
+        if crate::shadow489::enabled(){
+            let mut prior = BTreeMap::<&str,i64>::new();
+            for r in &receipts{
+                *prior.entry(r.from).or_default()+=r.amount;
+                *prior.entry(r.to).or_default()-=r.amount;
+            }
+            for (r,l) in receipts.iter().zip(legs) {
+                self.shadow_payment(r,l.kind,l.reference,id,prior[r.from],released_by_account.get(r.from).copied().unwrap_or_default());
+            }
+        }
         for (receipt, leg) in receipts.into_iter().zip(legs) {
             self.append_receipt(receipt, leg.kind, leg.reference);
         }
@@ -1697,5 +1713,21 @@ mod tests {
         assert_eq!(restored.default_account(PERSON).unwrap().cash, 600);
         assert_eq!(restored.account_for(PERSON, FRANC).unwrap().cash, 75);
         assert_eq!(restored.snapshot(), snapshot);
+    }
+}
+
+#[cfg(test)]
+impl Ledger {
+    pub(crate) fn shadow_accounts(&self,wages:&crate::formal_wages::WageClaims) {
+        if !crate::shadow489::enabled(){return}
+        for (id, a) in &self.accounts{
+            crate::shadow489::emit("accounts", "account\towner\trole\tbalance\tfrozen\tcurrency\twage_due", format_args!("{}\t{}\t{}\t{}\t{}\t{}\t{}", id, a.owner, a.role, a.balance, a.reserved, a.denomination, if a.role=="r1_firm" {wages.unpaid_for(id).to_string()}else{String::new()}));
+        }
+    }
+    fn shadow_payment(&self,r:&Receipt<'_>,kind:&str,reference:&str,batch:&str,prior_delta:i64,released:i64){
+        if !crate::shadow489::enabled(){return}
+        let a=&self.accounts[r.from];
+        let b=&self.accounts[r.to];
+        crate::shadow489::emit("payments", "phase\tminute\tid\tbatch\tkind\treference\tpayer\tpayee\tamount\tpayer_balance_before\tpayer_balance_after\tfrozen_before\tfrozen_after\tpayer_owner\tpayee_owner\tpayer_role\tpayee_role\tcurrency", format_args!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", crate::shadow489::current(), r.minute, r.id, batch, kind, reference, r.from, r.to, r.amount, a.balance+prior_delta, a.balance, a.reserved+released, a.reserved, a.owner, b.owner, a.role, b.role, r.currency));
     }
 }

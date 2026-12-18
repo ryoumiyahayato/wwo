@@ -1371,3 +1371,5 @@ mod character_lifecycle_tests;
 #[cfg(test)]
 #[path = "player_prologue_tests.rs"]
 mod player_prologue_tests;
+
+#[cfg(test)] pub(crate) mod phase1_opening;

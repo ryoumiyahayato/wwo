@@ -121,6 +121,7 @@ impl MacroEconomy {
             PaymentLeg { id: &fare_id, from: &payer, to: TRANSPORT_ACCOUNT, amount: fare, kind: "freight", reference: id },
         ];
         if matches!(c.settlement, SettlementMode::InternalReference(_)) {
+            #[cfg(test)] crate::shadow489::emit("private_dispatch", "unit\tcenter\tid\torigin\tsource_center\tgood\tvalue\tfreight\tpayer\tpayee", format_args!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", receiver, destination, id, origin, source, row.commodity, value, fare, payer, seller));
             return ledger.batch_payment(id, &legs, now, &BTreeMap::new());
         }
         let internal = origin == receiver;
@@ -145,6 +146,7 @@ impl MacroEconomy {
         let shortfall = (bill - reserved_cash - special - free).max(0);
         let draw = self.reorders.get_mut(destination);
         let used = draw.as_ref().map_or(0, |r| r.left().min(shortfall));
+        #[cfg(test)] let snapshot_489=(market.staple_cash.min(market.total_free_cash(ledger, receipts_due)),market.import_budget(),draw.as_ref().map_or(0, |r| r.left()),market.convertible());
         let market_id = market.id.clone();
         // shortfall already excludes all prior seller claims and reservations.
         // Repricing the market's free cash after the transfer would pledge
@@ -174,6 +176,10 @@ impl MacroEconomy {
             dispatch(ledger)?;
         }
         market.staple_cash -= reserved_cash;
+        #[cfg(test)] {
+            let imports=snapshot_489.1-market.import_budget();
+            crate::shadow489::emit("dispatch", "unit\tcenter\tid\torigin\tsource_center\tgood\tvalue\tfreight\tstaple\tprotected_cash\timport_reserve\tordinary_cash\treorder\tordinary_reserve\tinternal\tstaple_deficit\tpre_protected\tpre_import\tpre_regular_cash\tpre_reorder\tpre_regular_reserve\tmarket_account", format_args!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", receiver, destination, id, origin, source, row.commodity, if internal{0}else{value}, fare, staple, reserved_cash, imports, bill-reserved_cash-special-shortfall, used, shortfall-used-(imports-special), internal, market.staple_deficit, snapshot_489.0, snapshot_489.1, free, snapshot_489.2, snapshot_489.3, payer));
+        }
         self.local.get_mut(destination).unwrap().producer_cash -= value as f64;
         let producer = self.local.get_mut(source).unwrap();
         producer.history.fill(&mut self.trade_sequence, self.inputs.indexes[&row.commodity],

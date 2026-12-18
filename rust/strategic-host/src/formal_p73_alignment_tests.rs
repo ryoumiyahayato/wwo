@@ -328,9 +328,17 @@ fn p73_formal_90days() -> io::Result<()> {
     let replay = logs.join(format!("p73-{suffix}-15plus15.bin"));
     let mut audit = cash_audit::Audit::default();
     audit.sample(&world, 0);
+    if std::env::var("WWO_SHADOW").as_deref()==Ok("on") {
+        crate::shadow489::start(logs.clone());
+        crate::formal_bootstrap::phase1_opening::capture(&world);
+    }
     for day in 1..=90 {
+        crate::shadow489::day(day);
+        if (day-1)%7==0 {world.transport.shadow_line_receipts();}
+        world.ledger.shadow_accounts(&world.wages);
         advance(&mut world, day, "continuous")?;
         audit.sample(&world, day);
+        if day == 90 { write_native_slot(&logs.join("day90.wwob"), &world)?; }
         if day == 15 {
             write_native_slot(&slot, &world)?;
             assert!(std::fs::read(&slot)?.starts_with(b"WWOB\x02"));
@@ -339,6 +347,9 @@ fn p73_formal_90days() -> io::Result<()> {
             write_native_slot(&original, &world)?;
         }
     }
+    crate::shadow489::day(91);
+    world.ledger.shadow_accounts(&world.wages);
+    crate::shadow489::finish();
     drop(world);
     let mut restored = read_native_slot(&slot, &bootstrap)?;
     assert_eq!(restored.clock().snapshot().total_minutes, 15 * MINUTES_PER_DAY);

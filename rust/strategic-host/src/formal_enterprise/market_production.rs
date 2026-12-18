@@ -830,6 +830,13 @@ impl MacroEconomy {
                 }
                 self.local.get_mut(center).unwrap().producer_cash -= surplus as f64;
             }
+            #[cfg(test)] {
+                let gross=(revenue*batches as f64).round() as i64;
+                let payroll=(wages*batches as f64).round() as i64;
+                let materials=gross-payroll-surplus+premium;
+                let source=if surplus==0{"none"}else if surplus<0{"subsidy"}else if grant.map_or_else(||clearing_cash<surplus, |q|q.market){"market"}else{"clearing"};
+                crate::shadow489::emit("plants", "unit\tcenter\tsite\toperator\tfirm\taccount\trecipe\treference\tgood\tgross\tmaterials\tpayroll\tnet\tsource\tbatches\tmarket_room\tclearing_room\tpremium", format_args!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", plant.polity, center, plant.site(), crate::shadow489::operator(), plant.firm(), plant.account(), plant.recipe, plant.production_payment_reference(minute), plant.outputs.keys().cloned().collect::<Vec<_>>().join(","), gross, materials, payroll, surplus, source, batches, market_cash, clearing_cash, premium));
+            }
             // The mandate prices only the settled batches above. Public
             // clearing starts from the last local close.
         }

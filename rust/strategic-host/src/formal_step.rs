@@ -220,6 +220,7 @@ impl InitialWorld {
         if self.land_battle_in_progress() && minutes > 0 {
             return Err(invalid("advance the active battle on the fixed-step clock"));
         }
+        #[cfg(test)] crate::shadow489::phase("start_pending_army_battle");
         self.start_pending_army_battle()?;
         if self.land_battle_in_progress() { return Ok(()); }
         self.advance_migrated_domains_to(target, managed_population)
@@ -285,23 +286,29 @@ impl InitialWorld {
                 mark("boundary");
                 self.transport.advance(minute);
                 mark("transport.advance");
+                #[cfg(test)] crate::shadow489::phase("settle_transport_arrivals");
                 self.settle_transport_arrivals(minute)?;
                 mark("settle_background_migrations");
+                #[cfg(test)] crate::shadow489::phase("advance_commute");
                 self.advance_commute(minute);
             } else {
                 if TIMING.get().is_some() {
                     TIMING.set(Some((minute - 15, std::time::Instant::now())));
                 }
                 self.pending_day_start = Some(self.clock);
+                #[cfg(test)] crate::shadow489::phase("settle_day");
                 self.settle_day(boundary, managed_population)?;
             }
             #[cfg(feature = "baseline-profile")]
             let mut boundary_measure = day_measurement::start_extra();
+            #[cfg(test)] crate::shadow489::phase("settle_character_actions");
             self.settle_character_actions()?;
             self.apply_scheduled_territorial_orders();
             mark("actions_territory");
+            #[cfg(test)] crate::shadow489::phase("settle_historical_events");
             self.settle_historical_events()?;
             mark("settle_historical_events");
+            #[cfg(test)] crate::shadow489::phase("settle_due_negotiations");
             self.settle_due_negotiations()?;
             mark("settle_due_negotiations");
             #[cfg(feature = "baseline-profile")]
@@ -314,18 +321,22 @@ impl InitialWorld {
                 let mut daily_measure = day_measurement::start_extra();
                 self.advance_navy_day()?;
                 mark("navy");
+                #[cfg(test)] crate::shadow489::phase("settle_market_orders");
                 let inbound = self.settle_market_orders()?;
                 mark("place_restock_bids");
                 checkpoint()?;
+                #[cfg(test)] crate::shadow489::phase("settle_arbitrage_with");
                 self.settle_arbitrage_with(inbound)?;
                 mark("arbitrage");
                 checkpoint()?;
+                #[cfg(test)] crate::shadow489::phase("settle_customs");
                 self.settle_customs()?;
                 mark("settle_customs");
                 self.advance_enterprise_construction_day()?;
                 mark("customs_build");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 1);
+                #[cfg(test)] crate::shadow489::phase("review_ai_day");
                 self.review_ai_day()?;
                 mark("ai_enterprises");
                 checkpoint()?;
@@ -337,12 +348,15 @@ impl InitialWorld {
                 mark("credit");
                 self.plan_household_orders()?;
                 mark("plan_household_orders");
+                #[cfg(test)] crate::shadow489::phase("settle_organization_employment");
                 self.settle_organization_employment()?;
                 mark("settle_organization_employment");
+                #[cfg(test)] crate::shadow489::phase("settle_civic_closes");
                 self.settle_civic_closes()?;
                 mark("settle_civic_closes");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 3);
+                #[cfg(test)] crate::shadow489::phase("advance_army_day");
                 self.advance_army_day()?;
                 mark("advance_army_day");
                 self.inspect_dynamic_crises()?;
@@ -434,16 +448,21 @@ impl InitialWorld {
             self.wages.record_shift(worker, job, i64::from(day), &self.ledger)?;
         }
         let player_active = !self.service.field_duty(&self.player).is_some_and(|d| d.condition == crate::formal_service::DutyCondition::Captured);
+        #[cfg(test)] crate::shadow489::phase("record_volunteer_watch");
         self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted, player_active)?;
+        #[cfg(test)] crate::shadow489::phase("settle_due");
         self.wages.settle_due(&mut self.ledger, boundary, |_| false)?;
+        #[cfg(test)] crate::shadow489::phase("post_military_mood");
         self.post_military_mood(i64::from(day))?;
         mark("prep_wages");
         checkpoint()?;
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 0);
         self.enterprises.settle(&self.enterprise_opening, &self.wages, i64::from(day));
+        #[cfg(test)] crate::shadow489::phase("settle_counter_orders");
         self.settle_counter_orders(boundary)?;
         mark("settle_counter_orders");
+        #[cfg(test)] crate::shadow489::phase("settle_organization_activity");
         self.settle_organization_activity(boundary)?;
         mark("firms_org");
         #[cfg(any(test, feature = "baseline-profile"))]
@@ -451,8 +470,10 @@ impl InitialWorld {
         // Succession can materialize a deputy; include that person in all of
         // the day's livelihood and recovery facts before advancing characters.
         self.prepare_will_circle()?;
+        #[cfg(test)] crate::shadow489::phase("settle_official_support");
         self.settle_official_support(minute)?;
         mark("support");
+        #[cfg(test)] crate::shadow489::phase("settle_named_livelihood");
         let (mut nutrition_by_person, settled_meal_purchases) =
             self.settle_named_livelihood(day, minute, self.activities.meal_milli_for_recovery);
         mark("livelihood");
@@ -505,6 +526,7 @@ impl InitialWorld {
             &self.player, &self.identities, day, &self.character, activity,
         ).map_err(io::Error::other)?;
         for death in &character.deaths {
+            #[cfg(test)] crate::shadow489::phase("settle_person_death");
             self.settle_person_death(&death.person_id, minute)?;
         }
         #[cfg(any(test, feature = "baseline-profile"))]
@@ -514,10 +536,12 @@ impl InitialWorld {
         // its previous import window before posting midnight cargo deliveries.
         self.transport.advance(minute);
         mark("midnight_transport");
+        #[cfg(test)] crate::shadow489::phase("settle_background_migrations");
         self.settle_background_migrations(minute)?;
         let managed = self.managed_residents(managed_population)?;
         // Freight already at the midnight boundary and receipts already paid
         // by customers must be available to the shift that starts here.
+        #[cfg(test)] crate::shadow489::phase("begin_settlement");
         let first_arrival = self.macro_economy.begin_settlement(
             boundary, self.population.totals(), &managed, &mut self.transport, &mut self.ledger,
         )?;
@@ -527,15 +551,19 @@ impl InitialWorld {
         checkpoint()?;
         let mut local = self.local_economic_inputs(&managed);
         mark("local_economic_inputs");
+        #[cfg(test)] crate::shadow489::phase("observe_replacement_costs");
         self.observe_replacement_costs();
         mark("observe_replacement_costs");
         checkpoint()?;
+        #[cfg(test)] crate::shadow489::phase("settle_factory_shifts");
         self.settle_factory_shifts(boundary, &mut local)?;
         mark("service_factory_assets");
         checkpoint()?;
+        #[cfg(test)] crate::shadow489::phase("finish_resident_settlement");
         self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger)?;
         mark("residents");
         checkpoint()?;
+        #[cfg(test)] crate::shadow489::phase("settle_population_day");
         self.settle_population_day(boundary, managed_population, &local)?;
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 4);
@@ -550,15 +578,20 @@ impl InitialWorld {
         }
         self.player_day.booking = None;
         self.player_day.food_milli = 0;
+        #[cfg(test)] crate::shadow489::phase("settle_research_day");
         self.settle_research_day(boundary);
         mark("settle_research_day");
         self.clock = boundary;
+        #[cfg(test)] crate::shadow489::phase("settle_production_methods");
         self.settle_production_methods()?;
         self.recover_character_exposure();
+        #[cfg(test)] crate::shadow489::phase("settle_will_succession");
         self.settle_will_succession()?;
         self.expire_diplomacy_day();
         mark("research_succession");
+        #[cfg(test)] crate::shadow489::phase("settle_transport_arrivals");
         self.settle_transport_arrivals(minute)?;
+        #[cfg(test)] crate::shadow489::phase("advance_commute");
         self.advance_commute(minute);
         self.review_background_migration(managed_population);
         mark("review_background_migration");
@@ -582,16 +615,21 @@ impl InitialWorld {
     }
 
     fn settle_transport_arrivals(&mut self, minute: i64) -> io::Result<()> {
+        #[cfg(test)] crate::shadow489::phase("settle_passenger");
         self.settle_passenger()?;
+        #[cfg(test)] crate::shadow489::phase("settle_named_passengers");
         self.settle_named_passengers()?;
         mark("passengers");
+        #[cfg(test)] crate::shadow489::phase("settle_freight");
         self.settle_freight()?;
         let first_arrival = self.macro_economy.last_arrivals().len();
         mark("settle_freight");
+        #[cfg(test)] crate::shadow489::phase("settle_transport");
         self.macro_economy.settle_transport(&mut self.transport, &mut self.ledger, minute)?;
         mark("settle_transport");
         self.assess_arrivals(first_arrival)?;
         mark("assess_arrivals");
+        #[cfg(test)] crate::shadow489::phase("settle_background_migrations");
         self.settle_background_migrations(minute)
     }
 

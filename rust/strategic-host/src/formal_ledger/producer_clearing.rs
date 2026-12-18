@@ -129,6 +129,7 @@ impl Ledger {
         if let Err(error) = pay(self) {
             // Both endpoints are cashbooks, not firms. Reverse exactly the
             // indexes touched by index_receipt, including the seller position.
+            #[cfg(test)] crate::shadow489::emit("rollback", "phase\tid", format_args!("{}\t{}", crate::shadow489::current(), id));
             self.transactions.pop();
             self.transaction_indexes.remove(&id);
             let source = self.accounts.get_mut(SOURCE).unwrap();

@@ -60,8 +60,13 @@ impl MacroEconomy {
         let market = self.markets[&unit].id.clone();
         let to = Ledger::market_account_id(&market);
         let limit = budget.min(balance.available).min(MAX_AMOUNT - local.receipts_due);
+        #[cfg(test)] let service_489=if !crate::shadow489::enabled(){(0,String::new(),String::new())}else{(balance.available,
+            lots.iter().filter(|(_,q)|*q>0).map(|(g,q)|self.construction_input_quote(&unit,center,g,*q)).collect::<std::io::Result<Vec<_>>>().ok().map(|v|v.iter().sum::<i64>().to_string()).unwrap_or_default(),
+            lots.iter().map(|(g,q)|format!("{g}:{q}")).collect::<Vec<_>>().join(","))};
         if limit <= 0 || from == to || ledger.has_payment_batch(reference)
-            || self.service_requests.contains_key(reference) { return Ok(0); }
+            || self.service_requests.contains_key(reference) {
+            #[cfg(test)] crate::shadow489::emit("service", "unit\tcenter\towner\tpayer\tbatch\tbudget\tavailable\tpaid\tlimit\tfull_cost\tlots", format_args!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", unit, center, owner, from, reference, budget, service_489.0, 0, limit, service_489.1, service_489.2));
+            return Ok(0); }
         let mut missing = Vec::new();
         let mut room = limit;
         let mut cart = Vec::new();
@@ -92,6 +97,7 @@ impl MacroEconomy {
             room -= amount;
             cart.push((format!("{reference}:{good}"), good, low, amount));
         }
+        #[cfg(test)] crate::shadow489::emit("cart_trace", "posted\tbatch\tbasket\twallet\tfrozen", format_args!("{}\t{}\t{}\t{}\t{}",crate::shadow489::posted489(),reference,limit-room,balance.cash,balance.cash-balance.available));
         if !cart.is_empty() {
             let legs: Vec<_> = cart.iter().map(|(id, good, _, amount)| PaymentLeg {
                 id, from: &from, to: &to, kind: "goods", amount: *amount, reference: good,
@@ -109,6 +115,7 @@ impl MacroEconomy {
                 center: center.into(), owner: owner.into(), limit: room, missing,
             });
         }
+        #[cfg(test)] crate::shadow489::emit("service", "unit\tcenter\towner\tpayer\tbatch\tbudget\tavailable\tpaid\tlimit\tfull_cost\tlots", format_args!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", unit, center, owner, from, reference, budget, service_489.0, limit-room, limit, service_489.1, service_489.2));
         Ok(limit - room)
     }
 }

@@ -328,6 +328,10 @@ impl InitialWorld {
             let mut ready = false;
             let funding = if measuring { ShiftFunding::Measure(&mut costs, &mut ready) }
                 else { ShiftFunding::Granted(grants.get(&firm).copied().unwrap_or_default()) };
+            #[cfg(test)] {
+                crate::shadow489::set_operator(&operator);
+                if !measuring { crate::shadow489::emit("sites", "unit\tcenter\tsite\toperator\tfirm\taccount\trecipe\toperating_firm", format_args!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", plant.polity, center, plant.site(), operator, firm, plant.account(), plant.recipe, operating_firm)); }
+            }
             let run = self.macro_economy.process_industrial_shift(
                 plant,
                 &center,
@@ -343,6 +347,7 @@ impl InitialWorld {
             )?;
             if measuring {
                 if !costs.is_empty() {
+                    #[cfg(test)] crate::shadow489::emit("bids", "unit\tcenter\tsite\toperator\tfirm\taccount\trecipe\tready\tprivate\tmarket_room\tclearing_room\tcosts", format_args!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", plant.polity, center, plant.site(), operator, firm, plant.account(), plant.recipe, ready, private, market_budgets.get(&plant.polity).copied().unwrap_or(0), room.get(&center).copied().unwrap_or(0), costs.iter().map(ToString::to_string).collect::<Vec<_>>().join(",")));
                     bids.push(ShiftBid { firm, market: plant.polity.clone(), center,
                         recipe: plant.recipe.clone(), costs, ready, clearing: private });
                 }
@@ -351,6 +356,7 @@ impl InitialWorld {
             let completed = match run {
                 IndustrialRun::Produced(batches) => batches,
                 IndustrialRun::Stopped(reason, assessment) => {
+                    #[cfg(test)] crate::shadow489::emit("stops", "firm\treason", format_args!("{}\t{}", firm, format!("{:?}",reason)));
                     // The end-of-day market has already consumed orders and repriced stocks.
                     #[cfg(test)]
                     if let Some(quote) = &assessment {
@@ -429,6 +435,7 @@ impl InitialWorld {
             }
         }
             if measuring { grants = allocate_shift_funding(std::mem::take(&mut bids), market_budgets.clone(), room.clone()); }
+        #[cfg(test)] if measuring {for (fg,g) in &grants{crate::shadow489::emit("grants", "firm\tbatches\tceiling\tmarket", format_args!("{}\t{}\t{}\t{}", fg, g.batches, g.ceiling, g.market));}}
         }
         crate::formal_bootstrap::step::mark("industrial_shifts");
         self.macro_economy.settle_producer_payouts(

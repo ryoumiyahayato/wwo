@@ -102,6 +102,12 @@ impl TransportNetwork {
 }
 
 impl Operations {
+    #[cfg(test)] pub(crate) fn shadow_line_receipts(&self){
+        if !crate::shadow489::enabled(){return}
+        for (id,line) in &self.state.fleet.lines{
+            crate::shadow489::emit("fleet", "id\tsupplier\tretained", format_args!("{}\t{}\t{}", id, line.supplier, line.retained));
+        }
+    }
     // Only the line's own completed contracts can fund equipment. Named
     // agents get their full fare elsewhere. No passenger or refundable cash.
     pub(crate) fn earn_line_fare(&mut self, id: u64, supplier: &str) {
@@ -124,11 +130,13 @@ impl Operations {
                 .entry(leg.segment_id.clone())
                 .or_default();
             // Scenario assumption: keep three quarters for operation and renewal.
+            #[cfg(test)] let retained_489 = line.retained;
             line.retained = line
                 .retained
                 .saturating_add(plan.leg_fare(i) / 4)
                 .min(MAX_AMOUNT);
             line.supplier = supplier.to_owned();
+            #[cfg(test)] crate::shadow489::emit("line_trace", "posted\tkind\treservation\tleg\tline\tfare\tbefore\tafter", format_args!("{}\tearned\t{}\t{}\t{}\t{}\t{}\t{}",crate::shadow489::posted489(),id,i,leg.segment_id,plan.leg_fare(i),retained_489,line.retained));
         }
     }
 
@@ -316,6 +324,7 @@ impl Operations {
                 self.network.freight_slots[i] -= 1;
                 line.retired += 1;
                 // Old receipts remain cash but no longer justify new investment.
+                #[cfg(test)] crate::shadow489::emit("line_trace", "posted\tkind\treservation\tleg\tline\tfare\tbefore\tafter", format_args!("{}\tretired\t{}\t{}\t{}\t{}\t{}\t{}",crate::shadow489::posted489(),0,0,id,0,line.retained,0));
                 line.retained = 0;
                 line.idle = 0;
                 changed.push(i);
@@ -328,6 +337,7 @@ impl Operations {
                 let cost = economy.service_consumables(ledger, &line.supplier,
                     "service:formal_transport", line.retained, &format!("line-service:{day}:{id}"),
                     now, &parts)?;
+                #[cfg(test)] crate::shadow489::emit("line_trace", "posted\tkind\treservation\tleg\tline\tfare\tbefore\tafter", format_args!("{}\tmaintenance\t{}\t{}\t{}\t{}\t{}\t{}",crate::shadow489::posted489(),0,0,id,cost,line.retained,line.retained-cost));
                 line.retained -= cost;
             }
             if line.busy < 7 || room == 0 || line.retained == 0 {
@@ -348,6 +358,7 @@ impl Operations {
             else {
                 continue;
             };
+            #[cfg(test)] crate::shadow489::emit("line_trace", "posted\tkind\treservation\tleg\tline\tfare\tbefore\tafter", format_args!("{}\tequipment\t{}\t{}\t{}\t{}\t{}\t{}",crate::shadow489::posted489(),0,0,id,cost,line.retained,line.retained-cost));
             line.retained -= cost;
             economy.cap_service_request(&format!("line-service:{day}:{id}"), line.retained);
             line.purchases.push(Purchase {
