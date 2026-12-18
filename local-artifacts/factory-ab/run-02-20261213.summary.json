@@ -1,0 +1,102 @@
+{
+  "base": "4a43e5456c5705dd0f5a134e85c98b6e51b4b05f",
+  "opening": "united_states_1900",
+  "days": 60,
+  "markets": 331,
+  "before": {
+    "elapsed_ms": 619170,
+    "opening_plants": 460,
+    "end_plants": 465,
+    "gross_new": 5,
+    "bankruptcies": 0,
+    "closed": 0,
+    "cash_delta_min": 0,
+    "cash_delta_max": 0,
+    "goods": {
+      "industrial_chemicals": {
+        "end_capacity": 11.5,
+        "unfilled_sum": 31809.721699475933,
+        "output_sum": 87243.11524187209,
+        "funded_sum": 173728.25397936732
+      },
+      "machinery": {
+        "end_capacity": 5.0,
+        "unfilled_sum": 147.76367873511234,
+        "output_sum": 8.171536794096296,
+        "funded_sum": 164.33159974267735
+      },
+      "soap": {
+        "end_capacity": 3.2,
+        "unfilled_sum": 111317.46699999999,
+        "output_sum": 303169.80246611167,
+        "funded_sum": 590899.9739999999
+      },
+      "paper": {
+        "end_capacity": 0.22,
+        "unfilled_sum": 66815.48399999998,
+        "output_sum": 287466.94937553286,
+        "funded_sum": 460906.34199999995
+      },
+      "cotton_cloth": {
+        "end_capacity": 2352.0,
+        "unfilled_sum": 182262.32403846283,
+        "output_sum": 458298.00047953037,
+        "funded_sum": 767887.0974301542
+      },
+      "kerosene": {
+        "end_capacity": 15.6,
+        "unfilled_sum": 481907.82200000016,
+        "output_sum": 284485.43569655914,
+        "funded_sum": 996429.531
+      }
+    }
+  },
+  "after": {
+    "elapsed_ms": 445899,
+    "opening_plants": 460,
+    "end_plants": 466,
+    "gross_new": 6,
+    "bankruptcies": 0,
+    "closed": 0,
+    "cash_delta_min": 0,
+    "cash_delta_max": 0,
+    "goods": {
+      "industrial_chemicals": {
+        "end_capacity": 11.5,
+        "unfilled_sum": 30919.98969923653,
+        "output_sum": 87268.07489374245,
+        "funded_sum": 172729.04925850613
+      },
+      "machinery": {
+        "end_capacity": 5.0,
+        "unfilled_sum": 146.19228332409043,
+        "output_sum": 8.108721147835396,
+        "funded_sum": 164.22945071544015
+      },
+      "soap": {
+        "end_capacity": 3.2,
+        "unfilled_sum": 113159.19,
+        "output_sum": 299399.3659363208,
+        "funded_sum": 588945.343
+      },
+      "paper": {
+        "end_capacity": 0.22,
+        "unfilled_sum": 67280.108,
+        "output_sum": 289157.0916863032,
+        "funded_sum": 463438.218
+      },
+      "cotton_cloth": {
+        "end_capacity": 2352.0,
+        "unfilled_sum": 185480.3073592397,
+        "output_sum": 437582.8919333805,
+        "funded_sum": 757658.9673895469
+      },
+      "kerosene": {
+        "end_capacity": 15.6,
+        "unfilled_sum": 476485.6800000001,
+        "output_sum": 285236.6458810951,
+        "funded_sum": 991523.8399999996
+      }
+    }
+  }
+}

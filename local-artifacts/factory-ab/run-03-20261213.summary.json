@@ -1,0 +1,132 @@
+{
+  "base": "4a43e5456c5705dd0f5a134e85c98b6e51b4b05f",
+  "opening": "united_states_1900",
+  "days": 60,
+  "markets": 331,
+  "before": {
+    "elapsed_ms": 377884,
+    "opening_plants": 460,
+    "end_plants": 465,
+    "gross_new": 5,
+    "bankruptcies": 0,
+    "closed": 0,
+    "cash_delta_min": 0,
+    "cash_delta_max": 0,
+    "goods": {
+      "industrial_chemicals": {
+        "registered_output_sum": 289.0,
+        "funded_sum": 173728.25397936732,
+        "output_sum": 87243.11524187209,
+        "unfilled_sum": 31809.721699475933,
+        "new_registered_output_sum": 0.0,
+        "end_capacity": 11.5
+      },
+      "machinery": {
+        "registered_output_sum": 2.0,
+        "funded_sum": 164.33159974267735,
+        "output_sum": 8.171536794096296,
+        "unfilled_sum": 147.76367873511234,
+        "new_registered_output_sum": 0.0,
+        "end_capacity": 5.0
+      },
+      "soap": {
+        "registered_output_sum": 124.80000000000007,
+        "funded_sum": 590899.9739999999,
+        "output_sum": 303169.80246611167,
+        "unfilled_sum": 111317.46699999999,
+        "new_registered_output_sum": 0.0,
+        "end_capacity": 3.2
+      },
+      "paper": {
+        "registered_output_sum": 11.000000000000005,
+        "funded_sum": 460906.34199999995,
+        "output_sum": 287466.94937553286,
+        "unfilled_sum": 66815.48399999998,
+        "new_registered_output_sum": 11.000000000000005,
+        "end_capacity": 0.22
+      },
+      "cotton_cloth": {
+        "registered_output_sum": 66502.8,
+        "funded_sum": 767887.0974301542,
+        "output_sum": 458298.00047953037,
+        "unfilled_sum": 182262.32403846283,
+        "new_registered_output_sum": 0.0,
+        "end_capacity": 2352.0
+      },
+      "kerosene": {
+        "registered_output_sum": 769.6000000000012,
+        "funded_sum": 996429.531,
+        "output_sum": 284485.43569655914,
+        "unfilled_sum": 481907.82200000016,
+        "new_registered_output_sum": 0.0,
+        "end_capacity": 15.6
+      }
+    }
+  },
+  "after": {
+    "elapsed_ms": 33430955,
+    "opening_plants": 460,
+    "end_plants": 470,
+    "gross_new": 10,
+    "bankruptcies": 0,
+    "closed": 0,
+    "cash_delta_min": 0,
+    "cash_delta_max": 0,
+    "goods": {
+      "industrial_chemicals": {
+        "registered_output_sum": 284.40500000000003,
+        "funded_sum": 172098.53415318448,
+        "output_sum": 87208.430203156,
+        "unfilled_sum": 30051.080754178907,
+        "new_registered_output_sum": 0.9050000000000006,
+        "end_capacity": 11.535
+      },
+      "machinery": {
+        "registered_output_sum": 2.0,
+        "funded_sum": 159.89036381566046,
+        "output_sum": 9.024485105781258,
+        "unfilled_sum": 143.36768247371484,
+        "new_registered_output_sum": 0.0,
+        "end_capacity": 5.0
+      },
+      "soap": {
+        "registered_output_sum": 124.80000000000007,
+        "funded_sum": 587357.6089999999,
+        "output_sum": 302213.3197872336,
+        "unfilled_sum": 110341.71399999999,
+        "new_registered_output_sum": 0.0,
+        "end_capacity": 3.2
+      },
+      "paper": {
+        "registered_output_sum": 10.076000000000004,
+        "funded_sum": 460651.58199999994,
+        "output_sum": 286363.9553501578,
+        "unfilled_sum": 68060.74199999998,
+        "new_registered_output_sum": 10.076000000000004,
+        "end_capacity": 0.22
+      },
+      "cotton_cloth": {
+        "registered_output_sum": 68397.0,
+        "funded_sum": 762343.7367804516,
+        "output_sum": 450051.5582898756,
+        "unfilled_sum": 179990.14930330025,
+        "new_registered_output_sum": 0.0,
+        "end_capacity": 2352.0
+      },
+      "kerosene": {
+        "registered_output_sum": 929.8120000000016,
+        "funded_sum": 981673.3419999998,
+        "output_sum": 284386.8781877921,
+        "unfilled_sum": 468310.7989999999,
+        "new_registered_output_sum": 9.411999999999999,
+        "end_capacity": 15.964
+      }
+    }
+  },
+  "focus_capacity_improved": [
+    "industrial_chemicals"
+  ],
+  "funded_focus_projects": [
+    "construction:works66_oil_refinery__22_finch_pruyn_forest"
+  ]
+}
