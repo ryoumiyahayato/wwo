@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "units_note": "每批耗材以标准商品单位的千分之一计；人时、规模、试验天数和业务次数是玩法设定，不是工程配方或历史实测成本。年代表示历史背景而非强制发明年份。",
+  "projects": [
+    {
+      "technology_id": "metric_standards", "title": "公制长度基准传递", "domain": "industry", "context_year": 1900,
+      "reference": "https://www.bipm.org/en/history-si/metre",
+      "suggested_scale": "workshop", "site": "metrology_bench", "tool": "length_reference", "skill": "metrologist", "min_level": 1, "min_workers": 1,
+      "materials": {"paper": 5, "steel": 3},
+      "labour_hours_per_trial": 2, "minimum_days_per_trial": 1, "repeat_successes": 2,
+      "activity": "instrument_inspection", "experience_threshold": 12
+    },
+    {
+      "technology_id": "gauge_blocks", "title": "组合量块校准", "domain": "industry", "context_year": 1901,
+      "reference": "https://www.nist.gov/system/files/documents/calibrations/mono180.pdf",
+      "suggested_scale": "workshop", "site": "metrology_bench", "tool": "comparison_gauge", "skill": "toolmaker", "min_level": 1, "min_workers": 1,
+      "materials": {"steel": 8},
+      "labour_hours_per_trial": 2, "minimum_days_per_trial": 1, "repeat_successes": 2,
+      "activity": "dimensional_inspection", "experience_threshold": 12
+    },
+    {
+      "technology_id": "abrasive_wheels", "title": "碳化硅磨料加工", "domain": "industry", "context_year": 1900,
+      "reference": "https://www.sciencehistory.org/education/scientific-biographies/edward-goodrich-acheson/",
+      "suggested_scale": "operating_unit", "site": "abrasives_shop", "tool": "grinding_equipment", "skill": "toolmaker", "min_level": 2, "min_workers": 2,
+      "materials": {"industrial_chemicals": 160, "steel": 80},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "grinding_work", "experience_threshold": 75
+    },
+    {
+      "technology_id": "foundry_reference_samples", "title": "铸铁成分标准样品", "domain": "industry", "context_year": 1906,
+      "reference": "https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nbsspecialpublication260e1981.pdf",
+      "suggested_scale": "operating_unit", "site": "foundry", "tool": "sample_instruments", "skill": "foundry_worker", "min_level": 2, "min_workers": 2,
+      "materials": {"pig_iron": 260, "steel": 70},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "metallurgical_inspection", "experience_threshold": 75
+    },
+    {
+      "technology_id": "self_aligning_bearings", "title": "调心球轴承", "domain": "industry", "context_year": 1907,
+      "reference": "https://cdn.skfmediahub.skf.com/api/public/0901d19680185ce1/pdf_preview_medium/The_evolution_of_railway_axlebox_technology_2011_E1_EN_pdf_preview_medium.pdf",
+      "suggested_scale": "operating_unit", "site": "machine_shop", "tool": "precision_lathe", "skill": "machinist", "min_level": 2, "min_workers": 2,
+      "materials": {"steel": 180, "vegetable_oil": 5},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "bearing_maintenance", "experience_threshold": 75
+    },
+    {
+      "technology_id": "moving_assembly", "title": "移动装配线", "domain": "industry", "context_year": 1913,
+      "reference": "https://www.thehenryford.org/collections/explore/artifact/355174",
+      "suggested_scale": "institution", "site": "assembly_works", "tool": "conveyor_line", "skill": "plant_engineer", "min_level": 4, "min_workers": 12,
+      "materials": {"steel": 8000, "machinery": 3000, "lumber": 1000},
+      "labour_hours_per_trial": 900, "minimum_days_per_trial": 18, "repeat_successes": 3,
+      "activity": "assembly_work", "experience_threshold": 450
+    },
+    {
+      "technology_id": "turbine_generation", "title": "汽轮发电机组", "domain": "industry", "context_year": 1900,
+      "reference": "https://collection.sciencemuseumgroup.org.uk/objects/co51109/parsons-steam-turbine-generator-1884",
+      "suggested_scale": "institution", "site": "power_works", "tool": "generator_test_bay", "skill": "plant_engineer", "min_level": 4, "min_workers": 12,
+      "materials": {"machinery": 16000, "steel": 12000, "copper": 3500},
+      "labour_hours_per_trial": 900, "minimum_days_per_trial": 18, "repeat_successes": 3,
+      "activity": "power_plant_operation", "experience_threshold": 450
+    },
+    {
+      "technology_id": "seed_testing", "title": "种子纯度与发芽检验", "domain": "agriculture_forestry", "context_year": 1900,
+      "reference": "https://www.seedtest.org/en/informations-footer/about-us/history-of-ista.html",
+      "suggested_scale": "workshop", "site": "sample_room", "tool": "seed_trays", "skill": "seed_examiner", "min_level": 1, "min_workers": 1,
+      "materials": {"wheat": 4, "paper": 4},
+      "labour_hours_per_trial": 2, "minimum_days_per_trial": 1, "repeat_successes": 2,
+      "activity": "seed_inspection", "experience_threshold": 12
+    },
+    {
+      "technology_id": "grain_grading", "title": "商品谷物统一分级", "domain": "agriculture_forestry", "context_year": 1916,
+      "reference": "https://www.ams.usda.gov/sites/default/files/media/GrainHistory.pdf",
+      "suggested_scale": "workshop", "site": "grain_store", "tool": "grading_sieves", "skill": "grain_examiner", "min_level": 1, "min_workers": 1,
+      "materials": {"wheat": 12, "paper": 3},
+      "labour_hours_per_trial": 2, "minimum_days_per_trial": 1, "repeat_successes": 2,
+      "activity": "grain_inspection", "experience_threshold": 12
+    },
+    {
+      "technology_id": "field_trials", "title": "农事试验站与田间对照", "domain": "agriculture_forestry", "context_year": 1900,
+      "reference": "https://www.era.rothamsted.ac.uk/Broadbalk",
+      "suggested_scale": "operating_unit", "site": "trial_plot", "tool": "field_instruments", "skill": "agronomist", "min_level": 2, "min_workers": 2,
+      "materials": {"wheat": 100, "paper": 8},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "plot_observations", "experience_threshold": 75
+    },
+    {
+      "technology_id": "cream_separator", "title": "乳品离心分离", "domain": "agriculture_forestry", "context_year": 1900,
+      "reference": "https://www.alfalaval.com/about-us/where-we-come-from/",
+      "suggested_scale": "operating_unit", "site": "dairy", "tool": "separator_bench", "skill": "dairy_mechanic", "min_level": 2, "min_workers": 2,
+      "materials": {"milk": 220, "steel": 20},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "dairy_operation", "experience_threshold": 75
+    },
+    {
+      "technology_id": "farm_tractors", "title": "批量制造农用拖拉机", "domain": "agriculture_forestry", "context_year": 1917,
+      "reference": "https://www.si.edu/object/fordson-tractor%3Anmah_857083",
+      "suggested_scale": "institution", "site": "tractor_works", "tool": "vehicle_test_bay", "skill": "vehicle_engineer", "min_level": 4, "min_workers": 12,
+      "materials": {"steel": 14000, "machinery": 6000, "kerosene": 400},
+      "labour_hours_per_trial": 900, "minimum_days_per_trial": 18, "repeat_successes": 3,
+      "activity": "tractor_service", "experience_threshold": 450
+    },
+    {
+      "technology_id": "timber_testing", "title": "结构用材试验", "domain": "agriculture_forestry", "context_year": 1910,
+      "reference": "https://www.fpl.fs.usda.gov/documnts/fplgtr/fplgtr127.pdf",
+      "suggested_scale": "operating_unit", "site": "timber_laboratory", "tool": "timber_test_frame", "skill": "timber_examiner", "min_level": 2, "min_workers": 2,
+      "materials": {"lumber": 360, "paper": 8},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "sawmill_inspection", "experience_threshold": 75
+    },
+    {
+      "technology_id": "railway_post", "title": "铁路邮车途中分拣", "domain": "transport", "context_year": 1900,
+      "reference": "https://about.usps.com/who/profile/history/universal-service-postal-monopoly-history.htm",
+      "suggested_scale": "workshop", "site": "sorting_room", "tool": "sorting_frame", "skill": "postal_clerk", "min_level": 1, "min_workers": 1,
+      "materials": {"paper": 20, "lumber": 10},
+      "labour_hours_per_trial": 2, "minimum_days_per_trial": 1, "repeat_successes": 2,
+      "activity": "mail_sorting", "experience_threshold": 12
+    },
+    {
+      "technology_id": "rail_air_brakes", "title": "列车自动空气制动", "domain": "transport", "context_year": 1900,
+      "reference": "https://www.asme.org/about-asme/engineering-history/landmarks/273-westinghouse-automatic-air-brake",
+      "suggested_scale": "operating_unit", "site": "rail_workshop", "tool": "rail_service_bench", "skill": "rail_mechanic", "min_level": 2, "min_workers": 2,
+      "materials": {"railway_equipment": 280, "steel": 90},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "brake_maintenance", "experience_threshold": 75
+    },
+    {
+      "technology_id": "refrigerated_shipping", "title": "冷藏船舱运输", "domain": "transport", "context_year": 1900,
+      "reference": "https://nzhistory.govt.nz/first-shipment-of-frozen-meat-leaves-nz",
+      "suggested_scale": "operating_unit", "site": "dock_workshop", "tool": "cold_store_equipment", "skill": "marine_engineer", "min_level": 2, "min_workers": 2,
+      "materials": {"machinery": 340, "lumber": 60},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "cold_cargo_handling", "experience_threshold": 75
+    },
+    {
+      "technology_id": "electric_tramway", "title": "城市有轨电车", "domain": "transport", "context_year": 1900,
+      "reference": "https://dl.ndl.go.jp/view/prepareDownload?contentNo=1&itemId=info%3Andljp%2Fpid%2F10403497",
+      "suggested_scale": "institution", "site": "tram_depot", "tool": "traction_equipment", "skill": "traction_engineer", "min_level": 4, "min_workers": 12,
+      "materials": {"railway_equipment": 10000, "steel": 8000, "copper": 1200},
+      "labour_hours_per_trial": 900, "minimum_days_per_trial": 18, "repeat_successes": 3,
+      "activity": "tram_operation", "experience_threshold": 450
+    },
+    {
+      "technology_id": "ocean_diesel", "title": "远洋柴油机货轮", "domain": "transport", "context_year": 1912,
+      "reference": "https://dieselhouse.dk/en/videnom/",
+      "suggested_scale": "institution", "site": "shipyard", "tool": "marine_engine_berth", "skill": "marine_engineer", "min_level": 4, "min_workers": 12,
+      "materials": {"steel": 32000, "machinery": 12000},
+      "labour_hours_per_trial": 900, "minimum_days_per_trial": 18, "repeat_successes": 3,
+      "activity": "shipyard_fitting", "experience_threshold": 450
+    },
+    {
+      "technology_id": "electric_canal_locks", "title": "大型运河电动船闸", "domain": "transport", "context_year": 1913,
+      "reference": "https://pancanal.com/en/design-of-the-locks/",
+      "suggested_scale": "institution", "site": "canal_works", "tool": "lock_test_bay", "skill": "civil_engineer", "min_level": 4, "min_workers": 12,
+      "materials": {"steel": 18000, "cement": 30000, "machinery": 10000},
+      "labour_hours_per_trial": 900, "minimum_days_per_trial": 18, "repeat_successes": 3,
+      "activity": "canal_operation", "experience_threshold": 450
+    },
+    {
+      "technology_id": "fracture_splints", "title": "伤员转运骨折固定", "domain": "military_industry", "context_year": 1915,
+      "reference": "https://www.nam.ac.uk/press/100-years-first-front-line-blood-transfusion",
+      "suggested_scale": "workshop", "site": "medical_workshop", "tool": "pattern_jig", "skill": "medical_fitter", "min_level": 1, "min_workers": 1,
+      "materials": {"lumber": 8, "cotton_cloth": 6},
+      "labour_hours_per_trial": 2, "minimum_days_per_trial": 1, "repeat_successes": 2,
+      "activity": "medical_supply_work", "experience_threshold": 12
+    },
+    {
+      "technology_id": "motor_ambulance", "title": "汽车救护车队", "domain": "military_industry", "context_year": 1914,
+      "reference": "https://vad.redcross.org.uk/medical-care-during-ww1/british-red-cross-transport-during-the-first-world-war",
+      "suggested_scale": "operating_unit", "site": "vehicle_depot", "tool": "vehicle_test_bay", "skill": "vehicle_mechanic", "min_level": 2, "min_workers": 2,
+      "materials": {"machinery": 400, "leather_goods": 45, "cotton_cloth": 20},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "medical_transport", "experience_threshold": 75
+    },
+    {
+      "technology_id": "ambulance_trains", "title": "铁路伤员后送", "domain": "military_industry", "context_year": 1914,
+      "reference": "https://www.iwm.org.uk/sites/default/files/fwwc/2021-02/Harleston%20WW1%20Tablecloth%20%28updated%2014th%20May%2020%29.pdf",
+      "suggested_scale": "institution", "site": "rail_depot", "tool": "carriage_fitting_bay", "skill": "rail_engineer", "min_level": 4, "min_workers": 12,
+      "materials": {"railway_equipment": 10000, "lumber": 1500, "cotton_cloth": 800},
+      "labour_hours_per_trial": 900, "minimum_days_per_trial": 18, "repeat_successes": 3,
+      "activity": "medical_rail_transport", "experience_threshold": 450
+    },
+    {
+      "technology_id": "hospital_ships", "title": "海上医院船", "domain": "military_industry", "context_year": 1900,
+      "reference": "https://www.history.navy.mil/research/histories/ship-histories/danfs/s/solace-i.html",
+      "suggested_scale": "institution", "site": "shipyard", "tool": "hospital_fitting_berth", "skill": "marine_engineer", "min_level": 4, "min_workers": 12,
+      "materials": {"machinery": 15000, "steel": 20000, "cotton_cloth": 1000},
+      "labour_hours_per_trial": 900, "minimum_days_per_trial": 18, "repeat_successes": 3,
+      "activity": "hospital_ship_fitting", "experience_threshold": 450
+    },
+    {
+      "technology_id": "steel_helmet", "title": "制式钢盔", "domain": "military_industry", "context_year": 1915,
+      "reference": "https://www.iwm.org.uk/sites/default/files/files/2023-10/first_world_war_large_print_guide.pdf",
+      "suggested_scale": "operating_unit", "site": "press_shop", "tool": "sheet_press", "skill": "metalworker", "min_level": 2, "min_workers": 2,
+      "materials": {"steel": 160, "leather_goods": 12},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "protective_equipment_work", "experience_threshold": 75
+    },
+    {
+      "technology_id": "chemical_processing", "title": "基础化工与染料工艺", "domain": "chemistry", "context_year": 1900,
+      "reference": "https://www.basf.com/global/en/who-we-are/history/chronology/1865-1901/1865",
+      "suggested_scale": "operating_unit", "site": "dye_works", "tool": "dye_vats", "skill": "dye_worker", "min_level": 2, "min_workers": 2,
+      "materials": {"industrial_chemicals": 160, "cotton_cloth": 40},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "dyeing_batches", "experience_threshold": 75
+    },
+    {
+      "technology_id": "phenolic_moulding", "title": "酚醛树脂模塑", "domain": "chemistry", "context_year": 1907,
+      "reference": "https://www.sciencehistory.org/education/scientific-biographies/leo-hendrik-baekeland/",
+      "suggested_scale": "operating_unit", "site": "moulding_shop", "tool": "moulding_press", "skill": "process_technician", "min_level": 2, "min_workers": 2,
+      "materials": {"industrial_chemicals": 150, "machinery": 25},
+      "labour_hours_per_trial": 30, "minimum_days_per_trial": 3, "repeat_successes": 2,
+      "activity": "moulding_work", "experience_threshold": 75
+    },
+    {
+      "technology_id": "butterfat_testing", "title": "收奶乳脂定量检验", "domain": "chemistry", "context_year": 1900,
+      "reference": "https://research.wisc.edu/research-highlights-1848-1899/",
+      "suggested_scale": "workshop", "site": "dairy_laboratory", "tool": "sample_measuring_set", "skill": "dairy_examiner", "min_level": 1, "min_workers": 1,
+      "materials": {"milk": 10, "glass": 2},
+      "labour_hours_per_trial": 2, "minimum_days_per_trial": 1, "repeat_successes": 2,
+      "activity": "dairy_sample_inspection", "experience_threshold": 12
+    },
+    {
+      "technology_id": "synthetic_nitrogen", "title": "合成氨氮肥工业", "domain": "chemistry", "context_year": 1913,
+      "reference": "https://www.basf.com/global/en/who-we-are/history/chronology/1902-1924/1913",
+      "suggested_scale": "institution", "site": "chemical_works", "tool": "industrial_pilot_plant", "skill": "process_engineer", "min_level": 4, "min_workers": 12,
+      "materials": {"machinery": 24000, "steel": 14000, "industrial_chemicals": 5000},
+      "labour_hours_per_trial": 900, "minimum_days_per_trial": 18, "repeat_successes": 3,
+      "activity": "chemical_plant_operation", "experience_threshold": 450
+    },
+    {
+      "technology_id": "municipal_disinfection", "title": "城市供水常规消毒", "domain": "chemistry", "context_year": 1908,
+      "reference": "https://archive.cdc.gov/www_cdc_gov/healthywater/drinking/history.html",
+      "suggested_scale": "institution", "site": "waterworks", "tool": "water_treatment_plant", "skill": "waterworks_engineer", "min_level": 4, "min_workers": 12,
+      "materials": {"machinery": 10000, "industrial_chemicals": 1500, "cement": 5000},
+      "labour_hours_per_trial": 900, "minimum_days_per_trial": 18, "repeat_successes": 3,
+      "activity": "waterworks_operation", "experience_threshold": 450
+    }
+  ]
+}
