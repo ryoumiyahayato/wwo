@@ -1,0 +1,2433 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "technology_id": "ac_mainline",
+      "title": "交流干线铁路电气化",
+      "requires": [
+        "ac_distribution",
+        "electric_tramway",
+        "steam_railway"
+      ],
+      "suggested_scale": "institution",
+      "site": "rail_depot",
+      "tool": "traction_substation",
+      "skill": "traction_engineer",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "copper",
+            "milliunits": 10
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 2500
+          }
+        ],
+        "conditions": [
+          {
+            "id": "ac_overhead",
+            "label": "交流接触网与回流设施"
+          },
+          {
+            "id": "compatible_locomotive",
+            "label": "适配牵引机车"
+          },
+          {
+            "id": "energised_track",
+            "label": "已铺轨试验区段"
+          }
+        ],
+        "min_workers": 6,
+        "labour_hours_per_trial": 144,
+        "minimum_days_per_trial": 12,
+        "repeat_successes": 2,
+        "verification": "更换接线用铜线，在既有供电区段重复记录列车试运行的受电与返程。"
+      }
+    },
+    {
+      "technology_id": "aerial_survey_photography",
+      "title": "航空摄影测图",
+      "requires": [
+        "military_aviation",
+        "triangulation_mapping"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "survey_office",
+      "tool": "survey_camera",
+      "skill": "cartographer",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "glass",
+            "milliunits": 2
+          },
+          {
+            "good_id": "industrial_chemicals",
+            "milliunits": 1
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "camera_carriage",
+            "label": "可承运相机的航空服务"
+          },
+          {
+            "id": "ground_control",
+            "label": "实测地面控制点"
+          },
+          {
+            "id": "photographic_plate_room",
+            "label": "感光玻璃版制备及冲印间"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 36,
+        "minimum_days_per_trial": 4,
+        "repeat_successes": 2,
+        "verification": "把连续航片制成可与独立地面控制点复核的地形图。"
+      }
+    },
+    {
+      "technology_id": "aerodrome_control",
+      "title": "机场塔台调度",
+      "requires": [
+        "civil_air_navigation"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "airfield",
+      "tool": "control_console",
+      "skill": "flight_dispatcher",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "electricity_service",
+            "milliunits": 10
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "flight_log",
+            "label": "可核对的独立飞行记录"
+          },
+          {
+            "id": "operating_airfield",
+            "label": "在营民用机场"
+          },
+          {
+            "id": "signal_station",
+            "label": "地面信号与观察席"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 40,
+        "minimum_days_per_trial": 5,
+        "repeat_successes": 2,
+        "verification": "用独立值班记录核对机场上每次获准起降和实际占用的时间。"
+      }
+    },
+    {
+      "technology_id": "air_medical_transport",
+      "title": "航空医疗后送",
+      "requires": [
+        "aviation_medicine",
+        "motor_ambulance"
+      ],
+      "suggested_scale": "institution",
+      "site": "airfield",
+      "tool": "medical_transport_aircraft",
+      "skill": "medical_coordinator",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "cotton_cloth",
+            "milliunits": 4
+          },
+          {
+            "good_id": "freight_service",
+            "milliunits": 100
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "medical_air_carriage",
+            "label": "可承运担架的实际航空运力"
+          },
+          {
+            "id": "receiving_station",
+            "label": "接诊站"
+          },
+          {
+            "id": "stretcher_lock",
+            "label": "担架固定座"
+          }
+        ],
+        "min_workers": 5,
+        "labour_hours_per_trial": 55,
+        "minimum_days_per_trial": 7,
+        "repeat_successes": 2,
+        "verification": "以配重担架进行转运演练，核对航空交接、担架固定与收治记录。"
+      }
+    },
+    {
+      "technology_id": "aircrew_parachutes",
+      "title": "飞行员背负式救生伞",
+      "requires": [
+        "military_aviation"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "inspection_workshop",
+      "tool": "textile_inspection_bench",
+      "skill": "safety_inspector",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "cotton_cloth",
+            "milliunits": 3
+          },
+          {
+            "good_id": "raw_silk",
+            "milliunits": 2
+          },
+          {
+            "good_id": "silk_goods",
+            "milliunits": 20
+          }
+        ],
+        "conditions": [
+          {
+            "id": "certified_inspection_bench",
+            "label": "有校验证明的伞具工作台"
+          },
+          {
+            "id": "inspected_silk_rigging",
+            "label": "合格伞绸与缝线"
+          },
+          {
+            "id": "load_test_facility",
+            "label": "载荷试验设施"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 84,
+        "minimum_days_per_trial": 10,
+        "repeat_successes": 2,
+        "verification": "同一织料与缝制规格的救生样伞经重复配重试验后，留存展开和损伤记录。"
+      }
+    },
+    {
+      "technology_id": "aviation_medicine",
+      "title": "航空军医与飞行体检",
+      "requires": [
+        "field_hospital",
+        "military_aviation"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "aviation_clinic",
+      "tool": "clinical_kit",
+      "skill": "aviation_clinician",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          },
+          {
+            "good_id": "soap",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "calibrated_instruments",
+            "label": "已校准的视听与生理测量仪"
+          },
+          {
+            "id": "examination_records",
+            "label": "可追踪的受检记录"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 36,
+        "minimum_days_per_trial": 6,
+        "repeat_successes": 2,
+        "verification": "两组检查人员用相同仪器独立作出体检记录并核对分类。"
+      }
+    },
+    {
+      "technology_id": "birth_statistics",
+      "title": "跨地区出生登记汇编",
+      "requires": [
+        "vital_registers"
+      ],
+      "suggested_scale": "institution",
+      "site": "statistical_office",
+      "tool": "registry_index",
+      "skill": "statistician",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 3
+          }
+        ],
+        "conditions": [
+          {
+            "id": "district_boundaries",
+            "label": "可核对的分区与人口口径"
+          },
+          {
+            "id": "district_registers",
+            "label": "跨区出生登记簿"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 40,
+        "minimum_days_per_trial": 14,
+        "repeat_successes": 2,
+        "verification": "不同登记区的出生名册交叉去重，汇编数字能回溯至原始登记簿。"
+      }
+    },
+    {
+      "technology_id": "census_tabulation",
+      "title": "穿孔卡人口制表",
+      "requires": [],
+      "suggested_scale": "institution",
+      "site": "census_office",
+      "tool": "card_tabulator",
+      "skill": "statistician",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "electricity_service",
+            "milliunits": 12
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 8
+          }
+        ],
+        "conditions": [
+          {
+            "id": "card_sorter",
+            "label": "穿孔与分类设备"
+          },
+          {
+            "id": "check_totals",
+            "label": "独立复算样册"
+          },
+          {
+            "id": "punch_card_stock",
+            "label": "可制卡的纸料"
+          }
+        ],
+        "min_workers": 5,
+        "labour_hours_per_trial": 64,
+        "minimum_days_per_trial": 7,
+        "repeat_successes": 2,
+        "verification": "给有已知合计的数据打孔制表，重复排序后的分类总数须与手工复算一致。"
+      }
+    },
+    {
+      "technology_id": "centrifugal_chillers",
+      "title": "离心式集中制冷",
+      "requires": [
+        "process_air_control"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "refrigeration_plant",
+      "tool": "compressor_unit",
+      "skill": "refrigeration_engineer",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "electricity_service",
+            "milliunits": 1000
+          }
+        ],
+        "conditions": [
+          {
+            "id": "charged_refrigerant_loop",
+            "label": "封闭充注的制冷回路"
+          },
+          {
+            "id": "condenser_water",
+            "label": "冷凝散热水路"
+          },
+          {
+            "id": "heat_load_meter",
+            "label": "流量与温差测量装置"
+          }
+        ],
+        "min_workers": 5,
+        "labour_hours_per_trial": 72,
+        "minimum_days_per_trial": 7,
+        "repeat_successes": 2,
+        "verification": "对同一受控热负荷重复测量进出水温和流量，核对机组实际移走的热量。"
+      }
+    },
+    {
+      "technology_id": "civil_air_navigation",
+      "title": "国际民航技术标准",
+      "requires": [
+        "powered_flight",
+        "triangulation_mapping"
+      ],
+      "suggested_scale": "institution",
+      "site": "aviation_office",
+      "tool": "route_chart",
+      "skill": "navigation_officer",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 3
+          }
+        ],
+        "conditions": [
+          {
+            "id": "operating_records",
+            "label": "两地运行记录"
+          },
+          {
+            "id": "partner_authorities",
+            "label": "跨境通航机关"
+          },
+          {
+            "id": "surveyed_route",
+            "label": "经测绘的航路图"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 80,
+        "minimum_days_per_trial": 12,
+        "repeat_successes": 2,
+        "verification": "两个民航单位各自按同一份航路图、信号与通报约定解释交接记录。"
+      }
+    },
+    {
+      "technology_id": "coastal_lights",
+      "title": "沿岸透镜灯塔",
+      "requires": [],
+      "suggested_scale": "operating_unit",
+      "site": "lighthouse_service",
+      "tool": "lamp_station",
+      "skill": "lighthouse_keeper",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "glass",
+            "milliunits": 2
+          },
+          {
+            "good_id": "kerosene",
+            "milliunits": 32
+          }
+        ],
+        "conditions": [
+          {
+            "id": "coast_sighting_line",
+            "label": "无阻挡的海岸灯位"
+          },
+          {
+            "id": "optical_lamp",
+            "label": "完好的灯器与透镜"
+          },
+          {
+            "id": "sea_observers",
+            "label": "独立海上观察席"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 32,
+        "minimum_days_per_trial": 5,
+        "repeat_successes": 2,
+        "verification": "对灯站更换灯罩并连续交接值守，比较重复观测所得的灯质和识别记录。"
+      }
+    },
+    {
+      "technology_id": "crop_reporting",
+      "title": "农情通讯员月报",
+      "requires": [],
+      "suggested_scale": "workshop",
+      "site": "field_station",
+      "tool": "survey_ledger",
+      "skill": "field_correspondent",
+      "min_level": 1,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "crop_correspondents",
+            "label": "定期回报的通讯员"
+          },
+          {
+            "id": "numbered_plots",
+            "label": "有编号的观测地块"
+          }
+        ],
+        "min_workers": 1,
+        "labour_hours_per_trial": 12,
+        "minimum_days_per_trial": 30,
+        "repeat_successes": 2,
+        "verification": "汇总同一月各地块的作物生长记录，下一轮独立观察能够复核地块与口径。"
+      }
+    },
+    {
+      "technology_id": "crystal_analysis",
+      "title": "X射线晶体结构分析",
+      "requires": [
+        "chemical_processing"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "assay_laboratory",
+      "tool": "sample_instrument",
+      "skill": "laboratory_analyst",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "electricity_service",
+            "milliunits": 8
+          },
+          {
+            "good_id": "glass",
+            "milliunits": 1
+          },
+          {
+            "good_id": "industrial_chemicals",
+            "milliunits": 1
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          },
+          {
+            "good_id": "salt",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "photo_processing",
+            "label": "感光版及显影能力"
+          },
+          {
+            "id": "reference_crystal",
+            "label": "已知晶相的食盐晶体"
+          },
+          {
+            "id": "shielded_diffractometer",
+            "label": "有屏蔽的成套衍射仪"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 40,
+        "minimum_days_per_trial": 6,
+        "repeat_successes": 2,
+        "verification": "用衍射仪重复观测已知晶体，对照曝光影像标定的几何关系。"
+      }
+    },
+    {
+      "technology_id": "double_cross_maize",
+      "title": "玉米双交制种",
+      "requires": [
+        "mendelian_breeding",
+        "seed_testing"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "trial_plot",
+      "tool": "trial_plot_tools",
+      "skill": "plant_breeder",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "maize",
+            "milliunits": 18
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "four_inbred_lines",
+            "label": "有谱系的四个玉米自交系"
+          },
+          {
+            "id": "isolated_seed_plots",
+            "label": "隔离育种地与跨季留种库"
+          },
+          {
+            "id": "seed_lot",
+            "label": "经发芽检验的种子批"
+          }
+        ],
+        "min_workers": 5,
+        "labour_hours_per_trial": 200,
+        "minimum_days_per_trial": 400,
+        "repeat_successes": 2,
+        "verification": "分别保留两个单交组合的亲本记录，从四系来源的后代地块复核性状。"
+      }
+    },
+    {
+      "technology_id": "early_wheat",
+      "title": "短生育期春小麦选育",
+      "requires": [
+        "mendelian_breeding",
+        "seed_testing"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "trial_plot",
+      "tool": "trial_plot_tools",
+      "skill": "plant_breeder",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          },
+          {
+            "good_id": "wheat",
+            "milliunits": 15
+          }
+        ],
+        "conditions": [
+          {
+            "id": "control_plots",
+            "label": "可跨季保留的对照地块"
+          },
+          {
+            "id": "spring_wheat_pedigree",
+            "label": "有谱系的春小麦种子批"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 120,
+        "minimum_days_per_trial": 150,
+        "repeat_successes": 2,
+        "verification": "同田种植候选春麦与对照批次，记录从出苗至成熟的先后并复核留种性状。"
+      }
+    },
+    {
+      "technology_id": "electric_metro",
+      "title": "电力地下铁路",
+      "requires": [
+        "electric_generators",
+        "steam_railway"
+      ],
+      "suggested_scale": "institution",
+      "site": "urban_rail_depot",
+      "tool": "metro_test_track",
+      "skill": "traction_engineer",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "copper",
+            "milliunits": 8
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 1200
+          }
+        ],
+        "conditions": [
+          {
+            "id": "compatible_rollstock",
+            "label": "适配电动车组"
+          },
+          {
+            "id": "operating_tunnel",
+            "label": "有通风与站台的地下试验线路"
+          },
+          {
+            "id": "traction_power",
+            "label": "已安装的牵引供电"
+          }
+        ],
+        "min_workers": 6,
+        "labour_hours_per_trial": 112,
+        "minimum_days_per_trial": 9,
+        "repeat_successes": 2,
+        "verification": "用已有电动车组往返试行，重复核对地下各站停靠、受电和班次记录。"
+      }
+    },
+    {
+      "technology_id": "electrical_recording",
+      "title": "唱片电气录音",
+      "requires": [
+        "telephone_repeaters"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "recording_studio",
+      "tool": "recording_console",
+      "skill": "sound_technician",
+      "min_level": 2,
+      "trial": {
+        "state": "sealed",
+        "constraint": "recording_blank",
+        "missing": "可刻录并回放的唱片母版介质"
+      }
+    },
+    {
+      "technology_id": "electrolytic_aluminium",
+      "title": "电解炼铝",
+      "requires": [
+        "electric_generators"
+      ],
+      "suggested_scale": "institution",
+      "site": "metallurgy_works",
+      "tool": "electrolytic_plant",
+      "skill": "metallurgist",
+      "min_level": 4,
+      "trial": {
+        "state": "sealed",
+        "constraint": "alumina_charge_and_metal",
+        "missing": "氧化铝炉料及可检验的金属铝炉批"
+      }
+    },
+    {
+      "technology_id": "electrostatic_collection",
+      "title": "工业烟尘静电捕集",
+      "requires": [
+        "turbine_generation"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "cement_works",
+      "tool": "dust_collector",
+      "skill": "plant_engineer",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "electricity_service",
+            "milliunits": 80
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "collector_installed",
+            "label": "安装好的静电集尘设备"
+          },
+          {
+            "id": "dust_stream",
+            "label": "既有含粉尘的烟道"
+          },
+          {
+            "id": "sampler",
+            "label": "称量与采样器"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 48,
+        "minimum_days_per_trial": 6,
+        "repeat_successes": 2,
+        "verification": "在已有窑炉烟道上独立称量收尘器所得与排气采样，对比重复班次。"
+      }
+    },
+    {
+      "technology_id": "experimental_plot_statistics",
+      "title": "田间试验方差分析",
+      "requires": [
+        "field_trials",
+        "soil_survey"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "trial_plot",
+      "tool": "plot_register",
+      "skill": "agronomist",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 2
+          },
+          {
+            "good_id": "wheat",
+            "milliunits": 10
+          }
+        ],
+        "conditions": [
+          {
+            "id": "independent_harvest_measure",
+            "label": "可独立称量收成"
+          },
+          {
+            "id": "randomised_plot_blocks",
+            "label": "随机分配的有重复试验小区"
+          },
+          {
+            "id": "tested_seed",
+            "label": "已检验的小麦种子批"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 96,
+        "minimum_days_per_trial": 135,
+        "repeat_successes": 2,
+        "verification": "在分区、有重复的播种地块记录收成，按原始小区记录复算处理差异。"
+      }
+    },
+    {
+      "technology_id": "farm_extension",
+      "title": "农业试验与推广网络",
+      "requires": [
+        "field_trials"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "field_station",
+      "tool": "demonstration_tools",
+      "skill": "agronomist",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 2
+          },
+          {
+            "good_id": "wheat",
+            "milliunits": 12
+          }
+        ],
+        "conditions": [
+          {
+            "id": "control_plot",
+            "label": "有对照的示范田"
+          },
+          {
+            "id": "participating_farms",
+            "label": "参与记录的农户"
+          },
+          {
+            "id": "tested_seed",
+            "label": "合格的小麦种子批"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 96,
+        "minimum_days_per_trial": 135,
+        "repeat_successes": 2,
+        "verification": "由农事指导员和试验户分别种植示范与对照地块，收获后核验记录能否复现。"
+      }
+    },
+    {
+      "technology_id": "field_hospital",
+      "title": "野战医院与伤员收治",
+      "requires": [],
+      "suggested_scale": "operating_unit",
+      "site": "medical_station",
+      "tool": "clinical_kit",
+      "skill": "clinician",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "cotton_cloth",
+            "milliunits": 12
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          },
+          {
+            "good_id": "soap",
+            "milliunits": 3
+          }
+        ],
+        "conditions": [
+          {
+            "id": "clean_water",
+            "label": "清洁水源"
+          },
+          {
+            "id": "training_patients",
+            "label": "模拟病员"
+          },
+          {
+            "id": "ward_and_steriliser",
+            "label": "可消毒的病区与器材"
+          }
+        ],
+        "min_workers": 5,
+        "labour_hours_per_trial": 60,
+        "minimum_days_per_trial": 5,
+        "repeat_successes": 2,
+        "verification": "进行临时收治站的模拟接诊与转运，逐份核对登记、敷料使用与交接结果。"
+      }
+    },
+    {
+      "technology_id": "field_telegraph",
+      "title": "军用有线电报",
+      "requires": [
+        "civil_telegraph"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "communications_office",
+      "tool": "telegraph_terminal",
+      "skill": "telegraph_operator",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "copper",
+            "milliunits": 4
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 2
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "insulating_tools",
+            "label": "绝缘与端接工具"
+          },
+          {
+            "id": "paired_telegraph_stations",
+            "label": "两端电报台"
+          }
+        ],
+        "min_workers": 2,
+        "labour_hours_per_trial": 18,
+        "minimum_days_per_trial": 3,
+        "repeat_successes": 2,
+        "verification": "在已有端机间架设试验线，核对收发两端留存的同一组公开测试文电。"
+      }
+    },
+    {
+      "technology_id": "field_telephone",
+      "title": "军用有线电话",
+      "requires": [
+        "civil_telephone",
+        "field_telegraph"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "communications_office",
+      "tool": "telephone_terminal",
+      "skill": "telecom_technician",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "copper",
+            "milliunits": 4
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 2
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "insulated_test_line",
+            "label": "绝缘线路与通话检验席"
+          },
+          {
+            "id": "two_telephones",
+            "label": "可用的两端话机"
+          }
+        ],
+        "min_workers": 2,
+        "labour_hours_per_trial": 20,
+        "minimum_days_per_trial": 3,
+        "repeat_successes": 2,
+        "verification": "以双端通话与复诵记录检验重复铺设后线路是否仍然可用。"
+      }
+    },
+    {
+      "technology_id": "flying_boat_service",
+      "title": "水上飞机定期客运",
+      "requires": [
+        "powered_flight"
+      ],
+      "suggested_scale": "institution",
+      "site": "seaplane_harbour",
+      "tool": "trial_seaplane",
+      "skill": "aircraft_mechanic",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "freight_service",
+            "milliunits": 200
+          },
+          {
+            "good_id": "lumber",
+            "milliunits": 12
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "harbour_berth",
+            "label": "合用水面与泊位"
+          },
+          {
+            "id": "passenger_jetty",
+            "label": "可使用的旅客码头"
+          },
+          {
+            "id": "seaplane_carriage",
+            "label": "有动力与船员的水上飞机运力"
+          }
+        ],
+        "min_workers": 5,
+        "labour_hours_per_trial": 80,
+        "minimum_days_per_trial": 10,
+        "repeat_successes": 2,
+        "verification": "修配码头登乘板后，用水上飞机完成往返客运试班，复核靠泊与运单。"
+      }
+    },
+    {
+      "technology_id": "froth_flotation",
+      "title": "泡沫浮选选矿",
+      "requires": [
+        "chemical_processing"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "ore_dressing_mill",
+      "tool": "separation_plant",
+      "skill": "mineral_dresser",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "copper_ore",
+            "milliunits": 350
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 35
+          },
+          {
+            "good_id": "industrial_chemicals",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "floatable_ore",
+            "label": "经矿物鉴定的含铜矿批"
+          },
+          {
+            "id": "qualified_reagents",
+            "label": "适配该矿批的浮选药剂"
+          },
+          {
+            "id": "water_and_assay_room",
+            "label": "水源与选矿化验室"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 48,
+        "minimum_days_per_trial": 8,
+        "repeat_successes": 2,
+        "verification": "对同批适浮矿样重复分选，用精矿与尾矿的称量和化验核对金属收支。"
+      }
+    },
+    {
+      "technology_id": "interregional_highways",
+      "title": "跨区干线公路衔接",
+      "requires": [
+        "road_inventory"
+      ],
+      "suggested_scale": "institution",
+      "site": "road_authority",
+      "tool": "roadway_survey_kit",
+      "skill": "civil_engineer",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "cement",
+            "milliunits": 300
+          },
+          {
+            "good_id": "limestone",
+            "milliunits": 6000
+          },
+          {
+            "good_id": "steel",
+            "milliunits": 20
+          }
+        ],
+        "conditions": [
+          {
+            "id": "construction_crew",
+            "label": "施工与测量队"
+          },
+          {
+            "id": "right_of_way",
+            "label": "已获路权的相邻公路"
+          },
+          {
+            "id": "roadbed_drainage",
+            "label": "可碾压路床与排水设施"
+          }
+        ],
+        "min_workers": 8,
+        "labour_hours_per_trial": 280,
+        "minimum_days_per_trial": 35,
+        "repeat_successes": 2,
+        "verification": "在跨区接界的两段道路铺试验路面并检验涵洞连接，逐段查验连续通行。"
+      }
+    },
+    {
+      "technology_id": "ironworks",
+      "title": "近代高炉炼铁",
+      "requires": [],
+      "suggested_scale": "institution",
+      "site": "ironworks",
+      "tool": "furnace_plant",
+      "skill": "metallurgist",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "coke",
+            "milliunits": 850
+          },
+          {
+            "good_id": "iron_ore",
+            "milliunits": 1800
+          },
+          {
+            "good_id": "limestone",
+            "milliunits": 260
+          }
+        ],
+        "conditions": [
+          {
+            "id": "blast_furnace_and_blast",
+            "label": "已建成并具鼓风能力的高炉"
+          },
+          {
+            "id": "flux_grade",
+            "label": "合用的石灰石熔剂"
+          },
+          {
+            "id": "ore_and_coke_grade",
+            "label": "合适品位的铁矿和焦炭"
+          }
+        ],
+        "min_workers": 8,
+        "labour_hours_per_trial": 240,
+        "minimum_days_per_trial": 15,
+        "repeat_successes": 2,
+        "verification": "用入炉矿、焦和熔剂冶炼并称量生铁与炉渣；用炉次记录与铁料化验核对收支。"
+      }
+    },
+    {
+      "technology_id": "lighted_airways",
+      "title": "灯标航路与夜间邮航",
+      "requires": [
+        "scheduled_airmail"
+      ],
+      "suggested_scale": "institution",
+      "site": "airway_station",
+      "tool": "beacon_array",
+      "skill": "aviation_electrician",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "electricity_service",
+            "milliunits": 32
+          },
+          {
+            "good_id": "glass",
+            "milliunits": 3
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "independent_sightings",
+            "label": "独立观察记录"
+          },
+          {
+            "id": "powered_beacon_chain",
+            "label": "有供电的地面灯标链"
+          },
+          {
+            "id": "surveyed_airway",
+            "label": "测绘过的民用航线"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 56,
+        "minimum_days_per_trial": 8,
+        "repeat_successes": 2,
+        "verification": "补配灯罩后，在既有航线上由不同值班组复核灯标辨识、接力和停航记录。"
+      }
+    },
+    {
+      "technology_id": "marine_gyrocompass",
+      "title": "船用陀螺罗盘",
+      "requires": [
+        "gauge_blocks"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "navigation_workshop",
+      "tool": "compass_bench",
+      "skill": "instrument_maker",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "copper",
+            "milliunits": 1
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 18
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "gyro_assembly",
+            "label": "成套陀螺转子与悬挂机构"
+          },
+          {
+            "id": "independent_true_bearing",
+            "label": "独立真方位基准"
+          },
+          {
+            "id": "motion_table",
+            "label": "可受控转动的罗盘台"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 44,
+        "minimum_days_per_trial": 6,
+        "repeat_successes": 2,
+        "verification": "修配试验线束，将船用陀螺罗盘读数同独立测得的方位记录逐次比对。"
+      }
+    },
+    {
+      "technology_id": "maritime_radio",
+      "title": "船岸无线电互通",
+      "requires": [
+        "civil_telegraph"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "coastal_station",
+      "tool": "radio_test_set",
+      "skill": "radio_operator",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "copper",
+            "milliunits": 2
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 8
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "crewed_vessel",
+            "label": "载有值班员的试验船"
+          },
+          {
+            "id": "ship_and_shore_radios",
+            "label": "可运行的船岸电台"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 32,
+        "minimum_days_per_trial": 5,
+        "repeat_successes": 2,
+        "verification": "船岸两端各留存呼叫与回执记录，互查同一批公开试验报文。"
+      }
+    },
+    {
+      "technology_id": "meat_inspection",
+      "title": "屠宰与肉品卫生检验",
+      "requires": [],
+      "suggested_scale": "operating_unit",
+      "site": "inspection_station",
+      "tool": "sample_case",
+      "skill": "meat_inspector",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "meat",
+            "milliunits": 3
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          },
+          {
+            "good_id": "soap",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "inspection_bench",
+            "label": "洁净检验台与合格检验员"
+          },
+          {
+            "id": "traceable_carcass_lots",
+            "label": "可核查屠宰来源的样本"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 32,
+        "minimum_days_per_trial": 4,
+        "repeat_successes": 2,
+        "verification": "采集有来源记录的肉品样本；独立检验与档案回溯的批次判定须一致。"
+      }
+    },
+    {
+      "technology_id": "mendelian_breeding",
+      "title": "孟德尔作物杂交育种",
+      "requires": [
+        "field_trials"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "trial_plot",
+      "tool": "trial_plot_tools",
+      "skill": "plant_breeder",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          },
+          {
+            "good_id": "wheat",
+            "milliunits": 8
+          }
+        ],
+        "conditions": [
+          {
+            "id": "documented_parent_lines",
+            "label": "可辨别性状且已知谱系的亲本"
+          },
+          {
+            "id": "isolated_plots",
+            "label": "隔离地块"
+          },
+          {
+            "id": "multi_generation_storage",
+            "label": "跨代种子保管"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 150,
+        "minimum_days_per_trial": 400,
+        "repeat_successes": 2,
+        "verification": "分开保存亲本与各代种子，在后代种植记录中重复核对性状分离。"
+      }
+    },
+    {
+      "technology_id": "military_nursing",
+      "title": "常设军队护理队",
+      "requires": [
+        "field_hospital"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "nursing_school",
+      "tool": "ward_equipment",
+      "skill": "trained_nurse",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "cotton_cloth",
+            "milliunits": 6
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          },
+          {
+            "good_id": "soap",
+            "milliunits": 2
+          }
+        ],
+        "conditions": [
+          {
+            "id": "clinical_simulator",
+            "label": "护理教学器具与模拟病例"
+          },
+          {
+            "id": "training_ward",
+            "label": "训练病房"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 48,
+        "minimum_days_per_trial": 6,
+        "repeat_successes": 2,
+        "verification": "不同护理班组完成模拟病房交接，用器材领用与床旁记录核对同一病例。"
+      }
+    },
+    {
+      "technology_id": "military_rehabilitation",
+      "title": "军医院伤后功能康复",
+      "requires": [
+        "military_nursing"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "rehabilitation_ward",
+      "tool": "therapy_equipment",
+      "skill": "rehabilitation_clinician",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "cotton_cloth",
+            "milliunits": 4
+          },
+          {
+            "good_id": "lumber",
+            "milliunits": 6
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "followup_cohort",
+            "label": "可核对的随访对象"
+          },
+          {
+            "id": "rehabilitation_staff",
+            "label": "受训治疗人员"
+          },
+          {
+            "id": "therapy_apparatus",
+            "label": "康复训练器具"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 72,
+        "minimum_days_per_trial": 14,
+        "repeat_successes": 2,
+        "verification": "配制训练支托后重复记录康复动作的评定，比较不同护理班组的随访表。"
+      }
+    },
+    {
+      "technology_id": "military_switchboards",
+      "title": "军用交换台与接线勤务",
+      "requires": [
+        "field_telephone"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "communications_office",
+      "tool": "telephone_exchange",
+      "skill": "switchboard_operator",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "copper",
+            "milliunits": 3
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 4
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "manual_exchange",
+            "label": "可用的人工接线架"
+          },
+          {
+            "id": "terminal_lines",
+            "label": "两组以上话机与回线"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 24,
+        "minimum_days_per_trial": 4,
+        "repeat_successes": 2,
+        "verification": "在人工交换台接转公开试呼，逐项核对入线、终线与接续记录。"
+      }
+    },
+    {
+      "technology_id": "milk_hygiene",
+      "title": "市售乳品卫生规程",
+      "requires": [
+        "butterfat_testing",
+        "meat_inspection"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "dairy_inspection_station",
+      "tool": "sample_case",
+      "skill": "dairy_inspector",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "glass",
+            "milliunits": 2
+          },
+          {
+            "good_id": "milk",
+            "milliunits": 12
+          },
+          {
+            "good_id": "soap",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "clean_bottles",
+            "label": "已清洁的样瓶"
+          },
+          {
+            "id": "dairy_lab",
+            "label": "在用的乳品检验设施"
+          },
+          {
+            "id": "traceable_milk_lots",
+            "label": "可追溯的供奶批次"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 36,
+        "minimum_days_per_trial": 5,
+        "repeat_successes": 2,
+        "verification": "将有批号的乳样分装留存，重复核对采样卫生与乳品检验记录。"
+      }
+    },
+    {
+      "technology_id": "mobile_radiology",
+      "title": "流动放射诊断车",
+      "requires": [
+        "electric_generators",
+        "field_hospital"
+      ],
+      "suggested_scale": "institution",
+      "site": "hospital_workshop",
+      "tool": "mobile_imaging_unit",
+      "skill": "radiographer",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "electricity_service",
+            "milliunits": 12
+          },
+          {
+            "good_id": "glass",
+            "milliunits": 2
+          },
+          {
+            "good_id": "industrial_chemicals",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "calibration_phantom",
+            "label": "标准体模"
+          },
+          {
+            "id": "photo_processing",
+            "label": "感光版及洗片设备"
+          },
+          {
+            "id": "shielded_mobile_imager",
+            "label": "既有带防护的移动成像车"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 40,
+        "minimum_days_per_trial": 7,
+        "repeat_successes": 2,
+        "verification": "在两次转场后用标准体模成像，互查影像与样件能否对应。"
+      }
+    },
+    {
+      "technology_id": "naval_echo_survey",
+      "title": "海军水道回声测深",
+      "requires": [
+        "marine_gyrocompass",
+        "thermionic_triode"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "survey_vessel",
+      "tool": "depth_survey_instrument",
+      "skill": "hydrographer",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "electricity_service",
+            "milliunits": 16
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "reference_depth",
+            "label": "可复核的水位与基准深度"
+          },
+          {
+            "id": "sounding_vessel",
+            "label": "配有回声测深仪的水文船"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 48,
+        "minimum_days_per_trial": 7,
+        "repeat_successes": 2,
+        "verification": "在已知水深的水道复测，以独立水深记录核对生成的测线剖面。"
+      }
+    },
+    {
+      "technology_id": "naval_wireless",
+      "title": "海军舰岸无线电报",
+      "requires": [
+        "field_telegraph"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "naval_station",
+      "tool": "radio_test_set",
+      "skill": "radio_operator",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "copper",
+            "milliunits": 2
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 9
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "harbour_test_vessel",
+            "label": "可用的近岸试验船"
+          },
+          {
+            "id": "ship_and_shore_radios",
+            "label": "已安装的舰岸试验无线电台"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 30,
+        "minimum_days_per_trial": 5,
+        "repeat_successes": 2,
+        "verification": "在船岸值班席双向发送公开校验文电，用独立抄收日志复核交接。"
+      }
+    },
+    {
+      "technology_id": "observation_balloon",
+      "title": "系留观测气球",
+      "requires": [],
+      "suggested_scale": "operating_unit",
+      "site": "aeronautical_station",
+      "tool": "balloon_equipment",
+      "skill": "balloon_operator",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "cotton_cloth",
+            "milliunits": 4
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "certified_civil_balloon",
+            "label": "已充气且检验合格的民用系留气球"
+          },
+          {
+            "id": "mooring_and_instruments",
+            "label": "合格系留具与气象仪"
+          },
+          {
+            "id": "observation_site",
+            "label": "经批准的观测场"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 40,
+        "minimum_days_per_trial": 6,
+        "repeat_successes": 2,
+        "verification": "用棉布修护地面器材罩并记录民用高空天气观测，在相同测站重复核对仪器记录。"
+      }
+    },
+    {
+      "technology_id": "process_air_control",
+      "title": "车间空气调湿",
+      "requires": [
+        "machine_tools"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "mill_plant",
+      "tool": "humidity_recorder",
+      "skill": "mill_engineer",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "electricity_service",
+            "milliunits": 80
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "conditioner_water_and_sink",
+            "label": "有水源与排热能力的空气调节装置"
+          },
+          {
+            "id": "loaded_mill",
+            "label": "有代表性的带负荷车间"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 56,
+        "minimum_days_per_trial": 7,
+        "repeat_successes": 2,
+        "verification": "用湿度记录器跟踪车间空气调节前后的读数，同独立测点的记录比对。"
+      }
+    },
+    {
+      "technology_id": "qanat_irrigation",
+      "title": "坎儿井自流灌溉",
+      "requires": [],
+      "suggested_scale": "institution",
+      "site": "irrigation_district",
+      "tool": "survey_level",
+      "skill": "water_engineer",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "lumber",
+            "milliunits": 30
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "gravity_head_gallery",
+            "label": "高程适合自流的既有井渠"
+          },
+          {
+            "id": "maintained_access_shafts",
+            "label": "可达维护竖井与维护班组"
+          },
+          {
+            "id": "replenished_aquifer",
+            "label": "有补给的实际地下水源"
+          }
+        ],
+        "min_workers": 6,
+        "labour_hours_per_trial": 96,
+        "minimum_days_per_trial": 21,
+        "repeat_successes": 2,
+        "verification": "在原有井渠更换局部支护并测量进出流量，复核既有水头下的自流供水。"
+      }
+    },
+    {
+      "technology_id": "rail_standard_time",
+      "title": "铁路标准时刻制",
+      "requires": [
+        "steam_railway"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "railway_office",
+      "tool": "reference_clock",
+      "skill": "train_dispatcher",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 2
+          }
+        ],
+        "conditions": [
+          {
+            "id": "linked_stations",
+            "label": "有联络的两座车站"
+          },
+          {
+            "id": "standard_clock",
+            "label": "已校准的基准钟"
+          },
+          {
+            "id": "train_logs",
+            "label": "列车运行日志"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 36,
+        "minimum_days_per_trial": 7,
+        "repeat_successes": 2,
+        "verification": "在相连车站按标准时刻同步登记交接，通过对钟和实际列车日志核对时差。"
+      }
+    },
+    {
+      "technology_id": "refinery_cracking",
+      "title": "炼油厂热裂化",
+      "requires": [
+        "petroleum_distillation"
+      ],
+      "suggested_scale": "institution",
+      "site": "refinery",
+      "tool": "refinery_plant",
+      "skill": "refinery_engineer",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "coal",
+            "milliunits": 85
+          },
+          {
+            "good_id": "crude_petroleum",
+            "milliunits": 600
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 120
+          }
+        ],
+        "conditions": [
+          {
+            "id": "heavy_fraction_from_charged_crude",
+            "label": "可从本批投入原油取得重馏分的蒸馏塔"
+          },
+          {
+            "id": "integrated_refinery",
+            "label": "已有分馏与裂化专用装置"
+          },
+          {
+            "id": "process_heat",
+            "label": "实有可用的炼厂热源"
+          }
+        ],
+        "min_workers": 7,
+        "labour_hours_per_trial": 144,
+        "minimum_days_per_trial": 12,
+        "repeat_successes": 2,
+        "verification": "在有热源的现役试验装置中取得裂化前后各馏分的称量记录，核对投入和副产物。"
+      }
+    },
+    {
+      "technology_id": "road_inventory",
+      "title": "公路里程与路面调查",
+      "requires": [
+        "triangulation_mapping"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "survey_office",
+      "tool": "road_survey_kit",
+      "skill": "surveyor",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 2
+          }
+        ],
+        "conditions": [
+          {
+            "id": "calibrated_distance_tool",
+            "label": "校准的测距仪器"
+          },
+          {
+            "id": "surveyed_road",
+            "label": "可实地通行的道路"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 48,
+        "minimum_days_per_trial": 8,
+        "repeat_successes": 2,
+        "verification": "按道路中心线分段丈量，将里程、路面与养护记录和独立复测逐段核对。"
+      }
+    },
+    {
+      "technology_id": "row_crop_tractors",
+      "title": "中耕作物通用拖拉机",
+      "requires": [
+        "farm_tractors"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "trial_farm",
+      "tool": "tractor_test_rig",
+      "skill": "agricultural_mechanic",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "steel",
+            "milliunits": 12
+          }
+        ],
+        "conditions": [
+          {
+            "id": "adjustable_cultivator",
+            "label": "可调中耕机具"
+          },
+          {
+            "id": "planted_rows",
+            "label": "种植行作物的试验田"
+          },
+          {
+            "id": "powered_row_tractor",
+            "label": "可用动力的行作拖拉机"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 64,
+        "minimum_days_per_trial": 15,
+        "repeat_successes": 2,
+        "verification": "更换中耕机具易损钢件，重复测量耕作带与留苗行的实际间隔。"
+      }
+    },
+    {
+      "technology_id": "scheduled_airmail",
+      "title": "定班航空邮运",
+      "requires": [
+        "powered_flight",
+        "railway_post"
+      ],
+      "suggested_scale": "institution",
+      "site": "airfield",
+      "tool": "mail_aircraft",
+      "skill": "flight_dispatcher",
+      "min_level": 4,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "freight_service",
+            "milliunits": 250
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 2
+          }
+        ],
+        "conditions": [
+          {
+            "id": "air_carrier",
+            "label": "已有航空承运能力"
+          },
+          {
+            "id": "postal_handover",
+            "label": "参加交接的邮局"
+          },
+          {
+            "id": "two_operating_airfields",
+            "label": "有起降条件的两端机场"
+          }
+        ],
+        "min_workers": 5,
+        "labour_hours_per_trial": 90,
+        "minimum_days_per_trial": 14,
+        "repeat_successes": 2,
+        "verification": "在两端邮局间按班表运输封发邮件，从独立邮戳和交接清单复核到达。"
+      }
+    },
+    {
+      "technology_id": "service_weather",
+      "title": "军用气象观测勤务",
+      "requires": [
+        "field_telegraph"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "weather_station",
+      "tool": "meteorological_station",
+      "skill": "weather_observer",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "calibrated_weather_kit",
+            "label": "校准温压仪与风力观测具"
+          },
+          {
+            "id": "reference_station",
+            "label": "有对照记录的气象站"
+          }
+        ],
+        "min_workers": 2,
+        "labour_hours_per_trial": 24,
+        "minimum_days_per_trial": 8,
+        "repeat_successes": 2,
+        "verification": "按固定时次用校准仪器登记同一站点的天气观测，分别核对两组值班记录。"
+      }
+    },
+    {
+      "technology_id": "soil_survey",
+      "title": "农业土壤调查制图",
+      "requires": [
+        "field_trials"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "field_station",
+      "tool": "sample_case",
+      "skill": "soil_surveyor",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "glass",
+            "milliunits": 2
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 2
+          }
+        ],
+        "conditions": [
+          {
+            "id": "sampled_farmland",
+            "label": "可重复采样的实际农田"
+          },
+          {
+            "id": "soil_profiles",
+            "label": "土壤剖面与采样工具"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 56,
+        "minimum_days_per_trial": 10,
+        "repeat_successes": 2,
+        "verification": "将有地块编号的土样分装并绘制土壤图，用独立复采核对土样与图界。"
+      }
+    },
+    {
+      "technology_id": "stainless_steel",
+      "title": "耐蚀铬钢冶炼",
+      "requires": [
+        "foundry_reference_samples"
+      ],
+      "suggested_scale": "institution",
+      "site": "metallurgy_works",
+      "tool": "alloy_furnace",
+      "skill": "metallurgist",
+      "min_level": 4,
+      "trial": {
+        "state": "sealed",
+        "constraint": "chromium_feed_and_identified_grade",
+        "missing": "含铬合金炉料及可分级的耐蚀钢炉批"
+      }
+    },
+    {
+      "technology_id": "statistical_process_control",
+      "title": "生产质量控制图",
+      "requires": [
+        "gauge_blocks"
+      ],
+      "suggested_scale": "workshop",
+      "site": "inspection_shop",
+      "tool": "measurement_gauge",
+      "skill": "quality_inspector",
+      "min_level": 1,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          },
+          {
+            "good_id": "steel",
+            "milliunits": 3
+          }
+        ],
+        "conditions": [
+          {
+            "id": "calibrated_gauge",
+            "label": "已校准量规"
+          },
+          {
+            "id": "process_sequence",
+            "label": "实际生产批次顺序"
+          },
+          {
+            "id": "traceable_machined_lots",
+            "label": "可追溯的同规格钢件"
+          }
+        ],
+        "min_workers": 1,
+        "labour_hours_per_trial": 12,
+        "minimum_days_per_trial": 4,
+        "repeat_successes": 2,
+        "verification": "在加工钢件的同一批序列上独立测量并绘图，追查波动对应的原始读数。"
+      }
+    },
+    {
+      "technology_id": "synthetic_graphite",
+      "title": "电炉人造石墨",
+      "requires": [
+        "abrasive_wheels"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "furnace_shop",
+      "tool": "electric_furnace",
+      "skill": "furnace_operator",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "coke",
+            "milliunits": 100
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 400
+          }
+        ],
+        "conditions": [
+          {
+            "id": "graphitisable_coke",
+            "label": "适合石墨化的低灰焦料"
+          },
+          {
+            "id": "graphitising_furnace",
+            "label": "具备石墨化能力的电炉"
+          },
+          {
+            "id": "material_test_bench",
+            "label": "材料性质检测能力"
+          }
+        ],
+        "min_workers": 5,
+        "labour_hours_per_trial": 72,
+        "minimum_days_per_trial": 10,
+        "repeat_successes": 2,
+        "verification": "在具备石墨化能力的电炉处理合格焦料；复核材料的晶相与电学性质。"
+      }
+    },
+    {
+      "technology_id": "telephone_repeaters",
+      "title": "长途电话电子管中继",
+      "requires": [
+        "civil_telephone",
+        "thermionic_triode"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "telephone_exchange",
+      "tool": "line_test_console",
+      "skill": "telecom_technician",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "copper",
+            "milliunits": 3
+          },
+          {
+            "good_id": "electricity_service",
+            "milliunits": 10
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 1
+          }
+        ],
+        "conditions": [
+          {
+            "id": "measured_trunk_and_terminals",
+            "label": "长途电话试验线与终端"
+          },
+          {
+            "id": "working_tube_repeater",
+            "label": "已备妥并校验的电子管中继组件"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 32,
+        "minimum_days_per_trial": 4,
+        "repeat_successes": 2,
+        "verification": "接入已有合格电子管中继，重复测量长途试验线两端的通话与失真记录。"
+      }
+    },
+    {
+      "technology_id": "thermionic_diode",
+      "title": "热电子整流管",
+      "requires": [
+        "electric_generators"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "electrical_workshop",
+      "tool": "circuit_test_bench",
+      "skill": "instrument_maker",
+      "min_level": 2,
+      "trial": {
+        "state": "sealed",
+        "constraint": "vacuum_tube_components",
+        "missing": "可验收的真空管元件与封接链"
+      }
+    },
+    {
+      "technology_id": "triangulation_mapping",
+      "title": "军用三角测绘",
+      "requires": [],
+      "suggested_scale": "operating_unit",
+      "site": "survey_office",
+      "tool": "survey_instrument",
+      "skill": "surveyor",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "lumber",
+            "milliunits": 4
+          },
+          {
+            "good_id": "paper",
+            "milliunits": 2
+          }
+        ],
+        "conditions": [
+          {
+            "id": "calibrated_theodolite",
+            "label": "校准的测角仪"
+          },
+          {
+            "id": "intervisible_stations",
+            "label": "通视的实际测站"
+          },
+          {
+            "id": "measured_baseline",
+            "label": "有长度基准的实测基线"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 56,
+        "minimum_days_per_trial": 10,
+        "repeat_successes": 2,
+        "verification": "树立测量标杆，从实测基线扩展三角网，再用独立测站复测闭合差。"
+      }
+    },
+    {
+      "technology_id": "uniform_road_signs",
+      "title": "干线公路编号与标志",
+      "requires": [
+        "interregional_highways"
+      ],
+      "suggested_scale": "operating_unit",
+      "site": "road_depot",
+      "tool": "sign_stencil",
+      "skill": "highway_surveyor",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 2
+          },
+          {
+            "good_id": "steel",
+            "milliunits": 36
+          }
+        ],
+        "conditions": [
+          {
+            "id": "sign_workshop",
+            "label": "制牌与标记设备"
+          },
+          {
+            "id": "verified_numbered_roads",
+            "label": "有编号且已实地核验的路网"
+          }
+        ],
+        "min_workers": 4,
+        "labour_hours_per_trial": 48,
+        "minimum_days_per_trial": 8,
+        "repeat_successes": 2,
+        "verification": "制成同一套道路编号牌，逐路口查验其方向与实际道路和印制路线表相符。"
+      }
+    },
+    {
+      "technology_id": "vital_registers",
+      "title": "死亡登记与人口统计",
+      "requires": [],
+      "suggested_scale": "operating_unit",
+      "site": "registry_office",
+      "tool": "civil_register",
+      "skill": "registrar",
+      "min_level": 2,
+      "trial": {
+        "state": "conditional",
+        "materials": [
+          {
+            "good_id": "paper",
+            "milliunits": 3
+          }
+        ],
+        "conditions": [
+          {
+            "id": "civil_vouchers",
+            "label": "可独立复核的原始死亡凭证"
+          },
+          {
+            "id": "jurisdiction_index",
+            "label": "登记辖区与身份索引"
+          }
+        ],
+        "min_workers": 3,
+        "labour_hours_per_trial": 36,
+        "minimum_days_per_trial": 14,
+        "repeat_successes": 2,
+        "verification": "将逐件死亡登记与原始凭证核对，独立重编名册须得同一笔数和身份。"
+      }
+    }
+  ]
+}
