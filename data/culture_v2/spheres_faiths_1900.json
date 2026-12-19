@@ -1,0 +1,1631 @@
+{
+  "schema_version": 1,
+  "year": 1900,
+  "calibration": {
+    "weight_basis": "10000 为中性消费权重；这是游戏校准，不是历史人均量、禁令、民族性格或任何个人行为的测量。未列商品不变。地方价格与可得性仍由既有消费系统决定。",
+    "scope": "政治单位仅说明局部社群存在，不指派国民身份、成员关系、排他边界或信仰。不推定禁忌，须显式选择实际遵守的规约；食物来源不明时返回待核。宗教普查分类是组织归类，不是戒律执行率。",
+    "affinity_basis": "对角线10000；未有校准依据的跨组中性5000。5500只表示示例社群有共享语言、往来组织或礼仪网络的游戏初值，不是政治好恶、缔约概率或个人人格。实际接触与履约史另算。",
+    "sources": [
+      "data/alpha/commodity_market_1900.json",
+      "data/world_map/historical/political_units_1900.json",
+      "data/historical_population_1900/opening_social_v42.json",
+      "docs/economy/1900_culture_diet_and_events_audit.md",
+      "https://www.unesco.org/en/articles/turkish-coffee-not-just-drink-culture",
+      "https://quran.com/al-maidah/3",
+      "https://quran.com/en/al-maidah/90"
+    ],
+    "matrix_links": [
+      "英裔自治领圈与北美圈：相交的加拿大英语市场和跨大西洋出版网络。",
+      "华北与江南华南圈：共享书面交流与部分同乡／商贸网络。",
+      "两个新教分类：部分宗派、教会与出版网络相交。",
+      "苏菲教团与逊尼、什叶分别有重叠；不是彼此敌意或宗派份额。"
+    ],
+    "census_scope": "按 v42 全部87个宗教原文标签列出。null 表示未细分、混列或无对应层级；总称穆斯林／佛教徒不拆分教派。保留原标签和未知人数，不把混合项当成可相加的新人口。"
+  },
+  "spheres": {
+    "british_dominions": {
+      "label": "不列颠与自治领英裔圈",
+      "polity_examples": [
+        "british_isles_1900",
+        "cshapes_gw_901",
+        "cshapes_gw_920",
+        "dominion_of_canada"
+      ],
+      "scope_note": "不列颠及澳、新、加拿大的部分英语社区，非各殖民地全体居民。",
+      "weights": [
+        {
+          "commodity": "coal",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "sugar",
+          "weight_bp": 13000
+        },
+        {
+          "commodity": "tea",
+          "weight_bp": 16500
+        },
+        {
+          "commodity": "wool_cloth",
+          "weight_bp": 11500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "francophone_west": {
+      "label": "西欧法语与共和市民圈",
+      "polity_examples": [
+        "country_fra",
+        "kingdom_of_belgium",
+        "swiss_confederation"
+      ],
+      "scope_note": "法国、瓦隆、瑞士法语区等；语言圈不是政体分类。",
+      "weights": [
+        {
+          "commodity": "bread",
+          "weight_bp": 13500
+        },
+        {
+          "commodity": "coffee",
+          "weight_bp": 12500
+        },
+        {
+          "commodity": "fine_wine_spirits",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "silk_goods",
+          "weight_bp": 11000
+        }
+      ],
+      "dietary_rules": []
+    },
+    "germanic_central": {
+      "label": "日耳曼与中欧工业圈",
+      "polity_examples": [
+        "austria_hungary",
+        "german_empire",
+        "kingdom_of_netherlands",
+        "swiss_confederation"
+      ],
+      "scope_note": "德意志、奥地利、瑞士部分地区与低地工业区；城市与乡村篮子可不同。",
+      "weights": [
+        {
+          "commodity": "coal",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "coffee",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "potatoes",
+          "weight_bp": 13000
+        },
+        {
+          "commodity": "rye",
+          "weight_bp": 13000
+        },
+        {
+          "commodity": "tobacco",
+          "weight_bp": 11000
+        }
+      ],
+      "dietary_rules": []
+    },
+    "nordic": {
+      "label": "北欧斯堪的纳维亚圈",
+      "polity_examples": [
+        "iceland_under_denmark",
+        "kingdom_of_denmark",
+        "sweden_norway_union"
+      ],
+      "scope_note": "北欧与北大西洋沿岸；鱼、乳制品与进口咖啡按地区供给决定。",
+      "weights": [
+        {
+          "commodity": "butter",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "coffee",
+          "weight_bp": 13000
+        },
+        {
+          "commodity": "fish",
+          "weight_bp": 12500
+        },
+        {
+          "commodity": "rye",
+          "weight_bp": 11500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "mediterranean_south": {
+      "label": "南欧拉丁地中海圈",
+      "polity_examples": [
+        "kingdom_of_greece",
+        "kingdom_of_italy",
+        "kingdom_of_portugal",
+        "kingdom_of_spain"
+      ],
+      "scope_note": "南欧沿海及内陆，不把希腊语或正教归为拉丁语或公教。",
+      "weights": [
+        {
+          "commodity": "coffee",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "fine_wine_spirits",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "vegetable_oil",
+          "weight_bp": 14500
+        },
+        {
+          "commodity": "wheat",
+          "weight_bp": 12500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "east_slavic": {
+      "label": "东斯拉夫与帝俄腹地圈",
+      "polity_examples": [
+        "russian_empire"
+      ],
+      "scope_note": "俄罗斯欧洲部分及今乌克兰、白俄罗斯的多种地方市场。",
+      "weights": [
+        {
+          "commodity": "fine_wine_spirits",
+          "weight_bp": 11000
+        },
+        {
+          "commodity": "potatoes",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "rye",
+          "weight_bp": 14000
+        },
+        {
+          "commodity": "tea",
+          "weight_bp": 13000
+        }
+      ],
+      "dietary_rules": []
+    },
+    "central_east_balkans": {
+      "label": "中东欧与巴尔干多民族圈",
+      "polity_examples": [
+        "austria_hungary",
+        "kingdom_of_romania",
+        "kingdom_of_serbia",
+        "principality_of_bulgaria",
+        "russian_empire"
+      ],
+      "scope_note": "波兰诸分区、中欧与巴尔干的部分市场，混居地区不得整省单配。",
+      "weights": [
+        {
+          "commodity": "maize",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "pulses",
+          "weight_bp": 11000
+        },
+        {
+          "commodity": "rye",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "wheat",
+          "weight_bp": 11500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "north_american": {
+      "label": "北美新大陆熔炉圈",
+      "polity_examples": [
+        "dominion_of_canada",
+        "united_states_1900"
+      ],
+      "scope_note": "美国各区域与加拿大部分铁路拓殖区，与前一英语圈可重叠。",
+      "weights": [
+        {
+          "commodity": "clothing",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "coffee",
+          "weight_bp": 14000
+        },
+        {
+          "commodity": "kerosene",
+          "weight_bp": 12500
+        },
+        {
+          "commodity": "preserved_food",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "tobacco",
+          "weight_bp": 11500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "latin_american": {
+      "label": "拉美庄园与混血城镇圈",
+      "polity_examples": [
+        "argentina_1900",
+        "brazil_1900",
+        "mexican_republic",
+        "peru_1900"
+      ],
+      "scope_note": "墨西哥、中南美洲部分农牧区与城镇；玉米、可可与牛肉并非各地同时主食。",
+      "weights": [
+        {
+          "commodity": "cocoa",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "coffee",
+          "weight_bp": 14500
+        },
+        {
+          "commodity": "maize",
+          "weight_bp": 14000
+        },
+        {
+          "commodity": "meat",
+          "weight_bp": 11000
+        },
+        {
+          "commodity": "pulses",
+          "weight_bp": 13000
+        }
+      ],
+      "dietary_rules": []
+    },
+    "north_china": {
+      "label": "汉地华北旱作宗法圈",
+      "polity_examples": [
+        "qing_empire"
+      ],
+      "scope_note": "直鲁豫晋陕甘等旱作区，与南方稻作篮子分开。",
+      "weights": [
+        {
+          "commodity": "coal",
+          "weight_bp": 11000
+        },
+        {
+          "commodity": "flour",
+          "weight_bp": 14500
+        },
+        {
+          "commodity": "maize",
+          "weight_bp": 12500
+        },
+        {
+          "commodity": "pulses",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "tea",
+          "weight_bp": 11500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "south_china_diaspora": {
+      "label": "汉地江南华南与南洋侨网圈",
+      "polity_examples": [
+        "cshapes_gw_827",
+        "qing_empire"
+      ],
+      "scope_note": "长江中下游、闽粤与部分南洋华人社群。",
+      "weights": [
+        {
+          "commodity": "cotton_cloth",
+          "weight_bp": 12500
+        },
+        {
+          "commodity": "fish",
+          "weight_bp": 12500
+        },
+        {
+          "commodity": "porcelain_fine_glass",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "rice",
+          "weight_bp": 15000
+        },
+        {
+          "commodity": "silk_goods",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "tea",
+          "weight_bp": 15000
+        }
+      ],
+      "dietary_rules": []
+    },
+    "inner_asian": {
+      "label": "内亚草原、绿洲与雪域圈",
+      "polity_examples": [
+        "qing_empire",
+        "russian_empire"
+      ],
+      "scope_note": "草原牧区、绿洲与高原社区的合并分组；牧区篮子不套在所有定居农户。",
+      "weights": [
+        {
+          "commodity": "cotton_cloth",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "meat",
+          "weight_bp": 12500
+        },
+        {
+          "commodity": "milk",
+          "weight_bp": 14000
+        },
+        {
+          "commodity": "salt",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "tea",
+          "weight_bp": 14500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "meiji_japan": {
+      "label": "日本列岛明治国体圈",
+      "polity_examples": [
+        "empire_of_japan"
+      ],
+      "scope_note": "明治日本本土部分稻作、渔业与城镇市场。",
+      "weights": [
+        {
+          "commodity": "cotton_cloth",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "fish",
+          "weight_bp": 14000
+        },
+        {
+          "commodity": "porcelain_fine_glass",
+          "weight_bp": 11000
+        },
+        {
+          "commodity": "rice",
+          "weight_bp": 14500
+        },
+        {
+          "commodity": "silk_goods",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "tea",
+          "weight_bp": 13500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "korean_peninsula": {
+      "label": "朝鲜半岛两班农耕圈",
+      "polity_examples": [
+        "korean_empire"
+      ],
+      "scope_note": "半岛各地的水田、旱作区及沿海市场；非仅两班家庭。",
+      "weights": [
+        {
+          "commodity": "fish",
+          "weight_bp": 12500
+        },
+        {
+          "commodity": "pulses",
+          "weight_bp": 12500
+        },
+        {
+          "commodity": "rice",
+          "weight_bp": 13000
+        },
+        {
+          "commodity": "wheat",
+          "weight_bp": 11000
+        }
+      ],
+      "dietary_rules": []
+    },
+    "south_asian": {
+      "label": "南亚印地—孟加拉种姓村社圈",
+      "polity_examples": [
+        "cshapes_gw_750"
+      ],
+      "scope_note": "印度次大陆部分稻麦产区及土邦；并非单一语言、信仰或膳食。",
+      "weights": [
+        {
+          "commodity": "butter",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "cotton_cloth",
+          "weight_bp": 13000
+        },
+        {
+          "commodity": "pulses",
+          "weight_bp": 14500
+        },
+        {
+          "commodity": "rice",
+          "weight_bp": 12500
+        },
+        {
+          "commodity": "sugar",
+          "weight_bp": 11000
+        },
+        {
+          "commodity": "tea",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "vegetable_oil",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "wheat",
+          "weight_bp": 12500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "southeast_asian": {
+      "label": "东南亚南岛与中南半岛圈",
+      "polity_examples": [
+        "cshapes_gw_815",
+        "cshapes_gw_840",
+        "cshapes_gw_850",
+        "kingdom_of_siam"
+      ],
+      "scope_note": "暹罗、越南、爪哇、菲律宾等地区，示例不表示全部人口使用同一篮子。",
+      "weights": [
+        {
+          "commodity": "fish",
+          "weight_bp": 13500
+        },
+        {
+          "commodity": "rice",
+          "weight_bp": 15000
+        },
+        {
+          "commodity": "sugar",
+          "weight_bp": 11500
+        },
+        {
+          "commodity": "tobacco",
+          "weight_bp": 11000
+        }
+      ],
+      "dietary_rules": []
+    },
+    "mena_bazaar": {
+      "label": "中东北非巴扎与部落圈",
+      "polity_examples": [
+        "khedivate_of_egypt",
+        "moroccan_sultanate",
+        "ottoman_empire",
+        "persia_qajar"
+      ],
+      "scope_note": "奥斯曼城镇、埃及、波斯与马格里布的部分市场；茶与咖啡按地方分化。",
+      "weights": [
+        {
+          "commodity": "coffee",
+          "weight_bp": 14500
+        },
+        {
+          "commodity": "flour",
+          "weight_bp": 13000
+        },
+        {
+          "commodity": "meat",
+          "weight_bp": 11000
+        },
+        {
+          "commodity": "pulses",
+          "weight_bp": 12500
+        },
+        {
+          "commodity": "sugar",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "tea",
+          "weight_bp": 13000
+        },
+        {
+          "commodity": "tobacco",
+          "weight_bp": 11500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "subsaharan": {
+      "label": "撒哈拉以南非洲部族与矿区圈",
+      "polity_examples": [
+        "cshapes_gw_433",
+        "cshapes_gw_510",
+        "cshapes_gw_561"
+      ],
+      "scope_note": "涵盖彼此差异很大的西非、东非及南非部分地区。仅列现有商品；不把木薯、山药或高粱冒充马铃薯。",
+      "weights": [
+        {
+          "commodity": "fish",
+          "weight_bp": 11000
+        },
+        {
+          "commodity": "maize",
+          "weight_bp": 12000
+        },
+        {
+          "commodity": "milk",
+          "weight_bp": 11000
+        },
+        {
+          "commodity": "pulses",
+          "weight_bp": 12000
+        }
+      ],
+      "dietary_rules": []
+    }
+  },
+  "faiths": {
+    "roman_catholic": {
+      "label": "天主教（罗马公教）",
+      "polity_examples": [
+        "country_fra",
+        "kingdom_of_italy",
+        "kingdom_of_spain"
+      ],
+      "scope_note": "罗马公教礼仪与斋期习惯；具体斋日、豁免与地区风俗另判。",
+      "weights": [
+        {
+          "practice": "fast",
+          "commodity": "fish",
+          "weight_bp": 12500
+        },
+        {
+          "practice": "ritual",
+          "commodity": "candles_matches",
+          "weight_bp": 13000
+        }
+      ],
+      "dietary_rules": []
+    },
+    "eastern_orthodox": {
+      "label": "东正教（含旧礼仪派）",
+      "polity_examples": [
+        "kingdom_of_greece",
+        "kingdom_of_serbia",
+        "russian_empire"
+      ],
+      "scope_note": "东正教与部分旧礼仪社群；斋期鱼油有特许日，不以鱼油为普遍可食。",
+      "weights": [
+        {
+          "practice": "permitted_fast_day",
+          "commodity": "fish",
+          "weight_bp": 13000
+        },
+        {
+          "practice": "permitted_fast_day",
+          "commodity": "vegetable_oil",
+          "weight_bp": 12500
+        },
+        {
+          "practice": "ritual",
+          "commodity": "candles_matches",
+          "weight_bp": 13500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "mainline_protestant": {
+      "label": "新教主流（路德／圣公会／改革宗）",
+      "polity_examples": [
+        "british_isles_1900",
+        "german_empire",
+        "kingdom_of_netherlands"
+      ],
+      "scope_note": "部分教会的印刷读物需求，并非自动识字或禁食。",
+      "weights": [
+        {
+          "practice": "ritual",
+          "commodity": "paper",
+          "weight_bp": 12500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "revival_temperance": {
+      "label": "新教福音复兴与禁酒派",
+      "polity_examples": [
+        "british_isles_1900",
+        "united_states_1900"
+      ],
+      "scope_note": "须已知当地社群参与节酒活动；宗派名称不能证明个人戒酒。",
+      "weights": [
+        {
+          "practice": "observant",
+          "commodity": "coffee",
+          "weight_bp": 13000
+        },
+        {
+          "practice": "observant",
+          "commodity": "fine_wine_spirits",
+          "weight_bp": 2500
+        },
+        {
+          "practice": "observant",
+          "commodity": "sugar",
+          "weight_bp": 13000
+        },
+        {
+          "practice": "observant",
+          "commodity": "tea",
+          "weight_bp": 13000
+        }
+      ],
+      "dietary_rules": []
+    },
+    "sunni": {
+      "label": "伊斯兰教逊尼派",
+      "polity_examples": [
+        "khedivate_of_egypt",
+        "moroccan_sultanate",
+        "ottoman_empire"
+      ],
+      "scope_note": "逊尼社群遍布多国；总称穆斯林的普查数据不自动归入本类。",
+      "weights": [
+        {
+          "practice": "observant",
+          "commodity": "coffee",
+          "weight_bp": 14500
+        },
+        {
+          "practice": "observant",
+          "commodity": "sugar",
+          "weight_bp": 14500
+        },
+        {
+          "practice": "observant",
+          "commodity": "tea",
+          "weight_bp": 14500
+        }
+      ],
+      "dietary_rules": [
+        {
+          "commodity": "fine_wine_spirits",
+          "applies_to": "whole_good"
+        },
+        {
+          "commodity": "meat",
+          "applies_to": "pork"
+        }
+      ]
+    },
+    "shia": {
+      "label": "伊斯兰教什叶派",
+      "polity_examples": [
+        "ottoman_empire",
+        "persia_qajar"
+      ],
+      "scope_note": "波斯与奥斯曼治下美索不达米亚等地部分社群。",
+      "weights": [
+        {
+          "practice": "ritual",
+          "commodity": "candles_matches",
+          "weight_bp": 12500
+        },
+        {
+          "practice": "ritual",
+          "commodity": "cotton_cloth",
+          "weight_bp": 12000
+        }
+      ],
+      "dietary_rules": [
+        {
+          "commodity": "fine_wine_spirits",
+          "applies_to": "whole_good"
+        },
+        {
+          "commodity": "meat",
+          "applies_to": "pork"
+        }
+      ]
+    },
+    "sufi_orders": {
+      "label": "苏菲兄弟会与内陆教团",
+      "polity_examples": [
+        "moroccan_sultanate",
+        "ottoman_empire",
+        "russian_empire"
+      ],
+      "scope_note": "跨宗派教团网络，可与逊尼／什叶身份重叠；不是可以重复累计的人口数或消费倍数。",
+      "weights": [
+        {
+          "practice": "ritual",
+          "commodity": "cotton_cloth",
+          "weight_bp": 10000
+        }
+      ],
+      "dietary_rules": [
+        {
+          "commodity": "fine_wine_spirits",
+          "applies_to": "whole_good"
+        },
+        {
+          "commodity": "meat",
+          "applies_to": "pork"
+        }
+      ]
+    },
+    "judaism": {
+      "label": "犹太教",
+      "polity_examples": [
+        "austria_hungary",
+        "russian_empire",
+        "united_states_1900"
+      ],
+      "scope_note": "洁食实践须明确；排除猪肉仅是必要条件，不能证明其他肉类已经取得洁食认证。",
+      "weights": [
+        {
+          "practice": "ritual",
+          "commodity": "paper",
+          "weight_bp": 11000
+        }
+      ],
+      "dietary_rules": [
+        {
+          "commodity": "meat",
+          "applies_to": "pork"
+        }
+      ]
+    },
+    "hindu": {
+      "label": "印度教",
+      "polity_examples": [
+        "cshapes_gw_750"
+      ],
+      "scope_note": "乳豆类与斋食选择依地区、群体与家庭；不能假定所有信众都素食。",
+      "weights": [
+        {
+          "practice": "observant",
+          "commodity": "butter",
+          "weight_bp": 16000
+        },
+        {
+          "practice": "observant",
+          "commodity": "cotton_cloth",
+          "weight_bp": 13000
+        },
+        {
+          "practice": "observant",
+          "commodity": "meat",
+          "weight_bp": 2500
+        },
+        {
+          "practice": "observant",
+          "commodity": "milk",
+          "weight_bp": 15500
+        },
+        {
+          "practice": "observant",
+          "commodity": "pulses",
+          "weight_bp": 16500
+        }
+      ],
+      "dietary_rules": [
+        {
+          "commodity": "meat",
+          "applies_to": "beef"
+        }
+      ]
+    },
+    "theravada": {
+      "label": "上座部佛教",
+      "polity_examples": [
+        "kingdom_of_siam"
+      ],
+      "scope_note": "暹罗、缅甸、锡兰等地部分社群；泛称佛教的普查标签不自动认定上座部。",
+      "weights": [
+        {
+          "practice": "observant",
+          "commodity": "fine_wine_spirits",
+          "weight_bp": 4000
+        },
+        {
+          "practice": "ritual",
+          "commodity": "rice",
+          "weight_bp": 11500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "chinese_ritual": {
+      "label": "汉传儒释道与宗祠民间信仰",
+      "polity_examples": [
+        "cshapes_gw_827",
+        "qing_empire"
+      ],
+      "scope_note": "宗祠与家庭祭礼可与其他传统重叠，只在有观测的祭期应用。",
+      "weights": [
+        {
+          "practice": "ritual",
+          "commodity": "candles_matches",
+          "weight_bp": 14000
+        },
+        {
+          "practice": "ritual",
+          "commodity": "paper",
+          "weight_bp": 12000
+        },
+        {
+          "practice": "ritual",
+          "commodity": "silk_goods",
+          "weight_bp": 13500
+        },
+        {
+          "practice": "ritual",
+          "commodity": "tea",
+          "weight_bp": 16000
+        }
+      ],
+      "dietary_rules": []
+    },
+    "shinto": {
+      "label": "日本神道（国家神道体系）",
+      "polity_examples": [
+        "empire_of_japan"
+      ],
+      "scope_note": "明治神社祭礼，不把参拜等同排他的个人信教；无独立清酒商品，不以烈酒替代普通清酒。",
+      "weights": [
+        {
+          "practice": "ritual",
+          "commodity": "fish",
+          "weight_bp": 11500
+        },
+        {
+          "practice": "ritual",
+          "commodity": "rice",
+          "weight_bp": 12500
+        }
+      ],
+      "dietary_rules": []
+    },
+    "sikh": {
+      "label": "锡克教",
+      "polity_examples": [
+        "cshapes_gw_750"
+      ],
+      "scope_note": "旁遮普等地的锡克社群；禁烟约束仅对明确遵守者生效。",
+      "weights": [
+        {
+          "practice": "observant",
+          "commodity": "milk",
+          "weight_bp": 11500
+        },
+        {
+          "practice": "observant",
+          "commodity": "wheat",
+          "weight_bp": 11500
+        }
+      ],
+      "dietary_rules": [
+        {
+          "commodity": "cigars",
+          "applies_to": "whole_good"
+        },
+        {
+          "commodity": "tobacco",
+          "applies_to": "whole_good"
+        }
+      ]
+    },
+    "local_and_secular": {
+      "label": "本土万物有灵与世俗反教权",
+      "polity_examples": [
+        "country_fra",
+        "cshapes_gw_510",
+        "cshapes_gw_750"
+      ],
+      "scope_note": "设计合并项，不等于传统信仰与无宗教相同。保留原始普查标签；不假定任何共同饮食或礼仪。",
+      "weights": [],
+      "dietary_rules": []
+    }
+  },
+  "sphere_affinity": {
+    "british_dominions": {
+      "british_dominions": 10000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5500,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "francophone_west": {
+      "british_dominions": 5000,
+      "francophone_west": 10000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "germanic_central": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 10000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "nordic": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 10000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "mediterranean_south": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 10000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "east_slavic": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 10000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "central_east_balkans": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 10000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "north_american": {
+      "british_dominions": 5500,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 10000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "latin_american": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 10000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "north_china": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 10000,
+      "south_china_diaspora": 5500,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "south_china_diaspora": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5500,
+      "south_china_diaspora": 10000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "inner_asian": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 10000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "meiji_japan": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 10000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "korean_peninsula": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 10000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "south_asian": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 10000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "southeast_asian": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 10000,
+      "mena_bazaar": 5000,
+      "subsaharan": 5000
+    },
+    "mena_bazaar": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 10000,
+      "subsaharan": 5000
+    },
+    "subsaharan": {
+      "british_dominions": 5000,
+      "francophone_west": 5000,
+      "germanic_central": 5000,
+      "nordic": 5000,
+      "mediterranean_south": 5000,
+      "east_slavic": 5000,
+      "central_east_balkans": 5000,
+      "north_american": 5000,
+      "latin_american": 5000,
+      "north_china": 5000,
+      "south_china_diaspora": 5000,
+      "inner_asian": 5000,
+      "meiji_japan": 5000,
+      "korean_peninsula": 5000,
+      "south_asian": 5000,
+      "southeast_asian": 5000,
+      "mena_bazaar": 5000,
+      "subsaharan": 10000
+    }
+  },
+  "faith_affinity": {
+    "roman_catholic": {
+      "roman_catholic": 10000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 5000,
+      "shia": 5000,
+      "sufi_orders": 5000,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "eastern_orthodox": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 10000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 5000,
+      "shia": 5000,
+      "sufi_orders": 5000,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "mainline_protestant": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 10000,
+      "revival_temperance": 5500,
+      "sunni": 5000,
+      "shia": 5000,
+      "sufi_orders": 5000,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "revival_temperance": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5500,
+      "revival_temperance": 10000,
+      "sunni": 5000,
+      "shia": 5000,
+      "sufi_orders": 5000,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "sunni": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 10000,
+      "shia": 5000,
+      "sufi_orders": 5500,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "shia": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 5000,
+      "shia": 10000,
+      "sufi_orders": 5500,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "sufi_orders": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 5500,
+      "shia": 5500,
+      "sufi_orders": 10000,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "judaism": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 5000,
+      "shia": 5000,
+      "sufi_orders": 5000,
+      "judaism": 10000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "hindu": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 5000,
+      "shia": 5000,
+      "sufi_orders": 5000,
+      "judaism": 5000,
+      "hindu": 10000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "theravada": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 5000,
+      "shia": 5000,
+      "sufi_orders": 5000,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 10000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "chinese_ritual": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 5000,
+      "shia": 5000,
+      "sufi_orders": 5000,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 10000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "shinto": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 5000,
+      "shia": 5000,
+      "sufi_orders": 5000,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 10000,
+      "sikh": 5000,
+      "local_and_secular": 5000
+    },
+    "sikh": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 5000,
+      "shia": 5000,
+      "sufi_orders": 5000,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 10000,
+      "local_and_secular": 5000
+    },
+    "local_and_secular": {
+      "roman_catholic": 5000,
+      "eastern_orthodox": 5000,
+      "mainline_protestant": 5000,
+      "revival_temperance": 5000,
+      "sunni": 5000,
+      "shia": 5000,
+      "sufi_orders": 5000,
+      "judaism": 5000,
+      "hindu": 5000,
+      "theravada": 5000,
+      "chinese_ritual": 5000,
+      "shinto": 5000,
+      "sikh": 5000,
+      "local_and_secular": 10000
+    }
+  },
+  "census_faith_labels": {
+    "Anglican": "mainline_protestant",
+    "Anglicans": "mainline_protestant",
+    "Animistic": "local_and_secular",
+    "Armenian": null,
+    "Armenian Oriental": null,
+    "Armenian United Catholic": null,
+    "Aryas": null,
+    "Baptists (including Free Baptists)": "revival_temperance",
+    "Brahmos": null,
+    "Buddhist": null,
+    "Buddhists": null,
+    "Budistas": null,
+    "Catholic": null,
+    "Católicos": "roman_catholic",
+    "Christian": null,
+    "Christian Reformed (Seceded)": "mainline_protestant",
+    "Christians": null,
+    "Church of England or Episcopalian": "mainline_protestant",
+    "Dutch Israelite": "judaism",
+    "Dutch Reformed": "mainline_protestant",
+    "Evangelical Lutheran": "mainline_protestant",
+    "Evangelical, Augsburg Confession": "mainline_protestant",
+    "Evangelical, Helvetic Confession": "mainline_protestant",
+    "Greek Catholic": null,
+    "Greek Orthodox": "eastern_orthodox",
+    "Greek United Catholic": null,
+    "Griegos": null,
+    "Hindus": "hindu",
+    "Israelitas": "judaism",
+    "Jains": null,
+    "Jewish": "judaism",
+    "Jews": "judaism",
+    "Lipovan": "eastern_orthodox",
+    "Lutheran, Augsburg Confession": "mainline_protestant",
+    "Mahometanos": null,
+    "Mennonite": null,
+    "Methodist": "revival_temperance",
+    "Methodists": "revival_temperance",
+    "Moravian Brethren": null,
+    "Mormones": null,
+    "Muhammadans": null,
+    "Muslim": null,
+    "New Hindu Vedantists": "hindu",
+    "No confession": null,
+    "No denomination": null,
+    "No religion": "local_and_secular",
+    "Non-Muslim": null,
+    "Old Catholic": null,
+    "Orthodox": "eastern_orthodox",
+    "Other": null,
+    "Other confession": null,
+    "Other denomination": null,
+    "Other reported religions": null,
+    "Parsis": null,
+    "Portuguese Israelite": "judaism",
+    "Presbyterian": "mainline_protestant",
+    "Presbyterians": "mainline_protestant",
+    "Protestant": null,
+    "Protestant Episcopalian": "mainline_protestant",
+    "Protestantes": null,
+    "Protestantes, todas las confesiones": null,
+    "Reformed Churches in the Netherlands": "mainline_protestant",
+    "Reformed Protestant": "mainline_protestant",
+    "Remonstrant": "mainline_protestant",
+    "Restored Lutheran": "mainline_protestant",
+    "Roman Catholic": "roman_catholic",
+    "Roman Catholics": "roman_catholic",
+    "Sikhs": "sikh",
+    "Sin Culto": "local_and_secular",
+    "Unitarian": null,
+    "Walloon Reformed": "mainline_protestant",
+    "Англикане": "mainline_protestant",
+    "Армяно-Григориане": null,
+    "Армяно-Католики": null,
+    "Баптисты": "revival_temperance",
+    "Буддисты и Ламаиты": null,
+    "Иудеи": "judaism",
+    "Караимы": null,
+    "Лица остальных нехристианских вероисповеданий": null,
+    "Лица остальных христианских исповеданий": null,
+    "Лютеране": "mainline_protestant",
+    "Магометане": null,
+    "Менониты": null,
+    "Православные и единоверцы": "eastern_orthodox",
+    "Реформаты": "mainline_protestant",
+    "Римско-Католики": "roman_catholic",
+    "Старообрядцы и уклоняющиеся от православия": null
+  }
+}
