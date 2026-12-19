@@ -3,6 +3,7 @@
 // The host may opt into these kernels explicitly; loading the crate does not run them.
 mod standard_goods;
 
+pub mod events_v2_wave2;
 pub mod p1_recovered_modules;
 pub mod ui_viewmodels_v2;
 pub mod maritime_backhaul;
