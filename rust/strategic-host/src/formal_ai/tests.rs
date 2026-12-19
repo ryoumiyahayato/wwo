@@ -217,8 +217,18 @@ fn profitable_merchant_commissions_a_registered_parcel_on_its_review_day() {
             shop,
         )
         .unwrap();
+    // Stock the construction supplier for the review. Other industries can
+    // exhaust London's steel before even the smallest parcel can be built.
+    let center = w.stock_center("british_isles_1900", "place:london");
+    w.macro_economy.set_test_local_inventory(&center, "steel", 100.);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-    let order = w.construction_records().find(|r| r.project.organization == shop).unwrap();
+    let order = w.construction_records().find(|r| r.project.organization == shop).unwrap_or_else(|| {
+        let org = w.organization(shop).unwrap();
+        let funds = w.ledger.default_account(org.firm.as_deref().unwrap()).unwrap().available;
+        panic!("no commission on day {}: funds {funds}, footprint {:?}, steel {:?}, district {:?}",
+            before + 1, w.construction_footprint(&org.place, 200, funds / 2),
+            w.macro_economy.local[&center].goods["steel"], w.character_location_at(&org.place).admin_id);
+    });
     assert_eq!(order.transitions[0].minute, (before + 1) * MINUTES_PER_DAY);
     assert_eq!(order.phase(), ConstructionPhase::Building);
     assert_eq!(w.ledger.payment(&order.project.id).unwrap().amount, i64::from(order.project.footprint_m2));
