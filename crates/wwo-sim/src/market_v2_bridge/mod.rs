@@ -207,3 +207,6 @@ fn stock(org:&org::OrganizationMarketBridge,sea:&sea::State,lot:&Lot)->u64{
         Lot::Maritime{port,buyer,good}=>sea.stock(port,buyer,good),
     }
 }
+
+#[cfg(test)]
+mod tests;
