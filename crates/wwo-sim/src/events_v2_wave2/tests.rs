@@ -110,4 +110,3 @@ fn start_grain(c:&Catalog,s:&mut State,b:&mut Books) {
     let x=snap(GRAIN,1902,1,&[(Metric::CommodityPriceIndexBp,18000)]);
     assert!(matches!(c.offer(&s2,&x,GRAIN),Err(Error::Replay)));
 }
-

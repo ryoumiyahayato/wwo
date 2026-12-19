@@ -145,4 +145,3 @@ fn transfer(a: &mut BTreeMap<String, u64>, b: &mut BTreeMap<String, u64>, key: &
 
 #[cfg(test)]
 mod tests;
-
