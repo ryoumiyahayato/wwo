@@ -35,3 +35,15 @@ pub mod resource_geography;
 mod market_health_tests;
 
 pub use formal_bootstrap::thematic_overlays;
+pub mod tech_v2;
+pub mod gov_amendments;
+pub mod character_v2;
+pub mod events_v2;
+#[path = "transport_v2/network_audit.rs"]
+pub mod transport_v2;
+pub mod intel_v2;
+pub mod media_v2;
+pub mod org_v2;
+pub mod diplomacy_v2;
+pub mod culture_v2;
+pub mod v2_bundle;
