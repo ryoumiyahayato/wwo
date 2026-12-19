@@ -179,3 +179,6 @@ fn top<K: Ord, V>(
 }
 
 mod export;
+
+#[cfg(test)]
+mod tests;
