@@ -3,6 +3,7 @@
 // The host may opt into these kernels explicitly; loading the crate does not run them.
 mod standard_goods;
 
+pub mod p1_recovered_modules;
 pub mod maritime_backhaul;
 pub mod market_upkeep;
 pub mod military_logistics_bridge;
