@@ -333,6 +333,18 @@ fn curing_a_late_coupon_resets_the_default_clock() -> io::Result<()> {
     Ok(())
 }
 
+// A morning expense alone cannot keep the farm in arrears. Its shift
+// settles before debt service. Model a competing harvest at the first
+// instalment. A year's local demand on the shelf crowds out new farm orders
+// even when wages fall. Leave all later prices and withdrawals to the market.
+fn competing_harvest(w: &mut InitialWorld) -> io::Result<()> {
+    let center = w.credit_center(&w.enterprises.lines[FARM].plant)?;
+    let market = &w.macro_economy.local[&center];
+    let stock = market.goods["wheat"].inventory + 365. * market.funded_daily_orders("wheat");
+    w.macro_economy.set_test_local_inventory(&center, "wheat", stock);
+    Ok(())
+}
+
 #[test]
 fn joint_retrofit_default_auction_recovery() -> io::Result<()> {
     let (b, mut w, _) = fixture(0, false)?;
@@ -348,6 +360,7 @@ fn joint_retrofit_default_auction_recovery() -> io::Result<()> {
     let mut before = 0;
     for day in 1..=120 {
         // The farm pays its operating expenses until the receiver takes control.
+        if day == PERIOD_DAYS { competing_harvest(&mut w)?; }
         let account = w.ledger.default_account(FARM).unwrap();
         if day <= 119 && account.available > 0 {
             let from = account.account_id.to_owned();
@@ -703,6 +716,7 @@ fn p494_b_joint_estate_reverses_each_banks_loss() -> io::Result<()> {
         .to_owned();
     let mut frozen = BTreeMap::new();
     for day in 1..=120 {
+        if day == PERIOD_DAYS { competing_harvest(&mut w)?; }
         let a = w.ledger.default_account(FARM).unwrap();
         if day <= 119 && a.available > 0 {
             let from = a.account_id.to_owned();

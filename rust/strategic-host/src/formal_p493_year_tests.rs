@@ -110,6 +110,7 @@ impl YearBook {
 }
 
 fn formal_days(days: i64) -> io::Result<()> {
+    use crate::formal_household::demand::{tier, Tier};
     let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
     let (bootstrap, mut world) = installed()?;
     world.validate_banknotes()?;
@@ -142,6 +143,10 @@ fn formal_days(days: i64) -> io::Result<()> {
     writeln!(plants,"day,operating,missing_material,machinery_operating")?;
     let mut plant_days = 0usize;
     let mut book = YearBook::default();
+    let prices = world.macro_economy.local.values().next().unwrap().goods.clone();
+    let mut tiers = [[0_f64; 2]; 2];
+    let mut shifts = BTreeSet::new();
+    let mut expansions = BTreeSet::new();
     let mut fresh = BTreeMap::<String, (f64, f64)>::new();
     let mut d90 = 0;
     // Keep the exact D90 and D180 observations. Evaluate the milestone
@@ -176,7 +181,28 @@ fn formal_days(days: i64) -> io::Result<()> {
                 .count();
             error = advance_observed(&mut world, day, "494 joint", Some(&mut book))?;
             book.close_day(&world);
-            if days == 90 {
+            for (center, node) in &world.macro_economy.local {
+                if node.crop_shift_hours() > 0. {
+                    shifts.insert(center.clone());
+                }
+                // Same fixed-price baskets as the 495-C British regression.
+                for (id, row) in &node.goods {
+                    let t = match tier(id) {
+                        _ if world.macro_economy.commodity_info(id).unwrap().1 == "local_service" => 0,
+                        Some(Tier::Survival) => continue,
+                        Some(Tier::Ordinary) => 0,
+                        _ => 1,
+                    };
+                    tiers[t][0] += row.consumed * prices[id].unit_price();
+                    tiers[t][1] += row.demanded * prices[id].unit_price();
+                }
+            }
+            for (id, inv) in &world.private_credit().investments {
+                if inv.expansion {
+                    expansions.insert(id.clone());
+                }
+            }
+            if days == 90 || days == 365 {
                 for row in world.macro_economy.last_arrivals() {
                     if crate::formal_macro::fresh_terms(&row.commodity).is_some() {
                         let total = fresh.entry(row.commodity.clone()).or_default();
@@ -283,6 +309,19 @@ fn formal_days(days: i64) -> io::Result<()> {
             .map(|n| n.famine_deaths)
             .sum::<u64>();
         let (orders, delivered, started, switched) = world.retrofit_counts();
+        if matches!(day, 0 | 90 | 180 | 365) {
+            let mut classes = [0_u64; 5];
+            for (pool, count) in world.population.resident_pools() {
+                for (sum, n) in classes.iter_mut().zip(world.population.market_classes(pool, count)) {
+                    *sum += n;
+                }
+            }
+            let fill = tiers.map(|[q, d]| q / d.max(1.));
+            let projects: Vec<_> = world.construction_records()
+                .map(|r| (&r.project.id, r.project.kind, r.phase())).collect();
+            eprintln!("D{day} classes={classes:?} fill={fill:?} shifted_markets={} equipment_expansions={} projects={projects:?}",
+                shifts.len(), expansions.len());
+        }
         if day == 15 {
             let slot = out.join("p494_day15.wwob");
             write_native_slot(&slot, &world)?;
@@ -330,8 +369,10 @@ fn formal_days(days: i64) -> io::Result<()> {
     eprintln!("Joint run {days} days ends");
     eprintln!("D90 plant-days={d90} year={plant_days} max_relative={:e}", book.max_relative);
     eprintln!("494A manager_pay={wages:?} fed_days={meals:?}");
-    if days == 90 {
+    if days == 90 || days == 365 {
         eprintln!("Fresh arrivals (loaded, received) = {fresh:?}");
+    }
+    if days == 90 {
         return Ok(());
     }
     assert!(wages.values().all(|paid| *paid > 0));
@@ -618,6 +659,16 @@ fn build494_formal_d0_sentinels() -> io::Result<()> {
     }
     assert_eq!((cross_city, same_city_aliases), (41, 1));
     assert_eq!(world.industrial_plants().count(), 630);
+    let mut upstream = BTreeMap::new();
+    for (plant, _) in world.industrial_plants() {
+        let firm = plant.firm();
+        let pm = world.production_method(&firm).unwrap_or_else(|| panic!("missing PM {firm}"));
+        assert_eq!(pm.current_id(), plant.recipe, "{firm}");
+        if matches!(plant.recipe.as_str(), "sawmill" | "coke_works" | "cement_works") {
+            *upstream.entry(plant.recipe.as_str()).or_insert(0usize) += 1;
+        }
+    }
+    eprintln!("D0 upstream base PMs {upstream:?}");
     let politics: serde_json::Value = serde_json::from_str(include_str!(
         "../../../data/world_map/historical/political_units_1900.json"
     ))?;

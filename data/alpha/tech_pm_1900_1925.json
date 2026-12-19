@@ -1268,6 +1268,25 @@
       "equipment_milli": {"machinery": 700}
     },
     {
+      "id": "sawmill",
+      "recipe": "sawmill",
+      "name_zh": "原木锯解",
+      "requires": ["ironworks"],
+      "inputs_milli": {"timber": 10000, "coal": 200},
+      "labor": [{"occupation_id": "laborer", "workers": 400}, {"occupation_id": "skilled_worker", "workers": 100}],
+      "hours_per_worker": 8,
+      "batches_per_day": 1,
+      "primary_output": "lumber",
+      "outputs_milli": {"lumber": 7500},
+      "losses_milli": {},
+      "source_kg": {},
+      "residue_kg": 2700,
+      "retrofit_centimes": 4533,
+      "retrofit_days": 8,
+      "equipment_zh": "排锯与送料台",
+      "equipment_milli": {"machinery": 800}
+    },
+    {
       "id": "timber_camp",
       "recipe": "timber_camp",
       "name_zh": "手工集材",

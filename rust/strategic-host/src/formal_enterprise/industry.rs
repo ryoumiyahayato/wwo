@@ -646,7 +646,7 @@ impl Enterprises {
 mod pm_tests {
     use super::*;
     #[test]
-    fn production_switch_installs_all_81_bills_without_inheriting_old_goods() -> io::Result<()> {
+    fn production_switch_installs_all_82_bills_without_inheriting_old_goods() -> io::Result<()> {
         let world = crate::formal_bootstrap::WorldBootstrap::load()?.create("united_states_1900")?;
         let mut seen = 0;
         for m in crate::tech_pm::catalog().methods() {
@@ -678,7 +678,7 @@ mod pm_tests {
             assert_eq!(site.resource_lot().is_some(), m.source_kg.keys().any(|k| k != "air_water"), "{}", m.id);
             seen += 1;
         }
-        assert_eq!(seen, 81);
+        assert_eq!(seen, 82);
         Ok(())
     }
 }

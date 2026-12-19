@@ -656,10 +656,11 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
         ("oil_well", "pump"),
         ("soap_works", "steam"),
         ("timber_camp", "winch"),
+        ("sawmill", ""),
         ("preserving", "retort"),
     ];
-    assert_eq!(groups.len(), 30);
-    assert_eq!(catalog.methods().count(), 81);
+    assert_eq!(groups.len(), 31);
+    assert_eq!(catalog.methods().count(), 82);
     for (group, suffixes) in groups {
         let expected: BTreeSet<_> = suffixes.split_whitespace().map(|s| format!("{group}.{s}"))
             .chain([group.to_string()]).collect();
