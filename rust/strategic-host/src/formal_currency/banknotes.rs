@@ -253,11 +253,19 @@ impl Issuer {
         }
     }
 
-    fn quote(&self, emergency: Option<Suspension>, credit: u16) -> Quote {
+    // Scenario discount window: neutral at 70% gold cover. Blend in
+    // observed loan rates; a policy move itself is not a market rate shock.
+    fn discount_bp(&self) -> i64 {
+        let cover = self.cover().unwrap_or(7_000);
+        (500 + (7_000 - cover) / 6 + i64::from(self.last_rate_bp) / 4).clamp(50, 1_800)
+    }
+
+    fn quote(&self, emergency: Option<Suspension>, credit: u16, sovereign: SovereignRating) -> Quote {
         let gold_cover_bp = self.cover();
         let cover = gold_cover_bp.unwrap_or(BP);
         let suspension = self.suspension.or(emergency);
-        let quality = fraction(cover.min(BP), i64::from(credit), BP);
+        let fiscal = fraction(cover.min(BP), i64::from(credit), BP);
+        let quality = fraction(fiscal, sovereign.credit_bp(), BP);
         let (rating, price_bp) = if suspension.is_some() {
             let penalty = if emergency.is_some() { 1_000 } else { 0 };
             (

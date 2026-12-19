@@ -148,6 +148,112 @@ impl InitialWorld {
         })
     }
 
+    // Run once at the daily capital close, before any capital invoice.
+    // A covered order resets the streak, including stock and committed lots.
+    pub(super) fn record_expansion_gaps(&mut self) {
+        let products = crate::tech_pm::catalog().methods()
+            .filter(|m| m.id == m.recipe && !m.primary_output.ends_with("_service"))
+            .map(|m| m.primary_output.as_str()).collect::<BTreeSet<_>>();
+        let prior = std::mem::take(&mut self.enterprises.expansion_gaps);
+        for (center, node) in &self.macro_economy.local {
+            let mut gaps = BTreeMap::new();
+            for &good in &products {
+                if !node.goods.contains_key(good) { continue; }
+                let (paid, open) = self.macro_economy.commissioned_orders(center, good);
+                if paid + open > 0. && self.macro_economy.commissioning_shortfall(center, good) >= 0.25 * (paid + open) {
+                    let days = prior.get(center).and_then(|rows| rows.get(good)).copied().unwrap_or(0);
+                    gaps.insert(good.to_owned(), (days + 1).min(7));
+                }
+            }
+            if !gaps.is_empty() {
+                self.enterprises.expansion_gaps.insert(center.clone(), gaps);
+            }
+        }
+    }
+
+    fn sustained_gap(&self, center: &str, good: &str) -> bool {
+        self.enterprises.expansion_gaps.get(center).and_then(|rows| rows.get(good)) == Some(&7)
+    }
+
+    // Compare a week's realized local prices to replacement cost. Require
+    // four separate trading days; today's unfilled order alone is insufficient.
+    fn sustained_sales(&self, center: &str, good: &str, cost_per_unit: f64) -> bool {
+        use crate::formal_macro::MarketScope;
+        self.macro_economy.daily_trades(MarketScope::Local(center), good)
+            .iter().rev().take(7)
+            .filter(|(_, bar)| bar.is_some_and(|b| b.close >= 1.25 * cost_per_unit))
+            .count() >= 4
+    }
+
+    pub(super) fn private_factory(&self, org: &Organization, cash: i64,
+        parcels: &ReservedParcels) -> Option<EnterpriseOrder> {
+        let day = self.clock.current_day();
+        if day < 7 || cash < 72 || !org.is_merchant() || parcels.active.contains(&org.id)
+            || self.private_credit().banks.contains_key(&org.id) { return None; }
+        let key = org.id.strip_prefix("organization:")?;
+        let mut best = None;
+        let mut best_return = 0.;
+        let crisis = self.dynamic_crises.industry_effects(day);
+        for place in self.ai_calendar.industrial_places.get(&org.unit)? {
+            let Some(city) = self.ai_calendar.sites.places.get(place).filter(|s| !s.is_empty()) else { continue };
+            let Some(slots) = self.ai_calendar.sites.slots.get(city) else { continue };
+            let Some((&parcel_id, _)) = slots.iter().find(|(id, area)|
+                **area >= 36 && parcels.occupied.get(city).is_none_or(|used| !used.contains(*id))) else { continue };
+            let Some(&district) = self.administrative_opening.places.get(place) else { continue };
+            if self.administration().get(district).is_some_and(|s| s.contested) || crisis.strikes(district)
+                || self.market_unit_at(place) != Some(org.unit.as_str()) { continue; }
+            let center = self.stock_center(&org.unit, place);
+            let Some(node) = self.macro_economy.local.get(&center) else { continue };
+            for m in crate::tech_pm::catalog().methods().filter(|m| m.id == m.recipe && !m.inputs_milli.is_empty()
+                && org.goods.contains(&m.primary_output)) {
+                let good = &m.primary_output;
+                let Some(row) = node.goods.get(good) else { continue };
+                let missing = self.macro_economy.commissioning_shortfall(&center, good);
+                let (paid, open) = self.macro_economy.commissioned_orders(&center, good);
+                let gap = missing / (paid + open).max(0.001);
+                if gap < 0.25 { continue; }
+                let batch = m.batch(100);
+                let units = f64::from(batch.outputs_milli[good]) / 1000.;
+                if units <= 0. || missing < units || batch.inputs_milli.iter()
+                    .any(|(id,q)| node.goods[id].inventory * 1000. < f64::from(*q)) { continue; }
+                let wages = self.macro_economy.pm_wages(&center, &m.recipe, crisis.wage_bp(district));
+                let labor = batch.labor.iter().map(|j| f64::from(j.workers) * f64::from(batch.hours_per_worker)
+                    * f64::from(wages(&j.occupation_id, j.skill_id.as_deref()).unwrap())).sum::<f64>();
+                let inputs = batch.inputs_milli.iter().map(|(id,q)| node.goods[id].input_price() * f64::from(*q)).sum::<f64>();
+                let cost = (labor + inputs) / 1000.;
+                let sales = row.unit_price() * units;
+                if cost >= sales || !(self.sustained_gap(&center, good)
+                    || cost <= 0.8 * sales && self.sustained_sales(&center, good, cost / units)) { continue; }
+                // A merchant's first plant is a new factory even at home.
+                // Only an additional bay of a commissioned home line is an expansion.
+                let expanding = place == &org.place && self.construction_records().any(|r|
+                    r.project.organization == org.id && r.phase() == ConstructionPhase::Completed
+                        && r.economy.as_ref().is_some_and(|e| e.place == *place && e.plant.recipe == m.recipe));
+                let project = ConstructionStart {
+                    id: format!("construction:ai_capital_{}--{key}_{day}", m.recipe),
+                    organization: org.id.clone(),
+                    kind: if expanding { ConstructionKind::Expansion } else { ConstructionKind::NewFactory },
+                    parcel: CityParcel { city_id: city.clone(), parcel_id },
+                    footprint_m2: 36,
+                };
+                let Some(invoice) = self.private_build_cost(&project, place) else { continue };
+                if invoice > cash / 2 || ((cash - invoice) as f64) < 7. * cost ||
+                    self.prepare_construction_economy(&project, None).is_err() { continue; }
+                // Prefer steel-consuming projects where local steel exceeds
+                // a week's funded use. An unsold product never earns revenue.
+                let excess = node.goods["steel"].inventory - 7. * node.funded_daily_orders("steel");
+                let steel = f64::from(batch.inputs_milli.get("steel").copied().unwrap_or(0)) / 1000.;
+                let absorption = excess.max(0.).min(steel) * node.goods["steel"].unit_price();
+                let score = gap.min(1.) * (sales - cost) / invoice as f64 * (1. + absorption / sales);
+                if score > best_return {
+                    best_return = score;
+                    best = Some(EnterpriseOrder::Build { project, government: None });
+                }
+            }
+        }
+        best
+    }
+
     fn review_group(&mut self, id: &str) -> io::Result<()> {
         // A consortium can open a lender only after a domestic producer can actually subscribe.
         // Reserve working capital and leave existing financial mandates alone.
@@ -199,6 +305,7 @@ impl InitialWorld {
         let crisis = self.dynamic_crises.industry_effects(day);
         let mut distressed = Vec::new();
         let mut candidates = Vec::new();
+        let rates = self.discount_rates();
         let mut direct_imports = Vec::new();
         let pending = self.machine_orders()?;
         let mut keep = BTreeSet::new();
@@ -236,10 +343,22 @@ impl InitialWorld {
                 // The next shift rechecks the appropriation against actual lots.
                 continue;
             }
+            // A cash-rich processor with an incomplete earnings history may
+            // self-finance against repeated high-margin sales and a funded gap.
+            // A loss or an outstanding debt still vetoes this exception.
+            let proven = previous > 0 && result > 0;
+            let reinvest = !proven && previous >= 0 && result >= 0
+                && signal.feasible && signal.margin > 0. && signal.gap >= 0.25 && !signal.glut
+                && plant.outputs.iter().any(|(good, qty)| {
+                    let price = self.macro_economy.local[&signal.center].goods[good].unit_price();
+                    self.macro_economy.commissioning_shortfall(&signal.center, good) >= *qty as f64 / 1000.
+                        && (self.sustained_gap(&signal.center, good) || signal.high_margin
+                            && self.sustained_sales(&signal.center, good, price - signal.margin * 1000. / *qty as f64))
+                });
             // An early cancellation is not an extra policy review or closure.
             if held.is_some_and(|r| busy.contains(id) || self.enterprises.stopped.contains(&firm)
                 || self.enterprises.industry_restart_limits.contains_key(&firm)
-                || r.center != signal.center || result <= 0 || previous <= 0
+                || r.center != signal.center || !(proven || reinvest)
                 || signal.margin <= 0. || !signal.feasible || signal.gap <= 0. || signal.glut) {
                 continue;
             }
@@ -250,7 +369,7 @@ impl InitialWorld {
                     continue;
                 }
             }
-            let eligible = previous > 0 && result > 0 && signal.margin > 0.
+            let eligible = (proven || reinvest) && signal.margin > 0.
                 && !busy.contains(id) && !self.enterprises.stopped.contains(&firm)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm);
             let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
@@ -279,8 +398,10 @@ impl InitialWorld {
             if !eligible || !signal.feasible || signal.gap <= 0. { continue; }
             let Some(balance) = self.ledger.default_account(&firm).filter(|b| b.account_id == plant.account()) else { continue };
             let cash = balance.available + held.map_or(0, |r| r.cap);
-            let projected = signal.margin.min(result as f64 / REVIEW_DAYS as f64);
-            let annual_rate_bp = 800;
+            let projected = if reinvest { signal.margin * 0.5 }
+                else { signal.margin.min(result as f64 / REVIEW_DAYS as f64) };
+            // Scenario loan spread over the local discount window.
+            let annual_rate_bp = (rates.get(&plant.polity).copied().unwrap_or(500) + 300) as u16;
             let site = self.private_credit().sites.get(id);
             if site.map_or(plant.daily_capacity, |s| s.daily_capacity) >= 1000 { continue; }
             if let Some(order) = held {
@@ -296,7 +417,7 @@ impl InitialWorld {
                 if let Some(order) = held {
                     direct_imports.push((id.clone(),order.hold.clone(),order.center.clone(),order.cap));
                 }
-                if held.is_none() && !self.private_credit().banks.contains_key(id)
+                if day >= 2 * REVIEW_DAYS && held.is_none() && !self.private_credit().banks.contains_key(id)
                     && !self.private_credit().investments.contains_key(&machine_id(id, day)) {
                     // One machine at a self-financed limit. A missing shelf is
                     // not a sale. Use at most the normal equipment book value
@@ -322,7 +443,7 @@ impl InitialWorld {
             let Some(principal) = expansion_principal(price, cash, signal.working_reserve, projected, annual_rate_bp) else {
                 continue;
             };
-            if principal > 0 && self.private_credit().banks.is_empty() {
+            if principal > 0 && (reinvest || self.private_credit().banks.is_empty()) {
                 continue;
             }
             candidates.push((
@@ -346,7 +467,7 @@ impl InitialWorld {
         for (plant, shortfall, recovery) in distressed {
             self.resolve_private_distress(&plant, shortfall, recovery)?;
         }
-        // Limited domestic bank reserves go to the most valuable feasible proposals first.
+        // Allocate existing bank funds to the most valuable feasible proposals first.
         candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let mut banks = BTreeMap::<String, Vec<String>>::new();
         for bank in self
@@ -379,7 +500,26 @@ impl InitialWorld {
                 }
                 continue;
             }
-            for lender in banks.get(&unit).into_iter().flatten() {
+            let mut offers = banks.get(&unit).into_iter().flatten()
+                .map(|id| (annual_rate_bp, id)).collect::<Vec<_>>();
+            // A surplus bank may place cash abroad only across an open
+            // route and when the rate gap covers the extra 1% risk spread.
+            if let Some(&domestic) = rates.get(&unit) {
+                let policy = self.trade_policy();
+                for (origin, lenders) in &banks {
+                    let Some(&rate) = rates.get(origin) else { continue };
+                    if rate >= 500 || rate + 100 >= domestic { continue; }
+                    let Some(from) = self.transport.network().area_node(origin) else { continue };
+                    let Some(to) = center.strip_prefix("market:center:")
+                        .or_else(|| self.transport.network().area_node(&unit)) else { continue };
+                    let Some(modes) = policy.modes(origin, &unit, Some(&[from.to_owned(), to.to_owned()])) else { continue };
+                    let (Some(a), Some(b)) = (self.transport.freight_station(from), self.transport.freight_station(to)) else { continue };
+                    if a != b && self.transport.freight_rates_from(a, b, modes, false)[a].is_none() { continue; }
+                    offers.extend(lenders.iter().map(|id| ((rate + 400) as u16, id)));
+                }
+            }
+            offers.sort();
+            for (annual_rate_bp, lender) in offers {
                 let order = LoanOrder {
                     id: key.clone(),
                     lender: lender.clone(),

@@ -182,7 +182,7 @@ fn legacy_migration_uses_only_remaining_backing_once() -> io::Result<()> {
 #[test]
 fn basket_rates_and_credit_stress_change_quotes() {
     let mut bank = Issuer::open(3000, 500, &mut Wallet::default(), US);
-    assert!(bank.quote(None, 10_000).price_bp > BP);
+    assert!(bank.quote(None, 10_000, SovereignRating::Aaa).price_bp > BP);
     for _ in 0..7 {
         bank.observe(100, 800, false);
     }

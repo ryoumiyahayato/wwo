@@ -112,10 +112,14 @@ fn ai_cross_district_construction_completes_and_produces_at_destination() {
         world.macro_economy.set_test_local_inventory(&center, good, 1_000_000.);
         world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(1.);
     }
+    // New wholesale lines compete for the same local float. Fund this
+    // isolated order for twelve units at the posted price before bidding.
+    let price = 10_000;
+    world.prepay_test_order(&plant.firm(), &center, plant.outputs.keys().next().unwrap(), 12 * price);
     for good in plant.outputs.keys() {
         world.macro_economy.set_test_local_inventory(&center, good, 0.);
         let quote = world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap();
-        quote.demanded = 1_000_000.; quote.unmet = 1_000_000.; quote.set_price(10_000.);
+        quote.demanded = 1_000_000.; quote.unmet = 1_000_000.; quote.set_price(price as f64);
         world.macro_economy.local.get_mut(&center).unwrap().set_test_factory_order(good, 1_000_000.);
     }
     assert!(world.macro_economy.local[&center].producer_cash > 100_000., "existing wholesaler funds must cover production");
@@ -167,4 +171,43 @@ fn ai_construction_rejects_unpaid_work_and_does_not_count_suspended_days() {
     assert!(world.change_enterprise_construction(&manager, &project.id, ConstructionPhase::Building, ConstructionPhase::Completed).is_err());
     world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert_eq!(world.construction_records().find(|r| r.project.id == project.id).unwrap().phase(), ConstructionPhase::Completed);
+}
+
+#[test]
+fn p495_private_workshop_uses_persistent_orders_and_real_capital() {
+    let (_bootstrap, mut w, _plans) = opening();
+    let center = w.stock_center(UNIT, DESTINATION);
+    for (good, price) in [("soap", 1000.), ("industrial_chemicals", 5.), ("coal", 5.),
+        ("vegetable_oil", 5.), ("machinery", 1000.)] {
+        w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(price);
+    }
+    w.macro_economy.set_test_local_inventory(&center, "soap", 0.);
+    w.macro_economy.local.get_mut(&center).unwrap().set_test_factory_order("soap", 1.);
+    let propose = |w: &InitialWorld| {
+        let org = w.organization(SHOP).unwrap();
+        let funds = w.ledger.default_account(org.firm.as_ref().unwrap()).unwrap().available;
+        w.private_factory(org, funds, &ReservedParcels::current(w))
+    };
+    for _ in 0..6 {
+        w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        w.record_expansion_gaps();
+    }
+    w.macro_economy.set_test_local_inventory(&center, "soap", 100.);
+    w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    w.record_expansion_gaps();
+    assert!(propose(&w).is_none());
+    w.macro_economy.set_test_local_inventory(&center, "soap", 0.);
+    for _ in 0..7 {
+        assert!(propose(&w).is_none());
+        w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        w.record_expansion_gaps();
+    }
+    let order = propose(&w).expect("seven uncovered trading days");
+    let EnterpriseOrder::Build { project, government: None } = &order else { panic!("private build") };
+    assert_eq!(project.capital_recipe(), Some("soap_works"));
+    assert_eq!(project.kind, ConstructionKind::NewFactory);
+    let before = w.ledger.cash_conservation();
+    w.execute_enterprise(SHOP, order).unwrap();
+    assert_eq!(w.macro_economy.local[&center].goods["machinery"].inventory, 0.99);
+    assert_eq!(w.ledger.cash_conservation(), before);
 }

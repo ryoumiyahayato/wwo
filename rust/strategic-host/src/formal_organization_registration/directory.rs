@@ -6,6 +6,8 @@ pub(crate) struct OrganizationDirectory {
     pub(in crate::formal_bootstrap) governments: territory::OpeningGovernments,
     pub(in crate::formal_bootstrap) office_seats: BTreeMap<&'static str, (crate::administrative::AdminId, &'static str, Option<&'static str>)>,
     pub(super) civic: BTreeMap<String, CivicOrganization>,
+    // Earlier construction orders selected a recipe from the original lines.
+    pub(in crate::formal_bootstrap) core_goods: BTreeMap<String, usize>,
     opening_ids: BTreeSet<String>,
     candidates: BTreeMap<String, Vec<String>>,
 }
@@ -61,7 +63,7 @@ impl OrganizationDirectory {
         templates.validate()?;
         let paris: ParisOpening = serde_json::from_slice(include_bytes!("../../../../data/formal/paris_employment_opening_r1.json"))?;
         let mut directory = Self {
-            rows: BTreeMap::new(), governments: territory::OpeningGovernments::load(world)?,
+            core_goods: BTreeMap::new(), rows: BTreeMap::new(), governments: territory::OpeningGovernments::load(world)?,
             office_seats: BTreeMap::new(), civic: BTreeMap::new(), opening_ids: BTreeSet::new(), candidates: BTreeMap::new(),
         };
         let mut existing = BTreeSet::new();
@@ -104,6 +106,17 @@ impl OrganizationDirectory {
                     }
                     let name = preference.and_then(|p| p.trade_name.as_deref()).unwrap_or(&industry.name);
                     let key = format!("opening_{city}_merchant");
+                    directory.core_goods.insert(format!("organization:{key}"), goods.len());
+                    // Wholesale eligibility only. Inventory, destination orders,
+                    // tariff, spoilage and transport all remain in the spot quote.
+                    for good in ["kerosene", "paper", "soap", "preserved_food", "salt", "clothing",
+                        "steel", "coal", "cement", "lumber", "glass", "machinery", "railway_equipment",
+                        "vegetable_oil", "paper_pulp", "industrial_chemicals", "crude_petroleum",
+                        "cotton_cloth", "oilseeds", "pig_iron", "coke", "raw_cotton"] {
+                        if !goods.iter().any(|g| g == good) {
+                            goods.push(good.into());
+                        }
+                    }
                     directory.insert(Organization {
                         id: format!("organization:{key}"), name: format!("{}{}", city_row.name, name),
                         place: place.clone(), unit: unit.into(), kind: OrganizationKind::Enterprise,

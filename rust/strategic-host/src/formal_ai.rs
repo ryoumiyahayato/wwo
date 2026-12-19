@@ -239,13 +239,33 @@ impl InitialWorld {
         }
         self.review_diplomacy(day)?;
         crate::formal_bootstrap::step::mark("government_diplomacy");
+        self.record_expansion_gaps();
         self.review_industrial_capital(batch)?;
         crate::formal_bootstrap::step::mark("review_industrial_capital");
-        if batch.enterprises.iter().any(|id| self.organization(id).is_some()) {
+        // Revisit self-funded projects weekly. Only the normal four-week
+        // appointment may close a firm or commit the public budget.
+        let weekly = (1..4).flat_map(|week| {
+            &calendar.days[((day - 1) as usize + 7 * week) % PERIOD].enterprises
+        }).filter(|id| day >= 7 && self.organization(id).is_some_and(|o| o.is_merchant()))
+            .cloned().collect::<Vec<_>>();
+        if !weekly.is_empty() || batch.enterprises.iter().any(|id| self.organization(id).is_some()) {
             // A multi-day advance must observe the same center quotes as individual day advances.
             self.refresh_administrative_markets();
         }
         let mut reservations = None;
+        for id in &weekly {
+            let Some(org) = self.organization(id) else { continue };
+            let Some(firm) = org.firm.as_deref() else { continue };
+            let Some(account) = self.ledger.default_account(firm) else { continue };
+            if self.player_directs(id) || self.enterprises.stopped.contains(firm)
+                || !org.principal().is_some_and(|actor| self.organization_can_manage(id, actor))
+                || self.ledger.operating_result(account.account_id, day - 6) < 0 { continue; }
+            let book = reservations.get_or_insert_with(|| ReservedParcels::current(self));
+            if let Some(order @ EnterpriseOrder::Build { .. }) = self.private_factory(org, account.available, book) {
+                self.execute_enterprise(id, order)?;
+                *book = ReservedParcels::current(self);
+            }
+        }
         for id in &batch.enterprises {
             let Some(org) = self.organization(id) else { continue };
             #[cfg(test)]
@@ -260,6 +280,15 @@ impl InitialWorld {
                 }
                 self.execute_enterprise(id, order)?;
             }
+        }
+        #[cfg(test)]
+        if matches!(day, 90 | 180 | 365) && std::env::var_os("WWO_YEAR_DIR").is_some() {
+            let catalog = self.organizations().filter(|o| o.is_merchant())
+                .flat_map(|o| &o.goods).collect::<BTreeSet<_>>();
+            let projects = self.construction_records()
+                .map(|r| (&r.project.id, r.project.kind, r.phase())).collect::<Vec<_>>();
+            let expanded = self.private_credit().investments.values().filter(|i| i.expansion).count();
+            eprintln!("P495B day={day} catalog={} expanded={expanded} projects={projects:?}", catalog.len());
         }
         Ok(())
     }
@@ -335,6 +364,9 @@ impl InitialWorld {
         if stopped {
             return (profit >= 0 && margin.is_none_or(|m| m >= 0) && signal.firm_price_supported)
                 .then_some(EnterpriseOrder::Operate(true));
+        }
+        if let Some(order) = self.private_factory(org, cash, parcels) {
+            return Some(order);
         }
         let home_demand = signal.offered && (signal.shortage || profit > 0 && signal.firm_price_supported);
         if parcels.active.contains(&org.id) { return None; }

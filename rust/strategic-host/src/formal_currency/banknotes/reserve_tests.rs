@@ -143,3 +143,20 @@ fn p494_deficit_settles_only_net_goods_principal() -> io::Result<()> {
     );
     balanced(&w)
 }
+
+#[test]
+fn p495_grade_moves_the_bid_and_tight_money_reverses_the_spread() -> io::Result<()> {
+    let mut world = WorldBootstrap::load()?.create("british_isles_1900")?;
+    let book = world.finance.currency.as_mut().unwrap();
+    let bank = book.issuers.get_mut(US).unwrap();
+    let high = bank.quote(None, 10_000, SovereignRating::AaPlus);
+    let low = bank.quote(None, 10_000, SovereignRating::C);
+    assert!(high.price_bp > low.price_bp);
+    assert_ne!(high.rating, low.rating);
+    let normal = bank.discount_bp();
+    bank.reserves.gold = bank.liability;
+    assert!(bank.discount_bp() < normal);
+    bank.reserves.gold = bank.liability / 2;
+    assert!(bank.discount_bp() > normal);
+    Ok(())
+}

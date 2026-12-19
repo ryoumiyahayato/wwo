@@ -69,6 +69,23 @@ fn order(w: &mut InitialWorld) -> io::Result<()> {
     Ok(())
 }
 
+fn new_advances(w: &InitialWorld, lender: &str, day: i64) -> i64 {
+    // An unrelated processor can borrow the released cash on auction day.
+    // Reconcile each new advance against both parties and the ledger receipt.
+    let mut issued = 0;
+    for other in w.private_credit().retrofit_loans()
+        .filter(|l| l.lender == lender && l.issued_day == day)
+    {
+        let id = format!("private_credit:issue:{}", other.kit);
+        let payer = w.enterprises.lines[&other.firm].plant.account();
+        let bank = &w.private_credit().banks[lender].account;
+        assert!(w.ledger.has_payment(&id, bank, &payer, other.principal, "loan_issue", &other.kit));
+        assert_eq!(w.ledger.payment_minute(&id), Some(day * MINUTES_PER_DAY));
+        issued += other.principal;
+    }
+    issued
+}
+
 fn bank_cash(w: &InitialWorld) -> i64 {
     w.ledger
         .default_account(&w.private_credit().banks[BANK].owner())
@@ -392,7 +409,8 @@ fn joint_retrofit_default_auction_recovery() -> io::Result<()> {
         case.principal_recovered + case.principal_written_off,
         loan.principal
     );
-    assert_eq!(bank_cash(&w) - before, reversal + kit.paid_interest);
+    let issued = new_advances(&w, BANK, 120);
+    assert_eq!(bank_cash(&w) - before, reversal + kit.paid_interest - issued);
     assert_eq!(w.private_credit().retrofit_default_claims().count(), 0);
     w.check_492_reload(&b)
 }
@@ -733,11 +751,14 @@ fn p494_b_joint_estate_reverses_each_banks_loss() -> io::Result<()> {
     let weights = frozen.values().map(|(p, i, _)| p + i).sum::<i64>();
     let paid = frozen
         .iter()
-        .map(|(id, (_, _, old))| lender_cash(&w, id) - old)
+        .map(|(id, (_, _, old))| lender_cash(&w, id) - old + new_advances(&w, id, 120))
         .sum::<i64>();
-    for l in w.private_credit().retrofit_loans() {
+    let shares: Vec<_> = w.private_credit().retrofit_loans()
+        .filter(|l| lot.loans.contains(&l.kit)).collect();
+    assert_eq!(shares.len(), frozen.len());
+    for l in shares {
         let (loss, interest, old) = frozen[&l.lender];
-        let receipt = lender_cash(&w, &l.lender) - old;
+        let receipt = lender_cash(&w, &l.lender) - old + new_advances(&w, &l.lender, 120);
         assert!(loss > l.written_off());
         assert_eq!(receipt, loss - l.written_off() + l.paid_interest);
         assert_eq!(

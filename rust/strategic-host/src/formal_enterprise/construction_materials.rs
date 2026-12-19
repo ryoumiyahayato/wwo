@@ -1,5 +1,5 @@
 //! Construction consumes the complete bill at the job site before work begins.
-//! Completed contracts carry their delivery time and three paid amounts.
+//! Completed contracts carry their delivery time and itemized payments.
 use super::*;
 use crate::formal_ledger::PaymentLeg;
 
@@ -13,6 +13,15 @@ mod tests;
 fn materials(area: u32) -> [(&'static str, i64); 3] {
     let area = i64::from(area);
     [("cement", 4 * area), ("steel", area), ("lumber", area)]
+}
+
+fn bill(project: &ConstructionStart) -> Vec<(&'static str, i64)> {
+    let mut lots = materials(project.footprint_m2).to_vec();
+    if project.capital_recipe().is_some() {
+        // One hundredth of a full machine per 36 m² workshop bay.
+        lots.push(("machinery", 10 * i64::from((project.footprint_m2 / 36).max(1))));
+    }
+    lots
 }
 
 fn batch(project: &ConstructionStart) -> String {
@@ -38,7 +47,7 @@ impl InitialWorld {
                 continue;
             };
             if e.settled.is_some() { continue; }
-            let ids = materials(p.footprint_m2).map(|(good, _)| receipt(p, good));
+            let ids = bill(p).into_iter().map(|(good, _)| receipt(p, good)).collect::<Vec<_>>();
             let delivery = self.delivery_minute(p);
             if matches!(record.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)
                 || e.contract_minute >= cutoff || delivery.is_some_and(|m| m >= cutoff)
@@ -48,7 +57,7 @@ impl InitialWorld {
             }
             self.validate_construction_delivery(record)?;
             if !self.construction_paid(record) { return Err(invalid("unpaid construction at close")); }
-            let materials_paid = ids.map(|id| self.ledger.payment(&id).map_or(0, |r| r.amount));
+            let materials_paid = ids.iter().map(|id| self.ledger.payment(id).map_or(0, |r| r.amount)).collect();
             settled.push((p.id.clone(), SettledConstruction { delivery, materials_paid }));
         }
         for (id, state) in settled {
@@ -79,6 +88,14 @@ impl InitialWorld {
         Some(low)
     }
 
+    pub(in crate::formal_bootstrap) fn private_build_cost(&self, project: &ConstructionStart, place: &str) -> Option<i64> {
+        let unit = self.market_unit_at(place)?;
+        let center = self.stock_center(unit, place);
+        bill(project).into_iter().try_fold(i64::from(project.footprint_m2), |cost, (good, qty)| {
+            cost.checked_add(self.macro_economy.construction_input_quote(unit, &center, good, qty).ok()?)
+        })
+    }
+
     pub(in crate::formal_bootstrap::enterprise_construction) fn pay_construction(
         &mut self, project: &ConstructionStart, e: &ConstructionEconomy, charge_work: bool,
     ) -> io::Result<()> {
@@ -94,24 +111,24 @@ impl InitialWorld {
             self.ledger.default_account(firm).filter(|a| a.account_id == e.payer)
                 .ok_or_else(|| invalid("invalid construction spending account"))?.available
         };
-        let lots = materials(project.footprint_m2);
+        let lots = bill(project);
         let ledger = &mut self.ledger;
-        self.macro_economy.purchase_construction_inputs(unit, &center, lots, |amounts| {
+        self.macro_economy.purchase_construction_inputs(unit, &center, &lots, |amounts| {
             let due = amounts.iter().sum::<i64>() + if charge_work { e.cost } else { 0 };
             if due > available {
                 return Err(io::Error::new(io::ErrorKind::WouldBlock,
                     format!("insufficient construction funds: need {due}, available {available}")));
             }
-            let ids = lots.map(|(good, _)| receipt(project, good));
-            let references = lots.map(|(good, milli)| reference(&center, good, milli));
+            let ids = lots.iter().map(|(good, _)| receipt(project, good)).collect::<Vec<_>>();
+            let references = lots.iter().map(|(good, milli)| reference(&center, good, *milli)).collect::<Vec<_>>();
             // Capitalize the materials with the building. Only their sale value
             // enters the catchment's producer receivables and paid goods orders.
-            let mut legs = Vec::with_capacity(4);
+            let mut legs = Vec::with_capacity(lots.len() + 1);
             if charge_work {
                 legs.push(PaymentLeg { id: &e.payment_id, from: &e.payer, to: &e.contractor,
                     amount: e.cost, kind: &e.kind, reference: &project.id });
             }
-            for (i, amount) in amounts.into_iter().enumerate() {
+            for (i, amount) in amounts.iter().copied().enumerate() {
                 legs.push(PaymentLeg { id: &ids[i], from: &e.payer, to: &e.contractor,
                     amount, kind: &e.kind, reference: &references[i] });
             }
@@ -124,14 +141,14 @@ impl InitialWorld {
         self.ledger.has_payment_batch(&batch(project))
     }
 
-    // One immutable batch commits all three receipts at the same minute.
+    // One immutable batch commits all receipts at the same minute.
     pub(super) fn delivery_minute(&self, project: &ConstructionStart) -> Option<i64> {
         if let Some(s) = self.enterprises.construction.0.get(&project.id)
             .and_then(|r| r.economy.as_ref()).and_then(|e| e.settled.as_ref()) {
             return s.delivery;
         }
         if !self.has_construction_batch(project) { return None; }
-        let mut times = materials(project.footprint_m2).into_iter()
+        let mut times = bill(project).into_iter()
             .map(|(good, _)| self.ledger.payment_minute(&receipt(project, good)));
         let minute = times.next()??;
         times.all(|time| time == Some(minute)).then_some(minute)
@@ -139,15 +156,15 @@ impl InitialWorld {
 
     pub(super) fn validate_construction_delivery(&self, record: &ConstructionRecord) -> io::Result<()> {
         let project = &record.project;
-        let lots = materials(project.footprint_m2);
+        let lots = bill(project);
         if let Some(e) = record.economy.as_ref().filter(|e| e.settled.is_some()) {
             let state = e.settled.as_ref().unwrap();
             let valid_delivery = match state.delivery {
                 Some(m) => m >= e.contract_minute && self.ledger.before_window(m)
                     && state.materials_paid.iter().all(|v| (1..=crate::formal_ledger::MAX_AMOUNT).contains(v)),
-                None => state.materials_paid == [0; 3],
+                None => state.materials_paid.iter().all(|v| *v == 0),
             };
-            if !valid_delivery || matches!(record.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)
+            if state.materials_paid.len() != lots.len() || !valid_delivery || matches!(record.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)
                 || self.has_construction_batch(project) || self.ledger.payment(&e.payment_id).is_some()
                 || !(e.payment_id == project.id || e.payment_id == format!("construction-capital:{}", project.id))
                 || self.market_unit_at(&e.place) != Some(&e.plant.polity)
