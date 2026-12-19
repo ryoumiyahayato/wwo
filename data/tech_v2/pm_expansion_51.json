@@ -1,0 +1,720 @@
+{
+  "version": 1,
+  "quantity_basis": "milli_market_unit",
+  "entries": [
+    {
+      "tech_id": "ac_mainline", "title": "交流干线铁路电气化", "category": "transport", "available_from": 1907, "requires": ["ac_distribution","electric_tramway","steam_railway"],
+      "commission": {
+        "site": "rail_depot", "installed_tool": "electrical_fitting_bay",
+        "inputs": [{"good":"copper","milli":350},{"good":"machinery","milli":2500},{"good":"railway_equipment","milli":600},{"good":"steel","milli":9000}],
+        "crew": {"laborers":8,"skilled_workers":5,"specialists":2,"specialty":"traction_engineer","min_level":4,"hours_each":160},
+        "output": {"kind":"site","object":"electric_traction_substation","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":400}],
+        "crew": {"laborers":1,"skilled_workers":2,"specialists":1,"specialty":"traction_engineer","min_level":4,"hours_each":8},
+        "condition": "active_rail_section", "capacity": {"unit":"energized_track_section_shift","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "aerial_survey_photography", "title": "航空摄影测图", "category": "military", "available_from": 1915, "requires": ["military_aviation","triangulation_mapping"],
+      "commission": {
+        "site": "survey_office", "installed_tool": "optical_workbench",
+        "inputs": [{"good":"glass","milli":2},{"good":"leather_goods","milli":1},{"good":"machinery","milli":2}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"instrument_maker","min_level":2,"hours_each":8},
+        "output": {"kind":"equipment","object":"aerial_survey_camera","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"industrial_chemicals","milli":1},{"good":"paper","milli":2}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"cartographer","min_level":2,"hours_each":4},
+        "condition": "completed_survey_flight", "capacity": {"unit":"survey_photo_sheet","quantity":4}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "aerodrome_control", "title": "机场塔台调度", "category": "transport", "available_from": 1920, "requires": ["civil_air_navigation"],
+      "commission": {
+        "site": "airfield", "installed_tool": "construction_tools",
+        "inputs": [{"good":"copper","milli":20},{"good":"glass","milli":40},{"good":"lumber","milli":3000},{"good":"machinery","milli":60}],
+        "crew": {"laborers":6,"skilled_workers":3,"specialists":1,"specialty":"civil_engineer","min_level":2,"hours_each":80},
+        "output": {"kind":"site","object":"aerodrome_control_tower","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":5},{"good":"paper","milli":2}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"flight_dispatcher","min_level":2,"hours_each":8},
+        "condition": "operating_airfield", "capacity": {"unit":"movement_slot","quantity":8}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "air_medical_transport", "title": "航空医疗后送", "category": "military", "available_from": 1923, "requires": ["aviation_medicine","motor_ambulance"],
+      "commission": {
+        "site": "airfield", "installed_tool": "airframe_workshop",
+        "inputs": [{"good":"cotton_cloth","milli":45},{"good":"lumber","milli":280},{"good":"machinery","milli":90},{"good":"steel","milli":30}],
+        "crew": {"laborers":4,"skilled_workers":5,"specialists":1,"specialty":"aircraft_mechanic","min_level":4,"hours_each":160},
+        "output": {"kind":"carrier","object":"medical_transport_aircraft","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"cotton_cloth","milli":1},{"good":"soap","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"medical_coordinator","min_level":4,"hours_each":4},
+        "condition": "certified_flight_leg", "capacity": {"unit":"patient_seat_leg","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "aircrew_parachutes", "title": "飞行员背负式救生伞", "category": "military", "available_from": 1919, "requires": ["military_aviation"],
+      "commission": {
+        "site": "inspection_workshop", "installed_tool": "sewing_frame",
+        "inputs": [{"good":"cotton_cloth","milli":1},{"good":"leather_goods","milli":1},{"good":"silk_goods","milli":60}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"safety_inspector","min_level":2,"hours_each":12},
+        "output": {"kind":"equipment","object":"aircrew_lifesaving_parachute","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"safety_inspector","min_level":2,"hours_each":2},
+        "condition": "present_issued_kit", "capacity": {"unit":"person_kit_inspection","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "ambulance_trains", "title": "铁路伤员后送", "category": "military", "available_from": 1914, "requires": ["field_hospital","steam_railway"],
+      "commission": {
+        "site": "rail_depot", "installed_tool": "carriage_fitting_bay",
+        "inputs": [{"good":"cotton_cloth","milli":40},{"good":"lumber","milli":1600},{"good":"railway_equipment","milli":1200}],
+        "crew": {"laborers":6,"skilled_workers":4,"specialists":1,"specialty":"rail_mechanic","min_level":4,"hours_each":120},
+        "output": {"kind":"carrier","object":"ambulance_train","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"cotton_cloth","milli":3},{"good":"soap","milli":2}],
+        "crew": {"laborers":2,"skilled_workers":2,"specialists":1,"specialty":"rail_engineer","min_level":4,"hours_each":8},
+        "condition": "paid_rail_traction", "capacity": {"unit":"patient_berth_leg","quantity":12}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "aviation_medicine", "title": "航空军医与飞行体检", "category": "military", "available_from": 1921, "requires": ["field_hospital","military_aviation"],
+      "commission": {
+        "site": "aviation_clinic", "installed_tool": "clinical_kit",
+        "inputs": [{"good":"glass","milli":4},{"good":"machinery","milli":4},{"good":"paper","milli":5}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"aviation_clinician","min_level":2,"hours_each":16},
+        "output": {"kind":"institution","object":"aviation_medical_board","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":1},{"good":"soap","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"aviation_clinician","min_level":2,"hours_each":6},
+        "condition": "present_applicant", "capacity": {"unit":"completed_fitness_record","quantity":4}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "birth_statistics", "title": "跨地区出生登记汇编", "category": "agriculture_population", "available_from": 1915, "requires": ["vital_registers"],
+      "commission": {
+        "site": "statistical_office", "installed_tool": "registry_index",
+        "inputs": [{"good":"lumber","milli":70},{"good":"paper","milli":20}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"statistician","min_level":4,"hours_each":16},
+        "output": {"kind":"institution","object":"regional_birth_register","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":2}],
+        "crew": {"laborers":0,"skilled_workers":2,"specialists":1,"specialty":"statistician","min_level":4,"hours_each":8},
+        "condition": "source_birth_register", "capacity": {"unit":"district_birth_return","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "census_tabulation", "title": "穿孔卡人口制表", "category": "agriculture_population", "available_from": 1900, "requires": [],
+      "commission": {
+        "site": "census_office", "installed_tool": "tabulator_shop",
+        "inputs": [{"good":"copper","milli":10},{"good":"machinery","milli":110},{"good":"paper","milli":50}],
+        "crew": {"laborers":1,"skilled_workers":2,"specialists":1,"specialty":"statistician","min_level":4,"hours_each":40},
+        "output": {"kind":"institution","object":"punched_card_census_office","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":4},{"good":"paper","milli":6}],
+        "crew": {"laborers":1,"skilled_workers":2,"specialists":1,"specialty":"statistician","min_level":4,"hours_each":8},
+        "condition": "enumerated_cards", "capacity": {"unit":"census_card_batch","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "civil_air_navigation", "title": "国际民航技术标准", "category": "transport", "available_from": 1919, "requires": ["powered_flight","triangulation_mapping"],
+      "commission": {
+        "site": "aviation_office", "installed_tool": "chart_table",
+        "inputs": [{"good":"lumber","milli":40},{"good":"paper","milli":18}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"navigation_officer","min_level":4,"hours_each":16},
+        "output": {"kind":"institution","object":"civil_air_navigation_office","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":2}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"navigation_officer","min_level":4,"hours_each":8},
+        "condition": "surveyed_route", "capacity": {"unit":"route_standard_file","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "coastal_lights", "title": "沿岸透镜灯塔", "category": "transport", "available_from": 1900, "requires": [],
+      "commission": {
+        "site": "lighthouse_service", "installed_tool": "glazing_hoist",
+        "inputs": [{"good":"cement","milli":5000},{"good":"glass","milli":45},{"good":"machinery","milli":12},{"good":"steel","milli":380}],
+        "crew": {"laborers":6,"skilled_workers":3,"specialists":1,"specialty":"civil_engineer","min_level":2,"hours_each":160},
+        "output": {"kind":"site","object":"coastal_lighthouse","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"kerosene","milli":12}],
+        "crew": {"laborers":1,"skilled_workers":0,"specialists":1,"specialty":"lighthouse_keeper","min_level":2,"hours_each":8},
+        "condition": "surveyed_station", "capacity": {"unit":"lit_beacon_watch","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "crop_reporting", "title": "农情通讯员月报", "category": "agriculture_population", "available_from": 1900, "requires": [],
+      "commission": {
+        "site": "field_station", "installed_tool": "survey_ledger",
+        "inputs": [{"good":"lumber","milli":25},{"good":"paper","milli":8}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"field_correspondent","min_level":1,"hours_each":8},
+        "output": {"kind":"institution","object":"district_crop_report_office","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":2}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"field_correspondent","min_level":1,"hours_each":8},
+        "condition": "actual_field_returns", "capacity": {"unit":"district_crop_return","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "electric_canal_locks", "title": "大型运河电动船闸", "category": "transport", "available_from": 1913, "requires": ["turbine_generation"],
+      "commission": {
+        "site": "existing_lock_chamber", "installed_tool": "canal_construction_plant",
+        "inputs": [{"good":"cement","milli":320000},{"good":"copper","milli":120},{"good":"machinery","milli":5000},{"good":"steel","milli":15000}],
+        "crew": {"laborers":32,"skilled_workers":12,"specialists":3,"specialty":"civil_engineer","min_level":4,"hours_each":1200},
+        "output": {"kind":"site","object":"electrified_lock_chamber","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":80}],
+        "crew": {"laborers":2,"skilled_workers":2,"specialists":1,"specialty":"civil_engineer","min_level":4,"hours_each":8},
+        "condition": "watered_operating_lock_chamber", "capacity": {"unit":"lockage_slot","quantity":4}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "electric_metro", "title": "电力地下铁路", "category": "transport", "available_from": 1900, "requires": ["electric_generators","steam_railway"],
+      "commission": {
+        "site": "urban_rail_depot", "installed_tool": "rail_assembly_bay",
+        "inputs": [{"good":"copper","milli":150},{"good":"machinery","milli":400},{"good":"railway_equipment","milli":1450}],
+        "crew": {"laborers":8,"skilled_workers":5,"specialists":1,"specialty":"traction_engineer","min_level":4,"hours_each":200},
+        "output": {"kind":"carrier","object":"underground_electric_train","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":100}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"traction_engineer","min_level":4,"hours_each":8},
+        "condition": "energized_rail_leg", "capacity": {"unit":"passenger_seat_leg","quantity":80}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "electric_tramway", "title": "城市有轨电车", "category": "transport", "available_from": 1900, "requires": ["electric_generators"],
+      "commission": {
+        "site": "tram_depot", "installed_tool": "rail_assembly_bay",
+        "inputs": [{"good":"copper","milli":65},{"good":"lumber","milli":400},{"good":"machinery","milli":55},{"good":"railway_equipment","milli":420}],
+        "crew": {"laborers":4,"skilled_workers":3,"specialists":1,"specialty":"rail_engineer","min_level":4,"hours_each":100},
+        "output": {"kind":"carrier","object":"urban_electric_tram","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":30}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"traction_engineer","min_level":4,"hours_each":6},
+        "condition": "energized_rail_leg", "capacity": {"unit":"passenger_seat_leg","quantity":24}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "field_hospital", "title": "野战医院与伤员收治", "category": "military", "available_from": 1900, "requires": [],
+      "commission": {
+        "site": "medical_station", "installed_tool": "clinical_kit",
+        "inputs": [{"good":"cotton_cloth","milli":90},{"good":"glass","milli":4},{"good":"lumber","milli":250},{"good":"paper","milli":4}],
+        "crew": {"laborers":3,"skilled_workers":2,"specialists":1,"specialty":"medical_fitter","min_level":2,"hours_each":24},
+        "output": {"kind":"site","object":"field_hospital_station","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"cotton_cloth","milli":2},{"good":"soap","milli":2}],
+        "crew": {"laborers":2,"skilled_workers":1,"specialists":1,"specialty":"clinician","min_level":2,"hours_each":8},
+        "condition": "present_patients", "capacity": {"unit":"staffed_bed_shift","quantity":6}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "field_telegraph", "title": "军用有线电报", "category": "military", "available_from": 1900, "requires": ["civil_telegraph"],
+      "commission": {
+        "site": "communications_office", "installed_tool": "electrical_workbench",
+        "inputs": [{"good":"copper","milli":12},{"good":"lumber","milli":4},{"good":"machinery","milli":4}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"telecom_technician","min_level":2,"hours_each":12},
+        "output": {"kind":"equipment","object":"field_telegraph_set","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":1},{"good":"paper","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"telegraph_operator","min_level":2,"hours_each":6},
+        "condition": "connected_line", "capacity": {"unit":"accepted_telegram","quantity":12}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "field_telephone", "title": "军用有线电话", "category": "military", "available_from": 1900, "requires": ["civil_telephone","field_telegraph"],
+      "commission": {
+        "site": "communications_office", "installed_tool": "electrical_workbench",
+        "inputs": [{"good":"copper","milli":9},{"good":"leather_goods","milli":1},{"good":"machinery","milli":4}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"telecom_technician","min_level":2,"hours_each":12},
+        "output": {"kind":"equipment","object":"field_telephone_set","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"telecom_technician","min_level":2,"hours_each":6},
+        "condition": "connected_line", "capacity": {"unit":"completed_call_slot","quantity":8}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "flying_boat_service", "title": "水上飞机定期客运", "category": "transport", "available_from": 1914, "requires": ["powered_flight"],
+      "commission": {
+        "site": "seaplane_harbour", "installed_tool": "seaplane_fitting_bay",
+        "inputs": [{"good":"cotton_cloth","milli":50},{"good":"lumber","milli":400},{"good":"machinery","milli":100}],
+        "crew": {"laborers":4,"skilled_workers":4,"specialists":1,"specialty":"aircraft_mechanic","min_level":4,"hours_each":150},
+        "output": {"kind":"carrier","object":"passenger_flying_boat","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"aircraft_mechanic","min_level":4,"hours_each":4},
+        "condition": "certified_water_flight_leg", "capacity": {"unit":"passenger_seat_leg","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "fracture_splints", "title": "伤员转运骨折固定", "category": "military", "available_from": 1915, "requires": ["field_hospital"],
+      "commission": {
+        "site": "medical_workshop", "installed_tool": "pattern_jig",
+        "inputs": [{"good":"cotton_cloth","milli":1},{"good":"lumber","milli":2},{"good":"steel","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"medical_fitter","min_level":1,"hours_each":3},
+        "output": {"kind":"equipment","object":"transport_splint","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"cotton_cloth","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"medical_fitter","min_level":1,"hours_each":2},
+        "condition": "present_patients", "capacity": {"unit":"patient_fitting","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "hospital_ships", "title": "海上医院船", "category": "military", "available_from": 1900, "requires": ["field_hospital"],
+      "commission": {
+        "site": "shipyard", "installed_tool": "hospital_fitting_berth",
+        "inputs": [{"good":"cotton_cloth","milli":340},{"good":"lumber","milli":25000},{"good":"machinery","milli":45000},{"good":"steel","milli":300000}],
+        "crew": {"laborers":45,"skilled_workers":25,"specialists":5,"specialty":"marine_engineer","min_level":4,"hours_each":1600},
+        "output": {"kind":"carrier","object":"hospital_ship","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"cotton_cloth","milli":9},{"good":"soap","milli":4}],
+        "crew": {"laborers":5,"skilled_workers":5,"specialists":2,"specialty":"marine_engineer","min_level":4,"hours_each":8},
+        "condition": "paid_sea_passage", "capacity": {"unit":"patient_berth_leg","quantity":24}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "interregional_highways", "title": "跨区干线公路衔接", "category": "transport", "available_from": 1921, "requires": ["road_inventory"],
+      "commission": {
+        "site": "existing_adjacent_road_ends", "installed_tool": "road_works_plant",
+        "inputs": [{"good":"cement","milli":32000},{"good":"limestone","milli":350000},{"good":"steel","milli":1000}],
+        "crew": {"laborers":25,"skilled_workers":6,"specialists":2,"specialty":"civil_engineer","min_level":4,"hours_each":240},
+        "output": {"kind":"site","object":"highway_junction_tie_in","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"limestone","milli":500}],
+        "crew": {"laborers":3,"skilled_workers":1,"specialists":1,"specialty":"civil_engineer","min_level":4,"hours_each":8},
+        "condition": "accepted_junction_section", "capacity": {"unit":"maintained_road_km","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "lighted_airways", "title": "灯标航路与夜间邮航", "category": "transport", "available_from": 1924, "requires": ["scheduled_airmail"],
+      "commission": {
+        "site": "airway_station", "installed_tool": "electrical_fitting_bay",
+        "inputs": [{"good":"copper","milli":20},{"good":"glass","milli":25},{"good":"machinery","milli":30},{"good":"steel","milli":400}],
+        "crew": {"laborers":4,"skilled_workers":2,"specialists":1,"specialty":"aviation_electrician","min_level":4,"hours_each":40},
+        "output": {"kind":"site","object":"airway_beacon_station","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":20}],
+        "crew": {"laborers":1,"skilled_workers":0,"specialists":1,"specialty":"aviation_electrician","min_level":4,"hours_each":8},
+        "condition": "surveyed_airway", "capacity": {"unit":"lit_beacon_watch","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "marine_gyrocompass", "title": "船用陀螺罗盘", "category": "transport", "available_from": 1908, "requires": ["gauge_blocks"],
+      "commission": {
+        "site": "navigation_workshop", "installed_tool": "compass_bench",
+        "inputs": [{"good":"copper","milli":2},{"good":"glass","milli":1},{"good":"machinery","milli":4}],
+        "crew": {"laborers":0,"skilled_workers":2,"specialists":1,"specialty":"instrument_maker","min_level":2,"hours_each":14},
+        "output": {"kind":"equipment","object":"ship_navigation_compass","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"instrument_maker","min_level":2,"hours_each":4},
+        "condition": "present_vessel", "capacity": {"unit":"vessel_navigation_watch","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "maritime_radio", "title": "船岸无线电互通", "category": "transport", "available_from": 1906, "requires": ["civil_telegraph"],
+      "commission": {
+        "site": "coastal_station", "installed_tool": "radio_test_set",
+        "inputs": [{"good":"copper","milli":24},{"good":"lumber","milli":25},{"good":"machinery","milli":18}],
+        "crew": {"laborers":2,"skilled_workers":2,"specialists":1,"specialty":"telecom_technician","min_level":2,"hours_each":24},
+        "output": {"kind":"equipment","object":"ship_shore_radio_station","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":4},{"good":"paper","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"radio_operator","min_level":2,"hours_each":8},
+        "condition": "participating_ship_pair", "capacity": {"unit":"logged_ship_message","quantity":10}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "military_aviation", "title": "军用飞机与飞行员训练", "category": "military", "available_from": 1909, "requires": ["powered_flight"],
+      "commission": {
+        "site": "training_aerodrome", "installed_tool": "training_aerodrome_plant",
+        "inputs": [{"good":"cotton_cloth","milli":80},{"good":"lumber","milli":550},{"good":"machinery","milli":110},{"good":"paper","milli":5}],
+        "crew": {"laborers":4,"skilled_workers":4,"specialists":2,"specialty":"aviation_mechanic","min_level":4,"hours_each":120},
+        "output": {"kind":"institution","object":"military_flight_training_unit","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"flight_instructor","min_level":4,"hours_each":4},
+        "condition": "certified_training_flight", "capacity": {"unit":"supervised_training_seat","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "military_nursing", "title": "常设军队护理队", "category": "military", "available_from": 1901, "requires": ["field_hospital"],
+      "commission": {
+        "site": "nursing_school", "installed_tool": "ward_equipment",
+        "inputs": [{"good":"cotton_cloth","milli":16},{"good":"paper","milli":6},{"good":"soap","milli":2}],
+        "crew": {"laborers":1,"skilled_workers":2,"specialists":1,"specialty":"trained_nurse","min_level":2,"hours_each":16},
+        "output": {"kind":"institution","object":"nursing_corps","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"cotton_cloth","milli":3},{"good":"soap","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":2,"specialists":1,"specialty":"trained_nurse","min_level":2,"hours_each":8},
+        "condition": "present_patients", "capacity": {"unit":"staffed_nursing_shift","quantity":3}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "military_rehabilitation", "title": "军医院伤后功能康复", "category": "military", "available_from": 1918, "requires": ["military_nursing"],
+      "commission": {
+        "site": "rehabilitation_ward", "installed_tool": "therapy_equipment",
+        "inputs": [{"good":"cotton_cloth","milli":18},{"good":"machinery","milli":3},{"good":"timber","milli":330}],
+        "crew": {"laborers":2,"skilled_workers":2,"specialists":1,"specialty":"medical_fitter","min_level":2,"hours_each":32},
+        "output": {"kind":"site","object":"rehabilitation_ward","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"cotton_cloth","milli":1},{"good":"soap","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"rehabilitation_clinician","min_level":2,"hours_each":6},
+        "condition": "present_patients", "capacity": {"unit":"supervised_therapy_session","quantity":3}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "military_switchboards", "title": "军用交换台与接线勤务", "category": "military", "available_from": 1918, "requires": ["field_telephone"],
+      "commission": {
+        "site": "communications_office", "installed_tool": "electrical_workbench",
+        "inputs": [{"good":"copper","milli":24},{"good":"lumber","milli":10},{"good":"machinery","milli":8}],
+        "crew": {"laborers":1,"skilled_workers":2,"specialists":1,"specialty":"telecom_technician","min_level":2,"hours_each":18},
+        "output": {"kind":"equipment","object":"field_switchboard","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":2},{"good":"paper","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":2,"specialists":1,"specialty":"switchboard_operator","min_level":2,"hours_each":8},
+        "condition": "connected_line", "capacity": {"unit":"patched_call_slot","quantity":16}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "milk_hygiene", "title": "市售乳品卫生规程", "category": "agriculture_population", "available_from": 1924, "requires": ["butterfat_testing","meat_inspection"],
+      "commission": {
+        "site": "dairy_inspection_station", "installed_tool": "sample_case",
+        "inputs": [{"good":"glass","milli":5},{"good":"lumber","milli":20},{"good":"machinery","milli":3}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"dairy_inspector","min_level":2,"hours_each":12},
+        "output": {"kind":"institution","object":"milk_inspection_station","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"milk","milli":2},{"good":"paper","milli":1},{"good":"soap","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"dairy_inspector","min_level":2,"hours_each":4},
+        "condition": "identified_dairy_lot", "capacity": {"unit":"inspected_milk_lot_record","quantity":2}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "mobile_radiology", "title": "流动放射诊断车", "category": "military", "available_from": 1914, "requires": ["electric_generators","field_hospital"],
+      "commission": {
+        "site": "hospital_workshop", "installed_tool": "vehicle_fitting_bay",
+        "inputs": [{"good":"glass","milli":5},{"good":"machinery","milli":260},{"good":"steel","milli":300}],
+        "crew": {"laborers":3,"skilled_workers":3,"specialists":1,"specialty":"vehicle_mechanic","min_level":4,"hours_each":60},
+        "output": {"kind":"carrier","object":"mobile_imaging_vehicle","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":4},{"good":"paper","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"radiographer","min_level":4,"hours_each":4},
+        "condition": "present_patients", "capacity": {"unit":"diagnostic_appointment","quantity":2}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "motor_ambulance", "title": "汽车救护车队", "category": "military", "available_from": 1914, "requires": ["field_hospital","internal_combustion"],
+      "commission": {
+        "site": "vehicle_depot", "installed_tool": "vehicle_test_bay",
+        "inputs": [{"good":"cotton_cloth","milli":9},{"good":"leather_goods","milli":12},{"good":"machinery","milli":210},{"good":"steel","milli":250}],
+        "crew": {"laborers":3,"skilled_workers":3,"specialists":1,"specialty":"vehicle_mechanic","min_level":2,"hours_each":64},
+        "output": {"kind":"carrier","object":"motor_ambulance_vehicle","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"cotton_cloth","milli":1},{"good":"soap","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"vehicle_mechanic","min_level":2,"hours_each":4},
+        "condition": "paid_motor_leg", "capacity": {"unit":"patient_berth_leg","quantity":2}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "municipal_disinfection", "title": "城市供水常规消毒", "category": "agriculture_population", "available_from": 1908, "requires": ["chemical_processing"],
+      "commission": {
+        "site": "waterworks", "installed_tool": "waterworks_installation_bay",
+        "inputs": [{"good":"cement","milli":20000},{"good":"copper","milli":30},{"good":"machinery","milli":900}],
+        "crew": {"laborers":12,"skilled_workers":5,"specialists":2,"specialty":"waterworks_engineer","min_level":4,"hours_each":200},
+        "output": {"kind":"site","object":"municipal_water_treatment_works","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":15},{"good":"industrial_chemicals","milli":8}],
+        "crew": {"laborers":1,"skilled_workers":2,"specialists":1,"specialty":"waterworks_engineer","min_level":4,"hours_each":8},
+        "condition": "metered_raw_water_batch", "capacity": {"unit":"treated_water_batch","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "naval_echo_survey", "title": "海军水道回声测深", "category": "military", "available_from": 1925, "requires": ["marine_gyrocompass","thermionic_triode"],
+      "commission": {
+        "site": "survey_vessel", "installed_tool": "instrument_workbench",
+        "inputs": [{"good":"copper","milli":4},{"good":"machinery","milli":12},{"good":"paper","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":2,"specialists":1,"specialty":"instrument_maker","min_level":2,"hours_each":20},
+        "output": {"kind":"equipment","object":"hydrographic_echo_sounder","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":2},{"good":"paper","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"hydrographer","min_level":2,"hours_each":4},
+        "condition": "completed_hydrographic_leg", "capacity": {"unit":"hydrographic_sheet","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "naval_wireless", "title": "海军舰岸无线电报", "category": "military", "available_from": 1903, "requires": ["field_telegraph"],
+      "commission": {
+        "site": "naval_station", "installed_tool": "radio_test_set",
+        "inputs": [{"good":"copper","milli":36},{"good":"lumber","milli":18},{"good":"machinery","milli":25}],
+        "crew": {"laborers":2,"skilled_workers":2,"specialists":1,"specialty":"telecom_technician","min_level":2,"hours_each":32},
+        "output": {"kind":"equipment","object":"naval_radio_station","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":4},{"good":"paper","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"radio_operator","min_level":2,"hours_each":8},
+        "condition": "participating_ship_pair", "capacity": {"unit":"logged_ship_message","quantity":12}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "observation_balloon", "title": "系留观测气球", "category": "military", "available_from": 1900, "requires": [],
+      "commission": {
+        "site": "aeronautical_station", "installed_tool": "aeronautical_workshop",
+        "inputs": [{"good":"cotton_cloth","milli":90},{"good":"lumber","milli":50},{"good":"machinery","milli":20}],
+        "crew": {"laborers":2,"skilled_workers":3,"specialists":1,"specialty":"aviation_mechanic","min_level":2,"hours_each":36},
+        "output": {"kind":"equipment","object":"observation_balloon_unit","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":1}],
+        "crew": {"laborers":2,"skilled_workers":1,"specialists":1,"specialty":"balloon_operator","min_level":2,"hours_each":4},
+        "condition": "available_lift_service", "capacity": {"unit":"observation_log","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "ocean_diesel", "title": "远洋柴油机货轮", "category": "transport", "available_from": 1912, "requires": ["compression_ignition"],
+      "commission": {
+        "site": "shipyard", "installed_tool": "marine_engine_berth",
+        "inputs": [{"good":"lumber","milli":20000},{"good":"machinery","milli":280000},{"good":"steel","milli":1500000}],
+        "crew": {"laborers":55,"skilled_workers":32,"specialists":6,"specialty":"marine_engineer","min_level":4,"hours_each":2200},
+        "output": {"kind":"carrier","object":"diesel_cargo_ship","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":2}],
+        "crew": {"laborers":4,"skilled_workers":5,"specialists":2,"specialty":"marine_engineer","min_level":4,"hours_each":8},
+        "condition": "paid_motor_ship_leg", "capacity": {"unit":"cargo_tonne_leg","quantity":800}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "powered_flight", "title": "可控动力飞行", "category": "transport", "available_from": 1903, "requires": ["internal_combustion"],
+      "commission": {
+        "site": "trial_field", "installed_tool": "airframe_workshop",
+        "inputs": [{"good":"cotton_cloth","milli":22},{"good":"lumber","milli":130},{"good":"machinery","milli":38}],
+        "crew": {"laborers":2,"skilled_workers":3,"specialists":1,"specialty":"aircraft_mechanic","min_level":2,"hours_each":100},
+        "output": {"kind":"carrier","object":"powered_trial_aircraft","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"aviation_mechanic","min_level":2,"hours_each":2},
+        "condition": "certified_trial_flight", "capacity": {"unit":"observed_test_flight","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "rail_air_brakes", "title": "列车自动空气制动", "category": "transport", "available_from": 1900, "requires": ["steam_railway"],
+      "commission": {
+        "site": "rail_workshop", "installed_tool": "rail_service_bench",
+        "inputs": [{"good":"natural_rubber","milli":1},{"good":"railway_equipment","milli":4},{"good":"steel","milli":22}],
+        "crew": {"laborers":1,"skilled_workers":2,"specialists":1,"specialty":"rail_mechanic","min_level":2,"hours_each":12},
+        "output": {"kind":"equipment","object":"train_brake_equipment","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"machinery","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"rail_mechanic","min_level":2,"hours_each":2},
+        "condition": "present_rail_vehicle", "capacity": {"unit":"inspected_car_set","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "rail_standard_time", "title": "铁路标准时刻制", "category": "transport", "available_from": 1900, "requires": ["steam_railway"],
+      "commission": {
+        "site": "railway_office", "installed_tool": "reference_clock",
+        "inputs": [{"good":"jewelry_watches","milli":40},{"good":"lumber","milli":15},{"good":"paper","milli":4}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"instrument_maker","min_level":2,"hours_each":8},
+        "output": {"kind":"institution","object":"railway_time_office","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"train_dispatcher","min_level":2,"hours_each":6},
+        "condition": "verified_time_signal", "capacity": {"unit":"station_timetable","quantity":2}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "railway_post", "title": "铁路邮车途中分拣", "category": "transport", "available_from": 1900, "requires": ["steam_railway"],
+      "commission": {
+        "site": "sorting_room", "installed_tool": "carriage_fitting_bay",
+        "inputs": [{"good":"lumber","milli":1250},{"good":"paper","milli":4},{"good":"railway_equipment","milli":730}],
+        "crew": {"laborers":4,"skilled_workers":3,"specialists":1,"specialty":"rail_mechanic","min_level":1,"hours_each":100},
+        "output": {"kind":"carrier","object":"railway_sorting_car","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":2}],
+        "crew": {"laborers":1,"skilled_workers":2,"specialists":1,"specialty":"postal_clerk","min_level":1,"hours_each":8},
+        "condition": "paid_rail_traction", "capacity": {"unit":"sorted_mail_sack_leg","quantity":18}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "refrigerated_shipping", "title": "冷藏船舱运输", "category": "transport", "available_from": 1900, "requires": [],
+      "commission": {
+        "site": "dock_workshop", "installed_tool": "dock_workshop_plant",
+        "inputs": [{"good":"lumber","milli":15000},{"good":"machinery","milli":90000},{"good":"steel","milli":430000}],
+        "crew": {"laborers":38,"skilled_workers":21,"specialists":4,"specialty":"refrigeration_engineer","min_level":2,"hours_each":1600},
+        "output": {"kind":"carrier","object":"refrigerated_cargo_ship","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"coal","milli":2500}],
+        "crew": {"laborers":4,"skilled_workers":3,"specialists":2,"specialty":"marine_engineer","min_level":2,"hours_each":8},
+        "condition": "paid_cold_chain_leg", "capacity": {"unit":"chilled_cargo_tonne_leg","quantity":100}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "road_inventory", "title": "公路里程与路面调查", "category": "transport", "available_from": 1907, "requires": ["triangulation_mapping"],
+      "commission": {
+        "site": "survey_office", "installed_tool": "road_survey_kit",
+        "inputs": [{"good":"lumber","milli":12},{"good":"machinery","milli":2},{"good":"paper","milli":8}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"surveyor","min_level":2,"hours_each":8},
+        "output": {"kind":"institution","object":"road_survey_office","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":2}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"surveyor","min_level":2,"hours_each":8},
+        "condition": "surveyed_road_alignment", "capacity": {"unit":"road_inventory_sheet","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "scheduled_airmail", "title": "定班航空邮运", "category": "transport", "available_from": 1918, "requires": ["powered_flight","railway_post"],
+      "commission": {
+        "site": "airfield", "installed_tool": "airframe_workshop",
+        "inputs": [{"good":"cotton_cloth","milli":40},{"good":"lumber","milli":270},{"good":"machinery","milli":80}],
+        "crew": {"laborers":3,"skilled_workers":3,"specialists":1,"specialty":"aircraft_mechanic","min_level":4,"hours_each":140},
+        "output": {"kind":"carrier","object":"mail_aircraft","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"flight_dispatcher","min_level":4,"hours_each":4},
+        "condition": "certified_flight_leg", "capacity": {"unit":"mail_sack_leg","quantity":2}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "service_weather", "title": "军用气象观测勤务", "category": "military", "available_from": 1917, "requires": ["field_telegraph"],
+      "commission": {
+        "site": "weather_station", "installed_tool": "instrument_workbench",
+        "inputs": [{"good":"glass","milli":5},{"good":"lumber","milli":40},{"good":"paper","milli":6}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"instrument_maker","min_level":2,"hours_each":12},
+        "output": {"kind":"site","object":"service_weather_station","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":1}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"weather_observer","min_level":2,"hours_each":6},
+        "condition": "observed_station_weather", "capacity": {"unit":"station_weather_return","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "steam_railway", "title": "蒸汽铁路运营", "category": "transport", "available_from": 1900, "requires": [],
+      "commission": {
+        "site": "rail_depot", "installed_tool": "locomotive_works",
+        "inputs": [{"good":"lumber","milli":2700},{"good":"machinery","milli":2000},{"good":"railway_equipment","milli":3200},{"good":"steel","milli":9000}],
+        "crew": {"laborers":12,"skilled_workers":8,"specialists":2,"specialty":"railway_engineer","min_level":4,"hours_each":300},
+        "output": {"kind":"carrier","object":"steam_passenger_train","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"coal","milli":600}],
+        "crew": {"laborers":2,"skilled_workers":2,"specialists":1,"specialty":"railway_engineer","min_level":4,"hours_each":8},
+        "condition": "operating_rail_leg", "capacity": {"unit":"passenger_seat_leg","quantity":96}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "steel_helmet", "title": "制式钢盔", "category": "military", "available_from": 1915, "requires": ["ironworks"],
+      "commission": {
+        "site": "press_shop", "installed_tool": "sheet_press",
+        "inputs": [{"good":"leather_goods","milli":16},{"good":"steel","milli":145}],
+        "crew": {"laborers":2,"skilled_workers":2,"specialists":1,"specialty":"metalworker","min_level":2,"hours_each":8},
+        "output": {"kind":"equipment","object":"service_helmet","count":100}, "commodity_byproducts": [{"good":"steel","milli":6}]
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":0,"specialists":1,"specialty":"metalworker","min_level":2,"hours_each":4},
+        "condition": "present_issued_kit", "capacity": {"unit":"issued_protective_kit","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "telephone_repeaters", "title": "长途电话电子管中继", "category": "industry", "available_from": 1914, "requires": ["civil_telephone","thermionic_triode"],
+      "commission": {
+        "site": "telephone_exchange", "installed_tool": "line_test_console",
+        "inputs": [{"good":"copper","milli":4},{"good":"glass","milli":2},{"good":"machinery","milli":2}],
+        "crew": {"laborers":0,"skilled_workers":2,"specialists":1,"specialty":"telecom_technician","min_level":2,"hours_each":8},
+        "output": {"kind":"equipment","object":"trunk_line_repeater","count":1}, "commodity_byproducts": [{"good":"copper","milli":1}]
+      },
+      "operate": {
+        "inputs": [{"good":"electricity_service","milli":3}],
+        "crew": {"laborers":0,"skilled_workers":1,"specialists":1,"specialty":"telecom_technician","min_level":2,"hours_each":8},
+        "condition": "connected_line", "capacity": {"unit":"staffed_trunk_circuit_shift","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "triangulation_mapping", "title": "军用三角测绘", "category": "military", "available_from": 1900, "requires": [],
+      "commission": {
+        "site": "survey_office", "installed_tool": "optical_workbench",
+        "inputs": [{"good":"glass","milli":2},{"good":"lumber","milli":3},{"good":"machinery","milli":2}],
+        "crew": {"laborers":0,"skilled_workers":2,"specialists":1,"specialty":"instrument_maker","min_level":2,"hours_each":10},
+        "output": {"kind":"equipment","object":"triangulation_survey_set","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":2}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"surveyor","min_level":2,"hours_each":8},
+        "condition": "surveyed_station", "capacity": {"unit":"survey_control_sheet","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "uniform_road_signs", "title": "干线公路编号与标志", "category": "transport", "available_from": 1925, "requires": ["interregional_highways"],
+      "commission": {
+        "site": "road_depot", "installed_tool": "sign_stencil",
+        "inputs": [{"good":"lumber","milli":15},{"good":"paper","milli":1},{"good":"steel","milli":45}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"metalworker","min_level":2,"hours_each":4},
+        "output": {"kind":"equipment","object":"numbered_road_signpost","count":1}, "commodity_byproducts": [{"good":"steel","milli":1}]
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":1}],
+        "crew": {"laborers":1,"skilled_workers":0,"specialists":1,"specialty":"highway_surveyor","min_level":2,"hours_each":4},
+        "condition": "surveyed_road_alignment", "capacity": {"unit":"maintained_signed_junction","quantity":1}, "commodity_byproducts": []
+      }
+    },
+    {
+      "tech_id": "vital_registers", "title": "死亡登记与人口统计", "category": "agriculture_population", "available_from": 1900, "requires": [],
+      "commission": {
+        "site": "registry_office", "installed_tool": "registry_index",
+        "inputs": [{"good":"lumber","milli":60},{"good":"paper","milli":10}],
+        "crew": {"laborers":1,"skilled_workers":1,"specialists":1,"specialty":"registrar","min_level":2,"hours_each":12},
+        "output": {"kind":"institution","object":"civil_death_registry","count":1}, "commodity_byproducts": []
+      },
+      "operate": {
+        "inputs": [{"good":"paper","milli":2}],
+        "crew": {"laborers":0,"skilled_workers":2,"specialists":1,"specialty":"registrar","min_level":2,"hours_each":8},
+        "condition": "source_death_register", "capacity": {"unit":"district_death_return","quantity":1}, "commodity_byproducts": []
+      }
+    }
+  ]
+}

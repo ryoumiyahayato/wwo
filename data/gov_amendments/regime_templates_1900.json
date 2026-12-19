@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "stability_days": 30,
+  "templates": [
+    {"id":"absolute_monarchy","name_zh":"君主专制","combinations":[
+      {"local":"Gentry","property":"PrivateMarket","central":"Monarch","head":"Hereditary"},
+      {"local":"Gentry","property":"StateControl","central":"Monarch","head":"Hereditary"}]},
+    {"id":"constitutional_monarchy","name_zh":"君主立宪制","combinations":[
+      {"local":"ElectedCouncils","property":"PrivateMarket","central":"ParliamentaryMajority","head":"Hereditary"},
+      {"local":"ElectedCouncils","property":"StateControl","central":"ParliamentaryMajority","head":"Hereditary"},
+      {"local":"ElectedCouncils","property":"PrivateMarket","central":"Monarch","head":"Hereditary"},
+      {"local":"ElectedCouncils","property":"StateControl","central":"Monarch","head":"Hereditary"},
+      {"local":"Gentry","property":"PrivateMarket","central":"ParliamentaryMajority","head":"Hereditary"}]},
+    {"id":"parliamentary_republic","name_zh":"议会共和制","combinations":[
+      {"local":"ElectedCouncils","property":"PrivateMarket","central":"ParliamentaryMajority","head":"CommitteeNominee"},
+      {"local":"ElectedCouncils","property":"StateControl","central":"ParliamentaryMajority","head":"CommitteeNominee"}]},
+    {"id":"electoral_republic","name_zh":"定期民选共和制","combinations":[
+      {"local":"ElectedCouncils","property":"PrivateMarket","central":"ParliamentaryMajority","head":"PeriodicallyElected"},
+      {"local":"ElectedCouncils","property":"StateControl","central":"ParliamentaryMajority","head":"PeriodicallyElected"}]},
+    {"id":"council_republic","name_zh":"苏维埃共和制","combinations":[
+      {"local":"WorkersPeasantsSoldiers","property":"PublicRationing","central":"VanguardParty","head":"CommitteeNominee"}]},
+    {"id":"council_state_control","name_zh":"委员会国家统制","combinations":[
+      {"local":"WorkersPeasantsSoldiers","property":"StateControl","central":"VanguardParty","head":"CommitteeNominee"}]}
+  ]
+}

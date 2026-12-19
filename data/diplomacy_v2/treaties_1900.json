@@ -1,0 +1,453 @@
+{
+  "version": 1,
+  "as_of": 19000101,
+  "instruments": [
+    {
+      "id": "anglo_argentine_1825",
+      "title": "英国与拉普拉塔联合省友好通商航海条约",
+      "signed": 18250202,
+      "modeled_from": 19000101,
+      "until_exclusive": null,
+      "parties": [
+        "argentina_1900",
+        "british_isles_1900"
+      ],
+      "clauses": [
+        {
+          "type": "mfn",
+          "importer": "argentina_1900",
+          "origin": "british_isles_1900"
+        },
+        {
+          "type": "mfn",
+          "importer": "british_isles_1900",
+          "origin": "argentina_1900"
+        }
+      ]
+    },
+    {
+      "id": "constantinople_indemnity_1882",
+      "title": "君士坦丁堡俄土战争赔款分期公约",
+      "signed": 18820514,
+      "modeled_from": 19000101,
+      "until_exclusive": null,
+      "parties": [
+        "ottoman_empire",
+        "russian_empire"
+      ],
+      "clauses": [
+        {
+          "type": "annual_payable",
+          "payer": "ottoman_empire",
+          "payee": "russian_empire",
+          "denomination": "ottoman_pound_historical_unit",
+          "amount": 350000,
+          "total_installments": 100
+        }
+      ]
+    },
+    {
+      "id": "dual_alliance_1879",
+      "title": "德奥同盟",
+      "signed": 18791007,
+      "modeled_from": 19000101,
+      "until_exclusive": null,
+      "parties": [
+        "austria_hungary",
+        "german_empire"
+      ],
+      "clauses": [
+        {
+          "type": "alliance",
+          "helper": "german_empire",
+          "principal": "austria_hungary",
+          "posture": "defense",
+          "opponent": "russian_empire"
+        },
+        {
+          "type": "alliance",
+          "helper": "german_empire",
+          "principal": "austria_hungary",
+          "posture": "defense",
+          "backed_by": "russian_empire"
+        },
+        {
+          "type": "alliance",
+          "helper": "austria_hungary",
+          "principal": "german_empire",
+          "posture": "defense",
+          "opponent": "russian_empire"
+        },
+        {
+          "type": "alliance",
+          "helper": "austria_hungary",
+          "principal": "german_empire",
+          "posture": "defense",
+          "backed_by": "russian_empire"
+        }
+      ]
+    },
+    {
+      "id": "franco_russian_1892",
+      "title": "法俄军事协定",
+      "signed": 18920818,
+      "modeled_from": 19000101,
+      "until_exclusive": null,
+      "parties": [
+        "country_fra",
+        "russian_empire"
+      ],
+      "clauses": [
+        {
+          "type": "alliance",
+          "helper": "russian_empire",
+          "principal": "country_fra",
+          "posture": "defense",
+          "opponent": "german_empire"
+        },
+        {
+          "type": "alliance",
+          "helper": "russian_empire",
+          "principal": "country_fra",
+          "posture": "defense",
+          "backed_by": "german_empire",
+          "opponent": "kingdom_of_italy"
+        },
+        {
+          "type": "alliance",
+          "helper": "country_fra",
+          "principal": "russian_empire",
+          "posture": "defense",
+          "opponent": "german_empire"
+        },
+        {
+          "type": "alliance",
+          "helper": "country_fra",
+          "principal": "russian_empire",
+          "posture": "defense",
+          "backed_by": "german_empire",
+          "opponent": "austria_hungary"
+        }
+      ]
+    },
+    {
+      "id": "german_belgian_1891",
+      "title": "德国与比利时商税条约",
+      "signed": 18911206,
+      "modeled_from": 19000101,
+      "until_exclusive": null,
+      "parties": [
+        "german_empire",
+        "kingdom_of_belgium"
+      ],
+      "clauses": [
+        {
+          "type": "mfn",
+          "importer": "german_empire",
+          "origin": "kingdom_of_belgium"
+        },
+        {
+          "type": "mfn",
+          "importer": "kingdom_of_belgium",
+          "origin": "german_empire"
+        }
+      ]
+    },
+    {
+      "id": "german_luxembourg_union_1872",
+      "title": "德国与卢森堡关税同盟续约",
+      "signed": 18720611,
+      "modeled_from": 19000101,
+      "until_exclusive": null,
+      "parties": [
+        "german_empire",
+        "grand_duchy_of_luxembourg"
+      ],
+      "clauses": [
+        {
+          "type": "customs_union",
+          "a": "german_empire",
+          "b": "grand_duchy_of_luxembourg"
+        }
+      ]
+    },
+    {
+      "id": "german_ottoman_1890",
+      "title": "德奥斯曼友好通商航海条约",
+      "signed": 18900826,
+      "modeled_from": 19000101,
+      "until_exclusive": 19120313,
+      "parties": [
+        "german_empire",
+        "ottoman_empire"
+      ],
+      "clauses": [
+        {
+          "type": "mfn",
+          "importer": "ottoman_empire",
+          "origin": "german_empire"
+        },
+        {
+          "type": "mfn",
+          "importer": "german_empire",
+          "origin": "ottoman_empire"
+        },
+        {
+          "type": "specific_cap",
+          "importer": "ottoman_empire",
+          "origin": "german_empire",
+          "good": "sugar",
+          "grade": "raw",
+          "unit": "gold_piastres_per_100_kg",
+          "amount": 48
+        },
+        {
+          "type": "specific_cap",
+          "importer": "ottoman_empire",
+          "origin": "german_empire",
+          "good": "sugar",
+          "grade": "refined",
+          "unit": "gold_piastres_per_100_kg",
+          "amount": 60
+        },
+        {
+          "type": "specific_cap",
+          "importer": "ottoman_empire",
+          "origin": "german_empire",
+          "good": "flour",
+          "grade": "wheat",
+          "unit": "gold_piastres_per_100_kg",
+          "amount": 27
+        },
+        {
+          "type": "specific_cap",
+          "importer": "ottoman_empire",
+          "origin": "german_empire",
+          "good": "flour",
+          "grade": "other",
+          "unit": "gold_piastres_per_100_kg",
+          "amount": 18
+        }
+      ]
+    },
+    {
+      "id": "qing_britain_tariff_1858",
+      "title": "清英天津条约通商章程善后条约",
+      "signed": 18581108,
+      "modeled_from": 19000101,
+      "until_exclusive": null,
+      "parties": [
+        "british_isles_1900",
+        "qing_empire"
+      ],
+      "clauses": [
+        {
+          "type": "unenumerated_cap",
+          "importer": "qing_empire",
+          "origin": "british_isles_1900",
+          "bp": 500
+        },
+        {
+          "type": "mfn",
+          "importer": "qing_empire",
+          "origin": "british_isles_1900"
+        },
+        {
+          "type": "duty_free",
+          "importer": "qing_empire",
+          "origin": "british_isles_1900",
+          "good": "flour"
+        },
+        {
+          "type": "duty_free",
+          "importer": "qing_empire",
+          "origin": "british_isles_1900",
+          "good": "butter"
+        },
+        {
+          "type": "duty_free",
+          "importer": "qing_empire",
+          "origin": "british_isles_1900",
+          "good": "soap"
+        },
+        {
+          "type": "embargo",
+          "exporter": "british_isles_1900",
+          "destination": "qing_empire",
+          "item": {
+            "kind": "good",
+            "id": "salt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "qing_us_tariff_1858",
+      "title": "清美通商税则",
+      "signed": 18581108,
+      "modeled_from": 19000101,
+      "until_exclusive": null,
+      "parties": [
+        "qing_empire",
+        "united_states_1900"
+      ],
+      "clauses": [
+        {
+          "type": "unenumerated_cap",
+          "importer": "qing_empire",
+          "origin": "united_states_1900",
+          "bp": 500
+        },
+        {
+          "type": "duty_free",
+          "importer": "qing_empire",
+          "origin": "united_states_1900",
+          "good": "flour"
+        },
+        {
+          "type": "duty_free",
+          "importer": "qing_empire",
+          "origin": "united_states_1900",
+          "good": "butter"
+        },
+        {
+          "type": "duty_free",
+          "importer": "qing_empire",
+          "origin": "united_states_1900",
+          "good": "soap"
+        },
+        {
+          "type": "embargo",
+          "exporter": "united_states_1900",
+          "destination": "qing_empire",
+          "item": {
+            "kind": "good",
+            "id": "salt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "triple_alliance_1891",
+      "title": "三国同盟：1891 年柏林重订本",
+      "signed": 18910506,
+      "modeled_from": 19000101,
+      "until_exclusive": 19020628,
+      "parties": [
+        "austria_hungary",
+        "german_empire",
+        "kingdom_of_italy"
+      ],
+      "clauses": [
+        {
+          "type": "alliance",
+          "helper": "german_empire",
+          "principal": "kingdom_of_italy",
+          "posture": "defense",
+          "unprovoked": true,
+          "opponent": "country_fra"
+        },
+        {
+          "type": "alliance",
+          "helper": "austria_hungary",
+          "principal": "kingdom_of_italy",
+          "posture": "defense",
+          "unprovoked": true,
+          "opponent": "country_fra"
+        },
+        {
+          "type": "alliance",
+          "helper": "kingdom_of_italy",
+          "principal": "german_empire",
+          "posture": "defense",
+          "unprovoked": true,
+          "opponent": "country_fra"
+        },
+        {
+          "type": "alliance",
+          "helper": "kingdom_of_italy",
+          "principal": "austria_hungary",
+          "posture": "defense",
+          "unprovoked": true,
+          "min_outside_great_powers": 2
+        },
+        {
+          "type": "alliance",
+          "helper": "kingdom_of_italy",
+          "principal": "german_empire",
+          "posture": "defense",
+          "unprovoked": true,
+          "min_outside_great_powers": 2
+        },
+        {
+          "type": "alliance",
+          "helper": "austria_hungary",
+          "principal": "kingdom_of_italy",
+          "posture": "defense",
+          "unprovoked": true,
+          "min_outside_great_powers": 2
+        },
+        {
+          "type": "alliance",
+          "helper": "austria_hungary",
+          "principal": "german_empire",
+          "posture": "defense",
+          "unprovoked": true,
+          "min_outside_great_powers": 2
+        },
+        {
+          "type": "alliance",
+          "helper": "german_empire",
+          "principal": "kingdom_of_italy",
+          "posture": "defense",
+          "unprovoked": true,
+          "min_outside_great_powers": 2
+        },
+        {
+          "type": "alliance",
+          "helper": "german_empire",
+          "principal": "austria_hungary",
+          "posture": "defense",
+          "unprovoked": true,
+          "min_outside_great_powers": 2
+        },
+        {
+          "type": "alliance",
+          "helper": "german_empire",
+          "principal": "kingdom_of_italy",
+          "posture": "offense",
+          "on_request": true,
+          "required_fact": "article_x_franco_italian_war_caused_by_french_extension",
+          "opponent": "country_fra"
+        }
+      ]
+    },
+    {
+      "id": "windsor_1386",
+      "title": "温莎同盟：英葡互助",
+      "signed": 13860509,
+      "modeled_from": 19000101,
+      "until_exclusive": null,
+      "parties": [
+        "british_isles_1900",
+        "kingdom_of_portugal"
+      ],
+      "clauses": [
+        {
+          "type": "alliance",
+          "helper": "british_isles_1900",
+          "principal": "kingdom_of_portugal",
+          "posture": "defense",
+          "on_request": true
+        },
+        {
+          "type": "alliance",
+          "helper": "kingdom_of_portugal",
+          "principal": "british_isles_1900",
+          "posture": "defense",
+          "on_request": true
+        }
+      ]
+    }
+  ]
+}

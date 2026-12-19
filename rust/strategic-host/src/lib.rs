@@ -35,3 +35,24 @@ pub mod resource_geography;
 mod market_health_tests;
 
 pub use formal_bootstrap::thematic_overlays;
+pub mod tech_v2;
+pub mod gov_amendments;
+pub mod character_v2;
+pub mod events_v2;
+#[path = "transport_v2/network_audit.rs"]
+pub mod transport_v2;
+pub mod intel_v2;
+pub mod media_v2;
+pub mod org_v2;
+pub mod diplomacy_v2;
+pub mod culture_v2;
+pub mod v2_bundle;
+
+// Expose the kernels without invoking them from the formal host loop.
+pub use wwo_sim;
+
+// A path dependency's unit tests are not collected by the host's test runner.
+// Include the same library root for the combined, targeted acceptance run.
+#[cfg(test)]
+#[path = "../../../crates/wwo-sim/src/lib.rs"]
+pub mod r4_market_acceptance;

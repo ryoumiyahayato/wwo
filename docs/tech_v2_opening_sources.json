@@ -1,0 +1,1341 @@
+{
+  "baseline": "49379362080e4e4721a40134a65d8d44f138042c",
+  "audit": "11793d225d1183672e13a265dfdb00b7c2dace7a",
+  "prototype_note": "每批耗材以标准商品单位的千分之一计；人时、规模、试验天数和业务次数是玩法设定，不是工程配方或历史实测成本。年代表示历史背景而非强制发明年份。",
+  "opening_policy": "只从组织档案、已证营业地点或已知文书载体开账，不从政体标签推导持有人。组织内部门无独立登记时标明行政挂接。每份纸本数量为情景单位，并非声称该馆藏原件仍在原机关。传统技艺未入桥接表或其社群未获登记的，只记证据缺口，绝不凭空分发。独立国采用旧开局 unlocked（不取 agenda）作为上限，不要求重派每条抽象国别能力。分层不是世界排名，也不授予配方、设备或产能。",
+  "profile_descriptions": {
+    "frontier_industry": "前沿工业节点（本地技术专长，不是国力排名）",
+    "secondary_industry": "次级工业核心",
+    "specialized_industry": "专业化工业与行政节点",
+    "regional_nodes": "区域性近代产业或行政节点",
+    "localized_modernization": "洋务局部节点",
+    "local_traditions": "传统生产为主，保留可证局部采用",
+    "dependent_local_node": "属地本地单独考证，不继承宗主国"
+  },
+  "projects": {
+    "metric_standards": {
+      "reference": "https://www.bipm.org/en/history-si/metre",
+      "context_year": 1900
+    },
+    "gauge_blocks": {
+      "reference": "https://www.nist.gov/system/files/documents/calibrations/mono180.pdf",
+      "context_year": 1901
+    },
+    "abrasive_wheels": {
+      "reference": "https://www.sciencehistory.org/education/scientific-biographies/edward-goodrich-acheson/",
+      "context_year": 1900
+    },
+    "foundry_reference_samples": {
+      "reference": "https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nbsspecialpublication260e1981.pdf",
+      "context_year": 1906
+    },
+    "self_aligning_bearings": {
+      "reference": "https://cdn.skfmediahub.skf.com/api/public/0901d19680185ce1/pdf_preview_medium/The_evolution_of_railway_axlebox_technology_2011_E1_EN_pdf_preview_medium.pdf",
+      "context_year": 1907
+    },
+    "moving_assembly": {
+      "reference": "https://www.thehenryford.org/collections/explore/artifact/355174",
+      "context_year": 1913
+    },
+    "turbine_generation": {
+      "reference": "https://collection.sciencemuseumgroup.org.uk/objects/co51109/parsons-steam-turbine-generator-1884",
+      "context_year": 1900
+    },
+    "seed_testing": {
+      "reference": "https://www.seedtest.org/en/informations-footer/about-us/history-of-ista.html",
+      "context_year": 1900
+    },
+    "grain_grading": {
+      "reference": "https://www.ams.usda.gov/sites/default/files/media/GrainHistory.pdf",
+      "context_year": 1916
+    },
+    "field_trials": {
+      "reference": "https://www.era.rothamsted.ac.uk/Broadbalk",
+      "context_year": 1900
+    },
+    "cream_separator": {
+      "reference": "https://www.alfalaval.com/about-us/where-we-come-from/",
+      "context_year": 1900
+    },
+    "farm_tractors": {
+      "reference": "https://www.si.edu/object/fordson-tractor%3Anmah_857083",
+      "context_year": 1917
+    },
+    "timber_testing": {
+      "reference": "https://www.fpl.fs.usda.gov/documnts/fplgtr/fplgtr127.pdf",
+      "context_year": 1910
+    },
+    "railway_post": {
+      "reference": "https://about.usps.com/who/profile/history/universal-service-postal-monopoly-history.htm",
+      "context_year": 1900
+    },
+    "rail_air_brakes": {
+      "reference": "https://www.asme.org/about-asme/engineering-history/landmarks/273-westinghouse-automatic-air-brake",
+      "context_year": 1900
+    },
+    "refrigerated_shipping": {
+      "reference": "https://nzhistory.govt.nz/first-shipment-of-frozen-meat-leaves-nz",
+      "context_year": 1900
+    },
+    "electric_tramway": {
+      "reference": "https://dl.ndl.go.jp/view/prepareDownload?contentNo=1&itemId=info%3Andljp%2Fpid%2F10403497",
+      "context_year": 1900
+    },
+    "ocean_diesel": {
+      "reference": "https://dieselhouse.dk/en/videnom/",
+      "context_year": 1912
+    },
+    "electric_canal_locks": {
+      "reference": "https://pancanal.com/en/design-of-the-locks/",
+      "context_year": 1913
+    },
+    "fracture_splints": {
+      "reference": "https://www.nam.ac.uk/press/100-years-first-front-line-blood-transfusion",
+      "context_year": 1915
+    },
+    "motor_ambulance": {
+      "reference": "https://vad.redcross.org.uk/medical-care-during-ww1/british-red-cross-transport-during-the-first-world-war",
+      "context_year": 1914
+    },
+    "ambulance_trains": {
+      "reference": "https://www.iwm.org.uk/sites/default/files/fwwc/2021-02/Harleston%20WW1%20Tablecloth%20%28updated%2014th%20May%2020%29.pdf",
+      "context_year": 1914
+    },
+    "hospital_ships": {
+      "reference": "https://www.history.navy.mil/research/histories/ship-histories/danfs/s/solace-i.html",
+      "context_year": 1900
+    },
+    "steel_helmet": {
+      "reference": "https://www.iwm.org.uk/sites/default/files/files/2023-10/first_world_war_large_print_guide.pdf",
+      "context_year": 1915
+    },
+    "chemical_processing": {
+      "reference": "https://www.basf.com/global/en/who-we-are/history/chronology/1865-1901/1865",
+      "context_year": 1900
+    },
+    "phenolic_moulding": {
+      "reference": "https://www.sciencehistory.org/education/scientific-biographies/leo-hendrik-baekeland/",
+      "context_year": 1907
+    },
+    "butterfat_testing": {
+      "reference": "https://research.wisc.edu/research-highlights-1848-1899/",
+      "context_year": 1900
+    },
+    "synthetic_nitrogen": {
+      "reference": "https://www.basf.com/global/en/who-we-are/history/chronology/1902-1924/1913",
+      "context_year": 1913
+    },
+    "municipal_disinfection": {
+      "reference": "https://archive.cdc.gov/www_cdc_gov/healthywater/drinking/history.html",
+      "context_year": 1908
+    }
+  },
+  "polities": {
+    "argentina_1900": "铁路、冷藏出口和进口农机发达，但重化工业薄弱；不把出口繁荣等同西欧工业技术全套。",
+    "austria_hungary": "波希米亚与奥地利工业核心较强，匈牙利和边缘地区农业占比大；保留布达佩斯地铁。 开局穿孔卡制表依据1891年前后奥地利、挪威普查采用。",
+    "bolivia_1900": "矿业出口铁路连接但内陆网络分散，不等同钢铁制造。",
+    "brazil_1900": "咖啡经济、铁路与城市电车并行，农业研究已有局部基础；不赠予20世纪大型钢铁能力。",
+    "british_isles_1900": "煤铁、机床、海运、铁路与财政审计成熟；保留伦敦电气地铁和汽轮机，不把少量柴油试验视为成熟柴油产业。",
+    "chile_1900": "矿业出口、铁路和军政现代化较强；1900年稍晚的电车不提前解锁。",
+    "colony_of_newfoundland": "纽芬兰殖民地电报系统，合同不等于政府自行运营承包铁路。",
+    "congo_free_state": "按仓库登记覆盖，并非认可殖民统治的主权叙事；马塔迪—利奥波德维尔铁路1898年通车，采运飞地不等于普遍工业化。",
+    "costa_rica_1900": "咖啡出口铁路和圣何塞早期电力、电车形成小型现代化节点。",
+    "country_fra": "成熟工业、汽车、电气和财政行政并存；巴黎地铁1900年中开通，1月1日仍留作研究。",
+    "cshapes_gw_561": "开普政府铁路部门。",
+    "cshapes_gw_562": "纳塔尔政府铁路原时刻表证明当地运营。",
+    "cshapes_gw_615": "阿尔及利亚登记员的民事簿册，不推断对所有社群的完整覆盖。",
+    "cshapes_gw_750": "印度大三角测量局第八卷；限定原测量机关，而非英国本土科技。",
+    "cshapes_gw_780": "锡兰政府铁路机关从事铁路客货运输。",
+    "cshapes_gw_815": "交趾支那铁路工程特许有据，不能因此把私人运营技术授予殖民政府。",
+    "cshapes_gw_821": "限霹雳等当地政府线路，不倒填后来的统一铁路公司。",
+    "cshapes_gw_827": "海峡殖民地测量与航标机关的 Horsburgh 灯塔业务。",
+    "cshapes_gw_840": "限布尔戈斯灯塔原有灯务，殖民统治更替不重造技术。",
+    "cshapes_gw_850": "1864 年成立的巴达维亚地形测绘局，限当地测绘档。",
+    "cshapes_gw_901": "新南威尔士殖民地铁路机关；不倒填澳大利亚联邦。",
+    "cshapes_gw_902": "西澳杰拉尔顿—北安普敦政府铁路沿线。",
+    "cshapes_gw_903": "南澳殖民地电报部门的陆上电报。",
+    "cshapes_gw_904": "维多利亚殖民地铁路管理机关。",
+    "cshapes_gw_905": "昆士兰伊普斯威奇出发的运营节点，不把进口车辆当作本地制造知识。",
+    "cshapes_gw_906": "塔斯马尼亚政府铁路机构，非未来联邦。",
+    "cshapes_gw_920": "新西兰海务署 1897–98 年报载明属地灯塔人员维护。",
+    "dominican_republic_1900": "出口短铁路、电话与电报已有采用，财政控制与工业规模有限。",
+    "dominion_of_canada": "加拿大太平洋铁路公司，不按英国本土档案发放。",
+    "ecuador_1900": "沿海初期铁路与电报，安第斯贯通线仍待建设。",
+    "el_salvador_1900": "咖啡出口短铁路与城市电力、通信已有局部采用。",
+    "emirate_of_afghanistan": "喀布尔宫廷兵工与有限医务能力是局部进口采用，不能据此给出铁路电网。",
+    "empire_of_japan": "明治铁路、造船、兵工与地税文官改革形成新兴工业体系；保留汽轮机与远洋柴油机发展空间。",
+    "ethiopian_empire": "保留阿杜瓦战争后医院能力；铁路尚未进入可稳定运营的本国网络，电话电报不按后续扩展倒填。",
+    "german_empire": "电气、化工和机械制造领先，柴油机已实用；自动交换只代表1899年柏林试点，合成氨尚未解锁。",
+    "grand_duchy_of_luxembourg": "钢铁和铁路专业化小国，行政制度较成熟；不以国土小为理由降到传统农业层。",
+    "guatemala_1900": "咖啡出口铁路与首都电力、电话为局部设施。",
+    "haiti_1900": "保守配置港口航标与通信；不将1900年稍晚或后续铁路推广提前至1月1日。",
+    "honduras_1900": "加勒比海岸短铁路与电报，内陆联系薄弱。",
+    "khedivate_of_egypt": "埃及铁路直接挂接已登记企业，不等于进口设备本地制造。",
+    "kingdom_of_belgium": "煤钢与铁路高度工业化的小国；归第二层仅区分全球规模，不能把比利时当农业国。",
+    "kingdom_of_bhutan": "该目录主要刻画近代工业技术，未找到足够依据授予目录内现代节点；零项不表示缺少传统农业、工艺和制度知识。",
+    "kingdom_of_denmark": "乳业机械、农业试验与合作出口突出，工业规模小但行政和运输能力较强。",
+    "kingdom_of_greece": "铁路、港航与财政行政已有基础，但工农业现代化覆盖有限。",
+    "kingdom_of_italy": "北部工业、电气与海军技术发展，南北差异明显；汽轮发电仍在议程。",
+    "kingdom_of_nepal": "保留加德满都1889年医院这一局部现代医务能力；铁路、水电与电话推广属于开局后。",
+    "kingdom_of_netherlands": "贸易、港口、农业加工与专业行政突出；不因航运发达自动授予高炉钢铁。",
+    "kingdom_of_portugal": "港口铁路和有限城市供电，未把1901年里斯本电车提前到开局。",
+    "kingdom_of_romania": "石油炼制、铁路与农业出口并存；不把炼油能力等同于完整重工业。",
+    "kingdom_of_serbia": "铁路与军政机构已建立，农业仍占主导；不给完整电气机械链。",
+    "kingdom_of_siam": "朱拉隆功改革、曼谷电车和初期铁路代表区域现代化，未假定成熟重工业或全国普查。",
+    "kingdom_of_spain": "区域钢铁、纺织和铁路体系并存，电车与专业财税已存在，工业化分布不均。",
+    "korean_empire": "1899年京仁铁路与汉城电车已运行，但仍是有限线路，行政和工业基础薄弱。",
+    "mexican_republic": "波菲里奥时期铁路、采矿冶金和城市供电发展；墨西哥城电车1900年稍晚通车，不算1月1日开局。",
+    "moroccan_sultanate": "传统水利和沿海航标，铁路与近代财政改革留待研究。",
+    "nicaragua_1900": "太平洋侧铁路与通信网络，尚无全国工业化。",
+    "ottoman_empire": "坦志麦特以来行政与电报铁路改革形成区域网络，工业基础有限。",
+    "paraguay_1900": "战后恢复中的短铁路与税务文书基础，工业能力有限。",
+    "persia_qajar": "坎儿井与有限电报、德黑兰短铁路并存；1908年石油发现和后续炼油不能前置。",
+    "peru_1900": "矿业与沿海铁路、供电为局部能力，安第斯内陆覆盖有限。",
+    "principality_of_bulgaria": "按仓库主权登记覆盖，保留铁路、电报和军政基础；不改变宗主关系模型。",
+    "principality_of_montenegro": "山地农业和小规模军政体系；1908年前没有普通营业铁路。",
+    "qing_empire": "洋务兵工、汉阳铁厂、铁路电报与少量电厂是局部能力；不把传统科举直接等同近代专业文官体系。保留田间试验首项议程。",
+    "republic_of_colombia_1900": "分散铁路、城市电力和电报并存，千日战争限制整合；不另建1903年才独立的巴拿马。",
+    "republic_of_liberia": "港口导向的传统经济，保守保留海岸助航，尚无铁路和成熟工业。",
+    "russian_empire": "钢铁、石油、铁路和1897年普查形成技术节点；农村制度与基础设施覆盖仍落后西欧。",
+    "sultanate_of_muscat_oman": "阿曼传统aflaj水利归入已有同类地下引水节点，不由港口接触推断现代工业。",
+    "sultanate_of_zanzibar": "按仓库independent_state收录，不改英国保护关系；海缆与港务是局部采用，不赠予后期电网。",
+    "sweden_norway_union": "联合王国按现有单一ID处理，结合瑞典钢铁机械和挪威航运；不拆出1905年挪威。 开局穿孔卡制表依据1891年前后奥地利、挪威普查采用。",
+    "swiss_confederation": "高水准机械、化工、水电和铁路，缺少大型本土高炉不妨碍技术采用；内陆国不赠送海运能力。",
+    "taiwan_under_japan": "登记基隆—新竹既有线路的运营，不复制日本本土技术清单。",
+    "united_states_1900": "大型工业、机械化农业和铁路物流成熟，具有穿孔卡人口制表与早期自动电话局；不提前解锁1913年流水线。",
+    "uruguay_1900": "港口、铁路、畜牧出口和民事登记较强，未提前解锁1906年蒙得维的亚电车。",
+    "venezuela_1900": "局部铁路与城市供电，主要出口仍是农业品；不提前赋予20世纪石油工业。"
+  },
+  "grants": {
+    "argentina_1900|organization:buenos_aires_great_southern|steam_railway|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Buenos_Aires_Great_Southern_Railway",
+      "scope_zh": "仅限布宜诺斯艾利斯铁路经营站的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "argentina_1900|organization:central_argentine|steam_railway|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Central_Argentine_Railway",
+      "scope_zh": "仅限罗萨里奥铁路经营站的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "argentina_1900|organization:gov_argentina_1900|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_argentina_1900/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "argentina_1900|organization:gov_argentina_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_argentina_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "argentina_1900|organization:gov_argentina_1900|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_argentina_1900/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "austria_hungary|organization:gov_austria_hungary|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_austria_hungary/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "austria_hungary|organization:gov_austria_hungary|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_austria_hungary/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "austria_hungary|organization:gov_austria_hungary|census_tabulation|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_austria_hungary/unlocked",
+      "scope_zh": "人口普查主管部门的穿孔制表档；采用不等于自行制造机器。",
+      "basis": "opening_profile"
+    },
+    "austria_hungary|organization:gov_austria_hungary|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_austria_hungary/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "austria_hungary|organization:gov_austria_hungary|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_austria_hungary/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "austria_hungary|organization:gov_austria_hungary|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_austria_hungary/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "austria_hungary|organization:skoda|machine_tools|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/%C5%A0koda_Works",
+      "scope_zh": "仅限比尔森兵工厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "austria_hungary|organization:steyr_arms|machine_tools|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Steyr_Arms",
+      "scope_zh": "仅限施泰尔枪械厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "bolivia_1900|organization:gov_bolivia_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_bolivia_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "brazil_1900|organization:gov_brazil_1900|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_brazil_1900/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "brazil_1900|organization:gov_brazil_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_brazil_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "brazil_1900|organization:gov_brazil_1900|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_brazil_1900/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "british_isles_1900|organization:gov_british_isles_1900|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_british_isles_1900/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "british_isles_1900|organization:gov_british_isles_1900|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_british_isles_1900/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "british_isles_1900|organization:gov_british_isles_1900|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_british_isles_1900/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "british_isles_1900|organization:gov_british_isles_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_british_isles_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "british_isles_1900|organization:gov_british_isles_1900|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_british_isles_1900/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "british_isles_1900|organization:great_western_railway|steam_railway|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Swindon_Works",
+      "scope_zh": "仅限斯温登铁路工场的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "british_isles_1900|organization:midland_railway|steam_railway|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Derby_Works",
+      "scope_zh": "仅限德比铁路工场的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "chile_1900|organization:chilean_state_railways|steam_railway|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Empresa_de_los_Ferrocarriles_del_Estado",
+      "scope_zh": "仅限圣地亚哥铁路经营站的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "chile_1900|organization:gov_chile_1900|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_chile_1900/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "chile_1900|organization:gov_chile_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_chile_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "congo_free_state|organization:congo_railway_company|steam_railway|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Matadi%E2%80%93Kinshasa_Railway",
+      "scope_zh": "仅限马塔迪铁路经营站的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "costa_rica_1900|organization:gov_costa_rica_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_costa_rica_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "country_fra|organization:fives_lille|machine_tools|knowledge": {
+      "source": "https://archives-nationales-travail.culture.gouv.fr/Decouvrir/Dossiers-du-mois/Des-hommes-des-trains-une-histoire-d-invention-et-de-construction",
+      "scope_zh": "仅限里尔机车制造厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "country_fra|organization:gov_country_fra|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_country_fra/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "country_fra|organization:gov_country_fra|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_country_fra/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "country_fra|organization:gov_country_fra|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_country_fra/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "country_fra|organization:gov_country_fra|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_country_fra/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "country_fra|organization:gov_country_fra|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_country_fra/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "country_fra|organization:schneider_cie|machine_tools|knowledge": {
+      "source": "https://www.archivesnationales.culture.gouv.fr/camt/fr/egf/donnees_efg/1998_004/1998_004_INV.pdf",
+      "scope_zh": "仅限勒克勒佐钢厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "dominican_republic_1900|organization:gov_dominican_republic_1900|civil_telegraph|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_dominican_republic_1900/unlocked",
+      "scope_zh": "仅电报机关档与局部报务，不推及铁路制造。",
+      "basis": "opening_profile"
+    },
+    "ecuador_1900|organization:gov_ecuador_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_ecuador_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "el_salvador_1900|organization:gov_el_salvador_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_el_salvador_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "emirate_of_afghanistan|organization:gov_emirate_of_afghanistan|machine_tools|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_emirate_of_afghanistan/unlocked",
+      "scope_zh": "仅喀布尔宫廷工场的有限机床维修。",
+      "basis": "opening_profile"
+    },
+    "empire_of_japan|organization:gov_empire_of_japan|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_empire_of_japan/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "empire_of_japan|organization:gov_empire_of_japan|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_empire_of_japan/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "empire_of_japan|organization:gov_empire_of_japan|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_empire_of_japan/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "empire_of_japan|organization:gov_empire_of_japan|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_empire_of_japan/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "empire_of_japan|organization:gov_empire_of_japan|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_empire_of_japan/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "empire_of_japan|organization:ishikawajima|machine_tools|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/IHI_Corporation",
+      "scope_zh": "仅限东京轮机工场的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "empire_of_japan|organization:kawasaki_dockyard|machine_tools|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Kawasaki_Heavy_Industries",
+      "scope_zh": "仅限神户轮机工场的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "german_empire|organization:fried_krupp|machine_tools|knowledge": {
+      "source": "https://www.thyssenkrupp.com/en/company/history/krupp-and-thyssen-history/krupp-corporate-history",
+      "scope_zh": "仅限埃森铸钢厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "german_empire|organization:gov_german_empire|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_german_empire/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "german_empire|organization:gov_german_empire|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_german_empire/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "german_empire|organization:gov_german_empire|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_german_empire/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "german_empire|organization:gov_german_empire|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_german_empire/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "german_empire|organization:gov_german_empire|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_german_empire/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "grand_duchy_of_luxembourg|organization:gov_grand_duchy_of_luxembourg|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_grand_duchy_of_luxembourg/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "grand_duchy_of_luxembourg|organization:gov_grand_duchy_of_luxembourg|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_grand_duchy_of_luxembourg/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "grand_duchy_of_luxembourg|organization:gov_grand_duchy_of_luxembourg|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_grand_duchy_of_luxembourg/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "grand_duchy_of_luxembourg|organization:gov_grand_duchy_of_luxembourg|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_grand_duchy_of_luxembourg/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "grand_duchy_of_luxembourg|organization:gov_grand_duchy_of_luxembourg|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_grand_duchy_of_luxembourg/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "guatemala_1900|organization:gov_guatemala_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_guatemala_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "haiti_1900|organization:gov_haiti_1900|coastal_lights|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_haiti_1900/unlocked",
+      "scope_zh": "限海地政府港口航标业务，不授予铁路。",
+      "basis": "opening_profile"
+    },
+    "honduras_1900|organization:gov_honduras_1900|civil_telegraph|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_honduras_1900/unlocked",
+      "scope_zh": "局部电报营业机构的业务；不据短线推断全国通达。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_belgium|organization:gov_kingdom_of_belgium|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_belgium/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_belgium|organization:gov_kingdom_of_belgium|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_belgium/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_belgium|organization:gov_kingdom_of_belgium|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_belgium/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_belgium|organization:gov_kingdom_of_belgium|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_belgium/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_belgium|organization:gov_kingdom_of_belgium|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_belgium/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_denmark|organization:gov_kingdom_of_denmark|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_denmark/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_denmark|organization:gov_kingdom_of_denmark|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_denmark/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_denmark|organization:gov_kingdom_of_denmark|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_denmark/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_denmark|organization:gov_kingdom_of_denmark|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_denmark/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_denmark|organization:gov_kingdom_of_denmark|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_denmark/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_greece|organization:gov_kingdom_of_greece|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_greece/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_greece|organization:gov_kingdom_of_greece|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_greece/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_greece|organization:gov_kingdom_of_greece|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_greece/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_italy|organization:gov_kingdom_of_italy|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_italy/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_italy|organization:gov_kingdom_of_italy|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_italy/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_italy|organization:gov_kingdom_of_italy|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_italy/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_italy|organization:gov_kingdom_of_italy|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_italy/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_italy|organization:gov_kingdom_of_italy|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_italy/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_netherlands|organization:gov_kingdom_of_netherlands|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_netherlands/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_netherlands|organization:gov_kingdom_of_netherlands|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_netherlands/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_netherlands|organization:gov_kingdom_of_netherlands|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_netherlands/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_netherlands|organization:gov_kingdom_of_netherlands|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_netherlands/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_netherlands|organization:gov_kingdom_of_netherlands|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_netherlands/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_portugal|organization:gov_kingdom_of_portugal|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_portugal/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_portugal|organization:gov_kingdom_of_portugal|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_portugal/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_portugal|organization:gov_kingdom_of_portugal|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_portugal/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_portugal|organization:gov_kingdom_of_portugal|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_portugal/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_romania|organization:gov_kingdom_of_romania|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_romania/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_romania|organization:gov_kingdom_of_romania|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_romania/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_serbia|organization:gov_kingdom_of_serbia|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_serbia/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_siam|organization:gov_kingdom_of_siam|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_siam/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_siam|organization:gov_kingdom_of_siam|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_siam/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_spain|organization:gov_kingdom_of_spain|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_spain/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_spain|organization:gov_kingdom_of_spain|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_spain/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_spain|organization:gov_kingdom_of_spain|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_spain/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "kingdom_of_spain|organization:gov_kingdom_of_spain|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_kingdom_of_spain/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "korean_empire|organization:gov_korean_empire|civil_telegraph|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_korean_empire/unlocked",
+      "scope_zh": "仅电报官署的有线电报，不把京仁线或汉城电车移交给全国。",
+      "basis": "opening_profile"
+    },
+    "mexican_republic|organization:gov_mexican_republic|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_mexican_republic/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "mexican_republic|organization:gov_mexican_republic|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_mexican_republic/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "nicaragua_1900|organization:gov_nicaragua_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_nicaragua_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "ottoman_empire|organization:gov_ottoman_empire|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_ottoman_empire/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "ottoman_empire|organization:gov_ottoman_empire|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_ottoman_empire/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "ottoman_empire|organization:gov_ottoman_empire|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_ottoman_empire/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "paraguay_1900|organization:gov_paraguay_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_paraguay_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "persia_qajar|organization:gov_persia_qajar|civil_telegraph|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_persia_qajar/unlocked",
+      "scope_zh": "仅电报行政与既有本地线路，不登记全境技术。",
+      "basis": "opening_profile"
+    },
+    "peru_1900|organization:gov_peru_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_peru_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "peru_1900|organization:peruvian_corporation|steam_railway|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Peruvian_Corporation",
+      "scope_zh": "仅限卡亚俄铁路经营站的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "principality_of_bulgaria|organization:gov_principality_of_bulgaria|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_principality_of_bulgaria/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "principality_of_montenegro|organization:gov_principality_of_montenegro|field_telegraph|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_principality_of_montenegro/unlocked",
+      "scope_zh": "仅当地军政通信机构保有的电报业务，不授予蒸汽铁路。",
+      "basis": "opening_profile"
+    },
+    "republic_of_colombia_1900|organization:gov_republic_of_colombia_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_republic_of_colombia_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "russian_empire|organization:branobel|petroleum_distillation|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Branobel",
+      "scope_zh": "仅限巴库炼油厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "russian_empire|organization:gov_russian_empire|census_tabulation|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_russian_empire/unlocked",
+      "scope_zh": "人口普查主管部门的穿孔制表档；采用不等于自行制造机器。",
+      "basis": "opening_profile"
+    },
+    "russian_empire|organization:gov_russian_empire|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_russian_empire/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "russian_empire|organization:gov_russian_empire|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_russian_empire/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "russian_empire|organization:gov_russian_empire|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_russian_empire/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "russian_empire|organization:putilov|machine_tools|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Kirov_Plant",
+      "scope_zh": "仅限圣彼得堡钢厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "sweden_norway_union|organization:bofors|machine_tools|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Bofors",
+      "scope_zh": "仅限卡尔斯库加兵工厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "sweden_norway_union|organization:gov_sweden_norway_union|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_sweden_norway_union/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "sweden_norway_union|organization:gov_sweden_norway_union|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_sweden_norway_union/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "sweden_norway_union|organization:gov_sweden_norway_union|census_tabulation|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_sweden_norway_union/unlocked",
+      "scope_zh": "人口普查主管部门的穿孔制表档；采用不等于自行制造机器。",
+      "basis": "opening_profile"
+    },
+    "sweden_norway_union|organization:gov_sweden_norway_union|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_sweden_norway_union/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "sweden_norway_union|organization:gov_sweden_norway_union|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_sweden_norway_union/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "sweden_norway_union|organization:gov_sweden_norway_union|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_sweden_norway_union/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "swiss_confederation|organization:gov_swiss_confederation|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_swiss_confederation/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "swiss_confederation|organization:gov_swiss_confederation|cadastral_survey|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_swiss_confederation/unlocked",
+      "scope_zh": "土地税籍测绘行政档，仅指已实践地区。",
+      "basis": "opening_profile"
+    },
+    "swiss_confederation|organization:gov_swiss_confederation|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_swiss_confederation/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "swiss_confederation|organization:gov_swiss_confederation|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_swiss_confederation/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "swiss_confederation|organization:gov_swiss_confederation|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_swiss_confederation/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "united_states_1900|organization:baldwin_locomotive|machine_tools|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Baldwin_Locomotive_Works",
+      "scope_zh": "仅限费城机车制造厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "united_states_1900|organization:bethlehem_steel|machine_tools|knowledge": {
+      "source": "https://en.wikipedia.org/wiki/Bethlehem_Steel",
+      "scope_zh": "仅限南伯利恒钢厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "united_states_1900|organization:carnegie_steel|machine_tools|knowledge": {
+      "source": "https://tile.loc.gov/storage-services/master/pnp/habshaer/pa/pa2200/pa2223/data/pa2223data.pdf",
+      "scope_zh": "仅限霍姆斯特德钢厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "united_states_1900|organization:gov_united_states_1900|budget_audit|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_united_states_1900/unlocked",
+      "scope_zh": "财政机关的预算核查档，不代表全国企业会计。",
+      "basis": "opening_profile"
+    },
+    "united_states_1900|organization:gov_united_states_1900|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_united_states_1900/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "united_states_1900|organization:gov_united_states_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_united_states_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "united_states_1900|organization:gov_united_states_1900|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_united_states_1900/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "united_states_1900|organization:standard_oil_nj|petroleum_distillation|knowledge": {
+      "source": "https://www.bayonnenj.org/pages/history-of-bayonne",
+      "scope_zh": "仅限贝永炼油厂的既有作业和工匠档案；不推及其他厂家。",
+      "basis": "registered_enterprise"
+    },
+    "uruguay_1900|organization:gov_uruguay_1900|railway_post|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_uruguay_1900/unlocked",
+      "scope_zh": "邮政机关在已有铁路邮路上的分拣档，不含列车制造。",
+      "basis": "opening_profile"
+    },
+    "uruguay_1900|organization:gov_uruguay_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_uruguay_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    },
+    "uruguay_1900|organization:gov_uruguay_1900|vital_registers|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_uruguay_1900/unlocked",
+      "scope_zh": "既有登记处的民事登记惯例，不推断全面人口覆盖。",
+      "basis": "opening_profile"
+    },
+    "venezuela_1900|organization:gov_venezuela_1900|tax_assessment|knowledge": {
+      "source": "data/world_map/historical/tech_tree_1900.json#/opening/organization:gov_venezuela_1900/unlocked",
+      "scope_zh": "财政官署的税籍与征收文书；不授予当地生产组织。",
+      "basis": "opening_profile"
+    }
+  },
+  "dated": {
+    "basf:chemical_processing:knowledge": {
+      "polity_id": "german_empire",
+      "organization_id": "organization:basf",
+      "technology_id": "chemical_processing",
+      "kind": "knowledge",
+      "source": "https://www.basf.com/global/en/who-we-are/history/chronology/1865-1901/1865",
+      "scope_zh": "路德维希港基础化工和染料作业。",
+      "attested_by_year": 1865
+    },
+    "canadian_pacific:steam_railway:knowledge": {
+      "polity_id": "dominion_of_canada",
+      "organization_id": "organization:canadian_pacific",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://parks.canada.ca/pn-np/ab/jasper/activ/itineraires-itineraries/promenadedesglaciers-icefieldsparkway/pghistoire-iphistory",
+      "scope_zh": "仅限蒙特利尔铁路经营站的既有作业和工匠档案；不推及其他厂家。",
+      "attested_by_year": 1885
+    },
+    "civic_it_ansaldo:machine_tools:knowledge": {
+      "polity_id": "kingdom_of_italy",
+      "organization_id": "organization:civic_it_ansaldo",
+      "technology_id": "machine_tools",
+      "kind": "knowledge",
+      "source": "https://archivio.fondazioneansaldo.it/s/1/item-set/8620",
+      "scope_zh": "桑皮耶尔达雷纳机械厂的机加工，按已登记安萨尔多集团承载。",
+      "attested_by_year": 1856
+    },
+    "egyptian_state_railways:steam_railway:knowledge": {
+      "polity_id": "khedivate_of_egypt",
+      "organization_id": "organization:egyptian_state_railways",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://sis.gov.eg/media/643861/نشأة-وتطور-السكك-الحديدية-دراسة-الحالة-المصرية.pdf",
+      "scope_zh": "仅限开罗铁路经营站的既有作业和工匠档案；不推及其他厂家。",
+      "attested_by_year": 1856
+    },
+    "foochoo_arsenal:machine_tools:knowledge": {
+      "polity_id": "qing_empire",
+      "organization_id": "organization:foochoo_arsenal",
+      "technology_id": "machine_tools",
+      "kind": "knowledge",
+      "source": "https://www.fuzhou.gov.cn/zgfzzt/zjrc/mdfc/lswh/201809/t20180928_2624963.htm",
+      "scope_zh": "马尾船政机器工厂的机加工档；不设全国性工艺持有者。",
+      "attested_by_year": 1874
+    },
+    "gov_colony_of_newfoundland:civil_telegraph:knowledge": {
+      "polity_id": "colony_of_newfoundland",
+      "organization_id": "organization:gov_colony_of_newfoundland",
+      "technology_id": "civil_telegraph",
+      "kind": "knowledge",
+      "source": "https://www.heritage.nf.ca/articles/economy/railway-telegraph.php",
+      "scope_zh": "纽芬兰殖民地电报系统，合同不等于政府自行运营承包铁路。",
+      "attested_by_year": 1893
+    },
+    "gov_cshapes_gw_561:steam_railway:knowledge": {
+      "polity_id": "cshapes_gw_561",
+      "organization_id": "organization:gov_cshapes_gw_561",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://atom.dac.gov.za/index.php/general-manager-and-executive-officials-cape-government-railways-1875-1913",
+      "scope_zh": "开普政府铁路部门。",
+      "attested_by_year": 1873
+    },
+    "gov_cshapes_gw_562:steam_railway:knowledge": {
+      "polity_id": "cshapes_gw_562",
+      "organization_id": "organization:gov_cshapes_gw_562",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://www.nationalarchives.gov.za/node/2308673",
+      "scope_zh": "纳塔尔政府铁路原时刻表证明当地运营。",
+      "attested_by_year": 1880
+    },
+    "gov_cshapes_gw_615:vital_registers:knowledge": {
+      "polity_id": "cshapes_gw_615",
+      "organization_id": "organization:gov_cshapes_gw_615",
+      "technology_id": "vital_registers",
+      "kind": "knowledge",
+      "source": "https://anom.archivesnationales.culture.gouv.fr/caomec2/",
+      "scope_zh": "法国海外档案馆保存的属地市镇出生、婚姻、死亡登记；限实际登记处。",
+      "attested_by_year": 1899
+    },
+    "gov_cshapes_gw_750:triangulation_mapping:knowledge": {
+      "polity_id": "cshapes_gw_750",
+      "organization_id": "organization:gov_cshapes_gw_750",
+      "technology_id": "triangulation_mapping",
+      "kind": "knowledge",
+      "source": "https://pahar.in/pahar/Books%20and%20Articles/Survey%20of%20India/Synopsis%20of%20the%20Results%20of%20Operations%20of%20the%20GTS%20of%20India/1878%20Synopsis%20of%20GTS%20Vol%208%20Great%20Arc%20Section%2018%20to%2024%20of%20SE%20Quadrilateral%20s.pdf",
+      "scope_zh": "印度大三角测量局第八卷；限定原测量机关，而非英国本土科技。",
+      "attested_by_year": 1878
+    },
+    "gov_cshapes_gw_750:triangulation_mapping:paper": {
+      "polity_id": "cshapes_gw_750",
+      "organization_id": "organization:gov_cshapes_gw_750",
+      "technology_id": "triangulation_mapping",
+      "kind": "paper",
+      "source": "https://pahar.in/pahar/Books%20and%20Articles/Survey%20of%20India/Synopsis%20of%20the%20Results%20of%20Operations%20of%20the%20GTS%20of%20India/1878%20Synopsis%20of%20GTS%20Vol%208%20Great%20Arc%20Section%2018%20to%2024%20of%20SE%20Quadrilateral%20s.pdf",
+      "scope_zh": "印度测量机关印行三角网操作与测量成果第八卷。模拟一份作业档副本，不假设全国人人能测绘。",
+      "attested_by_year": 1878
+    },
+    "gov_cshapes_gw_780:steam_railway:knowledge": {
+      "polity_id": "cshapes_gw_780",
+      "organization_id": "organization:gov_cshapes_gw_780",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://www.railway.gov.lk/web/images/pdf/admin%20report%20-%202024%20y.pdf",
+      "scope_zh": "锡兰政府铁路机关从事铁路客货运输。",
+      "attested_by_year": 1864
+    },
+    "gov_cshapes_gw_815:civil_telegraph:knowledge": {
+      "polity_id": "cshapes_gw_815",
+      "organization_id": "organization:gov_cshapes_gw_815",
+      "technology_id": "civil_telegraph",
+      "kind": "knowledge",
+      "source": "https://vnpost.vn/vi/tu-hao-80-nam-truyen-thong/su-ra-doi-cua-he-thong-buu-chinh-dau-tien-o-nam-ky",
+      "scope_zh": "西贡电报局本地报务，不把私人铁路特许当作政府技术。",
+      "attested_by_year": 1891
+    },
+    "gov_cshapes_gw_821:steam_railway:knowledge": {
+      "polity_id": "cshapes_gw_821",
+      "organization_id": "organization:gov_cshapes_gw_821",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://www.dsd.gov.my/en/sources/publication/occupational-analysis?download=77%3Aoa-industri-kereta-api",
+      "scope_zh": "限霹雳等当地政府线路，不倒填后来的统一铁路公司。",
+      "attested_by_year": 1885
+    },
+    "gov_cshapes_gw_827:coastal_lights:knowledge": {
+      "polity_id": "cshapes_gw_827",
+      "organization_id": "organization:gov_cshapes_gw_827",
+      "technology_id": "coastal_lights",
+      "kind": "knowledge",
+      "source": "https://biblioasia.nlb.gov.sg/all-sections/vol-13-issue-3-oct-dec-2017-scots-in-singapore/",
+      "scope_zh": "海峡殖民地测量与航标机关的 Horsburgh 灯塔业务。",
+      "attested_by_year": 1851
+    },
+    "gov_cshapes_gw_840:coastal_lights:knowledge": {
+      "polity_id": "cshapes_gw_840",
+      "organization_id": "organization:gov_cshapes_gw_840",
+      "technology_id": "coastal_lights",
+      "kind": "knowledge",
+      "source": "https://philhistoricsites.nhcp.gov.ph/registry_database/ang-parola-ng-cape-bojeador/",
+      "scope_zh": "限布尔戈斯灯塔原有灯务，殖民统治更替不重造技术。",
+      "attested_by_year": 1892
+    },
+    "gov_cshapes_gw_850:triangulation_mapping:knowledge": {
+      "polity_id": "cshapes_gw_850",
+      "organization_id": "organization:gov_cshapes_gw_850",
+      "technology_id": "triangulation_mapping",
+      "kind": "knowledge",
+      "source": "https://www.nationaalarchief.nl/onderzoeken/archief/4.MIKO/beschrijving/context",
+      "scope_zh": "1864 年成立的巴达维亚地形测绘局，限当地测绘档。",
+      "attested_by_year": 1899
+    },
+    "gov_cshapes_gw_901:steam_railway:knowledge": {
+      "polity_id": "cshapes_gw_901",
+      "organization_id": "organization:gov_cshapes_gw_901",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://www.nsw.gov.au/departments-and-agencies/nsw-treasury/about-us/nsw-treasury-bicentenary/walking-a-tightrope/milestones/treasury-and-expansion-of-rail",
+      "scope_zh": "新南威尔士殖民地铁路机关；不倒填澳大利亚联邦。",
+      "attested_by_year": 1855
+    },
+    "gov_cshapes_gw_902:steam_railway:knowledge": {
+      "polity_id": "cshapes_gw_902",
+      "organization_id": "organization:gov_cshapes_gw_902",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://purl.slwa.wa.gov.au/slwa_b2235230",
+      "scope_zh": "西澳杰拉尔顿—北安普敦政府铁路沿线。",
+      "attested_by_year": 1879
+    },
+    "gov_cshapes_gw_903:civil_telegraph:knowledge": {
+      "polity_id": "cshapes_gw_903",
+      "organization_id": "organization:gov_cshapes_gw_903",
+      "technology_id": "civil_telegraph",
+      "kind": "knowledge",
+      "source": "https://www.naa.gov.au/sites/default/files/2020-06/research-guide-commonwealth-government-records-about-NT_0.pdf",
+      "scope_zh": "南澳殖民地电报部门的陆上电报。",
+      "attested_by_year": 1872
+    },
+    "gov_cshapes_gw_904:steam_railway:knowledge": {
+      "polity_id": "cshapes_gw_904",
+      "organization_id": "organization:gov_cshapes_gw_904",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://prov.vic.gov.au/explore-collection/explore-topic/transport-victoria-1850s-present/railways-trains-general",
+      "scope_zh": "维多利亚殖民地铁路管理机关。",
+      "attested_by_year": 1883
+    },
+    "gov_cshapes_gw_905:steam_railway:knowledge": {
+      "polity_id": "cshapes_gw_905",
+      "organization_id": "organization:gov_cshapes_gw_905",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://www.queenslandrail.com.au/ourhistory/the-queensland-rail-journey",
+      "scope_zh": "昆士兰伊普斯威奇出发的运营节点，不把进口车辆当作本地制造知识。",
+      "attested_by_year": 1865
+    },
+    "gov_cshapes_gw_906:steam_railway:knowledge": {
+      "polity_id": "cshapes_gw_906",
+      "organization_id": "organization:gov_cshapes_gw_906",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://libraries.tas.gov.au/slat/guides-to-records/tasmanian-railways/agencies-responsible/",
+      "scope_zh": "塔斯马尼亚政府铁路机构，非未来联邦。",
+      "attested_by_year": 1885
+    },
+    "gov_cshapes_gw_920:coastal_lights:knowledge": {
+      "polity_id": "cshapes_gw_920",
+      "organization_id": "organization:gov_cshapes_gw_920",
+      "technology_id": "coastal_lights",
+      "kind": "knowledge",
+      "source": "https://paperspast.natlib.govt.nz/imageserver/parliamentary/P29pZD1BSkhSMTg5OC1JLjIuMy4yLjIwJmdldHBkZj10cnVl",
+      "scope_zh": "新西兰海务署 1897–98 年报载明属地灯塔人员维护。",
+      "attested_by_year": 1898
+    },
+    "gov_dominion_of_canada:field_trials:knowledge": {
+      "polity_id": "dominion_of_canada",
+      "organization_id": "organization:gov_dominion_of_canada",
+      "technology_id": "field_trials",
+      "kind": "knowledge",
+      "source": "https://agriculture.canada.ca/en/contact-agriculture-and-agri-food-canada/central-experimental-farm/about-central-experimental-farm",
+      "scope_zh": "渥太华联邦中央试验农场的田间研究，不继承英国农艺知识表。",
+      "attested_by_year": 1886
+    },
+    "gov_empire_of_japan:field_trials:knowledge": {
+      "polity_id": "empire_of_japan",
+      "organization_id": "organization:gov_empire_of_japan",
+      "technology_id": "field_trials",
+      "kind": "knowledge",
+      "source": "https://www.maff.go.jp/primaff/kanko/nosoken/attach/pdf/198701_nsk41_1_01.pdf",
+      "scope_zh": "农商务省国立农事试验场作物比较试验；非全国农户共享。",
+      "attested_by_year": 1893
+    },
+    "gov_ethiopian_empire:field_hospital:knowledge": {
+      "polity_id": "ethiopian_empire",
+      "organization_id": "organization:gov_ethiopian_empire",
+      "technology_id": "field_hospital",
+      "kind": "knowledge",
+      "source": "https://ephi.gov.et/history-of-ephi/2/",
+      "scope_zh": "应皇帝邀请的红十字医疗队与收治机构；政体登记代理本地协作，不授予独立医疗制造或全国覆盖。",
+      "attested_by_year": 1896
+    },
+    "gov_kingdom_of_belgium:field_trials:knowledge": {
+      "polity_id": "kingdom_of_belgium",
+      "organization_id": "organization:gov_kingdom_of_belgium",
+      "technology_id": "field_trials",
+      "kind": "knowledge",
+      "source": "https://www.cra.wallonie.be/fr/historique-du-centre-wallon-de-recherches-agronomiques",
+      "scope_zh": "让布卢农业试验站的试验工作。",
+      "attested_by_year": 1872
+    },
+    "gov_kingdom_of_belgium:steam_railway:knowledge": {
+      "polity_id": "kingdom_of_belgium",
+      "organization_id": "organization:gov_kingdom_of_belgium",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://trainworld.be/wp-content/uploads/2025/03/Lijn-124_NL_V1.pdf",
+      "scope_zh": "国家铁路布鲁塞尔—梅赫伦的运营，仅挂接铁路行政部门。",
+      "attested_by_year": 1835
+    },
+    "gov_kingdom_of_nepal:field_hospital:knowledge": {
+      "polity_id": "kingdom_of_nepal",
+      "organization_id": "organization:gov_kingdom_of_nepal",
+      "technology_id": "field_hospital",
+      "kind": "knowledge",
+      "source": "https://birhospital.gov.np/en/pages/background",
+      "scope_zh": "首相发起的比尔医院；沿用旧档以同技术表示驻点收治，非全境野战医院网。",
+      "attested_by_year": 1889
+    },
+    "gov_moroccan_sultanate:qanat_irrigation:knowledge": {
+      "polity_id": "moroccan_sultanate",
+      "organization_id": "organization:gov_moroccan_sultanate",
+      "technology_id": "qanat_irrigation",
+      "kind": "knowledge",
+      "source": "https://oai.e-spacio.uned.es/server/api/core/bitstreams/08d93462-4eb5-4712-82e5-faa2531476b1/content",
+      "scope_zh": "马拉喀什 Agdal 王室果园有实证的十九世纪暗渠灌溉与王庄复修；仅王庄作业挂接，不替代其他社区持有人。",
+      "attested_by_year": 1899
+    },
+    "gov_republic_of_liberia:coastal_lights:knowledge": {
+      "polity_id": "republic_of_liberia",
+      "organization_id": "organization:gov_republic_of_liberia",
+      "technology_id": "coastal_lights",
+      "kind": "knowledge",
+      "source": "https://digital.library.cornell.edu/catalog/liber044",
+      "scope_zh": "议会明令财政部长修复蒙罗维亚灯塔。只登记当地维护作业。",
+      "attested_by_year": 1891
+    },
+    "gov_sultanate_of_zanzibar:coastal_lights:knowledge": {
+      "polity_id": "sultanate_of_zanzibar",
+      "organization_id": "organization:gov_sultanate_of_zanzibar",
+      "technology_id": "coastal_lights",
+      "kind": "knowledge",
+      "source": "https://www.thegazette.co.uk/London/issue/25261/page/4122/data.pdf",
+      "scope_zh": "Ras Nungwe 灯站的运行已由航海通告确认；以港务行政节点代理，非 1904 年的 Chumbe。",
+      "attested_by_year": 1883
+    },
+    "gov_swiss_confederation:seed_testing:knowledge": {
+      "polity_id": "swiss_confederation",
+      "organization_id": "organization:gov_swiss_confederation",
+      "technology_id": "seed_testing",
+      "kind": "knowledge",
+      "source": "https://www.agroscope.admin.ch/dam/agroscope/en/dokumente/ueber-uns/historisches/historisches.pdf.download.pdf/historisches.pdf",
+      "scope_zh": "苏黎世联邦种子检验站作业档。",
+      "attested_by_year": 1878
+    },
+    "gov_taiwan_under_japan:steam_railway:knowledge": {
+      "polity_id": "taiwan_under_japan",
+      "organization_id": "organization:gov_taiwan_under_japan",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "source": "https://www.railway.gov.tw/tra-tip-web/tip/file/1bdbac06-508d-4249-a400-7ca1d610381f",
+      "scope_zh": "登记基隆—新竹既有线路的运营，不复制日本本土技术清单。",
+      "attested_by_year": 1896
+    },
+    "gov_united_states_1900:census_tabulation:knowledge": {
+      "polity_id": "united_states_1900",
+      "organization_id": "organization:gov_united_states_1900",
+      "technology_id": "census_tabulation",
+      "kind": "knowledge",
+      "source": "https://www.archives.gov/publications/prologue/1996/spring/1890-census",
+      "scope_zh": "内政部承办的 1890 普查制表档；不倒填 1902 年才设立的常设人口普查局。",
+      "attested_by_year": 1890
+    },
+    "gov_united_states_1900:crop_reporting:knowledge": {
+      "polity_id": "united_states_1900",
+      "organization_id": "organization:gov_united_states_1900",
+      "technology_id": "crop_reporting",
+      "kind": "knowledge",
+      "source": "https://www.nass.usda.gov/About_NASS/History_of_Ag_Statistics/",
+      "scope_zh": "农业部统计部门的作物报告；不提前成立 1905 年的委员会。",
+      "attested_by_year": 1863
+    },
+    "gov_united_states_1900:railway_post:paper": {
+      "polity_id": "united_states_1900",
+      "organization_id": "organization:gov_united_states_1900",
+      "technology_id": "railway_post",
+      "kind": "paper",
+      "source": "https://www.archives.gov/publications/prologue/2005/fall/fast-mail-1.html",
+      "scope_zh": "邮务机关铁路邮务员使用的印行分拣指令；物品数量是情景抽样。",
+      "attested_by_year": 1896
+    },
+    "gov_united_states_1900:seed_testing:knowledge": {
+      "polity_id": "united_states_1900",
+      "organization_id": "organization:gov_united_states_1900",
+      "technology_id": "seed_testing",
+      "kind": "knowledge",
+      "source": "https://www.ams.usda.gov/sites/default/files/media/SeedHerbarium.pdf",
+      "scope_zh": "农业部华盛顿种子检验实验室。",
+      "attested_by_year": 1895
+    },
+    "gov_united_states_1900:soil_survey:knowledge": {
+      "polity_id": "united_states_1900",
+      "organization_id": "organization:gov_united_states_1900",
+      "technology_id": "soil_survey",
+      "kind": "knowledge",
+      "source": "https://www.nrcs.usda.gov/news/exploration-invention-and-evolution-still-abound-after-125-years-of-soil-surveys",
+      "scope_zh": "美国农业部 1899 年首批土壤调查，限参与的调查处。",
+      "attested_by_year": 1899
+    },
+    "great_western_railway:rail_block_signalling:paper": {
+      "polity_id": "british_isles_1900",
+      "organization_id": "organization:great_western_railway",
+      "technology_id": "rail_block_signalling",
+      "kind": "paper",
+      "source": "https://amgueddfa.cymru/casgliadau/arlein/object/1039a1cd-0865-32d0-87cf-d859b868119a/GWR-Single-Line-Block-Instructions-booklet/",
+      "scope_zh": "GWR 自印单线闭塞规章（1895，馆号 1999.77/1）：一份可携副本，不自动写入收件人记忆。",
+      "attested_by_year": 1895
+    },
+    "hanyang_iron_works:ironworks:knowledge": {
+      "polity_id": "qing_empire",
+      "organization_id": "organization:hanyang_iron_works",
+      "technology_id": "ironworks",
+      "kind": "knowledge",
+      "source": "https://www.hanyang.gov.cn/mlhy/lsyg/202101/t20210120_1603668.html",
+      "scope_zh": "汉阳铁厂本厂高炉出铁；不因同属清朝让其他厂共享。",
+      "attested_by_year": 1894
+    },
+    "jiangnan_arsenal:machine_tools:knowledge": {
+      "polity_id": "qing_empire",
+      "organization_id": "organization:jiangnan_arsenal",
+      "technology_id": "machine_tools",
+      "kind": "knowledge",
+      "source": "https://www.shanghai.gov.cn/shanghai/newshanghai/%E4%B8%8A%E6%B5%B7%E9%80%9A%E5%BF%97.pdf#page=179",
+      "scope_zh": "江南制造局机械车间记录了自制车床等通用机床，仅登记机加工。",
+      "attested_by_year": 1867
+    },
+    "siemens_halske:electric_generators:knowledge": {
+      "polity_id": "german_empire",
+      "organization_id": "organization:siemens_halske",
+      "technology_id": "electric_generators",
+      "kind": "knowledge",
+      "source": "https://www.siemens.com/en-us/company/history-heritage/history-timeline/",
+      "scope_zh": "西门子与哈尔斯克的发电机作业，非全德国共有。",
+      "attested_by_year": 1866
+    },
+    "sulzer:machine_tools:knowledge": {
+      "polity_id": "swiss_confederation",
+      "organization_id": "organization:sulzer",
+      "technology_id": "machine_tools",
+      "kind": "knowledge",
+      "source": "https://www.sulzer.com/en/about-us/our-company/history/19th-century",
+      "scope_zh": "温特图尔机械工场的机加工与维修实践。",
+      "attested_by_year": 1899
+    }
+  },
+  "unassigned": {
+    "cshapes_gw_815|steam_railway": {
+      "source": "https://luutru.moha.gov.vn/tuyen-duong-sat-dau-tien-tren-lanh-tho-viet-nam%3A-%E2%80%9Csai-gon-%E2%80%93-my-tho%E2%80%9D-76-vtlt.htm",
+      "reason_zh": "1881 年签约，1885 年西贡—美湫铁路开业；不把特许状当工艺蓝图，运营商尚未匹配组织登记。"
+    },
+    "moroccan_sultanate|coastal_lights": {
+      "source": "https://www.govinfo.gov/content/pkg/STATUTE-14/pdf/STATUTE-14-Pg679.pdf",
+      "reason_zh": "斯帕特尔角灯塔确有其物，1865 公约安排国际管理。未把具体运行技术挂给苏丹政府。"
+    },
+    "persia_qajar|qanat_irrigation": {
+      "source": "https://whc.unesco.org/en/list/1506/",
+      "reason_zh": "传统暗渠由当地师傅与水权社群维持，本表不把实作工艺移给电报行政机关。"
+    },
+    "sultanate_of_muscat_oman|qanat_irrigation": {
+      "source": "https://whc.unesco.org/en/list/1207/",
+      "reason_zh": "Aflaj 技艺属实际水渠社群；现有登记没有相应持有人，不给王室或部族政治联盟发放技术。"
+    }
+  }
+}

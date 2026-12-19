@@ -1,0 +1,365 @@
+{
+  "version": 1,
+  "learning_by_doing": [
+    {
+      "blueprint": "aircrew_parachutes",
+      "evidence": {
+        "measure": "accepted_lots",
+        "activity": "inspected_load_bearing_silk_lot",
+        "commodity": "silk_goods"
+      },
+      "threshold": 14,
+      "skill": "safety_inspector",
+      "min_level": 2
+    },
+    {
+      "blueprint": "ambulance_trains",
+      "evidence": {
+        "measure": "front_duty_day",
+        "activity": "casualty_rail_service"
+      },
+      "threshold": 32,
+      "skill": "rail_engineer",
+      "min_level": 4
+    },
+    {
+      "blueprint": "butterfat_testing",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "sampled_dairy_intake",
+        "commodity": "milk"
+      },
+      "threshold": 30,
+      "skill": "dairy_examiner",
+      "min_level": 1
+    },
+    {
+      "blueprint": "cream_separator",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "handled_creamery_milk_lot",
+        "commodity": "milk"
+      },
+      "threshold": 110,
+      "skill": "dairy_mechanic",
+      "min_level": 2
+    },
+    {
+      "blueprint": "early_wheat",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "harvested_comparative_trial_plot",
+        "commodity": "wheat"
+      },
+      "threshold": 4,
+      "skill": "plant_breeder",
+      "min_level": 2
+    },
+    {
+      "blueprint": "electric_tramway",
+      "evidence": {
+        "measure": "completed_units",
+        "activity": "accepted_tramway_rolling_stock",
+        "commodity": "railway_equipment"
+      },
+      "threshold": 9,
+      "skill": "traction_engineer",
+      "min_level": 4
+    },
+    {
+      "blueprint": "farm_tractors",
+      "evidence": {
+        "measure": "completed_units",
+        "activity": "accepted_agricultural_traction_engine",
+        "commodity": "machinery"
+      },
+      "threshold": 9,
+      "skill": "vehicle_engineer",
+      "min_level": 4
+    },
+    {
+      "blueprint": "field_hospital",
+      "evidence": {
+        "measure": "front_duty_day",
+        "activity": "front_aid_station_duty"
+      },
+      "threshold": 24,
+      "skill": "clinician",
+      "min_level": 2
+    },
+    {
+      "blueprint": "field_telephone",
+      "evidence": {
+        "measure": "front_duty_day",
+        "activity": "field_wired_signals_duty"
+      },
+      "threshold": 22,
+      "skill": "telecom_technician",
+      "min_level": 2
+    },
+    {
+      "blueprint": "foundry_reference_samples",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "sampled_cast_iron_heat",
+        "commodity": "pig_iron"
+      },
+      "threshold": 120,
+      "skill": "foundry_worker",
+      "min_level": 2
+    },
+    {
+      "blueprint": "froth_flotation",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "ore_dressing_run",
+        "commodity": "copper_ore"
+      },
+      "threshold": 900,
+      "skill": "mineral_dresser",
+      "min_level": 2
+    },
+    {
+      "blueprint": "grain_grading",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "graded_grain_lot",
+        "commodity": "wheat"
+      },
+      "threshold": 300,
+      "skill": "grain_examiner",
+      "min_level": 1
+    },
+    {
+      "blueprint": "ironworks",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "smelted_furnace_iron",
+        "commodity": "pig_iron"
+      },
+      "threshold": 600,
+      "skill": "metallurgist",
+      "min_level": 4
+    },
+    {
+      "blueprint": "meat_inspection",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "inspected_slaughter_lot",
+        "commodity": "meat"
+      },
+      "threshold": 45,
+      "skill": "meat_inspector",
+      "min_level": 2
+    },
+    {
+      "blueprint": "military_nursing",
+      "evidence": {
+        "measure": "front_duty_day",
+        "activity": "front_patient_care"
+      },
+      "threshold": 18,
+      "skill": "trained_nurse",
+      "min_level": 2
+    },
+    {
+      "blueprint": "milk_hygiene",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "inspected_dairy_intake",
+        "commodity": "milk"
+      },
+      "threshold": 65,
+      "skill": "dairy_inspector",
+      "min_level": 2
+    },
+    {
+      "blueprint": "process_air_control",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "humidity_sensitive_weaving_run",
+        "commodity": "cotton_cloth"
+      },
+      "threshold": 40,
+      "skill": "mill_engineer",
+      "min_level": 2
+    },
+    {
+      "blueprint": "rail_air_brakes",
+      "evidence": {
+        "measure": "completed_units",
+        "activity": "accepted_existing_braked_wagon",
+        "commodity": "railway_equipment"
+      },
+      "threshold": 18,
+      "skill": "rail_mechanic",
+      "min_level": 2
+    },
+    {
+      "blueprint": "row_crop_tractors",
+      "evidence": {
+        "measure": "completed_units",
+        "activity": "accepted_farm_tractor_implement_pair",
+        "commodity": "machinery"
+      },
+      "threshold": 5,
+      "skill": "agricultural_mechanic",
+      "min_level": 2
+    },
+    {
+      "blueprint": "seed_testing",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "sorted_seed_lot",
+        "commodity": "wheat"
+      },
+      "threshold": 12,
+      "skill": "seed_examiner",
+      "min_level": 1
+    },
+    {
+      "blueprint": "self_aligning_bearings",
+      "evidence": {
+        "measure": "completed_units",
+        "activity": "accepted_rotating_machine_assembly",
+        "commodity": "machinery"
+      },
+      "threshold": 28,
+      "skill": "machinist",
+      "min_level": 2
+    },
+    {
+      "blueprint": "service_weather",
+      "evidence": {
+        "measure": "front_duty_day",
+        "activity": "field_weather_observation"
+      },
+      "threshold": 20,
+      "skill": "weather_observer",
+      "min_level": 2
+    },
+    {
+      "blueprint": "statistical_process_control",
+      "evidence": {
+        "measure": "metric_tonnes",
+        "activity": "inspected_chemical_batch",
+        "commodity": "industrial_chemicals"
+      },
+      "threshold": 80,
+      "skill": "quality_inspector",
+      "min_level": 1
+    },
+    {
+      "blueprint": "steel_helmet",
+      "evidence": {
+        "measure": "accepted_lots",
+        "activity": "inspected_pressed_steel_work_lot",
+        "commodity": "steel"
+      },
+      "threshold": 16,
+      "skill": "metalworker",
+      "min_level": 2
+    },
+    {
+      "blueprint": "turbine_generation",
+      "evidence": {
+        "measure": "completed_units",
+        "activity": "accepted_stationary_generator_set",
+        "commodity": "machinery"
+      },
+      "threshold": 5,
+      "skill": "plant_engineer",
+      "min_level": 4
+    }
+  ],
+  "reverse_engineering": [
+    {
+      "blueprint": "centrifugal_chillers",
+      "specimen": "centrifugal_chiller",
+      "commodity": "machinery",
+      "distinct_repairs": 5,
+      "skill": "refrigeration_engineer",
+      "min_level": 2
+    },
+    {
+      "blueprint": "cream_separator",
+      "specimen": "dairy_separator",
+      "commodity": "machinery",
+      "distinct_repairs": 7,
+      "skill": "dairy_mechanic",
+      "min_level": 2
+    },
+    {
+      "blueprint": "electric_metro",
+      "specimen": "electric_metro_car",
+      "commodity": "railway_equipment",
+      "distinct_repairs": 5,
+      "skill": "traction_engineer",
+      "min_level": 4
+    },
+    {
+      "blueprint": "electric_tramway",
+      "specimen": "electric_tramcar",
+      "commodity": "railway_equipment",
+      "distinct_repairs": 6,
+      "skill": "traction_engineer",
+      "min_level": 4
+    },
+    {
+      "blueprint": "farm_tractors",
+      "specimen": "farm_tractor",
+      "commodity": "machinery",
+      "distinct_repairs": 8,
+      "skill": "vehicle_engineer",
+      "min_level": 4
+    },
+    {
+      "blueprint": "gauge_blocks",
+      "specimen": "precision_gauge_set",
+      "commodity": "machinery",
+      "distinct_repairs": 10,
+      "skill": "toolmaker",
+      "min_level": 1
+    },
+    {
+      "blueprint": "rail_air_brakes",
+      "specimen": "automatic_train_brake_set",
+      "commodity": "railway_equipment",
+      "distinct_repairs": 11,
+      "skill": "rail_mechanic",
+      "min_level": 2
+    },
+    {
+      "blueprint": "row_crop_tractors",
+      "specimen": "row_crop_tractor",
+      "commodity": "machinery",
+      "distinct_repairs": 6,
+      "skill": "agricultural_mechanic",
+      "min_level": 2
+    },
+    {
+      "blueprint": "self_aligning_bearings",
+      "specimen": "self_aligning_bearing_unit",
+      "commodity": "machinery",
+      "distinct_repairs": 12,
+      "skill": "machinist",
+      "min_level": 2
+    },
+    {
+      "blueprint": "telephone_repeaters",
+      "specimen": "trunk_repeater",
+      "commodity": "machinery",
+      "distinct_repairs": 9,
+      "skill": "telecom_technician",
+      "min_level": 2
+    },
+    {
+      "blueprint": "turbine_generation",
+      "specimen": "turbine_generator_set",
+      "commodity": "machinery",
+      "distinct_repairs": 4,
+      "skill": "plant_engineer",
+      "min_level": 4
+    }
+  ]
+}

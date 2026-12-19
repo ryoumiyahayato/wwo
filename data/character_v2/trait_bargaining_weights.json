@@ -1,0 +1,401 @@
+{
+  "version": 1,
+  "traits": [
+    {
+      "id": "ambitious",
+      "label_zh": "野心勃勃",
+      "material": 115,
+      "power": 190,
+      "pressure": 75,
+      "affinity": 100,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "ascetic",
+      "label_zh": "苦行",
+      "material": 40,
+      "power": 75,
+      "pressure": 70,
+      "affinity": 170,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "authoritarian",
+      "label_zh": "尚权",
+      "material": 90,
+      "power": 175,
+      "pressure": 130,
+      "affinity": 65,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "brave",
+      "label_zh": "勇敢",
+      "material": 95,
+      "power": 110,
+      "pressure": 45,
+      "affinity": 125,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "cautious",
+      "label_zh": "谨慎",
+      "material": 105,
+      "power": 75,
+      "pressure": 145,
+      "affinity": 115,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "competitive",
+      "label_zh": "好胜",
+      "material": 105,
+      "power": 160,
+      "pressure": 60,
+      "affinity": 95,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "conciliatory",
+      "label_zh": "善于妥协",
+      "material": 105,
+      "power": 100,
+      "pressure": 125,
+      "affinity": 145,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "content",
+      "label_zh": "知足",
+      "material": 70,
+      "power": 45,
+      "pressure": 110,
+      "affinity": 135,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "credulous",
+      "label_zh": "轻信",
+      "material": 95,
+      "power": 145,
+      "pressure": 95,
+      "affinity": 140,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "cynical",
+      "label_zh": "愤世",
+      "material": 145,
+      "power": 105,
+      "pressure": 120,
+      "affinity": 50,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "disciplined",
+      "label_zh": "自律",
+      "material": 85,
+      "power": 115,
+      "pressure": 80,
+      "affinity": 130,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "dutiful",
+      "label_zh": "尽责",
+      "material": 80,
+      "power": 125,
+      "pressure": 90,
+      "affinity": 155,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "egalitarian",
+      "label_zh": "崇尚平等",
+      "material": 90,
+      "power": 60,
+      "pressure": 70,
+      "affinity": 175,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "fickle",
+      "label_zh": "反复",
+      "material": 120,
+      "power": 130,
+      "pressure": 115,
+      "affinity": 65,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "forgiving",
+      "label_zh": "宽厚",
+      "material": 85,
+      "power": 90,
+      "pressure": 100,
+      "affinity": 135,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "frugal",
+      "label_zh": "节俭",
+      "material": 140,
+      "power": 80,
+      "pressure": 95,
+      "affinity": 100,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "generous",
+      "label_zh": "慷慨",
+      "material": 65,
+      "power": 85,
+      "pressure": 95,
+      "affinity": 150,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "greedy",
+      "label_zh": "贪婪",
+      "material": 190,
+      "power": 115,
+      "pressure": 95,
+      "affinity": 50,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "humble",
+      "label_zh": "谦逊",
+      "material": 85,
+      "power": 55,
+      "pressure": 90,
+      "affinity": 145,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "idealistic",
+      "label_zh": "理想主义",
+      "material": 60,
+      "power": 100,
+      "pressure": 65,
+      "affinity": 185,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "impatient",
+      "label_zh": "急躁",
+      "material": 130,
+      "power": 65,
+      "pressure": 115,
+      "affinity": 95,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "impulsive",
+      "label_zh": "冲动",
+      "material": 125,
+      "power": 100,
+      "pressure": 65,
+      "affinity": 130,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "incorruptible",
+      "label_zh": "清廉",
+      "material": 70,
+      "power": 90,
+      "pressure": 75,
+      "affinity": 170,
+      "rejects_private_bribe": true
+    },
+    {
+      "id": "independent",
+      "label_zh": "独立",
+      "material": 100,
+      "power": 70,
+      "pressure": 50,
+      "affinity": 90,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "loyal",
+      "label_zh": "忠诚",
+      "material": 75,
+      "power": 85,
+      "pressure": 65,
+      "affinity": 180,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "mercantile",
+      "label_zh": "重商",
+      "material": 175,
+      "power": 100,
+      "pressure": 95,
+      "affinity": 80,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "meticulous",
+      "label_zh": "缜密",
+      "material": 110,
+      "power": 90,
+      "pressure": 120,
+      "affinity": 95,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "opportunistic",
+      "label_zh": "投机",
+      "material": 160,
+      "power": 150,
+      "pressure": 110,
+      "affinity": 55,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "patient",
+      "label_zh": "耐心",
+      "material": 95,
+      "power": 130,
+      "pressure": 80,
+      "affinity": 110,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "pragmatic",
+      "label_zh": "务实",
+      "material": 140,
+      "power": 125,
+      "pressure": 105,
+      "affinity": 80,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "proud",
+      "label_zh": "自尊",
+      "material": 85,
+      "power": 145,
+      "pressure": 55,
+      "affinity": 130,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "rebellious",
+      "label_zh": "叛逆",
+      "material": 100,
+      "power": 65,
+      "pressure": 45,
+      "affinity": 130,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "reformist",
+      "label_zh": "求变",
+      "material": 95,
+      "power": 135,
+      "pressure": 80,
+      "affinity": 145,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "skeptical",
+      "label_zh": "多疑",
+      "material": 125,
+      "power": 60,
+      "pressure": 120,
+      "affinity": 75,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "sociable",
+      "label_zh": "合群",
+      "material": 85,
+      "power": 105,
+      "pressure": 100,
+      "affinity": 160,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "solitary",
+      "label_zh": "孤僻",
+      "material": 110,
+      "power": 80,
+      "pressure": 95,
+      "affinity": 55,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "steadfast",
+      "label_zh": "坚定",
+      "material": 75,
+      "power": 80,
+      "pressure": 60,
+      "affinity": 155,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "stubborn",
+      "label_zh": "固执",
+      "material": 75,
+      "power": 85,
+      "pressure": 50,
+      "affinity": 135,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "timid",
+      "label_zh": "怯懦",
+      "material": 95,
+      "power": 75,
+      "pressure": 180,
+      "affinity": 105,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "traditional",
+      "label_zh": "守旧",
+      "material": 80,
+      "power": 105,
+      "pressure": 100,
+      "affinity": 155,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "trustworthy",
+      "label_zh": "守信",
+      "material": 90,
+      "power": 115,
+      "pressure": 75,
+      "affinity": 160,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "vain",
+      "label_zh": "虚荣",
+      "material": 110,
+      "power": 155,
+      "pressure": 100,
+      "affinity": 115,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "vindictive",
+      "label_zh": "记仇",
+      "material": 85,
+      "power": 90,
+      "pressure": 70,
+      "affinity": 165,
+      "rejects_private_bribe": false
+    },
+    {
+      "id": "zealous",
+      "label_zh": "狂热",
+      "material": 45,
+      "power": 85,
+      "pressure": 55,
+      "affinity": 195,
+      "rejects_private_bribe": false
+    }
+  ]
+}
