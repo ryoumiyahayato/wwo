@@ -1,10 +1,14 @@
 //! Deterministic, host-independent technology section. A fact reported here
 //! does not post a payment, manufacture a machine or advance the simulation clock.
+pub mod acquisition;
 pub mod blueprints;
 pub mod catalog_audit;
 pub mod diffusion;
 pub mod milestones;
+pub mod opening_loader;
+pub mod pm_expansion_audit;
 pub mod prototyping;
+pub mod ui_viewmodel;
 
 use blueprints::{BlueprintError, BlueprintRegistry, HolderKind};
 use diffusion::{
@@ -18,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-pub const SCHEMA_VERSION: u16 = 1;
+pub const SCHEMA_VERSION: u16 = 2;
 fn catalog() -> Result<&'static Catalogue, CoreError> {
     static CATALOG: OnceLock<Result<Catalogue, String>> = OnceLock::new();
     CATALOG
@@ -68,7 +72,7 @@ pub struct HolderContact<'a> {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Archive {
+struct Archive<Book = acquisition::AcquisitionBook> {
     version: u16,
     // Crosswalk, not a guessed parse of a world country or display label.
     countries: BTreeMap<u16, String>,
@@ -79,6 +83,8 @@ struct Archive {
     milestones: MilestoneObserver,
     // Appended chronologically; same-day comets arrive sorted by milestone ID.
     pending_comets: Vec<MilestoneCometEvent>,
+    // Same save boundary as custody: neither receipts nor job changes can replay independently.
+    acquisition: Book,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -87,10 +93,37 @@ pub struct TechV2State(#[serde(deserialize_with = "checked_archive")] Archive);
 
 fn checked_archive<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Archive, D::Error> {
     use serde::de::Error;
-    let a = Archive::deserialize(d)?;
-    if a.version != SCHEMA_VERSION {
-        return Err(D::Error::custom("unsupported technology section version"));
+    let wire = Archive::<Option<acquisition::AcquisitionBook>>::deserialize(d)?;
+    let acquisition = match (wire.version, wire.acquisition) {
+        // The pre-integration v1 had no acquisition journal. Migrate only that
+        // shape; never silently reset a missing journal in a current save.
+        (1, None) => acquisition::AcquisitionBook::default(),
+        (SCHEMA_VERSION, Some(book)) => book,
+        _ => {
+            return Err(D::Error::custom(
+                "incompatible technology section or missing acquisition book",
+            ))
+        }
+    };
+    for (person, job) in &acquisition.staff {
+        if wire.blueprints.kind(person) != Ok(HolderKind::Person)
+            || wire.blueprints.kind(&job.employer) != Ok(HolderKind::OrganizationWarehouse)
+        {
+            return Err(D::Error::custom(
+                "unregistered employment in acquisition book",
+            ));
+        }
     }
+    let a = Archive {
+        version: SCHEMA_VERSION,
+        countries: wire.countries,
+        trials: wire.trials,
+        blueprints: wire.blueprints,
+        diffusion: wire.diffusion,
+        milestones: wire.milestones,
+        pending_comets: wire.pending_comets,
+        acquisition,
+    };
     let mut names = BTreeSet::new();
     for id in a.countries.values() {
         if id.trim().is_empty() || id.trim() != id || !names.insert(id) {
@@ -135,17 +168,88 @@ impl Default for TechV2State {
             diffusion: Diffusion::default(),
             milestones: MilestoneObserver::default(),
             pending_comets: Vec::new(),
+            acquisition: Default::default(),
         })
     }
 }
 
 impl TechV2State {
-    /// Validate both historical catalogs and the full PM bridge once at setup.
+    /// New scenario only. The source owns organizations and physical papers, not
+    /// persons, authority grants, numeric diffusion IDs or world-first events.
+    /// Restore via Deserialize instead of reseeding a live archive.
+    pub fn from_opening_1900() -> Result<Self, CoreError> {
+        Self::audit_definitions()?;
+        let opening =
+            opening_loader::load_opening().map_err(|e| CoreError::Invalid(e.to_string()))?;
+        let mut state = Self::default();
+        state.0.blueprints = opening.registry;
+        Ok(state)
+    }
+
+    /// Authority and observations are host-owned snapshots, never client toggles.
+    pub fn build_personal_view(
+        &self,
+        person: &str,
+        facts: &ui_viewmodel::PerspectiveFacts,
+    ) -> Result<ui_viewmodel::PersonalTechView, CoreError> {
+        ui_viewmodel::PersonalTechView::build(self, person, facts).map_err(CoreError::Invalid)
+    }
+
+    pub fn acquisitions(&self) -> &acquisition::AcquisitionBook {
+        &self.0.acquisition
+    }
+
+    /// Load a verified existing employment once. A subsequent recruitment is a
+    /// settled action, not another bootstrap that overwrites an existing job.
+    pub fn register_employment(
+        &mut self,
+        person: &str,
+        job: acquisition::Job,
+    ) -> Result<(), acquisition::Error> {
+        if self.0.blueprints.kind(person)? != HolderKind::Person
+            || self.0.blueprints.kind(&job.employer)? != HolderKind::OrganizationWarehouse
+        {
+            return Err(acquisition::Error::WrongParty);
+        }
+        match self.0.acquisition.staff.entry(person.into()) {
+            std::collections::btree_map::Entry::Vacant(slot) => {
+                slot.insert(job);
+                Ok(())
+            }
+            std::collections::btree_map::Entry::Occupied(_) => {
+                Err(acquisition::Error::DuplicateSettlement)
+            }
+        }
+    }
+
+    /// Route all four transactions against the sole live registry, never a stale seed.
+    pub fn settle_acquisition(
+        &mut self,
+        key: &str,
+        action: &acquisition::Action,
+        facts: &acquisition::Facts,
+    ) -> Result<acquisition::Settlement, acquisition::Error> {
+        self.0
+            .acquisition
+            .settle(key, action, facts, &mut self.0.blueprints)
+    }
+
+    /// Validate both historical catalogs, the full PM bridge and its proposed rows.
     /// A proposed/blocked PM does not become live as a result of this audit.
     pub fn audit_definitions() -> Result<catalog_audit::AuditCounts, CoreError> {
         catalog()?;
         MilestoneCatalog::historical().map_err(CoreError::Invalid)?;
-        catalog_audit::audit_catalog(catalog_audit::BRIDGE).map_err(CoreError::Invalid)
+        let counts =
+            catalog_audit::audit_catalog(catalog_audit::BRIDGE).map_err(CoreError::Invalid)?;
+        // load() validates exact identity, prerequisites, object and commodity IDs
+        // for the proposed subset against the same checked-in bridge and market.
+        let expansion = pm_expansion_audit::load().map_err(CoreError::Invalid)?;
+        if expansion.len() != counts.proposed_rows {
+            return Err(CoreError::Invalid(
+                "PM bridge/expansion count mismatch".into(),
+            ));
+        }
+        Ok(counts)
     }
     pub fn blueprints(&self) -> &BlueprintRegistry {
         &self.0.blueprints
@@ -368,3 +472,6 @@ impl TechV2State {
 
 #[cfg(test)]
 mod integration_tests;
+
+#[cfg(test)]
+mod complete_tests;
