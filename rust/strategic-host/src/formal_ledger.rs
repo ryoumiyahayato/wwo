@@ -1462,6 +1462,9 @@ fn optional_map(value: Option<&Value>) -> io::Result<&[Value]> {
 }
 
 #[cfg(test)]
+mod batch_limits;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
