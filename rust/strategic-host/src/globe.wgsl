@@ -3296,10 +3296,9 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
         }
     }
     // Empty regional surveys cannot erase the best earlier observation.
-    if input.layer==0u && area==1u {
-        return unpack4x8unorm(0x80000000u | coast_piece(ll,grid,uv*vec2f(grid.xy)));
-    }
-    discard;
+    // DXC requires an explicit return even when the other path discards.
+    if input.layer!=0u || area!=1u {discard;}
+    return unpack4x8unorm(0x80000000u | coast_piece(ll,grid,uv*vec2f(grid.xy)));
 }
 
 // Paused regional political layer through the 50 km ruler. The planar
