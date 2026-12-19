@@ -694,22 +694,31 @@ impl ApplicationHandler<HostEvent> for Host {
             let opening_asset = |data: &[u8]| {
                 if self.config.managed { decode_rgba(data) } else { Ok(blank()) }
             };
-            let hud=[font(&self.config.root.join("hud-art.png"))?,hud_type_atlas(&self.config.root.join("hud-type.png"))?,
-                painting.unwrap_or_else(blank),
+            // The atlases are independent. Preserve the original error order.
+            let root=&self.config.root;
+            let map_root=&self.map_root;
+            let packed=self.map_signature.is_some();
+            let ((hud_art,hud_type),(flags,atlas))=rayon::join(
+                ||rayon::join(||font(&root.join("hud-art.png")),||hud_type_atlas(&root.join("hud-type.png"))),
+                ||rayon::join(|| {
+                    if packed {
+                        PoliticalVisuals::decode_atlas(map_release::open_art(map_root,"political-flags-hd.png")?)
+                    } else {
+                        let hd=map_root.join("political-flags-hd.png");
+                        let path=if hd.is_file(){hd}else{map_root.join("political-flags.png")};
+                        PoliticalVisuals::read_atlas(&path)
+                    }
+                }, ||font(&root.join("type.png"))),
+            );
+            let hud=[hud_art?,hud_type?,painting.unwrap_or_else(blank),
                 opening_asset(include_bytes!("../../../../data/character/prologue/parchment.png"))?,
                 opening_asset(include_bytes!("../../../../data/character/prologue/cloud.png"))?];
 
             let art=|name| {
-                if self.map_signature.is_some() {decode_rgba(map_release::open_art(&self.map_root,name)?)}
-                else {font(&self.map_root.join(name))}
+                if packed {decode_rgba(map_release::open_art(map_root,name)?)}
+                else {font(&map_root.join(name))}
             };
-            let mut flags=if self.map_signature.is_some() {
-                PoliticalVisuals::decode_atlas(map_release::open_art(&self.map_root,"political-flags-hd.png")?)?
-            } else {
-                let hd=self.map_root.join("political-flags-hd.png");
-                let path=if hd.is_file(){hd}else{self.map_root.join("political-flags.png")};
-                PoliticalVisuals::read_atlas(&path)?
-            };
+            let mut flags=flags?;
             self.visuals.install_flag_cells(&mut flags)?;
             self.visuals.read_flag_inks(&flags);
             let ocean_path = self.config.root.join("materials/ocean_surface.png");
@@ -720,7 +729,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 fallback_ocean()
             };
             let globe_art=[art("galactic-chart.png")?,ocean_raster];
-            let atlas=font(&self.config.root.join("type.png"))?;
+            let atlas=atlas?;
             let detail=if self.natural.is_some() && self.config.terrain_close_sample.is_none()
                 && matches!(self.config.terrain_selection,terrain::LayerSelection::Auto) {
                 let (default_dir,_)=self.config.terrain_root();

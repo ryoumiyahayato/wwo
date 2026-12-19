@@ -39,6 +39,18 @@ pub(super) struct Layout {
 }
 
 impl Layout {
+    // Country names are placed before city markers. Keep the capital at its
+    // projected location and move the name, including its hit box, as a unit.
+    pub(super) fn clear_capital(&mut self, [cx, cy]: Point, radius: f32) {
+        let [x, y, w, h] = self.area;
+        if cx+radius <= x || cx-radius >= x+w || cy+radius <= y || cy-radius >= y+h { return; }
+        let dy = if cy < y+h*0.5 { cy+radius-y } else { cy-radius-y-h };
+        self.area[1] += dy;
+        for quad in &mut self.quads {
+            for point in &mut quad.points { point[1] += dy; }
+        }
+    }
+
     pub fn draw(&self, map_type: &mut Mesh, hud_type: &mut Mesh, selected: bool) {
         // Draw every outline before the fill so adjacent glyphs cannot darken one another.
         let stroke = 1. - 0.39 * self.compact;

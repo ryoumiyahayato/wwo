@@ -211,20 +211,20 @@ fn forest_contour(page: LandscapePage) -> f32 {
     return cover;
 }
 
-fn landscape_material(page: LandscapePage, scale_weight: f32, forest_detail: f32, smooth_snow: bool) -> LandCover {
+fn regional_material(page: LandscapePage, scale_weight: f32, forest_detail: f32, coverage: ptr<function,f32>) -> LandCover {
     let regional_weight = scale_weight*page.regional_fade;
     if page.regional_slot < 0 || regional_weight <= .001 {
-        return legacy_landscape_material(page,smooth_snow);
+        return LandCover();
     }
     let uv = page.texel / vec2f(792.,264.);
     let b = textureSampleLevel(regional_cover,linear,uv+vec2f(2./3.,0.),page.regional_slot,0.);
-    if b.a*regional_weight <= .001 { return legacy_landscape_material(page,smooth_snow); }
+    if b.a*regional_weight <= .001 { return LandCover(); }
     let a = textureSampleLevel(regional_cover,linear,uv+vec2f(1./3.,0.),page.regional_slot,0.);
     let broad = dot(textureSampleLevel(regional_cover,linear,uv,page.regional_slot,0.),vec4f(.25));
     let open = dot(a.rgb+b.rgb,vec3f(1.));
     let observed = smoothstep(.01,.50,broad+open+a.a);
     let weight = b.a * regional_weight * observed;
-    if weight <= .001 { return legacy_landscape_material(page,smooth_snow); }
+    if weight <= .001 { return LandCover(); }
     var forest = broad;
     var rest = 1.;
     if forest_detail > .001 {
@@ -239,9 +239,17 @@ fn landscape_material(page: LandscapePage, scale_weight: f32, forest_detail: f32
         rest = (open+broad-forest)/max(.0001,open);
         if open <= .0001 { forest = broad; }
     }
-    let land = LandCover(forest,a.r*rest,a.g*rest,b.b*rest,a.b*rest,a.a,b.r*rest,b.g*rest,1.);
+    *coverage = weight;
+    return LandCover(forest,a.r*rest,a.g*rest,b.b*rest,a.b*rest,a.a,b.r*rest,b.g*rest,1.);
+}
+
+fn landscape_material(page: LandscapePage, scale_weight: f32, forest_detail: f32, smooth_snow: bool) -> LandCover {
+    var weight=0.;
+    let land=regional_material(page,scale_weight,forest_detail,&weight);
     if weight >= .999 { return land; }
-    return mix_cover(legacy_landscape_material(page,smooth_snow),land,weight);
+    let legacy=legacy_landscape_material(page,smooth_snow);
+    if weight <= .001 { return legacy; }
+    return mix_cover(legacy,land,weight);
 }
 
 const FOREST_GROUND: vec3f = vec3f(.318,.391,.277);
@@ -328,10 +336,17 @@ fn landscape_layers(ll: vec2f) -> LandscapeLayers {
 fn blended_landcover(layers: LandscapeLayers, weight: f32, mpp: f32) -> LandCover {
     let regional = regional_scale(mpp);
     let forest_detail = 1.-smoothstep(95.,230.,mpp);
-    if layers.fine.weight <= .001 { return landscape_material(layers.regional.page,regional,forest_detail,true); }
-    let a = landscape_material(layers.fine.page,regional,forest_detail,true);
-    if layers.regional.weight <= .001 { return a; }
-    return mix_cover(a,landscape_material(layers.regional.page,regional,forest_detail,true),layers.regional.weight/weight);
+    // Sample only the contributing levels. Use the same decoder for both.
+    let first=select(0,1,layers.fine.weight<=.001);
+    let last=select(1,0,first==0 && layers.regional.weight<=.001);
+    let pages=array(layers.fine.page,layers.regional.page);
+    var result:LandCover;
+    for (var i=first;i<=last;i++) {
+        let cover=landscape_material(pages[i],regional,forest_detail,true);
+        if i==first {result=cover;}
+        else {result=mix_cover(result,cover,layers.regional.weight/weight);}
+    }
+    return result;
 }
 
 fn rural_cover(land: LandCover, grade: f32, height: f32, detail: f32) -> LandCover {
@@ -616,17 +631,15 @@ fn oil_mark(world: vec3f, slope: vec2f, m: f32) -> OilMark {
     // The chart supplies the sphere normal. Only adjacent, fixed grids blend.
     var footprints = array<f32,6>(25.5,62.5,200.,625.,2000.,6250.);
     var periods = array<f32,6>(408.,1000.,3200.,10000.,32000.,100000.);
-    for (var i=0u; i<5u; i+=1u) {
-        if m < footprints[i+1u] {
-            let fine = oil_lattice(world,slope,periods[i]);
-            let lod_weight = oil_s(footprints[i],footprints[i+1u],m);
-            if lod_weight <= 0. { return fine; }
-            let coarse = oil_lattice(world,slope,periods[i+1u]);
-            let ridge = mix(fine.ridge,coarse.ridge,lod_weight);
-            return OilMark(mix(fine.stroke,coarse.stroke,lod_weight),ridge/max(1.,length(ridge)));
-        }
-    }
-    return oil_lattice(world,slope,periods[5]);
+    var i=0u;
+    while i<5u && m>=footprints[i+1u] {i++;}
+    let fine=oil_lattice(world,slope,periods[i]);
+    if i==5u {return fine;}
+    let lod_weight=oil_s(footprints[i],footprints[i+1u],m);
+    if lod_weight<=0. {return fine;}
+    let coarse=oil_lattice(world,slope,periods[i+1u]);
+    let ridge=mix(fine.ridge,coarse.ridge,lod_weight);
+    return OilMark(mix(fine.stroke,coarse.stroke,lod_weight),ridge/max(1.,length(ridge)));
 }
 
 fn oil_overlay_gain(mpp: f32) -> f32 {
@@ -805,20 +818,22 @@ fn closeup_surface(color: vec3f, world: vec3f, land: LandCover, form: vec3f,
 fn ground_sample(world:vec3f, mpp:f32, layer:i32) -> PbrSample {
     let period=biome_span(layer);
     let tilt=1.-smoothstep(.86,.995,view.chart_origin.z);
-    if (layer==BIOME_MARSH_WET || layer==BIOME_STEEP_ROCK) && tilt>0. {
+    let tilted=(layer==BIOME_MARSH_WET || layer==BIOME_STEEP_ROCK) && tilt>0.;
+    var surface:PbrSample;
+    if tilted {
         let mean=pbr_at(vec2f(.5),layer,period,period);
         let reach=mpp/max(.5,view.chart_origin.z);
         let grain=ground_field(world*(EARTH/317.))*(1.-smoothstep(94.,212.,reach));
         let mottling=ground_field(world.yzx*(EARTH/963.))*(1.-smoothstep(300.,650.,reach));
         let variation=.13*grain+.07*mottling;
-        let surface=PbrSample(mean.albedo*(1.+variation),mean.height+variation,
+        surface=PbrSample(mean.albedo*(1.+variation),mean.height+variation,
             vec2f(0.),mean.roughness,mean.ao);
         if tilt>=1. {return surface;}
-        let scan=sample_pbr_layer(world,mpp,layer,period);
-        return PbrSample(mix(scan.albedo,surface.albedo,tilt),mix(scan.height,surface.height,tilt),
-            scan.normal_xy*(1.-tilt),mix(scan.roughness,surface.roughness,tilt),mix(scan.ao,surface.ao,tilt));
     }
-    return sample_pbr_layer(world,mpp,layer,period);
+    let scan=sample_pbr_layer(world,mpp,layer,period);
+    if !tilted {return scan;}
+    return PbrSample(mix(scan.albedo,surface.albedo,tilt),mix(scan.height,surface.height,tilt),
+        scan.normal_xy*(1.-tilt),mix(scan.roughness,surface.roughness,tilt),mix(scan.ao,surface.ao,tilt));
 }
 
 fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
@@ -833,12 +848,13 @@ fn ground_motif(base: vec3f, ll: vec2f, world: vec3f, land: LandCover,
     let top_w = top3.weights;
 
     let neutral = PbrSample(base,.5,vec2f(0.),.82,1.);
-    var p0 = neutral;
-    var p1 = neutral;
-    var p2 = neutral;
-    if top_w.x > 0. { p0 = ground_sample(world,mpp,idx.x); }
-    if top_w.y > 0. { p1 = ground_sample(world,mpp,idx.y); }
-    if top_w.z > 0. { p2 = ground_sample(world,mpp,idx.z); }
+    var samples=array<PbrSample,3>(neutral,neutral,neutral);
+    for (var i=0u; i<3u; i++) {
+        if top_w[i]>0. {samples[i]=ground_sample(world,mpp,idx[i]);}
+    }
+    let p0=samples[0];
+    let p1=samples[1];
+    let p2=samples[2];
 
     let h_vec = vec3f(p0.height,p1.height,p2.height);
     let h_mod = mix(vec3f(1.),.72 + .56 * h_vec,1. - smoothstep(35.,180.,mpp));
@@ -1114,9 +1130,10 @@ fn ground_plane(q:vec2f, first:i32, scale:f32)->vec3f {
 // keep cell addresses continuous across the date line and both poles.
 fn ground_colour(p:vec3f, planes:vec3f, first:i32, scale:f32)->vec3f {
     var color=vec3f(0.);
-    if planes.x>0. {color+=planes.x*ground_plane(p.zy,first,scale);}
-    if planes.y>0. {color+=planes.y*ground_plane(p.xz,first,scale);}
-    if planes.z>0. {color+=planes.z*ground_plane(p.xy,first,scale);}
+    let axes=mat3x2f(p.zy,p.xz,p.xy);
+    for (var i=0u; i<3u; i++) {
+        if planes[i]>0. {color+=planes[i]*ground_plane(axes[i],first,scale);}
+    }
     return color;
 }
 
@@ -1135,21 +1152,28 @@ fn ground_variants(base:vec3f,world:vec3f,land:LandCover,w:BiomeWeights,
     let scrub=(wild-woods)*heath;
     let meadow=(wild-woods-scrub)*clamp(w.open.x+w.open.y+land.grass+.35*land.crop,0.,1.);
     var color=base;
-    if meadow>.001 {
-        // Scale the cell-local offset, never the absolute world position.
-        // Keep the same neighbours, random phases and three frequency ratios.
-        let herbs=ground_colour(p,planes,2,mix(.18,.32,steppe));
-        let hue=vec3f(.06,-.018,.012)*(.42-wet);
-        let straw=herbs+hue;
-        let luma=dot(straw,vec3f(.2126,.7152,.0722));
-        let pigment=mix(straw,vec3f(luma),.18*steppe);
-        color+=meadow*(.84*(pigment-base)+.058*fine);
-    }
-    if scrub>.001 {color+=scrub*.69*(ground_colour(p,planes,5,.18)-base);}
-    if woods>.001 {color+=woods*.61*(ground_colour(p,planes,8,.18)-base);}
-    if frost>.001 {
-        let ice=ground_colour(p,planes,11,.18);
-        color+=open*frost*(.63*(ice-vec3f(.71,.72,.71))+.047*fine);
+    let weights=vec4f(meadow,scrub,woods,frost);
+    for (var i=0;i<4;i++) {
+        if weights[i]<=.001 {continue;}
+        // Vary grain inside the cell, preserving its neighbours and phases.
+        let scale=select(.18,mix(.18,.32,steppe),i==0);
+        let art=ground_colour(p,planes,2+3*i,scale);
+        if i==0 {
+            let hue=vec3f(.06,-.018,.012)*(.42-wet);
+            let straw=mix(base,art+hue,.84)+.058*fine;
+            let luma=dot(straw,vec3f(.2126,.7152,.0722));
+            // HSV saturation is chroma / peak. Compensate for the peak
+            // moving toward luminance while preserving the original luma.
+            let peak=max(straw.x,max(straw.y,straw.z));
+            let reduction=.19*steppe;
+            let fade=reduction*peak/max(.0001,mix(luma,peak,reduction));
+            let pigment=mix(straw,vec3f(luma),fade);
+            color+=meadow*(pigment-base);
+        } else if i==3 {
+            color+=open*frost*(.63*(art-vec3f(.71,.72,.71))+.047*fine);
+        } else {
+            color+=weights[i]*select(.69,.61,i==2)*(art-base);
+        }
     }
     return color;
 }
@@ -1252,25 +1276,22 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     let theme = map_theme();
     let oil = theme.realistic < .5 && view.road_layer.x != 4u;
     if water > .65 || (!oil && mpp >= LAND_MATERIAL_MPP) || all(base==vec3f(1.,0.,1.)) { return base; }
-    if mpp >= LAND_MATERIAL_MPP { return oil_macro(base,world,water,mpp,theme); }
     let strength = ground_material_weight(water,mpp);
-    if strength <= .001 {
-        if oil { return oil_macro(base,world,water,mpp,theme); }
-        return base;
-    }
-    let layers = landscape_layers(ll);
+    let detailed_scale = mpp < LAND_MATERIAL_MPP && strength > .001;
+    var layers:LandscapeLayers;
+    if detailed_scale {layers=landscape_layers(ll);}
     let detailed = layers.fine.weight+layers.regional.weight;
     let weight = detailed+layers.parent.weight;
-    let modern = 1.-landscape_survey_mask(ll,mpp);
+    var modern=0.;
+    if detailed_scale {modern=1.-landscape_survey_mask(ll,mpp);}
+    if oil && weight*modern<=.001 {return oil_macro(base,world,water,mpp,theme);}
+    if !detailed_scale {return base;}
     let overview = smoothstep(110.,320.,mpp)*natural_lod_weight(5u);
     var fallback = base;
     if !oil && overview > .001 && weight*modern < .999 {
         fallback = mix(base,natural_overview_pbr(vec4f(base,water),ll,world,mpp),strength*overview);
     }
-    if weight*modern <= .001 {
-        if oil { return oil_macro(base,world,water,mpp,theme); }
-        return fallback;
-    }
+    if weight*modern <= .001 {return fallback;}
     // QPK parents carry relief and colour but no surveyed land classes.
     // Keep their albedo in the soil term until the cover pages arrive.
     var land=LandCover(0.,0.,0.,0.,0.,0.,0.,0.,0.);
@@ -1426,12 +1447,16 @@ fn paris_core_weight(ll: vec2f) -> f32 {
 fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_streets:bool) -> vec3f {
     farm_site=vec2f(0.);
     let page=historic_surface_page(ll,mpp);
-    if page.weight<=.001 || water>=.65 || all(base==vec3f(1.,0.,1.)) {
-        return natural_relief(base,ll,world,water,mpp,0.);
+    // Keep a single call site for the full terrain shader. Empty pages
+    // have no texels, so they must not enter the survey sampling code.
+    let surveyed=page.weight>.001 && water<.65 && !all(base==vec3f(1.,0.,1.));
+    var land:HistoricUse;
+    var park=vec4f(0.);
+    if surveyed {
+        land=historic_surface_use(page,mpp);
+        park=park_layout(ll,mpp);
     }
-    let land=historic_surface_use(page,mpp);
-    let park=park_layout(ll,mpp);
-    let support=page.weight*(1.-smoothstep(.04,.65,water));
+    let support=select(0.,page.weight*(1.-smoothstep(.04,.65,water)),surveyed);
     // The surveyed park plan takes its area first. All other paints receive
     // disjoint shares of the dry ground; unclassified area keeps the QPK.
     let share=support*(1.-park.a)/max(1.,dot(land.built+land.open,vec3f(1.)));
@@ -1453,11 +1478,16 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
     let garden=min(unassigned,land.garden*share);
     let natural=unassigned-garden;
     var color=vec3f(0.);
-    let fringe=select(0.,1.-paris_core_weight(ll),page.paris);
+    let fringe=select(0.,1.-paris_core_weight(ll),surveyed && page.paris);
     if natural>.001 {color=natural_relief(base,ll,world,water,mpp,fringe)*natural;}
+    if !surveyed {return color;}
     if park.a>.001 {color+=park_pigment(park,world,mpp)*support;}
     farm_site.x*=natural;
     if garden>.001 {color+=fields_1900(GRASS_GROUND,ll,world,mpp,0.,1.)*garden;}
+    var meadow=vec3f(0.);
+    if built.x+built.y>.001 || open.x>.001 {
+        meadow=vec3f(.490,.522,.361)*(1.+material_grain(world,mpp,GRASS,23.,6.)*.36);
+    }
     if built.x+built.y>.001 {
         let court=select(vec3f(.554,.523,.468),vec3f(.625,.610,.568),page.paris)
             *(1.+material_grain(world,mpp,SETTS,21.,10.)*.36);
@@ -1470,8 +1500,7 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
         // from the filtered ground texel.
         let surveyed_court=smoothstep(.06,.36,land.built.y);
         let near_roof=mix(1.,mix(surveyed_court,1.,smoothstep(4.,15.,mpp)),fringe);
-        let lot=vec3f(.490,.522,.361)*(1.+material_grain(world,mpp,GRASS,23.,6.)*.36);
-        color+=mix(lot,roof,near_roof)*built.x+court*built.y;
+        color+=mix(meadow,roof,near_roof)*built.x+court*built.y;
     }
     if built.z>.001 {
         let ballast=select(vec3f(.507,.475,.423),vec3f(.533,.521,.481),page.paris);
@@ -1479,7 +1508,6 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
         color+=yard*built.z;
     }
     if open.x>.001 {
-        let meadow=vec3f(.490,.522,.361)*(1.+material_grain(world,mpp,GRASS,23.,6.)*.36);
         color+=meadow*open.x;
     }
     if open.y>.001 {

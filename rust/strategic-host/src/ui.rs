@@ -396,7 +396,19 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         let alpha=(crate::camera::smooth(312.5,375.,m)
             * if label.rank>3 {1.-crate::camera::smooth(1025.,1250.,m)} else {1.}) as f32;
         if readable {
-            let Some(layout) = country_labels::layout(ui.formal.skin, label.name, label.xy, label.territory, &projection) else {continue;};
+            let Some(mut layout) = country_labels::layout(ui.formal.skin, label.name, label.xy, label.territory, &projection) else {continue;};
+            if ui.formal.hud.place_filter(ui.mode)==PlaceFilter::Overview {
+                if let Object::Polity(i)=label.object {
+                    let polity=&world.polities[i];
+                    if !polity.display_only && !polity.capital.is_empty() {
+                        if let Some(point)=ui.camera.project(polity.capital_coordinates,ui.size) {
+                            // Allow for the sprite outline and the difference
+                            // between the polity and place coordinates.
+                            layout.clear_capital(point.map(|v|v as f32),map_markers::PLACE_SIZE*0.5+5.);
+                        }
+                    }
+                }
+            }
             let area = layout.area;
             if area[0]<4. || area[0]+area[2]>w-3. || area[1]<0. || area[1]+area[3]>h
                 || occupied.iter().any(|old|intersects(area,*old)) {continue;}

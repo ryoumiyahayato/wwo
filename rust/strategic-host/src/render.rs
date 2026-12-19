@@ -485,7 +485,6 @@ struct SurveyStencil {
     stamp: wgpu::RenderPipeline,
     map: wgpu::RenderPipeline,
     roads: wgpu::RenderPipeline,
-    replacement_ground: wgpu::RenderPipeline,
     solid: wgpu::RenderPipeline,
     target: Option<([u32; 2], wgpu::TextureView, Instant)>,
 }
@@ -497,9 +496,9 @@ impl SurveyStencil {
     };
 
     fn map_pipelines(device:&wgpu::Device, format:wgpu::TextureFormat, groups:&[&wgpu::BindGroupLayout],
-        shader:&wgpu::ShaderModule) -> [wgpu::RenderPipeline; 3] {
-        ["map", "map_roads", "map_replacement_ground"].map(|entry|
-            overlay_pipeline(device,format,groups,shader,"triangle",entry,&[],Some(Self::COVERAGE_MATCH)))
+        shader:&wgpu::ShaderModule) -> [wgpu::RenderPipeline; 2] {
+        [("map_triangle","map"), ("triangle","map_roads")].map(|(vertex,entry)|
+            overlay_pipeline(device,format,groups,shader,vertex,entry,&[],Some(Self::COVERAGE_MATCH)))
     }
 
     fn attachment(&self, load:wgpu::LoadOp<u32>, store:wgpu::StoreOp) -> wgpu::RenderPassDepthStencilAttachment<'_> {
@@ -826,13 +825,19 @@ impl NearGround {
 
     fn new(device:&wgpu::Device, format:wgpu::TextureFormat, groups:&[&wgpu::BindGroupLayout],
            shader:&wgpu::ShaderModule) -> Self {
+        // Join all pipelines before presenting, including those only used on zoom.
+        let (composite,(bake,motion))=rayon::join(
+            ||render_pipeline(device,format,groups,shader,"triangle","political_surface",&[]),
+            ||rayon::join(
+                ||render_pipeline(device,Self::FORMAT,groups,shader,"triangle","near_ground",&[]),
+                ||render_pipeline(device,format,groups,shader,"triangle","near_motion",&[]),
+            ),
+        );
         Self {
             resolve:render_pipeline(device,Self::FORMAT,groups,shader,"piece_layer","political_piece",&[]),
-            composite:render_pipeline(device,format,groups,shader,"triangle","political_surface",&[]),
+            composite,bake,motion,
             political:None,
-            bake:render_pipeline(device,Self::FORMAT,groups,shader,"triangle","near_ground",&[]),
             present:render_pipeline(device,format,groups,shader,"triangle","near_map",&[]),
-            motion:render_pipeline(device,format,groups,shader,"triangle","near_motion",&[]),
             target:None,
         }
     }
@@ -2684,36 +2689,41 @@ impl Renderer {
             render_pipeline(&device,format,groups,module,v,f,buffers)
         };
         let map_groups=[&glob,&pages,&close_layout,&surface.layout];
-        let globe=pipeline(&map_groups,&globe_shader,"triangle",
-            if observe_warp { "map_audit_overview" } else { "map" },&[]);
-        let near=NearGround::new(&device,format,&map_groups,&globe_shader);
-        let roads=pipeline(&map_groups,&globe_shader,"triangle","map_roads",&[]);
-        let rivers=river_source.map(|source| {
-            let proxy=events.clone();
-            std::thread::spawn(move || {
-                let result=Rivers::open(&source).map_err(|error| {
-                    error.get_ref().and_then(|inner|inner.downcast_ref::<Diagnostic>()).cloned()
-                        .unwrap_or_else(|| Diagnostic::warning("RIVER_CENTRELINES_LOAD_FAILED", "hydrology", "runtime.load",
-                            "河流中心线不可用；保留 QWG 水陆边界。", error)
-                            .with_path(&source).with_record("global river centrelines")
-                            .with_dependency("QHL river centrelines").with_expected("WWORIV01; 20-byte segment records"))
+        let (vertex,fragment)=if observe_warp { ("triangle","map_audit_overview") } else { ("map_triangle","map") };
+        let (globe,(near,roads,rivers))=rayon::join(
+            ||pipeline(&map_groups,&globe_shader,vertex,fragment,&[]),
+            || {
+                let near=NearGround::new(&device,format,&map_groups,&globe_shader);
+                let roads=pipeline(&map_groups,&globe_shader,"triangle","map_roads",&[]);
+                let rivers=river_source.map(|source| {
+                    let proxy=events.clone();
+                    std::thread::spawn(move || {
+                        let result=Rivers::open(&source).map_err(|error| {
+                            error.get_ref().and_then(|inner|inner.downcast_ref::<Diagnostic>()).cloned()
+                                .unwrap_or_else(|| Diagnostic::warning("RIVER_CENTRELINES_LOAD_FAILED", "hydrology", "runtime.load",
+                                    "河流中心线不可用；保留 QWG 水陆边界。", error)
+                                    .with_path(&source).with_record("global river centrelines")
+                                    .with_dependency("QHL river centrelines").with_expected("WWORIV01; 20-byte segment records"))
+                        });
+                        let _=proxy.send_event(crate::HostEvent::Rivers(result));
+                    });
+                    RiverLayer {
+                        rivers:None,
+                        pipeline:pipeline(&[&glob,&pages,&close_layout,&surface.layout],&globe_shader,"river_stroke","river_ink",&mesh_layout),
+                        mesh:MeshBuffers::new(&device,16384,4096),
+                    }
                 });
-                let _=proxy.send_event(crate::HostEvent::Rivers(result));
-            });
-            RiverLayer {
-                rivers:None,
-                pipeline:pipeline(&[&glob,&pages,&close_layout,&surface.layout],&globe_shader,"river_stroke","river_ink",&mesh_layout),
-                mesh:MeshBuffers::new(&device,16384,4096),
-            }
-        });
-        let [stencil_map, stencil_roads, replacement_ground] = SurveyStencil::map_pipelines(&device,format,&map_groups,&globe_shader);
+                (near,roads,rivers)
+            },
+        );
+        let [stencil_map, stencil_roads] = SurveyStencil::map_pipelines(&device,format,&map_groups,&globe_shader);
         let screen_stencil = |fragment, face| overlay_pipeline(&device,format,&[&screen_layout],&hud_shader,
             "screen_vertex",fragment,&mesh_layout,Some(face));
         let survey_stencil = SurveyStencil {
             stamp: screen_stencil("plan_coverage", wgpu::StencilFaceState {
                 pass_op:wgpu::StencilOperation::Replace, ..wgpu::StencilFaceState::IGNORE
             }),
-            map:stencil_map, roads:stencil_roads, replacement_ground, solid:screen_stencil("solid", wgpu::StencilFaceState::IGNORE),
+            map:stencil_map, roads:stencil_roads, solid:screen_stencil("solid", wgpu::StencilFaceState::IGNORE),
             target:None,
         };
         let solid=pipeline(&[&screen_layout],&hud_shader,"screen_vertex","solid",&mesh_layout);
@@ -2791,7 +2801,7 @@ impl Renderer {
         device.push_error_scope(wgpu::ErrorFilter::Validation);
         let shader=map_shader(device,globe.as_deref().unwrap_or(include_str!("globe.wgsl")),
             scenery.as_deref().unwrap_or(include_str!("landscape.wgsl")));
-        let map=render_pipeline(device,format,&groups,&shader,"triangle","map",&[]);
+        let map=render_pipeline(device,format,&groups,&shader,"map_triangle","map",&[]);
         let roads=render_pipeline(device,format,&groups,&shader,"triangle","map_roads",&[]);
         let near=NearGround::new(device,format,&groups,&shader);
         let stencil_maps=SurveyStencil::map_pipelines(device,format,&groups,&shader);
@@ -2805,7 +2815,7 @@ impl Renderer {
         self.near=near;
         self.globe=map;
         self.roads=roads;
-        [self.survey_stencil.map,self.survey_stencil.roads,self.survey_stencil.replacement_ground]=stencil_maps;
+        [self.survey_stencil.map,self.survey_stencil.roads]=stencil_maps;
         if let (Some(layer),Some(pipeline))=(&mut self.rivers,rivers) {layer.pipeline=pipeline;}
         self.surface.water_raster=water;
         self.landscape_shader=shader;
@@ -4114,35 +4124,34 @@ impl Renderer {
                     pass.set_bind_group(2,&self.close_group,&[]);
                     pass.set_bind_group(3,&self.surface.group,&[]);
                 };
-                let draw_base = |pass:&mut wgpu::RenderPass<'_>| {
+                let draw_base = |pass:&mut wgpu::RenderPass<'_>, instance:u32| {
                     bind_map(pass);
                     if let Some((ground,pipeline))=near {
                         pass.set_pipeline(pipeline);
                         pass.set_bind_group(1,ground,&[]);
-                        pass.draw(0..3,0..1);
+                        pass.draw(0..3,instance..instance+1);
                         pass.set_pipeline(&self.globe);
                         pass.set_bind_group(1,&base.group,&[]);
                     } else {
-                        pass.draw(0..3,0..1);
+                        pass.draw(0..3,instance..instance+1);
                     }
                     for (page,_,[x,y,w,h],_) in pages.iter()
                         .filter(|(_,tile,_,_)|!resolve && !tile.city_ink_only && (near.is_none() || tile.city)) {
                         pass.set_scissor_rect(*x,*y,*w,*h);
                         pass.set_bind_group(1,&page.group,&[]);
-                        pass.draw(0..3,0..1);
+                        pass.draw(0..3,instance..instance+1);
                     }
                 };
                 if mask_ground {
                     self.survey_stencil.stamp_coverage(&mut pass,&self.screen,&self.city_plan.as_ref().unwrap().buffers);
                     pass.set_pipeline(&self.survey_stencil.map);
-                    draw_base(&mut pass);
+                    draw_base(&mut pass,0);
                     pass.set_stencil_reference(1);
                     pass.set_scissor_rect(0,0,w,h);
-                    pass.set_pipeline(&self.survey_stencil.replacement_ground);
                 } else {
                     pass.set_pipeline(&self.globe);
                 }
-                draw_base(&mut pass);
+                draw_base(&mut pass,u32::from(mask_ground));
                 if let Some(layer)=self.rivers.as_ref().filter(|layer|layer.rivers.as_ref().is_some_and(Rivers::visible)) {
                     if mask_ground {
                         drop(pass);

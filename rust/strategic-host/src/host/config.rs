@@ -196,14 +196,25 @@ impl Config {
                 report.push(Diagnostic::error("ECONOMIC_STRUCTURE_INVALID", "map.economic_structure", "preflight",
                     "经济结构专题地图无法加载", error).with_path(&self.root.join("economic-structure-r68.json")));
             }
-            report.extend(crate::map_release::preflight(&crate::map_release::root(&self.root)).diagnostics);
-            report.extend(wwo_map_lab::formal_population::preflight_opening_assets(&self.root));
         }
-        // An explicitly supplied terrain/detail package can be checked independently of data/.
-        let terrain_root = self.terrain_candidate.clone().unwrap_or_else(|| self.root.join(terrain::HYDROLOGY_DIRECTORY));
-        if root_ready || self.terrain_candidate.is_some() {
-            report.extend(terrain::preflight(&terrain_root, true, self.terrain_selection,
-                self.terrain_layer_candidate.as_deref(), self.terrain_candidate.is_none()).diagnostics);
+        // Validate independent packages concurrently, keeping every diagnostic
+        // in the original order and joining before the session is opened.
+        let root=&self.root;
+        let terrain_root=self.terrain_candidate.clone().unwrap_or_else(|| root.join(terrain::HYDROLOGY_DIRECTORY));
+        let selection=self.terrain_selection;
+        let layer=self.terrain_layer_candidate.as_deref();
+        let default_terrain=self.terrain_candidate.is_none();
+        let terrain_report=||terrain::preflight(&terrain_root,true,selection,layer,default_terrain).diagnostics;
+        if root_ready {
+            let (map,(opening,terrain))=rayon::join(
+                ||crate::map_release::preflight(&crate::map_release::root(root)).diagnostics,
+                ||rayon::join(||wwo_map_lab::formal_population::preflight_opening_assets(root),terrain_report),
+            );
+            report.extend(map);
+            report.extend(opening);
+            report.extend(terrain);
+        } else if !default_terrain {
+            report.extend(terrain_report());
         }
         if root_ready || self.terrain_candidate.is_some() || self.terrain_detail.is_some() {
             let default = terrain_root.join(crate::terrain_detail::FILE_NAME);
