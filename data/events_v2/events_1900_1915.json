@@ -1,0 +1,1639 @@
+{
+  "version": 1,
+  "chains": {
+    "yangtze": {
+      "continent": "asia",
+      "scope": "lower_yangtze_viceroyalties",
+      "first_year": 1900,
+      "last_year": 1902,
+      "source": "https://history.state.gov/historicaldocuments/frus1900/d294",
+      "source_title": "刘坤一、张之洞致伍廷芳电，1900（FRUS）",
+      "historical_context": "东南督抚就长江地区保护通商和不干涉交换照会；是否兑现取决于地方秩序与执行能力。"
+    },
+    "british_reconstruction": {
+      "continent": "africa",
+      "scope": "transvaal_reconstruction",
+      "first_year": 1902,
+      "last_year": 1910,
+      "source": "https://api.parliament.uk/historic-hansard/commons/1902/jun/02/south-african-war-terms-of-peace",
+      "source_title": "英国下院：South African War—Terms of Peace，1902",
+      "historical_context": "和约以复业、地方委员会和有条件拨款处理战后恢复；承诺金额不是凭空到手的资金。"
+    },
+    "preference": {
+      "continent": "europe",
+      "scope": "british_imperial_trade_conference",
+      "first_year": 1902,
+      "last_year": 1911,
+      "source": "https://api.parliament.uk/historic-hansard/commons/1902/jun/05/preferential-tariffs-for-empire-products",
+      "source_title": "英国下院：Preferential Tariffs for Empire Products，1902",
+      "historical_context": "殖民地总理会议前，议员已要求说明帝国内关税优惠的谈判权限。"
+    },
+    "manchuria": {
+      "continent": "asia",
+      "scope": "northeast_asia_rail_negotiations",
+      "first_year": 1904,
+      "last_year": 1908,
+      "source": "https://history.state.gov/historicaldocuments/frus1905/d915",
+      "source_title": "朴次茅斯和约文本，FRUS 1905",
+      "historical_context": "和约涉及满洲铁路权益与商用原则；数据只模拟谈判，不预定任何一方胜败。"
+    },
+    "duma": {
+      "continent": "europe",
+      "scope": "russian_representative_institutions",
+      "first_year": 1905,
+      "last_year": 1909,
+      "source": "https://history.state.gov/historicaldocuments/frus1905/d805",
+      "source_title": "帝国十月宣言，驻俄使馆译本，1905",
+      "historical_context": "宣言提出公民自由及国家杜马参与立法；宣布与实际行使权力并非一事。"
+    },
+    "morocco": {
+      "continent": "africa",
+      "scope": "moroccan_customs_conference",
+      "first_year": 1905,
+      "last_year": 1912,
+      "source": "https://wwws.loc.gov/law/help/us-treaties/bevans/m-ust000001-0464.pdf",
+      "source_title": "阿尔赫西拉斯会议总议定书：银行、税收与公共工程",
+      "historical_context": "会议将财政、海关和银行组织列入商议；会议本身不能替国库生成现金。"
+    },
+    "balkan": {
+      "continent": "europe",
+      "scope": "balkan_boundary_conference",
+      "first_year": 1912,
+      "last_year": 1915,
+      "source": "https://history.state.gov/historicaldocuments/frus1913/d76",
+      "source_title": "驻希腊使节关于争议、仲裁与和会的报告，1913",
+      "historical_context": "地区各方争议涉及边界划定与仲裁；并非某个日子一到就必然爆发冲突。"
+    },
+    "canal": {
+      "continent": "north_america",
+      "scope": "panama_isthmian_works",
+      "first_year": 1903,
+      "last_year": 1915,
+      "source": "https://avalon.law.yale.edu/20th_century/pan001.asp",
+      "source_title": "1903 年美巴地峡运河公约，关于建设、经营及卫生的条款",
+      "historical_context": "条约涉及工程权限和卫生责任，不表示线路已竣工、投运或有收费权即刻到账。"
+    },
+    "mexico": {
+      "continent": "north_america",
+      "scope": "mexican_electoral_petitions",
+      "first_year": 1910,
+      "last_year": 1915,
+      "source": "https://inehrm.gob.mx/work/recursos/ExpedientesDigitales/DOCS_010/Documento12.pdf",
+      "source_title": "《圣路易斯计划》原文（INEHRM 收藏），1910",
+      "historical_context": "反连任选举纲领与地方申诉提供语境；选举改革须由本局实际政体条款证明。"
+    },
+    "sichuan": {
+      "continent": "asia",
+      "scope": "sichuan_rail_finance",
+      "first_year": 1911,
+      "last_year": 1913,
+      "source": "https://history.state.gov/historicaldocuments/frus1912/d23",
+      "source_title": "美国驻京使馆关于四川保路与税款的电报，1911",
+      "historical_context": "四川的铁路筹资争议牵动地方权益和税收；财政、地方代表与民生决定分支。"
+    },
+    "ny_credit": {
+      "continent": "north_america",
+      "scope": "new_york_clearing",
+      "first_year": 1907,
+      "last_year": 1910,
+      "source": "https://fraser.stlouisfed.org/files/docs/publications/comp/1900s/1907/compcurr_1907.pdf",
+      "source_title": "美国货币监理署 1907 年报告，关于清算所与信用紧张",
+      "historical_context": "清算受压与兑付困难须分别查证，历史上使用的清算凭证不在此生成新货币。"
+    },
+    "andes": {
+      "continent": "south_america",
+      "scope": "argentina_chile_boundary",
+      "first_year": 1900,
+      "last_year": 1908,
+      "source": "https://legal.un.org/riaa/cases/vol_IX/37-49.pdf",
+      "source_title": "安第斯边界仲裁裁决，1902，联合国《国际仲裁裁决汇编》",
+      "historical_context": "阿智边界争议经仲裁划界；地图、界桩与地方行政不是同一项事实。"
+    },
+    "australia": {
+      "continent": "oceania",
+      "scope": "australian_commonwealth_customs",
+      "first_year": 1901,
+      "last_year": 1908,
+      "source": "https://www.legislation.gov.au/C1902A00014/asmade",
+      "source_title": "澳大利亚联邦 Customs Tariff 1902，原始颁布文本",
+      "historical_context": "联邦统一关税的制度背景有明文可查；游戏分支视实际权限、税争和收入而定。"
+    }
+  },
+  "events": {
+    "yangtze.agenda": {
+      "chain": "yangtze",
+      "stage": 0,
+      "title": "江关的两封电报",
+      "text": "督署收到商会呈词，领事也在等答复：地方能否为沿江商民作保？",
+      "requires": [],
+      "all": [
+        {
+          "metric": "diplomatic_strain",
+          "op": "at_least",
+          "value": 35
+        },
+        {
+          "metric": "petitions",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "付费召集领事与商会会商",
+          "action": {
+            "kind": "payment",
+            "service": "conference_service",
+            "centimes": 360
+          },
+          "next": [
+            "yangtze.accord",
+            "yangtze.strain"
+          ]
+        },
+        "local": {
+          "label": "让地方议事者提出监督要求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 4
+          },
+          "next": [
+            "yangtze.accord"
+          ]
+        }
+      }
+    },
+    "yangtze.strain": {
+      "chain": "yangtze",
+      "stage": 1,
+      "title": "互保文书压在案头",
+      "text": "呈词未平。承诺保护的人要求先看救济与执行的账。",
+      "requires": [
+        "yangtze.agenda"
+      ],
+      "all": [
+        {
+          "metric": "unrest",
+          "op": "at_least",
+          "value": 55
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "按已核送达单支付救济",
+          "action": {
+            "kind": "payment",
+            "service": "relief_delivery",
+            "centimes": 740
+          },
+          "next": []
+        },
+        "local": {
+          "label": "让商会正式提出待遇请求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 6
+          },
+          "next": []
+        }
+      }
+    },
+    "yangtze.accord": {
+      "chain": "yangtze",
+      "stage": 1,
+      "title": "沿江互保续议",
+      "text": "地方秩序与财政尚能支持协商。此时不替玩家宣布全国性危机。",
+      "requires": [
+        "yangtze.agenda"
+      ],
+      "all": [
+        {
+          "metric": "unrest",
+          "op": "below",
+          "value": 55
+        },
+        {
+          "metric": "treasury_deficit",
+          "op": "below",
+          "value": 1
+        },
+        {
+          "metric": "food_shortfall",
+          "op": "below",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "向对方提出继续通商的协定",
+          "action": {
+            "kind": "diplomatic_intent",
+            "proposal": "trade_agreement"
+          },
+          "next": []
+        },
+        "local": {
+          "label": "支付互保公文递送费",
+          "action": {
+            "kind": "payment",
+            "service": "clerical_service",
+            "centimes": 180
+          },
+          "next": []
+        }
+      }
+    },
+    "british_reconstruction.agenda": {
+      "chain": "british_reconstruction",
+      "stage": 0,
+      "title": "复业委员会的登记册",
+      "text": "区署收到复业申请。纸面上的复业条款，和手头能支付多少，是两件事。",
+      "requires": [],
+      "all": [
+        {
+          "metric": "peace_in_force",
+          "op": "at_least",
+          "value": 1
+        },
+        {
+          "metric": "petitions",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "清点已提出的复业债权",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 320
+          },
+          "next": [
+            "british_reconstruction.accord",
+            "british_reconstruction.strain"
+          ]
+        },
+        "local": {
+          "label": "让农户代表提出分配要求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 5
+          },
+          "next": [
+            "british_reconstruction.accord"
+          ]
+        }
+      }
+    },
+    "british_reconstruction.strain": {
+      "chain": "british_reconstruction",
+      "stage": 1,
+      "title": "运到区里的口粮不足",
+      "text": "委员会的清册列出未交的口粮，承运人要求结清已交的那部分。",
+      "requires": [
+        "british_reconstruction.agenda"
+      ],
+      "all": [
+        {
+          "metric": "food_shortfall",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "向实交承运人付款",
+          "action": {
+            "kind": "payment",
+            "service": "relief_delivery",
+            "centimes": 810
+          },
+          "next": []
+        },
+        "local": {
+          "label": "登记农户对配给的要求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 6
+          },
+          "next": []
+        }
+      }
+    },
+    "british_reconstruction.accord": {
+      "chain": "british_reconstruction",
+      "stage": 1,
+      "title": "从救济簿转向复业簿",
+      "text": "粮食缺口已平，区署可以转查哪些家庭已经复业，而非再次发给同一笔款。",
+      "requires": [
+        "british_reconstruction.agenda"
+      ],
+      "all": [
+        {
+          "metric": "food_shortfall",
+          "op": "below",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "雇用账房复核复业名册",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 265
+          },
+          "next": []
+        },
+        "local": {
+          "label": "受理地方代表的监督权诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 3
+          },
+          "next": []
+        }
+      }
+    },
+    "preference.agenda": {
+      "chain": "preference",
+      "stage": 0,
+      "title": "优惠税率的授权书",
+      "text": "属地代表带来价目表。商会要求分清谈判意向和已经生效的税则。",
+      "requires": [],
+      "all": [
+        {
+          "metric": "petitions",
+          "op": "at_least",
+          "value": 1
+        },
+        {
+          "metric": "tariff_disputes",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "拨付关税会商费用",
+          "action": {
+            "kind": "payment",
+            "service": "conference_service",
+            "centimes": 275
+          },
+          "next": [
+            "preference.accord",
+            "preference.strain"
+          ]
+        },
+        "local": {
+          "label": "让进口商列出待遇诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 4
+          },
+          "next": [
+            "preference.accord"
+          ]
+        }
+      }
+    },
+    "preference.strain": {
+      "chain": "preference",
+      "stage": 1,
+      "title": "顺差行业要求优先谈判",
+      "text": "已有顺差的行业愿意以长期销路换取协商，但不能代替对方签字。",
+      "requires": [
+        "preference.agenda"
+      ],
+      "all": [
+        {
+          "metric": "trade_balance",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "提交双边贸易协定提案",
+          "action": {
+            "kind": "diplomatic_intent",
+            "proposal": "trade_agreement"
+          },
+          "next": []
+        },
+        "local": {
+          "label": "支付关税账册核对费",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 315
+          },
+          "next": []
+        }
+      }
+    },
+    "preference.accord": {
+      "chain": "preference",
+      "stage": 1,
+      "title": "没有顺差的港口质疑优惠",
+      "text": "当地账面并无顺差，港商要求在让步之前核对运费和税款。",
+      "requires": [
+        "preference.agenda"
+      ],
+      "all": [
+        {
+          "metric": "trade_balance",
+          "op": "below",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "审计港务与税款账",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 295
+          },
+          "next": []
+        },
+        "local": {
+          "label": "让港商提交待遇请求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 5
+          },
+          "next": []
+        }
+      }
+    },
+    "manchuria.agenda": {
+      "chain": "manchuria",
+      "stage": 0,
+      "title": "满洲铁路权利清单",
+      "text": "谈判代表交换经营权和通商条款的抄本。未有签署，不能先改铁路归属。",
+      "requires": [],
+      "all": [
+        {
+          "metric": "diplomatic_strain",
+          "op": "at_least",
+          "value": 40
+        },
+        {
+          "metric": "rail_claims",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付译员与会务费",
+          "action": {
+            "kind": "payment",
+            "service": "conference_service",
+            "centimes": 380
+          },
+          "next": [
+            "manchuria.accord",
+            "manchuria.strain"
+          ]
+        },
+        "local": {
+          "label": "让商会提出通行权诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 4
+          },
+          "next": [
+            "manchuria.accord"
+          ]
+        }
+      }
+    },
+    "manchuria.strain": {
+      "chain": "manchuria",
+      "stage": 1,
+      "title": "东亚议和条件仍有争执",
+      "text": "争议仍高，双方可先把不扩大对峙的意向送上谈判桌。",
+      "requires": [
+        "manchuria.agenda"
+      ],
+      "all": [
+        {
+          "metric": "diplomatic_strain",
+          "op": "at_least",
+          "value": 65
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "提出互不侵犯约案",
+          "action": {
+            "kind": "diplomatic_intent",
+            "proposal": "non_aggression"
+          },
+          "next": []
+        },
+        "local": {
+          "label": "支付线路核界勘察费",
+          "action": {
+            "kind": "payment",
+            "service": "survey",
+            "centimes": 405
+          },
+          "next": []
+        }
+      }
+    },
+    "manchuria.accord": {
+      "chain": "manchuria",
+      "stage": 1,
+      "title": "邮路与货运列入议程",
+      "text": "紧张度回落，代表转谈民用贸易；协商不等于自动移交任何线路。",
+      "requires": [
+        "manchuria.agenda"
+      ],
+      "all": [
+        {
+          "metric": "diplomatic_strain",
+          "op": "below",
+          "value": 65
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "提交双边贸易议案",
+          "action": {
+            "kind": "diplomatic_intent",
+            "proposal": "trade_agreement"
+          },
+          "next": []
+        },
+        "local": {
+          "label": "支付商运清册抄送费",
+          "action": {
+            "kind": "payment",
+            "service": "clerical_service",
+            "centimes": 165
+          },
+          "next": []
+        }
+      }
+    },
+    "duma.agenda": {
+      "chain": "duma",
+      "stage": 0,
+      "title": "地方呈词与代表资格",
+      "text": "请愿团等候答复，省署得先弄清谁有资格替工场与乡村发言。",
+      "requires": [],
+      "all": [
+        {
+          "metric": "petitions",
+          "op": "at_least",
+          "value": 1
+        },
+        {
+          "metric": "unrest",
+          "op": "at_least",
+          "value": 25
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "雇员清点呈词并登记委托",
+          "action": {
+            "kind": "payment",
+            "service": "clerical_service",
+            "centimes": 225
+          },
+          "next": [
+            "duma.accord",
+            "duma.strain"
+          ]
+        },
+        "local": {
+          "label": "让地方派系提出代表权诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 5
+          },
+          "next": [
+            "duma.accord"
+          ]
+        }
+      }
+    },
+    "duma.strain": {
+      "chain": "duma",
+      "stage": 1,
+      "title": "杜马代表要求看账",
+      "text": "有效的议事条款已经落实；代表要用新权力审阅财政，而非自动更名政府。",
+      "requires": [
+        "duma.agenda"
+      ],
+      "all": [
+        {
+          "metric": "representation_in_force",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付预算账册核查费",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 350
+          },
+          "next": []
+        },
+        "local": {
+          "label": "受理代表扩大审议权限诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 3
+          },
+          "next": []
+        }
+      }
+    },
+    "duma.accord": {
+      "chain": "duma",
+      "stage": 1,
+      "title": "宣言还没有变成议席",
+      "text": "名册已经递交，但没有有效的代表议事条款。代表要求得到下一轮答复。",
+      "requires": [
+        "duma.agenda"
+      ],
+      "all": [
+        {
+          "metric": "representation_in_force",
+          "op": "below",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "登记未获满足的参政诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 7
+          },
+          "next": []
+        },
+        "local": {
+          "label": "支付呈词分送费",
+          "action": {
+            "kind": "payment",
+            "service": "clerical_service",
+            "centimes": 150
+          },
+          "next": []
+        }
+      }
+    },
+    "morocco.agenda": {
+      "chain": "morocco",
+      "stage": 0,
+      "title": "丹吉尔的海关账本",
+      "text": "沿岸收入与借款义务摆在同一张桌上。代表想知道可核验的数目。",
+      "requires": [],
+      "all": [
+        {
+          "metric": "diplomatic_strain",
+          "op": "at_least",
+          "value": 30
+        },
+        {
+          "metric": "tariff_disputes",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "拨付海关查账费用",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 335
+          },
+          "next": [
+            "morocco.accord",
+            "morocco.strain"
+          ]
+        },
+        "local": {
+          "label": "受理港商的待遇诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 4
+          },
+          "next": [
+            "morocco.accord"
+          ]
+        }
+      }
+    },
+    "morocco.strain": {
+      "chain": "morocco",
+      "stage": 1,
+      "title": "财库缺口与银行章程",
+      "text": "收支不敷，代表面前是融资与税收条件，不是一笔白给的储备。",
+      "requires": [
+        "morocco.agenda"
+      ],
+      "all": [
+        {
+          "metric": "treasury_deficit",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付章程翻译与审计费用",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 285
+          },
+          "next": []
+        },
+        "local": {
+          "label": "让本地代表提出财政监督要求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 4
+          },
+          "next": []
+        }
+      }
+    },
+    "morocco.accord": {
+      "chain": "morocco",
+      "stage": 1,
+      "title": "港口税则送回会商",
+      "text": "国库本期无缺口，港口仍要澄清对商船适用的税收安排。",
+      "requires": [
+        "morocco.agenda"
+      ],
+      "all": [
+        {
+          "metric": "treasury_deficit",
+          "op": "below",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "提交双边通商协定提议",
+          "action": {
+            "kind": "diplomatic_intent",
+            "proposal": "trade_agreement"
+          },
+          "next": []
+        },
+        "local": {
+          "label": "支付公开税则抄送费",
+          "action": {
+            "kind": "payment",
+            "service": "clerical_service",
+            "centimes": 140
+          },
+          "next": []
+        }
+      }
+    },
+    "balkan.agenda": {
+      "chain": "balkan",
+      "stage": 0,
+      "title": "边界委员会收到两张地图",
+      "text": "边市的关务员交来互不相符的管辖清单，请求在会谈中厘清。",
+      "requires": [],
+      "all": [
+        {
+          "metric": "boundary_claims",
+          "op": "at_least",
+          "value": 1
+        },
+        {
+          "metric": "diplomatic_strain",
+          "op": "at_least",
+          "value": 30
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "付费核对测量底图",
+          "action": {
+            "kind": "payment",
+            "service": "survey",
+            "centimes": 410
+          },
+          "next": [
+            "balkan.accord",
+            "balkan.strain"
+          ]
+        },
+        "local": {
+          "label": "请求商会提出通行权意见",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 3
+          },
+          "next": [
+            "balkan.accord"
+          ]
+        }
+      }
+    },
+    "balkan.strain": {
+      "chain": "balkan",
+      "stage": 1,
+      "title": "争议地区等待仲裁",
+      "text": "尚未得到可共同承认的边界；代表不能凭一纸议案割让城镇。",
+      "requires": [
+        "balkan.agenda"
+      ],
+      "all": [
+        {
+          "metric": "diplomatic_strain",
+          "op": "at_least",
+          "value": 65
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "提出互不侵犯协商",
+          "action": {
+            "kind": "diplomatic_intent",
+            "proposal": "non_aggression"
+          },
+          "next": []
+        },
+        "local": {
+          "label": "支付边界会谈的书记费用",
+          "action": {
+            "kind": "payment",
+            "service": "conference_service",
+            "centimes": 290
+          },
+          "next": []
+        }
+      }
+    },
+    "balkan.accord": {
+      "chain": "balkan",
+      "stage": 1,
+      "title": "缓和后的边市协商",
+      "text": "边市紧张缓解，当地商人希望先恢复双方可接受的通行条款。",
+      "requires": [
+        "balkan.agenda"
+      ],
+      "all": [
+        {
+          "metric": "diplomatic_strain",
+          "op": "below",
+          "value": 65
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "提出双边贸易协定",
+          "action": {
+            "kind": "diplomatic_intent",
+            "proposal": "trade_agreement"
+          },
+          "next": []
+        },
+        "local": {
+          "label": "支付边界档案整理费",
+          "action": {
+            "kind": "payment",
+            "service": "clerical_service",
+            "centimes": 185
+          },
+          "next": []
+        }
+      }
+    },
+    "canal.agenda": {
+      "chain": "canal",
+      "stage": 0,
+      "title": "地峡工程的付款凭单",
+      "text": "工程方有了正式授权，还得逐笔核对承包商交来的勘测与清理凭单。",
+      "requires": [],
+      "all": [
+        {
+          "metric": "works_authorized",
+          "op": "at_least",
+          "value": 1
+        },
+        {
+          "metric": "contracts_pending",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付已经验收的勘测服务",
+          "action": {
+            "kind": "payment",
+            "service": "survey",
+            "centimes": 665
+          },
+          "next": [
+            "canal.accord",
+            "canal.strain"
+          ]
+        },
+        "local": {
+          "label": "让承包劳工提出待遇请求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 4
+          },
+          "next": [
+            "canal.accord"
+          ]
+        }
+      }
+    },
+    "canal.strain": {
+      "chain": "canal",
+      "stage": 1,
+      "title": "地峡卫生清单积压",
+      "text": "工程营地呈报积压的卫生勤务；书记拒绝把拨款批文当作完工凭据。",
+      "requires": [
+        "canal.agenda"
+      ],
+      "all": [
+        {
+          "metric": "sanitation_backlog",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "结清已验收的卫生勤务",
+          "action": {
+            "kind": "payment",
+            "service": "sanitation",
+            "centimes": 545
+          },
+          "next": []
+        },
+        "local": {
+          "label": "登记工人对营地待遇的要求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 6
+          },
+          "next": []
+        }
+      }
+    },
+    "canal.accord": {
+      "chain": "canal",
+      "stage": 1,
+      "title": "工程复核而非自动通航",
+      "text": "卫生欠项已清，下一笔是复核勘验服务；没有完工事实就不开放航道。",
+      "requires": [
+        "canal.agenda"
+      ],
+      "all": [
+        {
+          "metric": "sanitation_backlog",
+          "op": "below",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付已履约的测量服务",
+          "action": {
+            "kind": "payment",
+            "service": "survey",
+            "centimes": 450
+          },
+          "next": []
+        },
+        "local": {
+          "label": "支付工程凭据核对费",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 325
+          },
+          "next": []
+        }
+      }
+    },
+    "mexico.agenda": {
+      "chain": "mexico",
+      "stage": 0,
+      "title": "选举申诉抵达州署",
+      "text": "地方代表要求复核选民名册和被驳回的申诉。州署可以公开核账，也可以听取待遇要求。",
+      "requires": [],
+      "all": [
+        {
+          "metric": "petitions",
+          "op": "at_least",
+          "value": 1
+        },
+        {
+          "metric": "unrest",
+          "op": "at_least",
+          "value": 25
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "付费核审选举记录",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 240
+          },
+          "next": [
+            "mexico.accord",
+            "mexico.strain"
+          ]
+        },
+        "local": {
+          "label": "受理地方代表的程序诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 5
+          },
+          "next": [
+            "mexico.accord"
+          ]
+        }
+      }
+    },
+    "mexico.strain": {
+      "chain": "mexico",
+      "stage": 1,
+      "title": "有议席之后的监督",
+      "text": "议事规则已经落实，代表把争议从谁能进场转向谁能检查账册。",
+      "requires": [
+        "mexico.agenda"
+      ],
+      "all": [
+        {
+          "metric": "representation_in_force",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付公开记录整理费用",
+          "action": {
+            "kind": "payment",
+            "service": "clerical_service",
+            "centimes": 190
+          },
+          "next": []
+        },
+        "local": {
+          "label": "登记扩大议事监督权的要求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 3
+          },
+          "next": []
+        }
+      }
+    },
+    "mexico.accord": {
+      "chain": "mexico",
+      "stage": 1,
+      "title": "没有答复的再选争议",
+      "text": "请愿并未换来有效的代表性条款，地方代表继续追问程序。",
+      "requires": [
+        "mexico.agenda"
+      ],
+      "all": [
+        {
+          "metric": "representation_in_force",
+          "op": "below",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "登记未满足的参政诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 7
+          },
+          "next": []
+        },
+        "local": {
+          "label": "为待核卷宗安排审计",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 210
+          },
+          "next": []
+        }
+      }
+    },
+    "sichuan.agenda": {
+      "chain": "sichuan",
+      "stage": 0,
+      "title": "股款、税票与川路争议",
+      "text": "铁路股款的缴款人想知道：原有认缴凭证到了新章程下还能向谁追索？",
+      "requires": [],
+      "all": [
+        {
+          "metric": "rail_claims",
+          "op": "at_least",
+          "value": 1
+        },
+        {
+          "metric": "petitions",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "核对铁路缴款与税票",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 315
+          },
+          "next": [
+            "sichuan.accord",
+            "sichuan.strain"
+          ]
+        },
+        "local": {
+          "label": "让地方代表提交权益诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 4
+          },
+          "next": [
+            "sichuan.accord"
+          ]
+        }
+      }
+    },
+    "sichuan.strain": {
+      "chain": "sichuan",
+      "stage": 1,
+      "title": "省库短绌与保路请愿",
+      "text": "账上有赤字，请愿者无法仅凭承诺领款。地方议事者要求正式回应。",
+      "requires": [
+        "sichuan.agenda"
+      ],
+      "all": [
+        {
+          "metric": "treasury_deficit",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "登记股东和缴税人的待遇诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 7
+          },
+          "next": []
+        },
+        "local": {
+          "label": "按已交付凭证付核账费",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 295
+          },
+          "next": []
+        }
+      }
+    },
+    "sichuan.accord": {
+      "chain": "sichuan",
+      "stage": 1,
+      "title": "川路股账公开议案",
+      "text": "税收无缺口，且当地粮食供给稳定，可以谈公开账本的改革，不强迫发生革命。",
+      "requires": [
+        "sichuan.agenda"
+      ],
+      "all": [
+        {
+          "metric": "treasury_deficit",
+          "op": "below",
+          "value": 1
+        },
+        {
+          "metric": "food_shortfall",
+          "op": "below",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付公示股账的文书费用",
+          "action": {
+            "kind": "payment",
+            "service": "clerical_service",
+            "centimes": 195
+          },
+          "next": []
+        },
+        "local": {
+          "label": "受理地方议事者的监督权要求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 4
+          },
+          "next": []
+        }
+      }
+    },
+    "ny_credit.agenda": {
+      "chain": "ny_credit",
+      "stage": 0,
+      "title": "纽约清算所的隔夜清单",
+      "text": "到期未清的请求堆在清算所。会员银行要先看到可以对账的票据。",
+      "requires": [],
+      "all": [
+        {
+          "metric": "clearing_arrears",
+          "op": "at_least",
+          "value": 1
+        },
+        {
+          "metric": "withdrawal_pressure",
+          "op": "at_least",
+          "value": 35
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "付费复核逾期账户",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 405
+          },
+          "next": [
+            "ny_credit.accord",
+            "ny_credit.strain"
+          ]
+        },
+        "local": {
+          "label": "登记存户对清算次序的诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 5
+          },
+          "next": [
+            "ny_credit.accord"
+          ]
+        }
+      }
+    },
+    "ny_credit.strain": {
+      "chain": "ny_credit",
+      "stage": 1,
+      "title": "停兑之后的存户代表",
+      "text": "实际停兑使会谈更急。任何支出仍须来自现存、可支用的账户。",
+      "requires": [
+        "ny_credit.agenda"
+      ],
+      "all": [
+        {
+          "metric": "redemption_suspended",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付已交付的账户审查服务",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 340
+          },
+          "next": []
+        },
+        "local": {
+          "label": "登记存户的待遇诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 7
+          },
+          "next": []
+        }
+      }
+    },
+    "ny_credit.accord": {
+      "chain": "ny_credit",
+      "stage": 1,
+      "title": "清算紧张但兑付未停",
+      "text": "能够继续兑付的机构不应被写成已经倒闭，账上逾期事项仍待核实。",
+      "requires": [
+        "ny_credit.agenda"
+      ],
+      "all": [
+        {
+          "metric": "redemption_suspended",
+          "op": "below",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付清算凭单传递费用",
+          "action": {
+            "kind": "payment",
+            "service": "clerical_service",
+            "centimes": 145
+          },
+          "next": []
+        },
+        "local": {
+          "label": "受理储户监督清算程序的诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 3
+          },
+          "next": []
+        }
+      }
+    },
+    "andes.agenda": {
+      "chain": "andes",
+      "stage": 0,
+      "title": "安第斯山界的勘测档",
+      "text": "地方交来两份比例不同的测图，代表要求按仲裁程序清点有争议的点位。",
+      "requires": [],
+      "all": [
+        {
+          "metric": "boundary_claims",
+          "op": "at_least",
+          "value": 1
+        },
+        {
+          "metric": "petitions",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付已完成的界线测量",
+          "action": {
+            "kind": "payment",
+            "service": "survey",
+            "centimes": 420
+          },
+          "next": [
+            "andes.accord",
+            "andes.strain"
+          ]
+        },
+        "local": {
+          "label": "让边区地方议事者提出请求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 3
+          },
+          "next": [
+            "andes.accord"
+          ]
+        }
+      }
+    },
+    "andes.strain": {
+      "chain": "andes",
+      "stage": 1,
+      "title": "勘测记录尚不相合",
+      "text": "双方测量记录仍有争议，贸然改税界会产生重叠征收。",
+      "requires": [
+        "andes.agenda"
+      ],
+      "all": [
+        {
+          "metric": "survey_disputes",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付联合勘测会议费用",
+          "action": {
+            "kind": "payment",
+            "service": "conference_service",
+            "centimes": 310
+          },
+          "next": []
+        },
+        "local": {
+          "label": "登记商民对重复收费的诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 5
+          },
+          "next": []
+        }
+      }
+    },
+    "andes.accord": {
+      "chain": "andes",
+      "stage": 1,
+      "title": "界图核对后的边市",
+      "text": "技术争议已清，边市可以提出通商安排，但不能由一方自行宣称协定生效。",
+      "requires": [
+        "andes.agenda"
+      ],
+      "all": [
+        {
+          "metric": "survey_disputes",
+          "op": "below",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "提出双边通商约案",
+          "action": {
+            "kind": "diplomatic_intent",
+            "proposal": "trade_agreement"
+          },
+          "next": []
+        },
+        "local": {
+          "label": "支付清理关务档案费用",
+          "action": {
+            "kind": "payment",
+            "service": "clerical_service",
+            "centimes": 165
+          },
+          "next": []
+        }
+      }
+    },
+    "australia.agenda": {
+      "chain": "australia",
+      "stage": 0,
+      "title": "联邦关税与各州账簿",
+      "text": "关员得把旧州税账同现行联邦权限分开，货商则等着弄清应向谁申诉。",
+      "requires": [],
+      "all": [
+        {
+          "metric": "federal_customs_in_force",
+          "op": "at_least",
+          "value": 1
+        },
+        {
+          "metric": "tariff_disputes",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付核对旧税账的审计费",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 330
+          },
+          "next": [
+            "australia.accord",
+            "australia.strain"
+          ]
+        },
+        "local": {
+          "label": "受理港商的关务待遇诉求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 4
+          },
+          "next": [
+            "australia.accord"
+          ]
+        }
+      }
+    },
+    "australia.strain": {
+      "chain": "australia",
+      "stage": 1,
+      "title": "州际分账仍有缺口",
+      "text": "本期支出超过收入，港务代表要求先查分账再谈优惠，不能倒填税收。",
+      "requires": [
+        "australia.agenda"
+      ],
+      "all": [
+        {
+          "metric": "treasury_deficit",
+          "op": "at_least",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付州际分账复核费",
+          "action": {
+            "kind": "payment",
+            "service": "accounts_audit",
+            "centimes": 300
+          },
+          "next": []
+        },
+        "local": {
+          "label": "登记州级代表监督权要求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "power",
+            "points": 5
+          },
+          "next": []
+        }
+      }
+    },
+    "australia.accord": {
+      "chain": "australia",
+      "stage": 1,
+      "title": "税则公示与港口例会",
+      "text": "收支未见缺口，关署仍须向贸易商解释新的归类；公示不产生额外货物。",
+      "requires": [
+        "australia.agenda"
+      ],
+      "all": [
+        {
+          "metric": "treasury_deficit",
+          "op": "below",
+          "value": 1
+        }
+      ],
+      "options": {
+        "refer": {
+          "label": "支付税则抄送服务费",
+          "action": {
+            "kind": "payment",
+            "service": "clerical_service",
+            "centimes": 175
+          },
+          "next": []
+        },
+        "local": {
+          "label": "受理货商对分类待遇的请求",
+          "action": {
+            "kind": "faction_demand",
+            "meter": "treatment",
+            "points": 3
+          },
+          "next": []
+        }
+      }
+    }
+  }
+}
