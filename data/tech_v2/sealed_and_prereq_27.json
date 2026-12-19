@@ -1,0 +1,549 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "tech_id": "ac_distribution",
+      "requires": [
+        "electric_generators"
+      ],
+      "capabilities": [
+        "distribution_electrician",
+        "switchboard"
+      ],
+      "metered_goods": [
+        "electricity_service"
+      ],
+      "observations": [
+        "alternating_source_connected_to_test_feeder",
+        "loaded_secondary_consumer_meter_read",
+        "transformer_and_feeder_connected"
+      ],
+      "acceptance": "delivered_ac_supply_verified",
+      "subject": "ac_distribution",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "automatic_exchange",
+      "requires": [
+        "civil_telephone"
+      ],
+      "capabilities": [
+        "switching_mechanic",
+        "telephone_exchange"
+      ],
+      "metered_goods": [
+        "electricity_service"
+      ],
+      "observations": [
+        "called_line_connected",
+        "number_selector_connected_to_subscriber_lines",
+        "release_restores_available_circuit"
+      ],
+      "acceptance": "automatic_call_completed",
+      "subject": "automatic_exchange",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "budget_audit",
+      "requires": [
+        "professional_civil_service"
+      ],
+      "capabilities": [
+        "audit_office",
+        "independent_examiner"
+      ],
+      "metered_goods": [
+        "paper"
+      ],
+      "observations": [
+        "exception_register_signed",
+        "opening_and_closing_balances_reconciled",
+        "vouchers_matched_to_cash_book"
+      ],
+      "acceptance": "audit_opinion_filed",
+      "subject": "budget_audit",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "cadastral_survey",
+      "requires": [
+        "triangulation_mapping"
+      ],
+      "capabilities": [
+        "cadastral_surveyor",
+        "survey_office"
+      ],
+      "metered_goods": [
+        "paper"
+      ],
+      "observations": [
+        "parcel_boundaries_measured",
+        "parcel_register_matched_to_plan",
+        "survey_control_points_referenced"
+      ],
+      "acceptance": "signed_parcel_plan_deposited",
+      "subject": "cadastral_survey",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "chemical_processing",
+      "requires": [],
+      "capabilities": [
+        "process_chemist",
+        "process_works"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "compatible_plant_inspected",
+        "identified_feed_lot_charged",
+        "process_batch_mass_reconciled",
+        "product_identity_assayed"
+      ],
+      "acceptance": "accepted_batch_release_record",
+      "subject": "chemical_processing",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "civil_telegraph",
+      "requires": [],
+      "capabilities": [
+        "telegraph_operator",
+        "telegraph_station"
+      ],
+      "metered_goods": [
+        "paper"
+      ],
+      "observations": [
+        "dispatch_sent_between_distinct_stations",
+        "line_continuity_confirmed",
+        "powered_key_and_receiver_connected"
+      ],
+      "acceptance": "receiving_clerk_transcription_matched",
+      "subject": "civil_telegraph",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "civil_telephone",
+      "requires": [
+        "civil_telegraph"
+      ],
+      "capabilities": [
+        "subscriber_line",
+        "telephone_fitter"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "line_power_verified",
+        "transmitter_and_receiver_connected_at_both_ends",
+        "two_way_speech_exchanged_between_stations"
+      ],
+      "acceptance": "intelligibility_test_signed",
+      "subject": "civil_telephone",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "compression_ignition",
+      "requires": [
+        "internal_combustion"
+      ],
+      "capabilities": [
+        "engine_fitter",
+        "engine_test_stand"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "compression_ignition_observed_without_spark",
+        "graded_fuel_lot_metered",
+        "injection_equipment_fitted"
+      ],
+      "acceptance": "loaded_engine_run_verified",
+      "subject": "compression_ignition",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "electric_generators",
+      "requires": [],
+      "capabilities": [
+        "dynamo_test_bench",
+        "electrical_fitter"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "external_load_connected",
+        "field_and_armature_connected",
+        "prime_mover_drives_shaft"
+      ],
+      "acceptance": "electrical_delivery_measured",
+      "subject": "electric_generators",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "electrical_recording",
+      "requires": [
+        "telephone_repeaters"
+      ],
+      "capabilities": [
+        "electric_disc_cutting_lathe",
+        "recording_studio",
+        "sound_technician"
+      ],
+      "metered_goods": [
+        "electricity_service"
+      ],
+      "observations": [
+        "blank_master_disc_in_custody",
+        "powered_microphone_and_amplifier_connected",
+        "signal_inscribed_on_identified_master"
+      ],
+      "acceptance": "electric_master_playback_accepted",
+      "subject": "studio_recording_session",
+      "kind": "facility_record"
+    },
+    {
+      "tech_id": "electrolytic_aluminium",
+      "requires": [
+        "electric_generators"
+      ],
+      "capabilities": [
+        "electrolytic_smelter",
+        "smelter_operator"
+      ],
+      "metered_goods": [
+        "electricity_service"
+      ],
+      "observations": [
+        "assayed_alumina_lot_charged",
+        "energized_cell_run_recorded",
+        "metal_mass_reconciled_to_alumina_charge",
+        "qualified_electrolyte_bath_in_cell"
+      ],
+      "acceptance": "aluminium_sample_assay_accepted",
+      "subject": "smelter_output",
+      "kind": "facility_record"
+    },
+    {
+      "tech_id": "executive_budget",
+      "requires": [
+        "budget_audit",
+        "census_tabulation",
+        "tax_assessment"
+      ],
+      "capabilities": [
+        "appropriating_authority",
+        "treasury_office"
+      ],
+      "metered_goods": [
+        "paper"
+      ],
+      "observations": [
+        "authorized_period_and_limits_specified",
+        "receipts_and_prior_balance_reconciled",
+        "spending_lines_matched_to_authorities"
+      ],
+      "acceptance": "appropriation_warrant_registered",
+      "subject": "executive_budget",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "high_pressure_catalysis",
+      "requires": [
+        "chemical_processing",
+        "machine_tools"
+      ],
+      "capabilities": [
+        "qualified_process_chemist",
+        "rated_process_plant"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "contained_batch_balance_reconciled",
+        "feeds_and_catalyst_lots_traced",
+        "pressure_equipment_inspection_current"
+      ],
+      "acceptance": "catalytic_conversion_assay_accepted",
+      "subject": "high_pressure_catalysis",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "internal_combustion",
+      "requires": [
+        "machine_tools"
+      ],
+      "capabilities": [
+        "engine_fitter",
+        "engine_workshop"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "fitted_piston_and_crank_inspected",
+        "fuel_and_air_supply_connected",
+        "ignition_and_compression_verified"
+      ],
+      "acceptance": "shaft_work_under_load_measured",
+      "subject": "internal_combustion",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "machine_tools",
+      "requires": [],
+      "capabilities": [
+        "machine_shop",
+        "machinist"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "machine_spindle_and_tooling_inspected",
+        "target_dimensions_registered",
+        "workpiece_blank_in_custody"
+      ],
+      "acceptance": "machined_test_piece_within_gauge",
+      "subject": "machine_tools",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "mechanical_reaping",
+      "requires": [],
+      "capabilities": [
+        "harvest_field",
+        "reaper_operator"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "cutter_and_gathering_gear_worked",
+        "standing_crop_identified",
+        "traction_and_reaper_connected"
+      ],
+      "acceptance": "field_strip_cut_and_gathered",
+      "subject": "mechanical_reaping",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "petroleum_distillation",
+      "requires": [
+        "chemical_processing"
+      ],
+      "capabilities": [
+        "distillation_works",
+        "still_operator"
+      ],
+      "metered_goods": [
+        "crude_petroleum"
+      ],
+      "observations": [
+        "fractions_and_residue_reconciled",
+        "identified_crude_charge_logged",
+        "separation_and_condensation_recorded"
+      ],
+      "acceptance": "distinct_fractions_assayed",
+      "subject": "petroleum_distillation",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "phenolic_moulding",
+      "requires": [
+        "chemical_processing"
+      ],
+      "capabilities": [
+        "compression_press",
+        "mould_set",
+        "press_operator"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "heated_mould_cycle_recorded",
+        "pressed_part_released_intact",
+        "qualified_phenolic_moulding_compound_charged"
+      ],
+      "acceptance": "component_fits_registered_gauge",
+      "subject": "moulded_resin_component",
+      "kind": "facility_record"
+    },
+    {
+      "tech_id": "professional_civil_service",
+      "requires": [],
+      "capabilities": [
+        "appointing_authority",
+        "personnel_office"
+      ],
+      "metered_goods": [
+        "paper"
+      ],
+      "observations": [
+        "appointment_and_paid_establishment_matched",
+        "assessment_record_attested",
+        "published_exam_or_merit_rules_applied"
+      ],
+      "acceptance": "qualified_incumbent_on_register",
+      "subject": "professional_civil_service",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "qanat_irrigation",
+      "requires": [],
+      "capabilities": [
+        "maintenance_crew",
+        "qanat_gallery",
+        "water_steward"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "cleared_gallery_passage_inspected",
+        "gravity_gradient_to_outlet_surveyed",
+        "groundwater_source_surveyed",
+        "local_water_rights_mandate_recorded",
+        "water_delivered_to_registered_plots",
+        "water_shares_allocated_to_registered_users"
+      ],
+      "acceptance": "outlet_flow_measured",
+      "subject": "maintained_qanat",
+      "kind": "facility_record"
+    },
+    {
+      "tech_id": "rail_block_signalling",
+      "requires": [
+        "civil_telegraph",
+        "steam_railway"
+      ],
+      "capabilities": [
+        "block_posts",
+        "signaller"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "adjacent_posts_and_block_line_connected",
+        "clearance_acknowledged_by_receiving_post",
+        "occupied_section_held_at_danger"
+      ],
+      "acceptance": "block_working_demonstration_signed",
+      "subject": "rail_block_signalling",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "rail_dispatch",
+      "requires": [
+        "civil_telegraph",
+        "rail_standard_time"
+      ],
+      "capabilities": [
+        "dispatcher",
+        "rail_dispatch_office"
+      ],
+      "metered_goods": [
+        "paper"
+      ],
+      "observations": [
+        "distinct_stations_acknowledge_standard_time",
+        "train_movements_logged",
+        "working_timetable_and_meet_orders_issued"
+      ],
+      "acceptance": "dispatch_arrival_log_reconciled",
+      "subject": "rail_dispatch",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "stainless_steel",
+      "requires": [
+        "foundry_reference_samples"
+      ],
+      "capabilities": [
+        "assay_bench",
+        "metallurgist",
+        "steelworks"
+      ],
+      "metered_goods": [],
+      "observations": [
+        "chromium_content_assayed",
+        "heat_and_loss_balance_recorded",
+        "iron_base_and_chromium_charge_traced"
+      ],
+      "acceptance": "corrosion_comparison_accepted",
+      "subject": "corrosion_resistant_steel_grade",
+      "kind": "facility_record"
+    },
+    {
+      "tech_id": "superphosphate",
+      "requires": [
+        "field_trials"
+      ],
+      "capabilities": [
+        "agricultural_chemist",
+        "fertilizer_works"
+      ],
+      "metered_goods": [
+        "phosphate_guano"
+      ],
+      "observations": [
+        "phosphate_rock_grade_assayed",
+        "qualified_acid_charge_receipted",
+        "treated_phosphate_lot_traced"
+      ],
+      "acceptance": "soluble_phosphate_assay_accepted",
+      "subject": "superphosphate",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "tax_assessment",
+      "requires": [
+        "professional_civil_service"
+      ],
+      "capabilities": [
+        "assessment_office",
+        "assessor"
+      ],
+      "metered_goods": [
+        "paper"
+      ],
+      "observations": [
+        "applicable_levy_authority_recorded",
+        "liability_calculation_signed",
+        "taxable_base_and_owner_identified"
+      ],
+      "acceptance": "assessment_roll_registered",
+      "subject": "tax_assessment",
+      "kind": "prerequisite_record"
+    },
+    {
+      "tech_id": "thermionic_diode",
+      "requires": [
+        "electric_generators"
+      ],
+      "capabilities": [
+        "electrical_test_bench",
+        "glassworker",
+        "vacuum_workshop"
+      ],
+      "metered_goods": [
+        "electricity_service"
+      ],
+      "observations": [
+        "evacuated_envelope_and_feedthroughs_checked",
+        "heated_emitter_and_anode_installed",
+        "heater_power_supplied"
+      ],
+      "acceptance": "directional_conduction_measured",
+      "subject": "rectifier_assembly",
+      "kind": "facility_record"
+    },
+    {
+      "tech_id": "thermionic_triode",
+      "requires": [
+        "thermionic_diode"
+      ],
+      "capabilities": [
+        "electrical_fitter",
+        "vacuum_workshop"
+      ],
+      "metered_goods": [
+        "electricity_service"
+      ],
+      "observations": [
+        "emitter_grid_and_anode_in_evacuated_envelope",
+        "heater_and_plate_supplies_verified",
+        "independent_grid_control_demonstrated"
+      ],
+      "acceptance": "signal_gain_measured",
+      "subject": "thermionic_triode",
+      "kind": "prerequisite_record"
+    }
+  ]
+}
