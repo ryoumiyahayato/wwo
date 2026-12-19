@@ -7,6 +7,8 @@ use crate::formal_bootstrap::market_party::LocalPopulation;
 use crate::formal_ledger::producer_clearing::PlantInvoice;
 
 mod carryover;
+mod living;
+mod farming;
 
 fn reorder_value(funded: f64, shelf: f64, inbound: f64, price: f64) -> f64 {
     (funded - shelf - inbound).max(0.) * price
@@ -149,6 +151,17 @@ pub(crate) struct LocalInputs {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LocalMarket {
+    #[serde(default)]
+    farm: farming::Plan,
+    #[serde(default)]
+    pub(crate) staffed_jobs: Option<[u64; 4]>,
+    // Current shift only. Persist occupied posts, never a second workforce.
+    #[serde(skip)]
+    pub(crate) paid_workshop_hours: f64,
+    #[serde(skip)]
+    pub(crate) plant_hours: f64,
+    #[serde(default)]
+    disappointment: f64,
     // Old WWOB v2 slots inherit the site's opening warehouse on restore.
     #[serde(default)]
     pub warehouse: Option<warehouse::Warehouse>,
@@ -203,6 +216,8 @@ pub(crate) struct LocalMarket {
 #[derive(Clone, Copy, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ClassAccount {
+    #[serde(default)]
+    pub(crate) living: living::Living,
     pub cash: f64,
     pub income: f64,
     pub spending: f64,
@@ -453,12 +468,16 @@ impl MacroEconomy {
     pub(crate) fn household_demand_scales(&self, unit: Option<&str>) -> Option<[[u64;2];5]> {
         use crate::formal_household::demand::{self,Tier};
         let mut totals = [[0u64;3];5];
+        let mut premiums = [[0u128; 2]; 5];
         let mut observed = false;
         for node in self.local.values().filter(|n| unit.is_none_or(|u| n.unit == u)) {
             let Some(accounts) = node.class_accounts else {continue};
             for (c,a) in accounts.iter().enumerate() {
                 let Some(basic) = a.basic_cost_centimes else {continue};
                 observed = true;
+                for (p,t) in premiums[c].iter_mut().zip([Tier::Ordinary,Tier::Affluent]) {
+                    *p += u128::from(basic) * u128::from(a.living.scale(t,demand::BP));
+                }
                 for (sum,value) in totals[c].iter_mut().zip([
                     // Reconstruct cash immediately before this day's purchases.
                     (a.cash + a.spending - a.closing_income.unwrap_or(0) as f64)
@@ -470,7 +489,11 @@ impl MacroEconomy {
         }
         observed.then(|| std::array::from_fn(|c| {
             let [cash,income,basic] = totals[c];
-            [Tier::Ordinary,Tier::Affluent].map(|tier| demand::scale_bp(&demand::parameters().profiles[c],tier,cash,income,basic,100,100))
+            std::array::from_fn(|i| {
+                let tier = [Tier::Ordinary,Tier::Affluent][i];
+                let scale = demand::scale_bp(&demand::parameters().profiles[c],tier,cash,income,basic,100,100);
+                demand::mul_div(scale, (premiums[c][i] / u128::from(basic.max(1))) as u64, demand::BP)
+            })
         }))
     }
 
@@ -524,6 +547,8 @@ impl MacroEconomy {
             self.local.insert(
                 id.into(),
                 LocalMarket {
+                    farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+                    paid_workshop_hours: 0., plant_hours: 0.,
                     warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
                     internal_use: BTreeMap::new(),
                     private_exports: BTreeMap::new(),
@@ -640,10 +665,13 @@ impl MacroEconomy {
             } else {
                 node.warehouse = expected.warehouse.clone();
             }
-            if node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
+            if node.staffed_jobs.is_some_and(|jobs| jobs[1] != 0
+                || jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
+                || !node.farm.valid() || !(0.0..=1.).contains(&node.disappointment)
+                || node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
                 || node.class_accounts.is_some_and(|accounts| {
                 accounts.iter().any(|a| {
-                    a.basic_cost_centimes.is_some_and(|q| q > MAX_AMOUNT as u64)
+                    !a.living.valid() || a.basic_cost_centimes.is_some_and(|q| q > MAX_AMOUNT as u64)
                         || a.unpaid_income.is_some_and(|q| !q.is_finite() || q < 0.)
                         || a.closing_income.is_some_and(|q| !(1..=MAX_AMOUNT).contains(&q))
                         || [a.cash, a.income, a.spending]
@@ -906,6 +934,9 @@ impl MacroEconomy {
 
                 }
                 node.close_retail_income(ledger, id, &market.id, *minute)?;
+                for a in node.class_accounts.as_mut().unwrap().iter_mut().take(4) {
+                    a.living.surplus = a.living.surplus.saturating_add(a.income as i64 - a.spending as i64);
+                }
                 let due = node.class_accounts.unwrap_or_default().iter()
                     .map(|a| a.unpaid_income.unwrap_or_default()).sum::<f64>();
                 // The received portion is now actual cash in the market's
@@ -1043,6 +1074,7 @@ pub(super) fn staple(id: &str) -> bool {
 const SMALLHOLDER: usize = 1;
 
 struct Rations {
+    buy: Vec<f64>,
     needs: Vec<f64>,
     eaten: Vec<f64>,
 }
@@ -1142,8 +1174,12 @@ fn affordable_staples(
 }
 
 impl LocalMarket {
+    #[cfg(test)]
+    pub(crate) fn crop_shift_hours(&self) -> f64 { self.farm.shifted_hours }
+
     pub(crate) fn unrest_bp(&self) -> u16 {
-        ((1. - (0.7 * self.nutrition + 0.3 * self.satisfaction)) * 10_000.).round() as u16
+        ((1. - (0.7 * self.nutrition + 0.3 * self.satisfaction) + 0.3 * self.disappointment)
+            .clamp(0., 1.) * 10_000.).round() as u16
     }
 
     fn settle(
@@ -1320,6 +1356,7 @@ impl LocalMarket {
         }
         // Both passes of the harvest draw on the same ration balance.
         let mut rations = Rations {
+            buy: vec![0.; goods.len()],
             needs: own_plan,
             eaten: vec![0.; goods.len()],
         };
@@ -1367,6 +1404,7 @@ impl LocalMarket {
         let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
         substitute(catalog, rows, &mut household, &shelf);
         let own_shelf: Vec<_> = shelf.iter().map(|q| q * pop.classes[SMALLHOLDER]).collect();
+        for (need, buy) in rations.needs.iter_mut().zip(&rations.buy) { *need += buy; }
         substitute(catalog, rows, &mut rations.needs, &own_shelf);
         // Preserve the last funded book before today's purchases replace it.
         let previous: Vec<_> = goods.iter()
@@ -1705,6 +1743,8 @@ impl LocalMarket {
                 requirements[j] += batches * q;
             }
         }
+        payroll += self.farm.allocate(catalog, &self.unit, pop, rows, processes, &mut plans,
+            &requirements, self.nutrition, rations);
         let labor_share = if labor > 0. {
             ((pop.hours - plant_hours).max(0.) / labor).min(1.)
         } else {
@@ -1718,6 +1758,8 @@ impl LocalMarket {
         let mut input_orders = vec![0.; goods.len()];
         let mut inputs_used = vec![0.; goods.len()];
         self.worked_hours = plant_hours;
+        self.plant_hours = plant_hours;
+        self.paid_workshop_hours = 0.;
         let mut wages = 0.;
         // A recipe blocked by stock or district limits leaves part of its
         // payroll and shift unused. Offer the remaining hours and cash once
@@ -1781,6 +1823,10 @@ impl LocalMarket {
                 self.worked_hours += worked;
                 let payroll = 0.72 * (added_value - materials).max(0.);
                 wages += payroll;
+                if payroll > 0. { self.paid_workshop_hours += worked; }
+                if process.inputs.is_empty() {
+                    self.farm.harvest_pay(&goods[process.outputs[0].0].commodity_id, hours, worked, payroll);
+                }
                 if let Some(recipe) = process.recipe.filter(|_| *completed == 0. && worked > 0. && payroll > 0.) {
                     let observed = payroll / worked;
                     self.workshop_hourly_wages.entry(recipe.into())
@@ -1837,7 +1883,11 @@ impl LocalMarket {
         };
         let mut accounts = self.class_accounts.unwrap_or_else(|| shares.map(|share|
             ClassAccount { cash: share * self.household_cash, ..Default::default() }));
-        let claims = earned_shares(shares, wages, proprietor_income);
+        // The smallholders supplied the diverted labor. Assign only their
+        // realized part of existing payroll, with the usual cash/claims split.
+        let crop_pay = self.farm.earnings.min(wages);
+        let mut claims = earned_shares(shares, wages - crop_pay, proprietor_income);
+        claims[SMALLHOLDER] += crop_pay;
         let claimed: f64 = claims.iter().sum();
         for (c, a) in accounts.iter_mut().enumerate() {
             let accrued = if claimed > 0. {
@@ -1898,7 +1948,16 @@ impl LocalMarket {
             spending: 0,
         });
         let (purchases, basic) = demand::settle_precise(&fixed_goods, &mut stock, &mut fixed_accounts,
-            |i, c, factor| carryover::order(&mut remainders[i][c], class_needs[c][i], factor));
+            |i, c, factor| carryover::order(&mut remainders[i][c], class_needs[c][i],
+                accounts[c].living.scale(fixed_goods[i].tier, factor)));
+        self.disappointment = 0.;
+        for c in 0..4 {
+            if shares[c] <= 0. { continue; }
+            let level = &mut accounts[c].living;
+            level.checkout(&fixed_goods, &class_needs[c], &purchases.by_class, c);
+            self.disappointment += shares[c] * level.disappointment;
+        }
+        self.disappointment = self.disappointment.min(1.);
         let spending = fixed_accounts.map(|a| a.spending as i64);
         match checkout {
             Some(Checkout::Planned { spent, .. }) => *spent = spending,
@@ -2068,6 +2127,8 @@ mod migration_cash_tests {
 
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
+            farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+            paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,
             internal_use: BTreeMap::new(),
             private_exports: BTreeMap::new(),

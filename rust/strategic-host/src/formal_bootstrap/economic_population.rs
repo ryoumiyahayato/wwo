@@ -1,4 +1,5 @@
 use super::{GameClock, InitialWorld};
+mod mobility;
 use rayon::prelude::*;
 use std::{collections::BTreeMap, io};
 
@@ -147,6 +148,7 @@ impl InitialWorld {
     ) -> io::Result<()> {
         let minute = boundary.snapshot().total_minutes;
         let day = boundary.current_day();
+        self.review_classes(boundary, inputs)?;
         let cache = self.intraday.exposure.take().filter(|(stamp, _)| *stamp == self.exposure_stamp(boundary));
         let book = self.administrative_market_book.as_ref().unwrap();
         // Births and deaths only change membership in their own pool. Compute

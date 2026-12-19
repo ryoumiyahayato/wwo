@@ -127,6 +127,25 @@ impl Ledger {
         self.transfer(&redemption, &seller, super::SOURCE, total, minute, "producer_receipts", center)
     }
 
+    /// Reclassification moves only free savings. Reuse the cohort transfer
+    /// category so receipts cannot become wages or fresh producer earnings.
+    pub(crate) fn move_class_savings(&mut self, center: &str, minute: i64,
+        from: usize, to: usize, moved: u64, population: u64, held: f64) -> io::Result<i64> {
+        if from >= 4 || to >= 4 || from == to || moved == 0 || moved > population
+            || !held.is_finite() || held < 0. {
+            return Err(invalid("invalid class movement"));
+        }
+        let free = self.household_wallets(center, minute)?[from].available
+            .saturating_sub(held.ceil() as i64).max(0);
+        let cash = (i128::from(free) * i128::from(moved) / i128::from(population)) as i64;
+        if cash > 0 {
+            self.transfer(&format!("class-shift:{center}:{minute}:{from}:{to}"),
+                &format!("account:{}",owner(center,from)), &format!("account:{}",owner(center,to)),
+                cash, minute, "cohort_migration", center)?;
+        }
+        Ok(cash)
+    }
+
     /// Move the existing spendable share with its households. This is neither
     /// income at the destination nor another retail purchase at the origin.
     pub(crate) fn move_household_savings(&mut self, origin: &str, destination: &str,

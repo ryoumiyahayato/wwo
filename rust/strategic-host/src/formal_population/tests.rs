@@ -274,6 +274,20 @@ fn rural_market_population_audit_counts_only_settled_crossings() {
     assert_eq!(pop.settled_migration(DAY, |_| true), RegionalMigration::default());
 }
 
+#[test]
+fn p495c_habits_change_market_baskets() {
+    let pop = Population::initialize(["empire_of_japan", "kingdom_of_italy",
+        "khedivate_of_egypt", "united_states_1900"].map(|id| (id.to_string(), 10000)).into());
+    let basket = |id| pop.market_household_inputs(id, 10000, GameClock::default(),0, |_| 0,
+        |_| Some(households::HouseholdCommodity { unit:"kg", mass_kg:1, daily_units_per_person:0. })).1;
+    let [jp,it,eg,us] = ["empire_of_japan", "kingdom_of_italy", "khedivate_of_egypt", "united_states_1900"].map(basket);
+    let q = |rows: &[households::HouseholdNeed<&str>], id: &str| rows.iter().find(|r| r.id == id).unwrap().quantity;
+    assert!(q(&jp,"tea") > q(&it,"tea"));
+    assert!(q(&it,"coffee") > q(&jp,"coffee"));
+    for good in ["fine_wine_spirits","meat"] { assert!(q(&eg,good) < q(&us,good)); }
+    assert!(q(&eg,"sugar") > q(&jp,"sugar"));
+}
+
 fn test_commodity(id: &str) -> Option<households::HouseholdCommodity<'static>> {
     // Unequal packages expose accidental substitution by raw catalogue units.
     let mass_kg = match id {

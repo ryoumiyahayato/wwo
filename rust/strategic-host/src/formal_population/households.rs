@@ -109,7 +109,14 @@ impl Population {
         civilian_adults += 0.55 * (unknown - unknown_reserved as f64).max(0.);
         let (region, urban) = self.household_profile(pool);
         let (_, labor_hours) = super::workforce::potential_labor(region, urban, civilian_adults);
-        let basket = regional_basket(region, urban, &people, (1., 0.), &catalogue);
+        let mut basket = regional_basket(region, urban, &people, (1., 0.), &catalogue);
+        let weights = self.habit_weights(pool, residents);
+        for row in &mut basket {
+            if let Some(i) = ["tea", "coffee", "fine_wine_spirits", "meat", "sugar"]
+                .iter().position(|&id| row.id == id) {
+                row.quantity *= weights[i];
+            }
+        }
         (labor_hours.round() as u64, basket)
     }
 
