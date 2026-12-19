@@ -114,7 +114,7 @@ fn sites<'a>(
         let Some(place) = id.strip_prefix("market:center:") else {
             continue;
         };
-        let Some(point) = world.place_coordinates(place) else {
+        let Some(point) = super::market_coordinates(world, place) else {
             continue;
         };
         if !routed(world, unit, place) {

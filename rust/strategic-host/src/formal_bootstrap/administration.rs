@@ -5,6 +5,7 @@ use crate::administrative::{
 use std::{collections::BTreeMap, sync::Arc};
 
 mod markets;
+pub use markets::CommercialMarketSite;
 pub(in crate::formal_bootstrap) use markets::MarketBook;
 pub use markets::MarketPopulation;
 
@@ -87,7 +88,7 @@ impl InitialWorld {
             for (id, node) in &book.nodes {
                 let latitude = id.strip_prefix("market:center:")
                     .or_else(|| self.transport.network().area_node(&node.unit))
-                    .and_then(|place| self.place_coordinates(place)).map(|point| point[1])
+                    .and_then(|place| markets::market_coordinates(self, place)).map(|point| point[1])
                     .or_else(|| {
                         let districts = &node.resources.districts;
                         (!districts.is_empty()).then(|| districts.iter().map(|d| d.point[1]).sum::<f64>()
