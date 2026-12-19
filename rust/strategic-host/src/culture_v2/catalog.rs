@@ -128,19 +128,8 @@ struct Rule {
 pub struct Profile {
     pub label: String,
     pub polity_examples: Vec<String>,
-    pub scope_note: String,
     weights: Vec<Weight>,
     dietary_rules: Vec<Rule>,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Calibration {
-    weight_basis: String,
-    scope: String,
-    affinity_basis: String,
-    sources: Vec<String>,
-    matrix_links: Vec<String>,
-    census_scope: String,
 }
 type Matrix = Index<Index<u16>>;
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -148,7 +137,6 @@ type Matrix = Index<Index<u16>>;
 struct Data {
     schema_version: u16,
     year: u16,
-    calibration: Calibration,
     spheres: Index<Profile>,
     faiths: Index<Profile>,
     sphere_affinity: Matrix,
@@ -353,7 +341,6 @@ fn validate_group(
         p.dietary_rules
             .sort_by(|a, b| (&a.commodity, a.applies_to).cmp(&(&b.commodity, b.applies_to)));
         if p.label.trim().is_empty()
-            || p.scope_note.trim().is_empty()
             || p.polity_examples.is_empty()
             || p.polity_examples.iter().any(|u| !units.contains(u))
             || p.polity_examples.windows(2).any(|w| w[0] == w[1])
@@ -374,7 +361,14 @@ fn validate_group(
         for r in &p.dietary_rules {
             if !faith
                 || !goods.contains(&r.commodity)
-                || (r.applies_to != AppliesTo::WholeGood && r.commodity != "meat")
+                // Aggregate meat never proves the animal source. Only catalogue lots
+                // specifically identified as alcohol or tobacco may be vetoed whole.
+                || match r.applies_to {
+                    AppliesTo::WholeGood => !matches!(
+                        r.commodity.as_str(), "fine_wine_spirits" | "cigars" | "tobacco"
+                    ),
+                    AppliesTo::Pork | AppliesTo::Beef => r.commodity != "meat",
+                }
                 || !rules.insert((&r.commodity, r.applies_to))
             {
                 return Err(format!("invalid dietary rule in {id}"));
@@ -396,6 +390,41 @@ mod tests {
     fn load(v: Value) -> Result<Catalog, String> {
         Catalog::from_json(&v.to_string())
     }
+
+    #[test]
+    fn opening_rules_are_exact_and_cannot_ban_all_meat_or_unrelated_goods() {
+        let c = catalog();
+        let (weights, rules) = c.spheres().values().chain(c.faiths().values())
+            .fold((0, 0), |(w, r), p| (w + p.weights.len(), r + p.dietary_rules.len()));
+        assert_eq!((weights, rules, c.goods.len()), (120, 10, 67));
+        for good in ["meat", "rice", "fish", "paper"] {
+            let mut v = doc();
+            v["faiths"]["sunni"]["dietary_rules"][0] =
+                json!({"commodity": good, "applies_to": "whole_good"});
+            assert!(load(v).is_err(), "{good}");
+        }
+    }
+
+    #[test]
+    fn culture_metadata_cannot_return_to_the_runtime_catalog() {
+        for field in ["calibration", "sources", "historical_basis", "source", "citation",
+                      "reference", "dev_note", "audit_note"] {
+            let mut v = doc();
+            v[field] = json!("editorial");
+            assert!(load(v).is_err(), "{field}");
+        }
+        let mut v = doc();
+        v["faiths"]["sunni"]["scope_note"] = json!("按原始普查");
+        assert!(load(v).is_err());
+        let c = catalog();
+        for profile in c.spheres().values().chain(c.faiths().values()) {
+            for forbidden in ["仅供参考", "模型估计", "待人工复核", "史实原型",
+                              "按原始普查", "未强行细分", "按当年资料"] {
+                assert!(!profile.label.contains(forbidden));
+            }
+        }
+    }
+
     #[test]
     fn exact_named_architecture_and_goods() {
         let c = catalog();

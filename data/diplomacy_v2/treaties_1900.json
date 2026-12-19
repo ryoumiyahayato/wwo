@@ -1,7 +1,6 @@
 {
   "version": 1,
   "as_of": 19000101,
-  "scope": "Selected verified instruments still in force 1900-01-01. modeled_from is the scenario's coverage start, not ratification. Null end means no termination scheduled by this opening data, not a perpetual historical claim. Only clauses with represented conditions are executable. No synthetic peacetime embargo/blockade, future alliance, or retroactive claims.",
   "instruments": [
     {
       "id": "anglo_argentine_1825",
@@ -13,10 +12,6 @@
         "argentina_1900",
         "british_isles_1900"
       ],
-      "references": [
-        "https://static.ign.gob.ar/anida/01AYEM/05malv/d_ayem_malv_1825_tratadoamistad_notas_1970.pdf#page=6 — Argentine official treaty collection, article IV"
-      ],
-      "scope": "United Provinces represented by Argentina. Reciprocal no-higher import duties on like goods of third states within the treaty's scope. No universal fixed tariff or automatic extension to all colonial markets.",
       "clauses": [
         {
           "type": "mfn",
@@ -40,10 +35,6 @@
         "ottoman_empire",
         "russian_empire"
       ],
-      "references": [
-        "https://legal.un.org/riaa/cases/vol_XI/421-447.pdf#page=16 — Permanent Court of Arbitration, convention art I: 100 annual installments, 350000 Turkish pounds, no interest"
-      ],
-      "scope": "Documentary sovereign war indemnity only, not Russian private claims and not cash credited to the treasury. The host supplies the reconciled installment ordinal; no invented opening arrears or exchange rate.",
       "clauses": [
         {
           "type": "annual_payable",
@@ -65,10 +56,6 @@
         "austria_hungary",
         "german_empire"
       ],
-      "references": [
-        "https://avalon.law.yale.edu/19th_century/dualalli.asp — articles I–II"
-      ],
-      "scope": "Reciprocal obligation against Russian attack or an external attack effectively backed by Russia. Benevolent neutrality alone is not an aid obligation.",
       "clauses": [
         {
           "type": "alliance",
@@ -110,11 +97,6 @@
         "country_fra",
         "russian_empire"
       ],
-      "references": [
-        "https://avalon.law.yale.edu/19th_century/frrumil.asp — convention article 1",
-        "https://mek.oszk.hu/07100/07162/pdf/secret02pribuoft.pdf#page=231 — exchange completing acceptance, 1893–94"
-      ],
-      "scope": "Opening includes the approved 1892 convention, not merely negotiations. Italy attacking France or Austria-Hungary attacking Russia requires German support. Mobilization/consultation is not automatic entry.",
       "clauses": [
         {
           "type": "alliance",
@@ -158,10 +140,6 @@
         "german_empire",
         "kingdom_of_belgium"
       ],
-      "references": [
-        "https://www.dekamer.be/FLWB/PDF/digidoc/DPS/K3030/K30300172/K30300172.pdf#page=91 — Belgian parliamentary treaty collection, 1891 commercial convention, articles II–III"
-      ],
-      "scope": "General reciprocal MFN for like goods. Article III specific tariff tables not reconstructed as one percentage; does not extend the German–Luxembourg internal frontier exemption.",
       "clauses": [
         {
           "type": "mfn",
@@ -185,11 +163,6 @@
         "german_empire",
         "grand_duchy_of_luxembourg"
       ],
-      "references": [
-        "https://anlux.public.lu/dam-assets/pdf-statiques/tableau-tri-ada-2023.pdf#page=3 — Luxembourg customs authority, 1872 renewal",
-        "https://history.state.gov/historicaldocuments/frus1919Parisv13/ch12subch2 — later termination of the customs convention of 1872"
-      ],
-      "scope": "Union-internal ordinary customs duty only for goods in free circulation. This is not an excise waiver or MFN comparator for outside exporters.",
       "clauses": [
         {
           "type": "customs_union",
@@ -208,11 +181,6 @@
         "german_empire",
         "ottoman_empire"
       ],
-      "references": [
-        "https://pbc.gda.pl/Content/76552/Nr_17.pdf?handler=pdf — Reichs-Gesetzblatt 1891 Nr.17, articles V–VI, XXV and final protocol",
-        "https://api.parliament.uk/historic-hansard/commons/1900/may/22/turkey-proposed-increased-duties-on — 8% general reference, not a uniform ceiling for the German schedule"
-      ],
-      "scope": "German-origin goods into the Ottoman Empire: Art V caps (all imposts included) for specified sugar/flour grades per 100 kg; no fabricated equivalent percentage. Other tariff schedules, excise and monopolies are not inferred. Only comparable general MFN concessions are eligible, not customs-union rates.",
       "clauses": [
         {
           "type": "mfn",
@@ -272,12 +240,6 @@
         "british_isles_1900",
         "qing_empire"
       ],
-      "references": [
-        "https://worldjpn.net/documents/texts/pw/18581108.T1E.html — tariff rules I–II",
-        "https://worldjpn.net/documents/texts/pw/18580626.T1E.html — article LIV",
-        "https://history.state.gov/historicaldocuments/frus1922v01/d88 — Chinese delegation on 1858 specific tariff until 1902"
-      ],
-      "scope": "Rule I: 5% market value only for unenumerated taxable goods, not articles on the specific schedule, exempt goods or every good at its current value. Direction limited to imports into China; no invented commodity classifications. Rules II–III: the foreign treaty-port import duty is waived on flour, butter and soap. Salt imports under this instrument are prohibited. No blanket arms restriction or identical rule for separate frontier conventions.",
       "clauses": [
         {
           "type": "unenumerated_cap",
@@ -329,11 +291,6 @@
         "qing_empire",
         "united_states_1900"
       ],
-      "references": [
-        "https://www.govinfo.gov/content/pkg/STATUTE-12/pdf/STATUTE-12-Pg1069.pdf#page=9 — treaty tariff and appended trade rules, Shanghai 8 Nov 1858",
-        "https://history.state.gov/historicaldocuments/frus1922v01/d88 — 1858 schedule context"
-      ],
-      "scope": "United States tariff and Rule 1: only unenumerated taxable imports into China. No Boxer Protocol indemnity in the 1900-01-01 opening. Rules II–III: the foreign treaty-port import duty is waived on flour, butter and soap. Salt imports under this instrument are prohibited. No blanket arms restriction or identical rule for separate frontier conventions.",
       "clauses": [
         {
           "type": "unenumerated_cap",
@@ -381,10 +338,6 @@
         "german_empire",
         "kingdom_of_italy"
       ],
-      "references": [
-        "https://mjp.univ-perp.fr/traites/1891triplice2.htm — articles II, III, X and XIV; 1902 renewal is a different instrument"
-      ],
-      "scope": "Article II asymmetric; article III requires two outside great powers, not just two opponents. Article X is a requested, fact-dependent exception. No unrestricted rights of way. 1902 replacement excluded from opening.",
       "clauses": [
         {
           "type": "alliance",
@@ -479,10 +432,6 @@
         "british_isles_1900",
         "kingdom_of_portugal"
       ],
-      "references": [
-        "https://history.blog.gov.uk/2016/05/09/historys-unparalleled-alliance-the-anglo-portuguese-treaty-of-windsor-9th-may-1386/ — UK National Archives E 30/310; text and later confirmations"
-      ],
-      "scope": "England's rights represented by the British sovereign; conservative on-request external defense subset. Not a standing supply, transit or blanket offensive permission.",
       "clauses": [
         {
           "type": "alliance",

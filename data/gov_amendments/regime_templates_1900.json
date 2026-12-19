@@ -1,7 +1,6 @@
 {
   "version": 1,
   "stability_days": 30,
-  "description": "规则族目录，不是开局国家名册或历史解锁日期。连续30日是玩法参数，不是历史统计；未列举的四轴组合也可实施并稳定。",
   "templates": [
     {"id":"absolute_monarchy","name_zh":"君主专制","combinations":[
       {"local":"Gentry","property":"PrivateMarket","central":"Monarch","head":"Hereditary"},

@@ -35,8 +35,6 @@ mod trade_tests {
                     modeled_from: day,
                     until_exclusive: None,
                     parties: [A.into(), B.into()].into(),
-                    references: ["test-only:order".into()].into(),
-                    scope: "scenario test only".into(),
                     clauses: [t::Clause::Embargo {
                         exporter: A.into(),
                         destination: B.into(),
@@ -1046,10 +1044,6 @@ mod route_tests {
             modeled_from: 19000101,
             until_exclusive: Some(19000110),
             parties: parties.iter().map(|s| (*s).to_string()).collect(),
-            references: ["in-game authorized decision fixture".into()]
-                .into_iter()
-                .collect(),
-            scope: "Deterministic scenario, not opening history".into(),
             clauses: clauses.iter().cloned().collect(),
         };
         b.diplomacy
@@ -1309,5 +1303,148 @@ fn archive_rejects_unknown_version_and_broken_native_contract_book() {
         let mut damaged = clean.clone();
         *damaged.pointer_mut(path).unwrap() = value;
         assert!(serde_json::from_value::<V2SystemsBundle>(damaged).is_err());
+    }
+}
+
+mod nine_pillars_immersion {
+    use serde_json::Value;
+    use std::{fs, path::{Path, PathBuf}};
+
+    const MODULES: [&str; 9] = [
+        "gov_amendments", "character_v2", "events_v2", "transport_v2", "intel_v2",
+        "media_v2", "org_v2", "diplomacy_v2", "culture_v2",
+    ];
+    const FORBIDDEN_KEYS: &[&str] = &[
+        "historical_basis", "historical_context", "source", "sources", "source_title",
+        "citation", "citations", "reference", "references", "dev_note", "audit_note",
+        "coordinate_source", "scope_note", "route_note", "evidence", "provenance", "calibration",
+    ];
+    const FORBIDDEN_COPY: &[&str] = &[
+        "仅供参考", "模型估计", "待人工复核", "史实原型", "按原始普查", "未强行细分",
+        "按当年资料", "待核", "开发备注", "测试口径",
+    ];
+    fn files(dir: &Path, extension: &str, output: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let entry = entry.unwrap();
+            let path = entry.path();
+            if entry.file_type().unwrap().is_dir() {
+                files(&path, extension, output);
+            } else if path.extension().and_then(|s| s.to_str()) == Some(extension) {
+                output.push(path);
+            }
+        }
+    }
+    fn no_copy(text: &str, path: &str) {
+        for term in FORBIDDEN_COPY {
+            assert!(!text.contains(term), "{path}: runtime text contains {term}");
+        }
+    }
+    fn check_json(value: &Value, path: &str) {
+        match value {
+            Value::Object(map) => {
+                for (key, value) in map {
+                    let key_path = format!("{path}/{key}");
+                    assert!(
+                        !FORBIDDEN_KEYS.contains(&key.to_ascii_lowercase().as_str()),
+                        "{key_path}: move editorial metadata to the offline archive"
+                    );
+                    check_json(value, &key_path);
+                }
+            }
+            Value::Array(items) => {
+                for (index, value) in items.iter().enumerate() {
+                    check_json(value, &format!("{path}/{index}"));
+                }
+            }
+            Value::String(s) => no_copy(s, path),
+            _ => {}
+        }
+    }
+    #[test]
+    fn opening_catalogues_have_no_runtime_provenance_or_editorial_copy() {
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let mut catalogues = Vec::new();
+        for module in MODULES {
+            let dir = data.join(module);
+            if dir.exists() {
+                files(&dir, "json", &mut catalogues);
+            } else {
+                assert!(matches!(module, "intel_v2" | "media_v2" | "org_v2"));
+            }
+        }
+        assert!(catalogues.len() >= 7, "all baseline catalogues must be present");
+        catalogues.sort();
+        for path in catalogues {
+            let parsed: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            check_json(&parsed, &path.display().to_string());
+        }
+    }
+    #[test]
+    fn migrated_references_still_cover_every_treaty_edge_and_exclusion() {
+        const ARCHIVE: &str = include_str!("../../../../docs/v2_9pillars_provenance_archive.md");
+        fn archived(name: &str) -> Value {
+            let heading = format!("### `{name}`");
+            let normalized = ARCHIVE.replace("\r\n", "\n");
+            let after = normalized.split_once(&heading).unwrap().1;
+            let json = after.split_once("```json\n").unwrap().1.split_once("\n```").unwrap().0;
+            serde_json::from_str(json).unwrap()
+        }
+        let treaty_archive = archived("data/diplomacy_v2/treaties_1900.json");
+        let catalogue: Value = serde_json::from_str(include_str!(
+            "../../../../data/diplomacy_v2/treaties_1900.json"
+        )).unwrap();
+        for treaty in catalogue["instruments"].as_array().unwrap() {
+            let id = treaty["id"].as_str().unwrap();
+            let references = treaty_archive["instruments"][id]["references"].as_array().unwrap();
+            assert!(!references.is_empty());
+            assert!(references.iter().all(|r| r.as_str().unwrap().starts_with("https://")));
+        }
+        for (file, text) in [
+            ("data/transport_v2/international_rail_1900_expanded.json", include_str!(
+                "../../../../data/transport_v2/international_rail_1900_expanded.json"
+            )),
+            ("data/transport_v2/maritime_corridors_1900.json", include_str!(
+                "../../../../data/transport_v2/maritime_corridors_1900.json"
+            )),
+        ] {
+            let catalogue: Value = serde_json::from_str(text).unwrap();
+            let offline = archived(file);
+            let sources = offline["sources"].as_array().unwrap();
+            assert!(!sources.is_empty());
+            for group in ["edges", "excluded"] {
+                for row in catalogue[group].as_array().unwrap() {
+                    let id = row["id"].as_str().unwrap();
+                    let evidence = &offline[group][id]["evidence"];
+                    let refs: Vec<&Value> = match evidence {
+                        Value::Array(list) => list.iter().collect(),
+                        Value::String(_) => vec![evidence],
+                        _ => Vec::new(),
+                    };
+                    assert!(!refs.is_empty(), "{file}: {id} has no offline evidence");
+                    assert!(refs.iter().all(|id| sources.iter().any(|s| &s["id"] == *id)));
+                }
+            }
+        }
+    }
+    #[test]
+    fn nine_module_runtime_text_has_no_editorial_markers() {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        for module in MODULES {
+            let mut scope = Vec::new();
+            files(&src.join(module), "rs", &mut scope);
+            assert!(!scope.is_empty(), "missing module {module}");
+            scope.sort();
+            for path in scope {
+                let text = fs::read_to_string(&path).unwrap();
+                for line in text.lines() {
+                    if line.trim() == "#[cfg(test)]" && !line.starts_with(char::is_whitespace) {
+                        break;
+                    }
+                    if !line.trim_start().starts_with("//") {
+                        no_copy(line, &path.display().to_string());
+                    }
+                }
+            }
+        }
     }
 }

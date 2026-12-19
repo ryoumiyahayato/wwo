@@ -12,6 +12,8 @@ const GATEWAYS: &str =
     include_str!("../../../../data/alpha/historical_transport_network_1900/gateway_positions.json");
 const PLACES: &str =
     include_str!("../../../../data/alpha/historical_transport_network_1900/map_identities.json");
+const POLITIES: &str =
+    include_str!("../../../../data/world_map/historical/political_units_1900.json");
 type Position = [f64; 2]; // longitude first
 
 #[derive(Debug, PartialEq, Eq)]
@@ -28,27 +30,23 @@ pub struct Counts {
 struct Book<E> {
     schema: String,
     as_of: String,
-    coordinate_basis: String,
-    distance_basis: String,
-    handling_basis: String,
-    sources: Vec<Source>,
     nodes: Vec<Node>,
     edges: Vec<E>,
     excluded: Vec<Exclusion>,
 }
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Source {
-    id: String,
-    citation: String,
-    url: String,
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum CoordinateAuthority {
+    Gateway,
+    Place,
+    Gazetteer,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Node {
     id: String,
     name_1900: String,
-    coordinate_source: String,
+    coordinate_authority: CoordinateAuthority,
     coordinate_id: String,
     lon_lat: Position,
 }
@@ -59,8 +57,6 @@ struct Exclusion {
     description: String,
     status: String,
     opens_year: Option<u16>,
-    evidence: String,
-    note: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -74,8 +70,6 @@ struct Rail {
     transfer_minutes_model: u16,
     endpoint_gc_km: f64,
     via_gc_km: f64,
-    evidence: Vec<String>,
-    route_note: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -87,8 +81,6 @@ struct Sea {
     schematic_via_lon_lat: Vec<Position>,
     endpoint_gc_km: f64,
     via_gc_km: f64,
-    evidence: Vec<String>,
-    route_note: String,
 }
 
 fn checked(ok: bool, detail: impl Into<String>) -> Result<(), String> {
@@ -144,7 +136,6 @@ fn canonical(a: &str, b: &str) -> (String, String) {
     }
 }
 type Positions<'a> = BTreeMap<&'a str, Position>;
-type UsedSources<'a> = BTreeSet<&'a str>;
 fn baseline_positions() -> Result<BTreeMap<String, Position>, String> {
     // Two baseline tables purposely use different tuple layouts.
     let mut known = BTreeMap::new();
@@ -166,33 +157,18 @@ fn book<'a, E>(
     doc: &'a Book<E>,
     suffix: &str,
     known: &BTreeMap<String, Position>,
-) -> Result<(Positions<'a>, UsedSources<'a>), String> {
+) -> Result<Positions<'a>, String> {
     checked(
         doc.schema == format!("wwo.transport_v2.{suffix}.v1")
-            && doc.as_of == "1900-01-01"
-            && !doc.coordinate_basis.is_empty()
-            && !doc.distance_basis.is_empty()
-            && !doc.handling_basis.is_empty(),
+            && doc.as_of == "1900-01-01",
         "snapshot/schema metadata",
     )?;
-    let mut src = BTreeSet::new();
-    for s in &doc.sources {
-        checked(
-            !s.id.is_empty()
-                && src.insert(s.id.as_str())
-                && s.citation.trim().len() > 12
-                && s.url.starts_with("https://"),
-            format!("invalid source {}", s.id),
-        )?;
-    }
     let mut ids = BTreeSet::new();
     for e in &doc.excluded {
         checked(
             ids.insert(&e.id)
                 && !e.id.is_empty()
-                && !e.description.is_empty()
-                && !e.note.is_empty()
-                && src.contains(e.evidence.as_str()),
+                && !e.description.trim().is_empty(),
             "invalid excluded record",
         )?;
         checked(
@@ -216,12 +192,10 @@ fn book<'a, E>(
                 && coords.insert(n.id.as_str(), n.lon_lat).is_none(),
             format!("invalid node {}", n.id),
         )?;
-        let field = match n.coordinate_source.as_str() {
-            "gateway_positions" => Some("positions"),
-            "map_identities" => Some("places"),
-            "GeoNames cities500" => None,
-            s if s.starts_with("city_detail/") && s.ends_with(".json") => None,
-            s => return Err(format!("unknown coordinate source {s}")),
+        let field = match n.coordinate_authority {
+            CoordinateAuthority::Gateway => Some("positions"),
+            CoordinateAuthority::Place => Some("places"),
+            CoordinateAuthority::Gazetteer => None,
         };
         if let Some(field) = field {
             checked(
@@ -233,18 +207,15 @@ fn book<'a, E>(
                 n.coordinate_id
                     .strip_prefix("geonames:")
                     .and_then(|s| s.parse::<u64>().ok())
-                    .is_some_and(|i| i > 0),
-                format!("{}: missing gazetteer ID", n.id),
+                    .is_some_and(|i| i > 0)
+                    && ["positions", "places"]
+                        .iter()
+                        .all(|field| !known.contains_key(&format!("{field}/{}", n.coordinate_id))),
+                format!("{}: missing gazetteer ID or superseded coordinate authority", n.id),
             )?;
         }
     }
-    Ok((coords, src))
-}
-fn provenance(s: &[String], sources: &UsedSources<'_>, note: &str, id: &str) -> Result<(), String> {
-    checked(
-        !s.is_empty() && s.iter().all(|k| sources.contains(k.as_str())) && !note.trim().is_empty(),
-        format!("{id}: missing evidence"),
-    )
+    Ok(coords)
 }
 fn point(nodes: &Positions<'_>, n: &str) -> Result<Position, String> {
     nodes
@@ -285,9 +256,23 @@ pub fn gauge_transfer_minutes(arriving: u16, departing: u16) -> Option<u16> {
 pub fn audit(rail: &str, sea: &str) -> Result<Counts, String> {
     let r: Book<Rail> = serde_json::from_str(rail).map_err(|e| e.to_string())?;
     let s: Book<Sea> = serde_json::from_str(sea).map_err(|e| e.to_string())?;
+    #[derive(Deserialize)]
+    struct Polity {
+        id: String,
+    }
+    #[derive(Deserialize)]
+    struct Polities {
+        units: Vec<Polity>,
+    }
+    let jurisdictions = serde_json::from_str::<Polities>(POLITIES)
+        .map_err(|e| e.to_string())?
+        .units
+        .into_iter()
+        .map(|row| row.id)
+        .collect::<BTreeSet<_>>();
     let known = baseline_positions()?;
-    let (rn, rs) = book(&r, "rail", &known)?;
-    let (sn, ss) = book(&s, "sea", &known)?;
+    let rn = book(&r, "rail", &known)?;
+    let sn = book(&s, "sea", &known)?;
     for (id, p) in &rn {
         if let Some(q) = sn.get(id) {
             checked(q == p, format!("inconsistent intermodal node {id}"))?;
@@ -308,11 +293,14 @@ pub fn audit(rail: &str, sea: &str) -> Result<Counts, String> {
             ("rio_plata", "water_transfer", None),
             ("nile", "water_transfer", None),
             ("cape_rand", "wartime_restricted", None),
+            ("cape_rhodesia", "wartime_restricted", None),
             ("fraser", "water_transfer", None),
         ],
     )?;
     excludes(&s, &[("panama_canal", "not_open", Some(1914))])?;
     let mut pairs = BTreeSet::new();
+    let mut rail_segments = BTreeSet::new();
+    let mut rail_terminal_jurisdictions = BTreeMap::new();
     let mut seen = BTreeSet::new();
     let mut used = BTreeSet::new();
     let (mut cross, mut breaks) = (0, 0);
@@ -326,7 +314,6 @@ pub fn audit(rail: &str, sea: &str) -> Result<Counts, String> {
         ("ca_cloverdale", "ca_vancouver"),
     ];
     for e in &r.edges {
-        provenance(&e.evidence, &rs, &e.route_note, &e.id)?;
         checked(
             e.path.len() >= 2 && e.path.iter().collect::<BTreeSet<_>>().len() == e.path.len(),
             format!("{}: self loop", e.id),
@@ -339,6 +326,12 @@ pub fn audit(rail: &str, sea: &str) -> Result<Counts, String> {
                 && pairs.insert(canonical(a, b)),
             format!("{}: duplicate/invalid edge", e.id),
         )?;
+        for segment in e.path.windows(2) {
+            checked(
+                rail_segments.insert(canonical(&segment[0], &segment[1])),
+                format!("{}: duplicate rail segment", e.id),
+            )?;
+        }
         for (l, h) in banned {
             checked(
                 !(e.path.iter().any(|n| n == l) && e.path.iter().any(|n| n == h)),
@@ -360,6 +353,20 @@ pub fn audit(rail: &str, sea: &str) -> Result<Counts, String> {
                     || (e.kind == "domestic_connector" && j == k)),
             format!("{}: wrong boundary classification", e.id),
         )?;
+        for (terminal, jurisdiction) in [(a, j), (b, k)] {
+            // Portuguese India has no distinct economic polity in the opening register.
+            let portuguese_india = terminal == "in_mormugao" && jurisdiction == "portuguese_india";
+            checked(
+                portuguese_india || jurisdictions.contains(jurisdiction),
+                format!("{}: unknown historical jurisdiction {jurisdiction}", e.id),
+            )?;
+            checked(
+                rail_terminal_jurisdictions
+                    .insert(terminal, jurisdiction)
+                    .is_none_or(|previous| previous == jurisdiction),
+                format!("{}: inconsistent jurisdiction at {terminal}", e.id),
+            )?;
+        }
         cross += usize::from(j != k);
         let diff = match e.gauge_mm.as_slice() {
             [a] if gauge(*a) => false,
@@ -456,7 +463,6 @@ pub fn audit(rail: &str, sea: &str) -> Result<Counts, String> {
             canonical(a, b) != canonical("pa_colon", "pa_panama_city"),
             "Panama Canal not open",
         )?;
-        provenance(&e.evidence, &ss, &e.route_note, &e.id)?;
         checked(!e.region.is_empty(), "unnamed sea region")?;
         regions.insert(e.region.as_str());
         let mut pts = vec![point(&sn, a)?];
@@ -588,7 +594,7 @@ mod tests {
     fn reversing_records_does_not_change_report() {
         let (mut r, mut s) = documents();
         for d in [&mut r, &mut s] {
-            for key in ["nodes", "edges", "excluded", "sources"] {
+            for key in ["nodes", "edges", "excluded"] {
                 d[key].as_array_mut().unwrap().reverse();
             }
         }
@@ -636,6 +642,25 @@ mod tests {
         assert!(result(&r, &s).is_err());
     }
     #[test]
+    fn shared_rail_segment_or_inconsistent_frontier_fails_closed() {
+        let (mut r, s) = documents();
+        let mut dup = r["edges"][0].clone();
+        dup["path"] = json!(["fr_hautmont", "fr_saint_quentin", "fr_paris"]);
+        dup["id"] = json!("rail:fr_hautmont__fr_paris");
+        rows(&mut r).push(dup);
+        assert!(result(&r, &s).unwrap_err().contains("duplicate rail segment"));
+
+        let (mut r, s) = documents();
+        row(&mut r, "rail:fr_lille__be_mouscron")["jurisdictions_1900"][1] =
+            json!("commonwealth_of_australia_1901");
+        assert!(result(&r, &s).unwrap_err().contains("unknown historical jurisdiction"));
+
+        let (mut r, s) = documents();
+        row(&mut r, "rail:de_munich__at_vienna")["jurisdictions_1900"][0] =
+            json!("kingdom_of_denmark");
+        assert!(result(&r, &s).unwrap_err().contains("inconsistent jurisdiction"));
+    }
+    #[test]
     fn reversed_duplicate_sea_fails_even_when_id_is_changed() {
         let (r, mut s) = documents();
         let mut d = s["edges"][1].clone();
@@ -671,9 +696,15 @@ mod tests {
         assert!(result(&r, &s).is_err());
     }
     #[test]
-    fn missing_evidence_and_empty_topology_fail() {
+    fn runtime_provenance_and_empty_topology_fail() {
         let (mut r, s) = documents();
         r["edges"][0]["evidence"] = json!(["future_timetable"]);
+        assert!(result(&r, &s).is_err());
+        let (r, mut s) = documents();
+        s["nodes"][0]["coordinate_source"] = json!("archive");
+        assert!(result(&r, &s).is_err());
+        let (mut r, s) = documents();
+        r["sources"] = json!([]);
         assert!(result(&r, &s).is_err());
         let (r, mut s) = documents();
         s["edges"] = json!([]);
@@ -708,6 +739,9 @@ mod tests {
         let (mut r, s) = documents();
         r["excluded"][0]["opens_year"] = json!(1900);
         assert!(result(&r, &s).is_err());
+        let (mut r, s) = documents();
+        r["excluded"].as_array_mut().unwrap().retain(|x| x["id"] != "cape_rhodesia");
+        assert!(result(&r, &s).unwrap_err().contains("cape_rhodesia"));
     }
     #[test]
     fn legacy_coordinates_and_same_name_towns_cannot_drift() {
@@ -720,6 +754,10 @@ mod tests {
             .unwrap();
         n["lon_lat"] = json!([9.4, 46.1]);
         assert!(result(&r, &s).unwrap_err().contains("coordinate drift"));
+        let n = r["nodes"].as_array_mut().unwrap().iter_mut()
+            .find(|n| n["id"] == "ch_chiasso").unwrap();
+        n["coordinate_authority"] = json!("gazetteer");
+        assert!(result(&r, &s).unwrap_err().contains("coordinate authority"));
         let (mut r, s) = documents();
         let n = r["nodes"]
             .as_array_mut()

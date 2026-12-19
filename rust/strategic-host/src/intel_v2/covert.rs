@@ -262,6 +262,7 @@ struct Notebook {
 /// Persistent host-only state. Saves preserve prior *observations*, not live
 /// subscriptions to private world fields. Skip-days never grant retroactive intel.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "CovertSave")]
 pub struct CovertState {
     last_day: Option<u32>,
     books: BTreeMap<String, Notebook>,
@@ -270,6 +271,56 @@ pub struct CovertState {
     cases: BTreeMap<String, Vec<CaseReceipt>>,
 }
 
+// Briefing presents these cached observations, so restore enforces the same
+// visible tier and coarse-band constraints as newly produced reports.
+#[derive(Deserialize)]
+struct CovertSave {
+    last_day: Option<u32>,
+    books: BTreeMap<String, Notebook>,
+    active: BTreeMap<String, BTreeMap<String, String>>,
+    cases: BTreeMap<String, Vec<CaseReceipt>>,
+}
+
+impl TryFrom<CovertSave> for CovertState {
+    type Error = &'static str;
+
+    fn try_from(save: CovertSave) -> Result<Self, Self::Error> {
+        let last = save.last_day.unwrap_or(0);
+        for notebook in save.books.values() {
+            for (id, &points) in &notebook.points {
+                if points == 0 || points > TIER_GATES[3]
+                    || (points >= TIER_GATES[0]) != notebook.reports.contains_key(id)
+                {
+                    return Err("inconsistent intelligence report tier");
+                }
+            }
+            for (id, observed) in &notebook.reports {
+                let points = notebook.points.get(id).copied().unwrap_or(0);
+                if observed.organization != *id
+                    || observed.observed_on == 0
+                    || observed.observed_on > last
+                    || points < TIER_GATES[0]
+                    || (points < TIER_GATES[1]
+                        && !(observed.process_clues.is_empty() && observed.material_clues.is_empty()))
+                    || (points >= TIER_GATES[2]) != observed.strength.is_some()
+                    || observed.strength.is_some_and(|band| {
+                        !matches!((band.min, band.max), (0, Some(99)) | (100, Some(999))
+                            | (1000, Some(9999)) | (10000, None))
+                    })
+                    || (points < TIER_GATES[3] && !observed.treaty_clues.is_empty())
+                {
+                    return Err("invalid redacted intelligence report");
+                }
+            }
+        }
+        Ok(Self {
+            last_day: save.last_day,
+            books: save.books,
+            active: save.active,
+            cases: save.cases,
+        })
+    }
+}
 impl CovertState {
     pub fn advance(&mut self, world: &WorldDay) -> Result<(), Error> {
         if self.last_day.is_some_and(|d| world.day <= d) {
@@ -644,6 +695,25 @@ mod tests {
             bytes(&sa.briefing("unrelated")),
             bytes(&sb.briefing("unrelated"))
         );
+    }
+    #[test]
+    fn reload_preserves_low_tier_bytes_and_validates_redaction_levels() {
+        let mut world = scenario();
+        let mut state = CovertState::default();
+        days(&mut state, &mut world, 1);
+        let reopened: CovertState = serde_json::from_slice(&bytes(&state)).unwrap();
+        assert_eq!(bytes(&reopened.briefing("person-a")), bytes(&state.briefing("person-a")));
+
+        let mut wrong_tier = serde_json::to_value(&state).unwrap();
+        wrong_tier["books"]["person-a"]["reports"]["guild"]["treaty_clues"] =
+            serde_json::json!(["unavailable-in-current-tier"]);
+        assert!(serde_json::from_value::<CovertState>(wrong_tier).is_err());
+
+        days(&mut state, &mut world, 2);
+        let mut invalid_band = serde_json::to_value(&state).unwrap();
+        invalid_band["books"]["person-a"]["reports"]["guild"]["strength"] =
+            serde_json::json!({"min": 835, "max": 835});
+        assert!(serde_json::from_value::<CovertState>(invalid_band).is_err());
     }
     #[test]
     fn no_live_updates_to_reports_after_contact_is_lost() {

@@ -182,6 +182,7 @@ pub enum Error {
 /// The queue and deduplication keys are ordered and survive JSON save/restore.
 /// `BTreeSet` is used for composite keys so the JSON encoding contains no map-key coercion.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "PressWire")]
 pub struct PressWorld {
     day: Day,
     markets: BTreeMap<String, Market>,
@@ -195,6 +196,118 @@ pub struct PressWorld {
     // Suppression creates at most one grievance per story/market, not per retry or newsroom.
     suppression_seen: BTreeSet<(String, String)>,
     opinion: BTreeMap<String, BTreeMap<Topic, Resonance>>,
+}
+
+// Keep the archive format; validate the links between restored records.
+#[derive(Deserialize)]
+struct PressWire {
+    day: Day,
+    markets: BTreeMap<String, Market>,
+    links: BTreeMap<String, BTreeSet<Link>>,
+    newsrooms: BTreeMap<String, Newsroom>,
+    dispatches: BTreeMap<String, Dispatch>,
+    // (due day, source fact, destination) ordered for deterministic catch-up.
+    pending: BTreeSet<(Day, String, String)>,
+    arrivals: BTreeMap<String, BTreeMap<String, Day>>,
+    handled: BTreeSet<IssueKey>,
+    // Suppression creates at most one grievance per story/market, not per retry or newsroom.
+    suppression_seen: BTreeSet<(String, String)>,
+    opinion: BTreeMap<String, BTreeMap<Topic, Resonance>>,
+}
+
+impl TryFrom<PressWire> for PressWorld {
+    type Error = &'static str;
+
+    fn try_from(raw: PressWire) -> Result<Self, Self::Error> {
+        let world = Self {
+            day: raw.day,
+            markets: raw.markets,
+            links: raw.links,
+            newsrooms: raw.newsrooms,
+            dispatches: raw.dispatches,
+            pending: raw.pending,
+            arrivals: raw.arrivals,
+            handled: raw.handled,
+            suppression_seen: raw.suppression_seen,
+            opinion: raw.opinion,
+        };
+        if world.markets.iter().any(|(id, m)| id.is_empty() || m.literacy_bp > 10_000)
+            || world.newsrooms.iter().any(|(id, room)| {
+                id.is_empty() || id != &room.organization || room.printer_payee.is_empty()
+                    || id == &room.printer_payee || !world.markets.contains_key(&room.market)
+            })
+        {
+            return Err("invalid press directory");
+        }
+        let mut inbound: BTreeMap<&str, Vec<(&str, Day)>> = BTreeMap::new();
+        for (from, links) in &world.links {
+            let mut routes = BTreeSet::new();
+            if !world.markets.contains_key(from) {
+                return Err("invalid press link origin");
+            }
+            for link in links {
+                if from == &link.to || !world.markets.contains_key(&link.to)
+                    || !routes.insert((&link.to, link.medium))
+                {
+                    return Err("invalid press link");
+                }
+                inbound.entry(link.to.as_str()).or_default()
+                    .push((from.as_str(), u64::from(link.days.get())));
+            }
+        }
+        let supports_hop = |fact: &str, city: &str, day: Day| {
+            world.arrivals.get(fact).is_some_and(|visited| {
+                inbound.get(city).is_some_and(|links| {
+                    links.iter().any(|&(from, delay)| {
+                        visited.get(from).and_then(|at| at.checked_add(delay)) == Some(day)
+                    })
+                })
+            })
+        };
+        for (id, story) in &world.dispatches {
+            if id.is_empty() || id != &story.fact_id || story.headline.is_empty()
+                || !world.markets.contains_key(&story.origin)
+                || (world.arrived_at(id, &story.origin).is_none()
+                    && !world.pending.contains(&(world.day, id.clone(), story.origin.clone())))
+            {
+                return Err("invalid press dispatch");
+            }
+        }
+        for (day, fact, city) in &world.pending {
+            let story = world.dispatches.get(fact).ok_or("unknown queued dispatch")?;
+            if *day < world.day || !world.markets.contains_key(city)
+                || if city == &story.origin {
+                    *day != world.day || world.arrived_at(fact, city).is_some()
+                } else {
+                    !supports_hop(fact, city, *day)
+                }
+            {
+                return Err("invalid press transit");
+            }
+        }
+        for (fact, cities) in &world.arrivals {
+            let story = world.dispatches.get(fact).ok_or("unknown arrived dispatch")?;
+            let start = cities.get(&story.origin).ok_or("missing origin arrival")?;
+            if cities.iter().any(|(city, day)| {
+                !world.markets.contains_key(city) || *day > world.day
+                    || (city != &story.origin && (day <= start || !supports_hop(fact, city, *day)))
+            }) {
+                return Err("invalid press arrival");
+            }
+        }
+        for issue in &world.handled {
+            let room = world.newsrooms.get(&issue.newsroom).ok_or("unknown issuing newsroom")?;
+            if world.arrived_at(&issue.fact, &room.market).is_none() {
+                return Err("unarrived dispatch has an issue receipt");
+            }
+        }
+        if world.suppression_seen.iter().any(|(fact, city)| world.arrived_at(fact, city).is_none())
+            || world.opinion.keys().any(|city| !world.markets.contains_key(city))
+        {
+            return Err("invalid press reaction");
+        }
+        Ok(world)
+    }
 }
 
 impl PressWorld {
@@ -565,6 +678,60 @@ mod tests {
             serde_json::to_vec(&w).unwrap()
         );
     }
+    #[test]
+    fn press_restore_rejects_invalid_or_disconnected_arrivals() {
+        let mut w = world();
+        w.advance_to(1).unwrap();
+        let clean = serde_json::to_value(w).unwrap();
+        for (key, replacement) in [
+            ("pending", serde_json::json!([[3, "ghost", "C"]])),
+            ("pending", serde_json::json!([[0, STORY, "C"]])),
+            ("pending", serde_json::json!([[3, STORY, "X"]])),
+            ("arrivals", serde_json::json!({"closed-event-7": {"A": 0, "C": 5}})),
+            ("arrivals", serde_json::json!({"closed-event-7": {"A": 0, "X": 1}})),
+        ] {
+            let mut bad = clean.clone();
+            bad[key] = replacement;
+            assert!(serde_json::from_value::<PressWorld>(bad).is_err(), "{key}");
+        }
+        let mut bad = clean;
+        bad["markets"]["A"]["literacy_bp"] = serde_json::json!(10_001);
+        assert!(serde_json::from_value::<PressWorld>(bad).is_err());
+    }
+
+    #[test]
+    fn maximum_print_and_overflowing_leaflet_preserve_integer_accounts() {
+        let mut w = world();
+        w.markets.get_mut("A").unwrap().population = u64::MAX;
+        let room = w.newsrooms.get_mut("a").unwrap();
+        room.paper_g_per_copy = nz(u32::MAX);
+        room.fee_per_copy = nz(u32::MAX);
+        let mut accounts = money();
+        accounts.cash_minor.insert("a".into(), u64::MAX);
+        accounts.paper_grams.insert("a".into(), u64::MAX);
+        let total = |a: &PrintAccounts| {
+            a.cash_minor.values().copied().map(u128::from).sum::<u128>()
+        };
+        let before = total(&accounts);
+        w.set_censorship("A", Censorship::Closed).unwrap();
+        let snapshot = serde_json::to_vec(&(&w, &accounts)).unwrap();
+        assert_eq!(
+            w.publish(&mut accounts, "a", STORY, Edition::Leaflet, u32::MAX),
+            Err(Error::Overflow)
+        );
+        assert_eq!(snapshot, serde_json::to_vec(&(&w, &accounts)).unwrap());
+        w.set_censorship("A", Censorship::Open).unwrap();
+        let volume = u64::from(u32::MAX).pow(2);
+        assert_eq!(
+            counts(print(&mut w, &mut accounts, "a", u32::MAX).unwrap()),
+            (u32::MAX, volume, volume)
+        );
+        assert_eq!(accounts.cash_minor["A-printer"], volume);
+        assert_eq!(accounts.cash_minor["a"], u64::MAX - volume);
+        assert_eq!(accounts.paper_grams["a"], u64::MAX - volume);
+        assert_eq!(total(&accounts), before);
+    }
+
     #[test]
     fn duplicate_or_changed_source_rejected() {
         let mut w = world();

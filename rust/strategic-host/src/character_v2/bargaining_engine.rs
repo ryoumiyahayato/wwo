@@ -24,7 +24,6 @@ pub struct TraitWeight {
 #[serde(deny_unknown_fields)]
 struct TraitRows {
     version: u16,
-    description_zh: String,
     traits: Vec<TraitWeight>,
 }
 
@@ -56,7 +55,7 @@ fn valid(s: &str) -> bool {
 impl TraitCatalog {
     pub fn from_json(json: &str) -> Result<Self> {
         let rows: TraitRows = serde_json::from_str(json).map_err(|_| Error::BadCatalog)?;
-        if rows.version != 1 || !valid(&rows.description_zh) || rows.traits.len() < 40 {
+        if rows.version != 1 || rows.traits.len() < 40 {
             return Err(Error::BadCatalog);
         }
         let mut m = BTreeMap::new();
@@ -896,6 +895,30 @@ mod tests {
         let after = b.clone();
         assert!(b.close_through(5, &[receipt()]).unwrap().is_empty());
         assert_eq!(b, after);
+    }
+    #[test]
+    fn honored_receipt_remains_spent_after_save_restore() {
+        let mut book = signed();
+        let facts = table();
+        let mut other = offer();
+        other.id = "other-agreement".into();
+        other.reservations.clear();
+        other.reservation_points = 50;
+        let promise = other.promise.as_mut().unwrap();
+        promise.id = "other-promise".into();
+        promise.due_day = 7;
+        book.sign(&catalog(), &facts, &other, &attest(&facts, &other)).unwrap();
+        assert_eq!(book.close_through(5, &[receipt()]).unwrap(), ["pledge"]);
+        let saved = serde_json::to_vec(&book).unwrap();
+        let mut book = BargainingBook::restore_json(&saved).unwrap();
+        assert!(book.close_through(5, &[receipt()]).unwrap().is_empty());
+        assert_eq!(serde_json::to_vec(&book).unwrap(), saved);
+        let mut replay = receipt();
+        replay.promise = "other-promise".into();
+        replay.granted_day = 6;
+        assert_eq!(book.close_through(6, &[replay]), Err(Error::BadReceipt));
+        assert_eq!(serde_json::to_vec(&book).unwrap(), saved);
+        assert_eq!(book.promise("other-promise").unwrap().status, PromiseStatus::Pending);
     }
     #[test]
     fn promises_do_not_grant_rights_without_qualifying_ledger_fact() {

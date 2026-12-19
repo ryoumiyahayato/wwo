@@ -5,118 +5,79 @@
       "continent": "asia",
       "scope": "lower_yangtze_viceroyalties",
       "first_year": 1900,
-      "last_year": 1902,
-      "source": "https://history.state.gov/historicaldocuments/frus1900/d294",
-      "source_title": "刘坤一、张之洞致伍廷芳电，1900（FRUS）",
-      "historical_context": "东南督抚就长江地区保护通商和不干涉交换照会；是否兑现取决于地方秩序与执行能力。"
+      "last_year": 1902
     },
     "british_reconstruction": {
       "continent": "africa",
       "scope": "transvaal_reconstruction",
       "first_year": 1902,
-      "last_year": 1910,
-      "source": "https://api.parliament.uk/historic-hansard/commons/1902/jun/02/south-african-war-terms-of-peace",
-      "source_title": "英国下院：South African War—Terms of Peace，1902",
-      "historical_context": "和约以复业、地方委员会和有条件拨款处理战后恢复；承诺金额不是凭空到手的资金。"
+      "last_year": 1910
     },
     "preference": {
       "continent": "europe",
       "scope": "british_imperial_trade_conference",
       "first_year": 1902,
-      "last_year": 1911,
-      "source": "https://api.parliament.uk/historic-hansard/commons/1902/jun/05/preferential-tariffs-for-empire-products",
-      "source_title": "英国下院：Preferential Tariffs for Empire Products，1902",
-      "historical_context": "殖民地总理会议前，议员已要求说明帝国内关税优惠的谈判权限。"
+      "last_year": 1911
     },
     "manchuria": {
       "continent": "asia",
       "scope": "northeast_asia_rail_negotiations",
       "first_year": 1904,
-      "last_year": 1908,
-      "source": "https://history.state.gov/historicaldocuments/frus1905/d915",
-      "source_title": "朴次茅斯和约文本，FRUS 1905",
-      "historical_context": "和约涉及满洲铁路权益与商用原则；数据只模拟谈判，不预定任何一方胜败。"
+      "last_year": 1908
     },
     "duma": {
       "continent": "europe",
       "scope": "russian_representative_institutions",
       "first_year": 1905,
-      "last_year": 1909,
-      "source": "https://history.state.gov/historicaldocuments/frus1905/d805",
-      "source_title": "帝国十月宣言，驻俄使馆译本，1905",
-      "historical_context": "宣言提出公民自由及国家杜马参与立法；宣布与实际行使权力并非一事。"
+      "last_year": 1909
     },
     "morocco": {
       "continent": "africa",
       "scope": "moroccan_customs_conference",
       "first_year": 1905,
-      "last_year": 1912,
-      "source": "https://wwws.loc.gov/law/help/us-treaties/bevans/m-ust000001-0464.pdf",
-      "source_title": "阿尔赫西拉斯会议总议定书：银行、税收与公共工程",
-      "historical_context": "会议将财政、海关和银行组织列入商议；会议本身不能替国库生成现金。"
+      "last_year": 1912
     },
     "balkan": {
       "continent": "europe",
       "scope": "balkan_boundary_conference",
       "first_year": 1912,
-      "last_year": 1915,
-      "source": "https://history.state.gov/historicaldocuments/frus1913/d76",
-      "source_title": "驻希腊使节关于争议、仲裁与和会的报告，1913",
-      "historical_context": "地区各方争议涉及边界划定与仲裁；并非某个日子一到就必然爆发冲突。"
+      "last_year": 1915
     },
     "canal": {
       "continent": "north_america",
       "scope": "panama_isthmian_works",
       "first_year": 1903,
-      "last_year": 1915,
-      "source": "https://avalon.law.yale.edu/20th_century/pan001.asp",
-      "source_title": "1903 年美巴地峡运河公约，关于建设、经营及卫生的条款",
-      "historical_context": "条约涉及工程权限和卫生责任，不表示线路已竣工、投运或有收费权即刻到账。"
+      "last_year": 1915
     },
     "mexico": {
       "continent": "north_america",
       "scope": "mexican_electoral_petitions",
       "first_year": 1910,
-      "last_year": 1915,
-      "source": "https://inehrm.gob.mx/work/recursos/ExpedientesDigitales/DOCS_010/Documento12.pdf",
-      "source_title": "《圣路易斯计划》原文（INEHRM 收藏），1910",
-      "historical_context": "反连任选举纲领与地方申诉提供语境；选举改革须由本局实际政体条款证明。"
+      "last_year": 1915
     },
     "sichuan": {
       "continent": "asia",
       "scope": "sichuan_rail_finance",
       "first_year": 1911,
-      "last_year": 1913,
-      "source": "https://history.state.gov/historicaldocuments/frus1912/d23",
-      "source_title": "美国驻京使馆关于四川保路与税款的电报，1911",
-      "historical_context": "四川的铁路筹资争议牵动地方权益和税收；财政、地方代表与民生决定分支。"
+      "last_year": 1913
     },
     "ny_credit": {
       "continent": "north_america",
       "scope": "new_york_clearing",
       "first_year": 1907,
-      "last_year": 1910,
-      "source": "https://fraser.stlouisfed.org/files/docs/publications/comp/1900s/1907/compcurr_1907.pdf",
-      "source_title": "美国货币监理署 1907 年报告，关于清算所与信用紧张",
-      "historical_context": "清算受压与兑付困难须分别查证，历史上使用的清算凭证不在此生成新货币。"
+      "last_year": 1910
     },
     "andes": {
       "continent": "south_america",
       "scope": "argentina_chile_boundary",
       "first_year": 1900,
-      "last_year": 1908,
-      "source": "https://legal.un.org/riaa/cases/vol_IX/37-49.pdf",
-      "source_title": "安第斯边界仲裁裁决，1902，联合国《国际仲裁裁决汇编》",
-      "historical_context": "阿智边界争议经仲裁划界；地图、界桩与地方行政不是同一项事实。"
+      "last_year": 1908
     },
     "australia": {
       "continent": "oceania",
       "scope": "australian_commonwealth_customs",
       "first_year": 1901,
-      "last_year": 1908,
-      "source": "https://www.legislation.gov.au/C1902A00014/asmade",
-      "source_title": "澳大利亚联邦 Customs Tariff 1902，原始颁布文本",
-      "historical_context": "联邦统一关税的制度背景有明文可查；游戏分支视实际权限、税争和收入而定。"
+      "last_year": 1908
     }
   },
   "events": {
@@ -204,7 +165,7 @@
       "chain": "yangtze",
       "stage": 1,
       "title": "沿江互保续议",
-      "text": "地方秩序与财政尚能支持协商。此时不替玩家宣布全国性危机。",
+      "text": "江关秩序未乱，督署核过粮簿和库银，拟请领事与商会再议沿江章程。",
       "requires": [
         "yangtze.agenda"
       ],
@@ -409,7 +370,7 @@
       "chain": "preference",
       "stage": 1,
       "title": "顺差行业要求优先谈判",
-      "text": "已有顺差的行业愿意以长期销路换取协商，但不能代替对方签字。",
+      "text": "出口商带来税单，愿谈一项经年通商章程。使节请先听对岸商会的回话。",
       "requires": [
         "preference.agenda"
       ],
@@ -480,7 +441,7 @@
       "chain": "manchuria",
       "stage": 0,
       "title": "满洲铁路权利清单",
-      "text": "谈判代表交换经营权和通商条款的抄本。未有签署，不能先改铁路归属。",
+      "text": "两方代表交换了路契和通商条款的抄本。公议尚无签押，沿线各站仍照旧章程办事。",
       "requires": [],
       "all": [
         {
@@ -559,7 +520,7 @@
       "chain": "manchuria",
       "stage": 1,
       "title": "邮路与货运列入议程",
-      "text": "紧张度回落，代表转谈民用贸易；协商不等于自动移交任何线路。",
+      "text": "双方撤去先前的严词，重排邮运与商货议程。铁路路契仍封在会务处。",
       "requires": [
         "manchuria.agenda"
       ],
@@ -638,7 +599,7 @@
       "chain": "duma",
       "stage": 1,
       "title": "杜马代表要求看账",
-      "text": "有效的议事条款已经落实；代表要用新权力审阅财政，而非自动更名政府。",
+      "text": "代表按新议事章程入席，请财政官呈上今年的出纳账册。",
       "requires": [
         "duma.agenda"
       ],
@@ -869,7 +830,7 @@
       "chain": "balkan",
       "stage": 1,
       "title": "争议地区等待仲裁",
-      "text": "尚未得到可共同承认的边界；代表不能凭一纸议案割让城镇。",
+      "text": "两份界图相差数里，谁也不肯在图上签押。几处边市的代表等着委员会再议。",
       "requires": [
         "balkan.agenda"
       ],
@@ -1018,8 +979,8 @@
     "canal.accord": {
       "chain": "canal",
       "stage": 1,
-      "title": "工程复核而非自动通航",
-      "text": "卫生欠项已清，下一笔是复核勘验服务；没有完工事实就不开放航道。",
+      "title": "地峡工段复勘",
+      "text": "营地欠下的卫生勤务已结。工程处呈上勘验簿，请测量员复核开挖工段。",
       "requires": [
         "canal.agenda"
       ],
@@ -1157,7 +1118,7 @@
           "next": []
         },
         "local": {
-          "label": "为待核卷宗安排审计",
+          "label": "请人核对争议卷宗",
           "action": {
             "kind": "payment",
             "service": "accounts_audit",
@@ -1251,7 +1212,7 @@
       "chain": "sichuan",
       "stage": 1,
       "title": "川路股账公开议案",
-      "text": "税收无缺口，且当地粮食供给稳定，可以谈公开账本的改革，不强迫发生革命。",
+      "text": "粮市供应如常，省库收支也相抵。股东会请把存款与支出逐笔贴示。",
       "requires": [
         "sichuan.agenda"
       ],
@@ -1336,7 +1297,7 @@
       "chain": "ny_credit",
       "stage": 1,
       "title": "停兑之后的存户代表",
-      "text": "实际停兑使会谈更急。任何支出仍须来自现存、可支用的账户。",
+      "text": "柜上已停兑。储户推举代表带票来问，账房请先查库里还有多少现银。",
       "requires": [
         "ny_credit.agenda"
       ],
@@ -1372,7 +1333,7 @@
       "chain": "ny_credit",
       "stage": 1,
       "title": "清算紧张但兑付未停",
-      "text": "能够继续兑付的机构不应被写成已经倒闭，账上逾期事项仍待核实。",
+      "text": "柜上照常兑付，清算所仍扣着未核销的凭单。储户请逐张核对。",
       "requires": [
         "ny_credit.agenda"
       ],
@@ -1488,7 +1449,7 @@
       "chain": "andes",
       "stage": 1,
       "title": "界图核对后的边市",
-      "text": "技术争议已清，边市可以提出通商安排，但不能由一方自行宣称协定生效。",
+      "text": "两方测量员已在同一张界图签押。边市税吏正等对岸答复通商约案。",
       "requires": [
         "andes.agenda"
       ],
@@ -1567,7 +1528,7 @@
       "chain": "australia",
       "stage": 1,
       "title": "州际分账仍有缺口",
-      "text": "本期支出超过收入，港务代表要求先查分账再谈优惠，不能倒填税收。",
+      "text": "本期支出超过收入，港务代表摊开旧州的税簿，请先逐笔查分账。",
       "requires": [
         "australia.agenda"
       ],
@@ -1603,7 +1564,7 @@
       "chain": "australia",
       "stage": 1,
       "title": "税则公示与港口例会",
-      "text": "收支未见缺口，关署仍须向贸易商解释新的归类；公示不产生额外货物。",
+      "text": "关署账上收支相抵。几家货行带着报税单来问，旧货例目应列入哪一条新税则。",
       "requires": [
         "australia.agenda"
       ],

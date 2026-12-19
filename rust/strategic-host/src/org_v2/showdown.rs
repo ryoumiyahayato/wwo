@@ -773,6 +773,41 @@ mod tests {
             .is_err());
     }
     #[test]
+    fn restored_breakaway_preserves_silver_and_single_unit_custody() {
+        let (mut s, mut h) = setup(6000, Camp::RivalCenter);
+        let child = h.get_mut("child").unwrap();
+        child.insert("cash:silver".into(), u64::MAX);
+        child.insert("asset:child_crane".into(), 1);
+        let mut split = plan();
+        split.by_asset.insert(
+            "cash:silver".into(),
+            AssetClaim { control_bp: 4000, realization_bp: 11_000 },
+        );
+        split.by_asset.insert(
+            "asset:child_crane".into(),
+            AssetClaim { control_bp: 0, realization_bp: FULL },
+        );
+        let initial = h.clone();
+        ready(&mut s);
+        s.showdown("split:1", "child", "a", wins(), Some(&split), &mut h).unwrap();
+        for (asset, initial_units) in &initial["child"] {
+            assert_eq!(
+                u128::from(h["child"][asset]) + u128::from(h["rival"][asset]),
+                u128::from(*initial_units),
+                "{asset}"
+            );
+        }
+        assert_eq!(h["child"]["asset:child_crane"], 1);
+        assert_eq!(h["rival"]["asset:child_crane"], 0);
+        assert_eq!(h["rival"]["asset:building"], 1);
+        assert_eq!(h["parent"], initial["parent"]);
+        let saved = serial(&s, &h);
+        let (mut s, mut h): (Kernel, Holdings) = from_slice(&saved).unwrap();
+        assert!(s.remit("split:1", "child", "cash:gold", 10, &mut h).is_err());
+        assert_eq!(saved, serial(&s, &h));
+    }
+
+    #[test]
     fn invalid_asset_control_and_incomplete_plans_cannot_partially_commit() {
         let (mut s, mut h) = setup(7000, Camp::RivalCenter);
         ready(&mut s);

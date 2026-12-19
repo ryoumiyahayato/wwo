@@ -94,7 +94,6 @@ pub fn head_tenure(rules: GovernanceClauses) -> HeadTenure {
 struct CatalogFile {
     version: u16,
     stability_days: u32,
-    description: String,
     templates: Vec<Template>,
 }
 #[derive(Deserialize)]
@@ -124,7 +123,6 @@ impl Catalog {
         let file: CatalogFile = serde_json::from_str(json).map_err(|_| Error::InvalidCatalog)?;
         if file.version != 1
             || file.stability_days == 0
-            || file.description.trim().is_empty()
             || file.templates.is_empty()
         {
             return Err(Error::InvalidCatalog);
@@ -527,6 +525,27 @@ mod tests {
         }
     }
 
+    #[test]
+    fn new_edict_at_end_of_naming_window_applies_before_new_window() {
+        let mut world = state(old());
+        let c = catalog();
+        for day in 1..30 {
+            assert!(world.close_day(day, &obs("X", paid()), &c).unwrap().is_empty());
+        }
+        world.enact(30, "X", &gov(), law(PropertySystem::PublicRationing), &BTreeMap::new()).unwrap();
+        let polity = world.polity("X").unwrap();
+        assert_eq!(polity.clauses().property, PropertySystem::PublicRationing);
+        assert_eq!(polity.stable_days(), 0);
+        assert!(polity.mature_identity().is_none());
+        for day in 30..59 {
+            assert!(world.close_day(day, &obs("X", paid()), &c).unwrap().is_empty());
+        }
+        let facts = world.close_day(59, &obs("X", paid()), &c).unwrap();
+        assert_eq!(facts.len(), 1);
+        assert_eq!(facts[0].day, 59);
+        assert_eq!(facts[0].origins["X"].property, PropertySystem::PublicRationing);
+        assert!(world.polity("X").unwrap().mature_identity().is_some());
+    }
     #[test]
     fn immediate_axis_changes_and_mixed_title_survive() {
         let mut w = state(old());

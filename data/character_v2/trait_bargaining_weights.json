@@ -1,6 +1,5 @@
 {
   "version": 1,
-  "description_zh": "游戏估值参数，非历史统计；100 为中性。多特质按维度求算术平均，清廉拒绝私贿，但不拒绝正式报酬。",
   "traits": [
     {
       "id": "ambitious",

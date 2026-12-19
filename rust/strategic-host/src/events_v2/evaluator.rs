@@ -66,9 +66,6 @@ pub struct Chain {
     pub scope: String,
     pub first_year: u16,
     pub last_year: u16,
-    pub source: String,
-    pub source_title: String,
-    pub historical_context: String,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -218,9 +215,6 @@ impl Catalog {
                 || !id(&c.scope)
                 || !(1900..=1915).contains(&c.first_year)
                 || !(c.first_year..=1915).contains(&c.last_year)
-                || !c.source.starts_with("https://")
-                || !nonempty(&c.source_title)
-                || !nonempty(&c.historical_context)
             {
                 return Err(format!("bad chain {k}"));
             }
@@ -648,6 +642,97 @@ mod tests {
         f(&mut v);
         Catalog::parse(&v.to_string())
     }
+
+    #[test]
+    fn opening_and_every_historical_window_still_require_observed_facts() {
+        let (c, mut snapshot, journal, _) = fixture();
+        let actor = "mandated_person";
+        let mut empty = district(&mut snapshot).clone();
+        empty.facts.clear();
+        for chain in c.chains.values() {
+            snapshot.scopes.insert(chain.scope.clone(), empty.clone());
+        }
+        for year in 1900..=1915 {
+            snapshot.year = year;
+            assert!(c.offers(&snapshot, &journal, actor).is_empty(), "{year}");
+        }
+        snapshot.year = 1900;
+        for (id, chain) in c.chains() {
+            let (entry, event) = c.events().iter()
+                .find(|(_, e)| &e.chain == id && e.stage == 0).unwrap();
+            for predicate in &event.all {
+                let n = match predicate.op {
+                    Compare::AtLeast => predicate.value,
+                    Compare::Below => predicate.value - 1,
+                };
+                snapshot.scopes.get_mut(&chain.scope).unwrap().facts.insert(predicate.metric, n);
+            }
+            if chain.first_year > 1900 {
+                assert!(!c.open(entry, event, &snapshot, &journal, actor), "{entry}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_catalog_payment_requires_cash_and_an_actual_open_claim() {
+        let c = Catalog::embedded().unwrap();
+        let mut count = 0;
+        for e in c.events().values() {
+            for option in e.options.values() {
+                let Action::Payment { service, centimes } = option.action else { continue };
+                count += 1;
+                let mut d = District {
+                    treasury_account: "treasury".into(),
+                    available_centimes: centimes,
+                    ..District::default()
+                };
+                assert!(d.resolve(&option.action).is_none());
+                d.claims.insert(service, Claim {
+                    id: "execution-receipt".into(),
+                    payee_account: "supplier".into(),
+                    unpaid_centimes: centimes,
+                });
+                let command = Command::Transfer {
+                    payer: "treasury".into(),
+                    payee: "supplier".into(),
+                    claim: "execution-receipt".into(),
+                    centimes,
+                    service,
+                };
+                assert_eq!(d.resolve(&option.action), Some(command));
+                d.available_centimes -= 1;
+                assert!(d.resolve(&option.action).is_none());
+                d.available_centimes += 1;
+                d.claims.get_mut(&service).unwrap().unpaid_centimes -= 1;
+                assert!(d.resolve(&option.action).is_none());
+            }
+        }
+        assert_eq!(count, 40);
+    }
+
+    #[test]
+    fn catalog_cannot_reintroduce_chain_provenance_or_editorial_text() {
+        for key in ["source", "source_title", "historical_context", "historical_basis",
+                    "citation", "reference", "dev_note", "audit_note"] {
+            assert!(mutate(|v| v["chains"]["yangtze"][key] = json!("editorial")).is_err());
+        }
+        let value: Value = serde_json::from_str(EMBEDDED).unwrap();
+        fn check(v: &Value) {
+            match v {
+                Value::String(s) => {
+                    for forbidden in ["仅供参考", "模型估计", "待人工复核", "待核", "史实原型",
+                                      "按原始普查", "未强行细分", "按当年资料", "玩家", "自动"] {
+                        assert!(!s.contains(forbidden), "editorial text: {s}");
+                    }
+                }
+                Value::Array(a) => a.iter().for_each(check),
+                Value::Object(m) => m.values().for_each(check),
+                _ => {}
+            }
+        }
+        check(&value);
+    }
+
     #[test]
     fn whole_catalog_covers_six_continents_and_all_options() {
         let c = Catalog::embedded().unwrap();

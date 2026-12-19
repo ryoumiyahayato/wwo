@@ -137,8 +137,6 @@ pub struct Treaty {
     pub modeled_from: u32,
     pub until_exclusive: Option<u32>,
     pub parties: Set,
-    pub references: Set,
-    pub scope: String,
     pub clauses: BTreeSet<Clause>,
 }
 #[derive(Debug, Deserialize)]
@@ -146,7 +144,6 @@ pub struct Treaty {
 struct Seed {
     version: u8,
     as_of: u32,
-    scope: String,
     instruments: Vec<Treaty>,
 }
 pub struct Registry {
@@ -192,8 +189,6 @@ impl Treaty {
         let p = &self.parties;
         if self.id.is_empty()
             || self.title.trim().is_empty()
-            || self.scope.trim().is_empty()
-            || self.references.is_empty()
             || !valid_date(self.signed)
             || !valid_date(self.modeled_from)
             || self.signed > self.modeled_from
@@ -380,7 +375,7 @@ impl Ledger {
     }
     pub fn load_opening(json: &str) -> Result<Self, String> {
         let s: Seed = serde_json::from_str(json).map_err(|e| e.to_string())?;
-        if s.version != 1 || s.as_of != OPENING || s.scope.is_empty() || s.instruments.is_empty() {
+        if s.version != 1 || s.as_of != OPENING || s.instruments.is_empty() {
             return Err("invalid 1900 opening".into());
         }
         let r = Registry::canonical()?;
@@ -716,17 +711,16 @@ mod tests {
             modeled_from: OPENING,
             until_exclusive: Some(19010101),
             parties: set(&[FR, GB]),
-            references: set(&["scenario fixture"]),
-            scope: "Isolated hypothetical instrument".into(),
             clauses: clauses.into_iter().collect(),
         }
     }
     #[test]
-    fn baseline_is_sourced_and_catalogued() {
+    fn baseline_is_active_and_catalogued() {
         let r = Registry::canonical().unwrap();
         let b = book();
         assert_eq!((r.sovereigns.len(), r.goods.len()), (53, 67));
         assert_eq!(b.records().len(), 11);
+        assert_eq!(b.records().values().map(|t| t.clauses.len()).sum::<usize>(), 43);
         assert_eq!(
             b.records()
                 .values()
@@ -737,9 +731,23 @@ mod tests {
         );
         for t in b.records().values() {
             assert!(b.active(&t.id));
-            assert!(t.references.iter().all(|v| v.starts_with("https://")));
             assert!(t.validate(&r).is_ok())
         }
+    }
+    #[test]
+    fn runtime_rejects_provenance_and_opening_rejects_presigned_late_terms() {
+        let mut v: serde_json::Value = serde_json::from_str(SEED).unwrap();
+        v["instruments"][0]["references"] = serde_json::json!(["https://example.invalid"]);
+        assert!(Ledger::load_opening(&v.to_string()).is_err());
+        let mut v: serde_json::Value = serde_json::from_str(SEED).unwrap();
+        v["scope"] = serde_json::json!("editorial note");
+        assert!(Ledger::load_opening(&v.to_string()).is_err());
+        let mut v: serde_json::Value = serde_json::from_str(SEED).unwrap();
+        let t = &mut v["instruments"][0];
+        t["id"] = "samoa_partition_1899".into();
+        t["signed"] = 18991202.into();
+        t["modeled_from"] = 19000216.into();
+        assert!(Ledger::load_opening(&v.to_string()).unwrap_err().contains("not in force at opening"));
     }
     #[test]
     fn later_entente_and_anglo_japanese_never_in_opening() {
