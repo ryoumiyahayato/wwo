@@ -312,7 +312,7 @@
       "category": "agriculture_population",
       "layer": "Layer1Blueprint",
       "requires": [],
-      "binding": {"kind":"existing_pm","ids":["farm_maize","farm_wheat"]},
+      "binding": {"kind":"existing_pm","ids":["cotton_plantation","farm_maize","farm_wheat"]},
       "trial": {"materials":["paper","wheat"],"tool":"field_instruments","site":"trial_plot","skill":"agronomist","min_level":2,"recommended_scale":"operating_unit"}
     },
     {
@@ -393,7 +393,7 @@
       "category": "industry",
       "layer": "Layer1Blueprint",
       "requires": [],
-      "binding": {"kind":"existing_pm","ids":["coal_mine","coke_works","copper_mine","iron_mine","steelworks","steelworks.converter","steelworks.electric_arc","steelworks.inspected","steelworks.open_hearth","steelworks.puddling"]},
+      "binding": {"kind":"existing_pm","ids":["arms_factory","blast_furnace","coal_mine","coke_works","copper_mine","copper_smelter","freight_network","iron_mine","railway_works","sawmill","steelworks","steelworks.converter","steelworks.electric_arc","steelworks.inspected","steelworks.open_hearth","steelworks.puddling","timber_camp"]},
       "trial": {"materials":["coke","iron_ore","limestone"],"tool":"furnace_plant","site":"ironworks","skill":"metallurgist","min_level":4,"recommended_scale":"institution"}
     },
     {
@@ -447,7 +447,7 @@
       "category": "industry",
       "layer": "Layer1Blueprint",
       "requires": [],
-      "binding": {"kind":"existing_pm","ids":["machine_works.ground"]},
+      "binding": {"kind":"existing_pm","ids":["arms_factory.gauges","machine_works.ground"]},
       "trial": {"materials":["paper","steel"],"tool":"length_reference","site":"metrology_bench","skill":"metrologist","min_level":1,"recommended_scale":"workshop"}
     },
     {
