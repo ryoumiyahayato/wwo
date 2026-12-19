@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "chronicles": [
+    {
+      "milestone_id": "integrated_steelworks",
+      "color": "Gold",
+      "comet_title": "炉轧相接，钢材成批",
+      "chronicle": "{year}年，{polity}的{org}在{city}将冶炼至轧制的数道工序接在一处。前炉交料，后道承接，已先后交出数批合格轧材。其事可记，不在一炉偶得好钢，而在同厂前后各道均能照常交货。",
+      "press": "{city}来报：钢厂已接连交出轧材。业中所议，是别处的炉与轧机能否如此衔接，并非已经照办。"
+    },
+    {
+      "milestone_id": "public_electric_grid",
+      "color": "Gold",
+      "comet_title": "同网供电满月",
+      "chronicle": "{year}年，{polity}的{org}在{city}办成公共电网。不同街区接在同一网上，供电连续满三十日。电灯偶明一夕，本不足录；至此，分处各区的用户已可按日取电，此网方列入公用事业之册。",
+      "press": "{city}电务消息传出，各地商户开始询问电价与供电时刻；也有人担心，一处停机便会牵累几条街。"
+    },
+    {
+      "milestone_id": "industrial_nitrogen_fixation",
+      "color": "Gold",
+      "comet_title": "合成氮肥分批出厂",
+      "chronicle": "{year}年，{polity}的{org}在{city}分批制出合成氮肥。先后出厂的成品已有不同农用买主签收，至此不再只是试验室里留存的样品。此记所据为实货的交割，田间收成如何，尚须另作观察。",
+      "press": "{city}氮肥交货的消息见报后，农家关心售价，也有人主张留两块相邻的田，各行其法，看过收成再议。"
+    },
+    {
+      "milestone_id": "moving_assembly_line",
+      "color": "Gold",
+      "comet_title": "工件移行，数班交货",
+      "chronicle": "{year}年，{polity}的{org}在{city}使工件循次移过各道工位，由各班接续装配。前后已有五班交出合格成品。自此可记下的，不是某一位熟手做得快，而是换班之后，同一套工序仍能照样做完。",
+      "press": "{city}工场换班仍能交货，引起同行议论：工件不必往返搬运是便利，若一道停顿，其余工位又当如何？"
+    },
+    {
+      "milestone_id": "first_working_locomotive",
+      "color": "Gold",
+      "comet_title": "机车带载，异日再行",
+      "chronicle": "{year}年，{polity}的{org}在{city}以同一台机车牵引载重车辆，先后于不同日子自行驶毕行程，途中不借别力。两次所验都是有载而行，非空车移动；至于能否按日开班，尚是另一件事。",
+      "press": "{city}机车试行之讯传来，货主打听带载一程须费多少；要不要据此筹办常班，众说尚未归一。"
+    },
+    {
+      "milestone_id": "interregional_rail_network",
+      "color": "Gold",
+      "comet_title": "三区铁路依期通货",
+      "chronicle": "{year}年，{polity}的{org}在{city}所记货运，已沿同一连通路网往来三个地区。跨区货车并非临时特开，已有五次依班行毕。由此可考者不止两地间有轨可循，且有按期办成的货运。",
+      "press": "{city}寄来的货运班讯令异地货栈留意交期。有商人拟改走铁路，也有人要等运价与接货时刻明白再定。"
+    },
+    {
+      "milestone_id": "ocean_steam_service",
+      "color": "Gold",
+      "comet_title": "汽船依期往返两岸",
+      "chronicle": "{year}年，{polity}的{org}在{city}记下远洋汽船的定期航事。同一航线上，船只已按期往返两度，两岸港口各有交付记录。航海一程本非新事，及至回程亦有定期，方可将此线列作常班。",
+      "press": "{city}传出的汽船班期已见报端，货行打听两岸交付日期；也有人宁候下班到港，再把货期许给客商。"
+    },
+    {
+      "milestone_id": "public_telephone_network",
+      "color": "Gold",
+      "comet_title": "两局电话互通",
+      "chronicle": "{year}年，{polity}的{org}在{city}接通不同的公共电话交换局。分属两局的用户数度通话，接续皆有实绩可查。此番所记，并非两端各置一机、隔室相闻，而是原在不同局下的人也能互相呼应。",
+      "press": "{city}两处电话局能互相接话，商号因而问起跨局资费；报上另有来信，追问忙时能否一样接通。"
+    },
+    {
+      "milestone_id": "wireless_ocean_link",
+      "color": "Gold",
+      "comet_title": "隔洋电讯，两岸收讫",
+      "chronicle": "{year}年，{polity}的{org}在{city}记下隔洋无线通信的回执。大洋两岸台站均有收讫记录，已确认的电讯不止一封。发报一方虽可自记发出时刻，惟有收方回证，方足以表明电讯确曾越洋。",
+      "press": "{city}发来的通信报道引起航运界议论：电讯既能越洋，往后可否常用？持疑者仍要看接报能否准时。"
+    },
+    {
+      "milestone_id": "powered_flight",
+      "color": "Gold",
+      "comet_title": "载人飞行，异日复成",
+      "chronicle": "{year}年，{polity}的{org}在{city}以同一架动力飞行器载人升空，并在不同日子再次飞行，均已安全返回。所录既非无人放飞，也不只一次离地。至于日后能否定期载客，不在此次所验之列。",
+      "press": "{city}再度载人飞行的消息传来，有人想请飞行者讲述见闻，也有人指出，平安飞回与可以开办客运相隔尚远。"
+    },
+    {
+      "milestone_id": "mechanized_formation",
+      "color": "Iron",
+      "comet_title": "装甲编队列入常役",
+      "chronicle": "{year}年，{polity}的{org}在{city}将多个装甲单位编在一处，以整队名义先后办毕数次勤务。名册所载，自此不再只是各项器物的多寡；同属一队的人与车确已一同受命，亦一同交还差事。",
+      "press": "{city}有关装甲编队的消息见报，议者关心常年维持这支队伍的开销，也有人要等日常勤务再看其成效。"
+    },
+    {
+      "milestone_id": "operational_military_aviation",
+      "color": "Iron",
+      "comet_title": "航空队入册服勤",
+      "chronicle": "{year}年，{polity}的{org}在{city}所辖航空单位已连续服役满三十日，并办毕数次有案可查的勤务。飞行者至此不只是应邀作一次演示，人员按常设编制承值，历日与所办差事可相互核对。",
+      "press": "{city}传来航空队常设服勤的消息。有人赞同给它常年列支，也有人只肯按所办差事核议经费。"
+    },
+    {
+      "milestone_id": "fleet_subsurface_service",
+      "color": "Iron",
+      "comet_title": "水下舰艇列入常备",
+      "chronicle": "{year}年，{polity}的{org}在{city}所记舰册中，已有不止一艘水下舰艇列为常备。同一舰队已数度办毕这类勤务，故可记为常设之役。此处所纪是舰队的日常编制，并非某一艘艇初次下水。",
+      "press": "{city}舰籍消息刊出，读者问起这种舰艇常备的费用。报上有关保留还是扩充此项编制的意见并不一致。"
+    },
+    {
+      "milestone_id": "constitutional_settlement",
+      "color": "Red",
+      "comet_title": "新章历时成制",
+      "chronicle": "{year}年，{polity}的{org}在{city}所行修正条款已改动旧有政制，并在生效后连续施行一百八十日。修正之初，政体仍须经时而验；至此可以据实称为新制，不是将颁布之日径作制度已成之日。",
+      "press": "{city}新制行之有时，异地报纸开始讨论哪些条款可取，哪些不合本地情形。争论所及，仍止于章程与得失。"
+    },
+    {
+      "milestone_id": "mass_electoral_participation",
+      "color": "Red",
+      "comet_title": "新入选籍者投票",
+      "chronicle": "{year}年，{polity}扩充选权后举行全国选举，{org}在{city}记录了新获选权者实际投下的选票。前此所变，在谁可列入选民名册；此次所见，则是名册上的新人确曾参加选举，两事不作一事记。",
+      "press": "{city}寄来的选举报道，使各地报章重新争论选民资格；赞成扩权者与守旧者，引的虽是同一消息，结论却不同。"
+    },
+    {
+      "milestone_id": "national_social_insurance",
+      "color": "Red",
+      "comet_title": "法定保险跨区给付",
+      "chronicle": "{year}年，{polity}的法定社会保险已在三处辖区实际给付，{org}在{city}记其始末。章程允给的待遇，至此有领款事实可对。此项所纪不在法条初次刊布，而在各处申领人已经照章受给。",
+      "press": "{city}的保险给付消息传出，工人关心可领哪些待遇，商家则问经费何出；外地是否照章办理，尚各有主张。"
+    },
+    {
+      "milestone_id": "universal_primary_schooling",
+      "color": "Red",
+      "comet_title": "初学堂连期广收学童",
+      "chronicle": "{year}年，{polity}的{org}在{city}汇记初等教育到校人数，适龄儿童十人中已有九人入学，此数连续两个完整学期不坠。校舍落成与名册具备本可各记一笔，惟连期有人到校，方足以见办学之实。",
+      "press": "{city}传来的学童到校数字引起报章讨论。有意仿办者问起师资，同地也有家长提出，上学的路程仍须计较。"
+    }
+  ]
+}
