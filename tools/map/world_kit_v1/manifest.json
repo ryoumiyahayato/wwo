@@ -1,0 +1,419 @@
+{
+  "package": "wwo-1900-world-kit-v1",
+  "version": "1.0.0",
+  "era": 1900,
+  "tool": "Python / Blender 4.3.2 headless",
+  "asset_count": 14,
+  "total_triangles": 5456,
+  "coordinates": {
+    "handedness": "right",
+    "up": "+Y",
+    "front": "+Z",
+    "origin": "XZ AABB center",
+    "units": "stylized game units",
+    "ground_y": 0,
+    "foundation_bottom_y": -0.35,
+    "max_overhang": 0.25
+  },
+  "rendering": {
+    "roughness": 0.94,
+    "metallic": 0,
+    "emission": 0,
+    "textures": 0,
+    "shading": "flat",
+    "color": "COLOR_0 linear RGB, opaque float32 RGBA",
+    "meshes": 1,
+    "primitives": 1,
+    "materials": 1
+  },
+  "preview": "preview_world_kit.png",
+  "projection": {
+    "azimuth": 45,
+    "elevation": 45,
+    "camera": "orthographic",
+    "engine": "Cycles",
+    "framing": "per asset"
+  },
+  "validation": "validation_report.json",
+  "source": "source/",
+  "assets": [
+    {
+      "id": "village_west_europe",
+      "number": 1,
+      "label_zh": "西欧石村",
+      "label_en": "Stone hamlet",
+      "group": "village",
+      "file": "glb/village_west_europe.glb",
+      "triangles": 358,
+      "triangle_range": [
+        220,
+        380
+      ],
+      "foundation_count": 6,
+      "bbox": {
+        "min": [
+          -3.8640685047727494,
+          -0.35,
+          -3.822408042709836
+        ],
+        "max": [
+          3.8640685047727494,
+          6.49,
+          3.822408042709836
+        ]
+      },
+      "datum": "foundation top"
+    },
+    {
+      "id": "village_east_asia",
+      "number": 2,
+      "label_zh": "东亚院落",
+      "label_en": "Tile courtyard",
+      "group": "village",
+      "file": "glb/village_east_asia.glb",
+      "triangles": 378,
+      "triangle_range": [
+        220,
+        380
+      ],
+      "foundation_count": 8,
+      "bbox": {
+        "min": [
+          -3.62,
+          -0.35,
+          -3.4074999999999998
+        ],
+        "max": [
+          3.62,
+          2.6,
+          3.4074999999999998
+        ]
+      },
+      "datum": "foundation top"
+    },
+    {
+      "id": "village_med_ottoman",
+      "number": 3,
+      "label_zh": "地中海村镇",
+      "label_en": "Terracotta village",
+      "group": "village",
+      "file": "glb/village_med_ottoman.glb",
+      "triangles": 362,
+      "triangle_range": [
+        220,
+        380
+      ],
+      "foundation_count": 5,
+      "bbox": {
+        "min": [
+          -3.9490036204291425,
+          -0.35,
+          -3.6495224920919447
+        ],
+        "max": [
+          3.9490036204291425,
+          5.25,
+          3.6495224920919447
+        ]
+      },
+      "datum": "foundation top"
+    },
+    {
+      "id": "village_industrial_farm",
+      "number": 4,
+      "label_zh": "工业带农庄",
+      "label_en": "Mill farm",
+      "group": "village",
+      "file": "glb/village_industrial_farm.glb",
+      "triangles": 372,
+      "triangle_range": [
+        220,
+        380
+      ],
+      "foundation_count": 5,
+      "bbox": {
+        "min": [
+          -4.232730866061697,
+          -0.35,
+          -3.544293418497613
+        ],
+        "max": [
+          4.232730866061697,
+          5.953118363349523,
+          3.544293418497613
+        ]
+      },
+      "datum": "foundation top"
+    },
+    {
+      "id": "site_coal_mine",
+      "number": 5,
+      "label_zh": "煤矿井架",
+      "label_en": "Coal mine",
+      "group": "site",
+      "file": "glb/site_coal_mine.glb",
+      "triangles": 434,
+      "triangle_range": [
+        250,
+        450
+      ],
+      "foundation_count": 4,
+      "bbox": {
+        "min": [
+          -3.5925000000000002,
+          -0.35,
+          -3.115547909668029
+        ],
+        "max": [
+          3.5925000000000002,
+          5.9,
+          3.115547909668029
+        ]
+      },
+      "datum": "foundation top"
+    },
+    {
+      "id": "site_oil_derrick",
+      "number": 6,
+      "label_zh": "木构油井",
+      "label_en": "Oil derrick",
+      "group": "site",
+      "file": "glb/site_oil_derrick.glb",
+      "triangles": 448,
+      "triangle_range": [
+        250,
+        450
+      ],
+      "foundation_count": 7,
+      "bbox": {
+        "min": [
+          -3.1399999999999997,
+          -0.35,
+          -2.393076340722731
+        ],
+        "max": [
+          3.1399999999999997,
+          7.24,
+          2.393076340722731
+        ]
+      },
+      "datum": "foundation top"
+    },
+    {
+      "id": "site_iron_quarry",
+      "number": 7,
+      "label_zh": "露天铁矿",
+      "label_en": "Iron quarry",
+      "group": "site",
+      "file": "glb/site_iron_quarry.glb",
+      "triangles": 438,
+      "triangle_range": [
+        250,
+        450
+      ],
+      "foundation_count": 3,
+      "bbox": {
+        "min": [
+          -3.7536000000000005,
+          -0.35,
+          -3.92464553011379
+        ],
+        "max": [
+          3.7536000000000005,
+          3.08,
+          3.92464553011379
+        ]
+      },
+      "datum": "foundation top"
+    },
+    {
+      "id": "site_heavy_mill",
+      "number": 8,
+      "label_zh": "重工厂房",
+      "label_en": "Heavy mill",
+      "group": "site",
+      "file": "glb/site_heavy_mill.glb",
+      "triangles": 428,
+      "triangle_range": [
+        250,
+        450
+      ],
+      "foundation_count": 10,
+      "bbox": {
+        "min": [
+          -3.8935,
+          -0.35,
+          -3.1459678751731763
+        ],
+        "max": [
+          3.8935,
+          6.718,
+          3.1459678751731763
+        ]
+      },
+      "datum": "foundation top"
+    },
+    {
+      "id": "site_river_wharf",
+      "number": 9,
+      "label_zh": "内河货栈",
+      "label_en": "River wharf",
+      "group": "site",
+      "file": "glb/site_river_wharf.glb",
+      "triangles": 450,
+      "triangle_range": [
+        250,
+        450
+      ],
+      "foundation_count": 9,
+      "bbox": {
+        "min": [
+          -3.475,
+          -0.35,
+          -3.6625
+        ],
+        "max": [
+          3.475,
+          3.626856434774723,
+          3.6625
+        ]
+      },
+      "datum": "foundation top"
+    },
+    {
+      "id": "site_sea_port",
+      "number": 10,
+      "label_zh": "海港突堤",
+      "label_en": "Seaport",
+      "group": "site",
+      "file": "glb/site_sea_port.glb",
+      "triangles": 424,
+      "triangle_range": [
+        250,
+        450
+      ],
+      "foundation_count": 2,
+      "bbox": {
+        "min": [
+          -4.0742860289710485,
+          -0.35,
+          -4.0825
+        ],
+        "max": [
+          4.0742860289710485,
+          5.54842680957719,
+          4.0825
+        ]
+      },
+      "datum": "foundation top"
+    },
+    {
+      "id": "unit_steam_train",
+      "number": 11,
+      "label_zh": "蒸汽列车",
+      "label_en": "Steam train",
+      "group": "unit",
+      "file": "glb/unit_steam_train.glb",
+      "triangles": 350,
+      "triangle_range": [
+        150,
+        350
+      ],
+      "foundation_count": 0,
+      "bbox": {
+        "min": [
+          -0.765,
+          0.0,
+          -7.7010000000000005
+        ],
+        "max": [
+          0.765,
+          2.3,
+          7.7010000000000005
+        ]
+      },
+      "datum": "rail"
+    },
+    {
+      "id": "unit_river_barge",
+      "number": 12,
+      "label_zh": "内河货驳",
+      "label_en": "River barge",
+      "group": "unit",
+      "file": "glb/unit_river_barge.glb",
+      "triangles": 330,
+      "triangle_range": [
+        150,
+        350
+      ],
+      "foundation_count": 0,
+      "bbox": {
+        "min": [
+          -1.39,
+          0.0,
+          -4.64
+        ],
+        "max": [
+          1.39,
+          3.05,
+          4.64
+        ]
+      },
+      "datum": "waterline"
+    },
+    {
+      "id": "unit_cargo_steamer",
+      "number": 13,
+      "label_zh": "远洋货轮",
+      "label_en": "Cargo steamer",
+      "group": "unit",
+      "file": "glb/unit_cargo_steamer.glb",
+      "triangles": 344,
+      "triangle_range": [
+        150,
+        350
+      ],
+      "foundation_count": 0,
+      "bbox": {
+        "min": [
+          -1.475,
+          0.0,
+          -7.23
+        ],
+        "max": [
+          1.475,
+          4.97,
+          7.23
+        ]
+      },
+      "datum": "waterline"
+    },
+    {
+      "id": "unit_predreadnought",
+      "number": 14,
+      "label_zh": "前无畏舰",
+      "label_en": "Pre-dreadnought",
+      "group": "unit",
+      "file": "glb/unit_predreadnought.glb",
+      "triangles": 340,
+      "triangle_range": [
+        150,
+        350
+      ],
+      "foundation_count": 0,
+      "bbox": {
+        "min": [
+          -1.82,
+          0.0,
+          -6.78
+        ],
+        "max": [
+          1.82,
+          4.94,
+          6.78
+        ]
+      },
+      "datum": "waterline"
+    }
+  ]
+}
