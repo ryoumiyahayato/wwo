@@ -554,7 +554,11 @@ impl InitialWorld {
         for shop in self.organizations().filter(|org| org.is_merchant()) {
             let (_, goods) = local.entry(shop.place.clone())
                 .or_insert_with(|| (shop.unit.clone(), BTreeMap::<String, Vec<String>>::new()));
-            for good in &shop.goods {
+            // The directory appends wholesale-only lines after the retail assortment.
+            // They must not generate household orders or reserve the customer's cash.
+            let retail = self.organization_directory.core_goods.get(&shop.id).copied()
+                .unwrap_or(shop.goods.len());
+            for good in &shop.goods[..retail] {
                 goods.entry(good.clone()).or_default().push(shop.id.clone());
             }
         }
