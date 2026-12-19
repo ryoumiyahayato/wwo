@@ -548,7 +548,7 @@ impl Scene {
                 };
                 let land = water.point_is_land(p)?;
                 if (shift > 0. && (placement::bridge(name) || water.point_is_land(source)?))
-                    || (name != "chicago_lake_port" && shift > 250.)
+                    || shift > f64::from(placement::shore_limit_m(name))
                     || (!land && !placement::bridge(name))
                 {
                     return Err(invalid(format!(
@@ -564,7 +564,7 @@ impl Scene {
                 supercities.insert(pose.asset.id, name.to_owned());
             }
         }
-        eprintln!("supercity resident and placed {}/64", supercities.len());
+        eprintln!("supercity resident and placed {}/{}", supercities.len(), crate::glb_cold_loader::SUPERCITIES.len() * 4);
         let mut fixed = plan.instances;
         let corners = fixed
             .iter()

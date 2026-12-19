@@ -32,24 +32,41 @@ macro_rules! supercity_pack {
 }
 include!("glb_cold_catalog.rs");
 
-// Census identity, retired composite, manifest ID prefix.
-pub(crate) const SUPERCITIES: [(&str, &str, &str); 16] = [
-    ("reba:chandler:817", "london_landmark", "london"),
-    ("reba:chandler:1081", "paris_landmark", "paris"),
-    ("reba:chandler:162", "berlin_landmark", "berlin"),
-    ("reba:chandler:1508", "vienna_landmark", "vienna"),
-    ("reba:chandler:1219", "saint_petersburg", "spb"),
-    ("reba:chandler:952", "moscow", "moscow"),
-    ("reba:chandler:1202", "rome_landmark", "rome"),
-    ("reba:chandler:623", "istanbul", "istanbul"),
-    ("reba:chandler:143", "beijing", "beijing"),
-    ("reba:chandler:1282", "shanghai", "shanghai"),
-    ("reba:chandler:1429", "tokyo", "tokyo"),
-    ("reba:chandler:516", "guangzhou_hong_kong", "guangzhou"),
-    ("reba:chandler:996", "new_york", "nyc"),
-    ("reba:chandler:297", "chicago", "chicago"),
-    ("reba:chandler:544", "hamburg_landmark", "hamburg"),
-    ("reba:chandler:813", "liverpool_landmark", "liverpool"),
+// Census identity, retired composite (if any), manifest city.
+// Indo-Pacific IDs identify buildings and have no common city prefix.
+pub(crate) const SUPERCITIES: [(&str, Option<&str>, &str); 32] = [
+    ("reba:chandler:817", Some("london_landmark"), "London"),
+    ("reba:chandler:1081", Some("paris_landmark"), "Paris"),
+    ("reba:chandler:162", Some("berlin_landmark"), "Berlin"),
+    ("reba:chandler:1508", Some("vienna_landmark"), "Vienna"),
+    ("reba:chandler:1219", Some("saint_petersburg"), "圣彼得堡"),
+    ("reba:chandler:952", Some("moscow"), "莫斯科"),
+    ("reba:chandler:1202", Some("rome_landmark"), "罗马"),
+    ("reba:chandler:623", Some("istanbul"), "君士坦丁堡"),
+    ("reba:chandler:143", Some("beijing"), "Beijing"),
+    ("reba:chandler:1282", Some("shanghai"), "Shanghai"),
+    ("reba:chandler:1429", Some("tokyo"), "Tokyo"),
+    ("reba:chandler:516", Some("guangzhou_hong_kong"), "Guangzhou"),
+    ("reba:chandler:996", Some("new_york"), "New York"),
+    ("reba:chandler:297", Some("chicago"), "Chicago"),
+    ("reba:chandler:544", Some("hamburg_landmark"), "Hamburg"),
+    ("reba:chandler:813", Some("liverpool_landmark"), "Liverpool"),
+    ("reba:chandler:1240", Some("san_francisco"), "旧金山"),
+    ("reba:chandler:202", Some("boston"), "波士顿"),
+    ("reba:chandler:231", Some("buenos_aires"), "布宜诺斯艾利斯"),
+    ("reba:chandler:1194", Some("rio_de_janeiro"), "里约热内卢"),
+    ("reba:chandler:847", Some("madrid_landmark"), "马德里"),
+    ("reba:chandler:57", Some("amsterdam_landmark"), "阿姆斯特丹"),
+    ("reba:chandler:1527", Some("warsaw"), "华沙"),
+    ("reba:chandler:229", Some("budapest"), "布达佩斯"),
+    ("reba:chandler:958", Some("mumbai"), "孟买"),
+    ("reba:chandler:249", Some("kolkata"), "加尔各答"),
+    ("reba:chandler:1049", Some("osaka"), "大阪"),
+    ("reba:chandler:1361", Some("sydney"), "悉尼"),
+    ("reba:chandler:585", None, "香港"),
+    ("reba:chandler:1302", Some("singapore"), "新加坡"),
+    ("reba:chandler:246", Some("cairo"), "开罗"),
+    ("reba:chandler:921", Some("mexico_city"), "墨西哥城"),
 ];
 
 fn normalize_supercities(manifest: &mut Value) -> io::Result<()> {
@@ -59,25 +76,36 @@ fn normalize_supercities(manifest: &mut Value) -> io::Result<()> {
     let rows = manifest["assets"].as_array_mut().filter(|rows| rows.len() == 16)
         .ok_or_else(|| invalid("expected sixteen landmark groups per pack"))?;
     for row in rows {
-        let id = row["id"].as_str().ok_or_else(|| invalid("missing landmark ID"))?;
-        let city = SUPERCITIES.iter().find(|(_,_,prefix)| id.split_once('_').map(|v| v.0) == Some(*prefix))
-            .ok_or_else(|| invalid(format!("unknown supercity {id}")))?.0;
-        let lon = row["lon"].as_f64().filter(|x| x.abs() <= 180.).ok_or_else(|| invalid("invalid longitude"))?;
-        let lat = row["lat"].as_f64().filter(|y| y.abs() <= 90.).ok_or_else(|| invalid("invalid latitude"))?;
+        let city = SUPERCITIES.iter().find(|&&(_, _, name)| row["city"] == name)
+            .ok_or_else(|| invalid(format!("unknown supercity for {}", row["id"])))?.0;
+        let coordinate = |key: &str, alias: &str, limit: f64| {
+            row.get(key).or_else(|| row.get(alias)).and_then(Value::as_f64)
+                .filter(|v| v.abs() <= limit)
+                .ok_or_else(|| invalid(format!("invalid {key} for {}", row["id"])))
+        };
+        let lon = coordinate("longitude", "lon", 180.)?;
+        let lat = coordinate("latitude", "lat", 90.)?;
         row["city_key"] = city.into();
-        row["anchor"] = serde_json::json!([lon,lat]);
+        row["anchor"] = serde_json::json!([lon, lat]);
         let filename = row["filename"].take();
         if row.get("file").is_none() { row["file"] = filename; }
-        row["file_size_bytes"] = row.get("bytes").or_else(|| row.get("size_bytes")).unwrap_or(&row["byte_size"]).clone();
+        if row.get("file_size_bytes").is_none() {
+            row["file_size_bytes"] = row.get("bytes").or_else(|| row.get("size_bytes"))
+                .unwrap_or(&row["byte_size"]).clone();
+        }
         // West Europe exports split flat-shaded vertices, three per triangle.
-        if row.get("vertex_count").is_none() {
+        if row.get("vertex_count").is_none() && row.get("vertices").is_none() {
             row["vertex_count"] = (3 * row["triangles"].as_u64().ok_or_else(|| invalid("missing triangles"))?).into();
         }
-        let lo: [f64;3] = serde_json::from_value(row["bbox"]["min"].clone())?;
-        let hi: [f64;3] = serde_json::from_value(row["bbox"]["max"].clone())?;
-        let size = (glam::DVec3::from(hi)-glam::DVec3::from(lo)).to_array();
-        row["aabb"] = serde_json::json!({"min":lo,"max":hi,"size":size});
-        row["skirt_bottom_y_m"] = (-0.35).into();
+        if row.get("aabb").is_none() {
+            let lo: [f64; 3] = serde_json::from_value(row["bbox"]["min"].clone())?;
+            let hi: [f64; 3] = serde_json::from_value(row["bbox"]["max"].clone())?;
+            let size = (glam::DVec3::from(hi) - glam::DVec3::from(lo)).to_array();
+            row["aabb"] = serde_json::json!({"min":lo,"max":hi,"size":size});
+        }
+        if row.get("skirt_bottom_y_m").is_none() {
+            row["skirt_bottom_y_m"] = (-0.35).into();
+        }
     }
     Ok(())
 }
@@ -297,7 +325,7 @@ fn normalize_landmarks(manifest: &mut Value) -> io::Result<()> {
             row["file_size_bytes"] = row.get("bytes").unwrap_or(&row["size_bytes"]).clone();
         }
     }
-    rows.retain(|row| !SUPERCITIES.iter().any(|&(_,old,_)| row["id"] == old));
+    rows.retain(|row| !SUPERCITIES.iter().any(|&(_, old, _)| old.is_some_and(|id| row["id"] == id)));
     Ok(())
 }
 
@@ -758,6 +786,94 @@ pub(crate) fn scene_fixture() -> Vec<(GpuMeshId, MeshBounds, Value)> {
 mod tests {
     use super::*;
 
+    const P77_PACKS: [&str; 4] = [
+        "supercities-americas-v1",
+        "supercities-europe-tier2-v1",
+        "supercities-indo-pacific-v1",
+        "supercities-maritime-v1",
+    ];
+
+    #[test]
+    fn p77_manifest_files_match_coloured_geometry_and_coordinates() {
+        let mut count = 0;
+        let mut bytes = 0;
+        for pack in PACKS.iter().filter(|p| P77_PACKS.contains(&p.id)) {
+            // Exercise the same embedded-file lookup, texture rejection, byte counts
+            // and geometry bounds as device creation.
+            visit_catalog(std::slice::from_ref(pack), |_, label, meta, mesh| {
+                let [lon, lat]: [f64; 2] = serde_json::from_value(meta["anchor"].clone())?;
+                assert!(lon.abs() <= 180. && lat.abs() <= 90., "{label}");
+                assert_eq!(meta["longitude"], lon);
+                assert_eq!(meta["latitude"], lat);
+                assert!((0..3).all(|i| mesh.bounds.min[i] < mesh.bounds.max[i]), "{label}");
+                assert!(mesh.vertices.iter().any(|v| v.color != mesh.vertices[0].color), "{label}");
+                bytes += meta["file_size_bytes"].as_u64().unwrap();
+                count += 1;
+                Ok(())
+            }).unwrap();
+        }
+        assert_eq!((count, bytes), (64, 2_652_108));
+    }
+
+    #[test]
+    fn p77_city_keys_and_mesh_ids_are_distinct_across_eight_packs() {
+        let mut ids = std::collections::BTreeSet::new();
+        let mut cities = BTreeMap::new();
+        let mut added = BTreeMap::new();
+        visit_catalog(PACKS, |_, label, meta, _| {
+            // The scene also looks up plain IDs without the GPU pack namespace.
+            assert!(ids.insert(meta["id"].as_str().unwrap().to_owned()), "{label}");
+            let pack = label.split_once('/').unwrap().0;
+            if pack.starts_with("supercities-") {
+                let key = meta["city_key"].as_str().unwrap();
+                *cities.entry(key.to_owned()).or_insert(0) += 1;
+                if P77_PACKS.contains(&pack) {
+                    added.insert(meta["city"].as_str().unwrap().to_owned(), key.to_owned());
+                }
+            }
+            Ok(())
+        }).unwrap();
+        assert_eq!(cities.len(), 32);
+        assert!(cities.values().all(|&n| n == 4));
+        let expected = [
+            ("旧金山", 1240), ("波士顿", 202), ("布宜诺斯艾利斯", 231), ("里约热内卢", 1194),
+            ("马德里", 847), ("阿姆斯特丹", 57), ("华沙", 1527), ("布达佩斯", 229),
+            ("孟买", 958), ("加尔各答", 249), ("大阪", 1049), ("悉尼", 1361),
+            ("香港", 585), ("新加坡", 1302), ("开罗", 246), ("墨西哥城", 921),
+        ];
+        assert_eq!(added.len(), expected.len());
+        for (city, number) in expected {
+            assert_eq!(added[city], format!("reba:chandler:{number}"));
+        }
+    }
+
+    #[test]
+    fn p77_runtime_directories_exclude_previews_and_textures() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/models/1900");
+        let mut dirs = vec![root.clone()];
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let entry = entry.unwrap();
+                let path = entry.path();
+                if entry.file_type().unwrap().is_dir() {
+                    dirs.push(path);
+                    continue;
+                }
+                let name = entry.file_name();
+                assert!(!name.to_string_lossy().eq_ignore_ascii_case("contact_sheet.png"), "{path:?}");
+                let ext = path.extension().unwrap_or_default().to_ascii_lowercase();
+                assert!(!matches!(ext.to_str(), Some("png" | "jpg" | "jpeg" | "webp" | "dds" | "ktx" | "ktx2")), "{path:?}");
+            }
+        }
+        for pack in PACKS.iter().filter(|p| P77_PACKS.contains(&p.id)) {
+            let dir = root.join("supercities").join(pack.id.strip_prefix("supercities-").unwrap());
+            for &(file, data) in pack.files {
+                assert!(dir.join(file).is_file(), "{file}");
+                assert!(data.len() <= 64 * 1024, "{file}");
+            }
+        }
+    }
+
     #[test]
     fn linear_color_product_includes_alpha_and_defaults_to_white() {
         let factor = [0.5, 0.25, 1., 0.75];
@@ -789,12 +905,12 @@ mod tests {
         assert_eq!(counts["ships_trains"], 8);
         assert_eq!(counts["resources_forts"], 10);
         assert_eq!(counts["city_kits"], 98);
-        assert_eq!(counts.iter().filter(|(k,_)| k.starts_with("landmarks-")).map(|(_,v)| *v).sum::<usize>(),40);
+        assert_eq!(counts.iter().filter(|(k,_)| k.starts_with("landmarks-")).map(|(_,v)| *v).sum::<usize>(),25);
         for pack in PACKS.iter().filter(|p| p.id.starts_with("supercities-")) {
             assert_eq!(counts[pack.id], 16);
         }
-        assert_eq!(triangles, 86_036);
-        assert_eq!(gpu_bytes, 6_802_216);
+        assert_eq!(triangles, 114_807);
+        assert_eq!(gpu_bytes, 8_801_254);
         assert_eq!(PackVertex::layout().array_stride, 28);
         assert_eq!(PackVertex::layout().attributes[2].offset, 24);
         assert_eq!(ColdMeshes::INDEX_FORMAT, wgpu::IndexFormat::Uint16);
@@ -802,7 +918,7 @@ mod tests {
 
     #[test]
     #[ignore = "requires a Vulkan device for the full 1900 cold upload"]
-    fn cold_upload_resides_on_device_for_all_239_models() {
+    fn cold_upload_resides_on_device_for_all_models() {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
             ..Default::default()
@@ -815,7 +931,7 @@ mod tests {
             &wgpu::DeviceDescriptor::default(), None,
         )).unwrap();
         let resident = ColdMeshes::upload(&device).unwrap();
-        assert_eq!(resident.meshes.len(), 239);
+        assert_eq!(resident.meshes.len(), 288);
         let mut counts = BTreeMap::new();
         let mut indices = 0usize;
         for mesh in resident.meshes.values() {
@@ -826,7 +942,7 @@ mod tests {
             indices += mesh.index_count as usize;
         }
         assert_eq!((counts["ships_trains"], counts["resources_forts"], counts["city_kits"]), (8, 10, 98));
-        assert_eq!(indices, 86_036 * 3);
+        assert_eq!(indices, 114_807 * 3);
         eprintln!("Vulkan {} resident={} packs={counts:?} triangles={}",
             adapter.get_info().name, resident.meshes.len(), indices / 3);
     }
