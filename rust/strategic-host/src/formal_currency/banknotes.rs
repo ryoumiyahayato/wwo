@@ -22,6 +22,11 @@ mod world;
 mod sovereign;
 pub use sovereign::SovereignRating;
 
+#[cfg(test)]
+pub(in crate::formal_bootstrap) fn subscription_eligible(issuer: &str) -> bool {
+    sovereign::permits_subscription(issuer)
+}
+
 const DEALER: &str = "market:specie_exchange";
 const RUN_BP: i64 = 2_500;
 const RESUME_BP: i64 = 4_000;

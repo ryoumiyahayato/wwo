@@ -5,6 +5,11 @@ use crate::formal_bootstrap::freight::FreightState;
 use crate::formal_ledger::MonetaryVoucherKind::*;
 use std::io::{BufWriter, Write};
 
+// Count only the opening roster, including during the autonomous year.
+// Round down from the 496 British run (15,591 at D90, 51,572 at D365).
+const MIN_D90_PLANT_DAYS: usize = 15_000;
+const MIN_YEAR_PLANT_DAYS: usize = 50_000;
+
 #[test]
 #[ignore = "installed British opening, 90 days with commodity accounts and native replay"]
 fn p495_supply_90_days() -> io::Result<()> {
@@ -141,6 +146,10 @@ fn formal_days(days: i64) -> io::Result<()> {
     assert!(roster.len() >= 503);
     let mut plants = BufWriter::new(std::fs::File::create_new(out.join("plants.csv"))?);
     writeln!(plants,"day,operating,missing_material,machinery_operating")?;
+    let mut detail = BufWriter::new(std::fs::File::create_new(out.join("plant-days.csv"))?);
+    writeln!(detail, "day,firm,recipe,polity,district_id,batches,stop,missing")?;
+    let sites: Vec<_> = world.industrial_plants().map(|(p, _)|
+        (p.firm(), p.recipe.clone(), p.polity.clone(), p.district_id.index())).collect();
     let mut plant_days = 0usize;
     let mut book = YearBook::default();
     let prices = world.macro_economy.local.values().next().unwrap().goods.clone();
@@ -214,6 +223,23 @@ fn formal_days(days: i64) -> io::Result<()> {
             let operating = |firm: &str| world.enterprises.industry_daily_batches.get(firm).is_some_and(|x| *x > 0);
             let live = roster.keys().filter(|k| operating(k)).count();
             plant_days += live;
+            for (firm, recipe, polity, district) in &sites {
+                let batches = world.enterprises.industry_daily_batches.get(firm).copied().unwrap_or(0);
+                write!(detail, "{day},{firm},{recipe},{polity},{district},{batches},")?;
+                if let Some(stop) = world.stopped_plant_attributions().get(firm) {
+                    write!(detail, "{:?},", stop.reason)?;
+                    if let Some(a) = &stop.assessment {
+                        for (i, m) in a.missing_materials.iter().enumerate() {
+                            if i > 0 { write!(detail, "|")?; }
+                            write!(detail, "{}", m.good)?;
+                        }
+                    }
+                } else {
+                    write!(detail, ",")?;
+                }
+                writeln!(detail)?;
+            }
+            detail.flush()?;
             let machines = roster.iter().filter(|(k,m)| **m && operating(k)).count();
             let missing = world.stopped_plant_attributions().iter().filter(|(k,s)|
                 roster.contains_key(k.as_str()) && s.reason == crate::formal_macro::StopReason::MissingMaterials).count();
@@ -343,7 +369,13 @@ fn formal_days(days: i64) -> io::Result<()> {
         if day == 180 {
             world.check_492_reload(&bootstrap)?;
             eprintln!("WWOB D180 full reload OK");
-            d180 = Some((changed.len(), world.reserve_totals(), active, post_100_days, !partial.is_empty(), wages.clone()));
+            let eligible = world.banknote_issuers().filter(|id|
+                crate::formal_bootstrap::finance::banknotes::subscription_eligible(id))
+                .collect::<Vec<_>>();
+            let moving = eligible.iter().filter(|&&id| changed.contains(id)).count();
+            eprintln!("D180 dynamic issuers={}/55 K/G/Q={moving}/{}", changed.len(), eligible.len());
+            d180 = Some((changed.len(), eligible.len(), moving, world.reserve_totals(), active,
+                post_100_days, !partial.is_empty(), wages.clone()));
         }
         if matches!(day, 90 | 180 | 365) {
             world.validate_kits()?;
@@ -372,6 +404,7 @@ fn formal_days(days: i64) -> io::Result<()> {
     if days == 90 || days == 365 {
         eprintln!("Fresh arrivals (loaded, received) = {fresh:?}");
     }
+    assert!(d90 >= MIN_D90_PLANT_DAYS, "D90 operating plant-days {d90} below {MIN_D90_PLANT_DAYS}");
     if days == 90 {
         return Ok(());
     }
@@ -379,20 +412,22 @@ fn formal_days(days: i64) -> io::Result<()> {
     assert_eq!(active, 5);
     assert!(post_100_days > 0);
     assert!(!partial.is_empty());
-    let (changed_at_180, totals, active_at_180, buying, partial_sales, pay) = d180.unwrap();
+    let (changed_at_180, eligible, moving, totals, active_at_180, buying, partial_sales, pay) = d180.unwrap();
     assert!(pay.values().all(|paid| *paid > 0));
     assert_eq!(active_at_180, 5);
     assert!(buying > 0);
     assert!(partial_sales);
     let (subscriptions, redemptions, cleared, _, _, _) = totals;
     assert!(subscriptions > 0 && redemptions > 0 && cleared > 0);
-    // The standalone reserve regression reports its own failure even when
-    // the joint run also missed the opening roster's production threshold.
-    if days == 180 {
-        assert_eq!(changed.len(), 55);
+    // Only K/G/Q can take subscriptions. Others can move through
+    // redemption and clearing, but need not transact within 180 days.
+    assert_eq!(eligible, 13);
+    assert_eq!(moving, eligible);
+    assert!(changed_at_180 >= 35, "D180 dynamic issuers {changed_at_180}/55");
+    if days == 365 {
+        assert!(plant_days >= MIN_YEAR_PLANT_DAYS,
+            "annual operating plant-days {plant_days} below {MIN_YEAR_PLANT_DAYS}");
     }
-    assert!(d90 >= 11_038, "D90 operating plant-days {d90} below 10cde318 baseline 11038");
-    assert_eq!(changed_at_180, 55);
     Ok(())
 }
 
@@ -519,10 +554,9 @@ fn build494_formal_90_days() -> io::Result<()> {
             assert_eq!(std::fs::read(&replay)?,expected,"15+15 differs");
         }
     }
-    const BASELINE_10CDE318_PLANT_DAYS: usize = 11_038;
     assert!(
-        operating_plant_days >= BASELINE_10CDE318_PLANT_DAYS,
-        "D90 operating plant-days {operating_plant_days} below 10cde318 baseline {BASELINE_10CDE318_PLANT_DAYS}"
+        operating_plant_days >= MIN_D90_PLANT_DAYS,
+        "D90 operating plant-days {operating_plant_days} below {MIN_D90_PLANT_DAYS}"
     );
     Ok(())
 }

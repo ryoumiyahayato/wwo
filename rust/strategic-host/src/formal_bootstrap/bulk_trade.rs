@@ -900,12 +900,16 @@ pub(in crate::formal_bootstrap) mod tests;
 
 type Premiums = BTreeMap<String, BTreeMap<String, i64>>;
 
+fn bulk_feedstock(good: &str) -> bool {
+    matches!(good, "coal" | "timber" | "iron_ore" | "coke" | "pig_iron" | "limestone")
+}
+
 fn available_reserve(good: &str, daily: f64, produced: f64, days: f64) -> f64 {
     if fresh_terms(good).is_some() {
         // Local checkout has priority. Hold only the next net shortfall
         // when tomorrow's production replaces today's perishable sales.
         (daily - produced).max(0.)
-    } else if matches!(good, "coal" | "timber") {
+    } else if bulk_feedstock(good) {
         // Keep two shifts when entirely dependent on outside supply.
         // Active mines and forests replace their own sales each shift.
         (2. * daily - produced).max(0.)
@@ -1150,10 +1154,10 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             // The same weekly wholesale window applies to funded retail and
             // workshop replenishment. Neither can exceed spot without a factory bid.
             let restock = if funded_only {
-                // Durable fuel and logs keep the catalogue reserve horizon.
+                // Durable fuel, logs and furnace charges keep the catalogue reserve horizon.
                 // Cutting that horizon also cuts the buyer's pro-rata freight
                 // allowance. Let real surplus compete for the entire deficit.
-                if matches!(*good, "coal" | "timber") { need }
+                if bulk_feedstock(good) { need }
                 else { (funded * days.min(7.) + assets - q.allocated_stock_units).min(need) }
             } else { 0. };
             let order_good = (want_orders || want_bids).then(|| Arc::new((*good).to_owned()));

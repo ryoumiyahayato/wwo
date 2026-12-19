@@ -185,6 +185,29 @@ impl InitialWorld {
             .count() >= 4
     }
 
+    fn local_batch_cost(&self, center: &str, batch: &crate::tech_pm::ProductionMethod, wage_bp: u16) -> f64 {
+        let node = &self.macro_economy.local[center];
+        let wages = self.macro_economy.pm_wages(center, &batch.recipe, wage_bp);
+        let labor = batch.labor.iter().map(|j| f64::from(j.workers) * f64::from(batch.hours_per_worker)
+            * f64::from(wages(&j.occupation_id, j.skill_id.as_deref()).unwrap())).sum::<f64>();
+        let inputs = batch.inputs_milli.iter().map(|(id,q)| node.goods[id].input_price() * f64::from(*q)).sum::<f64>();
+        (labor + inputs) / 1000.
+    }
+
+    // Compare a week's local furnace charge with excess stock. A steel
+    // premium requires a profitable heat after replacement costs and wages.
+    fn iron_priority(&self, center: &str, recipe: &str, scale: u32, wage_bp: u16) -> bool {
+        if !matches!(recipe, "blast_furnace" | "steelworks") { return false; }
+        let node = &self.macro_economy.local[center];
+        let catalog = crate::tech_pm::catalog();
+        let furnace = catalog.method("blast_furnace").unwrap().batch(scale);
+        let surplus = node.goods["iron_ore"].inventory - 7. * node.funded_daily_orders("iron_ore");
+        if surplus * 1000. < 7. * f64::from(furnace.inputs_milli["iron_ore"]) { return false; }
+        let steel = catalog.method("steelworks").unwrap().batch(scale);
+        let sales = node.goods["steel"].unit_price() * f64::from(steel.outputs_milli["steel"]) / 1000.;
+        self.local_batch_cost(center, &steel, wage_bp) <= 0.8 * sales
+    }
+
     pub(super) fn private_factory(&self, org: &Organization, cash: i64,
         parcels: &ReservedParcels) -> Option<EnterpriseOrder> {
         let day = self.clock.current_day();
@@ -192,7 +215,7 @@ impl InitialWorld {
             || self.private_credit().banks.contains_key(&org.id) { return None; }
         let key = org.id.strip_prefix("organization:")?;
         let mut best = None;
-        let mut best_return = 0.;
+        let mut best_return = (false, 0.);
         let crisis = self.dynamic_crises.industry_effects(day);
         for place in self.ai_calendar.industrial_places.get(&org.unit)? {
             let Some(city) = self.ai_calendar.sites.places.get(place).filter(|s| !s.is_empty()) else { continue };
@@ -216,11 +239,7 @@ impl InitialWorld {
                 let units = f64::from(batch.outputs_milli[good]) / 1000.;
                 if units <= 0. || missing < units || batch.inputs_milli.iter()
                     .any(|(id,q)| node.goods[id].inventory * 1000. < f64::from(*q)) { continue; }
-                let wages = self.macro_economy.pm_wages(&center, &m.recipe, crisis.wage_bp(district));
-                let labor = batch.labor.iter().map(|j| f64::from(j.workers) * f64::from(batch.hours_per_worker)
-                    * f64::from(wages(&j.occupation_id, j.skill_id.as_deref()).unwrap())).sum::<f64>();
-                let inputs = batch.inputs_milli.iter().map(|(id,q)| node.goods[id].input_price() * f64::from(*q)).sum::<f64>();
-                let cost = (labor + inputs) / 1000.;
+                let cost = self.local_batch_cost(&center, &batch, crisis.wage_bp(district));
                 let sales = row.unit_price() * units;
                 if cost >= sales || !(self.sustained_gap(&center, good)
                     || cost <= 0.8 * sales && self.sustained_sales(&center, good, cost / units)) { continue; }
@@ -245,8 +264,9 @@ impl InitialWorld {
                 let steel = f64::from(batch.inputs_milli.get("steel").copied().unwrap_or(0)) / 1000.;
                 let absorption = excess.max(0.).min(steel) * node.goods["steel"].unit_price();
                 let score = gap.min(1.) * (sales - cost) / invoice as f64 * (1. + absorption / sales);
-                if score > best_return {
-                    best_return = score;
+                let rank = (self.iron_priority(&center, &m.recipe, 100, crisis.wage_bp(district)), score);
+                if rank > best_return {
+                    best_return = rank;
                     best = Some(EnterpriseOrder::Build { project, government: None });
                 }
             }
@@ -447,6 +467,7 @@ impl InitialWorld {
                 continue;
             }
             candidates.push((
+                self.iron_priority(&signal.center, &plant.recipe, plant.batch_scale(), crisis.wage_bp(plant.district_id)),
                 signal.gap * (1. + signal.premium) * projected / price as f64,
                 id.clone(),
                 plant.polity.clone(),
@@ -468,7 +489,7 @@ impl InitialWorld {
             self.resolve_private_distress(&plant, shortfall, recovery)?;
         }
         // Allocate existing bank funds to the most valuable feasible proposals first.
-        candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        candidates.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
         let mut banks = BTreeMap::<String, Vec<String>>::new();
         for bank in self
             .private_credit()
@@ -479,7 +500,7 @@ impl InitialWorld {
                 banks.entry(org.unit.clone()).or_default().push(org.id.clone());
             }
         }
-        for (_, borrower, unit, center, price, principal, annual_rate_bp) in candidates {
+        for (_, _, borrower, unit, center, price, principal, annual_rate_bp) in candidates {
             // Earlier orders in this batch may already have bought the last machine.
             let Ok((_, invoice)) = self.macro_economy.credit_spot_quote(&unit, &center, "machinery", 1000) else {
                 continue;
@@ -959,19 +980,18 @@ mod tests {
         let opening = Arc::get_mut(&mut bootstrap.enterprise_opening).unwrap();
         let mut plant = serde_json::to_value(&opening.industry[firm]).unwrap();
         plant["daily_capacity"] = json!(10);
-        plant["workers_per_batch"] = json!(1);
-        plant["inputs"] = json!({"iron_ore": 1000});
-        plant["outputs"] = json!({"steel": 1000});
         plant["opening_stock_milli"] = json!({});
         opening.industry.insert(firm.into(), serde_json::from_value(plant).unwrap());
         let mut world = bootstrap.create("empire_of_japan").unwrap();
         world.clock.advance_minutes(28 * MINUTES_PER_DAY).unwrap();
         let plant = world.enterprise_opening.industry[firm].clone();
         let center = world.credit_center(&plant).unwrap();
+        // The installed steel line takes pig iron, coke and limestone.
+        // Only the last tonne of flux should constrain its first heat.
+        world.macro_economy.set_test_local_inventory(&center, "pig_iron", 88.);
+        world.macro_economy.set_test_local_inventory(&center, "coke", 22.);
         let node = world.macro_economy.local.get_mut(&center).unwrap();
-        let input = node.goods.get_mut("iron_ore").unwrap();
-        input.inventory = 1.; // Exactly 1,000 milli-units, enough for one batch.
-        input.set_price(1.);
+        node.goods.get_mut("limestone").unwrap().set_price(1.);
         let output = node.goods.get_mut("steel").unwrap();
         output.inventory = 0.;
         output.produced = 0.;
@@ -982,7 +1002,7 @@ mod tests {
         let batch = Batch { plants: vec![owner.into()], ..Default::default() };
         let before = world.private_credit().investments.len();
         for (stock, should_restart) in [(0.999, false), (1., true)] {
-            world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("iron_ore").unwrap().inventory = stock;
+            world.macro_economy.set_test_local_inventory(&center, "limestone", stock);
             world.enterprises.set_operating(firm, false);
             let signal = world.industrial_opportunity(&plant, &world.dynamic_crises.industry_effects(world.clock.current_day())).unwrap();
             assert!(signal.margin > 0. && signal.gap > 0.);

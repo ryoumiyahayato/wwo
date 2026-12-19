@@ -739,6 +739,13 @@ fn p494_b_joint_estate_reverses_each_banks_loss() -> io::Result<()> {
         }
         if day == 119 {
             for l in w.private_credit().retrofit_loans() {
+                // A solvent third party can borrow before this farm's auction.
+                // Verify its advance independently of the two estate claims.
+                if l.firm != FARM {
+                    assert!(l.estate_day.is_none() && l.default_day.is_none());
+                    assert!(new_advances(&w, &l.lender, l.issued_day) >= l.principal);
+                    continue;
+                }
                 assert_eq!(l.estate_day, Some(119));
                 assert_eq!(
                     l.written_off(),
@@ -749,6 +756,7 @@ fn p494_b_joint_estate_reverses_each_banks_loss() -> io::Result<()> {
                     (l.written_off(), l.due(day).1, lender_cash(&w, &l.lender)),
                 );
             }
+            assert_eq!(frozen.len(), 2);
             w.check_492_reload(&b)?;
         }
     }

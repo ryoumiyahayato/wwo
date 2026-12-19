@@ -1608,6 +1608,9 @@ impl LocalMarket {
                 "nitrates" => (0.15, 30.),
                 "sulfur" | "phosphate_guano" => (0.03, 14.),
                 "natural_rubber" => (0.01, 30.),
+                // A furnace charge and the following steel heat tie up
+                // more working capital than unprocessed ore (model estimate).
+                "pig_iron" | "steel" => (0.02, 7.),
                 _ => (0.01, 7.),
             };
             // Do not commission speculative sawmilling or coking against
@@ -1617,6 +1620,20 @@ impl LocalMarket {
             if matches!(resource, "coal" | "timber") {
                 let j = catalog.indexes[resource];
                 supply = supply.min((rows[j].inventory - requirements[j]).max(0.));
+            }
+            // Furnaces can also work at the fuel end of the route. Size
+            // the indicative shift from a week's actual feedstock, using
+            // the catalogue charge. No delivery is assumed in execution.
+            if matches!(product, "pig_iron" | "steel") {
+                let feed = if product == "pig_iron" { "coke" } else { "pig_iron" };
+                let j = catalog.indexes[feed];
+                let spare = (rows[j].inventory - requirements[j]).max(0.);
+                if let Some(process) = processes.iter().find(|p| p.outputs[0].0 == i) {
+                    if let Some(&(_, input)) = process.inputs.iter().find(|&&(k, _)| k == j) {
+                        let output = spare / days * process.outputs[0].1 / input;
+                        supply = supply.max(output / fraction);
+                    }
+                }
             }
             let shift = (supply * fraction).min(share * float / rows[i].unit_price());
             let room = (shift * days - rows[i].inventory).max(0.);
@@ -1722,7 +1739,9 @@ impl LocalMarket {
                     // another week of unsold output. Keep forward purchases
                     // and actual export withdrawals in requirements.
                     let id = goods[j].commodity_id.as_str();
-                    let days = if id == "coal" || market_production::weekly_restock(id) {
+                    // Unfilled furnace plans can recur when a co-input is
+                    // missing. Do not mine sixty days of ore against them.
+                    let days = if market_production::industrial_buffer(id) {
                         7.
                     } else { goods[j].target_stock_days.max(1.) };
                     ((days * requirements[j] - rows[j].inventory).max(0.)) / qty

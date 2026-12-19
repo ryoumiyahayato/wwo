@@ -174,6 +174,39 @@ fn ai_construction_rejects_unpaid_work_and_does_not_count_suspended_days() {
 }
 
 #[test]
+fn p496_surplus_ore_prioritizes_a_funded_furnace_only_at_high_steel_margin() {
+    let (_bootstrap, mut w, _plans) = opening();
+    let center = w.stock_center(UNIT, DESTINATION);
+    for (id, price) in [("soap", 3000.), ("industrial_chemicals", 5.), ("coal", 5.),
+        ("vegetable_oil", 5.), ("machinery", 1000.), ("iron_ore", 20.), ("limestone", 10.),
+        ("coke", 50.), ("pig_iron", 250.), ("steel", 1800.)] {
+        w.macro_economy.set_test_local_inventory(&center, id, 1.);
+        w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(id).unwrap().set_price(price);
+    }
+    for good in ["pig_iron", "soap"] {
+        w.macro_economy.set_test_local_inventory(&center, good, 0.);
+        w.macro_economy.local.get_mut(&center).unwrap().set_test_factory_order(good, 1.);
+    }
+    for _ in 0..7 {
+        w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        w.record_expansion_gaps();
+    }
+    let choice = |w: &InitialWorld| {
+        let org = w.organization(SHOP).unwrap();
+        let funds = w.ledger.default_account(org.firm.as_ref().unwrap()).unwrap().available;
+        let EnterpriseOrder::Build { project, .. } =
+            w.private_factory(org, funds, &ReservedParcels::current(w)).unwrap() else { panic!() };
+        project.capital_recipe().unwrap().to_owned()
+    };
+    assert_eq!(choice(&w), "blast_furnace");
+    w.macro_economy.set_test_local_inventory(&center, "iron_ore", 0.2);
+    assert_eq!(choice(&w), "soap_works");
+    w.macro_economy.set_test_local_inventory(&center, "iron_ore", 1.);
+    w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("steel").unwrap().set_price(250.);
+    assert_eq!(choice(&w), "soap_works");
+}
+
+#[test]
 fn p495_private_workshop_uses_persistent_orders_and_real_capital() {
     let (_bootstrap, mut w, _plans) = opening();
     let center = w.stock_center(UNIT, DESTINATION);

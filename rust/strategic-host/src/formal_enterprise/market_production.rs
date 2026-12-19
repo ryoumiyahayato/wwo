@@ -77,6 +77,13 @@ pub(super) fn weekly_restock(id: &str) -> bool {
     matches!(id, "steel" | "machinery" | "railway_equipment")
 }
 
+// Industrial staples can be ordered in weekly lots. Only realized domestic
+// turnover builds a buffer, never a forecast, export or unfilled bid.
+pub(super) fn industrial_buffer(id: &str) -> bool {
+    weekly_restock(id) || matches!(id, "coal" | "raw_cotton" | "cotton_cloth" | "wool_cloth"
+        | "iron_ore" | "coke" | "pig_iron" | "lumber" | "cement")
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StopReason {
     Retrofit,
@@ -195,9 +202,10 @@ impl MacroEconomy {
     /// replacement margin or freight. The plant and its prepaid lots stay intact.
     pub(crate) fn shift_recipe(&self, plant: &IndustrialPlant, center: &str,
         resources: Option<&super::resources::ResourceDay>) -> Option<IndustrialPlant> {
-        // The newly catalogued mills still buy equivalent grain or
-        // replacement heat under the same physical substitution rules.
-        if plant.method.as_ref().is_some_and(|m| !matches!(m.id.as_str(), "flour_mill" | "oil_press")) {
+        // Base steam mills can fire the same boiler with purchased wood.
+        // Upgraded methods retain their own specified fuel and equipment.
+        if plant.method.as_ref().is_some_and(|m| !matches!(m.id.as_str(),
+            "flour_mill" | "oil_press" | "cotton_mill" | "wool_mill")) {
             return None;
         }
         let node = self.local.get(center)?;
@@ -474,10 +482,10 @@ impl MacroEconomy {
         // production are disjoint until the local settlement adds the latter.
         let shelf = if self.target_stock_days(good) == Some(0.) { 0. }
             else { self.local[center].goods[good].inventory.max(0.) };
-        // Steel and durable equipment are bought in lots. Reserve up to six
+        // Industrial inputs and equipment are bought in lots. Reserve up to six
         // more days of local consumption. Count exports only once. Refill
         // at most one day's sales plus the uncovered open book per shift.
-        let reserve = if weekly_restock(good) {
+        let reserve = if industrial_buffer(good) {
             6. * (turnover - self.local[center].goods[good].exports).max(0.)
         } else { 0. };
         let available = (shelf - reserve).max(0.);
@@ -930,7 +938,7 @@ mod tests {
                 let committed = self.industrial_output_milli.get(&q.center).and_then(|rows| rows.get(good))
                     .copied().unwrap_or_default() as f64 / 1000.;
                 let shelf = if self.target_stock_days(good) == Some(0.) { 0. } else { node.goods[good].inventory.max(0.) };
-                let horizon = if matches!(good.as_str(), "steel" | "machinery" | "railway_equipment") { 7. } else { 1. };
+                let horizon = if industrial_buffer(good) { 7. } else { 1. };
                 let exports = node.goods[good].exports;
                 let net = ((paid - exports) * horizon + exports + open - shelf).min(paid + open);
                 let milli = (net - committed).max(0.) * 1000.;
@@ -965,6 +973,37 @@ mod tests {
             let gross = sale.round() as i64 - purchase.round() as i64 - base.round() as i64;
             assert_eq!(q.required_cash, sale.round().max(wage + surplus as f64).max(base + gross as f64));
         }
+    }
+
+    #[test]
+    fn p496_steam_mill_withdraws_the_full_alternative_fuel_lot() {
+        let world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        let (plant, _) = world.industrial_plants().find(|(p, _)| p.firm() == "firm:amoskeag").unwrap();
+        let mut market = MacroEconomy::initialize(
+            world.macro_economy().inputs.clone(), world.population().totals(),
+        );
+        let unit = &plant.polity;
+        let center = market.markets[unit].id.clone();
+        market.open_local(std::iter::once((center.as_str(), unit.as_str(), world.population().totals()[unit])));
+        market.last_settlement_hour = 24;
+        market.set_test_local_inventory(&center, "raw_cotton", 5.);
+        market.set_test_local_inventory(&center, "coal", 0.);
+        market.set_test_local_inventory(&center, "cotton_cloth", 0.);
+        market.local.get_mut(&center).unwrap().set_test_factory_order("cotton_cloth", 4.2);
+        let mut ledger = crate::formal_ledger::Ledger::initialize_people(std::iter::empty()).unwrap();
+        ledger.open_firm(&plant.firm(), &plant.account(), 0).unwrap();
+        let run = |market: &mut MacroEconomy, ledger: &mut crate::formal_ledger::Ledger|
+            market.process_industrial_materials(plant, &center, 100, 1, plant.workers_per_batch, ledger, 1440).unwrap();
+        market.set_test_local_inventory(&center, "timber", 1.999);
+        assert_eq!(run(&mut market, &mut ledger), 0);
+        assert_eq!(market.local[&center].goods["raw_cotton"].inventory, 5.);
+        market.set_test_local_inventory(&center, "timber", 2.);
+        assert_eq!(run(&mut market, &mut ledger), 1);
+        for id in ["timber", "coal", "raw_cotton"] {
+            assert_eq!(market.local[&center].goods[id].inventory, 0.);
+        }
+        assert_eq!(market.industrial_output_milli[&center]["cotton_cloth"], 4200);
+        assert_eq!(market.industrial_orders[&center]["timber"].taken, 2.);
     }
 
     #[test]

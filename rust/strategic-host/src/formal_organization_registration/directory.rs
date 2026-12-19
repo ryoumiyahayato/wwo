@@ -112,7 +112,7 @@ impl OrganizationDirectory {
                     for good in ["kerosene", "paper", "soap", "preserved_food", "salt", "clothing",
                         "steel", "coal", "cement", "lumber", "glass", "machinery", "railway_equipment",
                         "vegetable_oil", "paper_pulp", "industrial_chemicals", "crude_petroleum",
-                        "cotton_cloth", "oilseeds", "pig_iron", "coke", "raw_cotton"] {
+                        "cotton_cloth", "oilseeds", "pig_iron", "coke", "raw_cotton", "iron_ore"] {
                         if !goods.iter().any(|g| g == good) {
                             goods.push(good.into());
                         }
