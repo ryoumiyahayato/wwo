@@ -19,7 +19,15 @@ fn opening_stations_corridors_and_navigable_reaches() {
     let network = opening();
     let active: BTreeSet<_> = network.segments().flat_map(|s| [&s.from, &s.to]).collect();
     let geometry = network.map_geometry().unwrap();
-    assert_eq!(geometry.stations.len(), 848);
+    // The original stations remain active alongside the local French stops
+    // and the two dated market seats added to the domestic network.
+    let local = geometry.stations.keys().filter(|id| id.starts_with("station:fr:")).count();
+    assert_eq!(local, 41);
+    let seats = ["hub:kingdom_of_bhutan:punakha", "hub:moroccan_sultanate:fez"];
+    for seat in seats {
+        assert!(geometry.stations.contains_key(seat), "{seat}");
+    }
+    assert_eq!(geometry.stations.len() - local - seats.len(), 848);
     let mut references = BTreeSet::new();
     for id in &active {
         let (station, point) = geometry.station(id).unwrap();

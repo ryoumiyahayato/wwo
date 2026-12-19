@@ -44,7 +44,7 @@ fn vertex_layout_and_both_instance_shaders_validate() {
     .validate(&module)
     .unwrap();
     let entries: Vec<_> = module.entry_points.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(entries, ["vs", "solid", "wake", "base", "shadow"]);
+    assert_eq!(entries, ["vs", "solid", "wake", "base", "shadow", "frontier_vertex", "frontier"]);
 }
 
 #[test]
@@ -622,7 +622,8 @@ fn p78_live_slots_change_train_barge_and_freighter_instances() {
             Ok(true)
         }
     }
-    let bootstrap = WorldBootstrap::load().unwrap();
+    let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    let bootstrap = WorldBootstrap::load_from(&data).unwrap();
     let network = load_world_network(bootstrap.sources(), 0).unwrap();
     let routes = Routes::opening(&network).unwrap();
     with_catalog(|catalog| {
@@ -679,10 +680,11 @@ fn p78_live_slots_change_train_barge_and_freighter_instances() {
 #[test]
 fn p78_booked_rail_lot_appears_only_between_departure_and_delivery() {
     use wwo_map_lab::transport::{ModeSet, TransportMode};
-    let mut w = WorldBootstrap::load()
-        .unwrap()
-        .create("country_fra")
-        .unwrap();
+    let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    let mut w = WorldBootstrap::load_from(&data).unwrap().create("country_fra").unwrap();
+    // Keep the booking on the mapped intercity track. The faster local
+    // service via Mantes has no surveyed polyline in Routes::opening.
+    w.close_transport_segment("rail:fr:local:paris:mantes", true).unwrap();
     let price = w.quote_stock("potatoes", 1000).unwrap().unit_centimes;
     let lot = w.buy_freight("potatoes", 1000, price).unwrap();
     let plan = w
@@ -692,6 +694,8 @@ fn p78_booked_rail_lot_appears_only_between_departure_and_delivery() {
     let arrival = plan.arrival_minute();
     let mut routes = Routes::opening(w.transport()).unwrap();
     let edge = &plan.route().legs[0].segment_id;
+    assert_eq!(edge, "rail_paris_rouen");
+    assert!(routes.rails.contains_key(edge));
     routes.rails.retain(|id, _| id == edge);
     routes.rivers.clear();
     routes.sea.clear();

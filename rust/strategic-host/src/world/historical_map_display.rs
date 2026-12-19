@@ -1,6 +1,31 @@
 use super::*;
 use crate::map_release;
 
+impl World {
+    /// The 2026-11-14 CI archive predates fixed IDs. These four unmodified
+    /// admin and admin_state rows come from plot_wave9_b.py --prepare.
+    pub(crate) fn with_flag_districts(mut self) -> Self {
+        if self.fixed_admin_slots() == 0 {
+            #[derive(Deserialize)]
+            struct Districts {
+                admin: Vec<Admin>,
+                admin_state: Vec<AdminStateRecord>,
+            }
+            let rows: Districts = serde_json::from_str(include_str!("flag_districts.json")).unwrap();
+            let registry: HashMap<String, u16> = serde_json::from_str(include_str!(
+                "../../../../data/world_map/historical/admin_id_registry.json"
+            )).unwrap();
+            for row in &rows.admin {
+                assert_eq!(row.admin_id.unwrap().index(), usize::from(registry[&row.id]));
+            }
+            self.admin.extend(rows.admin);
+            self.index_fixed_admin().unwrap();
+            self.initial_admin_state = self.load_admin_state(rows.admin_state).unwrap();
+        }
+        self
+    }
+}
+
 #[test]
 fn historical_source_year_preserves_numeric_dates_and_descriptive_provenance() {
     for (json, expected) in [
