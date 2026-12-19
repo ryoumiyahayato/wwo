@@ -313,10 +313,15 @@ fn political_dimensions(fixed: bool) -> vec2i {
     if tile.administration.x!=3u {return dimensions;}
     return vec2i(dimensions.x,i32(tile.administration.y))*select(1,4,fixed);
 }
-fn adjacent_ids(at:vec2i, dims:vec2i, radius:i32) -> array<vec4u,4> {
+// Keep the array inside a struct. Naga's HLSL output drops the array
+// dimension on a bare return type, so DXC expects a single uint4.
+struct AdjacentIds {
+    pixels: array<vec4u,4>,
+}
+fn adjacent_ids(at:vec2i, dims:vec2i, radius:i32) -> AdjacentIds {
     let offsets=array(vec2i(1,0),vec2i(0,1),vec2i(-1,0),vec2i(0,-1));
-    var result:array<vec4u,4>;
-    for (var i=0;i<4;i++) { result[i]=ids(at+offsets[i]*radius,dims); }
+    var result:AdjacentIds;
+    for (var i=0;i<4;i++) { result.pixels[i]=ids(at+offsets[i]*radius,dims); }
     return result;
 }
 
@@ -657,7 +662,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
     var state_edge=false;
     var edge=false;
     if id!=0u && width>0. {
-        let adjacent=adjacent_ids(at,dims,1);
+        let adjacent=adjacent_ids(at,dims,1).pixels;
         let x=fixed_admin_id(adjacent[0]);
         let y=fixed_admin_id(adjacent[1]);
         let l=fixed_admin_id(adjacent[2]);
@@ -701,7 +706,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
     }
     var outline=width*(1.-select(0.,.45*country_filter_strength(mpp),state_edge && !own_thematic));
     if !thematic && id!=0u && width>0. && mpp>1025. && !state_edge {
-        let ring=adjacent_ids(at,dims,2);
+        let ring=adjacent_ids(at,dims,2).pixels;
         var outer=false;
         for (var i=0;i<4;i++) {
             if control_boundary(state,fixed_admin_id(ring[i])) { outer=true; break; }
@@ -2447,7 +2452,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
                 color=mix(color,ink,economic_weight*select(0.,1.,id.x!=0u&&view.settings.z>.5));
             }
             if view.settings.z>.5 {
-                let adjacent=adjacent_ids(at,dims_id,1);
+                let adjacent=adjacent_ids(at,dims_id,1).pixels;
                 let x=adjacent[0];
                 let y=adjacent[1];
                 let l=adjacent[2];
@@ -2517,7 +2522,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         var owner=pixel.x;
         if fixed {owner=fixed_admin_state(id).x>>24u;}
         if home_admin_lines(owner,u32(view.map_style.x)) && id==u32(view.selection.z) && (fixed || pixel.x==view.administration.y) {
-            let adjacent=adjacent_ids(at,dims,1);
+            let adjacent=adjacent_ids(at,dims,1).pixels;
             let x=adjacent[0];
             let y=adjacent[1];
             let l=adjacent[2];
