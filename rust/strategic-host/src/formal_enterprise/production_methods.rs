@@ -1,7 +1,8 @@
 //! End-of-day conversion decisions. All production, delivery and payroll
 //! from the closing shift have already cleared before this point.
 use super::{
-    finance::private_credit::EnterpriseStatus, invalid, InitialWorld, Ledger, MAX_AMOUNT,
+    finance::{private_credit::EnterpriseStatus, retrofit_loan::PERIOD_DAYS}, invalid,
+    InitialWorld, Ledger, MAX_AMOUNT,
     MINUTES_PER_DAY,
 };
 use crate::{
@@ -421,7 +422,12 @@ impl InitialWorld {
                 let method = options.method(estimate.method_id)?;
                 let full = cash - i64::from(method.retrofit_centimes);
                 let own = cushion.map_or(0, |week| (full - week).max(0));
-                let budget = offer.as_ref().map_or(full, |o| full.max(o.budget(own)));
+                let margin_milli = estimate.daily.margin_milli().min(estimate.daily_gain_milli);
+                let secured = offer.is_some() && margin_milli > 0
+                    && self.retrofit_unpledged_opening_book(plant).is_some();
+                let budget = offer.as_ref().map_or(full, |o| {
+                    full.max(if secured { o.equipment_budget(own) } else { o.budget(own) })
+                });
                 let quote = self.quote_kit(plant, &center, method, lines as u32, &owner, budget)?;
                 #[cfg(test)]
                 if std::env::var_os("WWO_YEAR_DIR").is_some() {
@@ -435,7 +441,7 @@ impl InitialWorld {
                     let active_estimate = decision.estimates.iter().any(|e| e.method_id == active.id);
                     eprintln!("P494B candidate day={} firm={firm} target={} active={active_estimate} cushion={cushion:?} own={own} full={full} limit={limit} budget={budget} invoice={invoice:?} quoted={}", clock.current_day(), method.id, quote.is_some());
                 }
-                let Some(kit) = quote else { continue };
+                let Some(mut kit) = quote else { continue };
                 // Daily accounts already charge fuel. Replace the first day's local cost with its invoice.
                 let fuel = method
                     .starting_fuel(active)
@@ -445,20 +451,55 @@ impl InitialWorld {
                             .round() as i128
                     })
                     .sum::<i128>();
-                let transit = (kit.arrival - now + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
-                let net = estimate.horizon_gain_milli + fuel
-                    - i128::from(kit.total) * 1000
-                    - i128::from(transit) * estimate.daily_gain_milli;
+                let transit = |arrival| (arrival - now + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
                 let loan = if kit.total > full {
-                    let Some(contract) = offer.as_ref().and_then(|o| {
-                        o.contract(plant, kit.key(), clock.current_day(), kit.total, own)
-                    }) else {
-                        continue;
-                    };
+                    let Some(o) = offer.as_ref() else { continue };
+                    let mut contract = o.contract(plant, kit.key(), clock.current_day(), kit.total, own);
+                    if contract.is_none() {
+                        let Some(pledge) = self.retrofit_equipment_pledge(plant, kit.machinery_purchase()) else {
+                            continue;
+                        };
+                        let days = transit(kit.arrival);
+                        contract = o.equipment_contract(plant, kit.key(), clock.current_day(),
+                            kit.total, own, pledge.clone(), margin_milli, days);
+                        #[cfg(test)]
+                        if std::env::var_os("WWO_YEAR_DIR").is_some() {
+                            eprintln!("P496B equipment pledge day={} firm={firm} target={} pledge={pledge:?} invoice={} own={own} margin_milli={margin_milli} transit_days={days} funded={}",
+                                clock.current_day(), method.id, kit.total, contract.is_some());
+                        }
+                        // Search once, and only if the real original quote
+                        // clears every non-transit part of underwriting.
+                        if contract.is_none() && days >= PERIOD_DAYS
+                            && o.equipment_contract(plant, kit.key(), clock.current_day(), kit.total,
+                                own, pledge, margin_milli, 0).is_some()
+                        {
+                            let deadline = now + (PERIOD_DAYS - 1) * MINUTES_PER_DAY;
+                            let alternate = self.quote_kit_arriving_by(
+                                plant, &center, method, lines as u32, &owner, budget, deadline)?;
+                            #[cfg(test)]
+                            if std::env::var_os("WWO_YEAR_DIR").is_some() {
+                                eprintln!("P496B timely quote day={} firm={firm} target={} found={}",
+                                    clock.current_day(), method.id, alternate.is_some());
+                            }
+                            if let Some(faster) = alternate.filter(|faster| faster.total > full) {
+                                if let Some(pledge) = self.retrofit_equipment_pledge(plant, faster.machinery_purchase()) {
+                                    contract = o.equipment_contract(plant, faster.key(), clock.current_day(),
+                                        faster.total, own, pledge, margin_milli, transit(faster.arrival));
+                                    if contract.is_some() {
+                                        kit = faster;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let Some(contract) = contract else { continue };
                     Some(contract)
                 } else {
                     None
                 };
+                let net = estimate.horizon_gain_milli + fuel
+                    - i128::from(kit.total) * 1000
+                    - i128::from(transit(kit.arrival)) * estimate.daily_gain_milli;
                 let interest: i64 = loan.iter().flatten().map(|l| l.total_due - l.principal).sum();
                 let net = net - i128::from(interest) * 1000;
                 if net > surplus {

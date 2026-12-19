@@ -527,6 +527,12 @@ impl PrivateCredit {
         if site.status != EnterpriseStatus::Operating || site.operator != order.borrower {
             return Err(invalid("borrowing site is ineligible"));
         }
+        if self.retrofit_loans().any(|loan| {
+            loan.borrower == order.borrower && loan.equipment_pledge.is_some()
+                && loan.estate_day.is_none() && loan.remaining_principal() > 0
+        }) {
+            return Err(invalid("plant equipment is already pledged to a retrofit"));
+        }
         self.issue_funded(ledger, order, minute, site.settlement_account.clone(), Some(site.equipment_value), None)
     }
 

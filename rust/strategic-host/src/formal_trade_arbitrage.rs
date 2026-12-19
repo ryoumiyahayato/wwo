@@ -496,7 +496,10 @@ impl InitialWorld {
             crate::formal_macro::SPOT_DAYS * daily - on_hand,
             total, soon.get(&key).copied().unwrap_or_default());
         let daily = demand(&from_stock, buy.demand_units_per_day);
-        let mut supply = buy.allocated_stock_units - crate::formal_macro::SPOT_DAYS * daily;
+        let settled = self.macro_economy.last_settlement_hour() > 0;
+        let (spot_reserve, discount_reserve) = merchant_export_reserves(good, settled, daily,
+            buy.production_units_per_day, days);
+        let mut supply = buy.allocated_stock_units - spot_reserve;
         if need <= 0. || supply <= 0. {
             return None;
         }
@@ -504,9 +507,8 @@ impl InitialWorld {
         // orders. Never discount the local reserve or future production.
         let stock = self.macro_economy.local[&from_stock].goods[good];
         let mut price = buy.unit_centimes;
-        if self.macro_economy.last_settlement_hour() > 0 {
-            let reserve = crate::formal_bootstrap::bulk_trade::export_reserve(daily, buy.production_units_per_day, days);
-            let surplus = (buy.allocated_stock_units - reserve).min(liquidity);
+        if settled {
+            let surplus = (buy.allocated_stock_units - discount_reserve).min(liquidity);
             let posted = stock.price_ticks_at(price) as f64 / PRICE_SCALE as f64;
             let ask = self.macro_economy.surplus_input_ask(&from_stock, good, posted, surplus);
             // Keep the posted fractional tick in the quote, invoice and
@@ -705,6 +707,18 @@ impl InitialWorld {
         self.freight.lots.insert(id, lot);
         self.record_dispatch(id, reservation);
         Ok(true)
+    }
+}
+
+// Coke already uses a net, two-shift reserve at the wholesale desk. The same
+// warehouse must not hold a conflicting reserve when a merchant buys that coke.
+fn merchant_export_reserves(good: &str, settled: bool, daily: f64, produced: f64, days: f64) -> (f64, f64) {
+    let spot = crate::formal_macro::SPOT_DAYS * daily;
+    if settled && good == "coke" {
+        let reserve = crate::formal_bootstrap::bulk_trade::available_reserve(good, daily, produced, days);
+        (reserve, reserve)
+    } else {
+        (spot, crate::formal_bootstrap::bulk_trade::export_reserve(daily, produced, days))
     }
 }
 
@@ -913,6 +927,22 @@ mod tests {
         assert_eq!(restored.merchant_operator(restored.organization(SHOP).unwrap()), Some(next));
         assert!(restored.organization_can_manage(SHOP, next));
         assert_eq!(restored.ledger.cash_conservation(), cash);
+    }
+
+    #[test]
+    fn p496b_coke_merchants_can_load_only_the_shared_wholesale_surplus() {
+        // One coke market with 8 t on the shelf and another 6 t produced this
+        // shift, against a real 5 t/day order book: leave 4 t for the next
+        // two shifts, even when the dealer receives no wholesale discount.
+        let (spot, discounted) = merchant_export_reserves("coke", true, 5., 6., 7.);
+        assert_eq!((8. - spot, 8. - discounted), (4., 4.));
+        // With the ovens off, the same stock cannot be sold at either price.
+        let (spot, discounted) = merchant_export_reserves("coke", true, 5., 0., 7.);
+        assert!(8. <= spot && 8. <= discounted);
+        // Opening has no settled replacement output; other goods keep their
+        // established merchant reserve.
+        assert_eq!(merchant_export_reserves("coke", false, 5., 6., 7.).0, 10.);
+        assert_eq!(merchant_export_reserves("steel", true, 5., 3., 7.), (10., 20.));
     }
 
     #[test]

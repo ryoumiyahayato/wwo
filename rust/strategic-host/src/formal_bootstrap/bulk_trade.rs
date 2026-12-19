@@ -239,10 +239,13 @@ impl InitialWorld {
         let mut reorders = BTreeMap::new();
         let next = self.clock.snapshot().total_minutes + MINUTES_PER_DAY;
         let machines = self.macro_economy.capital_bids(&self.ledger);
-        let mut assigned_machines = BTreeSet::new();
+        // The stock index includes the commodity. Alternatives are retries
+        // of one destination order, not a new order for each origin.
+        let mut assigned = BTreeSet::new();
         for bid in bids {
             let machinery = bid.good.as_str() == "machinery";
-            if machinery && assigned_machines.contains(&bid.target) { continue; }
+            let alternatives = machinery || bid.good.as_str() == "coke";
+            if alternatives && assigned.contains(&bid.target) { continue; }
             let key = (bid.destination.pool.stock.clone(), bid.good.as_ref().clone());
             let incoming = inbound.all.get(&key).copied().unwrap_or_default();
             // A full train or a blocked connection is not a production deficit.
@@ -294,7 +297,7 @@ impl InitialWorld {
             let Some(lot) = limit.quote_at(self, &path, next, |value| bid.duties(value))? else { continue };
             if lot.plan.arrival_minute() > self.spot_cutoff() && lot.units > bid.need - incoming { continue; }
             if lot.landed as f64 >= bid.bid * lot.units * saleable(&bid.good, &lot.plan, next) { continue; }
-            if machinery { assigned_machines.insert(bid.target); }
+            if alternatives { assigned.insert(bid.target); }
             *cash -= lot.value as f64;
             let dedicated = lot.value.min(separate);
             if foreign { *drawer -= dedicated; }
@@ -904,7 +907,7 @@ fn bulk_feedstock(good: &str) -> bool {
     matches!(good, "coal" | "timber" | "iron_ore" | "coke" | "pig_iron" | "limestone")
 }
 
-fn available_reserve(good: &str, daily: f64, produced: f64, days: f64) -> f64 {
+pub(super) fn available_reserve(good: &str, daily: f64, produced: f64, days: f64) -> f64 {
     if fresh_terms(good).is_some() {
         // Local checkout has priority. Hold only the next net shortfall
         // when tomorrow's production replaces today's perishable sales.
@@ -1164,7 +1167,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let mut open_saving = 0.0_f64;
             let mut normal_saving = 0.0_f64;
             let mut best: Option<(f64, Offer)> = None;
-            let mut factories = Vec::new();
+            let mut alternatives = Vec::new();
             let mut replacement = f64::INFINITY;
             let seek_quote = pricing && restock >= 0.001 && daily_deficit > 0.
                 && q.allocated_stock_units < funded;
@@ -1256,16 +1259,19 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     // New output must stand on its own prices. Surplus discounts
                     // can apply only to physical stock in an executable contract.
                     // The cheapest indicative workshop can fail the one-slot minimum.
-                    // Keep reachable factories for an actual quote on each buyer's tail.
-                    if *good == "machinery" && want_bids && landed < bid
-                        && machine_works.contains(centers[index].0) {
+                    // Retry executable routes for the SAME funded order. Coke
+                    // workshops at the cheap indicative origin may lose at the
+                    // actual departure window or the rounded freight slot.
+                    let try_alternatives = (*good == "machinery" && machine_works.contains(centers[index].0))
+                        || (*good == "coke" && is_restock && potential);
+                    if try_alternatives && want_bids && landed < bid {
                         let candidate = offer(ask, bid, quantity);
                         let units = quantity.min(route_units);
                         if units >= 0.001 {
                             let value = (units * ask).ceil() as i64;
                             let cost = (value + candidate.duties(value)) as f64
                                 + mass.tonnes(units).ceil() * rate.fare as f64;
-                            factories.push((cost / units, candidate));
+                            alternatives.push((cost / units, candidate));
                         }
                     } else if potential && landed < bid && best.as_ref().is_none_or(|(cost,_)| landed < *cost) {
                         let candidate = offer(ask, bid, quantity);
@@ -1290,10 +1296,10 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 replacements.push(((*key).to_owned(), (*good).to_owned(), replacement));
             }
             if let Some(list) = bids.as_mut() {
-                // Prefer real machine works for forward commissions. An alternative
-                // can take the same request only if its predecessor failed.
-                factories.sort_by(|a, b| a.0.total_cmp(&b.0));
-                list.extend(factories.into_iter().map(|(_, offer)| offer));
+                // Rank by full indicative cost. At clearing at most one
+                // profitable alternative can use the destination's order.
+                alternatives.sort_by(|a, b| a.0.total_cmp(&b.0));
+                list.extend(alternatives.into_iter().map(|(_, offer)| offer));
                 if let Some((_, offer)) = best { list.push(offer); }
             }
             if normal_saving > open_saving {

@@ -1428,6 +1428,53 @@ fn p490_slot_fallback_respects_late_window_and_requotes_without_priority_leak() 
 }
 
 #[test]
+fn p496b_funded_coke_forward_order_retries_without_double_counting() {
+    let mut w = three_continent_bootstrap().create("german_empire").unwrap();
+    let setup = competing_buyers(&mut w, "cotton_cloth", 8.);
+    let mut valid = setup.iter().find(|o| o.destination.place == BERLIN).unwrap().clone();
+    let good = "coke";
+    valid.good = Arc::new(good.into());
+    valid.mass = w.macro_economy.center_terms(good).unwrap().0;
+    valid.need = 1.;
+    valid.ask = 10.;
+    valid.bid = 1_000_000.;
+    let origin = valid.origin.pool.stock.clone();
+    let dest = valid.destination.pool.stock.clone();
+    // A rejected offer from another origin must not use this buyer's order.
+    let mut bad = valid.clone();
+    bad.origin = Arc::clone(&setup.iter().find(|o| o.destination.place == TOKYO).unwrap().destination);
+    bad.bid = bad.ask;
+    let rejected_origin = bad.origin.pool.stock.clone();
+    for market in [&origin, &rejected_origin, &dest] {
+        w.macro_economy.set_test_local_inventory(market, good, 0.);
+        let node = w.macro_economy.local.get_mut(market).unwrap();
+        node.goods.get_mut(good).unwrap().produced = 0.;
+        node.input_orders.remove(good);
+    }
+    w.macro_economy.local.get_mut(&dest).unwrap().input_orders.insert(good.into(), 1.);
+    let b = &InboundBook::default();
+    let before = w.ledger.snapshot();
+    let posted = |w: &InitialWorld, from: &str| {
+        w.macro_economy.local[from].export_bids.get(good).copied().unwrap_or_default()
+    };
+    w.place_restock_bids(vec![valid.clone()], b).unwrap();
+    let once = posted(&w, &origin);
+    assert!(once >= 0.001 && once <= 1., "payable coke lot: {once}");
+    w.place_restock_bids(vec![bad.clone()], b).unwrap();
+    assert_eq!(posted(&w, &rejected_origin), 0.);
+    w.place_restock_bids(vec![bad, valid.clone(), valid.clone()], b).unwrap();
+    assert_eq!(posted(&w, &origin), once);
+    assert_eq!(posted(&w, &rejected_origin), 0.);
+    let mut covered = InboundBook::default();
+    covered.all.insert((dest.clone(), good.into()), 1.);
+    covered.soon.insert((dest, good.into()), 1.);
+    w.place_restock_bids(vec![valid], &covered).unwrap();
+    assert_eq!(posted(&w, &origin), 0.);
+    assert_eq!(w.ledger.snapshot(), before);
+    assert!(w.macro_economy.shipments().is_empty());
+}
+
+#[test]
 fn p492_machine_works_pool_only_payable_uncovered_orders() {
     let mut w = three_continent_bootstrap().create("german_empire").unwrap();
     let good = "machinery";

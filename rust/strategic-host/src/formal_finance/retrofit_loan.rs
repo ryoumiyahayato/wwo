@@ -13,6 +13,23 @@ pub const PERIODS: i64 = 24;
 pub const PERIOD_DAYS: i64 = 30;
 pub const RATE_BP: i64 = 800;
 const DEN: i128 = 365 * 10_000;
+const EQUIPMENT_LTV_BP: i128 = 8_500;
+
+// The installed opening equipment and the machinery paid at closing
+// secure the advance. Freight, duties and fuel are not collateral.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct EquipmentPledge {
+    installed_book: i64,
+    purchased_machinery: i64,
+}
+
+impl EquipmentPledge {
+    fn cap(&self) -> i64 {
+        ((i128::from(self.installed_book) + i128::from(self.purchased_machinery))
+            * EQUIPMENT_LTV_BP / 10_000).min(i128::from(MAX_AMOUNT)) as i64
+    }
+}
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -25,6 +42,8 @@ pub struct RetrofitLoan {
     pub invoice: i64,
     pub principal: i64,
     pub total_due: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equipment_pledge: Option<EquipmentPledge>,
     pub paid_principal: i64,
     pub paid_interest: i64,
     pub first_overdue_day: Option<i64>,
@@ -268,8 +287,36 @@ impl Offer {
         invoice: i64,
         own: i64,
     ) -> Option<Vec<RetrofitLoan>> {
-        let principal = advance(invoice);
-        if principal > self.limit || invoice - principal > own || principal < PERIODS {
+        self.contract_with_pledge(plant, kit, day, invoice, own, None)
+    }
+
+    pub(in crate::formal_bootstrap) fn equipment_budget(&self, own: i64) -> i64 {
+        (own + self.limit).min(MAX_AMOUNT)
+    }
+
+    pub(in crate::formal_bootstrap) fn equipment_contract(
+        &self, plant: &IndustrialPlant, kit: &str, day: i64, invoice: i64, own: i64,
+        pledge: EquipmentPledge, margin_milli: i128, transit_days: i64,
+    ) -> Option<Vec<RetrofitLoan>> {
+        if invoice - own <= advance(invoice) { return None; }
+        let loans = self.contract_with_pledge(plant, kit, day, invoice, own, Some(pledge))?;
+        // Budget first-coupon service even at 50% of the projected margin.
+        let paying_days = i128::from(PERIOD_DAYS.checked_sub(transit_days)?);
+        let coupon: i128 = loans.iter()
+            .map(|loan| i128::from((loan.total_due + PERIODS - 1) / PERIODS))
+            .sum();
+        (paying_days > 0 && margin_milli > 0
+            && margin_milli.checked_mul(paying_days)? >= coupon * 2_000).then_some(loans)
+    }
+
+    fn contract_with_pledge(
+        &self, plant: &IndustrialPlant, kit: &str, day: i64, invoice: i64, own: i64,
+        pledge: Option<EquipmentPledge>,
+    ) -> Option<Vec<RetrofitLoan>> {
+        let principal = pledge.as_ref().map_or_else(|| advance(invoice), |_| invoice - own);
+        let cap = pledge.as_ref().map_or(invoice, EquipmentPledge::cap);
+        if principal > self.limit || principal > cap || principal > invoice
+            || invoice - principal > own || principal < PERIODS {
             return None;
         }
         let largest = self.limits.iter().max_by_key(|(_, limit)| *limit)?;
@@ -296,6 +343,7 @@ impl Offer {
                     invoice,
                     principal,
                     total_due: annuity(principal),
+                    equipment_pledge: pledge.clone(),
                     paid_principal: 0,
                     paid_interest: 0,
                     first_overdue_day: None,
@@ -308,6 +356,78 @@ impl Offer {
 }
 
 impl InitialWorld {
+    fn retrofit_opening_equipment_book(&self, firm: &str) -> Option<i64> {
+        self.enterprise_opening.industry.get(firm)?.daily_capacity
+            .checked_mul(self.equipment_book_value())
+            .filter(|n| (1..=MAX_AMOUNT).contains(n))
+    }
+
+    pub(in crate::formal_bootstrap) fn retrofit_unpledged_opening_book(
+        &self, plant: &IndustrialPlant,
+    ) -> Option<i64> {
+        let firm = plant.firm();
+        let org = plant.organization();
+        // No paper plant or repledge of an impaired/encumbered fixed asset.
+        if !self.enterprises.industry_batches.as_ref()
+            .and_then(|b| b.get(&firm)).is_some_and(|&n| n > 0)
+            || self.private_credit().loans().any(|l| {
+                l.order.borrower == org && !l.closed
+            })
+            || self.private_credit().retrofit_loans().any(|loan| {
+                loan.borrower == org && loan.estate_day.is_none() && loan.remaining_principal() > 0
+            })
+            || self.private_credit().sites.get(&org).is_some_and(|site| {
+                site.original_equity_extinguished || site.liquidation_estate.is_some()
+                    || !site.equipment_disposals.is_empty()
+            })
+        {
+            return None;
+        }
+        self.retrofit_opening_equipment_book(&firm)
+    }
+
+    pub(in crate::formal_bootstrap) fn retrofit_equipment_pledge(
+        &self, plant: &IndustrialPlant, machinery_purchase: i64,
+    ) -> Option<EquipmentPledge> {
+        if !(1..=MAX_AMOUNT).contains(&machinery_purchase) { return None; }
+        Some(EquipmentPledge {
+            installed_book: self.retrofit_unpledged_opening_book(plant)?,
+            purchased_machinery: machinery_purchase,
+        })
+    }
+
+    pub(in crate::formal_bootstrap) fn retrofit_pledge_current(
+        &self, plant: &IndustrialPlant, machinery_purchase: i64, loans: &[RetrofitLoan],
+    ) -> bool {
+        let Some(first) = loans.first() else { return false; };
+        first.equipment_pledge == self.retrofit_equipment_pledge(plant, machinery_purchase)
+            && self.retrofit_offer(plant).is_some_and(|offer| loans.iter().all(|loan| {
+                offer.limits.get(&loan.lender).is_some_and(|&cap| loan.principal <= cap)
+            }))
+    }
+
+    pub(in crate::formal_bootstrap) fn retrofit_contract_principal_valid(
+        &self, loans: &[&RetrofitLoan], paid_machinery: Option<i64>,
+    ) -> bool {
+        let Some(first) = loans.first() else { return false; };
+        let total: i128 = loans.iter().map(|l| i128::from(l.principal)).sum();
+        if !(1..=MAX_AMOUNT).contains(&first.invoice)
+            || !(i128::from(PERIODS)..=i128::from(first.invoice)).contains(&total)
+            || loans.iter().any(|l| l.equipment_pledge != first.equipment_pledge
+                || l.principal <= 0)
+        {
+            return false;
+        }
+        match &first.equipment_pledge {
+            None => total == i128::from(advance(first.invoice)),
+            Some(pledge) => (1..=first.invoice).contains(&pledge.purchased_machinery)
+                && paid_machinery == Some(pledge.purchased_machinery)
+                && self.retrofit_opening_equipment_book(&first.firm) == Some(pledge.installed_book)
+                && total > i128::from(advance(first.invoice))
+                && total <= i128::from(pledge.cap()),
+        }
+    }
+
     pub(in crate::formal_bootstrap) fn retrofit_offer(
         &self,
         plant: &IndustrialPlant,
@@ -479,6 +599,38 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn retrofit_pledge_history_clear(&self, loan: &RetrofitLoan) -> bool {
+        let credit = self.private_credit();
+        // Restore cannot rely on today's outstanding balance: both loans
+        // might have been repaid since a historical double pledge.
+        let paid_before = |key: &str, issuing_day: i64| {
+            credit.flows.values()
+                .filter(|flow| flow.reference == key && flow.kind == "loan_repayment"
+                    && flow.minute / MINUTES_PER_DAY <= issuing_day)
+                .map(|flow| i128::from(flow.amount)).sum::<i128>()
+        };
+        credit.retrofit_loans().filter(|other| {
+            other.borrower == loan.borrower && other.order() != loan.order()
+        }).all(|other| {
+            if other.issued_day < loan.issued_day {
+                paid_before(&other.kit, loan.issued_day) == i128::from(other.principal)
+            } else if other.issued_day > loan.issued_day {
+                paid_before(&loan.kit, other.issued_day) == i128::from(loan.principal)
+            } else {
+                false
+            }
+        }) && credit.loans().filter(|other| other.order.borrower == loan.borrower)
+            .all(|other| {
+                if other.issued_day < loan.issued_day {
+                    paid_before(&other.order.id, loan.issued_day) == i128::from(other.order.principal)
+                } else if other.issued_day > loan.issued_day {
+                    paid_before(&loan.kit, other.issued_day) == i128::from(loan.principal)
+                } else {
+                    false
+                }
+            })
+    }
+
     pub(in crate::formal_bootstrap) fn validate_retrofits(&self) -> io::Result<()> {
         let credit = self.private_credit();
         let bad = || invalid("retrofit credit differs from freight, contract or settlement");
@@ -491,11 +643,10 @@ impl InitialWorld {
         }
         for (order, loans) in groups {
             let first = loans[0];
-            if !(1..=MAX_AMOUNT).contains(&first.invoice)
-                || advance(first.invoice) < PERIODS
-                || loans.iter().map(|l| i128::from(l.principal)).sum::<i128>()
-                    != i128::from(advance(first.invoice))
-            {
+            let machinery_purchase = first.equipment_pledge.as_ref().and_then(|_| {
+                self.retrofit_machinery_invoice(order, &first.firm, first.issued_day)
+            });
+            if !self.retrofit_contract_principal_valid(&loans, machinery_purchase) {
                 return Err(bad());
             }
             for &loan in &loans {
@@ -525,7 +676,7 @@ impl InitialWorld {
                         .has_payment_batch(&format!("retrofit-funding:{key}"))
                     || !(0..=self.clock.current_day()).contains(&loan.issued_day)
                     || !(1..=MAX_AMOUNT).contains(&loan.invoice)
-                    || !(1..=advance(loan.invoice)).contains(&loan.principal)
+                    || loan.equipment_pledge.is_some() && !self.retrofit_pledge_history_clear(loan)
                     || loan.total_due != annuity(loan.principal)
                     || self.retrofit_invoice(order, &loan.firm, loan.issued_day)
                         != Some(loan.invoice)
@@ -696,4 +847,11 @@ impl RetrofitLoan {
             external_order: false,
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn equipment_pledge_ltv_caps_combined_equipment_and_rounds_down() {
+    let pledge = EquipmentPledge { installed_book: 10_000, purchased_machinery: 31_801 };
+    assert_eq!(pledge.cap(), 35_530);
 }

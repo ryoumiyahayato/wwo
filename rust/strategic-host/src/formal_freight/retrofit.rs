@@ -30,6 +30,11 @@ impl Kit {
         })
     }
 
+    pub(in crate::formal_bootstrap) fn machinery_purchase(&self) -> i64 {
+        self.cargo.iter().filter(|(lot, _, _)| lot.good == "machinery")
+            .map(|(lot, _, _)| lot.purchase_centimes).sum()
+    }
+
     pub(in crate::formal_bootstrap) fn key(&self) -> &str {
         &self.cargo[0].0.equipment.as_ref().unwrap().hold
     }
@@ -151,6 +156,20 @@ impl InitialWorld {
         owner: &str,
         budget: i64,
     ) -> io::Result<Option<Kit>> {
+        self.quote_kit_inner(plant, center, target, lines, owner, budget, None)
+    }
+
+    pub(in crate::formal_bootstrap) fn quote_kit_arriving_by(
+        &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
+        lines: u32, owner: &str, budget: i64, deadline: i64,
+    ) -> io::Result<Option<Kit>> {
+        self.quote_kit_inner(plant, center, target, lines, owner, budget, Some(deadline))
+    }
+
+    fn quote_kit_inner(
+        &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
+        lines: u32, owner: &str, budget: i64, deadline: Option<i64>,
+    ) -> io::Result<Option<Kit>> {
         let Some(to) = terminal(self, center) else {
             return Ok(None);
         };
@@ -249,10 +268,13 @@ impl InitialWorld {
                                     i64::MAX
                                 } else {
                                     start + MINUTES_PER_DAY - 1
-                                },
+                                }.min(deadline.unwrap_or(i64::MAX)),
                             ) else {
                                 break;
                             };
+                            if deadline.is_some_and(|by| plan.arrival_minute() > by) {
+                                break;
+                            }
                             load = slots;
                             fare = plan.fare_centimes();
                             if fare <= 0 {
@@ -340,11 +362,14 @@ impl InitialWorld {
                         };
                         let Ok(later) =
                             self.transport
-                                .quote_bulk(&route, plan.load_units(), at, i64::MAX)
+                                .quote_bulk(&route, plan.load_units(), at, deadline.unwrap_or(i64::MAX))
                         else {
                             return Ok(None);
                         };
                         plan = later;
+                    }
+                    if deadline.is_some_and(|by| plan.arrival_minute() > by) {
+                        return Ok(None);
                     }
                     let (price, value) = self
                         .macro_economy
@@ -418,12 +443,17 @@ impl InitialWorld {
         if let Some(contracts) = &loan {
             let lot = &kit.cargo[0].0;
             let mut lenders = BTreeSet::new();
-            if contracts.is_empty()
-                || contracts
-                    .iter()
-                    .map(|l| i128::from(l.principal))
-                    .sum::<i128>()
-                    != i128::from(kit.total) * 7 / 10
+            let terms: Vec<_> = contracts.iter().collect();
+            let machinery_purchase = kit.machinery_purchase();
+            let invalid_pledge = contracts.first().filter(|c| c.equipment_pledge.is_some())
+                .is_some_and(|c| {
+                    self.enterprises.lines.get(&c.firm).map(|line| &line.plant)
+                        // The active line is temporarily removed during autonomous review.
+                        .or_else(|| self.enterprise_opening.industry.get(&c.firm))
+                        .is_none_or(|plant| !self.retrofit_pledge_current(plant, machinery_purchase, contracts))
+                });
+            if invalid_pledge
+                || !self.retrofit_contract_principal_valid(&terms, Some(machinery_purchase))
                 || self
                     .ledger
                     .default_account(&lot.owner)
@@ -643,6 +673,18 @@ impl InitialWorld {
             }
         }
         Some(total)
+    }
+
+    pub(in crate::formal_bootstrap) fn retrofit_machinery_invoice(
+        &self, key: &str, firm: &str, day: i64,
+    ) -> Option<i64> {
+        let (minute, buyer, _, _) = parse_key(key)?;
+        if buyer != firm || minute != day.checked_mul(MINUTES_PER_DAY)? {
+            return None;
+        }
+        self.freight.lots.values().filter(|lot| {
+            lot.good == "machinery" && lot.equipment.as_ref().is_some_and(|e| e.hold == key)
+        }).try_fold(0_i64, |n, lot| n.checked_add(lot.purchase_centimes))
     }
 
     pub(super) fn kit_invoice(

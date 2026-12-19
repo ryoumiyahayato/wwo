@@ -116,6 +116,79 @@ fn down_payment_short_by_one() -> io::Result<()> {
 }
 
 #[test]
+fn secured_retrofit_pays_real_invoice_preserves_payroll_and_reloads() -> io::Result<()> {
+    let (b, mut w, bill) = fixture(-1, false)?;
+    let plant = w.enterprises.lines[FARM].plant.clone();
+    let center = w.credit_center(&plant)
+        .unwrap_or_else(|_| w.macro_economy.markets()[&plant.polity].id.clone());
+    let lines = plant.daily_capacity as u32;
+    let options = catalog().site_options(&plant.recipe, lines, plant.batch_scale());
+    let target = options.method("farm_wheat.reaper")?;
+    let kit = w.quote_kit(&plant, &center, target, lines, FARM, MAX_AMOUNT)?.unwrap();
+    assert_eq!(kit.total, bill);
+    assert!(w.retrofit_equipment_pledge(&plant, kit.machinery_purchase()).is_none());
+    // Establish prior successful operation for the underwriting branch,
+    // then restore the test's original production history before saving.
+    let prior = w.enterprises.industry_batches.clone();
+    w.enterprises.industry_batches.get_or_insert_with(BTreeMap::new).insert(FARM.to_owned(), 1);
+    let pledge = w.retrofit_equipment_pledge(&plant, kit.machinery_purchase()).unwrap();
+    let equity = bill - bill * 7 / 10 - 1;
+    let offer = w.retrofit_offer(&plant).unwrap();
+    assert!(offer.contract(&plant, kit.key(), 0, bill, equity).is_none());
+    assert!(offer.equipment_contract(&plant, kit.key(), 0, bill, equity,
+        pledge.clone(), 0, 0).is_none());
+    assert!(offer.equipment_contract(&plant, kit.key(), 0, bill, equity,
+        pledge.clone(), 1_000_000_000, PERIOD_DAYS).is_none());
+    let loans = offer.equipment_contract(&plant, kit.key(), 0, bill, equity,
+        pledge, 1_000_000_000, 0).unwrap();
+    let terms: Vec<_> = loans.iter().collect();
+    assert!(w.retrofit_contract_principal_valid(&terms, Some(kit.machinery_purchase())));
+    assert!(!w.retrofit_contract_principal_valid(&terms, Some(kit.machinery_purchase() - 1)));
+    let before = w.ledger.cash_conservation();
+    let lender = bank_cash(&w);
+    let borrower = w.ledger.default_account(FARM).unwrap().cash;
+    w.checkout_kit(kit, &plant.account(), Some(loans))?;
+    assert_eq!(w.ledger.cash_conservation(), before);
+    assert_eq!(lender - bank_cash(&w), bill - equity);
+    assert_eq!(borrower - w.ledger.default_account(FARM).unwrap().cash, equity);
+    assert_eq!(w.retrofit_counts(), (1, 0, 0, 0));
+    w.enterprises.industry_batches = prior;
+    w.check_492_reload(&b)
+}
+
+#[test]
+fn secured_retrofit_quote_respects_whole_trip_arrival() -> io::Result<()> {
+    let (_, mut w) = funded()?;
+    let plant = w.enterprises.lines[FARM].plant.clone();
+    let center = w.credit_center(&plant)
+        .unwrap_or_else(|_| w.macro_economy.markets()[&plant.polity].id.clone());
+    let lines = plant.daily_capacity as u32;
+    let options = catalog().site_options(&plant.recipe, lines, plant.batch_scale());
+    let target = options.method("farm_wheat.reaper")?;
+    let budget = w.ledger.default_account(FARM).unwrap().available;
+    let first = w.quote_kit(&plant, &center, target, lines, FARM, budget)?.unwrap();
+    let source = first.test_shipments().next().unwrap().0.to_owned();
+    for other in w.macro_economy.local.keys().cloned().collect::<Vec<_>>() {
+        if other != source {
+            w.macro_economy.set_test_local_inventory(&other, "machinery", 0.0005);
+        }
+    }
+    let stock = w.macro_economy.local[&source].goods["machinery"].inventory;
+    let cash = w.ledger.cash_conservation();
+    let selected = w.quote_kit(&plant, &center, target, lines, FARM, budget)?.unwrap();
+    assert!(selected.arrival > 0);
+    assert!(w.quote_kit_arriving_by(&plant, &center, target, lines, FARM,
+        budget, selected.arrival - 1)?.is_none());
+    let on_time = w.quote_kit_arriving_by(&plant, &center, target, lines, FARM,
+        budget, selected.arrival)?.unwrap();
+    assert_eq!((on_time.arrival, on_time.total), (selected.arrival, selected.total));
+    assert_eq!(stock, w.macro_economy.local[&source].goods["machinery"].inventory);
+    assert_eq!(cash, w.ledger.cash_conservation());
+    assert!(w.pending_kit(&plant.organization()).is_none());
+    Ok(())
+}
+
+#[test]
 fn full_cash_never_borrows() -> io::Result<()> {
     let (_, mut w, _) = fixture(10_000_000, false)?;
     order(&mut w)?;

@@ -462,12 +462,8 @@ impl InitialWorld {
         let minute = boundary.snapshot().total_minutes;
         let mut quotes = BTreeMap::new();
         for (center, _, firm, worked) in &service {
-            let unit = &self.macro_economy.local[center].unit;
-            let bill = [("steel", worked / 40), ("machinery", worked / 350)]
-                .into_iter().filter(|(_, q)| *q > 0).try_fold(0_i64, |sum, (good, q)| {
-                    let cost = self.macro_economy.construction_input_quote(unit, center, good, q).ok()?;
-                    sum.checked_add(cost)
-                });
+            let bill = self.macro_economy.factory_service_budget_quote(
+                center, &[("steel", worked / 40), ("machinery", worked / 350)]);
             if let Some(cost) = bill { quotes.insert(firm.clone(), cost); }
         }
         let overhauls = if opening.is_empty() { BTreeMap::new() } else { self.factory_overhauls() };
