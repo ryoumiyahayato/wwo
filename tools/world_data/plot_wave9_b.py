@@ -184,7 +184,10 @@ def prepare(base_world, output):
                 continue
             identifier = "place:" + place["id"]
             places[identifier] = {**places.get(identifier, {}), "id": identifier,
-                                  "coordinates": place["lon_lat"], "name": place["name"]}
+                                  # Match historical_places::load_map for cities still using
+                                  # a legacy connector. The atlas label can lie off that network.
+                                  "coordinates": place.get("legacy_simulation_lon_lat", place["lon_lat"]),
+                                  "name": place["name"]}
     world["places"] = sorted(places.values(), key=lambda place: place["id"])
     layer = AdministrativeLayer(world, ROOT / "data/world_map", world)
     seat_adjustments = reconcile_opening_seats(world)
