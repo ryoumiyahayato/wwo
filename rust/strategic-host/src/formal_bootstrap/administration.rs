@@ -6,6 +6,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 mod markets;
 pub(in crate::formal_bootstrap) use markets::MarketBook;
+
 pub use markets::MarketPopulation;
 
 impl InitialWorld {
@@ -14,6 +15,11 @@ impl InitialWorld {
         let opening;
         let book = if let Some(book) = self.administrative_market_book() { book }
             else { opening = MarketBook::open(self); &opening };
+        let direct = format!("market:center:{place}");
+        if place.starts_with("hub:") && self.transport.network().market_capital(unit) == Some(place)
+            && book.nodes.get(&direct).is_some_and(|n| n.unit == unit) {
+            return direct;
+        }
         self.administrative_opening.places.get(place).and_then(|id| book.districts.get(id))
             .map(|(id,_)| id).or_else(|| self.residence_unit_at(place).and_then(|p| book.pool_markets.get(p)))
             .filter(|id| book.nodes[*id].unit == unit).unwrap_or(domestic).clone()
@@ -39,8 +45,12 @@ impl InitialWorld {
         self.macro_economy.freight_bid(unit, center, good, quantity, price)
     }
 
-    /// Read-only debug projection: local catchments are not domestic aggregates.
-    /// Keep settlement, accounts and all mutable market state inside the model.
+    /// Opening service tier of a physical city. National aggregates have no radius.
+    pub fn market_tier(&self, center: &str) -> Option<u8> {
+        self.macro_economy.local.get(center)?;
+        markets::market_tier(center)
+    }
+
     pub fn observer_local_markets(&self) -> impl ExactSizeIterator<Item = (
         &str, &str, &BTreeMap<String, crate::formal_macro::CommodityState>,
     )> {

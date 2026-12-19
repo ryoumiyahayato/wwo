@@ -14,6 +14,47 @@ use super::super::bulk_trade::TradePolicy;
 
 mod alignment;
 
+#[derive(serde::Deserialize)]
+struct MarketPlan {
+    capital_units: BTreeSet<String>,
+    stations_only: BTreeSet<String>,
+    promoted: BTreeSet<String>,
+}
+
+static PLAN: std::sync::LazyLock<MarketPlan> = std::sync::LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../../../data/formal/build495/markets.json"))
+        .expect("opening market plan")
+});
+
+#[derive(serde::Deserialize)]
+struct City {
+    market_id: String,
+    city: String,
+    tier: u8,
+}
+
+static CITIES: std::sync::LazyLock<BTreeMap<String, City>> = std::sync::LazyLock::new(|| {
+    let rows: Vec<City> = serde_json::from_str(include_str!(
+        "../../../../../data/formal/build494/market.json"
+    )).expect("historical market tiers");
+    rows.into_iter().filter_map(|row| {
+        let place = row.market_id.strip_prefix("market:center:")?;
+        if PLAN.stations_only.contains(place) { return None; }
+        Some((place.to_owned(), row))
+    }).collect()
+});
+
+// Tier is a city's reach, distinct from the district's MarketLevel.
+pub(crate) fn market_tier(center: &str) -> Option<u8> {
+    let place = center.strip_prefix("market:center:")?;
+    if PLAN.promoted.contains(place) { return Some(1); }
+    if PLAN.stations_only.contains(place) { return None; }
+    if let Some(unit) = place.strip_prefix("hub:").and_then(|s| s.split_once(':')).map(|p| p.0) {
+        if PLAN.capital_units.contains(unit) { return Some(1); }
+    }
+    CITIES.get(place).map(|row| row.tier)
+}
+
 type Stamp = (i64, usize, u64, u64, u64, u64, usize, usize);
 
 #[derive(Clone, Default)]
@@ -158,6 +199,8 @@ impl MarketBook {
         let opening = &world.administrative_opening;
         let economy = world.macro_economy.markets();
         let network = world.transport.network();
+        let slots = &world.district_resources.districts;
+        let installed = !slots.is_empty() && slots.keys().all(|id| opening.market_regions.contains_key(id));
         let mut district_units = BTreeMap::<_, BTreeSet<_>>::new();
         let mut anchors = BTreeMap::<_, Vec<_>>::new();
         let mut local_anchors = BTreeMap::<_, Center<'_>>::new();
@@ -174,6 +217,9 @@ impl MarketBook {
             {
                 pool_districts.entry(pool).or_default().insert(id);
             }
+            // Removing a city must not promote a second, unlisted atlas
+            // identity in the same polygon. Keep its census crosswalk above.
+            if installed && !CITIES.contains_key(place) { continue; }
             let Some(point) = world.place_coordinates(place) else {
                 continue;
             };
@@ -288,7 +334,8 @@ impl MarketBook {
             let resource_market = district.and_then(market_for);
             let station = || {
                 let route = network.routing_node(network.population_node(pool)?)?;
-                (pool != unit && network.node(route)?.kind == NodeKind::City && network.unit_at(route) == Some(unit))
+                (pool != unit && !route.starts_with("station:") && (!installed || CITIES.contains_key(route))
+                    && network.node(route)?.kind == NodeKind::City && network.unit_at(route) == Some(unit))
                     .then(|| format!("market:center:{route}"))
             };
             let old_center = mapped_market.or_else(station);
@@ -315,8 +362,6 @@ impl MarketBook {
             }
             pool_markets.insert(pool.to_owned(), center);
         }
-        let slots = &world.district_resources.districts;
-        let installed = !slots.is_empty() && slots.keys().all(|id| opening.market_regions.contains_key(id));
         // Keep the legacy fallback for mapless openings and partial atlases:
         // an incomplete set of map districts cannot replace real coverage.
         let population_centers: BTreeSet<_> = pool_markets.values().cloned().collect();
@@ -371,6 +416,17 @@ impl MarketBook {
         }
         let mut pool_shares = BTreeMap::new();
         if installed {
+            // A listed town remains a stock owner when its census leaf
+            // happens to share the nearest district with a larger neighbour.
+            for row in CITIES.values() {
+                let (unit, _) = row.city.split_once('/').expect("registered market unit");
+                nodes.entry(row.market_id.clone()).or_insert_with(|| Node::new(unit));
+            }
+            for unit in &PLAN.capital_units {
+                if let Some(place) = network.market_capital(unit).filter(|_| economy.contains_key(unit)) {
+                    nodes.insert(format!("market:center:{place}"), Node::new(unit));
+                }
+            }
             pool_shares = alignment::align(world, &nodes, &mut districts, &mut resource_centers,
                 &mut pool_markets, &mut census_districts);
             district_slots.clear();

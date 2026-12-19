@@ -215,7 +215,7 @@ struct Assumptions {
     risk_points: u32,
 }
 
-fn prototype_profile(mode: TransportMode, distance_km: f64) -> SegmentProfile {
+pub(super) fn prototype_profile(mode: TransportMode, distance_km: f64) -> SegmentProfile {
     // Scenario values only. Cost is per leg in abstract units. Capacity is a shared
     // load allowance, and risk points are additive rather than probabilities.
     let assumptions = match mode {

@@ -319,10 +319,25 @@ impl EnterpriseOpening {
                 line = Some((score, id, description, supported.max(0.01)));
             }
         }
+        // Opening workshops for local timber, coal and limestone. Use
+        // workshop lots (1/100 of an industrial batch), at most ten per day.
+        // The same remaining workers, capital, invoice and input checks
+        // apply to all lines. A commission still needs a paying customer.
+        let upstream = [
+            ("sawmill", "锯木厂", "timber", 0.10),
+            ("coke_works", "焦化厂", "coal", 0.08),
+            ("cement_works", "水泥厂", "limestone", 0.35),
+        ].into_iter().filter_map(|(id, name, feed, fraction)| {
+            let recipe = production_recipe(id)?;
+            let index = economy.commodity_index(feed)?;
+            let supply = inputs.resources.capacity(index, 1., None);
+            let lots = (fraction * supply / recipe.outputs[0].units).min(0.10);
+            (lots >= 0.01).then_some((id, name, lots))
+        });
         for (id, description, processing) in line.into_iter().map(|(_, id, name, lots)| (id, name, lots)).chain([
             ("coal_mine", "煤矿", 0.), ("iron_mine", "铁矿", 0.),
             ("copper_mine", "铜矿", 0.), ("cotton_plantation", "棉场", 0.),
-        ]) {
+        ]).chain(upstream) {
             let recipe = production_recipe(id).ok_or_else(|| invalid("missing opening industry recipe"))?;
             let output = &recipe.outputs[0];
             let good = output.commodity_id.as_str();
@@ -358,6 +373,13 @@ impl EnterpriseOpening {
             budget -= cost * plant.daily_capacity;
             // Prepay nonlocal inputs from the same capital budget. A kit can
             // only include whole shifts actually for sale in this catchment.
+            // Several new lines share the mill's fuel shelf. Do not prepay
+            // a second kit against the same unwithdrawn D0 inventory.
+            // Buy the inputs from live stocks at production time instead.
+            if matches!(id, "sawmill" | "coke_works" | "cement_works") {
+                plants.push(plant);
+                continue;
+            }
             for (good, &qty) in &plant.inputs {
                 let index = economy.commodity_index(good).unwrap();
                 if slots.produces(index) { continue; }

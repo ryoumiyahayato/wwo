@@ -15,6 +15,28 @@ const ROME: &str = "place:rome";
 const ZURICH: &str = "place:zurich";
 const SUGAR: &str = "sugar";
 
+#[test]
+fn p495_local_quotas_preserve_bulk_cover_and_charge_transit_loss() {
+    let mut w = WorldBootstrap::load().unwrap().create("british_isles_1900").unwrap();
+    let rail = w.transport.quote_service("place:paris", "station:fr:saint_denis",
+        ModeSet::ALL, 1, 0, Traffic::Trade).unwrap();
+    let ocean = w.transport.quote_service("place:london", NEW_YORK,
+        ModeSet::ALL, 1, 0, Traffic::Trade).unwrap();
+    for good in ["bread", "meat", "milk"] {
+        assert!(w.macro_economy.center_terms(good).unwrap().2 > 0.);
+        assert!(w.macro_economy.freight_terms(good).is_none());
+        let ratio = saleable(good, &rail, 0);
+        assert!(ratio > 0. && ratio < 1.);
+        assert_eq!(saleable(good, &ocean, 0), 0.);
+        assert!((fresh_yield(good, 120) - fresh_yield(good, 60).powi(2)).abs() < 1e-12);
+    }
+    for good in ["coal", "timber"] {
+        assert_eq!(available_reserve(good, 10., 20., 45.), 0.);
+        assert_eq!(available_reserve(good, 10., 10., 45.), 10.);
+        assert_eq!(available_reserve(good, 10., 0., 45.), 20.);
+    }
+}
+
 fn entry<'a>(map: &'a mut Value, key: &str) -> &'a mut Value {
     &mut map[1].as_array_mut().unwrap().iter_mut().find(|p| p[0] == key).unwrap()[1]
 }
