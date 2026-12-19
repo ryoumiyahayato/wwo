@@ -80,6 +80,11 @@ pub struct TrialSite<'a> {
 }
 impl Project {
     pub fn can_begin_at(&self, site: &TrialSite<'_>) -> bool {
+        // Also fail closed for stale/deserialized project definitions supplied
+        // directly to the public preflight API, not just validated catalogue rows.
+        if matches!(self.technology_id.as_str(),"electrolytic_aluminium" | "stainless_steel") {
+            return false;
+        }
         let Trial::Conditional {
             materials,
             conditions,
@@ -338,6 +343,10 @@ pub fn audit(base: &str, extra: &str, bridge: &str, goods: &str) -> Result<Audit
             } => {
                 let charged = set("trial input", materials.iter().map(|m| &m.good_id))?;
                 let gates = set("site condition", conditions.iter().map(|c| &c.id))?;
+                if k == "ironworks" && (charged != ["coke","iron_ore","limestone"].map(String::from).into()
+                    || gates != ["blast_furnace_and_blast","flux_grade","ore_and_coke_grade"].map(String::from).into()) {
+                    return Err("ironworks: incomplete furnace, feed or flux".into());
+                }
                 if charged.is_empty()
                     || !charged.is_subset(&permitted)
                     || materials.iter().any(|m| m.milliunits == 0)
@@ -361,6 +370,7 @@ pub fn audit(base: &str, extra: &str, bridge: &str, goods: &str) -> Result<Audit
                             "replenished_aquifer",
                             "gravity_head_gallery",
                             "maintained_access_shafts",
+                            "local_water_rights_mandate",
                         ]
                         .iter()
                         .all(|g| gates.contains(*g)))
@@ -649,6 +659,27 @@ mod tests {
                 stock: &stock,
                 conditions: &facts
             }));
+        }
+    }
+    #[test]
+    fn relabeling_a_conditional_project_cannot_start_a_sealed_alloy() {
+        let a = built_in().unwrap();
+        let mut p=a.supplemental["ironworks"].clone();
+        let stock=match &p.trial {
+            Trial::Conditional{materials,..}=>materials.iter().map(|m|(m.good_id.clone(),m.milliunits)).collect(),
+            _=>panic!(),
+        };
+        let tools=[p.tool.clone()].into();
+        let facts=conditions(&p);
+        let know=p.requires.iter().cloned().collect();
+        let original=p.clone();
+        let site=TrialSite { kind:&original.site,tools:&tools,knowledge:&know,
+            crew_skill:&original.skill,crew_level:255,available_workers:999,available_hours:999,
+            stock:&stock,conditions:&facts };
+        assert!(p.can_begin_at(&site));
+        for id in ["electrolytic_aluminium","stainless_steel"] {
+            p.technology_id=id.into();
+            assert!(!p.can_begin_at(&site));
         }
     }
     #[test]

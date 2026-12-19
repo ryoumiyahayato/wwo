@@ -1,5 +1,8 @@
 {
   "version": 1,
+  "auxiliary_results": [
+    {"project_id":"timber_testing","record_id":"timber_testing","kind":"structural_timber_test_method"}
+  ],
   "prerequisite_only": [
     {"tech_id":"ac_distribution","requires":["electric_generators"]},
     {"tech_id":"automatic_exchange","requires":["civil_telephone"]},
@@ -31,7 +34,7 @@
       "layer": "Layer1Blueprint",
       "requires": ["electric_generators"],
       "binding": {"kind":"existing_pm","ids":["machine_works.ground"]},
-      "trial": {"materials":["industrial_chemicals","steel"],"tool":"grinding_equipment","site":"abrasives_shop","skill":"toolmaker","min_level":2,"recommended_scale":"operating_unit"}
+      "trial": {"scope":"grind_steel_with_received_abrasive","materials":["industrial_chemicals","steel"],"tool":"grinding_equipment","site":"abrasives_shop","skill":"toolmaker","min_level":2,"recommended_scale":"operating_unit"}
     },
     {
       "tech_id": "ac_mainline",
@@ -201,8 +204,8 @@
       "category": "transport",
       "layer": "Layer1Blueprint",
       "requires": ["turbine_generation"],
-      "binding": {"kind":"proposed","asset_kind":"site","object":"powered_canal_lock"},
-      "trial": {"materials":["cement","machinery","steel"],"tool":"lock_test_bay","site":"canal_works","skill":"civil_engineer","min_level":4,"recommended_scale":"institution"}
+      "binding": {"kind":"proposed","asset_kind":"site","object":"electrified_lock_chamber"},
+      "trial": {"materials":["cement","machinery","steel"],"tool":"lock_test_bay","site":"existing_lock_chamber","skill":"civil_engineer","min_level":4,"recommended_scale":"institution"}
     },
     {
       "tech_id": "electric_metro",
@@ -238,7 +241,7 @@
       "layer": "Layer1Blueprint",
       "requires": ["electric_generators"],
       "binding": {"kind":"held","object":"smelter_output","reason":"bauxite_and_aluminium_not_in_goods"},
-      "trial": {"materials":["electricity_service","steel"],"tool":"electrolytic_plant","site":"metallurgy_works","skill":"metallurgist","min_level":4,"recommended_scale":"institution"}
+      "trial": {"scope":"closed_without_alumina_charge","materials":["electricity_service","steel"],"tool":"electrolytic_plant","site":"metallurgy_works","skill":"metallurgist","min_level":4,"recommended_scale":"institution"}
     },
     {
       "tech_id": "electrostatic_collection",
@@ -381,8 +384,8 @@
       "category": "transport",
       "layer": "Layer1Blueprint",
       "requires": ["road_inventory"],
-      "binding": {"kind":"proposed","asset_kind":"site","object":"linked_highway_section"},
-      "trial": {"materials":["cement","steel"],"tool":"roadway_survey_kit","site":"road_authority","skill":"civil_engineer","min_level":4,"recommended_scale":"institution"}
+      "binding": {"kind":"proposed","asset_kind":"site","object":"highway_junction_tie_in"},
+      "trial": {"materials":["cement","steel"],"tool":"roadway_survey_kit","site":"existing_adjacent_road_ends","skill":"civil_engineer","min_level":4,"recommended_scale":"institution"}
     },
     {
       "tech_id": "ironworks",
@@ -391,7 +394,7 @@
       "layer": "Layer1Blueprint",
       "requires": [],
       "binding": {"kind":"existing_pm","ids":["coal_mine","coke_works","copper_mine","iron_mine","steelworks","steelworks.converter","steelworks.electric_arc","steelworks.inspected","steelworks.open_hearth","steelworks.puddling"]},
-      "trial": {"materials":["coke","limestone","pig_iron"],"tool":"furnace_plant","site":"ironworks","skill":"metallurgist","min_level":4,"recommended_scale":"institution"}
+      "trial": {"materials":["coke","iron_ore","limestone"],"tool":"furnace_plant","site":"ironworks","skill":"metallurgist","min_level":4,"recommended_scale":"institution"}
     },
     {
       "tech_id": "lighted_airways",
@@ -718,7 +721,7 @@
       "layer": "Layer1Blueprint",
       "requires": ["foundry_reference_samples"],
       "binding": {"kind":"held","object":"corrosion_resistant_steel_grade","reason":"alloy_feed_and_steel_grade_absent"},
-      "trial": {"materials":["electricity_service","steel"],"tool":"alloy_furnace","site":"metallurgy_works","skill":"metallurgist","min_level":4,"recommended_scale":"institution"}
+      "trial": {"scope":"closed_without_chromium_charge","materials":["electricity_service","steel"],"tool":"alloy_furnace","site":"metallurgy_works","skill":"metallurgist","min_level":4,"recommended_scale":"institution"}
     },
     {
       "tech_id": "statistical_process_control",

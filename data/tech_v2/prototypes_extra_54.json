@@ -1105,7 +1105,7 @@
         "road_inventory"
       ],
       "suggested_scale": "institution",
-      "site": "road_authority",
+      "site": "existing_adjacent_road_ends",
       "tool": "roadway_survey_kit",
       "skill": "civil_engineer",
       "min_level": 4,
@@ -1852,6 +1852,10 @@
           {
             "id": "replenished_aquifer",
             "label": "有补给的实际地下水源"
+          },
+          {
+            "id": "local_water_rights_mandate",
+            "label": "用水共同体委托的本渠检修权"
           }
         ],
         "min_workers": 6,

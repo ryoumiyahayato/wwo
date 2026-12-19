@@ -114,9 +114,20 @@ impl SiteCase {
         a.scope == self.scope && !a.source_record.trim().is_empty()
     }
 }
+fn required_feed(id: &str) -> Option<&'static str> {
+    match id {
+        "electrolytic_aluminium" => Some("assayed_alumina_lot_charged"),
+        "stainless_steel" => Some("iron_base_and_chromium_charge_traced"),
+        _ => None,
+    }
+}
 /// Return a borrowed reference to an *existing* accepted object or qualification.
 impl Gate {
     pub fn accepted<'a>(&self, case: &'a SiteCase) -> Option<&'a AcceptedObject> {
+        if required_feed(&self.tech_id).is_some_and(|f|
+            case.observations.get(f).is_none_or(|att| !case.owns(att))) {
+            return None;
+        }
         let s = &case.scope;
         if [&s.organization, &s.site, &s.operation]
             .iter()
@@ -293,12 +304,23 @@ fn audit(spec: &str, bridge: &str, expansion: &str, goods: &str) -> Result<Catal
         ] {
             check_list(v)?;
         }
+        // A record for a finished sample must still trace the same batch's
+        // upstream feed; electricity, a finished imported piece or a generic
+        // metal invoice cannot stand in for this observation.
+        if required_feed(id).is_some_and(|f| !r.observations.iter().any(|s|s==f)) {
+            return Err(format!("missing feedstock observation: {id}"));
+        }
         if graph[id] != r.requires
             || r.metered_goods
                 .iter()
                 .any(|g| !allowed.contains(g.as_str()))
         {
             return Err(format!("invalid dependency or good: {id}"));
+        }
+        if id == "qanat_irrigation" && (!r.capabilities.iter().any(|k| k == "water_steward")
+            || ["local_water_rights_mandate_recorded", "water_shares_allocated_to_registered_users"]
+                .iter().any(|key| !r.observations.iter().any(|k| k == *key))) {
+            return Err("missing water rights or shared allocation at this qanat".into());
         }
         let id = id.to_string();
         if out.insert(id.clone(), r).is_some() {
@@ -356,6 +378,26 @@ mod tests {
         let mut v = read(SPEC)?;
         f(&mut v);
         audit(&v.to_string(), BRIDGE, EXPANSION, GOODS)
+    }
+    #[test]
+    fn delivery_alone_does_not_prove_water_rights_or_a_chemical_process() {
+        let c = audited_catalog().unwrap();
+        let g = &c["qanat_irrigation"];
+        let case = full(g);
+        assert!(g.accepted(&case).is_some());
+        for key in ["local_water_rights_mandate_recorded", "water_shares_allocated_to_registered_users"] {
+            let mut other = case.clone();
+            other.observations.get_mut(key).unwrap().scope.organization = "another_community".into();
+            assert!(g.accepted(&other).is_none());
+            other.observations.remove(key);
+            assert!(g.accepted(&other).is_none());
+        }
+        let g = &c["chemical_processing"];
+        let mut case = full(g);
+        assert!(g.accepted(&case).is_some());
+        let sample = case.observations.remove("product_identity_assayed").unwrap();
+        case.observations.insert("cloth_dyed".into(), sample);
+        assert!(g.accepted(&case).is_none());
     }
     #[test]
     fn reference_sets_and_goods_exact() {
@@ -484,6 +526,15 @@ mod tests {
                 );
             }
             assert!(g.accepted(&s).is_none(), "{id}");
+        }
+    }
+    #[test]
+    fn stale_deserialized_gate_cannot_drop_the_feed_requirement() {
+        let original=audited_catalog().unwrap();
+        for id in ["electrolytic_aluminium","stainless_steel"] {
+            let mut gate=original[id].clone();
+            gate.observations.retain(|o| Some(o.as_str()) != required_feed(id));
+            assert!(gate.accepted(&full(&gate)).is_none());
         }
     }
     #[test]

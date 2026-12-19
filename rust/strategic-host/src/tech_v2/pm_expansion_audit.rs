@@ -181,7 +181,7 @@ fn service_pair(gate: &str, unit: &str) -> bool {
             | ("observed_station_weather", "station_weather_return")
             | ("operating_airfield", "movement_slot")
             | ("operating_rail_leg", "passenger_seat_leg")
-            | ("operating_waterway", "lockage_slot")
+            | ("watered_operating_lock_chamber", "lockage_slot")
             | ("paid_cold_chain_leg", "chilled_cargo_tonne_leg")
             | ("paid_motor_leg", "patient_berth_leg")
             | ("paid_motor_ship_leg", "cargo_tonne_leg")
@@ -211,8 +211,9 @@ fn service_pair(gate: &str, unit: &str) -> bool {
             | ("surveyed_airway", "lit_beacon_watch")
             | (
                 "surveyed_road_alignment",
-                "maintained_road_km" | "maintained_signed_junction" | "road_inventory_sheet"
+                "maintained_signed_junction" | "road_inventory_sheet"
             )
+            | ("accepted_junction_section", "maintained_road_km")
             | ("surveyed_route", "route_standard_file")
             | (
                 "surveyed_station",
@@ -330,6 +331,21 @@ pub fn audit(data: &str, bridge: &str, market: &str, tree: &str) -> Result<Catal
                 "{id}: source identity, prerequisites or year mismatch"
             ));
         }
+        // Commission *one* local retrofit/tie-in, not an entire waterway or
+        // highway. Operation is a shift on that existing, accepted asset.
+        let civil = match id.as_str() {
+            "electric_canal_locks" => Some(("existing_lock_chamber", "electrified_lock_chamber",
+                "watered_operating_lock_chamber", "lockage_slot", 4)),
+            "interregional_highways" => Some(("existing_adjacent_road_ends", "highway_junction_tie_in",
+                "accepted_junction_section", "maintained_road_km", 1)),
+            _ => None,
+        };
+        if let Some((site, object, condition, unit, capacity)) = civil {
+            if c.site != site || c.output.count != 1 || c.output.object != object
+                || o.condition != condition || o.capacity.unit != unit || o.capacity.quantity != capacity {
+                return Err(format!("{id}: civil works extend beyond the local asset or shift"));
+            }
+        }
         if c.output.count == 0
             || c.output.object.is_empty()
             || universe.contains(&c.output.object)
@@ -418,6 +434,26 @@ mod tests {
             ("transport", 22),
         ] {
             assert_eq!(v.values().filter(|r| r.category == k).count(), n);
+        }
+    }
+    #[test]
+    fn a_local_civil_package_is_neither_new_route_mileage_nor_an_entire_canal() {
+        for (id, gate, count) in [("electric_canal_locks", "operating_waterway", 4),
+                                  ("interregional_highways", "surveyed_road_alignment", 1)] {
+            let c = load().unwrap();
+            assert_eq!(c[id].commission.output.count, 1);
+            assert_eq!(c[id].operate.capacity.quantity, count);
+            for (ptr, value) in [
+                ("/commission/output/count", json!(2)),
+                ("/operate/condition", json!(gate)),
+                ("/operate/capacity/quantity", json!(count+1)),
+            ] {
+                reject(|v| {
+                    let r = v["entries"].as_array_mut().unwrap().iter_mut()
+                        .find(|r| r["tech_id"] == id).unwrap();
+                    *r.pointer_mut(ptr).unwrap() = value;
+                });
+            }
         }
     }
     #[test]

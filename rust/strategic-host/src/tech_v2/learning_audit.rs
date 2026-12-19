@@ -163,6 +163,12 @@ impl Catalog {
         for r in &c.learning_by_doing {
             blueprint(&r.blueprint, &r.skill, r.min_level)?;
             let (a, good) = r.evidence.fields();
+            // This metric counts the accepted furnace OUTPUT; ore belongs
+            // in the trial kit, not in the produced-tonnes receipt.
+            if r.blueprint == "ironworks" && !matches!(&r.evidence,
+                    Metric::MetricTonnes { activity, commodity } if activity == "smelted_furnace_iron" && commodity == "pig_iron") {
+                return Err("ironworks: expected settled pig-iron output tonnage".into());
+            }
             if !targets.insert(&r.blueprint) || a.trim().is_empty() || !activities.insert(a) {
                 return Err(format!("duplicate/missing work activity: {a}"));
             }

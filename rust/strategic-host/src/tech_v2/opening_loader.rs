@@ -73,8 +73,7 @@ enum Basis {
 struct Source {
     version: u16,
     as_of: String,
-    policy_zh: String,
-    profiles: BTreeMap<String, String>,
+    profiles: BTreeSet<String>,
     polities: Vec<Polity>,
     dated_evidence: Vec<Proof>,
 }
@@ -83,17 +82,30 @@ struct Source {
 struct Polity {
     polity_id: String,
     profile: String,
-    context_zh: String,
     holders: Vec<Holder>,
+    #[serde(default)]
+    site_services: Vec<SiteService>,
     unassigned: Vec<UnassignedPractice>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UnassignedPractice {
     pub technology_id: String,
-    pub source: String,
-    pub reason_zh: String,
 }
+/// A local service at a named institution, not a technology or an inventory.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SiteService {
+    pub site_id: String,
+    pub locality_id: String,
+    pub service: LocalServiceKind,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LocalServiceKind {
+    FixedHospitalCare,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Holder {
@@ -108,8 +120,7 @@ struct Grant {
     basis: Basis,
     proof_id: Option<String>,
     paper_id: Option<String>,
-    source: Option<String>,
-    scope_zh: Option<String>,
+    operating_unit: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -119,8 +130,6 @@ struct Proof {
     organization_id: String,
     technology_id: String,
     kind: Kind,
-    source: String,
-    scope_zh: String,
     attested_by_year: i32,
 }
 #[derive(Deserialize)]
@@ -317,17 +326,42 @@ struct Warehouse {
     country_id: String,
     knowledge: BTreeSet<KnowledgeRecord>,
 }
+pub type LocalServices = BTreeMap<String, BTreeSet<SiteService>>;
+
+pub(crate) fn checked_site_services(services: &LocalServices) -> Result<()> {
+    // Existing worlds without geographic facts are not silently reseeded.
+    if !services.is_empty() {
+        let src: Source = serde_json::from_str(OPENING)?;
+        let expected: LocalServices = src.polities.into_iter().filter(|p| !p.site_services.is_empty())
+            .map(|p| (p.polity_id, p.site_services.into_iter().collect())).collect();
+        ensure(services == &expected, "unrecognized opening site service")?;
+    }
+    Ok(())
+}
+
 /// Audit/coverage index. Never an alternate source of production eligibility.
 #[derive(Debug, Serialize)]
 pub struct OpeningCoverage {
     pub profile: String,
     pub holder_ids: BTreeSet<String>,
+    operating_units: BTreeMap<String, BTreeMap<String, String>>,
+    pub site_services: BTreeSet<SiteService>,
     pub unassigned: BTreeMap<String, UnassignedPractice>,
 }
 #[derive(Debug, Serialize)]
 pub struct OpeningKnowledge {
     pub registry: BlueprintRegistry,
     pub coverage: BTreeMap<String, OpeningCoverage>,
+}
+
+impl OpeningKnowledge {
+    /// Whether this exact unit practiced the process at the opening, not a right
+    /// to produce, a ban on later learning, or an inference from national custody.
+    pub fn practiced_at_opening(&self, polity: &str, holder: &str, technology: &str, unit: &str) -> bool {
+        self.coverage.get(polity)
+            .and_then(|p| p.operating_units.get(holder))
+            .and_then(|h| h.get(technology)).is_some_and(|u| u == unit)
+    }
 }
 
 pub fn load_opening() -> Result<OpeningKnowledge> {
@@ -338,7 +372,7 @@ pub fn load_opening() -> Result<OpeningKnowledge> {
 pub fn load_opening_json(src: &str) -> Result<OpeningKnowledge> {
     let raw: Source = serde_json::from_str(src)?;
     ensure(
-        raw.version == 1 && raw.as_of == "1900-01-01" && !raw.policy_zh.trim().is_empty(),
+        raw.version == 1 && raw.as_of == "1900-01-01",
         "unsupported opening date or version",
     )?;
     let cat = Catalog::load()?;
@@ -346,9 +380,7 @@ pub fn load_opening_json(src: &str) -> Result<OpeningKnowledge> {
     for pf in raw.dated_evidence {
         ensure(
             !pf.proof_id.is_empty()
-                && (1..1900).contains(&pf.attested_by_year)
-                && external(&pf.source)
-                && !pf.scope_zh.trim().is_empty(),
+                && (1..1900).contains(&pf.attested_by_year),
             "bad dated/local source; a year of 1900 without an opening-day date is insufficient",
         )?;
         ensure(
@@ -369,19 +401,25 @@ pub fn load_opening_json(src: &str) -> Result<OpeningKnowledge> {
             format!("unknown or duplicate polity: {p}"),
         )?;
         ensure(
-            raw.profiles
-                .get(&pol.profile)
-                .is_some_and(|s| !s.trim().is_empty())
+            raw.profiles.contains(&pol.profile) && !pol.profile.trim().is_empty()
                 && (pol.profile == "dependent_local_node") != cat.sovereign.contains(p)
-                && !pol.context_zh.trim().is_empty()
                 && !pol.holders.is_empty(),
             format!("invalid coverage record: {p}"),
         )?;
         let mut info = OpeningCoverage {
             profile: pol.profile,
             holder_ids: BTreeSet::new(),
+            operating_units: BTreeMap::new(),
+            site_services: BTreeSet::new(),
             unassigned: BTreeMap::new(),
         };
+        for service in pol.site_services {
+            let valid_key = |key: &str| !key.is_empty() && key.bytes().all(|b| {
+                b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'
+            });
+            ensure(valid_key(&service.site_id) && valid_key(&service.locality_id)
+                && info.site_services.insert(service), "invalid or duplicate local service")?;
+        }
         let mut granted = BTreeSet::new();
         for h in pol.holders {
             let id = h.organization_id;
@@ -405,10 +443,6 @@ pub fn load_opening_json(src: &str) -> Result<OpeningKnowledge> {
                 cat.tech(tech)?;
                 cat.old_gate(p, tech)?;
                 if grant.basis == Basis::DatedLocal {
-                    ensure(
-                        grant.source.is_none() && grant.scope_zh.is_none(),
-                        "mixed or shadowed evidence",
-                    )?;
                     let key = grant
                         .proof_id
                         .as_deref()
@@ -427,23 +461,26 @@ pub fn load_opening_json(src: &str) -> Result<OpeningKnowledge> {
                     ensure(
                         cat.sovereign.contains(p)
                             && grant.kind == Kind::Knowledge
-                            && grant.proof_id.is_none()
-                            && grant
-                                .scope_zh
-                                .as_ref()
-                                .is_some_and(|s| !s.trim().is_empty()),
+                            && grant.proof_id.is_none(),
                         "paper and territorial grants require dated local evidence",
                     )?;
-                    let src = grant.source.as_deref().unwrap_or("");
                     let accepted=match (&grant.basis,actor) {
-                        (Basis::OpeningProfile,Actor::Government)=>gov_domain(tech) && src==format!("data/world_map/historical/tech_tree_1900.json#/opening/{id}/unlocked"),
-                        (Basis::RegisteredEnterprise,Actor::Enterprise{recipe,source})=>external(src) && src==source && enterprise_domain(recipe,tech),
+                        (Basis::OpeningProfile,Actor::Government)=>gov_domain(tech),
+                        (Basis::RegisteredEnterprise,Actor::Enterprise{recipe,source})=>external(source) && enterprise_domain(recipe,tech),
                         _=>false
                     };
                     ensure(
                         accepted,
                         format!("unsupported actor/source or practice: {id} {tech}"),
                     )?;
+                }
+                match (grant.kind, grant.operating_unit) {
+                    (Kind::Knowledge, Some(unit)) if !unit.is_empty() && unit.bytes().all(|b| b == b'_' || b.is_ascii_lowercase() || b.is_ascii_digit()) => {
+                        ensure(info.operating_units.entry(id.clone()).or_default().insert(tech.clone(), unit).is_none(),
+                               format!("duplicate opening practice: {id} {tech}"))?;
+                    }
+                    (Kind::Paper, None) => (),
+                    _ => return Err(OpeningError("missing or unexpected opening operating unit".into())),
                 }
                 granted.insert(tech.clone());
                 match grant.kind {
@@ -494,8 +531,6 @@ pub fn load_opening_json(src: &str) -> Result<OpeningKnowledge> {
             cat.old_gate(p, tech)?;
             ensure(
                 !granted.contains(tech)
-                    && external(&gap.source)
-                    && !gap.reason_zh.trim().is_empty()
                     && info.unassigned.insert(tech.clone(), gap).is_none(),
                 "duplicate, granted, or unsubstantiated unassigned practice",
             )?;
@@ -595,6 +630,43 @@ mod tests {
             !known("organization:jiangnan_arsenal", "ironworks")
                 && !known("organization:gov_qing_empire", "machine_tools")
         );
+    }
+    #[test]
+    fn a_hospital_or_an_irrigation_community_is_not_a_portable_state_blueprint() {
+        use super::super::blueprints::BlueprintError;
+        let mut s = load_opening().unwrap();
+        let service = SiteService {
+            site_id: "bir_hospital".into(), locality_id: "kathmandu".into(),
+            service: LocalServiceKind::FixedHospitalCare,
+        };
+        assert_eq!(s.coverage["kingdom_of_nepal"].site_services, [service].into());
+        for (p, tech) in [
+            ("kingdom_of_nepal", "field_hospital"),
+            ("persia_qajar", "qanat_irrigation"),
+            ("sultanate_of_muscat_oman", "qanat_irrigation"),
+        ] {
+            let gov = format!("organization:gov_{p}");
+            let pupil = format!("person:student_{p}");
+            s.registry.register_holder(&pupil, HolderKind::Person, p).unwrap();
+            assert!(!s.registry.knowledge_eligibility(&gov, p, tech).unwrap().may_adopt());
+            assert_eq!(s.registry.teach(&gov, &pupil, tech), Err(BlueprintError::NotKnown));
+            assert_eq!(s.registry.transcribe(&gov, tech, "paper:unissued"), Err(BlueprintError::NotKnown));
+            assert!(s.registry.item("paper:unissued").is_err());
+            if tech == "qanat_irrigation" {
+                assert!(s.coverage[p].unassigned.contains_key(tech));
+            }
+        }
+    }
+    #[test]
+    fn local_service_cannot_be_deserialized_as_a_portable_grant() {
+        let mut v = doc();
+        let n = row(&mut v, "kingdom_of_nepal");
+        let local = n["site_services"][0].clone();
+        n["holders"][0]["holdings"].as_array_mut().unwrap().push(local);
+        assert!(load_opening_json(&v.to_string()).is_err());
+        let mut v = doc();
+        row(&mut v, "kingdom_of_nepal")["site_services"][0]["service"] = json!("field_hospital");
+        assert!(load_opening_json(&v.to_string()).is_err());
     }
     #[test]
     fn unresolved_traditions_are_not_free_national_knowledge() {
@@ -762,6 +834,25 @@ mod tests {
         h["kind"] = json!("paper");
         h["paper_id"] = json!("blueprint:opening:unproven");
         reject(v, "evidence scoped");
+    }
+    #[test]
+    fn archived_citations_cannot_reenter_runtime_and_local_practice_is_not_national() {
+        let s = load_opening().unwrap();
+        let holder = "organization:gov_cshapes_gw_827";
+        assert!(s.practiced_at_opening("cshapes_gw_827", holder, "coastal_lights", "horsburgh_lighthouse"));
+        for (p,h,t,u) in [
+            ("cshapes_gw_827",holder,"coastal_lights","burgos_lighthouse"),
+            ("cshapes_gw_840",holder,"coastal_lights","horsburgh_lighthouse"),
+            ("cshapes_gw_827","organization:gov_cshapes_gw_840","coastal_lights","horsburgh_lighthouse"),
+            ("cshapes_gw_827",holder,"steam_railway","horsburgh_lighthouse"),
+        ] { assert!(!s.practiced_at_opening(p,h,t,u)); }
+        let mut v = doc();
+        v["dated_evidence"][0]["source"] = json!("https://example.org");
+        reject(v, "unknown field");
+        let mut v = doc();
+        let g = &mut row(&mut v,"cshapes_gw_901")["holders"][0]["holdings"][0];
+        g["operating_unit"] = json!(null);
+        reject(v, "operating unit");
     }
     #[test]
     fn record_version_and_evidence_domain_fail_closed() {

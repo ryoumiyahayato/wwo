@@ -27,7 +27,7 @@ pub struct PerspectiveFacts {
 /// report names only its attested topic. There is no general payload, future
 /// tech catalogue, project status, or hidden count to pass on accidentally.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
+#[serde(tag = "observation_kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ObservedClue {
     MarketProduct {
         day: i32,
@@ -78,6 +78,8 @@ pub struct TrialView {
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TrialGap {
+    IdentifiedLot { required: super::physical_materials::LotKind },
+    UnverifiedPriorCharge,
     Site {
         required: String,
     },
@@ -118,6 +120,8 @@ struct ArchivedHolder {
 }
 #[derive(Deserialize)]
 struct TrialPage {
+    #[serde(default)]
+    material_lots: super::physical_materials::MaterialLots,
     site: Site,
     day: Option<AssignedDay>,
     attempts: BTreeMap<String, ActiveRecord>,
@@ -128,6 +132,8 @@ struct AssignedDay {
 }
 #[derive(Deserialize)]
 struct ActiveRecord {
+    #[serde(default)]
+    charge_scoped: bool,
     consecutive: u8,
     trial: Option<Work>,
     finished: bool,
@@ -236,7 +242,16 @@ fn readiness_gaps(def: &Definition, page: &TrialPage, record: &ActiveRecord) -> 
     }
     // The trial engine consumes the kit at the first real work posting, not on
     // proposal or each tick. A half-finished trial must not demand a second kit.
+    if matches!(def.technology_id.as_str(),"abrasive_wheels"|"ironworks") && !record.charge_scoped {
+        out.push(TrialGap::UnverifiedPriorCharge);
+    }
+    if def.technology_id == "ironworks" && !page.site.tools.contains("blast_furnace_and_blast") {
+        out.push(TrialGap::Tool {required:"blast_furnace_and_blast".into()});
+    }
     if record.trial.is_none() {
+        if let Err(super::prototyping::Block::MissingQualifiedMaterial(required)) = page.material_lots.check(def) {
+            out.push(TrialGap::IdentifiedLot {required});
+        }
         for (good, required) in &def.materials {
             let missing = required.saturating_sub(*page.site.stock.get(good).unwrap_or(&0));
             if missing > 0 {
@@ -467,6 +482,17 @@ mod tests {
             )
             .unwrap();
         staff_day(state, who, id, 1);
+        if id == "gauge_blocks" {
+            let site = format!("bench:{who}");
+            state.bind_trial_site_id(who, &site).unwrap();
+            use super::super::physical_evidence::{GaugeTrace, OnSiteGauge};
+            let stock = OnSiteGauge { site_id: site, inspection_day: 1, item_id: "fixture:gauge".into(),
+                trace_id: "fixture:calibration".into() };
+            let cert = GaugeTrace::Calibration { certificate_id: stock.trace_id.clone(),
+                instrument_id: stock.item_id.clone(), standard_id: "fixture:standard".into(),
+                issued: 0, valid_through: 2 };
+            state.observe_trial_gauge(who, Some((&stock, &cert))).unwrap();
+        }
         state.propose(who, id).unwrap();
     }
     fn staff_day(state: &mut TechV2State, who: &str, id: &str, day: u32) {
@@ -582,6 +608,36 @@ mod tests {
             .impound("paper:weaving", OTHER, MINE)
             .unwrap();
         assert!(view(&s, &facts()).holders[MINE].papers["paper:weaving"].impounded);
+    }
+    #[test]
+    fn real_outward_payloads_have_no_developer_fields_or_text() {
+        use super::super::physics_sanity_audit::runtime_text_hits;
+        let clean = |v: &serde_json::Value| {
+            let hits = runtime_text_hits(v); assert!(hits.is_empty(), "{hits:?}");
+        };
+        let mut s=world(); let mut f=facts();
+        holdings(&mut s, ME, TECH, "paper:copy");
+        trial(&mut s, MINE, TECH, 1);
+        let clues=[ObservedClue::MarketProduct{day:1,market_id:"market:port".into(),good_id:"steel".into()},
+            ObservedClue::Intelligence{day:2,observed_organization:"org:mill".into(),reported_subject:"市售钢材".into()}];
+        f.evidence.insert(ME.into(), clues.into());
+        let personal=serde_json::to_value(view(&s,&f)).unwrap();
+        assert_eq!(personal["observed_clues"].as_array().unwrap().len(),2);
+        assert!(personal["observed_clues"][0]["observation_kind"].is_string());
+        assert!(personal["holders"][MINE]["active_trials"][TECH]["title"].is_string());
+        clean(&personal);
+        let c=MilestoneCatalog::historical().unwrap();
+        let ids: Vec<_>=c.definitions().map(|d|d.id.as_str()).collect();
+        confirm(&mut s,&c,10,&ids);
+        let chron=ChronicleView::build(s.chronicle(),&c,None).unwrap();
+        assert_eq!(chron.entries.len(),17);
+        clean(&serde_json::to_value(chron).unwrap());
+        let cues=take_comet_cues(&mut s);assert_eq!(cues.len(),17);
+        for cue in cues {clean(&serde_json::to_value(&cue).unwrap());clean(&serde_json::to_value(cue.frame_at(0).unwrap()).unwrap());}
+        for row in super::super::chronicle_audit::load().unwrap().values() {
+            let r=row.render(super::super::chronicle_audit::OriginNames{year:1902,city:"港城",polity:"甲国",org:"工会"}).unwrap();
+            clean(&serde_json::json!([r.comet_title,r.chronicle,r.press]));
+        }
     }
     #[test]
     fn addressed_observations_never_expand_to_external_recipes() {

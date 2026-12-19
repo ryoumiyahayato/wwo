@@ -481,3 +481,59 @@ fn runtime_catalogs_and_eighty_eight_row_bridge_audit_the_actual_built_in_data()
     assert_eq!(counts.blueprints + counts.fact_links, 88);
     assert_eq!(counts.goods, 67);
 }
+
+#[test]
+fn repeated_dye_finishing_stays_at_the_workshop_and_mints_no_upstream_blueprint() {
+    let tech = "chemical_processing";
+    let p = catalog().unwrap().get(tech).unwrap();
+    let mut s = TechV2State::default();
+    s.blueprints_mut().register_holder(INVENTOR, Person, "FRA").unwrap();
+    let stock = p.materials.iter().map(|(g,n)| (g.clone(), n * u64::from(p.repeat_successes))).collect();
+    s.open_trials(INVENTOR, Actor::IndividualOrWorkshop, prototyping::Site {
+        kind: p.site.clone(), tools: [p.tool.clone()].into(), stock,
+    }).unwrap();
+    let mut last = Update::InProgress;
+    for i in 0..p.repeat_successes {
+        let start = 1 + u32::from(i) * p.minimum_days_per_trial;
+        for (day, hours, observed) in [(start, p.labour_hours_per_trial, None),
+                                       (start + p.minimum_days_per_trial - 1, 0, Some(Passed))] {
+            s.begin_trial_day(INVENTOR, day, [(p.skill.clone(), Crew {
+                level: p.min_level, qualified_workers: p.min_workers, available_hours: hours,
+            })].into()).unwrap();
+            if day == 1 { s.propose(INVENTOR, tech).unwrap(); }
+            last = s.advance_trial(INVENTOR, tech, hours, observed, PAPER).unwrap();
+        }
+    }
+    assert_eq!(last, Update::LocalPracticeVerified { practice: prototyping::Completion::LocalClothDyeing });
+    let restored: TechV2State = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
+    assert_eq!(restored.trial_progress(INVENTOR, tech).unwrap(), Some(100));
+    assert!(!restored.blueprints().knowledge_eligibility(INVENTOR, "FRA", tech).unwrap().may_adopt());
+    assert!(restored.blueprints().item(PAPER).is_err());
+}
+
+
+#[test]
+fn bir_hospital_stays_at_kathmandu_across_restore_without_seeding_older_worlds() {
+    use opening_loader::{LocalServiceKind, SiteService};
+    let service = SiteService {
+        site_id: "bir_hospital".into(), locality_id: "kathmandu".into(),
+        service: LocalServiceKind::FixedHospitalCare,
+    };
+    let s = TechV2State::from_opening_1900().unwrap();
+    let mut save = serde_json::to_value(&s).unwrap();
+    let restored: TechV2State = serde_json::from_value(save.clone()).unwrap();
+    assert!(restored.has_local_service("kingdom_of_nepal", &service));
+    assert!(!restored.has_local_service("persia_qajar", &service));
+    let mut other = service.clone();
+    other.locality_id = "another_town".into();
+    assert!(!restored.has_local_service("kingdom_of_nepal", &other));
+    let mut forged = save.clone();
+    forged["local_services"]["kingdom_of_nepal"][0]["locality_id"] = "another_town".into();
+    assert!(serde_json::from_value::<TechV2State>(forged).is_err());
+    save.as_object_mut().unwrap().remove("local_services");
+    assert!(serde_json::from_value::<TechV2State>(save.clone()).is_err());
+    save.as_object_mut().unwrap().remove("ship_legs");
+    save["version"] = 2.into();
+    assert!(!serde_json::from_value::<TechV2State>(save).unwrap()
+        .has_local_service("kingdom_of_nepal", &service));
+}

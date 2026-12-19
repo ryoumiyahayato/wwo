@@ -21,7 +21,55 @@ const TRAVEL: &str = include_str!("../../../../data/v2_3/transport_modes.json");
 struct Bridge {
     version: u32,
     entries: Vec<Entry>,
+    auxiliary_results: Vec<Auxiliary>,
     prerequisite_only: Vec<Reference>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Auxiliary {
+    project_id: String,
+    record_id: String,
+    kind: AuxiliaryKind,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum AuxiliaryKind { StructuralTimberTestMethod }
+
+/// The historical ID on a paper remains stable. An auxiliary outcome has no
+/// PM binding, carries no opening entitlement and is not a prerequisite vertex.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResultClass { Blueprint, MilestoneLinked, PrerequisiteOnly, Auxiliary(AuxiliaryKind) }
+pub fn verified_trial_result(id: &str) -> Result<(ResultClass, &str)> {
+    use std::sync::OnceLock;
+    static INDEX: OnceLock<Result<BTreeMap<String,(ResultClass,String)>>> = OnceLock::new();
+    let table = INDEX.get_or_init(|| {
+        let b:Bridge = decode("bridge",BRIDGE)?;
+        checked_auxiliary(&b)?;
+        let mut rows = BTreeMap::new();
+        for e in b.entries {
+            rows.insert(e.tech_id.clone(),(match e.layer {
+                Layer::Layer1Blueprint=>ResultClass::Blueprint,
+                Layer::Layer2Milestone=>ResultClass::MilestoneLinked,
+            },e.tech_id));
+        }
+        for r in b.prerequisite_only {
+            rows.insert(r.tech_id.clone(),(ResultClass::PrerequisiteOnly,r.tech_id));
+        }
+        for a in b.auxiliary_results {
+            rows.insert(a.project_id,(ResultClass::Auxiliary(a.kind),a.record_id));
+        }
+        Ok(rows)
+    }).as_ref().map_err(Clone::clone)?;
+    table.get(id).map(|(k,v)|(*k,v.as_str())).ok_or_else(||format!("unregistered trial outcome: {id}"))
+}
+fn checked_auxiliary(b: &Bridge) -> Result<()> {
+    match b.auxiliary_results.as_slice() {
+        [a] if a.project_id == "timber_testing" && a.record_id == a.project_id
+            && a.kind == AuxiliaryKind::StructuralTimberTestMethod
+            && !b.entries.iter().any(|e|e.tech_id == a.project_id)
+            && !b.prerequisite_only.iter().any(|r|r.tech_id == a.project_id) => Ok(()),
+        _ => Err("missing, colliding or remapped auxiliary timber result".into())
+    }
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -83,6 +131,7 @@ enum Hold {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Trial {
+    scope: Option<PhysicalScope>,
     materials: Vec<String>,
     tool: String,
     site: String,
@@ -90,6 +139,10 @@ struct Trial {
     min_level: u8,
     recommended_scale: Scale,
 }
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all="snake_case")]
+enum PhysicalScope { GrindSteelWithReceivedAbrasive, ClosedWithoutAluminaCharge, ClosedWithoutChromiumCharge }
+
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Scale {
@@ -238,6 +291,7 @@ fn hold(id: &str) -> Option<Hold> {
 /// historical tables, and each direct edge (including the 21 reference-only rows).
 pub fn audit_catalog(json: &str) -> Result<AuditCounts> {
     let b: Bridge = decode("bridge", json)?;
+    checked_auxiliary(&b)?;
     ensure(b.version == 1, || "unsupported bridge version".into())?;
     let tech = decode::<Tree>("legacy", TREE)?.technologies;
     let wave = decode::<Wave>("wave", WAVE)?
@@ -322,6 +376,16 @@ pub fn audit_catalog(json: &str) -> Result<AuditCounts> {
             _ => return Err(format!("{id}: wrong layer")),
         }
         let t = &e.trial;
+        let scope = match id.as_str() {
+            "abrasive_wheels" => Some(PhysicalScope::GrindSteelWithReceivedAbrasive),
+            "electrolytic_aluminium" => Some(PhysicalScope::ClosedWithoutAluminaCharge),
+            "stainless_steel" => Some(PhysicalScope::ClosedWithoutChromiumCharge),
+            _ => None,
+        };
+        ensure(t.scope == scope, || format!("{id}: inappropriate trial scope"))?;
+        if id == "ironworks" {
+            ensure(t.materials == ["coke","iron_ore","limestone"], || "ironworks: charge must contain ore, coke and limestone, not the output".into())?;
+        }
         ensure(
             !t.materials.is_empty()
                 && ordered(&t.materials)

@@ -1,13 +1,21 @@
 //! Deterministic, host-independent technology section. A fact reported here
 //! does not post a payment, manufacture a machine or advance the simulation clock.
 pub mod acquisition;
+pub mod physical_materials;
 pub mod blueprints;
 pub mod catalog_audit;
+pub mod chronicle_audit;
 pub mod diffusion;
+pub mod learning_audit;
 pub mod milestones;
 pub mod opening_loader;
 pub mod pm_expansion_audit;
+pub mod prototypes_full_audit;
+pub mod sealed_audit;
+#[cfg(test)]
+mod physics_sanity_audit;
 pub mod prototyping;
+pub mod physical_evidence;
 pub mod ui_viewmodel;
 
 use blueprints::{BlueprintError, BlueprintRegistry, HolderKind};
@@ -22,11 +30,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-pub const SCHEMA_VERSION: u16 = 2;
+pub const SCHEMA_VERSION: u16 = 3;
 fn catalog() -> Result<&'static Catalogue, CoreError> {
     static CATALOG: OnceLock<Result<Catalogue, String>> = OnceLock::new();
     CATALOG
-        .get_or_init(Catalogue::built_in)
+        .get_or_init(Catalogue::for_host)
         .as_ref()
         .map_err(|s| CoreError::Invalid(s.clone()))
 }
@@ -72,19 +80,22 @@ pub struct HolderContact<'a> {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Archive<Book = acquisition::AcquisitionBook> {
+struct Archive<Book = acquisition::AcquisitionBook, Legs = physical_evidence::UsedLegs, Services = opening_loader::LocalServices> {
     version: u16,
     // Crosswalk, not a guessed parse of a world country or display label.
     countries: BTreeMap<u16, String>,
     // Stable inventor/organization ID -> site, settled work, active proposals.
     trials: BTreeMap<String, SavedTrials>,
     blueprints: BlueprintRegistry,
+    // Static geographic facts, not holder-owned portable knowledge.
+    local_services: Services,
     diffusion: Diffusion,
     milestones: MilestoneObserver,
     // Appended chronologically; same-day comets arrive sorted by milestone ID.
     pending_comets: Vec<MilestoneCometEvent>,
     // Same save boundary as custody: neither receipts nor job changes can replay independently.
     acquisition: Book,
+    ship_legs: Legs,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -93,18 +104,20 @@ pub struct TechV2State(#[serde(deserialize_with = "checked_archive")] Archive);
 
 fn checked_archive<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Archive, D::Error> {
     use serde::de::Error;
-    let wire = Archive::<Option<acquisition::AcquisitionBook>>::deserialize(d)?;
-    let acquisition = match (wire.version, wire.acquisition) {
+    let wire = Archive::<Option<acquisition::AcquisitionBook>, Option<physical_evidence::UsedLegs>, Option<opening_loader::LocalServices>>::deserialize(d)?;
+    let (acquisition, mut ship_legs) = match (wire.version, wire.acquisition, wire.ship_legs) {
         // The pre-integration v1 had no acquisition journal. Migrate only that
         // shape; never silently reset a missing journal in a current save.
-        (1, None) => acquisition::AcquisitionBook::default(),
-        (SCHEMA_VERSION, Some(book)) => book,
+        (1, None, None) => (Default::default(), Default::default()),
+        (2, Some(book), None) => (book, Default::default()),
+        (SCHEMA_VERSION, Some(book), Some(legs)) => (book, legs),
         _ => {
             return Err(D::Error::custom(
-                "incompatible technology section or missing acquisition book",
+                "incompatible technology section or missing receipt journal",
             ))
         }
     };
+    ship_legs.rebuild_indexes().map_err(D::Error::custom)?;
     for (person, job) in &acquisition.staff {
         if wire.blueprints.kind(person) != Ok(HolderKind::Person)
             || wire.blueprints.kind(&job.employer) != Ok(HolderKind::OrganizationWarehouse)
@@ -114,15 +127,23 @@ fn checked_archive<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Archive, D:
             ));
         }
     }
+    let local_services = match (wire.version, wire.local_services) {
+        (1 | 2, None) => opening_loader::LocalServices::new(),
+        (SCHEMA_VERSION, Some(services)) => services,
+        _ => return Err(D::Error::custom("incompatible or missing local service index")),
+    };
+    opening_loader::checked_site_services(&local_services).map_err(D::Error::custom)?;
     let a = Archive {
         version: SCHEMA_VERSION,
         countries: wire.countries,
         trials: wire.trials,
         blueprints: wire.blueprints,
+        local_services,
         diffusion: wire.diffusion,
         milestones: wire.milestones,
         pending_comets: wire.pending_comets,
         acquisition,
+        ship_legs,
     };
     let mut names = BTreeSet::new();
     for id in a.countries.values() {
@@ -131,7 +152,11 @@ fn checked_archive<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Archive, D:
         }
     }
     let catalogue = catalog().map_err(|e| D::Error::custom(format!("{e:?}")))?;
+    let mut assigned_lots=BTreeSet::new();
     for (holder, q) in &a.trials {
+        if !q.material_lots.ids().all(|id|assigned_lots.insert(id)) {
+            return Err(D::Error::custom("identified trial lot assigned twice"));
+        }
         a.blueprints.kind(holder).map_err(D::Error::custom)?;
         q.validate(catalogue).map_err(D::Error::custom)?;
     }
@@ -165,10 +190,12 @@ impl Default for TechV2State {
             countries: BTreeMap::new(),
             trials: BTreeMap::new(),
             blueprints: BlueprintRegistry::default(),
+            local_services: BTreeMap::new(),
             diffusion: Diffusion::default(),
             milestones: MilestoneObserver::default(),
             pending_comets: Vec::new(),
             acquisition: Default::default(),
+            ship_legs: Default::default(),
         })
     }
 }
@@ -183,7 +210,16 @@ impl TechV2State {
             opening_loader::load_opening().map_err(|e| CoreError::Invalid(e.to_string()))?;
         let mut state = Self::default();
         state.0.blueprints = opening.registry;
+        state.0.local_services = opening.coverage.into_iter()
+            .filter(|(_, c)| !c.site_services.is_empty())
+            .map(|(p, c)| (p, c.site_services)).collect();
         Ok(state)
+    }
+
+    /// Local availability at precisely this institution; not permission to teach,
+    /// copy, open a second hospital or claim a bed without staff and supplies.
+    pub fn has_local_service(&self, polity: &str, site: &opening_loader::SiteService) -> bool {
+        self.0.local_services.get(polity).is_some_and(|v| v.contains(site))
     }
 
     /// Authority and observations are host-owned snapshots, never client toggles.
@@ -362,9 +398,11 @@ impl TechV2State {
         let mut engine = self.load_trials(holder)?;
         let update = engine.advance(tech, hours, observed)?;
         if let Update::Verified { technology_id } = &update {
+            let (_, stable_id) = catalog_audit::verified_trial_result(technology_id)
+                .map_err(CoreError::Invalid)?;
             self.0
                 .blueprints
-                .publish_invention(holder, technology_id, paper_id)?;
+                .publish_invention(holder, stable_id, paper_id)?;
         }
         self.0.trials.insert(holder.into(), engine.into_saved());
         Ok(update)

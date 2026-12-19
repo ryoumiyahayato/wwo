@@ -1,6 +1,8 @@
 //! Isolated physical trials. The host supplies real, disjoint stocks, crew allocations,
 //! completed operating throughput and dated observations. No cash or research bureau
 //! can substitute for an input. The output is a knowledge identifier, not equipment.
+use super::physical_evidence::{GaugeEvidence, GaugeTrace, OnSiteGauge, TrialSiteProof};
+use super::physical_materials::{LotKind, MaterialLots};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -25,14 +27,23 @@ pub enum Scale {
     Institution,
 }
 
+/// What repeated on-site observations actually establish.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Completion {
+    #[default]
+    TransferableKnowledge,
+    LocalClothDyeing,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
+    #[serde(default)]
+    pub completion: Completion,
     pub technology_id: String,
     pub title: String,
     pub domain: Domain,
-    pub context_year: u16,
-    pub reference: String,
     pub suggested_scale: Scale,
     pub site: String,
     pub tool: String,
@@ -52,7 +63,6 @@ pub struct Definition {
 #[serde(deny_unknown_fields)]
 struct File {
     version: u16,
-    units_note: String,
     projects: Vec<Definition>,
 }
 #[derive(Deserialize)]
@@ -71,6 +81,33 @@ impl Catalogue {
         Self::from_json(PROJECTS)
     }
 
+    /// Preserve the original 29-row catalogue as a distinct input; enable only
+    /// the explicitly integrated supplemental trial at the settled host facade.
+    pub(super) fn for_host() -> Result<Self,String> {
+        use super::prototypes_full_audit::{built_in,Trial};
+        let mut c=Self::built_in()?;
+        let mut table=built_in()?;
+        let p=table.supplemental.remove("ironworks").ok_or("missing furnace definition")?;
+        let Trial::Conditional { materials,min_workers,labour_hours_per_trial,minimum_days_per_trial,repeat_successes,.. }=p.trial
+            else { return Err("furnace has no trial".into()); };
+        let learning=super::learning_audit::Catalog::opening()?;
+        let practice=learning.learning_by_doing.iter().find(|r|r.blueprint == p.technology_id)
+            .ok_or("missing furnace output rule")?;
+        let super::learning_audit::Metric::MetricTonnes {activity,..} = &practice.evidence else {
+            return Err("invalid furnace practice".into());
+        };
+        let def=Definition {
+            completion:Completion::TransferableKnowledge,
+            technology_id:p.technology_id.clone(),title:p.title,domain:Domain::Industry,
+            suggested_scale:Scale::Institution,site:p.site,tool:p.tool,skill:p.skill,min_level:p.min_level,
+            min_workers,materials:materials.into_iter().map(|m|(m.good_id,m.milliunits)).collect(),
+            labour_hours_per_trial,minimum_days_per_trial,repeat_successes,
+            activity:activity.clone(),experience_threshold:u64::from(practice.threshold.get()),
+        };
+        if c.0.insert(p.technology_id,def).is_some() {return Err("duplicate furnace project".into());}
+        Ok(c)
+    }
+
     pub fn from_json(json: &str) -> Result<Self, String> {
         let goods: GoodsFile = serde_json::from_str(GOODS).map_err(|e| e.to_string())?;
         let count = goods.commodities.len();
@@ -83,7 +120,7 @@ impl Catalogue {
             return Err("expected 67 distinct standard goods".into());
         }
         let file: File = serde_json::from_str(json).map_err(|e| e.to_string())?;
-        if file.version != 1 || file.units_note.trim().is_empty() || file.projects.is_empty() {
+        if file.version != 1 || file.projects.is_empty() {
             return Err("empty catalogue or unsupported version".into());
         }
         let mut projects = BTreeMap::new();
@@ -95,10 +132,15 @@ impl Catalogue {
                         && v.bytes()
                             .all(|b| b == b'_' || b.is_ascii_lowercase() || b.is_ascii_digit())
                 });
-            if !valid
+            // A vat with purchased dyestuff verifies a finishing operation, not the
+            // upstream chemical process. Omitting the narrow outcome must fail closed.
+            if (p.technology_id == "chemical_processing") != (p.completion == Completion::LocalClothDyeing)
+                || (p.completion == Completion::LocalClothDyeing && (p.site != "dye_works"
+                    || p.tool != "dye_vats" || p.activity != "dyeing_batches"
+                    || !p.materials.contains_key("industrial_chemicals")
+                    || !p.materials.contains_key("cotton_cloth")))
+                || !valid
                 || p.title.trim().is_empty()
-                || p.reference.trim().is_empty()
-                || !(1900..=1920).contains(&p.context_year)
                 || p.repeat_successes < 2
                 || p.min_level == 0
                 || p.min_workers == 0
@@ -166,14 +208,24 @@ struct Trial {
 }
 #[derive(Default, Debug, Clone, Serialize, Deserialize)]
 struct Attempt {
+    // Legacy abrasive runs did not record which stock was abrasive. They may
+    // be re-proposed with identified stock, but not silently grandfathered.
+    #[serde(default,skip_serializing_if="is_false")]
+    charge_scoped: bool,
     consecutive: u8,
     trial: Option<Trial>,
     last_activity: Option<u32>,
     finished: bool,
 }
+fn is_false(value: &bool) -> bool { !*value }
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Block {
     UnknownProject,
+    SealedFeedstock,
+    MissingQualifiedMaterial(LotKind),
+    InvalidMaterialLot,
+    PriorChargeUnverified,
     NoDay,
     NonIncreasingDay,
     NoProposal,
@@ -181,6 +233,8 @@ pub enum Block {
     AlreadyComplete,
     WrongSite,
     MissingTool,
+    MissingCalibratedReference,
+    InvalidTrialSite,
     MissingSkill,
     TooFewWorkers,
     MissingMaterial {
@@ -208,6 +262,7 @@ pub enum Update {
     RepeatRequired,
     TrialFailed,
     Verified { technology_id: String },
+    LocalPracticeVerified { practice: Completion },
 }
 #[derive(Debug)]
 pub struct Prototyper<'a> {
@@ -216,8 +271,10 @@ pub struct Prototyper<'a> {
     // The home site is fixed for the life of an attempt. The host updates only its stock
     // and equipment through the accessors below, not the site's identity.
     site: Site,
+    site_proof: TrialSiteProof,
     day: Option<Day>,
     attempts: BTreeMap<String, Attempt>,
+    pub(super) material_lots: MaterialLots,
     experience: BTreeMap<String, u64>,
 }
 
@@ -227,21 +284,51 @@ impl<'a> Prototyper<'a> {
             catalogue,
             actor,
             site,
+            site_proof: Default::default(),
             day: None,
             attempts: BTreeMap::new(),
+            material_lots: MaterialLots::default(),
             experience: BTreeMap::new(),
         }
+    }
+    pub fn identify_existing_lot(&mut self, receipt:&str,kind:LotKind,amount:u64) -> Result<(),Block> {
+        self.material_lots.insert(receipt,kind,amount,&self.site.stock)
     }
     pub fn stock(&self) -> &BTreeMap<String, u64> {
         &self.site.stock
     }
+    /// A raw stock replacement does not preserve the identity of graded lots.
     pub fn stock_mut(&mut self) -> &mut BTreeMap<String, u64> {
+        self.material_lots.retire_untracked_stock();
         &mut self.site.stock
     }
     pub fn tools_mut(&mut self) -> &mut BTreeSet<String> {
         &mut self.site.tools
     }
 
+    /// Select the immutable physical address for a site whose old saves only named its kind.
+    pub fn bind_site_id(&mut self, site_id: &str) -> Result<(), Block> {
+        if site_id.trim().is_empty() || site_id.trim() != site_id
+            || self.site_proof.site_id.as_deref().is_some_and(|old| old != site_id) {
+            return Err(Block::InvalidTrialSite);
+        }
+        self.site_proof.site_id = Some(site_id.into());
+        Ok(())
+    }
+
+    /// Host-only snapshot: an absent instrument can be withdrawn even within the same day.
+    pub fn observe_gauge(&mut self, observed: Option<(&OnSiteGauge, &GaugeTrace)>) -> Result<(), Block> {
+        let day = self.day.as_ref().ok_or(Block::NoDay)?.number;
+        let gauge = observed.map(|(stock, trace)| GaugeEvidence::join(stock, trace)
+            .ok_or(Block::MissingCalibratedReference)).transpose()?;
+        let next = TrialSiteProof {site_id: self.site_proof.site_id.clone(), gauge};
+        if !next.validate() || next.gauge.as_ref().is_some_and(|g| g.inspection_day != day)
+            || self.site.kind != "metrology_bench" {
+            return Err(Block::MissingCalibratedReference);
+        }
+        self.site_proof = next;
+        Ok(())
+    }
     pub fn begin_day(&mut self, number: u32, crews: BTreeMap<String, Crew>) -> Result<(), Block> {
         if self.day.as_ref().is_some_and(|d| number <= d.number) {
             return Err(Block::NonIncreasingDay);
@@ -254,12 +341,15 @@ impl<'a> Prototyper<'a> {
         Ok(())
     }
 
-    fn crew<'b>(site: &Site, day: &'b Day, p: &Definition) -> Result<&'b Crew, Block> {
+    fn crew<'b>(site: &Site, proof: &TrialSiteProof, day: &'b Day, p: &Definition) -> Result<&'b Crew, Block> {
         if site.kind != p.site {
             return Err(Block::WrongSite);
         }
         if !site.tools.contains(&p.tool) {
             return Err(Block::MissingTool);
+        }
+        if p.technology_id == "gauge_blocks" && !proof.permits_gauge(day.number) {
+            return Err(Block::MissingCalibratedReference);
         }
         let crew = day
             .crews
@@ -289,16 +379,20 @@ impl<'a> Prototyper<'a> {
     /// No prospective material or labour is debited. The same prerequisites are
     /// checked again on actual withdrawal; a proposal is not a free reservation.
     pub fn propose(&mut self, id: &str) -> Result<(), Block> {
+        if matches!(id,"electrolytic_aluminium" | "stainless_steel") { return Err(Block::SealedFeedstock); }
         let p = self.catalogue.get(id).ok_or(Block::UnknownProject)?;
-        if self.attempts.contains_key(id) {
+        let scoped=matches!(id,"abrasive_wheels" | "ironworks");
+        if self.attempts.get(id).is_some_and(|s|!scoped || s.charge_scoped || s.finished) {
             return Err(Block::AlreadyProposed);
         }
         let day = self.day.as_ref().ok_or(Block::NoDay)?;
-        if Self::crew(&self.site, day, p)?.available_hours == 0 {
+        if Self::crew(&self.site, &self.site_proof, day, p)?.available_hours == 0 {
             return Err(Block::NoAvailableLabour);
         }
         Self::materials(&self.site, p)?;
-        self.attempts.insert(id.to_owned(), Attempt::default());
+        self.material_lots.check(p)?;
+        if id == "ironworks" && !self.site.tools.contains("blast_furnace_and_blast") { return Err(Block::MissingTool); }
+        self.attempts.insert(id.to_owned(), Attempt {charge_scoped:scoped, ..Attempt::default()});
         Ok(())
     }
 
@@ -346,8 +440,12 @@ impl<'a> Prototyper<'a> {
         hours: u32,
         observation: Option<Observation>,
     ) -> Result<Update, Block> {
+        if matches!(id,"electrolytic_aluminium" | "stainless_steel") { return Err(Block::SealedFeedstock); }
         let p = self.catalogue.get(id).ok_or(Block::UnknownProject)?;
         let state = self.attempts.get_mut(id).ok_or(Block::NoProposal)?;
+        if matches!(id,"abrasive_wheels"|"ironworks") && !state.finished && !state.charge_scoped {
+            return Err(Block::PriorChargeUnverified);
+        }
         if state.finished {
             return Err(Block::AlreadyComplete);
         }
@@ -358,10 +456,12 @@ impl<'a> Prototyper<'a> {
         if state.last_activity == Some(day.number) && !report_only {
             return Err(Block::TrialAlreadyUpdatedToday);
         }
-        let crew = Self::crew(&self.site, day, p)?;
+        let crew = Self::crew(&self.site, &self.site_proof, day, p)?;
         let new_trial = state.trial.is_none();
+        if id == "ironworks" && !self.site.tools.contains("blast_furnace_and_blast") { return Err(Block::MissingTool); }
         if new_trial {
             Self::materials(&self.site, p)?;
+            self.material_lots.check(p)?;
         }
         let (start, prior) = state
             .trial
@@ -388,6 +488,7 @@ impl<'a> Prototyper<'a> {
             for (good, amount) in &p.materials {
                 *self.site.stock.get_mut(good).expect("validated stock") -= amount;
             }
+            self.material_lots.consume(p,&self.site.stock);
         }
         day.crews
             .get_mut(&p.skill)
@@ -412,8 +513,13 @@ impl<'a> Prototyper<'a> {
                 state.consecutive += 1;
                 if state.consecutive == p.repeat_successes {
                     state.finished = true;
-                    Ok(Update::Verified {
-                        technology_id: p.technology_id.clone(),
+                    Ok(match p.completion {
+                        Completion::TransferableKnowledge => Update::Verified {
+                            technology_id: p.technology_id.clone(),
+                        },
+                        Completion::LocalClothDyeing => Update::LocalPracticeVerified {
+                            practice: Completion::LocalClothDyeing,
+                        },
                     })
                 } else {
                     Ok(Update::RepeatRequired)
@@ -445,18 +551,27 @@ impl<'a> Prototyper<'a> {
 pub(super) struct SavedTrials {
     actor: Actor,
     site: Site,
+    #[serde(default)] // legacy sites have no calibration evidence, never synthesize it
+    site_proof: TrialSiteProof,
     day: Option<Day>,
     attempts: BTreeMap<String, Attempt>,
+    #[serde(default,skip_serializing_if="MaterialLots::is_empty")]
+    pub(super) material_lots: MaterialLots,
     experience: BTreeMap<String, u64>,
 }
 
 impl SavedTrials {
     pub(super) fn bind(self, catalogue: &Catalogue) -> Prototyper<'_> {
-        let Self {actor, site, day, attempts, experience} = self;
-        Prototyper {catalogue, actor, site, day, attempts, experience}
+        let Self {actor, site, site_proof, day, attempts, material_lots, experience} = self;
+        Prototyper {catalogue, actor, site, site_proof, day, attempts, material_lots, experience}
     }
     pub(super) fn validate(&self, catalogue: &Catalogue) -> Result<(), String> {
+        self.material_lots.validate(&self.site.stock)?;
         let day = self.day.as_ref().map(|d| d.number);
+        if !self.site_proof.validate() || self.site_proof.gauge.as_ref().is_some_and(|g|
+            self.site.kind != "metrology_bench" || Some(g.inspection_day) > day) {
+            return Err("invalid saved calibrated reference".into());
+        }
         for (id, a) in &self.attempts {
             let p = catalogue.get(id).ok_or_else(|| format!("unknown trial {id}"))?;
             if day.is_none()
@@ -483,8 +598,8 @@ impl SavedTrials {
 
 impl Prototyper<'_> {
     pub(super) fn into_saved(self) -> SavedTrials {
-        let Self {actor, site, day, attempts, experience, ..} = self;
-        SavedTrials {actor, site, day, attempts, experience}
+        let Self {actor, site, site_proof, day, attempts, material_lots, experience, ..} = self;
+        SavedTrials {actor, site, site_proof, day, attempts, material_lots, experience}
     }
 }
 
@@ -530,9 +645,14 @@ mod tests {
         for scale in [Scale::Workshop, Scale::OperatingUnit, Scale::Institution] {
             assert!(c.definitions().any(|p| p.suggested_scale == scale));
         }
-        assert!(c
-            .definitions()
-            .all(|p| p.reference.starts_with("https://") || p.reference.starts_with("http://")));
+        let sources: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../docs/tech_v2_opening_sources.json"
+        )).unwrap();
+        for def in c.definitions() {
+            let row = &sources["projects"][&def.technology_id];
+            assert!(row["reference"].as_str().is_some_and(|url| url.starts_with("https://") || url.starts_with("http://")));
+            assert!(row["context_year"].as_u64().is_some_and(|year| (1900..=1920).contains(&year)));
+        }
     }
     #[test]
     fn all_inputs_exist_in_authoritative_67_goods_and_unknown_or_free_lots_rejected() {

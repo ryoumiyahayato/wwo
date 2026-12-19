@@ -173,15 +173,15 @@
     {
       "tech_id": "electric_canal_locks", "title": "大型运河电动船闸", "category": "transport", "available_from": 1913, "requires": ["turbine_generation"],
       "commission": {
-        "site": "canal_works", "installed_tool": "canal_construction_plant",
+        "site": "existing_lock_chamber", "installed_tool": "canal_construction_plant",
         "inputs": [{"good":"cement","milli":320000},{"good":"copper","milli":120},{"good":"machinery","milli":5000},{"good":"steel","milli":15000}],
         "crew": {"laborers":32,"skilled_workers":12,"specialists":3,"specialty":"civil_engineer","min_level":4,"hours_each":1200},
-        "output": {"kind":"site","object":"powered_canal_lock","count":1}, "commodity_byproducts": []
+        "output": {"kind":"site","object":"electrified_lock_chamber","count":1}, "commodity_byproducts": []
       },
       "operate": {
         "inputs": [{"good":"electricity_service","milli":80}],
         "crew": {"laborers":2,"skilled_workers":2,"specialists":1,"specialty":"civil_engineer","min_level":4,"hours_each":8},
-        "condition": "operating_waterway", "capacity": {"unit":"lockage_slot","quantity":4}, "commodity_byproducts": []
+        "condition": "watered_operating_lock_chamber", "capacity": {"unit":"lockage_slot","quantity":4}, "commodity_byproducts": []
       }
     },
     {
@@ -299,15 +299,15 @@
     {
       "tech_id": "interregional_highways", "title": "跨区干线公路衔接", "category": "transport", "available_from": 1921, "requires": ["road_inventory"],
       "commission": {
-        "site": "road_authority", "installed_tool": "road_works_plant",
+        "site": "existing_adjacent_road_ends", "installed_tool": "road_works_plant",
         "inputs": [{"good":"cement","milli":32000},{"good":"limestone","milli":350000},{"good":"steel","milli":1000}],
         "crew": {"laborers":25,"skilled_workers":6,"specialists":2,"specialty":"civil_engineer","min_level":4,"hours_each":240},
-        "output": {"kind":"site","object":"linked_highway_section","count":1}, "commodity_byproducts": []
+        "output": {"kind":"site","object":"highway_junction_tie_in","count":1}, "commodity_byproducts": []
       },
       "operate": {
         "inputs": [{"good":"limestone","milli":500}],
         "crew": {"laborers":3,"skilled_workers":1,"specialists":1,"specialty":"civil_engineer","min_level":4,"hours_each":8},
-        "condition": "surveyed_road_alignment", "capacity": {"unit":"maintained_road_km","quantity":1}, "commodity_byproducts": []
+        "condition": "accepted_junction_section", "capacity": {"unit":"maintained_road_km","quantity":1}, "commodity_byproducts": []
       }
     },
     {

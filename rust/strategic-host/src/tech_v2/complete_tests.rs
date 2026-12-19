@@ -463,6 +463,8 @@ fn migrates_core_v1_without_manufacturing_opening_holdings_but_never_resets_v2_r
     let mut old = serde_json::to_value(TechV2State::default()).unwrap();
     old.as_object_mut().unwrap().remove("acquisition");
     assert!(serde_json::from_value::<TechV2State>(old.clone()).is_err());
+    old.as_object_mut().unwrap().remove("ship_legs"); // absent in v1
+    old.as_object_mut().unwrap().remove("local_services");
     old["version"] = 1.into();
     let migrated: TechV2State = serde_json::from_value(old).unwrap();
     assert!(migrated.blueprints().item(GWR_PAPER).is_err());

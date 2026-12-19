@@ -390,7 +390,9 @@
         "cleared_gallery_passage_inspected",
         "gravity_gradient_to_outlet_surveyed",
         "groundwater_source_surveyed",
-        "water_delivered_to_registered_plots"
+        "local_water_rights_mandate_recorded",
+        "water_delivered_to_registered_plots",
+        "water_shares_allocated_to_registered_users"
       ],
       "acceptance": "outlet_flow_measured",
       "subject": "maintained_qanat",

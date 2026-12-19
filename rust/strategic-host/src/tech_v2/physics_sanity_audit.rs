@@ -1,5 +1,31 @@
-//! Offline, developer-only audit. Not linked by mod.rs. Run as a standalone
-//! cargo test target with serde_json; no writes to simulation state or catalogues.
+//! Developer-only regressions. Included by the formal host under cfg(test);
+//! no audit data is linked into the release or written to simulation state.
+#[cfg(test)]
+pub(crate) fn runtime_text_hits(v: &serde_json::Value) -> Vec<String> {
+    const META: &[&str] = &["仅供参考","模型估计","测试口径","待核","历史依据","待人工复核","史实出处","历史出处","来源说明",
+        "开发备注","开发说明","玩法设定","情景单位","情景抽样","游戏设定","本表","桥接表","旧档","不推及","不推断",
+        "不把","不授予","不代表","不因","原机关","不含","http://","https://","data/world_map/","historical_basis"];
+    const KEYS: &[&str] = &["source","sources","sourceurl","sourcezh","sourceref","sourcerefs","sourcepath","sourcenote","sourcenotes",
+        "citation","citations","citationurl","citationkey","reference","references","referenceurl","sourceid","provenance",
+        "historicalbasis","historicalsource","historicalsources","historicalreference","historicalreferences","historicalcontext",
+        "bibliography","bibliographicreference","url","urls","footnote","footnotes","auditnote","auditnotes","devnote",
+        "devnotes","developernote","developernotes","comment","comments","unitsnote","policyzh","contextzh","scopezh",
+        "reasonzh","contextyear","出处","史料来源","参考资料","引文","文献","备注"];
+    fn walk(v: &serde_json::Value, path: &str, out: &mut Vec<String>) {
+        match v {
+            serde_json::Value::Object(m) => for (k,v) in m {
+                let p = format!("{path}/{k}");
+                let norm = k.replace(['_', '-', ' '], "").to_lowercase();
+                if KEYS.contains(&norm.as_str()) || META.iter().any(|w| k.contains(w)) { out.push(p.clone()); }
+                walk(v,&p,out);
+            }
+            serde_json::Value::Array(a) => for (i,v) in a.iter().enumerate() { walk(v,&format!("{path}/{i}"),out); },
+            serde_json::Value::String(s) if META.iter().any(|w| s.to_lowercase().contains(w)) => out.push(path.to_owned()),
+            _ => ()
+        }
+    }
+    let mut hits = Vec::new(); walk(v,"",&mut hits); hits
+}
 #[cfg(test)]
 mod tests {
     use serde_json::{json, Value};
@@ -14,6 +40,7 @@ mod tests {
     const GOODS: &str = include_str!("../../../../data/alpha/commodity_market_1900.json");
     const MAP: &str =
         include_str!("../../../../data/world_map/historical/political_units_1900.json");
+    const ARCHIVE: &str = include_str!("../../../../docs/tech_v2_opening_sources.json");
     const UI: &str = include_str!("ui_viewmodel.rs");
     const NARROW: &[&str] = &[
         "仅供参考",
@@ -155,14 +182,9 @@ mod tests {
         let b = j(BRIDGE);
         let r = rows(&b, "entries", "tech_id");
         let row = r["ironworks"];
-        // Known red on the pinned baseline. Removing this debt is allowed; another
-        // substitute cannot silently inherit the exception.
-        if !physical_bridge(row, &["iron_ore"]) {
-            assert_eq!(
-                row["trial"]["materials"],
-                json!(["coke", "limestone", "pig_iron"])
-            );
-        }
+        // An actual ore charge is mandatory; the product may not stand in for it.
+        let feed: BTreeSet<_> = a(&row["trial"]["materials"]).iter().map(s).collect();
+        assert_eq!(feed, BTreeSet::from(["iron_ore", "coke", "limestone"]));
         let mut bad = row.clone();
         bad["trial"]["materials"] = json!(["paper", "pig_iron"]);
         assert!(!physical_bridge(&bad, &["iron_ore"]));
@@ -293,7 +315,7 @@ mod tests {
             if !blue.contains_key(id) && !pre.contains_key(id) {
                 unmatched.insert(id);
             } else {
-                assert_eq!(x["context_year"], t["technologies"][id]["available_from"]);
+                assert_eq!(j(ARCHIVE)["projects"][id]["context_year"], t["technologies"][id]["available_from"]);
             }
         }
         assert!(unmatched.is_subset(&["timber_testing"].into_iter().collect()));
@@ -337,7 +359,47 @@ mod tests {
         assert_eq!(regimes.get("sovereign"), Some(&53));
         assert_eq!(regimes.values().sum::<i32>(), 74);
         assert_eq!(dated.len(), ev.len());
-        assert_eq!(holdings.len(), 186);
+        let local: Vec<_> = a(&o["polities"]).iter().flat_map(|p| {
+            p["site_services"].as_array().into_iter().flatten().map(move |r| (
+                s(&p["polity_id"]), s(&r["site_id"]), s(&r["locality_id"]), s(&r["service"])
+            ))
+        }).collect();
+        assert_eq!(local, [("kingdom_of_nepal", "bir_hospital", "kathmandu", "fixed_hospital_care")]);
+        assert_eq!((holdings.len(), dated.len(), local.len()), (185, 44, 1));
+        assert_eq!(holdings.len() + local.len(), 186);
+        assert!(!holdings.contains(&("kingdom_of_nepal", "organization:gov_kingdom_of_nepal",
+            "field_hospital", "knowledge")));
+    }
+    // This ledger is only compiled in tests: a grade is not a player-facing power.
+    #[test]
+    fn every_portable_opening_row_has_exactly_one_evidence_grade() {
+        let doc = j(OPEN);
+        let mut grants = BTreeMap::new();
+        for p in a(&doc["polities"]) {
+            for h in a(&p["holders"]) {
+                for g in a(&h["holdings"]) {
+                    let key = (s(&p["polity_id"]), s(&h["organization_id"]), s(&g["technology_id"]), s(&g["kind"]));
+                    assert!(grants.insert(key, s(&g["basis"])).is_none());
+                }
+            }
+        }
+        let mut grades = BTreeMap::new();
+        for line in include_str!("../../../../docs/tech_v2_review/opening_evidence_grades.tsv").lines().skip(1) {
+            let v: Vec<_> = line.split('\t').collect();
+            assert_eq!(v.len(), 6);
+            let basis = match v[4] {
+                "legacy_only" => "opening_profile",
+                "enterprise_secondary" | "enterprise_other" => "registered_enterprise",
+                "dated_scoped" => "dated_local",
+                grade => panic!("unexpected grade {grade}")
+            };
+            assert!(!v[5].is_empty());
+            assert_eq!(grants.remove(&(v[0],v[1],v[2],v[3])), Some(basis));
+            *grades.entry(v[4]).or_insert(0) += 1;
+        }
+        assert!(grants.is_empty());
+        assert_eq!(grades, [("legacy_only",120),("enterprise_secondary",16),
+            ("enterprise_other",5),("dated_scoped",44)].into());
     }
     #[test]
     fn visible_copy_and_source_blacklist() {
@@ -366,37 +428,96 @@ mod tests {
     }
     #[test]
     fn wider_voice_scan_is_attributed_not_a_false_ui_leak() {
-        for (raw, allowed, ceiling) in [
-            (PROTO, &["/units_note"][..], 1usize),
-            (
-                OPEN,
-                &["policy_zh", "context_zh", "scope_zh", "reason_zh"][..],
-                139,
-            ),
-            (PM, &[][..], 0),
-            (BRIDGE, &[][..], 0),
-            (MS, &[][..], 0),
-        ] {
-            let hits = texts(&j(raw), VOICE);
-            assert!(
-                hits.len() <= ceiling,
-                "new developer copy above debt ceiling"
-            );
-            for p in hits {
-                assert!(
-                    allowed
-                        .iter()
-                        .any(|field| p == *field || p.rsplit('/').next() == Some(*field)),
-                    "unreviewed {p}"
-                );
+        use std::path::{Path, PathBuf};
+        fn list(dir: &Path, out: &mut Vec<PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap() {
+                let p = e.unwrap().path();
+                if p.is_dir() { list(&p,out); } else if p.extension().is_some_and(|x| x=="json") { out.push(p); }
             }
         }
-        let src = UI.split("#[cfg(test)]").next().unwrap();
-        for line in [
-            "title: def.title.clone()",
-            "impact_summary: e.summary.clone()",
-        ] {
-            assert!(src.contains(line));
+        let manifest = option_env!("CARGO_MANIFEST_DIR").map(Path::new).unwrap_or_else(|| Path::new("."));
+        let paths = [Path::new(file!()).to_owned(),manifest.join(file!()),manifest.to_owned(),std::env::current_dir().unwrap()];
+        let root = paths.iter().flat_map(|p| p.ancestors()).map(|a| a.join("data/tech_v2"))
+            .find(|p| p.join("opening_knowledge_1900.json").is_file()).expect("repository runtime catalogues not found");
+        let mut files = Vec::new(); list(&root,&mut files); files.sort();
+        let mut names = BTreeSet::new();
+        for p in files {
+            let doc = j(&std::fs::read_to_string(&p).unwrap());
+            let hits = super::runtime_text_hits(&doc);
+            assert!(hits.is_empty(), "{}: {hits:?}", p.display());
+            names.insert(p.strip_prefix(&root).unwrap().to_owned());
         }
+        for name in ["prototypes_1900.json","opening_knowledge_1900.json","tech_pm_bridge_1900.json",
+            "pm_expansion_51.json","milestones_1900.json","milestone_chronicles_zh.json","learning_and_reverse_1900.json",
+            "sealed_and_prereq_27.json","prototypes_extra_54.json"] { assert!(names.contains(Path::new(name)),"{name} missing"); }
+        let src = UI.split("#[cfg(test)]").next().unwrap();
+        for line in ["title: def.title.clone()", "impact_summary: e.summary.clone()"] { assert!(src.contains(line)); }
+        for (bad,n) in [
+            (json!({"extra":[{"unused":{"Source_URL":"abc","citation":null}}]}),2),
+            (json!({"impact_summary":"史实出处：档案馆","feed":[{"caption":"待人工复核"}]}),2),
+            (json!({"foo":"DATA/WORLD_MAP/historical/file.json","developerNotes":true}),2),
+            (json!({"source":false,"extra_zh":"玩法设定"}),2),
+            (json!({"evidence":{"activity":"archiving"},"tool":"length_reference","unit":"milliunits",
+               "operating_unit":"horsburgh_lighthouse","observation_kind":"market_product"}),0),
+        ] { assert_eq!(super::runtime_text_hits(&bad).len(),n); }
+    }
+    #[test]
+    fn offline_sources_are_complete_resolvable_and_scoped_to_their_own_rows() {
+        let d = j(ARCHIVE);
+        let obj = |k: &str| d[k].as_object().unwrap();
+        let (projects,grants,dated,gaps) = (obj("projects"),obj("grants"),obj("dated"),obj("unassigned"));
+        assert_eq!((projects.len(),grants.len(),dated.len(),gaps.len()),(29,141,45,4));
+        let linked = |s: &str| s.strip_prefix("https://").is_some_and(|r| !r.contains(char::is_whitespace) && r.split('/').next().is_some_and(|h| h.contains('.')));
+        let o = j(OPEN);
+        let firms = j(include_str!("../../../../data/world_map/historical/industrial_enterprises_1900.json"));
+        let sites = rows(&firms,"sites","key");
+        let mut seen_grants = BTreeSet::new(); let mut seen_gaps = BTreeSet::new(); let mut seen_dated = BTreeSet::new();
+        let mut counts = [0usize;2];
+        let tree = j(TREE);
+        for row in a(&o["polities"]) {
+            let p = s(&row["polity_id"]); assert!(!s(&d["polities"][p]).trim().is_empty());
+            for h in a(&row["holders"]) {
+                let id = s(&h["organization_id"]);
+                for g in a(&h["holdings"]) {
+                    let tech = s(&g["technology_id"]); let kind=s(&g["kind"]);
+                    if let Some(key)=g["proof_id"].as_str() {
+                        let old = &dated[key];
+                        assert_eq!((&old["polity_id"],&old["organization_id"],&old["technology_id"],&old["kind"]),(&row["polity_id"],&h["organization_id"],&g["technology_id"],&g["kind"]));
+                        assert!(seen_dated.insert(key)); continue;
+                    }
+                    let key = [p,id,tech,kind].join("|");
+                    let old = &grants[&key]; assert!(seen_grants.insert(key));
+                    assert_eq!(old["basis"], g["basis"]); assert!(!s(&old["scope_zh"]).trim().is_empty());
+                    let src = s(&old["source"]);
+                    match s(&g["basis"]) {
+                        "opening_profile" => {
+                            assert_eq!(src,format!("data/world_map/historical/tech_tree_1900.json#/opening/{id}/unlocked"));
+                            assert!(a(&tree["opening"][id]["unlocked"]).iter().any(|t|t==tech)); counts[0]+=1;
+                        }
+                        "registered_enterprise" => {
+                            let site=&sites[id.strip_prefix("organization:").unwrap()];
+                            assert!(linked(src)); assert_eq!(s(&site["source"]),src); assert_eq!(s(&site["polity"]),p); counts[1]+=1;
+                        }
+                        _ => panic!("unexpected opening grant"),
+                    }
+                }
+            }
+            for gap in a(&row["unassigned"]) {
+                let key=[p,s(&gap["technology_id"])].join("|"); let old=&gaps[&key];
+                assert!(linked(s(&old["source"])) && !s(&old["reason_zh"]).trim().is_empty());
+                assert!(seen_gaps.insert(key));
+            }
+        }
+        for pf in a(&o["dated_evidence"]) {
+            let key=s(&pf["proof_id"]);let old=&dated[key];
+            assert!(seen_dated.contains(key)); assert_eq!(old["attested_by_year"],pf["attested_by_year"]);
+        }
+        for old in dated.values() {
+            assert!(linked(s(&old["source"])) && !s(&old["scope_zh"]).trim().is_empty());
+            assert!((1..1900).contains(&n(&old["attested_by_year"])));
+        }
+        assert_eq!(counts,[120,21]); assert_eq!(seen_grants.len(),grants.len()); assert_eq!(seen_gaps.len(),gaps.len());
+        let retired: BTreeSet<_>=dated.keys().map(String::as_str).filter(|k|!seen_dated.contains(k)).collect();
+        assert_eq!(retired, ["gov_kingdom_of_nepal:field_hospital:knowledge"].into());
     }
 }
