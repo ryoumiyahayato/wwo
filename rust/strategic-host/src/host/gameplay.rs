@@ -102,7 +102,7 @@ impl Host {
             &[],
             None,
             None,
-            (&self.camera, false, now),
+            (&self.camera, false, false, now),
             None,
             None,
         )?;

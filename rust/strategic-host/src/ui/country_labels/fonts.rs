@@ -177,6 +177,16 @@ fn cached_glyph(character: char, cjk: bool, em: u16) -> Option<Glyph> {
     })
 }
 
+pub(crate) fn resident_rows() -> u32 {
+    CACHE.with_borrow(|cache| {
+        let mut rows = cache.standard.pen[1] + cache.standard.row_height;
+        if cache.large.row_height != 0 {
+            rows = cache.large.pen[1] + cache.large.row_height;
+        }
+        rows.max(256).next_power_of_two().min(SIZE[1])
+    })
+}
+
 pub(crate) fn reset_uploads() {
     CACHE.with_borrow_mut(|cache| cache.uploaded = 0);
 }

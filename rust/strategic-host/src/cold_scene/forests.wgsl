@@ -6,7 +6,8 @@ struct ForestInput {
 };
 struct ForestOutput {
     draws: array<LandscapeDraw,6>,
-    rows: array<mat4x4f>,
+    padding: vec2u, // six 20-byte commands, then the first row at byte 128
+    rows: array<array<f32,15>>,
 };
 @group(1) @binding(9) var<storage,read> grove_in: ForestInput;
 @group(1) @binding(10) var<storage,read_write> grove_out: ForestOutput;
@@ -16,8 +17,13 @@ fn forest_margin(ll:vec2f, metres:vec2f, radius:f32)->f32 {
     var margin=1e6;
     let bin=vec2u(clamp(floor((ll+vec2f(180.,90.))*4.),vec2f(0.),vec2f(1439.,719.)));
     let slot=bin.y*1440u+bin.x;
-    let end=grove_in.mask[slot+1u];
-    for(var i=grove_in.mask[slot];i<end;i+=4u) {
+    let group_index=(slot/32u)*2u;
+    let bits=grove_in.mask[group_index];
+    let bit=1u<<(slot%32u);
+    if (bits&bit)==0u {return margin;}
+    let range_index=grove_in.mask[group_index+1u]+countOneBits(bits&(bit-1u));
+    let end=grove_in.mask[range_index+1u];
+    for(var i=grove_in.mask[range_index];i<end;i+=4u) {
         let row=bitcast<vec4f>(vec4u(grove_in.mask[i],grove_in.mask[i+1u],grove_in.mask[i+2u],grove_in.mask[i+3u]));
         var delta=ll-row.xy;
         delta.x-=360.*round(delta.x/360.);
@@ -188,7 +194,9 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let pos=vec3f(2.*px.x/screen.x-1.,1.-2.*px.y/screen.y,.5+(.5-px.y/screen.y)*tilt/(4.*pitch));
     let alpha=page.fade*lod*smoothstep(0.,max(1.,.22*radius),margin-radius)*(1.-smoothstep(.86,1.,rank/cutoff)*smoothstep(25.5,38.,mpp));
     let tint=mix(.91,1.08,landscape_random(seed+301u))+.10*(pattern.y-.5);
-    grove_out.rows[kind*16384u+index]=mat4x4f(vec4f(x,foliage),vec4f(y,alpha),vec4f(z,snow),vec4f(pos-y*.055,-tint));
+    let origin=pos-y*.055;
+    grove_out.rows[kind*16384u+index]=array<f32,15>(x.x,x.y,x.z,foliage,y.y,y.z,alpha,
+        z.x,z.y,z.z,snow,origin.x,origin.y,origin.z,-tint);
 }
 
 @compute @workgroup_size(4)

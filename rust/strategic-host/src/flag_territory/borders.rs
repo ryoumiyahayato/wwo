@@ -194,20 +194,31 @@ impl PoliticalRuns {
             for (i, row) in mask.rows[y0..y1].iter().enumerate() {
                 let a = row.partition_point(|span| span.end <= x0);
                 let b = row.partition_point(|span| span.left < x1);
-                self.texels[start + i] = [self.texels.len() as u32, (b - a) as u32, 0, 0];
-                self.texels
-                    .extend(row[a..b].iter().map(|p| [p.left, p.end, p.piece, 0]));
-                if id == 0 {
-                    // Secondary sorted runs contain only live display owners.
-                    let first = self.texels.len();
-                    self.texels.extend(row[a..b].iter().filter_map(|p| {
-                        let admin = pieces[p.piece as usize].0;
-                        let owner = owners.get(admin as usize).copied().unwrap_or(0);
-                        (owner as u32 != 0).then_some([p.left, p.end, p.piece, 0])
-                    }));
-                    let count = self.texels.len() - first;
-                    self.texels[start + i][2..].copy_from_slice(&[first as u32, count as u32]);
-                }
+                // Two exact 16-bit endpoints and a full piece ID per half texel.
+                // Wide masks retain the original u32 representation.
+                let narrow = mask.size[0] <= 65535;
+                let mut emit = |live_only: bool| {
+                    let start = self.texels.len() as u32;
+                    let mut count = 0u32;
+                    for p in &row[a..b] {
+                        if live_only {
+                            let admin = pieces[p.piece as usize].0;
+                            if owners.get(admin as usize).copied().unwrap_or(0) as u32 == 0 {continue;}
+                        }
+                        if !narrow {
+                            self.texels.push([p.left, p.end, p.piece, 0]);
+                        } else if count % 2 == 0 {
+                            self.texels.push([p.left | (p.end << 16), p.piece, 0, 0]);
+                        } else {
+                            self.texels.last_mut().unwrap()[2..].copy_from_slice(&[p.left | (p.end << 16), p.piece]);
+                        }
+                        count += 1;
+                    }
+                    [if narrow {start * 2} else {start}, count]
+                };
+                let [offset, count] = emit(false);
+                let [live, n] = if id == 0 {emit(true)} else {[0,0]};
+                self.texels[start + i] = [offset,count,live,n];
             }
         }
         self.texels
@@ -1033,8 +1044,8 @@ mod tests {
         runs.pack(&[8], &[&mask], [3., 0., 7., 1.], &[], &[], &[], [1., 1.]);
         assert_eq!(runs.layers, [8]);
         assert_eq!(runs.texels[2], [10, 2, 4, 1]);
-        assert_eq!(runs.texels[4], [5, 2, 0, 0]);
-        assert_eq!(runs.texels[5..7], [[2, 4, 70000, 0], [6, 9, 99, 0]]);
+        assert_eq!(runs.texels[4], [10, 2, 0, 0]);
+        assert_eq!(runs.texels[5], [2 | (4 << 16), 70000, 6 | (9 << 16), 99]);
     }
 
     #[test]

@@ -136,7 +136,9 @@ impl Relief {
         cos: f32,
     ) {
         if cos >= 1. {
-            if self.drape.take().is_some() {
+            self.drape = None;
+            if self.cells != [0; 2] {
+                self.cells = [0; 2];
                 queue.write_buffer(&self.grid, 16, &[0; 8]);
             }
             return;
@@ -189,6 +191,10 @@ impl Relief {
                 0,
             ]),
         );
+    }
+
+    pub(super) fn release_target(&mut self) {
+        self.drape = None;
     }
 
     pub fn target<'a>(&'a self, image: &'a wgpu::TextureView) -> &'a wgpu::TextureView {

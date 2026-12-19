@@ -199,6 +199,10 @@ impl Pose {
 #[derive(bytemuck::Pod, bytemuck::Zeroable, Clone, Copy)]
 struct Matrix([[f32; 4]; 4]);
 
+// The upright axis has zero screen X for buildings, vehicles, plumes and
+// groves. Keep every other f32 bit. Frontier spans use all 16 components.
+type Upright = [f32; 15];
+
 // Same chart/depth convention as landmarks::ModelPose. Screen-space relief
 // already shades the terrain; its chart has datum zero for ground and water.
 struct View {
@@ -373,12 +377,15 @@ fn pipeline(
     grid: &wgpu::BindGroupLayout,
 ) -> wgpu::RenderPipeline {
     let shadow = fragment == "shadow";
+    let frontier = fragment == "frontier";
+    let full = wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4];
+    let packed = wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x3,5=>Float32x4,6=>Float32x4];
     let layouts = [
         PackVertex::layout(),
         wgpu::VertexBufferLayout {
-            array_stride: size_of::<Matrix>() as u64,
+            array_stride: (if frontier {size_of::<Matrix>()} else {size_of::<Upright>()}) as u64,
             step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4],
+            attributes: if frontier { &full } else { &packed },
         },
     ];
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -572,7 +579,7 @@ impl Scene {
         .max(1);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("WWO resident instance matrices"),
-            size: (capacity * size_of::<Matrix>()) as u64,
+            size: (capacity * size_of::<Upright>()) as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -629,6 +636,7 @@ impl Scene {
         let (ships, trains) = self.traffic.counts();
         let fixed = self.fixed.len() + self.city_walls.count;
         serde_json::json!({
+            "matrix_bytes":self.buffer.size(),"forest_input_bytes":self.forest.input_bytes(),
             "city_tiers":self.city_counts, "fixed":fixed, "city_wall_instances":self.city_walls.count,
             "visible_city_wall_instances":if self.rows.is_empty() {0} else {self.city_walls.visible()},
             "ships":ships,"trains":trains,"instance_capacity":fixed+self.traffic.max_instances(),
@@ -731,7 +739,14 @@ impl Scene {
         self.rows.append(&mut self.smoke);
         self.smoke_range = start..self.rows.len() as u32;
         if !self.rows.is_empty() {
-            queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&self.rows));
+            let bytes = (self.rows.len() * size_of::<Upright>()) as u64;
+            let mut dest = queue.write_buffer_with(&self.buffer, 0, bytes.try_into().unwrap()).unwrap();
+            for (out, row) in dest.chunks_exact_mut(size_of::<Upright>()).zip(&self.rows) {
+                debug_assert_eq!(row.0[1][0], 0.);
+                let src = bytemuck::bytes_of(row);
+                out[..16].copy_from_slice(&src[..16]);
+                out[16..].copy_from_slice(&src[20..]);
+            }
         }
     }
 
@@ -781,8 +796,8 @@ impl Scene {
                 if mesh.alpha_blend != blended || self.supercities.contains_key(id) != sites {
                     continue;
                 }
-                pass.set_vertex_buffer(0, mesh.vertices.slice(..));
-                pass.set_index_buffer(mesh.indices.slice(..), ColdMeshes::INDEX_FORMAT);
+                pass.set_vertex_buffer(0, mesh.vertices.slice(mesh.vertex_range.clone()));
+                pass.set_index_buffer(mesh.indices.slice(mesh.index_range.clone()), ColdMeshes::INDEX_FORMAT);
                 if query && sites {
                     pass.begin_occlusion_query(slot);
                 }

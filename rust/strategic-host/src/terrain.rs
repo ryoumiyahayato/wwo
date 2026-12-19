@@ -916,11 +916,16 @@ fn unpack_heights(residual: &[u8], mut sample: impl FnMut(usize, u16)) -> io::Re
 }
 
 fn landscape_pixels(residual:&[u8],classes:Option<&[u8]>)->io::Result<Vec<u8>> {
-    let mut pixels=Vec::with_capacity((PAGE_SIZE*PAGE_SIZE*4) as usize);
+    // The old blue channel duplicated a predicate on the cover class.
+    // Keep both elevation bytes and the original class in adjacent R8 layers.
+    let n=(PAGE_SIZE*PAGE_SIZE) as usize;
+    let mut pixels=vec![0;3*n];
     unpack_heights(residual, |i, height| {
         let [low,high]=(height^0x8000).to_le_bytes();
         let class=classes.map_or(0,|cells|cells[i]);
-        pixels.extend([low,high,if matches!(class,1|10) {255}else{0},class*17]);
+        pixels[i]=low;
+        pixels[n+i]=high;
+        pixels[2*n+i]=class*17;
     })?;
     Ok(pixels)
 }
@@ -1206,7 +1211,9 @@ impl Terrain {
             }
         }
         let capacity=if version!=VERSION {MAX_PACK_PAGES.min(device.limits().max_texture_array_layers)} else {MAX_PAGES};
-        let atlas=texture("Natural terrain page cache",PAGE_SIZE,PAGE_SIZE,capacity,1,FORMAT);
+        // Amortize GPU tile alignment across 16 pages. Preserve all four
+        // border texels and the full page budget in both catalogue formats.
+        let atlas=texture("Natural terrain page cache",PAGE_SIZE*4,PAGE_SIZE*4,capacity.div_ceil(16),1,FORMAT);
         let height_enabled=version==COMPACT_VERSION&&selection.limit()>=6;
         let (regional_path,regional_cover)=cover_root.as_ref().filter(|_|height_enabled)
             .and_then(|root|{
@@ -1262,16 +1269,16 @@ impl Terrain {
 
     pub fn enable_landscape(&mut self, device:&wgpu::Device)->Option<[wgpu::TextureView;2]> {
         if !self.height_enabled || self.landscape.is_some() {return None;}
-        let create=|label,width,layers| device.create_texture(&wgpu::TextureDescriptor{
+        let create=|label,width,height,layers,format| device.create_texture(&wgpu::TextureDescriptor{
             label:Some(label),
-            size:wgpu::Extent3d{width,height:PAGE_SIZE,depth_or_array_layers:layers},
+            size:wgpu::Extent3d{width,height,depth_or_array_layers:layers},
             mip_level_count:1,sample_count:1,dimension:wgpu::TextureDimension::D2,
-            format:wgpu::TextureFormat::Rgba8Unorm,usage:wgpu::TextureUsages::TEXTURE_BINDING|wgpu::TextureUsages::COPY_DST,
+            format,usage:wgpu::TextureUsages::TEXTURE_BINDING|wgpu::TextureUsages::COPY_DST,
             view_formats:&[],
         });
-        let landscape=create("Z3-Z7 elevation and landscape cover",PAGE_SIZE,self.atlas.depth_or_array_layers());
+        let landscape=create("Z3-Z7 elevation and landscape cover",PAGE_SIZE*4,PAGE_SIZE*4,3*self.atlas.depth_or_array_layers(),wgpu::TextureFormat::R8Unorm);
         let slots=if self.regional_index.is_some(){REGIONAL_SLOTS}else{1};
-        let regional=create("Reconstructed regional landscape cover",PAGE_SIZE*REGIONAL_BANKS,slots);
+        let regional=create("Reconstructed regional landscape cover",PAGE_SIZE*REGIONAL_BANKS,PAGE_SIZE,slots,wgpu::TextureFormat::Rgba8Unorm);
         let views=[&landscape,&regional].map(|texture|texture.create_view(&wgpu::TextureViewDescriptor{
             dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()}));
         self.landscape=Some(landscape);
@@ -1346,7 +1353,7 @@ impl Terrain {
             "viewport_detail_pages": self.viewport_pages,
             "exact_view_over_capacity": self.selection.exact() && self.required_pages>self.selected.len(),
             "selected_ready": self.selected_ready(),
-            "detail_capacity": self.atlas.depth_or_array_layers(),
+            "detail_capacity": self.atlas.depth_or_array_layers()*16,
             "loading": !self.inflight.active.is_empty(),
             "decode_lanes":self.inflight.lanes,
             "inflight_count":self.inflight.active.len(),
@@ -1365,8 +1372,8 @@ impl Terrain {
             "landscape_regional_texture_bytes": self.regional.as_ref().map_or(0,|texture|
                 texture.width()*texture.height()*texture.depth_or_array_layers()*4),
             "landscape_texture_bytes": self.landscape.as_ref().map_or(0,|texture|
-                texture.width()*texture.height()*texture.depth_or_array_layers()*4),
-            "texture_payload_bytes": PAGE_SIZE * PAGE_SIZE * (2 + self.atlas.depth_or_array_layers()) + 8 * self.table.width() * self.table.height(),
+                texture.width()*texture.height()*texture.depth_or_array_layers()),
+            "texture_payload_bytes": PAGE_SIZE * PAGE_SIZE * (2 + 16*self.atlas.depth_or_array_layers()) + 8 * self.table.width() * self.table.height(),
         });
         for (i,transition) in self.transitions.iter().enumerate() {
             let level=GROUPED_LOD_START+i as u32;
@@ -1556,7 +1563,7 @@ impl Terrain {
             std::array::from_fn(|i|center[i]+movement[i]*fraction.min(3.))
         });
         let exact=self.selection.exact();
-        let capacity=self.atlas.depth_or_array_layers() as usize;
+        let capacity=16*self.atlas.depth_or_array_layers() as usize;
         // Keep the coarse globe in spare slots while crossing the two adjacent transitions.
         let coarse_pages=((1usize..=COARSE_CACHE_LEVEL as usize).map(|level|2<<(2*level))).sum::<usize>();
         let reserve_coarse=!exact && (COARSE_CACHE_LEVEL..=COARSE_CACHE_LEVEL+1).contains(&target)
@@ -1669,14 +1676,19 @@ impl Terrain {
             Self::write_index(&self.table,queue,key,0);
             page.slot
         };
-        write_texture_layer(queue,&self.atlas,0,slot,PAGE_SIZE,&tile.pixels);
+        let origin=wgpu::Origin3d{x:slot%4*PAGE_SIZE,y:slot/4%4*PAGE_SIZE,z:slot/16};
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo{texture:&self.atlas,mip_level:0,origin,aspect:wgpu::TextureAspect::All},
+            &tile.pixels,wgpu::TexelCopyBufferLayout{offset:0,bytes_per_row:Some(PAGE_SIZE*4),rows_per_image:None},
+            wgpu::Extent3d{width:PAGE_SIZE,height:PAGE_SIZE,depth_or_array_layers:1},
+        );
         let landscape_fade=tile.landscape.zip(self.landscape.as_ref()).map(|(pixels,texture)|{
             self.landscape_revision=self.landscape_revision.wrapping_add(1);
             queue.write_texture(
                 wgpu::TexelCopyTextureInfo{texture,mip_level:0,
-                    origin:wgpu::Origin3d{x:0,y:0,z:slot},aspect:wgpu::TextureAspect::All},
-                &pixels,wgpu::TexelCopyBufferLayout{offset:0,bytes_per_row:Some(4*PAGE_SIZE),rows_per_image:None},
-                wgpu::Extent3d{width:PAGE_SIZE,height:PAGE_SIZE,depth_or_array_layers:1},
+                    origin:wgpu::Origin3d{z:3*origin.z,..origin},aspect:wgpu::TextureAspect::All},
+                &pixels,wgpu::TexelCopyBufferLayout{offset:0,bytes_per_row:Some(PAGE_SIZE),rows_per_image:Some(PAGE_SIZE)},
+                wgpu::Extent3d{width:PAGE_SIZE,height:PAGE_SIZE,depth_or_array_layers:3},
             );
             1 // Available to instance builds while the surface fade is still zero.
         });

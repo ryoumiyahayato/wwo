@@ -136,6 +136,8 @@ struct CpuMesh {
 pub struct ResidentMesh {
     pub vertices: wgpu::Buffer,
     pub indices: wgpu::Buffer,
+    pub(crate) vertex_range: std::ops::Range<u64>,
+    pub(crate) index_range: std::ops::Range<u64>,
     pub index_count: u32,
     pub bounds: MeshBounds,
     pub alpha_blend: bool,
@@ -153,24 +155,39 @@ impl ColdMeshes {
     pub const INDEX_FORMAT: wgpu::IndexFormat = wgpu::IndexFormat::Uint16;
 
     pub fn upload(device: &wgpu::Device) -> io::Result<Self> {
-        let mut meshes = BTreeMap::new();
+        Self::upload_with_prefix(device,Vec::new()).map(|(_,catalogue)|catalogue)
+    }
+
+    // One GPU allocation for all immutable opening geometry. Mesh-local
+    // indices are preserved by binding a separate vertex slice per draw.
+    pub(crate) fn upload_with_prefix(device:&wgpu::Device,mut bytes:Vec<u8>)->io::Result<(wgpu::Buffer,Self)> {
+        let mut pending = Vec::new();
         let mut landmark_upload_ms = 0.;
-        let manifests = visit_catalog_timed(PACKS, &mut landmark_upload_ms, |id, label, meta, mesh| {
-            let upload = |contents, usage| {
-                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some(label),
-                    contents,
-                    usage,
-                })
+        let manifests = visit_catalog_timed(PACKS, &mut landmark_upload_ms, |id, label, meta, mut mesh| {
+            // Forest transforms use the original vertex index as a tree ID.
+            // All other meshes can share byte-identical corners. Remap in
+            // source order so chimney anchors keep the original tie break.
+            if !label.contains("global_forest_") {
+                let mut lookup=std::collections::HashMap::<[u32;7],u16>::new();
+                let mut remap=Vec::with_capacity(mesh.vertices.len());
+                let mut unique=Vec::new();
+                for v in mesh.vertices {
+                    remap.push(*lookup.entry(bytemuck::cast(v)).or_insert_with(||{
+                        unique.push(v);
+                        (unique.len()-1) as u16
+                    }));
+                }
+                for index in &mut mesh.indices { *index=remap[*index as usize]; }
+                mesh.vertices=unique;
+            }
+            let mut append=|raw:&[u8]| {
+                let start=bytes.len();
+                bytes.extend_from_slice(raw);
+                bytes.resize(bytes.len().next_multiple_of(4),0);
+                start as u64..bytes.len() as u64
             };
-            let vertices = upload(
-                bytemuck::cast_slice(&mesh.vertices),
-                wgpu::BufferUsages::VERTEX,
-            );
-            let indices = upload(
-                bytemuck::cast_slice(&mesh.indices),
-                wgpu::BufferUsages::INDEX,
-            );
+            let vertices=append(bytemuck::cast_slice(&mesh.vertices));
+            let indices=append(bytemuck::cast_slice(&mesh.indices));
             // Use the highest chimney cap of the actual mesh. Only the local
             // anchor survives upload, no second copy of the vertex stream.
             let stack = (label.ends_with("_factory") || label.ends_with("/site_heavy_mill")
@@ -181,26 +198,20 @@ impl ColdMeshes {
                         .max_by(|a,b| a.position[2].total_cmp(&b.position[2])).unwrap();
                     cap.position
                 });
-            meshes.insert(
-                id,
-                ResidentMesh {
-                    vertices,
-                    indices,
-                    index_count: mesh.indices.len() as u32,
-                    bounds: mesh.bounds,
-                    alpha_blend: mesh.alpha_blend,
-                    stack,
-                    pack: label
-                        .split_once('/')
-                        .expect("catalog label includes pack")
-                        .0
-                        .to_owned(),
-                    metadata: meta.clone(),
-                },
-            );
+            let pack=label.split_once('/').expect("catalog label includes pack").0.to_owned();
+            pending.push((id,vertices,indices,mesh.indices.len() as u32,mesh.bounds,
+                          mesh.alpha_blend,stack,pack,meta.clone()));
             Ok(())
         })?;
-        Ok(Self { meshes, manifests, landmark_upload_ms })
+        let buffer=device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label:Some("WWO resident map geometry"),contents:&bytes,
+            usage:wgpu::BufferUsages::VERTEX|wgpu::BufferUsages::INDEX|wgpu::BufferUsages::STORAGE,
+        });
+        let meshes=pending.into_iter().map(|(id,vertex_range,index_range,index_count,bounds,alpha_blend,stack,pack,metadata)|{
+            (id,ResidentMesh{vertices:buffer.clone(),indices:buffer.clone(),vertex_range,index_range,
+                index_count,bounds,alpha_blend,stack,pack,metadata})
+        }).collect();
+        Ok((buffer,Self { meshes, manifests, landmark_upload_ms }))
     }
 
     pub fn id(&self, pack: &str, asset: &str) -> Option<GpuMeshId> {

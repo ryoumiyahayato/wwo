@@ -63,6 +63,9 @@ pub(super) fn lookup(ch: char) -> Option<[f32; 5]> {
         value
     })
 }
+pub(crate) fn resident_rows() -> u32 {
+    CACHE.with_borrow(|cache| cache.tiles.last().map_or(PACKED_TYPE_HEIGHT, |tile| tile.origin[1]+CELL))
+}
 pub(crate) fn reset_uploads() {
     CACHE.with_borrow_mut(|cache| cache.uploaded = 0);
 }

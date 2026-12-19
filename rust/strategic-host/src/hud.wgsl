@@ -58,8 +58,15 @@ fn output(p: vec2<f32>, v: Input) -> Output {
     if o.uv.x <= (f32(bayer[p.y * 4u + p.x]) + 0.5) / 16. { discard; }
     return vec4f(0.);
 }
+// Country UVs are normalized to the logical 2048 x 4096 atlas. Its
+// physical height grows in 256-row steps without changing any glyph.
+@fragment fn country_glyph(o: Output) -> @location(0) vec4f {
+    let uv=o.uv*vec2f(1.,4096./f32(textureDimensions(atlas).y));
+    return vec4f(o.color.rgb,o.color.a*textureSample(atlas,atlas_sampler,uv).r);
+}
 @fragment fn glyph(o: Output) -> @location(0) vec4f {
-    return vec4f(o.color.rgb, o.color.a * textureSample(atlas, atlas_sampler, o.uv).r);
+    let uv=o.uv*vec2f(1.,3616./f32(textureDimensions(atlas).y));
+    return vec4f(o.color.rgb, o.color.a * textureSample(atlas, atlas_sampler, uv).r);
 }
 @fragment fn image(o: Output) -> @location(0) vec4<f32> {
     return textureSample(atlas, atlas_sampler, o.uv) * o.color;

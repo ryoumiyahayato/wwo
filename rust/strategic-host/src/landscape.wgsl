@@ -31,7 +31,9 @@ fn landscape_page(ll: vec2f, level: u32, at_surface: bool) -> LandscapePage {
 }
 
 fn landscape_height_texel(at:vec2i,slot:i32)->f32 {
-    let rg=textureLoad(landscape_data,clamp(at,vec2i(0),vec2i(263)),slot,0).rg;
+    let p=page_origin(slot)+clamp(at,vec2i(0),vec2i(263));
+    let layer=3*(slot>>4u);
+    let rg=vec2f(textureLoad(landscape_data,p,layer,0).r,textureLoad(landscape_data,p,layer+1,0).r);
     return dot(round(rg*255.),vec2f(1.,256.))-32768.;
 }
 
@@ -46,7 +48,8 @@ fn landscape_elevation(page: LandscapePage, offset: vec2f) -> f32 {
 }
 
 fn landscape_coverage(page: LandscapePage) -> f32 {
-    return textureSampleLevel(terrain_detail, linear, page.texel / 264., page.slot, 0.).a;
+    let xy=vec2f(page_origin(page.slot))+page.texel;
+    return textureSampleLevel(terrain_detail, linear, xy/1056., page.slot>>4u, 0.).a;
 }
 
 // The opposing DEM taps distinguish a valley floor from a ridge with
@@ -119,10 +122,12 @@ struct CoverStencil {
 };
 
 fn cover_stencil(slot: i32, sample: vec2f, wx: vec4f, wy: vec4f) -> CoverStencil {
-    let a = vec4u(round(textureGather(3,landscape_data,linear,(sample+vec2f(-1.,-1.))/264.,slot)*15.));
-    let b = vec4u(round(textureGather(3,landscape_data,linear,(sample+vec2f(1.,-1.))/264.,slot)*15.));
-    let c = vec4u(round(textureGather(3,landscape_data,linear,(sample+vec2f(-1.,1.))/264.,slot)*15.));
-    let d = vec4u(round(textureGather(3,landscape_data,linear,(sample+vec2f(1.,1.))/264.,slot)*15.));
+    let layer=3*(slot>>4u)+2;
+    let xy=vec2f(page_origin(slot))+sample;
+    let a = vec4u(round(textureGather(0,landscape_data,linear,(xy+vec2f(-1.,-1.))/1056.,layer)*15.));
+    let b = vec4u(round(textureGather(0,landscape_data,linear,(xy+vec2f(1.,-1.))/1056.,layer)*15.));
+    let c = vec4u(round(textureGather(0,landscape_data,linear,(xy+vec2f(-1.,1.))/1056.,layer)*15.));
+    let d = vec4u(round(textureGather(0,landscape_data,linear,(xy+vec2f(1.,1.))/1056.,layer)*15.));
     return CoverStencil(array(a,b,c,d),array(wx.xyyx*wy.yyxx,wx.zwwz*wy.yyxx,wx.xyyx*wy.wwzz,wx.zwwz*wy.wwzz));
 }
 

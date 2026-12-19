@@ -734,16 +734,16 @@ impl ApplicationHandler<HostEvent> for Host {
                     }
                 }
             }else{None};
-            let mut renderer=if let Some(window)=&window {
-                pollster::block_on(Renderer::new(window.clone(),atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),detail,self.events.clone(),self.config.observe.is_some(),&self.config.root))?
+            #[cfg(windows)]
+            let opening_models=self.landmarks.as_ref().filter(|_|self.config.native.is_some());
+            #[cfg(not(windows))]
+            let opening_models=None;
+            let renderer=if let Some(window)=&window {
+                pollster::block_on(Renderer::new(window.clone(),atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),detail,self.events.clone(),self.config.observe.is_some(),&self.config.root,opening_models))?
             } else {
                 let sample=self.config.terrain_close_sample.as_deref().map(render::CloseSample::read).transpose()?;
-                pollster::block_on(Renderer::new_offscreen(self.size,atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),sample,detail,self.events.clone(),self.config.audit_output.is_some(),&self.config.root))?
+                pollster::block_on(Renderer::new_offscreen(self.size,atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),sample,detail,self.events.clone(),self.config.audit_output.is_some(),&self.config.root,opening_models))?
             };
-            #[cfg(windows)]
-            if self.config.native.is_some() {
-                if let Some(old) = &self.landmarks { renderer.pin_map_models(old)?; }
-            }
             let (pixels, texture) = self.base_pixels.take().ok_or("world overview already uploaded")?;
             #[cfg(windows)]
             if self.config.native.is_some() && !self.config.background {
@@ -1307,6 +1307,7 @@ impl ApplicationHandler<HostEvent> for Host {
             || self.opening_transition_active();
         let clock_moving = self.hud.mechanical.moving();
         let mut redraw_deadline=None;
+        let mut map_release_deadline=None;
         if let Some(window)=&self.window {
             let periodic=(animated||transitioning||fading||gpu_uploading)&&now.saturating_duration_since(self.last_present)>=Duration::from_millis(if fading||transitioning||gpu_uploading||clock_moving{16}else if selection_profile_flag{33}else{100});
             let foreground_play = self.state.session.as_ref().is_some_and(|session| !session.paused)
@@ -1315,6 +1316,14 @@ impl ApplicationHandler<HostEvent> for Host {
             let changed=foreground_play||self.dirty||periodic||self.trial.movement.is_some()
                 ||!self.trial.captures.is_empty()||self.screenshot.is_some();
             if changed { self.last_activity=now; }
+            if !changed && !self.trial.timing && !gpu_uploading && !transitioning && !fading
+                && self.state.session.as_ref().is_some_and(|session|session.paused) {
+                if let Some(renderer)=self.renderer.as_mut().filter(|r|r.has_map_targets() && !r.frame_pending()) {
+                    let release=self.last_activity+Duration::from_millis(900);
+                    if now>=release { renderer.release_map_targets(); }
+                    else { map_release_deadline=Some(release); }
+                }
+            }
             // A paused, unchanged map sleeps entirely. Continuous observers
             // still receive samples at 30 Hz after half a second of inactivity.
             if (changed || (self.trial.timing && !self.trial.passive_timing))
@@ -1381,6 +1390,7 @@ impl ApplicationHandler<HostEvent> for Host {
             let mut fold = |deadline: Instant| {
                 wake = Some(wake.map_or(deadline, |current| current.min(deadline)));
             };
+            if let Some(release)=map_release_deadline {fold(release);}
             if let Some((at, _)) = &self.screenshot_status {
                 fold(*at + Duration::from_secs(7));
             }

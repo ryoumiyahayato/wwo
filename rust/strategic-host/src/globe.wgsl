@@ -249,8 +249,30 @@ fn raw(uv: vec2f) -> vec4f {
 fn height(p: vec4f) -> f32 { return p.r*255.+p.g*65280.-32768.; }
 // Keep logical dimensions independent of the packed upload. The physical
 // texture is shorter only for wide, block-compressed administrative pages.
+fn owner_word(i:u32, width:u32) -> u32 {
+    let row=i/4u;
+    return textureLoad(owners,vec2i(i32(row%width),i32(row/width)),0)[i%4u];
+}
 fn political_texel(at:vec2i) -> vec4u {
     let dims=textureDimensions(owners);
+    if dims.x*4u==tile.administration.z {
+        let p=vec2u(at);
+        var ref_id=owner_word((p.y/4u)*dims.x+p.x/4u,dims.x);
+        if (ref_id&0x80000000u)!=0u {
+            var offset=ref_id&0x3fffffffu;
+            var slot=(p.y%4u)*4u+p.x%4u;
+            if (ref_id&0x40000000u)!=0u {
+                slot=(owner_word(offset,dims.x)>>(2u*slot))&3u;
+                offset+=1u;
+            }
+            ref_id=owner_word(offset+slot,dims.x);
+        }
+        let pos=ref_id&0x3fffffu;
+        let a=owner_word(pos,dims.x);
+        let b=owner_word(pos+1u,dims.x);
+        let high=(vec4u(ref_id)>>vec4u(22u,24u,26u,28u))&vec4u(3u);
+        return vec4u(a&65535u,a>>16u,b&65535u,b>>16u)|(high<<vec4u(16u));
+    }
     if dims.x*2u==tile.administration.z {
         let p=vec2u(at);
         let block=p.y/4u*(tile.administration.z/4u)+p.x/4u;
@@ -281,7 +303,7 @@ fn political_dimensions(fixed: bool) -> vec2i {
     return vec2i(dimensions.x,i32(tile.administration.y))*select(1,4,fixed);
 }
 fn ids(p: vec2i, size: vec2i) -> vec4u {
-    // The resolved layer is a screen-sized R32Uint texture. Its neighbours
+    // The resolved layer is a screen-sized byte-packed ID texture. Its neighbours
     // must not be addressed as packed geographic atlas cells.
     if tile.administration.x==4u {
         let q=clamp(p,vec2i(0),vec2i(view.viewport.xy)-vec2i(1));
@@ -356,12 +378,15 @@ fn flag_weight(mpp: f32) -> f32 {
     if mpp <= 3000. { return mix(.52,.92,smoothstep(log(1200.),log(3000.),scale)); }
     return mix(.92,1.,smoothstep(log(3000.),log(5500.),scale));
 }
+fn flag_slot(pose:vec4f) -> u32 {
+    let size=textureDimensions(flags);
+    return u32(select(pose.z,pose.w,size.y*2u<size.x));
+}
 fn political_flag(slot:u32, uv:vec2f) -> vec4f {
     if slot==0u || slot>255u { return vec4f(0.); }
     if any(uv<vec2f(0.)) || any(uv>vec2f(1.)) {return vec4f(0.);}
-    let w=textureDimensions(flags).x;
-    let size=vec2f(f32(w),f32(w/2u));
-    let span=size/16.;
+    let size=vec2f(textureDimensions(flags));
+    let span=vec2f(size.x/16.,size.x/32.);
     let cell=vec2f(f32(slot%16u),f32(slot/16u))*span;
     let point=cell+uv*(span-1.);
     return textureSampleLevel(flags,linear,(point+.5)/size,0.);
@@ -424,21 +449,36 @@ fn cover_uv(bounds:vec4f,center:vec2f,ll:vec2f) -> vec2f {
     let offset=vec2f(dl-360.*round(dl/360.),center.y-ll.y)*metric;
     return .5+offset/(height*vec2f(aspect,1.));
 }
-// One RGBA8 texel stores one exact IEEE-754 word. Poses occupy
-// columns 0..15, followed by the per-SVG page directory.
+// Poses use 16 words per country on both the compact and full textures.
 fn flag_word(x:i32,row:i32) -> u32 {
-    return pack4x8unorm(textureLoad(flag_poses,vec2i(x,row),0));
+    let width=i32(textureDimensions(flag_poses).x);
+    let i=row*16+x;
+    return pack4x8unorm(textureLoad(flag_poses,vec2i(i%width,i/width),0));
+}
+fn directory_word(i:u32) -> u32 {
+    return pack4x8unorm(textureLoad(flag_poses,vec2i(i32(i%2048u),2+i32(i/2048u)),0));
 }
 fn flag_pose(column:i32,row:i32) -> vec4f {
     let x=column*4;
     return bitcast<vec4f>(vec4u(flag_word(x,row),flag_word(x+1,row),flag_word(x+2,row),flag_word(x+3,row)));
 }
-// One RGBA texel stores the four indices of a 2x2 square. Fetch the
-// original premultiplied colours before filtering, never blend indices.
-fn flag_color(base:vec2u,p:vec2u) -> vec4f {
-    let quad=textureLoad(flag_poses,vec2i(base+p/2u),0);
-    let index=u32(round(quad[(p.y%2u)*2u+p.x%2u]*255.));
-    return textureLoad(flag_poses,vec2i(base+vec2u(index%64u,64u+index/64u)),0);
+fn flag_at(i:u32) -> vec4f {
+    return textureLoad(flag_poses,vec2i(i32(i%2048u),36+i32(i/2048u)),0);
+}
+// The directory encodes a 1 KiB offset and a dense-page bit. Decode the
+// original premultiplied colours before applying bilinear filtering.
+fn flag_color(page:u32,p:vec2u) -> vec4f {
+    let base=(page&0x7fffffu)*256u;
+    let q=p/2u;
+    let lane=(p.y%2u)*2u+p.x%2u;
+    if (page&0x800000u)!=0u {
+        let quad=flag_at(base+q.y*64u+q.x);
+        return flag_at(base+4096u+u32(round(quad[lane]*255.)));
+    }
+    let tag=pack4x8unorm(flag_at(base+256u+(p.y/8u)*16u+p.x/8u));
+    if tag<256u {return flag_at(base+tag);}
+    let quad=flag_at(base+tag+(q.y%4u)*4u+q.x%4u);
+    return flag_at(base+u32(round(quad[lane]*255.)));
 }
 // A negative alpha denotes a missing page. Zero alpha is valid SVG ink.
 fn flag_page(row:i32,count:u32,level:u32,unit:vec2f,aspect:f32) -> vec4f {
@@ -448,23 +488,24 @@ fn flag_page(row:i32,count:u32,level:u32,unit:vec2f,aspect:f32) -> vec4f {
     let cell=vec2u(point)/126u;
     let key=(level<<18u)|(cell.y<<9u)|cell.x;
     if count==0u {return vec4f(0.,0.,0.,-1.);}
-    let direct=1537u+(cell.y%16u)*16u+cell.x%16u;
-    var index=flag_word(16+i32(direct),row);
-    if index>count || flag_word(16+i32(index),row)!=key {
+    let dir=u32(row)*258u;
+    let first=directory_word(dir+1u);
+    var index=directory_word(dir+2u+(cell.y%16u)*16u+cell.x%16u);
+    if index==0u || index>count || directory_word(first+2u*(index-1u))!=key {
         var a=1u;
         var b=1u+count;
         loop {
             if a>=b {return vec4f(0.,0.,0.,-1.);}
             index=(a+b)>>1u;
-            let entry=flag_word(16+i32(index),row);
+            let entry=directory_word(first+2u*(index-1u));
             if entry==key {break;}
             if entry<key {a=index+1u;} else {b=index;}
         }
     }
-    let page=flag_word(16+768+i32(index),row);
+    let page=directory_word(first+2u*index-1u);
     if (page>>24u)==255u {return unpack4x8unorm(page);}
     let local=point-vec2f(cell*126u)+.5;
-    let base=vec2u((page%32u)*64u,256u+(page/32u)*68u);
+    let base=page;
     let p=vec2u(local);
     let f=fract(local);
     let a=mix(flag_color(base,p),flag_color(base,p+vec2u(1,0)),f.x);
@@ -473,7 +514,7 @@ fn flag_page(row:i32,count:u32,level:u32,unit:vec2f,aspect:f32) -> vec4f {
 }
 fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
     let source=flag_pose(3,i32(controller));
-    let slot=u32(flag_pose(2,i32(controller)).z);
+    let slot=flag_slot(flag_pose(2,i32(controller)));
     if textureDimensions(flag_poses).x>16u && source.x>0. {
         let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
         var anchor=center;
@@ -501,7 +542,7 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
             return vec4f(backing,1.);
         }
         let row=i32(source.x);
-        let header=flag_word(16+0,row);
+        let header=directory_word(u32(row)*258u);
         // Match the Rust cache. Reuse the finest scale on each side of the fade midpoint.
         let band=select(625.,937.5,mpp>=937.5);
         let ink_mpp=select(mpp,band,view.viewport.w==1. && mpp<1250. && view.administration.x!=0u);
@@ -561,7 +602,7 @@ fn home_admin_lines(owner:u32,home:u32)->bool { return home!=0u && owner==home; 
 // in the fully composited screen grid within one coarse cell. Never use
 // another estimate as a seed, including across a water pixel.
 fn resolved_land_piece(pixel:vec2i) -> u32 {
-    let value=textureLoad(owners,pixel,0).x;
+    let value=pack4x8unorm(textureLoad(material_data,pixel,0));
     if (value&0x80000000u)==0u {return value;}
     var piece=value&0x7fffffffu;
     var best=26;
@@ -572,7 +613,7 @@ fn resolved_land_piece(pixel:vec2i) -> u32 {
             if d==0 || d>=best {continue;}
             let p=pixel+vec2i(x,y);
             if any(p<vec2i(0)) || any(p>=vec2i(view.viewport.xy)) {continue;}
-            let other=textureLoad(owners,p,0).x;
+            let other=pack4x8unorm(textureLoad(material_data,p,0));
             if other!=0u && (other&0x80000000u)==0u {
                 best=d;
                 piece=other;
@@ -723,8 +764,12 @@ fn natural_page(uv:vec2f, zoom:u32, exact:bool) -> NaturalPage {
     let fade=f32((index>>16u)&255u)/255.;
     return NaturalPage(texel,slot,page_coverage(cell,q,rows,16u,fade));
 }
+fn page_origin(slot:i32) -> vec2i {
+    return vec2i(slot&3,(slot>>2u)&3)*264;
+}
 fn natural_page_sample(page:NaturalPage, offset:vec2f) -> vec4f {
-    return textureSampleLevel(terrain_detail,linear,(page.texel+offset)/264.,page.slot,0.);
+    let xy=vec2f(page_origin(page.slot))+page.texel+offset;
+    return textureSampleLevel(terrain_detail,linear,xy/1056.,page.slot>>4u,0.);
 }
 fn natural_surface(ll:vec2f) -> vec4f {
     let uv=natural_uv(ll);
@@ -804,14 +849,21 @@ fn geographic_water_weight() -> f32 {
     return 1.-smoothstep(2600.,4200.,view.viewport.z*EARTH);
 }
 
+fn water_sample(at:vec2u,stride:u32) -> u32 {
+    let packed=water_pixels[1u+at.y*stride+at.x/4u];
+    let value=(packed>>((at.x%4u)*8u))&255u;
+    let age=value>>2u;
+    if age==0u {return value;}
+    return ((water_pixels[0]+1u-age)<<2u)|(value&3u);
+}
+
 fn screen_water(pixel:vec2f) -> u32 {
     if view.chart_origin.w>.5 || view.viewport.z*EARTH>=4200.
         || any(pixel<vec2f(0.)) || any(pixel>=view.viewport.xy) {return 0u;}
     let at=vec2u(pixel);
-    let columns=u32(view.viewport.x);
-    let index=at.y*columns+at.x;
-    if arrayLength(&water_pixels)<columns*u32(view.viewport.y) {return 0u;}
-    return water_pixels[index];
+    let stride=(u32(view.viewport.x)+3u)/4u;
+    if arrayLength(&water_pixels)<=stride*u32(view.viewport.y) {return 0u;}
+    return water_sample(at,stride);
 }
 
 fn water_weight(sample:u32) -> f32 {
@@ -844,7 +896,7 @@ fn water_coverage(sample:u32, fallback:f32) -> f32 {
 
 fn shore_class(pixel:vec2i, size:vec2i, center:u32) -> u32 {
     let at=clamp(pixel,vec2i(0),size-1);
-    let sample=water_pixels[u32(at.y*size.x+at.x)];
+    let sample=water_sample(vec2u(at),(u32(size.x)+3u)/4u);
     // A missing or newly arriving neighbour cannot move the resident bank.
     if sample==0u || ((sample>>2u)!=(center>>2u) && water_weight(sample)<water_weight(center)) {
         return center&3u;
@@ -1028,7 +1080,7 @@ fn exposed_page_ground(page:NaturalPage) -> vec4f {
     var sum=vec4f(0.);
     for (var y=0;y<2;y++) {
         for (var x=0;x<2;x++) {
-            let texel=textureLoad(terrain_detail,origin+vec2i(x,y),page.slot,0);
+            let texel=textureLoad(terrain_detail,page_origin(page.slot)+origin+vec2i(x,y),page.slot>>4u,0);
             let weight=select(1.-f.x,f.x,x==1)*select(1.-f.y,f.y,y==1)
                 *(1.-smoothstep(.005,.12,texel.a));
             sum+=vec4f(texel.rgb,1.)*weight;
@@ -1778,7 +1830,7 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
                 let plane=flag_plane(frame,center,ll,base_mpp,aspect);
                 flag_uv=cover_uv(frame,center,ll);
                 span=plane.z;
-                slot=u32(flag_pose(2,i32(display)).z);
+                slot=flag_slot(flag_pose(2,i32(display)));
                 if display!=0u && flag_pose(3,i32(display)).x>0. {
                     svg=fixed_flag(display,frame,center,ll,base_mpp,regional);
                 }
@@ -1797,7 +1849,7 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
             let rotated=mat2x2f(rotation.xy,vec2f(-rotation.y,rotation.x))*plane.xy;
             flag_uv=flag_uv_from_plane(rotated*sqrt(abs(transform.x*transform.y)),aspect)+transform.zw;
             span=plane.z;
-            slot=u32(rotation.z);
+            slot=flag_slot(rotation);
             if flag_pose(3,row).x>0. {svg=fixed_flag(id.x,frame,center,ll,base_mpp,regional);}
         }
         let visibility=select(flag_visibility(span,view.viewport.xy),1.,svg.a>=0.);
@@ -2310,9 +2362,10 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
     }
     var bridges=0.;
     if tile.options.z>.5 && (!use_natural || view.selection.y>.5) {
-        let buildings=textureSampleLevel(city_data,linear,uv,0.).rg;
+        var buildings=textureSampleLevel(city_data,linear,uv,0.).rg;
         let detail=1.-smoothstep(16.,66.,base_mpp);
-        let edge=textureSampleLevel(city_data,linear,uv-vec2f(du.x,du.y)*.82,0.).r;
+        var edge=textureSampleLevel(city_data,linear,uv-vec2f(du.x,du.y)*.82,0.).r;
+        if tile.options.z==1.25 { buildings=buildings.gr; edge=0.; }
         let shadow=max(0.,edge-buildings.r)*detail;
         color=mix(color,vec3f(.36,.32,.31),shadow*.49);
         if survey_streets {color=mix(color,vec3f(.82,.76,.67),buildings.y*detail*.88);}
@@ -2769,6 +2822,7 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,shore:Shore,
     if view.settings.y>.5 && view.road_layer.x!=2u && mpp>280. {
         // Thematic views keep a block silhouette and use the main-road layer.
         if shore.wet>=1. || (tile.options.z>3.5 && tile.options.z<4.5) {return vec4f(0.);}
+        if tile.options.z==1.25 {return vec4f(0.);}
         let blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)-bias).r;
         if blocks<=.001 {return vec4f(0.);}
         let dry=city_dry_fraction(ll,shore);
@@ -2779,6 +2833,8 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,shore:Shore,
     let legacy_ground=1.-historic;
     if tile.options.z>4.5 && legacy_ground==0. {return vec4f(0.);}
     var buildings=textureSampleLevel(city_data,linear,uv,mip-bias).rg;
+    // On road-only surveys the green BC5 plane is bound directly as BC4.
+    if tile.options.z==1.25 {buildings=buildings.gr;}
     if tile.options.z>3.5 && tile.options.z<4.5 {
         let major=buildings.r;
         let local=buildings.g*(1.-smoothstep(34.,98.,mpp));
@@ -2809,6 +2865,7 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,shore:Shore,
         let offset=max(1.,exp2(mip)*.46);
         edge=textureSampleLevel(city_data,linear,uv-du*offset,mip-bias).r;
         blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)-bias).r;
+        if tile.options.z==1.25 {edge=0.; blocks=0.;}
         if max(feature,max(edge,blocks))<=.001 {return vec4f(0.);}
     }
     let court=vec3f(.602,.589,.550)*(1.+material_grain(earth,mpp,SETTS,13.,8.)*.38);
@@ -2901,11 +2958,23 @@ fn projected_water(pixel:vec2f) -> u32 {
     return 0u;
 }
 
+// The handoff is fully saturated after 20 ticks. Older stamps and static
+// water have the same weight. Preserve all 20 transition steps and classes.
+var<workgroup> water_lanes: array<u32,64>;
 @compute @workgroup_size(8,8)
-fn raster_water(@builtin(global_invocation_id) id:vec3u) {
+fn raster_water(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_index) lane:u32) {
     let size=vec2u(view.viewport.xy);
-    if any(id.xy>=size) {return;}
-    water_output[id.y*size.x+id.x]=projected_water(vec2f(id.xy)+.5);
+    if all(id.xy<size) {
+        let sample=projected_water(vec2f(id.xy)+.5);
+        let stamp=sample>>2u;
+        let age=view.water_clock-stamp;
+        water_lanes[lane]=(sample&3u)|select(0u,(age+1u)<<2u,stamp!=0u && age<20u);
+    }
+    workgroupBarrier();
+    if any(id.xy>=size) || lane%4u!=0u {return;}
+    if all(id.xy==vec2u(0u)) {water_output[0]=view.water_clock;}
+    water_output[1u+id.y*((size.x+3u)/4u)+id.x/4u]=water_lanes[lane]
+        |(water_lanes[lane+1u]<<8u)|(water_lanes[lane+2u]<<16u)|(water_lanes[lane+3u]<<24u);
 }
 
 fn inland_water(pixel:vec2f) -> f32 {
@@ -3086,6 +3155,12 @@ struct PieceLayer {
 fn run_word(index:u32) -> vec4u {
     return textureLoad(owners,vec2i(i32(index%1024u),i32(index/1024u)),0);
 }
+fn run_interval(index:u32,width:u32) -> vec4u {
+    if width>65535u {return run_word(index);}
+    let data=run_word(index/2u);
+    let span=select(data.xy,data.zw,(index&1u)!=0u);
+    return vec4u(span.x&65535u,span.x>>16u,span.y,0u);
+}
 // Find the nearest occupied interval on each overview scanline. Only
 // uncovered QWG land pays for the search. Compare distances in ground km.
 fn coast_piece(ll:vec2f,grid:vec4u,cell:vec2f) -> u32 {
@@ -3110,10 +3185,10 @@ fn coast_piece(ll:vec2f,grid:vec4u,cell:vec2f) -> u32 {
                 var b=a+row.w;
                 while a<b {
                     let mid=(a+b)/2u;
-                    if f32(run_word(mid).y)<x {a=mid+1u;} else {b=mid;}
+                    if f32(run_interval(mid,grid.x).y)<x {a=mid+1u;} else {b=mid;}
                 }
                 for(var i=max(a-1u,row.z);i<min(a+1u,row.z+row.w);i++) {
-                    let span=run_word(i);
+                    let span=run_interval(i,grid.x);
                     let dx=(x-clamp(x,f32(span.x),f32(span.y)))*scale.x;
                     let d=dx*dx+dy*dy;
                     if d<best {
@@ -3158,7 +3233,7 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
     return result;
 }
 
-@fragment fn political_piece(input:PieceLayer) -> @location(0) u32 {
+@fragment fn political_piece(input:PieceLayer) -> @location(0) vec4f {
     let area=screen_water(input.pos.xy)&3u;
     if area>=2u {discard;}
     let v=near_world(input.pos.xy);
@@ -3174,7 +3249,7 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
     var b=a+header.y;
     while a<b {
         let mid=(a+b)/2u;
-        let run=run_word(mid);
+        let run=run_interval(mid,grid.x);
         if p.x<run.x {b=mid;}
         else if p.x>=run.y {a=mid+1u;}
         else {
@@ -3182,15 +3257,15 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
             let state=fixed_admin_state(data.x);
             // Never substitute an occupied, contested or live unflagged government.
             if (state.x&0xff02ffffu)!=0u || state.z!=0u {
-                return stroke_piece(ll,grid,run.z,state.x>>24u);
+                return unpack4x8unorm(stroke_piece(ll,grid,run.z,state.x>>24u));
             }
-            if area==1u && input.layer==0u && data.w!=0u {return run.z;}
+            if area==1u && input.layer==0u && data.w!=0u {return unpack4x8unorm(run.z);}
             break;
         }
     }
     // Empty regional surveys cannot erase the best earlier observation.
     if input.layer==0u && area==1u {
-        return 0x80000000u | coast_piece(ll,grid,uv*vec2f(grid.xy));
+        return unpack4x8unorm(0x80000000u | coast_piece(ll,grid,uv*vec2f(grid.xy)));
     }
     discard;
 }
@@ -3222,6 +3297,17 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
         let pigment=land_pigment(district,world,wet,mpp);
         rgb=natural_water_color(pigment,ll,world,p.xy,0.,wet,mpp,edge);
         light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
+        // Empty transform means the stationary path skipped the intermediate
+        // RGBA8 image. Match its rounding only where that image was used.
+        if tile.edge_ready.x==0. {
+            let dry=wet==0. && shore.wet==0. && (sample&3u)==1u;
+            let water=wet==1. && shore.wet==1. && (sample&2u)!=0u;
+            if dry || water {
+                let encoded=unpack4x8unorm(pack4x8unorm(vec4f(rgb,light*.5)));
+                rgb=encoded.rgb;
+                light=encoded.a*2.;
+            }
+        }
     }
     let base=theme_grade_color(rgb,world,wet);
     if (sample&2u)!=0u {return vec4f(base,1.);}
@@ -3240,11 +3326,12 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
 }
 
 @fragment fn near_motion(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    // The world page denotes a direct draw. Projection cache pages have w=0.
     let world=near_world(p.xy);
     // The regional projection basis is unchanged. Only the cached
     // material uses these coordinates, never the water or the scene.
     let old=p.xy*tile.extent.xy+tile.extent.zw;
-    if all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5) {
+    if tile.options.w<.5 && all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5) {
         let cached=textureSampleLevel(city_data,linear,old/view.viewport.xy,0.);
         if view.chart_north.w>.5 {
             let mask=screen_water(p.xy)&3u;

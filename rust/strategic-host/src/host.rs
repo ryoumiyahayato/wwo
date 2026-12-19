@@ -990,8 +990,17 @@ impl Host {
         let near=self.picking_only();
         if near {
             let renderer=self.renderer.as_ref().unwrap();
+            // Non-historic city_ink returns zero at >=180 m/px. Bind
+            // ahead of that fade and outside the natural-ground pass.
+            let transparent=(230.0..359.0).contains(&self.camera.mpp)
+                && self.mode==Mode::Political;
             self.cached.retain(|id,p| {
-                if p.page.near_only() {return true;}
+                if p.page.near_only() {
+                    if !transparent && self.candidate.contains(id) {
+                        renderer.bind_prefetched_city(&mut p.page);
+                    }
+                    return true;
+                }
                 if !self.candidate.contains(id) {return false;}
                 let tile=&self.world.tiles[*id];
                 if !tile.city_ink_only {
@@ -1464,8 +1473,10 @@ impl Host {
             self.dirty=true;
             return Ok(false);
         }
+        let moving=self.drag.is_some() || self.focus.is_some() || self.trial.movement.is_some()
+            || self.velocity[0].hypot(self.velocity[1])>9. || self.last_camera_input.is_some_and(|t|now.saturating_duration_since(t)<Duration::from_millis(180));
         if let Some(result)=renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
-            (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)? {
+            (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,moving,now),None,timing_frame)? {
             #[cfg(windows)]
             if !loading && self.config.native.is_some() {
                 crate::desktop_start::notify_program_update("ready");
@@ -1540,7 +1551,7 @@ impl Host {
         let timing_frame=self.trial.timing_frame(has_capture);
         if let Some(result) = renderer.render(&map_view, self.base.as_ref().unwrap(), &[], &meshes, &[], None,
             self.started.elapsed().as_secs_f32(), false, capture, &[], None, None,
-            (&self.camera, false, now), Some(battle_frame),timing_frame)?
+            (&self.camera, false, false, now), Some(battle_frame),timing_frame)?
         {
             let presented = Instant::now();
             self.last_present = presented;

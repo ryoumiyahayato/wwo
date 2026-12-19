@@ -33,8 +33,9 @@ fn forest_tree(vertex:u32,phase:f32)->u32 {
 @vertex
 fn vs(@builtin(vertex_index) vertex:u32,
       @location(0) p: vec3f, @location(1) n: vec3f, @location(2) color: vec4f,
-      @location(3) x: vec4f, @location(4) y: vec4f,
+      @location(3) x: vec4f, @location(4) upright: vec3f,
       @location(5) z: vec4f, @location(6) origin: vec4f) -> InstanceOut {
+    let y=vec4f(0.,upright);
     // Phase -4 reuses just the central tree of global_forest_broadleaf
     // v2. Its disjoint vertices start at 658 after the base and four trees.
     if origin.w<0. && x.w== -4. && vertex<658u {
@@ -150,8 +151,9 @@ fn wake(input: InstanceOut) -> @location(0) vec4f {
 }
 
 @vertex
-fn base(@builtin(vertex_index) index: u32, @location(3) x: vec4f, @location(4) y: vec4f,
+fn base(@builtin(vertex_index) index: u32, @location(3) x: vec4f, @location(4) upright: vec3f,
         @location(5) z: vec4f, @location(6) origin: vec4f) -> InstanceOut {
+    let y=vec4f(0.,upright);
     let corners = array<vec2f,6>(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(1.,1.),
         vec2f(1.,1.),vec2f(-1.,1.),vec2f(-1.,-1.));
     let uv = corners[index];

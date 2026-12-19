@@ -48,17 +48,21 @@ impl Exclusions {
         }
     }
     fn encode(self) -> Vec<u32> {
-        let n = (COLS * ROWS) as usize;
-        let mut words = vec![0; n + 1];
-        let mut first = 0;
-        for (slot, entries) in self.0 {
-            let at = words.len() as u32;
-            words[first..=slot].fill(at);
-            first = slot + 1;
+        // Two words per 32 bins: presence bits and the first range index.
+        // Ordered traversal keeps adjacent range ends shared, including across groups.
+        let base = (COLS * ROWS) as usize / 32 * 2;
+        let end = base + self.0.len();
+        let mut words = vec![0u32; end + 1];
+        for (i, (slot, entries)) in self.0.into_iter().enumerate() {
+            let group = slot / 32 * 2;
+            if words[group] == 0 {
+                words[group + 1] = (base + i) as u32;
+            }
+            words[group] |= 1 << (slot % 32);
+            words[base + i] = words.len() as u32;
             words.extend(entries.into_iter().flatten().map(f32::to_bits));
         }
-        let end = words.len() as u32;
-        words[first..=n].fill(end);
+        words[end] = words.len() as u32;
         words
     }
     fn opening(
@@ -161,7 +165,7 @@ impl Forest {
         // exclusion index with the changing list of visible chunks.
         let capacity = 3 * LIMIT;
         let mut output =
-            vec![0u32; (ROW_OFFSET + capacity * size_of::<Matrix>() as u64) as usize / 4];
+            vec![0u32; (ROW_OFFSET + capacity * size_of::<Upright>() as u64) as usize / 4];
         output[..30].copy_from_slice(commands.as_flattened());
         let draws = initial(
             "Forest commands and instances",
@@ -297,7 +301,7 @@ impl Forest {
         if !self.visible() {
             return;
         }
-        let bytes = LIMIT * size_of::<Matrix>() as u64;
+        let bytes = LIMIT * size_of::<Upright>() as u64;
         pass.set_pipeline(shadow);
         for i in 0..3 {
             pass.set_vertex_buffer(
@@ -311,11 +315,14 @@ impl Forest {
         for (i, id) in self.assets.iter().enumerate() {
             let mesh = meshes.mesh(*id).unwrap();
             let start = ROW_OFFSET + i as u64 * bytes;
-            pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+            pass.set_vertex_buffer(0, mesh.vertices.slice(mesh.vertex_range.clone()));
             pass.set_vertex_buffer(1, self.draws.slice(start..start + bytes));
-            pass.set_index_buffer(mesh.indices.slice(..), ColdMeshes::INDEX_FORMAT);
+            pass.set_index_buffer(mesh.indices.slice(mesh.index_range.clone()), ColdMeshes::INDEX_FORMAT);
             pass.draw_indexed_indirect(&self.draws, i as u64 * DRAW);
         }
+    }
+    pub(super) fn input_bytes(&self) -> u64 {
+        self.chunks.size()
     }
     pub(crate) fn commands(&self) -> &wgpu::Buffer {
         &self.draws
@@ -354,11 +361,18 @@ mod tests {
         mask.add([179.98, 0.], [-179.98, 0.], None);
         let words = mask.encode();
         let row = (ROWS / 2 * COLS) as usize;
-        let span = |col: usize| words[row + col + 1] - words[row + col];
+        let span = |col: usize| {
+            let group = (row + col) / 32 * 2;
+            let bit = 1 << ((row + col) % 32);
+            if words[group] & bit == 0 { return 0; }
+            let i = (words[group + 1] + (words[group] & (bit - 1)).count_ones()) as usize;
+            words[i + 1] - words[i]
+        };
         assert_eq!(span(0), 8);
         assert_eq!(span(COLS as usize - 1), 8);
         assert_eq!(span(COLS as usize / 2), 0);
-        assert_eq!(words[(ROWS * COLS) as usize] as usize, words.len());
+        let ranges = (ROWS * COLS) as usize / 32 * 2;
+        assert_eq!(words[words[ranges] as usize - 1] as usize, words.len());
     }
 
     #[test]

@@ -28,29 +28,52 @@ type Job = mpsc::Receiver<(Trees, Vec<Batch>)>;
 const SLOT: u32 = 128;
 const SIDE: u32 = SLOT - 2;
 const COUNT: usize = 768;
-// One key and one physical slot per entry, then a direct lookup window.
-const DIRECT: usize = COUNT * 2 + 1;
-const STRIDE: usize = DIRECT + 16 * 16;
-// The first 256 rows hold the directory and 16 exact pose words. Each
-// 128² page occupies 64x64 RGBA texels (four indices per texel) and
-// four rows of premultiplied colours. Max 14.75 MiB including directory.
+// Rows 0..2 hold poses. Rows 2..36 hold one compact directory for all
+// sources, followed by a shared list of at most COUNT (key, slot) pairs.
+const HEADER: usize = 258;
+const DIRECTORY: usize = 36;
 const PACKED: u32 = SLOT / 2;
 const ROWS: u32 = PACKED + 4;
-const COLUMNS: u32 = 32;
 const FAR_COUNT: usize = 448;
-// The directory stores opaque, uniform pages inline as little-endian RGBA.
-// Slot numbers always have a zero high byte.
 const SOLID: u32 = 0xff00_0000;
-const fn atlas_height(count: usize) -> u32 {
-    256 + count as u32 / COLUMNS * ROWS
-}
-const _: () = assert!(COLUMNS * PACKED * atlas_height(COUNT) * 4 <= 15 * 1024 * 1024);
+const RAW: u32 = 1 << 23;
+const UNIT: usize = 1024;
+const WIDTH: u32 = 2048;
 
-fn slot_origin(slot: u32) -> wgpu::Origin3d {
-    wgpu::Origin3d {
-        x: slot % COLUMNS * PACKED,
-        y: 256 + slot / COLUMNS * ROWS,
-        z: 0,
+// Palette first. Uniform 8x8 tiles need just an index in the directory.
+// Mixed tiles keep their original 2x2 quads. Never expand a dense page.
+fn compress_page(pixels: &[u8]) -> (u32, Vec<u8>) {
+    let (indices, palette) = pixels.split_at(16 * UNIT);
+    let mut data = palette.to_vec();
+    data.resize(2 * UNIT, 0);
+    for tile in 0..256 {
+        let first = tile / 16 * 256 + tile % 16 * 4;
+        let quad = |y: usize| &indices[(first + y * 64) * 4..][..16];
+        let index = quad(0)[0];
+        let tag = if (0..4).all(|y| quad(y).iter().all(|&v| v == index)) {
+            u32::from(index)
+        } else {
+            let pos = data.len() as u32 / 4;
+            for y in 0..4 { data.extend_from_slice(quad(y)); }
+            pos
+        };
+        data[UNIT + tile * 4..][..4].copy_from_slice(&tag.to_le_bytes());
+    }
+    if data.len() >= 16 * UNIT { return (RAW, pixels.to_vec()); }
+    data.resize(data.len().next_multiple_of(UNIT), 0);
+    (0, data)
+}
+
+fn upload_page(queue: &wgpu::Queue, ink: &wgpu::Texture, slot: u32, mut data: &[u8]) {
+    let mut pos = (slot & !RAW) * 256;
+    while !data.is_empty() {
+        let x = pos % WIDTH;
+        let y = DIRECTORY as u32 + pos / WIDTH;
+        let len = (WIDTH - x).min(data.len() as u32 / 4);
+        write_texture_region(queue, ink, [len, 1, 1], 4, &data[..len as usize * 4], 0,
+            wgpu::Origin3d { x, y, z: 0 });
+        data = &data[len as usize * 4..];
+        pos += len;
     }
 }
 
@@ -119,6 +142,7 @@ pub(super) struct Pages {
     capacity: usize,
     trees: Trees,
     resident: BTreeMap<Key, u32>,
+    packed: BTreeMap<Key, Vec<u8>>,
     recent: BTreeMap<Key, u64>,
     generation: u64,
     last: Option<(u64, Camera)>,
@@ -136,11 +160,20 @@ impl Pages {
             capacity: 0,
             trees: BTreeMap::new(),
             resident: BTreeMap::new(),
+            packed: BTreeMap::new(),
             recent: BTreeMap::new(),
             generation: 0,
             last: None,
             coverage: None,
         }
+    }
+
+    // Keep only the CPU copy across map modes. The pose-only texture
+    // belongs to the renderer and is already needed by the other mode.
+    pub fn suspend(&mut self, poses: &wgpu::Texture) {
+        self.ink = poses.clone();
+        self.last = None;
+        self.coverage = None;
     }
 
     pub fn usage(&self) -> [usize; 3] {
@@ -190,7 +223,7 @@ impl Pages {
             })
         {
             if self.pending() {
-                self.advance(queue, false);
+                self.advance(device, queue, flags, false);
             }
             return;
         }
@@ -510,69 +543,56 @@ impl Pages {
             COUNT
         };
         let shrinking = capacity < self.capacity;
-        if capacity != self.capacity {
-            let dims = [COLUMNS * PACKED, atlas_height(capacity), 1];
-            let next = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("Visible SVG pages"),
-                size: super::extent(dims),
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8Unorm,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::COPY_SRC
-                    | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
-            });
-            if self.ink.width() > 16 {
-                let mut encoder = device.create_command_encoder(&Default::default());
-                // Rebuild the directory on shrink. Retain visible pixels
-                // even when their old slot lies beyond the new allocation.
-                if shrinking {
-                    self.resident.retain(|key, _| wanted.contains(key));
-                    self.recent.retain(|key, _| wanted.contains(key));
-                    for (i, slot) in self.resident.values_mut().filter(|s| **s < SOLID).enumerate() {
-                        let mut from = self.ink.as_image_copy();
-                        let mut to = next.as_image_copy();
-                        from.origin = slot_origin(*slot);
-                        *slot = i as u32;
-                        to.origin = slot_origin(*slot);
-                        encoder.copy_texture_to_texture(from, to, super::extent([PACKED, ROWS, 1]));
-                    }
-                } else {
-                    encoder.copy_texture_to_texture(
-                        self.ink.as_image_copy(), next.as_image_copy(), self.ink.size(),
-                    );
-                }
-                queue.submit([encoder.finish()]);
-            }
-            self.capacity = capacity;
-            self.ink = next;
-            write_texture_region(
-                queue,
-                &self.ink,
-                [16, 256, 1],
-                4,
-                bytemuck::cast_slice(flags),
-                0,
-                wgpu::Origin3d::ZERO,
-            );
+        let restore = self.ink.width() == 16;
+        if shrinking || restore {
+            self.resident.retain(|key, _| wanted.contains(key));
+            self.packed.retain(|key, _| wanted.contains(key));
+            self.recent.retain(|key, _| wanted.contains(key));
         }
-        if self.wanted != wanted || self.bias != bias || shrinking {
+        self.capacity = capacity;
+        if shrinking || restore {
+            self.repack(device, queue, flags, 0);
+        }
+        if self.wanted != wanted || self.bias != bias || shrinking || restore {
             self.generation += 1;
             for key in self.resident.keys().filter(|k| wanted.contains(k)) {
                 self.recent.insert(*key, self.generation);
             }
             self.wanted = wanted;
-            let rebias = self.bias != bias || shrinking;
+            let rebias = self.bias != bias || shrinking || restore;
             self.bias = bias;
-            self.advance(queue, rebias);
+            self.advance(device, queue, flags, rebias);
         } else if self.pending() {
-            self.advance(queue, false);
+            self.advance(device, queue, flags, false);
         }
     }
 
-    fn advance(&mut self, queue: &wgpu::Queue, rebias: bool) {
+    fn repack(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, flags: &[FlagUniform], extra: usize) {
+        let units = extra + self.packed.values().map(|p| p.len() / UNIT).sum::<usize>();
+        let rows = units.div_ceil(8).max(220);
+        let height = (DIRECTORY + rows).next_power_of_two().min(DIRECTORY + self.capacity * 17 / 8) as u32;
+        if self.ink.width() != WIDTH || self.ink.height() != height {
+            self.ink = super::create_texture(device, [WIDTH, height, 1], wgpu::TextureFormat::Rgba8Unorm);
+        }
+        write_texture_region(queue, &self.ink, [WIDTH, 2, 1], 4, bytemuck::cast_slice(flags),
+            0, wgpu::Origin3d::ZERO);
+        // A mode switch can restore hundreds of pages. Stage contiguous
+        // rows once instead of issuing a queue write per page fragment.
+        let row = WIDTH as usize * 4;
+        let mut data = Vec::with_capacity(rows * row);
+        for (key, pixels) in &self.packed {
+            let slot = self.resident.get_mut(key).unwrap();
+            *slot = (*slot & RAW) | (data.len() / UNIT) as u32;
+            data.extend_from_slice(pixels);
+        }
+        if !data.is_empty() {
+            data.resize(data.len().next_multiple_of(row), 0);
+            write_texture_region(queue, &self.ink, [WIDTH, (data.len() / row) as u32, 1], 4,
+                &data, 0, wgpu::Origin3d { x: 0, y: DIRECTORY as u32, z: 0 });
+        }
+    }
+
+    fn advance(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, flags: &[FlagUniform], rebias: bool) {
         let mut changed = [false; 256];
         if rebias {
             for key in self.resident.keys() {
@@ -601,16 +621,22 @@ impl Pages {
                     for (_, key) in stale.into_iter().take(evict) {
                         changed[key.source] = true;
                         self.resident.remove(&key);
+                        self.packed.remove(&key);
                         self.recent.remove(&key);
                     }
                 }
-                let mut used = [false; COUNT];
-                for &slot in self.resident.values() {
-                    if slot < SOLID {
-                        used[slot as usize] = true;
-                    }
+                let mut holes = Vec::new();
+                let mut occupied: Vec<_> = self.packed.iter().map(|(key, bytes)| {
+                    let start = (self.resident[key] & !RAW) as usize;
+                    start..start + bytes.len() / UNIT
+                }).collect();
+                occupied.sort_unstable_by_key(|range| range.start);
+                let mut end = 0;
+                for range in occupied {
+                    if end < range.start { holes.push(end..range.start); }
+                    end = range.end;
                 }
-                let mut free = (0..self.capacity).filter(|&i| !used[i]);
+                holes.push(end..(self.ink.height() as usize - DIRECTORY) * 8);
                 for (k, pixels) in batch {
                     if !self.wanted.contains(&k) || self.resident.contains_key(&k) {
                         continue;
@@ -619,8 +645,21 @@ impl Pages {
                     let slot = if palette[3] == 255 && indices.iter().all(|&i| i == 0) {
                         u32::from_le_bytes(palette[..4].try_into().unwrap())
                     } else {
-                        let slot = free.next().unwrap() as u32;
-                        write_texture_region(queue, &self.ink, [PACKED, ROWS, 1], 4, &pixels, 0, slot_origin(slot));
+                        let (kind, data) = compress_page(&pixels);
+                        let n = data.len() / UNIT;
+                        if !holes.iter().any(|r| r.len() >= n) {
+                            // A repack preserves all logical pages and the current scale.
+                            let used = self.packed.values().map(|p| p.len() / UNIT).sum::<usize>();
+                            self.repack(device, queue, flags, n);
+                            for key in self.resident.keys() { changed[key.source] = true; }
+                            holes.clear();
+                            holes.push(used..(self.ink.height() as usize - DIRECTORY) * 8);
+                        }
+                        let range = holes.iter_mut().find(|r| r.len() >= n).unwrap();
+                        let slot = kind | range.start as u32;
+                        range.start += n;
+                        upload_page(queue, &self.ink, slot, &data);
+                        self.packed.insert(k, data);
                         slot
                     };
                     self.resident.insert(k, slot);
@@ -697,49 +736,30 @@ impl Pages {
                 let _ = tx.send((trees, batches));
             });
         }
-        if !changed.contains(&true) {
+        if !rebias && !changed.contains(&true) {
             return;
         }
-        // Only inserted/evicted sources and scale changes invalidate the
-        // directory. A direct-window collision falls back to exact search.
-        let mut rows = BTreeMap::new();
-        for (source, dirty) in changed.iter().enumerate() {
-            if !dirty {
-                continue;
+        // All sources share one sorted run. A slot in the direct window
+        // is relative to its source, zero denotes an empty cell.
+        let mut directory = vec![0u32; (DIRECTORY - 2) * WIDTH as usize];
+        let mut next = HEADER * 256;
+        for (&key, &slot) in &self.resident {
+            let base = HEADER * key.source;
+            if directory[base] == 0 {
+                directory[base] = self.bias << 16;
+                directory[base+1] = next as u32;
             }
-            let mut row = vec![0u32; STRIDE];
-            row[DIRECT..].fill(u32::MAX);
-            rows.insert(source, row);
-        }
-        for (&k, &slot) in &self.resident {
-            let Some(row) = rows.get_mut(&k.source) else {
-                continue;
-            };
-            row[0] += 1;
-            let i = row[0] as usize;
-            row[i] = k.level << 18 | k.y << 9 | k.x;
-            row[i + COUNT] = slot;
-            let direct = DIRECT + ((k.y % 16) * 16 + k.x % 16) as usize;
-            if row[direct] == u32::MAX || self.wanted.contains(&k) {
-                row[direct] = row[0];
+            directory[base] += 1;
+            let direct = base + 2 + ((key.y % 16) * 16 + key.x % 16) as usize;
+            if directory[direct] == 0 || self.wanted.contains(&key) {
+                directory[direct] = directory[base] & 65535;
             }
+            directory[next] = key.level << 18 | key.y << 9 | key.x;
+            directory[next+1] = slot;
+            next += 2;
         }
-        for (source, mut row) in rows {
-            row[0] |= self.bias << 16;
-            write_texture_region(
-                queue,
-                &self.ink,
-                [STRIDE as u32, 1, 1],
-                4,
-                bytemuck::cast_slice(&row),
-                0,
-                wgpu::Origin3d {
-                    x: 16,
-                    y: source as u32,
-                    z: 0,
-                },
-            );
-        }
+        write_texture_region(queue, &self.ink, [WIDTH,DIRECTORY as u32-2,1], 4,
+            bytemuck::cast_slice(&directory), 0, wgpu::Origin3d { x:0,y:2,z:0 });
         // Deferred presentation does not submit draws. Flush staged uploads
         // per batch so they don't accumulate behind a long SVG raster job.
         if self.missing_visible() {
