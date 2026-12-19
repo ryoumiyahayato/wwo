@@ -48,6 +48,28 @@ pub(crate) const PRICE_SCALE: i64 = 1_000_000;
 pub(crate) const QUANTITY_EPSILON: f64 = 0.0001;
 pub(crate) const SPOT_DAYS: f64 = 2.;
 
+// Radius (km), maximum elapsed minutes and tonnes per clearing. Scenario
+// limits for uncooled local wholesale, never international liquidity.
+pub(crate) fn fresh_terms(good: &str) -> Option<(f64, i64, f64)> {
+    match good {
+        "milk" => Some((300., 12 * 60, 240.)),
+        "bread" => Some((100., 8 * 60, 120.)),
+        "meat" => Some((320., 24 * 60, 240.)),
+        _ => None,
+    }
+}
+
+pub(crate) const FRESH_MODES: crate::transport::ModeSet = {
+    use crate::transport::TransportMode::*;
+    crate::transport::ModeSet::only(Rail).with(Road).with(InlandWaterway)
+};
+
+pub(crate) fn fresh_yield(good: &str, minutes: i64) -> f64 {
+    if fresh_terms(good).is_none() { return 1.; }
+    let bp = warehouse::base_loss_bp(good).expect("fresh custody rate");
+    (1. - f64::from(bp) / 10000.).powf(minutes.max(0) as f64 / MINUTES_PER_DAY as f64)
+}
+
 pub(crate) struct CountryInputs {
     pub income: u64,
     pub confidence: u64,
@@ -517,6 +539,14 @@ impl MacroEconomy {
     pub(crate) fn bulk_terms(&self, good: &str) -> Option<(FreightMass, f64, f64)> {
         let item = &self.inputs.commodities[*self.inputs.indexes.get(good)?];
         if item.trade_class != "global_bulk" { return None; }
+        self.freight_terms(good)
+    }
+
+    pub(crate) fn center_terms(&self, good: &str) -> Option<(FreightMass, f64, f64)> {
+        if let Some((_, _, limit)) = fresh_terms(good) {
+            let item = &self.inputs.commodities[*self.inputs.indexes.get(good)?];
+            return Some((FreightMass(item.unit_mass_kg), 1., limit));
+        }
         self.freight_terms(good)
     }
 
@@ -1038,8 +1068,8 @@ impl MacroEconomy {
         // money or duties again. Midnight arrivals append below.
         for row in &self.last_arrivals {
             let center = self.receiving_market(row);
-            self.local.get_mut(&center).unwrap().goods.get_mut(&row.commodity).unwrap().imports += row.units;
-            self.markets.get_mut(&row.destination).unwrap().commodities.get_mut(&row.commodity).unwrap().imports += row.units;
+            self.local.get_mut(&center).unwrap().goods.get_mut(&row.commodity).unwrap().imports += row.received_units();
+            self.markets.get_mut(&row.destination).unwrap().commodities.get_mut(&row.commodity).unwrap().imports += row.received_units();
         }
         let first_arrival = self.last_arrivals.len();
         self.deliver_legacy_shipments(hour);
@@ -1195,8 +1225,15 @@ impl MacroEconomy {
 
     fn deliver(&mut self, shipment: Shipment) {
         let key = self.receiving_market(&shipment);
+        let net = shipment.received_units();
+        if net < shipment.units {
+            let loss = self.local.get_mut(&key).unwrap().cargo_losses
+                .entry(shipment.commodity.clone()).or_default();
+            loss.units += shipment.units - net;
+            loss.centimes += (shipment.value_centimes as f64 * (1. - net / shipment.units)).round() as i128;
+        }
         self.record_arrival_cost(&shipment, &key);
-        self.receive_stock(&key, &shipment.commodity, &shipment.destination, shipment.units);
+        self.receive_stock(&key, &shipment.commodity, &shipment.destination, net);
         self.last_arrivals.push(shipment);
         self.stock_revision += 1;
     }
@@ -1403,6 +1440,9 @@ impl MacroEconomy {
             let mut quote = |target: &str, returning: bool| {
                 let modes = if returning { policy.modes(&from, target, None) }
                     else { policy.modes(&row.origin, &row.destination, c.centers.as_ref()) }?;
+                let modes = if c.settlement.public() && fresh_terms(&row.commodity).is_some() {
+                    modes.intersection(FRESH_MODES)
+                } else { modes };
                 let plan = transport.quote_held_trade(c.reservation, &from, target, modes, slots, now).ok()?;
                 c.settlement.can_rebook(market, ledger, c.settlement.fare(&plan), receipts_due)
                     .then_some((plan, returning))
@@ -1483,6 +1523,20 @@ impl MacroEconomy {
         }).collect();
         shortages.sort_by(|a, b| b.1.total_cmp(&a.1));
         shortages
+    }
+}
+
+impl Shipment {
+    // Wholesale clears on the hour. Waits and rebookings extend the
+    // original exposure. Preserve the gross load for invoices and bookings.
+    pub(crate) fn received_units(&self) -> f64 {
+        let Some(c) = &self.carriage else { return self.units };
+        self.net_at(c.arrival_minute)
+    }
+
+    fn net_at(&self, minute: i64) -> f64 {
+        if !self.settlement().public() { return self.units; }
+        self.units * fresh_yield(&self.commodity, minute - self.dispatch_hour * MINUTES_PER_HOUR)
     }
 }
 
@@ -1901,7 +1955,11 @@ impl MacroEconomy {
         let node = &self.local[&self.markets[unit].id];
         let stock = node.goods[good];
         // Keep the aggregate reserve and never re-export the center's funded spot cover.
-        let reserve = (stock.demanded * 10.).max(SPOT_DAYS * node.funded_daily_orders(good));
+        let reserve = if matches!(good, "coal" | "timber") {
+            node.funded_daily_orders(good).max(stock.demanded - stock.produced)
+        } else {
+            (stock.demanded * 10.).max(SPOT_DAYS * node.funded_daily_orders(good))
+        };
         (stock.inventory - reserve).min(liquidity - stock.exports).max(0.)
     }
 }

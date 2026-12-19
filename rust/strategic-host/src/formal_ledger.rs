@@ -42,6 +42,9 @@ fn payment_batch_limit(id: &str) -> usize {
 fn valid_batch_kind(id: &str, kind: &str) -> bool {
     if id.starts_with("arrival-duty:") { kind == "import_duty" }
     else if id.starts_with("estate_equity:") { kind == "estate_equity_return" }
+    else if id.starts_with("private_credit:service:estate:") {
+        matches!(kind, "loan_repayment" | "private_loan_interest" | "goods" | "wage" | "market_levy")
+    }
     else if id.starts_with("private_credit:service:") { matches!(kind, "loan_repayment" | "private_loan_interest") }
     else { true }
 }
@@ -517,6 +520,15 @@ impl Ledger {
     pub(crate) fn private_credit_receipts(&self) -> impl Iterator<Item = (&str, &str, &str, &str, i64, i64)> {
         self.transactions.iter().filter(|r| r.id.starts_with("private_credit:"))
             .map(|r| (&*r.id, &*r.from, &*r.to, &*r.kind, r.minute, r.amount))
+    }
+
+    // Only posted merchandise principal participates in issuer clearing.
+    pub(crate) fn bullion_invoices(&self, start: i64, end: i64) -> impl Iterator<Item=(&str, &str, &str, i64)> {
+        let first = self.transactions.partition_point(|r| r.minute < start);
+        self.transactions[first..].iter().take_while(move |r| r.minute < end)
+            .filter(|r| (r.kind.as_ref() == "goods" && r.id.starts_with("goods:formal_shipment:"))
+                || (r.kind.as_ref() == "freight_sale" && r.id.starts_with("sale:freight-lot:")))
+            .map(|r| (&*r.id, self.accounts[&*r.from].owner.as_str(), self.accounts[&*r.to].owner.as_str(), r.amount))
     }
 
     pub(crate) fn payment_party(&self, id: &str, sender: bool) -> Option<&str> {

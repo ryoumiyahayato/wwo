@@ -247,3 +247,24 @@ fn personal_tech_commissioned_branch_follows_current_sponsor_management() {
     assert!(w.player_technology(Category::Industry).iter().any(|r| r.owner == branch));
     assert!(!w.player_controls_research("organization:opening_berlin_merchant"));
 }
+
+#[test]
+fn p495_processor_needs_paid_machinery_and_keeps_its_selected_recipe() {
+    let (b, mut w, _plans) = opening();
+    let (mut project, actor, center) = order(&mut w, CITIES[0]);
+    project.id = "construction:ai_capital_soap_works--test_7".into();
+    w.macro_economy.set_test_local_inventory(&center, "machinery", 0.);
+    rejected(&mut w, &project, &actor, &center, "machinery");
+    w.macro_economy.set_test_local_inventory(&center, "machinery", 1.);
+    w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("machinery").unwrap().set_price(1000.);
+    let invoice = w.private_build_cost(&project, "place:berlin").unwrap();
+    assert_eq!(invoice, 36 + 19 + 16 + 7 + 10);
+    w.start_enterprise_construction(&actor, project.clone()).unwrap();
+    assert_eq!(w.macro_economy.local[&center].goods["machinery"].inventory, 0.99);
+    assert_eq!(w.ledger.payment(&receipt(&project, "machinery")).unwrap().amount, 10);
+    conserved(&w);
+    let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    let record = &restored.enterprises.construction.0[&project.id];
+    assert_eq!(record.economy.as_ref().unwrap().plant.recipe, "soap_works");
+    assert_eq!(restored.delivery_minute(&project), Some(0));
+}

@@ -182,7 +182,7 @@ fn legacy_migration_uses_only_remaining_backing_once() -> io::Result<()> {
 #[test]
 fn basket_rates_and_credit_stress_change_quotes() {
     let mut bank = Issuer::open(3000, 500, &mut Wallet::default(), US);
-    assert!(bank.quote(None, 10_000).price_bp > BP);
+    assert!(bank.quote(None, 10_000, SovereignRating::Aaa).price_bp > BP);
     for _ in 0..7 {
         bank.observe(100, 800, false);
     }
@@ -213,19 +213,11 @@ fn day(w: &mut InitialWorld, d: i64) -> io::Result<()> {
         .rev()
         .take_while(|v| v.minute == (d - 1) * 1440)
         .count();
-    let initial_notes: i64 = w
-        .finance
-        .currency
-        .as_ref()
-        .unwrap()
-        .issuers
-        .values()
-        .map(|i| i.liability)
-        .sum();
     for _ in 0..96 {
         w.advance_migrated_domains(15, &BTreeMap::new())?;
     }
     assert_eq!(w.clock().snapshot().total_minutes, d * 1440);
+    let initial_notes:i64 = w.finance.currency.as_ref().unwrap().issuers.values().map(|i|i.liability).sum();
     let mut delta = 0;
     if w.banknote_quote(US).unwrap().suspension.is_none() {
         delta = if d % 2 == 1 { 10 } else { -10 };
@@ -401,10 +393,14 @@ fn p492_war_requires_pressure_and_low_combined_reserves() -> io::Result<()> {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn reserve_totals(&self) -> (i64,i64,i64,i64,i64,i64) {
+        self.finance.currency.as_ref().unwrap().reserve_totals()
+    }
+
     pub(in crate::formal_bootstrap) fn currency_balances(&self) -> serde_json::Value {
         let book = self.finance.currency.as_ref().unwrap();
         serde_json::json!({
-            "dealers": book.dealer, "cash": book.cash, "holders": book.holders,
+            "clearing": book.clearing, "dealers": book.dealer, "cash": book.cash, "holders": book.holders,
             "issuers": book.issuers.iter().map(|(id, b)|
                 (id, (b.reserves, b.liability, b.issued, b.retired, b.subscribed, b.paid_out))
             ).collect::<BTreeMap<_, _>>()
@@ -412,13 +408,14 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn check_492_reload(&self, b: &WorldBootstrap) -> io::Result<()> {
-        let slot = std::env::temp_dir().join(format!("wwo-492-state-{}.bin", std::process::id()));
+        let slot = std::env::temp_dir().join(format!("wwo-492-state-{}-{:?}.bin", std::process::id(), std::thread::current().id()));
         write_native_slot(&slot, self)?;
         let loaded = read_native_slot(&slot, b)?;
         std::fs::remove_file(slot)?;
         loaded.validate_banknotes()?;
         assert_eq!(self.clock().snapshot(), loaded.clock().snapshot());
         assert_eq!(self.currency_balances(), loaded.currency_balances());
+        assert_eq!(self.private_credit().retrofits, loaded.private_credit().retrofits);
         assert_eq!(self.ledger.cash_conservation(), loaded.ledger.cash_conservation());
         assert_eq!(self.macro_economy.shipments(), loaded.macro_economy.shipments());
         assert_eq!(serde_json::to_value(&self.freight)?, serde_json::to_value(&loaded.freight)?);

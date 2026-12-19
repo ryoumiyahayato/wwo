@@ -261,6 +261,7 @@ impl InitialWorld {
                 .ok_or_else(|| invalid("naval purchase overflow"))?;
             orders.push((good, self.retail_quote_at(&unit, &center, good, n)?, price));
         }
+        self.finance_shortfall(owner, total, self.clock.snapshot().total_minutes, reference, true)?;
         if self.ledger.default_account(owner).unwrap().available < total {
             return Ok(false);
         }

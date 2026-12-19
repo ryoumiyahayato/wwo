@@ -838,7 +838,12 @@ impl Operations {
             .is_some_and(|previous| self.network.routing_node(previous) != Some(origin_node)) {
             return Err(invalid("货运预约与货物原始出发地不一致。"));
         }
-        if reservation.plan.naval_origin.is_none() { reservation.plan.naval_origin = Some(origin.to_owned()); }
+        // A direct shipment already uses route.from. Preserve its implicit
+        // origin across reloads. Only a forwarded legacy lot needs migration.
+        if reservation.plan.naval_origin.is_none()
+            && self.network.routing_node(&reservation.plan.route.from) != Some(origin_node) {
+            reservation.plan.naval_origin = Some(origin.to_owned());
+        }
         Ok(())
     }
     pub fn traffic(&self, id: u64) -> Option<Traffic> { Some(self.state.reservations.get(&id)?.traffic) }

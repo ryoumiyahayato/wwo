@@ -249,7 +249,10 @@ impl Population {
                     let mut assigned = 0;
                     for &(category, points) in rows {
                         basis_points += points;
-                        let amount = count * basis_points / 10_000 - assigned;
+                        let amount = if key == "class" && self.history.classes.contains_key(pool) {
+                            let i = classes.iter().position(|&(name,_)| name == category).unwrap();
+                            self.market_classes(pool, count)[i]
+                        } else { count * basis_points / 10_000 - assigned };
                         assigned += amount;
                         if amount != 0 { *bucket.entry(category).or_default() += amount; }
                     }
@@ -280,9 +283,28 @@ fn household_classes(urban: bool) -> [(&'static str, u64); 4] {
 }
 
 impl Population {
+    /// Reweight the last settled occupations after births, deaths or migration.
+    /// Cumulative rounding keeps every person in exactly one class.
+    pub(crate) fn set_market_classes(&mut self, pool: &str, counts: [u64; 5]) {
+        assert_eq!(Some(counts.iter().sum::<u64>()), self.resident_pool(pool));
+        self.history.classes.insert(pool.to_owned(), counts);
+    }
+
     /// Class membership used for household accounts. Preserve unidentified households in their own pool.
     pub(crate) fn market_classes(&self, pool: &str, residents: u64) -> [u64; 5] {
         let (_, urban) = self.household_profile(pool);
+        if let Some(weights) = self.history.classes.get(pool) {
+            let total = u128::from(weights.iter().sum::<u64>());
+            let mut prefix = 0_u128;
+            let mut assigned = 0;
+            return weights.map(|n| {
+                prefix += u128::from(n);
+                let next = (prefix * u128::from(residents) / total) as u64;
+                let count = next - assigned;
+                assigned = next;
+                count
+            });
+        }
         let mut counts = [0; 5];
         let observed = self.opening.as_ref().and_then(|o| o.social.regions.get(pool))
             .and_then(|r| r.marginal_distributions.get("class"));
@@ -314,6 +336,45 @@ impl Population {
         }
         counts[4] = residents.saturating_sub(counts.iter().sum());
         counts
+    }
+}
+
+impl Population {
+    // Use the same observed labels and lower-bound scenarios as the social
+    // report without constructing a world-wide inspection per daily basket.
+    pub(super) fn habit_weights(&self, pool: &str, residents: u64) -> [f64; 5] {
+        let root = self.parent_unit(pool).unwrap_or(pool);
+        let (_, culture, faith) = cultural_scenario(root, pool);
+        let mut factors = [1.; 5];
+        for (key, scenario) in [("culture", culture), ("religion", faith)] {
+            let mut premium = [0.; 5];
+            let mut add = |name: &str, share: f64| {
+                for (v, w) in premium.iter_mut().zip(habit(name)) { *v += share * (w - 1.); }
+            };
+            if let Some(row) = self.opening.as_ref().and_then(|o| o.social.regions.get(pool))
+                .and_then(|r| r.marginal_distributions.get(key)) {
+                let left = self.history.social_outflow.get(pool).copied().unwrap_or(0);
+                for (label, count) in &row.counts {
+                    add(label, count.saturating_sub(left) as f64 / residents.max(1) as f64);
+                }
+            } else {
+                for &(label, bp) in scenario { add(label, bp as f64 / 10000.); }
+            }
+            for (f,p) in factors.iter_mut().zip(premium) { *f *= 1. + p; }
+        }
+        factors
+    }
+}
+
+// Tea, coffee, spirits, meat and sugar. Scenario sensitivities, with partial
+// observance. Unknown affiliations keep the regional basket.
+fn habit(label: &str) -> [f64; 5] {
+    match label {
+        "Han Chinese regional cultures" | "Japanese" | "Korean" => [1.35, 0.7, 1., 1., 0.9],
+        "Italian regional cultures" => [0.8, 1.35, 1.1, 1., 1.1],
+        "Muslim" | "Islam" | "Moslem" | "Mohammedan" => [1.2, 1.1, 0.15, 0.9, 1.15],
+        "Hindu" | "Hinduism" => [1.1, 1., 0.8, 0.5, 1.1],
+        _ => [1.; 5],
     }
 }
 

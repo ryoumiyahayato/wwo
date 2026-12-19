@@ -319,10 +319,25 @@ impl EnterpriseOpening {
                 line = Some((score, id, description, supported.max(0.01)));
             }
         }
+        // Opening workshops for local timber, coal and limestone. Use
+        // workshop lots (1/100 of an industrial batch), at most ten per day.
+        // The same remaining workers, capital, invoice and input checks
+        // apply to all lines. A commission still needs a paying customer.
+        let upstream = [
+            ("sawmill", "锯木厂", "timber", 0.10),
+            ("coke_works", "焦化厂", "coal", 0.08),
+            ("cement_works", "水泥厂", "limestone", 0.35),
+        ].into_iter().filter_map(|(id, name, feed, fraction)| {
+            let recipe = production_recipe(id)?;
+            let index = economy.commodity_index(feed)?;
+            let supply = inputs.resources.capacity(index, 1., None);
+            let lots = (fraction * supply / recipe.outputs[0].units).min(0.10);
+            (lots >= 0.01).then_some((id, name, lots))
+        });
         for (id, description, processing) in line.into_iter().map(|(_, id, name, lots)| (id, name, lots)).chain([
             ("coal_mine", "煤矿", 0.), ("iron_mine", "铁矿", 0.),
             ("copper_mine", "铜矿", 0.), ("cotton_plantation", "棉场", 0.),
-        ]) {
+        ]).chain(upstream) {
             let recipe = production_recipe(id).ok_or_else(|| invalid("missing opening industry recipe"))?;
             let output = &recipe.outputs[0];
             let good = output.commodity_id.as_str();
@@ -358,6 +373,13 @@ impl EnterpriseOpening {
             budget -= cost * plant.daily_capacity;
             // Prepay nonlocal inputs from the same capital budget. A kit can
             // only include whole shifts actually for sale in this catchment.
+            // Several new lines share the mill's fuel shelf. Do not prepay
+            // a second kit against the same unwithdrawn D0 inventory.
+            // Buy the inputs from live stocks at production time instead.
+            if matches!(id, "sawmill" | "coke_works" | "cement_works") {
+                plants.push(plant);
+                continue;
+            }
             for (good, &qty) in &plant.inputs {
                 let index = economy.commodity_index(good).unwrap();
                 if slots.produces(index) { continue; }
@@ -548,7 +570,8 @@ impl Enterprises {
     }
 
     pub(super) fn industry_diagnostics(&self, opening: &EnterpriseOpening, day: i64,
-        credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) -> Vec<Diagnostic> {
+        credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit,
+        auctions: &crate::formal_bootstrap::finance::auction::AuctionBook) -> Vec<Diagnostic> {
         let mut errors = Vec::new();
         let empty = BTreeMap::new();
         let rows = self.industry_batches.as_ref().unwrap_or(&empty);
@@ -560,7 +583,14 @@ impl Enterprises {
                 let plant = opening.industry.get(firm).or_else(|| self.workshops.get(firm).map(|w| &w.plant))
                     .or_else(|| self.construction.plant(firm));
                 let plant = self.lines.get(firm).map(|line| &line.plant).or(plant);
-                if !rows.contains_key(firm) || plant.is_none_or(|p| stock.len() != p.opening_stock_milli.len()
+                // Before the first shift only paid inventory sales reduce opening lots.
+                let cleared = auctions.last_sale(firm).is_some() && plant.is_some_and(|p| stock.iter().all(|(g,q)| {
+                    let sold: i128 = auctions.sales().filter(|(l,_)| l.firm == *firm)
+                        .map(|(l,_)| i128::from(l.inventory.get(g).copied().unwrap_or(0))
+                            - i128::from(l.prepaid.get(g).copied().unwrap_or(0))).sum();
+                    i128::from(*q) + sold == i128::from(p.remaining_material_milli(g))
+                }));
+                if !rows.contains_key(firm) && !cleared || plant.is_none_or(|p| stock.len() != p.opening_stock_milli.len()
                     || stock.iter().any(|(id, qty)| p.opening_stock_milli.get(id).is_none_or(|cap| !(0..=*cap).contains(qty)))) {
                     errors.push(enterprise_error(firm, "industry_materials_milli", "厂内预付料归属、品种或余额无效"));
                 }
@@ -616,14 +646,16 @@ impl Enterprises {
 mod pm_tests {
     use super::*;
     #[test]
-    fn production_switch_installs_all_53_bills_without_inheriting_old_goods() -> io::Result<()> {
+    fn production_switch_installs_all_82_bills_without_inheriting_old_goods() -> io::Result<()> {
         let world = crate::formal_bootstrap::WorldBootstrap::load()?.create("united_states_1900")?;
         let mut seen = 0;
         for m in crate::tech_pm::catalog().methods() {
             let mut site = world.industrial_plants().map(|(p,_)| p).find(|p| p.recipe == m.recipe && p.batch_scale() == 1)
                 .cloned().map(Ok).unwrap_or_else(|| {
                     let p = world.industrial_plants().find(|(p,_)| p.recipe == "steelworks").unwrap().0;
-                    IndustrialPlant::workshop_plant(1, "PM", &p.polity, &p.district, p.district_id, &p.labor_pool, &m.recipe)
+                    let recipe = production_recipe(&m.recipe).unwrap();
+                    IndustrialPlant::market_plant("pm", "PM", &p.polity, &p.district, p.district_id,
+                        &p.labor_pool, recipe, 1., 100_000).map(|site| site.unwrap())
                 })?;
             let scale = site.batch_scale();
             site = site.with_method(m);
@@ -646,7 +678,7 @@ mod pm_tests {
             assert_eq!(site.resource_lot().is_some(), m.source_kg.keys().any(|k| k != "air_water"), "{}", m.id);
             seen += 1;
         }
-        assert_eq!(seen, 53);
+        assert_eq!(seen, 82);
         Ok(())
     }
 }

@@ -1,5 +1,6 @@
 //! Country statistics describe aggregate access. Named corridors supply rail edges.
 pub mod geometry;
+mod local_stations;
 
 use super::{
     NodeKind, SegmentProfile, TransportMode, TransportNetwork, TransportNode, TransportSegment,
@@ -242,6 +243,13 @@ impl TransportNetwork {
     }
     pub fn capital_node(&self, polity: &str) -> Option<&str> {
         self.catalogue.capitals.get(polity).map(String::as_str)
+    }
+    pub(crate) fn market_capital(&self, unit: &str) -> Option<&str> {
+        match unit {
+            "kingdom_of_bhutan" => Some("hub:kingdom_of_bhutan:punakha"),
+            "moroccan_sultanate" => Some("hub:moroccan_sultanate:fez"),
+            _ => self.capital_node(unit),
+        }
     }
     pub fn map_identities(&self) -> impl Iterator<Item = (&str, &MapIdentity)> {
         self.catalogue
@@ -627,6 +635,10 @@ pub(super) fn load(
             b.catalogue.capitals.insert(id.clone(), hub);
         }
     }
+    // Dated market seats from Build 494 market.json. Keep the political
+    // catalogue's separate reference points and domestic access budgets.
+    b.city("kingdom_of_bhutan", Some("kingdom_of_bhutan"), "Punakha", Some([89.87743, 27.59137]));
+    b.city("moroccan_sultanate", Some("moroccan_sultanate"), "Fez", Some([-5.00028, 34.03313]));
     let mut external = Vec::new();
     for stats in domestic {
         let unit = stats.entity_id.clone();
@@ -693,6 +705,8 @@ pub(super) fn load(
         b.catalogue.remember_profile(id, historical);
     }
     b.import_map_identities(sources)?;
+    // Bind census identities to the final physical stops too.
+    b.bind_local_stations()?;
     b.bind_population(sources)?;
     // Existing plans retain their identifiers and booked capacity. New routes
     // use only the current access legs and cannot bypass a named railway.

@@ -15,8 +15,12 @@ const BP: i64 = 10_000;
 pub mod banknotes;
 #[path = "formal_finance/private_credit.rs"]
 pub mod private_credit;
+#[path = "formal_finance/retrofit_loan.rs"]
+pub mod retrofit_loan;
 #[path = "formal_finance/personal_market.rs"]
 pub mod personal_market;
+#[path = "formal_finance/auction.rs"]
+pub mod auction;
 #[path = "formal_finance/bankruptcy.rs"]
 mod bankruptcy;
 #[path = "formal_finance/credit_world.rs"]
@@ -34,7 +38,7 @@ mod credit_orders;
 pub use credit_orders::PrivateFinanceOrder;
 #[cfg(test)]
 #[path = "formal_finance/credit_tests.rs"]
-mod credit_tests;
+pub(super) mod credit_tests;
 #[cfg(test)]
 #[path = "formal_finance/credit_audit_investment_tests.rs"]
 mod credit_audit_investment_tests;
@@ -138,6 +142,8 @@ pub(super) struct Finance {
     pub(super) government_stores_milli: BTreeMap<String, BTreeMap<String, i64>>,
     #[serde(default)]
     pub(crate) private_credit: private_credit::PrivateCredit,
+    #[serde(default)]
+    pub(crate) auctions: auction::AuctionBook,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     weekly_shortages: Option<rolling_credit::WeeklyShortages>,
     rates: BTreeMap<String, TaxRates>,
@@ -290,6 +296,9 @@ impl BondOrder {
 
 impl Finance {
     pub(super) fn close_debts(&mut self, ledger: &Ledger, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
+        if let Some(book) = &self.currency {
+            book.keep_fiscal_receipts(live);
+        }
         for (reference, _, id, _, _, minute, _) in ledger.debt_receipts() {
             if minute >= cutoff || ledger.disputed(id) {
                 live.references.insert(reference.to_owned());
@@ -441,6 +450,16 @@ impl InitialWorld {
     pub(super) fn service_government_debt(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         let minute = day * MINUTES_PER_DAY;
+        let mut dues = BTreeMap::<String, i64>::new();
+        for debt in self.finance.debts.values().filter(|d| d.late(day)) {
+            let due = debt.due(day);
+            let total = dues.entry(debt.government.clone()).or_default();
+            *total = total.saturating_add(due.interest - debt.paid.interest)
+                .saturating_add(due.principal - debt.paid.principal);
+        }
+        for (issuer, amount) in dues {
+            self.finance_shortfall(&issuer, amount, minute, "debt", false)?;
+        }
         for (reference, debt) in &mut self.finance.debts {
             if !debt.late(day) {
                 continue;

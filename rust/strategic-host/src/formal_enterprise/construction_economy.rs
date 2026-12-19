@@ -27,7 +27,14 @@ pub(crate) struct ConstructionEconomy {
 #[serde(deny_unknown_fields)]
 struct SettledConstruction {
     delivery: Option<i64>,
-    materials_paid: [i64; 3],
+    materials_paid: Vec<i64>,
+}
+
+impl ConstructionStart {
+    // Keep the selected recipe stable through save/load and later price changes.
+    pub(in crate::formal_bootstrap) fn capital_recipe(&self) -> Option<&str> {
+        self.id.strip_prefix("construction:ai_capital_")?.split_once("--").map(|p| p.0)
+    }
 }
 
 impl ConstructionRecord {
@@ -89,8 +96,15 @@ impl InitialWorld {
         }
         // A merchant can commission a processor for goods in its existing trade.
         // Extraction is excluded: buying a building cannot create a resource deposit.
+        let selected = project.capital_recipe();
+        let goods = match (selected, self.organization_directory.core_goods.get(&org.id)) {
+            (None, Some(&n)) => &org.goods[..n],
+            _ => &org.goods[..],
+        };
         let recipe = crate::formal_population::workforce::production_recipes().iter()
-            .filter(|r| !r.inputs.is_empty() && r.outputs.iter().any(|g| org.goods.contains(&g.commodity_id)))
+            .filter(|r| selected.is_none_or(|id| r.recipe_id == id && org.is_merchant()
+                && crate::tech_pm::catalog().method(id).is_ok()))
+            .filter(|r| !r.inputs.is_empty() && r.outputs.iter().any(|g| goods.contains(&g.commodity_id)))
             .min_by_key(|r| &r.recipe_id).ok_or_else(|| invalid("enterprise has no supported processing recipe"))?;
         let key = project.id.strip_prefix("construction:").filter(|s| crate::formal_bootstrap::local_id(s))
             .ok_or_else(|| invalid("invalid construction plant identity"))?;

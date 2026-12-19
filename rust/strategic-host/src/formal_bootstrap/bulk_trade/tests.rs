@@ -15,6 +15,28 @@ const ROME: &str = "place:rome";
 const ZURICH: &str = "place:zurich";
 const SUGAR: &str = "sugar";
 
+#[test]
+fn p495_local_quotas_preserve_bulk_cover_and_charge_transit_loss() {
+    let mut w = WorldBootstrap::load().unwrap().create("british_isles_1900").unwrap();
+    let rail = w.transport.quote_service("place:paris", "station:fr:saint_denis",
+        ModeSet::ALL, 1, 0, Traffic::Trade).unwrap();
+    let ocean = w.transport.quote_service("place:london", NEW_YORK,
+        ModeSet::ALL, 1, 0, Traffic::Trade).unwrap();
+    for good in ["bread", "meat", "milk"] {
+        assert!(w.macro_economy.center_terms(good).unwrap().2 > 0.);
+        assert!(w.macro_economy.freight_terms(good).is_none());
+        let ratio = saleable(good, &rail, 0);
+        assert!(ratio > 0. && ratio < 1.);
+        assert_eq!(saleable(good, &ocean, 0), 0.);
+        assert!((fresh_yield(good, 120) - fresh_yield(good, 60).powi(2)).abs() < 1e-12);
+    }
+    for good in ["coal", "timber"] {
+        assert_eq!(available_reserve(good, 10., 20., 45.), 0.);
+        assert_eq!(available_reserve(good, 10., 10., 45.), 10.);
+        assert_eq!(available_reserve(good, 10., 0., 45.), 20.);
+    }
+}
+
 fn entry<'a>(map: &'a mut Value, key: &str) -> &'a mut Value {
     &mut map[1].as_array_mut().unwrap().iter_mut().find(|p| p[0] == key).unwrap()[1]
 }
@@ -1403,6 +1425,53 @@ fn p490_slot_fallback_respects_late_window_and_requotes_without_priority_leak() 
         assert_eq!(got, [Some((2., 200 + two)), Some((1., 100 + one)), None]);
         assert!(!closed);
     }
+}
+
+#[test]
+fn p496b_funded_coke_forward_order_retries_without_double_counting() {
+    let mut w = three_continent_bootstrap().create("german_empire").unwrap();
+    let setup = competing_buyers(&mut w, "cotton_cloth", 8.);
+    let mut valid = setup.iter().find(|o| o.destination.place == BERLIN).unwrap().clone();
+    let good = "coke";
+    valid.good = Arc::new(good.into());
+    valid.mass = w.macro_economy.center_terms(good).unwrap().0;
+    valid.need = 1.;
+    valid.ask = 10.;
+    valid.bid = 1_000_000.;
+    let origin = valid.origin.pool.stock.clone();
+    let dest = valid.destination.pool.stock.clone();
+    // A rejected offer from another origin must not use this buyer's order.
+    let mut bad = valid.clone();
+    bad.origin = Arc::clone(&setup.iter().find(|o| o.destination.place == TOKYO).unwrap().destination);
+    bad.bid = bad.ask;
+    let rejected_origin = bad.origin.pool.stock.clone();
+    for market in [&origin, &rejected_origin, &dest] {
+        w.macro_economy.set_test_local_inventory(market, good, 0.);
+        let node = w.macro_economy.local.get_mut(market).unwrap();
+        node.goods.get_mut(good).unwrap().produced = 0.;
+        node.input_orders.remove(good);
+    }
+    w.macro_economy.local.get_mut(&dest).unwrap().input_orders.insert(good.into(), 1.);
+    let b = &InboundBook::default();
+    let before = w.ledger.snapshot();
+    let posted = |w: &InitialWorld, from: &str| {
+        w.macro_economy.local[from].export_bids.get(good).copied().unwrap_or_default()
+    };
+    w.place_restock_bids(vec![valid.clone()], b).unwrap();
+    let once = posted(&w, &origin);
+    assert!(once >= 0.001 && once <= 1., "payable coke lot: {once}");
+    w.place_restock_bids(vec![bad.clone()], b).unwrap();
+    assert_eq!(posted(&w, &rejected_origin), 0.);
+    w.place_restock_bids(vec![bad, valid.clone(), valid.clone()], b).unwrap();
+    assert_eq!(posted(&w, &origin), once);
+    assert_eq!(posted(&w, &rejected_origin), 0.);
+    let mut covered = InboundBook::default();
+    covered.all.insert((dest.clone(), good.into()), 1.);
+    covered.soon.insert((dest, good.into()), 1.);
+    w.place_restock_bids(vec![valid], &covered).unwrap();
+    assert_eq!(posted(&w, &origin), 0.);
+    assert_eq!(w.ledger.snapshot(), before);
+    assert!(w.macro_economy.shipments().is_empty());
 }
 
 #[test]

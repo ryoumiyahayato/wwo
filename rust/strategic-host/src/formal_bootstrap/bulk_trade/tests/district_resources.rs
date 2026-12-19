@@ -109,9 +109,12 @@ fn physical_ore_oil_and_processing_across_three_continents() {
             row.inventory = if id == raw { 0. } else { *milli as f64 / 1000. };
             row.set_price(85.);
         }
-        let output = node.goods.get_mut(product).unwrap();
-        output.set_price(1000.);
-        output.inventory = 0.;
+        // Isolate the arriving feedstock. The refinery also makes
+        // chemicals: a full co-product shelf blocks the entire joint run.
+        for id in plant.outputs.keys() {
+            node.goods.get_mut(id).unwrap().inventory = 0.;
+        }
+        node.goods.get_mut(product).unwrap().set_price(1000.);
         node.set_test_factory_order(product, plant.outputs[product] as f64 / 1000.);
         let process = |w: &mut InitialWorld, minute| {
             w.macro_economy
@@ -181,19 +184,30 @@ fn physical_ore_oil_and_processing_across_three_continents() {
         // wages to isolate the producer's cash constraint on a profitable order.
         let market = &mut world.macro_economy;
         market.local.get_mut(&center).unwrap().goods.get_mut(raw).unwrap().set_price(85.);
-        let costs = plant.inputs.iter().map(|(good, milli)| {
+        let inputs = plant.inputs.iter().map(|(good, milli)| {
             market.industrial_input_price(&center, good) * *milli as f64 / 1000.
-        }).sum::<f64>() + market.industrial_wage_bill(&plant, &center, plant.workers_per_batch, 10_000);
+        }).sum::<f64>();
         let output_units = plant.outputs[product] as f64 / 1000.;
-        let node = world.macro_economy.local.get_mut(&center).unwrap();
-        node.goods.get_mut(product).unwrap().set_price((costs + 100.) / output_units);
+        // Price the whole lot, including coproducts. Piece wages can
+        // change with the output quote, so re-evaluate them after repricing.
+        let other = plant.outputs.iter().filter(|(id, _)| id.as_str() != product)
+            .map(|(id, qty)| market.local[&center].goods[id].unit_price() * *qty as f64 / 1000.)
+            .sum::<f64>();
+        for _ in 0..32 {
+            let costs = inputs + market.industrial_wage_bill(&plant, &center, plant.workers_per_batch, 10_000);
+            let stock = market.local.get_mut(&center).unwrap().goods.get_mut(product).unwrap();
+            let previous = stock.unit_price();
+            stock.set_price((costs + 100. - other) / output_units);
+            if stock.unit_price() == previous { break; }
+        }
+        let node = market.local.get_mut(&center).unwrap();
         node.set_test_factory_order(product, output_units);
         let producer_cash = std::mem::replace(&mut node.producer_cash, 0.);
         assert_eq!(process(&mut world, arrival), 0);
         let node = world.macro_economy.local.get_mut(&center).unwrap();
         assert_eq!(node.goods[raw].inventory, units as f64);
         node.producer_cash = producer_cash;
-        assert_eq!(process(&mut world, arrival), 1);
+        assert_eq!(process(&mut world, arrival), 1, "{recipe} at {destination}");
         assert!(world.ledger.default_account(&plant.firm()).unwrap().cash > firm_cash);
         assert_eq!(world.macro_economy.local[&center].goods[raw].inventory, 0.);
     }

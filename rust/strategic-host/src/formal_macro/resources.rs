@@ -441,6 +441,39 @@ mod tests {
     }
 
     #[test]
+    fn p495c_shift_reallocates_real_harvest_and_buys_grain() {
+        let (mut economy, mut pop) = wheat_market(10., 1.);
+        let slots = Arc::new(Catchment::from(vec![district(1, 1., &[
+            (economy.commodity_index("wheat").unwrap(), 10.),
+            (economy.commodity_index("tea").unwrap(), 10.),
+        ])]));
+        pop.get_mut("local").unwrap().resources =
+            ResourceDay::new(&slots, 100_000, 1., &BTreeMap::new(), |_| true);
+        let prices = economy.local["local"].goods.clone();
+        let mut before = [0.; 2];
+        for day in 1..=91 {
+            let node = economy.local.get_mut("local").unwrap();
+            node.goods.clone_from(&prices);
+            node.producer_cash = 1e9;
+            node.nutrition = if day == 91 { 0.7 } else { 1. };
+            node.goods.get_mut("tea").unwrap().set_price(prices["tea"].unit_price() * 10.);
+            node.set_test_factory_order("tea", 0.1);
+            economy.settle_local_markets(&pop).unwrap();
+            let node = &economy.local["local"];
+            let output = ["wheat","tea"].map(|id| node.goods[id].produced);
+            match day {
+                89 => before = output,
+                90 => {
+                    assert!(output[0] < before[0] && output[1] > before[1]);
+                    assert!(node.funded_household_orders("wheat")[0] > 0.);
+                }
+                91 => assert_eq!(output, before),
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
     fn p69_harvest_feeds_smallholders_before_cash_checkout() {
         for (limit, kept, shortage) in [(0.5, 0.5, 0.5), (10., 1., 0.)] {
             let (mut economy, pop) = wheat_market(limit, 1.);

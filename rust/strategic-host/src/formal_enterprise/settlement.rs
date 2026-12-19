@@ -289,10 +289,11 @@ impl InitialWorld {
                     crew = (crew as f64 / factor).ceil().max(1.) as i64;
                 } else { capacity = 0; }
             }
+            capacity = self.finance.auctions.shift_limit(&firm, day, capacity);
             let shift_hours = plant.shift_hours();
             let hours_limit = (*remaining / (shift_hours * crew) as f64).floor() as i64;
             let regular = ((*adults + documented) / crew).min(hours_limit);
-            let private = !public.contains(&plant.account());
+            let private = !public.contains(&plant.account()) && !self.finance.auctions.state_owned(&firm);
             let base_bp = crisis.wage_bp(plant.district_id);
             let wage_bp = if private && !stopped && !crisis.strikes(plant.district_id) {
                 let capacity = self.enterprises.industry_restart_limits.get(&firm)
@@ -461,12 +462,8 @@ impl InitialWorld {
         let minute = boundary.snapshot().total_minutes;
         let mut quotes = BTreeMap::new();
         for (center, _, firm, worked) in &service {
-            let unit = &self.macro_economy.local[center].unit;
-            let bill = [("steel", worked / 40), ("machinery", worked / 350)]
-                .into_iter().filter(|(_, q)| *q > 0).try_fold(0_i64, |sum, (good, q)| {
-                    let cost = self.macro_economy.construction_input_quote(unit, center, good, q).ok()?;
-                    sum.checked_add(cost)
-                });
+            let bill = self.macro_economy.factory_service_budget_quote(
+                center, &[("steel", worked / 40), ("machinery", worked / 350)]);
             if let Some(cost) = bill { quotes.insert(firm.clone(), cost); }
         }
         let overhauls = if opening.is_empty() { BTreeMap::new() } else { self.factory_overhauls() };
@@ -504,11 +501,59 @@ mod tests {
     };
     use std::sync::Arc;
 
-    #[test]
-    fn small_cohort_hiring_premiums_require_funded_profitable_shifts() {
-        use crate::formal_bootstrap::{WorldBootstrap, MINUTES_PER_DAY};
-        let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
-        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    const MILLS: [&str; 2] = [
+        "firm:market_opening_market_center_place_ghent_flour_mill",
+        "firm:market_opening_market_center_place_istanbul_flour_mill",
+    ];
+
+    // Local inputs require no carriage. Each mill has a paid order and
+    // materials for a shift. Only the first day's hours are unavailable.
+    fn hiring_fixture(world: &mut InitialWorld) {
+        let mut opening = EnterpriseOpening::default();
+        let before = world.ledger.cash_conservation();
+        for firm in MILLS {
+            let plant = world.enterprise_opening.industry[firm].clone();
+            let center = world.credit_center(&plant).unwrap();
+            let batches = 1;
+            for (good, units) in &plant.inputs {
+                world.macro_economy.set_test_local_inventory(&center, good, (units * batches) as f64 / 1000.);
+            }
+            let good = "flour";
+            let quantity = plant.outputs[good] as f64 * batches as f64 / 1000.;
+            world.macro_economy.set_test_local_inventory(&center, good, 0.);
+            let price = 2_000.;
+            let bill = (quantity * price).ceil() as i64;
+            world.prepay_test_order(firm, &center, good, bill);
+            let node = world.macro_economy.local.get_mut(&center).unwrap();
+            node.goods.get_mut(good).unwrap().set_price(price);
+            node.set_test_factory_order(good, quantity);
+            let payer = world.ledger.cash_accounts().filter(|(_, role, _)| *role == "r1_cohort")
+                .max_by_key(|(_, _, cash)| *cash).unwrap().0.to_owned();
+            world.ledger.transfer(&format!("fixture:payroll:{firm}"), &payer,
+                &plant.account(), bill, 0, "goods", firm).unwrap();
+            opening.industry.insert(firm.into(), plant);
+        }
+        world.enterprise_opening = Arc::new(opening);
+        assert_eq!(world.ledger.cash_conservation(), before);
+    }
+
+    fn settle_hiring_day(world: &mut InitialWorld, day: i64) {
+        world.clock.advance_minutes(crate::formal_clock::MINUTES_PER_DAY).unwrap();
+        let mut inputs = world.local_economic_inputs(&BTreeMap::new());
+        for firm in MILLS {
+            let plant = &world.enterprise_opening.industry[firm];
+            let center = world.credit_center(plant).unwrap();
+            let available = &mut inputs.get_mut(&center).unwrap().hours;
+            if day == 1 {
+                *available = 0.;
+            } else {
+                assert!(*available >= (plant.shift_hours() * plant.workers_per_batch) as f64);
+            }
+        }
+        world.settle_industrial_plants(world.clock(), &mut inputs).unwrap();
+    }
+
+    fn vacancies(world: &InitialWorld) -> BTreeMap<String, (String, i64)> {
         let indexed = world.shift_labor(world.clock());
         let mut vacancies = BTreeMap::new();
         for (plant, _) in world.industrial_plants() {
@@ -529,8 +574,11 @@ mod tests {
                 plant.firm(), q.crew);
             vacancies.insert(plant.firm(), (q.center.clone(), balance));
         }
-        let minute = 2 * MINUTES_PER_DAY;
-        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        vacancies
+    }
+
+    fn paid_hires(world: &InitialWorld, vacancies: &BTreeMap<String, (String, i64)>) -> std::collections::BTreeSet<String> {
+        let minute = 2 * crate::formal_clock::MINUTES_PER_DAY;
         let mut hired = std::collections::BTreeSet::new();
         for (plant, _) in world.industrial_plants() {
             let firm = plant.firm();
@@ -546,6 +594,35 @@ mod tests {
             hired.insert(plant.polity.clone());
         }
         println!("day=2 vacancies={} resumed_with_paid_premium={hired:?}", vacancies.len());
+        hired
+    }
+
+    #[test]
+    #[ignore = "natural opening observation, no guaranteed employers"]
+    fn observe_small_cohort_hiring() {
+        use crate::formal_bootstrap::{WorldBootstrap, MINUTES_PER_DAY};
+        let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let vacancies = vacancies(&world);
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        paid_hires(&world, &vacancies);
+        let (cash, authorized) = world.ledger.cash_conservation();
+        assert_eq!(cash, authorized);
+    }
+
+    #[test]
+    fn small_cohort_hiring_premiums_require_funded_profitable_shifts() {
+        use crate::formal_bootstrap::WorldBootstrap;
+        let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        hiring_fixture(&mut world);
+        settle_hiring_day(&mut world, 1);
+        let vacancies = vacancies(&world);
+        for firm in MILLS {
+            assert!(vacancies.contains_key(firm), "{firm}: {:?}", world.stopped_plant_attributions().get(firm));
+            assert!(private_distribution::hiring_bid(world.stopped_plant_attributions().get(firm), 2));
+        }
+        settle_hiring_day(&mut world, 2);
+        let hired = paid_hires(&world, &vacancies);
         assert!(hired.len() > 1);
         let (cash, authorized) = world.ledger.cash_conservation();
         assert_eq!(cash, authorized);
@@ -863,6 +940,8 @@ mod tests {
                 assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Operating);
             }
         }
+        // The six-batch operator contract is specific to pre-auction saves.
+        crate::formal_bootstrap::finance::credit_tests::legacy_administration(&mut world, BORROWER);
         assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Administration);
         assert_eq!(world.private_credit().cases[BORROWER].opened_day, 4);
         assert_eq!(world.private_credit().cases[BORROWER].workers_at_filing, 12_000);

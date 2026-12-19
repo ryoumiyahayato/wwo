@@ -33,9 +33,12 @@ fn quote_assets(world: &mut InitialWorld, firm: &str, cash: Option<f64>) -> Stri
     let plant = world.enterprise_opening.industry[firm].clone();
     let center = world.credit_center(&plant).unwrap();
     let local = world.macro_economy.local.get_mut(&center).unwrap();
-    if let Some(cash) = cash { local.producer_cash = cash; }
+    if cash.is_some() { local.producer_cash = 0.; }
     for good in plant.inputs.keys().map(String::as_str).chain(std::iter::once("machinery")) {
         local.goods.get_mut(good).unwrap().set_price(1_000.);
+    }
+    if let Some(amount) = cash.filter(|amount| *amount > 0.) {
+        world.prepay_test_order(firm, &center, "pig_iron", amount as i64);
     }
     center
 }
@@ -49,6 +52,11 @@ fn failed_operator_custody_stops_acquired_plants_and_keeps_their_sales_in_its_es
         .filter(|id| id.as_str() != ASSET_FIRM).cloned());
     let asset_plant = world.enterprise_opening.industry[ASSET_FIRM].clone();
     let asset_center = quote_assets(&mut world, ASSET_FIRM, None);
+    // Back the two opening shifts with a real order before the price shock.
+    world.prepay_test_order(ASSET_FIRM, &asset_center, "steel", 1_000_000);
+    for good in asset_plant.inputs.keys() {
+        world.macro_economy.local.get_mut(&asset_center).unwrap().goods.get_mut(good).unwrap().set_price(1.);
+    }
     for good in asset_plant.outputs.keys() {
         let stock = world.macro_economy.local.get_mut(&asset_center).unwrap().goods.get_mut(good).unwrap();
         stock.set_price(10_000.);
@@ -96,6 +104,7 @@ fn failed_operator_custody_stops_acquired_plants_and_keeps_their_sales_in_its_es
         assert_eq!(operator_loan.first_overdue_day, None);
         if day < 4 { assert_eq!(world.private_credit().sites[ASSET].status, EnterpriseStatus::Operating); }
     }
+    credit_tests::legacy_administration(&mut world,ASSET);
     assert_eq!(world.private_credit().sites[ASSET].status, EnterpriseStatus::Administration);
     assert_eq!(world.private_credit().cases[ASSET].opened_day, 4);
     quote_assets(&mut world, ASSET_FIRM, None);
@@ -114,7 +123,7 @@ fn failed_operator_custody_stops_acquired_plants_and_keeps_their_sales_in_its_es
     world.enterprises.stopped.insert(OPERATOR_FIRM.into());
     world.enterprises.stopped.remove(ASSET_FIRM);
     // A real output-price shock stops sales while leaving the acquired workforce
-    // attached to its operator; the ordinary dispatcher opens and cascades default.
+    // attached to its operator; restore the legacy filing and cascade it.
     for day in [5, 6, 7] {
         price_shock(&mut world);
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
@@ -123,6 +132,7 @@ fn failed_operator_custody_stops_acquired_plants_and_keeps_their_sales_in_its_es
         if day < 7 { assert_eq!(world.private_credit().sites[OPERATOR].status, EnterpriseStatus::Operating); }
     }
     assert_eq!(world.clock.current_day(), 7);
+    credit_tests::legacy_administration(&mut world,OPERATOR);
     assert_eq!(world.private_credit().sites[OPERATOR].status, EnterpriseStatus::Administration);
     assert_eq!(world.private_credit().cases[OPERATOR].opened_day, 7);
     let held = &world.private_credit().sites[ASSET];

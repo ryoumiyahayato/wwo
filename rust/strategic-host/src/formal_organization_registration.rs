@@ -633,6 +633,13 @@ impl InitialWorld {
                 return Err(invalid("organization settlement account differs from its registered firm"));
             }
             if org.is_merchant() {
+                if let Some(manager) = self.work.merchant_manager(firm) {
+                    if org.principal() != Some(manager) && !self.local_merchant_deputy(org, manager)
+                        && !matches!(self.organization_role(org, manager),
+                        Some(OrganizationRole::Owner | OrganizationRole::Manager)) {
+                        return Err(invalid("商号经理合同与登记权限不符。"));
+                    }
+                }
                 let subscription = format!("partnership:{}", org.id);
                 let payer = if let Some(minute) = self.ledger.payment_minute(&subscription) {
                     let owner = self.identities.keys().find(|id| self.was_controller_at(id, minute)
@@ -684,6 +691,78 @@ impl InitialWorld {
                                 terms.hours * terms.wage_per_hour, "equity_issue", &org.id)
     }
 
+    // Only a vacant independent shop can delegate operations to a resident.
+    // Keep the founder's title and all equity, estate and partnership rights.
+    fn independent_merchant(&self, org: &Organization) -> bool {
+        org.is_merchant() && self.organization_members.appointments.contains(&org.id)
+            && !self.enterprises.equity.contains_key(&org.id)
+            && self.enterprises.construction.sponsor(&org.id).is_none()
+    }
+
+    fn local_merchant_deputy(&self, org: &Organization, person: &str) -> bool {
+        self.independent_merchant(org) && self.person_home(person) == Some(&org.place)
+            && self.person_age_years(person).is_ok_and(|age| age >= 18)
+            && self.ledger.default_account(person).is_some()
+    }
+
+    pub(super) fn merchant_operator<'a>(&'a self, org: &'a Organization) -> Option<&'a str> {
+        let present = |person: &&str| self.current_place(person) == Some(org.place.as_str())
+            && self.organization_can_manage(&org.id, person);
+        org.principal().filter(present)
+            .or_else(|| self.work.merchant_manager(org.firm.as_deref()?).filter(present))
+            .or_else(|| self.named_people().find(present))
+    }
+
+    pub(super) fn appoint_merchant_managers(&mut self) -> io::Result<()> {
+        let shops: Vec<_> = self.organizations().filter(|o| o.is_merchant())
+            .map(|o| (o.id.clone(), o.firm.clone().unwrap())).collect();
+        for (id, firm) in shops {
+            let org = self.organization(&id).unwrap();
+            let operator = self.merchant_operator(org).map(str::to_owned);
+            if let Some(current) = self.work.merchant_manager(&firm).map(str::to_owned) {
+                if operator.as_deref() == Some(&current) || self.work.booking(&current).is_some() { continue; }
+                self.work.release(&current)?;
+            }
+            if !self.counter_open(&id) { continue; }
+            let org = self.organization(&id).unwrap();
+            let hire = operator.or_else(|| {
+                if !self.independent_merchant(org) { return None; }
+                let officers: BTreeSet<_> = self.appointed_officers().collect();
+                self.named_people().filter(|&p| p != self.player && !self.work.has_contract(p)
+                    && self.current_place(p) == Some(&org.place) && self.eligible_for_civil_work(p)
+                    && !self.character_action_busy(p) && self.local_merchant_deputy(org, p))
+                    .min_by_key(|&p| officers.contains(p)).map(str::to_owned)
+            });
+            if let Some(person) = hire.filter(|p| p != &self.player && !self.work.has_contract(p)
+                && self.eligible_for_civil_work(p) && self.ledger.default_account(p).is_some()) {
+                self.work.appoint_manager(&self.work_opening, &firm, &person)?;
+                if !self.organization_can_manage(&id, &person) {
+                    self.work.release(&person)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn book_merchant_managers(&mut self) -> io::Result<()> {
+        self.appoint_merchant_managers()?;
+        let managers: Vec<_> = self.organizations().filter(|o| o.is_merchant() && self.counter_open(&o.id))
+            .filter_map(|org| {
+                let person = self.work.merchant_manager(org.firm.as_deref()?)?;
+                let job = self.work.contract(&self.work_opening, person)?;
+                let payer = self.ledger.default_account(&job.employer)?;
+                (self.merchant_operator(org) == Some(person) && self.eligible_for_civil_work(person)
+                    && !self.character_action_busy(person)
+                    && payer.available - job.hours * job.wage_per_hour >= self.wages.unpaid_for(payer.account_id) as i64
+                    && self.work.can_book(&self.work_opening, person, Some(&org.place), self.clock))
+                    .then(|| (person.to_owned(), org.place.clone()))
+            }).collect();
+        for (person, place) in managers {
+            self.work.book(&self.work_opening, &person, Some(&place), self.clock)?;
+        }
+        Ok(())
+    }
+
     fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
         if let Some(chapter) = self.civic_chapter(&org.id) {
@@ -728,6 +807,11 @@ impl InitialWorld {
         }
         if self.work.contract(&self.work_opening, person)
             .is_some_and(|job| org.firm.as_deref() == Some(&job.employer)) {
+            if self.work.merchant_manager(org.firm.as_deref()?) == Some(person)
+                && self.local_merchant_deputy(org, person)
+                && org.principal().and_then(|p| self.current_place(p)) != Some(&org.place) {
+                return Some(OrganizationRole::Manager);
+            }
             return Some(OrganizationRole::Employee);
         }
         self.organization_members.volunteers.get(&org.id)?.contains(person).then_some(OrganizationRole::Member)

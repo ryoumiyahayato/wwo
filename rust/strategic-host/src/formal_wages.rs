@@ -19,6 +19,8 @@ pub(crate) struct Claim {
     hours: i64,
     amount: i64,
     paid: i64,
+    #[serde(default)]
+    written_off: i64,
     from: String,
     to: String,
 }
@@ -57,9 +59,24 @@ impl WageClaims {
         self.claims.entry(id).or_insert_with(|| Claim {
             worker: worker.into(), job: job.id.clone(), employer: job.employer.clone(), denomination: CURRENCY.into(),
             work_day: day, due_day: day + job.wage_delay, hours: job.hours, amount: job.hours * job.wage_per_hour,
-            paid: 0, from: from.account_id.into(), to: to.account_id.into(),
+            paid: 0, written_off: 0, from: from.account_id.into(), to: to.account_id.into(),
         });
         Ok(())
+    }
+
+    pub(crate) fn arrears(&self, day: i64) -> impl Iterator<Item=(&str,&str,&str,i64)> {
+        self.claims.iter().filter(move |(_, c)| c.due_day <= day && c.amount > c.paid + c.written_off)
+            .map(|(id,c)| (id.as_str(), c.employer.as_str(), c.worker.as_str(), c.amount - c.paid))
+    }
+
+    pub(crate) fn settle_insolvent_work(&mut self, id: &str, paid: i64) {
+        let c = self.claims.get_mut(id).expect("filed work");
+        c.paid += paid;
+        c.written_off = c.amount - c.paid;
+    }
+
+    pub(crate) fn wage_losses(&self) -> impl Iterator<Item=(&str,i64)> {
+        self.claims.iter().filter(|(_,c)| c.written_off > 0).map(|(id,c)| (id.as_str(),c.written_off))
     }
 
     pub(crate) fn claims(&self) -> &BTreeMap<String, Claim> { &self.claims }
@@ -76,16 +93,26 @@ impl WageClaims {
 
     pub(crate) fn unpaid_for(&self, account: &str) -> u64 {
         self.claims.values().filter(|c| c.from == account)
-            .map(|c| (c.amount - c.paid) as u64).sum()
+            .map(|c| (c.amount - c.paid - c.written_off) as u64).sum()
+    }
+
+    pub(crate) fn military_pay_due(&self, day: i64) -> BTreeMap<String, i64> {
+        let mut due = BTreeMap::<String, i64>::new();
+        for c in self.claims.values().filter(|c| c.due_day <= day && c.from.starts_with("account:treasury:")
+            && crate::formal_work::Job::volunteer_terms(&c.job).is_some()) {
+            let amount = due.entry(c.employer.clone()).or_default();
+            *amount = amount.saturating_add(c.amount - c.paid - c.written_off);
+        }
+        due
     }
 
     pub(crate) fn military_pay_overdue(&self, government: &str, day: i64) -> bool {
-        self.claims.values().any(|c| c.employer == government && c.paid < c.amount
+        self.claims.values().any(|c| c.employer == government && c.paid < c.amount - c.written_off
             && c.due_day <= day && crate::formal_work::Job::volunteer_terms(&c.job).is_some())
     }
 
     pub(crate) fn oldest_unpaid_day(&self, person: &str, employer: &str) -> Option<i64> {
-        self.claims.values().filter(|claim| claim.worker == person && claim.employer == employer && claim.paid < claim.amount)
+        self.claims.values().filter(|claim| claim.worker == person && claim.employer == employer && claim.paid < claim.amount - claim.written_off)
             .map(|claim| claim.due_day).min()
     }
 
@@ -94,7 +121,7 @@ impl WageClaims {
     pub(crate) fn oldest_volunteer_arrears(&self, worker: &str, employer: &str, unit: &str) -> Option<i64> {
         self.oldest_unpaid_day(worker, employer)?;
         self.claims.values().filter(|c| c.worker == worker && c.employer == employer
-            && c.paid < c.amount && crate::formal_work::Job::volunteer_terms(&c.job).is_some_and(|(id, _)| id == unit))
+            && c.paid < c.amount - c.written_off && crate::formal_work::Job::volunteer_terms(&c.job).is_some_and(|(id, _)| id == unit))
             .map(|c| c.due_day).min()
     }
 
@@ -103,7 +130,8 @@ impl WageClaims {
     ) -> Vec<CompletedFirmWork<'a>> {
         let prefix = format!("work:{day}:");
         self.claims.range(prefix.clone()..).take_while(|(id, _)| id.starts_with(&prefix))
-            .filter(|(_, claim)| claim.employer == firm && claim.work_day == day)
+            // Management hours cannot fulfill a customer counter order.
+            .filter(|(_, claim)| claim.employer == firm && claim.work_day == day && !claim.job.starts_with("manager:"))
             .map(|(id, claim)| CompletedFirmWork {
                 work_id: id,
                 worker: &claim.worker,
@@ -112,7 +140,7 @@ impl WageClaims {
                 denomination: &claim.denomination,
                 accrued_wages: claim.amount,
                 paid_wages: claim.paid,
-                unpaid_wages: claim.amount - claim.paid,
+                unpaid_wages: claim.amount - claim.paid - claim.written_off,
             }).collect()
     }
 
@@ -143,7 +171,8 @@ impl WageClaims {
                 military_job = Some(terms);
             }
             let job = military_job.as_ref().or_else(|| opening.find(&claim.worker, &claim.job))
-                .or_else(|| opening.entry_job(&claim.job).filter(|_| named_actor(&claim.worker)))
+                .or_else(|| opening.entry_job(&claim.job).or_else(|| opening.manager_job(&claim.job))
+                    .filter(|_| named_actor(&claim.worker)))
                 .ok_or_else(|| invalid("unknown work terms"))?;
             // Existing per-person/day non-overlap remains absolute. Collective
             // labour is keyed by its distinct formal ServiceTarget, not wallet.
@@ -156,6 +185,7 @@ impl WageClaims {
                 || claim.employer != job.employer || claim.denomination != CURRENCY
                 || claim.hours != job.hours || claim.amount != job.hours * job.wage_per_hour
                 || claim.due_day != claim.work_day + job.wage_delay || !(0..=claim.amount).contains(&claim.paid)
+                || !(0..=claim.amount - claim.paid).contains(&claim.written_off)
                 || ledger.default_account(&claim.employer).map(|account| account.account_id) != Some(&claim.from)
                 || ledger.default_account(&claim.worker).map(|account| account.account_id) != Some(&claim.to)
             { return Err(invalid("invalid formal work history")); }
@@ -254,7 +284,7 @@ impl WageClaims {
             }
             let claim = Claim {
                 worker: worker.to_owned(), job: job.to_owned(), employer: employer.to_owned(),
-                denomination: denomination.to_owned(), work_day, due_day, hours, amount, paid,
+                denomination: denomination.to_owned(), work_day, due_day, hours, amount, paid, written_off: 0,
                 from: from.account_id.to_owned(), to: to.account_id.to_owned(),
             };
             if claims.insert(id.to_owned(), claim).is_some() {
@@ -268,14 +298,14 @@ impl WageClaims {
     }
 
     pub fn open_count(&self) -> usize {
-        self.claims.values().filter(|claim| claim.amount > claim.paid).count()
+        self.claims.values().filter(|claim| claim.amount - claim.written_off > claim.paid).count()
     }
 
     pub fn snapshot(&self) -> Value {
         typed_map(self.claims.iter().map(|(id, claim)| (id, typed_map([
             ("id", json!(id)), ("worker", json!(claim.worker)), ("employer", json!(claim.employer)),
             ("hours", typed_int(claim.hours)), ("amount", typed_int(claim.amount)),
-            ("remaining", typed_int(claim.amount - claim.paid)), ("work_day", typed_int(claim.work_day)),
+            ("remaining", typed_int(claim.amount - claim.paid - claim.written_off)), ("work_day", typed_int(claim.work_day)),
             ("due_day", typed_int(claim.due_day)), ("paid", typed_int(claim.paid)),
             ("denomination", json!(claim.denomination)),
         ]))))
@@ -291,7 +321,7 @@ impl WageClaims {
             return Err(invalid("wage settlement cannot move the formal clock backwards"));
         }
         let mut due: Vec<_> = self.claims.iter_mut().filter(|(_, claim)| {
-            claim.due_day <= clock.current_day() && claim.amount > claim.paid && !manual_wind_down(&claim.employer)
+            claim.due_day <= clock.current_day() && claim.amount - claim.written_off > claim.paid && !manual_wind_down(&claim.employer)
         }).collect();
         due.sort_by(|(id_a, a), (id_b, b)| {
             (a.work_day, &a.worker, &a.job, id_a).cmp(&(b.work_day, &b.worker, &b.job, id_b))
@@ -300,7 +330,7 @@ impl WageClaims {
         for (id, claim) in due {
             let payer = ledger.account_for(&claim.employer, &claim.denomination)
                 .filter(|account| account.account_id == claim.from).ok_or_else(|| invalid("wage payer account changed"))?;
-            let amount = (claim.amount - claim.paid).min(payer.available);
+            let amount = (claim.amount - claim.paid - claim.written_off).min(payer.available);
             if amount > 0 {
                 let transaction = format!("r1:wage:{id}:{}", claim.paid);
                 ledger.transfer(&transaction, &claim.from, &claim.to, amount, minute, "wage", id)?;

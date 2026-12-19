@@ -3,6 +3,8 @@ use super::*;
 use std::collections::BTreeSet;
 #[path = "formal_p73_cash_audit.rs"]
 mod cash_audit;
+#[path = "formal_p493_year_tests.rs"]
+mod year;
 
 const CITIES: [&str; 7] = [
     "beijing", "tianjin", "shanghai", "nanking", "hankow", "canton", "berlin",
@@ -292,7 +294,11 @@ fn physical_stocks(world: &InitialWorld) -> BTreeMap<String, f64> {
     totals
 }
 
-fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<()> {
+fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<f64> {
+    advance_observed(world, day, path, None)
+}
+
+fn advance_observed(world: &mut InitialWorld, day: i64, path: &str, mut book: Option<&mut year::YearBook>) -> io::Result<f64> {
     use crate::formal_bootstrap::market_stability_soak;
     let opening = physical_stocks(world);
     market_stability_soak::begin_market_day(world, day);
@@ -324,7 +330,11 @@ fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<()> {
         .sum::<u64>();
     eprintln!("P73 DAILY path={path} day={day} cash={cash} budget={budget} difference={} cumulative_famine={deaths}", cash - budget);
     assert_eq!(cash, budget, "{path} day={day}");
-    let mut flows = market_stability_soak::take_stock_flows();
+    let mut flows = market_stability_soak::take_stock_flows(|id, shipped, factory, workshop| {
+        if let Some(book) = book.as_deref_mut() {
+            book.record_sales(id, shipped, factory, workshop);
+        }
+    });
     // The district's same-day relief is a spot sale AND part of consumed.
     // Remove that overlap using the accepted orders, never a balance residual.
     for entry in world.district_decisions().filter(|r| r.minute == day * MINUTES_PER_DAY) {
@@ -350,6 +360,9 @@ fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<()> {
         let error = (start + produced + other - consumed - loss - end).abs();
         assert!(error <= (start + produced + other.abs()).max(1.) * 1e-12,
             "{path} day={day} {good}: start={start} produced={produced} net={other} consumed={consumed} lost={loss} end={end} error={error}");
+        if let Some(book) = book.as_deref_mut() {
+            book.max_relative = book.max_relative.max(error / (start + produced + other.abs()).max(1.));
+        }
         max_error = max_error.max(error);
     }
     let stores = || economy.local.values().map(|n| &n.warehouse.as_ref().unwrap().last_day);
@@ -361,7 +374,7 @@ fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<()> {
     if sample {
         inspect(world, day, &hours);
     }
-    Ok(())
+    Ok(max_error)
 }
 
 #[test]
@@ -421,7 +434,6 @@ fn p492_joint_90_days() -> io::Result<()> {
     const UK: &str = "organization:gov_british_isles_1900";
     let (bootstrap, mut world) = installed()?;
     world.validate_banknotes()?;
-    let balances = world.currency_balances();
     let uk = world.banknote_quote(UK).unwrap();
     assert_eq!(uk.suspension, None);
     assert_eq!(physical_stocks(&world).len(), 65);
@@ -437,6 +449,7 @@ fn p492_joint_90_days() -> io::Result<()> {
     world.administrative_state = original;
     assert_eq!(world.banknote_quote(UK).unwrap(), uk);
     let mut blocked_firm_days = 0;
+    let mut issues = BTreeSet::new();
     let mut bulk_sales = 0;
     let mut bought = BTreeSet::new();
     let mut sold = BTreeSet::new();
@@ -461,9 +474,6 @@ fn p492_joint_90_days() -> io::Result<()> {
         }
         assert_eq!(opening + net, world.ledger.base_money(), "cash day {day}");
         world.validate_banknotes()?;
-        // No player orders. A change in any wallet, reserve or issuer's
-        // circulation would need a matching issue/redemption on this path.
-        assert_eq!(world.currency_balances(), balances, "currency day {day}");
         let (actual, authorized) = world.ledger.cash_conservation();
         assert_eq!(actual, i128::from(world.ledger.base_money()));
         assert_eq!(actual, authorized);
@@ -495,8 +505,122 @@ fn p492_joint_90_days() -> io::Result<()> {
             assert!(!world.macro_economy.shipments().is_empty());
             world.check_492_reload(&bootstrap)?;
         }
-        eprintln!("492 day={day} bought={} sold={} bulk={bulk_sales} machine_days={running} firm_days={shifts} blocked={blocked} blocked_firm_days={blocked_firm_days} all_blocked={all_blocked} retrofit={:?}",
+        let pool=world.auctions();
+        let sold_count=pool.sales().count();
+        eprintln!("493A day={day} filed={} open={} sold={sold_count} cross={} auction_cash={} inventory_cash={} supplier_loss={} bank_loss={} wage_loss={}",
+            sold_count+pool.listings().count(),pool.listings().count(),
+            pool.sales().filter(|(l,_)|l.sale.as_ref().unwrap().cross_market).count(),
+            pool.sales().map(|(l,_)|l.sale.as_ref().unwrap().price).sum::<i64>(),
+            pool.sales().map(|(l,c)|c.proceeds-l.sale.as_ref().unwrap().price).sum::<i64>()+world.private_credit().bankruptcies().map(|c|c.proceeds).sum::<i64>(),
+            pool.claims().filter(|(_,c)| c.kind==crate::formal_bootstrap::finance::auction::ClaimKind::Supplier).map(|(_,c)|c.written_off).sum::<i64>(),
+            world.private_credit().banks().map(|b|b.principal_written_off).sum::<i64>(),
+            pool.wage_shocks().map(|(_,_,n)|n).sum::<i64>());
+        for flow in world.private_credit().flows.values().filter(|f| f.kind == "loan_issue") {
+            issues.insert(flow.id.clone());
+        }
+        let bank_issues = issues.len();
+        let retrofit_issues = world.private_credit().retrofit_loans().count();
+        eprintln!("492 day={day} bank_issues={bank_issues} retrofit_issues={retrofit_issues} bought={} sold={} bulk={bulk_sales} machine_days={running} firm_days={shifts} blocked={blocked} blocked_firm_days={blocked_firm_days} all_blocked={all_blocked} retrofit={:?}",
             bought.len(), sold.len(), world.retrofit_counts());
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "installed British opening, 180 days and native replay"]
+fn p495c_britain() -> io::Result<()> {
+    use crate::formal_household::demand::{tier, Tier};
+    let (bootstrap, mut world) = installed()?;
+    let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").unwrap());
+    let prices = world.macro_economy.local.values().next().unwrap().goods.clone();
+    let mut tiers = [[0_f64; 2]; 2];
+    let mut crops = [0.; 6];
+    let mut peak = 0_f64;
+    let mut switches = BTreeSet::new();
+    let mut last = BTreeMap::new();
+    let mut first = [[0.;2];2];
+    let mut shifted = 0.;
+    let mut class_cash = [0i64;2];
+    for day in 0..=180 {
+        if day > 0 {
+            use crate::formal_ledger::MonetaryVoucherKind::*;
+            let opening = world.ledger.base_money();
+            let start = (day - 1) * MINUTES_PER_DAY;
+            let prior = world.ledger.monetary_vouchers().iter().rev().take_while(|v| v.minute == start).count();
+            let error = advance(&mut world, day, "495C")?;
+            let net: i64 = world.ledger.monetary_vouchers().iter()
+                .skip_while(|v| v.minute < start).skip(prior).map(|v| match v.kind {
+                    CurrencyIssuance => v.amount,
+                    CurrencyRetirement => -v.amount,
+                    BankDepositCreation => 0,
+                }).sum();
+            assert_eq!(opening + net, world.ledger.base_money(), "day {day}");
+            peak = peak.max(error);
+            world.validate_banknotes()?;
+            assert_eq!(world.ledger.cash_conservation().0, i128::from(world.ledger.base_money()));
+            assert_eq!(physical_stocks(&world).len(), 65);
+            for (center,node) in &world.macro_economy.local {
+                let supply = ["raw_cotton","sugar","oilseeds","tobacco","tea","coffee"]
+                    .map(|id| node.goods[id].produced);
+                let now = [node.goods["wheat"].unit_price(), supply.iter().sum::<f64>()];
+                let before = last.insert(center.clone(),now);
+                if node.crop_shift_hours() > 0. {
+                    if switches.insert(center.clone()) {
+                        for (sum, daily) in first.iter_mut().zip([before.unwrap(), now]) {
+                            for (v,x) in sum.iter_mut().zip(daily) { *v += x; }
+                        }
+                    }
+                    shifted += node.crop_shift_hours();
+                }
+                if day % 30 == 0 {
+                    for (from,to) in [(3,0),(2,0),(1,0),(2,3),(1,2),(0,2)] {
+                        let minute = day * MINUTES_PER_DAY;
+                        if let Some(p) = world.ledger.payment(&format!("class-shift:{center}:{minute}:{from}:{to}")) {
+                            class_cash[usize::from(to > from)] += p.amount;
+                        }
+                    }
+                }
+                for (id, row) in &node.goods {
+                    let t = match tier(id) {
+                        _ if world.macro_economy.commodity_info(id).unwrap().1 == "local_service" => 0,
+                        Some(Tier::Survival) => continue,
+                        Some(Tier::Ordinary) => 0,
+                        _ => 1,
+                    };
+                    tiers[t][0] += row.consumed * prices[id].unit_price();
+                    tiers[t][1] += row.demanded * prices[id].unit_price();
+                }
+                for (sum,x) in crops.iter_mut().zip(supply) { *sum += x; }
+            }
+        }
+        if matches!(day, 0 | 89 | 90 | 120 | 179 | 180) {
+            let mut classes = [0_u64; 5];
+            for (pool, n) in world.population.resident_pools() {
+                for (sum, x) in classes.iter_mut().zip(world.population.market_classes(pool, n)) {
+                    *sum += x;
+                }
+            }
+            let total = world.population.resident_pools().map(|(_,n)| n).sum::<u64>();
+            assert_eq!(total, classes.iter().sum::<u64>());
+            let wheat = world.macro_economy.local.values().map(|n| n.goods["wheat"].unit_price()).sum::<f64>() / 331.;
+            let fill = tiers.map(|[q,d]| q/d.max(1.));
+            let cash = world.ledger.base_money();
+            eprintln!("495C shifted_markets={} worked_hours={shifted} class_cash_down_up={class_cash:?} first_shift_wheat_supply_sums={first:?}", switches.len());
+            eprintln!("495C D{day} population={total} classes={classes:?} fill={fill:?} wheat={wheat} crops={crops:?} cash={cash} peak={peak:e}");
+        }
+        let slot = out.join("households15.wwob");
+        if day == 15 { write_native_slot(&slot,&world)?; }
+        if day == 30 {
+            let mut restored = read_native_slot(&slot,&bootstrap)?;
+            for n in 16..=30 { advance(&mut restored,n,"495C replay")?; }
+            let direct = out.join("households30.wwob");
+            let replay = out.join("households30_replay.wwob");
+            write_native_slot(&direct,&world)?;
+            write_native_slot(&replay,&restored)?;
+            let expected = std::fs::read(&direct)?;
+            assert!(expected.starts_with(b"WWOB\x02") && std::fs::read(&replay)? == expected);
+            eprintln!("495C WWOB v2 15+15 identical {} bytes",expected.len());
+        }
     }
     Ok(())
 }

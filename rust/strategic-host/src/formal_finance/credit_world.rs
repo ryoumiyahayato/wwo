@@ -101,7 +101,7 @@ impl InitialWorld {
         self.population.unit_for_person(owner).is_some()
             || self.organizations().any(|org| org.firm.as_deref() == Some(owner))
     }
-    fn credit_plant(&self, organization: &str) -> io::Result<&crate::formal_enterprise::IndustrialPlant> {
+    pub(super) fn credit_plant(&self, organization: &str) -> io::Result<&crate::formal_enterprise::IndustrialPlant> {
         let org = self.organization(organization).ok_or_else(|| invalid("unknown industrial organization"))?;
         org.firm.as_ref().and_then(|firm| self.enterprise_opening.industry.get(firm)
             .map(|base| self.enterprises.lines.get(firm).map_or(base, |l| &l.plant)))
@@ -428,6 +428,15 @@ impl InitialWorld {
         if day <= self.finance.private_credit.settled_day { return Ok(()); }
         // A deposit is an asset, not spendable cash. Request funded withdrawal before
         // declaring an otherwise solvent depositor late on its enterprise debt.
+        // A retrofit-only borrower may have no working-credit site yet.
+        let defaults: Vec<_> = self.private_credit().retrofit_default_claims()
+            .map(|c| (c.loan.borrower.clone(), c.loan.issue_id())).collect();
+        for (org, issue) in defaults {
+            if !self.ledger.has_default(&issue) { return Err(invalid("missing retrofit default receipt")); }
+            let plant = self.credit_plant(&org)?.clone();
+            self.register_financed_plant(&org, &plant);
+        }
+        let invoice_dues = self.factory_invoice_dues(day);
         let sites: Vec<_> = self.finance.private_credit.sites.values()
             .map(|s| (s.organization.clone(), s.firm.clone(), s.status)).collect();
         for (org, firm, status) in sites {
@@ -438,6 +447,7 @@ impl InitialWorld {
                         + (i128::from(l.remaining_principal) * i128::from(l.order.annual_rate_bp) + 3_649_999) / 3_650_000
                 }).sum();
             let cash = self.ledger.default_account(&firm).unwrap().available;
+            let due = due + invoice_dues.get(&org).copied().unwrap_or_default();
             let mut needed = if status == EnterpriseStatus::Operating { (due - i128::from(cash)).max(0) }
                 else { i128::from(crate::formal_ledger::MAX_AMOUNT) };
             let claims: Vec<_> = self.finance.private_credit.banks.iter().filter_map(|(id, b)| b.deposits.get(&firm)
@@ -456,19 +466,16 @@ impl InitialWorld {
         }
         let banks: Vec<_> = self.finance.private_credit.banks.keys().cloned().collect();
         for bank in banks { self.finance.private_credit.settle_withdrawals(&mut self.ledger, &bank, day)?; }
+        self.review_factory_defaults(day)?;
         self.service_funded_loans(day)?;
         self.publish_liquidity_notices();
-        let opened = self.finance.private_credit.open_insolvencies(&self.ledger, day);
-        for operator in &opened { self.ledger.retire_factory_operator(operator)?; }
-        self.capture_estate_equity()?;
-        self.cascade_insolvent_assets()?;
-        for borrower in opened {
-            self.report_firm(format!("bankruptcy:{borrower}"), &borrower, None, "破产受管",
-                "该号到期债务未能清偿，厂务今交接管，所欠款项待核。".into());
-        }
         self.finance.private_credit.sweep_resolved_estates(&mut self.ledger, day)?;
         let cases: Vec<_> = self.finance.private_credit.cases.keys().cloned().collect();
         for borrower in cases {
+            if self.finance.auctions.active.contains_key(&borrower) {
+                self.settle_auction(&borrower, day)?;
+                continue;
+            }
             let case = &self.finance.private_credit.cases[&borrower];
             if case.acquirer.is_some() || case.resolved_day.is_some() || day <= case.opened_day { continue; }
             let controlled: Vec<_> = case.controlled_sites.iter().cloned().collect();

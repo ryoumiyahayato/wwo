@@ -372,7 +372,9 @@ impl WorldBootstrap {
         world.freight = saved.freight;
         world.migration = saved.migration;
         world.homes = saved.homes;
-        world.validate_freight()?;
+        // Travel must see the validated reservation index. Equipment stock
+        // and investment references need the saved books restored below.
+        world.restore_freight_routes()?;
         world.macro_economy.validate_transport(&world.transport, &world.ledger)?;
         world.macro_economy.validate_arrival_duties(&world.ledger)?;
         for row in world.macro_economy.shipment_rows().chain(world.macro_economy.last_arrivals())
@@ -399,7 +401,7 @@ impl WorldBootstrap {
         // No candidate is returned to the session until this report and the
         // subsequent dependent restore steps have succeeded.
         let mut report = DiagnosticReport::new("save.restore.integrity");
-        report.extend(world.enterprises.diagnostics(&world.enterprise_opening, i64::from(day), &saved.finance.private_credit));
+        report.extend(world.enterprises.diagnostics(&world.enterprise_opening, i64::from(day), &saved.finance.private_credit, &saved.finance.auctions));
         report.extend(world.livelihood_diagnostics(day, world.activities.meal_milli_for_recovery));
         report.extend(world.households.diagnostics(minute,
             |person| world.population.unit_for_person(person).is_some(), |place| world.can_reside_at(place)));
@@ -497,6 +499,7 @@ impl WorldBootstrap {
         }
         world.validate_kits()?;
         world.restore_finance(saved.finance)?;
+        world.validate_equipment_books()?;
         world.validate_private_credit()?;
         let factory_sites = world.factory_roster().into_iter()
             .map(|(firm, operator, owner)| (firm, (operator, owner))).collect();

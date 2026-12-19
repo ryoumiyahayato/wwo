@@ -278,6 +278,10 @@ impl Ledger {
         }).collect()
     }
 
+    pub(crate) fn has_default(&self, id: &str) -> bool {
+        self.exceptions.get(id).is_some_and(|set| set.contains(&Exception::Default))
+    }
+
     pub fn disputed(&self, id: &str) -> bool {
         self.exceptions.contains_key(id)
     }

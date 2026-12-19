@@ -35,6 +35,18 @@ impl MacroEconomy {
         loss.centimes += i128::from(row.value_centimes - recovered);
     }
 
+    // A cancelled wholesale load may wait at its origin or be sold at a
+    // different station. The invoice shortfall is already in write_off.
+    fn release_detained(&mut self, row: &Shipment, key: &str, unit: &str, now: i64) {
+        let net = row.net_at(now);
+        if net < row.units {
+            let buyer = self.receiving_market(row);
+            self.local.get_mut(&buyer).unwrap().cargo_losses
+                .entry(row.commodity.clone()).or_default().units += row.units - net;
+        }
+        self.receive_stock(key, &row.commodity, unit, net);
+    }
+
     pub(super) fn return_goods(&mut self, row: &Shipment, ledger: &mut Ledger, now: i64) -> io::Result<()> {
         let source = row.carriage.as_ref().unwrap().stock_markets.as_ref()
             .map_or(&self.markets[&row.origin].id, |p| &p[0]).clone();
@@ -74,7 +86,8 @@ impl MacroEconomy {
             }
         };
         row.carriage.as_ref().unwrap().cancel_duty_hold(&row.id, &self.markets[&row.destination].id, ledger)?;
-        self.receive_stock(&source, &row.commodity, &row.origin, row.units);
+        let arrival = row.carriage.as_ref().filter(|c| !c.held).map_or(now, |c| c.arrival_minute);
+        self.release_detained(row, &source, &row.origin, arrival);
         self.write_off(row, recovered, false);
         Ok(())
     }
@@ -137,7 +150,7 @@ impl MacroEconomy {
         if let Some(payee) = row.settlement().payer(&self.markets[&row.destination].id) {
             // Distress sale at half of the lower of invoice and local value.
             let local = &self.local[&key];
-            let value = (local.goods[&row.commodity].unit_price() * row.units).floor() as i64;
+            let value = (local.goods[&row.commodity].unit_price() * row.net_at(now)).floor() as i64;
             let price = value.min(row.value_centimes) / 2;
             let payer = Ledger::market_account_id(&self.markets[unit].id);
             let internal = payer == payee;
@@ -164,7 +177,7 @@ impl MacroEconomy {
         }
         // A direct allocation is reassigned in kind. No fictitious invoice,
         // public price print, customs claim or arrival at the original buyer.
-        self.receive_stock(&key, &row.commodity, unit, row.units);
+        self.release_detained(row, &key, unit, now);
         self.write_off(row, recovered, false);
         Ok(())
     }

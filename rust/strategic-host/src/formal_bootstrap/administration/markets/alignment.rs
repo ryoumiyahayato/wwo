@@ -129,6 +129,15 @@ fn sites<'a>(
     points.into_values().collect()
 }
 
+fn reach(center: &str) -> f64 {
+    let km: f64 = match super::market_tier(center) {
+        Some(2) => 50.,
+        Some(3) => 20.,
+        _ => 222.,
+    };
+    (km / (2. * 6371.)).sin().powi(2)
+}
+
 fn locate(
     world: &InitialWorld,
     unit: &str,
@@ -145,9 +154,22 @@ fn locate(
     let slots = &world.district_resources.districts;
     // Same angular radius as source-only market catchments. A remote area
     // uses its real area station rather than donating all farms to a capital.
-    let radius = 1_f64.to_radians().sin().powi(2);
+    // A capital can fall between coarse district centroids. Bind its
+    // closest inhabited land in the polity before the ordinary radius test.
+    let capital = world.transport.network().market_capital(unit)
+        .filter(|_| super::PLAN.capital_units.contains(unit))
+        .map(|p| format!("market:center:{p}"));
+    let seat = capital.as_ref().and_then(|center| {
+        let point = *sites.get(center.as_str())?;
+        ids.iter().copied().filter(|id| usable(*id))
+            .min_by(|a,b| distance_order(slots[a].point, point).total_cmp(&distance_order(slots[b].point, point)))
+    });
     let atlas = &world.administrative_opening;
     for &id in ids {
+        if Some(id) == seat {
+            centers.insert(id, capital.clone().unwrap());
+            continue;
+        }
         // A district's explicit census parent and a registered local station
         // together outrank the atlas' alphabetical tie-break. This picks a
         // service market, not an estimate of the station town's population.
@@ -189,9 +211,9 @@ fn locate(
                     == Some(&id);
                 (!registered, distance_order(point, p), center)
             })
+            .filter(|(outside, d, center)| !*outside || !rural_route || *d <= reach(center))
             .min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(b.2)));
         let center = nearest
-            .filter(|(outside, d, _)| !*outside || !rural_route || *d <= radius)
             .map_or(domestic.as_str(), |(_, _, center)| center);
         centers.insert(id, center.to_owned());
     }
@@ -221,7 +243,7 @@ fn locate(
                     return None;
                 }
                 let d = distance_order(slots[id].point, p);
-                (d <= radius).then_some((*id, d))
+                (d <= reach(center)).then_some((*id, d))
             })
             .min_by(|a, b| a.1.total_cmp(&b.1));
         if let Some((id, _)) = nearest {

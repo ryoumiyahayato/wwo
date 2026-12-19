@@ -75,6 +75,18 @@ impl MacroEconomy {
         self.checkout_service(ledger, center, owner, budget, reference, minute, lots, None)
     }
 
+    /// Budget indication only: a stockout cannot prevent the site from
+    /// reserving its own repair money. Checkout still needs real stock and
+    /// the normal payment authorization. The same posted ticks price both.
+    pub(crate) fn factory_service_budget_quote(&self, center: &str, lots: &[(&str, i64)]) -> Option<i64> {
+        let node = self.local.get(center)?;
+        lots.iter().filter(|(_, milli)| *milli > 0).try_fold(0_i64, |sum, &(good, milli)| {
+            let ticks = u64::try_from(node.goods.get(good)?.ask_ticks()).ok()?;
+            let cost = crate::formal_household::demand::precise_expense(milli as u64, ticks);
+            sum.checked_add(i64::try_from(cost).ok()?).filter(|&total| total <= MAX_AMOUNT)
+        })
+    }
+
     pub(crate) fn factory_consumables(
         &mut self, ledger: &mut Ledger, center: &str, owner: &str, firm: &str,
         reference: &str, minute: i64, lots: &[(&str, i64)],
@@ -179,6 +191,38 @@ mod tests {
         assert_eq!(l.default_account("firm:owner").unwrap().reserved,700);
         assert_eq!(l.snapshot(),before);
         assert!(!l.has_payment_batch(id));
+    }
+
+    #[test]
+    fn p496b_steel_workshop_repairs_can_budget_through_a_stockout_without_spending() {
+        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let unit = world.player_market_unit().unwrap();
+        let mut e = MacroEconomy::initialize(Arc::clone(&world.macro_economy().inputs), world.population_units());
+        let center = e.markets[unit].id.clone();
+        e.open_local(std::iter::once((center.as_str(), unit, world.population_units()[unit])));
+        e.set_test_local_inventory(&center, "steel", 0.);
+        e.set_test_local_inventory(&center, "machinery", 1.);
+        let lots = [("steel", 100), ("machinery", 10)];
+        assert!(e.construction_input_quote(unit, &center, "steel", 100).is_err());
+        let quote = e.factory_service_budget_quote(&center, &lots).unwrap();
+        let mut l = Ledger::initialize_people([]).unwrap();
+        let minute = crate::formal_clock::MINUTES_PER_DAY;
+        l.open_firm("firm:owner", "account:owner", 7 * quote + 100).unwrap();
+        let sites = vec![("firm:mill".into(), "organization:owner".into(), "firm:owner".into())];
+        let opening = l.open_factory_day(1, sites, |_| 100).unwrap();
+        l.plan_factory_week(opening, &BTreeMap::from([("firm:mill".into(), quote)]), &BTreeMap::new()).unwrap();
+        let before = l.cash_conservation();
+        let machines = e.construction_input_quote(unit, &center, "machinery", 10).unwrap();
+        let ref_id = "facility-service:firm:mill:1";
+        assert_eq!(e.factory_consumables(&mut l, &center, "firm:owner", "firm:mill", ref_id, minute, &lots).unwrap(), machines);
+        assert_eq!(e.local[&center].goods["steel"].inventory, 0.);
+        assert!((e.local[&center].goods["machinery"].inventory - 0.99).abs() < 1e-9);
+        e.publish_service_requests(&l);
+        e.publish_service_requests(&l);
+        assert_eq!(e.local[&center].input_orders["steel"], 0.1);
+        assert!(!e.local[&center].input_orders.contains_key("machinery"));
+        assert_eq!(l.default_account("firm:owner").unwrap().cash, 7 * quote + 100 - machines);
+        assert_eq!(l.cash_conservation(), before);
     }
 
     #[test]

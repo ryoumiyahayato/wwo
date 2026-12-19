@@ -63,6 +63,10 @@ fn resolved_estate(shares: BTreeMap<String, u16>) -> (PrivateCredit, Ledger) {
     assert_eq!(cash(&ledger, FIRM), 0);
 
     credit.service(&mut ledger, 73).unwrap();
+    for day in RESOLUTION_DAY - 29..RESOLUTION_DAY {
+        credit.service(&mut ledger, day).unwrap();
+        assert!(credit.open_insolvencies(&ledger, day).is_empty());
+    }
     credit.service(&mut ledger, RESOLUTION_DAY).unwrap();
     // A full year at 10% on the unpaid 100 contractually owes 10, independently
     // of the production interest/apportionment helpers.

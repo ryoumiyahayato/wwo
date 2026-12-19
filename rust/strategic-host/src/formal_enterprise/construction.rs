@@ -193,6 +193,13 @@ impl InitialWorld {
     pub(crate) fn validate_enterprise_construction(&self) -> io::Result<()> {
         let mut active = BTreeSet::new();
         let minute = self.clock().snapshot().total_minutes;
+        for (center, gaps) in &self.enterprises.expansion_gaps {
+            if gaps.is_empty() || !self.macro_economy.local.get(center).is_some_and(|node|
+                gaps.iter().all(|(good, days)| node.goods.contains_key(good)
+                    && (1..=7).contains(days) && i64::from(*days) <= self.clock.current_day())) {
+                return Err(invalid("invalid factory expansion demand history"));
+            }
+        }
         let mut capacities = BTreeMap::new();
         for (id, record) in &self.enterprises.construction.0 {
             let project = &record.project;

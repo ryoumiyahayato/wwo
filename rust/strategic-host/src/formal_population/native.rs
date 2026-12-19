@@ -11,6 +11,8 @@ const VERSION: u32 = 1;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PopulationSnapshot {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    classes: BTreeMap<String, [u64; 5]>,
     version: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) opening_version: Option<u32>,
@@ -23,6 +25,7 @@ pub(crate) struct PopulationSnapshot {
 
 #[derive(Clone, Default)]
 pub(super) struct History {
+    pub(super) classes: BTreeMap<String, [u64; 5]>,
     // Derived from the immutable, expired prefix. Never written to a slot.
     pruning: Option<rollup::Pruning>,
     rollup: Option<Rollup>,
@@ -224,6 +227,7 @@ impl Population {
 
     pub(crate) fn snapshot(&self) -> PopulationSnapshot {
         PopulationSnapshot {
+            classes: self.history.classes.clone(),
             version: VERSION,
             opening_version: self.opening_version(),
             migrated: self.history.migrated.clone(),
@@ -275,6 +279,13 @@ impl Population {
             if event.minute > minute { return Err(invalid("population event is beyond the save clock")); }
             self.apply_event(event)?;
         }
+        for (pool, counts) in &snapshot.classes {
+            let n = counts.iter().map(|&v| u128::from(v)).sum::<u128>();
+            if !self.pools.contains_key(pool) || n == 0 || n > u128::from(MAX_POPULATION) {
+                return Err(invalid("invalid household class allocation"));
+            }
+        }
+        self.history.classes = snapshot.classes;
         Ok(self)
     }
 
