@@ -111,6 +111,31 @@ fn two_losing_legs_are_rejected_atomically() {
 
 #[test]
 fn no_panama_sea_transit_in_either_direction() {
+    fn assert_mechanism_only(value: &serde_json::Value) {
+        const FORBIDDEN_KEYS: &[&str] = &[
+            "historical_basis", "source", "sources", "citation", "reference",
+            "dev_note", "audit_note", "scope_note",
+        ];
+        const EDITORIAL: &[&str] = &[
+            "仅供参考", "模型估计", "待人工复核", "史实原型", "按原始普查",
+            "未强行细分", "按当年资料",
+        ];
+        match value {
+            serde_json::Value::Object(fields) => {
+                for (key, val) in fields {
+                    assert!(!FORBIDDEN_KEYS.contains(&key.as_str()), "{key}");
+                    assert_mechanism_only(val);
+                }
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(assert_mechanism_only),
+            serde_json::Value::String(text) => {
+                assert!(!EDITORIAL.iter().any(|word| text.contains(word)), "{text}");
+            }
+            _ => {}
+        }
+    }
+    let data = serde_json::from_str(super::network::MARITIME).unwrap();
+    assert_mechanism_only(&data);
     assert_eq!(
         historic_route("pa_colon", "pa_panama_city"),
         Err(Error::NoRoute)

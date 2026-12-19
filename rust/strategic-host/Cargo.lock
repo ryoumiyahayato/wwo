@@ -2524,7 +2524,16 @@ dependencies = [
  "wgpu",
  "winit",
  "wwo-character-core",
+ "wwo-sim",
  "zstd",
+]
+
+[[package]]
+name = "wwo-sim"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -228,20 +228,14 @@ fn invalid_snapshot_cash_binding_price_or_efficiency_fails_closed() {
 
 #[test]
 fn every_input_id_is_in_the_exact_67_good_catalog() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(4).unwrap();
-    let path = "data/alpha/commodity_market_1900.json";
-    let bytes = std::fs::read(root.join(path)).unwrap_or_else(|_| {
-        // An isolated checkout can validate the committed catalogue without
-        // materializing the large world-data tree into its working directory.
-        let data = std::process::Command::new("git").current_dir(root)
-            .args(["show", &format!("HEAD:{path}")]).output().unwrap();
-        assert!(data.status.success(), "tracked commodity catalogue must be available");
-        data.stdout
-    });
-    let data: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let data: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../data/alpha/commodity_market_1900.json"
+    )).unwrap();
     let goods: std::collections::BTreeSet<_> = data["commodities"].as_array().unwrap().iter()
         .map(|row| row["commodity_id"].as_str().unwrap()).collect();
+    assert_eq!(data["commodities"].as_array().unwrap().len(), 67);
     assert_eq!(goods.len(), 67);
+    assert_eq!(goods, super::super::standard_goods::IDS.into_iter().collect());
     for asset in [AssetKind::Factory, AssetKind::RailSegment, AssetKind::Port, AssetKind::Fleet] {
         for (good, _) in asset.basket() {
             assert!(INPUT_IDS.contains(good) && goods.contains(good), "{good}");

@@ -1,6 +1,6 @@
 # Monthly market upkeep
 
-This isolated module accounts for wear on factories, rail segments, ports and fleets. It is not connected to the host. Run its tests with `cargo test --manifest-path crates/wwo-sim/src/market_upkeep/Cargo.toml`, outside the workspace suite.
+This isolated module accounts for wear on factories, rail segments, ports and fleets. It is not connected to the host. Its tests are part of the formal host targeted acceptance suite; the host main loop does not invoke the module.
 
 An asset's `fixed_asset_units` is its fixed installed replacement basis in the scenario's integer units. Multiply the basis by the asset's fixed monthly wear rate and by each input coefficient. Fractions carry into the next month, including across saves. No wear is rounded up into fictitious full-unit demand. `quote` has no side effects and returns zero whole-unit lines as absent.
 

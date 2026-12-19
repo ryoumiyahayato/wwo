@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
+use super::standard_goods;
+
 mod contracts;
 mod logistics;
 
@@ -19,8 +21,7 @@ pub type CommodityId = String;
 pub type Day = u32;
 pub type Amount = u64;
 
-pub const COMMODITY_CATALOG_JSON: &str =
-    include_str!("../../../../data/alpha/commodity_market_1900.json");
+
 pub const CREDIT_AT_OPEN: u8 = 100;
 const VERSION: u16 = 1;
 
@@ -49,28 +50,8 @@ fn id(s: &str) -> bool {
 }
 
 pub fn standard_commodities() -> &'static BTreeSet<CommodityId> {
-    #[derive(Deserialize)]
-    struct Catalog {
-        commodities: Vec<Entry>,
-    }
-    #[derive(Deserialize)]
-    struct Entry {
-        commodity_id: CommodityId,
-    }
     static IDS: OnceLock<BTreeSet<CommodityId>> = OnceLock::new();
-    IDS.get_or_init(|| {
-        let catalog: Catalog = serde_json::from_str(COMMODITY_CATALOG_JSON)
-            .expect("the bundled game commodity catalog must parse");
-        let len = catalog.commodities.len();
-        let ids: BTreeSet<_> = catalog
-            .commodities
-            .into_iter()
-            .map(|row| row.commodity_id)
-            .collect();
-        assert_eq!(len, 67, "the game catalog must contain 67 entries");
-        assert_eq!(ids.len(), len, "the game catalog must contain unique IDs");
-        ids
-    })
+    IDS.get_or_init(|| standard_goods::IDS.into_iter().map(str::to_owned).collect())
 }
 
 /// Actual spendable minor units per currency and actual stock per commodity.

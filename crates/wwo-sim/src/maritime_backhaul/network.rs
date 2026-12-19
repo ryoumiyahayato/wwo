@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 
 use super::{Error, Result};
+use super::super::standard_goods::IDS;
 
-const MARITIME: &str = include_str!("../../../../data/transport_v2/maritime_corridors_1900.json");
-const GOODS: &str = include_str!("../../../../data/alpha/commodity_market_1900.json");
+pub(super) const MARITIME: &str = include_str!("../../../../data/transport_v2/maritime_corridors_1900.json");
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Route {
@@ -19,15 +19,6 @@ pub(crate) struct Opening {
     graph: BTreeMap<String, BTreeMap<String, u64>>,
 }
 
-#[derive(Deserialize)]
-struct Market {
-    commodities: Vec<Commodity>,
-}
-
-#[derive(Deserialize)]
-struct Commodity {
-    commodity_id: String,
-}
 
 #[derive(Deserialize)]
 struct CorridorBook {
@@ -58,12 +49,7 @@ struct Closed {
 
 impl Opening {
     pub fn load() -> Result<Self> {
-        let market: Market = serde_json::from_str(GOODS).map_err(|_| Error::OpeningData)?;
-        let goods = market
-            .commodities
-            .into_iter()
-            .map(|row| row.commodity_id)
-            .collect::<BTreeSet<_>>();
+        let goods = IDS.into_iter().map(str::to_owned).collect::<BTreeSet<_>>();
         if goods.len() != 67 || goods.contains("") {
             return Err(Error::OpeningData);
         }
