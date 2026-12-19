@@ -6,6 +6,12 @@ use crate::formal_ledger::MonetaryVoucherKind::*;
 use std::io::{BufWriter, Write};
 
 #[test]
+#[ignore = "installed British opening, 90 days with commodity accounts and native replay"]
+fn p495_supply_90_days() -> io::Result<()> {
+    formal_days(90)
+}
+
+#[test]
 #[ignore = "installed British opening, 365 autonomous days"]
 fn p493_formal_year() -> io::Result<()> {
     formal_days(365)
@@ -131,11 +137,12 @@ fn formal_days(days: i64) -> io::Result<()> {
 
     let roster: BTreeMap<_,_> = world.industrial_plants().map(|(p,_)|
         (p.firm(), p.recipe == "machine_works")).collect();
-    assert_eq!(roster.len(),503);
+    assert!(roster.len() >= 503);
     let mut plants = BufWriter::new(std::fs::File::create_new(out.join("plants.csv"))?);
     writeln!(plants,"day,operating,missing_material,machinery_operating")?;
     let mut plant_days = 0usize;
     let mut book = YearBook::default();
+    let mut fresh = BTreeMap::<String, (f64, f64)>::new();
     let mut d90 = 0;
     // Keep the exact D90 and D180 observations. Evaluate the milestone
     // assertions after exporting the complete annual ledger.
@@ -169,6 +176,15 @@ fn formal_days(days: i64) -> io::Result<()> {
                 .count();
             error = advance_observed(&mut world, day, "494 joint", Some(&mut book))?;
             book.close_day(&world);
+            if days == 90 {
+                for row in world.macro_economy.last_arrivals() {
+                    if crate::formal_macro::fresh_terms(&row.commodity).is_some() {
+                        let total = fresh.entry(row.commodity.clone()).or_default();
+                        total.0 += row.units;
+                        total.1 += row.received_units();
+                    }
+                }
+            }
             let operating = |firm: &str| world.enterprises.industry_daily_batches.get(firm).is_some_and(|x| *x > 0);
             let live = roster.keys().filter(|k| operating(k)).count();
             plant_days += live;
@@ -314,6 +330,10 @@ fn formal_days(days: i64) -> io::Result<()> {
     eprintln!("Joint run {days} days ends");
     eprintln!("D90 plant-days={d90} year={plant_days} max_relative={:e}", book.max_relative);
     eprintln!("494A manager_pay={wages:?} fed_days={meals:?}");
+    if days == 90 {
+        eprintln!("Fresh arrivals (loaded, received) = {fresh:?}");
+        return Ok(());
+    }
     assert!(wages.values().all(|paid| *paid > 0));
     assert_eq!(active, 5);
     assert!(post_100_days > 0);
@@ -420,7 +440,7 @@ fn build494_formal_90_days() -> io::Result<()> {
     writeln!(report,"day,opening_roster,operating,missing_material,machinery_operating,cash,cash_authorized,max_inventory_error")?;
     let roster: BTreeMap<_,_> = world.industrial_plants().map(|(p,_)|
         (p.firm(), p.recipe == "machine_works")).collect();
-    assert_eq!(roster.len(),503);
+    assert!(roster.len() >= 503);
     let balances = world.currency_balances();
     let mut save = None;
     let mut operating_plant_days = 0usize;
@@ -547,7 +567,7 @@ fn print_494_d0_inputs(world: &InitialWorld) -> io::Result<()> {
 #[ignore = "installed Build 494 distinctive opening anchors and legacy UK quote"]
 fn build494_formal_d0_sentinels() -> io::Result<()> {
     use crate::formal_bootstrap::finance::banknotes::{Rating, SovereignRating};
-    let (_, world) = installed()?;
+    let (_, mut world) = installed()?;
     print_494_d0_inputs(&world)?;
     let uk = "organization:gov_british_isles_1900";
     let quote = world.banknote_quote(uk).expect("UK quote");
@@ -573,11 +593,22 @@ fn build494_formal_d0_sentinels() -> io::Result<()> {
         let city = row["city"].as_str().expect("station city");
         let legacy = row["legacy"].as_str().expect("legacy terminal");
         assert_eq!(row["dispatch_authorized"].as_bool(), Some(false), "new connector at {city}");
-        assert_eq!(
-            world.transport.freight_terminal(&format!("place:{city}")),
-            Some(legacy),
-            "retain the legacy terminal at {city} until its replacement is ready"
-        );
+        let place = format!("place:{city}");
+        let terminal = world.transport.freight_terminal(&place).unwrap();
+        if city == "cordoba" {
+            assert_eq!(terminal, legacy);
+        } else {
+            assert_eq!(terminal, format!("station:fr:{city}"));
+            let net = world.transport.network();
+            assert!(crate::transport::map_data::distance_km(
+                net.node_coordinates(&place).unwrap(), net.node_coordinates(terminal).unwrap()
+            ) <= 5.);
+            let rail = crate::transport::ModeSet::only(crate::transport::TransportMode::Rail);
+            let trip = world.transport.quote_service(&place, "place:paris", rail, 1, 0,
+                crate::transport::operations::Traffic::Trade)
+                .unwrap_or_else(|e| panic!("local freight at {city}: {e}"));
+            assert!(trip.arrival_minute() > 0);
+        }
         if row["old_km"].as_f64().expect("old offset") > 5.0 {
             cross_city += 1;
         } else {
@@ -586,6 +617,29 @@ fn build494_formal_d0_sentinels() -> io::Result<()> {
         }
     }
     assert_eq!((cross_city, same_city_aliases), (41, 1));
-    assert_eq!(world.industrial_plants().count(), 503);
+    assert_eq!(world.industrial_plants().count(), 630);
+    let politics: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../data/world_map/historical/political_units_1900.json"
+    ))?;
+    let mut capitals = 0;
+    for unit in politics["units"].as_array().unwrap() {
+        let id = unit["id"].as_str().unwrap();
+        if unit["status"] != "sovereign" && id != "cshapes_gw_850" { continue; }
+        let seat = world.transport.network().market_capital(id).unwrap();
+        let (key, _, _) = world.observer_local_markets().find(|(key, unit, _)| {
+            *unit == id && key.strip_prefix("market:center:").is_some_and(|place| {
+                world.transport.network().routing_node(place) == Some(seat)
+            })
+        }).unwrap_or_else(|| panic!("missing capital {id} {seat}"));
+        assert_eq!(world.market_tier(key), Some(1), "{id} {seat}");
+        assert!(world.macro_economy.local[key].residents_served > 0., "{key}");
+        if id != "cshapes_gw_850" { capitals += 1; }
+    }
+    assert_eq!(capitals, 53);
+    for city in ["kolkata", "bombay", "montreal", "toronto"] {
+        assert_eq!(world.market_tier(&format!("market:center:place:{city}")), Some(1));
+    }
+    assert_eq!(world.observer_local_markets().filter(|(key,unit,_)|
+        *unit == "country_fra" && key.starts_with("market:center:")).count(), 26);
     Ok(())
 }

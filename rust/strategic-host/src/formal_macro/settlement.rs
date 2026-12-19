@@ -285,7 +285,7 @@ impl MacroEconomy {
         let value = shipment.value_centimes as f64 + fare as f64;
         stock.landed_unit_cost = Some(
             (stock.inventory * stock.landed_unit_cost.unwrap_or_else(|| stock.unit_price()) + value)
-                / (stock.inventory + shipment.units),
+                / (stock.inventory + shipment.received_units()),
         );
         self.markets.get_mut(&shipment.destination).unwrap().trade_balance_centimes -= shipment.value_centimes;
         self.markets.get_mut(&shipment.origin).unwrap().trade_balance_centimes += shipment.value_centimes;

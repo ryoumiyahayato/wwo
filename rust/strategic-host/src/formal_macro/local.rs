@@ -298,6 +298,26 @@ impl LocalMarket {
     }
 }
 
+// Product, district resource, daily output per tonne of site capacity,
+// workshop hours per tonne. These are operating assumptions, not endowments.
+const WORKSHOPS: &[(&str, &str, f64, f64)] = &[
+    // Coal and logs already have household orders. Scale only the
+    // mine/forest crew, with no speculative minimum for these two.
+    ("coal", "coal", 0., 12.),
+    ("timber", "timber", 0., 16.),
+    ("iron_ore", "iron_ore", 0.65, 8.),
+    ("limestone", "limestone", 0.60, 5.),
+    ("nitrates", "nitrates", 0.65, 16.),
+    ("phosphate_guano", "phosphate_guano", 0.08, 24.),
+    ("sulfur", "sulfur", 0.08, 48.),
+    ("natural_rubber", "natural_rubber", 0.0018, 2400.),
+    ("lumber", "timber", 0.10, 10.),
+    ("cement", "limestone", 0.35, 16.),
+    ("coke", "coal", 0.08, 6.),
+    ("pig_iron", "iron_ore", 0.35, 12.),
+    ("steel", "iron_ore", 0.25, 18.),
+];
+
 #[derive(Clone)]
 pub(super) struct Process {
     recipe: Option<&'static str>,
@@ -809,7 +829,7 @@ impl MacroEconomy {
         let mut inbound: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
         for shipment in self.fulfillable_shipments().filter(|s| s.settlement().public()) {
             *inbound.entry(self.receiving_market(shipment)).or_default()
-                .entry(shipment.commodity.clone()).or_default() += shipment.units;
+                .entry(shipment.commodity.clone()).or_default() += shipment.received_units();
         }
         self.reorders.clear();
         let markets = &self.markets;
@@ -1180,6 +1200,19 @@ impl LocalMarket {
             }
         }
         let mut processes = catalog.processes.clone();
+        // Bulk kiln deliveries use no export sacks. Only fractional
+        // workshops use these shift rates, never named factory PMs or D0 stock.
+        // Establish the first shift at catalogue hours before sizing local crews.
+        for process in processes.iter_mut().filter(|_| self.worked_hours > 0.) {
+            let [(i, units)] = process.outputs.as_slice() else { continue };
+            let product = goods[*i].commodity_id.as_str();
+            if let Some(&(_, _, _, hours)) = WORKSHOPS.iter().find(|w| w.0 == product) {
+                process.hours = units * hours;
+                if product == "cement" {
+                    process.inputs.retain(|&(j, _)| goods[j].commodity_id != "jute");
+                }
+            }
+        }
         for process in &mut processes {
             let [(out, _)] = process.outputs.as_slice() else { continue };
             if goods[*out].category != "processed_food" { continue; }
@@ -1519,6 +1552,38 @@ impl LocalMarket {
             .zip(rows.iter_mut())
             .map(|(q, row)| q + std::mem::take(&mut row.exports))
             .collect();
+        // Merchants cannot quote mining output before a first lot exists.
+        // Size a working lot from active district limits, not national GDP.
+        // The export mines work to a longer shipping cycle than local mills.
+        // Unsold stock stops further work. This is a production plan only:
+        // margin, wages, joint labor, withdrawals and extraction still bind.
+        let site = |id: &str| pop.resources.capacity(catalog.indexes[id], 1., None);
+        // The first clearing establishes the district's actual wage bill.
+        // Do not pre-empt current orders with a speculative opening purchase.
+        let float = if self.worked_hours > 0. {
+            (self.producer_cash - plant_wages).max(0.)
+        } else { 0. };
+        for &(product, resource, fraction, _) in WORKSHOPS {
+            if fraction == 0. { continue; }
+            let i = catalog.indexes[product];
+            let (share, days) = match product {
+                "nitrates" => (0.15, 30.),
+                "sulfur" | "phosphate_guano" => (0.03, 14.),
+                "natural_rubber" => (0.01, 30.),
+                _ => (0.01, 7.),
+            };
+            // Do not commission speculative sawmilling or coking against
+            // fuel and timber needed for local delivery. The full recipe
+            // still governs withdrawal and orders from actual customers.
+            let mut supply = site(resource);
+            if matches!(resource, "coal" | "timber") {
+                let j = catalog.indexes[resource];
+                supply = supply.min((rows[j].inventory - requirements[j]).max(0.));
+            }
+            let shift = (supply * fraction).min(share * float / rows[i].unit_price());
+            let room = (shift * days - rows[i].inventory).max(0.);
+            requirements[i] = requirements[i].max(shift.min(room));
+        }
         let mut resources = pop.resources.clone();
         let mut plans = vec![(0., 0.); processes.len()];
         let mut material_gap = vec![None::<f64>; goods.len()];
@@ -1615,7 +1680,11 @@ impl LocalMarket {
                 let remaining = process.outputs.iter().map(|&(j, qty)| {
                     // Fractional workshops share the shelf with named plants.
                     // Avoid replenishing months of equipment after one order.
-                    let days = if market_production::weekly_restock(&goods[j].commodity_id) {
+                    // A pit can dispatch its existing coal before paying for
+                    // another week of unsold output. Keep forward purchases
+                    // and actual export withdrawals in requirements.
+                    let id = goods[j].commodity_id.as_str();
+                    let days = if id == "coal" || market_production::weekly_restock(id) {
                         7.
                     } else { goods[j].target_stock_days.max(1.) };
                     ((days * requirements[j] - rows[j].inventory).max(0.)) / qty

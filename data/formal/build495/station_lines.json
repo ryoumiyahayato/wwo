@@ -1,0 +1,21 @@
+[
+  ["paris", "saint_denis", "chantilly", "amiens", "abbeville"],
+  ["amiens", "arras", "douai", "lille"],
+  ["douai", "cambrai"],
+  ["douai", "valenciennes"],
+  ["chantilly", "compiegne", "saint_quentin"],
+  ["paris", "beauvais"],
+  ["paris", "pontoise"],
+  ["paris", "soissons", "laon"],
+  ["paris", "meaux", "chateau_thierry", "epernay", "chalons_sur_marne"],
+  ["epernay", "reims"],
+  ["paris", "troyes"],
+  ["paris", "mantes", "rouen", "dieppe"],
+  ["mantes", "evreux", "bernay", "lisieux", "caen"],
+  ["paris", "dreux", "argentan"],
+  ["paris", "versailles", "rambouillet", "chartres", "le_mans", "tours"],
+  ["paris", "etampes", "orleans", "blois", "tours"],
+  ["orleans", "bourges"],
+  ["paris", "melun", "fontainebleau", "sens", "auxerre"],
+  ["fontainebleau", "montargis"]
+]
