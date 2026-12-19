@@ -680,6 +680,7 @@ impl ApplicationHandler<HostEvent> for Host {
             if let Some(window)=&window {self.size=window.inner_size().into();}
             self.camera=Camera::new(self.size);
             self.camera.local_models=self.landmarks.is_some();
+            let decode_start=Instant::now();
             let mut layouts=Vec::new();
             if self.state.timeline.is_some() {
                 let file=File::open(self.config.root.join("land-layout.rgba.z"))?;
@@ -738,6 +739,10 @@ impl ApplicationHandler<HostEvent> for Host {
             let opening_models=self.landmarks.as_ref().filter(|_|self.config.native.is_some());
             #[cfg(not(windows))]
             let opening_models=None;
+            if self.config.observe.is_some() {
+                eprintln!("Startup host={:.2} ms art decode={:.2} ms",
+                    decode_start.duration_since(self.started).as_secs_f64()*1000.,ms(decode_start));
+            }
             let renderer=if let Some(window)=&window {
                 pollster::block_on(Renderer::new(window.clone(),atlas,flags,hud,globe_art,&layouts,self.world.fixed_admin_slots(),self.natural.take(),detail,self.events.clone(),self.config.observe.is_some(),&self.config.root,opening_models))?
             } else {

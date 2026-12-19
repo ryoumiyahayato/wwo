@@ -1082,7 +1082,7 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f)->vec3f
 // Dual of the triangular lattice. Each vertex owns a hexagonal region.
 // Neighbours share the edge taps. Their three colour classes select
 // 1 : sqrt(3) : sqrt(8.25) frequencies independently of the random artwork.
-fn ground_cell(id:vec2i, delta:vec2f, first:i32) -> vec3f {
+fn ground_cell(id:vec2i, delta:vec2f, first:i32, scale:f32) -> vec3f {
     let key=landscape_seed(bitcast<vec2u>(id));
     let angle=2.*PI*landscape_random(key+17u);
     let axis=vec2f(cos(angle),sin(angle));
@@ -1091,12 +1091,12 @@ fn ground_cell(id:vec2i, delta:vec2f, first:i32) -> vec3f {
     let band=((id.x-id.y)%3+3)%3;
     let rate=vec3f(1.,1.7320508,2.8722813)[band];
     let offset=vec2f(delta.x+.5*delta.y,.8660254*delta.y);
-    let uv=phase+mat2x2f(axis,vec2f(-axis.y,axis.x))*offset*(rate*.18);
+    let uv=phase+mat2x2f(axis,vec2f(-axis.y,axis.x))*offset*(rate*scale);
     // Each 256 square has four wrapped texels on every side.
     return textureSampleLevel(terrain_world,linear,(fract(uv)*256.+4.)/264.,first+variant,0.).rgb;
 }
 
-fn ground_plane(q:vec2f, first:i32)->vec3f {
+fn ground_plane(q:vec2f, first:i32, scale:f32)->vec3f {
     let grid=vec2f(q.x-.57735027*q.y,1.15470054*q.y);
     let cell=vec2i(floor(grid));
     let f=fract(grid);
@@ -1104,24 +1104,24 @@ fn ground_plane(q:vec2f, first:i32)->vec3f {
     let corner=select(vec2i(0),vec2i(1),upper);
     let bary=vec3f(abs(1.-f.x-f.y),select(f.x,1.-f.y,upper),select(f.y,1.-f.x,upper));
     let w=bary*bary;
-    let a=ground_cell(cell+corner,f-vec2f(corner),first);
-    let b=ground_cell(cell+vec2i(1,0),f-vec2f(1.,0.),first);
-    let c=ground_cell(cell+vec2i(0,1),f-vec2f(0.,1.),first);
+    let a=ground_cell(cell+corner,f-vec2f(corner),first,scale);
+    let b=ground_cell(cell+vec2i(1,0),f-vec2f(1.,0.),first,scale);
+    let c=ground_cell(cell+vec2i(0,1),f-vec2f(0.,1.),first,scale);
     return (a*w.x+b*w.y+c*w.z)/dot(w,vec3f(1.));
 }
 
 // Blend projections only near the cube diagonals. Earth-fixed coordinates
 // keep cell addresses continuous across the date line and both poles.
-fn ground_colour(p:vec3f, planes:vec3f, first:i32)->vec3f {
+fn ground_colour(p:vec3f, planes:vec3f, first:i32, scale:f32)->vec3f {
     var color=vec3f(0.);
-    if planes.x>0. {color+=planes.x*ground_plane(p.zy,first);}
-    if planes.y>0. {color+=planes.y*ground_plane(p.xz,first);}
-    if planes.z>0. {color+=planes.z*ground_plane(p.xy,first);}
+    if planes.x>0. {color+=planes.x*ground_plane(p.zy,first,scale);}
+    if planes.y>0. {color+=planes.y*ground_plane(p.xz,first,scale);}
+    if planes.z>0. {color+=planes.z*ground_plane(p.xy,first,scale);}
     return color;
 }
 
 fn ground_variants(base:vec3f,world:vec3f,land:LandCover,w:BiomeWeights,
-                   farm:f32,snow:f32,drift:f32,fine:f32,wet:f32)->vec3f {
+                   farm:f32,snow:f32,drift:f32,fine:f32,wet:f32,steppe:f32)->vec3f {
     let n=abs(world);
     let edge=max(n.x,max(n.y,n.z));
     let mask=smoothstep(vec3f(edge-.105),vec3f(edge),n);
@@ -1136,14 +1136,19 @@ fn ground_variants(base:vec3f,world:vec3f,land:LandCover,w:BiomeWeights,
     let meadow=(wild-woods-scrub)*clamp(w.open.x+w.open.y+land.grass+.35*land.crop,0.,1.);
     var color=base;
     if meadow>.001 {
-        let herbs=ground_colour(p,planes,2);
+        // Scale the cell-local offset, never the absolute world position.
+        // Keep the same neighbours, random phases and three frequency ratios.
+        let herbs=ground_colour(p,planes,2,mix(.18,.32,steppe));
         let hue=vec3f(.06,-.018,.012)*(.42-wet);
-        color+=meadow*(.84*(herbs+hue-base)+.058*fine);
+        let straw=herbs+hue;
+        let luma=dot(straw,vec3f(.2126,.7152,.0722));
+        let pigment=mix(straw,vec3f(luma),.18*steppe);
+        color+=meadow*(.84*(pigment-base)+.058*fine);
     }
-    if scrub>.001 {color+=scrub*.69*(ground_colour(p,planes,5)-base);}
-    if woods>.001 {color+=woods*.61*(ground_colour(p,planes,8)-base);}
+    if scrub>.001 {color+=scrub*.69*(ground_colour(p,planes,5,.18)-base);}
+    if woods>.001 {color+=woods*.61*(ground_colour(p,planes,8,.18)-base);}
     if frost>.001 {
-        let ice=ground_colour(p,planes,11);
+        let ice=ground_colour(p,planes,11,.18);
         color+=open*frost*(.63*(ice-vec3f(.71,.72,.71))+.047*fine);
     }
     return color;
@@ -1206,7 +1211,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     var material=mix(substrate,glint,snow);
     let visible=1.-smoothstep(32.,79.,mpp);
     if visible>0. {
-        let resolved=ground_variants(material,world,land,w,farm,snow,drift,fine,wet);
+        let steppe=(1.-site.heat)*(1.-smoothstep(.48,.68,site.moisture))
+            *(1.-smoothstep(55.,66.,abs(ll.y)));
+        let resolved=ground_variants(material,world,land,w,farm,snow,drift,fine,wet,steppe);
         material=mix(material,resolved,visible);
     }
     let alpine=close*smoothstep(1400.,3400.,h);

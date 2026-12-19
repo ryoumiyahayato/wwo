@@ -18,7 +18,6 @@ use wwo_map_lab::diagnostics::{self, Diagnostic};
 use wwo_map_lab::military_grid::{MilitaryCell, BAND_COUNT, BAND_LONGITUDE_DEGREES, GRID_EARTH_RADIUS_M, MAX_GRID_LATITUDE_DEGREES};
 
 mod blocks;
-pub(crate) use blocks::encode_art_block;
 mod flag_pages;
 mod ground_bands;
 const OWNER_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Uint;
@@ -465,7 +464,8 @@ fn overlay_pipeline(device:&wgpu::Device,format:wgpu::TextureFormat,groups:&[&wg
         bias:Default::default(),
     });
     let layout=device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor{label:None,bind_group_layouts:groups,push_constant_ranges:&[]});
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor{
+    let started=Instant::now();
+    let pipeline=device.create_render_pipeline(&wgpu::RenderPipelineDescriptor{
         label:Some(fragment),layout:Some(&layout),primitive:Default::default(),depth_stencil,
         multisample:Default::default(),multiview:None,cache:None,
         vertex:wgpu::VertexState{module,entry_point:Some(vertex),compilation_options:Default::default(),buffers},
@@ -474,7 +474,11 @@ fn overlay_pipeline(device:&wgpu::Device,format:wgpu::TextureFormat,groups:&[&wg
             // erase the RGB of dry land (coverage zero).
             targets:&[Some(wgpu::ColorTargetState{format,blend:(!matches!(fragment,"near_ground"|"political_piece"))
                 .then_some(wgpu::BlendState::ALPHA_BLENDING),write_mask:writes})]}),
-    })
+    });
+    if started.elapsed().as_millis()>=100 {
+        eprintln!("Pipeline {fragment} {:.2} ms",started.elapsed().as_secs_f64()*1000.);
+    }
+    pipeline
 }
 
 struct SurveyStencil {
@@ -2592,6 +2596,7 @@ impl Renderer {
             label:Some("Map palette"),size:(LEGACY_PALETTE_BYTES + admin_slots * ADMIN_PALETTE_ROW_BYTES) as u64,
             usage:wgpu::BufferUsages::STORAGE|wgpu::BufferUsages::COPY_DST,mapped_at_creation:false,
         });
+        let assets_start=Instant::now();
         let scenario_size=if layout_bytes.is_empty(){[1,1,2]}else{[256,256,2]};
         let scenario=create_texture(&device,scenario_size,wgpu::TextureFormat::Rgba8Unorm);
         write_texture(&queue,&scenario,scenario_size,4,if layout_bytes.is_empty(){&[0;8]}else{layout_bytes});
@@ -2624,7 +2629,9 @@ impl Renderer {
         let ocean_material=material_texture(&device,&queue,ocean);
         let river_source=natural.as_ref().and_then(|(catalogue,_)|catalogue.river_lines()).map(Path::to_owned);
         let water_source=natural.as_ref().and_then(|(catalogue,_)|catalogue.water_geometry()).map(Path::to_owned);
+        let terrain_start=Instant::now();
         let terrain=natural.map(|(catalogue,proxy)|Terrain::new(&device,&queue,catalogue,proxy)).transpose()?;
+        let terrain_time=terrain_start.elapsed();
         let [terrain_world,terrain_detail,terrain_index]=if let Some(terrain)=&terrain {
             terrain.views()
         }else{
@@ -2666,6 +2673,8 @@ impl Renderer {
             write_texture(&queue,&tex,[1,1,1],n,&[0;4][..n as usize]);
             tex.create_view(&Default::default())
         });
+        let texture_time=assets_start.elapsed();
+        let shader_start=Instant::now();
         device.push_error_scope(wgpu::ErrorFilter::Validation);
         let globe_shader=map_shader(&device,include_str!("globe.wgsl"),include_str!("landscape.wgsl"));
         if water_pages.is_some() {surface.water_raster=Some(GroundSurface::create_water_raster(&device,&globe_shader,&view));}
@@ -2726,6 +2735,7 @@ impl Renderer {
         let meshes=std::array::from_fn(|_|MeshBuffers::new(&device,256,256));
         let relief=relief::Relief::new(&device,format,&globe_shader,[&glob,&close_layout,&surface.layout]);
         let mut models=ModelLayer::new(&device,format,&surface,&relief.grid,events);
+        let shader_time=shader_start.elapsed();
         // Flush texture staging before allocating the cold geometry arena.
         // This boundary is only used during renderer initialization.
         queue.submit([]);
@@ -2743,6 +2753,11 @@ impl Renderer {
             |bytes|crate::glb_cold_loader::ColdMeshes::upload_with_prefix(&device,bytes))?;
         let cold_upload_ms = started.elapsed().as_secs_f64()*1000.;
         let cold_shore = water_source.as_deref().map(wwo_map_lab::water_geometry::WaterGeometry::open).transpose()?;
+        if observe {
+            eprintln!("Startup textures={:.2} ms (terrain={:.2} ms) shaders+pipelines={:.2} ms meshes+shore={:.2} ms",
+                texture_time.as_secs_f64()*1000.,terrain_time.as_secs_f64()*1000.,
+                shader_time.as_secs_f64()*1000.,started.elapsed().as_secs_f64()*1000.);
+        }
         Ok(Self{target,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
                 cold_meshes, cold_upload_ms, cold_shore, cold_scene: None,
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
