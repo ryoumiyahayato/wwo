@@ -154,8 +154,11 @@ pub(super) fn supported(device: &wgpu::Device) -> bool {
 mod bc7;
 use bc7::encode_art_block;
 
-pub(super) fn art(device:&wgpu::Device,queue:&wgpu::Queue,image:&Raster)->wgpu::Texture {
+fn encode_art(image: &Raster) -> Option<Vec<u8>> {
     let [w,h]=image.size;
+    if w % 4 != 0 || h % 4 != 0 || w * h < 512 * 512 {
+        return None;
+    }
     let mut data=vec![0u8;(w*h) as usize];
     data.par_chunks_exact_mut(16).enumerate().for_each(|(i,out)| {
         let x=i as u32%(w/4)*4;
@@ -166,10 +169,52 @@ pub(super) fn art(device:&wgpu::Device,queue:&wgpu::Queue,image:&Raster)->wgpu::
         });
         out.copy_from_slice(&encode_art_block(pixels));
     });
+    Some(data)
+}
+
+pub(super) fn art(device: &wgpu::Device, queue: &wgpu::Queue, image: &Raster) -> Option<wgpu::Texture> {
+    if !supported(device) {
+        return None;
+    }
+    let data = encode_art(image)?;
+    let [w, h] = image.size;
     let size=[w,h,1];
     let tex=create_texture(device,size,wgpu::TextureFormat::Bc7RgbaUnorm);
     upload(queue,&tex,size,&data,0,0);
-    tex
+    Some(tex)
+}
+
+#[test]
+fn menu_covers_encode_as_bc7() -> std::io::Result<()> {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    let mut covers = Vec::new();
+    for entry in std::fs::read_dir(data.join("menu-themes"))? {
+        let path = entry?.path();
+        if path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("png")) {
+            covers.push(path);
+        }
+    }
+    assert!(!covers.is_empty(), "no PNG covers in data/menu-themes");
+
+    // The original Paris painting ships with the runtime data, outside menu-themes.
+    let original = std::env::var_os("WWO_DATA_DIR")
+        .map(PathBuf::from)
+        .unwrap_or(data)
+        .join("menu-painting.png");
+    if original.try_exists()? {
+        covers.push(original);
+    }
+    for path in covers {
+        let image = crate::font(&path)?;
+        let [w, h] = image.size;
+        let name = path.display();
+        assert!(w % 4 == 0 && h % 4 == 0, "{name} ({w}x{h}) needs 4x4 alignment");
+        let bytes = encode_art(&image)
+            .unwrap_or_else(|| panic!("{name} ({w}x{h}) falls back to RGBA8"));
+        assert_eq!(bytes.len(), (w / 4 * (h / 4) * 16) as usize, "{name}");
+        println!("{name} {w}x{h} BC7");
+    }
+    Ok(())
 }
 
 pub(super) fn rgba(
