@@ -187,4 +187,3 @@ pub fn chronicle(rows: &[ChronicleRow<'_>], category: Option<&str>) -> Result<Ve
 
 #[cfg(test)]
 mod tests;
-

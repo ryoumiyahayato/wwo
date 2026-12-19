@@ -84,4 +84,3 @@ fn quote(good: &str, demand: u64, available: u64) -> MarketRow<'_> {
     let b=PopulationRow {region:"上海",..a};
     assert_eq!(population(&[a,b],None),population(&[b,a],None));
 }
-
