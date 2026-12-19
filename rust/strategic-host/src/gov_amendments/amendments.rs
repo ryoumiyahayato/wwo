@@ -1,5 +1,5 @@
 //! Edicts act immediately. Names and world-first facts are downstream observations, never gates.
-pub use crate::formal_regime::{
+pub use crate::formal_bootstrap::regime::{
     Amendment, CentralDecision, GovernanceClauses, HeadOfState, LocalGovernance, PropertySystem,
 };
 use serde::{Deserialize, Serialize};
