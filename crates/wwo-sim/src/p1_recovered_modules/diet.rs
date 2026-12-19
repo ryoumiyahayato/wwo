@@ -110,7 +110,7 @@ pub fn regional_diet(root: &str, urban: bool) -> Option<Diet> {
     let i = REGIONAL_DIETS.binary_search_by_key(&root, |(key, _)| key).ok()?;
     let mut diet = REGIONAL_DIETS[i].1;
     if !urban {
-        let home_baking = diet.staple_share[0] * 15 / 100;
+        let home_baking = (u32::from(diet.staple_share[0]) * 15 / 100) as u16;
         diet.staple_share[0] -= home_baking;
         diet.staple_share[1] += home_baking;
     }
