@@ -179,6 +179,7 @@ pub(crate) fn climate_normals() -> Vec<u8> {
 const MAX_LEVEL: u32 = 7;
 const MAX_PAGES: u32 = 160;
 const MAX_PACK_PAGES: u32 = 48;
+mod ground_art;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bc7RgbaUnorm;
 // Native sample spacing at level zero, measured along a meridian.
 const LEVEL_ZERO_MPP: f64 = std::f64::consts::PI*EARTH/(TILE_SIZE as f64);
@@ -1203,7 +1204,8 @@ impl Terrain {
             format,usage:wgpu::TextureUsages::TEXTURE_BINDING|wgpu::TextureUsages::COPY_DST,
             view_formats:&[],
         });
-        let base=texture("Global natural terrain Z0",PAGE_SIZE,PAGE_SIZE,2,1,FORMAT);
+        let base=texture("Z0 and ground variants",PAGE_SIZE,PAGE_SIZE,2+ground_art::LAYERS,1,FORMAT);
+        ground_art::upload(queue,&base);
         if !selection.exact() || selection.limit()==0 {
             for x in 0..2 {
                 let tile=source.read(Key(0,x,0),None,false)?;
@@ -1373,7 +1375,7 @@ impl Terrain {
                 texture.width()*texture.height()*texture.depth_or_array_layers()*4),
             "landscape_texture_bytes": self.landscape.as_ref().map_or(0,|texture|
                 texture.width()*texture.height()*texture.depth_or_array_layers()),
-            "texture_payload_bytes": PAGE_SIZE * PAGE_SIZE * (2 + 16*self.atlas.depth_or_array_layers()) + 8 * self.table.width() * self.table.height(),
+            "texture_payload_bytes": PAGE_SIZE * PAGE_SIZE * (2 + ground_art::LAYERS + 16*self.atlas.depth_or_array_layers()) + 8 * self.table.width() * self.table.height(),
         });
         for (i,transition) in self.transitions.iter().enumerate() {
             let level=GROUPED_LOD_START+i as u32;

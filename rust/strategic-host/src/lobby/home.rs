@@ -26,11 +26,14 @@ impl Layout {
         [x, (self.top + offset * self.unit).round(), self.rail - 2. * x, (56. * self.unit).round()]
     }
 
-    fn painting(&self, [w, h]: [f32; 2], aspect: f32) -> Rect {
-        let available = w - self.rail;
-        let width = available.min(h * aspect);
-        let height = width / aspect;
-        [self.rail + (available - width) * 0.5, (h - height) * 0.5, width, height]
+    fn painting(&self, [w, h]: [f32; 2], aspect: f32) -> (Rect, Rect) {
+        // Cover the canvas to the right of the rail. Crop the longer
+        // source dimension in UV space, keeping the artwork centred.
+        let width = w - self.rail;
+        let ratio = width / (h * aspect);
+        let u = 0.5 * (1. - ratio.min(1.));
+        let v = 0.5 * (1. - ratio.recip().min(1.));
+        ([self.rail, 0., width, h], [u, v, 1. - u, 1. - v])
     }
 }
 
@@ -85,7 +88,8 @@ pub(super) fn draw(
     let [w, h] = size.map(|n| n as f32);
     let center = rail * 0.5;
     let stroke = u.round().max(1.);
-    painting.image(layout.painting([w, h], aspect), [0., 0., 1., 1.], [255; 4]);
+    let (canvas, uv) = layout.painting([w, h], aspect);
+    painting.image(canvas, uv, [255; 4]);
     wash(panels, [0., 0., rail, h], [41, 31, 18, 209], [13, 15, 18, 228]);
     panels.rect(rail - 9. * stroke, 0., stroke, h, [197, 156, 87, 160]);
     wash(panels, [rail - 4. * stroke, 0., 3. * stroke, h], GOLD, [125, 85, 38, 255]);
@@ -168,10 +172,10 @@ mod tests {
             let layout = Layout::new(size);
             assert!(layout.rail < w as f32 * 0.5 && layout.top > 0.);
             for aspect in [0.8, 1.33, 1.78, 2.4] {
-                let [x, y, pw, ph] = layout.painting([w as f32, h as f32], aspect);
-                assert!(x >= layout.rail && y >= -0.001);
-                assert!(x + pw <= w as f32 + 0.001 && y + ph <= h as f32 + 0.001);
-                assert!((pw / ph - aspect).abs() < 0.001);
+                let (canvas, [u, v, a, b]) = layout.painting([w as f32, h as f32], aspect);
+                assert_eq!(canvas, [layout.rail, 0., w as f32 - layout.rail, h as f32]);
+                assert!(u >= 0. && v >= 0. && (u == 0. || v == 0.));
+                assert!((canvas[2] / canvas[3] - aspect * (a - u) / (b - v)).abs() < 0.001);
             }
             let mut bottom = layout.top + 129. * layout.unit;
             for i in 0..5 {
@@ -210,8 +214,9 @@ mod tests {
                     let (mut painting, mut title) = (Mesh::default(), Mesh::default());
                     draw(&skin, size, cursor, ready, "第一行\n第二行", 1.33,
                          &mut painting, &mut fill, &mut title, &mut text, &mut hits);
-                    assert_eq!(painting.vertices[0].uv, [0., 0.]);
-                    assert_eq!(painting.vertices[2].uv, [1., 1.]);
+                    let (_, [u, v, a, b]) = layout.painting(size.map(|n| n as f32), 1.33);
+                    assert_eq!(painting.vertices[0].uv, [u, v]);
+                    assert_eq!(painting.vertices[2].uv, [a, b]);
                     #[cfg(windows)]
                     {
                         assert_eq!(title.vertices.len(), 32);

@@ -18,6 +18,7 @@ use wwo_map_lab::diagnostics::{self, Diagnostic};
 use wwo_map_lab::military_grid::{MilitaryCell, BAND_COUNT, BAND_LONGITUDE_DEGREES, GRID_EARTH_RADIUS_M, MAX_GRID_LATITUDE_DEGREES};
 
 mod blocks;
+pub(crate) use blocks::encode_art_block;
 mod flag_pages;
 mod ground_bands;
 const OWNER_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Uint;
@@ -834,13 +835,13 @@ impl NearGround {
 
     fn prepare(&mut self,device:&wgpu::Device,queue:&wgpu::Queue,encoder:&mut wgpu::CommandEncoder,
         size:[u32;2],layout:&wgpu::BindGroupLayout,base:&Page,fallback:&[wgpu::TextureView;3],
-        groups:[&wgpu::BindGroup;3],key:GroundKey,settled:bool,capture:bool) -> (&wgpu::BindGroup,&wgpu::RenderPipeline) {
+        groups:[&wgpu::BindGroup;3],key:GroundKey,settled:bool,capture:bool,moving:bool) -> (&wgpu::BindGroup,&wgpu::RenderPipeline) {
         if self.target.as_ref().is_some_and(|t| t.size!=size) {self.target=None;}
         let target=self.target.get_or_insert_with(||Self::ground(device,size,layout,fallback,Self::attachment(device,size)));
         // At idle clocks an immediate full-screen material bake can saturate
         // the GPU for several presentation intervals. Reproject only a short
         // gesture from the original bake. Never accumulate filtered samples.
-        if let Some(prev)=target.key.as_ref().filter(|_|!capture) {
+        if let Some(prev)=target.key.as_ref().filter(|_|moving && !capture) {
             // Local pan and anchored zoom change region.offset, not the
             // projection basis. Match the same chart coordinates in both
             // views, including the pitch-dependent north/south scale.
@@ -4015,7 +4016,7 @@ impl Renderer {
                     paused_phase:Some(view.axes[0][3]),political:true,
                 };
                 self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
-                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some());
+                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),moving);
                 let ground=self.near.target.as_ref().unwrap();
                 let target=self.near.political.as_ref().unwrap();
                 // World pages have no feathered edges. Use their spare lanes for
@@ -4076,7 +4077,7 @@ impl Renderer {
                     paused_phase:(view.projection_axes[1][3]>0.).then_some(view.axes[0][3]),political:false,
                 };
                 Some(self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
-                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some()))
+                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),moving))
             } else {
                 self.near.target=None;
                 None

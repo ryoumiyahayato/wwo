@@ -153,7 +153,7 @@ pub(super) fn supported(device: &wgpu::Device) -> bool {
 // BC7 one-subset modes. Mode 6 shares a 4-bit index across RGBA, while
 // mode 5 gives alpha its own endpoints and index (important on HUD edges).
 // Fit endpoints to source samples, then score the actual integer decoder.
-fn encode_art_block(pixels: [[u8; 4]; 16]) -> [u8; 16] {
+pub(crate) fn encode_art_block(pixels: [[u8; 4]; 16]) -> [u8; 16] {
     const W4: [u32; 16] = [0,4,9,13,17,21,26,30,34,38,43,47,51,55,60,64];
     const W2: [u32; 4] = [0,21,43,64];
     let mut best = (u32::MAX, 0u128);
