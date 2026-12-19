@@ -1,0 +1,484 @@
+{
+  "assets": [
+    {
+      "id": "madrid_madrid_palace",
+      "city": "马德里",
+      "file": "models/madrid_madrid_palace.glb",
+      "longitude": -3.71430556,
+      "latitude": 40.41791667,
+      "aabb": {
+        "min": [
+          -5.715,
+          -0.35,
+          -4.56
+        ],
+        "max": [
+          5.715,
+          5.19,
+          4.56
+        ],
+        "size": [
+          11.43,
+          5.54,
+          9.12
+        ]
+      },
+      "vertex_count": 1112,
+      "triangle_count": 588,
+      "index_count": 1764,
+      "file_size_bytes": 35832,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "madrid_correo",
+      "city": "马德里",
+      "file": "models/madrid_correo.glb",
+      "longitude": -3.7038,
+      "latitude": 40.41640556,
+      "aabb": {
+        "min": [
+          -4.965,
+          -0.35,
+          -3.4225
+        ],
+        "max": [
+          4.965,
+          6.94,
+          3.4225
+        ],
+        "size": [
+          9.93,
+          7.29,
+          6.845
+        ]
+      },
+      "vertex_count": 833,
+      "triangle_count": 447,
+      "index_count": 1341,
+      "file_size_bytes": 27156,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "madrid_atocha",
+      "city": "马德里",
+      "file": "models/madrid_atocha.glb",
+      "longitude": -3.69125277,
+      "latitude": 40.40683056,
+      "aabb": {
+        "min": [
+          -5.19,
+          -0.35,
+          -3.974
+        ],
+        "max": [
+          5.19,
+          4.18,
+          3.974
+        ],
+        "size": [
+          10.38,
+          4.53,
+          7.948
+        ]
+      },
+      "vertex_count": 1038,
+      "triangle_count": 544,
+      "index_count": 1632,
+      "file_size_bytes": 33484,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "madrid_prado",
+      "city": "马德里",
+      "file": "models/madrid_prado.glb",
+      "longitude": -3.6925,
+      "latitude": 40.413889,
+      "aabb": {
+        "min": [
+          -5.605,
+          -0.35,
+          -3.915
+        ],
+        "max": [
+          5.605,
+          3.22,
+          3.915
+        ],
+        "size": [
+          11.21,
+          3.57,
+          7.83
+        ]
+      },
+      "vertex_count": 938,
+      "triangle_count": 466,
+      "index_count": 1398,
+      "file_size_bytes": 30212,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "amsterdam_ams_centraal",
+      "city": "阿姆斯特丹",
+      "file": "models/amsterdam_ams_centraal.glb",
+      "longitude": 4.90078611,
+      "latitude": 52.37823889,
+      "aabb": {
+        "min": [
+          -5.84,
+          -0.35,
+          -3.419
+        ],
+        "max": [
+          5.84,
+          6.14,
+          3.419
+        ],
+        "size": [
+          11.68,
+          6.49,
+          6.838
+        ]
+      },
+      "vertex_count": 1039,
+      "triangle_count": 581,
+      "index_count": 1743,
+      "file_size_bytes": 33748,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "amsterdam_ams_dam_palace",
+      "city": "阿姆斯特丹",
+      "file": "models/amsterdam_ams_dam_palace.glb",
+      "longitude": 4.89136,
+      "latitude": 52.37317,
+      "aabb": {
+        "min": [
+          -4.89,
+          -0.35,
+          -3.0975
+        ],
+        "max": [
+          4.89,
+          6.28,
+          3.0975
+        ],
+        "size": [
+          9.78,
+          6.63,
+          6.195
+        ]
+      },
+      "vertex_count": 1019,
+      "triangle_count": 541,
+      "index_count": 1623,
+      "file_size_bytes": 32952,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "amsterdam_ams_brouwersgracht",
+      "city": "阿姆斯特丹",
+      "file": "models/amsterdam_ams_brouwersgracht.glb",
+      "longitude": 4.888079,
+      "latitude": 52.381026,
+      "aabb": {
+        "min": [
+          -5.131,
+          -0.35,
+          -2.1405
+        ],
+        "max": [
+          5.131,
+          5.69,
+          2.1405
+        ],
+        "size": [
+          10.262,
+          6.04,
+          4.281
+        ]
+      },
+      "vertex_count": 1278,
+      "triangle_count": 634,
+      "index_count": 1902,
+      "file_size_bytes": 40764,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "amsterdam_ams_adm_werf",
+      "city": "阿姆斯特丹",
+      "file": "models/amsterdam_ams_adm_werf.glb",
+      "longitude": 4.91805556,
+      "latitude": 52.38444444,
+      "aabb": {
+        "min": [
+          -5.0225,
+          -0.35,
+          -3.799
+        ],
+        "max": [
+          5.0225,
+          5.69,
+          3.799
+        ],
+        "size": [
+          10.045,
+          6.04,
+          7.598
+        ]
+      },
+      "vertex_count": 984,
+      "triangle_count": 510,
+      "index_count": 1530,
+      "file_size_bytes": 31780,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "warsaw_waw_castle",
+      "city": "华沙",
+      "file": "models/warsaw_waw_castle.glb",
+      "longitude": 21.0142,
+      "latitude": 52.2478,
+      "aabb": {
+        "min": [
+          -5.21,
+          -0.35,
+          -3.9315
+        ],
+        "max": [
+          5.21,
+          6.89,
+          3.9315
+        ],
+        "size": [
+          10.42,
+          7.24,
+          7.863
+        ]
+      },
+      "vertex_count": 1021,
+      "triangle_count": 529,
+      "index_count": 1587,
+      "file_size_bytes": 32924,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "warsaw_waw_teatr",
+      "city": "华沙",
+      "file": "models/warsaw_waw_teatr.glb",
+      "longitude": 21.011,
+      "latitude": 52.243,
+      "aabb": {
+        "min": [
+          -5.275,
+          -0.35,
+          -3.504
+        ],
+        "max": [
+          5.275,
+          4.49,
+          3.504
+        ],
+        "size": [
+          10.55,
+          4.84,
+          7.008
+        ]
+      },
+      "vertex_count": 855,
+      "triangle_count": 449,
+      "index_count": 1347,
+      "file_size_bytes": 27796,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "warsaw_waw_kierbedz",
+      "city": "华沙",
+      "file": "models/warsaw_waw_kierbedz.glb",
+      "longitude": 21.02278,
+      "latitude": 52.24944,
+      "aabb": {
+        "min": [
+          -7.165,
+          -0.35,
+          -0.78
+        ],
+        "max": [
+          7.165,
+          3.005,
+          0.78
+        ],
+        "size": [
+          14.33,
+          3.355,
+          1.56
+        ]
+      },
+      "vertex_count": 1056,
+      "triangle_count": 528,
+      "index_count": 1584,
+      "file_size_bytes": 33904,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "warsaw_waw_norblin",
+      "city": "华沙",
+      "file": "models/warsaw_waw_norblin.glb",
+      "longitude": 20.99085,
+      "latitude": 52.232208,
+      "aabb": {
+        "min": [
+          -5.2055,
+          -0.35,
+          -3.509
+        ],
+        "max": [
+          5.2055,
+          6.25,
+          3.509
+        ],
+        "size": [
+          10.411,
+          6.6,
+          7.018
+        ]
+      },
+      "vertex_count": 807,
+      "triangle_count": 429,
+      "index_count": 1287,
+      "file_size_bytes": 26316,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "budapest_bud_parliament",
+      "city": "布达佩斯",
+      "file": "models/budapest_bud_parliament.glb",
+      "longitude": 19.04556,
+      "latitude": 47.50694,
+      "aabb": {
+        "min": [
+          -6.418,
+          -0.35,
+          -2.1
+        ],
+        "max": [
+          6.418,
+          8.09,
+          2.1
+        ],
+        "size": [
+          12.836,
+          8.44,
+          4.2
+        ]
+      },
+      "vertex_count": 1178,
+      "triangle_count": 612,
+      "index_count": 1836,
+      "file_size_bytes": 37828,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "budapest_bud_palace",
+      "city": "布达佩斯",
+      "file": "models/budapest_bud_palace.glb",
+      "longitude": 19.039773,
+      "latitude": 47.496228,
+      "aabb": {
+        "min": [
+          -5.615,
+          -0.35,
+          -3.065
+        ],
+        "max": [
+          5.615,
+          6.24,
+          3.065
+        ],
+        "size": [
+          11.23,
+          6.59,
+          6.13
+        ]
+      },
+      "vertex_count": 1085,
+      "triangle_count": 577,
+      "index_count": 1731,
+      "file_size_bytes": 35008,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "budapest_bud_chain",
+      "city": "布达佩斯",
+      "file": "models/budapest_bud_chain.glb",
+      "longitude": 19.043612,
+      "latitude": 47.49889,
+      "aabb": {
+        "min": [
+          -7.688,
+          -0.35,
+          -1.213
+        ],
+        "max": [
+          7.688,
+          5.28,
+          1.213
+        ],
+        "size": [
+          15.376,
+          5.63,
+          2.426
+        ]
+      },
+      "vertex_count": 1284,
+      "triangle_count": 640,
+      "index_count": 1920,
+      "file_size_bytes": 40956,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "budapest_bud_nyugati",
+      "city": "布达佩斯",
+      "file": "models/budapest_bud_nyugati.glb",
+      "longitude": 19.0575,
+      "latitude": 47.5108,
+      "aabb": {
+        "min": [
+          -5.64,
+          -0.35,
+          -3.894
+        ],
+        "max": [
+          5.64,
+          5.64,
+          3.894
+        ],
+        "size": [
+          11.28,
+          5.99,
+          7.788
+        ]
+      },
+      "vertex_count": 898,
+      "triangle_count": 456,
+      "index_count": 1368,
+      "file_size_bytes": 29044,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    }
+  ]
+}

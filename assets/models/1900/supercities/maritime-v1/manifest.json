@@ -1,0 +1,484 @@
+{
+  "assets": [
+    {
+      "id": "hk_central_hsbc",
+      "city": "香港",
+      "file": "models/hk_central_hsbc.glb",
+      "longitude": 114.159419,
+      "latitude": 22.280385,
+      "aabb": {
+        "min": [
+          -5.055,
+          -0.35,
+          -2.815
+        ],
+        "max": [
+          5.055,
+          10.12,
+          2.815
+        ],
+        "size": [
+          10.11,
+          10.47,
+          5.63
+        ]
+      },
+      "vertex_count": 1890,
+      "triangle_count": 630,
+      "index_count": 1890,
+      "file_size_bytes": 57892,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "hk_whampoa_dock",
+      "city": "香港",
+      "file": "models/hk_whampoa_dock.glb",
+      "longitude": 114.187715,
+      "latitude": 22.304288,
+      "aabb": {
+        "min": [
+          -4.855,
+          -0.35,
+          -5.24
+        ],
+        "max": [
+          4.855,
+          7.07,
+          5.24
+        ],
+        "size": [
+          9.71,
+          7.42,
+          10.48
+        ]
+      },
+      "vertex_count": 1686,
+      "triangle_count": 562,
+      "index_count": 1686,
+      "file_size_bytes": 51772,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "hk_peak_tram",
+      "city": "香港",
+      "file": "models/hk_peak_tram.glb",
+      "longitude": 114.159277,
+      "latitude": 22.277744,
+      "aabb": {
+        "min": [
+          -4.365,
+          -0.35,
+          -3.854123
+        ],
+        "max": [
+          4.365,
+          4.513167,
+          3.854123
+        ],
+        "size": [
+          8.73,
+          4.863167,
+          7.708246
+        ]
+      },
+      "vertex_count": 1917,
+      "triangle_count": 639,
+      "index_count": 1917,
+      "file_size_bytes": 58700,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "hk_tst_wharf",
+      "city": "香港",
+      "file": "models/hk_tst_wharf.glb",
+      "longitude": 114.167819,
+      "latitude": 22.296802,
+      "aabb": {
+        "min": [
+          -5.9125,
+          -0.35,
+          -4.6125
+        ],
+        "max": [
+          5.9125,
+          4.73,
+          4.6125
+        ],
+        "size": [
+          11.825,
+          5.08,
+          9.225
+        ]
+      },
+      "vertex_count": 1872,
+      "triangle_count": 624,
+      "index_count": 1872,
+      "file_size_bytes": 57344,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "sg_town_hall",
+      "city": "新加坡",
+      "file": "models/sg_town_hall.glb",
+      "longitude": 103.85159,
+      "latitude": 1.28838,
+      "aabb": {
+        "min": [
+          -5.295,
+          -0.35,
+          -4.015
+        ],
+        "max": [
+          5.295,
+          6.47,
+          4.015
+        ],
+        "size": [
+          10.59,
+          6.82,
+          8.03
+        ]
+      },
+      "vertex_count": 1785,
+      "triangle_count": 595,
+      "index_count": 1785,
+      "file_size_bytes": 54736,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "sg_raffles_hotel",
+      "city": "新加坡",
+      "file": "models/sg_raffles_hotel.glb",
+      "longitude": 103.85464,
+      "latitude": 1.29468,
+      "aabb": {
+        "min": [
+          -6.13,
+          -0.35,
+          -3.45
+        ],
+        "max": [
+          6.13,
+          7.19,
+          3.45
+        ],
+        "size": [
+          12.26,
+          7.54,
+          6.9
+        ]
+      },
+      "vertex_count": 1839,
+      "triangle_count": 613,
+      "index_count": 1839,
+      "file_size_bytes": 56364,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "sg_boat_quay",
+      "city": "新加坡",
+      "file": "models/sg_boat_quay.glb",
+      "longitude": 103.84819,
+      "latitude": 1.28736,
+      "aabb": {
+        "min": [
+          -5.475,
+          -0.35,
+          -4.1825
+        ],
+        "max": [
+          5.475,
+          5.78,
+          4.1825
+        ],
+        "size": [
+          10.95,
+          6.13,
+          8.365
+        ]
+      },
+      "vertex_count": 1752,
+      "triangle_count": 584,
+      "index_count": 1752,
+      "file_size_bytes": 53744,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "sg_tanjong_pagar",
+      "city": "新加坡",
+      "file": "models/sg_tanjong_pagar.glb",
+      "longitude": 103.85,
+      "latitude": 1.266667,
+      "aabb": {
+        "min": [
+          -5.075,
+          -0.35,
+          -4.275
+        ],
+        "max": [
+          5.075,
+          6.86,
+          4.275
+        ],
+        "size": [
+          10.15,
+          7.21,
+          8.55
+        ]
+      },
+      "vertex_count": 1740,
+      "triangle_count": 580,
+      "index_count": 1740,
+      "file_size_bytes": 53392,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "eg_citadel_ali",
+      "city": "开罗",
+      "file": "models/eg_citadel_ali.glb",
+      "longitude": 31.259722,
+      "latitude": 30.028611,
+      "aabb": {
+        "min": [
+          -4.71,
+          -0.35,
+          -3.8125
+        ],
+        "max": [
+          4.71,
+          9.97,
+          3.8125
+        ],
+        "size": [
+          9.42,
+          10.32,
+          7.625
+        ]
+      },
+      "vertex_count": 1866,
+      "triangle_count": 622,
+      "index_count": 1866,
+      "file_size_bytes": 57148,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "eg_sultan_hassan",
+      "city": "开罗",
+      "file": "models/eg_sultan_hassan.glb",
+      "longitude": 31.2567,
+      "latitude": 30.0319,
+      "aabb": {
+        "min": [
+          -4.96,
+          -0.35,
+          -4.475
+        ],
+        "max": [
+          4.96,
+          10.68,
+          4.475
+        ],
+        "size": [
+          9.92,
+          11.03,
+          8.95
+        ]
+      },
+      "vertex_count": 1791,
+      "triangle_count": 597,
+      "index_count": 1791,
+      "file_size_bytes": 54928,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "eg_abdeen_palace",
+      "city": "开罗",
+      "file": "models/eg_abdeen_palace.glb",
+      "longitude": 31.24746,
+      "latitude": 30.04277,
+      "aabb": {
+        "min": [
+          -7.555,
+          -0.35,
+          -3.8075
+        ],
+        "max": [
+          7.555,
+          4.86,
+          3.8075
+        ],
+        "size": [
+          15.11,
+          5.21,
+          7.615
+        ]
+      },
+      "vertex_count": 1833,
+      "triangle_count": 611,
+      "index_count": 1833,
+      "file_size_bytes": 56184,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "eg_gezira_bridge",
+      "city": "开罗",
+      "file": "models/eg_gezira_bridge.glb",
+      "longitude": 31.22981,
+      "latitude": 30.04368,
+      "aabb": {
+        "min": [
+          -7.68,
+          -0.35,
+          -3.9225
+        ],
+        "max": [
+          7.68,
+          3.91,
+          3.9225
+        ],
+        "size": [
+          15.36,
+          4.26,
+          7.845
+        ]
+      },
+      "vertex_count": 1890,
+      "triangle_count": 630,
+      "index_count": 1890,
+      "file_size_bytes": 57896,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "mx_metropolitan_cathedral",
+      "city": "墨西哥城",
+      "file": "models/mx_metropolitan_cathedral.glb",
+      "longitude": -99.13309,
+      "latitude": 19.43439,
+      "aabb": {
+        "min": [
+          -3.695,
+          -0.35,
+          -5.65
+        ],
+        "max": [
+          3.695,
+          8.54,
+          5.65
+        ],
+        "size": [
+          7.39,
+          8.89,
+          11.3
+        ]
+      },
+      "vertex_count": 1836,
+      "triangle_count": 612,
+      "index_count": 1836,
+      "file_size_bytes": 56292,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "mx_national_palace",
+      "city": "墨西哥城",
+      "file": "models/mx_national_palace.glb",
+      "longitude": -99.1311,
+      "latitude": 19.4325,
+      "aabb": {
+        "min": [
+          -7.94,
+          -0.35,
+          -4.6625
+        ],
+        "max": [
+          7.94,
+          5.79,
+          4.6625
+        ],
+        "size": [
+          15.88,
+          6.14,
+          9.325
+        ]
+      },
+      "vertex_count": 1830,
+      "triangle_count": 610,
+      "index_count": 1830,
+      "file_size_bytes": 56096,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "mx_chapultepec",
+      "city": "墨西哥城",
+      "file": "models/mx_chapultepec.glb",
+      "longitude": -99.18167,
+      "latitude": 19.42056,
+      "aabb": {
+        "min": [
+          -5.54,
+          -0.35,
+          -3.624
+        ],
+        "max": [
+          5.54,
+          8.81,
+          3.624
+        ],
+        "size": [
+          11.08,
+          9.16,
+          7.248
+        ]
+      },
+      "vertex_count": 1920,
+      "triangle_count": 640,
+      "index_count": 1920,
+      "file_size_bytes": 58788,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "mx_buenavista",
+      "city": "墨西哥城",
+      "file": "models/mx_buenavista.glb",
+      "longitude": -99.152389,
+      "latitude": 19.441382,
+      "aabb": {
+        "min": [
+          -5.285,
+          -0.35,
+          -5.765
+        ],
+        "max": [
+          5.285,
+          5.27,
+          5.765
+        ],
+        "size": [
+          10.57,
+          5.62,
+          11.53
+        ]
+      },
+      "vertex_count": 1863,
+      "triangle_count": 621,
+      "index_count": 1863,
+      "file_size_bytes": 57080,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    }
+  ]
+}
