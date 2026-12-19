@@ -39,6 +39,16 @@ fn output(p: vec2<f32>, v: Input) -> Output {
     // Constant UV tags on clock quads; ordinary solid geometry keeps UV=(0,0).
     if o.uv.y == -2. {return clock_menu_wheel(o);}
     if o.uv.y == -3. {return clock_original_hand(o);}
+    // National border strips carry arc length and signed cross-stroke distance.
+    if o.uv.y < -5. {
+        let d=abs(o.uv.y+8.);
+        let phase=fract(o.uv.x/22.)*22.;
+        let dash=1.-smoothstep(4.,5.,abs(phase-6.));
+        let dot_ink=1.-smoothstep(.65,1.65,length(vec2f(phase-17.,d)));
+        let gold=max(dash,dot_ink)*(1.-smoothstep(.32,1.04,d));
+        let rim=smoothstep(.98,1.60,d);
+        return vec4f(mix(o.color.rgb,vec3f(.95,.73,.39),max(gold,.94*rim)),o.color.a);
+    }
     return o.color;
 }
 // The stencil pass uses only geometry whose catalogue entry replaces an older survey.
@@ -47,6 +57,16 @@ fn output(p: vec2<f32>, v: Input) -> Output {
     let bayer = array<u32,16>(0u,8u,2u,10u,12u,4u,14u,6u,3u,11u,1u,9u,15u,7u,13u,5u);
     if o.uv.x <= (f32(bayer[p.y * 4u + p.x]) + 0.5) / 16. { discard; }
     return vec4f(0.);
+}
+// Country UVs are normalized to the logical 2048 x 4096 atlas. Its
+// physical height grows in 256-row steps without changing any glyph.
+@fragment fn country_glyph(o: Output) -> @location(0) vec4f {
+    let uv=o.uv*vec2f(1.,4096./f32(textureDimensions(atlas).y));
+    return vec4f(o.color.rgb,o.color.a*textureSample(atlas,atlas_sampler,uv).r);
+}
+@fragment fn glyph(o: Output) -> @location(0) vec4f {
+    let uv=o.uv*vec2f(1.,3616./f32(textureDimensions(atlas).y));
+    return vec4f(o.color.rgb, o.color.a * textureSample(atlas, atlas_sampler, uv).r);
 }
 @fragment fn image(o: Output) -> @location(0) vec4<f32> {
     return textureSample(atlas, atlas_sampler, o.uv) * o.color;

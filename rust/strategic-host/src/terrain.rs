@@ -6,6 +6,151 @@ use std::{collections::{HashMap,HashSet,VecDeque},fs,io::{self,Read,Seek,SeekFro
 use winit::event_loop::EventLoopProxy;
 use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
+// Opening-only masks, stored with the existing street and park layers.
+pub(crate) const CITY_WORDS: usize = 3_600_000;
+#[derive(Default)]
+pub(crate) struct CityGround(Vec<District>, pub(crate) Vec<crate::cold_scene::corridors::Leg>);
+// sRGB swatches for stone and three roof finishes. The same stone swatch
+// travels to the ground mask and the instance shader.
+#[derive(Clone, Copy)]
+pub(crate) struct TownColors {
+    pub stone: [u8; 3],
+    pub roofs: [[u8; 3]; 3],
+}
+impl TownColors {
+    fn paving(&self, radius: f64) -> [u8; 3] {
+        let edge = smooth(0.75, 1.4, radius);
+        let earth = [132., 115., 91.];
+        std::array::from_fn(|i| {
+            ((1. - edge) * f64::from(self.stone[i]) + edge * earth[i]).round() as u8
+        })
+    }
+    pub(crate) fn pigment(&self, radius: f64, finish: usize) -> u32 {
+        // Two RGB triplets in one exactly representable f32 integer.
+        let pack = |rgb: [u8; 3]| {
+            rgb.into_iter().rev().fold(0u32, |bits, c| {
+                (bits << 4) | ((u32::from(c).saturating_sub(48) + 4) / 8).min(15)
+            })
+        };
+        pack(self.paving(radius)) | (pack(self.roofs[finish]) << 12)
+    }
+}
+// All spokes share a radial sampling interval. The GPU only needs the
+// segment at the pixel's distance, even in a large, winding road network.
+pub(crate) const ROAD_STEPS:usize=24;
+pub(crate) struct District {
+    pub avenues:Vec<[glam::DVec2;ROAD_STEPS+1]>,
+    pub parks:Vec<(glam::DVec2,glam::DVec2)>,
+    pub radius:f64,
+    pub interval:f64,
+    colors: TownColors,
+    plazas: Vec<glam::DVec2>,
+    origin: [f64; 2],
+    step: f64,
+    size: usize,
+    cells: Vec<[u8; 2]>,
+}
+impl District {
+    pub(crate) fn new(origin: [f64; 2], reach: f64, radius:f64, tier: u8, colors: TownColors) -> Self {
+        let size = [0, 128, 64, 48, 40, 32][tier as usize];
+        Self {
+            colors,
+            radius,
+            interval:(radius+8500.)/ROAD_STEPS as f64,
+            avenues:Vec::new(),
+            parks:Vec::new(),
+            plazas: Vec::new(),
+            origin,
+            size,
+            step: 2. * (reach + 2950.) / (size - 1) as f64,
+            cells: vec![[0; 2]; size * size],
+        }
+    }
+    pub(crate) fn plaza(&mut self, point: glam::DVec2) {
+        self.plazas.push(point / self.step);
+    }
+    pub(crate) fn lot(&mut self, point:glam::DVec2, weight:f64) {
+        let center = point/self.step + glam::DVec2::splat((self.size-1) as f64*0.5);
+        let bound = |v: f64| v.clamp(0.,(self.size-1) as f64) as usize;
+        let reach = 2800./self.step;
+        for y in bound(center.y-reach)..=bound(center.y+reach) {
+            for x in bound(center.x-reach)..=bound(center.x+reach) {
+                let d = center.distance(glam::DVec2::new(x as f64,y as f64))*self.step;
+                if d >= 2800. {continue;}
+                let v = &mut self.cells[y*self.size+x];
+                let density = weight*(1.-smooth(140.,680.,d));
+                v[0] = v[0].saturating_add((density*179.) as u8);
+                v[1] = v[1].max((255.*weight*(1.-smooth(320.,2600.,d))) as u8);
+            }
+        }
+    }
+}
+impl CityGround {
+    pub(crate) fn add(&mut self, district:District) { self.0.push(district); }
+    pub(crate) fn encode(mut self) -> io::Result<(Vec<u32>,Vec<u8>)> {
+        // Shelf pack by side so a district stays in one 256-square array layer.
+        // Layers 0 and 1 retain the scenario art. Green and alpha encode the
+        // two density masks with independent BC3 endpoints.
+        self.0.sort_by_key(|d|std::cmp::Reverse(d.size));
+        let mut atlas=Vec::<u8>::new();
+        let (mut x,mut y,mut row)=(0,0,0);
+        // Degree buckets link all overlapping masks, including across 180°.
+        let mut words=vec![0u32;360*180+2];
+        for district in self.0 {
+            let [lon,lat]=district.origin;
+            let sx=111195.*lat.to_radians().cos().max(0.01);
+            let half=(district.step*district.size as f64*0.5).max(district.radius+8500.);
+            let start=words.len() as u32;
+            let [r,g,b]=district.colors.stone;
+            words.extend([(lon as f32).to_bits(),(lat as f32).to_bits(),
+                ((sx/district.step) as f32).to_bits(),((111195./district.step) as f32).to_bits(),
+                district.size as u32,u32::from_le_bytes([r,g,b,0]),
+                (district.radius as f32).to_bits(),district.plazas.len() as u32,
+                district.parks.len() as u32,district.avenues.len() as u32,
+                (district.interval as f32).to_bits()]);
+            for point in district.plazas {
+                words.extend(point.as_vec2().to_array().map(f32::to_bits));
+            }
+            for (center,axis) in district.parks {
+                words.extend(center.as_vec2().to_array().map(f32::to_bits));
+                words.extend(axis.as_vec2().to_array().map(f32::to_bits));
+            }
+            for road in district.avenues {
+                for point in road {
+                    words.extend(point.as_vec2().to_array().map(f32::to_bits));
+                }
+            }
+            let side=district.size;
+            if x+side>256 {x=0;y+=row;row=0;}
+            if y+side>256 || atlas.is_empty() {
+                x=0;y=0;row=0;
+                atlas.resize(atlas.len()+256*256*4,0);
+            }
+            let layer=atlas.len()/(256*256*4)-1;
+            let origin=layer*256*256+y*256+x;
+            words.push(origin as u32);
+            for (i,[built,edge]) in district.cells.into_iter().enumerate() {
+                let at=4*(origin+(i/side)*256+i%side);
+                atlas[at+1]=edge;
+                atlas[at+3]=built;
+            }
+            x+=side;
+            row=row.max(side);
+            for y in ((lat-half/111195.).floor() as i32).max(-90)..=((lat+half/111195.).floor() as i32).min(89) {
+                for x in (lon-half/sx).floor() as i32..=(lon+half/sx).floor() as i32 {
+                    let cell=((y+90)*360+(x+180).rem_euclid(360)) as usize;
+                    let next=words[cell];
+                    words[cell]=words.len() as u32;
+                    words.extend([start,next]);
+                }
+            }
+        }
+        crate::cold_scene::corridors::encode(&mut words,&crate::cold_scene::corridors::Opening,self.1)?;
+        if words.len()>CITY_WORDS {return Err(io::Error::other("city ground storage exhausted"));}
+        Ok((words,atlas))
+    }
+}
+
 pub const VERSION: &str = "worldcrs84quad-z4-v3";
 pub const PACK_VERSION: &str = "worldcrs84quad-15s-v1";
 pub const COMPACT_VERSION: &str = "worldcrs84quad-15s-v2";
@@ -20,9 +165,21 @@ const RIVER_REACHES: u64 = 8_477_883;
 const TILE_SIZE: u32 = 256;
 const GUTTER: u32 = 4;
 const PAGE_SIZE: u32 = TILE_SIZE+2*GUTTER;
+// Four half-degree climate channels immediately precede the four directory
+// words in both the resident and distant versions of the surface buffer.
+pub(crate) const CLIMATE_BYTES: usize = 720 * 360 * 4;
+
+pub(crate) fn climate_normals() -> Vec<u8> {
+    let bytes = zstd::stream::decode_all(&include_bytes!(
+        "../../../data/resource-geography/cru-cl-2.rgba.zst"
+    )[..]).expect("CRU CL 2.0 land normals");
+    assert_eq!(bytes.len(), CLIMATE_BYTES);
+    bytes
+}
 const MAX_LEVEL: u32 = 7;
 const MAX_PAGES: u32 = 160;
-const MAX_PACK_PAGES: u32 = 256;
+const MAX_PACK_PAGES: u32 = 48;
+mod ground_art;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bc7RgbaUnorm;
 // Native sample spacing at level zero, measured along a meridian.
 const LEVEL_ZERO_MPP: f64 = std::f64::consts::PI*EARTH/(TILE_SIZE as f64);
@@ -700,11 +857,11 @@ impl LevelPack {
             return Err(io::Error::other(format!("地貌包颜色数据大小无效 · Z{z}/{x}/{y}")));
         }
         let (landscape,classified)=match &mut self.decoder {
-            ColorDecoder::Zstandard(decoder) if z>=6&&landscape=>{
+            ColorDecoder::Zstandard(decoder) if z>=3&&landscape=>{
                 frame.resize(height_len,0);
                 self.file.read_exact(&mut frame)?;
                 let residual=decoder.decompress(&frame,size*2)?;
-                let classes=cover.and_then(|cover|match cover.read(z,x,y,size) {
+                let classes=cover.filter(|_|z>=6).and_then(|cover|match cover.read(z,x,y,size) {
                     Ok(classes)=>Some(classes),
                     Err(error)=>{
                         eprintln!("Landscape cover unavailable at {z}/{x}/{y}: {error}");
@@ -760,11 +917,16 @@ fn unpack_heights(residual: &[u8], mut sample: impl FnMut(usize, u16)) -> io::Re
 }
 
 fn landscape_pixels(residual:&[u8],classes:Option<&[u8]>)->io::Result<Vec<u8>> {
-    let mut pixels=Vec::with_capacity((PAGE_SIZE*PAGE_SIZE*4) as usize);
+    // The old blue channel duplicated a predicate on the cover class.
+    // Keep both elevation bytes and the original class in adjacent R8 layers.
+    let n=(PAGE_SIZE*PAGE_SIZE) as usize;
+    let mut pixels=vec![0;3*n];
     unpack_heights(residual, |i, height| {
         let [low,high]=(height^0x8000).to_le_bytes();
         let class=classes.map_or(0,|cells|cells[i]);
-        pixels.extend([low,high,if matches!(class,1|10) {255}else{0},class*17]);
+        pixels[i]=low;
+        pixels[n+i]=high;
+        pixels[2*n+i]=class*17;
     })?;
     Ok(pixels)
 }
@@ -1008,6 +1170,7 @@ pub struct Terrain {
     landscape_cover_path:Option<PathBuf>,
     water_colors:bool,
     landscape_revision:u32,
+    ground_revision:u64,
     keys:CandidateIndex,
     sender:mpsc::SyncSender<DecodeRequest>,
     inflight:DecodeWindow,
@@ -1041,7 +1204,8 @@ impl Terrain {
             format,usage:wgpu::TextureUsages::TEXTURE_BINDING|wgpu::TextureUsages::COPY_DST,
             view_formats:&[],
         });
-        let base=texture("Global natural terrain Z0",PAGE_SIZE,PAGE_SIZE,2,1,FORMAT);
+        let base=texture("Z0 and ground variants",PAGE_SIZE,PAGE_SIZE,2+ground_art::LAYERS,1,FORMAT);
+        ground_art::upload(queue,&base);
         if !selection.exact() || selection.limit()==0 {
             for x in 0..2 {
                 let tile=source.read(Key(0,x,0),None,false)?;
@@ -1049,7 +1213,9 @@ impl Terrain {
             }
         }
         let capacity=if version!=VERSION {MAX_PACK_PAGES.min(device.limits().max_texture_array_layers)} else {MAX_PAGES};
-        let atlas=texture("Natural terrain page cache",PAGE_SIZE,PAGE_SIZE,capacity,1,FORMAT);
+        // Amortize GPU tile alignment across 16 pages. Preserve all four
+        // border texels and the full page budget in both catalogue formats.
+        let atlas=texture("Natural terrain page cache",PAGE_SIZE*4,PAGE_SIZE*4,capacity.div_ceil(16),1,FORMAT);
         let height_enabled=version==COMPACT_VERSION&&selection.limit()>=6;
         let (regional_path,regional_cover)=cover_root.as_ref().filter(|_|height_enabled)
             .and_then(|root|{
@@ -1088,7 +1254,7 @@ impl Terrain {
         readers.spawn(0,receiver,proxy,height_enabled)?;
         Ok(Self{base,atlas,table,landscape:None,regional:None,regional_slots:(0..REGIONAL_SLOTS).rev().collect(),
             regional_path,regional_index,regional_wanted:HashSet::new(),regional_failed:HashSet::new(),regional_updated:None,
-            height_enabled,landscape_cover_path,water_colors,landscape_revision:0,keys,sender,inflight:DecodeWindow::new(lanes),decode_visible:HashSet::new(),requests_this_frame:0,pages:HashMap::new(),
+            height_enabled,landscape_cover_path,water_colors,landscape_revision:0,ground_revision:0,keys,sender,inflight:DecodeWindow::new(lanes),decode_visible:HashSet::new(),requests_this_frame:0,pages:HashMap::new(),
             slots:(0..capacity).rev().collect(),selected:Vec::new(),view:None,max_level,view_max:0,
             target_level:None,projected_lod:0.,version,selection,layer_candidate,required_pages:0,viewport_pages:0,
             transitions:Default::default()})
@@ -1105,16 +1271,16 @@ impl Terrain {
 
     pub fn enable_landscape(&mut self, device:&wgpu::Device)->Option<[wgpu::TextureView;2]> {
         if !self.height_enabled || self.landscape.is_some() {return None;}
-        let create=|label,width,layers| device.create_texture(&wgpu::TextureDescriptor{
+        let create=|label,width,height,layers,format| device.create_texture(&wgpu::TextureDescriptor{
             label:Some(label),
-            size:wgpu::Extent3d{width,height:PAGE_SIZE,depth_or_array_layers:layers},
+            size:wgpu::Extent3d{width,height,depth_or_array_layers:layers},
             mip_level_count:1,sample_count:1,dimension:wgpu::TextureDimension::D2,
-            format:wgpu::TextureFormat::Rgba8Unorm,usage:wgpu::TextureUsages::TEXTURE_BINDING|wgpu::TextureUsages::COPY_DST,
+            format,usage:wgpu::TextureUsages::TEXTURE_BINDING|wgpu::TextureUsages::COPY_DST,
             view_formats:&[],
         });
-        let landscape=create("Z6/Z7 elevation and landscape cover",PAGE_SIZE,self.atlas.depth_or_array_layers());
+        let landscape=create("Z3-Z7 elevation and landscape cover",PAGE_SIZE*4,PAGE_SIZE*4,3*self.atlas.depth_or_array_layers(),wgpu::TextureFormat::R8Unorm);
         let slots=if self.regional_index.is_some(){REGIONAL_SLOTS}else{1};
-        let regional=create("Reconstructed regional landscape cover",PAGE_SIZE*REGIONAL_BANKS,slots);
+        let regional=create("Reconstructed regional landscape cover",PAGE_SIZE*REGIONAL_BANKS,PAGE_SIZE,slots,wgpu::TextureFormat::Rgba8Unorm);
         let views=[&landscape,&regional].map(|texture|texture.create_view(&wgpu::TextureViewDescriptor{
             dimension:Some(wgpu::TextureViewDimension::D2Array),..Default::default()}));
         self.landscape=Some(landscape);
@@ -1123,6 +1289,9 @@ impl Terrain {
     }
 
     pub fn landscape_cover(&self)->bool {self.landscape_cover_path.is_some()}
+
+    // Includes QPK replacement and every page fade step, not just new meshes.
+    pub fn ground_revision(&self)->u64 {self.ground_revision}
 
     pub fn landscape_revision(&self)->u32 {self.landscape_revision}
 
@@ -1160,7 +1329,7 @@ impl Terrain {
         }
     }
 
-    fn selected_ready(&self) -> bool {
+    pub(crate) fn selected_ready(&self) -> bool {
         self.selected.iter().all(|key|self.pages.get(key).is_some_and(|p|self.selection.exact()||p.fade==255))
             && self.transitions.iter().all(|transition|transition.mix==transition.goal)
     }
@@ -1186,7 +1355,7 @@ impl Terrain {
             "viewport_detail_pages": self.viewport_pages,
             "exact_view_over_capacity": self.selection.exact() && self.required_pages>self.selected.len(),
             "selected_ready": self.selected_ready(),
-            "detail_capacity": self.atlas.depth_or_array_layers(),
+            "detail_capacity": self.atlas.depth_or_array_layers()*16,
             "loading": !self.inflight.active.is_empty(),
             "decode_lanes":self.inflight.lanes,
             "inflight_count":self.inflight.active.len(),
@@ -1205,8 +1374,8 @@ impl Terrain {
             "landscape_regional_texture_bytes": self.regional.as_ref().map_or(0,|texture|
                 texture.width()*texture.height()*texture.depth_or_array_layers()*4),
             "landscape_texture_bytes": self.landscape.as_ref().map_or(0,|texture|
-                texture.width()*texture.height()*texture.depth_or_array_layers()*4),
-            "texture_payload_bytes": PAGE_SIZE * PAGE_SIZE * (2 + self.atlas.depth_or_array_layers()) + 4 * self.table.width() * self.table.height(),
+                texture.width()*texture.height()*texture.depth_or_array_layers()),
+            "texture_payload_bytes": PAGE_SIZE * PAGE_SIZE * (2 + ground_art::LAYERS + 16*self.atlas.depth_or_array_layers()) + 8 * self.table.width() * self.table.height(),
         });
         for (i,transition) in self.transitions.iter().enumerate() {
             let level=GROUPED_LOD_START+i as u32;
@@ -1332,13 +1501,23 @@ impl Terrain {
                 if let Some(previous)=&mut page.landscape_fade {*previous=(*previous).max(fade);}
             }
             if before!=page.index() {
+                // Forest selection reads the visible Z6 or Z7 fade. Refresh even when
+                // the camera has stopped before the first nonzero fade.
+                if key.0>=6 && page.landscape_fade.is_some() {
+                    self.landscape_revision=self.landscape_revision.wrapping_add(1);
+                }
+                self.ground_revision=self.ground_revision.wrapping_add(1);
                 Self::write_index(&self.table,queue,key,page.index());
             }
         }
         let exact=self.exact();
+        let forest_level=self.view_max();
         for (index,transition) in self.transitions.iter_mut().enumerate() {
             let level=GROUPED_LOD_START+index as u32;
             transition.update(&self.pages,level,!exact && self.view_max>=level,camera.mpp,now);
+        }
+        if self.view_max()!=forest_level {
+            self.landscape_revision=self.landscape_revision.wrapping_add(1);
         }
         self.requests_this_frame=0;
         self.request_page(now);
@@ -1386,7 +1565,7 @@ impl Terrain {
             std::array::from_fn(|i|center[i]+movement[i]*fraction.min(3.))
         });
         let exact=self.selection.exact();
-        let capacity=self.atlas.depth_or_array_layers() as usize;
+        let capacity=16*self.atlas.depth_or_array_layers() as usize;
         // Keep the coarse globe in spare slots while crossing the two adjacent transitions.
         let coarse_pages=((1usize..=COARSE_CACHE_LEVEL as usize).map(|level|2<<(2*level))).sum::<usize>();
         let reserve_coarse=!exact && (COARSE_CACHE_LEVEL..=COARSE_CACHE_LEVEL+1).contains(&target)
@@ -1495,24 +1674,31 @@ impl Terrain {
             let page=self.pages.remove(&key).unwrap();
             if let Some(slot)=page.regional_slot {self.regional_slots.push(slot);}
             if page.landscape_fade.is_some() {self.landscape_revision=self.landscape_revision.wrapping_add(1);}
+            self.ground_revision=self.ground_revision.wrapping_add(1);
             Self::write_index(&self.table,queue,key,0);
             page.slot
         };
-        write_texture_layer(queue,&self.atlas,0,slot,PAGE_SIZE,&tile.pixels);
+        let origin=wgpu::Origin3d{x:slot%4*PAGE_SIZE,y:slot/4%4*PAGE_SIZE,z:slot/16};
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo{texture:&self.atlas,mip_level:0,origin,aspect:wgpu::TextureAspect::All},
+            &tile.pixels,wgpu::TexelCopyBufferLayout{offset:0,bytes_per_row:Some(PAGE_SIZE*4),rows_per_image:None},
+            wgpu::Extent3d{width:PAGE_SIZE,height:PAGE_SIZE,depth_or_array_layers:1},
+        );
         let landscape_fade=tile.landscape.zip(self.landscape.as_ref()).map(|(pixels,texture)|{
             self.landscape_revision=self.landscape_revision.wrapping_add(1);
             queue.write_texture(
                 wgpu::TexelCopyTextureInfo{texture,mip_level:0,
-                    origin:wgpu::Origin3d{x:0,y:0,z:slot},aspect:wgpu::TextureAspect::All},
-                &pixels,wgpu::TexelCopyBufferLayout{offset:0,bytes_per_row:Some(4*PAGE_SIZE),rows_per_image:None},
-                wgpu::Extent3d{width:PAGE_SIZE,height:PAGE_SIZE,depth_or_array_layers:1},
+                    origin:wgpu::Origin3d{z:3*origin.z,..origin},aspect:wgpu::TextureAspect::All},
+                &pixels,wgpu::TexelCopyBufferLayout{offset:0,bytes_per_row:Some(PAGE_SIZE),rows_per_image:Some(PAGE_SIZE)},
+                wgpu::Extent3d{width:PAGE_SIZE,height:PAGE_SIZE,depth_or_array_layers:3},
             );
             1 // Available to instance builds while the surface fade is still zero.
         });
         let now=Instant::now();
         let fade=if self.exact() {255} else {0};
-        let ready=(landscape_fade.is_none() || self.exact()).then_some(now);
+        let ready=(completion.key.0<6 || landscape_fade.is_none() || self.exact()).then_some(now);
         let page=Page{slot,regional_slot:None,regional_fade:0,ready,used:now,fade,landscape_fade,classified:tile.classified};
+        self.ground_revision=self.ground_revision.wrapping_add(1);
         Self::write_index(&self.table,queue,completion.key,page.index());
         self.pages.insert(completion.key,page);
         if !self.exact() && self.view_max>=GROUPED_LOD_START && self.requests_this_frame<GROUPED_LOADS_PER_FRAME {
@@ -1548,6 +1734,7 @@ impl Terrain {
                 .min_by_key(|(key,page)|(page.used,key.0,key.1,key.2)) else {return;};
             let page=self.pages.get_mut(&old).unwrap();
             let slot=page.regional_slot.take().unwrap();
+            self.ground_revision=self.ground_revision.wrapping_add(1);
             Self::write_index(&self.table,queue,old,page.index());
             slot
         };
@@ -1559,6 +1746,7 @@ impl Terrain {
         let page=self.pages.get_mut(&key).unwrap();
         page.regional_slot=Some(slot);
         page.regional_fade=if exact {255} else {0};
+        self.ground_revision=self.ground_revision.wrapping_add(1);
         Self::write_index(&self.table,queue,key,page.index());
         self.landscape_revision=self.landscape_revision.wrapping_add(1);
     }

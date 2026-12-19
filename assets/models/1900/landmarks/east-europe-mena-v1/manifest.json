@@ -1,0 +1,1897 @@
+{
+  "schema": "wwo-landmark-pack-1.0",
+  "package": "wwo-1900-landmarks-east-europe-mena-v1",
+  "version": "1.0.0",
+  "created_at": "2026-12-15T01:30:22+08:00",
+  "generator": {
+    "application": "Blender",
+    "version": "4.3.2",
+    "method": "Python procedural geometry + headless Blender glTF exporter"
+  },
+  "coordinates": {
+    "up_axis": "+Y",
+    "handedness": "right",
+    "horizontal_axes": [
+      "X",
+      "Z"
+    ],
+    "front_axis": "+Z",
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "ground_y": 0.0,
+    "units": "stylized miniature game units",
+    "uniform_footprint": [
+      10.0,
+      7.6
+    ],
+    "horizontal_bbox": {
+      "X": [
+        -5.0,
+        5.0
+      ],
+      "Z": [
+        -3.8,
+        3.8
+      ]
+    },
+    "authoring_to_export": "Blender (x,y,z) -> glTF (x,z,-y)",
+    "all_node_transforms_identity": true
+  },
+  "constraints": {
+    "minimum_triangles_per_asset": 250,
+    "maximum_triangles_per_asset": 550,
+    "maximum_total_triangles": 7500,
+    "skirt_depth": 0.35,
+    "all_triangles_include_base": true,
+    "external_textures": false,
+    "animations": false,
+    "skinning": false
+  },
+  "totals": {
+    "assets": 14,
+    "triangles": 6114,
+    "faces": 6114,
+    "exported_vertices": 12206,
+    "glb_bytes": 439564,
+    "min_triangles_per_asset": 334,
+    "max_triangles_per_asset": 542,
+    "unused_triangle_budget": 1386
+  },
+  "counting_convention": {
+    "vertices": "Sum of actual binary POSITION accessor counts per primitive; includes normal/material splits.",
+    "faces": "Triangle count from actual exported indices. Includes every base/skirt triangle.",
+    "bbox": "Actual binary vertices in Y-up world space, including skirt."
+  },
+  "material_palette": {
+    "limestone": {
+      "base_color_srgb": "#c9b78c",
+      "metallic": 0.0,
+      "roughness": 0.86
+    },
+    "sandstone": {
+      "base_color_srgb": "#bd9460",
+      "metallic": 0.0,
+      "roughness": 0.88
+    },
+    "pale_stone": {
+      "base_color_srgb": "#e3d7b9",
+      "metallic": 0.0,
+      "roughness": 0.88
+    },
+    "cream": {
+      "base_color_srgb": "#eee1bb",
+      "metallic": 0.0,
+      "roughness": 0.82
+    },
+    "white": {
+      "base_color_srgb": "#ede7d5",
+      "metallic": 0.0,
+      "roughness": 0.88
+    },
+    "red": {
+      "base_color_srgb": "#a43c32",
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    "brick": {
+      "base_color_srgb": "#98533e",
+      "metallic": 0.0,
+      "roughness": 0.9
+    },
+    "terracotta": {
+      "base_color_srgb": "#bc684a",
+      "metallic": 0.0,
+      "roughness": 0.87
+    },
+    "roof_red": {
+      "base_color_srgb": "#71382e",
+      "metallic": 0.0,
+      "roughness": 0.87
+    },
+    "roof_green": {
+      "base_color_srgb": "#365b52",
+      "metallic": 0.12,
+      "roughness": 0.72
+    },
+    "roof_blue": {
+      "base_color_srgb": "#647d88",
+      "metallic": 0.1,
+      "roughness": 0.72
+    },
+    "slate": {
+      "base_color_srgb": "#465561",
+      "metallic": 0.08,
+      "roughness": 0.79
+    },
+    "gold": {
+      "base_color_srgb": "#dfad42",
+      "metallic": 0.65,
+      "roughness": 0.38
+    },
+    "patina": {
+      "base_color_srgb": "#9cbdb1",
+      "metallic": 0.12,
+      "roughness": 0.78
+    },
+    "water": {
+      "base_color_srgb": "#517c85",
+      "metallic": 0.02,
+      "roughness": 0.72
+    },
+    "dark": {
+      "base_color_srgb": "#373c3c",
+      "metallic": 0.0,
+      "roughness": 0.91
+    },
+    "window": {
+      "base_color_srgb": "#384a50",
+      "metallic": 0.05,
+      "roughness": 0.61
+    },
+    "wood": {
+      "base_color_srgb": "#6d4d36",
+      "metallic": 0.0,
+      "roughness": 0.91
+    },
+    "glaze_blue": {
+      "base_color_srgb": "#285d86",
+      "metallic": 0.1,
+      "roughness": 0.48
+    },
+    "glaze_teal": {
+      "base_color_srgb": "#3f9494",
+      "metallic": 0.1,
+      "roughness": 0.48
+    },
+    "garden": {
+      "base_color_srgb": "#788268",
+      "metallic": 0.0,
+      "roughness": 0.95
+    },
+    "base": {
+      "base_color_srgb": "#b2a58c",
+      "metallic": 0.0,
+      "roughness": 0.95
+    },
+    "base_edge": {
+      "base_color_srgb": "#777263",
+      "metallic": 0.0,
+      "roughness": 0.95
+    }
+  },
+  "preview": {
+    "file": "preview_east_europe_mena_sheet.png",
+    "renderer": "Blender Workbench Studio material-color render",
+    "width": 3840,
+    "height": 4280,
+    "camera": "orthographic",
+    "elevation_degrees": 45,
+    "azimuth_degrees": 35,
+    "same_scale_for_all_models": 0.8716780571300511,
+    "samples": 8,
+    "rendered_from_exported_glbs": true,
+    "labels_rendered_in_blender": true,
+    "sha256": "d25fd231c676e75408c5ac858ab23af6211455cf38852e8e1141fa352c09fc83"
+  },
+  "historical_policy": "1900s-inspired city identification miniatures with documented exceptions, not exact-day archaeological reconstructions.",
+  "historical_references": [
+    {
+      "topic": "Alexandria: 19th-century Ras el-Tin beacon",
+      "publisher": "Centre d'Études Alexandrines",
+      "url": "https://www.cealex.org/promotion-and-dissemination/exhibitions/the-harbours-of-alexandria/harbours-modern-era/"
+    },
+    {
+      "topic": "Winter Palace: brick-red facade from the early 1900s",
+      "publisher": "State Hermitage Museum",
+      "url": "https://hermitagemuseum.org/en/rooms/1-winter-palace"
+    },
+    {
+      "topic": "Parliament: 1896 opening while incomplete; works continued to 1904",
+      "publisher": "Hungarian Parliament",
+      "url": "https://www.parlament.hu/documents/10181/41184/eloszo.pdf/1cf0e7cd-d083-4979-b096-b3693cb34392"
+    },
+    {
+      "topic": "Prague: historic Great South Tower; cathedral completion in 1929",
+      "publisher": "Prague Castle",
+      "url": "https://www.hrad.cz/en/prague-castle-for-visitors/objects-for-visitors/st.-vitus-cathedral-10330"
+    },
+    {
+      "topic": "Dome of the Rock: modern gold-covered roof restoration",
+      "publisher": "Archnet / Aga Khan Trust for Culture",
+      "url": "https://www.archnet.org/sites/1115"
+    },
+    {
+      "topic": "Golestan: Qajar architecture and garden/pool court",
+      "publisher": "UNESCO World Heritage Centre",
+      "url": "https://whc.unesco.org/en/list/1422/"
+    },
+    {
+      "topic": "Cape Town: five bastions at the Castle of Good Hope",
+      "publisher": "Cape Town Tourism",
+      "url": "https://www.capetown.travel/attractions/castle-of-good-hope/"
+    },
+    {
+      "topic": "Cape Town: 1882 red harbour Clock Tower",
+      "publisher": "Cape Town Heritage",
+      "url": "https://www.cape-town-heritage.co.za/heritage-site/clock-tower.html"
+    }
+  ],
+  "checksum_policy": "Per-file SHA-256 in manifest/SHA256SUMS. The archive SHA-256 is external to avoid self-reference.",
+  "assets": [
+    {
+      "id": "saint_petersburg",
+      "file": "saint_petersburg.glb",
+      "city_zh": "圣彼得堡",
+      "city_en": "SAINT PETERSBURG",
+      "landmarks_zh": "冬宫 · 海军部金色尖塔",
+      "geometry_vertices": 268,
+      "geometry_triangles": 338,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        6.3
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "brick",
+        "cream",
+        "dark",
+        "gold",
+        "pale_stone",
+        "roof_green",
+        "slate",
+        "water",
+        "window"
+      ],
+      "features": "1900年代砖红冬宫与庭院、海军部金色尖塔",
+      "historical_note": "Landmark montage with compressed relative locations. The Winter Palace uses its brick-red circa-1900 facade colour, rather than the later familiar mint-and-white scheme.",
+      "historical_sources": [
+        "https://hermitagemuseum.org/en/rooms/1-winter-palace"
+      ],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 338,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            5.949999809265137
+          ]
+        ]
+      },
+      "sha256": "3f3b1bdebbd61ccb1b13e9b9c52f9c9ab581971df9dac74caf04cd9612d7f4bf",
+      "bytes": 27364,
+      "vertices": 688,
+      "triangles": 338,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          5.9499998,
+          3.8
+        ],
+        "size": [
+          10.0,
+          6.2999998,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 11,
+      "primitive_count": 11,
+      "rendered_triangles": 338,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 338,
+      "vertex_count": 688,
+      "faces": 338,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "采用1900年代初期砖红色冬宫。艾尔米塔什的说明将此配色联系到1901年花园围栏完成后的改色；本包采用1900年代范围，并非严格锁定1900-01-01。"
+    },
+    {
+      "id": "moscow",
+      "file": "moscow.glb",
+      "city_zh": "莫斯科",
+      "city_en": "MOSCOW",
+      "landmarks_zh": "克里姆林红墙 · 洋葱头圆顶",
+      "geometry_vertices": 382,
+      "geometry_triangles": 514,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        5.7299999999999995
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "cream",
+        "dark",
+        "gold",
+        "red",
+        "roof_green",
+        "window"
+      ],
+      "features": "克里姆林红墙、钟楼、五座东正教金色洋葱圆顶",
+      "historical_note": "Kremlin enclosure and five-domed cathedral skyline, with no Soviet star.",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 514,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            5.380000114440918
+          ]
+        ]
+      },
+      "sha256": "0e7650889413f25ea075996b68409c77b887d55b4170748bf470d0e78dfe3561",
+      "bytes": 35260,
+      "vertices": 1064,
+      "triangles": 514,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          5.3800001,
+          3.8
+        ],
+        "size": [
+          10.0,
+          5.7300001,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 8,
+      "primitive_count": 8,
+      "rendered_triangles": 514,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 514,
+      "vertex_count": 1064,
+      "faces": 514,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "按需求指定的历史识别特征制作低面风格化组合。"
+    },
+    {
+      "id": "istanbul",
+      "file": "istanbul.glb",
+      "city_zh": "君士坦丁堡 / 伊斯坦布尔",
+      "city_en": "CONSTANTINOPLE / ISTANBUL",
+      "landmarks_zh": "圣索菲亚穹顶 · 四座宣礼塔",
+      "geometry_vertices": 291,
+      "geometry_triangles": 415,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        5.4799999999999995
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "cream",
+        "dark",
+        "gold",
+        "limestone",
+        "pale_stone",
+        "roof_blue",
+        "sandstone",
+        "slate",
+        "window"
+      ],
+      "features": "Hagia Sophia: gray-blue central dome, cascading side domes, four minarets",
+      "historical_note": "",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 415,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            5.130000114440918
+          ]
+        ]
+      },
+      "sha256": "0c524e97eb366f59cc3840bb6579c5617e261218f9529f7cbfd6d95539e72379",
+      "bytes": 31540,
+      "vertices": 835,
+      "triangles": 415,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          5.1300001,
+          3.8
+        ],
+        "size": [
+          10.0,
+          5.4800001,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 11,
+      "primitive_count": 11,
+      "rendered_triangles": 415,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 415,
+      "vertex_count": 835,
+      "faces": 415,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "按需求指定的历史识别特征制作低面风格化组合。"
+    },
+    {
+      "id": "budapest",
+      "file": "budapest.glb",
+      "city_zh": "布达佩斯",
+      "city_en": "BUDAPEST",
+      "landmarks_zh": "国会大厦穹顶 · 塞切尼链桥",
+      "geometry_vertices": 403,
+      "geometry_triangles": 542,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        5.33
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "cream",
+        "dark",
+        "limestone",
+        "pale_stone",
+        "roof_red",
+        "water",
+        "window"
+      ],
+      "features": "新哥特国会大厦红穹顶、双石门链桥",
+      "historical_note": "Parliament construction continued through 1904; the recognizable dome silhouette was already established around 1900.",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 542,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            4.980000019073486
+          ]
+        ]
+      },
+      "sha256": "86c17bfe214b6d390594300978269b00c023471be5de7be393e6bc426188fabf",
+      "bytes": 37944,
+      "vertices": 1138,
+      "triangles": 542,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          4.98,
+          3.8
+        ],
+        "size": [
+          10.0,
+          5.33,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 9,
+      "primitive_count": 9,
+      "rendered_triangles": 542,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 542,
+      "vertex_count": 1138,
+      "faces": 542,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "提炼世纪之交已形成的国会穹顶与新哥特体量；建筑1896年尚未全部完工，内装工程延续到1904年。本微缩件省略施工脚手架。"
+    },
+    {
+      "id": "prague",
+      "file": "prague.glb",
+      "city_zh": "布拉格",
+      "city_en": "PRAGUE",
+      "landmarks_zh": "城堡高地 · 教堂尖塔 · 石桥",
+      "geometry_vertices": 333,
+      "geometry_triangles": 449,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        5.75
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "cream",
+        "dark",
+        "limestone",
+        "pale_stone",
+        "roof_green",
+        "roof_red",
+        "sandstone",
+        "slate",
+        "water",
+        "window"
+      ],
+      "features": "城堡高地、圣维特大南塔与教堂尖顶、三拱石桥",
+      "historical_note": "Historic Great South Tower and Gothic roof fleche are used instead of the fully completed 1929 west facade.",
+      "historical_sources": [
+        "https://www.hrad.cz/en/prague-castle-for-visitors/objects-for-visitors/st.-vitus-cathedral-10330",
+        "https://prague.eu/en/objevujte/prague-castle-cathedral-of-st-vitus-st-wenceslas-and-st-adalbert-katedrala-sv-vita-vaclava-a-vojtecha/"
+      ],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 449,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            5.400000095367432
+          ]
+        ]
+      },
+      "sha256": "fcc65ac07932a065e38d30ffcc3e437eb99f553d1af5b6d8bd8d91d2e45b21f3",
+      "bytes": 33676,
+      "vertices": 883,
+      "triangles": 449,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          5.4000001,
+          3.8
+        ],
+        "size": [
+          10.0,
+          5.7500001,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 12,
+      "primitive_count": 12,
+      "rendered_triangles": 449,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 449,
+      "vertex_count": 883,
+      "faces": 449,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "以历史大南塔的绿色塔冠、教堂尖顶和城堡高地构成轮廓；不照搬1929年全部完工后的完整西立面。"
+    },
+    {
+      "id": "warsaw",
+      "file": "warsaw.glb",
+      "city_zh": "华沙",
+      "city_en": "WARSAW",
+      "landmarks_zh": "红瓦王室城堡 · 钟楼",
+      "geometry_vertices": 388,
+      "geometry_triangles": 441,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        6.1899999999999995
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "brick",
+        "cream",
+        "dark",
+        "pale_stone",
+        "roof_green",
+        "roof_red",
+        "terracotta",
+        "window"
+      ],
+      "features": "暖红色王室城堡、红瓦庭院、带钟面层叠塔冠",
+      "historical_note": "The Royal Castle is shown as a pre-war historical landmark, not as a wartime ruin.",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 441,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            5.840000152587891
+          ]
+        ]
+      },
+      "sha256": "e7dfff7440003abc040b912cd318b1dad034ef8ee9c884467011fe0fd9475f13",
+      "bytes": 32616,
+      "vertices": 907,
+      "triangles": 441,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          5.8400002,
+          3.8
+        ],
+        "size": [
+          10.0,
+          6.1900001,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 10,
+      "primitive_count": 10,
+      "rendered_triangles": 441,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 441,
+      "vertex_count": 907,
+      "faces": 441,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "按需求指定的历史识别特征制作低面风格化组合。"
+    },
+    {
+      "id": "athens",
+      "file": "athens.glb",
+      "city_zh": "雅典",
+      "city_en": "ATHENS",
+      "landmarks_zh": "卫城高台 · 帕特农列柱",
+      "geometry_vertices": 350,
+      "geometry_triangles": 530,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        4.329999999999999
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "cream",
+        "limestone",
+        "pale_stone",
+        "sandstone"
+      ],
+      "features": "Acropolis plateau and roofless Parthenon with eight front columns",
+      "historical_note": "",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 530,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            3.9800000190734863
+          ]
+        ]
+      },
+      "sha256": "d32c42fb9d26c8dc744f229d1fd182ab7bf1c74d096945f70008f56ba7ab8178",
+      "bytes": 33428,
+      "vertices": 1050,
+      "triangles": 530,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          3.98,
+          3.8
+        ],
+        "size": [
+          10.0,
+          4.33,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 6,
+      "primitive_count": 6,
+      "rendered_triangles": 530,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 530,
+      "vertex_count": 1050,
+      "faces": 530,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "按需求指定的历史识别特征制作低面风格化组合。"
+    },
+    {
+      "id": "cairo",
+      "file": "cairo.glb",
+      "city_zh": "开罗",
+      "city_en": "CAIRO",
+      "landmarks_zh": "吉萨金字塔组 · 清真寺宣礼塔",
+      "geometry_vertices": 276,
+      "geometry_triangles": 414,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        5.1
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "cream",
+        "dark",
+        "limestone",
+        "pale_stone",
+        "roof_blue",
+        "sandstone",
+        "slate",
+        "window"
+      ],
+      "features": "Three Giza pyramids and a domed Cairo mosque with twin minarets",
+      "historical_note": "Composite miniature: Giza and Cairo are compressed into one city landmark.",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 414,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            4.75
+          ]
+        ]
+      },
+      "sha256": "a43e750c650cfad61758d8e6408b35b662c1a720f13ea8522c620826c2f2df0b",
+      "bytes": 30544,
+      "vertices": 828,
+      "triangles": 414,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          4.75,
+          3.8
+        ],
+        "size": [
+          10.0,
+          5.1,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 10,
+      "primitive_count": 10,
+      "rendered_triangles": 414,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 414,
+      "vertex_count": 828,
+      "faces": 414,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "吉萨金字塔与开罗清真寺被压缩到一个识别底座，现实中并不紧邻。"
+    },
+    {
+      "id": "alexandria",
+      "file": "alexandria.glb",
+      "city_zh": "亚历山大港",
+      "city_en": "ALEXANDRIA",
+      "landmarks_zh": "海滨石堡 · 拉斯廷灯塔",
+      "geometry_vertices": 304,
+      "geometry_triangles": 465,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        5.67
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "dark",
+        "limestone",
+        "pale_stone",
+        "slate",
+        "water",
+        "white",
+        "window"
+      ],
+      "features": "Qaitbay waterfront stone fortress and 19th-century Ras el-Tin lighthouse",
+      "historical_note": "Compressed landmark grouping; Ras el-Tin beacon is used, not the ancient Pharos.",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 465,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            5.320000171661377
+          ]
+        ]
+      },
+      "sha256": "a36bcd5eb5efde9c5877adc5112a7fcc6e29880c274b13400ecce01b687c0541",
+      "bytes": 31120,
+      "vertices": 871,
+      "triangles": 465,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          5.3200002,
+          3.8
+        ],
+        "size": [
+          10.0,
+          5.6700002,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 9,
+      "primitive_count": 9,
+      "rendered_triangles": 465,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 465,
+      "vertex_count": 871,
+      "faces": 465,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "海堡与19世纪拉斯廷灯塔压缩组合；没有重建早已消失的古代法罗斯灯塔，也不表示两座建筑真实紧邻。"
+    },
+    {
+      "id": "jerusalem",
+      "file": "jerusalem.glb",
+      "city_zh": "耶路撒冷",
+      "city_en": "JERUSALEM",
+      "landmarks_zh": "金顶岩石圆顶 · 石砌古城墙",
+      "geometry_vertices": 302,
+      "geometry_triangles": 420,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        3.98
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "cream",
+        "glaze_blue",
+        "gold",
+        "limestone",
+        "pale_stone",
+        "window"
+      ],
+      "features": "Octagonal blue shrine, gold Dome of the Rock, and stone old-city wall with open gate",
+      "historical_note": "Gold dome is the user-requested identifying color, not a literal reconstruction of the 1900 roof finish.",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 420,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            3.630000114440918
+          ]
+        ]
+      },
+      "sha256": "4357a4066a343dd686bf3882eee131275293aa7808d274f63f743db5cfc4e159",
+      "bytes": 28556,
+      "vertices": 808,
+      "triangles": 420,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          3.6300001,
+          3.8
+        ],
+        "size": [
+          10.0,
+          3.9800001,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 8,
+      "primitive_count": 8,
+      "rendered_triangles": 420,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 420,
+      "vertex_count": 808,
+      "faces": 420,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "遵循需求指定的金顶识别色；不将当前常见的金色屋面材料宣称为1900年的严格复原。现代金顶修复可参见Archnet。"
+    },
+    {
+      "id": "baghdad",
+      "file": "baghdad.glb",
+      "city_zh": "巴格达",
+      "city_en": "BAGHDAD",
+      "landmarks_zh": "蓝金穹顶 · 拱门群",
+      "geometry_vertices": 314,
+      "geometry_triangles": 488,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        5.05
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "brick",
+        "glaze_blue",
+        "glaze_teal",
+        "gold",
+        "limestone",
+        "pale_stone",
+        "window"
+      ],
+      "features": "Gold and glazed-blue mosque domes, twin minarets and an open brick-and-stone arcade",
+      "historical_note": "Idealized late Ottoman Baghdad shrine/mosque vocabulary, not a measured survey.",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 488,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            4.699999809265137
+          ]
+        ]
+      },
+      "sha256": "6b55721d59c5db75f4afbe3e159dededebed1d24dd968130e5821755d3d4b3db",
+      "bytes": 33276,
+      "vertices": 956,
+      "triangles": 488,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          4.6999998,
+          3.8
+        ],
+        "size": [
+          10.0,
+          5.0499998,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 9,
+      "primitive_count": 9,
+      "rendered_triangles": 488,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 488,
+      "vertex_count": 956,
+      "faces": 488,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "蓝金穹顶、宣礼塔和拱廊是可辨识的历史建筑语汇组合，不是单一建筑的测绘模型。"
+    },
+    {
+      "id": "tehran",
+      "file": "tehran.glb",
+      "city_zh": "德黑兰",
+      "city_en": "TEHRAN",
+      "landmarks_zh": "波斯彩釉城门 · 宫殿庭院",
+      "geometry_vertices": 262,
+      "geometry_triangles": 334,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        3.73
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "cream",
+        "garden",
+        "glaze_blue",
+        "glaze_teal",
+        "gold",
+        "pale_stone",
+        "water",
+        "window"
+      ],
+      "features": "Qajar glazed pointed gate and a Golestan-inspired palace courtyard with pool",
+      "historical_note": "Generic nineteenth-century Qajar gateway; excludes the 1922 Bagh-e Melli gate.",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 334,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            3.380000114440918
+          ]
+        ]
+      },
+      "sha256": "e8651da50d0ffb7cb15314dafd3c4a7ee4f13201e7045a8d295884f1dd7b64d2",
+      "bytes": 26152,
+      "vertices": 668,
+      "triangles": 334,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          3.3800001,
+          3.8
+        ],
+        "size": [
+          10.0,
+          3.7300001,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 10,
+      "primitive_count": 10,
+      "rendered_triangles": 334,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 334,
+      "vertex_count": 668,
+      "faces": 334,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "彩釉门楼为卡扎尔时期建筑语汇的概括造型，与戈勒斯坦式庭院组合，不是某一城门的测绘复刻。"
+    },
+    {
+      "id": "algiers",
+      "file": "algiers.glb",
+      "city_zh": "阿尔及尔",
+      "city_en": "ALGIERS",
+      "landmarks_zh": "白色阶梯老城 · 港口灯塔",
+      "geometry_vertices": 340,
+      "geometry_triangles": 402,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        4.75
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "cream",
+        "limestone",
+        "pale_stone",
+        "roof_green",
+        "slate",
+        "water",
+        "white",
+        "window"
+      ],
+      "features": "Stepped white Casbah with a square minaret and nineteenth-century harbour lighthouse",
+      "historical_note": "Compressed old-city and harbour composition with period coastal masonry vocabulary.",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 402,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            4.400000095367432
+          ]
+        ]
+      },
+      "sha256": "489e8d8e427dc8651d71d0c6078be79f7f5327f47a33828b44338e088fb7eecf",
+      "bytes": 29640,
+      "vertices": 792,
+      "triangles": 402,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          4.4000001,
+          3.8
+        ],
+        "size": [
+          10.0,
+          4.7500001,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 10,
+      "primitive_count": 10,
+      "rendered_triangles": 402,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 402,
+      "vertex_count": 792,
+      "faces": 402,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "按需求指定的历史识别特征制作低面风格化组合。"
+    },
+    {
+      "id": "cape_town",
+      "file": "cape_town.glb",
+      "city_zh": "开普敦",
+      "city_en": "CAPE TOWN",
+      "landmarks_zh": "五角石砌城堡 · 维多利亚港钟楼",
+      "geometry_vertices": 503,
+      "geometry_triangles": 362,
+      "authoring_dimensions_zup": [
+        10.0,
+        7.6,
+        4.709999999999999
+      ],
+      "palette_keys": [
+        "base",
+        "base_edge",
+        "cream",
+        "dark",
+        "garden",
+        "limestone",
+        "pale_stone",
+        "red",
+        "roof_red",
+        "slate",
+        "water",
+        "window"
+      ],
+      "features": "Five-bastion Castle of Good Hope with a real courtyard and red Victorian harbour Clock Tower",
+      "historical_note": "The harbour Clock Tower dates to 1882; the two landmarks are composed at miniature scale.",
+      "historical_sources": [],
+      "blender_roundtrip": {
+        "passed": true,
+        "triangles": 362,
+        "bounds_zup": [
+          [
+            -5.0,
+            -3.799999952316284,
+            -0.3499999940395355
+          ],
+          [
+            5.0,
+            3.799999952316284,
+            4.360000133514404
+          ]
+        ]
+      },
+      "sha256": "b52e8f4db8c1ec370b36086364b8cd29a1798f8077cb6d6ecd64354c221fa020",
+      "bytes": 28448,
+      "vertices": 718,
+      "triangles": 362,
+      "bbox": {
+        "min": [
+          -5.0,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          5.0,
+          4.3600001,
+          3.8
+        ],
+        "size": [
+          10.0,
+          4.7100001,
+          7.5999999
+        ]
+      },
+      "mesh_count": 1,
+      "node_mesh_count": 1,
+      "material_count": 12,
+      "primitive_count": 12,
+      "rendered_triangles": 362,
+      "coordinate_system": "right-handed Y-up",
+      "units": "stylized game units",
+      "ground_y": 0.0,
+      "skirt_depth": 0.35,
+      "skirt_bottom_y": -0.35,
+      "skirt_negative_vertex_count": 24,
+      "skirt_triangle_count": 22,
+      "skirt_bottom_triangle_count": 6,
+      "skirt_side_triangle_count": 16,
+      "degenerate_triangle_count": 0,
+      "degenerate_area_threshold": 1e-12,
+      "no_external_dependencies": true,
+      "no_textures": true,
+      "no_animations": true,
+      "no_skinning": true,
+      "no_cameras": true,
+      "zero_degenerate_triangles": true,
+      "identity_mesh_transforms": true,
+      "right_handed_transform": true,
+      "horizontal_centered": true,
+      "all_positions_finite": true,
+      "all_indices_in_range": true,
+      "all_triangle_primitives": true,
+      "position_bounds_match_accessors": true,
+      "skirt_geometry_verified": true,
+      "within_triangle_budget": true,
+      "validation_passed": true,
+      "triangle_count": 362,
+      "vertex_count": 718,
+      "faces": 362,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "front_axis": "+Z",
+      "skirt": {
+        "depth": 0.35,
+        "top_y": 0.0,
+        "bottom_y": -0.35,
+        "base_total_triangles": 28,
+        "side_triangles": 16,
+        "bottom_triangles": 6,
+        "top_triangles": 6,
+        "closed_base": true
+      },
+      "historical_note_zh": "五棱堡城堡与1882年红色港口钟楼组合为城市图标，不表示真实空间相邻。"
+    }
+  ]
+}

@@ -19,6 +19,25 @@ struct CityBatch {
     material: vec4f,
 };
 @group(1) @binding(0) var<uniform> city_batch: CityBatch;
+@group(1) @binding(1) var<storage,read> model_words: array<f32>;
+
+fn read_xyz(i:u32) -> vec3f {
+    return vec3f(model_words[i],model_words[i+1u],model_words[i+2u]);
+}
+
+@vertex fn packed_vertex(
+    @location(0) words:vec2u,
+    @location(3) column_x: vec4f,
+    @location(4) column_y: vec4f,
+    @location(5) column_z: vec4f,
+    @location(6) origin: vec4f,
+    @location(7) style:vec4f,
+    @location(8) scale_and_mpp:vec4f,
+) -> Output {
+    let color=vec4f(read_xyz(words.y+3u),model_words[words.y+6u]);
+    return project_model(read_xyz(words.x),read_xyz(words.y),color,
+        mat4x4f(column_x,column_y,column_z,origin),style,scale_and_mpp);
+}
 
 @vertex fn model_vertex(
     @location(0) position: vec3f,
@@ -31,8 +50,13 @@ struct CityBatch {
     @location(7) style:vec4f,
     @location(8) scale_and_mpp:vec4f,
 ) -> Output {
-    let clip_from_model = mat4x4f(column_x, column_y, column_z, origin);
-    return Output(clip_from_model * vec4f(position, 1.), normal, color, style.xy, position.y, style.z,
+    return project_model(position,normal,color,mat4x4f(column_x,column_y,column_z,origin),style,scale_and_mpp);
+}
+
+fn project_model(position:vec3f,normal:vec3f,color:vec4f,clip_from_model:mat4x4f,
+                 style:vec4f,scale_and_mpp:vec4f) -> Output {
+    let foot=clip_from_model*vec4f(position.x,0.,position.z,1.);
+    return Output(clip_from_model * vec4f(position, 1.)+vec4f(floor_offset(foot.xy),0.), normal, color, style.xy, position.y, style.z,
                   position*scale_and_mpp.xyz, vec2f(style.w,scale_and_mpp.w));
 }
 
@@ -57,7 +81,8 @@ struct CityBatch {
         }
         if position.y<0. {fitted.y=0.;}
     }
-    return Output(city_batch.clip_from_page*vec4f(fitted,1.),shading_normal,color,vec2f(0.,inverse.w),position.y,0.,
+    let foot=city_batch.clip_from_page*vec4f(fitted.x,0.,fitted.z,1.);
+    return Output(city_batch.clip_from_page*vec4f(fitted,1.)+vec4f(floor_offset(foot.xy),0.),shading_normal,color,vec2f(0.,inverse.w),position.y,0.,
                   position*dimensions*inverse.xyz,city_batch.material.xy);
 }
 

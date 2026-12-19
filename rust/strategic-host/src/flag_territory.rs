@@ -6,6 +6,15 @@ use std::{
 };
 
 type Bounds = [f32; 4];
+mod borders;
+
+// The HUD keeps the 50 km ruler until 100 km fits in the target width.
+// Border opacity has its own transition and must not evict SVG pages.
+pub(crate) const FLAG_START_MPP: f64 = 50_000. / crate::camera::SCALE_TARGET_PIXELS;
+pub(crate) const FLAG_END_MPP: f64 = 100_000. / crate::camera::SCALE_TARGET_PIXELS;
+pub(crate) fn vector_flags(mpp: f64) -> bool {
+    mpp >= FLAG_START_MPP && mpp < FLAG_END_MPP
+}
 
 #[derive(Clone, Copy)]
 struct Span {
@@ -263,7 +272,11 @@ impl<'a> Raster<'a> {
                 put(cell_index * self.stride + self.channel, piece);
             }
         }
-        PieceTexture { bytes, wide }
+        let mut image = PieceTexture { bytes, wide };
+        if wide && self.stride == 4 {
+            image.compact(self.width);
+        }
+        image
     }
 }
 
@@ -278,6 +291,7 @@ fn ordered(a: u32, b: u32) -> (u32, u32) {
 
 #[derive(Default)]
 pub struct Additions {
+    page: Option<(usize, Arc<Mask>)>,
     pieces: Vec<(u16, Bounds)>,
     edges: Vec<(u32, u32)>,
     expanded: Vec<(u32, Bounds)>,
@@ -382,12 +396,70 @@ impl MapPieces {
             for span in mask.rows.iter_mut().flatten() {
                 span.piece = keys[span.piece as usize];
             }
-            self.pages.insert(index, Arc::new(mask));
+            let mask = Arc::new(mask);
+            changes.page = Some((index, mask.clone()));
+            self.pages.insert(index, mask);
         }
         (
             Some(raster.texture(&self.pages[&index], self.admins.len() as u32 - 1)),
             changes,
         )
+    }
+}
+
+impl PieceTexture {
+    // Repeated political IDs dominate the overview. Store one RGBA32Uint
+    // literal per constant 4x4 block. Mixed blocks use up to four local
+    // colors with 2-bit selectors or 16 verbatim texels.
+    // The source channels were widened from u16 and piece IDs fit in 31 bits.
+    // The original refined-cell pointers still address logical texels.
+    fn compact(&mut self, width: usize) {
+        let height = self.bytes.len() / (16 * width);
+        if width < 4 || height < 4 { return; }
+        let cols = width.div_ceil(4);
+        let rows = height.div_ceil(4);
+        let mut packed = vec![0u8; cols * rows * 16];
+        let texel = |x: usize, y: usize| {
+            let i = 16 * (y.min(height - 1) * width + x.min(width - 1));
+            &self.bytes[i..i + 16]
+        };
+        for by in 0..rows {
+            for bx in 0..cols {
+                let (x, y) = (bx * 4, by * 4);
+                let header = 16 * (by * cols + bx);
+                let first = texel(x, y);
+                if (0..4).all(|j| (0..4).all(|i| texel(x+i, y+j) == first)) {
+                    packed[header..header+16].copy_from_slice(first);
+                } else {
+                    let mut offset = (packed.len() / 16) as u32 | 0x8000_0000;
+                    let mut colors = [first; 4];
+                    let mut n = 1;
+                    let mut selectors = 0u32;
+                    for i in 0..16 {
+                        let value = texel(x + i % 4, y + i / 4);
+                        let index = colors[..n].iter().position(|&v| v == value).unwrap_or(n);
+                        if index == n {
+                            n += 1;
+                            if n > 4 { break; }
+                            colors[index] = value;
+                        }
+                        selectors |= (index as u32) << (2*i);
+                    }
+                    if n <= 4 {
+                        offset |= 0x4000_0000;
+                        packed[header+4..header+8].copy_from_slice(&selectors.to_le_bytes());
+                        for color in &colors[..n] { packed.extend_from_slice(color); }
+                    } else {
+                        for i in 0..16 { packed.extend_from_slice(texel(x + i % 4, y + i / 4)); }
+                    }
+                    packed[header..header+4].copy_from_slice(&offset.to_le_bytes());
+                    if packed.len() >= self.bytes.len() { return; }
+                }
+            }
+        }
+        let stride = width * 16;
+        packed.resize(packed.len().div_ceil(stride) * stride, 0);
+        if packed.len() < self.bytes.len() { self.bytes = packed; }
     }
 }
 
@@ -539,146 +611,16 @@ impl Extent {
     }
 }
 
-// Keep the emblem centred inside the core landmass when long, sparse island tails
-// (e.g. the Aleutians or Shetland) skew the raw connected bounding box.
-fn core_frame_and_center(
-    bounds: Bounds,
-    overview: Option<&Mask>,
-    visits: &[u64],
-    component: u64,
-) -> (Bounds, [f32; 2]) {
-    let [west, south, east, north] = bounds;
-    let width = if east < west { east + 360. - west } else { east - west };
-    let height = north - south;
-    let Some(map) = overview else {
-        return (bounds, flag_center(bounds, None, visits, component));
-    };
-    let [dx, dy] = map.spacing();
-    if f64::from(width) < dx * 10. || f64::from(height) < dy * 10. {
-        return (bounds, flag_center(bounds, overview, visits, component));
-    }
-    let nx = (f64::from(width) / dx).ceil().clamp(16., 96.) as usize;
-    let ny = (f64::from(height) / dy).ceil().clamp(16., 96.) as usize;
-    let mut lons: Vec<(f32, f32)> = Vec::new();
-    let mut lats: Vec<(f32, f32)> = Vec::new();
-    for j in 0..ny {
-        let lat = south + (j as f32 + 0.5) * height / ny as f32;
-        let area_w = lat.to_radians().cos().abs().max(0.05);
-        for i in 0..nx {
-            let lon_u = west + (i as f32 + 0.5) * width / nx as f32;
-            let lon_w = (f64::from(lon_u) + 180.).rem_euclid(360.) - 180.;
-            if map.piece_at(lon_w, f64::from(lat))
-                .and_then(|p| visits.get(p as usize))
-                == Some(&component)
-            {
-                lons.push((lon_u, area_w));
-                lats.push((lat, area_w));
-            }
-        }
-    }
-    let weighted_quantile = |items: &mut Vec<(f32, f32)>, q: f32| -> f32 {
-        items.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-        let total: f32 = items.iter().map(|x| x.1).sum();
-        let target = total * q;
-        let mut acc = 0.;
-        for &(val, w) in items.iter() {
-            acc += w;
-            if acc >= target {
-                return val;
-            }
-        }
-        items.last().map_or(0., |x| x.0)
-    };
-    if lons.len() >= 20 {
-        let w_core = weighted_quantile(&mut lons, 0.03);
-        let e_core = weighted_quantile(&mut lons, 0.97);
-        let s_core = weighted_quantile(&mut lats, 0.03);
-        let n_core = weighted_quantile(&mut lats, 0.97);
-        let span_x = (e_core - w_core).max(dx as f32 * 2.);
-        let span_y = (n_core - s_core).max(dy as f32 * 2.);
-        let pad_x = span_x * 0.04;
-        let pad_y = span_y * 0.04;
-        let cw = (w_core - pad_x).max(west);
-        let ce = (e_core + pad_x).min(west + width);
-        let cs = (s_core - pad_y).max(south);
-        let cn = (n_core + pad_y).min(north);
-        let cw = if cw - west > width * 0.07 { cw } else { west };
-        let ce = if (west + width) - ce > width * 0.07 { ce } else { west + width };
-        let cs = if cs - south > height * 0.07 { cs } else { south };
-        let cn = if north - cn > height * 0.07 { cn } else { north };
-        if ce - cw >= width * 0.15 && cn - cs >= height * 0.15 && ce - cw < 359.9 {
-            let wrap = |x: f32| {
-                let r = (x + 180.).rem_euclid(360.) - 180.;
-                if r >= 180. { -180. } else { r }
-            };
-            let core_bounds = [wrap(cw), cs, wrap(ce), cn];
-            let center = flag_center(core_bounds, overview, visits, component);
-            return (core_bounds, center);
-        }
-    }
-    (bounds, flag_center(bounds, overview, visits, component))
-}
-
-// Keep the emblem visible when the geometric middle of a crescent-shaped country
-// falls in the sea. The scale still comes from the full connected footprint.
-fn flag_center(
-    bounds: Bounds,
-    overview: Option<&Mask>,
-    visits: &[u64],
-    component: u64,
-) -> [f32; 2] {
-    let [west, south, east, north] = bounds;
-    let width = if east < west {
-        east + 360. - west
-    } else {
-        east - west
-    };
-    let height = north - south;
-    let center = [west + 0.5 * width, south + 0.5 * height];
-    let Some(map) = overview else { return center };
-    let [dx, dy] = map.spacing();
-    if f64::from(width) < dx * 10. || f64::from(height) < dy * 10. {
-        return center;
-    }
-    let land = |x: f32, y: f32| {
-        let lon = (f64::from(x) + 180.).rem_euclid(360.) - 180.;
-        map.piece_at(lon, f64::from(y))
-            .and_then(|p| visits.get(p as usize))
-            == Some(&component)
-    };
-    let coverage = |x: f32, y: f32| {
-        if !land(x, y) {
-            return 0;
-        }
-        let rx = width * 0.073;
-        let ry = height * 0.073;
-        1 + [(x - rx, y), (x + rx, y), (x, y - ry), (x, y + ry)]
-            .into_iter()
-            .filter(|&(a, b)| land(a, b))
-            .count()
-    };
-    let start = coverage(center[0], center[1]);
-    if start == 5 {
-        return center;
-    }
-    let mut best = center;
-    let mut score = (start, 0);
-    for i in -4i32..=4 {
-        for j in -4i32..=4 {
-            let x = center[0] + (i as f32) * 0.055 * width;
-            let y = center[1] + (j as f32) * 0.055 * height;
-            let rank = (coverage(x, y), -(i * i + j * j));
-            if rank > score {
-                score = rank;
-                best = [x, y];
-            }
-        }
-    }
-    best
+// The projected cloth covers the entire component. Use the same unwrapped
+// longitude interval as Extent, including pieces on both sides of 180°.
+fn frame_center([west, south, east, north]: Bounds) -> [f32; 2] {
+    let east = if east < west { east + 360. } else { east };
+    [(west + east) * 0.5, (south + north) * 0.5]
 }
 
 #[derive(Default)]
 pub struct TerritoryFrames {
+    borders: borders::Borders,
     overview: Option<Arc<Mask>>,
     pieces: Vec<(u16, Bounds)>,
     neighbors: Vec<Vec<u32>>,
@@ -690,6 +632,8 @@ pub struct TerritoryFrames {
     owners: Vec<u64>,
     organizations: HashMap<String, u32>,
     dirty: HashSet<u64>,
+    donor_updates: Vec<usize>,
+    reset_donors: bool,
     pub rows: Vec<[[u32; 4]; 2]>,
 }
 
@@ -739,7 +683,13 @@ fn bounds_physical_km(b: Bounds) -> (f32, f32) {
 }
 
 fn within_narrow_strait(dlat: f32, dlon: f32, mid_lat: f32) -> bool {
-    gap_km(dlat, dlon, mid_lat) <= 50.0
+    // Even at the 0.05 polar scale floor, 9 degrees exceeds 50 km.
+    dlon <= 9. && gap_km(dlat, dlon, mid_lat) <= 50.0
+}
+
+fn separated_in_latitude(a: Bounds, b: Bounds) -> bool {
+    // 0.45 * 111.2 > 50 km. Reject before union-find and wrapped longitude work.
+    a[1] - b[3] > 0.45 || b[1] - a[3] > 0.45
 }
 
 fn allow_strait_merge(
@@ -776,6 +726,12 @@ fn allow_strait_merge(
         best_lon_ov = best_lon_ov.max(ov);
     }
     let lon_ov_ratio = best_lon_ov / (ae - a[0]).min(be0 - b[0]).max(0.01);
+    // Two large, side-by-side islands (Britain and Ireland) may have
+    // overlapping boxes over a headland. A small offshore islet can put
+    // the union midpoint on land without closing the channel between them.
+    if lat_ov_ratio >= 0.50 && lon_ov_ratio < 0.50 {
+        return false;
+    }
     if lat_ov_ratio < 0.50 && lon_ov_ratio < 0.50 {
         return gap <= 35.0;
     }
@@ -803,7 +759,54 @@ fn allow_strait_merge(
     comp == ra || comp == rb
 }
 
+// One bound for both disconnected survey pieces and subpixel coast gaps.
+// A donor is a live administrative ID, never a cached national colour.
+const COAST_REACH_KM: f64 = 96.;
+
 impl TerritoryFrames {
+    fn island_donor(&self, piece: usize) -> u16 {
+        let Some(map) = &self.overview else { return 0 };
+        let (id, bounds) = self.pieces[piece];
+        if self.owners.get(id as usize).copied().unwrap_or(0) != 0
+            || !self.neighbors[piece].is_empty() {
+            return 0;
+        }
+        let (w, h) = bounds_physical_km(bounds);
+        let margin = COAST_REACH_KM - 0.5 * f64::from(w.hypot(h));
+        if margin <= 0. { return 0; }
+        let [lon, lat] = frame_center(bounds).map(f64::from);
+        let lon = (lon + 180.).rem_euclid(360.) - 180.;
+        let [dx, dy] = map.spacing();
+        let scale = lat.to_radians().cos().max(0.001);
+        let radius = margin / 111.2;
+        let y0 = ((map.bounds[3] - lat - radius) / dy) as usize;
+        let y1 = (((map.bounds[3] - lat + radius) / dy).ceil() as usize).min(map.rows.len());
+        let mut best = radius * radius;
+        let mut donor = 0;
+        for y in y0..y1 {
+            let dlat = (map.latitude(y as u32) - dy * 0.5 - lat).abs();
+            if dlat * dlat > best { continue; }
+            for x in [lon, lon - 360., lon + 360.] {
+                let left = (x - radius / scale - map.bounds[0]) / dx;
+                let right = (x + radius / scale - map.bounds[0]) / dx;
+                if right < 0. || left >= f64::from(map.size[0]) { continue; }
+                let row = &map.rows[y];
+                for span in &row[row.partition_point(|p| f64::from(p.end) <= left)..] {
+                    if f64::from(span.left) >= right { break; }
+                    let admin = self.pieces[span.piece as usize].0;
+                    if self.owners.get(admin as usize).copied().unwrap_or(0) as u32 == 0 { continue; }
+                    let dlon = (x - x.clamp(map.longitude(span.left), map.longitude(span.end))) * scale;
+                    let d = dlon * dlon + dlat * dlat;
+                    if d < best {
+                        best = d;
+                        donor = admin;
+                    }
+                }
+            }
+        }
+        donor
+    }
+
     pub fn use_overview(&mut self, map: &MapPieces) {
         self.overview = map.pages.get(&0).cloned();
     }
@@ -818,6 +821,9 @@ impl TerritoryFrames {
     }
 
     pub fn extend(&mut self, delta: Additions) {
+        if let Some((index, mask)) = delta.page {
+            self.borders.pages.insert(index, mask);
+        }
         if delta.pieces.is_empty() && delta.expanded.is_empty() && delta.edges.is_empty() {
             return;
         }
@@ -829,6 +835,7 @@ impl TerritoryFrames {
         }
         for (admin, bounds) in delta.pieces {
             let id = self.pieces.len() as u32;
+            self.donor_updates.push(id as usize);
             self.by_admin.entry(admin).or_default().push(id);
             self.pieces.push((admin, bounds));
             self.neighbors.push(Vec::new());
@@ -838,6 +845,7 @@ impl TerritoryFrames {
             }
         }
         for (id, bounds) in delta.expanded {
+            self.donor_updates.push(id as usize);
             let (admin, previous) = &mut self.pieces[id as usize];
             *previous = bounds;
             if let Some(&owner) = self.owners.get(usize::from(*admin)) {
@@ -845,6 +853,8 @@ impl TerritoryFrames {
             }
         }
         for (a, b) in delta.edges {
+            if self.neighbors[a as usize].is_empty() { self.donor_updates.push(a as usize); }
+            if self.neighbors[b as usize].is_empty() { self.donor_updates.push(b as usize); }
             self.neighbors[a as usize].push(b);
             self.neighbors[b as usize].push(a);
             let owner = |i: u32| self.owners.get(usize::from(self.pieces[i as usize].0));
@@ -860,6 +870,8 @@ impl TerritoryFrames {
         for (id, &now) in owners.iter().enumerate() {
             let old = self.owners.get(id).copied().unwrap_or(0);
             if old != now {
+                self.reset_donors = true;
+                self.borders.invalidate();
                 if let Some(districts) = self.by_owner.get_mut(&old) {
                     districts.remove(&(id as u16));
                 }
@@ -877,18 +889,36 @@ impl TerritoryFrames {
             self.changed = true;
         }
         let changed = std::mem::take(&mut self.changed);
+        if self.reset_donors || !self.donor_updates.is_empty() {
+            // A control change can affect nearby donors. A page load only
+            // changes footprints and contacts in the incoming delta.
+            let mut updates = std::mem::take(&mut self.donor_updates);
+            if std::mem::take(&mut self.reset_donors) {
+                updates.clear();
+                updates.extend(1..self.pieces.len());
+            } else {
+                updates.sort_unstable();
+                updates.dedup();
+            }
+            // The fourth word is a display fallback. Legal/control records stay intact.
+            for piece in updates.drain(..) {
+                let donor = self.island_donor(piece);
+                let row = &mut self.rows[piece];
+                row[0][3] = u32::from(donor);
+                if donor != 0 {
+                    let bounds = self.pieces[piece].1;
+                    row[0][1..3].copy_from_slice(&frame_center(bounds).map(f32::to_bits));
+                    row[1] = bounds.map(f32::to_bits);
+                }
+            }
+            self.donor_updates = updates;
+        }
         self.dirty.remove(&0);
         if self.dirty.is_empty() {
             return changed;
         }
         self.visited.resize(self.pieces.len(), 0);
-        self.generation = self.generation.wrapping_add(1);
-        if self.generation == 0 {
-            self.visited.fill(0);
-            self.generation = 1;
-        }
         let seen = &mut self.visited;
-        let generation = self.generation;
         let mut stack = Vec::new();
         struct Component {
             pieces: Vec<u32>,
@@ -897,15 +927,26 @@ impl TerritoryFrames {
         }
         let mut comps: Vec<Component> = Vec::new();
         for owner in self.dirty.drain() {
+            // Component indices are local to this owner, including the
+            // midpoint lookup used when joining islands across a strait.
+            self.generation = self.generation.wrapping_add(1);
+            if self.generation == 0 {
+                seen.fill(0);
+                self.generation = 1;
+            }
+            let generation = self.generation;
             comps.clear();
-            let seeds = self
+            let mut seeds: Vec<_> = self
                 .by_owner
                 .get(&owner)
                 .into_iter()
                 .flatten()
                 .filter_map(|admin| self.by_admin.get(admin))
-                .flatten();
-            for &seed in seeds {
+                .flatten().copied().collect();
+            // Each strait decision uses the bounds of prior unions. Walk
+            // components and their candidate contacts in stable map order.
+            seeds.sort_unstable();
+            for seed in seeds {
                 if seen[seed as usize] >> 32 == u64::from(generation) {
                     continue;
                 }
@@ -931,6 +972,7 @@ impl TerritoryFrames {
                         }
                     }
                 }
+                pieces.sort_unstable();
                 comps.push(Component { pieces, bounds: extent.finish(), has_foreign });
             }
             // Merge pure water-bounded islands (river islands, Sakhalin, Japanese main islands,
@@ -954,6 +996,9 @@ impl TerritoryFrames {
                 let mut root_bounds: Vec<Bounds> = comps.iter().map(|c| c.bounds).collect();
                 for i in 0..n {
                     for j in i + 1..n {
+                        if separated_in_latitude(comps[i].bounds, comps[j].bounds) {
+                            continue;
+                        }
                         if comps[i].has_foreign && comps[j].has_foreign
                             && !is_tiny_sliver(comps[i].bounds)
                             && !is_tiny_sliver(comps[j].bounds)
@@ -975,7 +1020,9 @@ impl TerritoryFrames {
                         let close = comps[i].pieces.iter().any(|&pa| {
                             let ba = self.pieces[pa as usize].1;
                             comps[j].pieces.iter().any(|&pb| {
-                                let (pl, pn, pm) = strait_gap_and_midpoint(ba, self.pieces[pb as usize].1);
+                                let bb = self.pieces[pb as usize].1;
+                                if separated_in_latitude(ba, bb) { return false; }
+                                let (pl, pn, pm) = strait_gap_and_midpoint(ba, bb);
                                 if !within_narrow_strait(pl, pn, pm[1]) || midpoint_blocked(pm) {
                                     return false;
                                 }
@@ -1001,19 +1048,15 @@ impl TerritoryFrames {
                 merged.entry(root(&mut parent, i as u32)).or_default().push(i);
             }
             for members in merged.into_values() {
-                let seed = comps[members[0]].pieces[0];
-                let component = (u64::from(generation) << 32) | u64::from(seed);
                 let mut extent = Extent::default();
                 for &idx in &members {
                     for &id in &comps[idx].pieces {
-                        seen[id as usize] = component;
                         extent.add(self.pieces[id as usize].1);
                     }
                 }
-                let (core_bounds, center_raw) =
-                    core_frame_and_center(extent.finish(), self.overview.as_deref(), seen, component);
-                let center = center_raw.map(f32::to_bits);
-                let frame = core_bounds.map(f32::to_bits);
+                let bounds = extent.finish();
+                let center = frame_center(bounds).map(f32::to_bits);
+                let frame = bounds.map(f32::to_bits);
                 for &idx in &members {
                     for &id in &comps[idx].pieces {
                         self.rows[id as usize][0][1..3].copy_from_slice(&center);
@@ -1029,6 +1072,38 @@ impl TerritoryFrames {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packed_political_blocks_round_trip_ids_and_refined_cells() {
+        // Partial blocks at the east and south edges plus an interior seam.
+        let (width, height) = (23, 17);
+        let mut raw = vec![0u8; width * height * 16];
+        for (i, texel) in raw.chunks_exact_mut(16).enumerate() {
+            let piece: u32 = if i % width < 9 { 100_004 } else { 2 };
+            texel[..4].copy_from_slice(&piece.to_le_bytes());
+            if i < 4 || i == width { texel[8] = (i+1) as u8; }
+            if i == width * height - 1 {
+                texel[4..].copy_from_slice(bytemuck::cast_slice(&[111u32, 222, 333]));
+            }
+        }
+        let mut image = PieceTexture { wide: true, bytes: raw.clone() };
+        image.compact(width);
+        assert!(image.bytes.len() < raw.len());
+        assert_eq!(image.bytes.len() % (width * 16), 0);
+        for (i, expected) in raw.chunks_exact(16).enumerate() {
+            let (x, y) = (i % width, i / width);
+            let head = y / 4 * width.div_ceil(4) + x / 4;
+            let tag = u32::from_le_bytes(image.bytes[head*16..head*16+4].try_into().unwrap());
+            let index = if tag >> 31 == 0 { head }
+                else {
+                    let bits = u32::from_le_bytes(image.bytes[head*16+4..head*16+8].try_into().unwrap());
+                    let local = y % 4 * 4 + x % 4;
+                    (tag & 0x3fff_ffff) as usize + if tag & 0x4000_0000 == 0 { local }
+                        else { ((bits >> (2 * local)) & 3) as usize }
+                };
+            assert_eq!(&image.bytes[index*16..index*16+16], expected);
+        }
+    }
 
     #[test]
     fn occupied_bridge_splits_the_defender_and_joins_the_neighboring_attacker() {
@@ -1113,6 +1188,7 @@ mod historical_audit {
             let r = art.record(i);
             assert!(r.active("1900-01-01") && r.flag != 0, "{}", r.id);
             let expected_visual = match r.id.as_str() {
+                "kingdom_of_bhutan" => "bhutan_1949",
                 "austria_hungary" => "austria_hungary_civil_1869",
                 "sweden_norway_union" => "sweden_norway_union_1844",
                 _ => u["flag_id"].as_str().unwrap(),
@@ -1158,6 +1234,22 @@ mod historical_audit {
         assert_eq!(resolve(21, 8, 17, 3, 2, 21), 17); // occupied by another government
         assert_eq!(resolve(21, 8, 0, 3, 1, 21), 0); // unmapped live government
         assert_eq!(resolve(0, 0, 0, 0, 0, 0), 0);
+    }
+
+    #[test]
+    fn opening_zeeland_and_rhineland_share_their_neighbors_flags() {
+        let root = release();
+        let world = World::open(&root.join("world.json")).unwrap();
+        let art = PoliticalVisuals::open(&root, &world).unwrap();
+        let mut frames = TerritoryFrames::default();
+        let state = State::new(&world);
+        let _ = state.palette(&world, "1900-01-01", &art, &EmploymentReference::default(), &mut frames);
+        for (district, neighbor, polity) in [(6527, 6526, "kingdom_of_netherlands"), (2864, 2863, "german_empire")] {
+            let area = world.admin.iter().find(|a| a.admin_id.map(AdminId::index) == Some(district)).unwrap();
+            assert_eq!(area.registered_polity_id(), Some(polity));
+            assert_ne!(frames.owners[district] as u32, 0);
+            assert_eq!(frames.owners[district], frames.owners[neighbor]);
+        }
     }
 
     #[test]
@@ -1227,9 +1319,15 @@ mod historical_audit {
         let ireland = first_frame(4527);
         assert_ne!(gb, ireland, "Great Britain and Ireland should not merge across the Irish Sea: {gb:?}");
 
-        // 6. Alaska (9636): core-area trimming removes the Aleutian tail so west boundary shifts east of -168 deg.
-        let ak = first_frame(9636);
-        assert!(ak[0] > -168.0 && ak[0] < -150.0 && ak[2] > -145.0, "Alaska frame skewed by Aleutian tail: {ak:?}");
+        // 6. Alaska: cover every assigned footprint, including the Aleutian tail.
+        for &piece in &frames.by_admin[&9636] {
+            let bounds = frames.rows[piece as usize][1].map(f32::from_bits);
+            let [w, s, e, n] = frames.pieces[piece as usize].1;
+            let span = (bounds[2] - bounds[0]).rem_euclid(360.);
+            let offset = (w - bounds[0]).rem_euclid(360.);
+            assert!(s >= bounds[1] && n <= bounds[3]
+                && offset + (e - w).rem_euclid(360.) <= span + 0.0001, "{bounds:?}");
+        }
 
         // 7. Canada: Nunavut arctic islands (2307) within 50 km strait unify with Ontario (9701).
         let canada = first_frame(9701);

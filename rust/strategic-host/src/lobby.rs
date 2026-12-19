@@ -583,13 +583,13 @@ impl Display<'_> {
         let [w,h]=self.size.map(|n|n as f32);
         let mut background=Mesh::default();
         let mut panels=Mesh::default();
-        let art=Mesh::default();
+        let mut title=Mesh::default();
         let mut scenes=Mesh::default();
         let mut paper=Mesh::default();
         let mut text=Mesh::default();
         let mut flags=Mesh::default();
         let mut hits=Vec::new();
-        if !matches!(page, Page::Selection | Page::Cloud | Page::Prologue) {
+        if !matches!(page, Page::Home | Page::Selection | Page::Cloud | Page::Prologue) {
             self.painting(&mut background,themes.aspect,1.,[0.;2]);
             panels.rect(0.,0.,w,h,[3,5,5,75]);
         }
@@ -600,7 +600,7 @@ impl Display<'_> {
         let status=if self.feedback.is_empty(){status}else{self.feedback};
         match page {
             Page::Home => home::draw(self.skin, self.size, self.cursor, ready, status,
-                                    &mut panels, &mut text, &mut hits),
+                                    themes.aspect, &mut background, &mut panels, &mut title, &mut text, &mut hits),
             Page::Selection => {
                 let navigation = view.navigation;
                 let back = [12., 14., 67., 30.];
@@ -717,9 +717,11 @@ impl Display<'_> {
             [(panels, Ink::Solid), (flags, Ink::Flag), (paper, Ink::ProloguePaper)]
         };
         let [panel_base, panel_content, panel_finish] = panel_layers;
-        ([(Mesh::default(),Ink::Solid),(Mesh::default(),Ink::Text),(Mesh::default(),Ink::Instrument),(Mesh::default(),Ink::ClockGears),
+        let mut matte=Mesh::default();
+        if page==Page::Home { matte.rect(0.,0.,w,h,[16,14,12,255]); }
+        ([(matte,Ink::Solid),(Mesh::default(),Ink::Text),(Mesh::default(),Ink::Instrument),(Mesh::default(),Ink::ClockGears),
           (Mesh::default(),Ink::HudArt),(Mesh::default(),Ink::HudText),
-          (background,Ink::MenuArt),(scenes,Ink::PrologueArt),panel_base,panel_content,panel_finish,(art,Ink::HudArt),(text,Ink::HudText)],hits)
+          (background,Ink::MenuArt),(scenes,Ink::PrologueArt),panel_base,panel_content,panel_finish,(title,Ink::CountryText),(text,Ink::HudText)],hits)
     }
 
     fn opening_card(

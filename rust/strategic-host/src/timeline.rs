@@ -31,6 +31,10 @@ impl Date {
         (self.ordinal()-1) as f32 * 365.0 / Self::new(self.year,12,31).ordinal() as f32 + 1.0
     }
 
+    pub fn month_phase(self) -> f32 {
+        (self.month - 1) as f32 + (self.day - 1) as f32 / self.month_length() as f32
+    }
+
     pub fn offset(mut self, days: i32) -> Self {
         for _ in 0..days.unsigned_abs() {
             if days > 0 {
@@ -46,6 +50,20 @@ impl Date {
         }
         self
     }
+}
+
+#[test]
+fn seasonal_month_phase_uses_calendar_boundaries() {
+    for year in [1900, 2000] {
+        for month in 1..=12 {
+            let start = Date::new(year, month, 1);
+            let next = start.offset(start.month_length() as i32);
+            assert_eq!(start.month_phase(), (month-1) as f32);
+            assert_eq!(next.month_phase(), (month%12) as f32);
+            assert!(next.offset(-1).month_phase() < month as f32);
+        }
+    }
+    assert_eq!(Date::new(2000,2,29).month_phase(), 1. + 28./29.);
 }
 
 impl fmt::Display for Date {

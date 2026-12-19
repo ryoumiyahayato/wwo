@@ -29,6 +29,7 @@ use wwo_map_lab::{battlefield_terrain::BattlefieldTerrain, military_grid::Milita
 use wwo_map_lab::diagnostics::{self, Diagnostic, DiagnosticReport, Severity};
 
 pub(crate) enum HostEvent {
+    FrameReady(Result<wgpu::SurfaceTexture,wgpu::SurfaceError>,Duration),
     Map(Completion),
     Terrain(terrain::Completion),
     TerrainRegional(terrain::DecodeTicket,crate::map_timing::DecodeStamp,io::Result<Vec<u8>>),
@@ -41,7 +42,7 @@ pub(crate) enum HostEvent {
     CityCatalogue(io::Result<crate::city_models::Catalogue>),
 }
 
-const CACHE_BUDGET:usize=112*1024*1024;
+const CACHE_BUDGET:usize=56*1024*1024;
 const CACHE_TTL:Duration=Duration::from_secs(2);
 const VIEW_SIZE:[u32;2]=[1280,720];
 const COUNTRY_DOUBLE_CLICK:Duration=Duration::from_millis(380);
@@ -123,6 +124,7 @@ struct Host {
     population_debug:Option<pop_debug_ui::Panel>,
     published_desk: Option<(formal_ui::gameplay::Drawer, [u32; 2], Vec<(crate::overlay::Mesh, ui::Ink)>, Vec<ui::Hit>)>,
     screenshot:Option<PathBuf>,screenshot_status:Option<(Instant,String)>,
+    last_frame_start:Instant,last_activity:Instant,jump_started:Option<Instant>,
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
     last_camera_input:Option<Instant>,
@@ -361,7 +363,7 @@ impl Host {
             bridge_wait:Instant::now(),seen_lobby_busy:false,departure_requested:false,
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,published_desk:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
-            screenshot:None,screenshot_status:None,last_present:started,employment,market_focus_serial:0,
+            screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
             military_pick:None,last_camera_input:None,sim_deferred_since:None,
             staff_map:Default::default(),selected_army:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
@@ -934,13 +936,28 @@ impl Host {
         self.dirty = true;
     }
     fn needs_regional_political_tiles(&self) -> bool {
-        self.natural.is_none()
+        // Startup transfers the catalogue to Renderer via natural.take().
+        // A geographic view must not reload political textures after that.
+        (self.natural.is_none() && !self.renderer.as_ref().is_some_and(Renderer::has_near_ground))
             || self.state.timeline.is_some()
             || self.in_lobby()
             || matches!(self.mode, Mode::Political | Mode::Economic)
             || (self.mode == Mode::Military && self.military_grid_active())
             || matches!(self.selected, Some(Object::Administration(_) | Object::Polity(_)))
             || self.country.is_some()
+    }
+    fn picking_only(&self) -> bool {
+        // On geographic terrain the only regional draw is city_ink.
+        // It reads city_data, never the owner or the cover texture.
+        if self.mode==Mode::Geographic {
+            return !self.needs_regional_political_tiles() && self.trial.road_layer==0
+                && self.renderer.as_ref().is_some_and(|r|r.has_near_ground());
+        }
+        self.camera.mpp<crate::flag_territory::FLAG_END_MPP && self.camera.blend()==1. && self.mode==Mode::Political
+            && !self.in_lobby() && self.country.is_none() && self.state.timeline.is_none()
+            && (self.camera.mpp<crate::flag_territory::FLAG_START_MPP || self.fixed_administrative_view())
+            && !matches!(self.selected,Some(Object::Administration(_)))
+            && self.renderer.as_ref().is_some_and(|r|r.has_near_ground())
     }
     fn refresh_tiles(&mut self,now:Instant) {
         let show_streets=self.trial.road_layer==2;
@@ -955,10 +972,21 @@ impl Host {
             };
             self.candidate.retain(active);
             self.visible.retain(active);
+            // The 50 km political view can intersect dozens of city surveys.
+            // Upload only pages that can actually contribute at this scale.
+            if needs_political && self.camera.mpp>=300. {
+                if self.camera.mpp<1450. {
+                    self.visible.retain(|&id| self.index.scissor(id,&self.camera,self.size).is_some());
+                }
+                self.candidate.clone_from(&self.visible);
+            }
             self.tile_view=Some((self.camera.clone(),self.size,show_streets,needs_political));
         }
         for id in &self.candidate {if let Some(p)=self.cached.get_mut(id){p.used=now;}}
-        self.cached.retain(|_,p|now.duration_since(p.used)<=CACHE_TTL);
+        // A long jump cannot reuse the previous city's survey textures.
+        self.cached.retain(|&id,p|if self.world.tiles[id].city {
+            now.duration_since(p.used)<=Duration::from_millis(250)
+        } else {now.duration_since(p.used)<=CACHE_TTL});
         if let Some((id, requested, page)) = self.renderer.as_mut()
             .and_then(|renderer| renderer.resolve_regional_upload(&self.candidate))
         {
@@ -971,6 +999,28 @@ impl Host {
                 }
             }
         }
+        let near=self.picking_only();
+        if near {
+            let renderer=self.renderer.as_ref().unwrap();
+            // Non-historic city_ink returns zero at >=180 m/px. Bind
+            // ahead of that fade and outside the natural-ground pass.
+            let transparent=(230.0..359.0).contains(&self.camera.mpp)
+                && self.mode==Mode::Political;
+            self.cached.retain(|id,p| {
+                if p.page.near_only() {
+                    if !transparent && self.candidate.contains(id) {
+                        renderer.bind_prefetched_city(&mut p.page);
+                    }
+                    return true;
+                }
+                if !self.candidate.contains(id) {return false;}
+                let tile=&self.world.tiles[*id];
+                if !tile.city_ink_only {
+                    renderer.release_regional_politics(&mut p.page,tile.city);
+                }
+                true
+            });
+        } else { self.cached.retain(|_,p| !p.page.near_only()); }
         if self.reader.inflight.is_some(){return;}
         let city_first=self.renderer.as_ref().is_some_and(|r|r.terrain_max_level()>0);
         let unloaded=|id:&usize| !self.cached.contains_key(id)&&!self.failed.contains(id);
@@ -983,7 +1033,10 @@ impl Host {
         let required=tile.data_size()-if self.reader.cover {0}else{tile.cover_size()};
         let mut occupied=self.cached.values().map(|p|p.page.bytes).sum::<usize>();
         if occupied+required>CACHE_BUDGET {
-            let mut evict:Vec<_>=self.cached.iter().filter(|(id,_)|!self.visible.contains(id))
+            // Never evict a requested neighbour to prefetch another one.
+            // Otherwise an oversized working set never reaches idle.
+            let protected=if self.visible.contains(&i) {&self.visible} else {&self.candidate};
+            let mut evict:Vec<_>=self.cached.iter().filter(|(id,_)|!protected.contains(id))
                 .map(|(id,p)|(*id,p.used,p.page.bytes)).collect();
             evict.sort_by_key(|row|row.1);
             for (id,_,n) in evict {
@@ -1022,6 +1075,21 @@ impl Host {
             }
             return self.draw_battle(now).map(|_| false);
         }
+        let mut terrain_updated=false;
+        if let Some(start)=self.jump_started.take() {
+            // Never hold an interactive gesture or wait forever on broken data.
+            if self.drag.is_none() && self.trial.movement.is_none() && self.focus.is_none()
+                && now.duration_since(start)<Duration::from_secs(2) && self.config.audit_output.is_none() {
+                let renderer=self.renderer.as_mut().unwrap();
+                renderer.update_terrain(&self.camera,self.size,now)?;
+                terrain_updated=true;
+                if !renderer.jump_ready(&self.camera,self.size,now) {
+                    self.jump_started=Some(start);
+                    self.dirty=true;
+                    return Ok(false);
+                }
+            }
+        }
         self.refresh_tiles(now);
         #[cfg(windows)]
         if self.thematic.layer(self.mode).is_some() && !self.in_lobby() {
@@ -1036,10 +1104,16 @@ impl Host {
         view.road_layer[1]=u32::from(self.in_lobby());
         let active=World::active_politics(&date);
         let fixed_administrative = self.fixed_administrative_view();
-        view.administration[0] = u32::from(fixed_administrative);
+        view.administration[0] = u32::from(self.connected_flag_view());
         view.administration[3] = ((state::LEGACY_PALETTE_BYTES + self.world.fixed_admin_slots()*state::ADMIN_PALETTE_ROW_BYTES)/16) as u32;
-        view.settings=[self.state.date.season_day(),self.mode.index() as f32,u8::from(active) as f32,self.map_style_theme.shader_index()];
+        if !self.state.session.as_ref().is_some_and(|s| s.observer && s.paused) {
+            self.trial.season_preview=None;
+        }
+        let season=self.trial.season_preview.unwrap_or(self.state.date);
+        view.settings=[season.season_day(),self.mode.index() as f32,u8::from(active) as f32,self.map_style_theme.shader_index()];
         view.set_water_phase(self.water_phase as f32);
+        view.set_water_paused(!sim_running);
+        view.set_month(season.month_phase());
         view.map_style[1]=self.renderer.as_ref().unwrap().terrain_max_level() as f32;
         let land_detail=!self.in_lobby() && (self.mode==Mode::Geographic || self.camera.mpp<450.);
         if self.config.audit_output.is_none() {
@@ -1140,10 +1214,12 @@ impl Host {
         let transport_route = None;
         if let Some(world)=transport_world {
             if self.transport_scene.is_none() {
+                self.renderer.as_mut().unwrap().startup_cold_upload(world,self.base.as_ref().unwrap(),
+                    &self.world.tiles[0],self.landmarks.as_ref(),self.city_elevation.as_ref())?;
                 self.transport_scene=Some(transport_scene::TransportScene::new(world.transport())?);
             }
             self.transport_scene.as_mut().unwrap().update_map(&self.camera,self.size,&date,self.mode,self.hud.place_filter(self.mode),world,
-                self.transport_selection.as_ref(), transport_route, planning_transport)?;
+                self.transport_selection.as_ref(), transport_route, planning_transport, self.renderer.as_ref().is_some_and(Renderer::has_cold_scene) && self.trial.road_layer==0)?;
         }
         let freight_visible = self.mode == Mode::Economic && self.hud.page == HudPage::Map
             && !self.hud.market_map && transport_world.is_some();
@@ -1172,7 +1248,7 @@ impl Host {
         let home=self.player_polity();
         let may_read=formal_ui::record_readable(written_world,self.state.session.as_ref());
         let map_name_visible=|object| may_read || self.home_map_object(home,object);
-        let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,session:self.state.session.as_ref(),date:self.state.date,country,
+        let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,session:self.state.session.as_ref(),date:season,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
             written_world, modern_terrain:view.map_style[1]>0.,
@@ -1201,6 +1277,28 @@ impl Host {
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
         },&mut shown_markers)};
         self.shown_markers=shown_markers;
+        if !loading && !self.in_lobby() && matches!(self.mode,Mode::Geographic|Mode::Political) {
+            crate::overlay::canal_reaches(&self.camera,self.size,self.state.date,&mut meshes[0].0);
+        }
+        // Resolve control changes before tracing lines for the same frame.
+        let palette_version=(self.state.date,self.state.administration_revision);
+        let palette = (self.last_palette != Some(palette_version)).then(|| {
+            self.last_palette = Some(palette_version);
+            let mut palette=self.state.palette(&self.world,&date,&self.visuals,&self.employment,&mut self.flag_frames);
+            if fixed_administrative {self.thematic.apply_palette(self.mode,&mut palette);}
+            palette
+        });
+        if !loading && active && fixed_administrative && self.mode==Mode::Political {
+            // Keep loading priority distance-based, but use a stable painter's
+            // order for the shared vector and integer layers during a drag.
+            let mut ids:Vec<_>=self.visible.iter().copied().filter(|id| self.cached.contains_key(id)
+                && self.world.tiles[*id].weight(self.camera.mpp)>0.5).collect();
+            ids.sort_unstable_by_key(|&i|(self.world.tiles[i].level,i));
+            let pages=ids.into_iter();
+            self.flag_frames.local_borders(&self.camera,self.size,pages,&mut meshes[0].0);
+        } else {
+            self.flag_frames.cancel_border_refresh();
+        }
         if freight_visible {
             if let Some(freight)=&self.freight_overlay {
                 meshes[0].0.append(freight.mesh());
@@ -1308,6 +1406,7 @@ impl Host {
             if tile.city_ink_only && view.map_style[1]<=0. { return None; }
             if view.map_style[1]>0.&&!needs_overlay&&!tile.city&&view.selection[1]<0.5&&view.selection[2]<0.5{return None;}
             let p=self.cached.get(&id)?;
+            if p.page.picking_only { return None; }
             let progress=(now.duration_since(p.ready).as_secs_f32()/0.16).clamp(0.,1.);
             let opacity=progress*progress*(3.-2.*progress)*tile.weight(self.camera.mpp);
             let scissor=self.index.scissor(id,&self.camera,self.size)?;
@@ -1315,14 +1414,15 @@ impl Host {
         }).collect();
         let geographic_detail=self.mode==Mode::Geographic || (!self.in_lobby() && self.camera.mpp<360.);
         let show_city_plan=!loading&&!self.in_lobby();
+        let resident_map=self.renderer.as_ref().is_some_and(Renderer::has_cold_scene);
         if let Some(catalogue)=&mut self.city_models {
             catalogue.begin_view_query();
             if !show_city_plan { catalogue.idle_plans(); }
-            if !show_city_plan || !geographic_detail || self.landmarks.is_none() { catalogue.idle_pages(); }
+            if resident_map || !show_city_plan || !geographic_detail || self.landmarks.is_none() { catalogue.idle_pages(); }
         }
         let mut models=if loading||self.in_lobby() {Vec::new()} else if let Some(landmarks)=&self.landmarks {
             let mut models=Vec::new();
-            if let Some(catalogue)=self.city_models.as_mut().filter(|_|geographic_detail) {
+            if let Some(catalogue)=self.city_models.as_mut().filter(|_|geographic_detail && !resident_map) {
                 models=catalogue.visible(&self.camera,self.size,landmarks,&self.events,|[lon,lat]| {
                     pages.iter().filter(|(_,tile,_,_)| {
                         let [west,south,east,north]=tile.core;
@@ -1342,12 +1442,29 @@ impl Host {
             .map(|(draft, opening)| prologue_ui::scene_index(opening, &draft.place));
         let renderer=self.renderer.as_mut().unwrap();
         if let Some(index) = scene { renderer.show_prologue_scene(index)?; }
+        let model_alpha=if self.mode==Mode::Political {
+            (1.-camera::smooth(205.,250.,self.camera.mpp)) as f32
+        } else {1.};
+        if model_alpha==0. {models.clear();}
         self.hits=models.iter().filter_map(|model| {
             let place=model.place?;
             renderer.has_model(model).then_some(Hit {
                 area:model.screen_bounds,action:Action::Select(Object::Place(place)),
             })
         }).chain(hits).collect();
+        // Preserve selection of the historical sites, but draw their new
+        // resident composites at every scale where the opening layer is active.
+        if resident_map {
+            models.retain(|model| !model.place.is_some_and(|i|
+                crate::cold_scene::paired_city(&self.world.places[i].id).is_some()));
+        }
+        let city_models=&self.city_models;
+        renderer.prepare_cold_instances(&self.camera,self.size,
+            written_world.filter(|_|show_city_plan && resident_map).map(|w| {
+                if self.camera.mpp < crate::cold_scene::traffic::MAX_MPP { w.map_freight_network() }
+                else { w.transport() }
+            }),self.water_phase,!sim_running,
+            |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
         let vehicle_markers;
         let transport=if let (Some(world),Some(scene))=(transport_world,self.transport_scene.as_mut()) {
             if self.debug && !show_transport_detail && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None
@@ -1358,7 +1475,11 @@ impl Host {
                 &mut models,|model|renderer.has_model(model));
             Some(render::TransportOverlay{network:scene.map_overlay(),economy:scene.economic_overlay(),vehicles:&vehicle_markers})
         } else {None};
-        if self.config.audit_output.is_none() {
+        if model_alpha<1. {
+            for model in &mut models {model.lod_range[1]=model.lod_range[1].min(model_alpha);}
+            models.retain(|m|m.lod_range[0]<m.lod_range[1]);
+        }
+        if !terrain_updated && self.config.audit_output.is_none() {
             renderer.update_terrain(&self.camera,self.size,now)?;
         }
         view.map_style[2]=renderer.terrain_view_level() as f32;
@@ -1368,14 +1489,7 @@ impl Host {
         if self.config.audit_output.is_none() {
             renderer.prepare_rivers(&self.camera,self.size,landscape_enabled&&!renderer.terrain_exact());
         }
-        let palette_version=(self.state.date,self.state.administration_revision);
-        let palette = (self.last_palette != Some(palette_version)).then(|| {
-            self.last_palette = Some(palette_version);
-            let mut palette=self.state.palette(&self.world,&date,&self.visuals,&self.employment,&mut self.flag_frames);
-            if fixed_administrative {self.thematic.apply_palette(self.mode,&mut palette);}
-            palette
-        });
-        let changed_frames = self.flag_frames.refresh();
+        let changed_frames = crate::map_timing::timed("flag_frames_refresh", || self.flag_frames.refresh());
         if palette.is_some() || changed_frames {
             let prefix = view.administration[3] as usize * 16;
             let mut bytes = palette.unwrap_or_else(|| renderer.political_colors(prefix));
@@ -1389,10 +1503,20 @@ impl Host {
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
             catalogue.plan_mesh(&self.camera,self.size,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
+        crate::map_timing::timed("political_overview", || renderer.update_overview(
+            self.base.as_mut().unwrap(),&view,&self.camera,self.size,&self.index,&self.flag_frames));
+        // Present names together with the matching visible SVG fragments.
+        // Keep the previous frame on screen while the worker prepares ink.
+        if !loading && renderer.awaiting_flag_ink() && self.config.audit_output.is_none() {
+            self.dirty=true;
+            return Ok(false);
+        }
+        let moving=self.drag.is_some() || self.focus.is_some() || self.trial.movement.is_some()
+            || self.velocity[0].hypot(self.velocity[1])>9. || self.last_camera_input.is_some_and(|t|now.saturating_duration_since(t)<Duration::from_millis(180));
         let render_time = wwo_map_lab::runtime_perf::span("wgpu_render");
         if let Some((_, _, layers, _)) = &self.published_desk { journal.extend(layers.iter().map(|(mesh, ink)| (crate::overlay::Mesh { vertices: mesh.vertices.clone(), indices: mesh.indices.clone() }, *ink))); }
         let rendered = renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
-            (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,now),None,timing_frame)?;
+            (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,moving,now),None,timing_frame)?;
         drop(render_time);
         if let Some(result) = rendered {
             #[cfg(windows)]
@@ -1401,6 +1525,7 @@ impl Host {
             }
             let presented=Instant::now();
             self.last_present=presented;
+            self.trial.presented+=1;
             if self.trial.first.is_none(){self.trial.first=Some(ms(self.started));}
             if audit_png.is_some() {
                 return result.map(|_| true);
@@ -1424,6 +1549,7 @@ impl Host {
                 self.trial.record_frame(now,presented,&self.camera,renderer,false,city_query);
                 self.trial.record_city_memory(presented,&self.camera,self.city_models.as_ref(),renderer);
             }
+            self.trial.drag_frame=false;
             if self.debug {
                 self.perf.cpu_ms=ms(now);
                 self.perf_frames+=1;
@@ -1472,13 +1598,14 @@ impl Host {
         let timing_frame=self.trial.timing_frame(has_capture);
         if let Some(result) = renderer.render(&map_view, self.base.as_ref().unwrap(), &[], &meshes, &[], None,
             self.started.elapsed().as_secs_f32(), false, capture, &[], None, None,
-            (&self.camera, false, now), Some(battle_frame),timing_frame)?
+            (&self.camera, false, false, now), Some(battle_frame),timing_frame)?
         {
             let presented = Instant::now();
             self.last_present = presented;
             if self.trial.timing && !has_capture {
                 self.trial.record_frame(now,presented,&self.camera,renderer,true,None);
             }
+            self.trial.drag_frame=false;
             if let Some(path) = self.screenshot.take() {
                 let status = match result {
                     Ok(()) => format!("F12  Saved: {}", path.display()),

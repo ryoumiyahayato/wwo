@@ -1,0 +1,3003 @@
+{
+  "schema": "wwo-landmark-pack/1",
+  "package": "wwo-1900-supercities-east-asia-v1",
+  "title": "超级都会多点地标集群包 · 第 3 批：东亚核心",
+  "version": "1.0",
+  "period_theme": 1900,
+  "created_date": "2026-12-15",
+  "coordinate_system": {
+    "handedness": "right",
+    "up": "+Y",
+    "front": "+Z",
+    "horizontal_origin": "XZ bounding-box center (0,0)",
+    "ground_y": 0,
+    "skirt_bottom_y": -0.35,
+    "model_units": "game units; stylized proportions, not survey meters"
+  },
+  "placement_coordinates": "User-provided decimal degrees, retained without geodetic correction",
+  "preview": "preview_supercities_east_asia.png",
+  "validation_report": "reports/glb_validation.json",
+  "source_directory": "source/",
+  "historical_fidelity": "Interpretive miniature architecture. The requested Waibaidu steel truss is a documented 1907 exception to the 1900 theme.",
+  "summary": {
+    "passed": true,
+    "expected_assets": 16,
+    "validated_assets": 16,
+    "failed_assets": 0,
+    "triangles_total": 9103,
+    "triangles_min": 398,
+    "triangles_max": 650,
+    "GLB_bytes_total": 1057592,
+    "degenerate_triangles_total": 0,
+    "closed_foundation_count": 89,
+    "max_foundation_horizontal_clearance": 0.183847763,
+    "source_srgb_max": 0.55
+  },
+  "assets": [
+    {
+      "id": "beijing_forbidden_city",
+      "city_zh": "北京",
+      "city": "Beijing",
+      "name_zh": "紫禁城中轴与角楼",
+      "name": "Forbidden City",
+      "lat": 39.9163,
+      "lon": 116.3972,
+      "filename": "models/beijing_forbidden_city.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "39.9163",
+      "lon_text": "116.3972",
+      "bytes": 75344,
+      "sha256": "da260a68cad1cd24c89bfe31ff9604b7db1a43c9346da7941191f0349fa7ea7e",
+      "bbox": {
+        "min": [
+          -6.275000095367432,
+          -0.3499999940395355,
+          -5.980000019073486
+        ],
+        "max": [
+          6.275000095367432,
+          3.4700000286102295,
+          5.980000019073486
+        ]
+      },
+      "dimensions": [
+        12.550000190734863,
+        3.820000022649765,
+        11.960000038146973
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 650,
+      "vertex_count": 1950,
+      "index_count": 1950,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1950,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.22341398894786835,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.51,
+        "max_source_linearization_error": 6.739779734310503e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.00899999177455868,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999656069412,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.2888183615066282e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 8,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.169705627,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 4,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 5,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 6,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 7,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design": "Axial three-hall ensemble, Taihe double eaves, red perimeter and twin multi-eave corner turrets; courtyard has no carrier plane.",
+        "horizontal_recenter_translation": [
+          -0.0,
+          0,
+          -0.17000000000000037
+        ]
+      }
+    },
+    {
+      "id": "beijing_qianmen_wall",
+      "city_zh": "北京",
+      "city": "Beijing",
+      "name_zh": "正阳门、箭楼与瓮城",
+      "name": "Qianmen & Barbican",
+      "lat": 39.899,
+      "lon": 116.3978,
+      "filename": "models/beijing_qianmen_wall.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "39.8990",
+      "lon_text": "116.3978",
+      "bytes": 69184,
+      "sha256": "ae414f5f8e07273f25c1951e806ab6ac3f7707af158695e01f09ee032dbf9a9d",
+      "bbox": {
+        "min": [
+          -6.320000171661377,
+          -0.3499999940395355,
+          -3.762500047683716
+        ],
+        "max": [
+          6.320000171661377,
+          5.570000171661377,
+          3.762500047683716
+        ]
+      },
+      "dimensions": [
+        12.640000343322754,
+        5.9200001657009125,
+        7.525000095367432
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 596,
+      "vertex_count": 1788,
+      "index_count": 1788,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1788,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.16264718770980835,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.44,
+        "max_source_linearization_error": 6.739779734310503e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.018101926841929128,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999522480046,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.2888183615066282e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 10,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.169705627,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 4,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 5,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 6,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 7,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 8,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 9,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design": "Pre-fire 1900 interpretive gate group, two high towers, open gate passage, surviving-outline wengcheng and crenellated wall fragments.",
+        "horizontal_recenter_translation": [
+          -0.0,
+          0,
+          0.28749999999999987
+        ]
+      }
+    },
+    {
+      "id": "beijing_temple_heaven",
+      "city_zh": "北京",
+      "city": "Beijing",
+      "name_zh": "天坛祈年殿",
+      "name": "Temple of Heaven",
+      "lat": 39.8822,
+      "lon": 116.4066,
+      "filename": "models/beijing_temple_heaven.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "39.8822",
+      "lon_text": "116.4066",
+      "bytes": 72608,
+      "sha256": "9d5dbded4e41196aa0d477b98ec3818c22a6b312c32bb14a3319fb0393378d80",
+      "bbox": {
+        "min": [
+          -3.6500000953674316,
+          -0.3499999940395355,
+          -3.6500000953674316
+        ],
+        "max": [
+          3.6500000953674316,
+          5.989999771118164,
+          3.6500000953674316
+        ]
+      },
+      "dimensions": [
+        7.300000190734863,
+        6.3399997651577,
+        7.300000190734863
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 626,
+      "vertex_count": 1878,
+      "index_count": 1878,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1878,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.23302200436592102,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.52,
+        "max_source_linearization_error": 6.0059887896368735e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.007317914359072919,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.999999956377339,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.2888183615066282e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 1,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.1,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "circle",
+              "triangles": 44,
+              "max_horizontal_clearance": 0.1,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 66,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design": "Three blue circular eaves, muted marble triple round terrace and gilded finial. Terrace is architectural form, foundation hugs its circumference.",
+        "horizontal_recenter_translation": [
+          -0.0,
+          0,
+          -0.0
+        ]
+      }
+    },
+    {
+      "id": "beijing_bell_drum_legation",
+      "city_zh": "北京",
+      "city": "Beijing",
+      "name_zh": "钟鼓楼与城墙角楼",
+      "name": "Bell & Drum Towers",
+      "lat": 39.9403,
+      "lon": 116.3958,
+      "filename": "models/beijing_bell_drum_legation.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "39.9403",
+      "lon_text": "116.3958",
+      "bytes": 46616,
+      "sha256": "77a128637b18d16dfb057f4d6967b34a3371ca114034e9a393dda2fdec3debe6",
+      "bbox": {
+        "min": [
+          -4.262499809265137,
+          -0.3499999940395355,
+          -4.162499904632568
+        ],
+        "max": [
+          4.262499809265137,
+          5.25,
+          4.162499904632568
+        ]
+      },
+      "dimensions": [
+        8.524999618530273,
+        5.5999999940395355,
+        8.324999809265137
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 398,
+      "vertex_count": 1194,
+      "index_count": 1194,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1194,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.22341398894786835,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.51,
+        "max_source_linearization_error": 6.0059887896368735e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.008183525633654654,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999282363531,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.1743774425431184e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 4,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.169705627,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design": "Drum tower with three eaves, taller stone bell tower with two eaves, and an L-shaped corner-wall fragment. Filename legation retained; no invented legation building.",
+        "horizontal_recenter_translation": [
+          -1.1624999999999999,
+          0,
+          0.21250000000000013
+        ]
+      }
+    },
+    {
+      "id": "shanghai_bund_customs",
+      "city_zh": "上海",
+      "city": "Shanghai",
+      "name_zh": "1893 江海关与外滩",
+      "name": "1893 Customs & Bund",
+      "lat": 31.2385,
+      "lon": 121.4905,
+      "filename": "models/shanghai_bund_customs.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "31.2385",
+      "lon_text": "121.4905",
+      "bytes": 70636,
+      "sha256": "a320aa59f96a1ce6e7c6c3d1fe93af19c7d2d8fc94a082201968fdabe5116f87",
+      "bbox": {
+        "min": [
+          -5.677499771118164,
+          -0.3499999940395355,
+          -2.0
+        ],
+        "max": [
+          5.677499771118164,
+          6.230000019073486,
+          2.0
+        ]
+      },
+      "dimensions": [
+        11.354999542236328,
+        6.580000013113022,
+        4.0
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 609,
+      "vertex_count": 1827,
+      "index_count": 1827,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1827,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.2632734179496765,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.55,
+        "max_source_linearization_error": 9.493554276041039e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.0015125003933889047,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999620182203,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.372211147516623e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 4,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.169705627,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design_features": [
+          "1893 red-brick customs",
+          "battlemented square clock tower",
+          "three-storey wings",
+          "two compact period stone banks"
+        ],
+        "historical_note": "1893 customs massing; excludes the later 1927 tower and 1920s bank domes.",
+        "horizontal_recenter_translation": [
+          -0.7525,
+          0,
+          -0.20999999999999996
+        ]
+      }
+    },
+    {
+      "id": "shanghai_old_walled_city",
+      "city_zh": "上海",
+      "city": "Shanghai",
+      "name_zh": "老城厢与豫园水榭",
+      "name": "Walled City & Yuyuan",
+      "lat": 31.2272,
+      "lon": 121.4922,
+      "filename": "models/shanghai_old_walled_city.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "31.2272",
+      "lon_text": "121.4922",
+      "bytes": 69652,
+      "sha256": "6c0b29a66d5a4f6c442f68c00b6a256d92994c758eac935dcc0b7f9143f480de",
+      "bbox": {
+        "min": [
+          -4.090000152587891,
+          -0.3499999940395355,
+          -2.2674999237060547
+        ],
+        "max": [
+          4.090000152587891,
+          4.360000133514404,
+          2.2674999237060547
+        ]
+      },
+      "dimensions": [
+        8.180000305175781,
+        4.71000012755394,
+        4.534999847412109
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 600,
+      "vertex_count": 1800,
+      "index_count": 1800,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1800,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.19599418342113495,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.48,
+        "max_source_linearization_error": 6.739779734310503e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.0021125017821788106,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999474354537,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 1.5258789076710855e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 8,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.169705627,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.141421356,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.141421356,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 4,
+              "kind": "circle",
+              "triangles": 20,
+              "max_horizontal_clearance": 0.12,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 30,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 5,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.091923882,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 6,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.091923882,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 7,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.091923882,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design_features": [
+          "open arched city gate",
+          "double hip roofs",
+          "L-shaped narrow wall",
+          "hexagonal double-roof teahouse",
+          "zigzag footbridge"
+        ],
+        "historical_note": "Stylized old walled city and late-Qing Huxinting/Yuyuan grouping; no modern large retail complex.",
+        "water_policy": "No baked water plane; terrain/water is supplied by the game.",
+        "horizontal_recenter_translation": [
+          0.71,
+          0,
+          -0.7475
+        ]
+      }
+    },
+    {
+      "id": "shanghai_jiangnan_arsenal",
+      "city_zh": "上海",
+      "city": "Shanghai",
+      "name_zh": "江南制造局与船坞",
+      "name": "Jiangnan Arsenal",
+      "lat": 31.2005,
+      "lon": 121.4885,
+      "filename": "models/shanghai_jiangnan_arsenal.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "31.2005",
+      "lon_text": "121.4885",
+      "bytes": 64408,
+      "sha256": "d3e72157283794243b45fbc9729cf572dbc01ee57fc47cb12f7ed4062869b2ac",
+      "bbox": {
+        "min": [
+          -4.53000020980835,
+          -0.3499999940395355,
+          -3.677500009536743
+        ],
+        "max": [
+          4.53000020980835,
+          6.335000038146973,
+          3.677500009536743
+        ]
+      },
+      "dimensions": [
+        9.0600004196167,
+        6.685000032186508,
+        7.355000019073486
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 554,
+      "vertex_count": 1662,
+      "index_count": 1662,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1662,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.19599418342113495,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.48,
+        "max_source_linearization_error": 6.739779734310503e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.000722001793860727,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999627428403,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.2888183615066282e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 8,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 13,
+          "additional_below_ground_min_y": -0.1599999964237213,
+          "additional_below_ground_note": "Vessel draft is not a carrier base; this diagnostic does not alter the closed-skirt checks.",
+          "max_horizontal_clearance": 0.169705627,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "circle",
+              "triangles": 28,
+              "max_horizontal_clearance": 0.12,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 42,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 4,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.084852814,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 5,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.084852814,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 6,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.084852814,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 7,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.113137085,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design_features": [
+          "long brick industrial sheds",
+          "roof monitor",
+          "tapered octagonal chimney",
+          "open repair dock",
+          "steam launch",
+          "timber shear crane"
+        ],
+        "historical_note": "Stylized late-Qing industrial and ship-repair massing. Avoids later aircraft workshops and modern concrete dock geometry.",
+        "water_policy": "No baked water plane; open dock uses the game terrain/water.",
+        "horizontal_recenter_translation": [
+          0.16999999999999993,
+          0,
+          -0.4275000000000002
+        ]
+      }
+    },
+    {
+      "id": "shanghai_hongkou_docks",
+      "city_zh": "上海",
+      "city": "Shanghai",
+      "name_zh": "外白渡桥与虹口码头",
+      "name": "Hongkou & Garden Bridge",
+      "lat": 31.246,
+      "lon": 121.4945,
+      "filename": "models/shanghai_hongkou_docks.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "31.2460",
+      "lon_text": "121.4945",
+      "bytes": 69648,
+      "sha256": "4bf1cb66bf6f5ad146385f575df3c20f61c7ad77697dcfcd8967a2dc6dda5e45",
+      "bbox": {
+        "min": [
+          -3.6449999809265137,
+          -0.3499999940395355,
+          -2.7049999237060547
+        ],
+        "max": [
+          3.6449999809265137,
+          2.6177639961242676,
+          2.7049999237060547
+        ]
+      },
+      "dimensions": [
+        7.289999961853027,
+        2.967763990163803,
+        5.409999847412109
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 600,
+      "vertex_count": 1800,
+      "index_count": 1800,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1800,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.1259673833847046,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.39,
+        "max_source_linearization_error": 4.356197430555042e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.002458097637553292,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999729799129,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 1.1482238804205736e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 6,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.169705627,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.127279221,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.127279221,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.127279221,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 4,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 5,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.098994949,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design_features": [
+          "two open steel truss spans",
+          "central masonry pier",
+          "brick cargo warehouses",
+          "narrow wharf",
+          "cargo crates"
+        ],
+        "historical_exception": {
+          "element": "Waibaidu/Garden Bridge steel truss",
+          "actual_completion_year": 1907,
+          "reason": "User explicitly requested the steel truss silhouette in a 1900-themed asset pack.",
+          "1900_form": "The 1873 wooden Garden Bridge was still present in 1900."
+        },
+        "water_policy": "No baked water plane beneath the bridge.",
+        "horizontal_recenter_translation": [
+          -0.0,
+          0,
+          -0.19999999999999996
+        ]
+      },
+      "history_exception": {
+        "element": "Waibaidu/Garden Bridge steel truss",
+        "actual_completion_year": 1907,
+        "reason": "User explicitly requested the steel truss silhouette in a 1900-themed asset pack.",
+        "1900_form": "The 1873 wooden Garden Bridge was still present in 1900."
+      }
+    },
+    {
+      "id": "tokyo_imperial_palace",
+      "city_zh": "东京",
+      "city": "Tokyo",
+      "name_zh": "皇居石垣与伏见橹",
+      "name": "Imperial Palace",
+      "lat": 35.6852,
+      "lon": 139.7528,
+      "filename": "models/tokyo_imperial_palace.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "35.6852",
+      "lon_text": "139.7528",
+      "bytes": 52316,
+      "sha256": "c2030202ba4363d4b7e8cdbbd841d7984e887ca822409c0f5a3f63ba8f75baac",
+      "bbox": {
+        "min": [
+          -5.132500171661377,
+          -0.3499999940395355,
+          -1.8700000047683716
+        ],
+        "max": [
+          5.132500171661377,
+          6.070000171661377,
+          1.8700000047683716
+        ]
+      },
+      "dimensions": [
+        10.265000343322754,
+        6.4200001657009125,
+        3.740000009536743
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 448,
+      "vertex_count": 1344,
+      "index_count": 1344,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1344,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.2632734179496765,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.55,
+        "max_source_linearization_error": 9.493554276041039e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.007200021582841387,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999547659755,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.2888183615066282e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 2,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.169705627,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design": "Fushimi-yagura on battered ashlar rampart; two-storey keep, no modern palace block",
+        "horizontal_recenter_translation": [
+          0.48750000000000027,
+          0,
+          0.5499999999999999
+        ]
+      }
+    },
+    {
+      "id": "tokyo_marunouchi_brick",
+      "city_zh": "东京",
+      "city": "Tokyo",
+      "name_zh": "明治丸之内红砖洋楼",
+      "name": "Marunouchi Brick",
+      "lat": 35.678,
+      "lon": 139.761,
+      "filename": "models/tokyo_marunouchi_brick.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "35.6780",
+      "lon_text": "139.7610",
+      "bytes": 58020,
+      "sha256": "934cd53df9d9b231ce22a9b775421eaec149bd95bdeca879f0dd1d0c92083aff",
+      "bbox": {
+        "min": [
+          -5.147500038146973,
+          -0.3499999940395355,
+          -2.2950000762939453
+        ],
+        "max": [
+          5.147500038146973,
+          5.260000228881836,
+          2.2950000762939453
+        ]
+      },
+      "dimensions": [
+        10.295000076293945,
+        5.6100002229213715,
+        4.590000152587891
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 498,
+      "vertex_count": 1494,
+      "index_count": 1494,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1494,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.19599418342113495,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.48,
+        "max_source_linearization_error": 6.739779734310503e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.004059280392649356,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999580188761,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.3289730766151706e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 3,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.155563492,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.155563492,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.155563492,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.155563492,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design": "1894 Mitsubishi Ichigokan / Meiji Queen Anne brick streets; no 1914 Tokyo Station",
+        "horizontal_recenter_translation": [
+          0.1875,
+          0,
+          -0.2599999999999998
+        ]
+      }
+    },
+    {
+      "id": "tokyo_asakusa_pagoda",
+      "city_zh": "东京",
+      "city": "Tokyo",
+      "name_zh": "浅草寺与五重塔",
+      "name": "Asakusa & Pagoda",
+      "lat": 35.7148,
+      "lon": 139.7967,
+      "filename": "models/tokyo_asakusa_pagoda.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "35.7148",
+      "lon_text": "139.7967",
+      "bytes": 68728,
+      "sha256": "23d953062e657ad705fe8d0e33b0abe6e94d4827d7de78ce6b21d38652b6667f",
+      "bbox": {
+        "min": [
+          -5.045000076293945,
+          -0.3499999940395355,
+          -2.984999895095825
+        ],
+        "max": [
+          5.045000076293945,
+          7.650000095367432,
+          2.984999895095825
+        ]
+      },
+      "dimensions": [
+        10.09000015258789,
+        8.000000089406967,
+        5.96999979019165
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 592,
+      "vertex_count": 1776,
+      "index_count": 1776,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1776,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.2632734179496765,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.55,
+        "max_source_linearization_error": 9.493554276041039e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.002435690210131014,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999339213641,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.3040771424120976e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 6,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.183847763,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.183847763,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.070710678,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.070710678,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.070710678,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 4,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.070710678,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 5,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design": "1649 hall and 1648 pagoda motifs; exactly five pagoda roof tiers",
+        "horizontal_recenter_translation": [
+          0.20500000000000007,
+          0,
+          0.10999999999999988
+        ]
+      }
+    },
+    {
+      "id": "tokyo_shinbashi_port",
+      "city_zh": "东京",
+      "city": "Tokyo",
+      "name_zh": "新桥车站与蒸汽船栈桥",
+      "name": "Shimbashi & Steam Pier",
+      "lat": 35.666,
+      "lon": 139.7585,
+      "filename": "models/tokyo_shinbashi_port.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "35.6660",
+      "lon_text": "139.7585",
+      "bytes": 72020,
+      "sha256": "e65df45466a60a36a3a0ed50ccec71beb704cb50a213fbc1352d6f3a56d6863a",
+      "bbox": {
+        "min": [
+          -5.224999904632568,
+          -0.3499999940395355,
+          -4.09499979019165
+        ],
+        "max": [
+          5.224999904632568,
+          3.75,
+          4.09499979019165
+        ]
+      },
+      "dimensions": [
+        10.449999809265137,
+        4.0999999940395355,
+        8.1899995803833
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 621,
+      "vertex_count": 1863,
+      "index_count": 1863,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1863,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.19599418342113495,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.48,
+        "max_source_linearization_error": 6.739779734310503e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.002112502024322893,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999720083588,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.2888183615066282e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 5,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.155563492,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.155563492,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.155563492,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.155563492,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.141421356,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 4,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.141421356,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "design": "1872 twin-pavilion stone Shimbashi terminal, short track, narrow pier, coastal steamer",
+        "horizontal_recenter_translation": [
+          0.13500000000000023,
+          0,
+          0.9850000000000001
+        ]
+      }
+    },
+    {
+      "id": "guangzhou_zhenhai_wall",
+      "city_zh": "广州",
+      "city": "Guangzhou",
+      "name_zh": "五层镇海楼与城垣",
+      "name": "Zhenhai Tower",
+      "lat": 23.1408,
+      "lon": 113.265,
+      "filename": "models/guangzhou_zhenhai_wall.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "23.1408",
+      "lon_text": "113.2650",
+      "bytes": 64064,
+      "sha256": "864e9b8dbee02c49efafe5bbf072ea4a59ba411a1e900149a1e89f6f0bb95e0d",
+      "bbox": {
+        "min": [
+          -5.710000038146973,
+          -0.3499999940395355,
+          -2.1075000762939453
+        ],
+        "max": [
+          5.710000038146973,
+          6.968410968780518,
+          2.1075000762939453
+        ]
+      },
+      "dimensions": [
+        11.420000076293945,
+        7.318410962820053,
+        4.215000152587891
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 551,
+      "vertex_count": 1653,
+      "index_count": 1653,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1653,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.19599418342113495,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.48,
+        "max_source_linearization_error": 6.739779734310503e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.007000001698732383,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999276670337,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.2888183615066282e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 3,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.183847763,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.183847763,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.155563492,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.155563492,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "signature": "five diminishing red storeys, five green eaves, wall wings",
+        "historical_scope": "historic outline; excludes modern ridge inscriptions",
+        "horizontal_recenter_translation": [
+          -0.0,
+          0,
+          -0.07250000000000001
+        ]
+      }
+    },
+    {
+      "id": "guangzhou_shamian_bund",
+      "city_zh": "广州",
+      "city": "Guangzhou",
+      "name_zh": "沙面拱廊与堤岸",
+      "name": "Shamian Arcades",
+      "lat": 23.1088,
+      "lon": 113.2435,
+      "filename": "models/guangzhou_shamian_bund.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "23.1088",
+      "lon_text": "113.2435",
+      "bytes": 72120,
+      "sha256": "d1ae406f118de6abed0743f99b441522655ae52a3c2afc297084a400f2304d96",
+      "bbox": {
+        "min": [
+          -5.210000038146973,
+          -0.3499999940395355,
+          -2.0
+        ],
+        "max": [
+          5.210000038146973,
+          4.289999961853027,
+          2.0
+        ]
+      },
+      "dimensions": [
+        10.420000076293945,
+        4.639999955892563,
+        4.0
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 622,
+      "vertex_count": 1866,
+      "index_count": 1866,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1866,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.2049017697572708,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.49,
+        "max_source_linearization_error": 6.0059887896368735e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.016099983894825698,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999665553214,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.288818352624844e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 7,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.155563492,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.155563492,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.113137085,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.155563492,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.113137085,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 4,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.155563492,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 5,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.113137085,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 6,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.127279221,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "signature": "three low colonial blocks, true open arches, narrow river quay",
+        "historical_scope": "generic late-nineteenth-century Shamian ensemble",
+        "horizontal_recenter_translation": [
+          -0.03000000000000025,
+          0,
+          -0.19499999999999995
+        ]
+      }
+    },
+    {
+      "id": "guangzhou_sacred_heart",
+      "city_zh": "广州",
+      "city": "Guangzhou",
+      "name_zh": "石室圣心与骑楼",
+      "name": "Sacred Heart & Qilou",
+      "lat": 23.1155,
+      "lon": 113.2588,
+      "filename": "models/guangzhou_sacred_heart.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "23.1155",
+      "lon_text": "113.2588",
+      "bytes": 70788,
+      "sha256": "829669049bb63d7f6ff87f79a6addc001a98267806b4b7cbde33765c222ba6ad",
+      "bbox": {
+        "min": [
+          -5.025000095367432,
+          -0.3499999940395355,
+          -3.2200000286102295
+        ],
+        "max": [
+          5.025000095367432,
+          8.279999732971191,
+          3.2200000286102295
+        ]
+      },
+      "dimensions": [
+        10.050000190734863,
+        8.629999727010727,
+        6.440000057220459
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 610,
+      "vertex_count": 1830,
+      "index_count": 1830,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1830,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.2049017697572708,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.49,
+        "max_source_linearization_error": 6.739779734310503e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.0015124840020916963,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.999999986126549,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 4.196166987213701e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 5,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.169705627,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.141421356,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.113137085,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.141421356,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 4,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.113137085,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "signature": "twin Gothic spires, rose window, steep nave, two open qilou fronts",
+        "historical_scope": "1888 cathedral silhouette and generic early arcaded shops",
+        "horizontal_recenter_translation": [
+          -0.0,
+          0,
+          0.10000000000000009
+        ]
+      }
+    },
+    {
+      "id": "guangzhou_whampoa_docks",
+      "city_zh": "广州",
+      "city": "Guangzhou",
+      "name_zh": "黄埔古港与吊机",
+      "name": "Whampoa Old Port",
+      "lat": 23.095,
+      "lon": 113.41,
+      "filename": "models/guangzhou_whampoa_docks.glb",
+      "coordinate_source": "Exact user-supplied placement anchor; not independently surveyed",
+      "lat_text": "23.0950",
+      "lon_text": "113.4100",
+      "bytes": 61440,
+      "sha256": "9c7498de419bbde707e6ff355c9206ea0f5de972a36c80b9faa15673e3af0d31",
+      "bbox": {
+        "min": [
+          -4.474999904632568,
+          -0.3499999940395355,
+          -3.7200000286102295
+        ],
+        "max": [
+          4.474999904632568,
+          3.798149824142456,
+          3.7200000286102295
+        ]
+      },
+      "dimensions": [
+        8.949999809265137,
+        4.148149818181992,
+        7.440000057220459
+      ],
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "triangles": 528,
+      "vertex_count": 1584,
+      "index_count": 1584,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "node_count": 1,
+      "attributes": [
+        "POSITION",
+        "NORMAL",
+        "COLOR_0"
+      ],
+      "textures": 0,
+      "external_resources": 0,
+      "COLOR_0": {
+        "count": 1584,
+        "components": 3,
+        "space": "linear RGB",
+        "min": 0.010816383175551891,
+        "max": 0.19599418342113495,
+        "source_srgb_min": 0.105,
+        "source_srgb_max": 0.48,
+        "max_source_linearization_error": 5.958333715305741e-09
+      },
+      "material": {
+        "metallic": 0,
+        "roughness": 1,
+        "alpha_mode": "OPAQUE",
+        "emission": false
+      },
+      "validation": {
+        "passed": true,
+        "degenerate_triangles": 0,
+        "minimum_triangle_area": 0.0010124980688033247,
+        "flat_normals": true,
+        "max_in_face_normal_difference": 0.0,
+        "minimum_normal_winding_dot": 0.9999999209535577,
+        "right_handed_source_match": true,
+        "all_source_triangles_matched": true,
+        "maximum_source_position_error": 2.2888183615066282e-07,
+        "node_transform_identity": true,
+        "node_transform_determinant": 1.0,
+        "ground_min_y": -0.3499999940395355,
+        "foundations": {
+          "count": 9,
+          "all_closed": true,
+          "all_triangle_matches": true,
+          "additional_below_ground_triangle_count": 0,
+          "additional_below_ground_min_y": null,
+          "additional_below_ground_note": null,
+          "max_horizontal_clearance": 0.169705627,
+          "foundations": [
+            {
+              "index": 0,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 1,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.098994949,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 2,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.169705627,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 3,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.127279221,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 4,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.098994949,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 5,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.098994949,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 6,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.098994949,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 7,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.098994949,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            },
+            {
+              "index": 8,
+              "kind": "rectangle",
+              "triangles": 12,
+              "max_horizontal_clearance": 0.127279221,
+              "all_triangles_matched_in_glb": true,
+              "top_y": 0.0,
+              "bottom_y": -0.3499999940395355,
+              "closed": true,
+              "consistent_winding": true,
+              "edge_count": 18,
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "inconsistently_wound_edges": 0
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "signature": "customs hall, cargo shed, open piled T-pier, derrick and working boat",
+        "historical_scope": "typological old-port ensemble; excludes 1916 customs clock tower",
+        "horizontal_recenter_translation": [
+          0.2649999999999997,
+          0,
+          -1.2149999999999999
+        ]
+      }
+    }
+  ]
+}

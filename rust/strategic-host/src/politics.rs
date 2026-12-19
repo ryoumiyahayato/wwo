@@ -1,4 +1,5 @@
 mod historical;
+pub(crate) const FLAG_VECTORS: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/flag_vectors.rs"));
 pub(crate) use historical::restore_opening_politics;
 use crate::{compact::Raster, ui::active, world::{World, POLITICAL_OPENING_DATE}};
 use bytemuck::{Pod, Zeroable};
@@ -8,16 +9,21 @@ use std::{fs::File, io::{self, Read}, path::Path};
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct FlagUniform {
-    bounds: [f32; 4],
-    transform: [f32; 4],
-    rotation: [f32; 4],
+    pub(crate) bounds: [f32; 4],
+    pub(crate) transform: [f32; 4],
+    pub(crate) rotation: [f32; 4],
+    pub(crate) vector: [f32; 4],
 }
 
 #[derive(Deserialize)]
 pub struct PoliticalVisual {
     pub id: String,
     pub color: String,
+    #[serde(skip)]
+    flag_ink: Option<[u8; 4]>,
     pub flag: u8,
+    #[serde(skip)]
+    vector: [f32; 4],
     #[serde(default, deserialize_with = "deserialize_visual")]
     pub(crate) visual: String,
     #[serde(default)]
@@ -70,6 +76,37 @@ impl PoliticalVisuals {
         &self.polities[polity]
     }
 
+    // Sample the installed historical cells before their transparent margins are extended.
+    // Pick a real field colour, never the average of stripes or the administrative wash.
+    pub(crate) fn read_flag_inks(&mut self, atlas: &Raster) {
+        let [width, height] = atlas.size.map(|n| n as usize);
+        let (w, h) = (width / 16, height / 16);
+        let mut inks = std::collections::BTreeMap::new();
+        for polity in &mut self.polities {
+            let slot = usize::from(polity.flag);
+            if slot == 0 { continue; }
+            polity.flag_ink = *inks.entry(slot).or_insert_with(|| {
+                let mut areas = std::collections::BTreeMap::new();
+                for row in 0..24 {
+                    let y = slot / 16 * h + (2 * row + 1) * h / 48;
+                    for col in 0..48 {
+                        let x = slot % 16 * w + (2 * col + 1) * w / 96;
+                        let i = 4 * (y * width + x);
+                        let [r, g, b, a]: [u8; 4] = atlas.pixels[i..i + 4].try_into().unwrap();
+                        if a >= 224 {
+                            *areas.entry([r, g, b, 255]).or_insert(0u32) += 1;
+                        }
+                    }
+                }
+                // Prefer a chromatic field over white or black at comparable coverage.
+                areas.into_iter().max_by_key(|&([r, g, b, _], count)| {
+                    let chroma = r.max(g).max(b) - r.min(g).min(b);
+                    count * (32 + u32::from(chroma))
+                }).map(|(rgb, _)| rgb)
+            });
+        }
+    }
+
     pub fn uniforms(&self, date: &str) -> [FlagUniform; 256] {
         let mut result = [FlagUniform::zeroed(); 256];
         for (i, flag) in self.polities.iter().enumerate() {
@@ -82,6 +119,7 @@ impl PoliticalVisuals {
             result[i + 1] = FlagUniform {
                 bounds: flag.bounds.map(|x| x as f32),
                 transform: [sx, sy, ox, oy],
+                vector: flag.vector,
                 rotation: [cosine, sine, f32::from(flag.flag), 0.],
             };
         }
@@ -114,8 +152,9 @@ impl PoliticalVisual {
     }
 
     pub fn fallback_color(&self) -> [u8; 4] {
+        if let Some(ink) = self.flag_ink { return ink; }
         let rgb = self.color.strip_prefix('#').and_then(|s| u32::from_str_radix(s, 16).ok());
-        let value = rgb.unwrap_or(0x6b8075).to_be_bytes();
+        let value = rgb.filter(|&c| c != 0x6b8075).unwrap_or(0x858585).to_be_bytes();
         [value[1], value[2], value[3], 255]
     }
 

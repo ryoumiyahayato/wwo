@@ -12,10 +12,15 @@ use winit::{event_loop::ActiveEventLoop, keyboard::{Key, NamedKey}};
 
 #[derive(Default)]
 pub(super) struct Trial {
+    pub(super) presented:u64,
+    pub(super) pointer_moves:u64,
+    pub(super) drag_frame:bool,
     pub(super) last:String,pub(super) timing:bool,pub(super) passive_timing:bool,pub(super) times:Vec<f64>,pub(super) previous:Option<Instant>,pub(super) first:Option<f64>,pub(super) loads:Vec<(String,f64)>,
     pub(super) captures:VecDeque<ObservationCapture>,
     pub(super) terrain_decodes:Vec<f64>,
     pub(super) profile_frames:bool,
+    terrain_viewport:Option<[u32;2]>,
+    pub(super) drag_capture:Option<PathBuf>,
     pub(super) tick_time:std::time::Duration,
     pub(super) session_view_time:std::time::Duration,
     pub(super) frames:Vec<FrameTiming>,
@@ -23,10 +28,11 @@ pub(super) struct Trial {
     city_memory_samples:Vec<CityMemorySample>,
     pub(super) load_frames:Vec<usize>,
     pub(super) battle_openings:Vec<BattleOpeningTiming>,
-    pub(super) movement:Option<([f64;2],[f64;2],u32,u32)>,
+    pub(super) movement:Option<([f64;2],[f64;2],u32,u32,f64)>,
     pub(super) window_position:Option<winit::dpi::PhysicalPosition<i32>>,
     pub(super) hide_landscape_models:bool,
     pub(super) road_layer:u32,
+    pub(super) season_preview:Option<timeline::Date>,
 }
 
 pub(super) struct ObservationCapture {
@@ -66,14 +72,18 @@ pub(super) struct BattleOpeningTiming {
 
 #[derive(serde::Serialize)]
 pub(super) struct FrameTiming {
+    drag_frame:bool,
     interval_ms:Option<f64>,
     draw_wall_ms:f64,
     simulation_tick_ms:f64,
     session_view_ms:f64,
     surface_acquire_ms:f64,
+    queue_idle_at_acquire:Option<bool>,
     center:[f64;2],
     mpp:f64,
     terrain_view_level:u32,
+    #[serde(skip_serializing_if="Option::is_none")]
+    terrain_samples:Option<serde_json::Value>,
     qwg_upload:Option<hydrology::WaterUpload>,
     city_view_query:Option<CityViewQuery>,
     city_upload:Option<CityUploadTiming>,
@@ -103,14 +113,16 @@ impl Trial {
         if self.profile_frames {
             crate::map_timing::sample(|_|crate::map_timing::Event::Frame{index:self.frames.len()});
             self.frames.push(FrameTiming {
-                interval_ms:interval,
+                drag_frame:self.drag_frame, interval_ms:interval,
                 draw_wall_ms:presented.duration_since(started).as_secs_f64()*1000.,
                 simulation_tick_ms:std::mem::take(&mut self.tick_time).as_secs_f64()*1000.,
                 session_view_ms:std::mem::take(&mut self.session_view_time).as_secs_f64()*1000.,
                 surface_acquire_ms:renderer.frame_acquire_ms,
+                queue_idle_at_acquire:renderer.queue_idle_at_acquire(),
                 center:camera.coordinates(),
                 mpp:camera.mpp,
                 terrain_view_level:renderer.terrain_view_level(),
+                terrain_samples:self.terrain_viewport.and_then(|size|renderer.terrain_frame_samples(camera,size)),
                 qwg_upload:if battle {None} else {renderer.water_upload()},
                 city_view_query:city_query,
                 city_upload:if battle {None} else {renderer.city_upload_timing()},
@@ -332,6 +344,23 @@ impl Host {
         });
         let military_selection = self.visible_military_selection();
         serde_json::json!({
+            "presentation":{
+                "frames":self.trial.presented,
+                "pointer_moves":self.trial.pointer_moves,
+                "pointer":self.cursor,
+                "cache_expiring":self.cached.keys().any(|id| !self.candidate.contains(id)),
+                "moving":self.trial.drag_frame || self.trial.movement.is_some() || self.focus.is_some() || self.velocity[0].hypot(self.velocity[1])>9.,
+                "jump":self.jump_started.is_some(),
+                "dirty":self.dirty,
+                "loading":self.loading(),
+                "transition":self.opening_transition_active() || self.loading_fade.is_some_and(|t| t.elapsed().as_millis()<320),
+                "pending":self.renderer.as_ref().is_some_and(|r| r.terrain_fading() || r.upload_pending()),
+                "acquiring":self.renderer.as_ref().is_some_and(Renderer::frame_pending),
+                "timed_frames":self.trial.frames.len(),
+                "fading":self.cached.values().any(|p|p.ready.elapsed().as_millis()<180),
+                "city_pending":self.city_models.as_ref().is_some_and(|c|c.pending_view()),
+                "failed":self.visible.iter().filter(|i|self.failed.contains(i)).count()
+            },
             "level":match self.camera.level{Level::World=>"WORLD",Level::Region=>"REGION",Level::Local=>"LOCAL"},
             "mode":self.mode.key(),"center":self.camera.coordinates(),"mpp":self.camera.mpp,"orientation":self.camera.axes,
             "viewport":self.size,"projection":if self.camera.blend()>0. {"azimuthal_equidistant"} else {"orthographic"},
@@ -339,6 +368,7 @@ impl Host {
             "landmarks":self.renderer.as_ref().map(Renderer::resident_models),
             "model_instances":self.renderer.as_ref().map(Renderer::model_instances),
             "selection":self.selected.map_or(String::new(),|o|self.id(o)),"date":self.state.date.to_string(),
+            "season_preview":self.trial.season_preview.map(|date|date.to_string()),
             "administration":administration,
             "transport_selection":self.transport_selection,
             "population_debug":self.population_debug.as_ref().map(pop_debug_ui::Panel::status),
@@ -348,7 +378,10 @@ impl Host {
             "inflight":self.reader.inflight.is_some(),"first_frame_ms":self.trial.first,
             "gpu":self.renderer.as_ref().map(|r|&r.gpu),
             "feedback":military_feedback.as_deref().unwrap_or(self.feedback.as_str()),
-            "terrain":self.renderer.as_ref().and_then(Renderer::terrain_status),
+            "terrain":self.renderer.as_ref().and_then(Renderer::terrain_status).map(|mut terrain| {
+                terrain["borders_pending"]=self.flag_frames.borders_pending().into();
+                terrain
+            }),
             "terrain_detail":self.renderer.as_ref().and_then(Renderer::close_terrain_status),
             "workspace":format!("{:?}",self.hud.page),"menu":format!("{:?}",self.hud.menu),"messages":self.hud.messages,
             "session":session,"lobby":lobby,
@@ -366,6 +399,13 @@ impl Host {
         self.trial.last=input.id.clone();
         let mut extra=serde_json::Value::Null;
         match input.action.as_str() {
+            // Read-only seasonal captures. Never change the session, map date or saves.
+            "key" if self.state.session.as_ref().is_some_and(|s|s.observer && s.paused)
+                && matches!(input.value.as_str(),"F1"|"F2"|"F3"|"F4") => {
+                let month=match input.value.as_str() {"F1"=>1,"F2"=>4,"F3"=>7,_=>10};
+                self.trial.season_preview=Some(timeline::Date::new(self.state.date.year,month,20));
+                self.dirty=true;
+            }
             "window" if matches!(input.value.as_str(),"background"|"visible"|"foreground")=>{
                 if let Some(window)=&self.window {
                     if input.value=="background" {
@@ -406,7 +446,12 @@ impl Host {
             }
             "drag"=>{
                 self.velocity=[0.;2];
-                self.trial.movement=Some(([input.x,input.y],[input.to_x,input.to_y],input.frames.clamp(1,180),0));
+                // Replaying a movement to PNG is separate from profiling. Captures
+                // synchronously read back the GPU and must never enter frame timings.
+                self.trial.drag_capture=(input.value=="capture" && !self.trial.timing
+                    && !input.label.is_empty() && input.label.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'))
+                    .then(||path.with_file_name(&input.label));
+                self.trial.movement=Some(([input.x,input.y],[input.to_x,input.to_y],input.frames.clamp(1,200),0,input.steps));
             }
             "key"=>self.key(match input.value.as_str() {"Escape"=>Key::Named(NamedKey::Escape),"Space"|"space"=>Key::Named(NamedKey::Space),"Enter"=>Key::Named(NamedKey::Enter),"Home"=>Key::Named(NamedKey::Home),"Delete"=>Key::Named(NamedKey::Delete),"Backspace"=>Key::Named(NamedKey::Backspace),"ArrowUp"=>Key::Named(NamedKey::ArrowUp),"ArrowDown"=>Key::Named(NamedKey::ArrowDown),"ArrowLeft"=>Key::Named(NamedKey::ArrowLeft),"ArrowRight"=>Key::Named(NamedKey::ArrowRight),"PageUp"=>Key::Named(NamedKey::PageUp),"PageDown"=>Key::Named(NamedKey::PageDown),"F1"=>Key::Named(NamedKey::F1),"F2"=>Key::Named(NamedKey::F2),"F3"=>Key::Named(NamedKey::F3),"F4"=>Key::Named(NamedKey::F4),"F5"=>Key::Named(NamedKey::F5),"F6"=>Key::Named(NamedKey::F6),"F7"=>Key::Named(NamedKey::F7),"F8"=>Key::Named(NamedKey::F8),"F9"=>Key::Named(NamedKey::F9),"F10"=>Key::Named(NamedKey::F10),"F11"=>Key::Named(NamedKey::F11),"Tab"=>Key::Named(NamedKey::Tab),_=>Key::Character(input.value.into())}),
             "home"=>self.action(Action::Home),
@@ -462,7 +507,8 @@ impl Host {
                 self.trial.timing=!self.trial.timing;self.trial.previous=None;
                 if self.trial.timing{
                     self.trial.passive_timing=matches!(input.value.as_str(),"passive"|"passive_profile");
-                    self.trial.profile_frames=matches!(input.value.as_str(),"profile"|"passive_profile"|"city-memory");
+                    self.trial.terrain_viewport=(input.value=="terrain-profile").then_some(self.size);
+                    self.trial.profile_frames=matches!(input.value.as_str(),"profile"|"terrain-profile"|"passive_profile"|"city-memory");
                     self.trial.city_memory=matches!(input.value.as_str(),"passive_profile"|"city-memory")
                         .then(|| (Instant::now(), Arc::new(ActiveCityLoads::default())));
                     self.trial.city_memory_samples.clear();

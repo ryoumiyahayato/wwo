@@ -110,7 +110,7 @@ impl WaterGeometry {
         query(&source.pages.back().unwrap().1)
     }
 
-    fn point_is_land(&self, [lon, lat]: [f64; 2]) -> io::Result<bool> {
+    pub fn point_is_land(&self, [lon, lat]: [f64; 2]) -> io::Result<bool> {
         if !(-180. ..=180.).contains(&lon) || !(-90. ..=90.).contains(&lat) {
             return Err(invalid("invalid water geometry query position"));
         }
@@ -125,7 +125,16 @@ impl WaterGeometry {
     /// Check the entire geographic segment, including every intersected QWG
     /// cell and shoreline edge. Endpoints or spaced samples alone miss straits.
     pub fn land_segment(&self, start: [f64; 2], end: [f64; 2]) -> io::Result<bool> {
-        if !self.point_is_land(start)? || !self.point_is_land(end)? { return Ok(false); }
+        self.segment_matches(start, end, false)
+    }
+
+    /// Complementary shoreline test for the *whole* ship track, not just its endpoints.
+    pub fn water_segment(&self, start: [f64; 2], end: [f64; 2]) -> io::Result<bool> {
+        self.segment_matches(start, end, true)
+    }
+
+    fn segment_matches(&self, start: [f64; 2], end: [f64; 2], water: bool) -> io::Result<bool> {
+        if self.point_is_land(start)? == water || self.point_is_land(end)? == water { return Ok(false); }
         let dlon = (end[0] - start[0] + 180.).rem_euclid(360.) - 180.;
         let from = [(start[0] + 180.) / PAGE_DEGREES, (90. - start[1]) / PAGE_DEGREES];
         let delta = [dlon / PAGE_DEGREES, (start[1] - end[1]) / PAGE_DEGREES];
@@ -149,12 +158,13 @@ impl WaterGeometry {
             let page_y = y.floor().clamp(0., WATER_ROWS as f64 - 1.);
             let index = page_y as usize * WATER_COLUMNS + (page_x as i32).rem_euclid(WATER_COLUMNS as i32) as usize;
             match self.classes[index] {
-                1 => continue,
-                2 | 3 => return Ok(false),
+                1 if !water => continue,
+                2 | 3 if water => continue,
+                1..=3 => return Ok(false),
                 _ => {}
             }
             let point = |t| [from[0] + delta[0] * t - page_x, 1. - (from[1] + delta[1] * t - page_y)];
-            if !self.with_page(index, |words| cell_segment_is_land(words, point(interval[0]), point(interval[1])))? {
+            if !self.with_page(index, |words| cell_segment_matches(words, point(interval[0]), point(interval[1]), water))? {
                 return Ok(false);
             }
         }
@@ -162,11 +172,11 @@ impl WaterGeometry {
     }
 }
 
-fn cell_segment_is_land(words: &[u32], a: [f64; 2], b: [f64; 2]) -> io::Result<bool> {
+fn cell_segment_matches(words: &[u32], a: [f64; 2], b: [f64; 2], water: bool) -> io::Result<bool> {
     let midpoint = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
     let cell = ((midpoint[1] * 8.) as usize).min(7) * 8 + ((midpoint[0] * 8.) as usize).min(7);
     let entry = words[cell] as usize;
-    if entry <= 3 { return Ok(entry == 1); }
+    if entry <= 3 { return Ok(entry != 0 && (entry != 1) == water); }
     let at = entry - 4;
     let from = a.map(|v| v * QUANTIZATION);
     let delta = [(b[0] - a[0]) * QUANTIZATION, (b[1] - a[1]) * QUANTIZATION];
@@ -197,7 +207,7 @@ fn cell_segment_is_land(words: &[u32], a: [f64; 2], b: [f64; 2]) -> io::Result<b
     for interval in cuts.windows(2) {
         let t = (interval[0] + interval[1]) * 0.5;
         let point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        if page_point_is_water(words, point) != Some(false) { return Ok(false); }
+        if page_point_is_water(words, point) != Some(water) { return Ok(false); }
     }
     Ok(true)
 }

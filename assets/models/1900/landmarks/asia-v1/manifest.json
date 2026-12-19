@@ -1,0 +1,1528 @@
+{
+  "schema": "wwo.landmark-pack.v1",
+  "pack_name": "wwo-1900-landmarks-asia-v1",
+  "version": "1.0.0",
+  "created_date": "2026-12-15",
+  "model_count": 14,
+  "authoring": {
+    "method": "Original procedural Python geometry in headless Blender",
+    "blender_version": "4.3.2",
+    "source_axes": "Z-up right-handed",
+    "baked_export_mapping": "(x,y,z)_Blender -> (x,z,-y)_GLB",
+    "geometry_style": "flat shaded low-poly miniature architectural ensembles"
+  },
+  "coordinate_system": {
+    "handedness": "right",
+    "up_axis": "+Y",
+    "front_axis": "+Z",
+    "horizontal_axes": [
+      "X",
+      "Z"
+    ],
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "ground_y": 0,
+    "root_transform": "identity",
+    "units": "WWO nominal miniature units; not real-world metres"
+  },
+  "budgets": {
+    "triangle_min_per_asset": 250,
+    "triangle_max_per_asset": 550,
+    "total_triangle_max": 7500
+  },
+  "totals": {
+    "triangles": 6618,
+    "faces": 6618,
+    "exported_vertices": 13400,
+    "source_vertices": 4919,
+    "glb_bytes": 473544,
+    "textures": 0,
+    "triangle_budget_remaining": 882
+  },
+  "vertex_count_definition": "Sum of distinct GLB POSITION accessor counts. Flat-normal and material splits are included; source_vertex_count is the welded authoring mesh count.",
+  "face_count_definition": "All indexed draw primitives use TRIANGLES; face_count equals triangle_count, including the skirt and decorative geometry.",
+  "historical_policy": "Compressed city emblems and period architectural types, not surveyed literal 1900 street scenes. Osaka deliberately retains the requested historic tenshu silhouette despite no intact tenshu in 1900. Nanjing and Wuhan also carry explicit composite-design notes.",
+  "render": {
+    "file": "preview_asia_sheet.png",
+    "width": 4096,
+    "height": 4561,
+    "sha256": "83e977b6906bea5a6f61d3fc1a8c3e1f10e4d5570e2e5b57c79070318e308132",
+    "type": "single Blender scene with 14 miniature meshes and labelled graphic panels",
+    "engine": "Cycles CPU; adaptive sampling; 8 sample ceiling",
+    "display_shading": "Diffuse material-colour preview with directional shadows and constant studio fill; the GLBs retain the original basic metallic-roughness PBR materials.",
+    "camera": "orthographic",
+    "azimuth_degrees": 45,
+    "elevation_degrees": 45,
+    "same_scale_all_models": true,
+    "render_only_objects_exported_to_glb": false
+  },
+  "materials": {
+    "base_stone": {
+      "srgb_hex": "#847d6c",
+      "roughness": 0.95,
+      "metallic": 0.0
+    },
+    "stone": {
+      "srgb_hex": "#b4ad98",
+      "roughness": 0.93,
+      "metallic": 0.0
+    },
+    "stone_dark": {
+      "srgb_hex": "#626c63",
+      "roughness": 0.94,
+      "metallic": 0.0
+    },
+    "granite": {
+      "srgb_hex": "#92958b",
+      "roughness": 0.92,
+      "metallic": 0.0
+    },
+    "white": {
+      "srgb_hex": "#f0e9d8",
+      "roughness": 0.83,
+      "metallic": 0.0
+    },
+    "ivory": {
+      "srgb_hex": "#e5d7b3",
+      "roughness": 0.87,
+      "metallic": 0.0
+    },
+    "cream": {
+      "srgb_hex": "#d4ba86",
+      "roughness": 0.86,
+      "metallic": 0.0
+    },
+    "red_wall": {
+      "srgb_hex": "#a63727",
+      "roughness": 0.92,
+      "metallic": 0.0
+    },
+    "gold_roof": {
+      "srgb_hex": "#d8a23b",
+      "roughness": 0.65,
+      "metallic": 0.12
+    },
+    "jade_roof": {
+      "srgb_hex": "#447568",
+      "roughness": 0.72,
+      "metallic": 0.0
+    },
+    "grey_roof": {
+      "srgb_hex": "#6c7980",
+      "roughness": 0.87,
+      "metallic": 0.0
+    },
+    "charcoal_roof": {
+      "srgb_hex": "#303e43",
+      "roughness": 0.87,
+      "metallic": 0.0
+    },
+    "terracotta": {
+      "srgb_hex": "#a75b40",
+      "roughness": 0.86,
+      "metallic": 0.0
+    },
+    "red_brick": {
+      "srgb_hex": "#aa5140",
+      "roughness": 0.91,
+      "metallic": 0.0
+    },
+    "timber": {
+      "srgb_hex": "#79503c",
+      "roughness": 0.94,
+      "metallic": 0.0
+    },
+    "timber_dark": {
+      "srgb_hex": "#493d36",
+      "roughness": 0.95,
+      "metallic": 0.0
+    },
+    "sandstone": {
+      "srgb_hex": "#bf965c",
+      "roughness": 0.93,
+      "metallic": 0.0
+    },
+    "red_sandstone": {
+      "srgb_hex": "#a74c36",
+      "roughness": 0.94,
+      "metallic": 0.0
+    },
+    "glass": {
+      "srgb_hex": "#253e45",
+      "roughness": 0.42,
+      "metallic": 0.05
+    },
+    "bronze": {
+      "srgb_hex": "#527466",
+      "roughness": 0.65,
+      "metallic": 0.3
+    },
+    "brass": {
+      "srgb_hex": "#c89d4d",
+      "roughness": 0.61,
+      "metallic": 0.35
+    },
+    "clock_face": {
+      "srgb_hex": "#f3e8bf",
+      "roughness": 0.85,
+      "metallic": 0.0
+    },
+    "clock_hand": {
+      "srgb_hex": "#334449",
+      "roughness": 0.85,
+      "metallic": 0.0
+    },
+    "greenery": {
+      "srgb_hex": "#638168",
+      "roughness": 0.94,
+      "metallic": 0.0
+    },
+    "water": {
+      "srgb_hex": "#698e91",
+      "roughness": 0.6,
+      "metallic": 0.0
+    }
+  },
+  "assets": [
+    {
+      "id": "beijing",
+      "city_zh": "北京",
+      "city_en": "BEIJING",
+      "description_zh": "红墙、重檐金瓦大殿与宫门楼",
+      "description_en": "Imperial double eaves & palace gate",
+      "source_vertex_count": 326,
+      "file": "beijing.glb",
+      "bytes": 33320,
+      "sha256": "ad4b17f58a8c6ac0d7177200842ef55d091ebc6ef293b73e24925ee8f7160f4c",
+      "vertex_count": 1008,
+      "unique_position_count": 326,
+      "triangle_count": 474,
+      "face_count": 474,
+      "primitive_count": 8,
+      "material_count": 8,
+      "materials": [
+        "base_stone",
+        "stone",
+        "ivory",
+        "red_wall",
+        "gold_roof",
+        "brass",
+        "timber_dark",
+        "bronze"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          3.64,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          3.99,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999963
+      },
+      "historical_notes": {
+        "status": "pre_1900_reference_ensemble",
+        "interpretation": "Stylized Forbidden City palace-and-gate ensemble. Taihe Hall double-eaved hipped gold roof is based on the Qing form (1695 rebuilding); no measured reconstruction is claimed.",
+        "sources": [
+          {
+            "title": "Palace Museum: Taihe Hall",
+            "url": "https://www.dpm.org.cn/explore/building/236465.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shanghai",
+      "city_zh": "上海",
+      "city_en": "SHANGHAI",
+      "description_zh": "旧海关式钟楼、洋行排屋与江南青瓦城厢",
+      "description_en": "1893 customs silhouette & Jiangnan lanes",
+      "source_vertex_count": 425,
+      "file": "shanghai.glb",
+      "bytes": 36184,
+      "sha256": "db6f7e5dbabb95e11a215eef0e6ecfc52e27bd62a7b75f59521ecf9bbf7c83a6",
+      "vertex_count": 961,
+      "unique_position_count": 425,
+      "triangle_count": 459,
+      "face_count": 459,
+      "primitive_count": 13,
+      "material_count": 13,
+      "materials": [
+        "base_stone",
+        "stone",
+        "ivory",
+        "charcoal_roof",
+        "glass",
+        "white",
+        "red_brick",
+        "cream",
+        "stone_dark",
+        "clock_face",
+        "clock_hand",
+        "grey_roof",
+        "timber_dark"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          4.61,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          4.96,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.99999995
+      },
+      "historical_notes": {
+        "status": "pre_1900_reference_ensemble",
+        "interpretation": "The clock-house motif refers to the red-brick, five-storey 1893 Customs House, not the surviving 1927 tower. Row houses and Jiangnan homes are condensed period types.",
+        "sources": [
+          {
+            "title": "Virtual Shanghai historical photograph: Chinese Maritime Customs, second building (1893)",
+            "url": "https://www.virtualshanghai.net/Photos/Images?ID=401"
+          }
+        ]
+      }
+    },
+    {
+      "id": "guangzhou_hong_kong",
+      "city_zh": "广州 / 香港",
+      "city_en": "GUANGZHOU / HONG KONG",
+      "description_zh": "殖民拱廊、传统铺屋与港湾炮台",
+      "description_en": "Harbour arcades, shop house & battery",
+      "source_vertex_count": 305,
+      "file": "guangzhou_hong_kong.glb",
+      "bytes": 33760,
+      "sha256": "15611cf155fd9495cb805c49bbf9390fe3aac74be9861f5b6ba0aae1d8e0a01f",
+      "vertex_count": 863,
+      "unique_position_count": 305,
+      "triangle_count": 453,
+      "face_count": 453,
+      "primitive_count": 14,
+      "material_count": 14,
+      "materials": [
+        "base_stone",
+        "stone",
+        "cream",
+        "ivory",
+        "white",
+        "glass",
+        "terracotta",
+        "sandstone",
+        "grey_roof",
+        "timber_dark",
+        "stone_dark",
+        "granite",
+        "bronze",
+        "water"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          3.07,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          3.42,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999973
+      },
+      "historical_notes": {
+        "status": "period_type_ensemble",
+        "interpretation": "A combined Canton / Hong Kong harbour emblem. Colonial arcades and verandahs use nineteenth-century vocabulary associated with Murray House (1846); the shop house and battery are generalized period types.",
+        "sources": [
+          {
+            "title": "Hong Kong Antiquities and Monuments Office: Murray House original site, 1846",
+            "url": "https://www.amo.gov.hk/en/heritage-trails/cw-trails/central/section-a/central-a7/index.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nanjing",
+      "city_zh": "南京",
+      "city_en": "NANJING",
+      "description_zh": "青灰砖瓮城、贯通城门与木构城楼",
+      "description_en": "Grey-brick barbican & gatehouse",
+      "source_vertex_count": 346,
+      "file": "nanjing.glb",
+      "bytes": 32064,
+      "sha256": "b2d020da53c5b512f9b40badb91f32c978bbda6bec388e9d6338b53c6f9ab910",
+      "vertex_count": 924,
+      "unique_position_count": 346,
+      "triangle_count": 464,
+      "face_count": 464,
+      "primitive_count": 9,
+      "material_count": 9,
+      "materials": [
+        "base_stone",
+        "stone_dark",
+        "granite",
+        "stone",
+        "timber",
+        "grey_roof",
+        "timber_dark",
+        "ivory",
+        "red_wall"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          3.38,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          3.73,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999962
+      },
+      "historical_notes": {
+        "status": "requested_barbican_and_gatehouse_composite",
+        "interpretation": "Stylized Nanjing Ming-wall barbican with an emblematic gatehouse. It is not a literal 1900 survey of Jubao Gate: its original wooden tower had already collapsed in the Jiaqing era. The miniature combines requested traditional elements.",
+        "sources": [
+          {
+            "title": "Nanjing local history office: Jubao / Zhonghua Gate history and lost gate tower",
+            "url": "https://dfz.nanjing.gov.cn/gzdt/202404/t20240416_4209910.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wuhan",
+      "city_zh": "武汉 / 汉口",
+      "city_en": "WUHAN / HANKOU",
+      "description_zh": "三层飞檐楼阁与通商口岸式海关钟楼",
+      "description_en": "River pavilion & customs-style clock",
+      "source_vertex_count": 360,
+      "file": "wuhan.glb",
+      "bytes": 36564,
+      "sha256": "6a1f7f3710e2ee64c36a20aff2569486dcc447152d0127083557e021e648600e",
+      "vertex_count": 985,
+      "unique_position_count": 360,
+      "triangle_count": 461,
+      "face_count": 461,
+      "primitive_count": 13,
+      "material_count": 13,
+      "materials": [
+        "base_stone",
+        "stone",
+        "red_wall",
+        "jade_roof",
+        "timber",
+        "brass",
+        "timber_dark",
+        "red_brick",
+        "ivory",
+        "clock_face",
+        "clock_hand",
+        "charcoal_roof",
+        "glass"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          4.13,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          4.48,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999961
+      },
+      "historical_notes": {
+        "status": "period_type_ensemble",
+        "interpretation": "The pavilion and customs-style clock house are an explicitly stylized period-type composite. The surviving Jianghan Customs House was completed in 1924, so its exact silhouette is deliberately not reproduced.",
+        "sources": [
+          {
+            "title": "Jianghan Customs Museum: historical timeline, 1862 and 1924",
+            "url": "https://www.jhgmuseum.com/category.html?id=21"
+          },
+          {
+            "title": "Wuhan government: Jianghan Customs House completed 1924",
+            "url": "https://www.wuhan.gov.cn/sy/kwh/202401/t20240122_2347703.shtml"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tianjin",
+      "city_zh": "天津",
+      "city_en": "TIANJIN",
+      "description_zh": "租界红砖钟楼、河口炮台与实体炮管",
+      "description_en": "Concession clock tower / estuary battery",
+      "source_vertex_count": 332,
+      "file": "tianjin.glb",
+      "bytes": 32464,
+      "sha256": "b5a5aa227b1e4385a634e9dd9a0be122c1781fb1a6588e2350252d6832b512c6",
+      "vertex_count": 796,
+      "unique_position_count": 332,
+      "triangle_count": 414,
+      "face_count": 414,
+      "primitive_count": 14,
+      "material_count": 14,
+      "materials": [
+        "base_stone",
+        "red_brick",
+        "stone",
+        "ivory",
+        "charcoal_roof",
+        "brass",
+        "clock_face",
+        "clock_hand",
+        "glass",
+        "timber_dark",
+        "grey_roof",
+        "stone_dark",
+        "bronze",
+        "water"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          4.76,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          5.11,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999973
+      },
+      "historical_notes": {
+        "status": "period_type_ensemble",
+        "note_zh": "租界红砖钟楼与大沽式炮台的类型化组合，不冒称某一实测历史楼宇。戈登堂原为青砖，因此红砖配色遵循本任务美术要求。",
+        "sources": [
+          {
+            "title": "海河历史建筑 / 戈登堂（清华大学出版社）",
+            "url": "https://www.tup.tsinghua.edu.cn/upload/books/yz/086604-01.pdf"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tokyo",
+      "city_zh": "东京",
+      "city_en": "TOKYO",
+      "description_zh": "明治红砖欧式大楼与江户式城郭角楼",
+      "description_en": "Meiji red brick / Edo corner turret",
+      "source_vertex_count": 350,
+      "file": "tokyo.glb",
+      "bytes": 32568,
+      "sha256": "dc7dd811b5977c3f3066297b058d24171b89ce8bea7d4cd876c0af48c1d62f84",
+      "vertex_count": 942,
+      "unique_position_count": 350,
+      "triangle_count": 450,
+      "face_count": 450,
+      "primitive_count": 9,
+      "material_count": 9,
+      "materials": [
+        "base_stone",
+        "red_brick",
+        "ivory",
+        "charcoal_roof",
+        "glass",
+        "stone",
+        "timber_dark",
+        "stone_dark",
+        "white"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          3.1,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          3.45,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999982
+      },
+      "historical_notes": {
+        "status": "pre_1900_reference_ensemble",
+        "note_zh": "红砖主体采用 1895 年司法省旧本馆形制，搭配江户城角楼类型，未采用 1914 年东京站。",
+        "sources": [
+          {
+            "title": "History of the Ministry of Justice Building",
+            "url": "https://www.moj.go.jp/ENGLISH/hmjb-01.html"
+          },
+          {
+            "title": "Government Buildings Department / Kasumigaseki",
+            "url": "https://www.mlit.go.jp/english/2006/p_g_b_department/02_buildings/01_history.html"
+          }
+        ]
+      }
+    },
+    {
+      "id": "osaka",
+      "city_zh": "大阪",
+      "city_en": "OSAKA",
+      "description_zh": "五层白墙黑瓦天守阁与石垣底座",
+      "description_en": "Historic tenshu silhouette / stone rampart",
+      "source_vertex_count": 362,
+      "file": "osaka.glb",
+      "bytes": 33376,
+      "sha256": "9c8744aca0f1c447bf19203ca55668048cb1ba0d625e9be4f54cd1a91852f94f",
+      "vertex_count": 1012,
+      "unique_position_count": 362,
+      "triangle_count": 432,
+      "face_count": 432,
+      "primitive_count": 8,
+      "material_count": 8,
+      "materials": [
+        "base_stone",
+        "stone_dark",
+        "stone",
+        "white",
+        "charcoal_roof",
+        "timber_dark",
+        "brass",
+        "granite"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          6.03,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          6.38,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999951
+      },
+      "historical_notes": {
+        "status": "historic_silhouette_not_extant_in_1900",
+        "note_zh": "按任务要求保留大阪天守剪影。德川天守 1665 年焚毁，现存天守 1931 年复建；此件是历史形制示意，不表示 1900 年现场存在完整天守。",
+        "sources": [
+          {
+            "title": "Osaka Castle Museum official website",
+            "url": "https://osakacastle.net/"
+          },
+          {
+            "title": "Osaka Castle Museum: 1665 loss and 1931 reconstruction",
+            "url": "https://www.osakacastle.net/events/detail.html?id=179&lang=ja"
+          },
+          {
+            "title": "Osaka Castle Museum / stone walls history",
+            "url": "https://www.osakacastle.net/pdf/leaflet/yukari-ishigaki_202506.pdf"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kyoto",
+      "city_zh": "京都",
+      "city_en": "KYOTO",
+      "description_zh": "五重木塔、塔刹与传统町屋",
+      "description_en": "Five-storey timber pagoda / machiya",
+      "source_vertex_count": 362,
+      "file": "kyoto.glb",
+      "bytes": 35448,
+      "sha256": "a1a3d7605dd124403401c109273c313c37a7c94f889f283026f9448e61e03639",
+      "vertex_count": 1060,
+      "unique_position_count": 362,
+      "triangle_count": 458,
+      "face_count": 458,
+      "primitive_count": 9,
+      "material_count": 9,
+      "materials": [
+        "base_stone",
+        "stone",
+        "timber",
+        "charcoal_roof",
+        "timber_dark",
+        "ivory",
+        "bronze",
+        "brass",
+        "grey_roof"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          6.05,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          6.4,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999949
+      },
+      "historical_notes": {
+        "status": "pre_1900_reference_ensemble",
+        "note_zh": "五重塔以东寺现存 1644 年重建塔为形制参考，配传统町屋。",
+        "sources": [
+          {
+            "title": "Japan Tourism Agency / Five-Storied Pagoda",
+            "url": "https://www.mlit.go.jp/tagengo-db/en/R1-00303.html"
+          },
+          {
+            "title": "To-ji / Five-Storied Pagoda",
+            "url": "https://toji.or.jp/smp/guide/gojunoto/"
+          }
+        ]
+      }
+    },
+    {
+      "id": "seoul",
+      "city_zh": "汉城 / 首尔",
+      "city_en": "SEOUL",
+      "description_zh": "三拱宫门、重檐大殿与青绿木构色带",
+      "description_en": "Royal palace gate / double-eaved hall",
+      "source_vertex_count": 352,
+      "file": "seoul.glb",
+      "bytes": 33676,
+      "sha256": "7b81a5bf8592fd7d5dd6788845c31ffee87aec0f9daec8dea69ee4298c5131b0",
+      "vertex_count": 1052,
+      "unique_position_count": 352,
+      "triangle_count": 546,
+      "face_count": 546,
+      "primitive_count": 6,
+      "material_count": 6,
+      "materials": [
+        "base_stone",
+        "ivory",
+        "red_wall",
+        "jade_roof",
+        "grey_roof",
+        "timber_dark"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          3.5,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          3.85,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999931
+      },
+      "historical_notes": {
+        "status": "pre_1900_reference_ensemble",
+        "note_zh": "宫门与正殿采用景福宫 1867 年重建后的传统宫殿形制；布局为游戏用压缩组合。",
+        "sources": [
+          {
+            "title": "Royal Palaces and Tombs Center / Gyeongbokgung History",
+            "url": "https://royal.cha.go.kr/ENG/contents/E101010000.do"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mumbai",
+      "city_zh": "孟买",
+      "city_en": "MUMBAI",
+      "description_zh": "维多利亚哥特车站、铜绿穹顶与码头拱门",
+      "description_en": "Victorian Gothic terminus · dock arch",
+      "source_vertex_count": 347,
+      "file": "mumbai.glb",
+      "bytes": 33836,
+      "sha256": "31d55cf24f0351c0560f1036b3655b73e7b26a4f136e73f0f65e3159c9917133",
+      "vertex_count": 920,
+      "unique_position_count": 347,
+      "triangle_count": 486,
+      "face_count": 486,
+      "primitive_count": 11,
+      "material_count": 11,
+      "materials": [
+        "base_stone",
+        "stone",
+        "sandstone",
+        "cream",
+        "charcoal_roof",
+        "bronze",
+        "brass",
+        "clock_face",
+        "clock_hand",
+        "glass",
+        "granite"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          4.35,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          4.7,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999947
+      },
+      "historical_notes": {
+        "status": "pre_1900_reference_ensemble",
+        "reference": "Victoria Terminus, 1878–1888; nineteenth-century dock architecture",
+        "interpretation": "Miniature silhouette collage. The harbour arch is an original generic period dock arch, not the Gateway of India (completed 1924).",
+        "sources": [
+          "https://whc.unesco.org/en/list/945/",
+          "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1532953&lang=2&reg=48",
+          "https://mumbaicity.gov.in/en/tourist-place/gateway-of-india/"
+        ]
+      }
+    },
+    {
+      "id": "kolkata",
+      "city_zh": "加尔各答",
+      "city_en": "KOLKATA",
+      "description_zh": "白色柱廊、三角山花与总督府式翼楼",
+      "description_en": "Government House · columned portico",
+      "source_vertex_count": 381,
+      "file": "kolkata.glb",
+      "bytes": 32604,
+      "sha256": "fe342e1027ea89976b412b09495170ecf67a9da86786877eaa6990379e2a6c7e",
+      "vertex_count": 940,
+      "unique_position_count": 381,
+      "triangle_count": 498,
+      "face_count": 498,
+      "primitive_count": 9,
+      "material_count": 9,
+      "materials": [
+        "base_stone",
+        "stone",
+        "cream",
+        "ivory",
+        "white",
+        "grey_roof",
+        "bronze",
+        "glass",
+        "greenery"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          3.84,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          4.19,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999953
+      },
+      "historical_notes": {
+        "status": "pre_1900_reference_ensemble",
+        "reference": "Government House, constructed 1799–1803",
+        "interpretation": "Compressed neoclassical wings, central dome and columned portico; not the twentieth-century Victoria Memorial.",
+        "sources": [
+          "https://rajbhavankolkata.gov.in/html/background.html"
+        ]
+      }
+    },
+    {
+      "id": "delhi",
+      "city_zh": "德里",
+      "city_en": "DELHI",
+      "description_zh": "红砂岩城堡、八角堡塔与白色洋葱穹顶",
+      "description_en": "Red sandstone fort · pearl domes",
+      "source_vertex_count": 318,
+      "file": "delhi.glb",
+      "bytes": 33732,
+      "sha256": "3f7c8103eac9c561147d00c7a125f7a8ddad2ab2fd9abbfc586102f3f52a2d66",
+      "vertex_count": 1021,
+      "unique_position_count": 318,
+      "triangle_count": 519,
+      "face_count": 519,
+      "primitive_count": 8,
+      "material_count": 8,
+      "materials": [
+        "base_stone",
+        "stone",
+        "ivory",
+        "white",
+        "brass",
+        "glass",
+        "red_sandstone",
+        "sandstone"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          3.105,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          3.455,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999949
+      },
+      "historical_notes": {
+        "status": "pre_1900_reference_ensemble",
+        "reference": "Red Fort (1639–1648), white-marble Mughal palace and mosque architecture",
+        "interpretation": "Red-sandstone fort and white three-domed mosque are combined into a small city icon, not a measured building reconstruction.",
+        "sources": [
+          "https://asi.nic.in/pages/WorldHeritageRedFort",
+          "https://srdc.delhi.gov.in/en/srdc/1600-1700"
+        ]
+      }
+    },
+    {
+      "id": "singapore",
+      "city_zh": "新加坡",
+      "city_en": "SINGAPORE",
+      "description_zh": "白色热带拱廊、红瓦屋顶与港口灯塔",
+      "description_en": "Colonial arcades · Raffles Lighthouse",
+      "source_vertex_count": 353,
+      "file": "singapore.glb",
+      "bytes": 33948,
+      "sha256": "2ae13c5d72e234a19da10c8cc08eaac2835dd99dcda1cbf5be076d036d3541a7",
+      "vertex_count": 916,
+      "unique_position_count": 353,
+      "triangle_count": 504,
+      "face_count": 504,
+      "primitive_count": 12,
+      "material_count": 12,
+      "materials": [
+        "base_stone",
+        "stone",
+        "cream",
+        "white",
+        "ivory",
+        "terracotta",
+        "glass",
+        "granite",
+        "bronze",
+        "brass",
+        "timber",
+        "greenery"
+      ],
+      "bounding_box": {
+        "axis_order": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "min": [
+          -3.4,
+          -0.35,
+          -2.7
+        ],
+        "max": [
+          3.4,
+          4.12,
+          2.7
+        ],
+        "dimensions": [
+          6.8,
+          4.47,
+          5.4
+        ]
+      },
+      "horizontal_center_xz": [
+        0.0,
+        0.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt": {
+        "top_y": 0,
+        "bottom_y": -0.35,
+        "depth": 0.35,
+        "width_x": 6.8,
+        "depth_z": 5.4,
+        "triangle_count": 12,
+        "closed": true,
+        "material": "base_stone"
+      },
+      "node_count": 1,
+      "mesh_count": 1,
+      "root_transform_identity": true,
+      "pbr_workflow": "metallic-roughness",
+      "textures": 0,
+      "external_dependencies": [],
+      "validation": {
+        "status": "passed",
+        "degenerate_triangles": 0,
+        "invalid_indices": 0,
+        "nonfinite_positions": 0,
+        "minimum_normal_winding_dot": 0.999999963
+      },
+      "historical_notes": {
+        "status": "pre_1900_reference_ensemble",
+        "reference": "Raffles Hotel main building, 1899; Raffles Lighthouse, 1855",
+        "interpretation": "Building and offshore lighthouse are juxtaposed for the city icon; no claim of actual adjacency. The later Fullerton Light is not used.",
+        "sources": [
+          "https://www.roots.gov.sg/Collection-Landing/listing/1315168?taigerlist=collections",
+          "https://www.ura.gov.sg/-/media/Corporate/Media-Room/2022/Nov/pr22-41a.pdf",
+          "https://www.mpa.gov.sg/media-centre/details/mpa-launches-regular-guided-tours-to-raffles-lighthouse"
+        ]
+      }
+    }
+  ],
+  "checksum_policy": "Per-GLB hashes are above. checksums.sha256 covers every shipped file except itself. The ZIP SHA-256 is in the adjacent .zip.sha256 file to avoid checksum self-reference."
+}

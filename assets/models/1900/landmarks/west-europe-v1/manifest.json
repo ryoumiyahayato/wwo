@@ -1,0 +1,553 @@
+{
+  "pack_name": "wwo-1900-landmarks-west-europe-v1",
+  "version": "1.0.0",
+  "historical_target_year": 1900,
+  "generator": "Python + Blender 4.3.2",
+  "coordinate_system": {
+    "up_axis": "Y",
+    "handedness": "right",
+    "horizontal_axes": [
+      "X",
+      "Z"
+    ],
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "ground_y": 0,
+    "skirt_bottom_y": -0.35,
+    "units": "stylized game unit; not physical metres",
+    "front_direction": "positive Z (converted from Blender negative Y)"
+  },
+  "style": "low-poly flat-shaded warm painted miniature",
+  "material": {
+    "per_asset": 1,
+    "vertex_color_attribute": "COLOR_0",
+    "roughness": 0.88,
+    "metallic": 0,
+    "alpha_mode": "OPAQUE",
+    "textures": 0
+  },
+  "preview": {
+    "file_name": "preview_west_europe_sheet.png",
+    "resolution": [
+      4096,
+      4096
+    ],
+    "grid": [
+      4,
+      4
+    ],
+    "asset_cells": 14,
+    "specification_cells": 2,
+    "camera_elevation_degrees": 45,
+    "camera_azimuth_degrees_from_front": 33.690068,
+    "lighting": "same warm key, cool fill and neutral environment for all assets",
+    "background": "plain light grey",
+    "render_engine": "Blender Cycles CPU",
+    "image_cleanup": "light edge-preserving bilateral filter in Blender compositor"
+  },
+  "triangle_budget": {
+    "min_per_asset": 250,
+    "max_per_asset": 550,
+    "max_pack": 7500
+  },
+  "asset_count": 14,
+  "total_triangles": 6517,
+  "total_vertices": 12911,
+  "total_glb_size_bytes": 523128,
+  "validation": "Counts, bounds, axes, resources, indices, colours, normals and hashes read from final GLB bytes.",
+  "assets": [
+    {
+      "file_name": "paris_landmark.glb",
+      "vertex_count": 870,
+      "unique_position_count": 310,
+      "triangle_count": 442,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        5.335,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        5.685,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 35340,
+      "sha256": "e4f98bf300388442f51d21c5ce47df0c6013e4865fea885ba5e59e4bf71ebc9c",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Paris",
+      "city_name_zh": "巴黎",
+      "landmarks": "Eiffel Tower + Arc de Triomphe"
+    },
+    {
+      "file_name": "london_landmark.glb",
+      "vertex_count": 887,
+      "unique_position_count": 368,
+      "triangle_count": 429,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        4.855,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        5.205,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 35880,
+      "sha256": "17dd32d8e59ea2ae1ddd430784630154614beedfde1573fb336ffe0a940b2177",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "London",
+      "city_name_zh": "伦敦",
+      "landmarks": "Westminster + Tower Bridge"
+    },
+    {
+      "file_name": "berlin_landmark.glb",
+      "vertex_count": 1048,
+      "unique_position_count": 382,
+      "triangle_count": 520,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        3.615,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        3.965,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 42224,
+      "sha256": "73cc16a41370557ca3265adaa5bc8aad1c496a23376d353e40e6adbf05216afd",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Berlin",
+      "city_name_zh": "柏林",
+      "landmarks": "Brandenburg Gate + Reichstag"
+    },
+    {
+      "file_name": "vienna_landmark.glb",
+      "vertex_count": 906,
+      "unique_position_count": 381,
+      "triangle_count": 440,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        5.09,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        5.44,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 36628,
+      "sha256": "5d8cf6af563a35bdac575c565a4368c46348918c29289aff694905291325906e",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Vienna",
+      "city_name_zh": "维也纳",
+      "landmarks": "St Stephen + Baroque palace"
+    },
+    {
+      "file_name": "rome_landmark.glb",
+      "vertex_count": 819,
+      "unique_position_count": 359,
+      "triangle_count": 465,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        3.72,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        4.07,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 33640,
+      "sha256": "d9314a167b72d6d19d76e1d41433d5ee50f4857b20d7fea0e14c9977423009ee",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Rome",
+      "city_name_zh": "罗马",
+      "landmarks": "St Peter + Colosseum"
+    },
+    {
+      "file_name": "madrid_landmark.glb",
+      "vertex_count": 929,
+      "unique_position_count": 405,
+      "triangle_count": 467,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        2.51,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        2.86,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 37620,
+      "sha256": "c6788dcbd5098e07b89c90f457fb3905c76b7dfed43322e4bd953ed958c5fdc1",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Madrid",
+      "city_name_zh": "马德里",
+      "landmarks": "Royal Palace + plaza"
+    },
+    {
+      "file_name": "amsterdam_landmark.glb",
+      "vertex_count": 877,
+      "unique_position_count": 426,
+      "triangle_count": 475,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        4.53,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        4.88,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 35804,
+      "sha256": "bfcb8cc5d4e3d25ffc99aad3367c56fdd0574058e3e92067887db492c277a0c3",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Amsterdam",
+      "city_name_zh": "阿姆斯特丹",
+      "landmarks": "Canal houses + bell tower"
+    },
+    {
+      "file_name": "brussels_landmark.glb",
+      "vertex_count": 936,
+      "unique_position_count": 429,
+      "triangle_count": 472,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        5.36,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        5.71,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 37908,
+      "sha256": "7c19e8d254d86fa290f5e31a08580fa0faee18b3900c3bfeeb6ce8a9b40838f2",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Brussels",
+      "city_name_zh": "布鲁塞尔",
+      "landmarks": "Grand Place Gothic city hall"
+    },
+    {
+      "file_name": "milan_landmark.glb",
+      "vertex_count": 1047,
+      "unique_position_count": 384,
+      "triangle_count": 501,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        4.0,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        4.35,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 42056,
+      "sha256": "edaae673aae2bb7f3a33a094b6b891e098d5a09bc151a3f8a9780d993f44d975",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Milan",
+      "city_name_zh": "米兰",
+      "landmarks": "Gothic cathedral + pinnacles"
+    },
+    {
+      "file_name": "venice_landmark.glb",
+      "vertex_count": 986,
+      "unique_position_count": 468,
+      "triangle_count": 502,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        4.61,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        4.96,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 39880,
+      "sha256": "1fdd46c8376996f166b22c8a58038bc3da3bb6079f990b65fdef5b589f947151",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Venice",
+      "city_name_zh": "威尼斯",
+      "landmarks": "St Mark + Doge Palace"
+    },
+    {
+      "file_name": "hamburg_landmark.glb",
+      "vertex_count": 866,
+      "unique_position_count": 410,
+      "triangle_count": 432,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        3.68,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        4.03,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 35144,
+      "sha256": "5a21ac09bdce52458c7c054117b5598a87a59aa7c3ddf647484997075c33e72e",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Hamburg",
+      "city_name_zh": "汉堡",
+      "landmarks": "Speicherstadt + harbour crane"
+    },
+    {
+      "file_name": "liverpool_landmark.glb",
+      "vertex_count": 938,
+      "unique_position_count": 380,
+      "triangle_count": 462,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        3.57,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        3.92,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 37920,
+      "sha256": "bb720d6f1fe2b23f12ea24841c8c22fd8122a8de192ab474659e31251949d646",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Liverpool",
+      "city_name_zh": "利物浦",
+      "landmarks": "Victorian port buildings + dock"
+    },
+    {
+      "file_name": "marseille_landmark.glb",
+      "vertex_count": 884,
+      "unique_position_count": 350,
+      "triangle_count": 442,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        4.49,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        4.84,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 35856,
+      "sha256": "c932348d70a34c5e05ab3c63f9d1d74409ea6bcef234b82fbc993c252a2a1c97",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Marseille",
+      "city_name_zh": "马赛",
+      "landmarks": "Hilltop basilica + old port"
+    },
+    {
+      "file_name": "lisbon_landmark.glb",
+      "vertex_count": 918,
+      "unique_position_count": 387,
+      "triangle_count": 468,
+      "bbox_min_xyz": [
+        -3.3,
+        -0.35,
+        -2.6
+      ],
+      "bbox_max_xyz": [
+        3.3,
+        3.43,
+        2.6
+      ],
+      "bbox_size_xyz": [
+        6.6,
+        3.78,
+        5.2
+      ],
+      "skirt_depth": 0.35,
+      "size_bytes": 37228,
+      "sha256": "35096674a4ef2d28b4be4bb16c686f84f791faff209a9cb17fc6633bac46fd5c",
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "texture_count": 0,
+      "external_resource_count": 0,
+      "node_transform": "identity",
+      "vertex_colors": true,
+      "degenerate_triangles": 0,
+      "city_name_en": "Lisbon",
+      "city_name_zh": "里斯本",
+      "landmarks": "Belem Tower + waterfront square"
+    }
+  ]
+}

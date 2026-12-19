@@ -70,7 +70,18 @@ const LAND_DETAIL_MPP: f32 = 1180.;
 const LAND_MATERIAL_MPP: f32 = 3650.;
 const CITY_INK_MPP: f32 = 180.;
 const CHART_SUN_VIEW: vec3f = vec3f(.100,.970,.222);
+struct MapTriangle {
+    @builtin(position) pos: vec4f,
+    @location(0) @interpolate(flat) replacement: u32,
+}
+// The second stencil pass omits surveyed streets, with the same map shader.
+@vertex fn map_triangle(@builtin(vertex_index) i:u32, @builtin(instance_index) instance:u32) -> MapTriangle {
+    return MapTriangle(triangle_position(i),instance);
+}
 @vertex fn triangle(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+    return triangle_position(i);
+}
+fn triangle_position(i:u32) -> vec4f {
     let p = array<vec2f,3>(vec2f(-1.,-1.),vec2f(3.,-1.),vec2f(-1.,3.));
     return vec4f(p[i],0.,1.);
 }
@@ -228,26 +239,101 @@ fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
 fn sky(p: vec2f) -> vec3f {
     let size=vec2f(textureDimensions(galactic_chart));
     let fit=max(view.viewport.x/size.x,view.viewport.y/size.y);
-    return textureSampleLevel(galactic_chart,linear,(p-view.viewport.xy*.5)/(size*fit)+.5,0.).rgb;
+    let base=textureSampleLevel(galactic_chart,linear,(p-view.viewport.xy*.5)/(size*fit)+.5,0.).rgb;
+    let radius=1./view.viewport.z;
+    if radius>view.viewport.y*1.10/2.55 {return base;}
+    let center=view.viewport.xy*.5+vec2f(1.18,-.53)*radius;
+    let q=(p-center)/(.145*radius);
+    let r=dot(q,q);
+    if r>=1. { return base; }
+    let n=vec3f(q.x,-q.y,sqrt(1.-r));
+    let lit=smoothstep(-.18,.82,dot(n,CHART_SUN_VIEW));
+    let limb=pow(1.-n.z,2.4);
+    let surface=mix(vec3f(.10,.13,.15),mix(vec3f(.54,.56,.54),vec3f(.78,.78,.70),lit),lit)
+        +vec3f(.78,.78,.70)*limb*.045;
+    return mix(surface*1.14,base,smoothstep(.97,1.,r));
 }
 fn raw(uv: vec2f) -> vec4f {
     if tile.options.w>.5 { return textureSampleLevel(terrain_data,world_sampler,uv,0.); }
     return textureSampleLevel(terrain_data,linear,uv,0.);
 }
 fn height(p: vec4f) -> f32 { return p.r*255.+p.g*65280.-32768.; }
+// Keep logical dimensions independent of the packed upload. The physical
+// texture is shorter only for wide, block-compressed administrative pages.
+fn owner_word(i:u32, width:u32) -> u32 {
+    let row=i/4u;
+    return textureLoad(owners,vec2i(i32(row%width),i32(row/width)),0)[i%4u];
+}
+fn political_texel(at:vec2i) -> vec4u {
+    let dims=textureDimensions(owners);
+    if dims.x*4u==tile.administration.z {
+        let p=vec2u(at);
+        var ref_id=owner_word((p.y/4u)*dims.x+p.x/4u,dims.x);
+        if (ref_id&0x80000000u)!=0u {
+            var offset=ref_id&0x3fffffffu;
+            var slot=(p.y%4u)*4u+p.x%4u;
+            if (ref_id&0x40000000u)!=0u {
+                slot=(owner_word(offset,dims.x)>>(2u*slot))&3u;
+                offset+=1u;
+            }
+            ref_id=owner_word(offset+slot,dims.x);
+        }
+        let pos=ref_id&0x3fffffu;
+        let a=owner_word(pos,dims.x);
+        let b=owner_word(pos+1u,dims.x);
+        let high=(vec4u(ref_id)>>vec4u(22u,24u,26u,28u))&vec4u(3u);
+        return vec4u(a&65535u,a>>16u,b&65535u,b>>16u)|(high<<vec4u(16u));
+    }
+    if dims.x*2u==tile.administration.z {
+        let p=vec2u(at);
+        let block=p.y/4u*(tile.administration.z/4u)+p.x/4u;
+        let row=block/4u;
+        let tag=textureLoad(owners,vec2i(i32(row%dims.x),i32(row/dims.x)),0)[block%4u];
+        var slot=0u;
+        if (tag&0x80000000u)!=0u {slot=(p.y%4u)*4u+p.x%4u;}
+        if (tag&0x40000000u)!=0u {slot=u32(round(textureLoad(terrain_data,at,0).x*7.));}
+        var pos=tag&0x3fffffffu;
+        if (tag&0xc0000000u)!=0u {
+            let at_word=pos+slot/4u;
+            pos=textureLoad(owners,vec2i(i32(at_word%dims.x),i32(at_word/dims.x)),0)[slot%4u];
+        }
+        return textureLoad(owners,vec2i(i32(pos%dims.x),i32(pos/dims.x)),0);
+    }
+    if dims.y>=tile.administration.w { return textureLoad(owners,at,0); }
+    let p=vec2u(at);
+    let header=(p.y/4u)*((dims.x+3u)/4u)+p.x/4u;
+    let word=textureLoad(owners,vec2i(i32(header%dims.x),i32(header/dims.x)),0);
+    if (word.x&0x80000000u)==0u {return word;}
+    let slot=(p.y%4u)*4u+p.x%4u;
+    let index=(word.x&0x3fffffffu)+select(slot,(word.y>>(2u*slot))&3u,(word.x&0x40000000u)!=0u);
+    return textureLoad(owners,vec2i(i32(index%dims.x),i32(index/dims.x)),0);
+}
 fn political_dimensions(fixed: bool) -> vec2i {
-    let dimensions=vec2i(textureDimensions(owners));
+    let dimensions=vec2i(tile.administration.zw);
     if tile.administration.x!=3u {return dimensions;}
     return vec2i(dimensions.x,i32(tile.administration.y))*select(1,4,fixed);
 }
+fn adjacent_ids(at:vec2i, dims:vec2i, radius:i32) -> array<vec4u,4> {
+    let offsets=array(vec2i(1,0),vec2i(0,1),vec2i(-1,0),vec2i(0,-1));
+    var result:array<vec4u,4>;
+    for (var i=0;i<4;i++) { result[i]=ids(at+offsets[i]*radius,dims); }
+    return result;
+}
+
 fn ids(p: vec2i, size: vec2i) -> vec4u {
+    // The resolved layer is a screen-sized byte-packed ID texture. Its neighbours
+    // must not be addressed as packed geographic atlas cells.
+    if tile.administration.x==4u {
+        let q=clamp(p,vec2i(0),vec2i(view.viewport.xy)-vec2i(1));
+        return vec4u(0u,0u,resolved_land_piece(q),0u);
+    }
     var x=clamp(p.x,0,size.x-1);
     if tile.options.w>.5 {x=((p.x%size.x)+size.x)%size.x;}
     let at=vec2i(x,clamp(p.y,0,size.y-1));
-    if tile.administration.x!=3u {return textureLoad(owners,at,0);}
-    let physical=textureDimensions(owners);
+    if tile.administration.x!=3u {return political_texel(at);}
+    let physical=tile.administration.zw;
     let refined=u32(size.x)!=physical.x;
-    let coarse=textureLoad(owners,select(at,at/4,refined),0);
+    let coarse=political_texel(select(at,at/4,refined));
     var fixed=coarse.y;
     if refined {
         let pointer=coarse.z|(coarse.w<<16u);
@@ -255,7 +341,7 @@ fn ids(p: vec2i, size: vec2i) -> vec4u {
         let capacity=(physical.y-base_height)*physical.x/4u;
         if pointer>0u && pointer<=capacity {
             let texel=(pointer-1u)*4u+u32(at.y%4);
-            let subcells=textureLoad(owners,vec2i(i32(texel%physical.x),i32(base_height+texel/physical.x)),0);
+            let subcells=political_texel(vec2i(i32(texel%physical.x),i32(base_height+texel/physical.x)));
             fixed=subcells[u32(at.x%4)];
         } else if pointer>capacity {
             fixed=0u;
@@ -269,7 +355,7 @@ fn historical_admin_id(pixel:vec4u) -> u32 {
 fn land_piece(pixel:vec4u) -> u32 {
     switch tile.administration.x {
         case 1u: {return pixel.y;}
-        case 2u, 3u: {return pixel.z;}
+        case 2u, 3u, 4u: {return pixel.z;}
         default: {return 0u;}
     }
 }
@@ -310,21 +396,22 @@ fn flag_weight(mpp: f32) -> f32 {
     if mpp <= 3000. { return mix(.52,.92,smoothstep(log(1200.),log(3000.),scale)); }
     return mix(.92,1.,smoothstep(log(3000.),log(5500.),scale));
 }
+fn flag_slot(pose:vec4f) -> u32 {
+    let size=textureDimensions(flags);
+    return u32(select(pose.z,pose.w,size.y*2u<size.x));
+}
 fn political_flag(slot:u32, uv:vec2f) -> vec4f {
     if slot==0u || slot>255u { return vec4f(0.); }
-    // Never extrude a single atlas row across an island tail or a narrow peninsula.
-    let edge=max(abs(uv.x-.5),abs(uv.y-.5));
-    if edge>=.5 { return vec4f(0.); }
+    if any(uv<vec2f(0.)) || any(uv>vec2f(1.)) {return vec4f(0.);}
     let size=vec2f(textureDimensions(flags));
-    let span=size/16.;
+    let span=vec2f(size.x/16.,size.x/32.);
     let cell=vec2f(f32(slot%16u),f32(slot/16u))*span;
-    let sample_uv=(cell+vec2f(.5)+clamp(uv,vec2f(0.),vec2f(1.))*(span-1.))/size;
-    let texel=textureSampleLevel(flags,linear,sample_uv,0.);
-    return vec4f(texel.rgb,texel.a*(1.-smoothstep(.46,.5,edge)));
+    let point=cell+uv*(span-1.);
+    return textureSampleLevel(flags,linear,(point+.5)/size,0.);
 }
-// Finish fading to solid ink before the print appears at 300 m/px.
-fn flag_backing(ground:vec3f,ink:vec3f,mpp:f32) -> vec3f {
-    return mix(ground,ink,smoothstep(240.,300.,mpp));
+fn flag_backing(display:u32,ground:vec3f) -> vec3f {
+    let polity=country_ink(display);
+    return select(ground,polity.rgb,display!=0u && polity.a>0.);
 }
 fn admin_wrapped_point(bounds:vec4f, ll:vec2f) -> vec3f {
     let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
@@ -332,16 +419,15 @@ fn admin_wrapped_point(bounds:vec4f, ll:vec2f) -> vec3f {
     let lon=ll.x+360.*round((middle-ll.x)/360.);
     return vec3f(lon,ll.y,east);
 }
-fn flag_aspect() -> f32 {
-    let size=vec2f(textureDimensions(flags));
-    return size.x/size.y;
-}
 // XY is an east/south offset in flag heights, Z the short span in pixels.
 // Both projections use one physical scale. Rotate before converting to atlas UV.
 fn flag_plane(bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,aspect:f32) -> vec3f {
     let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
     let metric=vec2f(max(.035,cos(radians(center.y))),1.);
-    let physical=vec2f(east-bounds.x,bounds.w-bounds.y)*metric;
+    // Measure both sides from the land anchor, including wrapped territories.
+    let lon=center.x+360.*round((.5*(east+bounds.x)-center.x)/360.);
+    let anchor=vec2f(lon,center.y);
+    let physical=2.*max(anchor-bounds.xy,vec2f(east,bounds.w)-anchor)*metric;
     let fit=min(physical.y,physical.x/aspect);
     let cover=max(physical.y,physical.x/aspect);
     let height=max(.000001,min(cover,1.5*fit));
@@ -349,28 +435,157 @@ fn flag_plane(bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,aspect:f32) -> vec3f {
     let offset=vec2f(delta-360.*round(delta/360.),center.y-ll.y)*metric;
     return vec3f(offset/height,min(physical.x,physical.y)*111195./mpp);
 }
+fn flag_aspect() -> f32 {
+    return 2.; // The uncompressed flag atlas is always 2:1.
+}
 fn flag_uv_from_plane(offset:vec2f,aspect:f32) -> vec2f {
     return .5+offset/vec2f(aspect,1.);
 }
-fn flag_visibility(span:f32,mpp:f32,viewport:vec2f) -> f32 {
+// Apply the fade once to the composed political layer. The 80 px
+// ruler reads 50 km throughout this transition. SVG ink stays active at 100 km+.
+fn political_opacity(mpp:f32) -> f32 {
+    // Names start at the first 50 km tick. Keep visible ink on
+    // that entire tick, and no overlay on the preceding 20 km tick.
+    return select(0.,.36+.64*smoothstep(625.,1250.,mpp),mpp>=625.);
+}
+fn flag_visibility(span:f32,viewport:vec2f) -> f32 {
     // Keep the print geographically anchored. Fade into the country ink as
     // the flag outgrows the viewport, without rescaling it on every zoom tick.
     let screen=max(1.,min(viewport.x,viewport.y));
-    return smoothstep(300.,700.,mpp)*smoothstep(12.,48.,span)
+    return smoothstep(12.,48.,span)
         *mix(1.,.35,smoothstep(.85,1.8,span/screen));
 }
-fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
+// A single metric scale covers both full axes. The half-texel inset is
+// applied only at atlas sampling, never to the geographic projection.
+fn cover_uv(bounds:vec4f,center:vec2f,ll:vec2f) -> vec2f {
+    let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
+    let metric=vec2f(max(.001,cos(radians(center.y))),1.);
+    let extent=vec2f(east-bounds.x,bounds.w-bounds.y)*metric;
     let aspect=flag_aspect();
-    let plane=flag_plane(bounds,center,ll,mpp,aspect);
-    let print=flag_visibility(plane.z,mpp,view.viewport.xy)*mix(1.,.82,regional);
-    if print<=0. { return vec4f(0.); }
-    let slot=u32(textureLoad(flag_poses,vec2i(2,i32(controller)),0).z);
-    let flag=political_flag(slot,flag_uv_from_plane(plane.xy,aspect));
-    return vec4f(flag.rgb,flag.a*print);
+    let height=max(max(extent.y,extent.x/aspect),.000001);
+    let dl=ll.x-center.x;
+    let offset=vec2f(dl-360.*round(dl/360.),center.y-ll.y)*metric;
+    return .5+offset/(height*vec2f(aspect,1.));
+}
+// Poses use 16 words per country on both the compact and full textures.
+fn flag_word(x:i32,row:i32) -> u32 {
+    let width=i32(textureDimensions(flag_poses).x);
+    let i=row*16+x;
+    return pack4x8unorm(textureLoad(flag_poses,vec2i(i%width,i/width),0));
+}
+fn directory_word(i:u32) -> u32 {
+    return pack4x8unorm(textureLoad(flag_poses,vec2i(i32(i%2048u),2+i32(i/2048u)),0));
+}
+fn flag_pose(column:i32,row:i32) -> vec4f {
+    let x=column*4;
+    return bitcast<vec4f>(vec4u(flag_word(x,row),flag_word(x+1,row),flag_word(x+2,row),flag_word(x+3,row)));
+}
+fn flag_at(i:u32) -> vec4f {
+    return textureLoad(flag_poses,vec2i(i32(i%2048u),36+i32(i/2048u)),0);
+}
+// The directory encodes a 1 KiB offset and a dense-page bit. Decode the
+// original premultiplied colours before applying bilinear filtering.
+fn flag_color(page:u32,p:vec2u) -> vec4f {
+    let base=(page&0x7fffffu)*256u;
+    let q=p/2u;
+    let lane=(p.y%2u)*2u+p.x%2u;
+    if (page&0x800000u)!=0u {
+        let quad=flag_at(base+q.y*64u+q.x);
+        return flag_at(base+4096u+u32(round(quad[lane]*255.)));
+    }
+    let tag=pack4x8unorm(flag_at(base+256u+(p.y/8u)*16u+p.x/8u));
+    if tag<256u {return flag_at(base+tag);}
+    let quad=flag_at(base+tag+(q.y%4u)*4u+q.x%4u);
+    return flag_at(base+u32(round(quad[lane]*255.)));
+}
+// A negative alpha denotes a missing page. Zero alpha is valid SVG ink.
+fn flag_page(row:i32,count:u32,level:u32,unit:vec2f,aspect:f32) -> vec4f {
+    let scale=exp2(f32(level)*.25);
+    let last=max(vec2f(.5),floor(vec2f(aspect,1.)*scale)-.5);
+    let point=clamp(unit*scale,vec2f(.5),last);
+    let cell=vec2u(point)/126u;
+    let key=(level<<18u)|(cell.y<<9u)|cell.x;
+    if count==0u {return vec4f(0.,0.,0.,-1.);}
+    let dir=u32(row)*258u;
+    let first=directory_word(dir+1u);
+    var index=directory_word(dir+2u+(cell.y%16u)*16u+cell.x%16u);
+    if index==0u || index>count || directory_word(first+2u*(index-1u))!=key {
+        var a=1u;
+        var b=1u+count;
+        loop {
+            if a>=b {return vec4f(0.,0.,0.,-1.);}
+            index=(a+b)>>1u;
+            let entry=directory_word(first+2u*(index-1u));
+            if entry==key {break;}
+            if entry<key {a=index+1u;} else {b=index;}
+        }
+    }
+    let page=directory_word(first+2u*index-1u);
+    if (page>>24u)==255u {return unpack4x8unorm(page);}
+    let local=point-vec2f(cell*126u)+.5;
+    let base=page;
+    let p=vec2u(local);
+    let f=fract(local);
+    let a=mix(flag_color(base,p),flag_color(base,p+vec2u(1,0)),f.x);
+    let b=mix(flag_color(base,p+vec2u(0,1)),flag_color(base,p+vec2u(1,1)),f.x);
+    return mix(a,b,f.y);
+}
+fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
+    let source=flag_pose(3,i32(controller));
+    let slot=flag_slot(flag_pose(2,i32(controller)));
+    if textureDimensions(flag_poses).x>16u && source.x>0. {
+        let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
+        var anchor=center;
+        var span=vec2f(east,bounds.w)-bounds.xy;
+        // Match the authored home-field transform used by flag_pages.
+        let placement=flag_pose(1,i32(controller));
+        if all(placement.xy>vec2f(1.)) {
+            let home=flag_pose(0,i32(controller));
+            let size=(home.zw-home.xy)/placement.xy;
+            let focus=(home.xy+home.zw)*.5+vec2f(-placement.z,placement.w)*size;
+            if all(focus>=bounds.xy) && all(focus<=vec2f(east,bounds.w)) {
+                anchor=focus;
+                span=size;
+            }
+        }
+        let metric=max(.001,cos(radians(anchor.y)));
+        let extent=vec2f(span.x*metric/source.y,span.y);
+        let pennant=source.z>0.;
+        let h=max(select(max(extent.x,extent.y),.32*min(extent.x,extent.y),pennant),.000001);
+        let d=ll.x-anchor.x;
+        let mid=anchor.y-select(0.,.05*extent.y,pennant);
+        let unit=vec2f((d-360.*round(d/360.))*metric,mid-ll.y)/h+vec2f(source.y,1.)*.5;
+        let backing=country_ink(controller).rgb;
+        if pennant && (any(unit<vec2f(0.)) || any(unit>vec2f(source.y,1.))) {
+            return vec4f(backing,1.);
+        }
+        let row=i32(source.x);
+        let header=directory_word(u32(row)*258u);
+        // Match the Rust cache. Reuse the finest scale on each side of the fade midpoint.
+        let band=select(625.,937.5,mpp>=937.5);
+        let ink_mpp=select(mpp,band,view.viewport.w==1. && mpp<1250. && view.administration.x!=0u);
+        let level=u32(max(0.,min(63.,ceil(log2(h*111195./ink_mpp)*4.))-f32(header>>16u)));
+        let count=header&65535u;
+        let texel=flag_page(row,count,level,unit,source.y);
+        if texel.a>=0. {
+            if pennant {return vec4f(texel.rgb+backing*(1.-texel.a),1.);}
+            return vec4f(texel.rgb/max(texel.a,1./255.),texel.a);
+        }
+        // Never stretch an icon from the HUD atlas across a country.
+        return vec4f(backing,1.);
+    }
+    let flag=political_flag(slot,cover_uv(bounds,center,ll));
+    return flag;
+}
+// Preserve the source hue. Relief changes only the brightness.
+fn terrain_print(ground:vec3f, pigment:vec3f) -> vec3f {
+    let paper=clamp(ground,vec3f(0.),vec3f(1.));
+    let light=dot(paper,vec3f(.2126,.7152,.0722));
+    return pigment*(.48+.70*light);
 }
 // Reserved occupation bits 18..20 select read-only daily thematic ink.
 // The legal/control fields and the national display slot in bits 24..31 stay intact.
-fn thematic_admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,id:u32,state:vec4u,
+fn thematic_admin_color(base:vec3f,ll:vec2f,edge:bool,state_edge:bool,state:vec4u,
                         mpp:f32,regional:f32,relief:f32,width:f32) -> vec3f {
     var color=base;
     if (state.x&1048576u)!=0u {
@@ -385,53 +600,78 @@ fn thematic_admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,id:u32,state:vec
         let hatch=1.-smoothstep(.12,.30,abs(fract(stripe/pitch)-.5));
         color=mix(color,vec3f(.43,.12,.14),.26*hatch);
     }
-    if id!=0u && width>0. {
-        let x=fixed_admin_id(ids(at+vec2i(1,0),dims));
-        let y=fixed_admin_id(ids(at+vec2i(0,1),dims));
-        let l=fixed_admin_id(ids(at-vec2i(1,0),dims));
-        let b=fixed_admin_id(ids(at-vec2i(0,1),dims));
-        if x!=id || y!=id || l!=id || b!=id {
-            let state_edge=(x!=id && control_boundary(state,x)) || (y!=id && control_boundary(state,y))
-                || (l!=id && control_boundary(state,l)) || (b!=id && control_boundary(state,b));
-            let boundary=select(mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional),
-                vec3f(.73,.18,.19),crisis);
-            color=mix(color,boundary,width*select(select(.36,.83,state_edge),.92,crisis));
-        }
+    if edge {
+        let boundary=select(mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional),
+            vec3f(.73,.18,.19),crisis);
+        color=mix(color,boundary,width*select(select(.36,.83,state_edge),.92,crisis));
     }
     return color;
 }
 fn home_admin_lines(owner:u32,home:u32)->bool { return home!=0u && owner==home; }
+// The high bit marks an overview estimate. Prefer a direct observation
+// in the fully composited screen grid within one coarse cell. Never use
+// another estimate as a seed, including across a water pixel.
+fn resolved_land_piece(pixel:vec2i) -> u32 {
+    let value=pack4x8unorm(textureLoad(material_data,pixel,0));
+    if (value&0x80000000u)==0u {return value;}
+    var piece=value&0x7fffffffu;
+    var best=26;
+    for(var y=-5;y<=5;y++) {
+        if y*y>=best {continue;}
+        for(var x=-5;x<=5;x++) {
+            let d=x*x+y*y;
+            if d==0 || d>=best {continue;}
+            let p=pixel+vec2i(x,y);
+            if any(p<vec2i(0)) || any(p>=vec2i(view.viewport.xy)) {continue;}
+            let other=pack4x8unorm(textureLoad(material_data,p,0));
+            if other!=0u && (other&0x80000000u)==0u {
+                best=d;
+                piece=other;
+            }
+        }
+    }
+    return piece;
+}
 fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
                home:u32,regional:f32,relief:f32,width:f32) -> vec3f {
-    let id=fixed_admin_id(pixel);
+    let exact=fixed_admin_id(pixel);
+    var id=exact;
+    if view.settings.y<1.5 && (fixed_admin_state(exact).x&0xff02ffffu)==0u && fixed_admin_state(exact).z==0u {
+        let donor=palette[piece_row(land_piece(pixel))].w;
+        if donor!=0u {id=donor;}
+    }
     let state=fixed_admin_state(id);
     let unknown=vec3f(147.,147.,131.)/255.;
     let thematic=(state.x&262144u)!=0u;
-    let close_fade=smoothstep(140.,440.,mpp);
     if view.settings.y>1.5 && !(thematic && (state.x&1048576u)!=0u) {
         let commodity=unpack4x8unorm(state.w);
-        let economic=mix(base,mix(unknown,commodity.rgb,commodity.a),.78*close_fade);
+        let economic=mix(base,mix(unknown,commodity.rgb,commodity.a),.78*smoothstep(140.,440.,mpp));
         return economic;
     }
     let display=state.x>>24u;
-    let show_internal=home_admin_lines(display,home);
+    let show_internal=home_admin_lines(display,home)
+        || (!thematic && view.settings.y==1. && display!=0u && mpp<1550.);
     // id gates only the outline in the thematic pass, not heat or crisis fills.
     let own_thematic=thematic && show_internal;
     var border_id=select(0u,id,own_thematic);
     var state_edge=false;
-    if id!=0u && !own_thematic && width>0. {
-        let x=fixed_admin_id(ids(at+vec2i(1,0),dims));
-        let y=fixed_admin_id(ids(at+vec2i(0,1),dims));
-        let l=fixed_admin_id(ids(at-vec2i(1,0),dims));
-        let b=fixed_admin_id(ids(at-vec2i(0,1),dims));
+    var edge=false;
+    if id!=0u && width>0. {
+        let adjacent=adjacent_ids(at,dims,1);
+        let x=fixed_admin_id(adjacent[0]);
+        let y=fixed_admin_id(adjacent[1]);
+        let l=fixed_admin_id(adjacent[2]);
+        let b=fixed_admin_id(adjacent[3]);
         if x!=id || y!=id || l!=id || b!=id {
+            edge=true;
             state_edge=(x!=id && control_boundary(state,x)) || (y!=id && control_boundary(state,y))
                 || (l!=id && control_boundary(state,l)) || (b!=id && control_boundary(state,b));
-            if state_edge || show_internal { border_id=id; }
+            if state_edge || (show_internal && ((x!=0u && x!=id) || (y!=0u && y!=id)
+                || (l!=0u && l!=id) || (b!=0u && b!=id))) { border_id=id; }
         }
     }
     if view.settings.y>1.5 {
-        return thematic_admin_color(base,ll,at,dims,border_id,state,mpp,regional,relief,width);
+        return thematic_admin_color(base,ll,edge && border_id!=0u,state_edge,state,mpp,regional,relief,width);
     }
     let legal=country_ink(state.x&65535u);
     let controller=country_ink(state.y);
@@ -441,17 +681,15 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         ink=vec3f(.40)+.25*cos(6.283185*(vec3f(hue)+vec3f(0.,.666667,.333333)));
     }
     let form=mix(1.,relief,mix(.22,1.,regional));
-    var color=mix(base,ink*form,mix(.86,.58,regional)*close_fade);
-    let show_flag=mpp>240. && display!=0u;
+    var color=mix(base,ink*form,.135);
+    let show_flag=display!=0u;
     let occupied=((state.x>>16u)&3u)==2u;
     if show_flag || occupied {
         let bounds=bitcast<vec4f>(palette[piece_row(land_piece(pixel))+1u]);
         if show_flag {
             let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
             let flag=fixed_flag(display,bounds,center,ll,mpp,regional);
-            let polity=country_ink(display);
-            let backing=select(ink,polity.rgb,polity.a>0.);
-            color=mix(flag_backing(color,backing,mpp),flag.rgb*form,flag.a);
+            color=mix(color,terrain_print(base,flag.rgb),flag.a);
         }
         if occupied {
             let point=admin_wrapped_point(bounds,ll);
@@ -461,13 +699,26 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
             color=mix(color,mix(vec3f(.19,.20,.18),legal.rgb,legal.a*.65),.19*hatching);
         }
     }
-    let outline=width*(1.-select(0.,country_filter_strength(mpp),state_edge));
+    var outline=width*(1.-select(0.,.45*country_filter_strength(mpp),state_edge && !own_thematic));
+    if !thematic && id!=0u && width>0. && mpp>1025. && !state_edge {
+        let ring=adjacent_ids(at,dims,2);
+        var outer=false;
+        for (var i=0;i<4;i++) {
+            if control_boundary(state,fixed_admin_id(ring[i])) { outer=true; break; }
+        }
+        if outer {
+            state_edge=true;
+            border_id=id;
+            outline=width*.78*smoothstep(1025.,1250.,mpp);
+        }
+    }
     if thematic {
-        return thematic_admin_color(color,ll,at,dims,border_id,state,mpp,regional,relief,outline);
+        return thematic_admin_color(color,ll,edge && border_id!=0u,state_edge,state,mpp,regional,relief,outline);
     }
     if border_id!=0u {
-        let boundary=mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional);
-        color=mix(color,boundary,outline*select(.36,.83,state_edge));
+        let internal=select(.22,.34,home_admin_lines(display,home));
+        let boundary=select(vec3f(.30,.27,.21),vec3f(.16,.145,.13),state_edge);
+        color=mix(color,boundary,outline*select(internal,.92,state_edge));
     }
     return color;
 }
@@ -527,8 +778,12 @@ fn natural_page(uv:vec2f, zoom:u32, exact:bool) -> NaturalPage {
     let fade=f32((index>>16u)&255u)/255.;
     return NaturalPage(texel,slot,page_coverage(cell,q,rows,16u,fade));
 }
+fn page_origin(slot:i32) -> vec2i {
+    return vec2i(slot&3,(slot>>2u)&3)*264;
+}
 fn natural_page_sample(page:NaturalPage, offset:vec2f) -> vec4f {
-    return textureSampleLevel(terrain_detail,linear,(page.texel+offset)/264.,page.slot,0.);
+    let xy=vec2f(page_origin(page.slot))+page.texel+offset;
+    return textureSampleLevel(terrain_detail,linear,xy/1056.,page.slot>>4u,0.);
 }
 fn natural_surface(ll:vec2f) -> vec4f {
     let uv=natural_uv(ll);
@@ -561,17 +816,29 @@ fn water_page_area(page:u32, q:vec2f) -> u32 {
     let end=at+water_geometry[at+y_band+2u];
     var bits=water_geometry[at];
     let p=q*65472.;
-    for (var edge=at+water_geometry[at+y_band+1u];edge<end;edge+=3u) {
-        let a=water_geometry[edge];
-        let b=water_geometry[edge+1u];
-        let ay=f32(a>>16u);
-        let by=f32(b>>16u);
-        if p.y<ay || p.y>=by {continue;}
-        let ax=f32(a&65535u);
-        let bx=f32(b&65535u);
-        if p.x < mix(ax,bx,(p.y-ay)/(by-ay)) {
-            bits=bits^water_geometry[edge+2u];
+    // order_water_edges packs sixteen triples per group. Skip a group
+    // entirely above its highest endpoint, and stop at the first sorted
+    // lower endpoint above the query. The parity test itself is unchanged.
+    for (var head=at+water_geometry[at+y_band+1u];head<end;head+=48u) {
+        if p.y>=f32(water_geometry[head+1u]>>16u) {continue;}
+        let limit=min(end,head+48u);
+        for (var edge=head;edge<limit;edge+=3u) {
+            let a=water_geometry[edge];
+            let ay=f32(a>>16u);
+            if p.y<ay {
+                if edge!=head {break;}
+                continue;
+            }
+            let b=water_geometry[edge+1u];
+            let by=f32(b>>16u);
+            if p.y>=by {continue;}
+            let ax=f32(a&65535u);
+            let bx=f32(b&65535u);
+            if p.x < mix(ax,bx,(p.y-ay)/(by-ay)) {
+                bits=bits^water_geometry[edge+2u];
+            }
         }
+        if head+3u<end && p.y<f32(water_geometry[head+3u]>>16u) {break;}
     }
     if (bits>>4u)!=0u {return select(2u,3u,(bits&1u)!=0u);}
     if (bits&8u)!=0u {return 3u;}
@@ -596,14 +863,21 @@ fn geographic_water_weight() -> f32 {
     return 1.-smoothstep(2600.,4200.,view.viewport.z*EARTH);
 }
 
+fn water_sample(at:vec2u,stride:u32) -> u32 {
+    let packed=water_pixels[1u+at.y*stride+at.x/4u];
+    let value=(packed>>((at.x%4u)*8u))&255u;
+    let age=value>>2u;
+    if age==0u {return value;}
+    return ((water_pixels[0]+1u-age)<<2u)|(value&3u);
+}
+
 fn screen_water(pixel:vec2f) -> u32 {
     if view.chart_origin.w>.5 || view.viewport.z*EARTH>=4200.
         || any(pixel<vec2f(0.)) || any(pixel>=view.viewport.xy) {return 0u;}
     let at=vec2u(pixel);
-    let columns=u32(view.viewport.x);
-    let index=at.y*columns+at.x;
-    if arrayLength(&water_pixels)<columns*u32(view.viewport.y) {return 0u;}
-    return water_pixels[index];
+    let stride=(u32(view.viewport.x)+3u)/4u;
+    if arrayLength(&water_pixels)<=stride*u32(view.viewport.y) {return 0u;}
+    return water_sample(at,stride);
 }
 
 fn water_weight(sample:u32) -> f32 {
@@ -636,7 +910,7 @@ fn water_coverage(sample:u32, fallback:f32) -> f32 {
 
 fn shore_class(pixel:vec2i, size:vec2i, center:u32) -> u32 {
     let at=clamp(pixel,vec2i(0),size-1);
-    let sample=water_pixels[u32(at.y*size.x+at.x)];
+    let sample=water_sample(vec2u(at),(u32(size.x)+3u)/4u);
     // A missing or newly arriving neighbour cannot move the resident bank.
     if sample==0u || ((sample>>2u)!=(center>>2u) && water_weight(sample)<water_weight(center)) {
         return center&3u;
@@ -683,7 +957,43 @@ fn bank_field(anchor:vec2f, grid:vec2f, dx:vec2f, dy:vec2f, size:vec2i, center:u
     return field;
 }
 
+// Straight reaches fitted to QWG cross sections, stopping before bends,
+// lakes and sea mouths. Fit only the antialiasing band of each existing
+// bank. Keep the QWG sample, class, navigation and coastal pigment intact.
+fn cut_coverage(raw:Shore, ll:vec2f, a:vec2f, b:vec2f, radius:f32, mpp:f32) -> Shore {
+    let metric=vec2f(cos(radians(ll.y)),1.)*111195.;
+    let v=(b-a)*metric;
+    let d=(ll-a)*metric;
+    let t=clamp(dot(d,v)/dot(v,v),0.,1.);
+    let edge=length(d-v*t)-radius;
+    let aa=max(6.,.65*mpp/max(.5,view.chart_origin.z));
+    let fade=smoothstep(0.,360.,min(t,1.-t)*length(v))*(1.-smoothstep(82.,125.,mpp))
+        *(1.-smoothstep(65.,115.,abs(edge)));
+    let coverage=1.-smoothstep(-aa,aa,edge);
+    return Shore(raw.sample,raw.basin,mix(raw.wet,coverage,fade));
+}
 fn screen_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
+    let raw=bank_shore(pixel,ll,earth);
+    let mpp=view.viewport.z*EARTH;
+    if mpp>=125. || raw.wet<=0. || raw.wet>=1. {return raw;}
+    // Surveyed canal banks use a common metric capsule, with no geographic
+    // clipping rectangles. Empty or distant tables have a zero segment count.
+    let end=arrayLength(&city_water)-259205u;
+    let count=city_water[end];
+    var shore=raw;
+    for(var i=0u;i<count;i++) {
+        let k=end-6u*(i+1u);
+        let basin=u32(bitcast<f32>(city_water[k+5u]));
+        if basin!=0u && raw.basin!=basin {continue;}
+        let a=bitcast<vec2f>(vec2u(city_water[k],city_water[k+1u]));
+        let b=bitcast<vec2f>(vec2u(city_water[k+2u],city_water[k+3u]));
+        let radius=bitcast<f32>(city_water[k+4u]);
+        shore=cut_coverage(shore,ll,a,b,radius,mpp);
+    }
+    return shore;
+}
+
+fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
     let center=screen_water(pixel);
     if center==0u {return Shore(0u,0u,0.);}
     let size=vec2i(view.viewport.xy);
@@ -784,7 +1094,7 @@ fn exposed_page_ground(page:NaturalPage) -> vec4f {
     var sum=vec4f(0.);
     for (var y=0;y<2;y++) {
         for (var x=0;x<2;x++) {
-            let texel=textureLoad(terrain_detail,origin+vec2i(x,y),page.slot,0);
+            let texel=textureLoad(terrain_detail,page_origin(page.slot)+origin+vec2i(x,y),page.slot>>4u,0);
             let weight=select(1.-f.x,f.x,x==1)*select(1.-f.y,f.y,y==1)
                 *(1.-smoothstep(.005,.12,texel.a));
             sum+=vec4f(texel.rgb,1.)*weight;
@@ -917,7 +1227,7 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
 // Neighbouring triangles share the two copies on their common edge.
 fn material_tap(vertex:vec2i, offset:vec2f, mip:f32, weight:f32) -> vec4f {
     let key=bitcast<u32>(vertex.x)*116831u+bitcast<u32>(vertex.y)*24571u;
-    let bits=u32(landscape_random(key)*16777216.);
+    let bits=landscape_word(key)>>8u;
     let angle=f32(bits&31u)*(2.*PI/32.);
     let axis=vec2f(cos(angle),sin(angle));
     let phase=vec2f(f32((bits>>5u)&127u),f32((bits>>12u)&127u))/128.;
@@ -947,16 +1257,21 @@ fn stochastic_surface(tex:texture_2d<f32>, uv:vec2f, mip:f32) -> vec4f {
         +textureSampleLevel(tex,land_repeat,t[1].xy,t[1].z)*t[1].w
         +textureSampleLevel(tex,land_repeat,t[2].xy,t[2].z)*t[2].w;
 }
-fn landscape_random(seed: u32) -> f32 {
+fn landscape_word(seed: u32) -> u32 {
     let state = seed * 747796405u + 2891336453u;
     let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
-    return f32(((word >> 22u) ^ word) >> 8u) / 16777216.;
+    return (word >> 22u) ^ word;
+}
+
+fn landscape_random(seed: u32) -> f32 {
+    return f32(landscape_word(seed) >> 8u) / 16777216.;
 }
 
 fn ground_gradient(key: u32, offset: vec3f) -> f32 {
-    let code = u32(landscape_random(key)*16.);
+    // The high four bits select the gradient directly.
+    let code = landscape_word(key) >> 28u;
     let u = select(offset.y,offset.x,code<8u);
-    let v = select(select(offset.z,offset.x,code==12u || code==14u),offset.y,code<4u);
+    let v = select(select(offset.z,offset.x,(code&13u)==12u),offset.y,code<4u);
     return select(-u,u,(code&1u)==0u) + select(-v,v,(code&2u)==0u);
 }
 
@@ -968,11 +1283,16 @@ fn ground_field(point: vec3f) -> f32 {
     let dy = 24571u;
     let dz = 141937u;
     let key = cell.x*dx + cell.y*dy + cell.z*dz;
-    let a = mix(ground_gradient(key,f),ground_gradient(key+dx,f-vec3f(1.,0.,0.)),t.x);
-    let b = mix(ground_gradient(key+dy,f-vec3f(0.,1.,0.)),ground_gradient(key+dx+dy,f-vec3f(1.,1.,0.)),t.x);
-    let c = mix(ground_gradient(key+dz,f-vec3f(0.,0.,1.)),ground_gradient(key+dx+dz,f-vec3f(1.,0.,1.)),t.x);
-    let d = mix(ground_gradient(key+dy+dz,f-vec3f(0.,1.,1.)),ground_gradient(key+dx+dy+dz,f-vec3f(1.,1.,1.)),t.x);
-    return mix(mix(a,b,t.y),mix(c,d,t.y),t.z);
+    // Interpolate all four X edges with one copy of the gradient code.
+    var edges:vec4f;
+    for (var i=0u; i<4u; i++) {
+        let y=i&1u;
+        let z=i>>1u;
+        let start=key+y*dy+z*dz;
+        let delta=f-vec3f(0.,f32(y),f32(z));
+        edges[i]=mix(ground_gradient(start,delta),ground_gradient(start+dx,delta-vec3f(1.,0.,0.)),t.x);
+    }
+    return mix(mix(edges.x,edges.y,t.y),mix(edges.z,edges.w,t.y),t.z);
 }
 
 fn sediment_structure(earth:vec3f, footprint:f32) -> vec2f {
@@ -1000,14 +1320,37 @@ fn ground_material_weight(water: f32, mpp: f32) -> f32 {
     return detail*(1.-smoothstep(.04,.65,water));
 }
 
+fn ground_temperature(color:vec3f,earth:vec3f,water:f32,mpp:f32,damp:f32,grade:f32) -> vec3f {
+    if water>.001 || mpp>=62.5 {return color;}
+    let field=ground_field(earth*(EARTH/680.));
+    let warmth=clamp(2.75*field+.47*(.45-damp)+.14*grade,-1.,1.);
+    let shift=vec3f(1.,.18,-.81)*warmth*mix(.077,.052,grade);
+    return color*(1.+shift*(1.-smoothstep(25.5,62.5,mpp)));
+}
+
 fn land_pigment(color:vec3f, earth:vec3f, water:f32, mpp:f32) -> vec3f {
     // Use the rendered cover hue so soil, forest and shaded relief retain
     // their boundaries while the parent and child pages share this detail.
     let dry=1.-smoothstep(.01,.28,water);
     let chroma=land_chroma(color);
     let cover=smoothstep(.04,.19,chroma.y)*(1.-smoothstep(.10,.27,-chroma.x));
+    // Earth-fixed speckle and temperature drift need no new sampler,
+    // page or time input. Exclude wet pixels before changing the palette.
+    var ground=color;
+    if water<=.001 && mpp<62.5 {
+        // Unit sphere coordinates avoid the longitude seam. Only the fine
+        // octave rolls off when a pixel covers more than one seed.
+        let metres=earth*EARTH;
+        let cell=floor(metres/28.);
+        let sub=floor(metres/9.);
+        let close=1.-smoothstep(25.5,62.5,mpp);
+        let coarse=hash(cell.xy+cell.z*vec2f(.37,.69))-.5;
+        let fine=hash(sub.yz+sub.x*vec2f(.71,.41))-.5;
+        let grain=(.044*coarse+.016*fine*close)*close;
+        ground=color+grain;
+    }
     let amount=dry*cover*(1.-smoothstep(2300.,5400.,mpp));
-    if amount<=.001 {return color;}
+    if amount<=.001 {return ground;}
     let luma=dot(color,vec3f(.24,.65,.11));
     var tone=(color-vec3f(luma))*.17;
     let p=earth*(EARTH/2170.);
@@ -1016,7 +1359,7 @@ fn land_pigment(color:vec3f, earth:vec3f, water:f32, mpp:f32) -> vec3f {
             +ground_field(p.zxy*3.17+vec3f(3.2,1.7,6.8))*.28*(1.-smoothstep(82.,290.,mpp));
         tone+=soil*vec3f(.085,.057,.022)*(1.-smoothstep(240.,720.,mpp));
     }
-    return clamp(color+tone*amount,vec3f(0.),vec3f(1.));
+    return clamp(ground+tone*amount,vec3f(0.),vec3f(1.));
 }
 
 const BIOME_FOREST_BROADLEAF:i32=0;
@@ -1123,20 +1466,18 @@ fn sample_pbr_layer(earth: vec3f, mpp: f32, layer: i32, period: f32) -> PbrSampl
     var world_normal = vec3f(0.);
     var rough = 0.;
     var ao = 0.;
-    if pw.x > 0. {
-        let s = sample_pbr_plane(p.zy + vec2f(.16,.39),layer,period,mpp,broad_mix);
-        let w = pw.x / wsum;
-        albedo += s.albedo*w; height += s.height*w; world_normal += vec3f(0.,s.normal_xy.y,s.normal_xy.x)*w; rough += s.roughness*w; ao += s.ao*w;
-    }
-    if pw.y > 0. {
-        let s = sample_pbr_plane(p.xz + vec2f(.82,.33),layer,period,mpp,broad_mix);
-        let w = pw.y / wsum;
-        albedo += s.albedo*w; height += s.height*w; world_normal += vec3f(s.normal_xy.x,0.,s.normal_xy.y)*w; rough += s.roughness*w; ao += s.ao*w;
-    }
-    if pw.z > 0. {
-        let s = sample_pbr_plane(p.xy + vec2f(.37,.68),layer,period,mpp,broad_mix);
-        let w = pw.z / wsum;
-        albedo += s.albedo*w; height += s.height*w; world_normal += vec3f(s.normal_xy.x,s.normal_xy.y,0.)*w; rough += s.roughness*w; ao += s.ao*w;
+    let uv=mat3x2f(p.zy+vec2f(.16,.39),p.xz+vec2f(.82,.33),p.xy+vec2f(.37,.68));
+    for (var i=0u;i<3u;i++) {
+        if pw[i]<=0. {continue;}
+        let s=sample_pbr_plane(uv[i],layer,period,mpp,broad_mix);
+        let w=pw[i]/wsum;
+        let n=s.normal_xy;
+        let normals=mat3x3f(vec3f(0.,n.y,n.x),vec3f(n.x,0.,n.y),vec3f(n,0.));
+        albedo+=s.albedo*w;
+        height+=s.height*w;
+        world_normal+=normals[i]*w;
+        rough+=s.roughness*w;
+        ao+=s.ao*w;
     }
     let normal_fade = 1. - smoothstep(260.,1800.,mpp);
     // The UV normal gradient of each projection has different world axes.
@@ -1196,14 +1537,7 @@ fn close_terrain(ll:vec2f,footprint:f32,base:vec4f) -> vec4f {
         if base.a<0. {return vec4f(base.rgb,mix(base.a,occupied.r,surveyed*weight*crop));}
         let other=max(0.,1.-dot(occupied,vec3f(1.)));
         let crop_ink=vec3f(.57,.54,.36);
-        var crop_surface=crop_ink;
-        let parcel_weight=1.-smoothstep(120.,180.,footprint);
-        if occupied.b>.12 && parcel_weight>0. {
-            let crop=occupied.b*(1.-smoothstep(.04,.26,occupied.r));
-            let contact=FarmContact(vec2f(0.),vec2f(0.),0.,0.,0.,LandscapePage(vec2f(0.),-1,-1,0.,0.));
-            crop_surface=mix(crop_ink,cultivated_fields(crop_ink,ll,landscape_world(ll),footprint,0.,contact),
-                smoothstep(.12,.72,crop)*parcel_weight);
-        }
+        let crop_surface=fields_1900(crop_ink,ll,landscape_world(ll),footprint,0.,occupied.b);
         let dry=1.-occupied.r;
         let surface=(other*vec3f(.43,.51,.33)
             +occupied.g*vec3f(.255,.41,.31)
@@ -1332,8 +1666,11 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
     let ripple_share = 1. - smoothstep(30., 94., mpp);
     let swell_w = mix(.58, .26, middle_share) * mix(1., .70, ripple_share)
         * (1. - smoothstep(1400., 16000., mpp)) * smoothstep(.18, .82, openness);
-    let mid_w = .42 * middle_share * mix(1., .78, ripple_share) * mix(.38, 1., openness);
-    let close_w = close_wave_share(mpp) * wm.sea_blend;
+    // Large lakes carry resolved crests too. Sheltered shore pixels
+    // retain the fetch attenuation and the marine keyline stays separate.
+    let close_w = close_wave_share(mpp) * max(wm.sea_blend, smoothstep(.18,.82,wm.fetch));
+    let mid_w = .42 * middle_share * mix(1., .78, ripple_share) * mix(.38, 1., openness)
+        * (1. - .30 * close_w);
     let fine_w = .34 * ripple_share * mix(.65, 1., openness) * (1. - close_w);
 
     var n_xy = vec2f(0.);
@@ -1471,28 +1808,21 @@ fn military_mark(mark:MilitaryMark,point:vec2f,band:u32,legacy:bool,pixel_m:vec2
 }
 
 fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:vec4u,
-                       base_mpp:f32,regional:f32,relief_light:f32,ink:vec3f,datum:vec4f) -> vec3f {
+                       base_mpp:f32,regional:f32,relief_light:f32,datum:vec4f) -> vec3f {
     var color=base;
-    let close_fade=smoothstep(140.,440.,base_mpp);
-    let print_weight=mix(.12,.68,smoothstep(log(300.),log(6500.),log(max(base_mpp,1.))))
-        *close_fade;
-    let fill=mix(.86*close_fade,print_weight,regional)*select(0.,1.,id.x!=0u&&datum.a>0.);
     let emphasis=select(.18,1.,id.x==u32(view.map_style.x));
     let ink_form=mix(mix(1.,relief_light,.22),relief_light,regional);
-    let ink_value=dot(ink,vec3f(.2126,.7152,.0722));
-    let region_ink=mix(vec3f(ink_value),ink,mix(.26,.67,emphasis))*mix(.86,1.04,emphasis);
-    color=mix(color,mix(ink,region_ink,regional)*ink_form,fill);
-    if id.x!=0u && datum.a>0. && base_mpp<300. {
-        let luminance=dot(color,vec3f(.2126,.7152,.0722));
-        color=mix(color,vec3f(1.),close_fade*max(.18-luminance,0.)/max(1.-luminance,.0001));
-    }
-    if base_mpp>240. && view.settings.z>.5 && datum.a>0. {
+    if view.settings.z>.5 && id.x!=0u && datum.a>0. {
         let aspect=flag_aspect();
         var flag_uv=vec2f(0.);
         var span=0.;
         var slot=0u;
+        var svg=vec4f(0.,0.,0.,-1.);
         var backing=datum.rgb;
         var resolved=false;
+        var frame:vec4f;
+        var center:vec2f;
+        var controller=id.x;
         if tile.administration.x!=0u && view.administration.w>128u {
             let fine=political_dimensions(true);
             let pixel=ids(vec2i(floor(uv*vec2f(fine))),fine);
@@ -1508,52 +1838,58 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
             if admin==0u {
                 let sx=select(-1,1,fract(uv.x*f32(dims_id.x))>.5);
                 let sy=select(-1,1,fract(uv.y*f32(dims_id.y))>.5);
-                var p=ids(at+vec2i(sx,0),dims_id);
-                var pa=fixed_admin_id(p);
-                if pa==0u || p.x!=id.x { p=ids(at+vec2i(0,sy),dims_id); pa=fixed_admin_id(p); }
-                if pa==0u || p.x!=id.x { p=ids(at+vec2i(-sx,0),dims_id); pa=fixed_admin_id(p); }
-                if pa==0u || p.x!=id.x { p=ids(at+vec2i(0,-sy),dims_id); pa=fixed_admin_id(p); }
-                if pa!=0u && p.x==id.x {
-                    piece=land_piece(p);
-                    admin=pa;
+                let taps=array<vec2i,4>(vec2i(sx,0),vec2i(0,sy),vec2i(-sx,0),vec2i(0,-sy));
+                for (var i=0u;i<4u;i++) {
+                    let p=ids(at+taps[i],dims_id);
+                    let pa=fixed_admin_id(p);
+                    if pa!=0u && p.x==id.x {
+                        piece=land_piece(p);
+                        admin=pa;
+                        break;
+                    }
                 }
             }
             let display=fixed_admin_state(admin).x>>24u;
             if admin!=0u {
-                let frame=bitcast<vec4f>(palette[piece_row(piece)+1u]);
-                let center=bitcast<vec2f>(palette[piece_row(piece)].yz);
+                frame=bitcast<vec4f>(palette[piece_row(piece)+1u]);
+                center=bitcast<vec2f>(palette[piece_row(piece)].yz);
                 let plane=flag_plane(frame,center,ll,base_mpp,aspect);
-                flag_uv=flag_uv_from_plane(plane.xy,aspect);
+                flag_uv=cover_uv(frame,center,ll);
                 span=plane.z;
-                slot=u32(textureLoad(flag_poses,vec2i(2,i32(display)),0).z);
-                let polity=country_ink(display);
-                if display!=0u && polity.a>0. { backing=polity.rgb; }
+                slot=flag_slot(flag_pose(2,i32(display)));
+                controller=display;
+                backing=flag_backing(display,backing);
                 resolved=true;
             }
         }
         if !resolved {
             let row=i32(id.x);
-            let frame=textureLoad(flag_poses,vec2i(0,row),0);
-            let transform=textureLoad(flag_poses,vec2i(1,row),0);
-            let rotation=textureLoad(flag_poses,vec2i(2,row),0);
+            frame=flag_pose(0,row);
+            let transform=flag_pose(1,row);
+            let rotation=flag_pose(2,row);
             let east=frame.z+select(0.,360.,frame.z<frame.x);
-            let center=.5*vec2f(frame.x+east,frame.y+frame.w);
+            center=.5*vec2f(frame.x+east,frame.y+frame.w);
             let plane=flag_plane(frame,center,ll,base_mpp,aspect);
             let rotated=mat2x2f(rotation.xy,vec2f(-rotation.y,rotation.x))*plane.xy;
             flag_uv=flag_uv_from_plane(rotated*sqrt(abs(transform.x*transform.y)),aspect)+transform.zw;
             span=plane.z;
-            slot=u32(rotation.z);
+            slot=flag_slot(rotation);
         }
-        let visibility=flag_visibility(span,base_mpp,view.viewport.xy);
-        var flag=vec4f(0.);
-        if visibility>0. { flag=political_flag(slot,flag_uv); }
+        if controller!=0u && flag_pose(3,i32(controller)).x>0. {
+            svg=fixed_flag(controller,frame,center,ll,base_mpp,regional);
+        }
+        let visibility=select(flag_visibility(span,view.viewport.xy),1.,svg.a>=0.);
+        var flag=svg;
+        if svg.a<0. {flag=political_flag(slot,flag_uv);}
         let print_strength=mix(.62,.82,smoothstep(.60,.96,emphasis))
             *mix(1.,.68,smoothstep(120.,340.,span));
         let weight=mix(1.,flag_weight(base_mpp)*print_strength,regional)*visibility*flag.a*datum.a;
         let regional_tone=mix(vec3f(dot(flag.rgb,vec3f(.2126,.7152,.0722))),flag.rgb,mix(.76,.94,emphasis));
         let peak=max(regional_tone.r,max(regional_tone.g,regional_tone.b));
         let regional_print=regional_tone*(mix(.84,.98,emphasis)/(1.+.25*peak));
-        color=mix(flag_backing(color,backing,base_mpp),mix(flag.rgb,regional_print,regional)*ink_form,weight);
+        let pigment=mix(flag.rgb,regional_print,regional);
+        let printed=mix(pigment*ink_form,terrain_print(base,pigment),regional);
+        color=mix(backing,printed,weight);
     }
     return color;
 }
@@ -1571,7 +1907,7 @@ fn country_filter_strength(mpp:f32) -> f32 {
 
 fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:vec2i,
                        primary:vec4u,fixed:bool,mpp:f32,regional:f32,relief:f32) -> vec3f {
-    let strength=country_filter_strength(mpp);
+    let strength=country_filter_strength(mpp)*select(1.,smoothstep(650.,800.,mpp),fixed);
     if strength<=0. {return painted;}
     // Interpolate color coverage around texel centres; IDs remain exact.
     let grid=uv*vec2f(dims)-.5;
@@ -1590,11 +1926,14 @@ fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:
         if all(country_region(pixel,fixed)==region) {continue;}
         var neighbor=base;
         if fixed {
-            neighbor=admin_color(base,ll,tap,dims,pixel,mpp,u32(view.map_style.x),regional,relief,0.);
+            // Filter the stroke only. QWG handles water and unassigned
+            // texels must not outline pinholes or borrow a foreign flag.
+            if region.w==0u || fixed_admin_id(pixel)==0u {continue;}
+            own_coverage-=weight;
+            continue;
         } else if pixel.x!=0u {
             let datum=country_ink(pixel.x);
-            let ink=mix(vec3f(.58,.58,.52),datum.rgb,datum.a*view.settings.z);
-            neighbor=legacy_country_fill(base,ll,uv,tap,dims,pixel,mpp,regional,relief,ink,datum);
+            neighbor=legacy_country_fill(base,ll,uv,tap,dims,pixel,mpp,regional,relief,datum);
             if pixel.x==u32(view.selection.x) {
                 neighbor=mix(neighbor,vec3f(1.,.78,.31),.24);
             }
@@ -1602,13 +1941,295 @@ fn smooth_country_fill(painted:vec3f,base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims:
         own_coverage-=weight;
         color+=(neighbor-painted)*weight*strength;
     }
-    let border=1.-smoothstep(.025,.22,abs(own_coverage-.5));
-    let boundary=mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional);
-    return mix(color,boundary,border*strength*.26*smoothstep(140.,440.,mpp));
+    let d=abs(own_coverage-.5);
+    let border=1.-smoothstep(.025,.22,d);
+    return mix(color,vec3f(.16,.145,.13),border*strength*.72);
+}
+
+// Resolve once in the cached ground pass. One texel stores two independent
+// channels, built density and a wider transition to cultivated outskirts.
+// Read the same road centreline and park axes used by placement.
+fn town_point(at:u32) -> vec2f {
+    return vec2f(bitcast<f32>(city_water[at]),bitcast<f32>(city_water[at+1u]));
+}
+
+// January 1 = 0. Shift six calendar months before evaluating southern sites.
+// Centres are mid-April, July, October and January in the local year.
+fn local_season(lat:f32)->f32 {
+    return fract((view.north.w+select(0.,6.,lat<0.)+8.5)/12.)*4.;
+}
+
+fn winter_snow(lat:f32,height:f32,phase:f32)->f32 {
+    if abs(lat)<23.5 {return 0.;}
+    let winter=1.-smoothstep(.24,.50,abs(phase-3.));
+    return winter*smoothstep(36.,58.,abs(lat)+.011*max(0.,height));
+}
+
+// Decode to areas before interpolating. A rice fraction must not bleed
+// from an almost empty cell into a neighbouring wheat-growing region.
+fn hyde_cell(p:vec2i,root:u32,dir:u32)->vec3f {
+    let tile=vec2u(vec2i((p.x+4320)%4320,clamp(p.y,0,2159)));
+    let page=city_water[root+dir+tile.y/12u*360u+tile.x/12u];
+    if page==0u {return vec3f(0.);}
+    let idx=tile.y%12u*12u+tile.x%12u;
+    let bits=city_water[root+page+idx/4u]>>((idx%4u)*8u);
+    let q=vec2f(vec2u(bits,bits>>3u)&vec2u(7u))/7.;
+    return vec3f(q*q,q.x*q.x*f32((bits>>6u)&3u)/3.);
+}
+
+fn hyde_cover(ll:vec2f)->vec3f {
+    let size=arrayLength(&city_water);
+    if size<64806u {return vec3f(0.);}
+    let root=city_water[size-4u];
+    let dir=city_water[root+64801u];
+    if dir==0u {return vec3f(0.);}
+    // North to south, twelve centres per degree, across sparse page seams.
+    let pixel=(vec2f(ll.x,-ll.y)+vec2f(180.,90.))*12.-.5;
+    let p=vec2i(floor(pixel));
+    let f=smoothstep(vec2f(0.),vec2f(1.),fract(pixel));
+    return mix(mix(hyde_cell(p,root,dir),hyde_cell(p+vec2i(1,0),root,dir),f.x),
+               mix(hyde_cell(p+vec2i(0,1),root,dir),hyde_cell(p+vec2i(1,1),root,dir),f.x),f.y);
+}
+
+fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,snow_cover:f32,suitable:f32)->vec3f {
+    if mpp>=145. || suitable<=.001 || view.road_layer.x==4u {return base;}
+    let area=hyde_cover(ll);
+    let amount=area.x+.60*area.y;
+    if amount<=.005 {return base;}
+    let arable=area.x/amount;
+    let rice=area.z/max(.001,area.x);
+    let broad=ground_field(world*(EARTH/1410.));
+    let fine=ground_field(world.zxy*(EARTH/230.))*(1.-smoothstep(42.,130.,mpp));
+    let moisture=clamp(.46+.64*broad+.33*fine+.19*rice,0.,1.);
+    let phase=local_season(ll.y);
+    // Two green growing cycles in the tropics, with no winter rest.
+    let cycle=1.+.32*sin(PI*(phase+.48*broad));
+    let season=select(phase,cycle,abs(ll.y)<23.5);
+    let delta=abs(vec4f(0.,1.,2.,3.)-season);
+    let w=1.-smoothstep(vec4f(.20),vec4f(.80),min(delta,4.-delta));
+    let spring=mix(vec3f(.37,.277,.191),vec3f(.51,.649,.281),moisture);
+    let summer=mix(vec3f(.355,.548,.207),vec3f(.204,.478,.241),moisture);
+    let harvest=mix(vec3f(.787,.562,.229),vec3f(.886,.753,.34),moisture);
+    let fallow=mix(vec3f(.69,.598,.443),vec3f(.556,.482,.356),moisture);
+    let crop=spring*w.x+summer*w.y+harvest*w.z+fallow*w.w;
+    let meadow=vec3f(.495,.599,.312)*w.x+vec3f(.329,.492,.245)*w.y
+        +vec3f(.57,.55,.301)*w.z+vec3f(.598,.539,.405)*w.w;
+    let snow=snow_cover*smoothstep(-.48,.65,.23+broad+.34*fine);
+    let tint=mix(mix(meadow,crop,arable),vec3f(.835,.822,.778),snow);
+    let light=clamp(dot(base,vec3f(.28,.57,.15))-.48,-.24,.24);
+    let density=smoothstep(.005,.47,amount*(1.+.58*broad+.24*fine));
+    let opacity=.84*density*suitable*(1.-smoothstep(65.,145.,mpp));
+    return mix(base,tint*(1.+.63*light+.095*fine+.055*broad),opacity);
+}
+
+fn corridor_list(ll:vec2f,root:u32)->u32 {
+    let directory=city_water[root+64800u];
+    if directory==0u {return 0u;}
+    let cell=vec2u(clamp(floor((ll+vec2f(180.,90.))*16.),vec2f(0.),vec2f(5759.,2879.)));
+    let page=city_water[root+directory+cell.y/16u*360u+cell.x/16u];
+    if page==0u {return 0u;}
+    let row=city_water[root+page+cell.y%16u];
+    let bit=1u<<(cell.x%16u);
+    if (row&bit)==0u {return 0u;}
+    return city_water[root+page+(row>>16u)+countOneBits(row&(bit-1u))];
+}
+
+// Ferry, sea and shore transfers never enter the land index.
+fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
+    if wet>=.65 || mpp>=250. || view.road_layer.x==4u {return base;}
+    let town=town_ground(base,ll,world,wet,mpp);
+    if mpp>=145. {return town;}
+    let root=city_water[arrayLength(&city_water)-4u];
+    let list=corridor_list(ll,root);
+    if list==0u {return town;}
+    let metres=vec2f(cos(radians(ll.y)),1.)*111195.;
+    var best=vec2f(1e15);
+    var grade=vec2u(0u);
+    var road_axis=vec2f(0.);
+    var rail_axis=vec2f(0.);
+    var road_delta=vec2f(0.);
+    var rail_delta=vec2f(0.);
+    var station=0.;
+    let runs=city_water[root+list];
+    for(var i=0u;i<runs;i++){
+        let run=city_water[root+list+1u+i];
+        var p=root+(run&0x3fffffu);
+        let end=p+3u*(run>>22u);
+        var a=(town_point(p)-ll)*metres;
+        for(;p<end;p+=3u){
+            let b=(town_point(p+3u)-ll)*metres;
+            let dir=b-a;
+            let len2=max(dot(dir,dir),.001);
+            let t=clamp(-dot(a,dir)/len2,0.,1.);
+            let delta=a+dir*t;
+            a=b;
+            let dist=dot(delta,delta);
+            let info=city_water[p+2u];
+            let kind=info>>31u;
+            if dist>best[kind] || (dist==best[kind] && grade[kind]>=(info>>30u)) {continue;}
+            best[kind]=dist;
+            grade[kind]=info>>30u;
+            let axis=dir*inverseSqrt(len2);
+            if kind==0u {
+                road_axis=axis;
+                road_delta=delta;
+            } else {
+                rail_axis=axis;
+                rail_delta=delta;
+                station=f32(info&0x3fffffffu)+t*sqrt(len2);
+            }
+        }
+    }
+    let px=min(72.,mpp);
+    let aa=max(6.,px*.68);
+    let fade=(1.-smoothstep(95.,145.,mpp))*(1.-smoothstep(.01,.48,wet));
+    let rw=select(max(23.,px*.75),max(36.,px*1.03),grade.x==1u);
+    let twin=grade.y==3u;
+    let ballast=select(max(39.,px*1.08),max(58.,px*1.52),twin);
+    var road=sqrt(best.x);
+    let rail=sqrt(best.y);
+    // Displace the road only along shared alignments. A crossing keeps its junction.
+    let parallel=smoothstep(.83,.98,abs(dot(road_axis,rail_axis)));
+    if parallel>0. && road<310. && rail<310. {
+        let normal=vec2f(-rail_axis.y,rail_axis.x);
+        let separation=dot(road_delta-rail_delta,normal);
+        let offset=max(0.,rw+ballast+px*.48-abs(separation));
+        let side=select(-1.,1.,separation>=-1.);
+        road=length(road_delta+normal*side*parallel*offset);
+    }
+    let edge=1.-smoothstep(rw-aa*.32,rw+aa,road);
+    let core=1.-smoothstep(rw*.48,rw*.83+aa*.28,road);
+    let fill=select(vec3f(.53,.408,.304),vec3f(.674,.624,.544),grade.x==1u);
+    var color=mix(town,mix(vec3f(.382,.337,.285),fill,core),edge*fade*.93);
+    if rail<ballast+aa {
+        let bed=1.-smoothstep(ballast-aa*.44,ballast+aa,rail);
+        let sleeper=smoothstep(.15,.88,cos(station*.05236))*(1.-smoothstep(34.,64.,mpp));
+        let line=abs(rail-select(.0,ballast*.51,twin));
+        let track=1.-smoothstep(ballast*.10,ballast*.25+aa*.54,line);
+        let gravel=mix(vec3f(.335,.339,.332),vec3f(.184,.171,.156),sleeper);
+        color=mix(color,mix(gravel,vec3f(.098,.109,.119),track),bed*fade);
+    }
+    return color;
+}
+
+// Natural relief supplies suitability and elevation for this fragment.
+// Apply historical town limits here, after the surveyed surface weights
+// are known. Modern built cover extends far beyond the 1900 settlements.
+var<private> farm_site:vec2f;
+fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
+    if wet>=.65 || mpp>=310. || view.road_layer.x==4u {return base;}
+    let root=city_water[arrayLength(&city_water)-4u];
+    let bin=vec2u(clamp(floor(ll)+vec2f(180.,90.),vec2f(0.),vec2f(359.,179.)));
+    var link=city_water[root+bin.y*360u+bin.x];
+    var cover=vec2f(0.);
+    var stone=vec3f(0.);
+    var plaza=0.;
+    var park_distance=10.;
+    var road_distance=1e6;
+    var edge=1e6;
+    var rural=1.;
+
+    loop {
+        if link==0u {break;}
+        let head=root+city_water[root+link];
+        link=city_water[root+link+1u];
+        let origin=town_point(head);
+        let factors=town_point(head+2u);
+        let side=city_water[head+4u];
+        let radius=bitcast<f32>(city_water[head+6u]);
+        let dl=ll-origin;
+        let local=vec2f(dl.x-round(dl.x/360.)*360.,dl.y)*factors;
+        let metres=111195./factors.y;
+        let d=local*metres;
+        let r=length(d);
+        let interval=bitcast<f32>(city_water[head+10u]);
+        let station=r/interval;
+        let uv=local+f32(side-1u)*.5;
+        let inside=all(uv>=vec2f(0.)) && all(uv<vec2f(f32(side-1u)));
+        if !inside && station>=24. {continue;}
+        let parks=head+11u+city_water[head+7u]*2u;
+        let roads=parks+city_water[head+8u]*4u;
+        let count=city_water[head+9u];
+        let mask=roads+count*50u;
+        edge=min(edge,r-radius);
+        rural=min(rural,smoothstep(.72,1.52,r/max(1.,radius)));
+        if station<24. {
+            for(var j=0u;j<count;j++){
+                let path=roads+j*50u;
+                let gate=town_point(path);
+                let limit=length(gate);
+                let at=path+u32(station)*2u;
+                let start=select(town_point(at),vec2f(0.),station<1.);
+                var curve=mix(start,town_point(at+2u),fract(station));
+                if limit>0. {
+                    if r>=limit {road_distance=min(road_distance,distance(d,gate));continue;}
+                    let left=limit-floor(station)*interval;
+                    if left<interval {curve=mix(start,gate,fract(station)*interval/max(.01,left));}
+                }
+                // Interpolated chords fall inside the sampled radius at bends.
+                let center=curve*(r/max(.01,length(curve)));
+                road_distance=min(road_distance,distance(d,center));
+            }
+        }
+        if !inside {continue;}
+        let packed=city_water[mask];
+        let texel=vec2f(vec2u(packed&255u,(packed>>8u)&255u))+uv+.5;
+        let weight=textureSampleLevel(layouts,linear,texel/256.,i32(packed>>16u)+2,0.).ag;
+        if weight.x+weight.y>cover.x+cover.y {
+            stone=unpack4x8unorm(city_water[head+5u]).rgb;
+        }
+        cover=max(cover,weight);
+        for(var k=head+11u;k<parks;k+=2u){
+            let dist=length(local-town_point(k))*metres;
+            plaza=max(plaza,1.-smoothstep(145.,355.,dist));
+        }
+        for(var k=parks;k<roads;k+=4u){
+            let v=d-town_point(k);
+            let axis=town_point(k+2u);
+            let pos=vec2f(dot(v,axis),dot(v,vec2f(-axis.y,axis.x))/.62)/dot(axis,axis);
+            park_distance=min(park_distance,length(pos));
+        }
+    }
+    let open=rural*(1.-smoothstep(.01,.43,cover.x));
+    var ground=fields_1900(base,ll,world,mpp,farm_site.y,farm_site.x*open);
+    if edge>=8500. && cover.x<.001 {return ground;}
+    let drift=ground_field(world*(EARTH/790.));
+    let fine=ground_field(world.zxy*(EARTH/186.)+vec3f(1.6,4.7,2.2));
+    let grain=ground_field(world.yzx*(EARTH/91.));
+    let lane=1.-smoothstep(.012,.085+.001*mpp,abs(fine+.29*drift));
+    let urban=smoothstep(.03,.9,cover.x+.11*drift);
+    let minor=1.-smoothstep(.012,.088,abs(drift+.16*fine));
+    let paving=stone*(.96+.060*grain+.04*drift)+lane*.048+.03*fine+minor*.054;
+    ground=mix(ground,paving,urban);
+    let lawn=vec3f(.28,.39,.23)+.096*drift+.058*fine;
+    let park=1.-smoothstep(.79,1.16,park_distance+drift*.31+fine*.18);
+    ground=mix(ground,lawn,park*.96);
+    let main=max(urban,.24*(1.-smoothstep(-500.,920.,edge)));
+    let half_width=mix(14.,39.+drift*9.,main);
+    let shoulder=max(9.,mpp*.73);
+    let stripe=1.-smoothstep(half_width-shoulder,half_width+shoulder,road_distance);
+    let verge=1.-smoothstep(half_width+9.,half_width+38.,road_distance);
+    let flagstone=mix(stone,vec3f(.72,.69,.59),.52)+grain*.036+lane*.022;
+    let avenue=mix(vec3f(.636,.568,.484),flagstone,urban);
+    ground=mix(ground,stone*.91+grain*.035,verge*main*.30);
+    ground=mix(ground,avenue,stripe*(.49+.39*main)*(1.-smoothstep(6800.,8500.,edge)));
+    ground=mix(ground,flagstone,plaza*.83);
+    let fade=(1.-smoothstep(100.,250.,mpp))*(1.-smoothstep(.02,.65,wet));
+    return mix(base,ground,fade);
+}
+
+fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> vec4f {
+    let terrain=water_surface(ll,shore,natural_surface(ll),under,0.,pixel);
+    let mpp=view.viewport.z*EARTH;
+    if view.close_sample.x>0. && mpp<LAND_DETAIL_MPP {
+        let foreshortening=mix(max(.25,dot(world,view.chart_forward.xyz)),1.,view.viewport.w);
+        return close_terrain(ll,mpp/(foreshortening*max(.3,view.chart_origin.z)),terrain);
+    }
+    return terrain;
 }
 
 fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Shore, survey_streets:bool) -> vec3f {
-    let dims=vec2f(textureDimensions(terrain_data));
+    let dims=vec2f(tile.administration.zy);
     let du=1./dims;
     let lat=radians(ll.y);
     let metres=(tile.extent.zw-tile.extent.xy)*111195.*vec2f(max(.035,cos(lat)),1.);
@@ -1669,12 +2290,10 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             color=mix(color,rock,smoothstep(.31,1.38,slope)*.48*(1.-urban));
         }
         let southward=grad.y/max(.13,slope);
-        let snowline=mix(4150.,850.,cold*season_strength)-max(0.,abs(ll.y)-44.)*74.;
-        let snow=smoothstep(snowline-190.,snowline+320.,z-160.*southward)*(1.-.53*forest);
-        if !use_natural && has_cover {
-            color=mix(color,vec3f(.90,.94,.93),snow*.91);
-        }else if ll.y< -60. {
-            color=mix(color,mix(vec3f(.70,.78,.81),vec3f(.84,.88,.89),smoothstep(.04,.82,log_height)),.80);
+        if !use_natural {
+            let snowline=snow_limits(ll.y,.46).y;
+            let snow=smoothstep(snowline-190.,snowline+320.,z-160.*southward)*(1.-.53*forest);
+            color=mix(color,vec3f(.85,.90,.91),snow*.91);
         }
         let sun=normalize(vec3f(-.69,-.72,1.));
         let normal=normalize(vec3f(-grad*1.5,1.));
@@ -1682,20 +2301,35 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         color *= relief_light;
     }
     if use_natural {
-        terrain=water_surface(ll,shore,natural_surface(ll),color,0.,pixel);
-        color=terrain.rgb;
-        if view.close_sample.x>0. && base_mpp<LAND_DETAIL_MPP {
-            let foreshortening=mix(max(.25,dot(normal_world,view.chart_forward.xyz)),1.,view.viewport.w);
-            let detail_footprint=base_mpp/(foreshortening*max(.3,view.chart_origin.z));
-            terrain=close_terrain(ll,detail_footprint,terrain);
-            color=terrain.rgb;
+        var reused=false;
+        if tile.administration.x==4u && view.chart_forward.w>.5 {
+            let old=pixel*tile.edge_ready.xy+tile.edge_ready.zw;
+            if all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5) {
+                // Only reuse interiors. Redraw mixed coverage from current QWG.
+                let cached=textureSampleLevel(city_data,linear,old/view.viewport.xy,0.);
+                let dry=cached.a<=.60 && shore.wet==0. && (shore.sample&3u)==1u;
+                let wet=cached.a==1. && shore.wet==1. && (shore.sample&2u)!=0u;
+                // A full QWG water pixel cannot receive political ink. On
+                // the regional chart its solar lighting weight is zero.
+                if wet {return theme_grade_color(cached.rgb,normal_world,1.);}
+                if dry {
+                    color=cached.rgb;
+                    terrain=vec4f(color,0.);
+                    relief_light=cached.a*2.;
+                    reused=true;
+                }
+            }
         }
-        color=landscape_relief(color,ll,normal_world,terrain.a,base_mpp,survey_streets);
-        if view.chart_origin.w <= .5 {
-            color=land_pigment(color,normal_world,terrain.a,base_mpp);
-            color=natural_water_color(color,ll,normal_world,pixel,0.,terrain.a,base_mpp,shore);
+        if !reused {
+            terrain=natural_ground(ll,pixel,normal_world,shore,color);
+            color=landscape_relief(terrain.rgb,ll,normal_world,terrain.a,base_mpp,survey_streets);
+            color=district_ground(color,ll,normal_world,terrain.a,base_mpp);
+            if view.chart_origin.w <= .5 {
+                color=land_pigment(color,normal_world,terrain.a,base_mpp);
+                color=natural_water_color(color,ll,normal_world,pixel,0.,terrain.a,base_mpp,shore);
+            }
+            relief_light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
         }
-        relief_light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
     } else if tile.options.y>=5. {
         let level = log2(max(1.,base_mpp/min(dx,dy)));
         let source = textureSampleLevel(material_data,linear,uv,level);
@@ -1754,9 +2388,10 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
     }
     var bridges=0.;
     if tile.options.z>.5 && (!use_natural || view.selection.y>.5) {
-        let buildings=textureSampleLevel(city_data,linear,uv,0.).rg;
+        var buildings=textureSampleLevel(city_data,linear,uv,0.).rg;
         let detail=1.-smoothstep(16.,66.,base_mpp);
-        let edge=textureSampleLevel(city_data,linear,uv-vec2f(du.x,du.y)*.82,0.).r;
+        var edge=textureSampleLevel(city_data,linear,uv-vec2f(du.x,du.y)*.82,0.).r;
+        if tile.options.z==1.25 { buildings=buildings.gr; edge=0.; }
         let shadow=max(0.,edge-buildings.r)*detail;
         color=mix(color,vec3f(.36,.32,.31),shadow*.49);
         if survey_streets {color=mix(color,vec3f(.82,.76,.67),buildings.y*detail*.88);}
@@ -1775,33 +2410,50 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         color=mix(color,solar_ground(color,normal_view),lighting);
     }
     let lit_terrain=color;
-    if view.settings.y>.5 && view.settings.y<2.5 {
+    let politics=select(1.,political_opacity(base_mpp),view.settings.y<1.5);
+    if view.settings.y>.5 && view.settings.y<2.5 && politics>0. && !(view.settings.y<1.5 && water_bit(shore.sample)>0.) {
         let dims_id=political_dimensions(view.administration.x!=0u);
         let at=vec2i(floor(uv*vec2f(dims_id)));
-        let id=ids(at,dims_id);
+        var id=vec4u(0u);
+        if tile.administration.x==4u {
+            id.z=resolved_land_piece(vec2i(pixel));
+        } else {
+            id=ids(at,dims_id);
+        }
         if view.administration.x!=0u {
             if view.settings.z>.5 {
+                // A water-masked regional page can be empty over QWG land.
+                // Keep the overview at this exact point instead of painting bare ground.
+                if view.settings.y<1.5 && tile.options.w<.5 && land_piece(id)==0u && use_natural {
+                    discard;
+                }
                 let spacing=metres/vec2f(dims_id);
-                color=admin_color(color,ll,at,dims_id,id,base_mpp,u32(view.map_style.x),regional,
-                    relief_light,clamp(base_mpp/max(spacing.x,spacing.y),.035,1.));
+                // The close political view uses one continuous vector stroke
+                // across pages. Keep thematic and distant outlines independent.
+                let raster=select(1.,smoothstep(650.,800.,base_mpp),view.settings.y<1.5);
+                let resolved=tile.administration.x==4u;
+                color=admin_color(color,ll,select(at,vec2i(pixel),resolved),select(dims_id,vec2i(view.viewport.xy),resolved),
+                    id,base_mpp,u32(view.map_style.x),regional,relief_light,
+                    raster*select(clamp(base_mpp/max(spacing.x,spacing.y),.035,1.),1.,resolved));
             }
         } else {
             let index=(u32(view.settings.y)-1u)*256u+id.x;
             let datum=unpack4x8unorm(palette[index/4u][index%4u]);
-            let ink=mix(vec3f(.58,.58,.52),datum.rgb,datum.a*view.settings.z);
             if view.settings.y<1.5 {
-                color=legacy_country_fill(color,ll,uv,at,dims_id,id,base_mpp,regional,relief_light,ink,datum);
+                color=legacy_country_fill(color,ll,uv,at,dims_id,id,base_mpp,regional,relief_light,datum);
             } else {
+                let ink=mix(vec3f(.58,.58,.52),datum.rgb,datum.a*view.settings.z);
                 let economic_weight=.92*smoothstep(log(180.),log(1100.),log(max(base_mpp,1.)));
                 color=mix(color,ink,economic_weight*select(0.,1.,id.x!=0u&&view.settings.z>.5));
             }
             if view.settings.z>.5 {
-                let x=ids(at+vec2i(1,0),dims_id);
-                let y=ids(at+vec2i(0,1),dims_id);
-                let l=ids(at-vec2i(1,0),dims_id);
-                let b=ids(at-vec2i(0,1),dims_id);
+                let adjacent=adjacent_ids(at,dims_id,1);
+                let x=adjacent[0];
+                let y=adjacent[1];
+                let l=adjacent[2];
+                let b=adjacent[3];
                 let national=(x.x!=id.x || y.x!=id.x || l.x!=id.x || b.x!=id.x) && id.x!=0u;
-                let show_internal=home_admin_lines(id.x,u32(view.map_style.x));
+                let show_internal=home_admin_lines(id.x,u32(view.map_style.x)) || (id.x!=0u && base_mpp<1550.);
                 var admin=false;
                 if show_internal && !national && view.settings.y<1.5 && base_mpp<2400. {
                     admin=administrative_edge(id,x) || administrative_edge(id,y)
@@ -1822,7 +2474,8 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
                 if national || admin {
                     let linewidth=clamp(base_mpp/max(dx,dy),.035,1.);
                     let boundary=mix(vec3f(.22,.25,.22),vec3f(.71,.71,.62),regional);
-                    let edge_alpha=select(select(.34,.52,id.x!=0u && id.x==u32(view.selection.x)),.74,national);
+                    let edge_alpha=select(select(.30,.50,id.x!=0u && id.x==u32(view.selection.x))
+                        *(1.-smoothstep(950.,1550.,base_mpp)),.74,national);
                     let near=select(0.,country_filter_strength(base_mpp),national && view.settings.y<1.5);
                     color=mix(color,boundary,linewidth*edge_alpha*(1.-near));
                 }
@@ -1833,9 +2486,17 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             }
         }
         if view.settings.y<1.5 && view.settings.z>.5 {
-            color=smooth_country_fill(color,lit_terrain,ll,uv,at,dims_id,id,view.administration.x!=0u,
-                base_mpp,regional,relief_light);
+            if view.administration.x==0u {
+                color=mix(lit_terrain,color,.64);
+            }
+            if tile.administration.x!=4u {
+                color=smooth_country_fill(color,lit_terrain,ll,uv,at,dims_id,id,view.administration.x!=0u,
+                    base_mpp,regional,relief_light);
+            }
         }
+        // A resident QWG water centre is outside the print even where
+        // shore antialiasing includes a fraction of the neighbouring land.
+        color=mix(lit_terrain,color,politics);
     }
     if use_natural {
         color=mix(color,lit_terrain,terrain.a);
@@ -1847,7 +2508,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         color=mix(color,water,data.b);
         color=mix(color,vec3f(.69,.67,.59),bridges*data.b*.82);
     }
-    if view.settings.z>.5 && view.selection.z>0. {
+    if view.settings.z>.5 && view.selection.z>0. && politics>0. {
         let fixed=view.administration.z!=0u;
         let dims=political_dimensions(fixed);
         let at=vec2i(floor(uv*vec2f(dims)));
@@ -1856,10 +2517,11 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         var owner=pixel.x;
         if fixed {owner=fixed_admin_state(id).x>>24u;}
         if home_admin_lines(owner,u32(view.map_style.x)) && id==u32(view.selection.z) && (fixed || pixel.x==view.administration.y) {
-            let x=ids(at+vec2i(1,0),dims);
-            let y=ids(at+vec2i(0,1),dims);
-            let l=ids(at-vec2i(1,0),dims);
-            let b=ids(at-vec2i(0,1),dims);
+            let adjacent=adjacent_ids(at,dims,1);
+            let x=adjacent[0];
+            let y=adjacent[1];
+            let l=adjacent[2];
+            let b=adjacent[3];
             let legacy_edge=historical_admin_id(x)!=id || historical_admin_id(y)!=id
                 || historical_admin_id(l)!=id || historical_admin_id(b)!=id
                 || x.x!=pixel.x || y.x!=pixel.x || l.x!=pixel.x || b.x!=pixel.x;
@@ -1868,7 +2530,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             let edge=select(legacy_edge,fixed_edge,fixed);
             let opacity=select(.08,.88*clamp(base_mpp/max(dx,dy),.12,1.),edge);
             let water=select(terrain.a,select(data.b,terrain.a,use_natural),fixed);
-            color=mix(color,vec3f(.97,.77,.34),opacity*(1.-water));
+            color=mix(color,vec3f(.97,.77,.34),opacity*politics*(1.-water));
         }
     }
     if view.settings.y>2.5 && view.map_style.w>0. {
@@ -2181,13 +2843,15 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,shore:Shore,
     let historical=tile.options.z>1.5;
     let detail=1.-smoothstep(16.,CITY_INK_MPP,mpp);
     if !historical && detail<=0. {return vec4f(0.);}
-    let du=1./vec2f(textureDimensions(city_data));
+    let bias=select(0.,log2(f32(tile.administration.z)/f32(textureDimensions(city_data).x)),historical);
+    let du=exp2(-bias)/vec2f(textureDimensions(city_data));
     let pixel_metres=(tile.extent.zw-tile.extent.xy)*du*111195.*vec2f(max(.08,cos(radians(ll.y))),1.);
     let mip=max(0.,log2(mpp/max(1.,min(pixel_metres.x,pixel_metres.y))));
     if view.settings.y>.5 && view.road_layer.x!=2u && mpp>280. {
         // Thematic views keep a block silhouette and use the main-road layer.
         if shore.wet>=1. || (tile.options.z>3.5 && tile.options.z<4.5) {return vec4f(0.);}
-        let blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)).r;
+        if tile.options.z==1.25 {return vec4f(0.);}
+        let blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)-bias).r;
         if blocks<=.001 {return vec4f(0.);}
         let dry=city_dry_fraction(ll,shore);
         let support=smoothstep(0.,360.,edge_distance);
@@ -2196,7 +2860,9 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,shore:Shore,
     let historic=historic_surface_page(ll,mpp).weight;
     let legacy_ground=1.-historic;
     if tile.options.z>4.5 && legacy_ground==0. {return vec4f(0.);}
-    var buildings=textureSampleLevel(city_data,linear,uv,mip).rg;
+    var buildings=textureSampleLevel(city_data,linear,uv,mip-bias).rg;
+    // On road-only surveys the green BC5 plane is bound directly as BC4.
+    if tile.options.z==1.25 {buildings=buildings.gr;}
     if tile.options.z>3.5 && tile.options.z<4.5 {
         let major=buildings.r;
         let local=buildings.g*(1.-smoothstep(34.,98.,mpp));
@@ -2225,8 +2891,9 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,shore:Shore,
     var blocks=0.;
     if tile.options.z<=2.5 || feature<=.001 {
         let offset=max(1.,exp2(mip)*.46);
-        edge=textureSampleLevel(city_data,linear,uv-du*offset,mip).r;
-        blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)).r;
+        edge=textureSampleLevel(city_data,linear,uv-du*offset,mip-bias).r;
+        blocks=textureSampleLevel(city_data,linear,uv,max(3.,mip+.8)-bias).r;
+        if tile.options.z==1.25 {edge=0.; blocks=0.;}
         if max(feature,max(edge,blocks))<=.001 {return vec4f(0.);}
     }
     let court=vec3f(.602,.589,.550)*(1.+material_grain(earth,mpp,SETTS,13.,8.)*.38);
@@ -2319,11 +2986,23 @@ fn projected_water(pixel:vec2f) -> u32 {
     return 0u;
 }
 
+// The handoff is fully saturated after 20 ticks. Older stamps and static
+// water have the same weight. Preserve all 20 transition steps and classes.
+var<workgroup> water_lanes: array<u32,64>;
 @compute @workgroup_size(8,8)
-fn raster_water(@builtin(global_invocation_id) id:vec3u) {
+fn raster_water(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_index) lane:u32) {
     let size=vec2u(view.viewport.xy);
-    if any(id.xy>=size) {return;}
-    water_output[id.y*size.x+id.x]=projected_water(vec2f(id.xy)+.5);
+    if all(id.xy<size) {
+        let sample=projected_water(vec2f(id.xy)+.5);
+        let stamp=sample>>2u;
+        let age=view.water_clock-stamp;
+        water_lanes[lane]=(sample&3u)|select(0u,(age+1u)<<2u,stamp!=0u && age<20u);
+    }
+    workgroupBarrier();
+    if any(id.xy>=size) || lane%4u!=0u {return;}
+    if all(id.xy==vec2u(0u)) {water_output[0]=view.water_clock;}
+    water_output[1u+id.y*((size.x+3u)/4u)+id.x/4u]=water_lanes[lane]
+        |(water_lanes[lane+1u]<<8u)|(water_lanes[lane+2u]<<16u)|(water_lanes[lane+3u]<<24u);
 }
 
 fn inland_water(pixel:vec2f) -> f32 {
@@ -2440,13 +3119,12 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     let shore=screen_shore(p.xy,ll,v);
     let mpp=view.viewport.z*EARTH;
     let city_on_natural=view.map_style.y>.5 && tile.options.z>.5 && view.selection.y<.5;
-    if tile.options.z>1.5 || (city_on_natural && (view.settings.y<.5 || mpp<360.) && view.selection.z<.5) {
+    let ink_only=tile.options.z>1.5 || (city_on_natural && (view.settings.y<.5 || mpp<360.) && view.selection.z<.5);
+    var color=vec3f(0.);
+    if !ink_only {color=shade_map(ll,uv,p.xy,v,normal_view,shore,survey_streets);}
+    if ink_only || city_on_natural {
         let ink=city_ink(ll,v,uv,mpp,edge_distance,shore,survey_streets);
-        return vec4f(ink.rgb,ink.a*tile.options.x*coverage);
-    }
-    var color=shade_map(ll,uv,p.xy,v,normal_view,shore,survey_streets);
-    if city_on_natural {
-        let ink=city_ink(ll,v,uv,mpp,edge_distance,shore,survey_streets);
+        if ink_only {return vec4f(ink.rgb,ink.a*tile.options.x*coverage);}
         color=mix(color,ink.rgb,ink.a);
     }
     if (view.settings.y<.5 || mpp<360.) && (is_world || tile.options.z<.5) {
@@ -2460,8 +3138,253 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     return vec4f(color,tile.options.x*page_blend);
 }
 
-@fragment fn map(@builtin(position) p:vec4f) -> @location(0) vec4f {
-    return map_color(p,true);
+// The regional chart through 15 km has no horizon or political fill. Store
+// full-resolution linear ground and fractional water coverage *before*
+// animation. Only the world pass reuses the otherwise unused city slot.
+fn near_world(pixel:vec2f) -> vec3f {
+    let xy=(pixel-view.chart_origin.xy)*view.viewport.z*vec2f(1.,-1./view.chart_origin.z);
+    return chart_normal(xy,length(xy),view.viewport.w);
+}
+
+fn ground_pixel(p:vec4f) -> vec4f {
+    let world=near_world(p.xy);
+    let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
+    let mpp=view.viewport.z*EARTH;
+    let shore=screen_shore(p.xy,ll,world);
+    let terrain=natural_ground(ll,p.xy,world,shore,vec3f(.50,.48,.40));
+    let surface=landscape_relief(terrain.rgb,ll,world,terrain.a,mpp,true);
+    let district=district_ground(surface,ll,world,terrain.a,mpp);
+    var pigment=land_pigment(district,world,terrain.a,mpp);
+    if view.chart_north.w>.5 {
+        pigment=natural_water_color(pigment,ll,world,p.xy,0.,terrain.a,mpp,shore);
+        if view.chart_forward.w>.5 {
+            // The political pass needs relief intensity on dry ground.
+            // Reserve .8 for shore pixels and 1 for full water coverage.
+            let light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
+            let alpha=select(select(.8,1.,terrain.a==1.),light*.5,terrain.a==0.);
+            return vec4f(pigment,alpha);
+        }
+        pigment=park_ground(theme_grade_color(pigment,world,terrain.a),ll,world,mpp,shore);
+    }
+    return vec4f(pigment,terrain.a);
+}
+
+// One instance per survey layer. Row headers and land runs use original
+// integer coordinates. Empty runs keep the previous layer's ID.
+struct PieceLayer {
+    @builtin(position) pos: vec4f,
+    @location(0) @interpolate(flat) layer: u32,
+}
+@vertex fn piece_layer(@builtin(vertex_index) i:u32,@builtin(instance_index) layer:u32) -> PieceLayer {
+    let p=array<vec2f,3>(vec2f(-1.,-1.),vec2f(3.,-1.),vec2f(-1.,3.));
+    return PieceLayer(vec4f(p[i],0.,1.),layer*3u);
+}
+fn run_word(index:u32) -> vec4u {
+    return textureLoad(owners,vec2i(i32(index%1024u),i32(index/1024u)),0);
+}
+fn run_interval(index:u32,width:u32) -> vec4u {
+    if width>65535u {return run_word(index);}
+    let data=run_word(index/2u);
+    let span=select(data.xy,data.zw,(index&1u)!=0u);
+    return vec4u(span.x&65535u,span.x>>16u,span.y,0u);
+}
+// Find the nearest occupied interval on each overview scanline. Only
+// uncovered QWG land pays for the search. Compare distances in ground km.
+fn coast_piece(ll:vec2f,grid:vec4u,cell:vec2f) -> u32 {
+    let scale=vec2f(max(.001,cos(radians(ll.y))),1.)*111.2*vec2f(360.,180.)/vec2f(grid.xy);
+    var best=96.*96.;
+    var piece=0u;
+    let width=f32(grid.x);
+    for(var step=0i;step<=i32(ceil(96./scale.y));step++) {
+        if f32(step-1)*scale.y>sqrt(best) {break;}
+        for(var side=0i;side<2;side++) {
+            if step==0 && side==1 {continue;}
+            let y=i32(cell.y)+select(step,-step,side==1);
+            if y<i32(grid.w) || y>=i32(grid.y) {continue;}
+            let dy=max(0.,abs(cell.y-(f32(y)+.5))-.5)*scale.y;
+            if dy*dy>=best {continue;}
+            let row=run_word(grid.z+u32(y)-grid.w);
+            if row.w==0u {continue;}
+            for(var wrap=0i;wrap<3;wrap++) {
+                let x=cell.x+select(0.,select(width,-width,wrap==2),wrap!=0);
+                if x*scale.x < -96. || (x-width)*scale.x > 96. {continue;}
+                var a=row.z;
+                var b=a+row.w;
+                while a<b {
+                    let mid=(a+b)/2u;
+                    if f32(run_interval(mid,grid.x).y)<x {a=mid+1u;} else {b=mid;}
+                }
+                for(var i=max(a-1u,row.z);i<min(a+1u,row.z+row.w);i++) {
+                    let span=run_interval(i,grid.x);
+                    let dx=(x-clamp(x,f32(span.x),f32(span.y)))*scale.x;
+                    let d=dx*dx+dy*dy;
+                    if d<best {
+                        best=d;
+                        piece=span.z;
+                    }
+                }
+            }
+        }
+    }
+    return piece;
+}
+// Reconcile a land fragment with the same directed segment as the ink.
+// Only the two incident displays may exchange coverage inside this strip.
+fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
+    let first=run_word(grid.z-1u).x;
+    if first==0u || display==0u {return piece;}
+    let frame=bitcast<vec4f>(run_word(first));
+    let size=run_word(first+1u).xy;
+    let center=frame.x+f32(size.x)*6.*frame.z;
+    let lon=ll.x+360.*round((center-ll.x)/360.);
+    let p=vec2f(lon-frame.x,frame.y-ll.y)/frame.zw;
+    let bin=vec2u(p/12.);
+    if any(bin>=size) {return piece;}
+    let range=run_word(first+2u+bin.y*size.x+bin.x);
+    var result=piece;
+    var best=9.;
+    for(var i=0u;i<range.y;i++) {
+        let segment=bitcast<vec4f>(run_word(range.x+2u*i));
+        let d=segment.zw-segment.xy;
+        let r=p-segment.xy;
+        let t=dot(r,d)/max(dot(d,d),1e-10);
+        let normal=r-clamp(t,0.,1.)*d;
+        let dist=dot(normal,normal);
+        if dist>=best {continue;}
+        let pair=run_word(range.x+2u*i+1u);
+        if pair.x!=display && pair.z!=display {continue;}
+        let side=select(pair.zw,pair.xy,d.x*r.y>d.y*r.x);
+        best=dist;
+        result=select(side.y,piece,side.x==display);
+    }
+    return result;
+}
+
+@fragment fn political_piece(input:PieceLayer) -> @location(0) vec4f {
+    let area=screen_water(input.pos.xy)&3u;
+    if area>=2u {discard;}
+    let v=near_world(input.pos.xy);
+    let ll=degrees(vec2f(atan2(v.x,v.z),atan2(v.y,length(v.xz))));
+    let core=bitcast<vec4f>(run_word(input.layer+1u));
+    if any(ll<core.xy) || any(ll>=core.zw) {discard;}
+    let bounds=bitcast<vec4f>(run_word(input.layer));
+    let grid=run_word(input.layer+2u);
+    let uv=vec2f(ll.x-bounds.x,bounds.w-ll.y)/(bounds.zw-bounds.xy);
+    let p=min(vec2u(uv*vec2f(grid.xy)),grid.xy-1u);
+    let header=run_word(grid.z+p.y-grid.w);
+    var a=header.x;
+    var b=a+header.y;
+    while a<b {
+        let mid=(a+b)/2u;
+        let run=run_interval(mid,grid.x);
+        if p.x<run.x {b=mid;}
+        else if p.x>=run.y {a=mid+1u;}
+        else {
+            let data=palette[piece_row(run.z)];
+            let state=fixed_admin_state(data.x);
+            // Never substitute an occupied, contested or live unflagged government.
+            if (state.x&0xff02ffffu)!=0u || state.z!=0u {
+                return unpack4x8unorm(stroke_piece(ll,grid,run.z,state.x>>24u));
+            }
+            if area==1u && input.layer==0u && data.w!=0u {return unpack4x8unorm(run.z);}
+            break;
+        }
+    }
+    // Empty regional surveys cannot erase the best earlier observation.
+    if input.layer==0u && area==1u {
+        return unpack4x8unorm(0x80000000u | coast_piece(ll,grid,uv*vec2f(grid.xy)));
+    }
+    discard;
+}
+
+// Paused regional political layer through the 50 km ruler. The planar
+// chart uses QWG pixel_shore and screen-space IDs for the distant outline.
+@fragment fn political_surface(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    let world=near_world(p.xy);
+    let mpp=view.viewport.z*EARTH;
+    let sample=screen_water(p.xy);
+    let shore=pixel_shore(vec2i(p.xy),vec2i(view.viewport.xy),sample);
+    let old=p.xy*tile.edge_ready.xy+tile.edge_ready.zw;
+    let cached=textureSampleLevel(city_data,linear,old/view.viewport.xy,0.);
+    let inside=all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5);
+    if inside && cached.a==1. && shore.wet==1. && (sample&2u)!=0u {
+        return vec4f(theme_grade_color(cached.rgb,world,1.),1.);
+    }
+    let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
+    var rgb=cached.rgb;
+    var wet=0.;
+    var light=cached.a*2.;
+    if !inside || cached.a>.60 || shore.wet!=0. || (sample&3u)!=1u {
+        var edge=shore;
+        if sample==0u {edge=Shore(0u,0u,0.);}
+        let terrain=natural_ground(ll,p.xy,world,edge,vec3f(.50,.48,.40));
+        wet=terrain.a;
+        let surface=landscape_relief(terrain.rgb,ll,world,wet,mpp,true);
+        let district=district_ground(surface,ll,world,wet,mpp);
+        let pigment=land_pigment(district,world,wet,mpp);
+        rgb=natural_water_color(pigment,ll,world,p.xy,0.,wet,mpp,edge);
+        light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
+        // Empty transform means the stationary path skipped the intermediate
+        // RGBA8 image. Match its rounding only where that image was used.
+        if tile.edge_ready.x==0. {
+            let dry=wet==0. && shore.wet==0. && (sample&3u)==1u;
+            let water=wet==1. && shore.wet==1. && (sample&2u)!=0u;
+            if dry || water {
+                let encoded=unpack4x8unorm(pack4x8unorm(vec4f(rgb,light*.5)));
+                rgb=encoded.rgb;
+                light=encoded.a*2.;
+            }
+        }
+    }
+    let base=theme_grade_color(rgb,world,wet);
+    if (sample&2u)!=0u {return vec4f(base,1.);}
+    let id=vec4u(0u,0u,resolved_land_piece(vec2i(p.xy)),0u);
+    let ink=admin_color(base,ll,vec2i(p.xy),vec2i(view.viewport.xy),id,mpp,
+        u32(view.map_style.x),1.,light,smoothstep(650.,800.,mpp));
+    return vec4f(mix(base,ink,political_opacity(mpp)*(1.-wet)),1.);
+}
+
+@fragment fn near_ground(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    return ground_pixel(p);
+}
+
+@fragment fn near_map(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    return finish_ground(p,near_world(p.xy),textureLoad(city_data,vec2i(p.xy),0));
+}
+
+@fragment fn near_motion(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    // The world page denotes a direct draw. Projection cache pages have w=0.
+    let world=near_world(p.xy);
+    // The regional projection basis is unchanged. Only the cached
+    // material uses these coordinates, never the water or the scene.
+    let old=p.xy*tile.extent.xy+tile.extent.zw;
+    var sample=vec4f(0.);
+    var reuse=false;
+    if tile.options.w<.5 && all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5) {
+        sample=textureSampleLevel(city_data,linear,old/view.viewport.xy,0.);
+        if view.chart_north.w>.5 {
+            let mask=screen_water(p.xy)&3u;
+            reuse=(sample.a==0. && mask==1u) || (sample.a==1. && (mask&2u)!=0u);
+        } else {
+            reuse=tile.options.x<.5 || (sample.a==0. && (screen_water(p.xy)&3u)==1u);
+        }
+    }
+    if !reuse {sample=ground_pixel(p);}
+    return finish_ground(p,world,sample);
+}
+
+fn finish_ground(p:vec4f,world:vec3f,sample:vec4f) -> vec4f {
+    if view.chart_north.w>.5 {return vec4f(sample.rgb,1.);}
+    let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
+    let mpp=view.viewport.z*EARTH;
+    let shore=screen_shore(p.xy,ll,world);
+    let surface=natural_water_color(sample.rgb,ll,world,p.xy,0.,sample.a,mpp,shore);
+    let color=theme_grade_color(surface,world,sample.a);
+    return vec4f(park_ground(color,ll,world,mpp,shore),1.);
+}
+
+@fragment fn map(input:MapTriangle) -> @location(0) vec4f {
+    return map_color(input.pos,input.replacement==0u);
 }
 
 // Use the real world overview on the software adapter without streaming terrain,
@@ -2478,6 +3401,7 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     let terrain=raw(uv);
     let relief=smoothstep(0.,2100.,height(terrain));
     var land=mix(vec3f(.55,.61,.45),vec3f(.76,.72,.60),relief);
+    let ground=land;
     if view.settings.z>.5 && view.settings.y>.5 && view.settings.y<2.5 {
         let dims=political_dimensions(false);
         let at=vec2i(floor(uv*vec2f(dims)));
@@ -2488,14 +3412,11 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
             land=mix(land,ink.rgb,.62*ink.a);
             let border=ids(at+vec2i(1,0),dims).x!=owner || ids(at+vec2i(0,1),dims).x!=owner;
             if border {land=mix(land,vec3f(.28,.32,.28),.42);}
+            if view.settings.y<1.5 {land=mix(ground,land,political_opacity(view.viewport.z*EARTH));}
         }
     }
     let water=mix(vec3f(.25,.44,.49),vec3f(.13,.29,.37),terrain.a);
     return vec4f(mix(land,water,terrain.b),1.);
-}
-
-@fragment fn map_replacement_ground(@builtin(position) p:vec4f) -> @location(0) vec4f {
-    return map_color(p,false);
 }
 
 @fragment fn map_roads(@builtin(position) p:vec4f) -> @location(0) vec4f {

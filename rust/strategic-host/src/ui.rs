@@ -90,12 +90,11 @@ pub fn active(date:&str,from:&str,to:&str)->bool {(from.is_empty() || date>=from
 fn labels<'a>(world:&'a World,ui:&Ui<'a>,projection:&crate::camera::PointProjection)->Vec<Label<'a>> {
     let mut list=Vec::new();
     let threshold=ui.camera.mpp;
-    if ui.mode==Mode::Political && World::active_politics(ui.date) && threshold>570. {
+    if ui.mode==Mode::Political && World::active_politics(ui.date) && threshold>=crate::flag_territory::FLAG_START_MPP {
         for (i,p) in world.polities.iter().enumerate() {
             if !p.active(ui.date) {continue;}
             let territory = world.country_labels.get(i).and_then(Option::as_ref);
-            if p.rank>2 && threshold>6100.
-                && (territory.is_none() || !(ui.map_name_visible)(Object::Polity(i))) {continue;}
+            if p.rank>2 && threshold>=1250. {continue;}
             let anchor = territory.map_or_else(|| crate::camera::frame(p.coordinates)[2], |shape| shape.anchor);
             if let Some(xy)=projection.project(anchor) {
                 list.push(Label{object:Object::Polity(i),xy:xy.map(|v|v as f32),name:ui.formal.skin.country_name(p),rank:p.rank+1,territory});
@@ -122,13 +121,21 @@ fn place_visible(ui:&Ui<'_>,place:&Place,kind:&str,facility:Option<Facility>)->b
     }
     match ui.mode {
         Mode::Geographic=>true,
-        Mode::Political=>facility.is_none_or(|facility|facility.mode()==Mode::Political)
+        Mode::Political=>matches!(facility, Some(Facility::Industrial|Facility::Mining)) || kind=="port" || facility.is_none_or(|facility|facility.mode()==Mode::Political)
             && !PlaceFilter::Military.visible(place,kind,facility)
             && !PlaceFilter::Transport.visible(place,kind,facility),
         Mode::Economic=>matches!(kind,"capital"|"city"|"town"|"station"|"bridge"|"port")
             || PlaceFilter::Economy.visible(place,kind,facility) || PlaceFilter::Aviation.visible(place,kind,facility),
         Mode::Military=>PlaceFilter::Military.visible(place,kind,facility) ||
             matches!(kind,"capital"|"admin_primary"|"admin_secondary"|"city"|"bridge"|"station"|"port"),
+    }
+}
+
+fn fade_new(mesh:&mut Mesh,first:usize,alpha:f32) {
+    if alpha<1. {
+        for vertex in &mut mesh.vertices[first..] {
+            vertex.color=city_nameplates::fade(vertex.color,alpha);
+        }
     }
 }
 
@@ -140,6 +147,8 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
     let [w,h]=ui.size.map(|n|n as f32);
     let skin=ui.formal.skin;
     let regional=ui.camera.level!=crate::camera::Level::World;
+    let overview=ui.mode==Mode::Political && !ui.formal.population_debug
+        && ui.formal.hud.place_filter(ui.mode)==PlaceFilter::Overview;
     let mut candidates=Vec::new();
     for (index,place) in world.places.iter().enumerate() {
         let kind=map_facilities::symbol(&place.symbol);
@@ -171,7 +180,17 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         if x<0. || y<0. || x>w || y>h {continue;}
         // Preserve marker/text geometry when only population debug enabled this marker.
         let tier=if regional && ordinary_marker {Tier::classify(world,ui.formal.written_world,ui.date,place,kind,facility)} else {None};
-        let opacity=tier.map_or(1., |t|t.opacity(ui.camera.mpp,limit,chosen));
+        let opacity=if overview && !chosen {
+            let end=limit.min(match tier {
+                _ if facility.is_some()=>125.,
+                Some(Tier::Capital)=>limit,
+                Some(Tier::Hub)=>1250.,
+                Some(Tier::City)=>625.,
+                _=>125.,
+            });
+            (1.-crate::camera::smooth(end*0.82,end,ui.camera.mpp)) as f32
+        } else {tier.map_or(1., |t|t.opacity(ui.camera.mpp,limit,chosen))};
+        if overview && opacity<=0. {continue;}
         let no_icon=(name_only && !population_marker) || (sprite.is_none() && facility.is_none());
         if !population_marker && (no_icon || tier==Some(Tier::Town)) && opacity<=0. {continue;}
         if no_icon && !(ui.map_name_visible)(Object::Place(index)) {continue;}
@@ -193,6 +212,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         }
         occupied.push([x-2.,y-2.,px+4.,px+4.]);
         let pick=[x-4.,y-4.,px+8.,px+8.];
+        let first=map.vertices.len();
         if let Some(facility)=facility {
             facility.draw(map,[x,y,px,px],place.selectable);
         } else if kind=="station" {
@@ -201,11 +221,12 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
             map_markers::glyph(map,"station",[x+px/2.,y+px/2.],px,ink);
         } else {
             let asset=format!("map_{kind}");
-            let alpha=if tier==Some(Tier::Town) && !ui.formal.population_debug {opacity} else {1.};
+            let alpha=if overview || tier==Some(Tier::Town) && !ui.formal.population_debug {opacity} else {1.};
             skin.tinted_sprite(art,&asset,[x-1.25,y-1.25,px+2.5,px+2.5],city_nameplates::fade([25,38,36,217],alpha));
             let color=if place.selectable {[255;4]} else {[184,184,184,153]};
             skin.tinted_sprite(art,&asset,[x,y,px,px],city_nameplates::fade(color,alpha));
         }
+        if overview {fade_new(map,first,opacity);}
         if chosen {map.line([x+px/2.-4.,y+px+2.],[x+px/2.+4.,y+px+2.],1.5,GOLD);}
         if place.selectable {hits.push(Hit{area:pick,action:Action::Select(Object::Place(i))});}
         previous.insert(i);
@@ -220,6 +241,15 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
     }
     placed.sort_by_key(|&(_,_,_,chosen,tier,_)|std::cmp::Reverse((chosen,tier)));
     for (i,place,anchor,chosen,tier,opacity) in placed {
+        if opacity<=0. {continue;}
+        let opacity=if overview && tier==Some(Tier::Capital) && !chosen {
+            let far=crate::camera::smooth(1025.,1250.,ui.camera.mpp) as f32;
+            if far>0. {
+                let [x,y,w,h]=anchor;
+                city_nameplates::capital_star(map,[x+w*0.5,y+h*0.5],city_nameplates::fade(GOLD,opacity*far));
+            }
+            opacity*(1.-far)
+        } else {opacity};
         if opacity<=0. {continue;}
         let object=Object::Place(i);
         let name=readable_map_name(world,skin,(ui.map_name_visible)(object),object);
@@ -238,14 +268,16 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         let area=[x-2.,y-2.,width+4.,19.];
         if x+width>w||(!chosen&&occupied.iter().any(|&old|intersects(area,old))) {continue;}
         occupied.push(area);
+        let first=map.vertices.len();
         let Some(name)=name else {
             ui.formal.ink_block(map,[x,y+6.,width,9.]);
+            if overview {fade_new(map,first,opacity);}
             continue;
         };
         for [dx,dy] in [[-1.,0.],[1.,0.],[0.,-1.],[0.,1.]] {
-            skin.text(text,name,0,[x+dx,y+dy],width+1.,[41,48,43,230]);
+            skin.text(text,name,0,[x+dx,y+dy],width+1.,city_nameplates::fade([41,48,43,230],if overview {opacity} else {1.}));
         }
-        skin.text(text,name,0,[x,y],width+1.,IVORY);
+        skin.text(text,name,0,[x,y],width+1.,city_nameplates::fade(IVORY,if overview {opacity} else {1.}));
         if place.selectable {
             hits.push(Hit { area, action: Action::Select(Object::Place(i)) });
         }
@@ -360,12 +392,30 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         let [x,y]=label.xy;
         if x<8. || x>w-8. || y<55. || y>h-51. {continue;}
         let selected=Some(label.object)==ui.selected;
+        let m=ui.camera.mpp;
+        let alpha=(crate::camera::smooth(312.5,375.,m)
+            * if label.rank>3 {1.-crate::camera::smooth(1025.,1250.,m)} else {1.}) as f32;
         if readable {
-            let Some(layout) = country_labels::layout(ui.formal.skin, label.name, label.xy, label.territory, &projection) else {continue;};
+            let Some(mut layout) = country_labels::layout(ui.formal.skin, label.name, label.xy, label.territory, &projection) else {continue;};
+            if ui.formal.hud.place_filter(ui.mode)==PlaceFilter::Overview {
+                if let Object::Polity(i)=label.object {
+                    let polity=&world.polities[i];
+                    if !polity.display_only && !polity.capital.is_empty() {
+                        if let Some(point)=ui.camera.project(polity.capital_coordinates,ui.size) {
+                            // Allow for the sprite outline and the difference
+                            // between the polity and place coordinates.
+                            layout.clear_capital(point.map(|v|v as f32),map_markers::PLACE_SIZE*0.5+5.);
+                        }
+                    }
+                }
+            }
             let area = layout.area;
             if area[0]<4. || area[0]+area[2]>w-3. || area[1]<0. || area[1]+area[3]>h
                 || occupied.iter().any(|old|intersects(area,*old)) {continue;}
+            let start=(labels_mesh.vertices.len(),marker_type.vertices.len());
             layout.draw(&mut labels_mesh, &mut marker_type, selected);
+            fade_new(&mut labels_mesh,start.0,alpha);
+            fade_new(&mut marker_type,start.1,alpha);
             occupied.push(area);
             hits.push(Hit{area,action:Action::Select(label.object)});
             continue;
@@ -376,7 +426,9 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         if area[0]<4. || area[0]+area[2]>w-3.
             || occupied.iter().any(|old|intersects(area,*old)) {continue;}
         occupied.push(area);
+        let first=map.vertices.len();
         ui.formal.ink_block(&mut map,[x+pad,y-3.,length,10.]);
+        fade_new(&mut map,first,alpha);
         hits.push(Hit{area,action:Action::Select(label.object)});
     }
     place_symbols(world,&ui,&mut occupied,markers,&mut marker_art,&mut marker_type,&mut map,&mut hits);

@@ -14,7 +14,7 @@ impl Layout {
     fn new([width, height]: [u32; 2]) -> Self {
         let (w, h) = (width as f32, height as f32);
         // Leave the painting a majority of the frame, even at the 800 × 480 window minimum.
-        let rail = (w * 0.32).min(h * 0.60).max(408.).min(w * 0.48).round();
+        let rail = (w * 0.25).min(h * 0.46).max(372.).min(w * 0.465).round();
         let unit = (rail / 420.).min(h / 620.);
         let top = ((h - 488. * unit) * 0.5).round();
         Self { rail, unit, top }
@@ -24,6 +24,16 @@ impl Layout {
         let x = (self.rail * 0.09).round();
         let offset = 150. + index as f32 * 68. + if index == 4 { 10. } else { 0. };
         [x, (self.top + offset * self.unit).round(), self.rail - 2. * x, (56. * self.unit).round()]
+    }
+
+    fn painting(&self, [w, h]: [f32; 2], aspect: f32) -> (Rect, Rect) {
+        // Cover the canvas to the right of the rail. Crop the longer
+        // source dimension in UV space, keeping the artwork centred.
+        let width = w - self.rail;
+        let ratio = width / (h * aspect);
+        let u = 0.5 * (1. - ratio.min(1.));
+        let v = 0.5 * (1. - ratio.recip().min(1.));
+        ([self.rail, 0., width, h], [u, v, 1. - u, 1. - v])
     }
 }
 
@@ -48,25 +58,48 @@ fn diamond(mesh: &mut Mesh, x: f32, y: f32, r: f32, color: [u8; 4]) {
     mesh.shape(&[[x, y - r], [x + r, y], [x, y + r], [x - r, y]], color);
 }
 
+fn draw_title(mesh: &mut Mesh, center: f32, top: f32, u: f32) -> Option<()> {
+    use crate::ui::country_labels::fonts::title_digit;
+    let zero = title_digit('0')?;
+    let digits = [title_digit('1')?, title_digit('9')?, zero, zero];
+    let width: f32 = digits.iter().map(|g| g.advance).sum();
+    let min_y = digits.iter().map(|g| g.bounds[1]).fold(f32::INFINITY, f32::min);
+    let max_y = digits.iter().map(|g| g.bounds[1] + g.bounds[3]).fold(f32::NEG_INFINITY, f32::max);
+    let scale = u * (300. / width).min(94. / (max_y - min_y));
+    let mut pen = center - width * scale * 0.5;
+    let y = top + 54. * u - (min_y + max_y) * scale * 0.5;
+    for glyph in digits {
+        let [dx, dy, w, h] = glyph.bounds;
+        let left = (pen + dx * scale).round();
+        let baseline = (y + dy * scale).round();
+        mesh.image([left, baseline + (3. * u).round(), w * scale, h * scale], glyph.uv, [6, 4, 2, 215]);
+        mesh.image([left, baseline, w * scale, h * scale], glyph.uv, GOLD);
+        pen += glyph.advance * scale;
+    }
+    Some(())
+}
+
 pub(super) fn draw(
     skin: &Skin, size: [u32; 2], cursor: [f64; 2], ready: bool, status: &str,
-    panels: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
+    aspect: f32, painting: &mut Mesh, panels: &mut Mesh, title: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
 ) {
     let layout = Layout::new(size);
     let Layout { rail, unit: u, top } = layout;
     let [w, h] = size.map(|n| n as f32);
     let center = rail * 0.5;
     let stroke = u.round().max(1.);
+    let (canvas, uv) = layout.painting([w, h], aspect);
+    painting.image(canvas, uv, [255; 4]);
     wash(panels, [0., 0., rail, h], [41, 31, 18, 209], [13, 15, 18, 228]);
     panels.rect(rail - 9. * stroke, 0., stroke, h, [197, 156, 87, 160]);
     wash(panels, [rail - 4. * stroke, 0., 3. * stroke, h], GOLD, [125, 85, 38, 255]);
     panels.rect(rail, 0., 3. * stroke, h, [13, 10, 6, 110]);
 
-    let title_scale = 3.8 * u;
-    let title_width = skin.width("1900", 2) * title_scale;
-    let left = center - title_width * 0.5;
-    skin.text_scaled(text, "1900", 2, [left, top + 3. * u, title_width + 1.], [6, 4, 2, 215], title_scale, false);
-    skin.text_scaled(text, "1900", 2, [left, top, title_width + 1.], GOLD, title_scale, false);
+    if draw_title(title, center, top, u).is_none() {
+        // A system without an outline font can still show the native HUD size.
+        let width = skin.width("1900", 2);
+        skin.text(text, "1900", 2, [center - width * 0.5, top + 54. * u - 16.], width + 1., GOLD);
+    }
     let rule = top + 119. * u;
     for side in [-1., 1.] {
         let end = center + side * rail * 0.35;
@@ -138,6 +171,12 @@ mod tests {
                               [2560, 1440], [3440, 1440], [3840, 2160]] {
             let layout = Layout::new(size);
             assert!(layout.rail < w as f32 * 0.5 && layout.top > 0.);
+            for aspect in [0.8, 1.33, 1.78, 2.4] {
+                let (canvas, [u, v, a, b]) = layout.painting([w as f32, h as f32], aspect);
+                assert_eq!(canvas, [layout.rail, 0., w as f32 - layout.rail, h as f32]);
+                assert!(u >= 0. && v >= 0. && (u == 0. || v == 0.));
+                assert!((canvas[2] / canvas[3] - aspect * (a - u) / (b - v)).abs() < 0.001);
+            }
             let mut bottom = layout.top + 129. * layout.unit;
             for i in 0..5 {
                 let [x, y, width, height] = layout.button(i);
@@ -172,7 +211,18 @@ mod tests {
                 let layout = Layout::new(size);
                 let render = |cursor, ready| {
                     let (mut fill, mut text, mut hits) = (Mesh::default(), Mesh::default(), Vec::new());
-                    draw(&skin, size, cursor, ready, "第一行\n第二行", &mut fill, &mut text, &mut hits);
+                    let (mut painting, mut title) = (Mesh::default(), Mesh::default());
+                    draw(&skin, size, cursor, ready, "第一行\n第二行", 1.33,
+                         &mut painting, &mut fill, &mut title, &mut text, &mut hits);
+                    let (_, [u, v, a, b]) = layout.painting(size.map(|n| n as f32), 1.33);
+                    assert_eq!(painting.vertices[0].uv, [u, v]);
+                    assert_eq!(painting.vertices[2].uv, [a, b]);
+                    #[cfg(windows)]
+                    {
+                        assert_eq!(title.vertices.len(), 32);
+                        assert!(title.vertices.iter().all(|v| v.position[0] < layout.rail
+                            && v.position[1] < layout.top + 119. * layout.unit));
+                    }
                     (fill, text, hits)
                 };
                 let (fill, text, hits) = render([-1.; 2], true);

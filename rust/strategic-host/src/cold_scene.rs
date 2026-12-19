@@ -1,0 +1,817 @@
+//! One resident catalog, one opening snapshot. Only matrices are streamed.
+//! Geometry, shore tests and transport polylines never depend on camera LOD.
+use crate::{
+    camera::{self, Camera, EARTH},
+    glb_cold_loader::{ColdMeshes, GpuMeshId, MeshBounds, PackVertex},
+    landmarks::Landmarks,
+    render::Page,
+    world::{AdministrativePixel, Tile},
+};
+use glam::{DVec2, DVec3};
+use serde_json::Value;
+use std::{collections::BTreeMap, io, ops::Range};
+use wwo_map_lab::{
+    formal_bootstrap::InitialWorld, transport::TransportNetwork, water_geometry::WaterGeometry,
+};
+
+mod city_walls;
+pub(crate) mod corridors;
+mod forests;
+mod great_walls;
+pub(crate) mod live_traffic;
+mod placement;
+pub(crate) use placement::CityMask;
+#[cfg(test)]
+mod tests;
+pub(crate) mod traffic;
+
+type Geo = [f64; 2];
+const SITE_PIGMENT: u32 = u32::MAX;
+const BRIDGE: u32 = u32::MAX - 2;
+const LOCOMOTIVE: u32 = u32::MAX - 3;
+const GARDEN: u32 = u32::MAX - 1;
+const ROW: u32 = 1 << 24;
+const CORNER: u32 = 2 << 24;
+const PAINT: u32 = (1 << 24) - 1;
+
+// These legacy details used to replace a T1 kit at close range.
+pub(crate) fn paired_city(landmark: &str) -> Option<&'static str> {
+    match landmark {
+        "landmark:statue_of_liberty_1900" => Some("reba:chandler:996"),
+        "landmark:westminster_clock_tower_1900" => Some("reba:chandler:817"),
+        "landmark:eiffel_tower_1900" => Some("reba:chandler:1081"),
+        "landmark:forbidden_city_1900" => Some("reba:chandler:143"),
+        "landmark:winter_palace_south_front_1900" => Some("reba:chandler:1219"),
+        "landmark:hagia_sophia_1900" => Some("reba:chandler:623"),
+        _ => None,
+    }
+}
+
+fn radial(p: Geo) -> DVec3 {
+    DVec3::from_array(camera::frame(p)[2])
+}
+
+fn shifted(p: Geo, meters: DVec2) -> Geo {
+    let [east, north, up] = camera::frame(p).map(DVec3::from_array);
+    camera::geographic(
+        (up + (east * meters.x + north * meters.y) / EARTH)
+            .normalize()
+            .to_array(),
+    )
+}
+
+fn seed(id: &str) -> u32 {
+    id.bytes()
+        .fold(2166136261, |h, b| (h ^ u32::from(b)).wrapping_mul(16777619))
+}
+
+fn invalid(detail: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, detail.into())
+}
+
+trait Surface {
+    fn land(&self, p: Geo) -> io::Result<bool>;
+    fn clear(&self, a: Geo, b: Geo, sea: bool) -> io::Result<bool>;
+}
+
+impl Surface for WaterGeometry {
+    fn land(&self, p: Geo) -> io::Result<bool> {
+        self.point_is_land(p)
+    }
+    fn clear(&self, a: Geo, b: Geo, sea: bool) -> io::Result<bool> {
+        if sea {
+            self.water_segment(a, b)
+        } else {
+            self.land_segment(a, b)
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Asset {
+    id: GpuMeshId,
+    bounds: MeshBounds,
+    architecture: bool,
+}
+
+impl Asset {
+    fn new(id: GpuMeshId, bounds: MeshBounds, key: &str) -> Self {
+        let architecture = key.starts_with("block_")
+            || key == "kyoto"
+            || placement::LANDMARKS.iter().any(|&(_, name)| key == name)
+            || ["t2_", "t3_", "t4_", "t5_"]
+                .into_iter()
+                .any(|prefix| key.starts_with(prefix));
+        Self {
+            id,
+            bounds,
+            architecture,
+        }
+    }
+
+    fn extent(self) -> DVec3 {
+        DVec3::from_array(std::array::from_fn(|i| {
+            f64::from(self.bounds.min[i].abs().max(self.bounds.max[i].abs()))
+        }))
+    }
+}
+
+#[derive(Default)]
+struct Catalog<'a>(BTreeMap<&'a str, (Asset, &'a Value)>);
+
+impl<'a> Catalog<'a> {
+    fn read(meshes: &'a ColdMeshes) -> io::Result<Self> {
+        let mut catalog = Self::default();
+        for pack in meshes.packs() {
+            let assets = meshes
+                .manifest(pack)
+                .and_then(|m| m["assets"].as_array())
+                .ok_or_else(|| invalid(pack))?;
+            for entry in assets {
+                let key = entry["id"].as_str().ok_or_else(|| invalid(pack))?;
+                let id = meshes.id(pack, key).ok_or_else(|| invalid(key))?;
+                let bounds = meshes.mesh(id).ok_or_else(|| invalid(key))?.bounds;
+                if catalog
+                    .0
+                    .insert(key, (Asset::new(id, bounds, key), entry))
+                    .is_some()
+                {
+                    return Err(invalid(format!("duplicate scene asset {key}")));
+                }
+            }
+        }
+        Ok(catalog)
+    }
+    fn get(&self, key: &str) -> io::Result<Asset> {
+        self.0
+            .get(key)
+            .map(|v| v.0)
+            .ok_or_else(|| invalid(format!("missing scene asset {key}")))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Pose {
+    asset: Asset,
+    up: DVec3,
+    forward: DVec3,
+    scale: f64,
+    lift: f64,
+    roof: f64,
+    pigment: u32,
+    limit_mpp: f64,
+}
+
+impl Pose {
+    fn longest(self) -> f64 {
+        let b = self.asset.bounds;
+        let span = |i: usize| f64::from(b.max[i]) - f64::from(b.min[i]);
+        self.scale * span(0).max(span(1) * self.roof).max(span(2))
+    }
+    fn nearest_house(self, poses: &[Pose]) -> io::Result<&Pose> {
+        poses
+            .iter()
+            .filter(|b| b.pigment != 0 && b.pigment < GARDEN)
+            .min_by(|a, b| {
+                self.up
+                    .distance_squared(a.up)
+                    .total_cmp(&self.up.distance_squared(b.up))
+            })
+            .ok_or_else(|| invalid("missing inner streets"))
+    }
+
+    fn ground(asset: Asset, p: Geo, axis: DVec2, limit_mpp: f64) -> Self {
+        let [east, north, up] = camera::frame(p).map(DVec3::from_array);
+        Self {
+            asset,
+            up,
+            forward: east * axis.x + north * axis.y,
+            scale: 1.,
+            lift: 0.,
+            roof: 1.,
+            pigment: 0,
+            limit_mpp,
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(bytemuck::Pod, bytemuck::Zeroable, Clone, Copy)]
+struct Matrix([[f32; 4]; 4]);
+
+// The upright axis has zero screen X for buildings, vehicles, plumes and
+// groves. Keep every other f32 bit. Frontier spans use all 16 components.
+type Upright = [f32; 15];
+
+// Same chart/depth convention as landmarks::ModelPose. Screen-space relief
+// already shades the terrain; its chart has datum zero for ground and water.
+struct View {
+    projection: camera::PointProjection,
+    reach: f64,
+    size: [f64; 2],
+    mpp: f64,
+    sin: f64,
+    cos: f64,
+}
+
+impl View {
+    fn new(camera: &Camera, size: [u32; 2]) -> Self {
+        let (sin, cos) = camera.pitch().sin_cos();
+        let projection = camera.point_projection(size);
+        let [x, y] = projection.center;
+        let [w, h] = size.map(f64::from);
+        let reach = x
+            .abs()
+            .max((w - x).abs())
+            .hypot(y.abs().max((h - y).abs()) / cos)
+            * camera.mpp
+            / EARTH;
+        Self {
+            projection,
+            reach,
+            size: size.map(f64::from),
+            mpp: camera.mpp,
+            sin,
+            cos,
+        }
+    }
+
+    fn matrix(&self, pose: Pose) -> Option<Matrix> {
+        let village = pose.limit_mpp == corridors::VILLAGE_MPP;
+        if self.mpp > pose.limit_mpp || (!village && self.mpp == pose.limit_mpp) {
+            return None;
+        }
+        let [w, h] = self.size;
+        let margin = (pose.asset.extent().length() * pose.scale + pose.lift.abs()) / self.mpp;
+        // The chart expands angular distances. Reject distant districts
+        // before computing atan2 for every tile of every city.
+        let reach = self.reach + 2. * margin * self.mpp / (self.cos * EARTH);
+        if self.projection.blend == 1.
+            && pose
+                .up
+                .distance_squared(DVec3::from_array(self.projection.axes[2]))
+                > reach * reach
+        {
+            return None;
+        }
+        let [x, y] = self.projection.project(pose.up.to_array())?;
+        if x < -margin || y < -margin || x > w + margin || y > h + margin {
+            return None;
+        }
+        let depth = h * self.mpp;
+        let axis = |v: DVec3| {
+            let dx = camera::dot(self.projection.axes[0], v.to_array());
+            let dy = camera::dot(self.projection.axes[1], v.to_array());
+            [
+                2. * dx / (w * self.mpp),
+                2. * dy * self.cos / depth,
+                dy * self.sin / (4. * depth),
+                0.,
+            ]
+        };
+        let vertical = [0., 2. * self.sin / depth, -self.cos / (4. * depth), 0.];
+        let origin = [
+            2. * x / w - 1.,
+            1. - 2. * y / h + pose.lift * vertical[1],
+            0.5 + (0.5 - y / h) * self.sin / (4. * self.cos) + pose.lift * vertical[2],
+            if matches!(pose.pigment, BRIDGE | LOCOMOTIVE) {
+                1.
+            } else if pose.pigment == SITE_PIGMENT {
+                0.5
+            } else if pose.pigment == GARDEN {
+                -0.76
+            } else if pose.pigment != 0 {
+                (pose.pigment & PAINT) as f64
+            } else if pose.asset.architecture {
+                0.
+            } else {
+                1.
+            },
+        ];
+        let scaled = |a: [f64; 4]| a.map(|x| (x * pose.scale) as f32);
+        let mut columns = [
+            scaled(axis(pose.up.cross(pose.forward))),
+            scaled(vertical.map(|c| c * pose.roof)),
+            scaled(axis(pose.forward)),
+            origin.map(|x| x as f32),
+        ];
+        // Affine transforms leave three spare components for base radii and opacity.
+        let extent = pose.asset.extent();
+        // Make the trusses and rolling stock legible at the 5 km ruler.
+        // Never stretch a bridge past its banks or beyond its tested footprint.
+        // Even the longest locomotive half remains within the 600 m turn margin.
+        if matches!(pose.pigment, BRIDGE | LOCOMOTIVE) {
+            let t = camera::smooth(28., 62.5, self.mpp);
+            let factors = if pose.pigment == BRIDGE {
+                [((48. + 90. * t) / pose.scale).min(1.), 1., 1.]
+            } else {
+                [1. + 1.9 * t, 1. + 1.6 * t, 1. + 0.28 * t]
+            };
+            for (column, factor) in columns.iter_mut().zip(factors) {
+                for v in &mut column[..3] {
+                    *v *= factor as f32;
+                }
+            }
+        }
+        columns[0][3] = extent.x as f32;
+        columns[2][3] = extent.z as f32;
+        columns[1][3] = (1. - camera::smooth(pose.limit_mpp * 0.82, pose.limit_mpp, self.mpp)) as f32;
+        Some(Matrix(columns))
+    }
+}
+
+// Three camera-facing puffs per visible stack. These share the shadow
+// quad and matrix stream. Their age is pinned to the paused scene clock.
+const MAX_PUFFS: usize = 192;
+fn plume(
+    rows: &mut Vec<Matrix>,
+    source: &Matrix,
+    cap: [f32; 3],
+    clock: f64,
+    view: &View,
+    train: bool,
+) {
+    if rows.len() + 3 > MAX_PUFFS {
+        return;
+    }
+    let [x, y, z, mut origin] = source.0;
+    for i in 0..3 {
+        origin[i] += x[i] * cap[0] + y[i] * cap[1] + z[i] * cap[2];
+    }
+    origin[3] = -2.;
+    let [w, h] = view.size.map(|n| (n * view.mpp) as f32);
+    let period = if train { 3.2 } else { 6. };
+    for i in 0..3 {
+        let t = (clock / period + i as f64 / 3. + cap[2] as f64).rem_euclid(1.) as f32;
+        let radius = 42. + 90. * t;
+        let mut p = origin;
+        let rise = t * if train { 150. } else { 230. };
+        let trail = if train {
+            t * 200.
+                / (view.mpp as f32
+                    * (z[0] * view.size[0] as f32 * 0.5)
+                        .hypot(z[1] * view.size[1] as f32 * 0.5)
+                        .max(0.01))
+        } else {
+            0.
+        };
+        p[0] += t * t * 170. / w - z[0] * trail;
+        p[1] += 2. * rise / h - z[1] * trail;
+        p[2] -= rise / (4. * h) + z[2] * trail;
+        let alpha = 0.21 * (1. - t) * (1. - camera::smooth(camera::MIN_MPP, 2500. / camera::SCALE_TARGET_PIXELS, view.mpp) as f32) * y[3];
+        rows.push(Matrix([
+            [2. * radius / w, 0., 0., 1.],
+            [0., 0., 0., alpha],
+            [0., 2. * radius / h, 0., 1.],
+            p,
+        ]));
+    }
+}
+
+const SHADER: &str = concat!(include_str!("ground_frame.wgsl"),"\n",include_str!("cold_scene/instances.wgsl"),"\n",include_str!("cold_scene/great_walls.wgsl"));
+
+fn pipeline(
+    device: &wgpu::Device,
+    format: wgpu::TextureFormat,
+    fragment: &str,
+    grid: &wgpu::BindGroupLayout,
+) -> wgpu::RenderPipeline {
+    let shadow = fragment == "shadow";
+    let frontier = fragment == "frontier";
+    let full = wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4];
+    let packed = wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x3,5=>Float32x4,6=>Float32x4];
+    let layouts = [
+        PackVertex::layout(),
+        wgpu::VertexBufferLayout {
+            array_stride: (if frontier {size_of::<Matrix>()} else {size_of::<Upright>()}) as u64,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: if frontier { &full } else { &packed },
+        },
+    ];
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("WWO 1900 packed RGBA8 instancing"),
+        source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+    });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("WWO cold instances"),
+        layout: Some(&device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Terrain anchored instances"), bind_group_layouts: &[grid], push_constant_ranges: &[],
+        })),
+        // COLOR_0 palm fronds are two-sided.
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: wgpu::TextureFormat::Depth32Float,
+            depth_write_enabled: matches!(fragment, "solid" | "frontier"),
+            depth_compare: wgpu::CompareFunction::LessEqual,
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: Default::default(),
+        multiview: None,
+        cache: None,
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some(match fragment { "shadow" => "base", "frontier" => "frontier_vertex", _ => "vs" }),
+            compilation_options: Default::default(),
+            buffers: &layouts[usize::from(shadow)..],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some(fragment),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+    })
+}
+
+#[derive(Default)]
+struct Clock {
+    previous: Option<f64>,
+    elapsed: f64,
+}
+impl Clock {
+    // The host water phase is already speed-scaled, including its 100000s
+    // wrapping period. Never sample wall time or integrate through a pause.
+    fn update(&mut self, phase: f64, paused: bool) -> f64 {
+        if let Some(last) = self.previous.replace(phase) {
+            if !paused {
+                self.elapsed += (phase - last).rem_euclid(100_000.);
+            }
+        }
+        self.elapsed
+    }
+}
+
+pub(crate) struct Scene {
+    pub(crate) forest: forests::Forest,
+    city_walls: city_walls::Walls,
+    great_walls: great_walls::Walls,
+    fixed: Vec<Pose>,
+    landmarks: BTreeMap<String, usize>,
+    supercities: BTreeMap<GpuMeshId, String>,
+    clock: Clock,
+    traffic: traffic::Traffic,
+    opaque: wgpu::RenderPipeline,
+    wake: wgpu::RenderPipeline,
+    shadow: wgpu::RenderPipeline,
+    stacks: BTreeMap<GpuMeshId, [f32; 3]>,
+    smoke: Vec<Matrix>,
+    smoke_range: Range<u32>,
+    kit: BTreeMap<GpuMeshId, String>,
+    city_counts: [usize; 5],
+    startup_ms: f64,
+    buffer: wgpu::Buffer,
+    rows: Vec<Matrix>,
+    buckets: BTreeMap<GpuMeshId, Vec<Matrix>>,
+    batches: Vec<(GpuMeshId, Range<u32>)>,
+}
+
+impl Scene {
+    /// Called exactly once when the formal opening snapshot becomes available,
+    /// independently of the camera. No page source survives this call.
+    pub(crate) fn startup_cold_upload(
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        meshes: &ColdMeshes,
+        shader: &wgpu::ShaderModule,
+        grid: &wgpu::BindGroupLayout,
+        layouts: [&wgpu::BindGroupLayout; 3],
+        water: &WaterGeometry,
+        world: &InitialWorld,
+        base: &Page,
+        tile: &Tile,
+        legacy: Option<&Landmarks>,
+        elevation: Option<&crate::terrain::SharedElevation>,
+        masks: &[CityMask],
+        ground: &mut crate::terrain::CityGround,
+    ) -> io::Result<Self> {
+        let start = std::time::Instant::now();
+        let catalog = Catalog::read(meshes)?;
+        let routes = traffic::Routes::opening(world.transport())?;
+        let mut districts = BTreeMap::new();
+        for (plant, _) in world.industrial_plants() {
+            let entry = districts.entry(plant.district_id).or_insert(0u32);
+            *entry = entry.saturating_add(1);
+        }
+        let factories = |p| match base.ids_at(tile, p).1 {
+            AdministrativePixel::FixedLevel2(id) => districts.get(&id).copied().unwrap_or(0),
+            _ => 0,
+        };
+        let mut plan = placement::Plan::new(&catalog, water);
+        plan.masks = masks;
+        plan.elevation = elevation.map(|source| source.sampler());
+        if let Some(old) = legacy {
+            old.reserve_footprints(|place, p, r| plan.legacy(place, p, r));
+        }
+        plan.sites(|name| meshes.canal_lock_at(name, [1900, 1, 1]).is_some())?;
+        plan.cities(&routes.axes, factories)?;
+        plan.crossings.models.append(&mut plan.crossings.avenues);
+        plan.resources(&routes)?;
+        let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
+        let mut kit = BTreeMap::new();
+        let mut totals = BTreeMap::new();
+        for (&name, (asset, _)) in &catalog.0 {
+            if meshes.id("world-kit", name) == Some(asset.id)
+                || meshes.id("bridges-v1", name) == Some(asset.id)
+            {
+                kit.insert(asset.id, name.to_owned());
+                totals.insert(name, 0usize);
+            }
+        }
+        let count = |pose: Pose| {
+            if let Some(name) = kit.get(&pose.asset.id) {
+                *totals.get_mut(name.as_str()).unwrap() += 1;
+            }
+        };
+        plan.instances.iter().copied().for_each(count);
+        eprintln!("P77 opening world kit {totals:?}");
+        let city_walls = city_walls::Walls::upload(device, &plan)?;
+        *ground = plan.ground;
+        let mut supercities = BTreeMap::new();
+        for (&name, &i) in &plan.landmarks {
+            let pose = plan.instances[i];
+            let meta = &catalog.0[name].1;
+            if let Some(anchor) = meta.get("anchor") {
+                let source: Geo = serde_json::from_value(anchor.clone())?;
+                let shift = radial(source).distance(pose.up) * EARTH;
+                let p = if shift == 0. {
+                    source
+                } else {
+                    camera::geographic(pose.up.to_array())
+                };
+                let land = water.point_is_land(p)?;
+                if (shift > 0. && (placement::bridge(name) || water.point_is_land(source)?))
+                    || (name != "chicago_lake_port" && shift > 250.)
+                    || (!land && !placement::bridge(name))
+                {
+                    return Err(invalid(format!(
+                        "{name}: invalid shore correction {shift}m"
+                    )));
+                }
+                let neighbour = pose.nearest_house(&plan.instances)?;
+                eprintln!(
+                    "supercity placed {name} lon={} lat={} mesh={} land={} nearest_m={:.1} longest_ratio={:.4} shift_m={:.3}",
+                    p[0],p[1],pose.asset.id.0,land,pose.up.distance(neighbour.up)*EARTH,
+                    pose.longest()/neighbour.longest(),shift
+                );
+                supercities.insert(pose.asset.id, name.to_owned());
+            }
+        }
+        eprintln!("supercity resident and placed {}/64", supercities.len());
+        let mut fixed = plan.instances;
+        let corners = fixed
+            .iter()
+            .filter(|p| p.pigment & !PAINT == CORNER)
+            .count();
+        let capacity = (fixed.len()
+            + city_walls.count
+            + plan.crossings.models.len()
+            + corners
+            + MAX_PUFFS
+            + traffic.max_instances())
+        .max(1);
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("WWO resident instance matrices"),
+            size: (capacity * size_of::<Upright>()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let buckets = catalog
+            .0
+            .values()
+            .map(|(asset, _)| (asset.id, Vec::new()))
+            .collect();
+        let forest = forests::Forest::new(
+            device,
+            shader,
+            layouts,
+            meshes,
+            &catalog,
+            world.transport(),
+            &fixed,
+            legacy,
+        )?;
+        fixed.extend(plan.crossings.models);
+        Ok(Self {
+            forest,
+            city_walls,
+            great_walls: great_walls::Walls::new(device, format, grid, water, elevation)?,
+            fixed,
+            traffic,
+            landmarks: plan
+                .landmarks
+                .into_iter()
+                .map(|(k, i)| (k.to_owned(), i))
+                .collect(),
+            supercities,
+            clock: Clock::default(),
+            opaque: pipeline(device, format, "solid", grid),
+            wake: pipeline(device, format, "wake", grid),
+            shadow: pipeline(device, format, "shadow", grid),
+            stacks: catalog
+                .0
+                .values()
+                .filter_map(|(a, _)| Some((a.id, meshes.mesh(a.id)?.stack?)))
+                .collect(),
+            smoke: Vec::with_capacity(MAX_PUFFS),
+            smoke_range: 0..0,
+            kit,
+            city_counts: plan.placed,
+            startup_ms: start.elapsed().as_secs_f64() * 1000.,
+            buffer,
+            buckets,
+            rows: Vec::with_capacity(capacity),
+            batches: Vec::with_capacity(catalog.0.len()),
+        })
+    }
+
+    pub(crate) fn status(&self) -> Value {
+        let (ships, trains) = self.traffic.counts();
+        let fixed = self.fixed.len() + self.city_walls.count;
+        serde_json::json!({
+            "matrix_bytes":self.buffer.size(),"forest_input_bytes":self.forest.input_bytes(),
+            "city_tiers":self.city_counts, "fixed":fixed, "city_wall_instances":self.city_walls.count,
+            "visible_city_wall_instances":if self.rows.is_empty() {0} else {self.city_walls.visible()},
+            "ships":ships,"trains":trains,"instance_capacity":fixed+self.traffic.max_instances(),
+            "total_instances":fixed+self.traffic.instances(),
+            "visible_instances":self.rows.len()-self.smoke_range.len(),
+            "smoke_quads":self.smoke_range.len(),"traffic_seconds":self.clock.elapsed,
+            "visible_trains_ndc":self.batches.iter().filter(|(id,_)|self.kit.get(id).is_some_and(|name|name=="unit_steam_train"))
+                .flat_map(|(_,range)|range.clone().map(|i|self.rows[i as usize].0[3][..2].to_vec())).collect::<Vec<_>>(),
+            "visible_world_kit":self.batches.iter().filter_map(|(id, range)| {
+                self.kit.get(id).map(|name|(name, range.len()))
+            }).collect::<BTreeMap<_,_>>(),
+            "scene_setup_ms":self.startup_ms, "landmarks":self.landmarks.len(),
+            "visible_landmarks": self.landmarks.iter().filter_map(|(name, &index)| {
+                self.batches.iter().any(|(id,_)| *id == self.fixed[index].asset.id).then_some(name)
+            }).collect::<Vec<_>>(),
+        })
+    }
+
+    pub(crate) fn visible(&self) -> bool {
+        !self.rows.is_empty() || self.forest.visible() || self.great_walls.visible()
+    }
+
+    pub(crate) fn prepare(
+        &mut self,
+        queue: &wgpu::Queue,
+        camera: &Camera,
+        size: [u32; 2],
+        active: Option<&TransportNetwork>,
+        phase: f64,
+        paused: bool,
+        covered: impl Fn(Geo) -> bool,
+    ) {
+        let clock = self.clock.update(phase, paused);
+        self.rows.clear();
+        self.smoke_range = 0..0;
+        self.batches.clear();
+        let view = View::new(camera, size);
+        self.great_walls.prepare(queue, &view, active.is_some());
+        let Some(network) = active.filter(|_| camera.mpp < traffic::MAX_MPP) else {
+            self.traffic.clear(clock);
+            return;
+        };
+        let buckets = &mut self.buckets;
+        let mut stage = |pose: Pose, stationary: bool| {
+            if let Some(matrix) = view.matrix(pose) {
+                if stationary
+                    && pose.pigment != BRIDGE
+                    && covered(camera::geographic(pose.up.to_array()))
+                {
+                    return;
+                }
+                if camera.mpp < 2500. / camera::SCALE_TARGET_PIXELS {
+                    if let Some(&cap) = self.stacks.get(&pose.asset.id) {
+                        plume(&mut self.smoke, &matrix, cap, clock, &view, !stationary);
+                    }
+                }
+                let batch = buckets.get_mut(&pose.asset.id).unwrap();
+                // Split a reserved plot into two perpendicular wings or one
+                // terrace. Each wing stays inside the land-tested footprint.
+                let wing = |cx: f32, cz: f32, half_x: f32, half_z: f32| {
+                    let mut m = matrix.0;
+                    for i in 0..3 {
+                        m[3][i] += m[0][i] * m[0][3] * cx + m[2][i] * m[2][3] * cz;
+                        m[0][i] *= half_x;
+                        m[2][i] *= half_z;
+                    }
+                    Matrix(m)
+                };
+                match pose.pigment & !PAINT {
+                    ROW => batch.push(wing(0., 0., 1., 0.48 + 0.15 * (pose.forward.y as f32))),
+                    CORNER => {
+                        batch.push(wing(0., -0.61, 1., 0.39));
+                        batch.push(wing(-0.65, 0.39, 0.35, 0.61));
+                    }
+                    _ => batch.push(matrix),
+                }
+            }
+        };
+        if camera.mpp < placement::MAX_MPP {
+            for &pose in &self.fixed {
+                stage(pose, true);
+            }
+        }
+        self.traffic.visit_services(
+            clock,
+            &live_traffic::LiveTraffic::new(network),
+            true,
+            |pose| stage(pose, false),
+        );
+        for (&id, part) in &mut self.buckets {
+            if part.is_empty() {
+                continue;
+            }
+            let start = self.rows.len() as u32;
+            self.rows.append(part);
+            self.batches.push((id, start..self.rows.len() as u32));
+        }
+        self.city_walls.stage(&view, &mut self.rows);
+        let start = self.rows.len() as u32;
+        self.rows.append(&mut self.smoke);
+        self.smoke_range = start..self.rows.len() as u32;
+        if !self.rows.is_empty() {
+            let bytes = (self.rows.len() * size_of::<Upright>()) as u64;
+            let mut dest = queue.write_buffer_with(&self.buffer, 0, bytes.try_into().unwrap()).unwrap();
+            for (out, row) in dest.chunks_exact_mut(size_of::<Upright>()).zip(&self.rows) {
+                debug_assert_eq!(row.0[1][0], 0.);
+                let src = bytemuck::bytes_of(row);
+                out[..16].copy_from_slice(&src[..16]);
+                out[16..].copy_from_slice(&src[20..]);
+            }
+        }
+    }
+
+    pub(crate) fn capture_names(&self) -> Vec<&str> {
+        self.batches
+            .iter()
+            .filter_map(|(id, _)| self.supercities.get(id).map(String::as_str))
+            .collect()
+    }
+
+    pub(crate) fn draw_visible_instances(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        grid: &wgpu::BindGroup,
+        meshes: &ColdMeshes,
+        query: bool,
+    ) {
+        pass.set_bind_group(0,grid,&[]);
+        self.forest.draw(pass, meshes, &self.shadow, &self.opaque);
+        self.great_walls.draw(pass);
+        if self.rows.is_empty() {
+            return;
+        }
+        pass.set_pipeline(&self.shadow);
+        pass.set_vertex_buffer(0, self.buffer.slice(..));
+        self.city_walls.shadows(pass);
+        for (id, range) in &self.batches {
+            if !meshes.is_vehicle(*id) {
+                pass.draw(0..6, range.clone());
+            }
+        }
+        pass.set_vertex_buffer(1, self.buffer.slice(..));
+        let mut slot = 0;
+        // Draw the exact sites last among opaque buildings, so capture
+        // queries test the same depth buffer as the screenshot.
+        for (blended, sites, pipeline) in [
+            (false, false, &self.opaque),
+            (false, true, &self.opaque),
+            (true, false, &self.wake),
+        ] {
+            pass.set_pipeline(pipeline);
+            if sites {
+                self.city_walls.draw(pass);
+            }
+            for (id, range) in &self.batches {
+                let mesh = meshes.mesh(*id).expect("resident opening asset");
+                if mesh.alpha_blend != blended || self.supercities.contains_key(id) != sites {
+                    continue;
+                }
+                pass.set_vertex_buffer(0, mesh.vertices.slice(mesh.vertex_range.clone()));
+                pass.set_index_buffer(mesh.indices.slice(mesh.index_range.clone()), ColdMeshes::INDEX_FORMAT);
+                if query && sites {
+                    pass.begin_occlusion_query(slot);
+                }
+                pass.draw_indexed(0..mesh.index_count, 0, range.clone());
+                if query && sites {
+                    pass.end_occlusion_query();
+                    slot += 1;
+                }
+            }
+        }
+        if !self.smoke_range.is_empty() {
+            pass.set_pipeline(&self.shadow);
+            pass.set_vertex_buffer(0, self.buffer.slice(..));
+            pass.draw(0..6, self.smoke_range.clone());
+        }
+    }
+}

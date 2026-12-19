@@ -12,7 +12,75 @@ struct Pack {
     manifest: &'static [u8],
     files: &'static [(&'static str, &'static [u8])],
 }
+macro_rules! landmark_pack {
+    ($dir:literal, $($file:literal,)+) => {
+        Pack {
+            id: concat!("landmarks-", $dir),
+            manifest: include_bytes!(concat!("../../../assets/models/1900/landmarks/", $dir, "/manifest.json")),
+            files: &[$(($file, include_bytes!(concat!("../../../assets/models/1900/landmarks/", $dir, "/", $file))),)+],
+        }
+    };
+}
+macro_rules! supercity_pack {
+    ($dir:literal, $($file:literal,)+) => {
+        Pack {
+            id: concat!("supercities-", $dir),
+            manifest: include_bytes!(concat!("../../../assets/models/1900/supercities/", $dir, "/manifest.json")),
+            files: &[$(($file, include_bytes!(concat!("../../../assets/models/1900/supercities/", $dir, "/", $file))),)+],
+        }
+    };
+}
 include!("glb_cold_catalog.rs");
+
+// Census identity, retired composite, manifest ID prefix.
+pub(crate) const SUPERCITIES: [(&str, &str, &str); 16] = [
+    ("reba:chandler:817", "london_landmark", "london"),
+    ("reba:chandler:1081", "paris_landmark", "paris"),
+    ("reba:chandler:162", "berlin_landmark", "berlin"),
+    ("reba:chandler:1508", "vienna_landmark", "vienna"),
+    ("reba:chandler:1219", "saint_petersburg", "spb"),
+    ("reba:chandler:952", "moscow", "moscow"),
+    ("reba:chandler:1202", "rome_landmark", "rome"),
+    ("reba:chandler:623", "istanbul", "istanbul"),
+    ("reba:chandler:143", "beijing", "beijing"),
+    ("reba:chandler:1282", "shanghai", "shanghai"),
+    ("reba:chandler:1429", "tokyo", "tokyo"),
+    ("reba:chandler:516", "guangzhou_hong_kong", "guangzhou"),
+    ("reba:chandler:996", "new_york", "nyc"),
+    ("reba:chandler:297", "chicago", "chicago"),
+    ("reba:chandler:544", "hamburg_landmark", "hamburg"),
+    ("reba:chandler:813", "liverpool_landmark", "liverpool"),
+];
+
+fn normalize_supercities(manifest: &mut Value) -> io::Result<()> {
+    if manifest.get("models").is_some() {
+        manifest["assets"] = manifest["models"].take();
+    }
+    let rows = manifest["assets"].as_array_mut().filter(|rows| rows.len() == 16)
+        .ok_or_else(|| invalid("expected sixteen landmark groups per pack"))?;
+    for row in rows {
+        let id = row["id"].as_str().ok_or_else(|| invalid("missing landmark ID"))?;
+        let city = SUPERCITIES.iter().find(|(_,_,prefix)| id.split_once('_').map(|v| v.0) == Some(*prefix))
+            .ok_or_else(|| invalid(format!("unknown supercity {id}")))?.0;
+        let lon = row["lon"].as_f64().filter(|x| x.abs() <= 180.).ok_or_else(|| invalid("invalid longitude"))?;
+        let lat = row["lat"].as_f64().filter(|y| y.abs() <= 90.).ok_or_else(|| invalid("invalid latitude"))?;
+        row["city_key"] = city.into();
+        row["anchor"] = serde_json::json!([lon,lat]);
+        let filename = row["filename"].take();
+        if row.get("file").is_none() { row["file"] = filename; }
+        row["file_size_bytes"] = row.get("bytes").or_else(|| row.get("size_bytes")).unwrap_or(&row["byte_size"]).clone();
+        // West Europe exports split flat-shaded vertices, three per triangle.
+        if row.get("vertex_count").is_none() {
+            row["vertex_count"] = (3 * row["triangles"].as_u64().ok_or_else(|| invalid("missing triangles"))?).into();
+        }
+        let lo: [f64;3] = serde_json::from_value(row["bbox"]["min"].clone())?;
+        let hi: [f64;3] = serde_json::from_value(row["bbox"]["max"].clone())?;
+        let size = (glam::DVec3::from(hi)-glam::DVec3::from(lo)).to_array();
+        row["aabb"] = serde_json::json!({"min":lo,"max":hi,"size":size});
+        row["skirt_bottom_y_m"] = (-0.35).into();
+    }
+    Ok(())
+}
 
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
@@ -68,9 +136,12 @@ struct CpuMesh {
 pub struct ResidentMesh {
     pub vertices: wgpu::Buffer,
     pub indices: wgpu::Buffer,
+    pub(crate) vertex_range: std::ops::Range<u64>,
+    pub(crate) index_range: std::ops::Range<u64>,
     pub index_count: u32,
     pub bounds: MeshBounds,
     pub alpha_blend: bool,
+    pub(crate) stack: Option<[f32;3]>,
     pack: String,
     metadata: Value,
 }
@@ -78,47 +149,69 @@ pub struct ResidentMesh {
 pub struct ColdMeshes {
     meshes: BTreeMap<GpuMeshId, ResidentMesh>,
     manifests: BTreeMap<&'static str, Value>,
+    pub(crate) landmark_upload_ms: f64,
 }
 impl ColdMeshes {
     pub const INDEX_FORMAT: wgpu::IndexFormat = wgpu::IndexFormat::Uint16;
 
     pub fn upload(device: &wgpu::Device) -> io::Result<Self> {
-        let mut meshes = BTreeMap::new();
-        let manifests = visit_catalog(PACKS, |id, label, meta, mesh| {
-            let upload = |contents, usage| {
-                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some(label),
-                    contents,
-                    usage,
-                })
+        Self::upload_with_prefix(device,Vec::new()).map(|(_,catalogue)|catalogue)
+    }
+
+    // One GPU allocation for all immutable opening geometry. Mesh-local
+    // indices are preserved by binding a separate vertex slice per draw.
+    pub(crate) fn upload_with_prefix(device:&wgpu::Device,mut bytes:Vec<u8>)->io::Result<(wgpu::Buffer,Self)> {
+        let mut pending = Vec::new();
+        let mut landmark_upload_ms = 0.;
+        let manifests = visit_catalog_timed(PACKS, &mut landmark_upload_ms, |id, label, meta, mut mesh| {
+            // Forest transforms use the original vertex index as a tree ID.
+            // All other meshes can share byte-identical corners. Remap in
+            // source order so chimney anchors keep the original tie break.
+            if !label.contains("global_forest_") {
+                let mut lookup=std::collections::HashMap::<[u32;7],u16>::new();
+                let mut remap=Vec::with_capacity(mesh.vertices.len());
+                let mut unique=Vec::new();
+                for v in mesh.vertices {
+                    remap.push(*lookup.entry(bytemuck::cast(v)).or_insert_with(||{
+                        unique.push(v);
+                        (unique.len()-1) as u16
+                    }));
+                }
+                for index in &mut mesh.indices { *index=remap[*index as usize]; }
+                mesh.vertices=unique;
+            }
+            let mut append=|raw:&[u8]| {
+                let start=bytes.len();
+                bytes.extend_from_slice(raw);
+                bytes.resize(bytes.len().next_multiple_of(4),0);
+                start as u64..bytes.len() as u64
             };
-            let vertices = upload(
-                bytemuck::cast_slice(&mesh.vertices),
-                wgpu::BufferUsages::VERTEX,
-            );
-            let indices = upload(
-                bytemuck::cast_slice(&mesh.indices),
-                wgpu::BufferUsages::INDEX,
-            );
-            meshes.insert(
-                id,
-                ResidentMesh {
-                    vertices,
-                    indices,
-                    index_count: mesh.indices.len() as u32,
-                    bounds: mesh.bounds,
-                    alpha_blend: mesh.alpha_blend,
-                    pack: label
-                        .split_once('/')
-                        .expect("catalog label includes pack")
-                        .0
-                        .to_owned(),
-                    metadata: meta.clone(),
-                },
-            );
+            let vertices=append(bytemuck::cast_slice(&mesh.vertices));
+            let indices=append(bytemuck::cast_slice(&mesh.indices));
+            // Use the highest chimney cap of the actual mesh. Only the local
+            // anchor survives upload, no second copy of the vertex stream.
+            let stack = (label.ends_with("_factory") || label.ends_with("/site_heavy_mill")
+                || label.ends_with("/site_coal_mine") || label.ends_with("/global_coal_mine_headframe")
+                || label.ends_with("/unit_steam_train") || label.ends_with("/steam_locomotive_1900"))
+                .then(|| {
+                    let cap = mesh.vertices.iter().filter(|v| v.position[1] >= mesh.bounds.max[1] - 0.001)
+                        .max_by(|a,b| a.position[2].total_cmp(&b.position[2])).unwrap();
+                    cap.position
+                });
+            let pack=label.split_once('/').expect("catalog label includes pack").0.to_owned();
+            pending.push((id,vertices,indices,mesh.indices.len() as u32,mesh.bounds,
+                          mesh.alpha_blend,stack,pack,meta.clone()));
             Ok(())
         })?;
-        Ok(Self { meshes, manifests })
+        let buffer=device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label:Some("WWO resident map geometry"),contents:&bytes,
+            usage:wgpu::BufferUsages::VERTEX|wgpu::BufferUsages::INDEX|wgpu::BufferUsages::STORAGE,
+        });
+        let meshes=pending.into_iter().map(|(id,vertex_range,index_range,index_count,bounds,alpha_blend,stack,pack,metadata)|{
+            (id,ResidentMesh{vertices:buffer.clone(),indices:buffer.clone(),vertex_range,index_range,
+                index_count,bounds,alpha_blend,stack,pack,metadata})
+        }).collect();
+        Ok((buffer,Self { meshes, manifests, landmark_upload_ms }))
     }
 
     pub fn id(&self, pack: &str, asset: &str) -> Option<GpuMeshId> {
@@ -127,8 +220,16 @@ impl ColdMeshes {
         (mesh.pack == pack && mesh.metadata["id"].as_str() == Some(asset)).then_some(id)
     }
 
+    pub(crate) fn is_vehicle(&self,id:GpuMeshId) -> bool {
+        self.meshes.get(&id).is_some_and(|m| m.pack=="ships_trains")
+    }
+
     pub fn mesh(&self, id: GpuMeshId) -> Option<&ResidentMesh> {
         self.meshes.get(&id)
+    }
+
+    pub(crate) fn packs(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.manifests.keys().copied()
     }
 
     pub fn manifest(&self, pack: &str) -> Option<&Value> {
@@ -149,7 +250,7 @@ impl ColdMeshes {
     }
 }
 
-fn lock_allowed(rules: &Value, site: &str, [year, month, day]: [u16; 3]) -> bool {
+pub(crate) fn lock_allowed(rules: &Value, site: &str, [year, month, day]: [u16; 3]) -> bool {
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return false;
     }
@@ -170,14 +271,86 @@ fn lock_allowed(rules: &Value, site: &str, [year, month, day]: [u16; 3]) -> bool
     }
 }
 
+// Keep the four supplied manifests intact on disk. Adapt their spelling
+// differences once, before applying the same geometry checks as other kits.
+fn normalize_landmarks(manifest: &mut Value) -> io::Result<()> {
+    let rows = manifest["assets"]
+        .as_array_mut()
+        .ok_or_else(|| invalid("missing landmarks"))?;
+    for row in rows.iter_mut() {
+        if let Some(file) = row["file_name"].as_str() {
+            let stem = file.strip_suffix(".glb")
+                .ok_or_else(|| invalid("invalid landmark name"))?;
+            row["id"] = stem.into();
+            row["file"] = row["file_name"].clone();
+            row["aabb"] = serde_json::json!({
+                "min": row["bbox_min_xyz"], "max": row["bbox_max_xyz"], "size": row["bbox_size_xyz"]
+            });
+            row["skirt_depth_m"] = row["skirt_depth"].clone();
+        } else {
+            let bbox = row.get("bounding_box").unwrap_or(&row["bbox"]);
+            let dims = bbox.get("size").unwrap_or(&bbox["dimensions"]);
+            row["aabb"] = serde_json::json!({"min":bbox["min"], "max":bbox["max"], "size":dims});
+            row["skirt_bottom_y_m"] = row["skirt"]["bottom_y"].clone();
+        }
+        if row.get("file_size_bytes").is_none() {
+            row["file_size_bytes"] = row.get("bytes").unwrap_or(&row["size_bytes"]).clone();
+        }
+    }
+    rows.retain(|row| !SUPERCITIES.iter().any(|&(_,old,_)| row["id"] == old));
+    Ok(())
+}
+
+// Keep existing city-kit handles stable. The refit manifest supersedes the
+// three original forest records and supplies the six new street meshes.
+fn apply_refit(manifest: &mut Value) -> io::Result<()> {
+    let refit: Value = serde_json::from_slice(include_bytes!(
+        "../../../assets/models/1900/diorama-refit-v2/manifest.json"
+    )).map_err(io::Error::other)?;
+    let rows = manifest["assets"].as_array_mut().ok_or_else(|| invalid("missing city kits"))?;
+    for asset in refit["assets"].as_array().ok_or_else(|| invalid("missing refit assets"))? {
+        let mut row = asset.clone();
+        row["file_size_bytes"] = asset["bytes"].clone();
+        row["vertex_count"] = asset["vertices_with_normal_color_splits"].clone();
+        row["skirt_bottom_y_m"] = asset["skirt_bottom_y"].clone();
+        row["aabb"] = serde_json::json!({
+            "min":asset["aabb_min_y_up"],"max":asset["aabb_max_y_up"],"size":asset["dimensions_xyz"]
+        });
+        if let Some(old) = rows.iter_mut().find(|old| old["id"] == asset["id"]) {
+            row["file"] = old["file"].clone();
+            *old = row;
+        } else {
+            rows.push(row);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
 fn visit_catalog(
     packs: &[Pack],
+    consume: impl FnMut(GpuMeshId, &str, &Value, CpuMesh) -> io::Result<()>,
+) -> io::Result<BTreeMap<&'static str, Value>> {
+    visit_catalog_timed(packs, &mut 0., consume)
+}
+
+fn visit_catalog_timed(
+    packs: &[Pack],
+    landmark_upload_ms: &mut f64,
     mut consume: impl FnMut(GpuMeshId, &str, &Value, CpuMesh) -> io::Result<()>,
 ) -> io::Result<BTreeMap<&'static str, Value>> {
     let mut manifests = BTreeMap::new();
     let mut ids = BTreeMap::new();
     for pack in packs {
-        let manifest: Value = serde_json::from_slice(pack.manifest).map_err(io::Error::other)?;
+        let start = std::time::Instant::now();
+        let mut manifest: Value = serde_json::from_slice(pack.manifest).map_err(io::Error::other)?;
+        if pack.id.starts_with("landmarks-") {
+            normalize_landmarks(&mut manifest)?;
+        } else if pack.id.starts_with("supercities-") {
+            normalize_supercities(&mut manifest)?;
+        } else if pack.id == "city_kits" {
+            apply_refit(&mut manifest)?;
+        }
         let assets = manifest["assets"]
             .as_array()
             .ok_or_else(|| invalid("missing assets"))?;
@@ -208,11 +381,24 @@ fn visit_catalog(
                 .ok_or_else(|| invalid(format!("{label}: missing embedded asset {path}")))?;
             let mesh = decode(bytes)
                 .and_then(|mesh| {
-                    validate_manifest(meta, bytes.len(), &mesh)?;
+                    if matches!(pack.id, "world-kit" | "bridges-v1") {
+                        // The kit records a local AABB and triangle count, without byte counts.
+                        if meta["triangles"].as_u64() != Some(mesh.indices.len() as u64 / 3)
+                            || !close(mesh.bounds.min[1], if pack.id == "bridges-v1" {-0.5} else if meta["group"] == "unit" {0.} else {-0.35})
+                        {
+                            return Err(invalid("kit triangles or datum mismatch"));
+                        }
+                        validate_bounds(&meta["bbox"], &mesh, false)?;
+                    } else {
+                        validate_manifest(meta, bytes.len(), &mesh)?;
+                    }
                     Ok(mesh)
                 })
                 .map_err(|err| invalid(format!("{label}: {err}")))?;
             consume(id, &label, meta, mesh)?;
+        }
+        if pack.id.starts_with("landmarks-") || pack.id.starts_with("supercities-") {
+            *landmark_upload_ms += start.elapsed().as_secs_f64() * 1000.;
         }
         if manifests.insert(pack.id, manifest).is_some() {
             return Err(invalid("duplicate pack ID"));
@@ -234,6 +420,32 @@ fn close(a: f32, b: f64) -> bool {
     b.is_finite() && (f64::from(a) - b).abs() <= 0.0001
 }
 
+fn validate_bounds(bounds: &Value, mesh: &CpuMesh, size_required: bool) -> io::Result<()> {
+    for (key, xyz) in [
+        ("min", mesh.bounds.min),
+        ("max", mesh.bounds.max),
+        (
+            "size",
+            std::array::from_fn(|k| mesh.bounds.max[k] - mesh.bounds.min[k]),
+        ),
+    ] {
+        if key == "size" && !size_required { continue; }
+        let matches = bounds[key].as_array().is_some_and(|values| {
+            values.len() == 3
+                && xyz
+                    .iter()
+                    .zip(values)
+                    .all(|(&a, b)| b.as_f64().is_some_and(|b| close(a, b)))
+        });
+        if !matches {
+            return Err(invalid(format!(
+                "manifest AABB {key} disagrees with geometry"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn validate_manifest(meta: &Value, length: usize, mesh: &CpuMesh) -> io::Result<()> {
     if size(meta, "file_size_bytes", "file_size_bytes") != Some(length)
         || size(meta, "vertex_count", "vertices") != Some(mesh.vertices.len())
@@ -250,27 +462,7 @@ fn validate_manifest(meta: &Value, length: usize, mesh: &CpuMesh) -> io::Result<
         .into_iter()
         .find_map(|key| meta.get(key))
         .ok_or_else(|| invalid("missing manifest AABB"))?;
-    for (key, xyz) in [
-        ("min", mesh.bounds.min),
-        ("max", mesh.bounds.max),
-        (
-            "size",
-            std::array::from_fn(|k| mesh.bounds.max[k] - mesh.bounds.min[k]),
-        ),
-    ] {
-        let matches = bounds[key].as_array().is_some_and(|values| {
-            values.len() == 3
-                && xyz
-                    .iter()
-                    .zip(values)
-                    .all(|(&a, b)| b.as_f64().is_some_and(|b| close(a, b)))
-        });
-        if !matches {
-            return Err(invalid(format!(
-                "manifest AABB {key} disagrees with geometry"
-            )));
-        }
-    }
+    validate_bounds(bounds, mesh, true)?;
     let ground = meta["ground_datum_y_m"]
         .as_f64()
         .or_else(|| meta["ground_contact_y_m"].as_f64())
@@ -349,11 +541,56 @@ fn vec3(bytes: [u8; 12]) -> [f32; 3] {
     })
 }
 
+// Each pose has one vertex per triangle corner. The generator preserves
+// corner order so the GPU can blend the four streams without remapping.
+#[cfg(test)]
+fn farm_poses() -> io::Result<[[Vec<PackVertex>; 4]; 4]> {
+    macro_rules! pose {
+        ($culture:literal, $season:literal) => {
+            decode(include_bytes!(concat!(
+                "../../../assets/models/1900/farms-v1/", $culture, "_", $season, ".glb"
+            )))?
+        };
+    }
+    macro_rules! field {
+        ($culture:literal) => {{
+            let poses = [
+                pose!($culture, "spring"), pose!($culture, "summer"),
+                pose!($culture, "harvest"), pose!($culture, "fallow"),
+            ];
+            let count = poses[0].vertices.len();
+            for mesh in &poses {
+                if !(300..=480).contains(&count) || mesh.vertices.len() != count
+                    || mesh.indices.iter().copied().ne(0..count as u16)
+                {
+                    return Err(invalid("incompatible seasonal farm topology"));
+                }
+            }
+            poses.map(|mesh| mesh.vertices)
+        }};
+    }
+    Ok([field!("hedgerow"), field!("paddy"), field!("prairie"), field!("terrace")])
+}
+
+#[test]
+fn farm_meshes_share_seasonal_topology() {
+    for poses in farm_poses().unwrap() {
+        for pose in &poses {
+            assert!(pose.iter().all(|v| v.position[0].abs() <= 200. && v.position[2].abs() <= 200.));
+            assert!(pose.iter().any(|v| v.position[1] == -3.));
+        }
+        for i in 0..4 {
+            assert!(poses[i].iter().zip(&poses[(i + 1) % 4])
+                .any(|(a, b)| a.position != b.position && a.color != b.color));
+        }
+    }
+}
+
 fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
     use gltf::{
         buffer::Source,
         material::AlphaMode,
-        mesh::{Mode, Semantic},
+        mesh::Mode,
     };
     let container = gltf::binary::Glb::from_slice(bytes).map_err(io::Error::other)?;
     if container.header.version != 2 || container.header.length as usize != bytes.len() {
@@ -381,7 +618,6 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
         || glb.extensions_required().next().is_some()
         || glb.nodes().len() != 1
         || glb.meshes().len() != 1
-        || glb.materials().len() != 1
         || glb.scenes().len() != 1
     {
         return Err(invalid("GLB is not a self-contained single rigid mesh"));
@@ -402,22 +638,44 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
     let mesh = node
         .mesh()
         .ok_or_else(|| invalid("GLB has no linked mesh"))?;
-    let mut primitives = mesh.primitives();
-    let primitive = primitives
-        .next()
-        .ok_or_else(|| invalid("GLB mesh is empty"))?;
-    let material = primitive.material();
-    if primitives.next().is_some()
-        || primitive.mode() != Mode::Triangles
-        || primitive.attributes().count() != 3
-        || primitive.morph_targets().next().is_some()
-        || material.index().is_none()
-        || material.double_sided()
-        || material.alpha_mode() == AlphaMode::Mask
-        || material.pbr_metallic_roughness().base_color_factor() != [1.0; 4]
-    {
-        return Err(invalid("expected one vertex-colour triangle primitive"));
+    let mut out = CpuMesh {
+        vertices: Vec::new(),
+        indices: Vec::new(),
+        bounds: MeshBounds {
+            min: [f32::INFINITY; 3],
+            max: [f32::NEG_INFINITY; 3],
+        },
+        alpha_blend: false,
+    };
+    let bin = &bin[..buffer.length()];
+    for primitive in mesh.primitives() {
+        let material = primitive.material();
+        let blend = material.alpha_mode() == AlphaMode::Blend;
+        if primitive.mode() != Mode::Triangles
+            || primitive.morph_targets().next().is_some()
+            || material.alpha_mode() == AlphaMode::Mask
+            || (!out.vertices.is_empty() && out.alpha_blend != blend)
+        {
+            return Err(invalid("expected rigid triangles with a common blend mode"));
+        }
+        out.alpha_blend = blend;
+        append_primitive(&mut out, primitive, bin)?;
     }
+    if out.indices.is_empty() {
+        return Err(invalid("GLB mesh is empty"));
+    }
+    Ok(out)
+}
+
+// The two-sided instance pipeline shares one draw per rigid mesh. Bake each
+// primitive's linear glTF factor before packing into the GPU's RGBA8 stream.
+fn base_color(factor: [f32; 4], color: [f32; 4]) -> [u8; 4] {
+    std::array::from_fn(|i| (factor[i] * color[i] * 255.).round() as u8)
+}
+
+fn append_primitive(out: &mut CpuMesh, primitive: gltf::Primitive<'_>, bin: &[u8]) -> io::Result<()> {
+    use gltf::mesh::Semantic;
+    let factor = primitive.material().pbr_metallic_roughness().base_color_factor();
     let attr = |sem| {
         primitive
             .get(&sem)
@@ -426,7 +684,6 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
     let index = primitive
         .indices()
         .ok_or_else(|| invalid("missing uint16 indices"))?;
-    let bin = &bin[..buffer.length()];
     let positions = values::<12>(
         attr(Semantic::Positions)?,
         bin,
@@ -441,30 +698,30 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
         Dimensions::Vec3,
         false,
     )?;
-    let colors = values::<4>(
-        attr(Semantic::Colors(0))?,
-        bin,
-        DataType::U8,
-        Dimensions::Vec4,
-        true,
-    )?;
+    let colors: Vec<[f32; 4]> = if let Some(accessor) = primitive.get(&Semantic::Colors(0)) {
+        if accessor.normalized() != (accessor.data_type() != DataType::F32) {
+            return Err(invalid("invalid COLOR_0 normalization"));
+        }
+        primitive.reader(|_| Some(bin)).read_colors(0)
+            .ok_or_else(|| invalid("invalid COLOR_0"))?.into_rgba_f32().collect()
+    } else {
+        vec![[1.; 4]; positions.len()]
+    };
     let indices: Vec<_> = values::<2>(index, bin, DataType::U16, Dimensions::Scalar, false)?
         .into_iter()
         .map(u16::from_le_bytes)
         .collect();
     if positions.len() != normals.len()
         || positions.len() != colors.len()
-        || positions.len() > (usize::from(u16::MAX) + 1)
+        || out.vertices.len() + positions.len() > (usize::from(u16::MAX) + 1)
         || indices.len() % 3 != 0
         || indices.iter().any(|&i| usize::from(i) >= positions.len())
     {
         return Err(invalid("invalid vertex or triangle count"));
     }
-    let mut bounds = MeshBounds {
-        min: [f32::INFINITY; 3],
-        max: [f32::NEG_INFINITY; 3],
-    };
-    let mut vertices = Vec::with_capacity(positions.len());
+    let base = out.vertices.len();
+    out.indices.extend(indices.into_iter().map(|i| (base + usize::from(i)) as u16));
+    let bounds = &mut out.bounds;
     for ((position, normal), color) in positions.into_iter().zip(normals).zip(colors) {
         let position = vec3(position);
         let normal = vec3(normal);
@@ -477,23 +734,36 @@ fn decode(bytes: &[u8]) -> io::Result<CpuMesh> {
             bounds.min[i] = bounds.min[i].min(value);
             bounds.max[i] = bounds.max[i].max(value);
         }
-        vertices.push(PackVertex {
+        out.vertices.push(PackVertex {
             position,
             normal,
-            color,
+            color: base_color(factor, color),
         });
     }
-    Ok(CpuMesh {
-        vertices,
-        indices,
-        bounds,
-        alpha_blend: material.alpha_mode() == AlphaMode::Blend,
-    })
+    Ok(())
+}
+
+/// CPU counterpart of the resident metadata table for scene tests without a device.
+#[cfg(test)]
+pub(crate) fn scene_fixture() -> Vec<(GpuMeshId, MeshBounds, Value)> {
+    let mut rows = Vec::new();
+    visit_catalog(PACKS, |id, _, meta, mesh| {
+        rows.push((id, mesh.bounds, meta.clone()));
+        Ok(())
+    }).unwrap();
+    rows
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn linear_color_product_includes_alpha_and_defaults_to_white() {
+        let factor = [0.5, 0.25, 1., 0.75];
+        assert_eq!(base_color(factor, [0.5, 1., 0., 0.5]), [64, 64, 0, 96]);
+        assert_eq!(base_color(factor, [1.; 4]), [128, 64, 255, 191]);
+    }
 
     #[test]
     fn all_original_models_match_manifest_and_resident_layout() {
@@ -503,18 +773,28 @@ mod tests {
         visit_catalog(PACKS, |_, label, _, mesh| {
             let pack = label.split_once('/').unwrap().0;
             *counts.entry(pack.to_owned()).or_insert(0) += 1;
+            if pack.starts_with("landmarks-") || pack.starts_with("supercities-") {
+                let first = mesh.vertices[0].color;
+                assert!(mesh.vertices.iter().any(|v| v.color != first), "{label}");
+                assert!(close(mesh.bounds.min[1], -0.35));
+            }
             triangles += mesh.indices.len() / 3;
             gpu_bytes += std::mem::size_of_val(mesh.vertices.as_slice())
                 + std::mem::size_of_val(mesh.indices.as_slice());
             Ok(())
         })
         .unwrap();
+        assert_eq!(counts["world-kit"], 14);
+        assert_eq!(counts["bridges-v1"], 4);
         assert_eq!(counts["ships_trains"], 8);
         assert_eq!(counts["resources_forts"], 10);
-        let city = counts.get("city_kits").copied().unwrap_or(0);
-        assert!(matches!(city, 0 | 92));
-        assert_eq!(triangles, 5536 + if city == 92 { 13808 } else { 0 });
-        assert_eq!(gpu_bytes, 358_072 + if city == 92 { 1_242_720 } else { 0 });
+        assert_eq!(counts["city_kits"], 98);
+        assert_eq!(counts.iter().filter(|(k,_)| k.starts_with("landmarks-")).map(|(_,v)| *v).sum::<usize>(),40);
+        for pack in PACKS.iter().filter(|p| p.id.starts_with("supercities-")) {
+            assert_eq!(counts[pack.id], 16);
+        }
+        assert_eq!(triangles, 86_036);
+        assert_eq!(gpu_bytes, 6_802_216);
         assert_eq!(PackVertex::layout().array_stride, 28);
         assert_eq!(PackVertex::layout().attributes[2].offset, 24);
         assert_eq!(ColdMeshes::INDEX_FORMAT, wgpu::IndexFormat::Uint16);
@@ -522,7 +802,7 @@ mod tests {
 
     #[test]
     #[ignore = "requires a Vulkan device for the full 1900 cold upload"]
-    fn cold_upload_resides_on_device_for_all_110_models() {
+    fn cold_upload_resides_on_device_for_all_239_models() {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
             ..Default::default()
@@ -535,7 +815,7 @@ mod tests {
             &wgpu::DeviceDescriptor::default(), None,
         )).unwrap();
         let resident = ColdMeshes::upload(&device).unwrap();
-        assert_eq!(resident.meshes.len(), 110);
+        assert_eq!(resident.meshes.len(), 239);
         let mut counts = BTreeMap::new();
         let mut indices = 0usize;
         for mesh in resident.meshes.values() {
@@ -545,8 +825,8 @@ mod tests {
             *counts.entry(mesh.pack.as_str()).or_insert(0usize) += 1;
             indices += mesh.index_count as usize;
         }
-        assert_eq!((counts["ships_trains"], counts["resources_forts"], counts["city_kits"]), (8, 10, 92));
-        assert_eq!(indices, 19_344 * 3);
+        assert_eq!((counts["ships_trains"], counts["resources_forts"], counts["city_kits"]), (8, 10, 98));
+        assert_eq!(indices, 86_036 * 3);
         eprintln!("Vulkan {} resident={} packs={counts:?} triangles={}",
             adapter.get_info().name, resident.meshes.len(), indices / 3);
     }

@@ -1584,12 +1584,15 @@ fn build_plan_mesh(plans: &[Arc<Plan>], facilities: &[Facility], camera: &Camera
         if let Some(memory) = memory { memory.pack(query_bytes, query_bytes); }
         visible.push(visibility);
     }
+    // The synthetic parcel and layout-axis ink forms a bright orthogonal
+    // lattice at street scale. Keep selection, facilities and surveyed roads.
+    let layout_opacity = opacity * camera::smooth(68.,115.,camera.mpp) as f32;
     // Reuse one visibility query while drawing all blocks before any roads.
     for blocks in [true, false] {
-        if !blocks && !roads { continue; }
+        if layout_opacity == 0. || (!blocks && !roads) { continue; }
         for (plan, visibility) in plans.iter().zip(&visible) {
             check_cancelled(cancelled)?;
-            plan.append(&mut mesh, camera, size, visibility, geographic, opacity, blocks,
+            plan.append(&mut mesh, camera, size, visibility, geographic, layout_opacity, blocks,
                 cancelled, memory, query_bytes)?;
         }
     }

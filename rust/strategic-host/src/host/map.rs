@@ -103,6 +103,7 @@ impl Host {
     }
     pub(super) fn locate(&mut self,target:[f64;2],mpp:f64) {
         self.focus=None;self.save_pose();self.camera.focus(target,mpp,self.size);
+        self.jump_started=(!self.in_lobby() && self.window.is_some()).then(Instant::now);
         self.velocity=[0.;2];self.details=false;self.search=None;self.dirty=true;
     }
     fn focus_on(&mut self,object:Object,(target,mpp):([f64;2],f64)) {
@@ -285,6 +286,14 @@ impl Host {
     pub(super) fn fixed_administrative_view(&self) -> bool {
         self.world.fixed_admin_slots() > 0 && !self.in_lobby()
             && matches!(self.mode, Mode::Political | Mode::Economic)
+    }
+
+    // Rendering and page requests must agree on the connected territory.
+    // Keep the lobby's historical country/area picking rules independent.
+    pub(super) fn connected_flag_view(&self) -> bool {
+        self.fixed_administrative_view() || (self.in_lobby()
+            && self.lobby_page == lobby::Page::Selection && self.mode == Mode::Political
+            && self.world.fixed_admin_slots() > 0)
     }
 
     pub(super) fn object_at(&self, mut point: [f64; 2]) -> (Option<usize>, Option<usize>) {

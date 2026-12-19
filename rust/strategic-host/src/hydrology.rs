@@ -18,7 +18,7 @@ use wwo_map_lab::water_geometry::{
 };
 // Detailed water stays in a single bounded store. Backends with a smaller
 // storage binding limit retain the same page selection and fallback.
-const WATER_BUFFER_BYTES: u32 = 64 * 1024 * 1024;
+const WATER_BUFFER_BYTES: u32 = 12 * 1024 * 1024;
 pub const WATER_MPP: f64 = 4200.;
 const WATER_PREFETCH_MPP: f64 = 5000.;
 const WATER_PREFETCH: f64 = 320.;
@@ -38,6 +38,7 @@ struct WaterPage {
 type WaterBatch = Vec<(usize, io::Result<Vec<u32>>)>;
 
 struct ResidentWaterPage {
+    used: Instant,
     words: Vec<u32>,
 }
 
@@ -143,6 +144,33 @@ fn water_cap(lon: f64, lat: f64, half_width: f64, half_height: f64) -> (V3, f64)
     (axis, radius)
 }
 
+// Reorder only complete XOR edges in a validated QWG band. Each group
+// starts with the highest upper endpoint. The other lower endpoints remain
+// sorted, including across groups. The CPU point query uses the same triples.
+fn order_water_edges(words: &mut [u32]) -> io::Result<()> {
+    let mut cells: Vec<_> = words[..64].iter().copied().filter(|&v| v > 3)
+        .map(|v| v as usize - 4).collect();
+    cells.sort_unstable();
+    cells.dedup();
+    // No header may be overwritten while processing a different cell.
+    if cells.windows(2).any(|pair| pair[0] + words[pair[0] + 9] as usize > pair[1]) {
+        return Err(io::Error::other("Overlapping QWG cell records"));
+    }
+    for at in cells {
+        for band in 1..=8 {
+            let start = at + words[at + band] as usize;
+            let end = at + words[at + band + 1] as usize;
+            let edges: &mut [[u32; 3]] = bytemuck::cast_slice_mut(&mut words[start..end]);
+            edges.sort_unstable_by_key(|e| e[0] >> 16);
+            for group in edges.chunks_mut(16) {
+                let highest = group.iter().enumerate().max_by_key(|(_, e)| e[1] >> 16).unwrap().0;
+                group[..=highest].rotate_right(1);
+            }
+        }
+    }
+    Ok(())
+}
+
 impl WaterPages {
     pub fn point_is_water(&self, [lon, lat]: [f64; 2]) -> Option<bool> {
         let x = ((lon as f32 / 360. + 0.5).rem_euclid(1.)).min(0.99999994) * WATER_COLUMNS as f32;
@@ -231,6 +259,7 @@ impl WaterPages {
                                 if !valid_water_page(&words[1..]) {
                                     return Err(io::Error::other("无效的水域几何页"));
                                 }
+                                order_water_edges(&mut words[1..])?;
                                 Ok(words)
                             })();
                             let result = result.map_err(|error| {
@@ -293,6 +322,7 @@ impl WaterPages {
                 }
                 let key = self.pages[i].index;
                 if let Some(page) = self.resident.get_mut(&key) {
+                    page.used = now;
                     if page.words[0] == 0 && stamp != 0 {
                         page.words[0] = stamp;
                         queue.write_buffer(
@@ -460,24 +490,28 @@ impl WaterPages {
         buffer: &wgpu::Buffer,
         mut arrivals: Vec<(usize, Vec<u32>)>,
     ) {
+        let wanted: HashSet<_> = self.desired.iter().map(|&(i, _)| self.pages[i].index).collect();
+        // A read started before a pan must not displace visible shorelines.
+        arrivals.retain(|(key, _)| wanted.contains(key) && !self.resident.contains_key(key));
+        if arrivals.is_empty() { return; }
         let added: usize = arrivals.iter().map(|(_, words)| words.len()).sum();
-        if self.used_words + added <= self.capacity_words {
+        let mut live = WATER_PAGES + added + self.resident.values().map(|p| p.words.len()).sum::<usize>();
+        let mut cold: Vec<_> = self.resident.iter().filter(|(key, _)| !wanted.contains(*key))
+            .map(|(&key, page)| (page.used, key)).collect();
+        cold.sort_unstable();
+        // Keep a short tail for reversing direction. Both limits apply even
+        // when previously freed spans leave holes below the high-water mark.
+        for (_, key) in cold {
+            if live <= self.capacity_words && self.resident.len() + arrivals.len() <= wanted.len() + 4 { break; }
+            live -= self.resident.remove(&key).unwrap().words.len();
+            self.table[key] = self.classes[key];
+            self.upload.evicted += 1;
+        }
+        if self.upload.evicted == 0 && self.used_words + added <= self.capacity_words {
             for (key, words) in arrivals {
                 self.write_page(queue, buffer, key, self.used_words, words);
             }
         } else {
-            let wanted: HashSet<_> = self.desired.iter().map(|&(i, _)| self.pages[i].index).collect();
-            // A rapid pan can finish reads queued for the previous view. Keep
-            // them until capacity is needed for a page still selected.
-            arrivals.retain(|(key, _)| wanted.contains(key));
-            if arrivals.is_empty() { return; }
-            let before = self.resident.len();
-            self.resident.retain(|key, _| {
-                if wanted.contains(key) { return true; }
-                self.table[*key] = self.classes[*key];
-                false
-            });
-            self.upload.evicted = before - self.resident.len();
             let mut spans: Vec<_> = self.resident.iter().map(|(&key, page)| {
                 let offset = self.table[key] as usize;
                 (offset, offset + page.words.len(), key)
@@ -529,8 +563,10 @@ impl WaterPages {
         self.used_words = self.used_words.max(offset + words.len());
         self.upload.bytes += words.len() * 4;
         self.upload.pages += 1;
-        self.resident.insert(key, ResidentWaterPage { words });
+        self.resident.insert(key, ResidentWaterPage { words, used: Instant::now() });
     }
+
+    pub fn cached_pages(&self) -> usize { self.resident.len() }
 
     fn tick(&self, now: Instant) -> u32 {
         let elapsed = now.saturating_duration_since(self.epoch).as_millis() / 4 + 1;

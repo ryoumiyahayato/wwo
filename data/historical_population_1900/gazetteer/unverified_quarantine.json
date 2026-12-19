@@ -1,0 +1,600 @@
+[
+  {
+    "city_key": "egy_madina_aswan_dirr_and_diwan",
+    "name": "Dirr and Diwan",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:169"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。"
+  },
+  {
+    "city_key": "egy_madina_aswan_korosko",
+    "name": "Korosko",
+    "representative_record": "eastern:172",
+    "population_value": 1746,
+    "source_date": "1897-06-01",
+    "source_id": "egypt_historical_census_primary_tables",
+    "definition": "Town serving as markaz seat. Historical census return as transcribed; boundary changes across censuses were not harmonized. Urban governorates are outside the markaz tables.",
+    "tier": null,
+    "source_parent_id": "egy_markaz_aswan_kenouz",
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:172"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "dated_reference_nonadditive",
+    "continent": "AF",
+    "reason": "纳赛尔湖库区旧址。检出的同名点在阿斯旺以北，不能确认旧址。"
+  },
+  {
+    "city_key": "egy_madina_aswan_tewfikieh",
+    "name": "Tewfikieh",
+    "representative_record": "eastern:173",
+    "population_value": 2675,
+    "source_date": "1897-06-01",
+    "source_id": "egypt_historical_census_primary_tables",
+    "definition": "Town serving as markaz seat. Historical census return as transcribed; boundary changes across censuses were not harmonized. Urban governorates are outside the markaz tables.",
+    "tier": null,
+    "source_parent_id": "egy_markaz_aswan_halfa",
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:173"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "dated_reference_nonadditive",
+    "continent": "AF",
+    "reason": "Halfa 辖区旧名。无法确定 1900 年边界一侧及原镇址。"
+  },
+  {
+    "city_key": "egy_madina_beni_suef_beni_suef_and_nezlet",
+    "name": "Beni Suef and Nezlet",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:189"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。合计含 Nezlet。"
+  },
+  {
+    "city_key": "egy_madina_buhaira_dilinjat",
+    "name": "Dilinjat",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:198"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。"
+  },
+  {
+    "city_key": "egy_madina_buhaira_kom_hamada",
+    "name": "Kom Hamada",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:201"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。"
+  },
+  {
+    "city_key": "egy_madina_buhaira_raml",
+    "name": "Raml",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:203"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。"
+  },
+  {
+    "city_key": "egy_madina_daqahliya_mit_gamar_kafr_batal",
+    "name": "Mit Gamar & Kafr Batal",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:220"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。合计含 Kafr Batal。"
+  },
+  {
+    "city_key": "egy_madina_gharbiya_sharq_burullus",
+    "name": "Sharq Burullus",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:245"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。"
+  },
+  {
+    "city_key": "egy_madina_gharbiya_sherbin",
+    "name": "Sherbin",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:246"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。"
+  },
+  {
+    "city_key": "egy_madina_giza_saff",
+    "name": "Saff",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:258"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。"
+  },
+  {
+    "city_key": "egy_madina_giza_tag_el_dowal_and_kafr_sheikh_ismail",
+    "name": "Tag el Dowal and Kafr Sheikh Ismail",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:260"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。合计含 Kafr Sheikh Ismail。"
+  },
+  {
+    "city_key": "egy_madina_jirja_akhmim",
+    "name": "Akhmim",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:263"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。"
+  },
+  {
+    "city_key": "egy_madina_qalyubiya_shubra_khaima",
+    "name": "Shubra Khaima",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:301"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "AF",
+    "reason": "仅有 1907 年人口，超出目录时窗。"
+  },
+  {
+    "city_key": "gold_coast_town_ajira",
+    "name": "Ajira",
+    "representative_record": "eastern:566",
+    "population_value": 368,
+    "source_date": "1901-04-01",
+    "source_id": "british_empire_census_1901",
+    "definition": "Persons in each chief town as returned, distinct from district of the same name.",
+    "tier": null,
+    "source_parent_id": "gold_coast_including_ashanti_north",
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "eastern:566"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "dated_reference_nonadditive",
+    "continent": "AF",
+    "reason": "Ajira 与 Ejura 旧名关系未证实，不能将黄金海岸镇表直接匹配至阿散蒂。"
+  },
+  {
+    "city_key": "reba:chandler:1333",
+    "name": "St. Helens",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "cities_europe:1634"
+    ],
+    "observed_tiers": [
+      "50k–<100k"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "NA",
+    "reason": "汇编标为俄勒冈州，但人口与该镇普查冲突。无法证实指英国同名城市。"
+  },
+  {
+    "city_key": "reba:chandler:136",
+    "name": "Barrow",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "cities_europe:1152"
+    ],
+    "observed_tiers": [
+      "50k–<100k"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "NA",
+    "reason": "汇编标为阿拉斯加，人口与当地史料冲突。未确认是否指 Barrow-in-Furness。"
+  },
+  {
+    "city_key": "reba:chandler:781",
+    "name": "Lawrence",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "cities_europe:1405"
+    ],
+    "observed_tiers": [
+      "50k–<100k"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "NA",
+    "reason": "汇编指堪萨斯州，人口与该市普查冲突。不能直接并入马萨诸塞州 Lawrence。"
+  },
+  {
+    "city_key": "ru1897_14_city_r23",
+    "name": "Спасск",
+    "representative_record": "russia:301",
+    "population_value": 2770,
+    "source_date": "1897-02-09",
+    "source_id": "russia_first_census",
+    "definition": "De facto persons of both sexes. Original date 28 January 1897 Julian.",
+    "tier": null,
+    "source_parent_id": "ru1897_14_r22",
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "russia:301"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "dated_reference_nonadditive",
+    "continent": "EU",
+    "reason": "喀山省旧城被水库淹没，不能采用迁建后的 Bolgar。"
+  },
+  {
+    "city_key": "ru1897_32_city_r41",
+    "name": "Старая Ушица",
+    "representative_record": "russia:741",
+    "population_value": 4176,
+    "source_date": "1897-02-09",
+    "source_id": "russia_first_census",
+    "definition": "De facto persons of both sexes. Original date 28 January 1897 Julian.",
+    "tier": null,
+    "source_parent_id": "ru1897_32_r39",
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "russia:741"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "dated_reference_nonadditive",
+    "continent": "EU",
+    "reason": "德涅斯特水库淹没旧址，现镇为迁建地。"
+  },
+  {
+    "city_key": "ru1897_39_city_r25",
+    "name": "Сенгилей",
+    "representative_record": "russia:893",
+    "population_value": 5734,
+    "source_date": "1897-02-09",
+    "source_id": "russia_first_census",
+    "definition": "De facto persons of both sexes. Original date 28 January 1897 Julian.",
+    "tier": null,
+    "source_parent_id": "ru1897_39_r24",
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "russia:893"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "dated_reference_nonadditive",
+    "continent": "EU",
+    "reason": "水库建设后迁址，旧城中心未定位。"
+  },
+  {
+    "city_key": "ru1897_75_city_r10",
+    "name": "Балаганск",
+    "representative_record": "russia:1537",
+    "population_value": 1314,
+    "source_date": "1897-02-09",
+    "source_id": "russia_first_census",
+    "definition": "De facto persons of both sexes. Original date 28 January 1897 Julian.",
+    "tier": null,
+    "source_parent_id": "ru1897_75_r9",
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "russia:1537"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "dated_reference_nonadditive",
+    "continent": "AS",
+    "reason": "旧城教堂目录 sobory.ru 39185 仅标近似位置，迁建地相距约 45 公里。"
+  },
+  {
+    "city_key": "ru1897_76_city_r13",
+    "name": "Гижига",
+    "representative_record": "russia:1550",
+    "population_value": 435,
+    "source_date": "1897-02-09",
+    "source_id": "russia_first_census",
+    "definition": "De facto persons of both sexes. Original date 28 January 1897 Julian.",
+    "tier": null,
+    "source_parent_id": "ru1897_76_r12",
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "russia:1550"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "dated_reference_nonadditive",
+    "continent": "AS",
+    "reason": "旧城遗址 sobory.ru 48562 仅标近似位置，不采用河口同名村。"
+  },
+  {
+    "city_key": "ru1897_85_city_r13",
+    "name": "Копал",
+    "representative_record": "russia:1668",
+    "population_value": 6183,
+    "source_date": "1897-02-09",
+    "source_id": "russia_first_census",
+    "definition": "De facto persons of both sexes. Original date 28 January 1897 Julian.",
+    "tier": null,
+    "source_parent_id": "ru1897_85_r12",
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "russia:1668"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "dated_reference_nonadditive",
+    "continent": "AS",
+    "reason": "Капал 镇候选仅到分，另一同名点不在该镇。"
+  },
+  {
+    "city_key": "ru1897_86_city_r23",
+    "name": "Петро-Александровск",
+    "representative_record": "russia:1688",
+    "population_value": 3111,
+    "source_date": "1897-02-09",
+    "source_id": "russia_first_census",
+    "definition": "De facto persons of both sexes. Original date 28 January 1897 Julian.",
+    "tier": null,
+    "source_parent_id": "ru1897_86_r22",
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "russia:1688"
+    ],
+    "observed_tiers": [
+      "below_50k_or_unknown"
+    ],
+    "status": "dated_reference_nonadditive",
+    "continent": "AS",
+    "reason": "阿姆河改道毁坏旧城，今 Turtkul 为迁建地。"
+  },
+  {
+    "city_key": "us_city_new_york_brooklyn",
+    "name": "Brooklyn",
+    "representative_record": null,
+    "population_value": null,
+    "source_date": null,
+    "source_id": null,
+    "definition": null,
+    "tier": null,
+    "source_parent_id": null,
+    "latitude": null,
+    "longitude": null,
+    "coordinate_record": null,
+    "evidence": [
+      "americas:108"
+    ],
+    "observed_tiers": [
+      "500k+"
+    ],
+    "status": "unresolved_or_outside_date_window",
+    "continent": "NA",
+    "reason": "1898 年并入纽约。仅有 1890 年独立市记录。与五区纽约是包含关系。"
+  }
+]

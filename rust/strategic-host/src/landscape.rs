@@ -312,7 +312,7 @@ impl Landscape {
         if view_changed {
             self.requested.clear();
             if view.level >= 7 {
-                visible_chunks(camera, size, &mut self.requested);
+                visible_chunks(camera, size, &mut self.requested, CHUNK_SIDE);
             }
             self.requested.truncate(MAX_CHUNKS);
         }
@@ -394,17 +394,29 @@ impl Landscape {
 
     pub fn counts(&self, device:&wgpu::Device, queue:&wgpu::Queue) -> std::io::Result<LandscapeCounts> {
         if self.active.is_empty() {return Ok(LandscapeCounts::default());}
+        Self::read_counts(device, queue, &self.draws, self.timestamps.as_ref().filter(|_|self.profiled),
+            self.statistics.as_ref().filter(|_|self.profiled))
+    }
+
+    pub(crate) fn forest_counts(device:&wgpu::Device,queue:&wgpu::Queue,draws:&wgpu::Buffer)->std::io::Result<LandscapeCounts> {
+        let mut counts=Self::read_counts(device,queue,draws,None,None)?;
+        // Rows 3..6 repeat the first three counts for contact shadows.
+        counts.by_mesh[3..].fill(0);
+        counts.draw_calls=6;
+        Ok(counts)
+    }
+
+    fn read_counts(device:&wgpu::Device,queue:&wgpu::Queue,commands:&wgpu::Buffer,
+        timestamps:Option<&wgpu::QuerySet>, statistics:Option<&wgpu::QuerySet>)->std::io::Result<LandscapeCounts> {
         let size=KINDS*DRAW_BYTES;
         let query_offset = u64::from(wgpu::QUERY_RESOLVE_BUFFER_ALIGNMENT);
-        let timestamps = self.timestamps.as_ref().filter(|_| self.profiled);
-        let statistics = self.statistics.as_ref().filter(|_| self.profiled);
         let data=device.create_buffer(&wgpu::BufferDescriptor {
             label:Some("Landscape draw count readback"), size:size+24,
             usage:wgpu::BufferUsages::COPY_DST|wgpu::BufferUsages::MAP_READ,
             mapped_at_creation:false,
         });
         let mut encoder=device.create_command_encoder(&Default::default());
-        encoder.copy_buffer_to_buffer(&self.draws,0,&data,0,size);
+        encoder.copy_buffer_to_buffer(commands,0,&data,0,size);
         if timestamps.is_some() || statistics.is_some() {
             let queries = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("Landscape query resolve"),
@@ -552,11 +564,11 @@ mod model_scale_tests {
     }
 }
 
-fn visible_chunks(camera: &Camera, size: [u32; 2], output: &mut Vec<Chunk>) {
+pub(crate) fn visible_chunks(camera: &Camera, size: [u32; 2], output: &mut Vec<Chunk>, span:i32) {
     // The wrapped WGS84 lattice is fixed in space at every model scale.
-    let span=CHUNK_SIDE;
+    debug_assert_eq!(LATITUDE_CELLS % span,0);
     let [lon, lat] = camera.coordinates().map(f64::to_radians);
-    let padding = 2_500. / camera.mpp + 46.;
+    let padding = (2_500. * f64::from(span) / f64::from(CHUNK_SIDE)) / camera.mpp + 46.;
     let radius = camera.extent(size, padding);
     let stride = PI * f64::from(span) / f64::from(LATITUDE_CELLS);
     let rows = LATITUDE_CELLS / span;

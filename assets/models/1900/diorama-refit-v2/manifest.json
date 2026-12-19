@@ -1,0 +1,681 @@
+{
+  "schema": "wwo-diorama-refit-manifest-2.0",
+  "package": "wwo-1900-diorama-refit-v2",
+  "version": "2.0.0",
+  "delivery_date": "2026-12-15",
+  "date_timezone": "Asia/Taipei",
+  "creation_pipeline": "Python procedural meshes -> Blender 4.3.2 headless -> binary glTF 2.0 -> independent binary validation -> reimport render",
+  "asset_count": 9,
+  "forest_count": 3,
+  "city_block_count": 6,
+  "coordinate_system": {
+    "handedness": "right",
+    "up_axis": "+Y",
+    "ground_plane": "Y=0",
+    "horizontal_axes": [
+      "X",
+      "Z"
+    ],
+    "origin": "horizontal AABB center at ground level",
+    "source_to_gltf": "Blender (x,y,z) -> glTF (x,z,-y), applied exactly once",
+    "root_transforms": "identity; vertex positions already Y-up",
+    "skirt_policy": "Negative Y is intentional burial depth. Above-ground structures start at Y=0."
+  },
+  "units": "Normalized stylized asset units; all six street blocks have a 10 x 10 footprint. Apply one consistent instance scale in WWO.",
+  "total_triangles": 3958,
+  "total_glb_bytes": 347976,
+  "materials": {
+    "scheme": "one opaque PBR material and one indexed triangle primitive per asset",
+    "base_color": "per-corner palette exported as linear COLOR_0",
+    "metallic": 0,
+    "roughness": 0.91,
+    "double_sided": true,
+    "external_textures": false,
+    "extensions_required": [],
+    "integration_requirement": "The renderer must multiply baseColorFactor by COLOR_0 and honor doubleSided for thin palm fronds."
+  },
+  "tiling": {
+    "pitch_xz": [
+      10,
+      10
+    ],
+    "footprint_center": [
+      0,
+      0
+    ],
+    "ground_continuity": "Exact square grade surface with full boundary coverage; four tiles meet without missing ground.",
+    "edge_character": "Slightly irregular buried skirt and staggered building outlines; no random displacement of the top square.",
+    "scope": "Planar regular tiling. Clipping to an arbitrary city polygon and terrain conformity are placement responsibilities."
+  },
+  "preview": {
+    "main": "preview_refit_v2.png",
+    "tiling": "preview_tiling_v2.png",
+    "settings": "preview_settings.json"
+  },
+  "verification": {
+    "report": "validation.json",
+    "all_passed": true,
+    "checks": [
+      "real indexed triangle counts",
+      "finite positions/normals/colors",
+      "nondegenerate triangles",
+      "Y-up bounds and identity transforms",
+      "one mesh/primitive/material",
+      "embedded buffers without external images",
+      "COLOR_0 opacity",
+      "city skirt depth -0.3",
+      "city square ground coverage at 845 sample points each",
+      "authored building-instance count"
+    ],
+    "engine_status": "Deliverable assets; not loaded into the WWO executable during this task."
+  },
+  "assets": [
+    {
+      "file": "global_forest_conifer.glb",
+      "sha256": "8594ef40ed57224e59b74d143cd29232898a633faf4aa671b473d1111639db3d",
+      "bytes": 24036,
+      "triangles": 254,
+      "triangle_budget": [
+        180,
+        320
+      ],
+      "vertices_with_normal_color_splits": 584,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "unique_palette_colors": 43,
+      "aabb_min_y_up": [
+        -1.665921,
+        -0.12,
+        -1.52862
+      ],
+      "aabb_max_y_up": [
+        1.665921,
+        3.51,
+        1.52862
+      ],
+      "dimensions_xyz": [
+        3.331843,
+        3.63,
+        3.057241
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt_bottom_y": -0.12,
+      "node_transform_identity": true,
+      "embedded_geometry_no_external_files": true,
+      "vertex_colors": "COLOR_0, linear RGBA, opaque",
+      "pbr": {
+        "metallic": 0,
+        "roughness": 0.91,
+        "double_sided": true
+      },
+      "degenerate_triangles": 0,
+      "extensions_used": [],
+      "extensions_required": [],
+      "checks_passed": true,
+      "id": "global_forest_conifer",
+      "label_zh": "针叶林",
+      "category": "forest_cluster",
+      "description_zh": "6 棵高低错落的三层尖锥云杉/冷杉，墨绿与冷蓝绿色块，清晰锯齿状针叶剪影，柔和浅埋底盘。",
+      "tree_count": 6,
+      "canopy_count": 18,
+      "palm_count": 0,
+      "shrub_count": 0,
+      "authoring_metadata_file": "authoring_metadata.json"
+    },
+    {
+      "file": "global_forest_broadleaf.glb",
+      "sha256": "ca0ff454d1c08f8a2c11ae96c0461be7ff95b5fa44df9500bf050b12d7ad6361",
+      "bytes": 32212,
+      "triangles": 308,
+      "triangle_budget": [
+        180,
+        320
+      ],
+      "vertices_with_normal_color_splits": 802,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "unique_palette_colors": 43,
+      "aabb_min_y_up": [
+        -1.65787,
+        -0.12,
+        -1.556773
+      ],
+      "aabb_max_y_up": [
+        1.65787,
+        2.899,
+        1.556773
+      ],
+      "dimensions_xyz": [
+        3.315741,
+        3.019,
+        3.113546
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt_bottom_y": -0.12,
+      "node_transform_identity": true,
+      "embedded_geometry_no_external_files": true,
+      "vertex_colors": "COLOR_0, linear RGBA, opaque",
+      "pbr": {
+        "metallic": 0,
+        "roughness": 0.91,
+        "double_sided": true
+      },
+      "degenerate_triangles": 0,
+      "extensions_used": [],
+      "extensions_required": [],
+      "checks_passed": true,
+      "id": "global_forest_broadleaf",
+      "label_zh": "温带阔叶林",
+      "category": "forest_cluster",
+      "description_zh": "5 棵不等高的多峰不规则切面阔叶树，低压宽冠紧密交错成整体林冠、可见分叉树干；深橄榄绿与草绿为主，18% 树冠三角面为少量暖黄绿色阶。",
+      "tree_count": 5,
+      "canopy_count": 5,
+      "palm_count": 0,
+      "shrub_count": 0,
+      "authoring_metadata_file": "authoring_metadata.json"
+    },
+    {
+      "file": "global_forest_tropical.glb",
+      "sha256": "d28da3bed69c30ff94c3ea01913887bd7a528ec3a72977ab7fea9cc682465e48",
+      "bytes": 34576,
+      "triangles": 318,
+      "triangle_budget": [
+        180,
+        320
+      ],
+      "vertices_with_normal_color_splits": 866,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "unique_palette_colors": 70,
+      "aabb_min_y_up": [
+        -1.887953,
+        -0.12,
+        -1.669749
+      ],
+      "aabb_max_y_up": [
+        1.887953,
+        3.274262,
+        1.669749
+      ],
+      "dimensions_xyz": [
+        3.775907,
+        3.394262,
+        3.339499
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt_bottom_y": -0.12,
+      "node_transform_identity": true,
+      "embedded_geometry_no_external_files": true,
+      "vertex_colors": "COLOR_0, linear RGBA, opaque",
+      "pbr": {
+        "metallic": 0,
+        "roughness": 0.91,
+        "double_sided": true
+      },
+      "degenerate_triangles": 0,
+      "extensions_used": [],
+      "extensions_required": [],
+      "checks_passed": true,
+      "id": "global_forest_tropical",
+      "label_zh": "热带雨林",
+      "category": "forest_cluster",
+      "description_zh": "2 棵高大宽伞冠雨林乔木、3 棵六向放射羽叶棕榈和 4 丛低灌木；乔木分叉支撑、棕榈弯垂叶轴与独立羽片，深翠绿湿润色阶。",
+      "tree_count": 5,
+      "canopy_count": 2,
+      "palm_count": 3,
+      "rainforest_tree_count": 2,
+      "shrub_count": 4,
+      "authoring_metadata_file": "authoring_metadata.json"
+    },
+    {
+      "file": "block_west_europe.glb",
+      "sha256": "da0ffcaf4308f8ed52c56b8a0793b300ea237def9b9b90e098a88581103fad9e",
+      "bytes": 43172,
+      "triangles": 532,
+      "triangle_budget": [
+        350,
+        550
+      ],
+      "vertices_with_normal_color_splits": 1072,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "unique_palette_colors": 72,
+      "aabb_min_y_up": [
+        -5.0,
+        -0.3,
+        -5.0
+      ],
+      "aabb_max_y_up": [
+        5.0,
+        2.94,
+        5.0
+      ],
+      "dimensions_xyz": [
+        10.0,
+        3.24,
+        10.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt_bottom_y": -0.3,
+      "node_transform_identity": true,
+      "embedded_geometry_no_external_files": true,
+      "vertex_colors": "COLOR_0, linear RGBA, opaque",
+      "pbr": {
+        "metallic": 0,
+        "roughness": 0.91,
+        "double_sided": true
+      },
+      "degenerate_triangles": 0,
+      "extensions_used": [],
+      "extensions_required": [],
+      "building_count": 16,
+      "tile_pitch_xz": [
+        10,
+        10
+      ],
+      "ground_coverage_samples": 845,
+      "ground_coverage_missing": 0,
+      "tiling": "Full 10 x 10 ground surface; translation by 10 along X/Z; skirt below Y=0",
+      "checks_passed": true,
+      "id": "block_west_europe",
+      "label_zh": "西欧街区",
+      "category": "dense_city_block",
+      "description_zh": "16 栋米白石灰墙小楼紧密围合成奥斯曼式庭院，灰蓝折坡顶、四处山墙老虎窗与红褐坡顶交错；院内和外缘均保留细巷。",
+      "courtyard_count": 1,
+      "building_footprint_coverage_percent": 69.3981,
+      "tile_footprint": {
+        "width": 10,
+        "depth": 10,
+        "ground_y": 0,
+        "skirt_depth": 0.3,
+        "surface_boundary": "exact square [-5,5] in X/Z",
+        "edge_variation": "small irregular lower skirt and staggered building setbacks"
+      },
+      "authoring_metadata_file": "authoring_metadata.json"
+    },
+    {
+      "file": "block_east_europe.glb",
+      "sha256": "e24e85cf05f1b99ac6c24718ebc300060e8fc2145d23851f2ec745c2b6edbb7d",
+      "bytes": 43220,
+      "triangles": 516,
+      "triangle_budget": [
+        350,
+        550
+      ],
+      "vertices_with_normal_color_splits": 1076,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "unique_palette_colors": 66,
+      "aabb_min_y_up": [
+        -5.0,
+        -0.3,
+        -5.0
+      ],
+      "aabb_max_y_up": [
+        5.0,
+        2.82,
+        5.0
+      ],
+      "dimensions_xyz": [
+        10.0,
+        3.12,
+        10.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt_bottom_y": -0.3,
+      "node_transform_identity": true,
+      "embedded_geometry_no_external_files": true,
+      "vertex_colors": "COLOR_0, linear RGBA, opaque",
+      "pbr": {
+        "metallic": 0,
+        "roughness": 0.91,
+        "double_sided": true
+      },
+      "degenerate_triangles": 0,
+      "extensions_used": [],
+      "extensions_required": [],
+      "building_count": 18,
+      "tile_pitch_xz": [
+        10,
+        10
+      ],
+      "ground_coverage_samples": 845,
+      "ground_coverage_missing": 0,
+      "tiling": "Full 10 x 10 ground surface; translation by 10 along X/Z; skirt below Y=0",
+      "checks_passed": true,
+      "id": "block_east_europe",
+      "label_zh": "东欧街区",
+      "category": "dense_city_block",
+      "description_zh": "18 栋厚重石砌房体组成双窄庭院街坊，中央两栋分隔两院；高红瓦山墙顶与绿铁皮四坡顶相间，厚石檐口、烟囱与阁楼气窗形成东欧/俄式轮廓。",
+      "courtyard_count": 2,
+      "building_footprint_coverage_percent": 72.2443,
+      "tile_footprint": {
+        "width": 10,
+        "depth": 10,
+        "ground_y": 0,
+        "skirt_depth": 0.3,
+        "surface_boundary": "exact square [-5,5] in X/Z",
+        "edge_variation": "small irregular lower skirt and staggered building setbacks"
+      },
+      "authoring_metadata_file": "authoring_metadata.json"
+    },
+    {
+      "file": "block_east_asia.glb",
+      "sha256": "7ce094f6dac4450ae9a71c8c5b379d415fa2032430ac6bc063353343968b99db",
+      "bytes": 51516,
+      "triangles": 532,
+      "triangle_budget": [
+        350,
+        550
+      ],
+      "vertices_with_normal_color_splits": 1304,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "unique_palette_colors": 78,
+      "aabb_min_y_up": [
+        -5.0,
+        -0.3,
+        -5.0
+      ],
+      "aabb_max_y_up": [
+        5.0,
+        2.155,
+        5.0
+      ],
+      "dimensions_xyz": [
+        10.0,
+        2.455,
+        10.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt_bottom_y": -0.3,
+      "node_transform_identity": true,
+      "embedded_geometry_no_external_files": true,
+      "vertex_colors": "COLOR_0, linear RGBA, opaque",
+      "pbr": {
+        "metallic": 0,
+        "roughness": 0.91,
+        "double_sided": true
+      },
+      "degenerate_triangles": 0,
+      "extensions_used": [],
+      "extensions_required": [],
+      "building_count": 16,
+      "tile_pitch_xz": [
+        10,
+        10
+      ],
+      "ground_coverage_samples": 845,
+      "ground_coverage_missing": 0,
+      "tiling": "Full 10 x 10 ground surface; translation by 10 along X/Z; skirt below Y=0",
+      "checks_passed": true,
+      "id": "block_east_asia",
+      "label_zh": "东亚街区",
+      "category": "dense_city_block",
+      "description_zh": "16 栋青灰瓦白墙灰砖院屋，组成 4 组真正四合院；屋顶有肩部折坡、下垂檐中与上翘檐角，院门朝向内庭，院落之间保留细窄里弄。",
+      "courtyard_count": 4,
+      "building_footprint_coverage_percent": 66.22,
+      "tile_footprint": {
+        "width": 10,
+        "depth": 10,
+        "ground_y": 0,
+        "skirt_depth": 0.3,
+        "surface_boundary": "exact square [-5,5] in X/Z",
+        "edge_variation": "small irregular lower skirt and staggered building setbacks"
+      },
+      "authoring_metadata_file": "authoring_metadata.json"
+    },
+    {
+      "file": "block_south_se_asia.glb",
+      "sha256": "6f570f473dcc21345eeea989458433fefce36b70bbc106a149e67248bd0d66cc",
+      "bytes": 40564,
+      "triangles": 504,
+      "triangle_budget": [
+        350,
+        550
+      ],
+      "vertices_with_normal_color_splits": 1004,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "unique_palette_colors": 86,
+      "aabb_min_y_up": [
+        -5.0,
+        -0.3,
+        -5.0
+      ],
+      "aabb_max_y_up": [
+        5.0,
+        2.3604,
+        5.0
+      ],
+      "dimensions_xyz": [
+        10.0,
+        2.6604,
+        10.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt_bottom_y": -0.3,
+      "node_transform_identity": true,
+      "embedded_geometry_no_external_files": true,
+      "vertex_colors": "COLOR_0, linear RGBA, opaque",
+      "pbr": {
+        "metallic": 0,
+        "roughness": 0.91,
+        "double_sided": true
+      },
+      "degenerate_triangles": 0,
+      "extensions_used": [],
+      "extensions_required": [],
+      "building_count": 18,
+      "tile_pitch_xz": [
+        10,
+        10
+      ],
+      "ground_coverage_samples": 845,
+      "ground_coverage_missing": 0,
+      "tiling": "Full 10 x 10 ground surface; translation by 10 along X/Z; skirt below Y=0",
+      "checks_passed": true,
+      "id": "block_south_se_asia",
+      "label_zh": "南亚/东南亚街区",
+      "category": "dense_city_block",
+      "description_zh": "18 栋浅赭色骑楼排屋组成 3 条紧密街巷；12 栋有真实凹入式底层廊道与细柱，红瓦窄山墙屋顶前后连排，中排缩进两栋留出共用后院。",
+      "courtyard_count": 1,
+      "building_footprint_coverage_percent": 68.4306,
+      "tile_footprint": {
+        "width": 10,
+        "depth": 10,
+        "ground_y": 0,
+        "skirt_depth": 0.3,
+        "surface_boundary": "exact square [-5,5] in X/Z",
+        "edge_variation": "small irregular lower skirt and staggered building setbacks"
+      },
+      "authoring_metadata_file": "authoring_metadata.json"
+    },
+    {
+      "file": "block_mena.glb",
+      "sha256": "42e9b6602516619cbf38659bee3a6c36af58656bc8ef2170467bf19b703fbde0",
+      "bytes": 36792,
+      "triangles": 482,
+      "triangle_budget": [
+        350,
+        550
+      ],
+      "vertices_with_normal_color_splits": 904,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "unique_palette_colors": 69,
+      "aabb_min_y_up": [
+        -5.0,
+        -0.3,
+        -5.0
+      ],
+      "aabb_max_y_up": [
+        5.0,
+        2.4314,
+        5.0
+      ],
+      "dimensions_xyz": [
+        10.0,
+        2.7314,
+        10.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt_bottom_y": -0.3,
+      "node_transform_identity": true,
+      "embedded_geometry_no_external_files": true,
+      "vertex_colors": "COLOR_0, linear RGBA, opaque",
+      "pbr": {
+        "metallic": 0,
+        "roughness": 0.91,
+        "double_sided": true
+      },
+      "degenerate_triangles": 0,
+      "extensions_used": [],
+      "extensions_required": [],
+      "building_count": 18,
+      "tile_pitch_xz": [
+        10,
+        10
+      ],
+      "ground_coverage_samples": 845,
+      "ground_coverage_missing": 0,
+      "tiling": "Full 10 x 10 ground surface; translation by 10 along X/Z; skirt below Y=0",
+      "checks_passed": true,
+      "id": "block_mena",
+      "label_zh": "中东/北非街区",
+      "category": "dense_city_block",
+      "description_zh": "18 栋沙黄石砌泥砖小屋围合成紧密麦地那街区；错落平顶、8 处薄女儿墙内凹屋面、3 个小穹顶和屋面小阶梯，中央小院连接曲折细巷。",
+      "courtyard_count": 1,
+      "building_footprint_coverage_percent": 68.334,
+      "tile_footprint": {
+        "width": 10,
+        "depth": 10,
+        "ground_y": 0,
+        "skirt_depth": 0.3,
+        "surface_boundary": "exact square [-5,5] in X/Z",
+        "edge_variation": "small irregular lower skirt and staggered building setbacks"
+      },
+      "authoring_metadata_file": "authoring_metadata.json"
+    },
+    {
+      "file": "block_americas.glb",
+      "sha256": "bbde08bf8961f7d6764bef67582f97d8cc309897d9bdf025c48c6d611c3ed65d",
+      "bytes": 41888,
+      "triangles": 512,
+      "triangle_budget": [
+        350,
+        550
+      ],
+      "vertices_with_normal_color_splits": 1040,
+      "mesh_count": 1,
+      "primitive_count": 1,
+      "material_count": 1,
+      "unique_palette_colors": 85,
+      "aabb_min_y_up": [
+        -5.0,
+        -0.3,
+        -5.0
+      ],
+      "aabb_max_y_up": [
+        5.0,
+        3.53,
+        5.0
+      ],
+      "dimensions_xyz": [
+        10.0,
+        3.83,
+        10.0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "ground_y": 0,
+      "skirt_bottom_y": -0.3,
+      "node_transform_identity": true,
+      "embedded_geometry_no_external_files": true,
+      "vertex_colors": "COLOR_0, linear RGBA, opaque",
+      "pbr": {
+        "metallic": 0,
+        "roughness": 0.91,
+        "double_sided": true
+      },
+      "degenerate_triangles": 0,
+      "extensions_used": [],
+      "extensions_required": [],
+      "building_count": 18,
+      "tile_pitch_xz": [
+        10,
+        10
+      ],
+      "ground_coverage_samples": 845,
+      "ground_coverage_missing": 0,
+      "tiling": "Full 10 x 10 ground surface; translation by 10 along X/Z; skirt below Y=0",
+      "checks_passed": true,
+      "id": "block_americas",
+      "label_zh": "北美街区",
+      "category": "dense_city_block",
+      "description_zh": "18 栋独立房体组成连续纽约式红砖排屋街坊，其中四栋灰石早期多层商业楼高低错落；凹入平屋面与石女儿墙为主，少量低坡顶，背院和极窄界巷连成密集老城。",
+      "courtyard_count": 1,
+      "building_footprint_coverage_percent": 69.9108,
+      "tile_footprint": {
+        "width": 10,
+        "depth": 10,
+        "ground_y": 0,
+        "skirt_depth": 0.3,
+        "surface_boundary": "exact square [-5,5] in X/Z",
+        "edge_variation": "small irregular lower skirt and staggered building setbacks"
+      },
+      "authoring_metadata_file": "authoring_metadata.json"
+    }
+  ]
+}

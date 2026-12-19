@@ -888,6 +888,10 @@ impl Catalogue {
         self.measured_loads = loads;
     }
 
+    pub(crate) fn pending_view(&self) -> bool {
+        self.reloading || !self.pending.is_empty() || self.plans.pending_count()!=0
+    }
+
     pub(crate) fn memory(&self) -> CityPageMemory {
         let tracked = |value: fn(&ActiveCityLoads) -> &AtomicUsize| self.measured_loads.as_deref()
             .map_or(0, |loads| value(loads).load(Ordering::Relaxed));

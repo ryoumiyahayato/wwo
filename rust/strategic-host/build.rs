@@ -115,8 +115,10 @@ fn main() {
 
     let mut svg_opts: Option<resvg::usvg::Options<'static>> = None;
     let mut index = String::from("&[\n");
+    let mut vectors = String::from("&[\n");
     for (key, (is_svg, src_path)) in chosen {
         let embed_path = if is_svg {
+            vectors.push_str(&format!("    ({key:?}, include_bytes!({src_path:?})),\n"));
             let compiled_path = compiled_dir.join(format!("{key}.png"));
             if !is_fresh(&compiled_path, &src_path, build_rs_time) {
                 let opts = svg_opts.get_or_insert_with(|| {
@@ -132,6 +134,19 @@ fn main() {
         };
         index.push_str(&format!("    ({key:?}, include_bytes!({embed_path:?})),\n"));
     }
+    // Some opening flags (including India) are registered as local liveries.
+    let liveries = Path::new("../../assets/historical_liveries/1900").canonicalize().unwrap();
+    println!("cargo:rerun-if-changed={}", liveries.display());
+    let mut files: Vec<_> = fs::read_dir(liveries).unwrap().map(|e| e.unwrap().path()).collect();
+    files.sort();
+    for path in files {
+        if path.extension().and_then(|e| e.to_str()) == Some("svg") {
+            let key = path.file_stem().unwrap().to_str().unwrap();
+            vectors.push_str(&format!("    ({key:?}, include_bytes!({path:?})),\n"));
+        }
+    }
+    vectors.push(']');
+    fs::write(output.join("flag_vectors.rs"), vectors).unwrap();
     index.push(']');
     fs::write(output.join("historical_flags.rs"), index).unwrap();
     let source = std::env::var("WWO_BUILD_SOURCE").unwrap_or_else(|_| "unknown|unknown".into());

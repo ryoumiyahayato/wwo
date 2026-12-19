@@ -503,6 +503,46 @@ impl Landmarks {
         (Mat4::from_scale_rotation_translation(scale,Quat::IDENTITY,-center).to_cols_array_2d(),scale.to_array())
     }
 
+    /// Reserve existing authored footprints before placing the opening layer.
+    /// A shared anchor is identified by source ID, never by nearest distance.
+    pub(crate) fn reserve_footprints(&self, mut emit: impl FnMut(Option<(usize, &str)>, [f64; 2], f64)) {
+        for (place, _, row) in &self.landmarks {
+            let [w, d] = row.model_footprint_m.unwrap_or([row.model_base_width_m; 2]);
+            emit(Some((*place, &row.id)), row.anchor(), 0.5 * w.hypot(d));
+        }
+        for row in self.cities.values().flat_map(|city| &city.models) {
+            let radius = self.city_bounds[row.module].iter().map(|(min, max)| {
+                let extent = |i: usize| min[i].abs().max(max[i].abs()) * row.scale[i];
+                extent(0).hypot(extent(2))
+            }).fold(0., f64::max);
+            emit(None, row.anchor, radius);
+        }
+    }
+
+    // Pin both LODs before the first map frame. The native map uses resident
+    // district kits in place of the streamed WCB overview geometry.
+    pub(crate) fn opening_models(&self) -> impl Iterator<Item = ModelKey> + '_ {
+        let landmarks = self.landmarks.iter().flat_map(|(_, asset, row)| {
+            let lods: &[Lod] = if row.model_lod_switch_mpp.is_some() {
+                &[Lod::Near,Lod::Far]
+            } else { &[Lod::Single] };
+            lods.iter().map(move |&lod| ModelKey { asset:ModelAsset::Landmark(*asset),lod })
+        });
+        let cities = (0..R40_MODULES.len()).flat_map(|module| [Lod::Near,Lod::Far].map(|lod|
+            ModelKey { asset:ModelAsset::City(module),lod }));
+        let transport = TransportModel::ALL.into_iter().flat_map(|model|
+            [ModelLod::Near,ModelLod::Far].map(|lod| ModelKey::transport(model,lod)));
+        landmarks.chain(cities).chain(transport)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn opening_details(&self) -> impl Iterator<Item = ModelKey> + '_ {
+        self.landmarks.iter().filter(|(_, _, row)| row.opening_detail()
+            && row.model_lod_switch_mpp.is_none()).map(|(_, asset, _)| ModelKey {
+                asset: ModelAsset::Landmark(*asset), lod: Lod::Single,
+            })
+    }
+
     pub fn focus(&self, place: usize) -> Option<([f64; 2], f64)> {
         if let Some(city) = self.cities.get(&place) {
             return Some((city.center,city.search_mpp));
@@ -559,8 +599,15 @@ impl CityLayout {
 impl Landmark {
     fn anchor(&self) -> [f64; 2] { self.display_lon_lat.unwrap_or(self.geometry.coordinates) }
 
+    fn opening_detail(&self) -> bool {
+        self.id == "landmark:statue_of_liberty_1900" || crate::cold_scene::paired_city(&self.id).is_some()
+    }
+
     fn project(&self, place: usize, asset: usize, date: &str, camera: &Camera, pitch: f64, size: [u32; 2]) -> Option<VisibleModel> {
-        if camera.mpp > self.model_max_mpp
+        // Some 1900 landmark thresholds predate the current camera floor.
+        let max_mpp = if self.opening_detail() { self.model_max_mpp.max(camera::MIN_MPP * 1.5) }
+            else { self.model_max_mpp };
+        if camera.mpp > max_mpp
             || !crate::ui::active(date, &self.valid_from, &self.valid_to) {
             return None;
         }

@@ -2,6 +2,12 @@
 
 第一批包含六种矿产的地点记录，以及农业土地、森林和牧场三张全球历史重建网格。
 
+## 自然地表气候
+
+地图使用 New 等人（2002）的 [CRU CL 2.0](https://crudata.uea.ac.uk/cru/data/hrg/index.htm#current-crucl) 1961–1990 年陆地气候常值。它提供气候带参考，不表示 1900 年实测天气。缺测区（含南极）按纬度和高程估算。
+
+从 [CRU 原始目录](https://crudata.uea.ac.uk/cru/data/hrg/tmc/) 下载 `grid_10min_{pre,tmp,elv}.dat.gz`，运行 `python rust/strategic-host/tools/build_surface_climate.py 输入目录 data/resource-geography/cru-cl-2.rgba.zst`。按经纬度对齐，聚合为 0.5° 网格。四通道保存湿润度、折算至海平面的年均温和降水年周期的两个分量。派生数据沿用 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。
+
 ## 土地利用
 
 原始数据取自 Hurtt、Chini 等人的 [LUH2 历史数据](https://doi.org/10.22033/ESGF/input4MIPs.10454)（UMD v2h 与 CMIP6 v2.1h 数据内容相同）。[数据发布许可为 CC BY-SA 4.0](https://www.wdc-climate.de/ui/cmip6?input=input4MIPs.CMIP6.CMIP.UofMD.UofMD-landState-2-1-h)。本目录的三个派生网格同样以 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供。处理包括选取 1900 年、按下表合并变量、量化并压缩。可复用 [源数据说明](https://luh.umd.edu/LUH2/LUH2_v2h_README.pdf) 和 [计算说明](https://luh.umd.edu/faq.shtml)。

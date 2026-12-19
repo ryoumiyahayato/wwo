@@ -1,0 +1,420 @@
+{
+  "assets": [
+    {
+      "id": "hedgerow_spring",
+      "file": "hedgerow_spring.glb",
+      "triangles": 160,
+      "degenerate": 0,
+      "vertices": 480,
+      "file_size_bytes": 15428,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          40.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          43.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "hedgerow_summer",
+      "file": "hedgerow_summer.glb",
+      "triangles": 160,
+      "degenerate": 0,
+      "vertices": 480,
+      "file_size_bytes": 15428,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          48.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          51.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "hedgerow_harvest",
+      "file": "hedgerow_harvest.glb",
+      "triangles": 160,
+      "degenerate": 0,
+      "vertices": 480,
+      "file_size_bytes": 15428,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          43.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          46.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "hedgerow_fallow",
+      "file": "hedgerow_fallow.glb",
+      "triangles": 160,
+      "degenerate": 0,
+      "vertices": 480,
+      "file_size_bytes": 15428,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          32.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          35.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "paddy_spring",
+      "file": "paddy_spring.glb",
+      "triangles": 154,
+      "degenerate": 0,
+      "vertices": 462,
+      "file_size_bytes": 14884,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          32.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          35.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "paddy_summer",
+      "file": "paddy_summer.glb",
+      "triangles": 154,
+      "degenerate": 0,
+      "vertices": 462,
+      "file_size_bytes": 14884,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          32.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          35.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "paddy_harvest",
+      "file": "paddy_harvest.glb",
+      "triangles": 154,
+      "degenerate": 0,
+      "vertices": 462,
+      "file_size_bytes": 14888,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          32.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          35.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "paddy_fallow",
+      "file": "paddy_fallow.glb",
+      "triangles": 154,
+      "degenerate": 0,
+      "vertices": 462,
+      "file_size_bytes": 14884,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          32.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          35.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "prairie_spring",
+      "file": "prairie_spring.glb",
+      "triangles": 154,
+      "degenerate": 0,
+      "vertices": 462,
+      "file_size_bytes": 14888,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          48.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          51.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "prairie_summer",
+      "file": "prairie_summer.glb",
+      "triangles": 154,
+      "degenerate": 0,
+      "vertices": 462,
+      "file_size_bytes": 14888,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          48.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          51.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "prairie_harvest",
+      "file": "prairie_harvest.glb",
+      "triangles": 154,
+      "degenerate": 0,
+      "vertices": 462,
+      "file_size_bytes": 14888,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          48.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          51.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "prairie_fallow",
+      "file": "prairie_fallow.glb",
+      "triangles": 154,
+      "degenerate": 0,
+      "vertices": 462,
+      "file_size_bytes": 14888,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          48.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          51.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "terrace_spring",
+      "file": "terrace_spring.glb",
+      "triangles": 152,
+      "degenerate": 0,
+      "vertices": 456,
+      "file_size_bytes": 14720,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          56.79999923706055,
+          200.0
+        ],
+        "size": [
+          400.0,
+          59.79999923706055,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "terrace_summer",
+      "file": "terrace_summer.glb",
+      "triangles": 152,
+      "degenerate": 0,
+      "vertices": 456,
+      "file_size_bytes": 14708,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          64.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          67.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "terrace_harvest",
+      "file": "terrace_harvest.glb",
+      "triangles": 152,
+      "degenerate": 0,
+      "vertices": 456,
+      "file_size_bytes": 14708,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          66.0,
+          200.0
+        ],
+        "size": [
+          400.0,
+          69.0,
+          400.0
+        ]
+      }
+    },
+    {
+      "id": "terrace_fallow",
+      "file": "terrace_fallow.glb",
+      "triangles": 152,
+      "degenerate": 0,
+      "vertices": 456,
+      "file_size_bytes": 14720,
+      "skirt_bottom_y_m": -3,
+      "bounds_m": {
+        "min": [
+          -200.0,
+          -3.0,
+          -200.0
+        ],
+        "max": [
+          200.0,
+          55.400001525878906,
+          200.0
+        ],
+        "size": [
+          400.0,
+          58.400001525878906,
+          400.0
+        ]
+      }
+    }
+  ]
+}

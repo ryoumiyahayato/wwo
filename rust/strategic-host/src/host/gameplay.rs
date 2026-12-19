@@ -44,6 +44,7 @@ impl Host {
             self.map_style_theme.shader_index(),
         ];
         view.set_water_phase(self.water_phase as f32);
+        view.set_month(self.state.date.month_phase());
         view.administration[0] = u32::from(self.fixed_administrative_view());
         view.administration[3] = ((crate::state::LEGACY_PALETTE_BYTES
             + self.world.fixed_admin_slots() * crate::state::ADMIN_PALETTE_ROW_BYTES) / 16) as u32;
@@ -104,7 +105,7 @@ impl Host {
             &[],
             None,
             None,
-            (&self.camera, false, now),
+            (&self.camera, false, false, now),
             None,
             None,
         )?;

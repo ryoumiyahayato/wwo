@@ -1,0 +1,29 @@
+{
+  "assets": [
+    {
+      "id": "railhead_1900",
+      "file": "railhead_1900.glb",
+      "file_size_bytes": 18488,
+      "triangle_count": 284,
+      "vertex_count": 568,
+      "skirt_bottom_y_m": -0.5,
+      "aabb": {
+        "min": [
+          -72.0,
+          -0.5,
+          -90.0
+        ],
+        "max": [
+          72.0,
+          39.5,
+          80.0
+        ],
+        "size": [
+          144.0,
+          40.0,
+          170.0
+        ]
+      }
+    }
+  ]
+}
