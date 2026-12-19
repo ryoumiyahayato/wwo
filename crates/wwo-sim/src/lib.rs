@@ -5,6 +5,7 @@ mod standard_goods;
 
 pub mod events_v2_wave2;
 pub mod p1_recovered_modules;
+pub mod trade_credit_v2;
 pub mod ui_viewmodels_v2;
 pub mod maritime_backhaul;
 pub mod market_upkeep;
