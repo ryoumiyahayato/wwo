@@ -259,7 +259,11 @@ fn political_texel(at:vec2i) -> vec4u {
         var slot=0u;
         if (tag&0x80000000u)!=0u {slot=(p.y%4u)*4u+p.x%4u;}
         if (tag&0x40000000u)!=0u {slot=u32(round(textureLoad(terrain_data,at,0).x*7.));}
-        let pos=(tag&0x3fffffffu)+slot;
+        var pos=tag&0x3fffffffu;
+        if (tag&0xc0000000u)!=0u {
+            let at_word=pos+slot/4u;
+            pos=textureLoad(owners,vec2i(i32(at_word%dims.x),i32(at_word/dims.x)),0)[slot%4u];
+        }
         return textureLoad(owners,vec2i(i32(pos%dims.x),i32(pos/dims.x)),0);
     }
     if dims.y>=tile.administration.w { return textureLoad(owners,at,0); }
@@ -429,6 +433,13 @@ fn flag_pose(column:i32,row:i32) -> vec4f {
     let x=column*4;
     return bitcast<vec4f>(vec4u(flag_word(x,row),flag_word(x+1,row),flag_word(x+2,row),flag_word(x+3,row)));
 }
+// One RGBA texel stores the four indices of a 2x2 square. Fetch the
+// original premultiplied colours before filtering, never blend indices.
+fn flag_color(base:vec2u,p:vec2u) -> vec4f {
+    let quad=textureLoad(flag_poses,vec2i(base+p/2u),0);
+    let index=u32(round(quad[(p.y%2u)*2u+p.x%2u]*255.));
+    return textureLoad(flag_poses,vec2i(base+vec2u(index%64u,64u+index/64u)),0);
+}
 // A negative alpha denotes a missing page. Zero alpha is valid SVG ink.
 fn flag_page(row:i32,count:u32,level:u32,unit:vec2f,aspect:f32) -> vec4f {
     let scale=exp2(f32(level)*.25);
@@ -451,21 +462,39 @@ fn flag_page(row:i32,count:u32,level:u32,unit:vec2f,aspect:f32) -> vec4f {
         }
     }
     let page=flag_word(16+768+i32(index),row);
-    let local=point-vec2f(cell*126u)+1.;
-    let address=vec2f(vec2u(page%16u,page/16u)*128u)+local;
-    return textureSampleLevel(flag_poses,linear,(address+vec2f(0.,256.))/vec2f(textureDimensions(flag_poses)),0.);
+    if (page>>24u)==255u {return unpack4x8unorm(page);}
+    let local=point-vec2f(cell*126u)+.5;
+    let base=vec2u((page%32u)*64u,256u+(page/32u)*68u);
+    let p=vec2u(local);
+    let f=fract(local);
+    let a=mix(flag_color(base,p),flag_color(base,p+vec2u(1,0)),f.x);
+    let b=mix(flag_color(base,p+vec2u(0,1)),flag_color(base,p+vec2u(1,1)),f.x);
+    return mix(a,b,f.y);
 }
 fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
     let source=flag_pose(3,i32(controller));
     let slot=u32(flag_pose(2,i32(controller)).z);
     if textureDimensions(flag_poses).x>16u && source.x>0. {
         let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
-        let metric=max(.001,cos(radians(center.y)));
-        let extent=vec2f((east-bounds.x)*metric/source.y,bounds.w-bounds.y);
+        var anchor=center;
+        var span=vec2f(east,bounds.w)-bounds.xy;
+        // Match the authored home-field transform used by flag_pages.
+        let placement=flag_pose(1,i32(controller));
+        if all(placement.xy>vec2f(1.)) {
+            let home=flag_pose(0,i32(controller));
+            let size=(home.zw-home.xy)/placement.xy;
+            let focus=(home.xy+home.zw)*.5+vec2f(-placement.z,placement.w)*size;
+            if all(focus>=bounds.xy) && all(focus<=vec2f(east,bounds.w)) {
+                anchor=focus;
+                span=size;
+            }
+        }
+        let metric=max(.001,cos(radians(anchor.y)));
+        let extent=vec2f(span.x*metric/source.y,span.y);
         let pennant=source.z>0.;
         let h=max(select(max(extent.x,extent.y),.32*min(extent.x,extent.y),pennant),.000001);
-        let d=ll.x-center.x;
-        let mid=center.y-select(0.,.05*extent.y,pennant);
+        let d=ll.x-anchor.x;
+        let mid=anchor.y-select(0.,.05*extent.y,pennant);
         let unit=vec2f((d-360.*round(d/360.))*metric,mid-ll.y)/h+vec2f(source.y,1.)*.5;
         let backing=country_ink(controller).rgb;
         if pennant && (any(unit<vec2f(0.)) || any(unit>vec2f(source.y,1.))) {

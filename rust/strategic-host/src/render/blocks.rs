@@ -208,10 +208,10 @@ pub(super) fn admin(image: &mut PieceTexture, width: usize, height: usize) -> Op
             })
         } else {
             let first = (tag & 0x3fff_ffff) as usize * 16;
-            let offset = (table.len() / 16) as u32;
-            if tag & 0x4000_0000 == 0 {
-                table.extend_from_slice(&image.bytes[first..first + 256]);
-                offset | 0x8000_0000
+            // Dense boundary blocks and palettes repeat the same 128-bit
+            // administrative records. Share them with the uniform blocks.
+            let (kind, entries) = if tag & 0x4000_0000 == 0 {
+                (0x8000_0000, 16)
             } else {
                 let selectors = word(16 * i + 4);
                 let mut last = 0;
@@ -220,9 +220,22 @@ pub(super) fn admin(image: &mut PieceTexture, width: usize, height: usize) -> Op
                     last = last.max(value);
                     block |= [1u64, 7, 6, 5][value as usize] << (16 + 3 * j);
                 }
-                table.extend_from_slice(&image.bytes[first..first + 16 * (last as usize + 1)]);
-                offset | 0x4000_0000
+                (0x4000_0000, last as usize + 1)
+            };
+            let offset = table.len();
+            table.resize(offset + entries.next_multiple_of(4) * 4, 0);
+            for j in 0..entries {
+                let start = first + j * 16;
+                let pixel = &image.bytes[start..start + 16];
+                let index = *literals.entry(pixel).or_insert_with(|| {
+                    let index = table.len() / 16;
+                    table.extend_from_slice(pixel);
+                    index as u32
+                });
+                let at = offset + j * 4;
+                table[at..at + 4].copy_from_slice(&index.to_le_bytes());
             }
+            (offset / 16) as u32 | kind
         };
         table[i * 4..i * 4 + 4].copy_from_slice(&head.to_le_bytes());
         indices.extend_from_slice(&block.to_le_bytes());
@@ -264,9 +277,9 @@ fn bc4_admin_selectors_leave_u32_ids_and_dense_blocks_exact() {
             n => 8 - n,
         };
         assert_eq!(slot, i % 4);
-        let index = (word(0) & 0x3fff_ffff) as usize + slot as usize;
+        let index = word((word(0) & 0x3fff_ffff) as usize * 16 + slot as usize * 4) as usize;
         assert_eq!(word(index * 16), 100_000 + (i % 4) as u32);
-        let dense = (word(4) & 0x3fff_ffff) as usize + i as usize;
+        let dense = word((word(4) & 0x3fff_ffff) as usize * 16 + i as usize * 4) as usize;
         assert_eq!(word(dense * 16), 100_004 + i as u32);
     }
 }

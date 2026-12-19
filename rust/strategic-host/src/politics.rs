@@ -10,7 +10,7 @@ use std::{fs::File, io::{self, Read}, path::Path};
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct FlagUniform {
     pub(crate) bounds: [f32; 4],
-    transform: [f32; 4],
+    pub(crate) transform: [f32; 4],
     pub(crate) rotation: [f32; 4],
     pub(crate) vector: [f32; 4],
 }

@@ -143,6 +143,8 @@ pub struct Page {
     pub bytes:usize,
     pub picking_only:bool,
     near_city:bool,
+    // A view of the existing city layer, not a second texture.
+    city_layer:Option<(wgpu::TextureView,usize)>,
 }
 // Match the staging row alignment so the frame budget includes row padding.
 const POLITICAL_UPLOAD_BUDGET: usize = 1024 * 1024;
@@ -685,6 +687,7 @@ struct PoliticalTarget {
     state: TileState,
     uniform: wgpu::Buffer,
     source: Option<(u64,wgpu::BindGroup)>,
+    source_bytes: usize,
     draws: Vec<(u32,[u32;4])>,
 }
 
@@ -710,7 +713,7 @@ impl PoliticalTarget {
         let page=bind(device,layout,&[buf_resource(0,&uniform),
             tex_resource(1,&fallback[0]),tex_resource(2,&fallback[0]),
             tex_resource(3,&fallback[1]),tex_resource(4,&pieces)]);
-        Self{size,pieces,page,state,uniform,resolved:None,source:None,draws:Vec::new()}
+        Self{size,pieces,page,state,uniform,resolved:None,source:None,source_bytes:0,draws:Vec::new()}
     }
 }
 
@@ -2903,6 +2906,8 @@ impl Renderer {
             status["district_mask_bytes"]=self.district_bytes.into();
             status["city_ground_bytes"]=self.surface.city_water.size().into();
             status["near_ground_bytes"]=self.near.target.as_ref().map_or(0,|t|t.size[0]*t.size[1]*4).into();
+            status["political_target_bytes"]=self.near.political.as_ref().map_or(0,|t|t.size[0]*t.size[1]*4).into();
+            status["political_runs_bytes"]=self.near.political.as_ref().map_or(0,|t|t.source_bytes).into();
             if let RenderTarget::Window(_,config)=&self.target {
                 status["present_mode"]=format!("{:?}",config.present_mode).into();
             }
@@ -3089,7 +3094,11 @@ impl Renderer {
             && view.viewport[3]==1. && view.map_style[1]>0.5 && view.projection_origin[3]==0.
             && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;
         if !resolve || self.near.political.as_ref().is_some_and(|t|t.size!=size) {
-            self.near.political=None;
+            // Release both 1080p attachments before recreating overview IDs.
+            // SVG preparation may defer render(), which normally drops ground.
+            if self.near.political.take().is_some() {
+                self.near.target=None;
+            }
         }
         // Drop the outgoing bind groups before allocating the incoming
         // buffers on a long jump. Never block an interactive frame on a fence.
@@ -3134,6 +3143,7 @@ impl Renderer {
                 tex_resource(1,&self.fallback[0]),tex_resource(2,&self.fallback[0]),
                 tex_resource(3,&self.fallback[1]),tex_resource(4,&data)]);
             target.source=Some((runs.version,source));
+            target.source_bytes=std::mem::size_of_val(runs.texels.as_slice());
             target.resolved=None;
         }
         if self.pending_palette.is_some() {target.resolved=None;}
@@ -3192,6 +3202,20 @@ impl Renderer {
         let tex=create_texture(device,size,wgpu::TextureFormat::Bc3RgbaUnorm);
         blocks::upload(queue,&tex,size,bytes,0,0);
         tex
+    }
+
+    // Match prepare_map_page(..., picking_only=true) when a previously
+    // visible survey crosses into the vector pass. Keep CPU IDs and city
+    // ink in place so switching modes does not require a second upload.
+    pub fn release_regional_politics(&self, page:&mut Page, city:bool) {
+        let layer=page.city_layer.take();
+        page.group=bind(&self.device,&self.pages,&[buf_resource(0,&page.uniform),
+            tex_resource(1,&self.fallback[0]),tex_resource(2,&self.fallback[0]),
+            tex_resource(3,layer.as_ref().map_or(&self.fallback[1],|(view,_)|view)),
+            tex_resource(4,&self.fallback[2])]);
+        page.bytes=layer.map_or(0,|(_,bytes)|bytes);
+        page.near_city=city;
+        page.picking_only=!city;
     }
 
     pub fn queue_regional_upload(&mut self, id: usize, requested: Instant, tile: Tile,
@@ -3283,7 +3307,7 @@ impl Renderer {
             while skip+1<tile.city_levels() && texel*(2u32<<skip) as f64<=crate::camera::MIN_MPP &&
                 w%(8<<skip)==0 && h%(8<<skip)==0 {skip+=1;}
         }
-        let textures=[
+        let mut textures=[
             (wgpu::TextureFormat::Rgba8Unorm,legacy),
             (wgpu::TextureFormat::Rgba8Unorm,if picking_only {&[][..]} else {pixels.cover.as_slice()}),
             (wgpu::TextureFormat::Rg8Unorm,pixels.city.as_slice()),
@@ -3338,7 +3362,8 @@ impl Renderer {
                 selectors,ids:Vec::new(),size:p.rows.size,format:owner_format,
                 cover:textures[1].clone(),city:textures[2].clone(),resident:true,
             }));
-        let page = Page { overview, group, uniform, ids: pixels.ids, water, bytes,
+        let city_layer=textures[2].take().map(|view|(view,city_bytes));
+        let page = Page { overview, group, uniform, ids: pixels.ids, water, bytes, city_layer,
             picking_only:picking_only && !tile.city, near_city:picking_only && tile.city };
         PreparedMapPage { page, politics }
     }

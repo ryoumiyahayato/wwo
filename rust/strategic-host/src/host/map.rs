@@ -286,6 +286,14 @@ impl Host {
             && matches!(self.mode, Mode::Political | Mode::Economic)
     }
 
+    // Rendering and page requests must agree on the connected territory.
+    // Keep the lobby's historical country/area picking rules independent.
+    pub(super) fn connected_flag_view(&self) -> bool {
+        self.fixed_administrative_view() || (self.in_lobby()
+            && self.lobby_page == lobby::Page::Selection && self.mode == Mode::Political
+            && self.world.fixed_admin_slots() > 0)
+    }
+
     pub(super) fn object_at(&self, mut point: [f64; 2]) -> (Option<usize>, Option<usize>) {
         if point[0] == 180. { point[0] = -180.; }
         let Some((tile, page)) = self.political_page_at(point) else { return (None, None); };

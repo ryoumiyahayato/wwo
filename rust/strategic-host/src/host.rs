@@ -924,7 +924,9 @@ impl Host {
         self.dirty = true;
     }
     fn needs_regional_political_tiles(&self) -> bool {
-        self.natural.is_none()
+        // Startup transfers the catalogue to Renderer via natural.take().
+        // A geographic view must not reload political textures after that.
+        (self.natural.is_none() && !self.renderer.as_ref().is_some_and(Renderer::has_near_ground))
             || self.state.timeline.is_some()
             || self.in_lobby()
             || matches!(self.mode, Mode::Political | Mode::Economic)
@@ -987,9 +989,16 @@ impl Host {
         }
         let near=self.picking_only();
         if near {
-            // Keep CPU picking data for the current area, but do not carry
-            // unrelated political textures through a jump to street scale.
-            self.cached.retain(|id,p| p.page.near_only() || self.candidate.contains(id));
+            let renderer=self.renderer.as_ref().unwrap();
+            self.cached.retain(|id,p| {
+                if p.page.near_only() {return true;}
+                if !self.candidate.contains(id) {return false;}
+                let tile=&self.world.tiles[*id];
+                if !tile.city_ink_only {
+                    renderer.release_regional_politics(&mut p.page,tile.city);
+                }
+                true
+            });
         } else { self.cached.retain(|_,p| !p.page.near_only()); }
         if self.reader.inflight.is_some(){return;}
         let city_first=self.renderer.as_ref().is_some_and(|r|r.terrain_max_level()>0);
@@ -1074,7 +1083,7 @@ impl Host {
         view.road_layer[1]=u32::from(self.in_lobby());
         let active=World::active_politics(&date);
         let fixed_administrative = self.fixed_administrative_view();
-        view.administration[0] = u32::from(fixed_administrative);
+        view.administration[0] = u32::from(self.connected_flag_view());
         view.administration[3] = ((state::LEGACY_PALETTE_BYTES + self.world.fixed_admin_slots()*state::ADMIN_PALETTE_ROW_BYTES)/16) as u32;
         if !self.state.session.as_ref().is_some_and(|s| s.observer && s.paused) {
             self.trial.season_preview=None;

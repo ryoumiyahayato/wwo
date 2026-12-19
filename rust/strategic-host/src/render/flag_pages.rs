@@ -1,4 +1,4 @@
-//! A bounded, uncompressed cache of visible SVG fragments. The key is in
+//! A bounded, indexed cache of visible SVG fragments. The key is in
 //! flag space, so a pan only rasterizes newly exposed parts of the drawing.
 use super::*;
 use crate::{camera::geographic, flag_territory::TerritoryFrames, politics::FLAG_VECTORS};
@@ -16,11 +16,7 @@ struct Projection {
     pad: f32,
 }
 
-struct Batch {
-    pixels: tiny_skia::Pixmap,
-    origin: [u32; 2],
-    pages: Vec<Key>,
-}
+type Batch = Vec<(Key, Vec<u8>)>;
 
 // One raster job per target. The worker owns the SVG trees while busy.
 // Only the render thread assigns slots, after rechecking the current view.
@@ -35,8 +31,76 @@ const COUNT: usize = 768;
 // One key and one physical slot per entry, then a direct lookup window.
 const DIRECT: usize = COUNT * 2 + 1;
 const STRIDE: usize = DIRECT + 16 * 16;
-// The first 256 rows hold the directory and 16 exact pose words.
-const COLUMNS: u32 = 16;
+// The first 256 rows hold the directory and 16 exact pose words. Each
+// 128² page occupies 64x64 RGBA texels (four indices per texel) and
+// four rows of premultiplied colours. Max 14.75 MiB including directory.
+const PACKED: u32 = SLOT / 2;
+const ROWS: u32 = PACKED + 4;
+const COLUMNS: u32 = 32;
+const FAR_COUNT: usize = 448;
+// The directory stores opaque, uniform pages inline as little-endian RGBA.
+// Slot numbers always have a zero high byte.
+const SOLID: u32 = 0xff00_0000;
+const fn atlas_height(count: usize) -> u32 {
+    256 + count as u32 / COLUMNS * ROWS
+}
+const _: () = assert!(COLUMNS * PACKED * atlas_height(COUNT) * 4 <= 15 * 1024 * 1024);
+
+fn slot_origin(slot: u32) -> wgpu::Origin3d {
+    wgpu::Origin3d {
+        x: slot % COLUMNS * PACKED,
+        y: 256 + slot / COLUMNS * ROWS,
+        z: 0,
+    }
+}
+
+// Preserve every sample position, including the one-pixel gutters. Most
+// pages need only a handful of colours. Only intricate artwork can exceed
+// 256 distinct RGBA values; map those extra shades to a nearby colour.
+fn indexed_page(pixels: &tiny_skia::Pixmap, left: u32, top: u32) -> Vec<u8> {
+    let mut data = vec![0; (PACKED * ROWS * 4) as usize];
+    let (indices, palette) = data.split_at_mut((SLOT * SLOT) as usize);
+    let mut colors = std::collections::HashMap::<[u8; 4], u8>::new();
+    let mut last = ([0; 4], 0);
+    let mut count = 0;
+    let stride = pixels.width() as usize * 4;
+    let base = (top * pixels.width() + left) as usize * 4;
+    // Seed from the whole page so fine antialiasing at its top cannot
+    // crowd out the main colours of an emblem at the bottom.
+    for y in (4..SLOT as usize).step_by(8) {
+        for x in (4..SLOT as usize).step_by(8) {
+            let i = base + y * stride + x * 4;
+            let color = <[u8; 4]>::try_from(&pixels.data()[i..i + 4]).unwrap();
+            colors.entry(color).or_insert_with(|| {
+                palette[count*4..count*4+4].copy_from_slice(&color);
+                count += 1;
+                (count-1) as u8
+            });
+        }
+    }
+    last.0.copy_from_slice(&palette[..4]);
+    for y in 0..SLOT as usize {
+        let line = &pixels.data()[base + y * stride..][..SLOT as usize * 4];
+        for (x, rgba) in line.chunks_exact(4).enumerate() {
+            let color = <[u8; 4]>::try_from(rgba).unwrap();
+            if color != last.0 {
+                let index = *colors.entry(color).or_insert_with(|| {
+                    if count < 256 {
+                        palette[count*4..count*4+4].copy_from_slice(&color);
+                        count += 1;
+                        return (count-1) as u8;
+                    }
+                    palette.chunks_exact(4).enumerate().min_by_key(|(_, p)| {
+                        (0..4).map(|i| (i32::from(p[i])-i32::from(color[i])).pow(2)).sum::<i32>()
+                    }).unwrap().0 as u8
+                });
+                last = (color, index);
+            }
+            indices[((y / 2) * PACKED as usize + x / 2) * 4 + (y % 2) * 2 + x % 2] = last.1;
+        }
+    }
+    data
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Key {
@@ -281,14 +345,30 @@ impl Pages {
                                 east += 360.;
                             }
                             let mut mid = (north + south) * 0.5;
-                            let center = (west + east) * 0.5;
+                            let mut center = (west + east) * 0.5;
+                            let mut height = north - south;
+                            let mut width = east - west;
+                            // Use the authored home-field placement only on
+                            // the component containing its anchor (see fixed_flag).
+                            let [sx, sy, ox, oy] = flags[owner].transform;
+                            if sx > 1. && sy > 1. {
+                                let [w, s, e, n] = flags[owner].bounds;
+                                let x = (e + w) * 0.5 - ox * (e - w) / sx;
+                                let y = (n + s) * 0.5 + oy * (n - s) / sy;
+                                if (west..=east).contains(&x) && (south..=north).contains(&y) {
+                                    center = x;
+                                    mid = y;
+                                    width = (e - w) / sx;
+                                    height = (n - s) / sy;
+                                }
+                            }
                             let metric = mid.to_radians().cos().max(0.001);
-                            let width_as_height = (east - west) * metric / aspect;
+                            let width_as_height = width * metric / aspect;
                             let height = if pennant > 0. {
                                 mid -= 0.05 * (north - south);
                                 0.32 * (north - south).min(width_as_height)
                             } else {
-                                (north - south).max(width_as_height)
+                                height.max(width_as_height)
                             }
                             .max(0.000001);
                             let pixels = height * 111195. / ink_mpp as f32;
@@ -394,13 +474,22 @@ impl Pages {
                 }
                 // Cover all edges symmetrically. On dense coastlines back
                 // off the margin instead of dropping the southern rows.
-                if local && wanted.len() < 640 && bias == 0 {
+                if local && wanted.len() < COUNT && bias == 0 {
                     let core = wanted.clone();
+                    let [w, s, e, n] = bounds;
                     for fraction in [1., 0.4, 0.15] {
                         let area =
                             std::array::from_fn(|i| bounds[i] + fraction * (ahead[i] - bounds[i]));
-                        collect(area, &mut wanted, 640);
-                        if wanted.len() <= 640 {
+                        // Extend only the four margins. Rewalking the whole
+                        // visible mask on every zoom step stalls dense views.
+                        let [a, b, c, d] = area;
+                        for strip in [[a,b,c,s], [a,n,c,d], [a,s,w,n], [e,s,c,n]] {
+                            if strip[0] < strip[2] && strip[1] < strip[3] {
+                                collect(strip, &mut wanted, COUNT);
+                            }
+                            if wanted.len() > COUNT { break; }
+                        }
+                        if wanted.len() <= COUNT {
                             self.coverage = Some((version, ink_mpp, area));
                             break;
                         }
@@ -412,17 +501,17 @@ impl Pages {
             bias += 1;
         }
         self.required = required;
-        if wanted.len().max(1) > self.capacity {
-            // Grow only on demand, in 4 MiB increments. An overview and
-            // a close survey never need simultaneous GPU allocations.
-            self.capacity = (wanted.len() + if local { 48 } else { 1 })
-                .min(COUNT)
-                .next_multiple_of(64);
-            let dims = [
-                COLUMNS * SLOT,
-                256 + self.capacity as u32 / COLUMNS * SLOT,
-                1,
-            ];
+        // Hysteresis keeps a short pan from reallocating the atlas.
+        // A return to the whole globe releases the larger allocation.
+        let far = camera.mpp >= 10_000. && wanted.len() <= FAR_COUNT;
+        let capacity = if far && (self.capacity <= FAR_COUNT || wanted.len() <= FAR_COUNT - 32) {
+            FAR_COUNT
+        } else {
+            COUNT
+        };
+        let shrinking = capacity < self.capacity;
+        if capacity != self.capacity {
+            let dims = [COLUMNS * PACKED, atlas_height(capacity), 1];
             let next = device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("Visible SVG pages"),
                 size: super::extent(dims),
@@ -437,13 +526,27 @@ impl Pages {
             });
             if self.ink.width() > 16 {
                 let mut encoder = device.create_command_encoder(&Default::default());
-                encoder.copy_texture_to_texture(
-                    self.ink.as_image_copy(),
-                    next.as_image_copy(),
-                    self.ink.size(),
-                );
+                // Rebuild the directory on shrink. Retain visible pixels
+                // even when their old slot lies beyond the new allocation.
+                if shrinking {
+                    self.resident.retain(|key, _| wanted.contains(key));
+                    self.recent.retain(|key, _| wanted.contains(key));
+                    for (i, slot) in self.resident.values_mut().filter(|s| **s < SOLID).enumerate() {
+                        let mut from = self.ink.as_image_copy();
+                        let mut to = next.as_image_copy();
+                        from.origin = slot_origin(*slot);
+                        *slot = i as u32;
+                        to.origin = slot_origin(*slot);
+                        encoder.copy_texture_to_texture(from, to, super::extent([PACKED, ROWS, 1]));
+                    }
+                } else {
+                    encoder.copy_texture_to_texture(
+                        self.ink.as_image_copy(), next.as_image_copy(), self.ink.size(),
+                    );
+                }
                 queue.submit([encoder.finish()]);
             }
+            self.capacity = capacity;
             self.ink = next;
             write_texture_region(
                 queue,
@@ -455,13 +558,13 @@ impl Pages {
                 wgpu::Origin3d::ZERO,
             );
         }
-        if self.wanted != wanted || self.bias != bias {
+        if self.wanted != wanted || self.bias != bias || shrinking {
             self.generation += 1;
             for key in self.resident.keys().filter(|k| wanted.contains(k)) {
                 self.recent.insert(*key, self.generation);
             }
             self.wanted = wanted;
-            let rebias = self.bias != bias;
+            let rebias = self.bias != bias || shrinking;
             self.bias = bias;
             self.advance(queue, rebias);
         } else if self.pending() {
@@ -483,9 +586,8 @@ impl Pages {
                 // Retain the preceding scale until the incoming pixels actually
                 // need those slots. Never evict an exact current-view page.
                 let incoming = batch
-                    .pages
                     .iter()
-                    .filter(|k| self.wanted.contains(k))
+                    .filter(|(k, _)| self.wanted.contains(k) && !self.resident.contains_key(k))
                     .count();
                 let evict = (self.resident.len() + incoming).saturating_sub(self.capacity);
                 if evict > 0 {
@@ -504,39 +606,26 @@ impl Pages {
                 }
                 let mut used = [false; COUNT];
                 for &slot in self.resident.values() {
-                    used[slot as usize] = true;
+                    if slot < SOLID {
+                        used[slot as usize] = true;
+                    }
                 }
                 let mut free = (0..self.capacity).filter(|&i| !used[i]);
-                let [x, y] = batch.origin;
-                let w = batch.pixels.width();
-                for k in batch.pages {
-                    if !self.wanted.contains(&k) {
+                for (k, pixels) in batch {
+                    if !self.wanted.contains(&k) || self.resident.contains_key(&k) {
                         continue;
                     }
-                    let slot = free.next().unwrap() as u32;
+                    let (indices, palette) = pixels.split_at((SLOT * SLOT) as usize);
+                    let slot = if palette[3] == 255 && indices.iter().all(|&i| i == 0) {
+                        u32::from_le_bytes(palette[..4].try_into().unwrap())
+                    } else {
+                        let slot = free.next().unwrap() as u32;
+                        write_texture_region(queue, &self.ink, [PACKED, ROWS, 1], 4, &pixels, 0, slot_origin(slot));
+                        slot
+                    };
                     self.resident.insert(k, slot);
                     self.recent.insert(k, self.generation);
                     changed[k.source] = true;
-                    let offset = ((k.y - y) * w + (k.x - x)) * SIDE * 4;
-                    queue.write_texture(
-                        wgpu::TexelCopyTextureInfo {
-                            texture: &self.ink,
-                            mip_level: 0,
-                            aspect: wgpu::TextureAspect::All,
-                            origin: wgpu::Origin3d {
-                                x: slot % 16 * SLOT,
-                                y: 256 + slot / 16 * SLOT,
-                                z: 0,
-                            },
-                        },
-                        batch.pixels.data(),
-                        wgpu::TexelCopyBufferLayout {
-                            offset: u64::from(offset),
-                            bytes_per_row: Some(w * 4),
-                            rows_per_image: None,
-                        },
-                        extent([SLOT, SLOT, 1]),
-                    );
                 }
             }
         }
@@ -600,11 +689,9 @@ impl Pages {
                         let tr = tiny_skia::Transform::from_scale(s, s)
                             .post_translate(1. - (x * SIDE) as f32, 1. - (y * SIDE) as f32);
                         resvg::render(tree, tr, &mut ink.as_mut());
-                        Batch {
-                            pixels: ink,
-                            origin: [x, y],
-                            pages: group,
-                        }
+                        group.into_iter().map(|k| {
+                            (k, indexed_page(&ink, (k.x - x) * SIDE, (k.y - y) * SIDE))
+                        }).collect::<Batch>()
                     })
                     .collect();
                 let _ = tx.send((trees, batches));
