@@ -75,22 +75,34 @@ fn issue(id: &str, m: Money) -> Issue {
         polity: "north".into(),
         money: m,
         face: 1000,
-        committed_outlay: 1000,
+        outlay: id.into(),
         base_yield_bp: 200,
         coupon_bp: 400,
         frequency: Frequency::Quarterly,
         periods: 1,
     }
 }
-fn spend(b: &mut FinanceBook, polity: &str, m: Money, n: u64) {
-    let p = FiscalPayment {
-        voucher: format!("pay:{polity}"),
+fn register(b: &mut FinanceBook, id: &str, polity: &str, money: Money, limit: u64) -> FiscalOutlay {
+    let terms = FiscalOutlay {
+        id: id.into(),
         polity: polity.into(),
         payee: format!("{polity}:port"),
-        money: m,
-        units: n,
+        money,
+        limit,
     };
-    assert_eq!(b.pay_outlay(p.clone()), Ok(n));
+    b.register_outlay(terms.clone()).unwrap();
+    terms
+}
+fn payment(outlay: &str, voucher: &str, units: u64) -> FiscalPayment {
+    FiscalPayment {
+        voucher: voucher.into(),
+        outlay: outlay.into(),
+        units,
+    }
+}
+fn spend(b: &mut FinanceBook, outlay: &str, voucher: &str, units: u64) {
+    let p = payment(outlay, voucher, units);
+    assert_eq!(b.pay_outlay(p.clone()), Ok(units));
     assert_eq!(b.pay_outlay(p), Ok(0));
 }
 fn bytes(b: &FinanceBook) -> Vec<u8> {
@@ -162,6 +174,7 @@ fn cash_shortfall_never_collects_or_mints_and_conflicting_replays_fail() {
 #[test]
 fn reserve_funded_subscription_is_atomic_and_leaves_own_reserves() {
     let mut b = fixture();
+    register(&mut b, "N", "north", Money::Gold, 1000);
     let old = b.clone();
     let mut a = bid("A", 700);
     a.reserve_floor = 6500;
@@ -181,6 +194,7 @@ fn reserve_funded_subscription_is_atomic_and_leaves_own_reserves() {
 #[test]
 fn order_independent_underwriting_rejects_duplicate_or_non_lender() {
     let mut a = fixture();
+    register(&mut a, "N", "north", Money::Gold, 1000);
     let mut b = a.clone();
     let i = issue("N", Money::Gold);
     let bids = vec![bid("A", 600), bid("B", 600), bid("C", 500)];
@@ -202,10 +216,11 @@ fn order_independent_underwriting_rejects_duplicate_or_non_lender() {
 #[test]
 fn only_deficits_fund_and_only_in_exact_instrument() {
     let mut b = fixture();
-    let mut i = issue("N", Money::Gold);
-    i.committed_outlay = 999;
+    let i = issue("N", Money::Gold);
+    register(&mut b, "N", "north", Money::Gold, 999);
     assert_eq!(b.issue(i, vec![bid("A", 1000)]), Err(Error::OutsideDeficit));
-    let i = issue("N", note("north"));
+    let i = issue("note", note("north"));
+    register(&mut b, "note", "north", note("north"), 1000);
     assert_eq!(b.issue(i, vec![bid("A", 1000)]), Err(Error::NotSubscribed));
 }
 #[test]
@@ -213,15 +228,24 @@ fn real_calendar_quarter_and_annual_no_preemptive_payment() {
     let mut b = fixture();
     let mut i = issue("N", Money::Gold);
     i.periods = 4;
+    register(&mut b, "N", "north", Money::Gold, 1000);
     b.issue(i, vec![bid("A", 1000)]).unwrap();
+    spend(&mut b, "N", "installment", 1000);
+    b.collect_customs(tariff("income", CustomsSide::Import, Money::Gold, 200))
+        .unwrap();
     assert_eq!(b.bond("N").unwrap().due_days, vec![90, 181, 273, 365]);
     step(&mut b, 89);
-    assert_eq!(b.postings().len(), 1);
+    assert_eq!(b.postings().len(), 3);
+    assert!(!b.postings().iter().any(|p| matches!(
+        p.purpose,
+        Purpose::Interest { .. } | Purpose::Redemption { .. }
+    )));
     step(&mut b, 90);
     assert_eq!(b.bond("N").unwrap().settled, 1);
     assert_eq!(b.balance("A", &Money::Gold), Ok(6010));
     let mut annual = issue("A", Money::Silver);
     annual.frequency = Frequency::Annual;
+    register(&mut b, "A", "north", Money::Silver, 1000);
     b.issue(annual, vec![bid("B", 1000)]).unwrap();
     assert_eq!(b.bond("A").unwrap().due_days, vec![455]);
 }
@@ -232,7 +256,16 @@ fn fractional_coupon_carry_is_not_lost() {
     t.face = 107;
     t.periods = 4;
     t.coupon_bp = 200;
+    register(&mut b, "f", "north", Money::Gold, 107);
     b.issue(t, vec![bid("A", 107)]).unwrap();
+    spend(&mut b, "f", "small-installment", 107);
+    b.collect_customs(tariff(
+        "fresh-income",
+        CustomsSide::Import,
+        Money::Gold,
+        2080,
+    ))
+    .unwrap();
     b.collect_customs(tariff("income", CustomsSide::Import, Money::Gold, 100))
         .unwrap();
     step(&mut b, 365);
@@ -264,6 +297,7 @@ fn creditor_overflow_rolls_back_whole_transaction() {
 fn unpaid_coupon_preserves_claim_and_recovery_does_not_pay_twice() {
     let mut b = fixture();
     let i = issue("N", Money::Gold);
+    register(&mut b, "N", "north", Money::Gold, 1000);
     b.issue(i, vec![bid("A", 1000)]).unwrap();
     step(&mut b, 90);
     assert_eq!(b.bond("N").unwrap().status, Status::InArrears);
@@ -271,7 +305,7 @@ fn unpaid_coupon_preserves_claim_and_recovery_does_not_pay_twice() {
     assert_eq!(b.standing("north").unwrap().grade, Grade::AaPlus);
     step(&mut b, 92);
     assert_eq!(b.standing("north").unwrap().defaults, 1);
-    b.collect_customs(tariff("late", CustomsSide::Import, Money::Gold, 200))
+    b.collect_customs(tariff("late", CustomsSide::Import, Money::Gold, 20_200))
         .unwrap();
     step(&mut b, 93);
     assert_eq!(b.bond("N").unwrap().status, Status::Repaid);
@@ -285,6 +319,7 @@ fn default_raises_foreign_hurdle_and_changes_real_subscription() {
     let mut b = fixture();
     let mut i = issue("N", Money::Gold);
     i.coupon_bp = 400;
+    register(&mut b, "N", "north", Money::Gold, 1000);
     b.issue(i, vec![bid("A", 1000)]).unwrap();
     let initial = b.standing("north").unwrap().required_yield_bp(200, true);
     step(&mut b, 90);
@@ -292,7 +327,7 @@ fn default_raises_foreign_hurdle_and_changes_real_subscription() {
     assert_eq!(credit.required_yield_bp(200, true), 375);
     assert!(credit.required_yield_bp(200, true) > initial);
     let mut n = issue("N2", Money::Gold);
-    n.committed_outlay = 3000;
+    register(&mut b, "N2", "north", Money::Gold, 3000);
     n.coupon_bp = 350;
     assert_eq!(
         b.issue(n.clone(), vec![bid("B", 1000)]),
@@ -309,15 +344,10 @@ fn default_raises_foreign_hurdle_and_changes_real_subscription() {
 #[test]
 fn skipped_day_or_bad_voucher_does_not_post() {
     let mut b = fixture();
+    register(&mut b, "invoice", "east", Money::Gold, 5);
     let before = b.clone();
     assert_eq!(b.advance_to(2), Err(Error::Clock));
-    let e = FiscalPayment {
-        voucher: "r".into(),
-        polity: "east".into(),
-        payee: "east:port".into(),
-        money: Money::Gold,
-        units: 5,
-    };
+    let e = payment("invoice", "r", 5);
     assert_eq!(b.pay_outlay(e), Err(Error::InsufficientCash));
     assert_eq!(before, b);
 }
@@ -328,6 +358,8 @@ fn ninety_days_funded_maturity_default_daily_conservation_and_forty_five_day_rep
         let initial = opening.totals();
         for day in first..=last {
             if day == 1 {
+                register(b, "performing", "north", Money::Gold, 1000);
+                register(b, "distressed", "east", Money::Silver, 1000);
                 b.issue(
                     issue("performing", Money::Gold),
                     vec![bid("A", 600), bid("B", 400)],
@@ -336,8 +368,36 @@ fn ninety_days_funded_maturity_default_daily_conservation_and_forty_five_day_rep
                 let mut x = issue("distressed", Money::Silver);
                 x.polity = "east".into();
                 b.issue(x, vec![bid("B", 1000)]).unwrap();
-                spend(b, "east", Money::Silver, 1000);
-                spend(b, "north", Money::Gold, 400);
+                spend(b, "distressed", "silver-installment", 1000);
+                spend(b, "performing", "first-gold-installment", 400);
+            }
+            if day == 46 {
+                let mut retry = issue("different-bond", Money::Gold);
+                retry.outlay = "performing".into();
+                retry.face = 1;
+                let before = bytes(b);
+                assert_eq!(
+                    b.issue(retry.clone(), vec![bid("A", 1)]),
+                    Err(Error::OutsideDeficit)
+                );
+                assert_eq!(
+                    b.pay_outlay(payment("performing", "first-gold-installment", 400)),
+                    Ok(0)
+                );
+                assert_eq!(before, bytes(b));
+                assert_eq!(b.outlay("performing").unwrap().reserved, 600);
+                spend(b, "performing", "last-gold-installment", 600);
+                assert_eq!(
+                    b.issue(retry, vec![bid("A", 1)]),
+                    Err(Error::OutsideDeficit)
+                );
+                b.collect_customs(tariff(
+                    "later-income",
+                    CustomsSide::Import,
+                    Money::Gold,
+                    12_000,
+                ))
+                .unwrap();
             }
             for (side, m, v) in [
                 (CustomsSide::Import, Money::Gold, 100),
@@ -389,4 +449,115 @@ fn ninety_days_funded_maturity_default_daily_conservation_and_forty_five_day_rep
     assert_eq!(direct.balance("east:treasury", &Money::Silver), Ok(0));
     assert_eq!(direct.balance("east:treasury", &Money::Gold), Ok(90));
     assert_eq!(direct.balance("north:treasury", &Money::Gold), Ok(40));
+}
+
+#[test]
+fn closed_invoice_cannot_be_financed_under_new_bond_ids_after_spend_and_reload() {
+    let mut b = fixture();
+    let terms = register(&mut b, "old", "north", Money::Gold, 1000);
+    b.issue(issue("old", Money::Gold), vec![bid("A", 1000)])
+        .unwrap();
+    spend(&mut b, "old", "paid", 1000);
+    assert_eq!(b.balance("north:treasury", &Money::Gold), Ok(0));
+    step(&mut b, 45);
+    let mut b: FinanceBook = serde_json::from_slice(&bytes(&b)).unwrap();
+    let before = b.clone();
+    let mut duplicate = issue("brand-new-bond-id", Money::Gold);
+    duplicate.outlay = "old".into();
+    assert_eq!(
+        b.issue(duplicate, vec![bid("A", 1000)]),
+        Err(Error::OutsideDeficit)
+    );
+    b.register_outlay(terms.clone()).unwrap();
+    let mut wrong = terms.clone();
+    wrong.limit += 1;
+    assert_eq!(b.register_outlay(wrong), Err(Error::ReplayConflict));
+    let mut wrong = terms;
+    wrong.payee = "east:port".into();
+    assert_eq!(b.register_outlay(wrong), Err(Error::ReplayConflict));
+    assert_eq!(b, before);
+    register(&mut b, "genuine-new", "north", Money::Gold, 1000);
+    b.issue(issue("genuine-new", Money::Gold), vec![bid("A", 1000)])
+        .unwrap();
+    assert_eq!(b.outlay("genuine-new").unwrap().reserved, 1000);
+}
+#[test]
+fn partial_draws_and_receipts_never_reuse_another_outlays_reserve() {
+    let mut b = fixture();
+    let totals = b.totals();
+    register(&mut b, "a", "north", Money::Gold, 1000);
+    register(&mut b, "b", "north", Money::Gold, 1000);
+    let mut a = issue("a", Money::Gold);
+    a.face = 400;
+    b.issue(a.clone(), vec![bid("A", 400)]).unwrap();
+    let mut other = issue("b", Money::Gold);
+    other.face = 700;
+    b.issue(other, vec![bid("A", 700)]).unwrap();
+    assert_eq!(b.balance("north:treasury", &Money::Gold), Ok(1100));
+    assert_eq!(b.available_cash("north:treasury", &Money::Gold), Ok(0));
+    spend(&mut b, "a", "part-1", 150);
+    assert_eq!(
+        (b.outlay("a").unwrap().paid, b.outlay("a").unwrap().reserved),
+        (150, 250)
+    );
+    let before = b.clone();
+    assert_eq!(
+        b.pay_outlay(payment("a", "would-raid-b", 251)),
+        Err(Error::InsufficientCash)
+    );
+    assert_eq!(
+        b.pay_outlay(payment("b", "part-1", 150)),
+        Err(Error::ReplayConflict)
+    );
+    assert_eq!(b, before);
+    a.id = "a-second".into();
+    a.face = 601;
+    assert_eq!(
+        b.issue(a.clone(), vec![bid("A", 601)]),
+        Err(Error::OutsideDeficit)
+    );
+    a.face = 600;
+    b.issue(a, vec![bid("A", 600)]).unwrap();
+    spend(&mut b, "a", "part-2", 850);
+    assert_eq!(b.outlay("a").unwrap().paid, 1000);
+    assert_eq!(b.outlay("a").unwrap().reserved, 0);
+    assert_eq!(b.balance("north:treasury", &Money::Gold), Ok(700));
+    assert_eq!(b.outlay("b").unwrap().reserved, 700);
+    assert_eq!(b.totals(), totals);
+}
+#[test]
+fn credits_post_to_the_bound_polity_and_instrument_and_general_debits_cannot_take_reserves() {
+    let mut b = fixture();
+    register(&mut b, "N", "north", Money::Gold, 1200);
+    let mut bad = issue("N", Money::Silver);
+    assert_eq!(
+        b.issue(bad.clone(), vec![bid("B", 1000)]),
+        Err(Error::Identity)
+    );
+    bad.money = Money::Gold;
+    bad.polity = "east".into();
+    assert_eq!(b.issue(bad, vec![bid("B", 1000)]), Err(Error::Identity));
+    let mut t = issue("N", Money::Gold);
+    t.face = 1200;
+    b.issue(t, vec![bid("A", 1200)]).unwrap();
+    let mut customs = tariff("self-pay", CustomsSide::Export, Money::Gold, 200);
+    customs.origin = "north".into();
+    customs.destination = "east".into();
+    customs.payer = "north:treasury".into();
+    assert_eq!(b.collect_customs(customs), Err(Error::Identity));
+    register(&mut b, "E", "east", Money::Silver, 1000);
+    let mut e = issue("E", Money::Silver);
+    e.polity = "east".into();
+    b.issue(e, vec![bid("B", 1000)]).unwrap();
+    // Outlay terms bind recipient and currency, leaving old outstanding cash untouched.
+    register(&mut b, "ordinary", "north", Money::Gold, 10);
+    assert_eq!(
+        b.pay_outlay(payment("ordinary", "no-free-cash", 10)),
+        Err(Error::InsufficientCash)
+    );
+    step(&mut b, 90);
+    assert_eq!(b.bond("N").unwrap().status, Status::InArrears);
+    assert_eq!(b.balance("north:treasury", &Money::Gold), Ok(1200));
+    assert_eq!(b.outlay("N").unwrap().reserved, 1200);
+    assert_eq!(b.outlay("E").unwrap().reserved, 1000);
 }

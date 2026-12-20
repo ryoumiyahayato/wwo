@@ -72,16 +72,40 @@ pub struct CustomsEntry {
     pub money: Money,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-pub struct FiscalPayment {
-    pub voucher: Id,
+pub struct FiscalOutlay {
+    /// Stable ID of the authorized fiscal obligation, not a bond or payment ID.
+    pub id: Id,
     pub polity: Id,
     pub payee: Id,
     pub money: Money,
+    pub limit: u64,
+}
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct OutlayState {
+    pub terms: FiscalOutlay,
+    pub paid: u64,
+    /// Actual treasury cash restricted to disbursements on this obligation.
+    pub reserved: u64,
+}
+impl OutlayState {
+    fn unfunded(&self) -> Result<u64> {
+        self.terms
+            .limit
+            .checked_sub(self.paid)
+            .and_then(|left| left.checked_sub(self.reserved))
+            .ok_or(Error::Terms)
+    }
+}
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct FiscalPayment {
+    /// Stable receipt ID for this installment; a single obligation can have several receipts.
+    pub voucher: Id,
+    pub outlay: Id,
     pub units: u64,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Purpose {
-    Expenditure { voucher: Id },
+    Expenditure { voucher: Id, outlay: Id },
     Customs { shipment: Id, side: CustomsSide },
     BondSubscription { bond: Id },
     Interest { bond: Id, period: u16 },
@@ -103,6 +127,7 @@ pub struct FinanceBook {
     pub(super) treasuries: BTreeMap<Id, Id>,
     pub(super) credit: BTreeMap<Id, Credit>,
     pub(super) bonds: BTreeMap<Id, Bond>,
+    outlays: BTreeMap<Id, OutlayState>,
     expenditures: BTreeMap<Id, FiscalPayment>,
     imports: BTreeMap<Id, CustomsEntry>,
     exports: BTreeMap<Id, CustomsEntry>,
@@ -130,6 +155,7 @@ impl FinanceBook {
                 .map(|(k, grade)| (k, Credit { grade, defaults: 0 }))
                 .collect(),
             bonds: BTreeMap::new(),
+            outlays: BTreeMap::new(),
             expenditures: BTreeMap::new(),
             imports: BTreeMap::new(),
             exports: BTreeMap::new(),
@@ -196,7 +222,35 @@ impl FinanceBook {
         }
         t
     }
+    fn reserved_cash(&self, account: &str, key: &str) -> Result<u64> {
+        let a = self.accounts.get(account).ok_or(Error::Unknown)?;
+        if a.role != Role::Treasury {
+            return Ok(0);
+        }
+        self.outlays
+            .values()
+            .filter(|o| o.terms.polity == a.polity && o.reserved != 0)
+            .try_fold(0_u64, |total, o| {
+                if o.terms.money.key()? == key {
+                    total.checked_add(o.reserved).ok_or(Error::Overflow)
+                } else {
+                    Ok(total)
+                }
+            })
+    }
+    pub fn available_cash(&self, account: &str, money: &Money) -> Result<u64> {
+        self.balance(account, money)?
+            .checked_sub(self.reserved_cash(account, &money.key()?)?)
+            .ok_or(Error::Terms)
+    }
     fn apply(&mut self, posts: Vec<Posting>) -> Result<()> {
+        self.apply_with_release(posts, None)
+    }
+    fn apply_with_release(
+        &mut self,
+        posts: Vec<Posting>,
+        release: Option<(&str, &str, u64)>,
+    ) -> Result<()> {
         // Stage only touched wallets. A late overflow/shortfall cannot leave a partial syndicate payment.
         let mut next = BTreeMap::<(String, String), u64>::new();
         for p in &posts {
@@ -212,6 +266,16 @@ impl FinanceBook {
                 } else {
                     n.checked_add(p.units).ok_or(Error::Overflow)?
                 };
+            }
+        }
+        // Every debit path, including customs and debt service, keeps other open obligations funded.
+        for ((id, key), n) in &next {
+            let reserved = self.reserved_cash(id, key)?;
+            let unlocked = release
+                .filter(|(a, k, _)| *a == id && *k == key)
+                .map_or(0, |(_, _, units)| units);
+            if *n < reserved.checked_sub(unlocked).ok_or(Error::Terms)? {
+                return Err(Error::InsufficientCash);
             }
         }
         for ((id, k), n) in next {
@@ -289,7 +353,39 @@ impl FinanceBook {
 }
 
 impl FinanceBook {
-    /// Settle an authorized fiscal invoice from funded treasury cash, never from the bond claim.
+    /// Register a binding obligation once. Exact registration retries leave its history intact.
+    pub fn register_outlay(&mut self, terms: FiscalOutlay) -> Result<()> {
+        if let Some(old) = self.outlays.get(&terms.id) {
+            return if old.terms == terms {
+                Ok(())
+            } else {
+                Err(Error::ReplayConflict)
+            };
+        }
+        if terms.id.trim().is_empty() || terms.limit == 0 {
+            return Err(Error::Terms);
+        }
+        terms.money.key()?;
+        let treasury = self.treasuries.get(&terms.polity).ok_or(Error::Unknown)?;
+        if treasury == &terms.payee || !self.accounts.contains_key(&terms.payee) {
+            return Err(Error::Identity);
+        }
+        self.outlays.insert(
+            terms.id.clone(),
+            OutlayState {
+                terms,
+                paid: 0,
+                reserved: 0,
+            },
+        );
+        Ok(())
+    }
+
+    pub fn outlay(&self, id: &str) -> Option<&OutlayState> {
+        self.outlays.get(id)
+    }
+
+    /// Pay the registered recipient in the registered instrument; spent proceeds cannot be borrowed again.
     pub fn pay_outlay(&mut self, e: FiscalPayment) -> Result<u64> {
         if let Some(old) = self.expenditures.get(&e.voucher) {
             return if old == &e {
@@ -301,21 +397,41 @@ impl FinanceBook {
         if e.voucher.trim().is_empty() || e.units == 0 {
             return Err(Error::Terms);
         }
+        let o = self.outlays.get(&e.outlay).ok_or(Error::Unknown)?;
+        o.unfunded()?;
+        let paid = o.paid.checked_add(e.units).ok_or(Error::Overflow)?;
+        if paid > o.terms.limit {
+            return Err(Error::Terms);
+        }
+        let released = e.units.min(o.reserved);
+        let reserved = o.reserved - released;
         let from = self
             .treasuries
-            .get(&e.polity)
+            .get(&o.terms.polity)
             .ok_or(Error::Unknown)?
             .clone();
-        self.apply(vec![Posting {
-            day: self.day,
-            debit_from: from,
-            credit_to: e.payee.clone(),
-            money: e.money.clone(),
-            units: e.units,
-            purpose: Purpose::Expenditure {
-                voucher: e.voucher.clone(),
-            },
-        }])?;
+        let money = o.terms.money.clone();
+        let key = money.key()?;
+        self.apply_with_release(
+            vec![Posting {
+                day: self.day,
+                debit_from: from.clone(),
+                credit_to: o.terms.payee.clone(),
+                money,
+                units: e.units,
+                purpose: Purpose::Expenditure {
+                    voucher: e.voucher.clone(),
+                    outlay: e.outlay.clone(),
+                },
+            }],
+            Some((&from, &key, released)),
+        )?;
+        let o = self
+            .outlays
+            .get_mut(&e.outlay)
+            .expect("validated obligation");
+        o.paid = paid;
+        o.reserved = reserved;
         let n = e.units;
         self.expenditures.insert(e.voucher.clone(), e);
         Ok(n)

@@ -70,8 +70,8 @@ pub struct Issue {
     pub polity: Id,
     pub money: Money,
     pub face: u64,
-    /// Binding expenditure in this currency and funding window, not a cash endowment.
-    pub committed_outlay: u64,
+    /// Stable ID of an existing fiscal obligation in the book.
+    pub outlay: Id,
     pub base_yield_bp: u16,
     pub coupon_bp: u16,
     pub frequency: Frequency,
@@ -169,13 +169,18 @@ impl FinanceBook {
             .get(&terms.polity)
             .ok_or(Error::Unknown)?
             .clone();
-        if terms.face
-            > terms
-                .committed_outlay
-                .saturating_sub(self.balance(&treasury, &terms.money)?)
-        {
+        let obligation = self.outlays.get(&terms.outlay).ok_or(Error::Unknown)?;
+        if obligation.terms.polity != terms.polity || obligation.terms.money != terms.money {
+            return Err(Error::Identity);
+        }
+        let usable = self.available_cash(&treasury, &terms.money)?;
+        if terms.face > obligation.unfunded()?.saturating_sub(usable) {
             return Err(Error::OutsideDeficit);
         }
+        let reserved = obligation
+            .reserved
+            .checked_add(terms.face)
+            .ok_or(Error::Overflow)?;
         let standing = self.credit.get(&terms.polity).ok_or(Error::Unknown)?;
         let due_days = schedule(self.day, terms.frequency, terms.periods)?;
         let mut seen = std::collections::BTreeSet::new();
@@ -229,6 +234,10 @@ impl FinanceBook {
             return Err(Error::NotSubscribed);
         }
         self.apply(posts)?;
+        self.outlays
+            .get_mut(&terms.outlay)
+            .expect("validated obligation")
+            .reserved = reserved;
         self.bonds.insert(
             terms.id.clone(),
             Bond {
@@ -322,7 +331,7 @@ impl FinanceBook {
                 total += u128::from(face);
             }
         }
-        if u128::from(self.balance(&treasury, &t.money)?) < total {
+        if u128::from(self.available_cash(&treasury, &t.money)?) < total {
             if b.first_missed.is_none() {
                 let credit = self.credit.get_mut(&t.polity).ok_or(Error::Unknown)?;
                 credit.defaults = credit.defaults.checked_add(1).ok_or(Error::Overflow)?;
