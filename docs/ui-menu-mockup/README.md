@@ -1,16 +1,22 @@
 # 界面静态预览
 
+[实机界面逐文件清单](runtime-inventory.md) 区分已接入控件、旧面板与预览稿。
+
 ![A 与 B 主菜单徽标对比](AB-menu.png)
 
 | 方案 | 主菜单徽标 | 界面处理 |
 | --- | --- | --- |
 | [A · 总参谋部](A-staff.png) | 炭黑版画机车、象牙白烟雾与哑光黄铜细线，隔条压住车轮 | 炭黑铸铁、直角黄铜细线、象牙金选中态 |
-| [B · 维多利亚](B-walnut.png) | 暗红火漆与重新绘制的对称 WW，隔条遮住下缘 | 深胡桃木、黄铜浮雕框、暗铜红选中态 |
+| [B · 维多利亚](B-walnut.png) | [02 条约火漆原印局部修补](B-wax.png)，隔条遮住下缘 | 深胡桃木、黄铜浮雕框、暗铜红选中态 |
 | [C · 皇家珐琅](C-enamel.png) | 保留初稿完整火漆，供比较 | 深蓝珐琅、鎏金切角、酒红高亮 |
 
 每张图为 2640 × 1590 像素。左上主菜单，右上设置，左下国家目录，右下丹麦开局的状态牌、政务簿与罗盘。← 返回上一级，× 关闭面板。右上钟表沿用实机原图。主菜单、设置、国家目录、政务簿和状态牌仅做静态排版。游戏中只调整了底部罗盘组和地名避让。
 
-火漆、骑士和机车均以本次提供的素材为基础。内置 imagegen 生成三种框面、机车版画与无字火漆。B 的两枚 W 采用同一条中轴，左右镜像，分开绘制完整衬线。中文、花押和控件以实机截图为底排版。
+火漆、骑士和机车均以本次提供的素材为基础。内置 imagegen 生成三种框面、机车版画和火漆补片。B 撤下平面字形，恢复原图金箔压印。仅在下方 W 的内侧缺口与两处底脚衬线使用补片。中文和控件以实机截图为底排版。
+
+[加载框动画](loading-dialog.gif) · [全屏加载动画](loading-full.gif)
+
+按提供的加载框参考排版，左侧沿用彩色机车。全屏页采用现有圣拉扎尔车站油画。右下沙漏流沙 1.36 秒，再用 0.72 秒翻转 180°。进度条循环扫光。两份 GIF 均为 25 FPS，仅供预览。
 
 <details>
 <summary>框面、机车和火漆的生成提示词</summary>
@@ -35,9 +41,9 @@ ROYAL BLUE VITREOUS ENAMEL 1900 naval instrument case. Richly saturated dark nav
 
 Edit the supplied 'Continental Railway' locomotive icon into a very refined original 1900 railway timetable masthead illustration in a FLAT two-ink vintage copperplate engraving technique. Full isolated silhouette on transparent alpha, no background, no mount. EXACTLY the same three-quarter steam train facing diagonally left, big cylindrical front boiler and curling light steam to the right, in a tightly fitted square 1:1 canvas. Keep the striking clean shapes of the reference. Make this a graphic print using matte soot-black ink for almost the entire locomotive and warm ivory ink for the billowing white plume, with only a few sparse HAIRLINE strokes of muted matte ochre along one or two rails and around the lamp. White steam is airy and printed flat like cloud shapes in a turn-of-the-century wood engraving with a few clean short etched black contour hatch marks, no shine. Preserve the warm ivory keyline outlining the charcoal silhouette for legibility on dark grey. Flat charcoal black iron train filled with strong solid black masses and crisp ivory negative space details in the wheel, door, cabin windows. Strong readable detail at small size. No lettering, no date, no digits, no scene, no circle around it. No other color. NO RED, no cyan. NO 3D. No metallic finish, no gold smoke, no shiny gold or glossy reflections, no sculpture, no steampunk, no embossing, no gradients, no bevels, no highlights, no rendered lighting. It must look like a beautifully inked 1900 black-and-ivory railway engraving printed from a flat block, never a physical badge.
 
-**火漆底印**
+**火漆局部修补**
 
-Precisely edit the supplied red wax seal. Remove ONLY the raised gold lettering from the centre. Fill the former letters with the surrounding smooth dark red wax, preserving its fine original surface grain, creating a completely blank pressed red wax disk inside the existing lip. No glyphs, no letters, no marks in the center, no impression where the letters used to be. The lettering will be typeset separately after this step. Keep the same deep red wax silhouette, irregular outer rim, original light, exact scale and composition, same 1:1 square PNG with tightly fitted transparent outside and small clear margins on all sides. Do not redesign anything else.
+Precise conservation retouch of this exact uploaded PNG. Treat it as an existing original, never redesign or redraw. Identity, size, registration, transparent background, 1:1 framing, ragged wax perimeter, red gloss, BOTH W letters, gold foil grain and all light reflections MUST stay unchanged. Repair ONLY this tiny manufacturing defect in the inner left diagonal of the lower gold W: in the original 1254x1254 image at about x520 y726 there is an extraneous triangular gold spur sticking up into the narrow red channel between the two Ws. Remove that spur flush with the correct straight continuous left boundary of the diagonal stroke that runs from x460 y865 to x625 y563, filling the tiny notch with matching wax red and the original chamfer shadow. Keep the downward point of the upper W separate. Make the two gold serif feet at the very bottom of the lower W continuous at their base, clean up only broken specks and stray protruding burrs from the very tips. Preserve original luminous dimensional raised stamped foil, highlights and bevel details on the repaired pixels. The top W, both crossbars, diagonals, original typography, layout, scale and all other pixels stay where they are. No new text or artwork. Match the supplied original with high fidelity.
 
 </details>
 

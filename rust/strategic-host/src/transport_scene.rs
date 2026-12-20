@@ -161,7 +161,6 @@ pub struct TransportScene {
     schematic: BTreeMap<String, Path>,
     sea: BTreeMap<String, SeaGeometry>,
     regions: Vec<Region>,
-    rail_pairs: BTreeMap<(String, String), Vec<String>>,
     incident: BTreeMap<String, Vec<String>>,
     terminals: Vec<Terminal>,
     terminal_cells: Vec<Vec<usize>>,
@@ -221,7 +220,8 @@ struct VehicleHit {
 
 struct Region {
     source: &'static RegionalSource,
-    loaded: Option<RegionalGeometry>,
+    geometry: io::Result<RegionalGeometry>,
+    active: bool,
 }
 
 struct RegionalGeometry {
@@ -290,12 +290,16 @@ struct Line {
 }
 
 impl Region {
+    fn current(&self) -> Option<&RegionalGeometry> {
+        if self.active { self.geometry.as_ref().ok() } else { None }
+    }
+
     fn load(
-        &self,
+        source: &RegionalSource,
         network: &TransportNetwork,
         rail_pairs: &BTreeMap<(String, String), Vec<String>>,
     ) -> io::Result<RegionalGeometry> {
-        let shard: Shard = serde_json::from_slice(self.source.bytes)?;
+        let shard: Shard = serde_json::from_slice(source.bytes)?;
         let mut geometry = RegionalGeometry {
             period: shard.metadata,
             routes: BTreeMap::new(),
@@ -589,11 +593,16 @@ impl TransportScene {
             terminals,
             terminal_cells,
             incident,
-            rail_pairs,
+            // Prepare the fixed embedded corridors once per network. Only the
+            // derived paths survive construction, never the parsed catalogues.
             regions: SHARDS
                 .iter()
                 .chain([&MISSISSIPPI])
-                .map(|source| Region { source, loaded: None })
+                .map(|source| Region {
+                    source,
+                    geometry: Region::load(source, network, &rail_pairs),
+                    active: false,
+                })
                 .collect(),
             previous_view: None,
             previous_legs: Vec::new(),
@@ -671,22 +680,21 @@ impl TransportScene {
         let highlighted = |id: &str| selected_segment == Some(id) || selected_leg_ids().any(|leg| leg == id);
         let midpoint = size.map(|dimension| f64::from(dimension) * 0.5);
         let center = DVec3::from_array(camera.vector(midpoint, size).unwrap_or(view.projection.0[2]));
-        let metres = camera.mpp * (f64::from(size[0])).hypot(f64::from(size[1]) / view.pitch.cos()) * 0.5;
-        let reach = if camera.blend() > 0. {
-            metres
-        } else {
-            (metres / EARTH).min(1.).asin() * EARTH
-        } + camera.mpp * 24.;
+        let reach = camera.extent(size, 0.) * EARTH + camera.mpp * 24.;
         let view_reach = ViewReach { center, radius: reach };
         for region in &mut self.regions {
             let distance = center.angle_between(radial(region.source.center)) * EARTH;
             let in_view = camera.mpp <= camera::ENTER && distance <= reach + region.source.radius_km * 1000.;
-            if in_view && region.loaded.is_none() {
-                region.loaded = Some(region.load(network, &self.rail_pairs)?);
-            } else if !in_view && region.loaded.as_ref().is_some_and(|geometry| {
-                !selected_segment.is_some_and(|id| geometry.routes.contains_key(id))
-            }) {
-                region.loaded = None;
+            if in_view {
+                // Preserve first-use errors without blocking unrelated regions.
+                if let Err(error) = &region.geometry {
+                    return Err(io::Error::new(error.kind(), error.to_string()));
+                }
+                region.active = true;
+            } else {
+                region.active = region.current().is_some_and(|geometry| {
+                    selected_segment.is_some_and(|id| geometry.routes.contains_key(id))
+                });
             }
         }
 
@@ -696,7 +704,7 @@ impl TransportScene {
         self.paths.clear();
         self.vehicle_segments.clear();
         let current = self.regions.iter()
-            .filter_map(|r| r.loaded.as_ref())
+            .filter_map(Region::current)
             .filter(|r| r.period.contains(date));
         let mut drawn = BTreeSet::new();
         let regional = current.clone().flat_map(|r| r.routes.iter())
@@ -945,7 +953,7 @@ impl TransportScene {
 
     fn reference_path(&self, id: &str, date: &str) -> Option<&Path> {
         self.backbone.get(id).map(Arc::as_ref).or_else(|| {
-            self.regions.iter().filter_map(|r| r.loaded.as_ref()).filter(|r| r.period.contains(date))
+            self.regions.iter().filter_map(Region::current).filter(|r| r.period.contains(date))
                 .find_map(|r| r.routes.get(id))
         })
     }

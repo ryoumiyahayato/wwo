@@ -123,6 +123,7 @@ pub(super) fn upload(
 ) {
     let bw = w.div_ceil(4);
     let bh = h.div_ceil(4);
+    let stamp=crate::map_timing::timer();
     queue.write_texture(
         wgpu::TexelCopyTextureInfo {
             texture: tex,
@@ -142,6 +143,7 @@ pub(super) fn upload(
         },
         extent([bw * 4, bh * 4, layers]),
     );
+    crate::map_timing::upload(stamp,bytes.len());
 }
 
 pub(super) fn supported(device: &wgpu::Device) -> bool {
@@ -252,6 +254,7 @@ pub(super) fn admin_view(
 ) -> wgpu::TextureView {
     let h = data.len() as u32 * 2 / w;
     let tex = create_texture(device, [w, h, 1], wgpu::TextureFormat::Bc4RUnorm);
+    let stamp=crate::map_timing::timer();
     queue.write_texture(
         tex.as_image_copy(),
         data,
@@ -262,6 +265,7 @@ pub(super) fn admin_view(
         },
         extent([w, h, 1]),
     );
+    crate::map_timing::upload(stamp,data.len());
     tex.create_view(&Default::default())
 }
 

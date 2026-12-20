@@ -31,6 +31,7 @@ use wwo_map_lab::diagnostics::{self, Diagnostic, DiagnosticReport, Severity};
 pub(crate) enum HostEvent {
     FrameReady(Result<wgpu::SurfaceTexture,wgpu::SurfaceError>,Duration),
     Map(Completion),
+    SurveyReady(Completion, Option<Box<crate::flag_territory::TerritoryFrames>>),
     Terrain(terrain::Completion),
     TerrainRegional(terrain::DecodeTicket,crate::map_timing::DecodeStamp,io::Result<Vec<u8>>),
     TerrainDetail(usize,Result<Vec<u8>,Diagnostic>),
@@ -66,7 +67,7 @@ impl SelectedMilitaryCell {
         MilitaryCell::at(self.coordinates, 1)
     }
 }
-struct Focus {start:Instant, camera:Camera, target:[f64;2], mpp:f64}
+struct Focus {start:Instant, elapsed:Duration, camera:Camera, target:[f64;2], mpp:f64}
 struct CountryClick {polity:usize,point:[f64;2],deadline:Instant}
 
 fn observer_flag_polity(area: Option<usize>, click: Option<&CountryClick>, selected: Option<Object>) -> Option<usize> {
@@ -140,7 +141,7 @@ struct Host {
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
     last_camera_input:Option<Instant>,
-    selection_zoom:Option<map::WheelZoom>,
+    wheel_zoom:Option<map::WheelZoom>,
     sim_deferred_since:Option<Instant>,
     selected_army:Option<String>,
     pending_army:Option<String>,
@@ -379,7 +380,7 @@ impl Host {
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,published_desk:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
-            military_pick:None,last_camera_input:None,selection_zoom:None,sim_deferred_since:None,
+            military_pick:None,last_camera_input:None,wheel_zoom:None,sim_deferred_since:None,
             published_map:None,last_grid_km:None,staff_map:Default::default(),selected_army:None,pending_army:None,published_cell:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
         host.sync_diagnostics();
@@ -993,9 +994,10 @@ impl Host {
                 && self.renderer.as_ref().is_some_and(|r|r.has_near_ground());
         }
         self.camera.mpp<crate::flag_territory::FLAG_END_MPP && self.camera.blend()==1. && self.mode==Mode::Political
-            && !self.in_lobby() && self.country.is_none() && self.state.timeline.is_none()
-            && (self.camera.mpp<crate::flag_territory::FLAG_START_MPP || self.fixed_administrative_view())
-            && !matches!(self.selected,Some(Object::Administration(_)))
+            && !self.in_lobby() && self.state.timeline.is_none()
+            && (self.camera.mpp<crate::flag_territory::FLAG_START_MPP
+                || (self.fixed_administrative_view() && self.country.is_none()
+                    && !matches!(self.selected,Some(Object::Administration(_)))))
             && self.renderer.as_ref().is_some_and(|r|r.has_near_ground())
     }
     fn refresh_tiles(&mut self,now:Instant) {
@@ -1114,11 +1116,10 @@ impl Host {
             }
             return self.draw_battle(now).map(|_| false);
         }
-        let selecting = self.in_lobby() && self.lobby_page == lobby::Page::Selection;
         let mut terrain_updated=false;
         if let Some(start)=self.jump_started.take() {
             // Never hold an interactive gesture or wait forever on broken data.
-            if self.drag.is_none() && self.trial.movement.is_none() && self.focus.is_none() && self.selection_zoom.is_none()
+            if self.drag.is_none() && self.trial.movement.is_none() && self.focus.is_none() && self.wheel_zoom.is_none()
                 && now.duration_since(start)<Duration::from_secs(2) && self.config.audit_output.is_none() {
                 let renderer=self.renderer.as_mut().unwrap();
                 renderer.update_terrain(&self.camera,self.size,now)?;
@@ -1130,7 +1131,7 @@ impl Host {
                 }
             }
         }
-        self.refresh_tiles(now);
+        crate::map_timing::timed("lod_tiles", || self.refresh_tiles(now));
         #[cfg(windows)]
         if (self.mode==Mode::Economic || self.thematic.layer(self.mode).is_some()) && !self.in_lobby() {
             if let Some(world)=self.config.native.as_ref().and_then(native_start::NativeSession::active_world) {
@@ -1179,6 +1180,10 @@ impl Host {
         }
         let selected_admin = if self.in_lobby() {
             self.opening_nav.map_area.filter(|_| self.lobby_page == lobby::Page::Selection)
+        } else if self.mode == Mode::Political && self.camera.mpp < crate::flag_territory::FLAG_START_MPP {
+            // political_opacity is zero below the 50 km tick. Preserve the
+            // selected record and panel without disabling the near pass.
+            None
         } else if self.mode == Mode::Political {
             self.country.and_then(|panel| match panel.view {
                 ui::CountryView::Region { index, .. } => self.skin
@@ -1271,10 +1276,12 @@ impl Host {
                 self.transport_scene=Some(scene);
             }
         }
+        let routes_start=crate::map_timing::timer();
         if let Some(world)=routes {
             self.transport_scene.as_mut().unwrap().update_map(&self.camera,self.size,&date,self.mode,world,
                 self.transport_selection.as_ref(), transport_route, planning_transport, self.renderer.as_ref().is_some_and(Renderer::has_cold_scene) && self.trial.road_layer==0)?;
         }
+        crate::map_timing::stage_end("transport_map",routes_start);
         let freight_visible = self.mode == Mode::Economic && self.hud.page == HudPage::Map
             && !self.hud.market_map && on_map;
         if let Some(world) = transport_world.filter(|_| freight_visible) {
@@ -1313,6 +1320,7 @@ impl Host {
             city_sources:self.city_models.as_ref().map_or(&[],|catalogue|catalogue.sources.as_slice()),
             debug:self.debug.then_some(&self.perf),population_debug:self.population_debug.is_some(),search_open:self.search.is_some()};
         let seconds=self.started.elapsed().as_secs_f32();
+        let ui_start=crate::map_timing::timer();
         let (mut meshes,hits)=if loading {
             let status=self.state.lobby.as_ref().map(|s|s.status.as_str()).filter(|s|!s.is_empty())
                 .unwrap_or(if self.lobby_request{"正在进入世界"}else{"正在读取地图资料"});
@@ -1330,6 +1338,7 @@ impl Host {
             labels:self.labels,formal,
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
         },&mut shown_markers)};
+        crate::map_timing::stage_end("ui_inclusive",ui_start);
         self.shown_markers=shown_markers;
         if !loading && !self.in_lobby() && self.mode!=Mode::Military {
             crate::overlay::canal_reaches(&self.camera,self.size,self.state.date,&mut meshes[0].0);
@@ -1349,7 +1358,7 @@ impl Host {
                 && self.world.tiles[*id].weight(self.camera.mpp)>0.5).collect();
             ids.sort_unstable_by_key(|&i|(self.world.tiles[i].level,i));
             let pages=ids.into_iter();
-            self.flag_frames.local_borders(&self.camera,self.size,pages,&mut meshes[0].0);
+            crate::map_timing::timed("local_borders",||self.flag_frames.local_borders(&self.camera,self.size,pages,&mut meshes[0].0));
         } else {
             self.flag_frames.cancel_border_refresh();
         }
@@ -1574,21 +1583,23 @@ impl Host {
             catalogue.plan_mesh(&self.camera,self.size,self.mode,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
         // The atlas is indexed by territory, independent of screen position. Hold its
         // last complete resolution during a wheel gesture, then refine at rest.
-        if selecting && self.selection_zoom.is_some() && capture.is_none() && !changed_frames {
+        if (self.wheel_zoom.is_some() || self.focus.is_some()) && capture.is_none() && !changed_frames {
             view.road_layer[2]=renderer.previous_ink_scale().to_bits();
         }
         crate::map_timing::timed("political_overview", || renderer.update_overview(
             self.base.as_mut().unwrap(),&view,&self.camera,self.size,&self.index,&self.flag_frames));
-        // Selection must present each wheel step even when the SVG worker is
-        // still painting the new scale. Read back only fully resolved frames.
-        if !loading && renderer.awaiting_flag_ink() && self.config.audit_output.is_none() {
-            if !selecting || capture.is_some() {
+        // Interactive frames may reuse ink from the same flag. Only readbacks
+        // need to wait for the complete current directory.
+        if !loading && self.config.audit_output.is_none() &&
+            (renderer.awaiting_flag_ink() || (capture.is_some() && self.flag_frames.borders_pending())) {
+            if capture.is_some() {
+                crate::map_timing::stage_end("deferred_for_flags",self.trial.timing_frame(false).map(|_|now));
                 self.dirty=true;
                 return Ok(false);
             }
             view.road_layer[2] = renderer.previous_ink_scale().to_bits();
         }
-        let moving=self.drag.is_some() || self.focus.is_some() || self.trial.movement.is_some()
+        let moving=self.drag.is_some() || self.focus.is_some() || self.wheel_zoom.is_some() || self.trial.movement.is_some()
             || self.velocity[0].hypot(self.velocity[1])>9. || self.last_camera_input.is_some_and(|t|now.saturating_duration_since(t)<Duration::from_millis(180));
         let render_time = wwo_map_lab::runtime_perf::span("wgpu_render");
         if let Some((_, _, layers, _)) = &self.published_desk { journal.extend(layers.iter().map(|(mesh, ink)| (crate::overlay::Mesh { vertices: mesh.vertices.clone(), indices: mesh.indices.clone() }, *ink))); }

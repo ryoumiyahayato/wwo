@@ -441,7 +441,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             hits.push(Hit{area,action:Action::Select(Object::Polity(i))});
         }
     }
-    place_symbols(world,&ui,&mut occupied,markers,&mut marker_art,&mut marker_type,&mut map,&mut hits);
+    crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,markers,&mut marker_art,&mut marker_type,&mut map,&mut hits));
     let skin=ui.formal.skin;
     if let Some((i,topic,[x,y,width,height]))=card {
         let object=Object::Place(i);
@@ -603,7 +603,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         ui.formal.diagnostics(&mut panels,&mut hud_type,left,debug_right);
     }
     let history_light=ui.formal.history_light();
-    ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits);
+    crate::map_timing::timed("formal_hud",||ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits));
     ([(map,Ink::Solid),(instrument,Ink::Instrument),(history_light,Ink::HistoryLight),
       (marker_art,Ink::HudArt),(labels_mesh,Ink::CountryText),(marker_type,Ink::HudText),
       (panels,Ink::Solid),(text,Ink::Text),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),(hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits)

@@ -436,12 +436,13 @@ impl Host {
     }
 
     pub(super) fn opening_focus(&mut self, target: [f64; 2], mpp: f64) {
+        crate::map_timing::sample(|_|crate::map_timing::Event::Input{kind:"country",mpp:self.camera.mpp});
         self.velocity = [0.; 2];
         if self.hud.reduce_opening_motion {
             self.focus = None;
             self.camera.focus(target, mpp, self.size);
         } else {
-            self.focus = Some(Focus { start: Instant::now(), camera: self.camera.clone(), target, mpp });
+            self.focus = Some(Focus { start: Instant::now(), elapsed:Duration::ZERO, camera: self.camera.clone(), target, mpp });
         }
         self.dirty = true;
     }

@@ -1,6 +1,6 @@
 use super::{CountryClick, Focus, Host, Pose, COUNTRY_DOUBLE_CLICK};
 use crate::{camera::{self, Camera}, formal_ui::{self, Command as HudCommand, Menu as HudMenu, Page as HudPage}, lobby, state::Request, timeline::Date, ui::{self, Action, CountryAction, CountryPanel, CountryView, Mode, Object}};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use wwo_map_lab::display_names as names;
 
 pub(super) struct WheelZoom {
@@ -116,7 +116,7 @@ impl Host {
         self.history.push(Pose{camera:self.camera.clone(),object:self.selected});
     }
     pub(super) fn locate(&mut self,target:[f64;2],mpp:f64) {
-        self.selection_zoom=None;
+        self.wheel_zoom=None;
         self.focus=None;self.save_pose();self.camera.focus(target,mpp,self.size);
         self.jump_started=(!self.in_lobby() && self.window.is_some()).then(Instant::now);
         self.velocity=[0.;2];self.details=false;self.search=None;self.dirty=true;
@@ -126,7 +126,7 @@ impl Host {
             self.emit(Request::Locate{id:&self.id(object)});
         }
         self.save_pose();
-        self.focus=Some(Focus{start:Instant::now(),camera:self.camera.clone(),target,mpp});
+        self.focus=Some(Focus{start:Instant::now(),elapsed:Duration::ZERO,camera:self.camera.clone(),target,mpp});
         self.velocity=[0.;2];
         self.dirty=true;
     }
@@ -400,7 +400,7 @@ impl Host {
     }
     pub(super) fn click(&mut self,p:[f64;2]) {
         if self.meeting_active() {return;}
-        self.selection_zoom=None;
+        self.wheel_zoom=None;
         if self.opening_transition_active() {
             return;
         }
@@ -769,36 +769,38 @@ impl Host {
     pub(super) fn rotate(&mut self,from:[f64;2],to:[f64;2],bearing:bool) {
         self.focus=None;
         self.opening_nav.last_input = Instant::now();
-        if from != to { self.selection_zoom = None; }
+        if from != to { self.wheel_zoom = None; }
         if bearing{self.camera.bearing_drag(from,to,self.size);}else{self.camera.drag(from,to,self.size);}
         self.camera.update_level();self.dirty=true;
     }
     pub(super) fn zoom(&mut self,p:[f64;2],steps:f64) {
+        crate::map_timing::sample(|_|crate::map_timing::Event::Input{kind:"wheel",mpp:self.camera.mpp});
         if !steps.is_finite() || steps == 0. { return; }
         self.opening_nav.last_input = Instant::now();
         self.focus=None;
         self.velocity=[0.;2];
         self.dirty=true;
-        if self.in_lobby() && self.lobby_page == lobby::Page::Selection && !self.hud.reduce_opening_motion {
-            let pending = self.selection_zoom.take().filter(|z| z.steps.signum() == steps.signum());
+        if !self.in_lobby() || (self.lobby_page == lobby::Page::Selection && !self.hud.reduce_opening_motion) {
+            // Cancel opposite deltas algebraically, preserving a round trip.
+            let pending = self.wheel_zoom.take();
             let steps = (steps + pending.map_or(0., |z| z.steps)).clamp(-60.,60.);
-            self.selection_zoom = Some(WheelZoom { anchor:p, steps });
+            self.wheel_zoom = Some(WheelZoom { anchor:p, steps });
         } else {
-            self.selection_zoom = None;
+            self.wheel_zoom = None;
             self.camera.zoom(p,1.22f64.powf(-steps.clamp(-60.,60.)),self.size);
         }
     }
 
     // Spend wheel deltas only after acquiring a drawable surface. Polling or a
     // delayed GPU must not consume the intermediate views of a rapid scroll.
-    pub(super) fn advance_selection_zoom(&mut self) {
-        let Some(mut zoom) = self.selection_zoom.take() else { return; };
-        if !self.in_lobby() || self.lobby_page != lobby::Page::Selection || self.focus.is_some() { return; }
-        let portion = if zoom.steps.abs() < 0.025 { zoom.steps } else { (zoom.steps * 0.32).clamp(-0.7,0.7) };
+    pub(super) fn advance_wheel_zoom(&mut self) {
+        let Some(mut zoom) = self.wheel_zoom.take() else { return; };
+        if (self.in_lobby() && self.lobby_page != lobby::Page::Selection) || self.focus.is_some() { return; }
+        let portion = if zoom.steps.abs() < 0.025 { zoom.steps } else { (zoom.steps * 0.52).clamp(-0.45,0.45) };
         let before = self.camera.mpp;
         self.camera.zoom(zoom.anchor,1.22f64.powf(-portion),self.size);
         self.last_camera_input = Some(Instant::now());
         zoom.steps -= portion;
-        if zoom.steps != 0. && self.camera.mpp != before { self.selection_zoom = Some(zoom); }
+        if zoom.steps != 0. && self.camera.mpp != before { self.wheel_zoom = Some(zoom); }
     }
 }

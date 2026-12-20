@@ -333,7 +333,8 @@ fn ids(p: vec2i, size: vec2i) -> vec4u {
         return vec4u(0u,0u,resolved_land_piece(q),0u);
     }
     var x=clamp(p.x,0,size.x-1);
-    if tile.options.w>.5 {x=((p.x%size.x)+size.x)%size.x;}
+    // Neighbour taps only need a wrap on the antimeridian.
+    if tile.options.w>.5 && x!=p.x {x=((p.x%size.x)+size.x)%size.x;}
     let at=vec2i(x,clamp(p.y,0,size.y-1));
     if tile.administration.x!=3u {return political_texel(at);}
     let physical=tile.administration.zw;
@@ -571,14 +572,15 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
         let ink_mpp=select(mpp,band,view.viewport.w==1. && mpp<1250. && view.administration.x!=0u);
         let level=u32(max(0.,min(63.,ceil(log2(h*111195./ink_mpp)*4.))-f32(header>>16u)));
         let count=header&65535u;
-        var texel=flag_page(row,count,level,unit,source.y);
-        // During selection zoom keep the same territorial transform. Only
-        // reuse pixels of this flag that are still in the current directory.
-        if texel.a<0. && view.road_layer.z!=0u {
+        // Keep a single scale throughout the gesture. Look up the known
+        // complete level first instead of searching for missing pages per pixel.
+        var preferred=level;
+        if view.road_layer.z!=0u {
             let prior=bitcast<f32>(view.road_layer.z);
-            let old_level=u32(clamp(ceil(log2(h*111195./prior)*4.),0.,63.));
-            if old_level!=level {texel=flag_page(row,count,old_level,unit,source.y);}
+            preferred=u32(clamp(ceil(log2(h*111195./prior)*4.),0.,63.));
         }
+        var texel=flag_page(row,count,preferred,unit,source.y);
+        if texel.a<0. && preferred!=level {texel=flag_page(row,count,level,unit,source.y);}
         if texel.a>=0. {
             if pennant {return vec4f(texel.rgb+backing*(1.-texel.a),1.);}
             return vec4f(texel.rgb/max(texel.a,1./255.),texel.a);
@@ -1041,8 +1043,9 @@ fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
     let axes=mat3x3f(view.chart_east.xyz,view.chart_north.xyz,view.chart_forward.xyz);
     let site=up*axes;
     let r=length(site.xy);
-    let k=select(1.,atan2(r,site.z)/max(r,1e-6),view.viewport.w>0. && r>.001);
-    let dk=select(0.,select(-1./3.,(k*site.z-1.)/max(r*r,.000001),r>.01),view.viewport.w>0.);
+    let arc_scale=select(1.,atan2(r,site.z)/max(r,1e-6),r>.001);
+    let k=mix(1.,arc_scale,view.viewport.w);
+    let dk=view.viewport.w*select(-1./3.,(arc_scale*site.z-1.)/max(r*r,.000001),r>.01);
     let screen=vec2f(1.,-pitch)/view.viewport.z;
     let anchor=view.chart_origin.xy+site.xy*k*screen;
     let e=east*axes;
@@ -2240,6 +2243,15 @@ fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> v
     return terrain;
 }
 
+fn lit_surface(rgb:vec3f,world:vec3f,normal:vec3f,water:f32,lighting:f32,mpp:f32) -> vec3f {
+    let color=theme_grade_color(rgb,world,water);
+    var solar=lighting;
+    if map_theme().realistic < .5 {
+        solar=mix(lighting,oil_s(7000.,12500.,mpp),oil_dry(water));
+    }
+    return mix(color,solar_ground(color,normal),solar);
+}
+
 fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Shore, survey_streets:bool) -> vec3f {
     let dims=vec2f(tile.administration.zy);
     let du=1./dims;
@@ -2411,19 +2423,16 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         bridges=buildings.y*detail;
     }
     let surface_water=select(data.b,terrain.a,use_natural);
-    color=theme_grade_color(color,normal_world,surface_water);
     let regional=clamp(view.viewport.w,0.,1.);
     let lighting=1.-regional;
-    if map_theme().realistic < .5 {
-        let dry=oil_dry(surface_water);
-        let oil_solar=mix(lighting,oil_s(7000.,12500.,base_mpp),dry);
-        color=mix(color,solar_ground(color,normal_view),oil_solar);
-    } else {
-        color=mix(color,solar_ground(color,normal_view),lighting);
-    }
+    color=lit_surface(color,normal_world,normal_view,surface_water,lighting,base_mpp);
     let lit_terrain=color;
     let politics=select(1.,political_opacity(base_mpp),view.settings.y<1.5);
-    if view.settings.y>.5 && view.settings.y<2.5 && politics>0. && !(view.settings.y<1.5 && water_bit(shore.sample)>0.) {
+    // The final water mix completely removes ink on opaque ocean. Avoid
+    // decoding administrative neighbours there. Regional pages still need
+    // their land-gap discard even when the underlying water is opaque.
+    let ocean=use_natural && tile.options.w>.5 && terrain.a==1.;
+    if !ocean && view.settings.y>.5 && view.settings.y<2.5 && politics>0. && !(view.settings.y<1.5 && water_bit(shore.sample)>0.) {
         let dims_id=political_dimensions(view.administration.x!=0u);
         let at=vec2i(floor(uv*vec2f(dims_id)));
         var id=vec4u(0u);
@@ -2962,8 +2971,21 @@ fn city_ink(ll:vec2f,earth:vec3f,uv:vec2f,mpp:f32,edge_distance:f32,shore:Shore,
     return vec4f(color/max(.0001,alpha),alpha*support);
 }
 
+// Same inverse as camera::chart_angle. The two endpoints avoid iteration.
+fn chart_angle(r:f32,t:f32) -> f32 {
+    if t<=0. {return asin(min(r,1.));}
+    if t>=1. {return r;}
+    let d=max(0.,1.+t*(PI*.5-1.)-r);
+    var b=2.*d/(t+sqrt(t*t+2.*(1.-t)*d));
+    for (var i=0; i<3; i++) {
+        let s=sin(.5*b);
+        b-=(t*b+2.*(1.-t)*s*s-d)/(t+(1.-t)*sin(b));
+    }
+    return clamp(PI*.5-b,0.,PI*.5);
+}
+
 fn chart_normal(xy:vec2f,r:f32,t:f32) -> vec3f {
-    let a=select(asin(min(r,1.)),r,t>0.);
+    let a=chart_angle(r,t);
     let k=select(1.,sin(a)/max(r,.00000001),r>.00000001);
     return normalize(view.chart_east.xyz*(xy.x*k)+view.chart_north.xyz*(xy.y*k)+view.chart_forward.xyz*cos(a));
 }
@@ -2980,8 +3002,7 @@ struct RiverStroke {
 }
 
 fn river_coordinates(xy:vec2f,r:f32) -> vec2f {
-    var angle=r;
-    if view.viewport.w<=0. {angle=asin(min(r,1.));}
+    let angle=chart_angle(r,view.viewport.w);
     let scale=select(1.,sin(angle)/max(r,.00000001),r>.00000001);
     // Both angular coordinates are invariant under normalization.
     let v=view.chart_east.xyz*(xy.x*scale)+view.chart_north.xyz*(xy.y*scale)
@@ -3144,7 +3165,7 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     }
     if is_world {
         let edge=1.-smoothstep(0.,view.viewport.z*1.2,horizon-r);
-        color=mix(color,sky(p.xy),edge*.47);
+        if edge>0. {color=mix(color,sky(p.xy),edge*.47);}
     }
     let page_blend=select(blend,coverage,tile.options.y>=5.);
     return vec4f(color,tile.options.x*page_blend);
@@ -3392,6 +3413,42 @@ fn finish_ground(p:vec4f,world:vec3f,sample:vec4f) -> vec4f {
     let surface=natural_water_color(sample.rgb,ll,world,p.xy,0.,sample.a,mpp,shore);
     let color=theme_grade_color(surface,world,sample.a);
     return vec4f(park_ground(color,ll,world,mpp,shore),1.);
+}
+
+// Orthographic base page only (>= 7000 m/px). At this scale shore
+// coverage, local relief, fields, edits and subpixel outline filtering
+// are inactive. Keep them out of the full-screen fragment's register set.
+@fragment fn political_globe(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    let xy=(p.xy-view.chart_origin.xy)*view.viewport.z*vec2f(1.,-1.);
+    let r=length(xy);
+    if r>=1. {return vec4f(sky(p.xy),1.);}
+    let v=chart_normal(xy,r,0.);
+    let ll=degrees(vec2f(atan2(v.x,v.z),atan2(v.y,length(v.xz))));
+    let mpp=view.viewport.z*EARTH;
+    let terrain=natural_surface(ll);
+    let theme=map_theme();
+    var rgb=terrain.rgb;
+    if theme.realistic<.5 && terrain.a<=.65 && !all(rgb==vec3f(1.,0.,1.)) {
+        rgb=oil_macro(rgb,v,terrain.a,mpp,theme);
+    }
+    rgb=natural_water_color(rgb,ll,v,p.xy,0.,terrain.a,mpp,Shore(0u,0u,0.));
+    let normal=vec3f(dot(v,view.east.xyz),dot(v,view.north.xyz),dot(v,view.forward.xyz));
+    let base=lit_surface(rgb,v,normal,terrain.a,1.,mpp);
+    var color=base;
+    if terrain.a<1. {
+        let span=tile.extent.zw-tile.extent.xy;
+        let uv=vec2f(ll.x-tile.extent.x,tile.extent.w-ll.y)/span;
+        let dims=political_dimensions(true);
+        let at=vec2i(floor(uv*vec2f(dims)));
+        let spacing=span*111195.*vec2f(max(.035,cos(radians(ll.y))),1.)/vec2f(dims);
+        let width=clamp(mpp/max(spacing.x,spacing.y),.035,1.);
+        let light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
+        let ink=admin_color(base,ll,at,dims,ids(at,dims),mpp,u32(view.map_style.x),0.,light,width);
+        color=mix(ink,base,terrain.a);
+    }
+    let edge=1.-smoothstep(0.,view.viewport.z*1.2,1.-r);
+    if edge>0. {color=mix(color,sky(p.xy),edge*.47);}
+    return vec4f(color,1.);
 }
 
 @fragment fn map(input:MapTriangle) -> @location(0) vec4f {

@@ -30,6 +30,19 @@ pub fn smooth(low:f64,high:f64,x:f64)->f64 {
     let t=((x-low)/(high-low)).clamp(0.,1.);
     t*t*(3.-2.*t)
 }
+// Invert (1-t) sin(a) + t a. Solve for b = pi/2 - a to retain
+// precision at the horizon. Keep in sync with chart_angle in globe.wgsl.
+fn chart_angle(r: f64, t: f64) -> f64 {
+    if t == 0. { return r.min(1.).asin(); }
+    if t == 1. { return r; }
+    let d = (1. + t * (FRAC_PI_2 - 1.) - r).max(0.);
+    let mut b = 2. * d / (t + (t*t + 2. * (1.-t) * d).sqrt());
+    for _ in 0..3 {
+        let s = (0.5*b).sin();
+        b -= (t*b + 2. * (1.-t)*s*s - d) / (t + (1.-t)*b.sin());
+    }
+    (FRAC_PI_2 - b).clamp(0., FRAC_PI_2)
+}
 fn rotation(v: V3,axis:V3,angle:f64)->V3 {
     let (s,c)=angle.sin_cos();
     add(add(scale(v,c),scale(cross(axis,v),s)),scale(axis,dot(axis,v)*(1.-c)))
@@ -93,7 +106,7 @@ impl Camera {
     pub fn overview([width,height]:[u32;2]) -> f64 {
         EARTH / ((f64::from(height)/2.55).min(f64::from(width)*0.49)*1.05)
     }
-    pub fn blend(&self) -> f64 { if self.region.is_some() {1.} else {0.} }
+    pub fn blend(&self) -> f64 { 1. - smooth(ENTER, EXIT, self.mpp) }
     pub fn pitch(&self) -> f64 {
         if self.local_models && self.oblique && self.region.is_some() {
             0.84 * (1. - smooth(30., 150., self.mpp))
@@ -117,7 +130,7 @@ impl Camera {
         let t=self.blend();
         if r>1.+t*(FRAC_PI_2-1.) { return None; }
         if r<1e-12 { return Some(axes[2]); }
-        let a=if self.region.is_some(){r}else{r.asin()};
+        let a=chart_angle(r,t);
         let k=a.sin()/r;
         Some(unit(add(add(scale(axes[0],x*k),scale(axes[1],y*k)),scale(axes[2],a.cos()))))
     }
@@ -291,7 +304,7 @@ impl Camera {
     pub fn extent(&self,size:[u32;2],extra:f64) -> f64 {
         let height=f64::from(size[1])/self.pitch().cos();
         let r=(f64::from(size[0]).hypot(height)*0.5+extra)*self.mpp/EARTH;
-        if self.blend()==1. {r.min(PI)} else {r.min(1.).asin()}
+        chart_angle(r.min(PI), self.blend())
     }
 }
 
@@ -330,6 +343,28 @@ pub fn inside([x,y]:[f64;2],[w,s,e,n]:[f64;4])->bool { w<=x && x<=e && s<=y && y
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn transition_projection_round_trip_in_both_levels() {
+        let size = [1920, 1080];
+        let mut camera = Camera::new(size);
+        for start in [EXIT, ENTER] {
+            camera.focus([179.9, 63.], start, size);
+            for mpp in [5501., 5875., 6250., 6625., 6999.] {
+                camera.set_scale(mpp);
+                assert!(camera.level == if start == EXIT { Level::World } else { Level::Region });
+                let t = camera.blend();
+                assert!(t > 0. && t < 1.);
+                for a in [0.001_f64, 0.45, 1.2, FRAC_PI_2 - 0.0001] {
+                    let [east, _, front] = camera.projection(size).0;
+                    let v = add(scale(east, a.sin()), scale(front, a.cos()));
+                    let pixel = camera.project_vec(v, size).unwrap();
+                    let restored = camera.vector(pixel, size).unwrap();
+                    assert!(norm(cross(v, restored)) < 1e-8);
+                }
+            }
+        }
+    }
+
     #[test]
     fn projection_and_zoom_anchor() {
         let size=[1280,720];

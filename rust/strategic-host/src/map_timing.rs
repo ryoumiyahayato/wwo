@@ -14,15 +14,38 @@ pub(crate) enum Event {
     WaterDispatch { groups:[u32;2] },
     Wake { cause:&'static str, waited_ms:f64, requested_ms:Option<f64> },
     Frame { index:usize },
+    Input { kind:&'static str, mpp:f64 },
+    Commands { upload_ms:f64, upload_bytes:usize, bind_ms:f64, binds:usize },
     CpuStage { stage:&'static str, cpu_ms:f64 },
 }
 
 #[derive(Serialize)]
 struct Sample { t_ms:f64, #[serde(flatten)] detail:Event }
 struct Run { start:Instant, samples:Vec<Sample>, dropped:usize }
-thread_local! { static RUN: RefCell<Option<Run>> = const {RefCell::new(None)}; }
+thread_local! {
+    static RUN: RefCell<Option<Run>> = const {RefCell::new(None)};
+    static COMMANDS:RefCell<(f64,usize,f64,usize)>=const {RefCell::new((0.,0,0.,0))};
+}
+
+pub(crate) fn upload(start:Option<Instant>,bytes:usize) {
+    if let Some(t)=start {
+        COMMANDS.with(|c|{let mut a=c.borrow_mut();a.0+=t.elapsed().as_secs_f64()*1000.;a.1+=bytes;});
+    }
+}
+pub(crate) fn pipeline(pass:&mut wgpu::RenderPass<'_>,pipeline:&wgpu::RenderPipeline) {
+    let start=timer();
+    pass.set_pipeline(pipeline);
+    if let Some(t)=start {
+        COMMANDS.with(|c|{let mut a=c.borrow_mut();a.2+=t.elapsed().as_secs_f64()*1000.;a.3+=1;});
+    }
+}
+pub(crate) fn frame_commands() {
+    let (upload_ms,upload_bytes,bind_ms,binds)=COMMANDS.with(|c|c.take());
+    sample(|_|Event::Commands{upload_ms,upload_bytes,bind_ms,binds});
+}
 
 pub(crate) fn begin() {
+    COMMANDS.with(|c|c.take());
     RUN.with(|r| *r.borrow_mut()=Some(Run{start:Instant::now(),samples:Vec::with_capacity(1024),dropped:0}));
 }
 pub(crate) fn finish() -> Option<serde_json::Value> {

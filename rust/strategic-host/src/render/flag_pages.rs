@@ -133,7 +133,35 @@ struct Key {
     x: u32,
 }
 
+struct Plan {
+    wanted: BTreeSet<Key>,
+    required: BTreeSet<Key>,
+    bias: u32,
+    coverage: Option<[f64; 4]>,
+}
+
+#[derive(PartialEq)]
+struct ViewKey {
+    version: u64,
+    size: [u32; 2],
+    camera: Camera,
+}
+
+impl ViewKey {
+    fn covers(&self, other: &Self) -> bool {
+        // Keep the original eight-pixel margin for a slowly rotating globe.
+        // Regional offsets and bearings, scale and viewport must match exactly.
+        self == other || (self.version == other.version && self.size == other.size
+            && self.camera.blend() == 0. && self.camera.mpp == other.camera.mpp
+            && self.camera.screen_offset_x == other.camera.screen_offset_x
+            && self.camera.axes.iter().flatten().zip(other.camera.axes.iter().flatten())
+                .all(|(a, b)| (a - b).abs() * EARTH < 8. * self.camera.mpp))
+    }
+}
+
 pub(super) struct Pages {
+    snapshot: Option<(u64, Arc<crate::flag_territory::FlagSpans>)>,
+    planning: Option<(ViewKey, mpsc::Receiver<Plan>)>,
     wanted: BTreeSet<Key>,
     required: BTreeSet<Key>,
     bias: u32,
@@ -146,194 +174,26 @@ pub(super) struct Pages {
     packed: BTreeMap<Key, Vec<u8>>,
     recent: BTreeMap<Key, u64>,
     generation: u64,
-    last: Option<(u64, Camera)>,
+    last: Option<ViewKey>,
     coverage: Option<(u64, f64, [f64; 4])>,
 }
 
-impl Pages {
-    pub fn new(texture: &wgpu::Texture) -> Self {
-        Self {
-            wanted: BTreeSet::new(),
-            required: BTreeSet::new(),
-            bias: 0,
-            last_complete_scale: 0.,
-            job: None,
-            ink: texture.clone(),
-            capacity: 0,
-            trees: BTreeMap::new(),
-            resident: BTreeMap::new(),
-            packed: BTreeMap::new(),
-            recent: BTreeMap::new(),
-            generation: 0,
-            last: None,
-            coverage: None,
-        }
-    }
-
-    // Keep only the CPU copy across map modes. The pose-only texture
-    // belongs to the renderer and is already needed by the other mode.
-    pub fn suspend(&mut self, poses: &wgpu::Texture) {
-        self.ink = poses.clone();
-        self.last_complete_scale = 0.;
-        self.last = None;
-        self.coverage = None;
-    }
-
-    pub fn usage(&self) -> [usize; 3] {
-        [self.wanted.len(), self.resident.len(), self.bias as usize]
-    }
-
-    pub fn missing_visible(&self) -> bool {
-        self.required
-            .iter()
-            .any(|key| !self.resident.contains_key(key))
-    }
-
-    pub fn pending(&self) -> bool {
-        self.wanted
-            .iter()
-            .any(|key| !self.resident.contains_key(key))
-    }
-
-    pub fn remember_complete_scale(&mut self, camera: &Camera, legacy: bool) {
-        if self.missing_visible() { return; }
-        let start = crate::flag_territory::FLAG_START_MPP;
-        let mpp = if camera.blend() == 1. && camera.mpp < 2. * start && !legacy {
-            if camera.mpp < 1.5 * start { start } else { 1.5 * start }
-        } else { camera.mpp };
-        self.last_complete_scale = mpp as f32 * (self.bias as f32 * 0.25).exp2();
-    }
-
-    pub fn update(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        frames: &TerritoryFrames,
+impl Plan {
+    fn build(
+        frames: &crate::flag_territory::FlagSpans,
         flags: &[FlagUniform],
         camera: &Camera,
         size: [u32; 2],
-        changed: bool,
-        resolved: bool,
         legacy: bool,
-    ) {
-        let version = frames.political_runs().version.wrapping_mul(4)
-            + 2 * u64::from(resolved)
-            + u64::from(legacy);
-        if flags.is_empty() {
-            return;
-        }
-        if !changed
-            && self.last.as_ref().is_some_and(|(v, c)| {
-                *v == version
-                    && c.mpp == camera.mpp
-                    && c.screen_offset_x == camera.screen_offset_x
-                    && c.axes.iter().zip(camera.axes).all(|(a, b)| {
-                        a.iter()
-                            .zip(b)
-                            .all(|(x, y)| (x - y).abs() * EARTH < 8. * camera.mpp)
-                    })
-            })
-        {
-            if self.pending() {
-                self.advance(device, queue, flags, false);
-            }
-            return;
-        }
-        self.last = Some((version, camera.clone()));
-        let [lon, lat] = camera.coordinates();
-        let mut bounds = [lon, lat, lon, lat];
-        let [w, h] = size.map(f64::from);
-        // Use the finest scale on each side of the fade midpoint.
-        // Near the terrain boundary, prepare ink before the first visible tick.
+        local: bool,
+        ink_mpp: f64,
+        bounds: [f64; 4],
+        ahead: [f64; 4],
+    ) -> Self {
+        let mut coverage = None;
         let start = crate::flag_territory::FLAG_START_MPP;
-        let local = camera.blend() == 1. && camera.mpp < start * 2. && !legacy;
-        let ink_mpp = if local {
-            if camera.mpp < start * 1.5 {
-                start
-            } else {
-                start * 1.5
-            }
-        } else {
-            camera.mpp
-        };
-        let extent = camera.mpp.max(start);
-        let mut ahead = bounds;
-        for i in 0..=8 {
-            let t = i as f64 / 8.;
-            for [x, y] in [[t, 0.], [t, 1.], [0., t], [1., t]] {
-                let pixel = |scale: f64| {
-                    [
-                        w * 0.5 + (x - 0.5) * (w + 64.) * scale / camera.mpp,
-                        h * 0.5 + (y - 0.5) * (h + 64.) * scale / camera.mpp,
-                    ]
-                };
-                if local {
-                    if let Some(p) = camera.vector(
-                        pixel(if ink_mpp == start {
-                            start * 1.5
-                        } else {
-                            start * 2.
-                        }),
-                        size,
-                    ) {
-                        let [mut a, b] = geographic(p);
-                        a += 360. * ((lon - a) / 360.).round();
-                        ahead = [
-                            ahead[0].min(a),
-                            ahead[1].min(b),
-                            ahead[2].max(a),
-                            ahead[3].max(b),
-                        ];
-                    }
-                }
-                if let Some(p) = camera.vector(pixel(extent), size) {
-                    let [mut a, b] = geographic(p);
-                    a += 360. * ((lon - a) / 360.).round();
-                    bounds = [
-                        bounds[0].min(a),
-                        bounds[1].min(b),
-                        bounds[2].max(a),
-                        bounds[3].max(b),
-                    ];
-                }
-            }
-        }
-        if camera.blend() < 1. {
-            // Viewport edges can all be sky. Bound the entire visible cap.
-            let reach = camera.extent(size, 40.).to_degrees().min(180.);
-            bounds = [
-                lon - 180.,
-                (lat - reach).min(bounds[1]).max(-90.),
-                lon + 180.,
-                (lat + reach).max(bounds[3]).min(90.),
-            ];
-        } else if lat.abs() + camera.extent(size, 40.).to_degrees() >= 90. {
-            bounds = [
-                lon - 180.,
-                bounds[1].min(90. * lat.signum()),
-                lon + 180.,
-                bounds[3].max(90. * lat.signum()),
-            ];
-        }
-        // A completed, fully covered rectangle remains valid across pans and
-        // fractional zooms at this SVG scale. Never reuse a truncated request.
-        if local
-            && !changed
-            && !self.pending()
-            && self.coverage.is_some_and(|(v, scale, area)| {
-                v == version
-                    && scale == ink_mpp
-                    && area[0] <= bounds[0]
-                    && area[1] <= bounds[1]
-                    && area[2] >= bounds[2]
-                    && area[3] >= bounds[3]
-            })
-        {
-            return;
-        }
-        self.coverage = None;
+        let [w, h] = size.map(f64::from);
         // Conservatively cull hidden globe runs before budgeting SVG ink.
-        // The chord to any point of a run is bounded by its angular radius.
         let (axes, origin) = camera.projection(size);
         let radius = EARTH / camera.mpp;
         let visible = |[a, b, c, d]: [f32; 4]| {
@@ -370,7 +230,7 @@ impl Pages {
                                 [west, south, mut east, north]: [f32; 4],
                                 [a, b, c, d]: [f32; 4]| {
                     let [source, aspect, pennant, _] = flags[owner].vector;
-                    if source == 0. || !visible([a, b, c, d]) {
+                    if source == 0. {
                         return true;
                     }
                     let frame = [west, south, east, north];
@@ -457,6 +317,7 @@ impl Pages {
                             return true;
                         }
                     }
+                    if !visible([a, b, c, d]) { return true; }
                     let mut rect = (level, *xs.start(), *xs.end(), *ys.start(), *ys.end());
                     if let Some((z, left, right, top, bottom)) = covered[owner] {
                         // Merge only complete rectangles. A bounding box across
@@ -509,7 +370,7 @@ impl Pages {
                         }
                     }
                 } else {
-                    frames.flag_spans(area, resolved, &mut emit);
+                    frames.flag_spans(area, &mut emit);
                 }
             };
             collect(bounds, &mut wanted, COUNT);
@@ -535,7 +396,7 @@ impl Pages {
                             if wanted.len() > COUNT { break; }
                         }
                         if wanted.len() <= COUNT {
-                            self.coverage = Some((version, ink_mpp, area));
+                            coverage = Some(area);
                             break;
                         }
                         wanted.clone_from(&core);
@@ -545,6 +406,220 @@ impl Pages {
             }
             bias += 1;
         }
+        Self { wanted, required, bias, coverage }
+    }
+}
+
+impl Pages {
+    pub fn new(texture: &wgpu::Texture) -> Self {
+        Self {
+            snapshot: None,
+            planning: None,
+            wanted: BTreeSet::new(),
+            required: BTreeSet::new(),
+            bias: 0,
+            last_complete_scale: 0.,
+            job: None,
+            ink: texture.clone(),
+            capacity: 0,
+            trees: BTreeMap::new(),
+            resident: BTreeMap::new(),
+            packed: BTreeMap::new(),
+            recent: BTreeMap::new(),
+            generation: 0,
+            last: None,
+            coverage: None,
+        }
+    }
+
+    // Keep only the CPU copy across map modes. The pose-only texture
+    // belongs to the renderer and is already needed by the other mode.
+    pub fn suspend(&mut self, poses: &wgpu::Texture) {
+        self.ink = poses.clone();
+        self.invalidate();
+    }
+
+    pub fn invalidate(&mut self) {
+        self.snapshot = None;
+        self.planning = None;
+        self.last = None;
+        self.coverage = None;
+    }
+
+    pub fn resume(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, flags: &[FlagUniform]) {
+        if self.ink.width() == 16 && self.capacity > 0 {
+            self.repack(device, queue, flags, 0);
+            self.advance(device, queue, flags, true);
+        }
+    }
+
+    pub fn usage(&self) -> [usize; 3] {
+        [self.wanted.len(), self.resident.len(), self.bias as usize]
+    }
+
+    pub fn missing_visible(&self) -> bool {
+        self.planning.is_some() || self.required
+            .iter()
+            .any(|key| !self.resident.contains_key(key))
+    }
+
+    pub fn pending(&self) -> bool {
+        self.planning.is_some() || self.wanted
+            .iter()
+            .any(|key| !self.resident.contains_key(key))
+    }
+
+    pub fn remember_complete_scale(&mut self, camera: &Camera, legacy: bool) {
+        if self.missing_visible() || camera.mpp < crate::flag_territory::FLAG_START_MPP { return; }
+        let start = crate::flag_territory::FLAG_START_MPP;
+        let mpp = if camera.blend() == 1. && camera.mpp < 2. * start && !legacy {
+            if camera.mpp < 1.5 * start { start } else { 1.5 * start }
+        } else { camera.mpp };
+        self.last_complete_scale = mpp as f32 * (self.bias as f32 * 0.25).exp2();
+    }
+
+    pub fn update(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frames: &TerritoryFrames,
+        flags: &[FlagUniform],
+        camera: &Camera,
+        size: [u32; 2],
+        resolved: bool,
+        legacy: bool,
+    ) {
+        let version = frames.political_runs().version.wrapping_mul(4)
+            + 2 * u64::from(resolved)
+            + u64::from(legacy);
+        if flags.is_empty() {
+            return;
+        }
+        let key = ViewKey { version, size, camera: camera.clone() };
+        if self.planning.is_none() && self.last.as_ref().is_some_and(|old| old.covers(&key)) {
+            if self.pending() {
+                self.advance(device, queue, flags, false);
+            }
+            return;
+        }
+        let [lon, lat] = camera.coordinates();
+        let mut bounds = [lon, lat, lon, lat];
+        let [w, h] = size.map(f64::from);
+        // Use the finest scale on each side of the fade midpoint.
+        // Near the terrain boundary, prepare ink before the first visible tick.
+        let start = crate::flag_territory::FLAG_START_MPP;
+        let local = camera.blend() == 1. && camera.mpp < start * 2. && !legacy;
+        let ink_mpp = if local {
+            if camera.mpp < start * 1.5 {
+                start
+            } else {
+                start * 1.5
+            }
+        } else {
+            camera.mpp
+        };
+        let extent = camera.mpp.max(start);
+        let mut ahead = bounds;
+        for i in 0..=8 {
+            let t = i as f64 / 8.;
+            for [x, y] in [[t, 0.], [t, 1.], [0., t], [1., t]] {
+                let pixel = |scale: f64| {
+                    [
+                        w * 0.5 + (x - 0.5) * (w + 64.) * scale / camera.mpp,
+                        h * 0.5 + (y - 0.5) * (h + 64.) * scale / camera.mpp,
+                    ]
+                };
+                if local {
+                    if let Some(p) = camera.vector(
+                        pixel(if ink_mpp == start {
+                            start * 1.5
+                        } else {
+                            start * 2.
+                        }),
+                        size,
+                    ) {
+                        let [mut a, b] = geographic(p);
+                        a += 360. * ((lon - a) / 360.).round();
+                        ahead = [
+                            ahead[0].min(a),
+                            ahead[1].min(b),
+                            ahead[2].max(a),
+                            ahead[3].max(b),
+                        ];
+                    }
+                }
+                if let Some(p) = camera.vector(pixel(extent), size) {
+                    let [mut a, b] = geographic(p);
+                    a += 360. * ((lon - a) / 360.).round();
+                    bounds = [
+                        bounds[0].min(a),
+                        bounds[1].min(b),
+                        bounds[2].max(a),
+                        bounds[3].max(b),
+                    ];
+                }
+            }
+        }
+        if camera.blend() < 1. {
+            // Viewport edges can all be sky. Bound the entire visible cap.
+            let reach = camera.extent(size, 40.).to_degrees().min(180.);
+            bounds = [
+                lon - 180.,
+                (lat - reach).min(bounds[1]).max(-90.),
+                lon + 180.,
+                (lat + reach).max(bounds[3]).min(90.),
+            ];
+        } else if lat.abs() + camera.extent(size, 40.).to_degrees() >= 90. {
+            bounds = [
+                lon - 180.,
+                bounds[1].min(90. * lat.signum()),
+                lon + 180.,
+                bounds[3].max(90. * lat.signum()),
+            ];
+        }
+        // A completed, fully covered rectangle remains valid across pans and
+        // fractional zooms at this SVG scale. Never reuse a truncated request.
+        if local
+            && !self.pending()
+            && self.coverage.is_some_and(|(v, scale, area)| {
+                v == version
+                    && scale == ink_mpp
+                    && area[0] <= bounds[0]
+                    && area[1] <= bounds[1]
+                    && area[2] >= bounds[2]
+                    && area[3] >= bounds[3]
+            })
+        {
+            self.last = Some(key);
+            return;
+        }
+        // At most one scan at a time. If the camera moved while the worker
+        // was scanning, submit only the latest view, discarding any obsolete result.
+        let ready = if let Some((requested, rx)) = &self.planning {
+            match rx.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => return,
+                Ok(plan) if requested.covers(&key) => Some(plan),
+                _ => None,
+            }
+        } else { None };
+        let Some(Plan { wanted, required, bias, coverage }) = ready else {
+            if self.snapshot.as_ref().is_none_or(|(v, _)| *v != version) {
+                self.snapshot = Some((version, Arc::new(frames.flag_snapshot(resolved))));
+            }
+            let frames = self.snapshot.as_ref().unwrap().1.clone();
+            let flags = flags.to_vec();
+            let camera = camera.clone();
+            let (tx, rx) = mpsc::channel();
+            self.planning = Some((key, rx));
+            rayon::spawn(move || {
+                let plan = Plan::build(&frames, &flags, &camera, size, legacy, local, ink_mpp, bounds, ahead);
+                let _ = tx.send(plan);
+            });
+            return;
+        };
+        self.planning = None;
+        self.last = Some(key);
+        self.coverage = coverage.map(|area| (version, ink_mpp, area));
         self.required = required;
         // Hysteresis keeps a short pan from reallocating the atlas.
         // A return to the whole globe releases the larger allocation.

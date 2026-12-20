@@ -472,7 +472,7 @@ impl Host {
             self.selected=None;self.details=false;self.country=None;self.country_click=None;
             self.search=None;self.history.clear();self.focus=None;self.velocity=[0.;2];self.hits.clear();
             self.mode=Mode::Political;
-            self.selection_zoom=None;
+            self.wheel_zoom=None;
             self.camera.reset(self.size);
             self.camera.local_models=self.landmarks.is_some();
             if let Some(point)=self.state.session.as_ref().and_then(|s| <[f64;2]>::try_from(s.coordinates.as_slice()).ok()) {
@@ -526,6 +526,25 @@ impl Host {
         }
     }
 
+    // Advance only once per acquired frame. A slow draw or an inactive
+    // window must not spend the rest of the flight on the next poll.
+    fn advance_focus(&mut self, now:Instant) {
+        if let Some(mut focus)=self.focus.take() {
+            focus.elapsed += now.saturating_duration_since(focus.start).min(Duration::from_millis(18));
+            focus.start = now;
+            let progress=(focus.elapsed.as_secs_f64()/0.85).min(1.);
+            let t=if progress<0.5 {4.*progress.powi(3)} else {1.-4.*(1.-progress).powi(3)};
+            let level=self.camera.level;
+            let screen_offset = self.camera.screen_offset_x;
+            self.camera=focus.camera.clone();
+            self.camera.level=level;
+            self.camera.screen_offset_x = screen_offset;
+            self.camera.focus_toward(focus.target,t,focus.mpp);
+            self.dirty=true;
+            if progress<1. {self.focus=Some(focus);}
+        }
+    }
+
     pub(super) fn poll(&mut self,event_loop:&ActiveEventLoop,now:Instant) {
         if self.exit_requested {event_loop.exit();return;}
         if self.opening_nav.arrival_cloud.is_some_and(|start|
@@ -537,18 +556,7 @@ impl Host {
             let click=self.country_click.take().unwrap();
             self.open_country(click.polity);
         }
-        if let Some(focus)=self.focus.take() {
-            let progress=(now.saturating_duration_since(focus.start).as_secs_f64()/0.85).min(1.);
-            let t=if progress<0.5 {4.*progress.powi(3)} else {1.-4.*(1.-progress).powi(3)};
-            let level=self.camera.level;
-            let screen_offset = self.camera.screen_offset_x;
-            self.camera=focus.camera.clone();
-            self.camera.level=level;
-            self.camera.screen_offset_x = screen_offset;
-            self.camera.focus_toward(focus.target,t,focus.mpp);
-            self.dirty=true;
-            if progress<1. {self.focus=Some(focus);}
-        }
+        self.dirty |= self.focus.is_some();
         if self.trial.timing&&self.trial.times.len()>=36_000 {self.trial.timing=false;}
         if self.window.is_none() { self.advance_movement(); }
         if self.is_panel(self.cursor) {self.stop_map_drag();}
@@ -843,7 +851,33 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
                 return;
             }
-            HostEvent::Map(event)=>event,
+            HostEvent::Map(mut event)=>{
+                let mut frames = self.flag_frames.begin_survey(&event.pieces);
+                let tile = &self.world.tiles[event.id];
+                let city = (tile.city && self.renderer.as_ref().is_some_and(|r| r.compress_city(tile)))
+                    .then(|| (tile.size, tile.city_levels()));
+                if frames.is_some() || city.is_some() {
+                    let proxy = self.events.clone();
+                    rayon::spawn(move || {
+                        if let Some(ref mut frames) = frames {
+                            frames.extend(std::mem::take(&mut event.pieces));
+                            frames.refresh();
+                        }
+                        if let (Some((size, levels)), Ok(pixels)) = (city, &mut event.result) {
+                            render::encode_city_blocks(pixels, size, levels);
+                        }
+                        let _ = proxy.send_event(HostEvent::SurveyReady(event, frames));
+                    });
+                    return;
+                }
+                event
+            }
+            HostEvent::SurveyReady(event, frames)=>{
+                // Even a tile that has scrolled away can introduce piece IDs
+                // needed by the next map read. Only discard unwanted pixels.
+                if let Some(frames) = frames { self.flag_frames.finish_survey(frames); }
+                event
+            }
             HostEvent::Model(revision,key,mesh,worker_memory)=>{
                 drop(worker_memory);
                 if let Some(renderer)=&mut self.renderer {
@@ -1028,8 +1062,9 @@ impl ApplicationHandler<HostEvent> for Host {
                     Err(error)=>{self.set_fatal("render.acquire",&error);event_loop.exit();return;}
                 }
                 self.last_frame_start=Instant::now();
+                self.advance_focus(self.last_frame_start);
                 self.advance_movement();
-                self.advance_selection_zoom();
+                self.advance_wheel_zoom();
                 let result=if self.meeting_active() {self.draw_meeting()} else {
                     if let Some(m)=self.meeting_mut(){m.cancel();}
                     self.draw()
@@ -1283,7 +1318,7 @@ impl ApplicationHandler<HostEvent> for Host {
         }
         self.animate_opening(now);
         self.dirty |= self.hud.compass.advance(now);
-        self.dirty |= self.selection_zoom.is_some();
+        self.dirty |= self.wheel_zoom.is_some();
         if self.hud.menu!=HudMenu::None {self.hud.clock_drag=None;}
         if let Some(s)=self.state.session.as_ref(){self.hud.mechanical.update(now,formal_ui::clock_index(Some(s)),s.clock_ack,self.hud.clock_drag,if s.paused{0}else{s.speed});}
         if self.screenshot_status.as_ref().is_some_and(|(at,_)|at.elapsed()>Duration::from_secs(7)){
@@ -1407,7 +1442,8 @@ impl ApplicationHandler<HostEvent> for Host {
             let pending = self.dirty || fading || gpu_uploading || (self.trial.timing && !self.trial.passive_timing);
             let due=now.saturating_duration_since(self.last_present)>=Duration::from_millis(33);
             if (pending && due) || !self.trial.captures.is_empty() {
-                self.advance_selection_zoom();
+                self.advance_focus(now);
+                self.advance_wheel_zoom();
                 if let Err(error)=self.draw(){self.set_fatal("render.offscreen",&error);event_loop.exit();}
             }
         }

@@ -7,6 +7,7 @@ use std::{
 
 type Bounds = [f32; 4];
 mod borders;
+pub(crate) use borders::FlagSpans;
 
 // The HUD keeps the 50 km ruler until 100 km fits in the target width.
 // Border opacity has its own transition and must not evict SVG pages.
@@ -621,6 +622,7 @@ fn frame_center([west, south, east, north]: Bounds) -> [f32; 2] {
 #[derive(Default)]
 pub struct TerritoryFrames {
     borders: borders::Borders,
+    survey_pending: bool,
     overview: Option<Arc<Mask>>,
     pieces: Vec<(u16, Bounds)>,
     neighbors: Vec<Vec<u32>>,
@@ -820,6 +822,38 @@ impl TerritoryFrames {
         key
     }
 
+    // The single map reader stays reserved until the matching survey is
+    // published. Keep the display rows, masks and active border job on the
+    // host. Move the adjacency lists instead of copying the whole graph.
+    pub fn begin_survey(&mut self, delta: &Additions) -> Option<Box<Self>> {
+        if delta.pieces.is_empty() && delta.expanded.is_empty() && delta.edges.is_empty() {
+            return None;
+        }
+        debug_assert!(!self.survey_pending);
+        let display = Self {
+            borders: std::mem::take(&mut self.borders),
+            organizations: std::mem::take(&mut self.organizations),
+            pieces: self.pieces.clone(),
+            owners: self.owners.clone(),
+            rows: self.rows.clone(),
+            survey_pending: true,
+            ..Default::default()
+        };
+        Some(Box::new(std::mem::replace(self, display)))
+    }
+
+    pub fn finish_survey(&mut self, mut next: Box<Self>) {
+        debug_assert!(self.survey_pending);
+        self.borders.pages.extend(next.borders.pages.drain());
+        next.borders = std::mem::take(&mut self.borders);
+        next.organizations = std::mem::take(&mut self.organizations);
+        // A simulation tick may have changed control while the job ran.
+        // Replay those changes against the complete graph before publishing.
+        next.update(std::mem::take(&mut self.owners));
+        next.changed = true;
+        *self = *next;
+    }
+
     pub fn extend(&mut self, delta: Additions) {
         if let Some((index, mask)) = delta.page {
             self.borders.pages.insert(index, mask);
@@ -867,6 +901,13 @@ impl TerritoryFrames {
     }
 
     pub fn update(&mut self, owners: Vec<u64>) {
+        if self.survey_pending {
+            if self.owners != owners {
+                self.borders.invalidate();
+                self.owners = owners;
+            }
+            return;
+        }
         for (id, &now) in owners.iter().enumerate() {
             let old = self.owners.get(id).copied().unwrap_or(0);
             if old != now {

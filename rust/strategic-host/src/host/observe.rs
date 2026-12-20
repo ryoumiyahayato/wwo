@@ -111,6 +111,7 @@ impl Trial {
         if let Some(interval) = interval { self.times.push(interval); }
         self.previous = Some(presented);
         if self.profile_frames {
+            crate::map_timing::frame_commands();
             crate::map_timing::sample(|_|crate::map_timing::Event::Frame{index:self.frames.len()});
             self.frames.push(FrameTiming {
                 drag_frame:self.drag_frame, interval_ms:interval,
@@ -349,7 +350,7 @@ impl Host {
                 "pointer_moves":self.trial.pointer_moves,
                 "pointer":self.cursor,
                 "cache_expiring":self.cached.keys().any(|id| !self.candidate.contains(id)),
-                "moving":self.trial.drag_frame || self.trial.movement.is_some() || self.selection_zoom.is_some() || self.focus.is_some() || self.velocity[0].hypot(self.velocity[1])>9.,
+                "moving":self.trial.drag_frame || self.trial.movement.is_some() || self.wheel_zoom.is_some() || self.focus.is_some() || self.velocity[0].hypot(self.velocity[1])>9.,
                 "jump":self.jump_started.is_some(),
                 "dirty":self.dirty,
                 "loading":self.loading(),
@@ -363,7 +364,7 @@ impl Host {
             },
             "level":match self.camera.level{Level::World=>"WORLD",Level::Region=>"REGION",Level::Local=>"LOCAL"},
             "mode":self.mode.key(),"center":self.camera.coordinates(),"mpp":self.camera.mpp,"orientation":self.camera.axes,
-            "viewport":self.size,"projection":if self.camera.blend()>0. {"azimuthal_equidistant"} else {"orthographic"},
+            "viewport":self.size,"projection":if self.camera.blend()==1. {"azimuthal_equidistant"} else if self.camera.blend()==0. {"orthographic"} else {"blended"},
             "pitch_degrees":self.camera.pitch().to_degrees(),
             "landmarks":self.renderer.as_ref().map(Renderer::resident_models),
             "model_instances":self.renderer.as_ref().map(Renderer::model_instances),

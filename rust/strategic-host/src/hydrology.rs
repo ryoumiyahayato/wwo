@@ -59,7 +59,7 @@ struct WaterViewport {
     radius: f64,
     pixel_scale: f64,
     pitch: f64,
-    regional: bool,
+    blend: f64,
 }
 
 impl WaterViewport {
@@ -83,11 +83,15 @@ impl WaterViewport {
         if furthest >= FRAC_PI_2 {
             return 2;
         }
-        let factor = if self.regional && radial > 1e-12 { angle / radial } else { 1. };
+        let factor = if self.blend > 0. && radial > 1e-12 {
+            1. - self.blend + self.blend * angle / radial
+        } else { 1. };
         let screen = [self.origin[0] + x * factor * self.pixel_scale,
                       self.origin[1] - y * factor * self.pixel_scale * self.pitch];
         // Bound the projected page by its angular cap, including regional stretch.
-        let stretch = if self.regional && furthest > 1e-12 { furthest / furthest.sin() } else { 1. };
+        let stretch = if self.blend > 0. && furthest > 1e-12 {
+            1. - self.blend + self.blend * furthest / furthest.sin()
+        } else { 1. };
         let pad = radius * stretch * self.pixel_scale;
         let outside_x = (-screen[0]).max(screen[0] - f64::from(self.size[0])) - pad;
         let outside_y = (-screen[1]).max(screen[1] - f64::from(self.size[1])) - pad * self.pitch;
@@ -426,7 +430,7 @@ impl WaterPages {
             radius: camera.extent(size, offset + WATER_VIEW_MARGIN),
             pixel_scale: EARTH / camera.mpp,
             pitch: camera.pitch().cos(),
-            regional: camera.blend() > 0.,
+            blend: camera.blend(),
         };
         let radius = camera.extent(size, offset + WATER_PREFETCH);
         let slack = (camera.mpp * 48. / EARTH).cos();
