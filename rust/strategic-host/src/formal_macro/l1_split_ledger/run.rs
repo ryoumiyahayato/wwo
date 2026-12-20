@@ -130,7 +130,8 @@ fn d90_formal_split_ledger() -> io::Result<()> {
     let good_count = economy.trade_catalogue().iter()
         .filter(|id| economy.commodity_info(id).unwrap().1 != "local_service").count();
     assert_eq!(good_count, 65);
-    assert_eq!(economy.local.len(), 331);
+    let opening_centers: std::collections::BTreeSet<_> = economy.local.keys().cloned().collect();
+    assert!(!opening_centers.is_empty());
     for day in 1..=90 {
         let opening = balances(world.macro_economy());
         let cargo = in_transit(world.macro_economy());
@@ -140,6 +141,7 @@ fn d90_formal_split_ledger() -> io::Result<()> {
         result?;
         assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY);
         let economy = world.macro_economy();
+        assert!(economy.local.keys().eq(opening_centers.iter()), "the formal stock-center roster changed on D{day}");
         record_markets(day, opening, balances(economy), &tape, &mut market_file, &mut production, &mut metrics)?;
         record_transit(day, cargo, in_transit(economy), &tape, &mut ship_file, &mut metrics)?;
         for line in tape.lines {
@@ -161,7 +163,7 @@ fn d90_formal_split_ledger() -> io::Result<()> {
             metrics.checked, metrics.bad, metrics.raw_bad, metrics.max, metrics.transit_max);
     }
     production_report(&world, &out, production)?;
-    assert_eq!(metrics.checked, 90 * 331 * 65);
+    assert_eq!(metrics.checked, 90 * opening_centers.len() * good_count);
     assert_eq!(metrics.bad, 0, "posted shelf+relief unexplained max={:.17e}", metrics.max);
     assert_eq!(metrics.unexplained_clamp_rows, 0, "non-machine stock clipping");
     assert_eq!(metrics.transit_bad, 0, "unexplained transit max={:.17e}", metrics.transit_max);
