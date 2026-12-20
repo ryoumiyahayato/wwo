@@ -15,6 +15,8 @@ struct Metrics {
     max: f64,
     raw_max: f64,
     transit_max: f64,
+    machine_clamp_max: f64,
+    unexplained_clamp_rows: usize,
 }
 
 fn record_markets(day: i64, opening: Balances, closing: Balances, tape: &Tape,
@@ -33,6 +35,8 @@ fn record_markets(day: i64, opening: Balances, closing: Balances, tape: &Tape,
         metrics.bad += usize::from(err.abs() > 1e-12);
         metrics.raw_bad += usize::from(raw.abs() > 1e-12);
         metrics.max = metrics.max.max(err.abs());
+        metrics.machine_clamp_max = metrics.machine_clamp_max.max(row.0[Kind::MachineClamp as usize].value());
+        metrics.unexplained_clamp_rows += usize::from(row.0[Kind::UnexplainedClamp as usize].value() > 0.);
         metrics.raw_max = metrics.raw_max.max(raw.abs());
         if err.abs() > 1e-12 && metrics.bad <= 20 {
             eprintln!("SPLIT residual: D{day} {key:?} adjusted={err:.17e} raw={raw:.17e}, before={before:?} after={after:?}");
@@ -119,7 +123,7 @@ fn d90_formal_split_ledger() -> io::Result<()> {
     let mut daily = writer(&out, "daily.csv")?;
     writeln!(market_file, "day,market,commodity,opening_shelf,opening_relief,{},closing_shelf,closing_relief,raw_residual,posted_residual", COLUMNS.join(","))?;
     writeln!(ship_file, "day,origin,commodity,opening_gross,dispatch_gross,settled_gross,arrived_net,loss,private_recipient,closing_gross,gross_residual,allocation_residual,explicit_org_dispatch_memo,explicit_org_arrival_memo")?;
-    writeln!(daily, "day,markets,goods,cumulative_rows,rows_over_1e_minus_12,raw_rows_over_1e_minus_12,transit_rows_over_1e_minus_12,max_abs,raw_max_abs,transit_max_abs,cash_delta")?;
+    writeln!(daily, "day,markets,goods,cumulative_rows,rows_over_1e_minus_12,raw_rows_over_1e_minus_12,transit_rows_over_1e_minus_12,max_abs,raw_max_abs,transit_max_abs,machine_clamp_max_abs,unexplained_clamp_rows,cash_delta")?;
     let mut production = BTreeMap::<String, [Exact; 3]>::new();
     let mut metrics = Metrics::default();
     let economy = world.macro_economy();
@@ -147,9 +151,10 @@ fn d90_formal_split_ledger() -> io::Result<()> {
             writeln!(lines)?;
         }
         let (cash, authorized) = world.ledger().cash_conservation();
-        writeln!(daily, "{day},{},{good_count},{},{},{},{},{:.17e},{:.17e},{:.17e},{}",
+        writeln!(daily, "{day},{},{good_count},{},{},{},{},{:.17e},{:.17e},{:.17e},{:.17e},{},{}",
             economy.local.len(), metrics.checked, metrics.bad, metrics.raw_bad, metrics.transit_bad,
-            metrics.max, metrics.raw_max, metrics.transit_max, cash-authorized)?;
+            metrics.max, metrics.raw_max, metrics.transit_max, metrics.machine_clamp_max,
+            metrics.unexplained_clamp_rows, cash-authorized)?;
         assert_eq!(cash, authorized, "cash D{day}");
         for w in [&mut market_file, &mut lines, &mut ship_file, &mut daily] { w.flush()?; }
         eprintln!("L1 posting tape D{day} rows={} bad={} raw_bad={} max={:.17e} transit_max={:.17e}",
@@ -158,6 +163,7 @@ fn d90_formal_split_ledger() -> io::Result<()> {
     production_report(&world, &out, production)?;
     assert_eq!(metrics.checked, 90 * 331 * 65);
     assert_eq!(metrics.bad, 0, "posted shelf+relief unexplained max={:.17e}", metrics.max);
+    assert_eq!(metrics.unexplained_clamp_rows, 0, "non-machine stock clipping");
     assert_eq!(metrics.transit_bad, 0, "unexplained transit max={:.17e}", metrics.transit_max);
     Ok(())
 }
@@ -184,4 +190,16 @@ fn storage_roundoff_cannot_absorb_an_unobserved_withdrawal() {
     assert_eq!(row.error([1e9, 0.], [1e9, 0.], false), -1e-10);
     assert_eq!(row.error([1e9, 0.], [1e9, 0.], true), 0.);
     assert_eq!(row.error([1e9, 0.], [1e9 - 0.125, 0.], true), 0.125);
+}
+
+
+#[test]
+fn non_machine_clamp_is_never_credited() {
+    start(Some("market"));
+    mutation(None, "wheat", Kind::Industry, 1., 0.5);
+    clamp("wheat", 0.5, 1., 0.5);
+    let tape = finish();
+    let row = &tape.rows[&("market".to_owned(), "wheat".to_owned())];
+    assert_eq!(row.0[Kind::UnexplainedClamp as usize].value(), 0.5);
+    assert_eq!(row.error([0.5, 0.], [0., 0.], true), -0.5);
 }

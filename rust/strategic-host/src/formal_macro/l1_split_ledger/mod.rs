@@ -6,7 +6,7 @@ use std::{cell::RefCell, collections::BTreeMap, io::{self, Write}};
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Kind {
     Recipe, Primary, Fallback, TransferIn, TransferOut, Dispatch, Arrival,
-    Industry, Household, Loss, SpotOut, TradeIn, Roundoff,
+    Industry, Household, Loss, SpotOut, TradeIn, Roundoff, MachineClamp, UnexplainedClamp,
 }
 
 impl Kind {
@@ -47,11 +47,11 @@ impl Exact {
     }
 }
 
-const COLUMNS: [&str; 13] = [
+const COLUMNS: [&str; 15] = [
     "recipe_output", "explicit_primary_output", "generic_no_input_output",
     "transfer_in", "transfer_out", "dispatch", "arrival",
     "industrial_use", "household_use", "warehouse_loss", "other_spot_out",
-    "outside_stock_in", "storage_roundoff",
+    "outside_stock_in", "storage_roundoff", "machine_clamp", "unexplained_clamp_memo",
 ];
 
 type Key = (String, String);
@@ -133,6 +133,14 @@ pub(crate) fn mutation(center: Option<&str>, good: &str, kind: Kind, units: f64,
     rounding(center, good, before, kind.sign() * units, 0.);
 }
 
+// A clamp is not an arithmetic correction unless it is bounded at the
+// scale of the actual operands. Larger clamps remain visible and uncredited.
+pub(super) fn clamp(good: &str, before: f64, withdrawal: f64, amount: f64) {
+    let ulps = 2. * f64::EPSILON * before.abs().max(withdrawal.abs());
+    let bucket = if amount <= ulps { Kind::MachineClamp } else { Kind::UnexplainedClamp };
+    post(None, good, bucket, amount);
+}
+
 // Compute the arithmetic term from the modeled operation, never from the
 // end-of-day balance. For current shelf operations the optional clamp is 0.
 pub(crate) fn rounding(center: Option<&str>, good: &str, before: f64, signed: f64, clamp: f64) {
@@ -205,13 +213,13 @@ fn in_transit(economy: &MacroEconomy) -> BTreeMap<Key, Exact> {
     balances
 }
 
-const SIGNS: [f64; COLUMNS.len()] = [1., 1., 1., 1., -1., -1., 1., -1., -1., -1., -1., 1., 1.];
+const SIGNS: [f64; COLUMNS.len()] = [1., 1., 1., 1., -1., -1., 1., -1., -1., -1., -1., 1., 1., 1., 0.];
 impl Row {
     fn error(&self, before: [f64; 2], after: [f64; 2], arithmetic: bool) -> f64 {
         let mut total = Exact::default();
         for q in before { total.add(q); }
         for (i, terms) in self.0.iter().enumerate() {
-            if arithmetic || i != Kind::Roundoff as usize { total.combine(terms, SIGNS[i]); }
+            if arithmetic || i < Kind::Roundoff as usize { total.combine(terms, SIGNS[i]); }
         }
         for q in after { total.add(-q); }
         total.value()

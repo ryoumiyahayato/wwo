@@ -1,4 +1,4 @@
-Warning: truncated output (original token count: 34113)
+Warning: truncated output (original token count: 34115)
 Total output lines: 2709
 
 //! Physical stocks are owned by catchments. The domestic book is their consolidated report.
@@ -1048,7 +1048,7 @@ impl MacroEconomy {
                 market.withdraw_float(returned);
                 self.local.get_mut(&id).unwrap().producer_cash += returned;
                 let audit = market.wholesale_reserve_audit.as_mut().unwrap();
-                audit.working_capital -…9113 tokens truncated…            let hours = batches * process.hours / capacity;
+                audit.working_capital -…9115 tokens truncated…   let hours = batches * process.hours / capacity;
             *plan = (batches, hours);
             labor += hours;
             payroll += 0.72 * batches * (revenue - cost).max(0.);
@@ -1123,7 +1123,7 @@ impl MacroEconomy {
                     {
                         let stock = rows[i].inventory;
                         split::mutation(None, &goods[i].commodity_id, Kind::Industry, actual * q, stock);
-                        split::post(None, &goods[i].commodity_id, Kind::Roundoff,
+                        split::clamp(&goods[i].commodity_id, stock, actual * q,
                             (actual * q - stock).max(0.));
                     }
                     rows[i].inventory = (rows[i].inventory - actual * q).max(0.);
@@ -1332,7 +1332,7 @@ impl MacroEconomy {
             row.inventory -= filled;
             if stock[i] == 0 && filled > 0. && row.inventory < 0. {
                 #[cfg(test)]
-                split::post(None, id, Kind::Roundoff, -row.inventory);
+                split::clamp(id, row.inventory + filled, filled, -row.inventory);
                 debug_assert!(-row.inventory <= 2. * f64::EPSILON * filled);
                 row.inventory = 0.;
             }
