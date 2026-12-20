@@ -154,8 +154,20 @@ impl BackgroundWages {
             }
         }
         if left != [0; GROUPS] {
-            // Pre-upgrade claims and whole-cent carry across different source
-            // fractions cannot be attributed to individual wage contracts.
+            // Cross-source rounding does not become any source's wage.
+            // Retire the fractions funded by this mixed credit so they
+            // cannot become newly payable cents on the next shift.
+            for (i, cents) in left.iter().enumerate() {
+                let mut remainder = *cents as f64;
+                for (_, fraction) in &mut self.fractional {
+                    if remainder == 0. { break; }
+                    let retired = remainder.min(fraction[i]);
+                    fraction[i] -= retired;
+                    remainder -= retired;
+                }
+            }
+            self.fractional.retain(|(_, fraction)| *fraction != [0.; GROUPS]);
+            // Pre-upgrade and mixed cents cannot be attributed to a source.
             let rows = self.accruals.entry(minute).or_default();
             let index = rows.len();
             let mut earned = row(Source { kind: WorkKind::LegacyIncome, operation: "legacy_or_rounding".into() }, 0., left);
@@ -360,6 +372,9 @@ mod tests {
         assert_eq!(book.accruals[&1][0].payable[0], 0);
         assert_eq!(book.accruals[&1][1].source.kind, WorkKind::LegacyIncome);
         assert_eq!(book.accruals[&1][1].payable[0], 1);
+        assert_eq!(book.fractional.iter().map(|(_, carry)| carry[0]).sum::<f64>(), 0.25);
+        book.accrue(2, worker(WorkKind::Workshop, "flour"), 1., [0.5, 0., 0., 0., 0.]).unwrap();
+        assert_eq!(book.accruals[&2][0].payable[0], 0, "already funded cents cannot reappear");
         book.validate().unwrap();
     }
 

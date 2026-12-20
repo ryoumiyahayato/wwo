@@ -1450,7 +1450,7 @@ impl LocalMarket {
         let mut withholding = gross * pop.technology.tax;
         self.income = gross - withholding;
         self.producer_cash -= gross;
-        let mut shifts = std::mem::take(&mut self.background_shifts);
+        let shifts = std::mem::take(&mut self.background_shifts);
         if let Some(minute) = work_minute {
             // The class shares and withholding below are the same as the
             // checkout's aggregate. Decompose, rather than fund, that accrual.
@@ -1460,12 +1460,8 @@ impl LocalMarket {
             let net = earned_shares(pop.classes, 0., proprietor_income);
             let booked: f64 = labor.iter().zip(net).map(|(a,b)| a+b).sum();
             let observed: f64 = shifts.values().map(|s| s.payroll).sum();
-            // Standalone unit-test fixtures may seed prior factory totals
-            // directly. Persist their reported work under an explicit key.
-            if wages > observed + (wages.max(1.) * 1e-12) {
-                let hours = (self.worked_hours - shifts.values().map(|s| s.hours).sum::<f64>()).max(0.);
-                shifts.insert(WorkSource { kind: WorkKind::LegacyIncome, operation: "unattributed_shift".into() },
-                    BackgroundShift { hours, payroll: wages - observed, crop_payroll: 0. });
+            if (wages - observed).abs() > wages.max(1.) * 1e-12 {
+                return Err(invalid("background shift wages differ from completed production"));
             }
             let rate = if booked > 0. { self.income / booked } else { 0. };
             // Historical cohorts are assigned in aggregate, not by named
