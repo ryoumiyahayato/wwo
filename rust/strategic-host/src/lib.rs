@@ -8,6 +8,7 @@ pub mod land_battle;
 pub mod military_grid;
 pub mod water_geometry;
 pub mod calendar;
+pub mod l0_seasons;
 pub mod formal_bootstrap;
 pub mod formal_character;
 mod formal_enterprise;

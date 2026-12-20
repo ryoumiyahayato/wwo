@@ -1690,6 +1690,11 @@ impl LocalMarket {
             let standard_margin = (reference - value(&process.inputs, false)).max(reference * 0.1);
             let margin = ((revenue - cost) / standard_margin).max(0.);
             // Inventories clear gradually. Smoothed spot prices move jobs among profitable lines.
+            // Scale the replacement plan before subtracting named farm deliveries.
+            // Physical district caps, labor and cash still bind independently.
+            let harvest = if process.inputs.is_empty() {
+                resources.harvest_factor(process.resource(catalog).0)
+            } else { 1. };
             let orders = process
                 .outputs
                 .iter()
@@ -1701,7 +1706,7 @@ impl LocalMarket {
                         1.
                     };
                     // A named plant has already delivered into this shelf.
-                    (requirements[j] * (1.25 - 0.25 * coverage).clamp(0., 1.25)
+                    (requirements[j] * harvest * (1.25 - 0.25 * coverage).clamp(0., 1.25)
                         - rows[j].produced).max(0.) / qty
                 })
                 .fold(0., f64::max);
@@ -2279,7 +2284,7 @@ mod migration_cash_tests {
         let (mut market, _) = household_fixture();
         market.goods.insert("coal".into(), CommodityState { price_centimes: 80, ..Default::default() });
         let pop = LocalInputs {
-            resources: resources::ResourceDay::new(&Default::default(), 0, 1., &BTreeMap::new(), |_| true),
+            resources: resources::ResourceDay::new(0, &Default::default(), 0, 1., &BTreeMap::new(), |_| true),
             people: 8., classes: [0.25, 0.25, 0.125, 0.125, 0.25],
             reserved_household_cash: [0.; 5], hours: 0.,
             basket: BTreeMap::from([("coal", 2.), ("milk", 10.)]),
@@ -2602,7 +2607,7 @@ mod dynamic_pricing_tests {
         node.goods.get_mut("clothing").unwrap().set_price(500.);
         let catalog = &economy.inputs;
         let inputs = LocalInputs {
-            resources: resources::ResourceDay::new(&Default::default(), 100_000, 1., &BTreeMap::new(), |_| true),
+            resources: resources::ResourceDay::new(0, &Default::default(), 100_000, 1., &BTreeMap::new(), |_| true),
             people: node.residents_served, hours: 100_000.,
             classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
             basket: BTreeMap::from([("clothing", 0.2), ("milk", 1.)]),

@@ -23,6 +23,15 @@ pub(super) struct Exposure {
 pub(super) type ExposurePlan = ((i64, usize, u64, u64), Vec<(String, Exposure)>);
 
 impl InitialWorld {
+    /// Harvest conditions on a zero-based simulation day, for active crop sites only.
+    pub fn district_crop_day(
+        &self,
+        district: crate::administrative::AdminId,
+        day: i64,
+    ) -> Option<crate::l0_seasons::CropDay> {
+        self.district_resources.districts.get(&district)?.crop_day(day)
+    }
+
     fn exposure_stamp(&self, boundary: GameClock) -> (i64, usize, u64, u64) {
         (boundary.current_day(), self.population.journal_revision(), self.service.cohort_revision(), self.migration.revision)
     }
@@ -109,7 +118,9 @@ impl InitialWorld {
                 let share = if market_open.get(id.as_str()).copied().unwrap_or(true) {
                     free / 365.
                 } else { 0. };
-                let resources = crate::formal_macro::resources::ResourceDay::new(&node.resources,
+                // Midnight settlement advances the world clock only after production.
+                let resources = crate::formal_macro::resources::ResourceDay::new(
+                    self.clock.current_day(), &node.resources,
                     pop.annual_civilian_labor_hours, share, &pop.district_hours,
                     |district| self.administration().get(district).is_none_or(|s| !s.contested));
                 let hours = resources.available_labor_hours();
@@ -302,6 +313,8 @@ mod tests {
     fn contested_district_removes_its_labor_once_from_resource_and_total_hours() {
         let bootstrap = three_continent_bootstrap();
         let mut world = bootstrap.create("german_empire").unwrap();
+        // Use the September harvest so labor, not the winter crop limit, binds.
+        world.clock.advance_minutes(257 * crate::formal_clock::MINUTES_PER_DAY).unwrap();
         let center = world.macro_economy.markets()["german_empire"].id.clone();
         let wheat = world.macro_economy.commodity_index("wheat").unwrap();
         let districts = [543, 544].map(|id| AdminId::from_pixel(id).unwrap());

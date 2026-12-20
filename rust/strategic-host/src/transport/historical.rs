@@ -350,6 +350,7 @@ struct Builder {
     positions: BTreeMap<String, [f64; 2]>,
     aliases: BTreeMap<String, String>,
     river_bindings: BTreeMap<(String, String), String>,
+    river_seasonality: BTreeMap<String, u32>,
 }
 fn invalid(msg: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg.into())
@@ -572,6 +573,7 @@ pub(super) fn load(
             .collect(),
         aliases: BTreeMap::new(),
         river_bindings,
+        river_seasonality: BTreeMap::new(),
     };
     for seg in &b.segments {
         if seg.mode == TransportMode::PortTransfer {
@@ -736,6 +738,7 @@ pub(super) fn load(
         }
     }
     network.catalogue = b.catalogue;
+    network.bind_waterways(&b.river_seasonality)?;
     Ok(network)
 }
 impl Builder {
@@ -1349,8 +1352,13 @@ impl Builder {
                 capacity_units: capacity,
                 risk_points: 2 + river.seasonality_bp / 1000,
             };
+            let id = format!("{}:{index}", river.corridor_id);
+            self.river_seasonality.insert(id.clone(), river.seasonality_bp);
+            for pier in [&from, &to] {
+                self.river_seasonality.insert(format!("transfer:{pier}"), river.seasonality_bp);
+            }
             self.add(
-                format!("{}:{index}", river.corridor_id),
+                id,
                 &from,
                 &to,
                 TransportMode::InlandWaterway,

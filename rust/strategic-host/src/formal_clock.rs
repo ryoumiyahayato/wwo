@@ -1,4 +1,4 @@
-use crate::calendar::month_length;
+use crate::calendar::date_at_day;
 use serde::{Deserialize, Serialize};
 use std::io;
 
@@ -80,26 +80,10 @@ impl GameClock {
     }
 
     pub fn current_date(self) -> CalendarTime {
-        const DAYS_PER_CYCLE: i64 = 146_097;
         let days = self.current_day();
-        let cycle = days / DAYS_PER_CYCLE;
-        let mut remaining = days % DAYS_PER_CYCLE;
-        let mut year = 1900;
-        loop {
-            let days_in_year = 365 + i64::from(month_length(year, 2) - 28);
-            if remaining < days_in_year { break; }
-            remaining -= days_in_year;
-            year += 1;
-        }
-        let mut month = 1;
-        loop {
-            let length = i64::from(month_length(year, month));
-            if remaining < length { break; }
-            remaining -= length;
-            month += 1;
-        }
+        let (year, month, day) = date_at_day(days);
         CalendarTime {
-            year: i64::from(year) + cycle * 400, month, day: remaining as u32 + 1,
+            year, month, day,
             hour: self.current_hour() % 24, minute: self.minutes % MINUTES_PER_HOUR,
             weekday: days % 7, // R68's epoch is Monday, with Monday numbered zero.
         }

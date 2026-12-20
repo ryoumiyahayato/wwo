@@ -13,6 +13,7 @@ pub use historical::{DomesticStatistics, MapIdentity, MapIdentityKind, NetworkLa
 pub mod models;
 pub mod operations;
 mod routing;
+mod waterways;
 #[cfg(test)]
 mod tests;
 
@@ -199,6 +200,7 @@ pub struct TransportNetwork {
     segment_ids: HashMap<String, usize>,
     outgoing: Vec<Vec<Arc>>,
     availability: Vec<SegmentAvailability>,
+    waterways: BTreeMap<usize, waterways::WaterLink>,
     pub(super) freight_slots: Vec<i32>,
     cache: VecDeque<routing::CacheEntry>,
     cache_limit: usize,
@@ -304,6 +306,7 @@ impl TransportNetwork {
             segment_ids,
             outgoing,
             availability,
+            waterways: BTreeMap::new(),
             cache_limit,
             cache: VecDeque::new(),
         })
@@ -369,6 +372,10 @@ impl TransportNetwork {
         if current.cause.is_some() && current.open && current.capacity_units == nominal {
             return Err(format!("interruption on unrestricted transport segment {id}"));
         }
+        let current = match self.waterways.get_mut(&index) {
+            Some(link) => link.set_access(current),
+            None => current,
+        };
         let previous = self.availability[index];
         if previous != current {
             self.availability_revision = self.availability_revision.wrapping_add(1);

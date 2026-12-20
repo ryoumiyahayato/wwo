@@ -259,11 +259,33 @@ impl InitialWorld {
                     )
                 }
             }
-            (Famine, _, false) => (
-                Society,
-                "粮荒告急".into(),
-                format!("{gov}辖内粮市连日报缺，居民口粮难继。"),
-            ),
+            (Famine, Scope::District(d), false) => {
+                use crate::l0_seasons::Shock;
+                if let Some(shock) = self.harvest_warning(*d, r.opened_day, &s.indicators) {
+                    let cause = match shock {
+                        Shock::Drought => "旱灾致",
+                        Shock::Flood => "涝灾致",
+                        Shock::Frost => "霜冻致",
+                        Shock::None => "本地",
+                    };
+                    let alert = if s.indicators.acute_food_shortage() { "粮荒告急" } else { "粮荒预警" };
+                    (
+                        Society,
+                        format!("{cause}歉收，{alert}"),
+                        format!(
+                            "{gov}辖内作物严重减产，存粮可支撑 {:.1} 日，居民营养满足率 {:.0}%。",
+                            s.indicators.stock_days,
+                            f64::from(s.indicators.nutrition_bp) / 100.,
+                        ),
+                    )
+                } else {
+                    (
+                        Society,
+                        "粮荒告急".into(),
+                        format!("{gov}辖内粮市连日报缺，居民口粮难继。"),
+                    )
+                }
+            }
             (Famine, _, true) => (
                 Society,
                 "粮荒渐解".into(),

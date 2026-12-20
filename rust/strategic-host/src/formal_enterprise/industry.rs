@@ -346,7 +346,7 @@ impl EnterpriseOpening {
                 let index = economy.commodity_index(good).ok_or_else(|| invalid("missing primary good"))?;
                 let hours = 8. * recipe.workers_per_batch as f64 / output.units;
                 let best = slots.districts.iter().filter_map(|slot| {
-                    let capacity = inputs.resources.capacity(index, hours, Some(slot.id));
+                    let capacity = inputs.resources.opening_capacity(index, hours, slot.id);
                     let lots = (capacity / output.units).floor() as i64;
                     (lots > 0).then_some((lots, slot.id))
                 }).max();
