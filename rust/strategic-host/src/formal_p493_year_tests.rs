@@ -734,7 +734,13 @@ fn build494_formal_d0_sentinels() -> io::Result<()> {
 #[test]
 #[ignore = "installed British opening: complete wage ledger D45 + D90 replay"]
 fn l1_wages_formal_90_days() -> io::Result<()> {
-    let (bootstrap, mut world) = installed()?;
+    // The old harness's 331-market roster is intentionally unchanged.
+    // Run this audit against the full current main catalogue instead.
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let mut world = bootstrap.create("british_isles_1900")?;
+    assert_eq!(world.administrative_opening.market_regions.len(), 9058);
+    assert_eq!(world.macro_economy.local.len(), 333, "current main market roster");
     let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
     let slot = out.join("l1_wages_day45.wwob");
     let roundtrip = out.join("l1_wages_day45_roundtrip.wwob");
@@ -750,6 +756,7 @@ fn l1_wages_formal_90_days() -> io::Result<()> {
             let restored = read_native_slot(&slot, &bootstrap)?;
             write_native_slot(&roundtrip, &restored)?;
             assert!(std::fs::read(&slot)? == std::fs::read(&roundtrip)?, "D45 save and restore differ");
+            eprintln!("L1-3 D45 native roundtrip byte-identical");
         }
     }
     write_native_slot(&direct, &world)?;
@@ -761,5 +768,6 @@ fn l1_wages_formal_90_days() -> io::Result<()> {
     }
     write_native_slot(&resumed, &restored)?;
     assert!(std::fs::read(&direct)? == std::fs::read(&resumed)?, "D45 + 45 and continuous D90 differ");
+    eprintln!("L1-3: D90 90/90 currency balances; D45+45 byte-identical");
     Ok(())
 }

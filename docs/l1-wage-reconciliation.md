@@ -17,3 +17,5 @@
 3. 在已装正式地图的环境设定 `WWO_FORMAL_MAP_DATA`、空目录 `WWO_YEAR_DIR`，明确运行 `cargo test --locked --lib l1_wages_formal_90_days -- --ignored --nocapture`。检查 D1–D90 每日现金与币种守恒、D45 即时读回及 D45+45 的完整 WWOB 文件一致性。
 
 未跑的项目不得视为通过。
+
+当前主线装载实测为 333 个市场、9,058 个行政市场地区；本单新用例核查这一名单，保留旧用例的 331 市场断言原样。
