@@ -29,7 +29,7 @@
       -122.41942,
       37.77493
     ],
-    "transport_v2_node": null,
+    "transport_v2_node": "us_san_francisco",
     "market_place": "place:san_francisco"
   },
   {
@@ -40,7 +40,7 @@
       4.47917,
       51.9225
     ],
-    "transport_v2_node": null,
+    "transport_v2_node": "nl_rotterdam",
     "market_place": "place:rotterdam"
   },
   {
@@ -51,7 +51,7 @@
       -79.99589,
       40.44062
     ],
-    "transport_v2_node": null,
+    "transport_v2_node": "us_pittsburgh",
     "market_place": "place:pittsburgh"
   },
   {
@@ -62,7 +62,7 @@
       2.15899,
       41.38879
     ],
-    "transport_v2_node": null,
+    "transport_v2_node": "es_barcelona",
     "market_place": "place:barcelona"
   },
   {
@@ -73,7 +73,7 @@
       8.94439,
       44.40478
     ],
-    "transport_v2_node": null,
+    "transport_v2_node": "it_genoa",
     "market_place": "place:genoa"
   },
   {
@@ -84,7 +84,7 @@
       -46.626966,
       -23.556734
     ],
-    "transport_v2_node": null,
+    "transport_v2_node": "br_sao_paulo",
     "market_place": "place:sao_paulo"
   },
   {
@@ -106,7 +106,7 @@
       49.89201,
       40.37767
     ],
-    "transport_v2_node": null,
+    "transport_v2_node": "az_baku",
     "market_place": "place:baku"
   },
   {
@@ -117,7 +117,7 @@
       96.15611,
       16.80528
     ],
-    "transport_v2_node": null,
+    "transport_v2_node": "mm_rangoon",
     "market_place": "place:rangoon"
   },
   {
@@ -128,7 +128,7 @@
       106.55771,
       29.56026
     ],
-    "transport_v2_node": null,
+    "transport_v2_node": "cn_chongqing",
     "market_place": "place:chongqing"
   },
   {
@@ -139,7 +139,7 @@
       120.9822,
       14.6042
     ],
-    "transport_v2_node": null,
+    "transport_v2_node": "ph_manila",
     "market_place": "place:manila"
   },
   {
@@ -150,7 +150,7 @@
       -82.38304,
       23.13302
     ],
-    "transport_v2_node": null,
+    "transport_v2_node": "cu_havana",
     "market_place": "place:havana"
   }
 ]

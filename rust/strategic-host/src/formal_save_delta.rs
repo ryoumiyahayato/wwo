@@ -1,6 +1,7 @@
 //! The neutral world is the schema for one opening. No patch depends on
 //! another save, an in-memory session, or a previous day's ordering.
 use super::*;
+use crate::formal_bootstrap::CommercialLayout;
 use crate::transport::{RouteLeg, TransportNetwork};
 
 fn bad() -> io::Error {
@@ -400,7 +401,11 @@ pub(super) fn load(
     let place: Option<String> = serde_json::from_value(body[0].take())?;
     let version: Option<u32> = serde_json::from_value(body[1].take())?;
     let office = body[2].as_bool().ok_or_else(bad)?;
-    let opening = bootstrap.native_opening_for_slot(&header.opening, place.as_deref(), version, office)?;
+    // The neutral opening predates the first publication, so quote frames
+    // contain all addresses even when unchanged warehouses are omitted.
+    let layout = body[3]["market_quotes"][0]["nodes"].as_object()
+        .map_or(CommercialLayout::Wave1, |nodes| CommercialLayout::from_addresses(|id| nodes.contains_key(id)));
+    let opening = bootstrap.native_opening_for_slot(&header.opening, place.as_deref(), version, office, layout)?;
     let mut snapshot = expand(body[3].take(), &opening.native_opening)?;
     if snapshot["opening_place"].as_str() != place.as_deref()
         || snapshot["population"]["opening_version"] != json!(version)

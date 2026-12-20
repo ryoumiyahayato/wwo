@@ -1,8 +1,10 @@
-//! Offline catalogue audit for the 1900-01-01 snapshot. No dispatch, capacity or host mutation.
+//! Validated 1900-01-01 transport snapshot. No dispatch, capacity or host mutation.
 //! Locations are town/port reference points. A great-circle lower bound is **not** track mileage.
-//! This module intentionally has no lib.rs or legacy-network registration in this branch.
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
+
+mod commercial;
+pub(crate) use commercial::commercial_network;
 
 pub const RAIL_JSON: &str =
     include_str!("../../../../data/transport_v2/international_rail_1900_expanded.json");
@@ -123,6 +125,7 @@ fn geo(
         chord >= min
             && sum <= max
             && sum <= chord * max_ratio
+            && (via * 10.0 - (via * 10.0).round()).abs() <= 1e-7
             && (reported - chord).abs() <= 0.051
             && (via - sum).abs() <= 0.051,
         format!("{id}: implausible span/detour or stale km: calculated {chord:.1}/{sum:.1}"),
@@ -241,7 +244,7 @@ fn excludes<E>(doc: &Book<E>, gates: &[(&str, &str, Option<u16>)]) -> Result<(),
     Ok(())
 }
 fn gauge(g: u16) -> bool {
-    matches!(g, 762 | 914 | 1000 | 1067 | 1435 | 1524 | 1672)
+    matches!(g, 762 | 914 | 1000 | 1067 | 1435 | 1524 | 1600 | 1672)
 }
 /// The inter-line rule also applies *within* a city (e.g. Warsaw).
 /// This modelling allowance is not an archival freight dwell measurement.
@@ -254,6 +257,10 @@ pub fn gauge_transfer_minutes(arriving: u16, departing: u16) -> Option<u16> {
 }
 /// Validates the two isolated data files; never appends records to the old runtime catalogue.
 pub fn audit(rail: &str, sea: &str) -> Result<Counts, String> {
+    validated_books(rail, sea).map(|(_, _, counts)| counts)
+}
+
+fn validated_books(rail: &str, sea: &str) -> Result<(Book<Rail>, Book<Sea>, Counts), String> {
     let r: Book<Rail> = serde_json::from_str(rail).map_err(|e| e.to_string())?;
     let s: Book<Sea> = serde_json::from_str(sea).map_err(|e| e.to_string())?;
     #[derive(Deserialize)]
@@ -403,6 +410,7 @@ pub fn audit(rail: &str, sea: &str) -> Result<Counts, String> {
             "mexican_republic",
         ),
         ("rail:cl_antofagasta__bo_oruro", &[762][..], "bolivia_1900"),
+        ("rail:br_sao_paulo__br_santos", &[1600][..], "brazil_1900"),
         ("rail:ch_basel__fr_mulhouse", &[1435][..], "german_empire"),
         (
             "rail:in_londa__in_mormugao",
@@ -547,14 +555,15 @@ pub fn audit(rail: &str, sea: &str) -> Result<Counts, String> {
         used.len() == sn.len() && s.edges.len() >= 25,
         "orphan sea node / insufficient open corridors",
     )?;
-    Ok(Counts {
+    let counts = Counts {
         rail_crossings: cross,
         rail_connectors: r.edges.len() - cross,
         sea_corridors: s.edges.len(),
         excluded_rail: r.excluded.len(),
         excluded_sea: s.excluded.len(),
         breaks_of_gauge: breaks,
-    })
+    };
+    Ok((r, s, counts))
 }
 
 #[cfg(test)]
@@ -582,13 +591,28 @@ mod tests {
             audit(RAIL_JSON, SEA_JSON).unwrap(),
             Counts {
                 rail_crossings: 45,
-                rail_connectors: 5,
-                sea_corridors: 36,
+                rail_connectors: 21,
+                sea_corridors: 57,
                 excluded_rail: 9,
                 excluded_sea: 1,
                 breaks_of_gauge: 5
             }
         );
+    }
+    #[test]
+    fn commercial_routes_use_operating_ends_and_shorter_parallel_links() {
+        let network = commercial_network();
+        assert!(network.endpoint("us_reno").is_none());
+        assert!(network.route("us_reno", "us_ogden").is_none());
+        assert!(network.route("pa_colon", "pa_panama_city").is_none());
+        let rail = network.route("mm_rangoon", "mm_mandalay").unwrap();
+        let river = wwo_sim::maritime_backhaul::historic_route("mm_rangoon", "mm_mandalay").unwrap();
+        assert_eq!((rail.decikm, river.decikm), (5859, 8561));
+        let oil = network.route("ru_astrakhan", "tr_istanbul").unwrap();
+        assert_eq!(oil.ports, [
+            "ru_astrakhan", "az_baku", "ge_tiflis", "ge_batumi", "tr_istanbul",
+        ]);
+        assert_eq!(oil.decikm, 8101 + 4704 + 2951 + 10901);
     }
     #[test]
     fn reversing_records_does_not_change_report() {
@@ -616,6 +640,9 @@ mod tests {
         assert!(result(&r, &s).is_err());
         let (mut r, s) = documents();
         r["edges"][0]["endpoint_gc_km"] = json!(0.1);
+        assert!(result(&r, &s).is_err());
+        let (mut r, s) = documents();
+        row(&mut r, "rail:br_sao_paulo__br_santos")["via_gc_km"] = json!(61.801);
         assert!(result(&r, &s).is_err());
     }
     #[test]
@@ -688,6 +715,8 @@ mod tests {
     #[test]
     fn historical_gauge_exceptions_and_warsaw_transfer() {
         assert_eq!(gauge_transfer_minutes(1435, 1524), Some(120));
+        assert_eq!(gauge_transfer_minutes(1600, 1600), Some(0));
+        assert_eq!(gauge_transfer_minutes(1600, 1000), Some(120));
         assert_eq!(gauge_transfer_minutes(1435, 1435), Some(0));
         assert_eq!(gauge_transfer_minutes(1, 1524), None);
         let (mut r, s) = documents();

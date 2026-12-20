@@ -97,6 +97,11 @@
   "handling_basis": "Gauge lists describe networks approaching the interchange; not a claim about rails on the exact boundary. 120 min is a uniform gameplay assumption, not an archival dwell time. Same-gauge borders can still have customs delays. Never inherit another gauge at a shared node: require positive transfer handling between differing approach gauges (notably Warsaw). Entity code portuguese_india is a historical label without a distinct baseline economic unit. No automatic market binding.",
   "sources": [
     {
+      "id": "wave1_pr",
+      "citation": "Commercial Wave 1, transport_v2 PR description",
+      "url": "https://github.com/ryoumiyahayato/wwo/pulls?q=is%3Apr+head%3Aparts%2Ftransport-v2-11-cities-wire"
+    },
+    {
       "id": "sncf",
       "citation": "Archives SNCF, original CIWL contracts and map of the direct Orient Express (continuous from 1889).",
       "url": "https://www.archives.sncf.com/de-lexpress-dorient-a-lorient-express-les-origines-dun-train-mythique/"
@@ -650,6 +655,22 @@
     }
   },
   "edges": {
+    "rail:az_baku__ge_tiflis": {"evidence": "wave1_pr"},
+    "rail:br_sao_paulo__br_santos": {"evidence": "wave1_pr"},
+    "rail:es_barcelona__es_portbou": {"evidence": "wave1_pr"},
+    "rail:ge_tiflis__ge_batumi": {"evidence": "wave1_pr"},
+    "rail:it_genoa__it_milan": {"evidence": "wave1_pr"},
+    "rail:it_milan__it_como": {"evidence": "wave1_pr"},
+    "rail:mm_rangoon__mm_mandalay": {"evidence": "wave1_pr"},
+    "rail:nl_rotterdam__nl_arnhem": {"evidence": "wave1_pr"},
+    "rail:us_buffalo__us_new_york_city": {"evidence": "wave1_pr"},
+    "rail:us_chicago__us_pittsburgh": {"evidence": "wave1_pr"},
+    "rail:us_ogden__us_omaha": {"evidence": "wave1_pr"},
+    "rail:us_omaha__us_chicago": {"evidence": "wave1_pr"},
+    "rail:us_pittsburgh__us_buffalo": {"evidence": "wave1_pr"},
+    "rail:us_pittsburgh__us_jersey_city": {"evidence": "wave1_pr"},
+    "rail:us_sacramento__us_ogden": {"evidence": "wave1_pr"},
+    "rail:us_san_francisco__us_sacramento": {"evidence": "wave1_pr"},
     "rail:fr_paris__be_brussels": {
       "evidence": [
         "bel",
@@ -1038,6 +1059,11 @@
   "handling_basis": "Historical service corridors, not proof of freight slots. Ocean turning points are schematic geometry only. Connecting edges may require a different vessel. Junctions do not convey rights to load or dispatch.",
   "sources": [
     {
+      "id": "wave1_pr",
+      "citation": "Commercial Wave 1, transport_v2 PR description",
+      "url": "https://github.com/ryoumiyahayato/wwo/pulls?q=is%3Apr+head%3Aparts%2Ftransport-v2-11-cities-wire"
+    },
+    {
       "id": "post",
       "citation": "Reichspostamt, Karte der grossen Postdampfschifflinien im Weltpostverkehr, 1899, routes on the German Imperial Post map.",
       "url": "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~356421~90123334"
@@ -1227,6 +1253,27 @@
     }
   },
   "edges": {
+    "sea:az_baku__ru_astrakhan": {"evidence": "wave1_pr"},
+    "sea:br_santos__br_rio_de_janeiro": {"evidence": "wave1_pr"},
+    "sea:cn_chongqing__cn_yichang": {"evidence": "wave1_pr"},
+    "sea:cn_hankou__cn_shanghai": {"evidence": "wave1_pr"},
+    "sea:cn_yichang__cn_hankou": {"evidence": "wave1_pr"},
+    "sea:cu_havana__us_new_orleans": {"evidence": "wave1_pr"},
+    "sea:cu_havana__us_new_york_city": {"evidence": "wave1_pr"},
+    "sea:es_barcelona__fr_marseille": {"evidence": "wave1_pr"},
+    "sea:es_barcelona__pt_lisbon": {"evidence": "wave1_pr"},
+    "sea:ge_batumi__tr_istanbul": {"evidence": "wave1_pr"},
+    "sea:it_genoa__fr_marseille": {"evidence": "wave1_pr"},
+    "sea:mm_rangoon__in_kolkata": {"evidence": "wave1_pr"},
+    "sea:mm_rangoon__mm_mandalay": {"evidence": "wave1_pr"},
+    "sea:mm_rangoon__sg_singapore": {"evidence": "wave1_pr"},
+    "sea:nl_rotterdam__de_koln": {"evidence": "wave1_pr"},
+    "sea:nl_rotterdam__pt_lisbon": {"evidence": "wave1_pr"},
+    "sea:nl_rotterdam__us_new_york_city": {"evidence": "wave1_pr"},
+    "sea:ph_manila__hk_hong_kong": {"evidence": "wave1_pr"},
+    "sea:ph_manila__jp_kobe": {"evidence": "wave1_pr"},
+    "sea:tr_istanbul__eg_port_said": {"evidence": "wave1_pr"},
+    "sea:us_san_francisco__jp_yokohama": {"evidence": "wave1_pr"},
     "sea:gb_liverpool__ie_cobh": {
       "evidence": [
         "cunard"

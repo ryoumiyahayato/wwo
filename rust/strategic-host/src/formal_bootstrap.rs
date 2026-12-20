@@ -362,8 +362,17 @@ pub struct RegimentalOpeningStation {
     pub source_url: String,
 }
 
+/// Native slots depend on the original set of market addresses, including
+/// the neutral baseline used to encode unchanged warehouses.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CommercialLayout {
+    OriginalThree,
+    Wave1,
+}
+
 pub struct InitialWorld {
     pub(crate) native_opening: Arc<Value>,
+    commercial_layout: CommercialLayout,
     district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     ai_calendar: Arc<ai::Calendar>,
     technology: tech::TechnologySystem,
