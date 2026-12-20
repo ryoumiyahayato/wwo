@@ -13,6 +13,7 @@ fn physical_ore_oil_and_processing_across_three_continents() {
     let geography = &bootstrap.district_resources.districts;
     let day = |id, hours| {
         ResourceDay::new(
+            world.clock().current_day(),
             &Arc::new(Catchment::from(vec![Arc::clone(
                 &geography[&crate::administrative::AdminId::from_pixel(id).unwrap()],
             )])),

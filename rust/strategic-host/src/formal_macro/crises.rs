@@ -233,8 +233,9 @@ mod tests {
                 )
                 .unwrap();
             self.conserved();
-            let resources =
-                ResourceDay::new(&self.slots, PEOPLE * 8, 1., &BTreeMap::new(), |_| operating);
+            let resources = ResourceDay::new(
+                self.clock.current_day() - 1, &self.slots, PEOPLE * 8, 1., &BTreeMap::new(), |_| operating,
+            );
             // A harvest is a physical delivery. Reducing labor cost alone
             // cannot create a surplus above the market's order ceiling.
             if wheat_milli > 0 {
@@ -321,6 +322,12 @@ mod tests {
     #[test]
     fn harvest_failure_draws_down_stock_then_surplus_clears_at_market_quotes() {
         let mut s = Scenario::new("wheat");
+        // Begin August 18. The 14-day shortage ends on August 31, leaving
+        // September through November for the existing 90-day harvest scenario.
+        let opening_day = 229;
+        s.clock.advance_minutes(opening_day * MINUTES_PER_DAY).unwrap();
+        s.transport.advance(s.clock.snapshot().total_minutes);
+        s.economy.last_settlement_hour = s.clock.current_hour();
         // Oilseed pressing otherwise supplies real substitute calories during the crop failure.
         s.economy.set_test_local_inventory("local", "oilseeds", 0.);
         for good in [
@@ -359,7 +366,7 @@ mod tests {
             let node = &s.economy.local["local"];
             let row = node.goods["wheat"];
             assert_eq!(row.produced, 0.);
-            if s.clock.current_day() == 1 {
+            if s.clock.current_day() == opening_day + 1 {
                 let loss = node.warehouse.as_ref().unwrap().last_day.lost_units["wheat"];
                 assert!(loss > 0. && (row.inventory + row.consumed + loss - 2.).abs() < 1e-8);
                 // The shelf checkout trades whole milli-units after the free ration.

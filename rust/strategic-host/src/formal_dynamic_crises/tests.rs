@@ -467,6 +467,116 @@ fn dynamic_crises_180_day_native_multiscenario() {
 }
 
 #[test]
+fn l0_seasons_365_day_harvest_warnings_resume_mid_streak() {
+    use crate::administrative::AdministrativeOpening;
+    use crate::formal_bootstrap::telegraph::{DispatchQuery, Importance, Section, WorldTelegraph};
+    use crate::formal_clock::{ClockSnapshot, GameClock};
+    use crate::l0_seasons::Shock;
+    use crate::transport::operations::{Operations, OperationsState};
+
+    // Keep these registered agricultural districts even in source-only openings.
+    let samples = [
+        (1472, "modern_admin1_fallback:ARG-1275:argentina_1900", "argentina_1900", Shock::Drought, "旱灾"),
+        (9653, "administrative_region:newberry_us_ks_state", "united_states_1900", Shock::Flood, "涝灾"),
+        (9532, "administrative_region:codh_jp_01", "empire_of_japan", Shock::Flood, "涝灾"),
+    ];
+    let mut bootstrap = WorldBootstrap::load().unwrap();
+    let mut admin = AdministrativeOpening::decode(&serde_json::to_vec(&json!({
+        "admin": samples.iter().map(|(id, region, polity, ..)| json!({
+            "id": region, "admin_id": id, "level": 2, "registration": {"polity_id": format!("state:{polity}")}
+        })).collect::<Vec<_>>(),
+        "admin_state": samples.iter().map(|(id, region, polity, ..)| json!({
+            "region_id": region, "admin_id": id, "state": {"legal_polity_id": format!("state:{polity}")}
+        })).collect::<Vec<_>>()
+    })).unwrap()).unwrap();
+    let governments = &bootstrap.organization_directory.governments;
+    admin.bind_opening_governments(|p| governments.for_polity(p), |g| governments.contains(g)).unwrap();
+    bootstrap.set_test_administration(admin);
+    let opening = || {
+        let mut world = bootstrap.create("united_states_1900").unwrap();
+        // Hold food availability in the warning band all year. Neither input
+        // alone crosses the pre-existing acute shortage threshold.
+        for (id, ..) in samples {
+            let district = AdminId::from_pixel(id).unwrap();
+            let center = world.administrative_market_book.as_ref().unwrap().districts[&district].0.clone();
+            let economy = &mut world.macro_economy;
+            let (days, _) = economy.crisis_food_metrics(&center);
+            let node = &economy.local[&center];
+            assert!(days > 0. && node.residents_served > 0., "empty opening in {district:?}");
+            let stocks: Vec<_> = economy.food_flows(&node.unit).unwrap()
+                .map(|f| (f.commodity.to_owned(), node.goods[f.commodity].inventory * 3. / days))
+                .collect();
+            for (good, quantity) in stocks {
+                economy.set_test_local_inventory(&center, &good, quantity);
+            }
+            economy.local.get_mut(&center).unwrap().nutrition = 0.90;
+            assert!((economy.crisis_food_metrics(&center).0 - 3.).abs() < 1e-6);
+        }
+        world
+    };
+    let advance = |world: &mut InitialWorld, through| {
+        let mut daily = Vec::new();
+        while world.clock.current_day() < through {
+            let day = world.clock.current_day();
+            let crops = samples.map(|(id, ..)| {
+                let crop = world.district_crop_day(AdminId::from_pixel(id).unwrap(), day).unwrap();
+                (crop.output_bp, crop.season_output_bp, crop.yield_bp, crop.severe_loss)
+            });
+            let access = ["sea:061", "river:volga_caspian:0"].map(|id|
+                world.transport.network().availability(id).unwrap());
+            serde_json::to_writer(&mut daily, &(day, crops, access)).unwrap();
+            world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+            world.transport.advance(world.clock.snapshot().total_minutes);
+            world.inspect_dynamic_crises().unwrap();
+        }
+        daily
+    };
+    // Only these domains advance in this isolated run. Use their native fields
+    // and restore checks without advancing unrelated population or finance clocks.
+    let save = |w: &InitialWorld| {
+        serde_json::to_vec(&(w.clock.snapshot(), &w.dynamic_crises, &w.telegraph, w.transport.state())).unwrap()
+    };
+    let mut world = opening();
+    advance(&mut world, 245);
+    assert!(world.dynamic_crises.watches.values().any(|w| w.bad_days == 2));
+    let checkpoint = save(&world);
+    let continuation = advance(&mut world, 365);
+    for (id, _, _, shock, label) in samples {
+        let district = AdminId::from_pixel(id).unwrap();
+        let rows: Vec<_> = world.dynamic_crisis_log().iter().filter(|r| {
+            r.signal.kind == CrisisKind::Famine && r.signal.scope == Scope::District(district)
+        }).collect();
+        assert_eq!(rows.len(), 1, "{district:?}");
+        let event = rows[0];
+        assert!(!event.signal.indicators.acute_food_shortage());
+        let first = (0..365).find(|&day| world.district_crop_day(district, day).unwrap().severe_loss).unwrap();
+        assert_eq!(event.opened_day, first + i64::from(CrisisKind::Famine.timing().0));
+        assert_eq!(world.district_crop_day(district, first).unwrap().shock, shock);
+        let reports: Vec<_> = world.player_telegraph(DispatchQuery {
+            district: Some(district), section: Some(Section::Society), headlines_only: true,
+            ..Default::default()
+        }).filter(|r| r.source_id == event.reference()).collect();
+        assert_eq!(reports.len(), 1);
+        assert_eq!((reports[0].day, reports[0].importance), (event.opened_day, Importance::Headline));
+        assert!(reports[0].title.contains(label) && reports[0].title.contains("粮荒预警"));
+    }
+    let expected = save(&world);
+    drop(world);
+    let (clock, crises, telegraph, transport): (ClockSnapshot, CrisisBook, WorldTelegraph, OperationsState) =
+        serde_json::from_slice(&checkpoint).unwrap();
+    let mut resumed = opening();
+    resumed.clock = GameClock::restore(clock).unwrap();
+    resumed.transport = Operations::restore(bootstrap.sources(), clock.total_minutes, transport).unwrap();
+    resumed.restore_dynamic_crises(Some(crises)).unwrap();
+    resumed.telegraph = telegraph;
+    assert!(resumed.telegraph.diagnostics(&resumed).is_empty());
+    resumed.inspect_dynamic_crises().unwrap();
+    assert!(save(&resumed) == checkpoint);
+    assert!(advance(&mut resumed, 365) == continuation);
+    assert!(save(&resumed) == expected);
+}
+
+#[test]
 fn telegraph_publishes_once_on_each_crisis_transition() {
     use crate::formal_bootstrap::telegraph::{DispatchQuery, Importance, Section};
     let b = three_continent_bootstrap();

@@ -1,7 +1,10 @@
 //! Transport reservations use half-open GameClock intervals on physical segments.
 use super::{map_data, ModeSet, Route, RouteError, RouteLeg, SegmentAvailability, TransportMode, TransportNetwork, TransportRequest};
 use crate::formal_bootstrap::WorldSources;
+use crate::formal_clock::MINUTES_PER_DAY;
 mod fleet;
+#[cfg(test)]
+mod waterway_tests;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, RwLock}};
 
@@ -455,6 +458,7 @@ impl Operations {
             }
             operations.network.apply_availability(id, access).map_err(io::Error::other)?;
         }
+        operations.network.update_waterways(now / MINUTES_PER_DAY);
         for reservation in operations.state.reservations.values_mut() {
             if reservation.freight && reservation.traffic == Traffic::Passenger { reservation.traffic = Traffic::PlayerFreight; }
             if reservation.freight == reservation.traffic.seats() { return Err(invalid("存档运输服务与载荷种类不符。")); }
@@ -657,8 +661,8 @@ impl Operations {
             self.network.route_for_service(&TransportRequest { from, to,
                 allowed_modes: modes, capacity_units: load }, Some(Traffic::Trade), &self.freight_technology).ok()
             .filter(|route| !route.legs.is_empty()).map(|mut route| {
-                let ceiling = self.route_load_limit(&route, Traffic::Trade);
                 self.nominal_profiles(&mut route);
+                let ceiling = self.route_load_limit(&route, Traffic::Trade);
                 let lines = route.legs.iter().map(|leg| self.network.segment_ids[&leg.segment_id]).collect();
                 let departures = route.legs.iter().map(|leg| self.network.node_ids[&leg.from]).collect();
                 Arc::new(BulkRoute { route: Arc::new(route), lines, departures, ceiling })
@@ -668,13 +672,14 @@ impl Operations {
         result
     }
 
-    // Match route_load_limit before nominal_profiles restores the signed profile.
+    // Cargo slots belong to the fleet. Ice limits the shared channel once.
     fn bulk_ceiling(net: &TransportNetwork, technology: &[u64], lines: &[usize], departures: &[usize]) -> u32 {
         lines.iter().zip(departures).map(|(&i, &from)| {
             let access = net.availability[i];
             if !access.open { return 0; }
             let bonus = technology.get(from).copied().unwrap_or_default();
-            net.freight_limits(i, access.capacity_units, bonus).cargo_limit
+            net.freight_limits(i, net.segments[i].profile.capacity_units, bonus)
+                .cargo_limit.min(access.capacity_units)
         }).min().unwrap_or_default()
     }
 
@@ -764,7 +769,11 @@ impl Operations {
                 .ok_or_else(|| invalid("线路容量不足。"))?;
             latest_start = latest_start.saturating_add(duration);
             at = starts.checked_add(duration).ok_or_else(|| invalid("运输时间超出世界时钟范围。"))?;
-            windows.push(Window { starts, ends: at });
+            let window = Window { starts, ends: at };
+            if !self.can_cross(leg, window, load, false) {
+                return Err(invalid("航段在运输期间封航或运力不足。"));
+            }
+            windows.push(window);
         }
         let plan = Plan { route, naval_origin: naval_origin.map(str::to_owned), load, departure, windows, congestion_tariff: true, service_limits: true };
         self.validate_plan_profiles(&plan, false, path)?;
@@ -926,9 +935,7 @@ impl Operations {
 
     pub(crate) fn apply_access(&mut self, segment: &str, access: SegmentAvailability) -> io::Result<()> {
         self.network.apply_availability(segment, access).map_err(io::Error::other)?;
-        self.bulk_routes.clear();
-        self.bulk_trees.clear();
-        self.freight_rates.get_mut().unwrap().clear();
+        self.invalidate_freight_access();
         let segment = self.network.segment(segment).expect("known segment").id.as_str();
         self.state.closed.remove(segment);
         if access.open && self.network.segment(segment).is_some_and(|s| s.profile.capacity_units == access.capacity_units) {
@@ -986,8 +993,23 @@ impl Operations {
 
     pub fn next_event(&self) -> Option<i64> { self.events.first().map(|&(at, _)| at) }
 
+    fn invalidate_freight_access(&mut self) {
+        self.bulk_routes.clear();
+        self.bulk_trees.clear();
+        self.freight_rates.get_mut().unwrap().retain(|key, _| key.2);
+    }
+
+    fn advance_access(&mut self, at: i64) {
+        let day = at / MINUTES_PER_DAY;
+        if day != self.now / MINUTES_PER_DAY && self.network.update_waterways(day) {
+            self.invalidate_freight_access();
+        }
+        self.now = at;
+    }
+
     pub fn advance(&mut self, now: i64) {
         while let Some(at) = self.next_event().filter(|&at| at <= now) {
+            self.advance_access(at);
             let mut ready = Vec::new();
             while let Some((_, id)) = self.events.first().copied().filter(|&(event, _)| event == at) {
                 self.events.pop_first();
@@ -1050,7 +1072,7 @@ impl Operations {
                 }
             }
         }
-        self.now = now;
+        self.advance_access(now);
     }
 
     pub(crate) fn trade_event_pending(&self) -> bool { !self.trade_events.is_empty() }
@@ -1264,7 +1286,11 @@ impl Operations {
                     .map_or(line, |recorded| line.min(recorded.capacity_units));
             }
         }
+        // Existing moving legs keep their contracted arrival. An unstarted
+        // pre-season booking must still have a navigable passage.
+        let window = r.plan.windows[r.leg];
         capacity.admits(r.plan.load, r.traffic, r.plan.service_limits)
+            && self.can_cross(leg, window, r.plan.load, true)
     }
 
     pub fn active_vehicles(&self) -> impl Iterator<Item = ActiveVehicle<'_>> {
@@ -1400,11 +1426,55 @@ impl Operations {
         self.fits(&leg.segment_id, window, load, limits, traffic, &leg.from, service_limits)
     }
 
+    // Today's physical line limit is already enforced by first_slot or can_start.
+    // Check the remaining passage [start, end) at each change of the monthly ice
+    // margin, including any queue delay and other cargo in a narrower channel.
+    fn can_cross(&self, leg: &RouteLeg, window: Window, load: u32, booked: bool) -> bool {
+        use crate::calendar::{date_at_day, month_length};
+        if !matches!(leg.mode, TransportMode::Shipping | TransportMode::InlandWaterway | TransportMode::PortTransfer)
+            || (window.ends - 1) / MINUTES_PER_DAY == self.now / MINUTES_PER_DAY
+        {
+            return true;
+        }
+        let i = self.network.segment_ids[&leg.segment_id];
+        let Some(link) = self.network.waterways.get(&i) else { return true };
+        let mut start = window.starts;
+        while start < window.ends {
+            let day = start / MINUTES_PER_DAY;
+            let limit = link.limit(day, leg.profile.capacity_units);
+            if load > limit { return false; }
+            let (year, month, date) = date_at_day(day);
+            let days_left = month_length(year.rem_euclid(400) as i32, month) - date + 1;
+            let next = (day + i64::from(days_left)).saturating_mul(MINUTES_PER_DAY).min(window.ends);
+            // For a pre-season booking, today's boarding order decides who
+            // keeps the berth. Count vessels already at sea in both directions.
+            // Their combined load can only drop after this boundary.
+            if booked && start > window.starts {
+                let aboard = self.occupied.get(&leg.segment_id).into_iter().flatten()
+                    .filter_map(|&(id, index)| {
+                        let r = &self.state.reservations[&id];
+                        (r.leg == index && r.status.aboard() && r.next_event()? > start)
+                            .then_some(u64::from(r.plan.load))
+                    }).sum::<u64>();
+                if aboard + u64::from(load) > u64::from(limit) { return false; }
+            } else if !booked && limit < self.network.availability[i].capacity_units
+                && self.calendars[i].earliest(start, next - start, start, |used| {
+                    used.iter().sum::<i64>() + i64::from(load) <= i64::from(limit)
+                }).is_none()
+            {
+                return false;
+            }
+            start = next;
+        }
+        true
+    }
+
     fn fits_current(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic) -> bool {
         self.network.availability(&leg.segment_id).is_some_and(|access| {
             let mut limits = self.directional_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
             limits.line_limit = access.capacity_units;
-            access.open && self.fits(&leg.segment_id, window, load, limits, traffic, &leg.from, true)
+            access.open && self.can_cross(leg, window, load, false)
+                && self.fits(&leg.segment_id, window, load, limits, traffic, &leg.from, true)
         })
     }
 

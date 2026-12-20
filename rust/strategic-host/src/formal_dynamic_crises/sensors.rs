@@ -1,5 +1,6 @@
 use super::super::finance::private_credit::BankStatus;
 use super::*;
+use crate::l0_seasons::Shock;
 use std::borrow::Cow;
 use rayon::prelude::*;
 fn bp(n: f64, d: f64) -> u32 {
@@ -9,7 +10,32 @@ fn bp(n: f64, d: f64) -> u32 {
         0
     }
 }
+impl Indicators {
+    fn food_buffered(&self) -> bool {
+        self.stock_days >= 4. || self.nutrition_bp >= 9500
+    }
+
+    pub(in crate::formal_bootstrap) fn acute_food_shortage(&self) -> bool {
+        self.nutrition_bp < 8000 || self.stock_days < 2. && self.price_bp >= 13_500
+    }
+}
+
 impl InitialWorld {
+    // A poor harvest alone is buffered by stores or imports. Warn early only
+    // when both parts of the existing food-cover recovery test still fail.
+    pub(in crate::formal_bootstrap) fn harvest_warning(
+        &self,
+        district: AdminId,
+        boundary_day: i64,
+        food: &Indicators,
+    ) -> Option<Shock> {
+        if boundary_day <= 0 || food.food_buffered() {
+            return None;
+        }
+        let crop = self.district_crop_day(district, boundary_day - 1)?;
+        crop.severe_loss.then_some(crop.shock)
+    }
+
     fn crisis_government_for_unit(&self, unit: &str) -> Option<&str> {
         let polity = self.sources.polities.get(unit)?;
         let mut owner = self
@@ -120,12 +146,13 @@ impl InitialWorld {
                 // 0.8 nutrition. Failed purchasing power can reach that state
                 // without an expensive food quote, so price stress is not a veto.
                 stressed: node.residents_served > 0.
-                    && (indicators.nutrition_bp < 8000 || stock_days < 2. && price_bp >= 13_500),
+                    && (indicators.acute_food_shortage()
+                        || self.harvest_warning(district, self.clock.current_day(), &indicators).is_some()),
                 // Flow-fed markets can support full rations without accumulating
                 // four days of idle stock. Require sustained actual nourishment
                 // and normalized prices before clearing such a crisis.
                 recovered: indicators.nutrition_bp >= 8000
-                    && (stock_days >= 4. || indicators.nutrition_bp >= 9500)
+                    && indicators.food_buffered()
                     && price_bp <= 12_000,
                 indicators: indicators.clone(),
             };
