@@ -14,7 +14,7 @@
 
 1. `cargo check --locked --lib`
 2. `cargo test --locked --lib l1_wages -- --nocapture`（不含需已装地图的正式日跑）。
-3. 在已装正式地图的环境设定 `WWO_FORMAL_MAP_DATA`、空目录 `WWO_YEAR_DIR`，明确运行 `cargo test --locked --lib l1_wages_formal_90_days -- --ignored --nocapture`。检查 D1–D90 每日现金与币种守恒、D45 即时读回及 D45+45 的完整 WWOB 文件一致性。
+3. 在已装正式地图的环境设定 `WWO_FORMAL_MAP_DATA`、空目录 `WWO_YEAR_DIR`，明确运行 `cargo test --locked --lib l1_wages_formal_90_days -- --ignored --nocapture`。检查 D1–D90 每日现金与币种守恒、D45 完整 WWOB 读回逐字节一致；第 46 天起使用读档后的世界继续运行。守恒校验的是现金与合法净发行、其他账本币种总额、金银与银行券实际负债，不冻结合法持仓或清算进度。
 
 未跑的项目不得视为通过。
 

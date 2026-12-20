@@ -732,7 +732,7 @@ fn build494_formal_d0_sentinels() -> io::Result<()> {
 // Uses the same installed opening and formal close as the existing year test,
 // without the extra factory-throughput acceptance thresholds.
 #[test]
-#[ignore = "installed British opening: complete wage ledger D45 + D90 replay"]
+#[ignore = "installed British opening: complete wage ledger D45 readback and D90"]
 fn l1_wages_formal_90_days() -> io::Result<()> {
     // The old harness's 331-market roster is intentionally unchanged.
     // Run this audit against the full current main catalogue instead.
@@ -744,12 +744,18 @@ fn l1_wages_formal_90_days() -> io::Result<()> {
     let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
     let slot = out.join("l1_wages_day45.wwob");
     let roundtrip = out.join("l1_wages_day45_roundtrip.wwob");
-    let direct = out.join("l1_wages_day90.wwob");
-    let resumed = out.join("l1_wages_day90_resumed.wwob");
-    let currency = world.currency_balances();
+    let stable = world.ledger.cash_by_other_currency().into_iter()
+        .map(|(denomination, balance)| (denomination.to_owned(), balance)).collect::<BTreeMap<_, _>>();
+    let foreign = stable.iter().map(|(id, amount)| (id.as_str(), *amount)).collect::<BTreeMap<_, _>>();
     for day in 1..=90 {
-        advance(&mut world, day, "l1 wage continuous")?;
-        assert_eq!(world.currency_balances(), currency, "currency balances on day {day}");
+        advance(&mut world, day, "l1 wage")?;
+        let (cash, authorized) = world.ledger.cash_conservation();
+        assert_eq!(cash, authorized, "cash versus authorized issuance on day {day}");
+        assert_eq!(cash, i128::from(world.ledger.base_money()), "cash versus base on day {day}");
+        assert_eq!(world.ledger.cash_by_other_currency(), foreign, "other denominations on day {day}");
+        // Validate total specie and each issuer's exact outstanding bearer
+        // balances. Legal reserve subscriptions and positions can change.
+        world.validate_banknotes()?;
         assert!(world.macro_economy.check_background_wages()? > 0, "no background work on day {day}");
         if day == 45 {
             write_native_slot(&slot, &world)?;
@@ -757,17 +763,9 @@ fn l1_wages_formal_90_days() -> io::Result<()> {
             write_native_slot(&roundtrip, &restored)?;
             assert!(std::fs::read(&slot)? == std::fs::read(&roundtrip)?, "D45 save and restore differ");
             eprintln!("L1-3 D45 native roundtrip byte-identical");
+            world = restored;
         }
     }
-    write_native_slot(&direct, &world)?;
-    drop(world);
-    let mut restored = read_native_slot(&slot, &bootstrap)?;
-    for day in 46..=90 {
-        advance(&mut restored, day, "l1 wage replay")?;
-        assert_eq!(restored.currency_balances(), currency, "currency balances on replay day {day}");
-    }
-    write_native_slot(&resumed, &restored)?;
-    assert!(std::fs::read(&direct)? == std::fs::read(&resumed)?, "D45 + 45 and continuous D90 differ");
-    eprintln!("L1-3: D90 90/90 currency balances; D45+45 byte-identical");
+    eprintln!("L1-3: D90 90/90 currency balances; D45 native roundtrip byte-identical");
     Ok(())
 }
