@@ -205,12 +205,18 @@ impl WorldBootstrap {
     }
 
     pub(crate) fn native_opening_for_slot(&self, source: &str, place: Option<&str>,
-        version: Option<u32>, office: bool) -> io::Result<InitialWorld> {
-        self.opening_with_controller(source, place, None, None, version, office, None)
+        version: Option<u32>, office: bool, layout: MarketLayout) -> io::Result<InitialWorld> {
+        self.opening_with_controller(source, place, None, None, version, office, None, layout)
     }
 
     pub(crate) fn restore_using_opening(&self, saved: WorldSnapshot, written_access: Option<bool>,
-        base: Option<Arc<Value>>) -> io::Result<InitialWorld> {
+        base: Option<(MarketLayout, Arc<Value>)>) -> io::Result<InitialWorld> {
+        // Reconstruct firms and their subscription centers with the saved layout.
+        // restore_local still validates the complete key set, units and stocks.
+        let layout = MarketLayout::from_centers(|id| saved.local_markets.as_ref().is_some_and(|m| m.contains_key(id)));
+        if base.as_ref().is_some_and(|(expected, _)| *expected != layout) {
+            return Err(invalid("market layout differs from the native opening"));
+        }
         let version = match &saved.population {
             NativePopulation::Versioned(snapshot) => snapshot.opening_version,
             NativePopulation::Legacy(_) => None,
@@ -223,11 +229,11 @@ impl WorldBootstrap {
         }
         let mut ledger = Ledger::restore(&saved.ledger, true)?;
         let mut world = self.opening_with_controller(&saved.opening, saved.opening_place.as_deref(), None, None, version,
-            saved.opening_appointment.is_some(), Some(&ledger))?;
+            saved.opening_appointment.is_some(), Some(&ledger), layout)?;
         world.native_opening = match base {
-            Some(value) => value,
+            Some((_, value)) => value,
             None => self.native_opening_for_slot(&saved.opening, saved.opening_place.as_deref(), version,
-                saved.opening_appointment.is_some())?.native_opening,
+                saved.opening_appointment.is_some(), layout)?.native_opening,
         };
         if world.opening_appointment != saved.opening_appointment { return Err(invalid("unknown opening appointment")); }
         if let Some(members) = &saved.organization_members {

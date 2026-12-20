@@ -362,8 +362,31 @@ pub struct RegimentalOpeningStation {
     pub source_url: String,
 }
 
+/// The opening determines stock addresses and the subscribers of industrial firms.
+/// A loaded game must keep the same layout on every later market rebuild.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum MarketLayout {
+    Legacy,
+    Commercial,
+}
+
+impl MarketLayout {
+    // These are persisted addresses. Future catalogue additions must not change
+    // the identity of the first commercial opening.
+    pub(crate) const COMMERCIAL_CENTERS: [&'static str; 3] = [
+        "market:center:place:hong_kong",
+        "market:center:hub:cshapes_gw_827:singapore_city",
+        "market:center:hub:cshapes_gw_780:colombo",
+    ];
+
+    pub(crate) fn from_centers(contains: impl Fn(&str) -> bool) -> Self {
+        if Self::COMMERCIAL_CENTERS.into_iter().all(contains) { Self::Commercial } else { Self::Legacy }
+    }
+}
+
 pub struct InitialWorld {
     pub(crate) native_opening: Arc<Value>,
+    market_layout: MarketLayout,
     district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     ai_calendar: Arc<ai::Calendar>,
     technology: tech::TechnologySystem,

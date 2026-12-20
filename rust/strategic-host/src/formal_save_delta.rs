@@ -1,6 +1,7 @@
 //! The neutral world is the schema for one opening. No patch depends on
 //! another save, an in-memory session, or a previous day's ordering.
 use super::*;
+use crate::formal_bootstrap::MarketLayout;
 use crate::transport::{RouteLeg, TransportNetwork};
 
 fn bad() -> io::Error {
@@ -314,10 +315,24 @@ fn batches(fields: &mut serde_json::Map<String, Value>, loading: bool) -> io::Re
     Ok(())
 }
 
+// WWOB v2 can omit every unchanged catchment. Keep the opening and all
+// three owners explicit in commercial deltas, including on day zero.
+// Only the neutral comparison tree is pruned. Legacy deltas stay unchanged.
+pub(crate) fn prepare(mut neutral: Value, layout: MarketLayout) -> io::Result<Value> {
+    if layout == MarketLayout::Commercial {
+        neutral.as_object_mut().and_then(|root| root.remove("opening")).ok_or_else(bad)?;
+        for id in MarketLayout::COMMERCIAL_CENTERS {
+            neutral["local_markets"].get_mut(id).and_then(Value::as_object_mut)
+                .and_then(|row| row.remove("unit")).ok_or_else(bad)?;
+        }
+    }
+    prepare_snapshot(neutral)
+}
+
 // Variant maps preserve pair order. Separate the top-level order from
 // values so that adding the first carry or removing a batch cannot force
 // every opening account and its owner metadata back onto disk.
-pub(crate) fn prepare(mut value: Value) -> io::Result<Value> {
+fn prepare_snapshot(mut value: Value) -> io::Result<Value> {
     value["character"] = serde_json::from_str(value["character"].as_str().ok_or_else(bad)?)?;
     let mut fields = serde_json::Map::new();
     let mut order = Vec::new();
@@ -377,7 +392,7 @@ fn restore_fields(value: &mut Value) -> io::Result<()> {
 }
 
 pub(super) fn pack(world: &InitialWorld) -> io::Result<Value> {
-    let mut snapshot = prepare(world.snapshot())?;
+    let mut snapshot = prepare_snapshot(world.snapshot())?;
     let place = snapshot["opening_place"].clone();
     let version = snapshot["population"]["opening_version"].clone();
     let office = snapshot.get("opening_appointment").is_some();
@@ -400,7 +415,20 @@ pub(super) fn load(
     let place: Option<String> = serde_json::from_value(body[0].take())?;
     let version: Option<u32> = serde_json::from_value(body[1].take())?;
     let office = body[2].as_bool().ok_or_else(bad)?;
-    let opening = bootstrap.native_opening_for_slot(&header.opening, place.as_deref(), version, office)?;
+    // changes() wraps a replacement object in a one-element array. An
+    // unchanged R4 opening was always inherited from the header's base.
+    fn object(value: &Value) -> Option<&serde_json::Map<String, Value>> {
+        value.as_object().or_else(|| value.get(0)?.as_object())
+    }
+    let patch = object(&body[3]).ok_or_else(bad)?;
+    let markets = patch.get("local_markets").and_then(object);
+    let layout = MarketLayout::from_centers(|id| markets.is_some_and(|m| m.contains_key(id)));
+    if patch.get("opening").is_some_and(|source| source.as_str() != Some(header.opening.as_str()))
+        || (body[3].is_object() && patch.contains_key("opening") != (layout == MarketLayout::Commercial))
+    {
+        return Err(bad());
+    }
+    let opening = bootstrap.native_opening_for_slot(&header.opening, place.as_deref(), version, office, layout)?;
     let mut snapshot = expand(body[3].take(), &opening.native_opening)?;
     if snapshot["opening_place"].as_str() != place.as_deref()
         || snapshot["population"]["opening_version"] != json!(version)
@@ -415,6 +443,6 @@ pub(super) fn load(
     bootstrap.restore_using_opening(
         serde_json::from_value(snapshot)?,
         Some(header.written_access.unwrap_or(true)),
-        Some(base),
+        Some((layout, base)),
     )
 }

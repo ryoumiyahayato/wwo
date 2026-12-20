@@ -10,6 +10,7 @@ use std::{
 };
 
 use super::InitialWorld;
+use crate::formal_bootstrap::MarketLayout;
 use super::super::bulk_trade::TradePolicy;
 
 mod alignment;
@@ -116,6 +117,9 @@ fn commercial_cities() -> &'static [CommercialCity] {
 }
 
 pub(super) fn market_coordinates(world: &InitialWorld, place: &str) -> Option<[f64; 2]> {
+    if matches!(world.market_layout, MarketLayout::Legacy) {
+        return world.place_coordinates(place);
+    }
     commercial_identity().market_coordinates.get(place).copied()
         .or_else(|| commercial_cities().iter()
             .find(|city| city.market_place == place && city.transport_v2_node.is_some())
@@ -133,12 +137,10 @@ fn commercial_route(from: &str, to: &str) -> Option<wwo_sim::maritime_backhaul::
 }
 
 fn market_center<'a>(world: &InitialWorld, place: &'a str, unit: &str) -> &'a str {
-    let Some(hub) = commercial_identity().center_aliases.get(place) else { return place; };
-    // An existing released save can still contain stock or paid shipments at
-    // the earlier address. Keep those books intact; canonicalize fresh openings.
-    if world.macro_economy.local.contains_key(&format!("market:center:{place}")) {
+    if matches!(world.market_layout, MarketLayout::Legacy) {
         return place;
     }
+    let Some(hub) = commercial_identity().center_aliases.get(place) else { return place; };
     let network = world.transport.network();
     if network.routing_node(place) == Some(hub.as_str()) && network.unit_at(hub) == Some(unit) {
         hub
@@ -363,13 +365,13 @@ impl MarketBook {
             .collect();
         // Only existing operating V2 endpoints get a trade-facing address.
         // The other opening city records remain in the read-only catalogue.
-        for city in commercial_cities().iter().filter(|city| city.transport_v2_node.is_some()) {
-            let Some(unit) = world.sources.polity_population_bindings().get(&city.polity) else { continue; };
-            let id = format!("market:center:{}", city.market_place);
-            if !world.macro_economy.local.is_empty()
-                && !world.macro_economy.local.contains_key(&id) { continue; }
-            if economy.contains_key(unit) {
-                nodes.entry(id).or_insert_with(|| Node::new(unit));
+        if matches!(world.market_layout, MarketLayout::Commercial) {
+            for city in commercial_cities().iter().filter(|city| city.transport_v2_node.is_some()) {
+                let Some(unit) = world.sources.polity_population_bindings().get(&city.polity) else { continue; };
+                if economy.contains_key(unit) {
+                    let id = format!("market:center:{}", city.market_place);
+                    nodes.entry(id).or_insert_with(|| Node::new(unit));
+                }
             }
         }
         let mut districts = BTreeMap::new();
@@ -1007,7 +1009,33 @@ mod tests {
 
     #[test]
     fn commercial_wave1_opening_keeps_market_ids_unique_and_cash_balanced() {
-        let world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        fn compare(world: &InitialWorld, loaded: InitialWorld) {
+            assert_eq!(loaded.market_layout, world.market_layout);
+            let cash = loaded.ledger.cash_conservation();
+            assert_eq!(cash, world.ledger.cash_conservation());
+            assert_eq!(cash.0, cash.1);
+            assert_eq!(cash.0, i128::from(loaded.ledger.base_money()));
+            loaded.validate_banknotes().unwrap();
+            assert!(loaded.administrative_market_book().unwrap().nodes.keys()
+                .eq(world.administrative_market_book().unwrap().nodes.keys()));
+            assert_eq!(loaded.macro_economy.local.len(), world.macro_economy.local.len());
+            for (id, local) in &world.macro_economy.local {
+                assert_eq!(serde_json::to_value(&loaded.macro_economy.local[id]).unwrap(),
+                    serde_json::to_value(local).unwrap(), "{id}");
+            }
+        }
+
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let round_trip = |world: &InitialWorld| {
+            let path = std::env::temp_dir().join(format!("wwo-market-layout-{}-{:?}.json",
+                std::process::id(), world.market_layout));
+            crate::formal_save::write_native_slot(&path, world).unwrap();
+            let loaded = crate::formal_save::read_native_slot(&path, &bootstrap);
+            std::fs::remove_file(path).unwrap();
+            compare(world, loaded.unwrap());
+        };
+        let world = bootstrap.create("united_states_1900").unwrap();
+        assert_eq!(world.market_layout, MarketLayout::Commercial);
         let book = world.administrative_market_book().unwrap();
         let (actual, authorized) = world.ledger.cash_conservation();
         assert_eq!(actual, authorized);
@@ -1015,13 +1043,45 @@ mod tests {
         world.validate_banknotes().unwrap();
         let rosario = book.nodes.keys().filter(|id| id.ends_with(":rosario")).count();
         assert_eq!(rosario, 1, "fresh opening must have exactly one Rosario");
+        let mut endpoints = BTreeSet::new();
         for city in commercial_cities() {
             let id = format!("market:center:{}", city.market_place);
             if city.transport_v2_node.is_some() {
                 assert!(book.nodes.contains_key(&id), "missing market for {}", city.name_zh);
+                assert!(world.macro_economy.local.contains_key(&id));
+                endpoints.insert(id);
             }
         }
+        assert_eq!(endpoints, BTreeSet::from(MarketLayout::COMMERCIAL_CENTERS.map(String::from)));
         assert!(world.macro_economy.local.keys().all(|id| book.nodes.contains_key(id)));
+        round_trip(&world);
+        let mut partial = world.snapshot();
+        drop(world);
+        assert!(partial["local_markets"].as_object_mut().unwrap()
+            .remove(MarketLayout::COMMERCIAL_CENTERS[0]).is_some());
+        assert!(bootstrap.restore_native(serde_json::from_value(partial).unwrap()).is_err());
+
+        let legacy = WorldBootstrap::finish_opening(bootstrap.native_opening_for_slot(
+            "united_states_1900", None, Some(bootstrap.historical_population.version()),
+            false, MarketLayout::Legacy,
+        ).unwrap()).unwrap();
+        assert_eq!(legacy.market_layout, MarketLayout::Legacy);
+        let book = legacy.administrative_market_book().unwrap();
+        for id in MarketLayout::COMMERCIAL_CENTERS {
+            assert!(!book.nodes.contains_key(id));
+            assert!(!legacy.macro_economy.local.contains_key(id));
+        }
+        let slots = &legacy.district_resources.districts;
+        let installed = !slots.is_empty() && slots.keys()
+            .all(|id| legacy.administrative_opening.market_regions.contains_key(id));
+        if installed {
+            for id in ["market:center:place:rosario", "market:center:hub:argentina_1900:rosario"] {
+                assert!(book.nodes.contains_key(id));
+                assert!(legacy.macro_economy.local.contains_key(id));
+            }
+        }
+        round_trip(&legacy);
+        compare(&legacy, bootstrap.restore_native(serde_json::from_value(legacy.snapshot()).unwrap()).unwrap());
     }
 
     #[test]

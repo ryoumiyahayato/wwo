@@ -3,7 +3,7 @@ use super::{
     historical_places::{historical_place_polity, load_map, load_polities, load_population_bindings, load_regimental_opening_stations},
     local_id, migration, organization_activity::OrganizationActivity,
     organization_registration::{OrganizationDirectory, OrganizationMembers}, read_list, travel_live,
-    InitialWorld, OpeningActivities, OpeningArea, OpeningPerson, OpeningSite, PlayerDay,
+    InitialWorld, MarketLayout, OpeningActivities, OpeningArea, OpeningPerson, OpeningSite, PlayerDay,
     WorldBootstrap, WorldSources, OPENINGS,
 };
 use crate::{
@@ -237,7 +237,7 @@ impl WorldBootstrap {
 
     pub fn create_sovereign(&self, source: &str) -> io::Result<InitialWorld> {
         if !self.sovereign_opening(source) { return Err(invalid("请选择开局日已登记的主权政府")); }
-        let world = self.opening_with_controller(source, None, None, None, Some(self.historical_population.version()), true, None)?;
+        let world = self.opening_with_controller(source, None, None, None, Some(self.historical_population.version()), true, None, MarketLayout::Commercial)?;
         Self::finish_opening(world)
     }
 
@@ -334,12 +334,12 @@ impl WorldBootstrap {
 
     pub(super) fn base_opening_version_at(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>) -> io::Result<InitialWorld> {
-        self.opening_with_controller(source_id, place, prologue, health, version, false, None)
+        self.opening_with_controller(source_id, place, prologue, health, version, false, None, MarketLayout::Commercial)
     }
 
     pub(super) fn opening_with_controller(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
-        saved_ledger: Option<&Ledger>) -> io::Result<InitialWorld> {
+        saved_ledger: Option<&Ledger>, market_layout: MarketLayout) -> io::Result<InitialWorld> {
         let requested = version.unwrap_or(1);
         let sources = if requested == self.historical_population.version() {
             &self.world
@@ -461,6 +461,7 @@ impl WorldBootstrap {
         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
         let macro_economy = MacroEconomy::initialize(Arc::clone(&self.markets), market_seed);
         let mut world = InitialWorld {
+            market_layout,
             native_opening: Arc::new(Value::Null),
             district_resources: Arc::clone(&self.district_resources),
             ai_calendar: Arc::clone(&self.ai_calendar),
@@ -556,13 +557,13 @@ impl WorldBootstrap {
             // Prologue choices are dynamic. Compare them to the same neutral
             // versioned opening that will be available on another machine.
             world.native_opening = if prologue.is_some() {
-                self.opening_with_controller(source_id, place, None, None, version, office, None)?.native_opening
+                self.opening_with_controller(source_id, place, None, None, version, office, None, market_layout)?.native_opening
             } else {
                 // Write explicit IDs for every site. A pre-P76 delta must
                 // leave the component absent, including for runtime workshops.
                 let mut neutral = world.snapshot();
                 neutral.as_object_mut().unwrap().remove("production_methods");
-                Arc::new(crate::formal_save::delta::prepare(neutral)?)
+                Arc::new(crate::formal_save::delta::prepare(neutral, market_layout)?)
             };
         }
         Ok(world)
