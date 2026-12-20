@@ -4,7 +4,7 @@ use super::{FreightLot, FreightState, InitialWorld, Ledger, Plan, TradePolicy, T
 use crate::{
     formal_bootstrap::market_party::{BackgroundPool, MarketFirm, OrgId},
     formal_ledger::PaymentLeg,
-    formal_macro::{RetailQuote, PRICE_SCALE},
+    formal_macro::{FreightMass, RetailQuote, PRICE_SCALE},
     formal_save::invalid,
 };
 use std::{collections::BTreeMap, io};
@@ -22,6 +22,19 @@ struct Terminal {
     import_credit_bp: i64,
     station: String,
     agent: Option<String>,
+    market: BackgroundPool,
+}
+
+// One supplier quote per commodity during proposal collection. Recompute
+// it before each actual booking, after earlier merchants have spent stock.
+struct Supply {
+    market: BackgroundPool,
+    mass: FreightMass,
+    days: f64,
+    liquidity: f64,
+    units: f64,
+    price: i64,
+    ticks: i64,
 }
 
 struct Order {
@@ -333,10 +346,11 @@ impl InitialWorld {
             stations.insert(m.station.clone(), Some(m.party.account.clone()));
         }
         let credit = self.import_credit_bp();
-        let terminals = stations.into_iter().map(|(station, agent)| {
-            let import_credit_bp = self.market_unit_at(&station)
-                .and_then(|unit| credit.get(unit)).copied().unwrap_or(0);
-            Terminal { station, agent, import_credit_bp }
+        let terminals = stations.into_iter().filter_map(|(station, agent)| {
+            let unit = self.market_unit_at(&station)?;
+            let import_credit_bp = credit.get(unit).copied().unwrap_or(0);
+            let market = BackgroundPool { unit: unit.into(), stock: self.stock_center(unit, &station) };
+            Some(Terminal { station, agent, import_credit_bp, market })
         }).collect::<Vec<_>>();
         if self.macro_economy.stock_revision() != before_retry { book = self.inbound_book(); }
         let mut incoming = book.all;
@@ -345,6 +359,7 @@ impl InitialWorld {
         // No receipt that these orders generate is visible to the allocator.
         let mut proposed = Vec::new();
         for (shop, owner) in merchants.iter().enumerate() {
+            crate::formal_bootstrap::step::checkpoint()?;
             // Match the best destination per commodity before choosing how to deploy this shop's cash.
             let mut cash = self.ledger.default_account(&owner.party.firm).unwrap().available;
             if self.work_opening.unfunded_regional_shop(&owner.party.firm, &self.ledger) {
@@ -356,10 +371,11 @@ impl InitialWorld {
             }
             let mut lines = Vec::new();
             for good in &owner.goods {
+                let Some(supply) = self.merchant_supply(owner, good) else { continue };
                 let mut destination: Option<(usize, Order)> = None;
                 for (desk, carrier) in terminals.iter().enumerate() {
                     if owner.station == carrier.station || carrier.agent.as_ref() == Some(&owner.party.account) { continue; }
-                    if let Some(order) = self.arbitrage_offer_with_room(owner, carrier, good, cash, &policy, &incoming, &soon, None) {
+                    if let Some(order) = self.arbitrage_offer_with_room(owner, carrier, good, &supply, cash, &policy, &incoming, &soon, None) {
                         if destination.as_ref().is_none_or(|(_, b)| order.better_destination(b)) {
                             destination = Some((desk, order));
                         }
@@ -424,7 +440,8 @@ impl InitialWorld {
             if cash <= 1 || room.posted + room.restock == 0 { continue; }
             // Stock, deadlines, reservations and protected cash can only
             // tighten this grant; never replace it with a sibling's share.
-            let Some(order) = self.arbitrage_offer_with_room(owner, &terminals[desk], &proposed.good, cash,
+            let Some(supply) = self.merchant_supply(owner, &proposed.good) else { continue };
+            let Some(order) = self.arbitrage_offer_with_room(owner, &terminals[desk], &proposed.good, &supply, cash,
                 &policy, &incoming, &soon, Some(room)) else { continue };
             let center = order.funding.customer.stock.clone();
             let arrives_soon = order.plan.arrival_minute() <= self.spot_cutoff();
@@ -450,57 +467,25 @@ impl InitialWorld {
         &mut self, owner: &Merchant, carrier: &Merchant, good: &str, cash: i64,
         policy: &TradePolicy, incoming: &BTreeMap<(String, String), f64>, soon: &BTreeMap<(String, String), f64>,
     ) -> Option<Order> {
-        let terminal = Terminal { import_credit_bp: 0, station: carrier.station.clone(), agent: Some(carrier.party.account.clone()) };
-        self.arbitrage_offer_with_room(owner, &terminal, good, cash, policy, incoming, soon, None)
+        let unit = self.market_unit_at(&carrier.station)?;
+        let market = BackgroundPool { unit: unit.into(), stock: self.stock_center(unit, &carrier.station) };
+        let terminal = Terminal { import_credit_bp: 0, station: carrier.station.clone(), agent: Some(carrier.party.account.clone()), market };
+        let supply = self.merchant_supply(owner, good)?;
+        self.arbitrage_offer_with_room(owner, &terminal, good, &supply, cash, policy, incoming, soon, None)
     }
 
-    fn arbitrage_offer_with_room(
-        &mut self,
-        owner: &Merchant,
-        carrier: &Terminal,
-        good: &str,
-        cash: i64,
-        policy: &TradePolicy,
-        incoming: &BTreeMap<(String, String), f64>,
-        soon: &BTreeMap<(String, String), f64>,
-        room: Option<Room>,
-    ) -> Option<Order> {
-        let to = &carrier.station;
-        let modes = policy.modes(&owner.station, to, None)?;
-        let source = self.market_unit_at(&owner.place)?.to_owned();
-        let target = self.market_unit_at(to)?.to_owned();
-        let from_stock = self.stock_center(&source, &owner.place);
-        let to_stock = self.stock_center(&target, to);
-        if from_stock == to_stock {
-            return None;
-        }
+    fn merchant_supply(&self, owner: &Merchant, good: &str) -> Option<Supply> {
         let (mass, days, liquidity) = self.macro_economy.freight_terms(good)?;
-        // A shop sees the last publication actually delivered to its own catchment.
-        // The receiving desk can limit a request to funded demand, but cannot
-        // leak its current price into the merchant's forecast.
-        let sale = *self.market_quote_snapshot(&from_stock, &to_stock, good)?;
+        let source = self.market_unit_at(&owner.place)?.to_owned();
+        let from_stock = self.stock_center(&source, &owner.place);
         let buy = self.local_market_quote(&source, &from_stock, good).ok()?;
-        let demand = |center: &str, opening: f64| {
-            if self.macro_economy.last_settlement_hour() == 0 { opening }
-            else { self.macro_economy.local[center].funded_daily_orders(good) }
-        };
-        let key = (to_stock.clone(), good.into());
-        // The buyer sizes today's replenishment against its own stock and paid orders.
-        // A stale inventory report cannot replace this live quantity limit.
-        let daily = demand(&to_stock, sale.demand);
-        let on_hand = self.macro_economy.local[&to_stock].goods[good].inventory;
-        let financing = if source == target { 1. } else { 1. + carrier.import_credit_bp as f64 / 10_000. };
-        let target_units = days * financing * daily - on_hand;
-        let total = incoming.get(&key).copied().unwrap_or_default();
-        let need = crate::formal_bootstrap::bulk_trade::uncovered(target_units,
-            crate::formal_macro::SPOT_DAYS * daily - on_hand,
-            total, soon.get(&key).copied().unwrap_or_default());
-        let daily = demand(&from_stock, buy.demand_units_per_day);
         let settled = self.macro_economy.last_settlement_hour() > 0;
+        let daily = if settled { self.macro_economy.local[&from_stock].funded_daily_orders(good) }
+            else { buy.demand_units_per_day };
         let (spot_reserve, discount_reserve) = merchant_export_reserves(good, settled, daily,
             buy.production_units_per_day, days);
         let mut supply = buy.allocated_stock_units - spot_reserve;
-        if need <= 0. || supply <= 0. {
+        if supply <= 0. {
             return None;
         }
         // A consignment buys physical surplus from the same pool as bulk
@@ -520,26 +505,60 @@ impl InitialWorld {
             }
         }
         let ticks = stock.ask_ticks_at(price);
+        Some(Supply { market: BackgroundPool { unit: source, stock: from_stock },
+            mass, days, liquidity, units: supply, price, ticks })
+    }
+
+    fn arbitrage_offer_with_room(
+        &mut self,
+        owner: &Merchant,
+        carrier: &Terminal,
+        good: &str,
+        supply: &Supply,
+        cash: i64,
+        policy: &TradePolicy,
+        incoming: &BTreeMap<(String, String), f64>,
+        soon: &BTreeMap<(String, String), f64>,
+        room: Option<Room>,
+    ) -> Option<Order> {
+        let to = &carrier.station;
+        let modes = policy.modes(&owner.station, to, None)?;
+        let BackgroundPool { unit: source, stock: from_stock } = &supply.market;
+        let BackgroundPool { unit: target, stock: to_stock } = &carrier.market;
+        if from_stock == to_stock { return None; }
+        let Supply { mass, days, liquidity, units, price, ticks, .. } = *supply;
+        // Only the publication already delivered to this shop may inform its bid.
+        let sale = *self.market_quote_snapshot(from_stock, to_stock, good)?;
         let bid_ticks = sale.unit_centimes.checked_mul(PRICE_SCALE)?;
         if ticks >= bid_ticks {
             return None;
         }
+        // Live inventory and paid orders still limit the buyer's replenishment.
+        let local = &self.macro_economy.local[to_stock];
+        let daily = if self.macro_economy.last_settlement_hour() == 0 { sale.demand }
+            else { local.funded_daily_orders(good) };
+        let on_hand = local.goods[good].inventory;
+        let financing = if source == target { 1. } else { 1. + carrier.import_credit_bp as f64 / 10_000. };
+        let target_units = days * financing * daily - on_hand;
+        let key = (to_stock.clone(), good.into());
+        let total = incoming.get(&key).copied().unwrap_or_default();
+        let need = crate::formal_bootstrap::bulk_trade::uncovered(target_units,
+            crate::formal_macro::SPOT_DAYS * daily - on_hand,
+            total, soon.get(&key).copied().unwrap_or_default());
+        if need <= 0. { return None; }
         // Only the opening allocation can give a zero-balance owner a
         // positive quote limit. Eligibility is checked once per merchant.
         let seed = self.ledger.default_account(&owner.party.firm)?.cash == 0;
-        let spot = self.spot_cash(&target);
+        let spot = self.spot_cash(target);
         let posted = room.map_or(spot, |cap| spot.min(cap.posted));
-        let own = if self.macro_economy.spot_cash_shortfall(&target, &self.ledger) > 0 { 0 } else { self.producer_float(&to_stock) };
+        let own = if self.macro_economy.spot_cash_shortfall(target, &self.ledger) > 0 { 0 } else { self.producer_float(to_stock) };
         let restock_limit = room.map_or(own, |cap| own.min(cap.restock));
         let budget = posted.saturating_add(restock_limit).min(super::MAX_AMOUNT);
         if budget <= 0 {
             return None;
         }
         let now = self.clock.snapshot().total_minutes;
-        let sample = self
-            .transport
-            .quote_service_from_origin(&owner.place, to, &owner.place, modes, 1, now, Traffic::PlayerFreight)
-            .ok()?;
+        let sample = self.transport.merchant_sample(&owner.place, to, modes, now)?;
         if sample.fare_centimes() >= cash {
             return None;
         }
@@ -547,7 +566,7 @@ impl InitialWorld {
         let ceiling = if seed { ceiling.min(1) } else { ceiling };
         let regular_need = target_units - total;
         let need = if sample.arrival_minute() <= self.spot_cutoff() { need } else { regular_need };
-        let physical = need.min(supply).min(liquidity).min(mass.units_fitting(ceiling));
+        let physical = need.min(units).min(liquidity).min(mass.units_fitting(ceiling));
         let scale = 1000 * i128::from(PRICE_SCALE);
         // Bid rounds down, supplier rounds up. Do not lose fractional units at a budget boundary.
         let max_bid = ((i128::from(budget) + 1) * scale - 1) / i128::from(bid_ticks);
@@ -565,13 +584,12 @@ impl InitialWorld {
         let mut quote = |quantity: i64| -> Option<Order> {
             let slots = mass.slots_milli(quantity).ok()?;
             if slots != plan.load_units() {
-                plan = self.transport.quote_service_from_origin(&owner.place, to, &owner.place,
-                    modes, slots, now, Traffic::PlayerFreight).ok()?;
+                plan = self.transport.merchant_resize(&plan, slots)?;
             }
             if plan.arrival_minute() > cutoff && quantity as f64 / 1000. > regular_need { return None; }
-            let ask = self.macro_economy.retail_quote(&source, &from_stock, good, quantity, price).ok()?;
+            let ask = self.macro_economy.retail_quote(source, from_stock, good, quantity, price).ok()?;
             let bid = i64::try_from(i128::from(quantity) * i128::from(bid_ticks) / scale).ok()?;
-            let dues = self.import_duties(&source, &target, Some((&owner.place, to)), bid);
+            let dues = self.import_duties(source, target, Some((&owner.place, to)), bid);
             let duty = Ledger::import_quote_total(&dues).ok()?;
             let fare = plan.fare_centimes();
             let landed = ask.amount_centimes.checked_add(fare)?.checked_add(duty)?;

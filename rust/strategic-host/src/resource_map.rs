@@ -39,6 +39,7 @@ pub struct State {
     pub open: bool,
     strategic: Option<Option<ResourceKind>>,
     overlay: RefCell<Option<CachedOverlay>>,
+    overview: RefCell<Option<(Camera, [u32; 2], i32, Mode, Mesh)>>,
     category_offset: usize,
     category: Option<Category>,
     kind: Option<ResourceType>,
@@ -70,6 +71,19 @@ enum Selection {
 }
 
 impl State {
+    pub fn draw_overview(&self, camera: &Camera, size: [u32; 2], year: i32, mode: Mode, map: &mut Mesh) {
+        let mut cache = self.overview.borrow_mut();
+        if let Some((previous, viewport, date, layer, mesh)) = cache.as_ref() {
+            if previous == camera && *viewport == size && *date == year && *layer == mode {
+                map.append(mesh);
+                return;
+            }
+        }
+        let mesh = resource_overlay::overview(camera, size, year, mode);
+        map.append(&mesh);
+        *cache = Some((camera.clone(), size, year, mode, mesh));
+    }
+
     pub fn new(data: &Path) -> Self {
         Self { suitability: suitability::Directory::open(data), strategic: Some(None), ..Self::default() }
     }

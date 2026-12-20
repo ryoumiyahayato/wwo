@@ -58,8 +58,8 @@ impl Host {
         // Also gate keyboard shortcuts and lingering hits from the prior frame.
         if self.observing() && !matches!(command,
             HudCommand::Page(HudPage::Map) | HudCommand::Clock(_) | HudCommand::Market("open", _)
-            | HudCommand::Menu(HudMenu::None | HudMenu::MapModes | HudMenu::System | HudMenu::Settings)
-            | HudCommand::PlaceFilters(_) | HudCommand::PlaceFilterScroll(_) | HudCommand::MilitaryGrid
+            | HudCommand::Menu(HudMenu::None | HudMenu::System | HudMenu::Settings)
+            | HudCommand::Compass | HudCommand::MapSeal(_) | HudCommand::MilitaryGrid
             | HudCommand::Labels | HudCommand::Fullscreen | HudCommand::Volume(_) | HudCommand::Language(_)
             | HudCommand::MapTheme(_) | HudCommand::Quit | HudCommand::Departure(_)
             | HudCommand::ToggleTransportDetail | HudCommand::CloseTransportDetail) {
@@ -67,28 +67,23 @@ impl Host {
         }
         match command {
             HudCommand::Gameplay(control) => self.gameplay_action(control),
-            HudCommand::PlaceFilters(mode) => {
-                if self.hud.place_filters_open == Some(mode) {
-                    self.hud.place_filters_open = None;
-                } else {
-                    if self.mode != mode {
-                        self.action(Action::Mode(mode));
-                        self.hud.menu = HudMenu::MapModes;
-                    }
-                    self.hud.place_filters_open = Some(mode);
-                    let (_, visible) = formal_ui::place_filter_drawer(self.size, mode);
-                    let filters = formal_ui::place_filters(mode);
-                    let active = filters.iter()
-                        .position(|(filter, _, _)| *filter == self.hud.place_filter(mode)).unwrap_or_default();
-                    self.hud.place_filter_offset = active.min(filters.len() - visible);
+            HudCommand::Compass => {
+                if self.hud.menu.modal() { return; }
+                if self.hud.page != HudPage::Travel && self.hud.page != HudPage::Map {
+                    self.hud_action(HudCommand::Page(HudPage::Map));
+                }
+                self.hud.menu = HudMenu::None;
+                self.hud.messages = false;
+                self.search = None;
+                self.hud.compass.toggle(Instant::now());
+                if !self.hud.compass.open() && self.mode != Mode::Political {
+                    self.action(Action::Mode(Mode::Political));
                 }
             }
-            HudCommand::PlaceFilterScroll(steps) => {
-                if let Some(mode) = self.hud.place_filters_open {
-                    let (_, visible) = formal_ui::place_filter_drawer(self.size, mode);
-                    let max = formal_ui::place_filters(mode).len() - visible;
-                    self.hud.place_filter_offset = self.hud.place_filter_offset.min(max)
-                        .saturating_add_signed(steps as isize).min(max);
+            HudCommand::MapSeal(button) => {
+                if self.hud.menu != HudMenu::None || !matches!(self.hud.page,HudPage::Map|HudPage::Travel) { return; }
+                if let Some(mode) = self.hud.compass.target(button, self.mode) {
+                    self.action(Action::Mode(mode));
                 }
             }
             HudCommand::Page(HudPage::Technology) if self.native_session_active() => {
@@ -167,13 +162,6 @@ impl Host {
                 let previous=self.hud.menu;
                 self.hud.menu=if previous==menu{HudMenu::None}else{menu};
                 self.hud.waiting_slot=false;
-                if menu==HudMenu::MapModes {
-                    self.hud.place_filters_open=None;
-                    self.search=None;
-                    if self.hud.page==HudPage::Market{self.market_command("close",0);}
-                    if self.hud.page==HudPage::Relations{self.emit(Request::Relations{verb:"close",id:""});}
-                    if self.hud.page!=HudPage::Travel {self.hud.page=HudPage::Map;}
-                }
                 self.hud.messages=false;
                 if matches!(self.hud.menu,HudMenu::Save|HudMenu::Load){
                     self.emit(Request::OpenSlots{mode:if menu==HudMenu::Save{"save"}else{"load"}});
@@ -890,17 +878,12 @@ impl Host {
         self.dirty = true;
     }
 
-    pub(super) fn scroll_place_filters(&mut self, point: [f64; 2], steps: f64) -> bool {
+    pub(super) fn scroll_resources(&mut self, point: [f64; 2], steps: f64) -> bool {
         if self.resources_available() && self.resources.scroll_categories(self.size,point,steps) {
             self.dirty = true;
             return true;
         }
-        if self.hud.menu != HudMenu::MapModes { return false; }
-        let Some(mode) = self.hud.place_filters_open else { return false; };
-        let (drawer, _) = formal_ui::place_filter_drawer(self.size, mode);
-        if !lobby::contains(drawer, point) { return false; }
-        self.action(Action::Hud(HudCommand::PlaceFilterScroll(-(steps.signum() as i32))));
-        true
+        false
     }
 
     pub(super) fn scroll_countries(&mut self, point: [f64; 2], steps: f64) -> bool {

@@ -14,7 +14,7 @@ struct View {
     natural_lod: array<vec4f, 2>, // opacity indexed by Z, or -1 for per-page blending
     close_sample: vec3f, // detail weight, streamed, historical survey
     water_clock: u32,
-    road_layer: vec4u, // road-layer isolation (x), lobby (y)
+    road_layer: vec4u, // road-layer isolation (x), lobby (y), previous flag mpp bits (z)
     military_selected: MilitaryMark,
     military_hover: MilitaryMark,
     military_legacy: vec4f, // stored Lambert-93 parent, in grid indices
@@ -571,7 +571,14 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
         let ink_mpp=select(mpp,band,view.viewport.w==1. && mpp<1250. && view.administration.x!=0u);
         let level=u32(max(0.,min(63.,ceil(log2(h*111195./ink_mpp)*4.))-f32(header>>16u)));
         let count=header&65535u;
-        let texel=flag_page(row,count,level,unit,source.y);
+        var texel=flag_page(row,count,level,unit,source.y);
+        // During selection zoom keep the same territorial transform. Only
+        // reuse pixels of this flag that are still in the current directory.
+        if texel.a<0. && view.road_layer.z!=0u {
+            let prior=bitcast<f32>(view.road_layer.z);
+            let old_level=u32(clamp(ceil(log2(h*111195./prior)*4.),0.,63.));
+            if old_level!=level {texel=flag_page(row,count,old_level,unit,source.y);}
+        }
         if texel.a>=0. {
             if pennant {return vec4f(texel.rgb+backing*(1.-texel.a),1.);}
             return vec4f(texel.rgb/max(texel.a,1./255.),texel.a);

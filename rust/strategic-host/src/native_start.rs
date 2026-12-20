@@ -373,6 +373,11 @@ impl NativeSession {
                 _ => {}
             }
         }
+        // Changing the map only dismisses the local market panel. It does not borrow the world.
+        if matches!(request, Request::SetMapMode { .. }) {
+            self.market = None;
+            return Ok(());
+        }
         if self.closing.is_some() && !matches!(request, Request::Clock { .. }) {
             return Err(io::Error::new(io::ErrorKind::WouldBlock, "正在结算当日，请稍后重试。"));
         }
@@ -418,7 +423,6 @@ impl NativeSession {
                 }
             }
             Request::Market { verb, id, site, quantity, token, .. } => self.market_action(verb, id, site, quantity, token)?,
-            Request::SetMapMode { .. } => self.market = None,
             Request::Relations { verb, id } => self.relations_action(verb, id),
             Request::Transport { verb, id } => self.transport_action(verb, id),
             Request::Training { .. } => return Err(io::Error::other("3D 训练仍需从 R68 对照入口启动。")),

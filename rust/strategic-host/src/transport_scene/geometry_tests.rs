@@ -269,16 +269,9 @@ fn every_backbone_can_be_drawn_and_picked_at_a_real_bend() {
 #[test]
 fn overview_fades_routes_before_global_projection() {
     for limit in [1500., 3000., 3800., camera::ENTER] {
-        assert_eq!(
-            route_opacity(camera::MIN_MPP, limit, PlaceFilter::Economy),
-            0.
-        );
-        assert_eq!(
-            route_opacity(camera::MIN_MPP, limit, PlaceFilter::Transport),
-            1.
-        );
-        assert!((route_opacity(limit * 0.7, limit, PlaceFilter::Overview) - 0.5).abs() < 1e-10);
-        assert_eq!(route_opacity(limit, limit, PlaceFilter::Overview), 0.);
-        assert_eq!(route_opacity(20_000., limit, PlaceFilter::Transport), 0.);
+        assert_eq!(route_opacity(camera::MIN_MPP, limit), 1.);
+        assert!((route_opacity(limit * 0.7, limit) - 0.5).abs() < 1e-10);
+        assert_eq!(route_opacity(limit, limit), 0.);
+        assert_eq!(route_opacity(20_000., limit), 0.);
     }
 }

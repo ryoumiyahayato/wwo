@@ -322,7 +322,12 @@ struct BulkNode {
 
 impl BulkTree {
     fn build(net: &TransportNetwork, start: usize, technology: &[u64], load: u32) -> Self {
+        Self::for_traffic(net, start, technology, load, Traffic::Trade)
+    }
+
+    fn for_traffic(net: &TransportNetwork, start: usize, technology: &[u64], load: u32, traffic: Traffic) -> Self {
         use std::{cmp::Reverse, collections::BinaryHeap};
+        let minimize_fare = load == 1 && traffic == Traffic::Trade;
         let mut nodes = vec![BulkNode { parent: usize::MAX, edge: usize::MAX, minutes: u64::MAX }; net.nodes.len()];
         nodes[start].minutes = 0;
         let mut costs = vec![(u64::MAX, u64::MAX); net.nodes.len()];
@@ -332,14 +337,14 @@ impl BulkTree {
             if costs[node] != (fare, minutes) { continue; }
             for arc in &net.outgoing[node] {
                 let edge = &net.segments[arc.segment];
-                // The primary route minimizes fare then minutes. Wider alternatives
+                // The primary bulk route minimizes fare then minutes. Merchant and wider routes
                 // use routing::search's exact (minutes, node) ordering.
-                let next = (if load == 1 { fare + u64::from(edge.profile.cost_units) } else { 0 },
+                let next = (if minimize_fare { fare + u64::from(edge.profile.cost_units) } else { 0 },
                     minutes + u64::from(edge.profile.travel_minutes));
                 if next >= costs[arc.to] || !ModeSet::ALL.contains(edge.mode)
                     || !net.availability[arc.segment].supports(load)
                     || net.freight_limits(arc.segment, edge.profile.capacity_units,
-                        technology.get(node).copied().unwrap_or(0)).class_limit(Traffic::Trade) < load { continue; }
+                        technology.get(node).copied().unwrap_or(0)).class_limit(traffic) < load { continue; }
                 nodes[arc.to] = BulkNode { parent: node, edge: arc.segment, minutes: next.1 };
                 costs[arc.to] = next;
                 queue.push(Reverse((next, arc.to)));
@@ -382,6 +387,7 @@ pub struct Operations {
     calendars: Vec<CapacityCalendar>,
     bulk_routes: std::collections::HashMap<(usize, usize, u8, u32), Option<Arc<BulkRoute>>>,
     bulk_trees: BTreeMap<(usize, u32), BulkTree>,
+    merchant_trees: BTreeMap<usize, BulkTree>,
     fleet_limits: Vec<[u32; 2]>,
     freight_catchments: BTreeMap<String, usize>,
     freight_rates: RwLock<BTreeMap<(usize, u8, bool, Vec<String>), RateTree>>,
@@ -433,7 +439,7 @@ impl Operations {
             for arc in arcs { incoming[arc.to].push((from, arc.segment)); }
         }
         let freight_catchments = Self::freight_catchments(sources, &network);
-        let mut operations = Self { aboard: vec![[0; 4]; network.segments.len()], calendars: (0..network.segments.len()).map(|_| CapacityCalendar::default()).collect(), network, freight_technology, state, incoming, trade_events: BTreeSet::new(), bulk_routes: Default::default(), bulk_trees: BTreeMap::new(), fleet_limits: Vec::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
+        let mut operations = Self { aboard: vec![[0; 4]; network.segments.len()], calendars: (0..network.segments.len()).map(|_| CapacityCalendar::default()).collect(), network, freight_technology, state, incoming, trade_events: BTreeSet::new(), bulk_routes: Default::default(), bulk_trees: BTreeMap::new(), merchant_trees: BTreeMap::new(), fleet_limits: Vec::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, now };
         operations.restore_fleet(now)?;
         if operations.state.next_id == 0 {
             return Err(invalid("运输预约编号无效。"));
@@ -602,6 +608,45 @@ impl Operations {
         let previous=self.plan(reservation).ok_or_else(||invalid("missing held cargo"))?;
         let origin=previous.naval_origin().to_owned();
         self.quote_service_from_origin(from, to, &origin, modes, load, departure, Traffic::Trade)
+    }
+
+    // Only the one-slot graph is stable across fleet and technology changes.
+    // Always price and schedule against the current reservation calendars.
+    pub(crate) fn prepare_merchant_trees(&mut self, origins: &[String]) {
+        use rayon::prelude::*;
+        let net = &self.network;
+        if net.has_naval_restrictions() { return; }
+        let starts = origins.iter().filter_map(|place| net.node_ids.get(net.routing_node(place)?).copied())
+            .filter(|i| !self.merchant_trees.contains_key(i)).collect::<BTreeSet<_>>();
+        let trees: Vec<_> = starts.into_par_iter().map(|start| {
+            (start, BulkTree::for_traffic(net, start, &self.freight_technology, 1, Traffic::PlayerFreight))
+        }).collect();
+        self.merchant_trees.extend(trees);
+    }
+
+    pub(crate) fn merchant_sample(&mut self, from: &str, to: &str, modes: ModeSet, now: i64) -> Option<Plan> {
+        let net = &self.network;
+        if net.has_naval_restrictions() || modes.0 != ModeSet::ALL.0 {
+            return self.quote_service_from_origin(from, to, from, modes, 1, now, Traffic::PlayerFreight).ok();
+        }
+        if now < self.now || from == to { return None; }
+        let start = *net.node_ids.get(net.routing_node(from)?)?;
+        let end = *net.node_ids.get(net.routing_node(to)?)?;
+        let tree = self.merchant_trees.entry(start).or_insert_with(||
+            BulkTree::for_traffic(net, start, &self.freight_technology, 1, Traffic::PlayerFreight));
+        let path = tree.path(net, start, end)?;
+        let route = net.describe(&TransportRequest {
+            from: net.nodes[start].id.clone(), to: net.nodes[end].id.clone(),
+            allowed_modes: modes, capacity_units: 1,
+        }, &path);
+        self.schedule(route, 1, now, Traffic::PlayerFreight, i64::MAX, Some(from)).ok()
+    }
+
+    // Up to the sampled route's bottleneck it remains the fastest route:
+    // increasing load can only remove alternatives from the one-slot graph.
+    pub(crate) fn merchant_resize(&self, sample: &Plan, load: u32) -> Option<Plan> {
+        self.schedule_nominal(Arc::clone(&sample.route), load, sample.departure,
+            Traffic::PlayerFreight, i64::MAX, sample.naval_origin.as_deref(), None).ok()
     }
 
     // A lot is sized to this path's physical bottleneck. Increasing its load up to the
@@ -928,6 +973,7 @@ impl Operations {
         self.network.apply_availability(segment, access).map_err(io::Error::other)?;
         self.bulk_routes.clear();
         self.bulk_trees.clear();
+        self.merchant_trees.clear();
         self.freight_rates.get_mut().unwrap().clear();
         let segment = self.network.segment(segment).expect("known segment").id.as_str();
         self.state.closed.remove(segment);
@@ -965,6 +1011,7 @@ impl Operations {
         self.network.sea_blockades = blocked;
         self.network.availability_revision = self.network.availability_revision.wrapping_add(1);
         self.network.cache.clear(); self.bulk_routes.clear(); self.bulk_trees.clear();
+        self.merchant_trees.clear();
         self.freight_rates.get_mut().unwrap().clear();
         for (id, returning) in interrupted {
             let r = self.state.reservations.get_mut(&id).unwrap();

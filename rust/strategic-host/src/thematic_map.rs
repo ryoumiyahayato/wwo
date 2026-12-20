@@ -73,6 +73,16 @@ impl State {
         }
     }
 
+    // Market hubs belong to both price and capacity maps. Only the district
+    // palette and its legend depend on which economic reading is selected.
+    pub fn markers(&self, mode: Mode) -> Option<ThematicLayer> {
+        match mode {
+            Mode::Economic => Some(ThematicLayer::MarketCapacity),
+            Mode::Political if self.political && self.accents => Some(ThematicLayer::Unrest),
+            _ => None,
+        }
+    }
+
     pub fn command(&mut self, mode: Mode, command: Command) {
         match command {
             Command::Select(ThematicLayer::Unrest) if mode == Mode::Political => self.political = true,
@@ -83,7 +93,7 @@ impl State {
                 _ => {}
             },
             Command::Heat if self.layer(mode).is_some() => self.heat = !self.heat,
-            Command::Accents if self.layer(mode).is_some() => self.accents = !self.accents,
+            Command::Accents if mode == Mode::Political && self.political => self.accents = !self.accents,
             _ => {}
         }
         self.projection = None;
@@ -118,7 +128,7 @@ impl State {
 
     /// The camera cache avoids projecting every district at 60 fps as well.
     pub fn prepare(&mut self, camera: &Camera, size: [u32; 2], mode: Mode) {
-        let Some(layer) = self.layer(mode) else {
+        let Some(layer) = self.markers(mode) else {
             self.projection = None;
             self.mesh = Mesh::default();
             self.labels.clear();
@@ -130,7 +140,6 @@ impl State {
         self.projection = Some((camera.clone(), size, layer));
         self.mesh = Mesh::default();
         self.labels.clear();
-        if !self.accents { return; }
         let Some(snapshot) = self.cache.snapshot() else { return; };
         let screen = |coordinates| camera.project(coordinates, size).map(|p| p.map(|x| x as f32))
             .filter(|p| p.iter().all(|x| x.is_finite()))
@@ -191,10 +200,13 @@ impl State {
     }
 
     pub fn draw_layer(&self, formal: &Display<'_>, occupied: &mut Vec<[f32; 4]>, map: &mut Mesh, text: &mut Mesh) {
-        if self.layer(formal.mode).is_none() { return; }
+        if self.markers(formal.mode).is_none() { return; }
         let offset = map.vertices.len() as u32;
         map.vertices.extend(self.mesh.vertices.iter().copied());
         map.indices.extend(self.mesh.indices.iter().map(|i| i + offset));
+        // The base economy already labels cities. Add market names only
+        // with the capacity reading to avoid duplicate place captions.
+        if self.layer(formal.mode).is_none() || !formal.labels || !formal.can_read_world() { return; }
         let mut count = 0;
         for label in &self.labels {
             let width = formal.skin.width(&label.name, 0);
@@ -247,11 +259,8 @@ impl State {
         formal.row(panels, text, hits, [x + 16. + half, y + 6., half, 27.], "市场能力",
             Some(Action::Thematic(Command::Select(ThematicLayer::MarketCapacity))), layer.is_some());
         let Some(layer) = layer else { return; };
-        formal.row(panels, text, hits, [x + 8., y + 42., half, 25.], "热力底色",
+        formal.row(panels, text, hits, [x + 8., y + 42., width - 16., 25.], "热力底色",
             Some(Action::Thematic(Command::Heat)), self.heat);
-        formal.row(panels, text, hits, [x + 16. + half, y + 42., half, 25.],
-            if layer == ThematicLayer::Unrest { "危机警示" } else { "枢纽与辐射" },
-            Some(Action::Thematic(Command::Accents)), self.accents);
         let Some(snapshot) = self.cache.snapshot() else {
             formal.skin.text(text, "正式世界未连接，暂无专题读数", 0, [x + 12., y + 80.], width - 24., [220, 211, 189, 255]);
             return;

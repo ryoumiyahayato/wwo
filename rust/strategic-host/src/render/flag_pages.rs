@@ -137,6 +137,7 @@ pub(super) struct Pages {
     wanted: BTreeSet<Key>,
     required: BTreeSet<Key>,
     bias: u32,
+    pub(super) last_complete_scale: f32,
     job: Option<Job>,
     pub(super) ink: wgpu::Texture,
     capacity: usize,
@@ -155,6 +156,7 @@ impl Pages {
             wanted: BTreeSet::new(),
             required: BTreeSet::new(),
             bias: 0,
+            last_complete_scale: 0.,
             job: None,
             ink: texture.clone(),
             capacity: 0,
@@ -172,6 +174,7 @@ impl Pages {
     // belongs to the renderer and is already needed by the other mode.
     pub fn suspend(&mut self, poses: &wgpu::Texture) {
         self.ink = poses.clone();
+        self.last_complete_scale = 0.;
         self.last = None;
         self.coverage = None;
     }
@@ -190,6 +193,15 @@ impl Pages {
         self.wanted
             .iter()
             .any(|key| !self.resident.contains_key(key))
+    }
+
+    pub fn remember_complete_scale(&mut self, camera: &Camera, legacy: bool) {
+        if self.missing_visible() { return; }
+        let start = crate::flag_territory::FLAG_START_MPP;
+        let mpp = if camera.blend() == 1. && camera.mpp < 2. * start && !legacy {
+            if camera.mpp < 1.5 * start { start } else { 1.5 * start }
+        } else { camera.mpp };
+        self.last_complete_scale = mpp as f32 * (self.bias as f32 * 0.25).exp2();
     }
 
     pub fn update(

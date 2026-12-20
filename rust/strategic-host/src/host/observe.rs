@@ -349,7 +349,7 @@ impl Host {
                 "pointer_moves":self.trial.pointer_moves,
                 "pointer":self.cursor,
                 "cache_expiring":self.cached.keys().any(|id| !self.candidate.contains(id)),
-                "moving":self.trial.drag_frame || self.trial.movement.is_some() || self.focus.is_some() || self.velocity[0].hypot(self.velocity[1])>9.,
+                "moving":self.trial.drag_frame || self.trial.movement.is_some() || self.selection_zoom.is_some() || self.focus.is_some() || self.velocity[0].hypot(self.velocity[1])>9.,
                 "jump":self.jump_started.is_some(),
                 "dirty":self.dirty,
                 "loading":self.loading(),
@@ -442,7 +442,7 @@ impl Host {
             "wheel"=>{
                 let point=[input.x,input.y];
                 if !self.scroll_population_debug(point,input.steps) && !self.scroll_countries(point,input.steps)
-                    && !self.scroll_place_filters(point,input.steps) {self.zoom(point,input.steps);}
+                    && !self.scroll_resources(point,input.steps) {self.zoom(point,input.steps);}
             }
             "drag"=>{
                 self.velocity=[0.;2];

@@ -5,7 +5,7 @@ pub(crate) mod floating;
 use crate::{camera::Camera,overlay::{Atlas,Mesh},world::{Place,World}};
 use std::cmp::Ordering;
 use std::collections::HashSet;
-use crate::{map_facilities::{self, Facility, PlaceFilter}, map_markers};
+use crate::{map_facilities::{self, Facility}, map_markers};
 #[derive(Clone,Copy)]
 pub enum Ink { HudArtGlass, ClockGears, Solid, Text, CountryText, Flag, HudArt, HudText, Instrument, MenuArt, PrologueArt, ProloguePaper, OpeningCloud, Loading, HistoryLight }
 
@@ -19,6 +19,8 @@ const LINE:[u8;4]=[92,94,84,230];
 pub enum Mode { Geographic, Political, Economic, Military }
 impl Mode {
     pub fn index(self)->u8 {self as u8}
+    pub fn transport_overlay(self)->bool {matches!(self,Self::Political|Self::Economic)}
+    pub fn landmarks(self)->bool {matches!(self,Self::Geographic|Self::Political)}
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Object {Place(usize),Polity(usize),Administration(usize)}
@@ -42,7 +44,6 @@ pub enum CountryAction {Close,Back,Record,Directory,Page(i32),Region(usize),Boun
 #[derive(Clone,Copy)]
 pub enum Action {
     Mode(Mode),Home,Back,Search,Close,Details,Locate,Select(Object),Country(CountryAction),DeskSurface,
-    PlaceFilter(Mode,PlaceFilter),
     Hud(crate::formal_ui::Command),
     Resources(crate::resource_map::Command),
     Thematic(crate::thematic_map::Command),
@@ -71,8 +72,10 @@ pub struct Ui<'a> {
     pub search_results:&'a [Object],
     pub econ_label:&'a str,
     pub econ_legend:&'a [(String,[u8;4])],
-    pub resources: Option<&'a crate::resource_map::State>,
-    pub thematic: Option<&'a crate::thematic_map::State>,
+    pub resources: &'a crate::resource_map::State,
+    pub resource_controls: bool,
+    pub thematic: &'a crate::thematic_map::State,
+    pub thematic_controls: bool,
     pub thematic_hover: Option<crate::administrative::AdminId>,
     pub year: i32,
     pub labels:bool,
@@ -114,23 +117,6 @@ fn panel(m:&mut Mesh,x:f32,y:f32,w:f32,h:f32) {
 }
 fn intersects([x,y,w,h]:[f32;4],[a,b,c,d]:[f32;4])->bool{x<a+c && x+w>a && y<b+d && y+h>b}
 
-fn place_visible(ui:&Ui<'_>,place:&Place,kind:&str,facility:Option<Facility>)->bool {
-    let filter=ui.formal.hud.place_filter(ui.mode);
-    if filter!=PlaceFilter::Overview {
-        return filter.visible(place,kind,facility);
-    }
-    match ui.mode {
-        Mode::Geographic=>true,
-        Mode::Political=>matches!(facility, Some(Facility::Industrial|Facility::Mining)) || kind=="port" || facility.is_none_or(|facility|facility.mode()==Mode::Political)
-            && !PlaceFilter::Military.visible(place,kind,facility)
-            && !PlaceFilter::Transport.visible(place,kind,facility),
-        Mode::Economic=>matches!(kind,"capital"|"city"|"town"|"station"|"bridge"|"port")
-            || PlaceFilter::Economy.visible(place,kind,facility) || PlaceFilter::Aviation.visible(place,kind,facility),
-        Mode::Military=>PlaceFilter::Military.visible(place,kind,facility) ||
-            matches!(kind,"capital"|"admin_primary"|"admin_secondary"|"city"|"bridge"|"station"|"port"),
-    }
-}
-
 fn fade_new(mesh:&mut Mesh,first:usize,alpha:f32) {
     if alpha<1. {
         for vertex in &mut mesh.vertices[first..] {
@@ -147,8 +133,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
     let [w,h]=ui.size.map(|n|n as f32);
     let skin=ui.formal.skin;
     let regional=ui.camera.level!=crate::camera::Level::World;
-    let overview=ui.mode==Mode::Political && !ui.formal.population_debug
-        && ui.formal.hud.place_filter(ui.mode)==PlaceFilter::Overview;
+    let overview=ui.mode==Mode::Political && !ui.formal.population_debug;
     let mut candidates=Vec::new();
     for (index,place) in world.places.iter().enumerate() {
         let kind=map_facilities::symbol(&place.symbol);
@@ -159,7 +144,8 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         // sprite. Keep miniature references and non-urban map objects opt-in.
         let name_only=regional && urban && !place.reference && facility.is_none() && !place.display_symbol;
         let filter_kind=if kind=="settlement" && facility.is_none() {"town"} else {kind};
-        let ordinary_marker=ui.labels && (place.display_symbol || name_only) && place_visible(ui,place,filter_kind,facility);
+        let ordinary_marker=ui.labels && (place.display_symbol || name_only)
+            && map_facilities::visible(ui.mode,place,filter_kind,facility);
         let population_marker=ui.formal.population_debug && place.selectable &&
             matches!(kind,"capital"|"admin_primary"|"admin_secondary"|"city"|"town"|"village");
         if !(ordinary_marker || population_marker) || !active(ui.date,&place.from_date,&place.to_date) {continue;}
@@ -182,6 +168,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         let tier=if regional && ordinary_marker {Tier::classify(world,ui.formal.written_world,ui.date,place,kind,facility)} else {None};
         let opacity=if overview && !chosen {
             let end=limit.min(match tier {
+                _ if map_facilities::military(place)=>limit,
                 _ if facility.is_some()=>125.,
                 Some(Tier::Capital)=>limit,
                 Some(Tier::Hub)=>1250.,
@@ -221,7 +208,9 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
             map_markers::glyph(map,"station",[x+px/2.,y+px/2.],px,ink);
         } else {
             let asset=format!("map_{kind}");
-            let alpha=if overview || tier==Some(Tier::Town) && !ui.formal.population_debug {opacity} else {1.};
+            let alpha=if overview && tier==Some(Tier::Capital) && !chosen {
+                opacity*(1.-crate::camera::smooth(1025.,1250.,ui.camera.mpp) as f32)
+            } else if overview || tier==Some(Tier::Town) && !ui.formal.population_debug {opacity} else {1.};
             skin.tinted_sprite(art,&asset,[x-1.25,y-1.25,px+2.5,px+2.5],city_nameplates::fade([25,38,36,217],alpha));
             let color=if place.selectable {[255;4]} else {[184,184,184,153]};
             skin.tinted_sprite(art,&asset,[x,y,px,px],city_nameplates::fade(color,alpha));
@@ -318,7 +307,7 @@ pub(crate) fn place_card(selected:Option<Object>,map_page:bool)->Option<usize> {
 fn card_topic(world:&World,i:usize,mode:Mode,date:&str)->Option<Mode> {
             let place=&world.places[i];
             let facility=Facility::at(place,date);
-            if PlaceFilter::Military.visible(place,&place.symbol,facility) {
+            if map_facilities::military(place) {
                 Some(Mode::Military)
             } else { facility.map(Facility::mode).or(match map_facilities::symbol(&place.symbol) {
                 "historic_site"|"castle"|"fort"|"monument"|"religious"|"eiffel"|"clock_tower"|"pyramids"=>Some(Mode::Geographic),
@@ -366,14 +355,21 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     if let Some((_,_,rect))=card {occupied.push(rect);}
     if ui.gameplay_visible && ui.formal.hud.desk.drawer!=crate::formal_ui::gameplay::Drawer::Closed {occupied.push(ui.formal.hud.drawer_bounds(ui.size));}
     if let Some(rect)=ui.formal.page_rect(){occupied.push(rect);}
-    if let Some(thematic)=ui.thematic {
-        occupied.extend(thematic.interaction_bounds(ui.size,ui.mode));
-        thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
+    let resource_detail=ui.resource_controls && ui.resources.open;
+    let map_page=ui.formal.hud.page==crate::formal_ui::Page::Map && !ui.formal.hud.market_map
+        && !ui.formal.population_debug;
+    if ui.thematic_controls {
+        occupied.extend(ui.thematic.interaction_bounds(ui.size,ui.mode));
     }
-    if let Some(resources)=ui.resources.filter(|resources| resources.open) {
+    if resource_detail {
         occupied.push(crate::resource_map::bounds(ui.size));
-        crate::resource_map::draw_layer(resources,ui.camera,ui.size,ui.year,&mut map,&mut hits);
-        crate::resource_map::draw_labels(resources,ui.camera,ui.size,ui.year,&ui.formal,&mut marker_type);
+        crate::resource_map::draw_layer(ui.resources,ui.camera,ui.size,ui.year,&mut map,&mut hits);
+        crate::resource_map::draw_labels(ui.resources,ui.camera,ui.size,ui.year,&ui.formal,&mut marker_type);
+    } else if map_page && ui.labels && ui.mode!=Mode::Military {
+        ui.resources.draw_overview(ui.camera,ui.size,ui.year,ui.mode,&mut map);
+    }
+    if map_page {
+        ui.thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
     }
     let opening_stations = match ui.selected {
         Some(Object::Place(index)) if ui.details && ui.mode == Mode::Military => ui.formal.written_world
@@ -397,15 +393,13 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             * if label.rank>3 {1.-crate::camera::smooth(1025.,1250.,m)} else {1.}) as f32;
         if readable {
             let Some(mut layout) = country_labels::layout(ui.formal.skin, label.name, label.xy, label.territory, &projection) else {continue;};
-            if ui.formal.hud.place_filter(ui.mode)==PlaceFilter::Overview {
-                if let Object::Polity(i)=label.object {
-                    let polity=&world.polities[i];
-                    if !polity.display_only && !polity.capital.is_empty() {
-                        if let Some(point)=ui.camera.project(polity.capital_coordinates,ui.size) {
-                            // Allow for the sprite outline and the difference
-                            // between the polity and place coordinates.
-                            layout.clear_capital(point.map(|v|v as f32),map_markers::PLACE_SIZE*0.5+5.);
-                        }
+            if let Object::Polity(i)=label.object {
+                let polity=&world.polities[i];
+                if !polity.display_only && !polity.capital.is_empty() {
+                    if let Some(point)=ui.camera.project(polity.capital_coordinates,ui.size) {
+                        // Allow for the sprite outline and the difference
+                        // between the polity and place coordinates.
+                        layout.clear_capital(point.map(|v|v as f32),map_markers::PLACE_SIZE*0.5+5.);
                     }
                 }
             }
@@ -430,6 +424,21 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         ui.formal.ink_block(&mut map,[x+pad,y-3.,length,10.]);
         fade_new(&mut map,first,alpha);
         hits.push(Hit{area,action:Action::Select(label.object)});
+    }
+    // At globe scale the place catalogue suppresses city sprites. The polity
+    // record still locates its capital, including cities without a sprite.
+    if ui.labels && ui.mode==Mode::Political && ui.camera.level==crate::camera::Level::World {
+        for (i,p) in world.polities.iter().enumerate() {
+            if p.rank>2 || p.display_only || p.capital.is_empty() || !p.active(ui.date) {continue;}
+            let Some(point)=projection.project(crate::camera::frame(p.capital_coordinates)[2]) else {continue;};
+            let [x,y]=point.map(|v|v as f32);
+            let area=[x-8.,y-8.,16.,16.];
+            if x<8. || x>w-8. || occupied.iter().any(|&old|intersects(area,old)) || y<8. || y>h-8. {continue;}
+            city_nameplates::capital_star(&mut map,[x,y+1.],[25,38,36,220]);
+            city_nameplates::capital_star(&mut map,[x,y],[246,207,126,255]);
+            occupied.push(area);
+            hits.push(Hit{area,action:Action::Select(Object::Polity(i))});
+        }
     }
     place_symbols(world,&ui,&mut occupied,markers,&mut marker_art,&mut marker_type,&mut map,&mut hits);
     let skin=ui.formal.skin;
@@ -519,7 +528,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     }
     let mut debug_right=145.;
     if crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some())
-        && ui.thematic.is_none_or(|thematic|thematic.layer(ui.mode).is_none()) {
+        && ui.thematic.layer(ui.mode).is_none() {
         let geographic=ui.mode==Mode::Geographic;
         let title=if geographic {skin.choose("自然资源","Natural resources")} else {ui.econ_label};
         let legend=if geographic {&[][..]} else {ui.econ_legend};
@@ -528,7 +537,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         }).clamp(219.,374.);
         let x=w-width-17.;
         let lines=legend.len();
-        let extra=if ui.resources.is_some(){28.}else{0.};
+        let extra=if ui.resource_controls {28.}else{0.};
         panel(&mut panels,x,121.,width,51.+lines as f32*20.+extra);
         skin.text(&mut hud_type,title,0,[x+12.,130.],width-24.,LIGHT);
         for (i,(value,color)) in legend.iter().enumerate() {
@@ -536,7 +545,8 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             panels.rect(x+12.,y+6.,13.,10.,*color);
             skin.text(&mut hud_type,value,0,[x+34.,y],width-46.,SUBTLE);
         }
-        if let Some(resources)=ui.resources {
+        if ui.resource_controls {
+            let resources=ui.resources;
             ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+12.,166.+lines as f32*20.,width-24.,25.],
                 skin.choose("资源分布","Resources"),Some(Action::Resources(crate::resource_map::Command::Toggle)),resources.open);
             if resources.open {
@@ -545,9 +555,9 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         }
         debug_right=182.+lines as f32*20.+extra;
     }
-    if let Some(thematic)=ui.thematic {
-        thematic.draw_panel(&ui.formal,ui.thematic_hover,&mut panels,&mut hud_type,&mut hits);
-        if ui.mode == Mode::Economic && thematic.layer(ui.mode).is_some() {debug_right=350.;}
+    if ui.thematic_controls {
+        ui.thematic.draw_panel(&ui.formal,ui.thematic_hover,&mut panels,&mut hud_type,&mut hits);
+        if ui.mode == Mode::Economic && ui.thematic.layer(ui.mode).is_some() {debug_right=350.;}
     }
     if ui.formal.hud.market_map && ui.formal.hud.menu==crate::formal_ui::Menu::None {
         if let Some(market)=ui.formal.session.and_then(|s|s.market.as_ref()) {

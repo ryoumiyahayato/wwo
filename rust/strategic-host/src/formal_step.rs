@@ -175,6 +175,9 @@ impl InitialWorld {
             }).collect::<Vec<_>>();
             self.transport.prepare_bulk_trees(&stations);
         }
+        let origins = self.organizations().filter(|org| org.is_merchant()).skip(slot as usize)
+            .step_by(24).map(|org| org.place.clone()).collect::<Vec<_>>();
+        self.transport.prepare_merchant_trees(&origins);
         mark("prepare_bulk_trees");
         match slot {
             2 => { self.prepare_migration_links(hour / 24 + 1); mark("prepare_migration_links"); }

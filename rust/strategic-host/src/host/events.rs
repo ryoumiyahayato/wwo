@@ -318,6 +318,8 @@ impl Host {
                     self.select(None);
                 }else if self.transport_selection.is_some(){
                     self.select_transport(None);
+                }else if self.hud.compass.open(){
+                    self.hud_action(HudCommand::Compass);
                 }else{
                     self.hud.menu=HudMenu::System;
                 }
@@ -451,7 +453,12 @@ impl Host {
             self.select_transport(None);
             self.military_pick=None;
             self.selected_army=None;
+            self.pending_army=None;
+            self.published_cell=None;
             self.staff_map=Default::default();
+            self.published_map=None;
+            self.last_grid_km=None;
+            if let Some(catalogue)=&mut self.city_models { catalogue.idle_plans(); }
             self.battle_terrain = None;
             if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
             if connected && self.lobby_page == lobby::Page::Prologue {
@@ -465,6 +472,7 @@ impl Host {
             self.selected=None;self.details=false;self.country=None;self.country_click=None;
             self.search=None;self.history.clear();self.focus=None;self.velocity=[0.;2];self.hits.clear();
             self.mode=Mode::Political;
+            self.selection_zoom=None;
             self.camera.reset(self.size);
             self.camera.local_models=self.landmarks.is_some();
             if let Some(point)=self.state.session.as_ref().and_then(|s| <[f64;2]>::try_from(s.coordinates.as_slice()).ok()) {
@@ -653,6 +661,7 @@ impl Host {
                 if left { self.world_view_changed(true, false, now); }
             }
         }
+        self.resolve_army_selection();
         wwo_map_lab::runtime_perf::clock(self.state.session.as_ref()
             .map(|s| (s.total_minutes, if s.paused { 0 } else { s.speed })));
         if self.battle_view.as_ref().is_some_and(|view|
@@ -1020,6 +1029,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
                 self.last_frame_start=Instant::now();
                 self.advance_movement();
+                self.advance_selection_zoom();
                 let result=if self.meeting_active() {self.draw_meeting()} else {
                     if let Some(m)=self.meeting_mut(){m.cancel();}
                     self.draw()
@@ -1228,7 +1238,7 @@ impl ApplicationHandler<HostEvent> for Host {
                 if self.scroll_gameplay(self.cursor,steps) {return;}
                 if self.scroll_population_debug(self.cursor,steps) {return;}
                 if self.scroll_countries(self.cursor,steps) {return;}
-                if self.scroll_place_filters(self.cursor,steps) {return;}
+                if self.scroll_resources(self.cursor,steps) {return;}
                 let [w,h]=self.size.map(|n|n as f32);
                 let [x,y,width,height]=formal_ui::message_rect([w,h],((h+16.)*0.5).max(190.));
                 if self.hud.messages && (f64::from(x)..=f64::from(x+width)).contains(&self.cursor[0]) && (f64::from(y)..=f64::from(y+height)).contains(&self.cursor[1]){
@@ -1272,6 +1282,8 @@ impl ApplicationHandler<HostEvent> for Host {
             self.trial.record_idle_city_memory(now,&self.camera,self.city_models.as_ref(),renderer);
         }
         self.animate_opening(now);
+        self.dirty |= self.hud.compass.advance(now);
+        self.dirty |= self.selection_zoom.is_some();
         if self.hud.menu!=HudMenu::None {self.hud.clock_drag=None;}
         if let Some(s)=self.state.session.as_ref(){self.hud.mechanical.update(now,formal_ui::clock_index(Some(s)),s.clock_ack,self.hud.clock_drag,if s.paused{0}else{s.speed});}
         if self.screenshot_status.as_ref().is_some_and(|(at,_)|at.elapsed()>Duration::from_secs(7)){
@@ -1395,6 +1407,7 @@ impl ApplicationHandler<HostEvent> for Host {
             let pending = self.dirty || fading || gpu_uploading || (self.trial.timing && !self.trial.passive_timing);
             let due=now.saturating_duration_since(self.last_present)>=Duration::from_millis(33);
             if (pending && due) || !self.trial.captures.is_empty() {
+                self.advance_selection_zoom();
                 if let Err(error)=self.draw(){self.set_fatal("render.offscreen",&error);event_loop.exit();}
             }
         }

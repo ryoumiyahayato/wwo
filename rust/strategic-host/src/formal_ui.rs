@@ -1,5 +1,6 @@
 use crate::{overlay::Mesh, ui::{Action,CountryAction,CountryPanel,CountryView,Hit,Mode}, camera::Camera,
     world::{Admin,Polity,World}};
+pub(crate) mod compass;
 pub(crate) mod gameplay;
 pub(crate) mod system_glyphs;
 use serde::Deserialize;
@@ -621,7 +622,7 @@ fn cjk_closing_punctuation(ch: char) -> bool {
 #[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
 pub enum Page {#[default] Map,Finance,Technology,Market,Property,Relations,Character,Travel}
 #[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
-pub enum Menu {#[default] None,MapModes,System,Settings,Save,Load,Overwrite(u8),Departure}
+pub enum Menu {#[default] None,System,Settings,Save,Load,Overwrite(u8),Departure}
 impl Menu {
     pub fn modal(self)->bool {matches!(self,Self::Settings|Self::Save|Self::Load|Self::Overwrite(_)|Self::Departure)}
 }
@@ -632,9 +633,7 @@ pub struct Hud {
     pub(crate) floating: crate::ui::floating::Layout,
     pub desk: gameplay::Desk,
     pub page:Page,pub menu:Menu,pub messages:bool,pub message_offset:usize,pub tech:Tech,pub milestone:usize,
-    pub place_filters:[PlaceFilter;4],
-    pub place_filters_open:Option<Mode>,
-    pub place_filter_offset:usize,
+    pub(crate) compass:compass::Compass,
     pub clock_origin:Option<[f64;2]>,
     pub mechanical:crate::mechanical::Mechanical,
     pub waiting_slot:bool,pub fullscreen:bool,pub clock_drag:Option<f32>,pub military_grid:bool,
@@ -658,14 +657,11 @@ impl Hud {
     pub(crate) fn country_bounds(&self, country: CountryPanel, size: [u32;2]) -> [f32;4] {
         self.floating.bounds(crate::ui::floating::Kind::Country,size,country.rect(size))
     }
-    pub fn place_filter(&self,mode:Mode)->PlaceFilter {
-        self.place_filters[mode.index() as usize]
-    }
 }
 #[derive(Clone,Copy)]
 pub enum Command {
     Gameplay(gameplay::Control),
-    Page(Page),Menu(Menu),PlaceFilters(Mode),PlaceFilterScroll(i32),Messages,MessageScroll(i32),Technology(Tech),Milestone(usize),
+    Page(Page),Menu(Menu),Compass,MapSeal(Mode),Messages,MessageScroll(i32),Technology(Tech),Milestone(usize),
     FinancePage(usize),Clock(u32),Player,LocatePlayer,PlayerCountry,Slot(u8),SlotDiagnostic(u8),ConfirmSlot(u8),MessageLink(usize),
     Labels,Fullscreen,MilitaryGrid,Quit,PlayerMarker,Volume(u8),Language(bool),MapTheme(crate::interface::MapStyleTheme),
     Market(&'static str,usize),MarketScroll(i32),
@@ -924,6 +920,7 @@ impl Display<'_> {
             }
           }
         }
+        self.draw_compass_seals(panels,text,hits);
         instrument.rect(cx-radius,h-radius,radius*2.,radius,[255;4]);
         for (r,width,color) in [(radius+14.,8.,RIM),(radius+14.,4.,BRASS),(radius+18.,1.3,IVORY),(radius+0.8,2.2,BRASS)] {
             arc(panels,[cx,h],r,std::f32::consts::PI,std::f32::consts::TAU,width,color);
@@ -932,7 +929,7 @@ impl Display<'_> {
             let a=std::f32::consts::PI*(1.+i as f32/20.);
             panels.line([cx+a.cos()*(radius+11.),h+a.sin()*(radius+11.)],[cx+a.cos()*(radius+17.),h+a.sin()*(radius+17.)],1.1,RIM);
         }
-        Self::hit(hits,[cx-radius-20.,h-radius-20.,2.*radius+40.,radius+20.],Command::Menu(Menu::MapModes));
+        Self::hit(hits,[cx-radius-20.,h-radius-20.,2.*radius+40.,radius+20.],Command::Compass);
         let center=((116.+20.+h-120.)*0.5).max(190.);
         if !observer && !matches!(self.hud.menu,Menu::System|Menu::Settings|Menu::Save|Menu::Load|Menu::Overwrite(_)|Menu::Departure){
             visual.sprite(art,"messages",[w-36.,center-61.,36.,122.]);
@@ -1696,55 +1693,11 @@ impl Display<'_> {
         }
     }
 
-    fn map_modes(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,[x,y,width,_]:[f32;4]) {
-        let mut top=y+37.;
-        for (mode,zh,en) in MAP_MODE_ROWS {
-            let label=self.skin.choose(zh,en);
-            let active=self.mode==mode;
-            let target=if active{Mode::Geographic}else{mode};
-            self.row(m,t,hits,[x+13.,top,width-26.,27.],label,Some(Action::Mode(target)),active);
-            let right=x+width-13.;
-            let open=self.hud.place_filters_open==Some(mode);
-            let filter=self.hud.place_filter(mode);
-            let filters=place_filters(mode);
-            if filter!=PlaceFilter::Overview {
-                if let Some(&(_,zh,en))=filters.iter().find(|(choice,_,_)|*choice==filter) {
-                    let selected=self.skin.choose(zh,en);
-                    let span=self.skin.width(selected,0).min(150.);
-                    self.skin.text(t,selected,0,[right-40.-span,top+4.],span+1.,MUTED);
-                }
-            }
-            let [cx,cy]=[right-15.,top+13.5];
-            let direction=if open{-1.}else{1.};
-            m.line([right-31.,top+4.],[right-31.,top+23.],1.,RIM);
-            m.line([cx-4.5,cy-2.*direction],[cx,cy+2.5*direction],1.5,IVORY);
-            m.line([cx,cy+2.5*direction],[cx+4.5,cy-2.*direction],1.5,IVORY);
-            Self::hit(hits,[right-31.,top,31.,27.],Command::PlaceFilters(mode));
-            top+=MAP_MODE_ROW;
-            if open {
-                let (drawer,visible)=place_filter_drawer(self.size,mode);
-                let offset=self.hud.place_filter_offset.min(filters.len()-visible);
-                let [left,drawer_top,span,_]=drawer;
-                let scrollbar=drawer_scrollbar(drawer,visible,filters.len(),offset);
-                let row_width=span-if scrollbar.is_some(){20.}else{0.};
-                for (i,&(choice,zh,en)) in filters.iter().skip(offset).take(visible).enumerate() {
-                    self.row(m,t,hits,[left,drawer_top+i as f32*PLACE_FILTER_ROW,row_width,24.],
-                        self.skin.choose(zh,en),Some(Action::PlaceFilter(mode,choice)),choice==filter);
-                }
-                if let Some((track,thumb))=scrollbar {
-                    m.rect(track[0],track[1],track[2],track[3],[34,42,46,255]);
-                    m.rect(thumb[0]+3.,thumb[1],thumb[2]-6.,thumb[3],BRASS);
-                }
-                top+=place_filter_height(visible);
-            }
-        }
-    }
-
     fn menu(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>){
         let [w,h]=self.size.map(|v|v as f32);
         let menu=self.hud.menu;
         if menu==Menu::None{return;}
-        let dark=[8,13,20,if menu==Menu::MapModes{255}else{249}];
+        let dark=[8,13,20,249];
         let area=menu_rect(self.hud,self.size);
         let [x,y,width,height]=area;
         if menu.modal(){
@@ -1756,12 +1709,11 @@ impl Display<'_> {
             rim(m,inset([x,y,width,height],4.),12.,1.5,[189,152,88,255]);
             rim(m,inset([x,y,width,height],9.),9.,1.,[142,119,81,173]);
         } else {panel(m,[x,y,width,height],dark);}
-        let title=match menu{Menu::MapModes=>self.skin.choose("地图模式","Map modes"),Menu::System=>"系统菜单",Menu::Settings=>"设置",Menu::Save=>"保存",Menu::Load=>"加载",Menu::Overwrite(_)=>"覆盖已有存档？",Menu::Departure=>"保存当前游戏？",Menu::None=>unreachable!()};
+        let title=match menu{Menu::System=>"系统菜单",Menu::Settings=>"设置",Menu::Save=>"保存",Menu::Load=>"加载",Menu::Overwrite(_)=>"覆盖已有存档？",Menu::Departure=>"保存当前游戏？",Menu::None=>unreachable!()};
         self.skin.text(t,title,if menu==Menu::Settings{0}else{1},[x+16.,y+7.],width-32.,IVORY);
         m.rect(x+13.,y+31.,width-26.,1.5,BRASS);
         let action=|command|Some(Action::Hud(command));
         match menu {
-            Menu::MapModes=>self.map_modes(m,t,hits,area),
             Menu::System=>{
                 let connected=self.session.is_some();
                 let slots=self.session.is_some_and(|s|!s.observer);
@@ -1893,7 +1845,6 @@ pub fn page_rect(hud:&Hud,size:[u32;2])->Option<[f32;4]>{
 pub fn menu_rect(hud:&Hud,size:[u32;2])->[f32;4]{
     let [w,h]=size.map(|v|v as f32);
     match hud.menu {
-        Menu::MapModes=>map_modes_rect(size,hud.place_filters_open),
         Menu::System=>[(w-280.)*0.5,(h-252.)*0.5,280.,252.],
         Menu::Settings=>[(w-340.)*0.5,(h-348.)*0.5,340.,348.],
         Menu::Save|Menu::Load=>[(w-500.)*0.5,(h-368.)*0.5,500.,368.],
@@ -1918,64 +1869,6 @@ mod centered_system_test {
 fn globe_radius(width:f32)->f32 {
     (width*0.056).clamp(52.,78.)
 }
-fn map_modes_rect(size:[u32;2],expanded:Option<Mode>)->[f32;4] {
-    let [w,h]=size.map(|value|value as f32);
-    let height=MAP_MODES_HEIGHT+expanded.map_or(0.,|mode|place_filter_height(place_filter_rows(size,mode)));
-    [w*0.5-165.,h-globe_radius(w)-21.-height,330.,height]
-}
-const MAP_MODES_HEIGHT:f32=141.;
-const MAP_MODE_ROW:f32=32.;
-const PLACE_FILTER_ROW:f32=28.;
-const MAP_MODE_ROWS:[(Mode,&str,&str);3]=[
-    (Mode::Political,"政治地图","Political"),
-    (Mode::Economic,"经济地图","Economic"),
-    (Mode::Military,"军事地图","Military"),
-];
-use crate::map_facilities::PlaceFilter;
-const OVERVIEW:(PlaceFilter,&str,&str)=(PlaceFilter::Overview,"全部地点","All places");
-const POLITICAL_FILTERS:[(PlaceFilter,&str,&str);4]=[
-    OVERVIEW,
-    (PlaceFilter::Settlements,"行政与聚落","Administration"),
-    (PlaceFilter::Heritage,"历史文化","Heritage"),
-    (PlaceFilter::Government,"政府建筑","Government buildings"),
-];
-const ECONOMIC_FILTERS:[(PlaceFilter,&str,&str);4]=[
-    OVERVIEW,
-    (PlaceFilter::Transport,"交通设施","Transport sites"),
-    (PlaceFilter::Economy,"工业与矿业","Industry & mining"),
-    (PlaceFilter::Aviation,"航空设施","Aviation"),
-];
-const MILITARY_FILTERS:[(PlaceFilter,&str,&str);2]=[
-    OVERVIEW,
-    (PlaceFilter::Military,"军事设施","Military sites"),
-];
-
-pub fn place_filters(mode:Mode)->&'static [(PlaceFilter,&'static str,&'static str)] {
-    match mode {
-        Mode::Political=>&POLITICAL_FILTERS,
-        Mode::Economic=>&ECONOMIC_FILTERS,
-        Mode::Military=>&MILITARY_FILTERS,
-        Mode::Geographic=>&[],
-    }
-}
-
-fn place_filter_rows(size:[u32;2],mode:Mode)->usize {
-    let [w,h]=size.map(|value|value as f32);
-    let available=h-globe_radius(w)-21.-MAP_MODES_HEIGHT-54.-4.;
-    ((available/PLACE_FILTER_ROW).floor() as usize).clamp(1,place_filters(mode).len())
-}
-
-fn place_filter_height(visible:usize)->f32 {
-    visible as f32*PLACE_FILTER_ROW+4.
-}
-
-pub fn place_filter_drawer(size:[u32;2],mode:Mode)->([f32;4],usize) {
-    let [x,y,w,_]=map_modes_rect(size,Some(mode));
-    let visible=place_filter_rows(size,mode);
-    let row=MAP_MODE_ROWS.iter().position(|(item,_,_)|*item==mode).unwrap();
-    ([x+24.,y+37.+(row+1) as f32*MAP_MODE_ROW,w-37.,visible as f32*PLACE_FILTER_ROW-4.],visible)
-}
-
 pub(crate) fn drawer_scrollbar([x,y,w,h]:[f32;4],visible:usize,rows:usize,offset:usize)->Option<([f32;4],[f32;4])> {
     let max=rows.saturating_sub(visible);
     if max==0 {return None;}

@@ -10,7 +10,7 @@ use wwo_map_lab::resource_geography::{
     endowments, Bounds, Development, Directory, LandGrid, ResourceType,
 };
 
-use crate::{camera::{self, Camera}, overlay::Mesh};
+use crate::{camera::{self, Camera}, overlay::Mesh, ui::Mode};
 
 pub const MAX_VERTICES: usize = 16_384;
 pub const MAX_LABEL_GLYPHS: usize = 18;
@@ -412,6 +412,48 @@ pub fn snapshot(camera: &Camera, size: [u32; 2], year: i32, filter: Option<Resou
     build(records(), camera, size, year, filter, true)
 }
 
+// A sparse layer for the main map. The detailed resource panel alone needs
+// land cells, hover records, source strings and labels.
+pub fn overview(camera: &Camera, size: [u32; 2], year: i32, mode: Mode) -> Mesh {
+    let mut mesh = Mesh::default();
+    let (spacing, radius, limit, alpha) = match mode {
+        Mode::Geographic => (42., 3.8, 96, 1. - camera::smooth(900., 2200., camera.mpp)),
+        Mode::Political => (64., 3.1, 48, 0.68 * (1. - camera::smooth(1400., 3800., camera.mpp))),
+        Mode::Economic => (26., 4.8, 192, 1. - camera::smooth(3800., 8000., camera.mpp)),
+        Mode::Military => return mesh,
+    };
+    if alpha <= 0. { return mesh; }
+    static POINTS: OnceLock<Vec<(&Record, camera::V3)>> = OnceLock::new();
+    let points = POINTS.get_or_init(|| {
+        let mut points: Vec<_> = records().iter().map(|r| (r, camera::frame(r.point)[2])).collect();
+        points.sort_by_key(|(r, _)| std::cmp::Reverse((r.priority, r.capacity)));
+        points
+    });
+    let projection = camera.point_projection(size);
+    let mut drawn: Vec<[f32; 2]> = Vec::with_capacity(limit);
+    for &(record, vector) in points {
+        if year < record.from || year >= record.to { continue; }
+        let mineral = matches!(record.kind, ResourceKind::Coal | ResourceKind::Iron | ResourceKind::Oil);
+        match mode {
+            Mode::Geographic if record.kind == ResourceKind::Fishery => continue,
+            Mode::Political if record.priority < 2 || record.available == Some(0) => continue,
+            Mode::Economic if !mineral => continue,
+            _ => {}
+        }
+        let Some(point) = projection.project(vector) else { continue; };
+        let [x, y] = point.map(|v| v as f32);
+        if x < 8. || x > size[0] as f32 - 8. || y < 64. || y > size[1] as f32 - 61. { continue; }
+        if drawn.iter().any(|p| (p[0] - x).abs() < spacing && (p[1] - y).abs() < spacing) { continue; }
+        draw_marker(&mut mesh, [x,y], radius, record.kind, record.available == Some(0));
+        drawn.push([x, y]);
+        if drawn.len() >= limit { break; }
+    }
+    for vertex in &mut mesh.vertices {
+        vertex.color[3] = (f64::from(vertex.color[3]) * alpha).round() as u8;
+    }
+    mesh
+}
+
 fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
     filter: Option<ResourceKind>, patches: bool) -> Snapshot {
     let b = budget(camera.mpp);
@@ -458,7 +500,7 @@ fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
             radius, cluster_count: cluster.count, kind_counts: cluster.kinds,
             undeveloped: record.available == Some(0) };
         let mut symbol = Mesh::default();
-        draw_marker(&marker, &mut symbol);
+        draw_marker(&mut symbol, marker.position, marker.radius, marker.kind, marker.undeveloped);
         if result.mesh.vertices.len() + symbol.vertices.len() > b.vertices - MAX_LABEL_VERTICES { break; }
         append(&symbol, &mut result.mesh);
         accepted_positions.push(cluster.position);
@@ -509,14 +551,12 @@ fn intersects(a: [f32; 4], b: [f32; 4]) -> bool {
     a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
 }
 
-fn draw_marker(marker: &Marker, mesh: &mut Mesh) {
-    let [x, y] = marker.position;
-    let r = marker.radius;
+fn draw_marker(mesh: &mut Mesh, [x,y]: [f32;2], r: f32, kind: ResourceKind, undeveloped: bool) {
     let outline = [24, 38, 42, 218];
-    let color = marker.kind.color();
+    let color = kind.color();
     let diamond = |r: f32| [[x, y-r], [x+r, y], [x, y+r], [x-r, y]];
     mesh.shape(&diamond(r + 1.5), outline);
-    match marker.kind {
+    match kind {
         ResourceKind::Forest | ResourceKind::Rubber => {
             mesh.shape(&[[x,y-r], [x+r,y+r*0.6], [x-r,y+r*0.6]], color);
             mesh.rect(x-0.8, y+r*0.4, 1.6, r*0.65, color);
@@ -536,7 +576,7 @@ fn draw_marker(marker: &Marker, mesh: &mut Mesh) {
         }
         _ => mesh.shape(&diamond(r), color),
     }
-    if marker.undeveloped { mesh.shape(&diamond(r*0.4), outline); }
+    if undeveloped { mesh.shape(&diamond(r*0.4), outline); }
 }
 
 fn append(source: &Mesh, target: &mut Mesh) {

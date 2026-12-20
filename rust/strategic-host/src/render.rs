@@ -2385,7 +2385,12 @@ impl Renderer {
     pub(crate) fn startup_cold_upload(&mut self, world: &wwo_map_lab::formal_bootstrap::InitialWorld,
         base: &Page, tile: &Tile, landmarks: Option<&crate::landmarks::Landmarks>,
         elevation: Option<&crate::terrain::SharedElevation>,
+        transport: &mut crate::transport_scene::TransportScene,
         ) -> io::Result<()> {
+        if let Some(scene) = &self.cold_scene {
+            transport.reuse_rails(&scene.rails);
+            return Ok(());
+        }
         // A legacy map without QWG cannot prove a footprint is on land.
         let Some(water) = self.cold_shore.take() else { return Ok(()); };
         let format = match &self.target {
@@ -2395,7 +2400,7 @@ impl Renderer {
         let mut ground=crate::terrain::CityGround::default();
         self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
             &self.device, format, &self.cold_meshes, &self.landscape_shader, &self.relief.layout,
-            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground)?);
+            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground,transport)?);
         let indexing=Instant::now();
         let (words,masks)=ground.encode()?;
         self.surface.bands=ground_bands::build(&words);
@@ -2433,11 +2438,11 @@ impl Renderer {
         Ok(())
     }
 
-    pub(crate) fn prepare_cold_instances(&mut self, camera: &Camera, size: [u32; 2],
-        active: Option<&wwo_map_lab::transport::TransportNetwork>, phase: f64, paused: bool,
+    pub(crate) fn prepare_cold_instances(&mut self, camera: &Camera, size: [u32; 2], mode: crate::ui::Mode,
+        resident: bool, active: Option<&wwo_map_lab::transport::TransportNetwork>, phase: f64, paused: bool,
         covered: impl Fn([f64; 2]) -> bool) {
         if let Some(scene) = &mut self.cold_scene {
-            scene.prepare(&self.queue, camera, size, active, phase, paused, covered);
+            scene.prepare(&self.queue, camera, size, mode, resident, active, phase, paused, covered);
         }
     }
 
@@ -3353,6 +3358,10 @@ impl Renderer {
         prepared.page
     }
 
+    pub fn previous_ink_scale(&self) -> f32 {
+        self.svg_pages.as_ref().map_or(0., |pages| pages.last_complete_scale)
+    }
+
     pub fn awaiting_flag_ink(&self)->bool {
         self.svg_pages.as_ref().is_some_and(|pages|pages.missing_visible())
     }
@@ -3388,8 +3397,11 @@ impl Renderer {
         if svg {
             let pages=self.svg_pages.get_or_insert_with(||self.suspended_flags.take()
                 .unwrap_or_else(||flag_pages::Pages::new(&self.flag_poses)));
-            if let Ok(flags)=bytemuck::try_cast_slice(&self.uploaded_flag_poses) {
-                pages.update(&self.device,&self.queue,frames,flags,camera,size,self.pending_palette.is_some(),resolve,view.administration[0]==0);
+            if view.road_layer[2]==0 || self.pending_palette.is_some() {
+                if let Ok(flags)=bytemuck::try_cast_slice(&self.uploaded_flag_poses) {
+                    pages.update(&self.device,&self.queue,frames,flags,camera,size,self.pending_palette.is_some(),resolve,view.administration[0]==0);
+                    if view.road_layer[1] != 0 { pages.remember_complete_scale(camera, view.administration[0]==0); }
+                }
             }
             if self.flag_poses!=pages.ink {
                 self.flag_poses=pages.ink.clone();

@@ -3,16 +3,30 @@ use crate::{camera::{self, Camera}, formal_ui::{self, Command as HudCommand, Men
 use std::time::Instant;
 use wwo_map_lab::display_names as names;
 
+pub(super) struct WheelZoom {
+    anchor: [f64; 2],
+    steps: f64,
+}
+
 impl Host {
     pub(super) fn available(&self,object:Object)->bool {
         let day=self.state.date.to_string();
         match object {
             Object::Polity(i)=>self.world.polities.get(i).is_some_and(|p|p.active(&day)),
-            Object::Place(i)=>self.world.places.get(i).is_some_and(|p|ui::active(&day,&p.from_date,&p.to_date)),
+            Object::Place(i)=>self.world.places.get(i).is_some_and(|p|ui::active(&day,&p.from_date,&p.to_date)
+                && (self.in_lobby() || self.population_debug.is_some() || self.hud.page!=HudPage::Map
+                    || self.place_visible_on_map(i,self.mode))),
             Object::Administration(i)=>self.world.admin.get(i).is_some_and(|admin|
                 if admin.admin_id.is_some() { crate::world::World::active_politics(&day) }
                 else { self.world.admin_parent(admin).is_some_and(|polity| polity.active(&day)) }),
         }
+    }
+    fn place_visible_on_map(&self, i:usize, mode:Mode) -> bool {
+        let place=&self.world.places[i];
+        let facility=crate::map_facilities::Facility::at(place,&self.state.date.to_string());
+        let symbol=crate::map_facilities::symbol(&place.symbol);
+        let kind=if symbol=="settlement" && facility.is_none() { "town" } else { symbol };
+        crate::map_facilities::visible(mode,place,kind,facility)
     }
     pub(super) fn id(&self,object:Object)->String {
         match object {Object::Place(i)=>self.world.places[i].id.clone(),Object::Polity(i)=>self.world.polities[i].map_id(),Object::Administration(i)=>self.world.admin[i].id.clone()}
@@ -102,6 +116,7 @@ impl Host {
         self.history.push(Pose{camera:self.camera.clone(),object:self.selected});
     }
     pub(super) fn locate(&mut self,target:[f64;2],mpp:f64) {
+        self.selection_zoom=None;
         self.focus=None;self.save_pose();self.camera.focus(target,mpp,self.size);
         self.jump_started=(!self.in_lobby() && self.window.is_some()).then(Instant::now);
         self.velocity=[0.;2];self.details=false;self.search=None;self.dirty=true;
@@ -152,17 +167,18 @@ impl Host {
         self.country_click=None;
         self.feedback.clear();
         match action {
-            Action::PlaceFilter(mode,filter)=>{
-                if self.mode==mode && self.hud.place_filter(mode)!=filter {
-                    self.select(None);
-                    self.hud.place_filters[mode.index() as usize]=filter;
-                }
-            }
             Action::Mode(mode)=>{
                 if self.hud.page==HudPage::Market{self.market_command("close",0);}
-                if mode==Mode::Military && self.mode!=Mode::Military && self.written_world().is_some(){self.hud.military_grid=true;}
+                self.hud.military_grid = mode == Mode::Military;
                 if self.mode!=mode {
                     self.staff_map.hide();
+                    if matches!(self.selected, Some(Object::Place(i)) if !self.place_visible_on_map(i,mode)) {
+                        self.selected=None;
+                        self.details=false;
+                    }
+                    self.hud.market_map=false;
+                    self.resources.open=false;
+                    self.select_transport(None);
                     self.hud.transport_detail_expanded=false;
                     self.transport_detail=None;
                 }
@@ -171,8 +187,7 @@ impl Host {
                     self.thematic.command(mode,crate::thematic_map::Command::Overview);
                 }
                 self.last_palette=None;
-                if self.hud.page!=HudPage::Travel {self.hud.page=HudPage::Map;}
-                self.hud.place_filters_open=None;
+                if self.hud.page!=HudPage::Travel || !mode.transport_overlay() {self.hud.page=HudPage::Map;}
                 self.hud.menu=HudMenu::None;
                 self.emit(Request::SetMapMode{mode:mode.key()});
             }
@@ -385,6 +400,7 @@ impl Host {
     }
     pub(super) fn click(&mut self,p:[f64;2]) {
         if self.meeting_active() {return;}
+        self.selection_zoom=None;
         if self.opening_transition_active() {
             return;
         }
@@ -395,7 +411,9 @@ impl Host {
             return;
         }
         if self.loading(){return;}
-        if let Some(panel)=self.population_debug.as_mut().filter(|_|p[1]<f64::from(self.size[1].saturating_sub(92))) {
+        let seal = self.hits.iter().rev().any(|hit| matches!(hit.action,Action::Hud(HudCommand::MapSeal(_)))
+            && formal_ui::compass::contains(hit,p));
+        if let Some(panel)=self.population_debug.as_mut().filter(|_|!seal && p[1]<f64::from(self.size[1].saturating_sub(92))) {
             if panel.contains(self.size,p) {
                 if panel.close_at(self.size, p) { self.population_debug = None; self.dirty = true; }
                 else if let Some(page) = panel.page_at(self.size, p) { self.population_page(page); }
@@ -436,14 +454,6 @@ impl Host {
         let in_thematic=self.thematic_available()&&self.thematic.interaction_bounds(self.size,self.mode).is_some_and(contains);
         let in_menu=self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size));
         let in_clock=!self.hud.mechanical.hidden&&formal_ui::clock_sector_hit(p,self.size[0],self.state.session.as_ref());
-        if self.hud.menu==HudMenu::MapModes&&in_menu {
-            if let Some(hit)=self.hits.iter().rev().find(|hit|matches!(hit.action,
-                Action::Mode(_)|Action::PlaceFilter(_,_)|Action::Hud(HudCommand::PlaceFilters(_)))
-                &&contains(hit.area)) {
-                self.action(hit.action);
-            }
-            return;
-        }
         let in_country=!self.hud.menu.modal()&&self.country.is_some_and(|panel|contains(self.hud.country_bounds(panel,self.size)));
         let in_report = self.staff_map.panel_at(p);
         if self.staff_visible() && !in_clock && !in_thematic
@@ -451,12 +461,9 @@ impl Host {
             if !in_report && self.gameplay_visible() {
                 // Never let a foreign counter or a battle marker leave another
                 // unit armed for M. Closing the report preserves the selection.
-                self.selected_army = self.written_world().and_then(|world| {
-                    self.staff_map.selected_army_if(|id| {
-                        world.player_commands_army(id)
-                            && world.armies().get(id).is_some_and(|a| world.military_counter_public(a))
-                    }).map(str::to_owned)
-                });
+                self.selected_army=None;
+                self.pending_army=self.staff_map.selected_army_if(|_|true).map(str::to_owned);
+                self.resolve_army_selection();
             }
             self.dirty=true;
             return;
@@ -464,7 +471,7 @@ impl Host {
         if let Some(hit)=self.hits.iter().rev().find(|h|{
             let gear=matches!(h.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&h.area[1]==0.;
             let portrait=match h.action{Action::Hud(HudCommand::PortraitAction(i,_))=>formal_ui::portrait_action_hit(i,self.size[1] as f32,p),_=>true};
-            contains(h.area)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
+            contains(h.area)&&formal_ui::compass::contains(h,p)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
                 &&portrait
                 &&(!in_thematic||matches!(h.action,Action::Thematic(_)))
                 &&(!in_clock||!matches!(h.action,Action::Country(_)|Action::Select(_)))
@@ -748,7 +755,7 @@ impl Host {
             (self.hud.messages&&contains(formal_ui::message_rect([w,h],((h+16.)*0.5).max(190.))))||
             self.hits.iter().any(|hit|{
                 let gear=matches!(hit.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&hit.area[1]==0.;
-                !matches!(hit.action,Action::Select(_)|Action::Resources(crate::resource_map::Command::Site(_)))&&contains(hit.area)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
+                !matches!(hit.action,Action::Select(_)|Action::Resources(crate::resource_map::Command::Site(_)))&&contains(hit.area)&&formal_ui::compass::contains(hit,p)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
             })||
             self.place_card_bounds().is_some_and(contains)
     }
@@ -762,11 +769,36 @@ impl Host {
     pub(super) fn rotate(&mut self,from:[f64;2],to:[f64;2],bearing:bool) {
         self.focus=None;
         self.opening_nav.last_input = Instant::now();
+        if from != to { self.selection_zoom = None; }
         if bearing{self.camera.bearing_drag(from,to,self.size);}else{self.camera.drag(from,to,self.size);}
         self.camera.update_level();self.dirty=true;
     }
     pub(super) fn zoom(&mut self,p:[f64;2],steps:f64) {
+        if !steps.is_finite() || steps == 0. { return; }
         self.opening_nav.last_input = Instant::now();
-        self.focus=None;self.velocity=[0.;2];self.camera.zoom(p,1.22f64.powf(-steps.clamp(-60.,60.)),self.size);self.dirty=true;
+        self.focus=None;
+        self.velocity=[0.;2];
+        self.dirty=true;
+        if self.in_lobby() && self.lobby_page == lobby::Page::Selection && !self.hud.reduce_opening_motion {
+            let pending = self.selection_zoom.take().filter(|z| z.steps.signum() == steps.signum());
+            let steps = (steps + pending.map_or(0., |z| z.steps)).clamp(-60.,60.);
+            self.selection_zoom = Some(WheelZoom { anchor:p, steps });
+        } else {
+            self.selection_zoom = None;
+            self.camera.zoom(p,1.22f64.powf(-steps.clamp(-60.,60.)),self.size);
+        }
+    }
+
+    // Spend wheel deltas only after acquiring a drawable surface. Polling or a
+    // delayed GPU must not consume the intermediate views of a rapid scroll.
+    pub(super) fn advance_selection_zoom(&mut self) {
+        let Some(mut zoom) = self.selection_zoom.take() else { return; };
+        if !self.in_lobby() || self.lobby_page != lobby::Page::Selection || self.focus.is_some() { return; }
+        let portion = if zoom.steps.abs() < 0.025 { zoom.steps } else { (zoom.steps * 0.32).clamp(-0.7,0.7) };
+        let before = self.camera.mpp;
+        self.camera.zoom(zoom.anchor,1.22f64.powf(-portion),self.size);
+        self.last_camera_input = Some(Instant::now());
+        zoom.steps -= portion;
+        if zoom.steps != 0. && self.camera.mpp != before { self.selection_zoom = Some(zoom); }
     }
 }

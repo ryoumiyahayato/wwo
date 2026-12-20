@@ -207,6 +207,7 @@ impl PendingPlan {
 
 #[derive(PartialEq)]
 struct PlanView {
+    mode: crate::ui::Mode,
     parcel_revision: Option<u64>,
     projection: ([camera::V3; 3], Point),
     size: [u32; 2],
@@ -303,12 +304,13 @@ impl Plans {
     pub(crate) fn pick_facility<'a>(&'a self, world: &'a InitialWorld, point: Point,
         drawn_revision: u64) -> Option<FacilitySelection<'a>>
     {
+        let view = self.view.as_ref()?;
         if self.mesh.as_ref().map(|(revision, _)| *revision) != Some(drawn_revision)
-            || self.view.as_ref().and_then(|view| view.parcel_revision) != Some(world.city_parcel_revision())
+            || view.parcel_revision != Some(world.city_parcel_revision())
         {
             return None;
         }
-        active_facilities(world, self.visible_plans())
+        active_facilities(world, self.visible_plans(), view.mode)
             .find(|(_, facility)| contains(&[facility.footprint(Facility::BOUNDS)], point))
             .map(|(selection, _)| selection)
     }
@@ -372,6 +374,7 @@ impl Plans {
         catalogue_revision: u64,
         camera: &Camera,
         size: [u32; 2],
+        mode: crate::ui::Mode,
         geographic: bool,
         roads: bool,
         opacity: f32,
@@ -384,7 +387,11 @@ impl Plans {
             return None;
         }
         let view = PlanView {
-            parcel_revision: world.map(InitialWorld::city_parcel_revision),
+            mode,
+            // A simulation worker can temporarily own the live world. Keep the
+            // published parcels until the next revision or session reset.
+            parcel_revision: world.map(InitialWorld::city_parcel_revision)
+                .or_else(||self.view.as_ref()?.parcel_revision),
             projection: camera.projection(size),
             size,
             mpp: camera.mpp,
@@ -420,13 +427,14 @@ impl Plans {
                 .then(|| MESH_REVISION.fetch_add(1, Ordering::Relaxed));
         }
         if let Some(revision) = self.requested.filter(|_| self.building.is_none() && self.mesh.is_none()
+            && (world.is_some() || self.view.as_ref().is_none_or(|v|v.parcel_revision.is_none()))
             && self.reserve(PLAN_MESH_BYTES))
         {
             let plans: Vec<_> = self.wanted.iter().filter_map(|index| self.cache.get(index))
                 .map(|(plan, _)| Arc::clone(plan)).collect();
             let camera = camera.clone();
             let facilities: Vec<_> = world.map(|world| {
-                active_facilities(world, plans.iter().map(Arc::as_ref)).map(|(_, facility)| facility).collect()
+                active_facilities(world, plans.iter().map(Arc::as_ref), mode).map(|(_, facility)| facility).collect()
             }).unwrap_or_default();
             let proxy = events.clone();
             let job = PendingPlan::new(PLAN_MESH_BYTES, loads);
@@ -626,13 +634,17 @@ struct Facility {
     damaged: bool,
 }
 
-fn active_facilities<'a>(world: &'a InitialWorld, plans: impl Iterator<Item = &'a Plan> + Clone + 'a)
+fn active_facilities<'a>(world: &'a InitialWorld, plans: impl Iterator<Item = &'a Plan> + Clone + 'a,
+    mode: crate::ui::Mode)
     -> impl Iterator<Item = (FacilitySelection<'a>, Facility)> + 'a
 {
-    let industrial = world.construction_records().filter(|record| record.phase().holds_parcel())
+    use crate::ui::Mode;
+    let industrial = world.construction_records()
+        .filter(move |record| matches!(mode, Mode::Political | Mode::Economic) && record.phase().holds_parcel())
         .map(|record| (record.project.id.as_str(), &record.project.parcel, Some(record.project.footprint_m2),
             FacilityUse::Industrial(record.phase())));
-    let military = world.military_reserve_uses().filter(|(_, row)| row.released.is_none())
+    let military = world.military_reserve_uses()
+        .filter(move |(_, row)| matches!(mode, Mode::Political | Mode::Military) && row.released.is_none())
         .map(|(id, row)| (id, &row.parcel, None, FacilityUse::Military));
     industrial.chain(military).filter_map(move |(id, parcel, area, kind)| {
         let plan = plans.clone().find(|plan| plan.city_id == parcel.city_id)?;
