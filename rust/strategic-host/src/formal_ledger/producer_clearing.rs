@@ -241,7 +241,7 @@ impl Ledger {
     pub(crate) fn settle_producer_income(
         &mut self, center: &str, market: &str, minute: i64, budget: i64,
         claims: [i64; 5], invoices: &[PlantInvoice],
-    ) -> io::Result<()> {
+    ) -> io::Result<[i64; 5]> {
         let batch = format!("producer-payout:{center}:{minute}");
         if self.has_payment_batch(&batch) { return Err(invalid("producer income already settled")); }
         let mut business = 0;
@@ -274,7 +274,7 @@ impl Ledger {
                 self.pay_private_income(&invoice.account, center, &invoice.site, minute, invoice.premium, "wage")?;
             }
         }
-        Ok(())
+        Ok(earnings)
     }
 
     /// Close the retail window after delivery. Only its posted remittance,

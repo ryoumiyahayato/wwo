@@ -500,7 +500,7 @@ impl WorldBootstrap {
             return Err(invalid("trade catalogue order differs from the opening"));
         }
         if let Some(local) = saved.local_markets {
-            world.macro_economy.restore_local(local, catalog_migration)?;
+            world.macro_economy.restore_local(local, catalog_migration, &world.ledger, minute)?;
             world.refresh_administrative_markets();
         }
         world.validate_kits()?;
