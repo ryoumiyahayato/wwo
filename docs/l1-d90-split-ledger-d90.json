@@ -1,0 +1,370 @@
+{
+  "audit_cutoff_day": 90,
+  "daily_close": {
+    "day": "90",
+    "markets": "333",
+    "goods": "65",
+    "cumulative_rows": "1948050",
+    "rows_over_1e_minus_12": "0",
+    "raw_rows_over_1e_minus_12": "17494",
+    "transit_rows_over_1e_minus_12": "0",
+    "max_abs": "1.77635683940025046e-15",
+    "raw_max_abs": "1.89345428225351498e-10",
+    "transit_max_abs": "0.00000000000000000e0",
+    "machine_clamp_max_abs": "4.54747350886464119e-13",
+    "unexplained_clamp_rows": "0",
+    "cash_delta": "0"
+  },
+  "nonzero_cash_days": 0,
+  "gross_tonnes_recipe_primary_generic": [
+    30887002.315877706,
+    105963223.40233433,
+    49276262.37869579
+  ],
+  "mass_shares_recipe_primary_generic": [
+    0.16594630152692835,
+    0.5693075955269944,
+    0.2647461029460773
+  ],
+  "commodity_quantity_recipe_primary_generic": {
+    "ammunition": [
+      0.4485169629381315,
+      0.0,
+      0.0
+    ],
+    "bread": [
+      4711511.443011673,
+      0.0,
+      0.0
+    ],
+    "butter": [
+      1059267.5020262012,
+      0.0,
+      0.0
+    ],
+    "candles_matches": [
+      298558.1604821954,
+      0.0,
+      0.0
+    ],
+    "cement": [
+      46910.481228372104,
+      0.0,
+      0.0
+    ],
+    "cigars": [
+      17.72849048803127,
+      0.0,
+      0.0
+    ],
+    "clothing": [
+      478201.8950455904,
+      0.0,
+      0.0
+    ],
+    "coal": [
+      0.0,
+      11441893.59285915,
+      0.0
+    ],
+    "cocoa": [
+      0.0,
+      0.0,
+      3687.4920408118583
+    ],
+    "coffee": [
+      0.0,
+      0.0,
+      366525.7066632014
+    ],
+    "coke": [
+      85487.53867537047,
+      0.0,
+      0.0
+    ],
+    "copper": [
+      3370.5013292034937,
+      0.0,
+      0.0
+    ],
+    "copper_ore": [
+      0.0,
+      5803.926263392609,
+      0.0
+    ],
+    "cotton_cloth": [
+      750165.3583940844,
+      0.0,
+      0.0
+    ],
+    "crude_petroleum": [
+      0.0,
+      200493.18539759537,
+      0.0
+    ],
+    "fine_clothing": [
+      38141.117511778786,
+      0.0,
+      0.0
+    ],
+    "fine_wine_spirits": [
+      108057.68581906057,
+      0.0,
+      0.0
+    ],
+    "fish": [
+      0.0,
+      1645318.0892425478,
+      0.0
+    ],
+    "flour": [
+      12772160.236042302,
+      0.0,
+      0.0
+    ],
+    "glass": [
+      25798.195274294685,
+      0.0,
+      0.0
+    ],
+    "hides": [
+      245085.56201134867,
+      57770.72876981133,
+      0.0
+    ],
+    "industrial_chemicals": [
+      80171.63111525345,
+      0.0,
+      0.0
+    ],
+    "iron_ore": [
+      0.0,
+      478994.706553795,
+      0.0
+    ],
+    "jewelry_watches": [
+      8531.196961930897,
+      0.0,
+      0.0
+    ],
+    "jute": [
+      0.0,
+      0.0,
+      977.1218283890876
+    ],
+    "kerosene": [
+      188203.56636183787,
+      0.0,
+      0.0
+    ],
+    "leather_goods": [
+      143793.73958968007,
+      0.0,
+      0.0
+    ],
+    "limestone": [
+      0.0,
+      0.0,
+      288537.39017247665
+    ],
+    "livestock": [
+      0.0,
+      288853.6438490566,
+      0.0
+    ],
+    "lumber": [
+      28069.010344323193,
+      0.0,
+      0.0
+    ],
+    "machinery": [
+      45.181701138938415,
+      0.0,
+      0.0
+    ],
+    "maize": [
+      0.0,
+      8641861.252483444,
+      0.0
+    ],
+    "meat": [
+      3676283.4301702296,
+      0.0,
+      0.0
+    ],
+    "milk": [
+      0.0,
+      8631790.840532133,
+      0.0
+    ],
+    "natural_rubber": [
+      0.0,
+      0.0,
+      2800.8409169691486
+    ],
+    "nitrates": [
+      0.0,
+      0.0,
+      34316.75969665661
+    ],
+    "oilseeds": [
+      0.0,
+      0.0,
+      14615676.523921348
+    ],
+    "paper": [
+      166094.1986410826,
+      0.0,
+      0.0
+    ],
+    "paper_pulp": [
+      122335.3083483258,
+      0.0,
+      0.0
+    ],
+    "perfume_cosmetics": [
+      36877.082746607695,
+      0.0,
+      0.0
+    ],
+    "phosphate_guano": [
+      0.0,
+      0.0,
+      57581.1249644418
+    ],
+    "pig_iron": [
+      79742.15570567627,
+      0.0,
+      0.0
+    ],
+    "porcelain_fine_glass": [
+      45880.36899756223,
+      0.0,
+      0.0
+    ],
+    "potatoes": [
+      0.0,
+      19107562.73279455,
+      0.0
+    ],
+    "preserved_food": [
+      232260.5452504126,
+      0.0,
+      0.0
+    ],
+    "pulses": [
+      0.0,
+      0.0,
+      7366678.339281122
+    ],
+    "railway_equipment": [
+      15.811409265645446,
+      0.0,
+      0.0
+    ],
+    "raw_cotton": [
+      0.0,
+      823433.0550916037,
+      0.0
+    ],
+    "raw_silk": [
+      0.0,
+      0.0,
+      1503.508012489575
+    ],
+    "rice": [
+      0.0,
+      0.0,
+      19268551.55475687
+    ],
+    "rye": [
+      0.0,
+      1445470.202541673,
+      0.0
+    ],
+    "salt": [
+      0.0,
+      0.0,
+      1051991.2955379959
+    ],
+    "silk_goods": [
+      11073.089702134468,
+      0.0,
+      0.0
+    ],
+    "small_arms": [
+      14.326063944243273,
+      0.0,
+      0.0
+    ],
+    "soap": [
+      427403.7011550217,
+      0.0,
+      0.0
+    ],
+    "steel": [
+      29493.645750284606,
+      0.0,
+      0.0
+    ],
+    "sugar": [
+      0.0,
+      0.0,
+      5186248.725265249
+    ],
+    "sulfur": [
+      0.0,
+      0.0,
+      21906.954024620274
+    ],
+    "tea": [
+      0.0,
+      0.0,
+      482764.72804372443
+    ],
+    "timber": [
+      0.0,
+      13793701.17599484,
+      0.0
+    ],
+    "tobacco": [
+      0.0,
+      0.0,
+      19507.99719330133
+    ],
+    "vegetable_oil": [
+      4967629.545165888,
+      0.0,
+      0.0
+    ],
+    "wheat": [
+      0.0,
+      25246447.72135697,
+      0.0
+    ],
+    "wool": [
+      0.0,
+      0.0,
+      507006.31637612975
+    ],
+    "wool_cloth": [
+      296618.2626616673,
+      0.0,
+      0.0
+    ]
+  },
+  "largest_unresolved_stock_rows_abs_day_market_good_signed": [],
+  "production_line_rows": 733568,
+  "named_firms_with_positive_production": 455,
+  "nonfirm_process_identifiers_with_positive_production": 49,
+  "macro_transit_rows": 123451,
+  "macro_transit_explicit_organization_dispatch_rows_with_positive_units": 0,
+  "macro_transit_explicit_organization_arrival_rows_with_positive_units": 0,
+  "test_only_d90_passed": true,
+  "base_commit": "bdfc293d3dd0b2ed236c3177f40100af11a0e3e8",
+  "tested_observer_source_commit_on_audit_branch": "fddaaf00b1fc919c62373dd5b54206ce47a61567",
+  "compile_mode": "Linux cargo test opt-level=0, 128 CGU, -j2, Rayon 4",
+  "physical_production_line_rows": 731661,
+  "local_service_production_line_rows_excluded_from_gross_mass": 1907,
+  "raw_original_equation_absolute_1e_minus_12_passed": false
+}
