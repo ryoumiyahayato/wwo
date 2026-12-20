@@ -57,6 +57,19 @@ pub fn renewable_profile(id: u16, good: &str) -> Option<&'static Renewable> {
     });
     profiles.get(&id)?.get(good).copied()
 }
+/// Fresh crop tonnes/day for local mill use, never an endowment of finished sugar.
+pub(crate) fn sugar_crop_limit(lat_milli: i32, cropland_km2: f64) -> f64 {
+    if !cropland_km2.is_finite() || cropland_km2 <= 0. {
+        return 0.;
+    }
+    let rate = match lat_milli.unsigned_abs() {
+        0..=34_999 => 4.8,       // Cane, with seasonal harvesting averaged into a daily ceiling.
+        35_000..=59_999 => 1.2,  // Temperate beet.
+        _ => 0.,
+    };
+    rate * cropland_km2
+}
+
 /// Areas and coastline use hundredths of km² / km. Result is catalogue milli-units/day.
 /// Existing yield assumptions are retained; regional multipliers refine special crops.
 pub fn renewable_limits(id: u16, lon_milli: i32, lat_milli: i32, areas_centi: [u64; 4]) -> BTreeMap<&'static str, (u64, u64)> {
@@ -75,7 +88,6 @@ pub fn renewable_limits(id: u16, lon_milli: i32, lat_milli: i32, areas_centi: [u
         if lat < 43000 { grant("rice", crops, if lon_milli > 60000 && lon_milli < 150000 {850} else {150}); }
         grant("pulses", crops, 120);
         grant("oilseeds", crops, 150);
-        grant("sugar", crops, if lat < 35000 {480} else {120});
         if lat < 40000 { grant("raw_cotton", crops, 90); grant("tobacco", crops, 45); }
         if lat < 42000 && (65000..145000).contains(&lon_milli) { grant("raw_silk", crops, 12); }
         if lat < 32000 && (60000..130000).contains(&lon_milli) { grant("jute", crops, 75); grant("tea", crops, 45); }
@@ -127,6 +139,18 @@ mod tests {
             for id in &r.districts { assert!(ids.contains(id) && slots.contains_key(id)); assert!(seen.insert((id,&r.commodity_id))); }
         }
     }
+    #[test]
+    fn l1_sugar_crop_suitability_does_not_grant_finished_sugar() {
+        for latitude in [0, 23_000, -23_000, 43_000, -43_000, 62_000] {
+            for crop_area in [0, 1_000, 10_000] {
+                let goods = renewable_limits(0, 0, latitude, [crop_area, 1_000, 1_000, 1_000]);
+                assert!(!goods.contains_key("sugar"));
+                let cap = sugar_crop_limit(latitude, f64::from(crop_area) / 100.);
+                assert_eq!(cap > 0., crop_area > 0 && latitude.unsigned_abs() < 60_000);
+            }
+        }
+    }
+
     #[test]
     fn crops_forests_and_fisheries_require_land_or_coast_and_integer_units() {
         assert!(renewable_limits(0,0,0,[0;4]).is_empty());

@@ -333,6 +333,32 @@ const WORKSHOPS: &[(&str, &str, f64, f64)] = &[
     ("steel", "iron_ore", 0.25, 18.),
 ];
 
+// Fixed 1900 workshop labor assumptions, hours per tonne at unit productivity.
+// Distinct from current commodity prices and only valid with the commodity's own resource slot.
+pub(super) const PRIMARY_SHIFT_HOURS: &[(&str, f64)] = &[
+    ("rice", 315.),
+    ("pulses", 338.),
+    ("salt", 128.),
+    ("coffee", 2147.),
+    ("tea", 2567.),
+    ("cocoa", 2287.),
+    ("tobacco", 1773.),
+    ("oilseeds", 420.),
+    ("wool", 1680.),
+    ("raw_silk", 6067.),
+    ("jute", 607.),
+    ("natural_rubber", 3617.),
+    ("phosphate_guano", 490.),
+    ("nitrates", 840.),
+    ("sulfur", 583.),
+    ("limestone", 89.),
+];
+
+const SUGAR_REFINERY: &str = "sugar_refinery";
+const SUGAR_CROP_TONNES: f64 = 10.;
+const SUGAR_COAL_TONNES: f64 = 0.5;
+const SUGAR_BATCH_HOURS: f64 = 160.;
+
 #[derive(Clone)]
 pub(super) struct Process {
     recipe: Option<&'static str>,
@@ -400,25 +426,31 @@ pub(super) fn processes(
             hours: r.workers_per_batch as f64 * 8.,
         });
     }
-    // Untabled smallholder activities are estimated at the farm-wheat recipe's
-    // base value added per worker-hour. No input-free substitute for a listed recipe.
-    let wheat = recipes.iter()
-        .find(|process| process.recipe == Some("farm_wheat"))
-        .ok_or_else(|| invalid("missing reference wheat activity"))?;
-    let hourly = wheat
-        .outputs
-        .iter()
-        .map(|&(i, q)| goods[i].base_price_centimes as f64 * q)
-        .sum::<f64>()
-        / wheat.hours;
+    // Cane/beet is harvested for this shift only and never enters the market
+    // catalogue or a persistent stock bucket. Coal is a real warehouse input.
+    let sugar = *index.get("sugar").ok_or_else(|| invalid("missing sugar commodity"))?;
+    let coal = *index.get("coal").ok_or_else(|| invalid("missing sugar refinery fuel"))?;
+    if covered[sugar] {
+        return Err(invalid("sugar must use the crop-gated refinery"));
+    }
+    covered[sugar] = true;
+    recipes.push(Process {
+        recipe: Some(SUGAR_REFINERY),
+        inputs: vec![(coal, SUGAR_COAL_TONNES)],
+        outputs: vec![(sugar, 1.)],
+        hours: SUGAR_BATCH_HOURS,
+    });
+
     let mut ordered = Vec::new();
     let mut available = vec![false; goods.len()];
     for (i, g) in goods.iter().enumerate().filter(|(i, _)| !covered[*i]) {
+        let hours = PRIMARY_SHIFT_HOURS.iter().find_map(|&(id, hours)| (id == g.commodity_id).then_some(hours))
+            .ok_or_else(|| invalid(format!("commodity {} has no production route", g.commodity_id)))?;
         ordered.push(Process {
             recipe: None,
             inputs: vec![],
             outputs: vec![(i, 1.)],
-            hours: g.base_price_centimes as f64 / hourly,
+            hours,
         });
         available[i] = true;
     }
@@ -704,7 +736,7 @@ impl MacroEconomy {
                 })
                 || node.workshop_hourly_wages.iter().any(|(recipe, wage)| {
                     !wage.is_finite() || *wage <= 0.
-                        || crate::formal_population::workforce::production_recipe(recipe).is_none()
+                        || !self.inputs.processes.iter().any(|process| process.recipe == Some(recipe.as_str()))
                 })
                 || expected.unit != node.unit
                 || node.goods.keys().ne(expected.goods.keys())
@@ -1518,11 +1550,14 @@ impl LocalMarket {
                 wages + reorder as f64, pop.technology.tax);
         }
         self.producer_cash += self.sales;
-        self.reserve_upstream_orders(catalog, &processes, rows, (pop.hours - plant_hours).max(0.));
+        self.reserve_upstream_orders(catalog, &processes, rows, &pop.resources, (pop.hours - plant_hours).max(0.));
         Ok((commission, withholding, reorder))
     }
 
-    fn reserve_upstream_orders(&mut self, catalog: &MarketInputs, processes: &[Process], rows: &[CommodityState], mut hours: f64) {
+    fn reserve_upstream_orders(
+        &mut self, catalog: &MarketInputs, processes: &[Process],
+        rows: &[CommodityState], resources: &resources::ResourceDay, mut hours: f64,
+    ) {
         let goods = &catalog.commodities;
         let mut requirements: Vec<_> = goods.iter().map(|good| {
             let [sold, pending] = self.funded_household_orders(&good.commodity_id);
@@ -1553,7 +1588,13 @@ impl LocalMarket {
                 .map_or(0.72 * (receipts - materials).max(0.), |rate| rate * process.hours);
             let cost = materials + wage;
             if cost >= receipts { continue; }
-            let batches = needs.min(hours / process.hours).min(cash / cost);
+            let mut batches = needs.min(hours / process.hours).min(cash / cost);
+            if process.recipe == Some(SUGAR_REFINERY) {
+                // Do not reserve coal for an unworkable future crop shift.
+                batches = batches.min(resources.sugar_crop_capacity(
+                    process.hours / SUGAR_CROP_TONNES,
+                ) / SUGAR_CROP_TONNES);
+            }
             hours -= batches * process.hours;
             cash -= batches * cost;
             for &(input, quantity) in &process.inputs {
@@ -1650,7 +1691,10 @@ impl LocalMarket {
             let g = &goods[i];
             // Geological availability is entirely district-local. Historical
             // national output of a mineral is not a limit on its workers' efficiency.
-            let productivity = if process.inputs.is_empty()
+            let productivity = if process.recipe == Some(SUGAR_REFINERY) {
+                (country.agriculture as f64 / 100.).clamp(0.05, 2.2)
+                    .min((country.industry as f64 / 100.).clamp(0.03, 2.4))
+            } else if process.inputs.is_empty()
                 && matches!(g.category.as_str(), "mineral_raw" | "energy_raw")
             {
                 (country.industry as f64 / 100.).max(0.03)
@@ -1748,7 +1792,11 @@ impl LocalMarket {
                 }).fold(0., f64::max);
                 batches = batches.min(remaining.max(machines));
             }
-            if process.inputs.is_empty() {
+            if process.recipe == Some(SUGAR_REFINERY) {
+                batches = batches.min(resources.sugar_crop_capacity(
+                    process.hours / (capacity * SUGAR_CROP_TONNES),
+                ) / SUGAR_CROP_TONNES);
+            } else if process.inputs.is_empty() {
                 let (primary, units) = process.resource(catalog);
                 batches = batches.min(
                     resources.capacity(primary, process.hours / (capacity * units), None) / units,
@@ -1813,7 +1861,17 @@ impl LocalMarket {
                         actual = actual.min(own + (self.producer_cash - plant_wages - wages).max(0.) / rate);
                     }
                 }
-                if process.inputs.is_empty() {
+                if process.recipe == Some(SUGAR_REFINERY) {
+                    // Apply after stock/payroll/shift gates, before either side
+                    // of the warehouse transaction. No cane is cut for a lot
+                    // the steam mill cannot run, and each district hour/tonne
+                    // committed here is unavailable to a second batch.
+                    let crop = resources.harvest_sugar_crop_for_mill(
+                        actual * SUGAR_CROP_TONNES,
+                        hours / (batches * SUGAR_CROP_TONNES),
+                    );
+                    actual = actual.min(crop / SUGAR_CROP_TONNES);
+                } else if process.inputs.is_empty() {
                     let (primary, units) = process.resource(catalog);
                     actual =
                         resources.extract(primary, actual * units, hours / (batches * units), None)

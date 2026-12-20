@@ -17,6 +17,52 @@ fn p495_supply_90_days() -> io::Result<()> {
 }
 
 #[test]
+#[ignore = "requires installed British opening; run explicitly with WWO_FORMAL_MAP_DATA and WWO_YEAR_DIR"]
+fn l1_sugar_primaries_formal_d90() -> io::Result<()> {
+    let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
+    let (bootstrap, mut world) = installed()?;
+    let mut book = YearBook::default();
+    let mut abs_error = 0_f64;
+    let mut sugar = 0_f64;
+    let mut sugar_markets = BTreeSet::new();
+    let mut factory = 0_usize;
+    for day in 1..=90 {
+        // Reuse the native day driver and its independent daily money/stock
+        // equations (all postings, not inferred balancing residuals).
+        assert_eq!(physical_stocks(&world).len(), 65);
+        abs_error = abs_error.max(advance_observed(&mut world, day, "L1 sugar", Some(&mut book))?);
+        assert_eq!(physical_stocks(&world).len(), 65);
+        world.validate_banknotes()?;
+        for (center, node) in &world.macro_economy.local {
+            let produced = node.goods["sugar"].produced;
+            if produced > 0. {
+                sugar_markets.insert(center.clone());
+                sugar += produced;
+            }
+        }
+        factory += world.industrial_plants().filter(|(plant, _)| {
+            world.enterprises.industry_daily_batches.get(&plant.firm()).is_some_and(|&n| n > 0)
+        }).count();
+        if day == 45 {
+            let direct = out.join("l1-sugar-d45.wwob");
+            let replay = out.join("l1-sugar-d45-roundtrip.wwob");
+            write_native_slot(&direct, &world)?;
+            let restored = read_native_slot(&direct, &bootstrap)?;
+            write_native_slot(&replay, &restored)?;
+            let expected = std::fs::read(&direct)?;
+            assert!(expected.starts_with(b"WWOB\x02"));
+            assert_eq!(expected, std::fs::read(&replay)?, "D45 native round-trip");
+            world = restored;
+        }
+    }
+    assert!(sugar > 0., "the installed formal scenario never exercised the mill");
+    assert!(book.max_relative <= 1e-12);
+    eprintln!("L1 D90 cash=90/90 goods=65 max_rel={:e} max_abs={abs_error:e} sugar_tonnes={sugar:.6} sugar_markets={} active_factory_days={factory} D45=byte_identical_then_resumed",
+        book.max_relative, sugar_markets.len());
+    Ok(())
+}
+
+#[test]
 #[ignore = "installed British opening, 365 autonomous days"]
 fn p493_formal_year() -> io::Result<()> {
     formal_days(365)
