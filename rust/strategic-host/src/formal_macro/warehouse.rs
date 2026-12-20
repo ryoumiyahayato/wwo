@@ -208,12 +208,16 @@ impl MacroEconomy {
                     continue;
                 }
                 let shelf_loss = row.inventory * rate;
+                #[cfg(test)]
+                l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, shelf_loss, row.inventory);
                 row.inventory -= shelf_loss;
                 let total = market.commodities.get_mut(good).unwrap();
                 total.inventory = (total.inventory - shelf_loss).max(0.);
                 let mut lost = shelf_loss;
                 if let Some(relief) = node.relief_food.get_mut(good) {
                     let loss = *relief * rate;
+                    #[cfg(test)]
+                    l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, *relief);
                     *relief -= loss;
                     lost += loss;
                 }

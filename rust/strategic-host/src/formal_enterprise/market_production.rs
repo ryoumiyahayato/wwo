@@ -865,6 +865,9 @@ impl MacroEconomy {
                 }
                 #[cfg(test)]
                 super::soak::netted(good, withdrawal, node.goods[good].input_price());
+                #[cfg(test)]
+                crate::formal_macro::l1_split_ledger::mutation(Some(center), good,
+                    crate::formal_macro::l1_split_ledger::Kind::Industry, amount, node.goods[good].inventory);
                 node.goods.get_mut(good).unwrap().inventory -= amount;
             }
             market.commodities.get_mut(good).unwrap().inventory -= amount;
@@ -879,6 +882,13 @@ impl MacroEconomy {
             .entry(center.to_owned())
             .or_default();
         for (good, per_batch) in &plant.outputs {
+            #[cfg(test)]
+            if crate::formal_macro::l1_split_ledger::recording() {
+                crate::formal_macro::l1_split_ledger::factory_output(center, &plant.firm(), good,
+                    (batches * per_batch) as f64 / 1000.,
+                    (batches * crew * plant.shift_hours()) as f64,
+                    plant.inputs.iter().map(|(id, q)| (id.clone(), (batches * q) as f64 / 1000.)));
+            }
             *outputs.entry(good.clone()).or_default() += batches * per_batch;
         }
         Ok(IndustrialRun::Produced(batches))

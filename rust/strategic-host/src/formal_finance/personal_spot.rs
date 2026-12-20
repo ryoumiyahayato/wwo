@@ -51,6 +51,9 @@ impl MacroEconomy {
         ledger.checkout_counter(sale, &legs, minute)?;
         let local = self.local.get_mut(&center).unwrap();
         local.producer_cash -= clearing as f64;
+        #[cfg(test)]
+        crate::formal_macro::l1_split_ledger::mutation(Some(&center), &good,
+            crate::formal_macro::l1_split_ledger::Kind::TradeIn, quantity, local.goods[&good].inventory);
         local.goods.get_mut(&good).unwrap().inventory = local_next;
         self.markets.get_mut(unit).unwrap().commodities.get_mut(&good).unwrap().inventory = total_next;
         self.stock_revision += 1;

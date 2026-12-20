@@ -88,6 +88,9 @@ impl MacroEconomy {
             return Err(invalid("relief exceeds consolidated inventory"));
         }
         if requisition {
+            #[cfg(test)]
+            l1_split_ledger::mutation(Some(center), good, l1_split_ledger::Kind::TransferOut,
+                quantity, self.local[center].goods[good].inventory);
             // Transfer private stock into a public ration store. No fictitious sale or income.
             self.local
                 .get_mut(center)
@@ -109,8 +112,15 @@ impl MacroEconomy {
             self.credit_purchase(unit, center, good, milli, pay)?;
             // The spot leg is already observed. Relief stays in the same warehouse.
             #[cfg(test)]
-            soak::stock_transfer(good, quantity);
+            {
+                soak::stock_transfer(good, quantity);
+                l1_split_ledger::reclassify_spot(center, good, quantity);
+                l1_split_ledger::post(Some(center), good, l1_split_ledger::Kind::TransferOut, quantity);
+            }
         }
+        #[cfg(test)]
+        l1_split_ledger::mutation(Some(center), good, l1_split_ledger::Kind::TransferIn,
+            quantity, stored);
         *self
             .local
             .get_mut(center)
