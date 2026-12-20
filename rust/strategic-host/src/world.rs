@@ -4,6 +4,7 @@ use std::{collections::{HashMap,HashSet},fs::File,io,path::{Path,PathBuf},sync::
 use winit::event_loop::EventLoopProxy;
 
 pub(crate) mod country_label;
+mod opening_cities;
 
 pub const POLITICAL_PIXEL_BYTES: usize = 4;
 pub const MIXED_POLITICAL_PIXEL_BYTES: usize = 8;
@@ -134,6 +135,8 @@ impl Tile {
 pub struct Place {
     pub id:String,
     pub name:String,
+    // Selected city observation for symbol priority only. Never a simulation count.
+    #[serde(skip)] pub city_population:Option<u64>,
     #[serde(default)] pub name_zh:String,
     #[serde(default)] pub symbol:String,
     #[serde(default)] pub facility:Option<crate::map_facilities::Facility>,
@@ -562,6 +565,9 @@ impl World {
     pub fn open(path: &Path) -> io::Result<Self> {
         let mut world: Self = serde_json::from_reader(io::BufReader::new(File::open(path)?))?;
         crate::politics::restore_opening_politics(&mut world)?;
+        if world.map_release == crate::map_release::VERSION {
+            opening_cities::install(&mut world)?;
+        }
         if world.admin.iter().any(|admin| admin.registration.is_none()) {
             let directory: HistoricalAdminDirectory = serde_json::from_str(include_str!(
                 "../../../data/world_map/historical/france_administrative_identity_1900.json"

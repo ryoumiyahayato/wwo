@@ -81,6 +81,41 @@ pub(super) enum Tier {
     Capital,
 }
 
+// The political overview uses the catalogue's city observation, never the
+// population of the surrounding district or polity. A capital needs no count.
+pub(super) struct WorldCity {
+    pub tier: Tier,
+    pub priority: u32,
+    pub limit: f64,
+}
+
+impl WorldCity {
+    pub(super) fn classify(
+        kind: &str,
+        population: Option<u64>,
+        limit: f64,
+        overview_mpp: f64,
+    ) -> Option<Self> {
+        // Reserve priority for large non-capitals ahead of smaller seats.
+        // Otherwise the 24 world slots can be filled entirely by capitals.
+        let (tier, priority, limit) = match (kind, population) {
+            ("capital", Some(500_000..)) => (Tier::Capital, 100, limit),
+            // At 720p the whole globe needs ~21,500 m/px, beyond the
+            // fixed 18,000 m/px symbol cutoff. Keep major cities in view.
+            ("city", Some(500_000..)) => (Tier::City, 99, limit.max(overview_mpp / 0.82)),
+            ("capital", _) => (Tier::Capital, 98, limit),
+            ("city", Some(250_000..)) => (Tier::City, 90, limit.min(12_000.)),
+            ("city", Some(100_000..)) => (Tier::City, 75, limit.min(9_000.)),
+            _ => return None,
+        };
+        Some(Self {
+            tier,
+            priority,
+            limit,
+        })
+    }
+}
+
 pub(super) fn urban(kind: &str) -> bool {
     matches!(
         kind,
@@ -395,6 +430,33 @@ mod tests {
     };
 
     #[test]
+    fn political_world_markers_use_city_counts_and_capital_status() {
+        let overview = Camera::overview([1280, 720]);
+        let city = |population| WorldCity::classify("city", population, 18_000., overview);
+        assert!(city(None).is_none());
+        assert!(city(Some(99_999)).is_none());
+        let ordinary = city(Some(100_000)).unwrap();
+        let large = city(Some(250_000)).unwrap();
+        let major = city(Some(500_000)).unwrap();
+        let seat = WorldCity::classify("capital", None, 40_000., overview).unwrap();
+        let capital = WorldCity::classify("capital", Some(500_000), 40_000., overview).unwrap();
+        assert_eq!(seat.tier, Tier::Capital);
+        assert_eq!(major.tier, Tier::City);
+        assert!(ordinary.limit > crate::camera::EXIT);
+        assert!(ordinary.limit < large.limit && large.limit < major.limit);
+        assert!(major.limit > overview);
+        assert!(seat.limit > Camera::overview([900, 560]));
+        assert!(capital.priority > major.priority && major.priority > seat.priority);
+        assert!(seat.priority > large.priority && large.priority > ordinary.priority);
+        assert_eq!(
+            WorldCity::classify("city", Some(250_000), 8000., overview)
+                .unwrap()
+                .limit,
+            8000.
+        );
+    }
+
+    #[test]
     fn distance_fades_are_ordered_and_never_flicker_back_on() {
         let tiers = [Tier::Town, Tier::City, Tier::Hub, Tier::Capital];
         let alpha = |tier: Tier, mpp| tier.opacity(mpp, 6000., false);
@@ -506,18 +568,40 @@ mod tests {
     fn local_map_pass_respects_permissions_and_sprite_free_places() {
         use wwo_map_lab::formal_bootstrap::WorldBootstrap;
         let data = std::path::PathBuf::from(std::env::var_os("WWO_DATA_DIR").unwrap());
-        let world = World::open(&crate::map_release::root(&data).join("world.json")).unwrap();
+        let mut world = World::open(&crate::map_release::root(&data).join("world.json")).unwrap();
+        world.init_country_labels(Some(
+            &data
+                .join(crate::terrain::HYDROLOGY_DIRECTORY)
+                .join("water-geometry.qwg"),
+        ));
+        let atlas = crate::overlay::Atlas::open(&data.join("type.json")).unwrap();
         let sim = WorldBootstrap::load_from(&data)
             .unwrap()
             .create("german_empire")
             .unwrap();
         let mut skin = Skin::open(&data).unwrap();
         let hud = Hud::default();
-        let size = [900, 560];
+        let size = [1280, 720];
         let mut camera = Camera::new(size);
         let date = "1900-01-01";
-        let classify =
-            |p: &Place| Tier::classify(&world, Some(&sim), date, p, &p.symbol, Facility::at(p, date));
+        let visible_sprite = |art: &Mesh, [x, y, _, _]: Rect| {
+            // Sprite hit areas extend four pixels past the foreground quad.
+            art.vertices.iter().any(|v| {
+                v.color[3] > 0
+                    && (v.position[0] - (x + 4.)).abs() < 0.01
+                    && (v.position[1] - (y + 4.)).abs() < 0.01
+            })
+        };
+        let classify = |p: &Place| {
+            Tier::classify(
+                &world,
+                Some(&sim),
+                date,
+                p,
+                &p.symbol,
+                Facility::at(p, date),
+            )
+        };
         let hubs = world
             .places
             .iter()
@@ -529,18 +613,33 @@ mod tests {
         let role = |id: &str| classify(world.places.iter().find(|p| p.id == id).unwrap());
         assert_eq!(role("place:beijing"), Some(Tier::Capital));
         assert_ne!(role("place:new_york"), Some(Tier::Capital));
-        for id in [
-            "place:london",
-            "place:shanghai",
-            "place:washington",
-            "place:sydney",
+        for (id, mpp) in [
+            ("place:paris", Camera::overview(size)),
+            ("place:london", 125.),
+            ("place:shanghai", 125.),
+            ("place:washington", 125.),
+            ("place:sydney", 125.),
+            ("place:madrid", 125.),
+            ("place:tehran", 125.),
+            ("place:kabul", 125.),
+            ("place:tsaritsyn", 125.),
+            ("place:beijing", Camera::overview(size)),
+            ("place:new_york", Camera::overview(size)),
+            ("place:new_york", 12_000.),
+            ("place:new_york", crate::camera::ENTER),
         ] {
             let index = world.places.iter().position(|p| p.id == id).unwrap();
             let city = &world.places[index];
             if city.symbol == "capital" {
                 assert_eq!(classify(city), Some(Tier::Capital));
             }
-            camera.focus_at(city.coordinates, 125., [0., 0.], size);
+            if id != "place:paris" {
+                camera.focus_at(city.coordinates, mpp, [0., 0.], size);
+            }
+            let session = crate::formal_ui::Session {
+                coordinates: city.coordinates.to_vec(),
+                ..Default::default()
+            };
             for english in [false, true] {
                 skin.set_english(english);
                 for readable in [true, false] {
@@ -551,7 +650,7 @@ mod tests {
                         mode,
                         size,
                         camera: &camera,
-                        session: None,
+                        session: (id == "place:paris").then_some(&session),
                         date: crate::timeline::Date::new(1900, 1, 1),
                         written_world: Some(&sim),
                         flags: None,
@@ -597,18 +696,61 @@ mod tests {
                         transport_detail: None,
                     };
                     let mut text = Mesh::default();
+                    let mut art = Mesh::default();
                     let mut hits = vec![];
-                    let mut occupied = vec![[0., 0., 900., 55.], [0., 509., 900., 51.]];
+                    let mut shown = HashSet::new();
+                    if id == "place:paris" {
+                        let (layers, hits) = crate::ui::compose(&world, &atlas, ui, &mut shown);
+                        let (markers, _) = layers
+                            .iter()
+                            .find(|(_, ink)| matches!(ink, crate::ui::Ink::HudArt))
+                            .unwrap();
+                        assert!(!shown.contains(&index), "player marker must keep its space");
+                        assert!(shown.len() <= 24);
+                        for kind in ["capital", "city"] {
+                            assert!(shown.iter().any(|&i| world.places[i].symbol == kind
+                                && hits.iter().any(|h| matches!(h.action, Action::Select(Object::Place(j)) if j == i)
+                                    && visible_sprite(markers, h.area))),
+                                "missing {kind} in default political overview");
+                        }
+                        let mut visible: Vec<_> =
+                            shown.iter().map(|&i| world.places[i].id.as_str()).collect();
+                        visible.sort_unstable();
+                        println!(
+                            "1280×720 default view: {} unselected symbols {visible:?}",
+                            shown.len()
+                        );
+                        continue;
+                    }
+                    let mut occupied = vec![[0., 0., 1280., 55.], [0., 669., 1280., 51.]];
                     place_symbols(
                         &world,
                         &ui,
                         &mut occupied,
-                        &mut HashSet::new(),
-                        &mut Mesh::default(),
+                        &mut shown,
+                        &mut art,
                         &mut text,
                         &mut Mesh::default(),
                         &mut hits,
                     );
+                    if mpp >= crate::camera::ENTER {
+                        assert!(
+                            shown.contains(&index),
+                            "{id}: unselected world symbol missing"
+                        );
+                        assert!(
+                            shown.len()
+                                <= if camera.level == crate::camera::Level::World {
+                                    24
+                                } else {
+                                    160
+                                }
+                        );
+                        let marker = hits.iter().find(|hit|
+                            matches!(hit.action, Action::Select(Object::Place(i)) if i == index)
+                        ).unwrap();
+                        assert!(visible_sprite(&art, marker.area), "{id}: invisible sprite");
+                    }
                     if !readable {
                         assert!(text.vertices.is_empty());
                         continue;
@@ -617,8 +759,12 @@ mod tests {
                         matches!(hit.action,Action::Select(Object::Place(i)) if i==index)
                             && occupied.contains(&hit.area)
                     });
-                    assert!(name_hit.is_some(), "{id}: plate should select its own site");
-                    assert!(!text.vertices.is_empty());
+                    if mpp < crate::camera::ENTER {
+                        assert!(name_hit.is_some(), "{id}: plate should select its own site");
+                    }
+                    if mpp != crate::camera::ENTER {
+                        assert!(!text.vertices.is_empty());
+                    }
                     if id == "place:london" {
                         let mut debug_ui = ui;
                         debug_ui.labels = false;
@@ -648,7 +794,7 @@ mod tests {
                     println!(
                         "{id}: {:?} english={english} plate={:?}",
                         classify(city),
-                        name_hit.unwrap().area
+                        name_hit.map(|hit| hit.area)
                     );
                 }
             }

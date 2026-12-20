@@ -1,0 +1,406 @@
+{"id":"place:aachen","name":"Aachen","city_id":"reba:chandler:2","coordinates":[6.08342,50.77664],"population":135235}
+{"id":"place:abeokuta","name":"Abeokuta","city_id":"reba:chandler:5","coordinates":[3.35,7.15],"population":150000}
+{"id":"place:aberdeen","name":"Aberdeen","city_id":"reba:chandler:6","coordinates":[-2.09814,57.14369],"population":153114}
+{"id":"place:abu_dhabi","name":"Abu Dhabi","name_zh":"阿布扎比","capital_of":"trucial_states","coordinates":[54.3667,24.4667]}
+{"id":"place:accra","name":"Accra","name_zh":"阿克拉","capital_of":"cshapes_gw_452","coordinates":[-0.21667,5.55]}
+{"id":"place:addis_ababa","name":"Addis Ababa","name_zh":"亚的斯亚贝巴","capital_of":"ethiopian_empire","coordinates":[38.7751,9.01393]}
+{"id":"place:adelaide","name":"Adelaide","city_id":"reba:chandler:15","capital_of":"cshapes_gw_903","coordinates":[138.598059,-34.933042],"population":162261}
+{"id":"place:agra","name":"Agra","city_id":"reba:chandler:18","coordinates":[78.013075,27.172366],"population":188022}
+{"id":"place:ahmedabad","name":"Ahmedabad","city_id":"reba:chandler:21","coordinates":[72.566004,23.039568],"population":185889}
+{"id":"place:aleppo","name":"Aleppo","city_id":"reba:chandler:31","coordinates":[37.166667,36.216667],"population":130000}
+{"id":"place:alexandria","name":"Alexandria","city_id":"reba:chandler:33","coordinates":[29.94805,31.201965],"population":319766}
+{"id":"place:algiers","name":"Algiers","city_id":"reba:chandler:34","capital_of":"cshapes_gw_615","coordinates":[3.048607,36.765011],"population":140000}
+{"id":"place:allahabad","name":"Allahabad","city_id":"reba:chandler:40","coordinates":[81.838061,25.456941],"population":172032}
+{"id":"place:allegheny","name":"Allegheny","city_id":"us_city_pennsylvania_allegheny","coordinates":[-80.006,40.453],"population":129896}
+{"id":"place:altona","name":"Altona","city_id":"landscape:altona","coordinates":[9.935,53.545],"population":161507}
+{"id":"place:amritsar","name":"Amritsar","city_id":"reba:chandler:55","coordinates":[74.87476,31.63661],"population":162429}
+{"id":"place:amsterdam","name":"Amsterdam","city_id":"reba:chandler:57","capital_of":"kingdom_of_netherlands","coordinates":[4.914694,52.351914],"population":510853}
+{"id":"place:antananarivo","name":"Antananarivo","name_zh":"塔那那利佛","capital_of":"cshapes_gw_580","coordinates":[47.5167,-18.9167]}
+{"id":"place:antwerp","name":"Antwerp","city_id":"reba:chandler:72","coordinates":[4.413071,51.222319],"population":361000}
+{"id":"place:asmara","name":"Asmara","name_zh":"阿斯马拉","capital_of":"cshapes_gw_531","coordinates":[38.9333,15.3333]}
+{"id":"place:astrakhan","name":"Astrakhan","city_id":"reba:chandler:88","coordinates":[48.083239,46.366681],"population":112880}
+{"id":"place:asuncion","name":"Asuncion","name_zh":"亚松森","capital_of":"paraguay_1900","coordinates":[-57.6667,-25.2667]}
+{"id":"place:athens","name":"Athens","city_id":"reba:chandler:91","capital_of":"kingdom_of_greece","coordinates":[23.71622,37.97945],"population":123000}
+{"id":"place:baghdad","name":"Baghdad","city_id":"reba:chandler:111","coordinates":[44.40088,33.34058],"population":145000}
+{"id":"place:baku","name":"Baku","city_id":"reba:chandler:114","coordinates":[49.89201,40.37767],"population":111904}
+{"id":"place:baltimore","name":"Baltimore","city_id":"reba:chandler:118","coordinates":[-76.61219,39.29038],"population":508957}
+{"id":"place:bandar_seri_begawan","name":"Bandar Seri Begawan","name_zh":"斯里巴加湾市","capital_of":"sultanate_of_brunei","coordinates":[114.933,4.88333]}
+{"id":"place:bangalore","name":"Bangalore","city_id":"reba:chandler:123","coordinates":[77.59369,12.97194],"population":159046}
+{"id":"place:bangkok","name":"Bangkok","city_id":"reba:chandler:124","capital_of":"kingdom_of_siam","coordinates":[100.50144,13.75398],"population":267000}
+{"id":"place:banjul","name":"Banjul","name_zh":"班珠尔","capital_of":"cshapes_gw_420","coordinates":[-16.5917,13.4539]}
+{"id":"place:barcelona","name":"Barcelona","city_id":"reba:chandler:128","coordinates":[2.15899,41.38879],"population":533000}
+{"id":"place:bareilly","name":"Bareilly","city_id":"reba:chandler:129","coordinates":[79.42193,28.34702],"population":131208}
+{"id":"place:barmen","name":"Barmen","city_id":"landscape:barmen","coordinates":[7.201,51.272],"population":141947}
+{"id":"place:baroda","name":"Baroda","city_id":"reba:chandler:1486","coordinates":[73.181098,22.30731],"population":103790}
+{"id":"place:basel","name":"Basel","city_id":"reba:chandler:137","coordinates":[7.57327,47.5584],"population":109161}
+{"id":"place:basse_terre","name":"Basse-Terre","name_zh":"巴斯特尔","capital_of":"cshapes_gw_65","coordinates":[-61.72,15.9966]}
+{"id":"place:batavia","name":"Batavia","city_id":"reba:chandler:636","capital_of":"cshapes_gw_850","coordinates":[106.84513,-6.21462],"population":115000}
+{"id":"place:beijing","name":"Pekin","city_id":"reba:chandler:143","capital_of":"qing_empire","coordinates":[116.394201,39.90172],"population":1100000}
+{"id":"place:beirut","name":"Beirut","city_id":"reba:chandler:165","coordinates":[35.495479,33.888629],"population":118000}
+{"id":"place:belfast","name":"Belfast","city_id":"reba:chandler:147","coordinates":[-5.930117,54.597283],"population":349180}
+{"id":"place:belgrade","name":"Belgrade","name_zh":"贝尔格莱德","capital_of":"kingdom_of_serbia","coordinates":[20.4681,44.8186]}
+{"id":"place:belize_city","name":"Belize City","name_zh":"伯利兹城","capital_of":"cshapes_gw_80","coordinates":[-88.1884,17.4987]}
+{"id":"place:benares","name":"Benares","city_id":"reba:chandler:1497","coordinates":[82.998094,25.331936],"population":209331}
+{"id":"place:berbera","name":"Berbera","name_zh":"柏培拉","capital_of":"cshapes_gw_521","coordinates":[45.0164,10.4355]}
+{"id":"place:berlin","name":"Berlin","city_id":"reba:chandler:162","capital_of":"german_empire","coordinates":[13.399603,52.523764],"population":1888326}
+{"id":"place:bern","name":"Bern","name_zh":"伯尔尼","capital_of":"swiss_confederation","coordinates":[7.46667,46.9167]}
+{"id":"place:birkenhead","name":"Birkenhead","city_id":"landscape:birkenhead","coordinates":[-3.016,53.389],"population":110915}
+{"id":"place:birmingham","name":"Birmingham","city_id":"reba:chandler:186","coordinates":[-1.921943,52.47692],"population":522204}
+{"id":"place:blackburn","name":"Blackburn","city_id":"reba:chandler:189","coordinates":[-2.487536,53.748578],"population":127626}
+{"id":"place:bloemfontein","name":"Bloemfontein","name_zh":"布隆方丹","capital_of":"orange_free_state","coordinates":[26.229913,-29.119994]}
+{"id":"place:bogota","name":"Bogota","city_id":"reba:chandler:194","capital_of":"republic_of_colombia_1900","coordinates":[-74.075833,4.598056],"population":110000}
+{"id":"place:bolama","name":"Bolama","name_zh":"博拉马","capital_of":"cshapes_gw_404","coordinates":[-15.4828,11.5829]}
+{"id":"place:bologna","name":"Bologna","city_id":"reba:chandler:195","coordinates":[11.33875,44.49381],"population":124424}
+{"id":"place:bolton","name":"Bolton","city_id":"reba:chandler:196","coordinates":[-2.43333,53.58333],"population":168215}
+{"id":"place:boma","name":"Boma","name_zh":"博马","capital_of":"congo_free_state","coordinates":[13.05,-5.82999]}
+{"id":"place:bombay","name":"Bombay","city_id":"raj_bombay_bombay_city","coordinates":[72.875839,19.068408],"population":776006}
+{"id":"place:bordeaux","name":"Bordeaux","city_id":"reba:chandler:199","coordinates":[-0.596959,44.851959],"population":256638}
+{"id":"place:boston","name":"Boston","city_id":"reba:chandler:202","coordinates":[-71.07196,42.331906],"population":560892}
+{"id":"place:bradford","name":"Bradford","city_id":"reba:chandler:206","coordinates":[-1.75206,53.79391],"population":279767}
+{"id":"place:braunschweig","name":"Braunschweig","city_id":"reba:chandler:213","coordinates":[10.526769,52.268875],"population":128177}
+{"id":"place:brazzaville","name":"Brazzaville","name_zh":"布拉柴维尔","capital_of":"cshapes_gw_484","coordinates":[15.2847,-4.25917]}
+{"id":"place:bremen","name":"Bremen","city_id":"reba:chandler:214","coordinates":[8.80777,53.07516],"population":163418}
+{"id":"place:breslau","name":"Breslau","city_id":"reba:chandler:1544","coordinates":[17.033333,51.116667],"population":422738}
+{"id":"place:bridgetown","name":"Bridgetown","name_zh":"布里奇敦","capital_of":"cshapes_gw_53","coordinates":[-59.6167,13.1]}
+{"id":"place:brighton","name":"Brighton","city_id":"reba:chandler:220","coordinates":[-0.137164,50.822531],"population":123478}
+{"id":"place:brisbane","name":"Brisbane","city_id":"reba:chandler:221","capital_of":"cshapes_gw_905","coordinates":[153.02809,-27.46794],"population":119428}
+{"id":"place:bristol","name":"Bristol","city_id":"reba:chandler:222","coordinates":[-2.59665,51.45523],"population":328945}
+{"id":"place:brunn","name":"Brünn","city_id":"reba:chandler:226","coordinates":[16.6167,49.2],"population":109000}
+{"id":"place:brussels","name":"Brussels","city_id":"reba:chandler:227","capital_of":"kingdom_of_belgium","coordinates":[4.331371,50.835263],"population":561000}
+{"id":"place:bucharest","name":"Bucharest","city_id":"reba:chandler:228","capital_of":"kingdom_of_romania","coordinates":[26.10626,44.43225],"population":282000}
+{"id":"place:budapest","name":"Budapest","city_id":"reba:chandler:229","coordinates":[19.081375,47.501952],"population":785000}
+{"id":"place:buenos_aires","name":"Buenos Aires","city_id":"reba:chandler:231","capital_of":"argentina_1900","coordinates":[-58.432513,-34.610715],"population":846701}
+{"id":"place:buffalo","name":"Buffalo","city_id":"reba:chandler:232","coordinates":[-78.8494,42.9047],"population":352387}
+{"id":"place:bukhara","name":"Bukhara","city_id":"landscape:bukhara","capital_of":"emirate_of_bukhara","coordinates":[64.417,39.775],"population":100000}
+{"id":"place:cadiz","name":"Cadiz","city_id":"reba:chandler:242","coordinates":[-6.286,36.533],"population":113000}
+{"id":"place:cairo","name":"Cairo","city_id":"reba:chandler:246","capital_of":"khedivate_of_egypt","coordinates":[31.248022,30.051906],"population":570062}
+{"id":"place:canton","name":"Canton","city_id":"reba:chandler:516","coordinates":[113.261785,23.124723],"population":585000}
+{"id":"place:cape_town","name":"Cape Town","city_id":"reba:chandler:257","capital_of":"cshapes_gw_561","coordinates":[18.433042,-33.918065],"population":169641}
+{"id":"place:caracas","name":"Caracas","name_zh":"加拉加斯","capital_of":"venezuela_1900","coordinates":[-66.9167,10.5]}
+{"id":"place:cardiff","name":"Cardiff","city_id":"reba:chandler:261","coordinates":[-3.17909,51.481581],"population":164333}
+{"id":"place:catania","name":"Catania","city_id":"reba:chandler:267","coordinates":[15.08719,37.50213],"population":143184}
+{"id":"place:cawnpore","name":"Cawnpore","city_id":"reba:chandler:680","coordinates":[80.34627,26.4478],"population":197170}
+{"id":"place:cayenne","name":"Cayenne","name_zh":"卡宴","capital_of":"cshapes_gw_120","coordinates":[-52.33,4.93299]}
+{"id":"place:cetinje","name":"Cetinje","name_zh":"采蒂涅","capital_of":"principality_of_montenegro","coordinates":[18.9116,42.3931]}
+{"id":"place:changsha","name":"Changsha","city_id":"reba:chandler:278","coordinates":[112.972222,28.196111],"population":220000}
+{"id":"place:charlottenburg","name":"Charlottenburg","city_id":"landscape:charlottenburg","coordinates":[13.296,52.519],"population":189290}
+{"id":"place:chemnitz","name":"Chemnitz","city_id":"reba:chandler:288","coordinates":[12.91667,50.83333],"population":206584}
+{"id":"place:chengdu","name":"Chengdu","city_id":"reba:chandler:290","coordinates":[104.06667,30.66667],"population":300000}
+{"id":"place:chicago","name":"Chicago","city_id":"reba:chandler:297","coordinates":[-87.635237,41.847961],"population":1698575}
+{"id":"place:chongqing","name":"Chongqing","city_id":"reba:chandler:307","coordinates":[106.578,29.559],"population":180000}
+{"id":"place:cincinnati","name":"Cincinnati","city_id":"reba:chandler:311","coordinates":[-84.45689,39.162],"population":325902}
+{"id":"place:cleveland","name":"Cleveland","city_id":"reba:chandler:313","coordinates":[-81.6945,41.4993],"population":381768}
+{"id":"place:cologne","name":"Cologne","city_id":"reba:chandler:322","coordinates":[6.948059,50.93195],"population":372230}
+{"id":"place:colombo","name":"Colombo","city_id":"reba:chandler:323","capital_of":"cshapes_gw_780","coordinates":[79.8428,6.9344],"population":154691}
+{"id":"place:columbus","name":"Columbus","city_id":"reba:chandler:324","coordinates":[-82.998794,39.961176],"population":125560}
+{"id":"place:conakry","name":"Conakry","name_zh":"科纳克里","capital_of":"cshapes_gw_438","coordinates":[-13.6619,9.55133]}
+{"id":"place:copenhagen","name":"Copenhagen","city_id":"reba:chandler:328","capital_of":"kingdom_of_denmark","coordinates":[12.56553,55.67594],"population":462000}
+{"id":"place:croydon","name":"Croydon","city_id":"landscape:croydon","coordinates":[-0.101,51.373],"population":133895}
+{"id":"place:dakar","name":"Dakar","name_zh":"达喀尔","capital_of":"cshapes_gw_433","coordinates":[-17.4553,14.7089]}
+{"id":"place:damascus","name":"Damascus","city_id":"reba:chandler:355","coordinates":[36.29128,33.5102],"population":165000}
+{"id":"place:danzig","name":"Danzig","city_id":"reba:chandler:476","coordinates":[18.64663,54.352025],"population":140540}
+{"id":"place:delhi","name":"Delhi","city_id":"reba:chandler:368","coordinates":[77.19998,28.600023],"population":208575}
+{"id":"place:denver","name":"Denver","city_id":"reba:chandler:370","coordinates":[-104.985962,39.741134],"population":133859}
+{"id":"place:derby","name":"Derby","city_id":"reba:chandler:372","coordinates":[-1.474619,52.922531],"population":105912}
+{"id":"place:detroit","name":"Detroit","city_id":"reba:chandler:376","coordinates":[-83.04575,42.33143],"population":285704}
+{"id":"place:dili","name":"Dili","name_zh":"帝力","capital_of":"cshapes_gw_860","coordinates":[125.574,-8.55861]}
+{"id":"place:djibouti","name":"Djibouti","name_zh":"吉布提市","capital_of":"cshapes_gw_522","coordinates":[43.1506,11.5704]}
+{"id":"place:dodoma","name":"Dodoma","name_zh":"多多马","capital_of":"cshapes_gw_510","coordinates":[35.7419,-6.173]}
+{"id":"place:dortmund","name":"Dortmund","city_id":"reba:chandler:394","coordinates":[7.466,51.51494],"population":142418}
+{"id":"place:dresden","name":"Dresden","city_id":"reba:chandler:396","coordinates":[13.73832,51.05089],"population":395350}
+{"id":"place:duala","name":"Duala","name_zh":"杜阿拉","capital_of":"cshapes_gw_470","coordinates":[9.70999,4.06041]}
+{"id":"place:dublin","name":"Dublin","city_id":"reba:chandler:397","coordinates":[-6.24889,53.33306],"population":290638}
+{"id":"place:dundee","name":"Dundee","city_id":"reba:chandler:402","coordinates":[-2.96667,56.5],"population":161173}
+{"id":"place:dusseldorf","name":"Düsseldorf","city_id":"reba:chandler:408","coordinates":[6.77616,51.22172],"population":213767}
+{"id":"place:edinburgh","name":"Edinburgh","city_id":"reba:chandler:417","coordinates":[-3.219091,55.948328],"population":316837}
+{"id":"place:elberfeld","name":"Elberfeld","city_id":"landscape:elberfeld","coordinates":[7.145,51.257],"population":156937}
+{"id":"place:essen","name":"Essen","city_id":"landscape:essen","coordinates":[7.011,51.456],"population":118863}
+{"id":"place:fall_river","name":"Fall River","city_id":"reba:chandler:440","coordinates":[-71.15505,41.70149],"population":104863}
+{"id":"place:florence","name":"Florence","city_id":"reba:chandler:450","coordinates":[11.248,43.771033],"population":158517}
+{"id":"place:fort_de_france","name":"Fort-de-France","name_zh":"法兰西堡","capital_of":"cshapes_gw_66","coordinates":[-61.0588,14.6161]}
+{"id":"place:foshan","name":"Foshan","city_id":"reba:chandler:983","coordinates":[113.119,23.028],"population":200000}
+{"id":"place:frankfurt","name":"Frankfort","city_id":"reba:chandler:458","coordinates":[8.675015,50.099977],"population":288289}
+{"id":"place:freetown","name":"Freetown","name_zh":"弗里敦","capital_of":"cshapes_gw_451","coordinates":[-13.2342,8.49]}
+{"id":"place:fuzhou","name":"Fuzhou","city_id":"reba:chandler:467","coordinates":[119.306389,26.076111],"population":250000}
+{"id":"place:gaborone","name":"Gaborone","name_zh":"哈博罗内","capital_of":"cshapes_gw_571","coordinates":[25.9119,-24.6464]}
+{"id":"place:gateshead","name":"Gateshead","city_id":"landscape:gateshead","coordinates":[-1.604,54.961],"population":109888}
+{"id":"place:geneva","name":"Geneva","city_id":"reba:chandler:479","coordinates":[6.142297,46.198392],"population":105000}
+{"id":"place:genoa","name":"Genoa","city_id":"reba:chandler:480","coordinates":[8.946256,44.40565],"population":159236}
+{"id":"place:georgetown","name":"Georgetown","name_zh":"乔治敦","capital_of":"cshapes_gw_110","coordinates":[-58.1667,6.8]}
+{"id":"place:ghent","name":"Ghent","city_id":"reba:chandler:481","coordinates":[3.7174,51.0543],"population":198000}
+{"id":"place:glasgow","name":"Glasgow","city_id":"reba:chandler:488","coordinates":[-4.239101,55.86227],"population":761709}
+{"id":"place:gothenburg","name":"Gothenburg","city_id":"reba:chandler:499","coordinates":[11.97456,57.70887],"population":130000}
+{"id":"place:grand_bassam","name":"Grand Bassam","name_zh":"大巴萨姆","capital_of":"cshapes_gw_437","coordinates":[-3.74999,5.20039]}
+{"id":"place:graz","name":"Graz","city_id":"reba:chandler:504","coordinates":[15.45,47.06667],"population":138000}
+{"id":"place:guadalajara","name":"Guadalajara","city_id":"reba:chandler:514","coordinates":[-103.343489,20.673819],"population":101208}
+{"id":"place:guatemala_city","name":"Guatemala City","name_zh":"危地马拉城","capital_of":"guatemala_1900","coordinates":[-90.5269,14.6211]}
+{"id":"place:guiyang","name":"Guiyang","city_id":"reba:chandler:521","coordinates":[106.630154,26.647661],"population":100000}
+{"id":"place:halifax","name":"Halifax","city_id":"reba:chandler:540","coordinates":[-1.857539,53.727019],"population":104936}
+{"id":"place:halle","name":"Halle","city_id":"reba:chandler:541","coordinates":[11.9667,51.4833],"population":156611}
+{"id":"place:hamburg","name":"Hamburg","city_id":"reba:chandler:544","coordinates":[9.998053,53.551971],"population":705738}
+{"id":"place:hangzhou","name":"Hangzhou","city_id":"reba:chandler:548","coordinates":[120.166667,30.25],"population":350000}
+{"id":"place:hankow","name":"Hankow","city_id":"landscape:hankou","coordinates":[114.268071,30.581977],"population":800000}
+{"id":"place:hannover","name":"Hannover","city_id":"reba:chandler:549","coordinates":[9.73322,52.37052],"population":235666}
+{"id":"place:hanoi","name":"Hanoy","city_id":"reba:chandler:550","coordinates":[105.848068,21.035273],"population":103000}
+{"id":"place:havana","name":"Havana","city_id":"reba:chandler:561","capital_of":"cuba_occupation_1900","coordinates":[-82.38304,23.13302],"population":235981}
+{"id":"place:hiroshima","name":"Hiroshima","city_id":"reba:chandler:575","coordinates":[132.440967,34.389781],"population":122306}
+{"id":"place:hobart","name":"Hobart","name_zh":"霍巴特","capital_of":"cshapes_gw_906","coordinates":[147.295,-42.85]}
+{"id":"place:hong_kong","name":"Hongkong","city_id":"reba:chandler:585","coordinates":[114.183064,22.306927],"population":181918}
+{"id":"place:honolulu","name":"Honolulu","name_zh":"檀香山","capital_of":"cshapes_gw_4","coordinates":[-157.856,21.3075]}
+{"id":"place:howrah","name":"Howrah","city_id":"raj_city_bengal_howrah","coordinates":[88.328,22.584],"population":157594}
+{"id":"place:hue","name":"Hue","name_zh":"顺化","capital_of":"cshapes_gw_815","coordinates":[107.58,16.47]}
+{"id":"place:hyderabad","name":"Hyderabad","city_id":"reba:chandler:600","coordinates":[78.45636,17.38405],"population":448466}
+{"id":"place:ibadan","name":"Ibadan","city_id":"reba:chandler:603","coordinates":[3.89639,7.38778],"population":204000}
+{"id":"place:indianapolis","name":"Indianapolis","city_id":"reba:chandler:612","coordinates":[-86.15804,39.76838],"population":169164}
+{"id":"place:istanbul","name":"Constantinople","city_id":"reba:chandler:623","capital_of":"ottoman_empire","coordinates":[28.974277,41.017602],"population":900000}
+{"id":"place:jaipur","name":"Jaipur","city_id":"reba:chandler:635","coordinates":[75.78781,26.91962],"population":160167}
+{"id":"place:jersey_city","name":"Jersey City","city_id":"us_city_new_jersey_jersey_city","coordinates":[-74.043,40.719],"population":206433}
+{"id":"place:jinan","name":"Jinan","city_id":"reba:chandler:650","coordinates":[117.120497,36.650997],"population":135000}
+{"id":"place:johannesburg","name":"Johannesburg","city_id":"reba:chandler:656","coordinates":[28.028064,-26.168099],"population":102078}
+{"id":"place:johor_bahru","name":"Johor Bahru","name_zh":"新山","capital_of":"cshapes_gw_822","coordinates":[103.741,1.4927]}
+{"id":"place:juneau","name":"Juneau","name_zh":"朱诺","capital_of":"cshapes_gw_3","coordinates":[-134.412,58.3043]}
+{"id":"place:kabul","name":"Kabul","name_zh":"喀布尔","capital_of":"emirate_of_afghanistan","coordinates":[69.1833,34.5167]}
+{"id":"place:kaifeng","name":"Kaifeng","city_id":"reba:chandler:662","coordinates":[114.30742,34.7986],"population":150000}
+{"id":"place:kampala","name":"Kampala","name_zh":"坎帕拉","capital_of":"cshapes_gw_500","coordinates":[32.5656,0.31556]}
+{"id":"place:kansas_city","name":"Kansas City","city_id":"reba:chandler:681","coordinates":[-94.583,39.102],"population":163752}
+{"id":"place:karachi","name":"Kurrachee","city_id":"reba:chandler:683","coordinates":[66.988063,24.871938],"population":116663}
+{"id":"place:kassel","name":"Kassel","city_id":"reba:chandler:266","coordinates":[9.493,51.312],"population":106001}
+{"id":"place:kathmandu","name":"Kathmandu","name_zh":"加德满都","capital_of":"kingdom_of_nepal","coordinates":[85.3167,27.7167]}
+{"id":"place:kazan","name":"Kasan","city_id":"reba:chandler:696","coordinates":[49.124399,55.751888],"population":129959}
+{"id":"place:kharkov","name":"Kharkov","city_id":"reba:chandler:705","coordinates":[36.230384,49.9935],"population":173989}
+{"id":"place:khartoum","name":"Khartoum","name_zh":"喀土穆","capital_of":"cshapes_gw_625","coordinates":[32.5342,15.5881]}
+{"id":"place:khiva","name":"Khiva","name_zh":"希瓦","capital_of":"khanate_of_khiva","coordinates":[60.3557,41.3911]}
+{"id":"place:kiel","name":"Kiel","city_id":"reba:chandler:712","coordinates":[10.13489,54.32133],"population":107938}
+{"id":"place:kiev","name":"Kiev","city_id":"reba:chandler:713","coordinates":[30.514682,50.435313],"population":247723}
+{"id":"place:kingston","name":"Kingston","name_zh":"金斯敦","capital_of":"cshapes_gw_51","coordinates":[-76.8,18]}
+{"id":"place:kingston_upon_hull","name":"Kingston upon Hull","city_id":"reba:chandler:599","coordinates":[-0.33525,53.7446],"population":240259}
+{"id":"place:kishinev","name":"Kishinev","city_id":"reba:chandler:303","coordinates":[28.84155,47.026858],"population":108483}
+{"id":"place:kobe","name":"Kobe","city_id":"reba:chandler:725","coordinates":[135.169982,34.679988],"population":215780}
+{"id":"place:kokopo","name":"Kokopo","name_zh":"科科波","capital_of":"cshapes_gw_912","coordinates":[152.274,-4.35]}
+{"id":"place:kolkata","name":"Calcutta","city_id":"raj_bengal_calcutta","capital_of":"cshapes_gw_750","coordinates":[88.369126,22.569579],"population":847796}
+{"id":"place:konigsberg","name":"Königsberg","city_id":"reba:chandler:734","coordinates":[20.516667,54.716667],"population":187897}
+{"id":"place:krakow","name":"Krakow","city_id":"reba:chandler:742","coordinates":[19.93658,50.06143],"population":108000}
+{"id":"place:krefeld","name":"Krefeld","city_id":"reba:chandler:745","coordinates":[6.58615,51.33921],"population":106928}
+{"id":"place:kuala_lumpur","name":"Kuala Lumpur","name_zh":"吉隆坡","capital_of":"cshapes_gw_821","coordinates":[101.7,3.16667]}
+{"id":"place:kuching","name":"Kuching","name_zh":"古晋","capital_of":"cshapes_gw_824","coordinates":[110.33,1.52997]}
+{"id":"place:kyoto","name":"Kyoto","city_id":"landscape:kyoto","coordinates":[135.748052,35.031938],"population":353139}
+{"id":"place:la_paz","name":"La Paz","name_zh":"拉巴斯","capital_of":"bolivia_1900","coordinates":[-68.15,-16.5]}
+{"id":"place:lagos","name":"Lagos","name_zh":"拉各斯","capital_of":"cshapes_gw_4781","coordinates":[3.38587,6.50722]}
+{"id":"place:lahore","name":"Lahore","city_id":"reba:chandler:771","coordinates":[74.348079,31.561917],"population":202964}
+{"id":"place:lanzhou","name":"Lanzhou","city_id":"reba:chandler:777","coordinates":[103.834304,36.061089],"population":110000}
+{"id":"place:le_havre","name":"Le Havre","city_id":"reba:chandler:782","coordinates":[0.1079,49.4944],"population":130196}
+{"id":"place:leeds","name":"Leeds","city_id":"reba:chandler:785","coordinates":[-1.54785,53.79648],"population":428968}
+{"id":"place:leicester","name":"Leicester","city_id":"reba:chandler:788","coordinates":[-1.13169,52.6386],"population":211579}
+{"id":"place:leipzig","name":"Leipzig","city_id":"reba:chandler:790","coordinates":[12.409981,51.335405],"population":455089}
+{"id":"place:lemberg","name":"Lemberg","city_id":"reba:chandler:839","coordinates":[24.029717,49.839683],"population":159000}
+{"id":"place:libreville","name":"Libreville","name_zh":"利伯维尔","capital_of":"cshapes_gw_481","coordinates":[9.45,0.38333]}
+{"id":"place:liege","name":"Liege","city_id":"reba:chandler:801","coordinates":[5.56749,50.63373],"population":295000}
+{"id":"place:lille","name":"Lille","city_id":"reba:chandler:803","coordinates":[3.0573,50.6292],"population":210696}
+{"id":"place:lilongwe","name":"Lilongwe","name_zh":"利隆圭","capital_of":"cshapes_gw_553","coordinates":[33.7833,-13.9833]}
+{"id":"place:lima","name":"Lima","city_id":"reba:chandler:804","capital_of":"peru_1900","coordinates":[-77.052008,-12.046067],"population":122000}
+{"id":"place:lisbon","name":"Lisbon","city_id":"reba:chandler:811","capital_of":"kingdom_of_portugal","coordinates":[-9.13333,38.71667],"population":363000}
+{"id":"place:liverpool","name":"Liverpool","city_id":"reba:chandler:813","coordinates":[-2.961934,53.405068],"population":684958}
+{"id":"place:lodz","name":"Lodz","city_id":"reba:chandler:816","coordinates":[19.46667,51.75],"population":314020}
+{"id":"place:lokoja","name":"Lokoja","name_zh":"洛科贾","capital_of":"cshapes_gw_4784","coordinates":[6.73994,7.80039]}
+{"id":"place:lome","name":"Lome","name_zh":"洛美","capital_of":"cshapes_gw_460","coordinates":[1.23136,6.1725]}
+{"id":"place:london","name":"London","city_id":"reba:chandler:817","capital_of":"british_isles_1900","coordinates":[-0.118668,51.501941],"population":4536541}
+{"id":"place:los_angeles","name":"Los Angeles","city_id":"reba:chandler:822","coordinates":[-118.243685,34.052234],"population":102479}
+{"id":"place:louisville","name":"Louisville","city_id":"reba:chandler:823","coordinates":[-85.758367,38.252563],"population":204731}
+{"id":"place:luanda","name":"Luanda","name_zh":"罗安达","capital_of":"cshapes_gw_540","coordinates":[13.2344,-8.83833]}
+{"id":"place:lucknow","name":"Lucknow","city_id":"reba:chandler:832","coordinates":[80.913053,26.856985],"population":264049}
+{"id":"place:luxembourg","name":"Luxembourg","name_zh":"卢森堡","capital_of":"grand_duchy_of_luxembourg","coordinates":[6.13,49.6117]}
+{"id":"place:lyon","name":"Lyon","city_id":"reba:chandler:840","coordinates":[4.828085,45.771954],"population":459099}
+{"id":"place:madras","name":"Madras","city_id":"reba:chandler:846","coordinates":[80.278053,13.091934],"population":509346}
+{"id":"place:madrid","name":"Madrid","city_id":"reba:chandler:847","capital_of":"kingdom_of_spain","coordinates":[-3.703789,40.416775],"population":539835}
+{"id":"place:madura","name":"Madura","city_id":"reba:chandler:848","coordinates":[78.11962,9.91735],"population":105984}
+{"id":"place:magdeburg","name":"Magdeburg","city_id":"reba:chandler:845","coordinates":[11.628878,52.130808],"population":229663}
+{"id":"place:malabo","name":"Malabo","name_zh":"马拉博","capital_of":"cshapes_gw_411","coordinates":[8.7371,3.75041]}
+{"id":"place:malaga","name":"Málaga","city_id":"reba:chandler:859","coordinates":[-4.421267,36.721261],"population":130109}
+{"id":"place:male","name":"Male","name_zh":"马累","capital_of":"cshapes_gw_781","coordinates":[73.505,4.185]}
+{"id":"place:managua","name":"Managua","name_zh":"马那瓜","capital_of":"nicaragua_1900","coordinates":[-86.2683,12.1508]}
+{"id":"place:manchester","name":"Manchester","city_id":"reba:chandler:866","coordinates":[-2.248685,53.47532],"population":543872}
+{"id":"place:mandalay","name":"Mandalay","city_id":"reba:chandler:867","coordinates":[96.08359,21.97473],"population":183816}
+{"id":"place:manila","name":"Manila","city_id":"reba:chandler:872","capital_of":"cshapes_gw_840","coordinates":[120.975,14.591],"population":219928}
+{"id":"place:mannheim","name":"Mannheim","city_id":"reba:chandler:874","coordinates":[8.47955,49.49671],"population":140384}
+{"id":"place:maputo","name":"Maputo","name_zh":"马普托","capital_of":"cshapes_gw_541","coordinates":[32.5892,-25.9653]}
+{"id":"place:marrakech","name":"Marrakech","city_id":"reba:chandler:885","coordinates":[-7.99994,31.63416],"population":120000}
+{"id":"place:marseille","name":"Marseille","city_id":"reba:chandler:886","coordinates":[5.373064,43.291925],"population":491161}
+{"id":"place:maseru","name":"Maseru","name_zh":"马塞卢","capital_of":"cshapes_gw_570","coordinates":[27.4833,-29.3167]}
+{"id":"place:mbabane","name":"Mbabane","name_zh":"姆巴巴内","capital_of":"cshapes_gw_572","coordinates":[31.1333,-26.3167]}
+{"id":"place:meerut","name":"Meerut","city_id":"reba:chandler:907","coordinates":[77.71934,28.97155],"population":118129}
+{"id":"place:melbourne","name":"Melbourne","city_id":"reba:chandler:910","capital_of":"cshapes_gw_904","coordinates":[144.97307,-37.818086],"population":494129}
+{"id":"place:memphis","name":"Memphis","city_id":"reba:chandler:912","coordinates":[-90.0485,35.1497],"population":102320}
+{"id":"place:messina","name":"Messina","city_id":"reba:chandler:919","coordinates":[15.54969,38.19327],"population":92410}
+{"id":"place:mexico_city","name":"Mexico City","city_id":"reba:chandler:921","capital_of":"mexican_republic","coordinates":[-99.12766,19.42847],"population":344721}
+{"id":"place:milan","name":"Milan","city_id":"reba:chandler:928","coordinates":[9.203063,45.471921],"population":463971}
+{"id":"place:milwaukee","name":"Milwaukee","city_id":"reba:chandler:930","coordinates":[-87.90647,43.0389],"population":285315}
+{"id":"place:minneapolis","name":"Minneapolis","city_id":"reba:chandler:931","coordinates":[-93.265,44.98],"population":202718}
+{"id":"place:mogadishu","name":"Mogadishu","name_zh":"摩加迪沙","capital_of":"cshapes_gw_5200","coordinates":[45.3182,2.04693]}
+{"id":"place:mombasa","name":"Mombasa","name_zh":"蒙巴萨","capital_of":"cshapes_gw_501","coordinates":[39.6996,-4.03688]}
+{"id":"place:monrovia","name":"Monrovia","name_zh":"蒙罗维亚","capital_of":"republic_of_liberia","coordinates":[-10.8047,6.31056]}
+{"id":"place:montevideo","name":"Montevideo","city_id":"reba:chandler:944","capital_of":"uruguay_1900","coordinates":[-56.186823,-34.905376],"population":268000}
+{"id":"place:montreal","name":"Montreal","city_id":"reba:chandler:947","coordinates":[-73.585243,45.501945],"population":267730}
+{"id":"place:moscow","name":"Moscow","city_id":"reba:chandler:952","coordinates":[37.613577,55.75411],"population":1038591}
+{"id":"place:mostar","name":"Mostar","name_zh":"莫斯塔尔","capital_of":"cshapes_gw_3462","coordinates":[17.8,43.3333]}
+{"id":"place:moukden","name":"Moukden","city_id":"reba:chandler:1286","coordinates":[123.448028,41.806925],"population":160000}
+{"id":"place:munich","name":"Munich","city_id":"reba:chandler:960","coordinates":[11.573048,48.131888],"population":499959}
+{"id":"place:murcia","name":"Murcia","city_id":"reba:chandler:962","coordinates":[-1.13004,37.98704],"population":111539}
+{"id":"place:muscat","name":"Muscat","name_zh":"马斯喀特","capital_of":"sultanate_of_muscat_oman","coordinates":[58.5933,23.6133]}
+{"id":"place:nagasaki","name":"Nagasaki","city_id":"reba:chandler:974","coordinates":[129.878192,32.752558],"population":107422}
+{"id":"place:nagoya","name":"Nagoya","city_id":"reba:chandler:975","coordinates":[136.913046,35.156943],"population":244145}
+{"id":"place:nagpur","name":"Nagpur","city_id":"reba:chandler:976","coordinates":[79.1,21.15],"population":127734}
+{"id":"place:nanchang","name":"Nanchang","city_id":"reba:chandler:981","coordinates":[115.88333,28.68333],"population":150000}
+{"id":"place:nancy","name":"Nancy","city_id":"landscape:nancy","coordinates":[6.183,48.693],"population":102559}
+{"id":"place:nanking","name":"Nanking","city_id":"reba:chandler:984","coordinates":[118.778029,32.051965],"population":270000}
+{"id":"place:nantes","name":"Nantes","city_id":"reba:chandler:986","coordinates":[-1.590017,47.210386],"population":132990}
+{"id":"place:naples","name":"Naples","city_id":"reba:chandler:988","coordinates":[14.268122,40.851775],"population":492693}
+{"id":"place:nassau","name":"Nassau","name_zh":"拿骚","capital_of":"cshapes_gw_31","coordinates":[-77.343,25.0774]}
+{"id":"place:new_haven","name":"New Haven","city_id":"reba:chandler:994","coordinates":[-72.927884,41.308274],"population":108027}
+{"id":"place:new_orleans","name":"New Orleans","city_id":"reba:chandler:995","coordinates":[-90.088368,29.968908],"population":287104}
+{"id":"place:new_york","name":"New York","city_id":"reba:chandler:996","coordinates":[-73.995718,40.721562],"population":3437202}
+{"id":"place:newark","name":"Newark","city_id":"us_city_new_jersey_newark","coordinates":[-74.172,40.736],"population":246070}
+{"id":"place:newcastle","name":"Newcastle","city_id":"reba:chandler:999","coordinates":[-1.611625,54.989742],"population":215328}
+{"id":"place:nice","name":"Nice","city_id":"reba:chandler:1003","coordinates":[7.26608,43.70313],"population":105109}
+{"id":"place:ningbo","name":"Ningbo","city_id":"reba:chandler:1010","coordinates":[121.55,29.866667],"population":257000}
+{"id":"place:norwich","name":"Norwich","city_id":"reba:chandler:1020","coordinates":[1.29834,52.62783],"population":111733}
+{"id":"place:nottingham","name":"Nottingham","city_id":"reba:chandler:1021","coordinates":[-1.15047,52.9536],"population":239743}
+{"id":"place:noumea","name":"Nouméa","name_zh":"努美阿","capital_of":"cshapes_gw_930","coordinates":[166.458,-22.2758]}
+{"id":"place:nuremberg","name":"Nuremberg","city_id":"reba:chandler:1026","coordinates":[11.07675,49.452031],"population":261022}
+{"id":"place:odessa","name":"Odessa","city_id":"reba:chandler:1031","coordinates":[30.708055,46.491962],"population":403815}
+{"id":"place:old_calabar","name":"Old Calabar","name_zh":"老卡拉巴尔","capital_of":"cshapes_gw_4783","coordinates":[8.31667,4.95]}
+{"id":"place:oldham","name":"Oldham","city_id":"landscape:oldham","coordinates":[-2.111,53.541],"population":137246}
+{"id":"place:omaha","name":"Omaha","city_id":"reba:chandler:1037","coordinates":[-96.00999,41.240001],"population":102555}
+{"id":"place:osaka","name":"Osaka","city_id":"reba:chandler:1049","coordinates":[135.503754,34.691095],"population":821235}
+{"id":"place:oslo","name":"Christiania","city_id":"reba:chandler:1052","coordinates":[10.748033,59.918636],"population":227000}
+{"id":"place:ottawa","name":"Ottawa","name_zh":"渥太华","capital_of":"dominion_of_canada","coordinates":[-75.69,45.4208]}
+{"id":"place:palermo","name":"Palermo","city_id":"reba:chandler:1074","coordinates":[13.361267,38.115689],"population":269537}
+{"id":"place:paramaribo","name":"Paramaribo","name_zh":"帕拉马里博","capital_of":"cshapes_gw_115","coordinates":[-55.1667,5.83333]}
+{"id":"place:paris","name":"Paris","city_id":"reba:chandler:1081","capital_of":"country_fra","coordinates":[2.3522,48.8566],"population":2714068}
+{"id":"place:paterson","name":"Paterson","city_id":"reba:chandler:1085","coordinates":[-74.17181,40.91677],"population":105171}
+{"id":"place:patna","name":"Patna","city_id":"raj_city_bengal_patna","coordinates":[85.14,25.61],"population":134785}
+{"id":"place:perth","name":"Perth","name_zh":"珀斯","capital_of":"cshapes_gw_902","coordinates":[115.84,-31.955]}
+{"id":"place:philadelphia","name":"Philadelphia","city_id":"reba:chandler:1108","coordinates":[-75.179841,39.945942],"population":1293697}
+{"id":"place:phnom_penh","name":"Phnom Penh","name_zh":"金边","capital_of":"cshapes_gw_811","coordinates":[104.917,11.55]}
+{"id":"place:pietermaritzburg","name":"Pietermaritzburg","name_zh":"彼得马里茨堡","capital_of":"cshapes_gw_562","coordinates":[30.39,-29.61]}
+{"id":"place:pittsburgh","name":"Pittsburgh","city_id":"reba:chandler:1116","coordinates":[-79.99589,40.44062],"population":321616}
+{"id":"place:plymouth","name":"Plymouth","city_id":"reba:chandler:1120","coordinates":[-4.14305,50.375456],"population":107636}
+{"id":"place:poona","name":"Poona","city_id":"reba:chandler:1153","coordinates":[73.851892,18.516394],"population":153320}
+{"id":"place:port_au_prince","name":"Port-au-Prince","name_zh":"太子港","capital_of":"haiti_1900","coordinates":[-72.335,18.5392]}
+{"id":"place:port_louis","name":"Port Louis","name_zh":"路易港","capital_of":"cshapes_gw_590","coordinates":[57.4989,-20.1619]}
+{"id":"place:port_moresby","name":"Port Moresby","name_zh":"莫尔兹比港","capital_of":"cshapes_gw_911","coordinates":[147.193,-9.46471]}
+{"id":"place:port_of_spain","name":"Port-of-Spain","name_zh":"西班牙港","capital_of":"cshapes_gw_52","coordinates":[-61.5167,10.65]}
+{"id":"place:porto","name":"Porto","city_id":"reba:chandler:1041","coordinates":[-8.627064,41.167972],"population":175000}
+{"id":"place:porto_novo","name":"Porto-Novo","name_zh":"波多诺伏","capital_of":"cshapes_gw_434","coordinates":[2.61667,6.48333]}
+{"id":"place:portsmouth","name":"Portsmouth","city_id":"reba:chandler:1135","coordinates":[-1.083383,50.816661],"population":188133}
+{"id":"place:posen","name":"Posen","city_id":"reba:chandler:1138","coordinates":[16.92993,52.40692],"population":117014}
+{"id":"place:prague","name":"Prague","city_id":"reba:chandler:1139","coordinates":[14.422939,50.086967],"population":202000}
+{"id":"place:praia","name":"Praia","name_zh":"普拉亚","capital_of":"cshapes_gw_402","coordinates":[-23.5167,14.9167]}
+{"id":"place:preston","name":"Preston","city_id":"reba:chandler:1142","coordinates":[-2.71667,53.76667],"population":112989}
+{"id":"place:pretoria","name":"Pretoria","name_zh":"比勒陀利亚","capital_of":"south_african_republic","coordinates":[28.227483,-25.704975]}
+{"id":"place:providence","name":"Providence","city_id":"reba:chandler:1146","coordinates":[-71.412833,41.823989],"population":175597}
+{"id":"place:quito","name":"Quito","name_zh":"基多","capital_of":"ecuador_1900","coordinates":[-78.5,-0.21667]}
+{"id":"place:rabat","name":"Rabat","name_zh":"拉巴特","capital_of":"moroccan_sultanate","coordinates":[-6.83,34.02]}
+{"id":"place:rangoon","name":"Rangoon","city_id":"reba:chandler:1561","coordinates":[96.15611,16.80528],"population":234881}
+{"id":"place:recife","name":"Recife","city_id":"reba:chandler:1184","coordinates":[-34.88111,-8.05389],"population":155000}
+{"id":"place:reims","name":"Reims","city_id":"reba:chandler:1187","coordinates":[4.02853,49.26526],"population":108385}
+{"id":"place:reykjavik","name":"Reykjavik","name_zh":"雷克雅未克","capital_of":"iceland_under_denmark","coordinates":[-21.95,64.15]}
+{"id":"place:riga","name":"Riga","city_id":"reba:chandler:1193","coordinates":[24.099965,56.950024],"population":282230}
+{"id":"place:rio_de_janeiro","name":"Rio de Janeiro","city_id":"reba:chandler:1194","capital_of":"brazil_1900","coordinates":[-43.212117,-22.907308],"population":744000}
+{"id":"place:rochester","name":"Rochester","city_id":"reba:chandler:1200","coordinates":[-77.610922,43.161031],"population":162608}
+{"id":"place:rome","name":"Rome","city_id":"reba:chandler:1202","capital_of":"kingdom_of_italy","coordinates":[12.481313,41.897902],"population":424860}
+{"id":"place:rosario","name":"Rosario","city_id":"reba:chandler:1203","coordinates":[-60.668253,-32.949184],"population":112000}
+{"id":"place:rostov_on_don","name":"Rostov-on-Don","city_id":"reba:chandler:1206","coordinates":[39.714,47.218],"population":119476}
+{"id":"place:rotterdam","name":"Rotterdam","city_id":"reba:chandler:1208","coordinates":[4.47917,51.9225],"population":318507}
+{"id":"place:roubaix","name":"Roubaix","city_id":"reba:chandler:1209","coordinates":[3.177847,50.692706],"population":124365}
+{"id":"place:rouen","name":"Rouen","city_id":"reba:chandler:1210","coordinates":[1.0993,49.4431],"population":116316}
+{"id":"place:saigon","name":"Saigon","city_id":"reba:chandler:576","coordinates":[106.702985,10.762125],"population":170000}
+{"id":"place:saint_denis_reunion","name":"Saint-Denis, Réunion","name_zh":"圣但尼（留尼汪）","capital_of":"cshapes_gw_585","coordinates":[55.4551,-20.8907]}
+{"id":"place:saint_etienne","name":"Saint-Étienne","city_id":"landscape:saint_etienne","coordinates":[4.388,45.435],"population":146559}
+{"id":"place:saint_louis_senegal","name":"Saint-Louis","name_zh":"圣路易","capital_of":"cshapes_gw_430","coordinates":[-16.51,16.02]}
+{"id":"place:salford","name":"Salford","city_id":"landscape:salford","coordinates":[-2.275,53.486],"population":220957}
+{"id":"place:salonika","name":"Salonika","city_id":"reba:chandler:1415","coordinates":[22.944606,40.63935],"population":105000}
+{"id":"place:salvador","name":"Salvador","city_id":"reba:chandler:1230","coordinates":[-38.51083,-12.97111],"population":205000}
+{"id":"place:san_francisco","name":"San Francisco","city_id":"reba:chandler:1240","coordinates":[-122.3996,37.784263],"population":342782}
+{"id":"place:san_jose","name":"San Jose","name_zh":"圣何塞","capital_of":"costa_rica_1900","coordinates":[-84.0833,9.93333]}
+{"id":"place:san_juan","name":"San Juan","name_zh":"圣胡安","capital_of":"cshapes_gw_6","coordinates":[-66.113,18.465]}
+{"id":"place:san_salvador","name":"San Salvador","name_zh":"圣萨尔瓦多","capital_of":"el_salvador_1900","coordinates":[-89.2031,13.7086]}
+{"id":"place:sandakan","name":"Sandakan","name_zh":"山打根","capital_of":"cshapes_gw_823","coordinates":[118.108,5.84296]}
+{"id":"place:santiago","name":"Santiago","city_id":"reba:chandler:1250","capital_of":"chile_1900","coordinates":[-70.650504,-33.440205],"population":256403}
+{"id":"place:santo_domingo","name":"Santo Domingo","name_zh":"圣多明各","capital_of":"dominican_republic_1900","coordinates":[-69.9,18.4667]}
+{"id":"place:sao_paulo","name":"Sao Paulo","city_id":"reba:chandler:1257","coordinates":[-46.626966,-23.556734],"population":239820}
+{"id":"place:sarajevo","name":"Sarajevo","name_zh":"萨拉热窝","capital_of":"cshapes_gw_3461","coordinates":[18.383,43.85]}
+{"id":"place:saratov","name":"Saratov","city_id":"reba:chandler:1262","coordinates":[46.00861,51.54056],"population":137147}
+{"id":"place:scranton","name":"Scranton","city_id":"reba:chandler:1269","coordinates":[-75.66241,41.40897],"population":102026}
+{"id":"place:seoul","name":"Seoul","city_id":"reba:chandler:1277","capital_of":"korean_empire","coordinates":[126.97783,37.56826],"population":195000}
+{"id":"place:sevilla","name":"Sevilla","city_id":"landscape:sevilla","coordinates":[-5.993,37.386],"population":148315}
+{"id":"place:shanghai","name":"Shanghai","city_id":"reba:chandler:1282","coordinates":[121.434559,31.218398],"population":619000}
+{"id":"place:sheffield","name":"Sheffield","city_id":"reba:chandler:1285","coordinates":[-1.470086,53.381128],"population":380793}
+{"id":"place:singan","name":"Singan","city_id":"reba:chandler:1552","coordinates":[108.89305,34.276971],"population":250000}
+{"id":"place:singapore","name":"Singapore","city_id":"reba:chandler:1302","capital_of":"cshapes_gw_827","coordinates":[103.85007,1.28967],"population":193089}
+{"id":"place:smyrna","name":"Smyrna","city_id":"reba:chandler:1309","coordinates":[27.13838,38.41273],"population":201000}
+{"id":"place:sofia","name":"Sofia","name_zh":"索非亚","capital_of":"principality_of_bulgaria","coordinates":[23.3167,42.6833]}
+{"id":"place:south_shields","name":"South Shields","city_id":"landscape:south_shields","coordinates":[-1.434,54.995],"population":100858}
+{"id":"place:southampton","name":"Southampton","city_id":"reba:chandler:1322","coordinates":[-1.40428,50.90395],"population":104824}
+{"id":"place:srinagar","name":"Srinagar","city_id":"reba:chandler:1331","coordinates":[74.80298,34.08842],"population":122618}
+{"id":"place:st_john_s","name":"St. John's","name_zh":"圣约翰斯","capital_of":"colony_of_newfoundland","coordinates":[-52.681,47.585]}
+{"id":"place:st_joseph","name":"St. Joseph","city_id":"us_city_missouri_st_joseph","coordinates":[-94.846,39.766],"population":102979}
+{"id":"place:st_louis","name":"St. Louis","city_id":"reba:chandler:1336","coordinates":[-90.241926,38.636964],"population":575238}
+{"id":"place:st_paul","name":"St. Paul","city_id":"us_city_minnesota_st_paul","coordinates":[-93.09,44.946],"population":163065}
+{"id":"place:st_petersburg","name":"St. Petersburg","city_id":"reba:chandler:1219","capital_of":"russian_empire","coordinates":[30.3351,59.9343],"population":1264920}
+{"id":"place:stettin","name":"Stettin","city_id":"reba:chandler:1365","coordinates":[14.583333,53.416667],"population":210680}
+{"id":"place:stockholm","name":"Stockholm","city_id":"reba:chandler:1339","capital_of":"sweden_norway_union","coordinates":[18.0663,59.324127],"population":300000}
+{"id":"place:strasbourg","name":"Strasbourg","city_id":"reba:chandler:1343","coordinates":[7.74296,48.58342],"population":150268}
+{"id":"place:stuttgart","name":"Stuttgart","city_id":"reba:chandler:1344","coordinates":[9.17702,48.78232],"population":176318}
+{"id":"place:sunderland","name":"Sunderland","city_id":"reba:chandler:1349","coordinates":[-1.38222,54.90465],"population":146077}
+{"id":"place:surabaya","name":"Surabaya","city_id":"reba:chandler:1350","coordinates":[112.75083,-7.24917],"population":146000}
+{"id":"place:surakarta","name":"Surakarta","city_id":"reba:chandler:1351","coordinates":[110.83167,-7.55611],"population":109000}
+{"id":"place:surat","name":"Surat","city_id":"reba:chandler:1353","coordinates":[72.83023,21.19594],"population":119306}
+{"id":"place:suva","name":"Suva","name_zh":"苏瓦","capital_of":"cshapes_gw_950","coordinates":[178.431,-18.134]}
+{"id":"place:suzhou","name":"Suzhou","city_id":"reba:chandler:1355","coordinates":[120.6,31.3],"population":280000}
+{"id":"place:sydney","name":"Sydney","city_id":"reba:chandler:1361","capital_of":"cshapes_gw_901","coordinates":[151.212548,-33.871373],"population":487932}
+{"id":"place:syracuse","name":"Syracuse","city_id":"us_city_new_york_syracuse","coordinates":[-76.147,43.048],"population":108374}
+{"id":"place:szeged","name":"Szeged","city_id":"reba:chandler:1366","coordinates":[20.145,46.255],"population":100000}
+{"id":"place:tabriz","name":"Tabriz","city_id":"reba:chandler:1369","coordinates":[46.2919,38.08],"population":175000}
+{"id":"place:taipei","name":"Taipei","name_zh":"台北","capital_of":"taiwan_under_japan","coordinates":[121.525,25.0392]}
+{"id":"place:tashkent","name":"Tashkent","city_id":"reba:chandler:1396","coordinates":[69.21627,41.26465],"population":155673}
+{"id":"place:tegucigalpa","name":"Tegucigalpa","name_zh":"特古西加尔巴","capital_of":"honduras_1900","coordinates":[-87.2167,14.1]}
+{"id":"place:tehran","name":"Tehran","city_id":"reba:chandler:1401","capital_of":"persia_qajar","coordinates":[51.42151,35.69439],"population":150000}
+{"id":"place:the_hague","name":"The Hague","city_id":"reba:chandler:1413","coordinates":[4.300694,52.070492],"population":206022}
+{"id":"place:thimphu","name":"Thimphu","name_zh":"廷布","capital_of":"kingdom_of_bhutan","coordinates":[89.6,27.4833]}
+{"id":"place:tianjin","name":"Tiensin","city_id":"reba:chandler:1418","coordinates":[117.196607,39.082772],"population":700000}
+{"id":"place:tiflis","name":"Tiflis","city_id":"reba:chandler:1400","coordinates":[44.792989,41.709975],"population":159590}
+{"id":"place:tokyo","name":"Tokyo","city_id":"reba:chandler:1429","capital_of":"empire_of_japan","coordinates":[139.749462,35.686963],"population":1440121}
+{"id":"place:toledo","name":"Toledo","city_id":"reba:chandler:1431","coordinates":[-83.537,41.653],"population":131822}
+{"id":"place:toronto","name":"Toronto","city_id":"reba:chandler:1437","coordinates":[-79.389459,43.664645],"population":208040}
+{"id":"place:toulon","name":"Toulon","city_id":"landscape:toulon","coordinates":[5.93,43.122],"population":101602}
+{"id":"place:toulouse","name":"Toulouse","city_id":"reba:chandler:1440","coordinates":[1.447981,43.621905],"population":149841}
+{"id":"place:trichinopoly","name":"Trichinopoly","city_id":"reba:chandler:1424","coordinates":[78.685556,10.805],"population":104721}
+{"id":"place:trieste","name":"Trieste","city_id":"reba:chandler:1451","coordinates":[13.8,45.633333],"population":179000}
+{"id":"place:tsaritsyn","name":"Tsaritsyn","name_zh":"察里津","coordinates":[44.50184,48.71939],"population":55186}
+{"id":"place:tula","name":"Tula","city_id":"reba:chandler:1460","coordinates":[37.573261,54.107722],"population":114733}
+{"id":"place:tulaghi","name":"Tulaghi","name_zh":"图拉吉","capital_of":"cshapes_gw_940","coordinates":[160.1495,-9.085]}
+{"id":"place:tunis","name":"Tunis","city_id":"reba:chandler:1462","capital_of":"beylicate_of_tunis","coordinates":[10.179678,36.802778],"population":156000}
+{"id":"place:turin","name":"Turin","city_id":"reba:chandler:1463","coordinates":[7.668015,45.072333],"population":282753}
+{"id":"place:utrecht","name":"Utrecht","city_id":"reba:chandler:1483","coordinates":[5.12222,52.09083],"population":102086}
+{"id":"place:valencia","name":"Valencia","city_id":"reba:chandler:1488","coordinates":[-0.376289,39.469908],"population":213550}
+{"id":"place:valletta","name":"Valletta","name_zh":"瓦莱塔","capital_of":"cshapes_gw_338","coordinates":[14.5147,35.8997]}
+{"id":"place:valparaiso","name":"Valparaiso","city_id":"reba:chandler:1494","coordinates":[-71.617026,-33.047739],"population":122447}
+{"id":"place:venice","name":"Venice","city_id":"reba:chandler:1501","coordinates":[12.334999,45.438659],"population":145471}
+{"id":"place:vienna","name":"Vienna","city_id":"reba:chandler:1508","capital_of":"austria_hungary","coordinates":[16.364693,48.201961],"population":1675000}
+{"id":"place:vientiane","name":"Vientiane","name_zh":"万象","capital_of":"cshapes_gw_812","coordinates":[102.6,17.9667]}
+{"id":"place:villa_cisneros","name":"Villa Cisneros","name_zh":"西斯内罗斯镇","capital_of":"cshapes_gw_610","coordinates":[-15.9368,23.7141]}
+{"id":"place:vilna","name":"Vilna","city_id":"reba:chandler:1512","coordinates":[25.283333,54.683333],"population":154532}
+{"id":"place:warsaw","name":"Warsaw","city_id":"reba:chandler:1527","coordinates":[21.005347,52.230872],"population":683692}
+{"id":"place:washington","name":"Washington","city_id":"reba:chandler:1528","capital_of":"united_states_1900","coordinates":[-77.011364,38.901495],"population":278718}
+{"id":"place:wellington","name":"Wellington","name_zh":"惠灵顿","capital_of":"cshapes_gw_920","coordinates":[174.783,-41.3]}
+{"id":"place:west_ham","name":"West Ham","city_id":"landscape:west_ham","coordinates":[0.003,51.541],"population":267358}
+{"id":"place:windhoek","name":"Windhoek","name_zh":"温得和克","capital_of":"cshapes_gw_565","coordinates":[17.0836,-22.57]}
+{"id":"place:worcester","name":"Worcester","city_id":"reba:chandler:1542","coordinates":[-71.8,42.266667],"population":118421}
+{"id":"place:wuchang","name":"Wuchang","city_id":"landscape:wuchang","coordinates":[114.3,30.541],"population":250000}
+{"id":"place:wuxi","name":"Wuxi","city_id":"reba:chandler:1549","coordinates":[120.31191,31.49117],"population":200000}
+{"id":"place:xiamen","name":"Xiamen","city_id":"reba:chandler:1551","coordinates":[118.08187,24.47979],"population":100000}
+{"id":"place:yekaterinoslav","name":"Yekaterinoslav","city_id":"reba:chandler:389","coordinates":[35.046,48.45],"population":112839}
+{"id":"place:yokohama","name":"Yokohama","city_id":"reba:chandler:1572","coordinates":[139.602021,35.430656],"population":193762}
+{"id":"place:zanzibar_city","name":"Zanzibar City","name_zh":"桑给巴尔城","capital_of":"sultanate_of_zanzibar","coordinates":[39.1956,-6.16698]}
+{"id":"place:zhenjiang","name":"Zhenjiang","city_id":"reba:chandler:302","coordinates":[119.416667,32.2],"population":168000}
+{"id":"place:zurich","name":"Zurich","city_id":"reba:chandler:1596","coordinates":[8.548064,47.381934],"population":150703}

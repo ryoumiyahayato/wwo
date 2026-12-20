@@ -387,7 +387,7 @@ impl Landmarks {
                         let (name, name_zh) = site.display_name.split_once(" · ")
                             .unwrap_or((&site.display_name, &site.display_name));
                         world.places.push(Place {
-                            id:site.id, name:name.into(), name_zh:name_zh.into(), symbol:site.transport_symbol,
+                            id:site.id, name:name.into(), name_zh:name_zh.into(), symbol:site.transport_symbol, city_population:None,
                             facility:None, facility_active:None, military_facility_active:false,
                             reference:true, display_symbol:true, selectable:true, coordinates:site.geometry.coordinates,
                             rank:site.rank, max_mpp:site.max_mpp, from_date:site.valid_from, to_date:site.valid_to,
@@ -402,7 +402,7 @@ impl Landmarks {
                 }
                 let city: Settlement = serde_json::from_value(fact.value)?;
                 let index = install_place(world, Place {
-                    id: city.id, name: city.display_name.clone(), name_zh: city.display_name,
+                    id: city.id, name: city.display_name.clone(), name_zh: city.display_name, city_population: None,
                     symbol: "city".into(), facility:None, facility_active:None, military_facility_active:false,
                     reference: true, display_symbol: false, selectable: true,
                     coordinates: city.geometry.coordinates, rank: 1, max_mpp: city.miniature_layout.max_mpp,
@@ -423,7 +423,7 @@ impl Landmarks {
                 landmark.model_max_mpp=landmark.model_admission_mpp.unwrap_or(landmark.model_max_mpp);
             }
             let place = Place {
-                id: landmark.id.clone(), name: model.name.into(),
+                id: landmark.id.clone(), name: model.name.into(), city_population: None,
                 name_zh: landmark.display_name.clone(), symbol: model.symbol.into(),
                 facility:None, facility_active:None, military_facility_active:false,
                 reference: true, display_symbol: true, selectable: true,
