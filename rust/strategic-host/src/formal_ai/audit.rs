@@ -138,7 +138,7 @@ fn audit_bootstrap() -> (WorldBootstrap, AuditPlans) {
     let mut b = WorldBootstrap::load().unwrap();
     // Always install the same official bindings, independently of any local map archive.
     let rows = [
-        (503, "place:london", "administrative_region:gb_historic_middlesex", "british_isles_1900", 2),
+        (531, "place:london", "administrative_region:gb_historic_surrey", "british_isles_1900", 2),
         (573, "place:berlin", "administrative_region:germany_prussia_brandenburg", "german_empire", 2),
         (9544, "place:tokyo", "administrative_region:codh_jp_13", "empire_of_japan", 2),
         (9671, "place:new_york", "administrative_region:newberry_us_ny_state", "united_states_1900", 2),

@@ -96,4 +96,3 @@ fn markdown(s: &str) -> String {
     }
     out
 }
-
