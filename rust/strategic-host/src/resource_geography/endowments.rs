@@ -158,7 +158,7 @@ mod tests {
             for crop_area in [0, 1_000, 10_000] {
                 let goods = renewable_limits(0, 0, latitude, [crop_area, 1_000, 1_000, 1_000]);
                 assert!(!goods.contains_key("sugar"));
-                let cap = sugar_crop_limit(latitude, f64::from(crop_area) / 100.);
+                let cap = sugar_crop_limit(latitude, crop_area as f64 / 100.);
                 assert_eq!(cap > 0., crop_area > 0 && latitude.unsigned_abs() < 60_000);
             }
         }
