@@ -218,12 +218,8 @@ fn wave7_native_year() {
         w.ledger.transfer(&format!("wave7_service_{city}"), "account:opening_paris_workshop", &recipient,
             fee, 0, "service_fee", &merchant).unwrap();
     }
-    let swiss_centers: Vec<_> = w.macro_economy.local.iter()
-        .filter(|(_, n)| n.unit == "swiss_confederation").map(|(id, _)| id.clone()).collect();
-    for center in swiss_centers {
-        for good in ["coal", "iron_ore"] {
-            w.macro_economy.set_test_local_inventory(&center, good, 0.);
-        }
+    for good in ["coal", "iron_ore"] {
+        w.macro_economy.exhaust_test_inventory("swiss_confederation", good);
     }
     w.recruit_army("army:wave7_berlin", de, "place:berlin", 100, 5).unwrap();
     w.recruit_army("army:wave7_tokyo", jp, "place:tokyo", 100, 5).unwrap();

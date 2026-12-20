@@ -505,6 +505,30 @@ impl MacroEconomy {
         self.stock_revision += 1;
     }
 
+    #[cfg(test)]
+    pub(crate) fn exhaust_test_inventory(&mut self, unit: &str, good: &str) {
+        let total = self.markets[unit].commodities[good].inventory;
+        assert!(total.is_finite() && total >= 0., "{unit} {good}: invalid national stock");
+        let stocks: Vec<_> = self.local.values_mut()
+            .filter(|node| node.unit == unit)
+            .map(|node| &mut node.goods.get_mut(good).unwrap().inventory)
+            .collect();
+        assert!(!stocks.is_empty(), "{unit} {good}: no local stocks");
+        let mut sum = 0.;
+        for local in &stocks {
+            let stock = **local;
+            assert!(stock.is_finite() && stock >= 0., "{unit} {good}: invalid local stock");
+            sum += stock;
+        }
+        assert!((total - sum).abs() <= total.max(1.) * 1e-9,
+            "{unit} {good}: national stock {total} differs from local sum {sum}");
+        for stock in stocks {
+            *stock = 0.;
+        }
+        self.markets.get_mut(unit).unwrap().commodities.get_mut(good).unwrap().inventory = 0.;
+        self.stock_revision += 1;
+    }
+
     pub(crate) fn remit_levy(&mut self, unit: &str, ledger: &mut Ledger, treasury: &str, day: i64, amount: i64) -> io::Result<()> {
         self.remit_tax(unit, ledger, treasury, day, amount, false)
     }
