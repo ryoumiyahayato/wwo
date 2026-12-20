@@ -23,13 +23,25 @@ pub(super) struct Exposure {
 pub(super) type ExposurePlan = ((i64, usize, u64, u64), Vec<(String, Exposure)>);
 
 impl InitialWorld {
+    #[cfg(test)]
+    pub(super) fn start_crops_in_september(&mut self) {
+        // Day zero represents September 15, 1900 for crops only.
+        self.crop_day_offset = 257;
+    }
+
+    fn crop_calendar_day(&self, day: i64) -> i64 {
+        #[cfg(test)]
+        let day = day + self.crop_day_offset;
+        day
+    }
+
     /// Harvest conditions on a zero-based simulation day, for active crop sites only.
     pub fn district_crop_day(
         &self,
         district: crate::administrative::AdminId,
         day: i64,
     ) -> Option<crate::l0_seasons::CropDay> {
-        self.district_resources.districts.get(&district)?.crop_day(day)
+        self.district_resources.districts.get(&district)?.crop_day(self.crop_calendar_day(day))
     }
 
     fn exposure_stamp(&self, boundary: GameClock) -> (i64, usize, u64, u64) {
@@ -120,7 +132,7 @@ impl InitialWorld {
                 } else { 0. };
                 // Midnight settlement advances the world clock only after production.
                 let resources = crate::formal_macro::resources::ResourceDay::new(
-                    self.clock.current_day(), &node.resources,
+                    self.crop_calendar_day(self.clock.current_day()), &node.resources,
                     pop.annual_civilian_labor_hours, share, &pop.district_hours,
                     |district| self.administration().get(district).is_none_or(|s| !s.contested));
                 let hours = resources.available_labor_hours();

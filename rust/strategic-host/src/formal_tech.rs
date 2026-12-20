@@ -550,6 +550,8 @@ mod tests {
         let b = three_continent_bootstrap();
         let mut advanced = b.create("german_empire").unwrap();
         let mut expensive = b.create("german_empire").unwrap();
+        advanced.start_crops_in_september();
+        expensive.start_crops_in_september();
         let ids = ["place:berlin", "place:tokyo", "place:new_york"]
             .map(|p| advanced.stock_center(advanced.market_unit_at(p).unwrap(), p));
         // A domestic market is a residual, not necessarily a producing catchment.
@@ -573,6 +575,7 @@ mod tests {
             seed.unlocked.clear();
         }
         let mut control = b.create("german_empire").unwrap();
+        control.start_crops_in_september();
         for (w, price) in [(&mut advanced, base), (&mut expensive, base * 2.), (&mut control, base)] {
             // Compare staffed bakeries with retail orders and sufficient inputs in all three catchments.
             for ((id,farm), crop) in ids.iter().zip(&farms).zip(crops) {

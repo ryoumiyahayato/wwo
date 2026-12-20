@@ -417,6 +417,8 @@ pub struct InitialWorld {
     identities: BTreeMap<String, formal_character::Identity>,
     runtime_people: BTreeMap<String, RuntimePerson>,
     clock: GameClock,
+    #[cfg(test)]
+    crop_day_offset: i64,
     // Runtime-only: a failed day cannot be advanced again or written as a save.
     pending_day_start: Option<GameClock>,
     intraday: step::Intraday,

@@ -486,6 +486,8 @@ impl WorldBootstrap {
             counters: CounterBook::default(),
             sources: Arc::clone(sources),
             clock: GameClock::default(),
+            #[cfg(test)]
+            crop_day_offset: 0,
             pending_day_start: None,
             intraday: Default::default(),
             player,

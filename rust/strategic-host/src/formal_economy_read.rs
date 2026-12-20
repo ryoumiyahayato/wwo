@@ -959,6 +959,7 @@ fn rural_market_population_audit() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let run = |connected: bool| {
         let mut world = bootstrap.create("empire_of_japan").unwrap();
+        world.start_crops_in_september();
         world.refresh_administrative_markets();
         let population = |w: &InitialWorld| {
             [RURAL, CITY, UNIT].map(|id| w.population.population_total(id).unwrap())
