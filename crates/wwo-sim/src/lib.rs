@@ -14,3 +14,4 @@ pub mod military_logistics_bridge;
 pub mod org_market_bridge;
 pub mod market_v2_bridge;
 pub mod sovereign_finance_v2;
+pub mod industrial_bottleneck_v2;
