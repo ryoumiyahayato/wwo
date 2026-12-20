@@ -305,7 +305,7 @@ impl FinanceBook {
             return Err(Error::NotCrossBorder);
         }
         if e.shipment.trim().is_empty()
-            || !crate::standard_goods::IDS.contains(&e.good.as_str())
+            || !super::standard_goods::IDS.contains(&e.good.as_str())
             || e.invoice_value == 0
             || e.duty_bp > 10_000
         {
