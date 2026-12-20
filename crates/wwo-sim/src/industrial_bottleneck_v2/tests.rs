@@ -330,7 +330,7 @@ fn catalogue_coefficients_and_units() {
     .unwrap();
     for g in GOODS {
         let id = serde_json::to_value(g).unwrap();
-        assert!(crate::standard_goods::IDS.contains(&id.as_str().unwrap()));
+        assert!(super::super::standard_goods::IDS.contains(&id.as_str().unwrap()));
         let row = market["commodities"]
             .as_array()
             .unwrap()
