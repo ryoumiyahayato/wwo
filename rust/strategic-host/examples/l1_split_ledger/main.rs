@@ -182,11 +182,28 @@ fn sample(map: &Path, out: &Path) -> io::Result<()> {
     }
     let mut summary = open(out, "production-coverage.csv")?;
     writeln!(summary, "commodity,recipe_eligible_only,explicit_primary_eligible_only,generic_eligible_only,ambiguous")?;
+    let mut masses = [Exact::default(), Exact::default(), Exact::default(), Exact::default()];
     for (good, amounts) in gross_by_evidence {
-        let [a, b, c, d] = amounts.map(|n| n.value());
+        let amounts = amounts.map(|n| n.value());
+        for (mass, units) in masses.iter_mut().zip(amounts) {
+            let tonnes = world.macro_economy().freight_tonnes(&good, units)
+                .ok_or_else(|| invalid(format!("no physical mass for {good}")))?;
+            mass.add(tonnes);
+        }
+        let [a, b, c, d] = amounts;
         writeln!(summary, "\"{}\",{a:.17e},{b:.17e},{c:.17e},{d:.17e}", good.replace('"', "\"\""))?;
     }
-    summary.flush()
+    summary.flush()?;
+    let mut mass = open(out, "production-mass-coverage.csv")?;
+    writeln!(mass, "classification,tonnes,share_of_gross_physical_mass")?;
+    let quantities = masses.map(|n| n.value());
+    let total: f64 = quantities.iter().sum();
+    if !total.is_finite() || total <= 0. { return Err(invalid("no valid D90 gross production")); }
+    for (label, tonnes) in ["recipe_eligible_only", "explicit_primary_eligible_only",
+        "generic_eligible_only", "ambiguous"].into_iter().zip(quantities) {
+        writeln!(mass, "{label},{tonnes:.17e},{:.17e}", tonnes / total)?;
+    }
+    mass.flush()
 }
 
 fn main() -> io::Result<()> {
