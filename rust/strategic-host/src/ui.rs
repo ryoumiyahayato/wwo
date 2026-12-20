@@ -346,6 +346,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             (marker_art,Ink::HudArt),(labels_mesh,Ink::CountryText),(marker_type,Ink::HudText),(panels,Ink::Solid),(text,Ink::Text),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),(hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits);
     }
     let mut occupied=vec![[0.,0.,w,55.],[0.,h-51.,w,51.]];
+    ui.formal.reserve_compass_seals(&mut occupied);
     if ui.formal.population_debug {occupied.push(crate::pop_debug_ui::bounds(ui.size));}
     let card=place_card(ui.selected,ui.formal.hud.page==crate::formal_ui::Page::Map);
     let card=card.map(|object| {

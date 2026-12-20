@@ -960,10 +960,10 @@ impl Display<'_> {
             .max(visual.width(label,0)+20.).min((w-20.).max(1.));
         let height=if label.is_empty(){65.}else{85.};
         let right=w-10.;
-        let mut search=[cx+radius+26.,h-46.,34.,34.];
+        let mut search=[cx+radius+23.,h-50.,42.,42.];
         if search[0]+search[2]+6.>right-width {
-            search[0]=cx+173.;
-            search[1]=h-height-46.;
+            search[0]=(cx+173.).min(w-49.);
+            search[1]=h-height-54.;
         }
         self.map_search(panels,text,hits,search);
         panels.rect(right-width,h-height-6.,width,height,[11,20,27,203]);
@@ -995,7 +995,7 @@ impl Display<'_> {
                 _=>None,
             };
             if let Some((label,command,active))=shortcut {
-                self.row(panels,text,hits,[cx-radius-152.,h-40.,128.,28.],label,Some(Action::Hud(command)),active);
+                self.compass_plaque(panels,text,hits,[cx-radius-152.,h-47.,128.,36.],label,command,active);
             }
         }
         if let Some(s)=self.session.filter(|_|self.written_world.is_none()&&self.debug.is_some()&&self.hud.page==Page::Map&&self.hud.menu==Menu::None){
@@ -1676,18 +1676,18 @@ impl Display<'_> {
     }
     fn map_search(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,area:[f32;4]) {
         let [x,y,w,h]=area;
-        let [px,py]=self.cursor.map(|value|value as f32);
-        let hovered=px>=x && px<=x+w && py>=y && py<=y+h;
-        let active=self.search_open || hovered;
-        m.shape(&cornered(area,6.),if active{[63,66,60,255]}else{[9,14,20,245]});
-        rim(m,area,6.,1.,if active{BRASS}else{RIM});
-        arc(m,[x+15.,y+14.],6.,0.,std::f32::consts::TAU,1.7,IVORY);
-        m.line([x+19.,y+18.],[x+25.,y+24.],2.,IVORY);
-        hits.push(Hit{area,action:Action::Search});
+        let hit=Hit{area,action:Action::Search};
+        let hovered=compass::contains(&hit,self.cursor);
+        let [cx,cy]=[x+w*0.5,y+h*0.5];
+        compass::roundel(m,[cx,cy],w*0.5,self.search_open,hovered);
+        let ink=[255,230,178,255];
+        arc(m,[cx-2.5,cy-2.5],6.75,0.,std::f32::consts::TAU,2.,ink);
+        m.line([cx+2.,cy+2.],[cx+10.,cy+10.],2.75,ink);
+        hits.push(hit);
         if hovered {
             let label=self.skin.choose("搜索地图","Search map");
             let width=self.skin.width(label,0)+20.;
-            let left=(x+w*0.5-width*0.5).min(self.size[0] as f32-width-8.);
+            let left=(x+w*0.5-8.).min(self.size[0] as f32-width-8.);
             panel(m,[left,y-33.,width,28.],[8,13,20,249]);
             self.skin.text(t,label,0,[left+10.,y-30.],width-20.,IVORY);
         }
