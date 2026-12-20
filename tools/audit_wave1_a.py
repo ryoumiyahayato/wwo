@@ -11,6 +11,7 @@ import argparse
 import json
 import re
 from collections import Counter
+from decimal import Decimal
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -26,6 +27,10 @@ GOVERNMENT = "rust/strategic-host/src/formal_organization_registration/governmen
 # to ID, schema and population checks; the Wave 1-A charts cover their original 66.
 UPSTREAM_SITES = frozenset({"zollverein_colliery", "bradford_oil_producers",
     "daye_iron_mine", "dalrymple_farm", "finch_pruyn_forest", "magnolia_plantation"})
+# The historical roster is a prepaid opening balance, not a shopping list.
+# P72 added these per-batch freight expenses, not prepaid lots. The host
+# charges uncovered inputs against actual stock on a funded shift.
+SPOT_INPUTS_MILLI = {"freight_network": {"steel": 24, "jute": 60}}
 WORKFORCE = "rust/strategic-host/src/formal_population/workforce.rs"
 
 
@@ -158,8 +163,18 @@ def validate_ids(roster, enterprises, registry):
             errors.append(where + ": invalid recipe workforce")
         if recipe and inputs & {x["commodity_id"] for x in recipe["outputs"]}:
             errors.append(where + ": overlapping recipe inputs and outputs")
-        if set(row["opening_stock_milli"]) != inputs:
-            errors.append(where + ": missing or surplus opening input stock")
+        per_batch = {x["commodity_id"]: Decimal(str(x["units"])) * 1000
+                     for x in recipe["inputs"]} if recipe else {}
+        spot = SPOT_INPUTS_MILLI.get(row["recipe"], {})
+        if any(per_batch.get(good) != amount or good not in registry["goods"]
+               for good, amount in spot.items()):
+            errors.append(where + ": missing or incorrect operating purchase")
+        # All other recipe inputs still require the entire 14-day lot. An
+        # unfunded addition is as much an error as a missing prepaid lot.
+        prepaid = {good: amount * 14 * row["daily_capacity"]
+                   for good, amount in per_batch.items() if good not in spot}
+        if row["opening_stock_milli"] != prepaid:
+            errors.append(where + ": missing, incorrect or surplus opening input stock")
         for good, amount in row["opening_stock_milli"].items():
             check("commodity", good, registry["goods"], where)
             if recipe and good not in inputs:
