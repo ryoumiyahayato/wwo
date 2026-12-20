@@ -287,6 +287,9 @@ fn freight_capacity_investment_needs_free_earnings_and_physical_equipment() -> i
     let mut w = b.create("united_states_1900")?;
     let edge = "rail_paris_rouen";
     let (from, to) = ("place:paris", "place:rouen");
+    // The faster local service via Mantes earns its own fares. Exercise the
+    // named line whose retained earnings and fleet we check below.
+    w.transport.set_closed("rail:fr:local:paris:mantes", true)?;
     let supplier = w.stock_center(w.market_unit_at(from).unwrap(), from);
     w.macro_economy.set_test_local_inventory(&supplier, "machinery", 10.);
     w.macro_economy.set_test_local_inventory(&supplier, "railway_equipment", 0.);
@@ -301,6 +304,8 @@ fn freight_capacity_investment_needs_free_earnings_and_physical_equipment() -> i
         while start < now {
             let plan = w.transport.quote_service(from, to, ModeSet::only(TransportMode::Rail),
                 capacity, start, Traffic::Trade)?;
+            assert_eq!(plan.route().legs.len(), 1);
+            assert_eq!(plan.route().legs[0].segment_id, edge);
             let fare = plan.fare_centimes();
             start = plan.arrival_minute();
             let id = w.transport.reserve_trade(plan)?;
@@ -894,7 +899,12 @@ fn broken_bridge_reprices_rail_import_and_preserves_paid_custody() {
 
 #[test]
 fn autonomous_cycle_two_months_and_native_slot() {
-    let b = three_continent_bootstrap();
+    // Keep New York connected to its domestic grain and fuel markets in
+    // source-only runs, as it is in the full administrative opening.
+    let b = three_continent_markets(&[
+        (9650, "place:chicago", "administrative_region:newberry_us_il_state", "united_states_1900", 2),
+        (9675, "place:philadelphia", "administrative_region:newberry_us_pa_state", "united_states_1900", 2),
+    ]);
     let mut w = b.create("german_empire").unwrap();
     let ids = [BERLIN, TOKYO, NEW_YORK].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
     let staples = ["bread", "rice", "bread"];
@@ -946,7 +956,9 @@ fn autonomous_cycle_two_months_and_native_slot() {
                     "{id} day {day}"
                 );
                 assert!(
-                    stock_moved[i] && price_moved[i], "{id} {day} {} {:?}",staples[i],previous[i]
+                    stock_moved[i] && price_moved[i],
+                    "{id} day {day} {} stock_moved={} price_moved={} {:?}",
+                    staples[i], stock_moved[i], price_moved[i], previous[i]
                 );
                 assert!(
                     n.nutrition > 0.80,

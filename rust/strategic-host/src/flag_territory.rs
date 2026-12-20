@@ -1239,7 +1239,7 @@ mod historical_audit {
     #[test]
     fn opening_zeeland_and_rhineland_share_their_neighbors_flags() {
         let root = release();
-        let world = World::open(&root.join("world.json")).unwrap();
+        let world = World::open(&root.join("world.json")).unwrap().with_flag_districts();
         let art = PoliticalVisuals::open(&root, &world).unwrap();
         let mut frames = TerritoryFrames::default();
         let state = State::new(&world);
