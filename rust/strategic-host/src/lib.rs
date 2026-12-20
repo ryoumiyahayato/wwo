@@ -30,6 +30,7 @@ pub mod tech_pm;
 mod legacy_variant;
 pub mod transport;
 pub mod resource_geography;
+pub mod mineral_lifecycle;
 
 #[cfg(test)]
 mod market_health_tests;

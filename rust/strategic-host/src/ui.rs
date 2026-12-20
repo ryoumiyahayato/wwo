@@ -372,8 +372,7 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     }
     if let Some(resources)=ui.resources.filter(|resources| resources.open) {
         occupied.push(crate::resource_map::bounds(ui.size));
-        crate::resource_map::draw_layer(resources,ui.camera,ui.size,ui.year,&mut map,&mut hits);
-        crate::resource_map::draw_labels(resources,ui.camera,ui.size,ui.year,&ui.formal,&mut marker_type);
+        crate::resource_map::draw_layer(resources,&ui.formal,ui.year,&mut map,&mut marker_type,&mut hits);
     }
     let opening_stations = match ui.selected {
         Some(Object::Place(index)) if ui.details && ui.mode == Mode::Military => ui.formal.written_world

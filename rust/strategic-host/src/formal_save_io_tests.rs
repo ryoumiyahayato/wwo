@@ -53,6 +53,35 @@ fn read_bytes(bytes: &[u8], limits: NativeLimits) -> io::Result<Value> {
 }
 
 #[test]
+fn mineral_lifecycle_native_day_45_replays_to_day_90() -> io::Result<()> {
+    use crate::formal_clock::MINUTES_PER_DAY;
+    let bootstrap = WorldBootstrap::load()?;
+    let mut world = bootstrap.create("british_isles_1900")?;
+    let advance = |world: &mut InitialWorld, end| -> io::Result<()> {
+        world.advance_migrated_domains(45 * MINUTES_PER_DAY, &BTreeMap::new())?;
+        assert_eq!(world.clock().current_day(), end);
+        Ok(())
+    };
+    let slot = TestSlot::new();
+    let save = |world: &InitialWorld| -> io::Result<Vec<u8>> {
+        write_native_slot(&slot.0, world)?;
+        fs::read(&slot.0)
+    };
+    advance(&mut world, 45)?;
+    let book = world.minerals();
+    assert!(book.iter().any(|(_, good, mine)| good == "coal" && mine.extracted_milli() > 0));
+    assert!(book.specie().iter().all(|&v| v > 0), "mined specie {:?}", book.specie());
+    let bytes = save(&world)?;
+    let mut resumed = read_native_slot(&slot.0, &bootstrap)?;
+    assert!(bytes == save(&resumed)?, "native mineral checkpoint changed at D45");
+    let (continuous, reloaded) = rayon::join(|| advance(&mut world, 90), || advance(&mut resumed, 90));
+    continuous?;
+    reloaded?;
+    assert!(save(&world)? == save(&resumed)?, "native continuation differs at D90");
+    Ok(())
+}
+
+#[test]
 fn native_encodings_preserve_json_and_binary_writes_are_deterministic() {
     let slot = TestSlot::new();
     let snapshot = json!({

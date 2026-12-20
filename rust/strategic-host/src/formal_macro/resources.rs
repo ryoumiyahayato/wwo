@@ -21,6 +21,7 @@ pub(crate) struct DistrictSlots {
     pub point: [f64; 2],
     land: f64,
     limits: Vec<(usize, f64)>,
+    pub(crate) sea_salt_milli: u64,
     /// Geological/suitability ceiling, including undeveloped deposits.
     pub eligible_limits_milli: BTreeMap<usize, u64>,
 }
@@ -115,6 +116,7 @@ impl ResourceOpening {
                 (lat * 1000.).round() as i32,
                 [crops, forest, pasture, coast].map(|area| (area * 100.).round() as u64),
             );
+            let sea_salt_milli = renewable.get("salt").map_or(0, |pair| pair.1);
             for (good, (potential, available)) in renewable {
                 let index = *catalog.indexes.get(good).ok_or_else(|| invalid("unregistered renewable"))?;
                 *eligible_limits_milli.entry(index).or_default() += potential;
@@ -146,6 +148,7 @@ impl ResourceOpening {
                             1.
                         }),
                         limits,
+                        sea_salt_milli,
                         eligible_limits_milli,
                     }),
                 )
@@ -218,6 +221,43 @@ pub(crate) struct ResourceDay {
     unlocated_hours: f64,
     non_extractive_hours: f64,
     used: BTreeMap<(AdminId, usize), f64>,
+    // Clones used for quotes and failed deliveries never reach the book.
+    mines: BTreeMap<usize, Vec<MineShift>>,
+}
+
+#[derive(Clone)]
+struct MineShift {
+    slot: usize,
+    sea_salt: u64,
+    available: u64,
+    mined: u64,
+    factor: f64,
+}
+
+impl MineShift {
+    // Sea salt and rock salt share a commodity and a labor pool. Use the
+    // renewable allowance first, then apply grade only to the underground lot.
+    fn labor_limit(&self, hours: f64, rate: f64) -> u64 {
+        let sea = self.sea_salt.min(milli(hours / rate));
+        let rest = (hours - sea as f64 * rate / 1000.).max(0.);
+        sea.saturating_add(milli(rest / (rate * self.factor)))
+    }
+
+    fn capacity(&self, hours: f64, rate: f64) -> u64 {
+        self.labor_limit(hours, rate).min(self.sea_salt + self.available - self.mined)
+    }
+
+    fn hours(&self, quantity: u64, rate: f64) -> f64 {
+        let sea = self.sea_salt.min(quantity);
+        (sea as f64 + (quantity - sea) as f64 * self.factor) * rate / 1000.
+    }
+}
+
+pub(super) type MineLots = Vec<(AdminId, usize, u64)>;
+
+fn milli(units: f64) -> u64 {
+    // Accept a whole kg lost to the tonnes -> kg float round trip.
+    (units * 1000. + 1e-7).floor() as u64
 }
 
 impl ResourceDay {
@@ -288,7 +328,54 @@ impl ResourceDay {
             non_extractive_hours: non_extractive_hours
                 + if unpartitioned == 0 && unlocated_available { remaining } else { 0. },
             used: BTreeMap::new(),
+            mines: BTreeMap::new(),
         }
+    }
+
+    pub(crate) fn district_budget(&mut self, id: AdminId) -> Option<&mut f64> {
+        let slot = self.slots.districts.iter().position(|s| s.id == id)?;
+        Some(self.district_hours[slot].as_mut().unwrap_or(&mut self.unlocated_hours))
+    }
+
+    pub(crate) fn bind_mine(&mut self, id: AdminId, good: usize, name: &str, deposit: &crate::mineral_lifecycle::Deposit) {
+        let Some(slot) = self.slots.districts.iter().position(|s| s.id == id) else { return };
+        let sites = self.mines.entry(good).or_insert_with(|| {
+            if name != "salt" { return Vec::new(); }
+            self.slots.districts.iter().enumerate().filter(|(_, d)| d.sea_salt_milli > 0)
+                .map(|(slot, d)| MineShift { slot, sea_salt: d.sea_salt_milli, available: 0, mined: 0, factor: 1. })
+                .collect()
+        });
+        if let Some(site) = sites.iter_mut().find(|s| s.slot == slot) {
+            site.available = deposit.daily_limit_milli();
+            site.factor = deposit.hours_factor();
+        } else {
+            sites.push(MineShift {
+                slot, sea_salt: 0, available: deposit.daily_limit_milli(), mined: 0, factor: deposit.hours_factor(),
+            });
+        }
+    }
+
+    pub(crate) fn is_mineral(&self, good: usize) -> bool {
+        self.mines.contains_key(&good)
+    }
+
+    fn mine(&self, id: AdminId, good: usize) -> Option<&MineShift> {
+        self.mines.get(&good)?.iter().find(|s| self.slots.districts[s.slot].id == id)
+    }
+
+    pub(crate) fn mine_batches(&self, id: AdminId, good: usize, units: f64, hours: f64, nominal: f64) -> f64 {
+        self.mine(id, good).map_or(hours / nominal, |s| {
+            s.labor_limit(hours, nominal / units) as f64 / (1000. * units)
+        })
+    }
+
+    pub(crate) fn mine_hours(&self, id: AdminId, good: usize, units: f64, nominal: f64) -> f64 {
+        self.mine(id, good).map_or(nominal, |s| s.hours(milli(units), nominal / units))
+    }
+
+    pub(super) fn mine_lots(&self) -> MineLots {
+        self.mines.iter().flat_map(|(&good, sites)| sites.iter().filter(|s| s.mined > 0)
+            .map(move |s| (self.slots.districts[s.slot].id, good, s.mined))).collect()
     }
 
     pub fn available_labor_hours(&self) -> f64 {
@@ -302,6 +389,18 @@ impl ResourceDay {
     pub fn capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
         if !hours_per_unit.is_finite() || hours_per_unit <= 0. {
             return 0.;
+        }
+        if let Some(sites) = self.mines.get(&good) {
+            let mut shared = self.unlocated_hours;
+            let mut total = 0;
+            for site in sites {
+                if district.is_some_and(|id| self.slots.districts[site.slot].id != id) { continue; }
+                let hours = self.district_hours[site.slot];
+                let lot = site.capacity(hours.unwrap_or(shared), hours_per_unit);
+                if hours.is_none() { shared = (shared - site.hours(lot, hours_per_unit)).max(0.); }
+                total += lot;
+            }
+            return total as f64 / 1000.;
         }
         let mut located = 0.;
         let mut unlocated_limit = 0.;
@@ -327,15 +426,40 @@ impl ResourceDay {
         hours_per_unit: f64,
         district: Option<AdminId>,
     ) -> f64 {
+        self.extract_with_budget(good, requested, hours_per_unit, district, f64::INFINITY).0
+    }
+
+    pub(crate) fn extract_with_budget(
+        &mut self, good: usize, requested: f64, hours_per_unit: f64,
+        district: Option<AdminId>, budget: f64,
+    ) -> (f64, f64) {
         // LocalMarket::produce has already weighted the request by orders,
         // inventory coverage and spot margin, then capped labor and payroll.
         // A larger bid may draw more hours, never more than the funded lot.
         if !requested.is_finite() || requested <= 0. || !hours_per_unit.is_finite() || hours_per_unit <= 0. {
-            return 0.;
+            return (0., 0.);
+        }
+        if let Some(sites) = self.mines.get_mut(&good) {
+            let wanted = milli(requested);
+            let (mut taken, mut worked) = (0, 0.);
+            for site in sites {
+                if district.is_some_and(|id| self.slots.districts[site.slot].id != id) { continue; }
+                let hours = self.district_hours[site.slot].as_mut().unwrap_or(&mut self.unlocated_hours);
+                let lot = (wanted - taken).min(site.capacity(hours.min(budget - worked), hours_per_unit));
+                let cost = site.hours(lot, hours_per_unit);
+                let sea = lot.min(site.sea_salt);
+                site.sea_salt -= sea;
+                site.mined += lot - sea;
+                *hours = (*hours - cost).max(0.);
+                worked += cost;
+                taken += lot;
+                if taken == wanted { break; }
+            }
+            return (taken as f64 / 1000., worked);
         }
         let mut extracted = 0.;
         let Some(entries) = self.slots.by_good.get(&good) else {
-            return 0.;
+            return (0., 0.);
         };
         for &(i, cap) in entries {
             let id = self.slots.districts[i].id;
@@ -354,7 +478,7 @@ impl ResourceDay {
                 }
             }
         }
-        extracted
+        (extracted, extracted * hours_per_unit)
     }
 }
 
@@ -366,8 +490,67 @@ mod tests {
     fn district(id: u16, land: f64, limits: &[(usize, f64)]) -> Arc<DistrictSlots> {
         Arc::new(DistrictSlots {
             id: AdminId::from_pixel(id).unwrap(), polity: "fixture".into(), parent: None,
-            point: [0., 0.], land, limits: limits.to_vec(), eligible_limits_milli: BTreeMap::new(),
+            point: [0., 0.], land, limits: limits.to_vec(), sea_salt_milli: 0, eligible_limits_milli: BTreeMap::new(),
         })
+    }
+
+    #[test]
+    fn mineral_lifecycle_allocates_real_hours_and_the_final_kg_only_once() {
+        use crate::mineral_lifecycle::{opening, SurveyTechnology};
+        let (id, good, mine) = opening().iter().find(|(_, code, m)| {
+            *code == "nitrates" && m.opening_capacity_milli() == m.capacity_milli()
+        }).unwrap();
+        let district_id = AdminId::from_pixel(id).unwrap();
+        let slots = Arc::new(Catchment::from(vec![district(id, 1., &[(0, 100.)])]));
+        let shift = |deposit: &crate::mineral_lifecycle::Deposit, open: bool| {
+            let mut day = ResourceDay::new(&slots, 8, 1., &BTreeMap::new(), |_| open);
+            day.bind_mine(district_id, 0, good, deposit);
+            day
+        };
+        assert_eq!(shift(mine, true).extract(0, 10., 2., None), 4.);
+        assert_eq!(shift(mine, false).extract(0, 10., 2., None), 0.);
+        let mut book = opening().clone();
+        let tech = SurveyTechnology { triangulation_mapping: true, machine_tools: true, ac_distribution: true };
+        let mut labor = 960.;
+        book.survey(id, good, 1, tech, &mut labor).unwrap();
+        let cap = mine.capacity_milli();
+        let days = ((mine.reserve_milli() + mine.unproven_milli()) / cap) as i64;
+        for day in 1..days {
+            book.extract(id, good, day, cap).unwrap();
+        }
+        let mut depleted = shift(book.get(id, good).unwrap(), true);
+        let (lot, hours) = depleted.extract_with_budget(0, 10., 2., None, 8.);
+        assert!((1.0..1.01).contains(&lot) && hours <= 8. && hours > 7.9);
+        book.extract(id, good, days, cap - 1).unwrap();
+        let mut tail = shift(book.get(id, good).unwrap(), true);
+        assert_eq!(tail.clone().extract(0, 1., 2., None), 0.001);
+        assert!(tail.mine_lots().is_empty());
+        assert_eq!(tail.extract(0, 1., 2., Some(district_id)), 0.001);
+        assert_eq!(tail.extract(0, 1., 2., None), 0.);
+        assert_eq!(tail.mine_lots(), vec![(district_id, 0, 1)]);
+        book.extract(id, good, days + 1, 1).unwrap();
+        let mut closed = shift(book.get(id, good).unwrap(), true);
+        assert_eq!(closed.capacity(0, 2., None), 0.);
+        assert_eq!(closed.extract(0, 1., 2., None), 0.);
+    }
+
+    #[test]
+    fn mineral_lifecycle_coastal_salt_survives_exhaustion_of_rock_salt() {
+        let (id, _, mine) = crate::mineral_lifecycle::opening().iter()
+            .find(|(_, good, mine)| *good == "salt" && mine.discovered()).unwrap();
+        let rock = district(id, 1., &[(0, 100.)]);
+        let mut coast = district(id + 1, 1., &[(0, 3.)]);
+        Arc::get_mut(&mut coast).unwrap().sea_salt_milli = 3000;
+        let slots = Arc::new(Catchment::from(vec![coast, rock.clone()]));
+        let mut day = ResourceDay::new(&slots, 10, 1., &BTreeMap::new(), |_| true);
+        day.bind_mine(rock.id, 0, "salt", mine);
+        day.mines.get_mut(&0).unwrap().iter_mut().find(|s| s.slot == 1).unwrap().available = 1000;
+        assert_eq!(day.capacity(0, 2., None), 4.);
+        assert_eq!(day.extract(0, 10., 2., Some(rock.id)), 1.);
+        assert_eq!(day.extract(0, 10., 2., None), 3.);
+        assert_eq!(day.mine_lots(), vec![(rock.id, 0, 1000)]);
+        assert_eq!(day.available_labor_hours(), 2.);
+        assert_eq!(day.capacity(0, 2., None), 0.);
     }
 
     #[test]
@@ -595,7 +778,7 @@ mod tests {
         let external = AdminId::from_pixel(2).unwrap();
         let slots = Arc::new(Catchment::from(vec![Arc::new(DistrictSlots {
             id: extraction, polity: "fixture".into(), parent: None, point: [0., 0.],
-            land: 1., limits: vec![(0, 1_000.)], eligible_limits_milli: BTreeMap::new(),
+            land: 1., limits: vec![(0, 1_000.)], sea_salt_milli: 0, eligible_limits_milli: BTreeMap::new(),
         })]));
 
         // Ten located extraction hours, twenty located workshop hours, and

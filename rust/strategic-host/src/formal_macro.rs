@@ -180,6 +180,7 @@ struct MaterialOrder {
 }
 
 pub struct MacroEconomy {
+    pub(crate) minerals: crate::mineral_lifecycle::MineralBook,
     trade_sequence: u64,
     inputs: Arc<MarketInputs>,
     markets: BTreeMap<String, Market>,
@@ -427,7 +428,8 @@ impl MacroEconomy {
                 wholesale_reserve_audit: None,
             });
         }
-        Self { trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+        Self { minerals: crate::mineral_lifecycle::opening().clone(),
+            trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     // Only existing domestic specie can fund the currency counter.

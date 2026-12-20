@@ -1,13 +1,13 @@
 //! Read-only resource geography projected by the same camera as the terrain.
 //!
-//! District quantities are opening capacity ceilings, never measured reserves,
-//! inventory, or production. Source land cells retain their real footprints;
-//! district/port anchors are symbols, not invented administrative polygons.
+//! Mineral anchors and opening capacities are stable. Remaining proven reserves
+//! come from the current world's mineral book, or the opening book for previews.
 use std::{collections::BTreeMap, sync::OnceLock};
 
 use serde::{Deserialize, Serialize};
-use wwo_map_lab::resource_geography::{
-    endowments, Bounds, Development, Directory, LandGrid, ResourceType,
+use wwo_map_lab::{
+    mineral_lifecycle::{self, MineralBook},
+    resource_geography::{endowments, Bounds, LandGrid, ResourceType},
 };
 
 use crate::{camera::{self, Camera}, overlay::Mesh};
@@ -20,17 +20,32 @@ const CROPLAND_MIN_CAPACITY_DENSITY: f64 = 1_000.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ResourceKind { Coal, Iron, Oil, Rubber, Cotton, Cropland, Forest, Fishery }
+pub enum ResourceKind {
+    Coal, Iron, Oil, Rubber, Cotton, Cropland, Forest, Fishery,
+    Copper, Limestone, Nitrate, Phosphate, Salt, Sulfur, Gold, Silver,
+}
+
+const KIND_COUNT: usize = ResourceKind::ALL.len();
 
 impl ResourceKind {
-    pub const ALL: [Self; 8] = [Self::Coal, Self::Iron, Self::Oil, Self::Rubber,
-        Self::Cotton, Self::Cropland, Self::Forest, Self::Fishery];
+    pub const ALL: [Self; 16] = [Self::Coal, Self::Iron, Self::Oil, Self::Rubber,
+        Self::Cotton, Self::Cropland, Self::Forest, Self::Fishery, Self::Copper,
+        Self::Limestone, Self::Nitrate, Self::Phosphate, Self::Salt, Self::Sulfur,
+        Self::Gold, Self::Silver];
 
     pub fn name(self) -> [&'static str; 2] {
         match self {
             Self::Coal => ["煤炭", "Coal"],
             Self::Iron => ["铁矿", "Iron"],
             Self::Oil => ["石油", "Oil"],
+            Self::Copper => ["铜矿", "Copper ore"],
+            Self::Limestone => ["石灰石", "Limestone"],
+            Self::Nitrate => ["硝石", "Nitrates"],
+            Self::Phosphate => ["磷矿与鸟粪肥", "Phosphate/guano"],
+            Self::Salt => ["岩盐", "Rock salt"],
+            Self::Sulfur => ["硫磺", "Sulfur"],
+            Self::Gold => ["金矿", "Gold"],
+            Self::Silver => ["银矿", "Silver"],
             Self::Rubber => ["橡胶", "Rubber"],
             Self::Cotton => ["棉花", "Cotton"],
             Self::Cropland => ["高产耕地", "Productive cropland"],
@@ -45,6 +60,14 @@ impl ResourceKind {
             Self::Coal => [137, 143, 151, 226],
             Self::Iron => [177, 129, 111, 226],
             Self::Oil => [152, 133, 166, 226],
+            Self::Copper => [206, 134, 82, 226],
+            Self::Limestone => [194, 185, 171, 226],
+            Self::Nitrate => [153, 178, 190, 226],
+            Self::Phosphate => [137, 170, 155, 226],
+            Self::Salt => [212, 220, 225, 226],
+            Self::Sulfur => [221, 196, 94, 226],
+            Self::Gold => [231, 170, 53, 226],
+            Self::Silver => [168, 184, 208, 226],
             Self::Rubber => [134, 163, 139, 226],
             Self::Cotton => [202, 190, 157, 226],
             Self::Cropland => [184, 171, 111, 226],
@@ -53,11 +76,19 @@ impl ResourceKind {
         }
     }
 
-    fn from_good(good: &str) -> Option<Self> {
-        match good {
-            "coal" => Some(Self::Coal),
-            "iron_ore" => Some(Self::Iron),
-            "crude_petroleum" => Some(Self::Oil),
+    fn mineral_good(self) -> Option<&'static str> {
+        match self {
+            Self::Coal => Some("coal"),
+            Self::Iron => Some("iron_ore"),
+            Self::Oil => Some("crude_petroleum"),
+            Self::Copper => Some("copper_ore"),
+            Self::Limestone => Some("limestone"),
+            Self::Nitrate => Some("nitrates"),
+            Self::Phosphate => Some("phosphate_guano"),
+            Self::Salt => Some("salt"),
+            Self::Sulfur => Some("sulfur"),
+            Self::Gold => Some("gold"),
+            Self::Silver => Some("silver"),
             _ => None,
         }
     }
@@ -96,8 +127,8 @@ pub struct Stats {
     pub vertex_budget: usize,
     pub source_records: usize,
     pub visible_records: usize,
-    pub visible_kind_counts: [usize; 8],
-    pub represented_kind_counts: [usize; 8],
+    pub visible_kind_counts: [usize; KIND_COUNT],
+    pub represented_kind_counts: [usize; KIND_COUNT],
     pub aggregated_records: usize,
     pub thinned_clusters: usize,
     pub drawn_markers: usize,
@@ -113,7 +144,7 @@ pub struct Marker {
     pub kind: ResourceKind,
     pub radius: f32,
     pub cluster_count: usize,
-    pub kind_counts: [usize; 8],
+    pub kind_counts: [usize; KIND_COUNT],
     pub undeveloped: bool,
 }
 
@@ -157,7 +188,6 @@ pub struct ResourceHit {
     pub land_area_km2: Option<f64>,
     pub coastal_km: Option<f64>,
     pub basis_zh: &'static str,
-    pub source: String,
     pub cluster_count: usize,
     pub cluster_members: Vec<ResourceMembership>,
     pub quantity_scope_zh: &'static str,
@@ -175,6 +205,14 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    pub fn refresh_reserves(&mut self, minerals: &MineralBook) {
+        for hit in &mut self.hits {
+            hit.reserve_milli = hit.kind.mineral_good()
+                .and_then(|good| minerals.get(hit.admin_id?, good))
+                .map(|deposit| deposit.reserve_milli());
+        }
+    }
+
     pub fn hit_test(&self, [x, y]: [f32; 2]) -> Option<&ResourceHit> {
         if !x.is_finite() || !y.is_finite() { return None; }
         self.hits.iter().rev().find(|hit| {
@@ -195,7 +233,6 @@ struct Record {
     area: Option<f64>,
     coast: Option<f64>,
     basis: &'static str,
-    source: String,
     from: i32,
     to: i32,
     priority: u8,
@@ -206,10 +243,9 @@ type District = (u16, String, f64, f64, f64, f64, f64, f64);
 #[derive(Deserialize)]
 struct DistrictTable {
     districts: Vec<District>,
-    sites: Vec<(u16, String, String)>,
-    site_daily_limits: BTreeMap<String, f64>,
 }
 
+const MINERAL_BASIS: &str = "剩余已探明储量与开局日产能";
 const CAPACITY_BASIS: &str = "1900 情景日产能上限；不是储量、库存或实际产量";
 const CROPLAND_BASIS: &str = "命名高潜力麦区或粮食容量密度≥1000毫单位/日/平方公里；情景潜力，不是实测单产";
 const PORT_BASIS: &str = "正式港口邻近沿海资源；沿海长度代理，不代表港口捕鱼量";
@@ -222,41 +258,15 @@ fn records() -> &'static [Record] {
         )).expect("embedded district resource overlay");
         let mut rows = Vec::with_capacity(data.districts.len());
         let calibrated = endowments::calibration();
-        let site_districts: BTreeMap<_, _> = data.sites.iter()
-            .map(|(district, good, site)| (site.as_str(), (*district, good.as_str()))).collect();
-
-        // The geography directory is authoritative for real mineral locations.
-        for (kind, source_kind) in [(ResourceKind::Coal, ResourceType::Coal),
-            (ResourceKind::Iron, ResourceType::Iron), (ResourceKind::Oil, ResourceType::Oil)] {
-            for site in Directory::opening().in_view(source_kind, Bounds::WORLD, 1900) {
-                let binding = site_districts.get(site.resource_id.as_str());
-                let calibration = binding.and_then(|(id, good)| calibrated.minerals.iter()
-                    .find(|row| row.admin_id == *id && row.commodity_id == *good));
-                // Matching calibrated district slots are represented once below.
-                if calibration.is_some() { continue; }
-                let cap = binding.and_then(|(_, good)| data.site_daily_limits.get(*good))
-                    .map(|cap| (cap * 1000.).round() as u64);
-                rows.push(Record {
-                    id: site.resource_id.clone(),
-                    name: site.name_zh.as_ref().unwrap_or(&site.name).clone(),
-                    kind, point: site.geometry.anchor(), admin: binding.map(|(id, _)| *id),
-                    capacity: cap,
-                    available: cap.map(|c| if site.development_status == Development::Working { c } else { 0 }),
-                    area: None, coast: None, basis: CAPACITY_BASIS, source: site.source.clone(),
-                    from: site.valid_from, to: site.valid_to, priority: 3,
-                });
-            }
-        }
-        for mineral in &calibrated.minerals {
-            let Some(kind) = ResourceKind::from_good(&mineral.commodity_id) else { continue; };
+        // Each district and commodity has one deposit, even with multiple sites.
+        for (admin, good, deposit) in mineral_lifecycle::opening().iter() {
+            let Some(kind) = ResourceKind::ALL.into_iter().find(|k| k.mineral_good() == Some(good))
+                else { continue; };
             rows.push(Record {
-                id: format!("district:{}:{}", mineral.admin_id, mineral.commodity_id),
-                name: mineral.name.clone(), kind,
-                point: [f64::from(mineral.longitude_milli) / 1000., f64::from(mineral.latitude_milli) / 1000.],
-                admin: Some(mineral.admin_id), capacity: Some(mineral.capacity_ceiling_milli),
-                available: Some((u128::from(mineral.capacity_ceiling_milli)
-                    * u128::from(mineral.available_1900_bp) / 10000) as u64),
-                area: None, coast: None, basis: CAPACITY_BASIS, source: mineral.source.clone(),
+                id: deposit.id().to_owned(), name: deposit.name().to_owned(), kind,
+                point: deposit.anchor(), admin: Some(admin), capacity: Some(deposit.capacity_milli()),
+                available: Some(deposit.opening_capacity_milli()),
+                area: None, coast: None, basis: MINERAL_BASIS,
                 from: 1900, to: i32::MAX, priority: 4,
             });
         }
@@ -273,8 +283,7 @@ fn records() -> &'static [Record] {
                     id: format!("district:{id}:{good}"), name: format!("{}产区", kind.name()[0]),
                     kind, point: [*lon, *lat], admin: Some(*id), capacity: Some(potential),
                     available: Some(available), area: Some(area), coast: None,
-                    basis: CAPACITY_BASIS, source: profile.map_or_else(
-                        || "LUH2 1900 / district_resources_1900.json".into(), |p| p.source.clone()),
+                    basis: CAPACITY_BASIS,
                     from: 1900, to: i32::MAX,
                     priority: if profile.is_some() { 2 } else { 0 },
                 });
@@ -290,7 +299,7 @@ fn records() -> &'static [Record] {
                     id: format!("district:{id}:grain_capacity"), name: "耕地产能".into(),
                     kind: ResourceKind::Cropland, point: [*lon, *lat], admin: Some(*id),
                     capacity: Some(grain.0), available: Some(grain.1), area: Some(*crops), coast: None,
-                    basis: CROPLAND_BASIS, source: "LUH2 1900 / district_resources_1900.json".into(),
+                    basis: CROPLAND_BASIS,
                     from: 1900, to: i32::MAX, priority: u8::from(enhanced_wheat),
                 });
             }
@@ -325,7 +334,6 @@ fn records() -> &'static [Record] {
                 id: port.id, name: port.name, kind: ResourceKind::Fishery, point: port.lon_lat,
                 admin: Some(district.0), capacity: None, available: None, area: None,
                 coast: Some(district.7), basis: PORT_BASIS,
-                source: "ports.json / district_resources_1900.json".into(),
                 from: 1900, to: i32::MAX, priority: 3,
             });
         }
@@ -398,7 +406,7 @@ struct Cluster<'a> {
     record: &'a Record,
     position: [f32; 2],
     count: usize,
-    kinds: [usize; 8],
+    kinds: [usize; KIND_COUNT],
 }
 
 fn stronger(a: &Record, b: &Record) -> bool {
@@ -406,8 +414,8 @@ fn stronger(a: &Record, b: &Record) -> bool {
         > (b.priority, b.capacity.unwrap_or(0), std::cmp::Reverse(&b.id))
 }
 
-/// No formal world state is required or mutated. The live UI caches this result
-/// until camera, viewport, year, or resource selection changes.
+/// Standalone previews read the opening book. The UI reuses the projection
+/// and refreshes visible quantities from the active world on each draw.
 pub fn snapshot(camera: &Camera, size: [u32; 2], year: i32, filter: Option<ResourceKind>) -> Snapshot {
     build(records(), camera, size, year, filter, true)
 }
@@ -419,7 +427,7 @@ fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
         markers: Vec::new(), patches: Vec::new(), labels: Vec::new(), hits: Vec::new(),
         stats: Stats { lod: b.lod, marker_budget: b.markers, label_budget: b.labels,
             vertex_budget: b.vertices, source_records: 0, visible_records: 0,
-            visible_kind_counts: [0; 8], represented_kind_counts: [0; 8],
+            visible_kind_counts: [0; KIND_COUNT], represented_kind_counts: [0; KIND_COUNT],
             aggregated_records: 0, thinned_clusters: 0, drawn_markers: 0, drawn_patches: 0,
             vertices: 0, label_vertices_upper_bound: 0 }, mesh: Mesh::default(),
     };
@@ -435,7 +443,7 @@ fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
         result.stats.visible_records += 1;
         result.stats.visible_kind_counts[record.kind as usize] += 1;
         let key = ((position[0] / b.cell_px).floor() as i32, (position[1] / b.cell_px).floor() as i32);
-        let cluster = occupied.entry(key).or_insert(Cluster { record, position, count: 0, kinds: [0; 8] });
+        let cluster = occupied.entry(key).or_insert(Cluster { record, position, count: 0, kinds: [0; KIND_COUNT] });
         cluster.count += 1;
         cluster.kinds[record.kind as usize] += 1;
         if stronger(record, cluster.record) { cluster.record = record; cluster.position = position; }
@@ -470,15 +478,18 @@ fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
             bounds: [x - radius - 3., y - radius - 3., 2. * radius + 6., 2. * radius + 6.],
             resource_id: record.id.clone(), kind: record.kind, resource_name_zh: record.kind.name()[0],
             place_name: record.name.clone(), admin_id: record.admin, lon_lat: record.point,
-            reserve_milli: None, capacity_ceiling_milli_per_day: record.capacity,
+            reserve_milli: record.kind.mineral_good()
+                .and_then(|good| mineral_lifecycle::opening().get(record.admin?, good))
+                .map(|deposit| deposit.reserve_milli()),
+            capacity_ceiling_milli_per_day: record.capacity,
             available_1900_milli_per_day: record.available, land_area_km2: record.area,
-            coastal_km: record.coast, basis_zh: record.basis, source: record.source.clone(),
+            coastal_km: record.coast, basis_zh: record.basis,
             cluster_count: cluster.count,
             cluster_members: ResourceKind::ALL.into_iter().zip(cluster.kinds)
                 .filter(|(_, count)| *count > 0)
                 .map(|(kind, count)| ResourceMembership { kind, resource_name_zh: kind.name()[0], records: count })
                 .collect(),
-            quantity_scope_zh: "容量、面积和海岸长度仅属代表记录；聚合数为资源记录数",
+            quantity_scope_zh: "储量、产能、面积和海岸长度仅属代表记录；聚合数为资源记录数",
         });
         if result.labels.len() < b.labels {
             let rect = [x + radius + 5., y - 10., 108., 22.];
@@ -556,7 +567,7 @@ mod tests {
     fn sample(id: usize, point: [f64; 2]) -> Record {
         Record { id: id.to_string(), name: "煤田".into(), kind: ResourceKind::Coal, point,
             admin: None, capacity: Some(1), available: Some(1), area: None, coast: None,
-            basis: CAPACITY_BASIS, source: "test".into(), from: 1900, to: 2000, priority: 1 }
+            basis: MINERAL_BASIS, from: 1900, to: 2000, priority: 1 }
     }
 
     #[test]
@@ -641,12 +652,24 @@ mod tests {
     }
 
     #[test]
-    fn resource_opening_uses_all_kinds_and_does_not_invent_reserves_or_fishing_output() {
+    fn resource_opening_uses_book_reserves_and_does_not_invent_fishing_output() {
         let rows = records();
-        for kind in ResourceKind::ALL { assert!(rows.iter().any(|r| r.kind == kind), "{kind:?}"); }
-        let later_oil = rows.iter().find(|r| r.id == "district:7453:crude_petroleum").unwrap();
-        assert_eq!(later_oil.available, Some(0));
-        assert!(later_oil.capacity.unwrap() > 0);
+        let opening = mineral_lifecycle::opening();
+        for kind in ResourceKind::ALL {
+            let row = rows.iter().find(|r| r.kind == kind).unwrap_or_else(|| panic!("{kind:?}"));
+            let Some(good) = kind.mineral_good() else { continue; };
+            let deposit = opening.get(row.admin.unwrap(), good).unwrap();
+            let size = [1280, 720];
+            let mut camera = Camera::new(size);
+            camera.focus(deposit.anchor(), 100., size);
+            let result = snapshot(&camera, size, 1900, Some(kind));
+            let hit = result.hits.iter().find(|h| h.resource_id == deposit.id()).unwrap();
+            assert_eq!(hit.reserve_milli, Some(deposit.reserve_milli()));
+            assert_eq!(hit.capacity_ceiling_milli_per_day, Some(deposit.capacity_milli()));
+            assert_eq!(hit.available_1900_milli_per_day, Some(deposit.opening_capacity_milli()));
+        }
+        assert!(rows.iter().any(|r| r.kind == ResourceKind::Oil && r.available == Some(0)
+            && r.capacity.is_some_and(|cap| cap > 0)));
         assert!(rows.iter().filter(|r| r.kind == ResourceKind::Fishery)
             .all(|r| r.basis == PORT_BASIS && r.capacity.is_none() && r.available.is_none()));
         assert!(rows.iter().filter(|r| r.kind == ResourceKind::Cropland).all(|r|
@@ -658,7 +681,11 @@ mod tests {
             let result = snapshot(&camera, size, 1900, None);
             assert!(!result.markers.is_empty());
             assert!(result.stats.vertices + result.stats.label_vertices_upper_bound <= MAX_VERTICES);
-            assert!(result.hits.iter().all(|h| h.reserve_milli.is_none()));
+            for hit in &result.hits {
+                let expected = hit.kind.mineral_good().map(|good|
+                    opening.get(hit.admin_id.unwrap(), good).unwrap().reserve_milli());
+                assert_eq!(hit.reserve_milli, expected);
+            }
             assert!(result.patches.iter().all(|p| p.color[3] <= 40));
             assert!(result.mesh.vertices.iter().all(|v| v.position.iter().all(|x| x.is_finite())));
         }

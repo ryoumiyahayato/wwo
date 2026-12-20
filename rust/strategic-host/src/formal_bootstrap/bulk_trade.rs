@@ -1027,7 +1027,17 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             outputs
         }).collect();
         potential_outputs.extend(workshops.into_iter().flatten());
+        for (admin, good, mine) in world.minerals().iter() {
+            if mine.daily_limit_milli() == 0 { continue; }
+            let district = crate::administrative::AdminId::from_pixel(admin).unwrap();
+            if let Some(center) = book.resource_centers.get(&district) {
+                potential_outputs.insert((center.as_str(), good));
+            }
+        }
         for (plant, _) in world.industrial_plants() {
+            if plant.resource_lot().is_some_and(|(good, units)| {
+                !world.supports_extraction(plant.district_id, good, (units * 1000.).ceil() as u64)
+            }) { continue; }
             let domestic = &world.macro_economy.markets()[&plant.polity].id;
             let center = book.plant_market(plant, domestic).unwrap_or(domestic);
             if plant.outputs.contains_key("machinery") {
@@ -1064,9 +1074,11 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 let supply = (q.allocated_stock_units - reserve).max(commissioned)
                     .min(q.allocated_stock_units).min(liquidity);
                 let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
-                    && (q.production_units_per_day > 0.
-                        || potential_outputs.contains(&(*key, *good))
-                        || world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i)));
+                    && (potential_outputs.contains(&(*key, *good))
+                        || (*good == "salt" && node.resources.districts.iter().any(|d| d.sea_salt_milli > 0))
+                        || (!crate::mineral_lifecycle::market_mineral(good)
+                            && (q.production_units_per_day > 0.
+                                || world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i)))));
                 if supply >= 0.001 || potential {
                     let ask = quote(key, good, q.unit_centimes);
                     let wholesale = if funded_only {

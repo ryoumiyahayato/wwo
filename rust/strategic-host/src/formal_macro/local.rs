@@ -917,7 +917,13 @@ impl MacroEconomy {
             };
             let population = &inputs[id];
             let market = self.markets.get_mut(&node.unit).unwrap();
-            let (commission, withholding, reorder) = result?;
+            let (commission, withholding, reorder, lots) = result?;
+            if let Some((_, minute)) = &payment {
+                let day = minute / crate::formal_clock::MINUTES_PER_DAY;
+                for (district, i, quantity) in lots {
+                    self.minerals.extract(district.index() as u16, &catalog.commodities[i].commodity_id, day, quantity)?;
+                }
+            }
             let mut wholesale = commission + withholding;
             if let Some((ledger, minute)) = &mut payment {
                 ledger.pay_household_orders(LocalPopulation { center: id }, &market.id, *minute, spent)?;
@@ -1194,7 +1200,7 @@ impl LocalMarket {
         material_orders: BTreeMap<String, MaterialOrder>,
         carriage: f64,
         checkout: Option<Checkout<'_>>,
-    ) -> io::Result<(f64, f64, i64)> {
+    ) -> io::Result<(f64, f64, i64, resources::MineLots)> {
         let replacement = match &checkout {
             Some(Checkout::Planned { incoming, available, .. }) => Some((*incoming, *available)),
             _ => None,
@@ -1368,7 +1374,7 @@ impl LocalMarket {
             other_sales[i] = (other_sales[i] - units).max(0.);
         }
         let equipment = material_orders.get("machinery").map_or(0., |q| q.pending_assets);
-        let (smallholder_wages, mut input_orders, mut inputs_used, material_gap) =
+        let (smallholder_wages, mut input_orders, mut inputs_used, material_gap, lots) =
             self.produce(catalog, &processes, pop, rows, &orders, plant_hours, plant_wages, &mut rations, equipment);
         #[cfg(test)]
         soak::workshop(goods.iter().map(|g| g.commodity_id.as_str()).zip(&inputs_used));
@@ -1519,7 +1525,7 @@ impl LocalMarket {
         }
         self.producer_cash += self.sales;
         self.reserve_upstream_orders(catalog, &processes, rows, (pop.hours - plant_hours).max(0.));
-        Ok((commission, withholding, reorder))
+        Ok((commission, withholding, reorder, lots))
     }
 
     fn reserve_upstream_orders(&mut self, catalog: &MarketInputs, processes: &[Process], rows: &[CommodityState], mut hours: f64) {
@@ -1582,7 +1588,7 @@ impl LocalMarket {
         plant_wages: f64,
         rations: &mut Rations,
         equipment: f64,
-    ) -> (f64, Vec<f64>, Vec<f64>, Vec<Option<f64>>) {
+    ) -> (f64, Vec<f64>, Vec<f64>, Vec<Option<f64>>, resources::MineLots) {
         let goods = &catalog.commodities;
         let country = &catalog.countries[&self.unit];
         let mut requirements: Vec<_> = household
@@ -1786,12 +1792,18 @@ impl LocalMarket {
         let mut finished = vec![0.; plans.len()];
         for retry in [false, true] {
             let fraction = if retry { 1. - share } else { share };
-            if fraction <= 0. { continue; }
+            if fraction <= 0. && !retry { continue; }
             for ((process, &(batches, hours)), completed) in processes.iter().zip(&plans).zip(&mut finished) {
                 if batches <= 0. {
                     continue;
                 }
-                let mut actual = batches * fraction;
+                // A mineral's grade and kg rounding can leave an unfunded
+                // fraction even at share=1. Retry only the unfilled quantity.
+                let mut actual = if retry && process.inputs.is_empty()
+                    && resources.is_mineral(process.resource(catalog).0) {
+                    (batches - *completed).max(0.)
+                } else { batches * fraction };
+                if actual <= 0. { continue; }
                 for &(i, q) in &process.inputs {
                     if !retry { input_orders[i] += batches * share * q; }
                     actual = actual.min(rows[i].inventory / q);
@@ -1813,11 +1825,20 @@ impl LocalMarket {
                         actual = actual.min(own + (self.producer_cash - plant_wages - wages).max(0.) / rate);
                     }
                 }
+                let mut worked = hours * actual / batches;
                 if process.inputs.is_empty() {
                     let (primary, units) = process.resource(catalog);
-                    actual =
-                        resources.extract(primary, actual * units, hours / (batches * units), None)
-                            / units;
+                    let rate = hours / (batches * units);
+                    if resources.is_mineral(primary) {
+                        let budget = if retry { (pop.hours - self.worked_hours).max(0.) } else { worked };
+                        let (extracted, used) = resources.extract_with_budget(
+                            primary, actual * units, rate, None, budget);
+                        actual = extracted / units;
+                        worked = used;
+                    } else {
+                        actual = resources.extract(primary, actual * units, rate, None) / units;
+                        worked = hours * actual / batches;
+                    }
                 }
                 let mut added_value = 0.;
                 let mut materials = 0.;
@@ -1838,7 +1859,6 @@ impl LocalMarket {
                     rows[i].produced += output;
                     added_value += saleable * rows[i].unit_price();
                 }
-                let worked = hours * actual / batches;
                 self.worked_hours += worked;
                 let payroll = 0.72 * (added_value - materials).max(0.);
                 wages += payroll;
@@ -1860,7 +1880,7 @@ impl LocalMarket {
         for ((order, &used), stock) in input_orders.iter_mut().zip(&inputs_used).zip(rows.iter()) {
             *order = used + (*order - used - stock.inventory).max(0.);
         }
-        (wages, input_orders, inputs_used, material_gap)
+        (wages, input_orders, inputs_used, material_gap, resources.mine_lots())
     }
 
     fn close_retail_income(&mut self, ledger: &mut Ledger, center: &str, market: &str, minute: i64) -> io::Result<()> {
