@@ -1,6 +1,6 @@
 # 1900 年全球城市与首府补点
 
-开工基线为 `origin/main` 的 `bdfc293d3`。按工作区审计稿 `docs/global-1900-city-and-pop-gap-audit.md` 的开局口径，首府和名录城市均已覆盖。只补这两组及单列的察里津。
+开工基线为 `bdfc293d3`，首次推送前已变基到更新的 `origin/main`（`67aa790b4`）。代码提交为 `0fbc06572`。按工作区审计稿 `docs/global-1900-city-and-pop-gap-audit.md` 的开局口径，首府和名录城市均已覆盖。只补这两组及单列的察里津。
 
 | 对象 | 原有 | 本次补齐 | 结果 |
 | --- | ---: | ---: | ---: |
@@ -52,4 +52,8 @@
 
 方向审查核对范围、身份与分级。对抗性审查复核低分辨率显示、跨层图符、重复身份、透明点击框、搜索框避让和精简资源路径。
 
+正式宿主 `check --bin wwo-map-lab --message-format short` 通过。分别检查未改动的 `67aa790b4` 和分支 `0fbc06572`，库各 21 条、宿主各 15 条告警。按文件和告警内容核对，新增 0 条。
+
 使用 `rust/strategic-host/tools/wwo-cargo.ps1` 和共享缓存。局部测试限定 `wwo-map-lab`，包含 `world::opening_cities::`、`political_world_markers_use_city_counts_and_capital_status` 和显式启用的 `local_map_pass_respects_permissions_and_sprite_free_places`。未跑全仓测试。
+
+变基后，本地正式资源 `regional-2026-11-14` 通过 4/4 项，0 失败。使用同一测试程序加载本地 CI 精简地图和分离的 QWG，重跑覆盖与边界两项，2/2 通过。以上为本地结果。未重新打包或上传地图资源。
