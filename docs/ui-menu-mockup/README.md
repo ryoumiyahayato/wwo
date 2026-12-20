@@ -1,6 +1,49 @@
-# 1900 主菜单与设置
+# 界面静态预览
 
-![酒红皮革主菜单与暖黄设置窗](1900-warm.png)
+![A 与 B 主菜单徽标对比](AB-menu.png)
+
+| 方案 | 主菜单徽标 | 界面处理 |
+| --- | --- | --- |
+| [A · 总参谋部](A-staff.png) | 炭黑版画机车、象牙白烟雾与哑光黄铜细线，隔条压住车轮 | 炭黑铸铁、直角黄铜细线、象牙金选中态 |
+| [B · 维多利亚](B-walnut.png) | 暗红火漆与重新绘制的对称 WW，隔条遮住下缘 | 深胡桃木、黄铜浮雕框、暗铜红选中态 |
+| [C · 皇家珐琅](C-enamel.png) | 保留初稿完整火漆，供比较 | 深蓝珐琅、鎏金切角、酒红高亮 |
+
+每张图为 2640 × 1590 像素。左上主菜单，右上设置，左下国家目录，右下丹麦开局的状态牌、政务簿与罗盘。← 返回上一级，× 关闭面板。右上钟表沿用实机原图。主菜单、设置、国家目录、政务簿和状态牌仅做静态排版。游戏中只调整了底部罗盘组和地名避让。
+
+火漆、骑士和机车均以本次提供的素材为基础。内置 imagegen 生成三种框面、机车版画与无字火漆。B 的两枚 W 采用同一条中轴，左右镜像，分开绘制完整衬线。中文、花押和控件以实机截图为底排版。
+
+<details>
+<summary>框面、机车和火漆的生成提示词</summary>
+
+**框面共用提示词**
+
+Create one beautiful production-quality ORIGINAL blank ornamental UI panel texture for a historical grand-strategy game set in 1900. This is a graphic design component, straight-on flat orthographic view, vertical portrait 2:3 ratio. A single tall rectangular panel tightly fills the ENTIRE image edge to edge. Its outer perimeter is flush with all four edges. Outer corners square, very fine raised molding around all four sides, visually balanced 1900 detailing. Fully opaque, deliberately dark quiet central material suitable for laying out legible ivory typography and controls later. All ornament confined to a very narrow border and the extreme corners, maximum width 7 percent on either side, maximum height 7 percent at top and bottom. Center 85% remains unbroken high-quality material. Very small exquisite centered finial at top edge and bottom edge. No center image, no placeholder outlines, no title bar, no empty text fields, no lettering, no numerals, no shields, no crowns, no clock, no emblems, no buttons. No background outside the panel, no white margins, no perspective, no physical book, no parchment, no medieval fantasy, no steampunk gears, no artificial grunge. Clean crisp metal edges, authentic manufacturing details, subtle realistic material and microscopic specular highlights.
+
+**A**
+
+AUSTRO-HUNGARIAN GENERAL STAFF headquarters circa 1900. Severe military drafting instruments and Vienna Secession metalwork. Satin charcoal BLACK cast iron, very subtle gunmetal stipple on the uninterrupted almost-black body, slender precise pale champagne brass geometric hairlines. Massively restrained and architectural. Delicate angular fan with three tall lines, nested right angles, grids and small brass studs in corners, squared railway-bridge details, signature 1900 geometry. No wood, no red, no blue, no florid scrollwork, no large ornaments.
+
+**B**
+
+LATE VICTORIAN LUXURY RAILWAY SALOON 1898. Deep, warm, unmistakable French-polished chocolate walnut veneered panel with natural bookmatched vertical walnut grain on body and dark copper-red mahogany raised molding around outer perimeter. Deep rich wooden material, never pale. Raised warm golden brass embossed corner mounts with flowing acanthus and scroll engraved tendrils, cabinetmaker marquetry and small bright gilded bead-and-reel edging. Far more lushly sculptural than a metal frame. Elegantly lit, antique furniture craftsmanship, precise wood and brass, not a fantasy illustration.
+
+**C**
+
+ROYAL BLUE VITREOUS ENAMEL 1900 naval instrument case. Richly saturated dark navy ultramarine blue fired enamel face with a very subtle deep blue luminous gradation, smooth and glossy in the light. Absolutely clean, slim high-polish warm gold gilt double outline with chamfered inner corners, a tiny restrained gilded laurel sprig at each corner, delicate jewel-like gold inlay. Straight taut navy and gilt edges, extremely fine royal blue guilloché band at perimeter only. Distinctly blue and gold. No turquoise or green, no cyan, no wood or leather, no ornate rococo curls.
+
+**机车**
+
+Edit the supplied 'Continental Railway' locomotive icon into a very refined original 1900 railway timetable masthead illustration in a FLAT two-ink vintage copperplate engraving technique. Full isolated silhouette on transparent alpha, no background, no mount. EXACTLY the same three-quarter steam train facing diagonally left, big cylindrical front boiler and curling light steam to the right, in a tightly fitted square 1:1 canvas. Keep the striking clean shapes of the reference. Make this a graphic print using matte soot-black ink for almost the entire locomotive and warm ivory ink for the billowing white plume, with only a few sparse HAIRLINE strokes of muted matte ochre along one or two rails and around the lamp. White steam is airy and printed flat like cloud shapes in a turn-of-the-century wood engraving with a few clean short etched black contour hatch marks, no shine. Preserve the warm ivory keyline outlining the charcoal silhouette for legibility on dark grey. Flat charcoal black iron train filled with strong solid black masses and crisp ivory negative space details in the wheel, door, cabin windows. Strong readable detail at small size. No lettering, no date, no digits, no scene, no circle around it. No other color. NO RED, no cyan. NO 3D. No metallic finish, no gold smoke, no shiny gold or glossy reflections, no sculpture, no steampunk, no embossing, no gradients, no bevels, no highlights, no rendered lighting. It must look like a beautifully inked 1900 black-and-ivory railway engraving printed from a flat block, never a physical badge.
+
+**火漆底印**
+
+Precisely edit the supplied red wax seal. Remove ONLY the raised gold lettering from the centre. Fill the former letters with the surrounding smooth dark red wax, preserving its fine original surface grain, creating a completely blank pressed red wax disk inside the existing lip. No glyphs, no letters, no marks in the center, no impression where the letters used to be. The lettering will be typeset separately after this step. Keep the same deep red wax silhouette, irregular outer rim, original light, exact scale and composition, same 1:1 square PNG with tightly fitted transparent outside and small clear margins on all sides. Do not redesign anything else.
+
+</details>
+
+## 旧版预览
+
+[首轮暖色方案，已搁置](1900-warm.png)
 
 以基线主菜单与设置的两张实机截图为参照，用内置 imagegen 生成一张合屏静态图。左侧取车站拱架轮廓，右侧用暖黄纸面和红色选中态。合屏只供配色与边框评审。游戏代码及运行资源未更改这两个界面。
 
