@@ -4,7 +4,12 @@ use serde::Deserialize;
 use std::{collections::HashMap, sync::OnceLock};
 
 pub mod agriculture;
+mod district_natural_traits;
 pub mod endowments;
+
+pub use district_natural_traits::{
+    all_district_natural_traits, district_natural_traits, ClimateZone, Coverage, DistrictNaturalTraits,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Category {
