@@ -57,6 +57,19 @@ pub fn renewable_profile(id: u16, good: &str) -> Option<&'static Renewable> {
     });
     profiles.get(&id)?.get(good).copied()
 }
+/// A documented renewable operating site does not substitute for the land
+/// that makes the selected background activity physically possible.
+pub(crate) fn background_site_has_land(good: &str, cropland: f64, forest: f64, pasture: f64) -> bool {
+    match good {
+        "rice" | "pulses" | "coffee" | "tea" | "cocoa" | "tobacco" | "oilseeds" | "raw_silk" | "jute" =>
+            cropland > 0.,
+        "wool" => pasture > 0.,
+        "natural_rubber" => forest > 0.,
+        // Salt may be a documented rock-salt mine or coastal evaporation.
+        _ => true,
+    }
+}
+
 /// Fresh crop tonnes/day for local mill use, never an endowment of finished sugar.
 pub(crate) fn sugar_crop_limit(lat_milli: i32, cropland_km2: f64) -> f64 {
     if !cropland_km2.is_finite() || cropland_km2 <= 0. {

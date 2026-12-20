@@ -102,11 +102,16 @@ impl ResourceOpening {
             {
                 return Err(invalid("invalid district resource areas"));
             }
+            let has_land = |good| crate::resource_geography::endowments::background_site_has_land(
+                good, crops, forest, pasture,
+            );
             let mut quantities = sites.remove(&id).unwrap_or_default();
+            quantities.retain(|good, _| has_land(*good));
             let mut eligible_limits_milli: BTreeMap<_, _> = quantities.iter()
                 .filter_map(|(good, cap)| catalog.indexes.get(*good).map(|&i| (i, (cap * 1000.).round() as u64)))
                 .collect();
             for row in minerals_by_district.get(&id).into_iter().flatten() {
+                if !has_land(row.commodity_id.as_str()) { continue; }
                 let good = catalog.indexes[&row.commodity_id];
                 let limit = eligible_limits_milli.entry(good).or_default();
                 *limit = (*limit).max(row.capacity_ceiling_milli);
@@ -537,6 +542,33 @@ mod tests {
             let (produced, hours) = run(true, 100_000, true);
             assert!(produced > 0. && produced <= 1. && hours > 0., "{good}: {produced} / {hours}");
         }
+    }
+
+    #[test]
+    fn l1_documented_renewable_site_still_needs_matching_land() {
+        let catalog = MarketInputs::load(BTreeMap::new()).unwrap();
+        let registry = serde_json::from_str(include_str!(
+            "../../../../data/world_map/historical/admin_id_registry.json"
+        )).unwrap();
+        let raw: Opening = serde_json::from_slice(include_bytes!(
+            "../../../../data/world_map/historical/district_resources_1900.json"
+        )).unwrap();
+        let opening = ResourceOpening::load(&catalog, &registry).unwrap();
+        let mut zero_pasture_sites = 0;
+        for (id, good, _) in raw.sites.iter().filter(|(_, good, _)| good == "wool") {
+            let (_, _, _, _, _, _, pasture, _) = raw.districts.iter()
+                .find(|row| row.0 == *id).unwrap();
+            if *pasture == 0. {
+                zero_pasture_sites += 1;
+                let slot = &opening.districts[id];
+                let good = catalog.indexes[good];
+                assert!(!slot.supports_working_capacity(good, 1));
+                let slots = Arc::new(Catchment::from(vec![Arc::clone(slot)]));
+                let mut day = ResourceDay::new(&slots, 100_000, 1., &BTreeMap::new(), |_| true);
+                assert_eq!(day.extract(good, 1., 1., None), 0.);
+            }
+        }
+        assert!(zero_pasture_sites > 0, "opening must exercise the legacy-site conflict");
     }
 
     #[test]
