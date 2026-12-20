@@ -173,7 +173,7 @@ fn d90_formal_split_ledger() -> io::Result<()> {
 #[test]
 fn independent_production_paths_remain_distinct() {
     start(Some("market"));
-    let empty = std::iter::empty::<(String, f64)>;
+    let empty = std::iter::empty::<(String, f64)>();
     line(None, "modeled barley", "wheat", 3., 2., empty.clone(), true);
     line(None, "farm", "wheat", 4., 5., empty, false);
     line(None, "mill", "wheat", 5., 6., [("flour".to_owned(), 1.)].into_iter(), false);
