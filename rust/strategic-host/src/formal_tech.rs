@@ -569,10 +569,10 @@ mod tests {
                 "{id} lacks labor, orders or land for {crop}"
             );
         }
-        // Control industries with the same prices but no research endowments.
+        // Keep each country's opening survey prerequisites so mining draws the same labor.
         let mut b = three_continent_bootstrap();
         for seed in Arc::get_mut(&mut b.technology_catalog).unwrap().opening.values_mut() {
-            seed.unlocked.clear();
+            seed.unlocked.retain(|id| matches!(id.as_str(), "triangulation_mapping" | "machine_tools"));
         }
         let mut control = b.create("german_empire").unwrap();
         control.start_crops_in_september();
@@ -598,7 +598,7 @@ mod tests {
             let p = &expensive.macro_economy.local[&id];
             let c = &control.macro_economy.local[&id];
             assert!(a.goods[crop].produced > 0., "{id} {crop} has no baseline harvest");
-            eprintln!("{id} {crop} at {base} -> {} centimes/t: {} -> {} t (no tech: {} t)", base * 2.,
+            eprintln!("{id} {crop} at {base} -> {} centimes/t: {} -> {} t (survey control: {} t)", base * 2.,
                 a.goods[crop].produced, p.goods[crop].produced, c.goods[crop].produced);
             assert!(
                 p.goods[crop].produced > a.goods[crop].produced,
