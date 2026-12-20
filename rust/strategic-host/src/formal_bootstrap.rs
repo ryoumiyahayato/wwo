@@ -51,6 +51,7 @@ pub mod visual_audit;
 mod administration;
 pub use administration::CommercialMarketSite;
 mod economic_population;
+mod minerals;
 mod population_lookup;
 pub(crate) mod bulk_trade;
 pub mod market_party;

@@ -115,13 +115,10 @@ impl InitialWorld {
             value += sales;
         }
         if let Some((primary, units)) = plant.resource_lot() {
-            let good = self.macro_economy.commodity_index(primary)?;
             let lot = (units * 1000.).ceil() as u64;
             let required = lot * expanded as u64;
-            can_restart &= self.district_resources.districts.get(&plant.district_id)
-                .is_some_and(|d| d.supports_working_capacity(good, lot));
-            feasible &= self.district_resources.districts.get(&plant.district_id)
-                .is_some_and(|d| d.supports_working_capacity(good, required));
+            can_restart &= self.supports_extraction(plant.district_id, primary, lot);
+            feasible &= self.supports_extraction(plant.district_id, primary, required);
         }
         for (good, qty) in &plant.inputs {
             let row = local.goods.get(good)?;

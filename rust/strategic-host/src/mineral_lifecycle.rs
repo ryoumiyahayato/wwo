@@ -1,0 +1,262 @@
+//! A deposit is shared by every operator of the same district and mineral.
+//! Quantities are thousandths of the traded unit (tonne, or gram for bullion).
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, io, sync::OnceLock};
+
+#[path = "mineral_lifecycle/opening.rs"]
+mod catalogue;
+#[cfg(test)]
+mod tests;
+
+pub(crate) fn market_mineral(good: &str) -> bool {
+    catalogue::MINERALS.iter().any(|(key, _)| *key == good)
+}
+
+pub fn opening() -> &'static MineralBook {
+    static OPENING: OnceLock<MineralBook> = OnceLock::new();
+    OPENING.get_or_init(catalogue::build)
+}
+
+#[derive(Clone, Default)]
+pub struct MineralBook {
+    rows: BTreeMap<u16, BTreeMap<&'static str, Deposit>>,
+}
+
+#[derive(Clone)]
+pub struct Deposit {
+    id: String,
+    name: String,
+    anchor: [f64; 2],
+    capacity: u64,
+    opening_capacity: u64,
+    shallow: u64,
+    deep: u64,
+    state: Stock,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Stock {
+    reserve_milli: u64,
+    unproven_milli: u64,
+    extracted_milli: u64,
+    discovered_on: Option<i64>,
+    deep_surveyed_on: Option<i64>,
+    last_extraction: Option<i64>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedDeposit {
+    admin_id: u16,
+    good: String,
+    stock: Stock,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SurveyTechnology {
+    pub triangulation_mapping: bool,
+    pub machine_tools: bool,
+    pub ac_distribution: bool,
+}
+
+fn invalid(reason: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, reason)
+}
+
+impl Deposit {
+    fn new(id: String, name: String, anchor: [f64; 2], good: &str, capacity: u64, opening_capacity: u64) -> Self {
+        // Full-capacity years. The opening working fraction limits flow only.
+        let (shallow_years, deep_years) = match good {
+            "coal" | "iron_ore" | "limestone" | "salt" => (30, 45),
+            "copper_ore" | "sulfur" => (20, 30),
+            "crude_petroleum" | "gold" | "silver" => (15, 25),
+            "nitrates" | "phosphate_guano" => (10, 15),
+            _ => unreachable!("unsupported mineral"),
+        };
+        let shallow = capacity * 365 * shallow_years;
+        let deep = capacity * 365 * deep_years;
+        let reserve_milli = if opening_capacity > 0 { shallow } else { 0 };
+        Self {
+            id, name, anchor, capacity, opening_capacity, shallow, deep,
+            state: Stock {
+                reserve_milli, unproven_milli: shallow + deep - reserve_milli,
+                extracted_milli: 0, discovered_on: (opening_capacity > 0).then_some(0),
+                deep_surveyed_on: None, last_extraction: None,
+            },
+        }
+    }
+
+    pub fn id(&self) -> &str { &self.id }
+    pub fn name(&self) -> &str { &self.name }
+    pub fn anchor(&self) -> [f64; 2] { self.anchor }
+    pub fn capacity_milli(&self) -> u64 { self.capacity }
+    pub fn opening_capacity_milli(&self) -> u64 { self.opening_capacity }
+    pub fn reserve_milli(&self) -> u64 { self.state.reserve_milli }
+    pub fn unproven_milli(&self) -> u64 { self.state.unproven_milli }
+    pub fn extracted_milli(&self) -> u64 { self.state.extracted_milli }
+    pub fn discovered(&self) -> bool { self.state.discovered_on.is_some() }
+    pub fn deep_surveyed(&self) -> bool { self.state.deep_surveyed_on.is_some() }
+
+    pub fn daily_limit_milli(&self) -> u64 {
+        self.working_capacity().min(self.reserve_milli())
+    }
+
+    /// Use the full geological denominator so a discovery cannot rejuvenate the grade.
+    pub fn hours_factor(&self) -> f64 {
+        let share = self.extracted_milli() as f64 / (self.shallow + self.deep) as f64;
+        1. + 3. * share * share
+    }
+
+    pub fn survey_hours(&self) -> Option<u64> {
+        if !self.discovered() { Some(240) }
+        else if !self.deep_surveyed() { Some(960) }
+        else { None }
+    }
+
+    pub(crate) fn survey_due(&self) -> bool {
+        !self.deep_surveyed() && self.reserve_milli() <= self.shallow / 10
+    }
+
+    pub(crate) fn can_survey(&self, tech: SurveyTechnology, hours: f64) -> bool {
+        tech.triangulation_mapping && tech.machine_tools && (!self.discovered() || tech.ac_distribution)
+            && hours.is_finite() && self.survey_hours().is_some_and(|cost| hours >= cost as f64)
+    }
+
+    fn valid(&self, stock: &Stock, day: i64) -> bool {
+        let Some(discovered) = stock.discovered_on else {
+            return self.opening_capacity == 0 && stock == &self.state;
+        };
+        if !(0..=day).contains(&discovered) || (discovered == 0) != (self.opening_capacity > 0)
+            || stock.deep_surveyed_on.is_some_and(|d| d <= discovered || d > day)
+            || stock.last_extraction.is_some() != (stock.extracted_milli > 0)
+        { return false; }
+        let limit = self.working_capacity();
+        if let Some(last) = stock.last_extraction {
+            let first = discovered.max(1);
+            if last < first || last > day
+                || stock.extracted_milli > limit.saturating_mul((last - first + 1) as u64)
+            { return false; }
+            if let Some(deep) = stock.deep_surveyed_on {
+                let days = (last - deep + 1).max(0) as u64;
+                if stock.extracted_milli.saturating_sub(self.shallow) > limit.saturating_mul(days) {
+                    return false;
+                }
+            }
+        }
+        let hidden = if stock.deep_surveyed_on.is_some() { 0 } else { self.deep };
+        stock.unproven_milli == hidden && stock.reserve_milli.checked_add(stock.extracted_milli)
+            == Some(self.shallow + self.deep - hidden)
+    }
+
+    fn valid_automatic_survey(&self) -> bool {
+        let Some(deep) = self.state.deep_surveyed_on else { return true };
+        let first = self.state.discovered_on.unwrap().max(1);
+        let threshold = self.shallow - self.shallow / 10;
+        // If the last positive lot was worked on or after the survey, at
+        // least one unit of cumulative extraction cannot predate the survey.
+        let later = u64::from(self.state.last_extraction.is_some_and(|last| last >= deep));
+        self.extracted_milli() >= threshold + later
+            && self.working_capacity().saturating_mul((deep - first) as u64) >= threshold
+    }
+
+    fn working_capacity(&self) -> u64 {
+        if self.opening_capacity > 0 { self.opening_capacity } else { self.capacity }
+    }
+}
+
+impl MineralBook {
+    pub fn get(&self, admin_id: u16, good: &str) -> Option<&Deposit> {
+        self.rows.get(&admin_id)?.get(good)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (u16, &'static str, &Deposit)> {
+        self.rows.iter().flat_map(|(&id, goods)| goods.iter().map(move |(&good, mine)| (id, good, mine)))
+    }
+
+    fn site(&mut self, id: u16, good: &str) -> io::Result<&mut Deposit> {
+        self.rows.get_mut(&id).and_then(|goods| goods.get_mut(good))
+            .ok_or_else(|| invalid("mineral outside district catalogue"))
+    }
+
+    /// One paid operation per layer. Reject before changing the labor balance or stock.
+    pub fn survey(&mut self, id: u16, good: &str, day: i64, tech: SurveyTechnology, hours: &mut f64) -> io::Result<()> {
+        let mine = self.site(id, good)?;
+        let cost = mine.survey_hours().ok_or_else(|| invalid("no unexplored layer"))? as f64;
+        let deep = mine.discovered();
+        if !mine.can_survey(tech, *hours) || day <= 0
+            || mine.state.discovered_on.is_some_and(|d| d >= day)
+            || mine.state.last_extraction.is_some_and(|d| d >= day)
+        { return Err(invalid("survey needs technology, time and available district labor")); }
+        let revealed = if deep {
+            mine.state.deep_surveyed_on = Some(day);
+            mine.deep
+        } else {
+            mine.state.discovered_on = Some(day);
+            mine.shallow
+        };
+        *hours -= cost;
+        mine.state.unproven_milli -= revealed;
+        mine.state.reserve_milli += revealed;
+        Ok(())
+    }
+
+    /// Commit the combined physical lot once, after operators have allocated their hours.
+    pub fn extract(&mut self, id: u16, good: &str, day: i64, quantity_milli: u64) -> io::Result<()> {
+        let mine = self.site(id, good)?;
+        if day <= 0 || quantity_milli == 0 || quantity_milli > mine.daily_limit_milli()
+            || mine.state.last_extraction.is_some_and(|d| d >= day)
+            || mine.state.discovered_on.is_none_or(|d| d > day)
+            || mine.state.deep_surveyed_on.is_some_and(|d| d > day)
+        { return Err(invalid("invalid or repeated mineral settlement")); }
+        mine.state.last_extraction = Some(day);
+        mine.state.extracted_milli += quantity_milli;
+        mine.state.reserve_milli -= quantity_milli;
+        Ok(())
+    }
+
+    pub fn snapshot(&self) -> Vec<SavedDeposit> {
+        self.iter().map(|(admin_id, good, mine)| SavedDeposit {
+            admin_id, good: good.to_owned(), stock: mine.state.clone(),
+        }).collect()
+    }
+
+    pub fn restore(saved: Vec<SavedDeposit>, day: i64) -> io::Result<Self> {
+        let mut book = opening().clone();
+        let mut rows = saved.into_iter();
+        for (&admin, goods) in &mut book.rows {
+            for (&good, mine) in goods {
+                let row = rows.next().ok_or_else(|| invalid("missing deposit"))?;
+                if row.admin_id != admin || row.good != good || !mine.valid(&row.stock, day) {
+                    return Err(invalid("invalid deposit identity, date or mass balance"));
+                }
+                mine.state = row.stock;
+            }
+        }
+        if rows.next().is_some() { return Err(invalid("unexpected deposit")); }
+        Ok(book)
+    }
+
+    // The formal host orders deep surveys only after 90% of shallow ore is gone.
+    // Independent callers may choose to pay earlier.
+    pub(crate) fn restore_formal(saved: Vec<SavedDeposit>, day: i64) -> io::Result<Self> {
+        let book = Self::restore(saved, day)?;
+        if book.iter().any(|(_, _, mine)| !mine.valid_automatic_survey()) {
+            return Err(invalid("deep survey predates shallow depletion threshold"));
+        }
+        Ok(book)
+    }
+
+    /// Cumulative dealer credits. Fractional value stays in the mine's physical total.
+    pub fn specie(&self) -> [i64; 2] {
+        let mut total = [0, 0];
+        for goods in self.rows.values() {
+            for (i, (good, mass)) in [("gold", 10_000), ("silver", 200_000)].into_iter().enumerate() {
+                if let Some(mine) = goods.get(good) {
+                    total[i] += (mine.extracted_milli() / mass) as i64;
+                }
+            }
+        }
+        total
+    }
+}

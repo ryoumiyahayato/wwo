@@ -768,6 +768,12 @@ impl MacroEconomy {
         let mut supplier_hours = 0.;
         let mut supplier_wages = 0.;
         let mut delivery = None;
+        let mining_hours = plant.resource_lot().and_then(|(id, units)| {
+            let (input, _) = suppliers.as_ref()?;
+            let index = *self.inputs.indexes.get(id)?;
+            (batches > 0).then(|| input.resources.mine_hours(plant.district_id, index,
+                batches as f64 * units, (batches * crew * plant.shift_hours()) as f64))
+        });
         if batches == 0 && funded > 0 && commission.is_some() && rejected.is_none() && plant.resource_lot().is_none() {
             if let (Some((inputs, remaining)), Some(node)) = (suppliers, local) {
                 let mut resources = inputs.resources.clone();
@@ -778,9 +784,10 @@ impl MacroEconomy {
                     let Some((index, hours)) = self.inputs.primary_labor(country, id)
                     else { return false };
                     let units = missing as f64 / 1000.;
-                    if resources.extract(index, units, hours, None) < units { return false; }
+                    let (supplied, worked) = resources.extract_with_budget(index, units, hours, None, *remaining - supplier_hours);
+                    if supplied < units { return false; }
                     direct.insert(id.clone(), missing);
-                    supplier_hours += units * hours;
+                    supplier_hours += worked;
                     supplier_wages += 0.72 * units * stock(id).unit_price();
                     true
                 });
@@ -873,7 +880,8 @@ impl MacroEconomy {
             .industrial_payroll
             .entry(center.to_owned())
             .or_default() += batches as f64 * ordinary + supplier_wages;
-        *self.industrial_hours.entry(center.to_owned()).or_default() += (batches * crew * plant.shift_hours()) as f64 + supplier_hours;
+        *self.industrial_hours.entry(center.to_owned()).or_default() +=
+            mining_hours.unwrap_or((batches * crew * plant.shift_hours()) as f64) + supplier_hours;
         let outputs = self
             .industrial_output_milli
             .entry(center.to_owned())

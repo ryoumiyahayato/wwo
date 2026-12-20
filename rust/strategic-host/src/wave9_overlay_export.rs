@@ -140,9 +140,7 @@ fn export_resources(dir: &Path, reference: Option<&ReferenceRelief>) -> io::Resu
         views.push(view);
     }
     use resource_overlay::ResourceKind;
-    let legend: Vec<_> = [ResourceKind::Coal, ResourceKind::Iron, ResourceKind::Oil,
-        ResourceKind::Rubber, ResourceKind::Cotton, ResourceKind::Cropland,
-        ResourceKind::Forest, ResourceKind::Fishery].into_iter()
+    let legend: Vec<_> = ResourceKind::ALL.into_iter()
         .map(|kind| json!({"kind":kind,"name":kind.name(),"color":kind.color()})).collect();
     Ok(json!({"views":views,"legend":legend}))
 }

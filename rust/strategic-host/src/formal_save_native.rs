@@ -57,6 +57,10 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     local_markets: Option<BTreeMap<String, crate::formal_macro::LocalMarket>>,
     #[serde(default)]
+    mineral_version: u8,
+    #[serde(default)]
+    minerals: Vec<crate::mineral_lifecycle::SavedDeposit>,
+    #[serde(default)]
     last_arrivals: Vec<Shipment>,
     #[serde(default)]
     settled_cargo: Vec<Shipment>,
@@ -175,6 +179,8 @@ impl InitialWorld {
             "navy": self.navy,
             "land_battle_history": self.land_battle_history,
         });
+        snapshot["mineral_version"] = serde_json::json!(1);
+        snapshot["minerals"] = serde_json::json!(self.minerals().snapshot());
         snapshot["production_methods"] = serde_json::json!(self.enterprises.lines);
         if !self.market_quotes.is_empty() {
             snapshot["market_quotes"] = serde_json::json!(&self.market_quotes);
@@ -282,6 +288,12 @@ impl WorldBootstrap {
         }
         let market_seed = legacy_market_seed.as_ref().unwrap_or(&self.market_opening_population);
         world.macro_economy = MacroEconomy::restore(Arc::clone(&self.markets), market_seed, &saved.markets, clock)?;
+        match saved.mineral_version {
+            0 if saved.minerals.is_empty() => {} // Legacy saves predate mineral accounting.
+            1 => world.macro_economy.minerals = crate::mineral_lifecycle::MineralBook::restore_formal(
+                saved.minerals, clock.current_day())?,
+            _ => return Err(invalid("unsupported mineral snapshot")),
+        }
         world.macro_economy.restore_arrivals(saved.last_arrivals, saved.settled_cargo, clock.snapshot().total_minutes)?;
         ledger.ensure_transport_account()?;
         catalog_migration.open_accounts(&self.enterprise_opening, &mut ledger)?;

@@ -536,6 +536,7 @@ impl InitialWorld {
         mark("begin_settlement");
         checkpoint()?;
         let mut local = self.local_economic_inputs(&managed);
+        self.prepare_mineral_shifts(boundary.current_day(), &mut local)?;
         mark("local_economic_inputs");
         self.observe_replacement_costs();
         mark("observe_replacement_costs");

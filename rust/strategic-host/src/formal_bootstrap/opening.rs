@@ -563,6 +563,9 @@ impl WorldBootstrap {
                 // leave the component absent, including for runtime workshops.
                 let mut neutral = world.snapshot();
                 neutral.as_object_mut().unwrap().remove("production_methods");
+                // Persist district and commodity IDs even when stock is unchanged.
+                neutral.as_object_mut().unwrap().remove("minerals");
+                neutral.as_object_mut().unwrap().remove("mineral_version");
                 Arc::new(crate::formal_save::delta::prepare(neutral, market_layout)?)
             };
         }

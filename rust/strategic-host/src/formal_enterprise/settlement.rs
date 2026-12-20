@@ -280,6 +280,7 @@ impl InitialWorld {
             let plant = alternative.as_ref().unwrap_or(plant);
             let mut capacity = plant.shift_capacity();
             let mut crew = plant.workers_per_batch;
+            let primary = resource.map(|(id, units)| (self.macro_economy.commodity_index(id).unwrap(), units));
             if resource.is_none() {
                 let factor = (1. + inputs.technology.industry_crisis + crisis.industry_bonus(&operator)).max(0.);
                 if plant.method.is_some() {
@@ -291,7 +292,11 @@ impl InitialWorld {
             }
             capacity = self.finance.auctions.shift_limit(&firm, day, capacity);
             let shift_hours = plant.shift_hours();
-            let hours_limit = (*remaining / (shift_hours * crew) as f64).floor() as i64;
+            // Grade consumes additional hours without changing registered positions.
+            let nominal_hours = (shift_hours * crew) as f64;
+            let hours_limit = primary.map_or(*remaining / nominal_hours, |(good, units)| {
+                inputs.resources.mine_batches(plant.district_id, good, units, *remaining, nominal_hours)
+            }).floor() as i64;
             let regular = ((*adults + documented) / crew).min(hours_limit);
             let private = !public.contains(&plant.account()) && !self.finance.auctions.state_owned(&firm);
             let base_bp = crisis.wage_bp(plant.district_id);
@@ -334,12 +339,11 @@ impl InitialWorld {
                     }
                 }
             }
-            let primary = resource.map(|(id, units)| (self.macro_economy.commodity_index(id).unwrap(), units));
             if let Some((good, units)) = primary {
                 shift.limit(
                     (inputs.resources.capacity(
                         good,
-                        (shift_hours * crew) as f64 / units,
+                        nominal_hours / units,
                         Some(plant.district_id),
                     ) / units)
                         .floor() as i64,
@@ -427,13 +431,19 @@ impl InitialWorld {
                 }
                 self.enterprises.industry_daily_batches.insert(firm.clone(), completed);
                 self.enterprises.industry_staffed_positions.insert(firm.clone(), completed * crew);
+                let mut worked = completed as f64 * nominal_hours;
                 if let Some((good, units)) = primary {
-                    inputs.resources.extract(
+                    let (taken, cost) = inputs.resources.extract_with_budget(
                         good,
                         completed as f64 * units,
-                        (shift_hours * crew) as f64 / units,
+                        nominal_hours / units,
                         Some(plant.district_id),
+                        *remaining,
                     );
+                    if inputs.resources.is_mineral(good) { worked = cost; }
+                    if inputs.resources.is_mineral(good) && taken + 1e-8 < completed as f64 * units {
+                        return Err(crate::formal_save::invalid("industrial extraction below committed lot"));
+                    }
                 }
                 let assigned = completed * crew;
                 // Routine shop supplies are distinct from the major overhaul:
@@ -445,7 +455,7 @@ impl InitialWorld {
                 }
                 let classified = assigned.min(*adults);
                 let registered = (assigned - classified).min(documented);
-                *remaining -= (assigned * shift_hours) as f64;
+                *remaining -= worked;
                 *adults -= classified;
                 *unclassified -= registered;
                 *recruitable -= assigned - classified - registered;

@@ -260,6 +260,28 @@ impl InitialWorld {
         self.validate_banknotes()
     }
 
+    pub(in crate::formal_bootstrap) fn credit_mined_specie(
+        &mut self,
+        gold: i64,
+        silver: i64,
+    ) -> io::Result<()> {
+        let book = self.finance.currency.as_mut().ok_or_else(|| invalid("missing currency book"))?;
+        let stock = book.dealer.specie;
+        if !stock.valid() || !(Specie { gold, silver }).valid() {
+            return Err(invalid("invalid mined specie or dealer stock"));
+        }
+        let credit = |balance: i64, amount: i64| {
+            balance.checked_add(amount)
+                .filter(|&n| n <= MAX_AMOUNT)
+                .ok_or_else(|| invalid("dealer specie overflow"))
+        };
+        book.dealer.specie = Specie {
+            gold: credit(stock.gold, gold)?,
+            silver: credit(stock.silver, silver)?,
+        };
+        Ok(())
+    }
+
     pub(in crate::formal_bootstrap) fn validate_banknotes(&self) -> io::Result<()> {
         let b = self
             .finance
@@ -319,7 +341,11 @@ impl InitialWorld {
             gold -= n - n / 5;
             silver -= n / 5;
         }
-        if (gold, silver) != (0, 0) {
+        // After the opening allocation, only settled extraction adds metal.
+        let [mined_gold, mined_silver] = self.minerals().specie();
+        if mined_gold < 0 || mined_silver < 0
+            || (gold, silver) != (i128::from(mined_gold), i128::from(mined_silver))
+        {
             return Err(invalid("unfunded gold or silver"));
         }
         Ok(())
