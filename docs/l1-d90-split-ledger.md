@@ -29,7 +29,7 @@ Windows 使用仓库的 wwo-cargo.ps1 包装正式 Cargo 命令。
 
 ## 运行记录
 
-正式 D90 尚未完成。未写入示例或估算比例。
+正式宿主 cargo check --locked --lib --example l1_split_ledger --features winit/x11 已通过；编译告警与基线逐条一致（21 条，新增 0）。独立数量对账测试 5/5，零忽略。正式 D90 实测单列，不以目录候选比例代替。
 
 ## 获准的测试编译观察：实际分账
 
