@@ -24,12 +24,18 @@ class Wave1AIds(unittest.TestCase):
         errors, counts = audit.validate_ids(self.roster, self.enterprises, self.registry)
         self.assertEqual(errors, [])
         self.assertGreater(counts["commodity"], 0)
-        # The historical roster budgets 14 days at full capacity, in milli-units.
+        # Prepaid lots plus the *unpaid* operating purchases cover 14 full
+        # days of inputs. Never book an unpurchased ton as a free opening lot.
         for site in self.enterprises["sites"]:
             with self.subTest(site=site["key"]):
                 recipe = self.registry["recipes"][site["recipe"]]
                 batches = 14 * site["daily_capacity"]
-                self.assertEqual(site["opening_stock_milli"], {
+                supply = dict(site["opening_stock_milli"])
+                if site["recipe"] == "freight_network":
+                    for good, milli in (("steel", 24), ("jute", 60)):
+                        self.assertNotIn(good, supply)
+                        supply[good] = batches * milli
+                self.assertEqual(supply, {
                     item["commodity_id"]: Decimal(str(item["units"])) * 1000 * batches
                     for item in recipe["inputs"]
                 })
@@ -38,6 +44,35 @@ class Wave1AIds(unittest.TestCase):
         self.assertEqual(residual.keys(), countries.keys())
         self.assertEqual(bindings, {polity: polity for polity in countries})
         self.assertTrue(all(parent in countries for parent, _ in pools.values()))
+
+    def test_freight_operating_purchases_are_not_opening_inventory(self):
+        freight = [row for row in self.enterprises["sites"] if row["recipe"] == "freight_network"]
+        self.assertEqual(len(freight), 14)
+        # Four previously prepaid lots, including infrastructure equipment.
+        for row in freight:
+            self.assertEqual(set(row["opening_stock_milli"]), {"coal", "lumber", "cement", "railway_equipment"})
+        batches = 14 * sum(row["daily_capacity"] for row in freight)
+        self.assertEqual((24 * batches, 60 * batches), (5040, 12600))
+        for good in ("steel", "jute", "coal", "lumber", "cement", "railway_equipment"):
+            with self.subTest(good=good):
+                sites = copy.deepcopy(self.enterprises)
+                site = next(s for s in sites["sites"] if s["recipe"] == "freight_network")
+                lots = site["opening_stock_milli"]
+                if good in lots:
+                    lots[good] -= 1
+                else:
+                    lots[good] = 1  # even a single free milli-unit is not paid stock
+                errors, _ = audit.validate_ids(self.roster, sites, self.registry)
+                self.assertTrue(any("opening input stock" in e for e in errors), errors)
+
+    def test_operating_material_cannot_be_dropped_from_freight_recipe(self):
+        for good in ("steel", "jute"):
+            with self.subTest(good=good):
+                registry = copy.deepcopy(self.registry)
+                recipe = registry["recipes"]["freight_network"]
+                recipe["inputs"] = [item for item in recipe["inputs"] if item["commodity_id"] != good]
+                errors, _ = audit.validate_ids(self.roster, self.enterprises, registry)
+                self.assertTrue(any("operating purchase" in e for e in errors), errors)
 
     def test_each_external_id_namespace_rejects_unknown_ids(self):
         for field in ["polity", "organization", "district", "recipe", "commodity"]:
