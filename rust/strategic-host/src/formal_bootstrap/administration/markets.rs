@@ -92,28 +92,49 @@ fn commercial_cities() -> &'static [CommercialCity] {
         )).expect("checked opening commercial city list");
         let mut ids = BTreeSet::new();
         let mut terminals = BTreeSet::new();
-        let sea: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../../data/transport_v2/maritime_corridors_1900.json"
-        )).expect("checked maritime endpoints");
+        let network = crate::transport_v2::commercial_network();
+        let mut endpoints = BTreeSet::new();
         for city in &cities {
             let [lon, lat] = city.lon_lat;
             assert!(ids.insert(&city.id) && !city.name_zh.is_empty());
             assert!((-180.0..=180.0).contains(&lon) && (-90.0..=90.0).contains(&lat));
             assert!(terminals.insert(&city.market_place));
             if let Some(endpoint) = &city.transport_v2_node {
-                assert!((|| {
-                    let Some(nodes) = sea["nodes"].as_array() else { return false; };
-                    let Some(edges) = sea["edges"].as_array() else { return false; };
-                    nodes.iter().any(|node| node["id"] == endpoint.as_str()
-                        && node["lon_lat"][0].as_f64() == Some(lon)
-                        && node["lon_lat"][1].as_f64() == Some(lat))
-                        && edges.iter().any(|edge| edge["from_node"] == endpoint.as_str()
-                            || edge["to_node"] == endpoint.as_str())
-                })(), "commercial endpoint must match an existing operating corridor");
+                assert!(endpoints.insert(endpoint), "duplicate commercial endpoint {endpoint}");
+                assert_eq!(network.endpoint(endpoint), Some(city.lon_lat),
+                    "commercial endpoint {endpoint} must match an operating corridor");
             }
         }
         cities
     })
+}
+
+impl MarketLayout {
+    pub(crate) fn centers(self) -> impl Iterator<Item = String> {
+        commercial_cities().iter().filter(move |city| self.connects(city))
+            .map(|city| format!("market:center:{}", city.market_place))
+    }
+
+    // Select only a known opening. The restored local and quote books must
+    // still match its entire address set, including non-commercial markets.
+    pub(crate) fn from_centers(contains: impl Fn(&str) -> bool) -> Self {
+        if !Self::COMMERCIAL_CENTERS.into_iter().all(&contains) {
+            Self::Legacy
+        } else if Self::Wave1.centers().all(|id| contains(&id)) {
+            Self::Wave1
+        } else {
+            Self::Commercial
+        }
+    }
+
+    fn connects(self, city: &CommercialCity) -> bool {
+        city.transport_v2_node.is_some() && match self {
+            Self::Legacy => false,
+            Self::Commercial => Self::COMMERCIAL_CENTERS.iter()
+                .any(|id| id.strip_prefix("market:center:") == Some(city.market_place.as_str())),
+            Self::Wave1 => true,
+        }
+    }
 }
 
 pub(super) fn market_coordinates(world: &InitialWorld, place: &str) -> Option<[f64; 2]> {
@@ -122,18 +143,9 @@ pub(super) fn market_coordinates(world: &InitialWorld, place: &str) -> Option<[f
     }
     commercial_identity().market_coordinates.get(place).copied()
         .or_else(|| commercial_cities().iter()
-            .find(|city| city.market_place == place && city.transport_v2_node.is_some())
+            .find(|city| city.market_place == place && world.market_layout.connects(city))
             .map(|city| city.lon_lat))
         .or_else(|| world.place_coordinates(place))
-}
-
-fn commercial_route(from: &str, to: &str) -> Option<wwo_sim::maritime_backhaul::Route> {
-    let endpoint = |market: &str| {
-        let place = market.strip_prefix("market:center:")?;
-        commercial_cities().iter().find(|city| city.market_place == place)?
-            .transport_v2_node.as_deref()
-    };
-    wwo_sim::maritime_backhaul::historic_route(endpoint(from)?, endpoint(to)?).ok()
 }
 
 fn market_center<'a>(world: &InitialWorld, place: &'a str, unit: &str) -> &'a str {
@@ -232,21 +244,29 @@ pub struct CommercialMarketSite {
 
 impl InitialWorld {
     pub fn commercial_market_sites(&self) -> impl Iterator<Item = CommercialMarketSite> {
-        commercial_cities().iter().map(|city| CommercialMarketSite {
+        let layout = self.market_layout;
+        commercial_cities().iter().map(move |city| CommercialMarketSite {
             name_zh: &city.name_zh,
             polity: &city.polity,
             place: &city.market_place,
             lon_lat: city.lon_lat,
-            connected: city.transport_v2_node.is_some(),
+            connected: layout.connects(city),
         })
     }
 
-    /// Resolve two registered market addresses through the existing V2
-    /// maritime graph. This lookup does not issue freight or move balances.
+    /// Resolve two registered market addresses by distance. Route.ports lists
+    /// water and rail terminals. This lookup issues no freight or payments.
     pub fn commercial_market_v2_route(&self, from: &str, to: &str)
         -> Option<wwo_sim::maritime_backhaul::Route>
     {
-        commercial_route(from, to)
+        let endpoint = |market: &str| {
+            self.macro_economy.local.get(market)?;
+            let place = market.strip_prefix("market:center:")?;
+            commercial_cities().iter()
+                .find(|city| city.market_place == place && self.market_layout.connects(city))?
+                .transport_v2_node.as_deref()
+        };
+        crate::transport_v2::commercial_network().route(endpoint(from)?, endpoint(to)?)
     }
 
 
@@ -364,14 +384,11 @@ impl MarketBook {
             .map(|(unit, market)| (market.id.clone(), Node::new(unit)))
             .collect();
         // Only existing operating V2 endpoints get a trade-facing address.
-        // The other opening city records remain in the read-only catalogue.
-        if matches!(world.market_layout, MarketLayout::Commercial) {
-            for city in commercial_cities().iter().filter(|city| city.transport_v2_node.is_some()) {
-                let Some(unit) = world.sources.polity_population_bindings().get(&city.polity) else { continue; };
-                if economy.contains_key(unit) {
-                    let id = format!("market:center:{}", city.market_place);
-                    nodes.entry(id).or_insert_with(|| Node::new(unit));
-                }
+        for city in commercial_cities().iter().filter(|city| world.market_layout.connects(city)) {
+            let Some(unit) = world.sources.polity_population_bindings().get(&city.polity) else { continue; };
+            if economy.contains_key(unit) {
+                let id = format!("market:center:{}", city.market_place);
+                nodes.entry(id).or_insert_with(|| Node::new(unit));
             }
         }
         let mut districts = BTreeMap::new();
@@ -971,20 +988,50 @@ mod tests {
 
     #[test]
     fn commercial_wave1_catalog_only_binds_real_v2_endpoints() {
+        let world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        let commercial_route = |from: &str, to: &str| world.commercial_market_v2_route(from, to);
         let cities = commercial_cities();
         assert_eq!(cities.len(), 14);
-        assert_eq!(cities.iter().filter(|city| city.transport_v2_node.is_none()).count(), 11);
         let id = |slug: &str| {
             let city = cities.iter().find(|city| city.id == slug).unwrap();
             format!("market:center:{}", city.market_place)
         };
-        assert!(commercial_route(&id("hong_kong"), &id("singapore")).unwrap().decikm > 0);
-        assert!(commercial_route(&id("singapore"), &id("colombo")).unwrap().decikm > 0);
-        for city in cities.iter().filter(|city| city.transport_v2_node.is_none()) {
-            assert!(commercial_route(&id(&city.id), &id("hong_kong")).is_none());
+        let network = crate::transport_v2::commercial_network();
+        let mut endpoints = BTreeSet::new();
+        for city in cities {
+            let endpoint = city.transport_v2_node.as_deref().unwrap();
+            assert!(endpoints.insert(endpoint));
+            assert_eq!(network.endpoint(endpoint), Some(city.lon_lat));
+            if city.id != "hong_kong" {
+                let route = commercial_route(&id(&city.id), &id("hong_kong")).unwrap();
+                assert!(route.decikm > 0);
+                assert_eq!(commercial_route(&id("hong_kong"), &id(&city.id)).unwrap().decikm,
+                    route.decikm);
+                assert_eq!(route.ports.first().unwrap(), endpoint);
+                assert_eq!(route.ports.last().unwrap(), "hk_hong_kong");
+            }
         }
-        let v2: BTreeSet<_> = cities.iter().filter_map(|city| city.transport_v2_node.as_deref()).collect();
-        assert_eq!(v2, BTreeSet::from(["hk_hong_kong", "lk_colombo", "sg_singapore"]));
+        for (from, to, start, end) in [
+            ("hong_kong", "singapore", "hk_hong_kong", "sg_singapore"),
+            ("singapore", "colombo", "sg_singapore", "lk_colombo"),
+            ("hong_kong", "colombo", "hk_hong_kong", "lk_colombo"),
+        ] {
+            let route = commercial_route(&id(from), &id(to)).unwrap();
+            assert!(route.decikm > 0);
+            assert_eq!(route, wwo_sim::maritime_backhaul::historic_route(start, end).unwrap());
+        }
+        let rail = commercial_route(&id("pittsburgh"), &id("san_francisco")).unwrap();
+        assert!(rail.ports.iter().any(|node| node == "us_chicago"));
+        assert!(wwo_sim::maritime_backhaul::historic_route("us_pittsburgh", "us_san_francisco").is_err());
+        assert!(commercial_route(&id("hong_kong"), &id("hong_kong")).is_none());
+        assert!(commercial_route("market:center:place:unknown", &id("hong_kong")).is_none());
+        let intermodal = commercial_route(&id("sao_paulo"), &id("hong_kong")).unwrap();
+        assert_eq!(&intermodal.ports[..3], ["br_sao_paulo", "br_santos", "br_rio_de_janeiro"]);
+        let river = commercial_route(&id("chongqing"), &id("hong_kong")).unwrap();
+        assert_eq!(river.ports, [
+            "cn_chongqing", "cn_yichang", "cn_hankou", "cn_shanghai", "hk_hong_kong",
+        ]);
+        assert_eq!(river.decikm, 6037 + 5369 + 9495 + 15758);
         assert_eq!(commercial_identity().center_aliases["place:rosario"],
             "hub:argentina_1900:rosario");
     }
@@ -1035,28 +1082,65 @@ mod tests {
             compare(world, loaded.unwrap());
         };
         let world = bootstrap.create("united_states_1900").unwrap();
-        assert_eq!(world.market_layout, MarketLayout::Commercial);
+        assert_eq!(world.market_layout, MarketLayout::Wave1);
+        let original = WorldBootstrap::finish_opening(bootstrap.opening_with_controller(
+            "united_states_1900", None, None, None, Some(bootstrap.historical_population.version()),
+            false, None, MarketLayout::Commercial,
+        ).unwrap()).unwrap();
+        assert_eq!(original.market_layout, MarketLayout::Commercial);
         let book = world.administrative_market_book().unwrap();
         let (actual, authorized) = world.ledger.cash_conservation();
+        assert_eq!((actual, authorized), original.ledger.cash_conservation());
         assert_eq!(actual, authorized);
         assert_eq!(actual, i128::from(world.ledger.base_money()));
         world.validate_banknotes().unwrap();
+        let economy = &world.macro_economy;
+        let physical: Vec<_> = economy.trade_catalogue().into_iter()
+            .filter(|g| economy.commodity_info(g).unwrap().1 != "local_service")
+            .collect();
+        assert_eq!(physical.len(), 65);
+        assert_eq!(economy.markets().len(), 151);
+        for (unit, market) in economy.markets() {
+            let locals: Vec<_> = economy.local.values().filter(|n| &n.unit == unit).collect();
+            for &good in &physical {
+                let stock: f64 = locals.iter().map(|n| n.goods[good].inventory).sum();
+                assert_eq!(stock - market.commodities[good].inventory, 0.0, "{unit}/{good}");
+                let before = original.macro_economy.markets()[unit].commodities[good].inventory;
+                assert_eq!(stock - before, 0.0, "opening stock changed for {unit}/{good}");
+            }
+        }
+        assert_eq!(world.commercial_market_sites().filter(|s| s.connected).count(), 14);
         let rosario = book.nodes.keys().filter(|id| id.ends_with(":rosario")).count();
         assert_eq!(rosario, 1, "fresh opening must have exactly one Rosario");
         let mut endpoints = BTreeSet::new();
+        let mut original_nodes = BTreeSet::new();
+        assert_eq!(original.commercial_market_sites().filter(|site| !site.connected).count(), 11);
         for city in commercial_cities() {
             let id = format!("market:center:{}", city.market_place);
-            if city.transport_v2_node.is_some() {
-                assert!(book.nodes.contains_key(&id), "missing market for {}", city.name_zh);
-                assert!(world.macro_economy.local.contains_key(&id));
+            let unit = &world.sources.polity_population_bindings()[&city.polity];
+            assert_eq!(&book.nodes[&id].unit, unit, "{id}");
+            assert_eq!(&world.macro_economy.local[&id].unit, unit, "{id}");
+            if original.market_layout.connects(city) {
+                assert!(original.administrative_market_book().unwrap().nodes.contains_key(&id),
+                    "missing market for {}", city.name_zh);
+                assert!(original.macro_economy.local.contains_key(&id));
+                original_nodes.insert(city.transport_v2_node.as_deref().unwrap());
                 endpoints.insert(id);
+            } else {
+                assert!(original.commercial_market_v2_route(&id, MarketLayout::COMMERCIAL_CENTERS[0]).is_none());
             }
         }
+        assert_eq!(original_nodes, BTreeSet::from(["hk_hong_kong", "lk_colombo", "sg_singapore"]));
         assert_eq!(endpoints, BTreeSet::from(MarketLayout::COMMERCIAL_CENTERS.map(String::from)));
         assert!(world.macro_economy.local.keys().all(|id| book.nodes.contains_key(id)));
         round_trip(&world);
-        let mut partial = world.snapshot();
         drop(world);
+        let book = original.administrative_market_book().unwrap();
+        assert_eq!(book.nodes.keys().filter(|id| id.ends_with(":rosario")).count(), 1);
+        assert!(original.macro_economy.local.keys().all(|id| book.nodes.contains_key(id)));
+        round_trip(&original);
+        let mut partial = original.snapshot();
+        drop(original);
         assert!(partial["local_markets"].as_object_mut().unwrap()
             .remove(MarketLayout::COMMERCIAL_CENTERS[0]).is_some());
         assert!(bootstrap.restore_native(serde_json::from_value(partial).unwrap()).is_err());

@@ -1224,6 +1224,54 @@ fn historical_england_wales_occupation_stays_at_the_census_scope() {
 }
 
 #[test]
+fn commercial_wave1_preserves_original_three_on_snapshot_and_disk() -> io::Result<()> {
+    use crate::formal_save::{read_native_slot, write_native_slot};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    const PITTSBURGH: &str = "market:center:place:pittsburgh";
+    let bootstrap = WorldBootstrap::load()?;
+    {
+        let world = bootstrap.opening_with_controller(
+            "united_states_1900", None, None, None, Some(bootstrap.historical_population.version()),
+            false, None, MarketLayout::Commercial,
+        )?;
+        let old = WorldBootstrap::finish_opening(world)?;
+        assert!(!old.macro_economy.local.contains_key(PITTSBURGH));
+        assert_eq!(old.commercial_market_sites().filter(|site| site.connected).count(), 3);
+        let check = |restored: InitialWorld| {
+            assert!(serde_json::to_value(&restored.market_quotes).unwrap()
+                == serde_json::to_value(&old.market_quotes).unwrap());
+            assert!(restored.commercial_market_v2_route(PITTSBURGH, "market:center:place:hong_kong").is_none());
+            let local = &restored.macro_economy.local;
+            assert!(local.keys().eq(old.macro_economy.local.keys()));
+            for (id, market) in &old.macro_economy.local {
+                let goods = &local[id].goods;
+                assert!(goods.keys().eq(market.goods.keys()), "{id}");
+                for (good, before) in &market.goods {
+                    let after = &goods[good];
+                    assert_eq!((after.inventory, after.price_centimes),
+                        (before.inventory, before.price_centimes), "{id} {good}");
+                }
+            }
+            assert!(restored.ledger().snapshot() == old.ledger().snapshot());
+        };
+        check(bootstrap.restore_native(serde_json::from_value(old.snapshot())?)?);
+
+        let suffix = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let slot = std::env::temp_dir().join(format!("wwo-commercial-{}-{suffix}.json", std::process::id()));
+        write_native_slot(&slot, &old)?;
+        let read = read_native_slot(&slot, &bootstrap);
+        std::fs::remove_file(&slot)?;
+        check(read?);
+    }
+
+    let mut current = bootstrap.create("united_states_1900")?.snapshot();
+    assert!(current["local_markets"].as_object_mut().unwrap().remove(PITTSBURGH).is_some());
+    assert!(bootstrap.restore_native(serde_json::from_value(current)?).is_err());
+    Ok(())
+}
+
+#[test]
 fn runtime_population_assets_keep_disk_save_versions() -> io::Result<()> {
     use crate::formal_save::{read_native_slot, write_native_slot};
     use std::time::{SystemTime, UNIX_EPOCH};

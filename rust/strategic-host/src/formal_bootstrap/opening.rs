@@ -237,7 +237,7 @@ impl WorldBootstrap {
 
     pub fn create_sovereign(&self, source: &str) -> io::Result<InitialWorld> {
         if !self.sovereign_opening(source) { return Err(invalid("请选择开局日已登记的主权政府")); }
-        let world = self.opening_with_controller(source, None, None, None, Some(self.historical_population.version()), true, None, MarketLayout::Commercial)?;
+        let world = self.opening_with_controller(source, None, None, None, Some(self.historical_population.version()), true, None, MarketLayout::Wave1)?;
         Self::finish_opening(world)
     }
 
@@ -334,7 +334,7 @@ impl WorldBootstrap {
 
     pub(super) fn base_opening_version_at(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>) -> io::Result<InitialWorld> {
-        self.opening_with_controller(source_id, place, prologue, health, version, false, None, MarketLayout::Commercial)
+        self.opening_with_controller(source_id, place, prologue, health, version, false, None, MarketLayout::Wave1)
     }
 
     pub(super) fn opening_with_controller(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,

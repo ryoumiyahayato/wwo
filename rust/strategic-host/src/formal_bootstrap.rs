@@ -368,6 +368,7 @@ pub struct RegimentalOpeningStation {
 pub(crate) enum MarketLayout {
     Legacy,
     Commercial,
+    Wave1,
 }
 
 impl MarketLayout {
@@ -378,10 +379,6 @@ impl MarketLayout {
         "market:center:hub:cshapes_gw_827:singapore_city",
         "market:center:hub:cshapes_gw_780:colombo",
     ];
-
-    pub(crate) fn from_centers(contains: impl Fn(&str) -> bool) -> Self {
-        if Self::COMMERCIAL_CENTERS.into_iter().all(contains) { Self::Commercial } else { Self::Legacy }
-    }
 }
 
 pub struct InitialWorld {

@@ -315,14 +315,14 @@ fn batches(fields: &mut serde_json::Map<String, Value>, loading: bool) -> io::Re
     Ok(())
 }
 
-// WWOB v2 can omit every unchanged catchment. Keep the opening and all
-// three owners explicit in commercial deltas, including on day zero.
+// WWOB v2 can omit every unchanged catchment. Keep the opening and its
+// commercial owners explicit even before the first quote publication.
 // Only the neutral comparison tree is pruned. Legacy deltas stay unchanged.
 pub(crate) fn prepare(mut neutral: Value, layout: MarketLayout) -> io::Result<Value> {
-    if layout == MarketLayout::Commercial {
+    if layout != MarketLayout::Legacy {
         neutral.as_object_mut().and_then(|root| root.remove("opening")).ok_or_else(bad)?;
-        for id in MarketLayout::COMMERCIAL_CENTERS {
-            neutral["local_markets"].get_mut(id).and_then(Value::as_object_mut)
+        for id in layout.centers() {
+            neutral["local_markets"].get_mut(&id).and_then(Value::as_object_mut)
                 .and_then(|row| row.remove("unit")).ok_or_else(bad)?;
         }
     }
@@ -422,9 +422,17 @@ pub(super) fn load(
     }
     let patch = object(&body[3]).ok_or_else(bad)?;
     let markets = patch.get("local_markets").and_then(object);
-    let layout = MarketLayout::from_centers(|id| markets.is_some_and(|m| m.contains_key(id)));
+    // A three-city opening can already own other Wave1 warehouses. A stock
+    // change there does not make the warehouse an explicit commercial owner.
+    let layout = MarketLayout::from_centers(|id| markets.and_then(|m| m.get(id))
+        .and_then(object).is_some_and(|row| row.contains_key("unit")));
+    // The neutral opening predates publication. The first quote frame, when
+    // present, must independently identify the same layout.
+    let quotes = patch.get("market_quotes").and_then(|frames| frames[0]["nodes"].as_object())
+        .map(|nodes| MarketLayout::from_centers(|id| nodes.contains_key(id)));
     if patch.get("opening").is_some_and(|source| source.as_str() != Some(header.opening.as_str()))
-        || (body[3].is_object() && patch.contains_key("opening") != (layout == MarketLayout::Commercial))
+        || quotes.is_some_and(|quoted| quoted != layout)
+        || (body[3].is_object() && patch.contains_key("opening") != (layout != MarketLayout::Legacy))
     {
         return Err(bad());
     }
