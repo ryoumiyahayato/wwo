@@ -28,7 +28,7 @@ fn with_catalog(test: impl FnOnce(&Catalog)) {
             })
             .collect(),
     );
-    assert_eq!(catalog.0.len(), 239);
+    assert_eq!(catalog.0.len(), 288);
     test(&catalog);
 }
 
@@ -326,7 +326,7 @@ fn opening_network_resolves_evidence_and_suppresses_closed_routes() {
                 pose.scale
             );
         }
-        assert_eq!(plan.placed[0], 16);
+        assert_eq!(plan.placed[0], 32);
         assert!(plan.placed.iter().sum::<usize>() == 1662);
         plan.resources(&routes).unwrap();
         let mut counts = BTreeMap::new();
@@ -484,7 +484,7 @@ fn official_landmarks() -> (crate::world::World, Landmarks) {
 }
 
 fn check_landmarks(plan: &Plan) {
-    assert_eq!(plan.landmarks.len(), 104);
+    assert_eq!(plan.landmarks.len(), 153);
     let mut identities = BTreeSet::new();
     for (&name, &slot) in &plan.landmarks {
         let pose = plan.instances[slot];
@@ -507,10 +507,10 @@ fn check_landmarks(plan: &Plan) {
                 let actual = camera::geographic(pose.up.to_array());
                 assert!(plan.water.land(actual).unwrap(), "{name}");
                 let distance = pose.up.distance(radial(point)) * EARTH;
-                let limit = if name == "chicago_lake_port" {
-                    353.
-                } else {
-                    250.
+                let limit = match name {
+                    "chicago_lake_port" => 353.,
+                    "sg_tanjong_pagar" => 550.,
+                    _ => 250.,
                 };
                 assert!(distance <= limit, "{name}: {distance}");
             }
@@ -543,15 +543,18 @@ fn check_landmarks(plan: &Plan) {
 fn new_cores_replace_paired_details_and_leave_unrelated_sites_reserved() {
     with_catalog(|catalog| {
         let (_, old) = official_landmarks();
-        let mut plan = Plan::new(catalog, &AllLand);
+        let water = std::env::var_os("WWO_SCENE_QWG")
+            .map(|path| WaterGeometry::open(std::path::Path::new(&path)).unwrap());
+        let surface: &dyn Surface = water.as_ref().map_or(&AllLand as &dyn Surface, |w| w);
+        let mut plan = Plan::new(catalog, surface);
         old.reserve_footprints(|site, p, r| plan.legacy(site, p, r));
         assert_eq!(old.opening_details().count(), 6);
         assert!(plan.vacant(radial([-74.0445, 40.68925]), 1.));
         plan.cities(&Axes::default(), |_| 0).unwrap();
-        assert_eq!(plan.placed[0], 16);
+        assert_eq!(plan.placed[0], 32);
         check_landmarks(&plan);
         for &(key, old, _) in &crate::glb_cold_loader::SUPERCITIES {
-            assert!(catalog.get(old).is_err());
+            if let Some(old) = old { assert!(catalog.get(old).is_err()); }
             assert_eq!(
                 plan.landmarks
                     .keys()

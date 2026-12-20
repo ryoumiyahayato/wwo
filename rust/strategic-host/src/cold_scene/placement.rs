@@ -19,35 +19,36 @@ pub(super) fn bridge(name: &str) -> bool {
     matches!(
         name,
         "london_tower_bridge" | "nyc_brooklyn_bridge" | "shanghai_hongkou_docks"
+            | "rio_de_janeiro_lapa" | "warsaw_waw_kierbedz" | "budapest_bud_chain"
+            | "howrah_pontoon" | "yodo_iron_bridge" | "eg_gezira_bridge"
     )
+}
+
+// Port anchors may denote the basin rather than a building on its bank.
+pub(super) fn shore_limit_m(name: &str) -> u32 {
+    match name {
+        "chicago_lake_port" => 500,
+        "sg_tanjong_pagar" => 550,
+        _ => 250,
+    }
 }
 
 pub(super) fn supercity(key: &str) -> bool {
     SUPERCITIES.iter().any(|row| row.0 == key)
 }
 
-pub(super) const LANDMARKS: [(&str, &str); 39] = [
+pub(super) const LANDMARKS: [(&str, &str); 24] = [
     // americas-oceania-v1
-    ("reba:chandler:202", "boston"),
-    ("reba:chandler:231", "buenos_aires"),
     ("reba:chandler:561", "havana"),
     ("reba:chandler:804", "lima"),
     ("reba:chandler:910", "melbourne"),
-    ("reba:chandler:921", "mexico_city"),
     ("reba:chandler:947", "montreal"),
     ("reba:chandler:1108", "philadelphia"),
-    ("reba:chandler:1194", "rio_de_janeiro"),
-    ("reba:chandler:1240", "san_francisco"),
-    ("reba:chandler:1361", "sydney"),
     ("reba:chandler:1528", "washington"),
     // asia-v1
     ("reba:chandler:368", "delhi"),
-    ("reba:chandler:249", "kolkata"),
-    ("reba:chandler:958", "mumbai"),
     ("reba:chandler:984", "nanjing"),
-    ("reba:chandler:1049", "osaka"),
     ("reba:chandler:1277", "seoul"),
-    ("reba:chandler:1302", "singapore"),
     ("reba:chandler:1418", "tianjin"),
     ("reba:chandler:1545", "wuhan"),
     // east-europe-mena-v1
@@ -55,18 +56,13 @@ pub(super) const LANDMARKS: [(&str, &str); 39] = [
     ("reba:chandler:34", "algiers"),
     ("reba:chandler:91", "athens"),
     ("reba:chandler:111", "baghdad"),
-    ("reba:chandler:229", "budapest"),
-    ("reba:chandler:246", "cairo"),
     ("reba:chandler:257", "cape_town"),
     ("reba:chandler:647", "jerusalem"),
     ("reba:chandler:1139", "prague"),
     ("reba:chandler:1401", "tehran"),
-    ("reba:chandler:1527", "warsaw"),
     // west-europe-v1
-    ("reba:chandler:57", "amsterdam_landmark"),
     ("reba:chandler:227", "brussels_landmark"),
     ("reba:chandler:811", "lisbon_landmark"),
-    ("reba:chandler:847", "madrid_landmark"),
     ("reba:chandler:886", "marseille_landmark"),
     ("reba:chandler:928", "milan_landmark"),
     ("reba:chandler:1501", "venice_landmark"),
@@ -135,14 +131,14 @@ fn palette(city: &str, origin: Geo) -> crate::terrain::TownColors {
     let eastern = [[48, 56, 64], [64, 72, 72], [72, 80, 80]];
     let clay = [[152, 80, 56], [168, 96, 64], [136, 64, 48]];
     let roofs = match group {
-        Some("beijing" | "shanghai" | "tokyo" | "guangzhou") => eastern,
-        Some("rome" | "istanbul") => clay,
-        Some("spb" | "moscow") => [[73, 96, 122], [144, 112, 66], [66, 118, 103]],
-        Some("nyc" | "chicago") => [[128, 66, 53], [136, 85, 57], [92, 73, 66]],
-        Some(_) => western,
-        None if (-118.0..-32.).contains(&lon) && lat < 32. && (lat < 25. || lon < -97.) => clay,
-        None if (-10.0..40.).contains(&lon) && (30.0..44.).contains(&lat) => clay,
-        None => match kit(origin) {
+        Some("Beijing" | "Shanghai" | "Tokyo" | "Guangzhou") => eastern,
+        Some("罗马" | "君士坦丁堡") => clay,
+        Some("圣彼得堡" | "莫斯科") => [[73, 96, 122], [144, 112, 66], [66, 118, 103]],
+        Some("New York" | "Chicago") => [[128, 66, 53], [136, 85, 57], [92, 73, 66]],
+        Some("London" | "Paris" | "Berlin" | "Vienna" | "Hamburg" | "Liverpool") => western,
+        _ if (-118.0..-32.).contains(&lon) && lat < 32. && (lat < 25. || lon < -97.) => clay,
+        _ if (-10.0..40.).contains(&lon) && (30.0..44.).contains(&lat) => clay,
+        _ => match kit(origin) {
             "east_asia" => eastern,
             "islamic_mena" => clay,
             "south_southeast_asia" => [[129, 72, 50], [106, 100, 66], [155, 115, 78]],
@@ -557,8 +553,7 @@ impl<'a> Plan<'a> {
         if bridge(name) || self.water.land(source)? {
             return Ok((source, None));
         }
-        let lake_port = name == "chicago_lake_port";
-        let limit = if lake_port { 500 } else { 250 };
+        let limit = shore_limit_m(name);
         let rays: [DVec2; 360] =
             std::array::from_fn(|i| DVec2::from_angle((i as f64).to_radians()));
         for r in 1..=limit {
@@ -584,13 +579,8 @@ impl<'a> Plan<'a> {
                 }
             }
             if let Some(v) = nearest {
-                // Keep the short side inland on the same bank. The lake
-                // port exception ends at the first dry point.
-                let end = if lake_port {
-                    best
-                } else {
-                    (best + inset).min(250.)
-                };
+                // The extended port search stops at the first dry point.
+                let end = if limit > 250 { best } else { (best + inset).min(f64::from(limit)) };
                 let mut offset = best;
                 while offset < end {
                     let next = (offset + 2.).min(end);
@@ -639,17 +629,34 @@ impl<'a> Plan<'a> {
                 }
             }
             let ratio = if facing.is_some() { 1.40 } else { 1.48 };
-            let scale = INNER_WIDTH * ratio / longest;
+            // Two surveyed sites can be closer than one standard block.
+            // Leave half the gap to each facade without moving either anchor.
+            if distance <= 2. {
+                return Err(invalid(format!("{name}: coincident landmark anchors")));
+            }
+            let scale = (INNER_WIDTH * ratio).min(distance - 2.) / longest;
             let axis = facing
                 .or(normal.map(|v| if e.z < e.x { v } else { v.perp() }))
                 .or(self.shore_axis(p, 330.)?)
                 .unwrap_or_else(|| DVec2::from_angle(p[0].to_radians() * 0.7 - 1.4));
-            let pose = Pose {
+            let mut pose = Pose {
                 scale,
                 pigment: SITE_PIGMENT,
                 ..Pose::ground(asset, p, axis, MAX_MPP)
             };
-            self.reserve(p, e.x.hypot(e.z) * scale, Some(self.instances.len()));
+            // Keep the surveyed rail span and its route bindings intact.
+            for &span in &self.crossings.models {
+                if up.distance_squared(span.up) >= (1600. / EARTH).powi(2) {
+                    continue;
+                }
+                while !separated(pose, span) {
+                    pose.scale *= 0.95;
+                    if pose.scale < scale * 0.1 {
+                        return Err(invalid(format!("{name}: anchor inside bridge")));
+                    }
+                }
+            }
+            self.reserve(p, e.x.hypot(e.z) * pose.scale, Some(self.instances.len()));
             self.landmarks.insert(name, self.instances.len());
             self.instances.push(pose);
             anchors.push(p);
@@ -786,7 +793,6 @@ impl<'a> Plan<'a> {
         districts: &BTreeMap<&str, (DVec3, f64)>,
     ) -> io::Result<()> {
         let station = self.catalog.get("railhead_1900")?;
-        self.crossings = corridors::Crossings::read(self.catalog)?;
         let mut heads: Vec<Geo> = Vec::new();
         let mut ends = 0;
         // Market, census and station records can describe the same town.
@@ -1204,6 +1210,7 @@ impl<'a> Plan<'a> {
         axes: &traffic::Axes,
         factories: impl Fn(Geo) -> u32,
     ) -> io::Result<()> {
+        self.crossings = corridors::Crossings::read(self.catalog)?;
         let kyoto = [135.7681, 35.0116];
         self.place_landmark("kyoto", kyoto, 3)?;
         let cities = opening_cities()?;
@@ -1264,7 +1271,7 @@ impl<'a> Plan<'a> {
                 row.city_key,
             ));
         }
-        if self.landmarks.len() != LANDMARKS.len() + 1 + 64 {
+        if self.landmarks.len() != LANDMARKS.len() + 1 + SUPERCITIES.len() * 4 {
             return Err(invalid("missing or duplicate census landmark"));
         }
         let mut roads = 0;
@@ -1321,6 +1328,23 @@ impl<'a> Plan<'a> {
         eprintln!("city ground: {roads} avenue segments, {parks} parks ({with_parks} cities with 2-6), {hamlets} hamlets ({with_villages} cities)");
         if hamlets != 5895 || !layouts.is_empty() || self.instances.len() >= LIMIT {
             return Err(invalid("incomplete opening plan"));
+        }
+        // Cap adjacent blocks where tightly spaced anchors forced smaller
+        // landmarks. Only shrink existing footprints, keeping streets intact.
+        for &slot in self.landmarks.values() {
+            let site = self.instances[slot];
+            if site.pigment != SITE_PIGMENT || site.longest() + 1e-6 >= INNER_WIDTH * 1.4 {
+                continue;
+            }
+            let nearest = site.nearest_house(&self.instances)?;
+            let reach = site.up.distance(nearest.up) + INNER_WIDTH / EARTH;
+            for house in &mut self.instances {
+                if house.pigment != 0 && house.pigment < GARDEN
+                    && site.up.distance_squared(house.up) <= reach * reach
+                {
+                    house.scale *= (site.longest() / (1.41 * house.longest())).min(1.);
+                }
+            }
         }
         // Some street kits have off-centre bounds. Trim against the actual
         // nearest building after infill, never growing the reserved footprint.

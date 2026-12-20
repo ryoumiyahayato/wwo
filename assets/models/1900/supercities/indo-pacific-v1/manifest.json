@@ -1,0 +1,484 @@
+{
+  "assets": [
+    {
+      "id": "victoria_terminus",
+      "city": "孟买",
+      "file": "models/victoria_terminus.glb",
+      "longitude": 72.8344444,
+      "latitude": 18.9402778,
+      "aabb": {
+        "min": [
+          -5.65,
+          -0.35,
+          -2.13
+        ],
+        "max": [
+          5.65,
+          6.35,
+          2.13
+        ],
+        "size": [
+          11.3,
+          6.7,
+          4.26
+        ]
+      },
+      "vertices": 1135,
+      "triangles": 623,
+      "index_count": 1869,
+      "file_size_bytes": 45776,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "rajabai_tower",
+      "city": "孟买",
+      "file": "models/rajabai_tower.glb",
+      "longitude": 72.82999,
+      "latitude": 18.92964,
+      "aabb": {
+        "min": [
+          -4.1925,
+          -0.35,
+          -2.953947
+        ],
+        "max": [
+          4.1925,
+          9.895,
+          2.953947
+        ],
+        "size": [
+          8.385,
+          10.245,
+          5.907894
+        ]
+      },
+      "vertices": 1036,
+      "triangles": 576,
+      "index_count": 1728,
+      "file_size_bytes": 41916,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "apollo_bunder",
+      "city": "孟买",
+      "file": "models/apollo_bunder.glb",
+      "longitude": 72.83465811,
+      "latitude": 18.92198263,
+      "aabb": {
+        "min": [
+          -4.915,
+          -0.35,
+          -3.8
+        ],
+        "max": [
+          4.915,
+          3.54,
+          3.8
+        ],
+        "size": [
+          9.83,
+          3.89,
+          7.6
+        ]
+      },
+      "vertices": 1152,
+      "triangles": 586,
+      "index_count": 1758,
+      "file_size_bytes": 46152,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "cotton_mills",
+      "city": "孟买",
+      "file": "models/cotton_mills.glb",
+      "longitude": 72.83979,
+      "latitude": 18.9867,
+      "aabb": {
+        "min": [
+          -5.381003,
+          -0.35,
+          -3.1825
+        ],
+        "max": [
+          5.381003,
+          5.785,
+          3.1825
+        ],
+        "size": [
+          10.762006,
+          6.135,
+          6.365
+        ]
+      },
+      "vertices": 1013,
+      "triangles": 561,
+      "index_count": 1683,
+      "file_size_bytes": 40996,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "government_house",
+      "city": "加尔各答",
+      "file": "models/government_house.glb",
+      "longitude": 88.34752,
+      "latitude": 22.567261,
+      "aabb": {
+        "min": [
+          -5.27,
+          -0.35,
+          -3.362
+        ],
+        "max": [
+          5.27,
+          4.15,
+          3.362
+        ],
+        "size": [
+          10.54,
+          4.5,
+          6.724
+        ]
+      },
+      "vertices": 1136,
+      "triangles": 586,
+      "index_count": 1758,
+      "file_size_bytes": 45584,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "fort_william",
+      "city": "加尔各答",
+      "file": "models/fort_william.glb",
+      "longitude": 88.338,
+      "latitude": 22.5577,
+      "aabb": {
+        "min": [
+          -6.35145,
+          -0.35,
+          -6.35145
+        ],
+        "max": [
+          6.35145,
+          4.09,
+          6.35145
+        ],
+        "size": [
+          12.7029,
+          4.44,
+          12.7029
+        ]
+      },
+      "vertices": 1244,
+      "triangles": 620,
+      "index_count": 1860,
+      "file_size_bytes": 49664,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "howrah_pontoon",
+      "city": "加尔各答",
+      "file": "models/howrah_pontoon.glb",
+      "longitude": 88.3469,
+      "latitude": 22.583435,
+      "aabb": {
+        "min": [
+          -6.55,
+          -0.35,
+          -2.696054
+        ],
+        "max": [
+          6.55,
+          2.47,
+          2.696054
+        ],
+        "size": [
+          13.1,
+          2.82,
+          5.392108
+        ]
+      },
+      "vertices": 1277,
+      "triangles": 639,
+      "index_count": 1917,
+      "file_size_bytes": 50976,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "writers_building",
+      "city": "加尔各答",
+      "file": "models/writers_building.glb",
+      "longitude": 88.349634,
+      "latitude": 22.57369,
+      "aabb": {
+        "min": [
+          -6.28,
+          -0.35,
+          -2.1665
+        ],
+        "max": [
+          6.28,
+          4.88,
+          2.1665
+        ],
+        "size": [
+          12.56,
+          5.23,
+          4.333
+        ]
+      },
+      "vertices": 1000,
+      "triangles": 544,
+      "index_count": 1632,
+      "file_size_bytes": 40436,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "osaka_castle",
+      "city": "大阪",
+      "file": "models/osaka_castle.glb",
+      "longitude": 135.52583,
+      "latitude": 34.68722,
+      "aabb": {
+        "min": [
+          -6.045,
+          -0.35,
+          -5.41
+        ],
+        "max": [
+          6.045,
+          5.14,
+          5.41
+        ],
+        "size": [
+          12.09,
+          5.49,
+          10.82
+        ]
+      },
+      "vertices": 1256,
+      "triangles": 628,
+      "index_count": 1884,
+      "file_size_bytes": 50144,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "nakanoshima",
+      "city": "大阪",
+      "file": "models/nakanoshima.glb",
+      "longitude": 135.50389,
+      "latitude": 34.69361,
+      "aabb": {
+        "min": [
+          -4.7275,
+          -0.35,
+          -2.735
+        ],
+        "max": [
+          4.7275,
+          2.88,
+          2.735
+        ],
+        "size": [
+          9.455,
+          3.23,
+          5.47
+        ]
+      },
+      "vertices": 820,
+      "triangles": 430,
+      "index_count": 1290,
+      "file_size_bytes": 33252,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "yodo_iron_bridge",
+      "city": "大阪",
+      "file": "models/yodo_iron_bridge.glb",
+      "longitude": 135.503452,
+      "latitude": 34.719357,
+      "aabb": {
+        "min": [
+          -5.59,
+          -0.35,
+          -3.095
+        ],
+        "max": [
+          5.59,
+          4.965,
+          3.095
+        ],
+        "size": [
+          11.18,
+          5.315,
+          6.19
+        ]
+      },
+      "vertices": 1094,
+      "triangles": 564,
+      "index_count": 1692,
+      "file_size_bytes": 43944,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "tempozan",
+      "city": "大阪",
+      "file": "models/tempozan.glb",
+      "longitude": 135.43269,
+      "latitude": 34.65808,
+      "aabb": {
+        "min": [
+          -4.165,
+          -0.35,
+          -4.0075
+        ],
+        "max": [
+          4.165,
+          3.421381,
+          4.0075
+        ],
+        "size": [
+          8.33,
+          3.771381,
+          8.015
+        ]
+      },
+      "vertices": 884,
+      "triangles": 446,
+      "index_count": 1338,
+      "file_size_bytes": 35648,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "queen_victoria",
+      "city": "悉尼",
+      "file": "models/queen_victoria.glb",
+      "longitude": 151.206666,
+      "latitude": -33.871758,
+      "aabb": {
+        "min": [
+          -6.19,
+          -0.35,
+          -1.893
+        ],
+        "max": [
+          6.19,
+          5.99,
+          1.893
+        ],
+        "size": [
+          12.38,
+          6.34,
+          3.786
+        ]
+      },
+      "vertices": 1080,
+      "triangles": 628,
+      "index_count": 1884,
+      "file_size_bytes": 43816,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "town_hall",
+      "city": "悉尼",
+      "file": "models/town_hall.glb",
+      "longitude": 151.206323,
+      "latitude": -33.873235,
+      "aabb": {
+        "min": [
+          -3.73,
+          -0.35,
+          -3.364
+        ],
+        "max": [
+          3.73,
+          8.95,
+          3.364
+        ],
+        "size": [
+          7.46,
+          9.3,
+          6.728
+        ]
+      },
+      "vertices": 990,
+      "triangles": 522,
+      "index_count": 1566,
+      "file_size_bytes": 39924,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "campbells_stores",
+      "city": "悉尼",
+      "file": "models/campbells_stores.glb",
+      "longitude": 151.2092,
+      "latitude": -33.857,
+      "aabb": {
+        "min": [
+          -6.55,
+          -0.35,
+          -2.8775
+        ],
+        "max": [
+          6.55,
+          2.94373,
+          2.8775
+        ],
+        "size": [
+          13.1,
+          3.29373,
+          5.755
+        ]
+      },
+      "vertices": 1334,
+      "triangles": 648,
+      "index_count": 1944,
+      "file_size_bytes": 53084,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "fitzroy_dock",
+      "city": "悉尼",
+      "file": "models/fitzroy_dock.glb",
+      "longitude": 151.1729,
+      "latitude": -33.8486,
+      "aabb": {
+        "min": [
+          -5.5875,
+          -0.35,
+          -4.515
+        ],
+        "max": [
+          5.5875,
+          5.078743,
+          4.515
+        ],
+        "size": [
+          11.175,
+          5.428743,
+          9.03
+        ]
+      },
+      "vertices": 914,
+      "triangles": 480,
+      "index_count": 1440,
+      "file_size_bytes": 36944,
+      "ground_datum_y_m": 0,
+      "skirt_bottom_y_m": -0.35
+    }
+  ]
+}

@@ -2069,8 +2069,8 @@ fn upload_ui_texture(device:&wgpu::Device,queue:&wgpu::Queue,image:&Raster)->io:
     if image.pixels.len() as u64 != u64::from(width)*u64::from(height)*4 {
         return Err(io::Error::other("Invalid UI texture RGBA byte count"));
     }
-    if blocks::supported(device) && width%4==0 && height%4==0 && width*height>=512*512 {
-        return Ok(blocks::art(device,queue,image));
+    if let Some(texture) = blocks::art(device, queue, image) {
+        return Ok(texture);
     }
     let texture=create_texture(device,[width,height,1],wgpu::TextureFormat::Rgba8Unorm);
     write_texture(queue,&texture,[width,height,1],4,&image.pixels);

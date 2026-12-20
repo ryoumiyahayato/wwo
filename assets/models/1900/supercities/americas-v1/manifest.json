@@ -1,0 +1,484 @@
+{
+  "assets": [
+    {
+      "id": "san_francisco_ferry",
+      "city": "旧金山",
+      "file": "models/san_francisco_ferry.glb",
+      "longitude": -122.3937,
+      "latitude": 37.7955,
+      "aabb": {
+        "min": [
+          -7.05,
+          -0.35,
+          -3.064
+        ],
+        "max": [
+          7.05,
+          9.27,
+          3.064
+        ],
+        "size": [
+          14.1,
+          9.62,
+          6.128
+        ]
+      },
+      "vertex_count": 1118,
+      "triangle_count": 604,
+      "index_count": 1812,
+      "file_size_bytes": 36080,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "san_francisco_nob_hill",
+      "city": "旧金山",
+      "file": "models/san_francisco_nob_hill.glb",
+      "longitude": -122.40963,
+      "latitude": 37.79257,
+      "aabb": {
+        "min": [
+          -5.235,
+          -0.35,
+          -2.689
+        ],
+        "max": [
+          5.235,
+          7.02,
+          2.689
+        ],
+        "size": [
+          10.47,
+          7.37,
+          5.378
+        ]
+      },
+      "vertex_count": 902,
+      "triangle_count": 460,
+      "index_count": 1380,
+      "file_size_bytes": 29172,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "san_francisco_waverly",
+      "city": "旧金山",
+      "file": "models/san_francisco_waverly.glb",
+      "longitude": -122.4069686,
+      "latitude": 37.7945278,
+      "aabb": {
+        "min": [
+          -4.9,
+          -0.35,
+          -3.525
+        ],
+        "max": [
+          4.9,
+          4.51,
+          3.525
+        ],
+        "size": [
+          9.8,
+          4.86,
+          7.05
+        ]
+      },
+      "vertex_count": 1228,
+      "triangle_count": 614,
+      "index_count": 1842,
+      "file_size_bytes": 39228,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "san_francisco_presidio",
+      "city": "旧金山",
+      "file": "models/san_francisco_presidio.glb",
+      "longitude": -122.47722,
+      "latitude": 37.81056,
+      "aabb": {
+        "min": [
+          -5.445,
+          -0.35,
+          -4.06
+        ],
+        "max": [
+          5.445,
+          5.91,
+          4.06
+        ],
+        "size": [
+          10.89,
+          6.26,
+          8.12
+        ]
+      },
+      "vertex_count": 1124,
+      "triangle_count": 606,
+      "index_count": 1818,
+      "file_size_bytes": 36268,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "boston_state_house",
+      "city": "波士顿",
+      "file": "models/boston_state_house.glb",
+      "longitude": -71.063694,
+      "latitude": 42.358167,
+      "aabb": {
+        "min": [
+          -5.055,
+          -0.35,
+          -3.7575
+        ],
+        "max": [
+          5.055,
+          6.87,
+          3.7575
+        ],
+        "size": [
+          10.11,
+          7.22,
+          7.515
+        ]
+      },
+      "vertex_count": 984,
+      "triangle_count": 526,
+      "index_count": 1578,
+      "file_size_bytes": 31872,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "boston_quincy",
+      "city": "波士顿",
+      "file": "models/boston_quincy.glb",
+      "longitude": -71.054909,
+      "latitude": 42.360233,
+      "aabb": {
+        "min": [
+          -5.995,
+          -0.35,
+          -3.624
+        ],
+        "max": [
+          5.995,
+          5.69,
+          3.624
+        ],
+        "size": [
+          11.99,
+          6.04,
+          7.248
+        ]
+      },
+      "vertex_count": 928,
+      "triangle_count": 504,
+      "index_count": 1512,
+      "file_size_bytes": 30160,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "boston_yard",
+      "city": "波士顿",
+      "file": "models/boston_yard.glb",
+      "longitude": -71.0495761,
+      "latitude": 42.369074,
+      "aabb": {
+        "min": [
+          -4.705,
+          -0.35,
+          -4.140909
+        ],
+        "max": [
+          4.705,
+          5.67,
+          4.140908
+        ],
+        "size": [
+          9.41,
+          6.02,
+          8.281817
+        ]
+      },
+      "vertex_count": 890,
+      "triangle_count": 454,
+      "index_count": 1362,
+      "file_size_bytes": 28792,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "boston_south_station",
+      "city": "波士顿",
+      "file": "models/boston_south_station.glb",
+      "longitude": -71.05536,
+      "latitude": 42.35261,
+      "aabb": {
+        "min": [
+          -5.445,
+          -0.35,
+          -4.1275
+        ],
+        "max": [
+          5.445,
+          4.4048,
+          4.1275
+        ],
+        "size": [
+          10.89,
+          4.7548,
+          8.255
+        ]
+      },
+      "vertex_count": 1071,
+      "triangle_count": 605,
+      "index_count": 1815,
+      "file_size_bytes": 34788,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "buenos_aires_rosada",
+      "city": "布宜诺斯艾利斯",
+      "file": "models/buenos_aires_rosada.glb",
+      "longitude": -58.37028,
+      "latitude": -34.60806,
+      "aabb": {
+        "min": [
+          -5.905,
+          -0.35,
+          -3.3615
+        ],
+        "max": [
+          5.905,
+          4.49,
+          3.3615
+        ],
+        "size": [
+          11.81,
+          4.84,
+          6.723
+        ]
+      },
+      "vertex_count": 960,
+      "triangle_count": 518,
+      "index_count": 1554,
+      "file_size_bytes": 31140,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "buenos_aires_congress",
+      "city": "布宜诺斯艾利斯",
+      "file": "models/buenos_aires_congress.glb",
+      "longitude": -58.3925806,
+      "latitude": -34.6096528,
+      "aabb": {
+        "min": [
+          -5.295,
+          -0.35,
+          -3.3065
+        ],
+        "max": [
+          5.295,
+          5.24,
+          3.3065
+        ],
+        "size": [
+          10.59,
+          5.59,
+          6.613
+        ]
+      },
+      "vertex_count": 1084,
+      "triangle_count": 542,
+      "index_count": 1626,
+      "file_size_bytes": 34760,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "buenos_aires_recoleta",
+      "city": "布宜诺斯艾利斯",
+      "file": "models/buenos_aires_recoleta.glb",
+      "longitude": -58.39222222,
+      "latitude": -34.58638889,
+      "aabb": {
+        "min": [
+          -5.405,
+          -0.35,
+          -3.325
+        ],
+        "max": [
+          5.405,
+          4.1,
+          3.325
+        ],
+        "size": [
+          10.81,
+          4.45,
+          6.65
+        ]
+      },
+      "vertex_count": 898,
+      "triangle_count": 478,
+      "index_count": 1434,
+      "file_size_bytes": 29168,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "buenos_aires_madero",
+      "city": "布宜诺斯艾利斯",
+      "file": "models/buenos_aires_madero.glb",
+      "longitude": -58.36548,
+      "latitude": -34.61567,
+      "aabb": {
+        "min": [
+          -6.425,
+          -0.35,
+          -3.049967
+        ],
+        "max": [
+          6.425,
+          4.16,
+          3.049967
+        ],
+        "size": [
+          12.85,
+          4.51,
+          6.099934
+        ]
+      },
+      "vertex_count": 1130,
+      "triangle_count": 560,
+      "index_count": 1680,
+      "file_size_bytes": 36156,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "rio_de_janeiro_candelaria",
+      "city": "里约热内卢",
+      "file": "models/rio_de_janeiro_candelaria.glb",
+      "longitude": -43.17777778,
+      "latitude": -22.90083333,
+      "aabb": {
+        "min": [
+          -3.06,
+          -0.35,
+          -3.9075
+        ],
+        "max": [
+          3.06,
+          7.77,
+          3.9075
+        ],
+        "size": [
+          6.12,
+          8.12,
+          7.815
+        ]
+      },
+      "vertex_count": 1023,
+      "triangle_count": 549,
+      "index_count": 1647,
+      "file_size_bytes": 33104,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "rio_de_janeiro_paco",
+      "city": "里约热内卢",
+      "file": "models/rio_de_janeiro_paco.glb",
+      "longitude": -43.17416667,
+      "latitude": -22.90361111,
+      "aabb": {
+        "min": [
+          -4.985,
+          -0.35,
+          -4.294
+        ],
+        "max": [
+          4.985,
+          4.56,
+          4.294
+        ],
+        "size": [
+          9.97,
+          4.91,
+          8.588
+        ]
+      },
+      "vertex_count": 795,
+      "triangle_count": 417,
+      "index_count": 1251,
+      "file_size_bytes": 25908,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "rio_de_janeiro_lapa",
+      "city": "里约热内卢",
+      "file": "models/rio_de_janeiro_lapa.glb",
+      "longitude": -43.17985,
+      "latitude": -22.9125944,
+      "aabb": {
+        "min": [
+          -6.525,
+          -0.35,
+          -0.735
+        ],
+        "max": [
+          6.525,
+          7.461514,
+          0.735
+        ],
+        "size": [
+          13.05,
+          7.811514,
+          1.47
+        ]
+      },
+      "vertex_count": 1248,
+      "triangle_count": 624,
+      "index_count": 1872,
+      "file_size_bytes": 39840,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    },
+    {
+      "id": "rio_de_janeiro_guanabara",
+      "city": "里约热内卢",
+      "file": "models/rio_de_janeiro_guanabara.glb",
+      "longitude": -43.18739444,
+      "latitude": -22.89695278,
+      "aabb": {
+        "min": [
+          -5.023,
+          -0.35,
+          -4.743767
+        ],
+        "max": [
+          5.023,
+          5.78,
+          4.743767
+        ],
+        "size": [
+          10.046,
+          6.13,
+          9.487534
+        ]
+      },
+      "vertex_count": 908,
+      "triangle_count": 462,
+      "index_count": 1386,
+      "file_size_bytes": 29356,
+      "ground_datum_y_m": 0.0,
+      "skirt_bottom_y_m": -0.35
+    }
+  ]
+}
