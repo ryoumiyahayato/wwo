@@ -20,7 +20,11 @@ fn p495_supply_90_days() -> io::Result<()> {
 #[ignore = "requires installed British opening; run explicitly with WWO_FORMAL_MAP_DATA and WWO_YEAR_DIR"]
 fn l1_sugar_primaries_formal_d90() -> io::Result<()> {
     let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
-    let (bootstrap, mut world) = installed()?;
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let mut world = bootstrap.create("british_isles_1900")?;
+    assert_eq!(world.administrative_opening.market_regions.len(), 9_058);
+    assert_eq!(world.macro_economy.local.len(), 333, "current formal stock centers");
     let mut book = YearBook::default();
     let mut abs_error = 0_f64;
     let mut sugar = 0_f64;
