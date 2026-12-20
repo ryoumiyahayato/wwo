@@ -144,7 +144,7 @@ fn audit_bootstrap() -> (WorldBootstrap, AuditPlans) {
         (9671, "place:new_york", "administrative_region:newberry_us_ny_state", "united_states_1900", 2),
         (4763, "place:rome", "modern_admin1_fallback:ITA-5422:kingdom_of_italy", "kingdom_of_italy", 2),
         (2370, "place:zurich", "modern_admin1_fallback:CHE-176:swiss_confederation", "swiss_confederation", 2),
-        (8964, "place:washington", "modern_admin1_fallback:USA-3556:united_states_1900", "united_states_1900", 1),
+        (9643, "place:washington", "administrative_region:newberry_us_dc", "united_states_1900", 2),
     ];
     let places = rows.iter().map(|(id, place, ..)| (place.to_string(), json!(id)))
         .collect::<serde_json::Map<_, _>>();
