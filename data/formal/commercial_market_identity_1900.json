@@ -1,0 +1,9 @@
+{
+  "center_aliases": {
+    "place:rosario": "hub:argentina_1900:rosario"
+  },
+  "market_coordinates": {
+    "place:istanbul": [28.94966, 41.01384],
+    "hub:united_states_1900:albany": [-73.756, 42.652]
+  }
+}

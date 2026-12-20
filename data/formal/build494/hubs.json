@@ -66,7 +66,7 @@
 {"city":"russian_empire/ufa","tier":2,"display_anchor":[55.96,54.735],"source":"R:rail:ru:samara_ufa","lead":"samara \u00b7 rail:ru:samara_ufa","evidence":"E"},
 {"city":"russian_empire/vilna","tier":2,"display_anchor":[25.279,54.687],"source":"R:rail:ru:st_petersburg_vilna","lead":"st_petersburg \u00b7 rail:ru:st_petersburg_vilna","evidence":"E"},
 {"city":"russian_empire/vladivostok","tier":2,"display_anchor":[131.87353,43.10562],"source":"G:vladivostok","lead":"nikolsk_ussuriysky \u00b7 rail:ru:vladivostok_nikolsk_ussuriysky","evidence":"E"},
-{"city":"united_states_1900/albany","tier":2,"display_anchor":[117.88369,-35.02692],"source":"G:albany","lead":"syracuse \u00b7 rail:us:albany_syracuse","evidence":"E"},
+{"city":"united_states_1900/albany","tier":2,"display_anchor":[-73.756,42.652],"source":"G:albany","lead":"syracuse \u00b7 rail:us:albany_syracuse","evidence":"E"},
 {"city":"united_states_1900/cleveland","tier":2,"display_anchor":[-81.69541,41.4995],"source":"R:rail:us:erie_cleveland","lead":"toledo \u00b7 rail:us:cleveland_toledo","evidence":"E"},
 {"city":"united_states_1900/houston","tier":2,"display_anchor":[-95.367,29.763],"source":"R:rail:us:san_antonio_houston","lead":"new_orleans \u00b7 rail:us:houston_new_orleans","evidence":"E"},
 {"city":"united_states_1900/kansas_city","tier":2,"display_anchor":[-94.583,39.102],"source":"R:rail:us:chicago_kansas_city","lead":"chicago \u00b7 rail:us:chicago_kansas_city","evidence":"E"},

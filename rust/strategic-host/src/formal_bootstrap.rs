@@ -49,6 +49,7 @@ mod opening;
 #[cfg(feature = "visual-audit")]
 pub mod visual_audit;
 mod administration;
+pub use administration::CommercialMarketSite;
 mod economic_population;
 mod population_lookup;
 pub(crate) mod bulk_trade;

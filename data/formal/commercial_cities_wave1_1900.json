@@ -1,0 +1,156 @@
+[
+  {
+    "id": "hong_kong",
+    "name_zh": "香港",
+    "polity": "british_isles_1900",
+    "lon_lat": [
+      114.183064,
+      22.306927
+    ],
+    "transport_v2_node": "hk_hong_kong",
+    "market_place": "place:hong_kong"
+  },
+  {
+    "id": "singapore",
+    "name_zh": "新加坡",
+    "polity": "cshapes_gw_827",
+    "lon_lat": [
+      103.85007,
+      1.28967
+    ],
+    "transport_v2_node": "sg_singapore",
+    "market_place": "hub:cshapes_gw_827:singapore_city"
+  },
+  {
+    "id": "san_francisco",
+    "name_zh": "旧金山",
+    "polity": "united_states_1900",
+    "lon_lat": [
+      -122.41942,
+      37.77493
+    ],
+    "transport_v2_node": null,
+    "market_place": "place:san_francisco"
+  },
+  {
+    "id": "rotterdam",
+    "name_zh": "鹿特丹",
+    "polity": "kingdom_of_netherlands",
+    "lon_lat": [
+      4.47917,
+      51.9225
+    ],
+    "transport_v2_node": null,
+    "market_place": "place:rotterdam"
+  },
+  {
+    "id": "pittsburgh",
+    "name_zh": "匹兹堡",
+    "polity": "united_states_1900",
+    "lon_lat": [
+      -79.99589,
+      40.44062
+    ],
+    "transport_v2_node": null,
+    "market_place": "place:pittsburgh"
+  },
+  {
+    "id": "barcelona",
+    "name_zh": "巴塞罗那",
+    "polity": "kingdom_of_spain",
+    "lon_lat": [
+      2.15899,
+      41.38879
+    ],
+    "transport_v2_node": null,
+    "market_place": "place:barcelona"
+  },
+  {
+    "id": "genoa",
+    "name_zh": "热那亚",
+    "polity": "kingdom_of_italy",
+    "lon_lat": [
+      8.94439,
+      44.40478
+    ],
+    "transport_v2_node": null,
+    "market_place": "place:genoa"
+  },
+  {
+    "id": "sao_paulo",
+    "name_zh": "圣保罗",
+    "polity": "brazil_1900",
+    "lon_lat": [
+      -46.626966,
+      -23.556734
+    ],
+    "transport_v2_node": null,
+    "market_place": "place:sao_paulo"
+  },
+  {
+    "id": "colombo",
+    "name_zh": "科伦坡",
+    "polity": "cshapes_gw_780",
+    "lon_lat": [
+      79.84868,
+      6.93548
+    ],
+    "transport_v2_node": "lk_colombo",
+    "market_place": "hub:cshapes_gw_780:colombo"
+  },
+  {
+    "id": "baku",
+    "name_zh": "巴库",
+    "polity": "russian_empire",
+    "lon_lat": [
+      49.89201,
+      40.37767
+    ],
+    "transport_v2_node": null,
+    "market_place": "place:baku"
+  },
+  {
+    "id": "rangoon",
+    "name_zh": "仰光",
+    "polity": "cshapes_gw_750",
+    "lon_lat": [
+      96.15611,
+      16.80528
+    ],
+    "transport_v2_node": null,
+    "market_place": "place:rangoon"
+  },
+  {
+    "id": "chongqing",
+    "name_zh": "重庆",
+    "polity": "qing_empire",
+    "lon_lat": [
+      106.55771,
+      29.56026
+    ],
+    "transport_v2_node": null,
+    "market_place": "place:chongqing"
+  },
+  {
+    "id": "manila",
+    "name_zh": "马尼拉",
+    "polity": "cshapes_gw_840",
+    "lon_lat": [
+      120.9822,
+      14.6042
+    ],
+    "transport_v2_node": null,
+    "market_place": "place:manila"
+  },
+  {
+    "id": "havana",
+    "name_zh": "哈瓦那",
+    "polity": "cuba_occupation_1900",
+    "lon_lat": [
+      -82.38304,
+      23.13302
+    ],
+    "transport_v2_node": null,
+    "market_place": "place:havana"
+  }
+]
