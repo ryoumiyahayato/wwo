@@ -1,0 +1,947 @@
+{
+  "version": 1,
+  "chains": [
+    {
+      "id": "new_york_trust",
+      "first_year": 1907,
+      "last_year": 1914,
+      "nodes": [
+        {
+          "title": "纽约：信托公司门前长队",
+          "gate": {
+            "metric": "reserve_bp",
+            "compare": "at_most",
+            "threshold": 2500
+          },
+          "options": [
+            {
+              "label": "筹措现银",
+              "payment": {
+                "currency": "gold",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "纽约：商议善后",
+          "gate": {
+            "metric": "withdrawal_pressure_bp",
+            "compare": "at_least",
+            "threshold": 1800
+          },
+          "options": [
+            {
+              "label": "备齐往来行的兑付金",
+              "payment": {
+                "currency": "gold",
+                "units": 700
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "纽约：清理账目",
+          "gate": {
+            "metric": "reserve_bp",
+            "compare": "at_most",
+            "threshold": 2500
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "gold",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paris_credit",
+      "first_year": 1900,
+      "last_year": 1915,
+      "nodes": [
+        {
+          "title": "巴黎：票据贴现骤紧",
+          "gate": {
+            "metric": "reserve_bp",
+            "compare": "at_most",
+            "threshold": 2800
+          },
+          "options": [
+            {
+              "label": "垫付到期票款",
+              "payment": {
+                "currency": "silver",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "巴黎：商议善后",
+          "gate": {
+            "metric": "unpaid_bills_bp",
+            "compare": "at_least",
+            "threshold": 1500
+          },
+          "options": [
+            {
+              "label": "清偿供货商账款",
+              "payment": {
+                "currency": "silver",
+                "units": 700
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "巴黎：清理账目",
+          "gate": {
+            "metric": "reserve_bp",
+            "compare": "at_most",
+            "threshold": 2800
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "silver",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ruhr_strike",
+      "first_year": 1904,
+      "last_year": 1914,
+      "nodes": [
+        {
+          "title": "鲁尔：矿井停工",
+          "gate": {
+            "metric": "strike_pressure_bp",
+            "compare": "at_least",
+            "threshold": 6500
+          },
+          "options": [
+            {
+              "label": "发给欠薪",
+              "payment": {
+                "currency": "silver",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "鲁尔：商议善后",
+          "gate": {
+            "metric": "output_loss_bp",
+            "compare": "at_least",
+            "threshold": 3000
+          },
+          "options": [
+            {
+              "label": "补付当班工食",
+              "payment": {
+                "currency": "silver",
+                "units": 700
+              },
+              "goods": {
+                "id": "coal",
+                "units": 10
+              }
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "鲁尔：清理账目",
+          "gate": {
+            "metric": "strike_pressure_bp",
+            "compare": "at_least",
+            "threshold": 6500
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "silver",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "london_docks",
+      "first_year": 1900,
+      "last_year": 1915,
+      "nodes": [
+        {
+          "title": "伦敦：码头工停卸",
+          "gate": {
+            "metric": "strike_pressure_bp",
+            "compare": "at_least",
+            "threshold": 6200
+          },
+          "options": [
+            {
+              "label": "补缴装卸工钱",
+              "payment": {
+                "currency": "gold",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "伦敦：商议善后",
+          "gate": {
+            "metric": "port_delay_days",
+            "compare": "at_least",
+            "threshold": 5
+          },
+          "options": [
+            {
+              "label": "加购堆栈用煤",
+              "payment": {
+                "currency": "gold",
+                "units": 700
+              },
+              "goods": {
+                "id": "coal",
+                "units": 10
+              }
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "伦敦：清理账目",
+          "gate": {
+            "metric": "strike_pressure_bp",
+            "compare": "at_least",
+            "threshold": 6200
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "gold",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "antwerp_congestion",
+      "first_year": 1900,
+      "last_year": 1915,
+      "nodes": [
+        {
+          "title": "安特卫普：海船挤泊",
+          "gate": {
+            "metric": "port_delay_days",
+            "compare": "at_least",
+            "threshold": 7
+          },
+          "options": [
+            {
+              "label": "支付转栈脚费",
+              "payment": {
+                "currency": "gold",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "安特卫普：商议善后",
+          "gate": {
+            "metric": "warehouse_fill_bp",
+            "compare": "at_least",
+            "threshold": 8000
+          },
+          "options": [
+            {
+              "label": "另订堆栈器材",
+              "payment": {
+                "currency": "gold",
+                "units": 700
+              },
+              "goods": {
+                "id": "lumber",
+                "units": 10
+              }
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "安特卫普：清理账目",
+          "gate": {
+            "metric": "port_delay_days",
+            "compare": "at_least",
+            "threshold": 7
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "gold",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "suez_delay",
+      "first_year": 1900,
+      "last_year": 1915,
+      "nodes": [
+        {
+          "title": "苏伊士：舱位告紧",
+          "gate": {
+            "metric": "port_delay_days",
+            "compare": "at_least",
+            "threshold": 9
+          },
+          "options": [
+            {
+              "label": "垫付转运费用",
+              "payment": {
+                "currency": "gold",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "苏伊士：商议善后",
+          "gate": {
+            "metric": "freight_price_index_bp",
+            "compare": "at_least",
+            "threshold": 15000
+          },
+          "options": [
+            {
+              "label": "添办船用煤",
+              "payment": {
+                "currency": "gold",
+                "units": 700
+              },
+              "goods": {
+                "id": "coal",
+                "units": 10
+              }
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "苏伊士：清理账目",
+          "gate": {
+            "metric": "port_delay_days",
+            "compare": "at_least",
+            "threshold": 9
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "gold",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "malaya_rubber",
+      "first_year": 1900,
+      "last_year": 1915,
+      "nodes": [
+        {
+          "title": "马来亚：胶商争订新货",
+          "gate": {
+            "metric": "commodity_price_index_bp",
+            "compare": "at_least",
+            "threshold": 17500
+          },
+          "options": [
+            {
+              "label": "合订一批生胶",
+              "payment": {
+                "currency": "silver",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "马来亚：商议善后",
+          "gate": {
+            "metric": "stock_cover_days",
+            "compare": "at_most",
+            "threshold": 12
+          },
+          "options": [
+            {
+              "label": "收取到港生胶",
+              "payment": {
+                "currency": "silver",
+                "units": 700
+              },
+              "goods": {
+                "id": "natural_rubber",
+                "units": 10
+              }
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "马来亚：清理账目",
+          "gate": {
+            "metric": "commodity_price_index_bp",
+            "compare": "at_least",
+            "threshold": 17500
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "silver",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "iquique_nitrates",
+      "first_year": 1900,
+      "last_year": 1915,
+      "nodes": [
+        {
+          "title": "伊基克：硝石货栈缺货",
+          "gate": {
+            "metric": "commodity_price_index_bp",
+            "compare": "at_least",
+            "threshold": 16000
+          },
+          "options": [
+            {
+              "label": "筹足硝石货款",
+              "payment": {
+                "currency": "gold",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "伊基克：商议善后",
+          "gate": {
+            "metric": "stock_cover_days",
+            "compare": "at_most",
+            "threshold": 14
+          },
+          "options": [
+            {
+              "label": "交割一批硝石",
+              "payment": {
+                "currency": "gold",
+                "units": 700
+              },
+              "goods": {
+                "id": "nitrates",
+                "units": 10
+              }
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "伊基克：清理账目",
+          "gate": {
+            "metric": "commodity_price_index_bp",
+            "compare": "at_least",
+            "threshold": 16000
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "gold",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bengal_grain",
+      "first_year": 1900,
+      "last_year": 1915,
+      "nodes": [
+        {
+          "title": "孟加拉：米价骤腾",
+          "gate": {
+            "metric": "commodity_price_index_bp",
+            "compare": "at_least",
+            "threshold": 18000
+          },
+          "options": [
+            {
+              "label": "拨付赈济公款",
+              "payment": {
+                "currency": "silver",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "孟加拉：商议善后",
+          "gate": {
+            "metric": "stock_cover_days",
+            "compare": "at_most",
+            "threshold": 10
+          },
+          "options": [
+            {
+              "label": "购米开仓",
+              "payment": {
+                "currency": "silver",
+                "units": 700
+              },
+              "goods": {
+                "id": "rice",
+                "units": 10
+              }
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "孟加拉：清理账目",
+          "gate": {
+            "metric": "commodity_price_index_bp",
+            "compare": "at_least",
+            "threshold": 18000
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "silver",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "odessa_grain",
+      "first_year": 1900,
+      "last_year": 1915,
+      "nodes": [
+        {
+          "title": "敖德萨：粮船未到",
+          "gate": {
+            "metric": "commodity_price_index_bp",
+            "compare": "at_least",
+            "threshold": 16500
+          },
+          "options": [
+            {
+              "label": "筹集平粜款项",
+              "payment": {
+                "currency": "silver",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "敖德萨：商议善后",
+          "gate": {
+            "metric": "stock_cover_days",
+            "compare": "at_most",
+            "threshold": 12
+          },
+          "options": [
+            {
+              "label": "购入小麦",
+              "payment": {
+                "currency": "silver",
+                "units": 700
+              },
+              "goods": {
+                "id": "wheat",
+                "units": 10
+              }
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "敖德萨：清理账目",
+          "gate": {
+            "metric": "commodity_price_index_bp",
+            "compare": "at_least",
+            "threshold": 16500
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "silver",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paris_exposition",
+      "first_year": 1900,
+      "last_year": 1900,
+      "nodes": [
+        {
+          "title": "巴黎：博览会上新机夺目",
+          "gate": {
+            "metric": "visitor_orders",
+            "compare": "at_least",
+            "threshold": 25
+          },
+          "options": [
+            {
+              "label": "承付展台费用",
+              "payment": {
+                "currency": "gold",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "巴黎：商议善后",
+          "gate": {
+            "metric": "machine_enquiries",
+            "compare": "at_least",
+            "threshold": 10
+          },
+          "options": [
+            {
+              "label": "购买展机",
+              "payment": {
+                "currency": "gold",
+                "units": 700
+              },
+              "goods": {
+                "id": "machinery",
+                "units": 10
+              }
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "巴黎：清理账目",
+          "gate": {
+            "metric": "visitor_orders",
+            "compare": "at_least",
+            "threshold": 25
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "gold",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "turin_exposition",
+      "first_year": 1911,
+      "last_year": 1911,
+      "nodes": [
+        {
+          "title": "都灵：展馆商客纷至",
+          "gate": {
+            "metric": "visitor_orders",
+            "compare": "at_least",
+            "threshold": 20
+          },
+          "options": [
+            {
+              "label": "拨付演示费用",
+              "payment": {
+                "currency": "gold",
+                "units": 300
+              },
+              "goods": null
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "都灵：商议善后",
+          "gate": {
+            "metric": "machine_enquiries",
+            "compare": "at_least",
+            "threshold": 8
+          },
+          "options": [
+            {
+              "label": "订购新式展机",
+              "payment": {
+                "currency": "gold",
+                "units": 700
+              },
+              "goods": {
+                "id": "machinery",
+                "units": 10
+              }
+            },
+            {
+              "label": "暂缓支出，续察市况",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        },
+        {
+          "title": "都灵：清理账目",
+          "gate": {
+            "metric": "visitor_orders",
+            "compare": "at_least",
+            "threshold": 20
+          },
+          "options": [
+            {
+              "label": "结清本期余款",
+              "payment": {
+                "currency": "gold",
+                "units": 100
+              },
+              "goods": null
+            },
+            {
+              "label": "核簿结案",
+              "payment": null,
+              "goods": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
