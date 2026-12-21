@@ -1046,24 +1046,61 @@ mod tests {
     }
 
     #[test]
+    fn batch2_unmeasured_channel_shipping_cannot_reserve_or_debit() -> io::Result<()> {
+        let mut w=fixture(&WorldBootstrap::load()?);
+        let owner=w.freight_merchants().into_iter().find(|m|m.party.firm==OWNER).unwrap();
+        let cash=cash(&w,OWNER);
+        let mut a=offer(&mut w,cash);
+        a.plan=a.plan.with_carrier_account(w.ledger.default_account("firm:cunard").unwrap().account_id);
+        let err=w.marine_manifest(&a.plan,&a.good,a.quantity).err().expect("no nautical track for this historic connection");
+        assert_eq!(err.to_string(),"缺少实测航路。");
+        let before=w.ledger.snapshot();
+        let reservations=w.transport.reservation_ids().collect::<Vec<_>>();
+        assert!(!w.book_arbitrage(&owner,a)?);
+        assert_eq!(w.ledger.snapshot(),before);
+        assert_eq!(w.transport.reservation_ids().collect::<Vec<_>>(),reservations);
+        Ok(())
+    }
+
+    #[test]
     fn batch2_merchant_booking_tenders_shipowner_bunker_atomically() -> io::Result<()> {
         let mut b = WorldBootstrap::load()?;
-        let investor = b.opening_people["british_isles_1900"].id.clone();
-        b.residents.insert(investor.clone(), 1_000_000);
-        let mut w = fixture(&b);
-        let operator = "firm:cunard";
-        let carrier = w.ledger.default_account(operator).unwrap().account_id.to_owned();
-        let payer = w.ledger.default_account(&investor).unwrap().account_id.to_owned();
-        w.ledger.transfer("test:coal-capital",&payer,&carrier,50_000,
-            w.clock.snapshot().total_minutes,"capital_equipment",operator)?;
-        let owner = w.freight_merchants().into_iter().find(|m| m.party.firm == OWNER).unwrap();
-        let available = cash(&w,OWNER);
-        let order = |world: &mut InitialWorld| {
-            let mut o = offer(world, available);
-            o.plan = o.plan.with_carrier_account(&carrier); o
+        let investor="person:formal_generated_country_fra_0001";
+        *b.residents.get_mut(investor).unwrap()=1_000_000;
+        let mut w = b.create("empire_of_japan")?;
+        let carrier=w.ledger.default_account("firm:nippon_yusen").unwrap().account_id.to_owned();
+        let payer=w.ledger.default_account(investor).unwrap().account_id.to_owned();
+        let party=w.market_firm_by_alias("firm:opening_tokyo_merchant")?;
+        let from=w.last_station().to_owned();
+        let to="area:qing_empire";
+        let unit=w.market_unit_at(&from).unwrap().to_owned();
+        let target=w.market_unit_at(to).unwrap().to_owned();
+        let stock=w.stock_center(&unit,&from);
+        let destination=w.stock_center(&target,to);
+        let buyer_market=w.macro_economy.markets()[&target].id.clone();
+        w.ledger.ensure_market_seller(&buyer_market)?;
+        for (i,account) in [&carrier,&party.account,&Ledger::market_account_id(&buyer_market)].into_iter().enumerate() {
+            w.ledger.transfer(&format!("test:marine-capital:{i}"),&payer,account,100_000,0,"purchase",&stock)?;
+        }
+        let owner=Merchant {party,place:from.clone(),station:w.transport.network().routing_node(&from).unwrap().into(),goods:vec!["tea".into()]};
+        // Use an existing priced and surveyed coastwise service, not a fabricated segment.
+        let good="tea";
+        let ask=w.quote_stock(good,1000)?.unit_centimes;
+        let sample=w.buy_freight(good,1000,ask)?;
+        let plan=w.quote_freight(sample,to,crate::transport::ModeSet::ALL)?.with_carrier_account(&carrier);
+        let bid=250;
+        let order=|world:&mut InitialWorld| -> io::Result<Order> {
+            Ok(Order{merchant:owner.party.org.clone(),good:good.into(),quantity:1000,
+                terms:Consignment{ticks:ask*PRICE_SCALE,bid,duties:Some(vec![]),fills:vec![]},
+                ask:world.macro_economy.retail_quote(&unit,&stock,good,1000,ask)?,plan:plan.clone(),profit:1,
+                funding:Funding{supplier:BackgroundPool{stock:stock.clone(),unit:unit.clone()},
+                    customer:BackgroundPool{stock:destination.clone(),unit:target.clone()},
+                    capital:0,restock:0,posted:bid}})
         };
-        let a = order(&mut w);
-        let bunker = w.marine_manifest(&a.plan,&a.good,a.quantity)?.expect("named Channel leg");
+        assert!(w.spot_cash(&target)>=bid);
+        let a=order(&mut w)?;
+        let bunker=w.marine_manifest(&a.plan,&a.good,a.quantity)?.expect("charted named coastal leg");
+        let operator="firm:nippon_yusen";
         let port = bunker.center;
         let market = w.macro_economy.markets()[&bunker.unit].id.clone();
         let store = a.funding.supplier.stock.clone();
@@ -1073,17 +1110,17 @@ mod tests {
         let ledger = w.ledger.snapshot();
         let freight_count = w.freight.lots.len();
         let reservations = w.transport.reservation_ids().collect::<Vec<_>>();
-        let cargo = w.macro_economy.local[&store].goods[GOOD].inventory;
+        let cargo = w.macro_economy.local[&store].goods[good].inventory;
         assert!(!w.book_arbitrage(&owner,a)?);
         assert_eq!(w.ledger.snapshot(),ledger);
         assert_eq!(w.freight.lots.len(),freight_count);
         assert_eq!(w.transport.reservation_ids().collect::<Vec<_>>(),reservations);
-        assert_eq!(w.macro_economy.local[&store].goods[GOOD].inventory,cargo);
+        assert_eq!(w.macro_economy.local[&store].goods[good].inventory,cargo);
         w.macro_economy.set_test_local_inventory(&port,"coal",coal as f64/1000.+10.);
         let cost=w.macro_economy.construction_input_quote(&bunker.unit,&port,"coal",coal)?;
         let funds=cash(&w,operator);
         let totals=w.ledger.cash_conservation();
-        let a = order(&mut w);
+        let a = order(&mut w)?;
         let quantity = a.quantity;
         let id = w.freight.next_id()?;
         assert!(w.book_arbitrage(&owner,a)?);
@@ -1092,7 +1129,7 @@ mod tests {
             &Ledger::market_account_id(&market),cost,"goods","coal"));
         assert_eq!(cash(&w,operator),funds-cost);
         assert_eq!(w.ledger.cash_conservation(),totals);
-        assert_eq!(w.macro_economy.local[&store].goods[GOOD].inventory,cargo-quantity as f64/1000.);
+        assert_eq!(w.macro_economy.local[&store].goods[good].inventory,cargo-quantity as f64/1000.);
         assert!((w.macro_economy.local[&port].goods["coal"].inventory-10.).abs()<1e-12);
         Ok(())
     }
