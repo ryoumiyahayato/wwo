@@ -404,3 +404,55 @@ fn cultural_scenario(root: &str, pool: &str) -> (Scenario, Scenario, Scenario) {
         _ => (&[], &[], &[]),
     }
 }
+
+impl Population {
+    // Only the pool's own marginal can describe its residents. Do not attach
+    // broad census aggregates to every leaf or identify unknown migrants.
+    pub(crate) fn ethos_social_shares(&self, pool: &str) -> [Option<super::ethos::Bp>; 2] {
+        use super::ethos::Bp;
+        let mut shares = [self.household_profile(pool).1.then_some(Bp::FULL), None];
+        let Some(opening) = &self.opening else { return shares; };
+        if opening.statistical_aggregates.contains_key(pool) { return shares; }
+        let Some(region) = opening.social.regions.get(pool) else { return shares; };
+        let residents = self.resident_pool(pool).unwrap_or(0);
+        let departures = self.history.social_outflow.get(pool).copied().unwrap_or(0);
+        for (i, key) in ["residence", "literacy"].into_iter().enumerate() {
+            let Some(dimension) = region.marginal_distributions.get(key) else { continue; };
+            let mut known = 0_u64;
+            let mut positive = 0_u64;
+            for (label, &count) in &dimension.counts {
+                let yes = if i == 0 {
+                    match label.as_str() {
+                        "Urban" | "Census cities" => Some(true),
+                        "Rural" | "Outside census cities" => Some(false),
+                        _ => None,
+                    }
+                } else {
+                    literacy_category(label)
+                };
+                let Some(yes) = yes else { continue; };
+                let retained = count.saturating_sub(departures);
+                known += retained;
+                if yes { positive += retained; }
+            }
+            // Unclassified residents contribute neutrally, rather than making
+            // a handful of known adults determine the remainder of the town.
+            if known > 0 && known <= residents {
+                shares[i] = Bp::share(positive + (residents - known) / 2, residents);
+            }
+        }
+        shares
+    }
+}
+
+pub(super) fn literacy_category(label: &str) -> Option<bool> {
+    match label {
+        "Able to read" | "able_to_read" | "Can read and write" | "Literate" |
+        "Read" | "Read and write" | "Read only" | "Sabem ler e escrever" |
+        "Saben leer y escribir" => Some(true),
+        "Illiterate" | "Can neither read nor write" | "unable_to_read" |
+        "Neither read nor write, 12 and older" | "Não sabem ler nem escrever" |
+        "No saben leer ni escribir" => Some(false),
+        _ => None,
+    }
+}

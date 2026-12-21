@@ -879,3 +879,58 @@ fn formal_bridge_wwob_45_plus_45() -> io::Result<()> {
         d45.len(), d90.len(), stats.max_relative, pre.max(direct).max(replay));
     Ok(())
 }
+
+#[test]
+#[ignore = "requires WWO_FORMAL_MAP_DATA and a fresh WWO_YEAR_DIR"]
+fn pop_ethos_formal_45_plus_45() -> io::Result<()> {
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
+    let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let mut direct = bootstrap.create("british_isles_1900")?;
+    let mut measure = YearBook::default();
+    let mut raw = 0_f64;
+    let mut run = |world: &mut InitialWorld, range: std::ops::RangeInclusive<i64>, path| -> io::Result<()> {
+        for day in range {
+            assert_eq!(physical_stocks(world).len(), 65, "{path} D{day}");
+            raw = raw.max(advance_observed(world, day, path, Some(&mut measure))?);
+            let (cash, authorized) = world.ledger.cash_conservation();
+            assert_eq!(cash, authorized, "{path} D{day}");
+            world.validate_banknotes()?;
+        }
+        Ok(())
+    };
+    assert!(direct.population.resident_pools().all(|(pool, _)| direct.population.ethos().profile(pool).is_none()));
+    run(&mut direct, 1..=45, "ethos-continuous")?;
+    let pool_count = direct.population.resident_pools()
+        .filter(|(pool, _)| direct.population.ethos().profile(pool).is_some()).count();
+    assert!(pool_count > 0, "monthly population review was not reached");
+    for region in ["united_states_1900", "german_empire", "empire_of_japan"] {
+        assert!(direct.population.resident_pools().any(|(pool, _)|
+            direct.population.pool_in_scope(pool, region)
+                && direct.population.ethos().profile(pool).is_some()),
+            "no settled ethos in {region}");
+    }
+    let checkpoint = out.join("ethos_d45.wwob");
+    write_native_slot(&checkpoint, &direct)?;
+    let mut replay = read_native_slot(&checkpoint, &bootstrap)?;
+    assert_eq!(direct.population.ethos(), replay.population.ethos());
+    let readback = out.join("ethos_d45_readback.wwob");
+    write_native_slot(&readback, &replay)?;
+    let original_d45 = std::fs::read(&checkpoint)?;
+    assert!(original_d45.starts_with(b"WWOB\x02"));
+    assert!(std::fs::read(&readback)? == original_d45, "D45 immediate readback differs");
+
+    run(&mut direct, 46..=90, "ethos-continuous")?;
+    run(&mut replay, 46..=90, "ethos-replay")?;
+    assert_eq!(direct.population.ethos(), replay.population.ethos());
+    let day90 = out.join("ethos_d90.wwob");
+    let day90_replay = out.join("ethos_d90_replay.wwob");
+    write_native_slot(&day90, &direct)?;
+    write_native_slot(&day90_replay, &replay)?;
+    let original_d90 = std::fs::read(&day90)?;
+    assert!(original_d90.starts_with(b"WWOB\x02"));
+    assert!(std::fs::read(&day90_replay)? == original_d90, "D90 continuous and D45+45 replay differ");
+    eprintln!("ETHOS FORMAL 135 days, cash difference=0, 65 physical goods, max normalized={:e} max raw={raw:e}; D45 bytes={}, D90 bytes={}, D45 ethos pools={pool_count}",
+        measure.max_relative, original_d45.len(), original_d90.len());
+    Ok(())
+}

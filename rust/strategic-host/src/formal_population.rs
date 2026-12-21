@@ -1,4 +1,5 @@
 mod demography;
+pub mod ethos;
 mod historical;
 pub mod historical_food;
 pub mod households;
@@ -92,6 +93,7 @@ pub struct Population {
     cohort_sources: BTreeMap<CohortId, demography::SourceCell>,
     cohorts: BTreeMap<String, BTreeMap<CohortId, u64>>,
     history: native::History,
+    ethos: ethos::PopulationEthosState,
 }
 
 /// Identifies a source record independently of where its residents now live.
@@ -181,6 +183,7 @@ impl Population {
             cohort_sources: BTreeMap::new(),
             cohorts: BTreeMap::new(),
             history: native::History::default(),
+            ethos: ethos::PopulationEthosState::default(),
         }
     }
 
@@ -196,6 +199,16 @@ impl Population {
         }
         state.opening = Some(opening);
         state
+    }
+
+    pub fn ethos(&self) -> &ethos::PopulationEthosState {
+        &self.ethos
+    }
+
+    pub(crate) fn review_ethos(&mut self, pool: &str, target: &ethos::EthosProfile) {
+        if self.resident_pool(pool).is_some_and(|n| n > 0) {
+            self.ethos.monthly_review(pool, target);
+        }
     }
 
     pub fn totals(&self) -> &BTreeMap<String, u64> {
@@ -324,6 +337,7 @@ impl Population {
         } else {
             *total -= members;
             *count -= members;
+            if *count == 0 { self.ethos.forget_pool(pool); }
             if self.opening.as_ref().is_some_and(|opening| {
                 opening.social.regions.contains_key(pool) || opening.social.aggregate_members.contains(pool)
             }) {

@@ -387,16 +387,9 @@ impl Population {
         let mut known = 0_u64;
         for classes in social.dimensions.get("literacy")?.by_classification.values() {
             for (&name,&amount) in classes {
-                match name {
-                    "Able to read" | "able_to_read" | "Can read and write" | "Literate" |
-                    "Read" | "Read and write" | "Read only" | "Sabem ler e escrever" |
-                    "Saben leer y escribir" => read = read.checked_add(amount)?,
-                    "Illiterate" | "Can neither read nor write" | "unable_to_read" |
-                    "Neither read nor write, 12 and older" | "Não sabem ler nem escrever" |
-                    "No saben leer ni escribir" => (),
-                    // Under-age children and ambiguous residuals do not describe the adult pool.
-                    _ => continue,
-                }
+                // Under-age children and ambiguous residuals do not describe the adult pool.
+                let Some(literate) = super::social::literacy_category(name) else { continue };
+                if literate { read = read.checked_add(amount)?; }
                 known = known.checked_add(amount)?;
             }
         }

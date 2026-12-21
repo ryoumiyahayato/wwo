@@ -1,4 +1,4 @@
-use super::{CohortBirthYears, CohortDefinition, CohortId, CohortProvenance, Population, MAX_POPULATION};
+use super::{ethos::PopulationEthosState, CohortBirthYears, CohortDefinition, CohortId, CohortProvenance, Population, MAX_POPULATION};
 use crate::{formal_clock::{GameClock, MINUTES_PER_DAY}, formal_save::invalid};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
@@ -13,6 +13,8 @@ const VERSION: u32 = 1;
 pub(crate) struct PopulationSnapshot {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     classes: BTreeMap<String, [u64; 5]>,
+    #[serde(default, skip_serializing_if = "PopulationEthosState::is_empty")]
+    ethos: PopulationEthosState,
     version: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) opening_version: Option<u32>,
@@ -228,6 +230,7 @@ impl Population {
     pub(crate) fn snapshot(&self) -> PopulationSnapshot {
         PopulationSnapshot {
             classes: self.history.classes.clone(),
+            ethos: self.ethos.clone(),
             version: VERSION,
             opening_version: self.opening_version(),
             migrated: self.history.migrated.clone(),
@@ -286,6 +289,10 @@ impl Population {
             }
         }
         self.history.classes = snapshot.classes;
+        if !snapshot.ethos.valid_for(&self.pools) {
+            return Err(invalid("invalid residence pool ethos"));
+        }
+        self.ethos = snapshot.ethos;
         Ok(self)
     }
 
@@ -454,7 +461,7 @@ impl Population {
             Change::Transfer { source, destination, cohort, members } => {
                 self.check_background(source, cohort.as_ref(), *members)?;
                 self.check_destination(source, destination)?;
-                self.shift_totals(source, destination, *members);
+                self.apply_transfer(source, destination, *members);
                 if let Some(id) = cohort {
                     self.remove_cohort_members(source, id, *members);
                     self.add_cohort_members(destination, id, *members);
@@ -473,12 +480,18 @@ impl Population {
                 let source = self.unit_for_person(person).ok_or_else(|| invalid("moving person has no active claim"))?;
                 self.check_destination(source, destination)?;
                 let source = self.named.insert(person.clone(), destination.clone()).expect("active claim");
-                self.shift_totals(&source, destination, 1);
+                self.apply_transfer(&source, destination, 1);
                 self.subtract_named(&source);
                 self.add_named(destination);
                 named_origin = Some(source);
             }
-            Change::Arrival { person, unit } | Change::NamedBirth { person, unit } => {
+            Change::Arrival { person, unit } => {
+                self.check_new_claim(person)?;
+                self.add_population(unit, 1)?;
+                self.ethos.arrive(None, unit, self.pools[unit] - 1, 1);
+                self.insert_claim(person, unit);
+            }
+            Change::NamedBirth { person, unit } => {
                 self.check_new_claim(person)?;
                 self.add_population(unit, 1)?;
                 self.insert_claim(person, unit);
@@ -532,7 +545,10 @@ impl Population {
         Ok(())
     }
 
-    fn shift_totals(&mut self, source: &str, destination: &str, members: u64) {
+    fn apply_transfer(&mut self, source: &str, destination: &str, members: u64) {
+        // Blend before reducing the origin: its profile disappears if the
+        // last resident leaves, and a previously empty destination inherits.
+        self.ethos.arrive(Some(source), destination, self.pools[destination], members);
         self.change_total(source, members, false);
         self.change_total(destination, members, true);
     }

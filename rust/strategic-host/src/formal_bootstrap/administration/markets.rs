@@ -718,6 +718,10 @@ impl MarketBook {
             world.population.journal_revision(), world.service.cohort_revision(), world.migration.revision)
     }
 
+    pub(in crate::formal_bootstrap) fn ethos_district(&self, pool: &str) -> Option<AdminId> {
+        self.pool_districts.get(pool).copied()
+    }
+
     pub(in crate::formal_bootstrap) fn collect_population(&mut self, world: &InitialWorld) {
         let clock = world.clock();
         let stamp = Self::current_population_stamp(world);
