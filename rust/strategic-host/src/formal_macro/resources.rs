@@ -29,13 +29,15 @@ pub(crate) struct DistrictSlots {
     land: f64,
     limits: Vec<(usize, DailyLimit)>,
     pub(crate) sea_salt_milli: u64,
+    sugar_crop: DailyLimit,
     /// Geological/suitability ceiling, including undeveloped deposits.
     pub eligible_limits_milli: BTreeMap<usize, u64>,
 }
 
 impl DistrictSlots {
     pub(crate) fn crop_day(&self, day: i64) -> Option<CropDay> {
-        self.limits.iter().any(|(_, limit)| limit.crop).then(|| crop_day(day, self.point))
+        (self.limits.iter().any(|(_, limit)| limit.crop)
+            || (self.sugar_crop.crop && self.sugar_crop.base > 0.)).then(|| crop_day(day, self.point))
     }
 
     /// Daily milligoods physically available at a working site, bounded by its endowment.
@@ -113,11 +115,16 @@ impl ResourceOpening {
             {
                 return Err(invalid("invalid district resource areas"));
             }
+            let has_land = |good| crate::resource_geography::endowments::background_site_has_land(
+                good, crops, forest, pasture,
+            );
             let mut quantities = sites.remove(&id).unwrap_or_default();
+            quantities.retain(|good, _| has_land(*good));
             let mut eligible_limits_milli: BTreeMap<_, _> = quantities.iter()
                 .filter_map(|(good, cap)| catalog.indexes.get(*good).map(|&i| (i, (cap * 1000.).round() as u64)))
                 .collect();
             for row in minerals_by_district.get(&id).into_iter().flatten() {
+                if !has_land(row.commodity_id.as_str()) { continue; }
                 let good = catalog.indexes[&row.commodity_id];
                 let limit = eligible_limits_milli.entry(good).or_default();
                 *limit = (*limit).max(row.capacity_ceiling_milli);
@@ -165,6 +172,12 @@ impl ResourceOpening {
                         }),
                         limits,
                         sea_salt_milli,
+                        sugar_crop: DailyLimit {
+                            base: crate::resource_geography::endowments::sugar_crop_limit(
+                                (lat * 1000.).round() as i32, crops,
+                            ),
+                            crop: true,
+                        },
                         eligible_limits_milli,
                     }),
                 )
@@ -194,37 +207,46 @@ impl ResourceOpening {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum ResourceKey {
+    Commodity(usize),
+    SugarCrop,
+}
+
 #[derive(Default)]
 pub(crate) struct Catchment {
     pub districts: Vec<Arc<DistrictSlots>>,
-    by_good: BTreeMap<usize, Vec<(usize, DailyLimit)>>,
+    by_resource: BTreeMap<ResourceKey, Vec<(usize, DailyLimit)>>,
 }
 pub(crate) type CatchmentSlots = Arc<Catchment>;
 
 impl Catchment {
     pub fn produces(&self, good: usize) -> bool {
-        self.by_good.contains_key(&good)
+        self.by_resource.contains_key(&ResourceKey::Commodity(good))
     }
 }
 
 impl From<Vec<Arc<DistrictSlots>>> for Catchment {
     fn from(districts: Vec<Arc<DistrictSlots>>) -> Self {
-        let mut by_good = BTreeMap::<_, Vec<_>>::new();
+        let mut by_resource = BTreeMap::<_, Vec<_>>::new();
         for (i, slot) in districts.iter().enumerate() {
             for &(good, cap) in &slot.limits {
-                by_good.entry(good).or_default().push((i, cap));
+                by_resource.entry(ResourceKey::Commodity(good)).or_default().push((i, cap));
+            }
+            if slot.sugar_crop.base > 0. {
+                by_resource.entry(ResourceKey::SugarCrop).or_default().push((i, slot.sugar_crop));
             }
         }
         // Dispatch common goods from districts with substitutes first. For
         // example, a wheat order should leave the only coal district free
         // while another wheat district can still cover it.
         let fewest_sources: Vec<_> = districts.iter().map(|slot| {
-            slot.limits.iter().map(|(good, _)| by_good[good].len()).min().unwrap_or(0)
+            slot.limits.iter().map(|(good, _)| by_resource[&ResourceKey::Commodity(*good)].len()).min().unwrap_or(0)
         }).collect();
-        for sites in by_good.values_mut() {
+        for sites in by_resource.values_mut() {
             sites.sort_by_key(|&(i, _)| std::cmp::Reverse(fewest_sources[i]));
         }
-        Self { districts, by_good }
+        Self { districts, by_resource }
     }
 }
 
@@ -237,7 +259,7 @@ pub(crate) struct ResourceDay {
     district_hours: Vec<Option<f64>>,
     unlocated_hours: f64,
     non_extractive_hours: f64,
-    used: BTreeMap<(AdminId, usize), f64>,
+    used: BTreeMap<(AdminId, ResourceKey), f64>,
     // Clones used for quotes and failed deliveries never reach the book.
     mines: BTreeMap<usize, Vec<MineShift>>,
 }
@@ -405,8 +427,8 @@ impl ResourceDay {
 
     // Weight the normal daily harvest plan by each open district's baseline yield.
     // The district limit below applies independently, before any hours are paid.
-    pub(super) fn harvest_factor(&self, good: usize) -> f64 {
-        let Some(sites) = self.slots.by_good.get(&good) else { return 1. };
+    pub(super) fn harvest_factor(&self, good: ResourceKey) -> f64 {
+        let Some(sites) = self.slots.by_resource.get(&good) else { return 1. };
         let mut base = 0.;
         let mut harvest = 0.;
         for &(i, limit) in sites {
@@ -419,7 +441,7 @@ impl ResourceDay {
         if base > 0. { harvest / base } else { 0. }
     }
 
-    fn remaining_limit(&self, i: usize, good: usize, limit: DailyLimit) -> f64 {
+    fn remaining_limit(&self, i: usize, good: ResourceKey, limit: DailyLimit) -> f64 {
         let id = self.slots.districts[i].id;
         let cap = if limit.crop { limit.base * self.harvest[i] } else { limit.base };
         (cap - self.used.get(&(id, good)).copied().unwrap_or_default()).max(0.)
@@ -441,23 +463,31 @@ impl ResourceDay {
             }
             return total as f64 / 1000.;
         }
+        self.daily_capacity(ResourceKey::Commodity(good), hours_per_unit, district)
+    }
+
+    pub(super) fn sugar_crop_capacity(&self, hours_per_tonne: f64) -> f64 {
+        self.daily_capacity(ResourceKey::SugarCrop, hours_per_tonne, None)
+    }
+
+    fn daily_capacity(&self, good: ResourceKey, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
         self.capacity_for(good, hours_per_unit, district, |i, limit| self.remaining_limit(i, good, limit))
     }
 
     /// Site selection reconstructs the opening roster even during winter.
     /// This estimate never authorizes extraction or credits inventory.
     pub(crate) fn opening_capacity(&self, good: usize, hours_per_unit: f64, district: AdminId) -> f64 {
-        self.capacity_for(good, hours_per_unit, Some(district), |_, limit| limit.base)
+        self.capacity_for(ResourceKey::Commodity(good), hours_per_unit, Some(district), |_, limit| limit.base)
     }
 
-    fn capacity_for(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>,
+    fn capacity_for(&self, good: ResourceKey, hours_per_unit: f64, district: Option<AdminId>,
         available: impl Fn(usize, DailyLimit) -> f64) -> f64 {
         if !hours_per_unit.is_finite() || hours_per_unit <= 0. {
             return 0.;
         }
         let mut located = 0.;
         let mut unlocated_limit = 0.;
-        for &(i, cap) in self.slots.by_good.get(&good).into_iter().flatten() {
+        for &(i, cap) in self.slots.by_resource.get(&good).into_iter().flatten() {
             let id = self.slots.districts[i].id;
             if district.is_some_and(|wanted| wanted != id) {
                 continue;
@@ -510,9 +540,21 @@ impl ResourceDay {
             }
             return (taken as f64 / 1000., worked);
         }
+        let extracted = self.extract_for(ResourceKey::Commodity(good), requested, hours_per_unit, district);
+        (extracted, extracted * hours_per_unit)
+    }
+
+    pub(super) fn harvest_sugar_crop_for_mill(&mut self, tonnes: f64, hours_per_tonne: f64) -> f64 {
+        self.extract_for(ResourceKey::SugarCrop, tonnes, hours_per_tonne, None)
+    }
+
+    fn extract_for(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
+        if !requested.is_finite() || requested <= 0. || !hours_per_unit.is_finite() || hours_per_unit <= 0. {
+            return 0.;
+        }
         let mut extracted = 0.;
-        let Some(entries) = self.slots.by_good.get(&good) else {
-            return (0., 0.);
+        let Some(entries) = self.slots.by_resource.get(&good) else {
+            return 0.;
         };
         for &(i, cap) in entries {
             let id = self.slots.districts[i].id;
@@ -531,7 +573,7 @@ impl ResourceDay {
                 }
             }
         }
-        (extracted, extracted * hours_per_unit)
+        extracted
     }
 }
 
@@ -544,7 +586,7 @@ mod tests {
         Arc::new(DistrictSlots {
             id: AdminId::from_pixel(id).unwrap(), polity: "fixture".into(), parent: None,
             point: [0., 0.], land, limits: limits.iter().map(|&(i, base)| (i, DailyLimit { base, crop: false })).collect(),
-            sea_salt_milli: 0, eligible_limits_milli: BTreeMap::new(),
+            sugar_crop: DailyLimit { base: 0., crop: false }, sea_salt_milli: 0, eligible_limits_milli: BTreeMap::new(),
         })
     }
 
@@ -735,6 +777,111 @@ mod tests {
     }
 
     #[test]
+    fn l1_sugar_requires_fresh_crop_fuel_and_hours_in_formal_local_clearing() {
+        let run = |crop: f64, fuel: f64, hours: u64, open: bool| {
+            let (mut economy, mut inputs) = wheat_market(0., 0.);
+            let mut slot = district(1, 1., &[]);
+            Arc::get_mut(&mut slot).unwrap().sugar_crop.base = crop;
+            let slots = Arc::new(Catchment::from(vec![slot]));
+            let pop = inputs.get_mut("local").unwrap();
+            pop.resources = ResourceDay::new(0, &slots, hours, 1., &BTreeMap::new(), |_| open);
+            pop.hours = pop.resources.available_labor_hours();
+            let node = economy.local.get_mut("local").unwrap();
+            node.goods.get_mut("coal").unwrap().inventory = fuel;
+            node.goods.get_mut("sugar").unwrap().set_price(1_000.);
+            node.set_test_factory_order("sugar", 10.);
+            assert!(!slots.produces(economy.commodity_index("sugar").unwrap()));
+            economy.settle_local_markets(&inputs).unwrap();
+            let node = &economy.local["local"];
+            let sugar = node.goods["sugar"].produced;
+            let coal = node.material_turnover.get("coal").copied().unwrap_or_default();
+            (sugar, coal, node.worked_hours)
+        };
+        for (crop, fuel, hours, open) in [
+            (0., 10., 10_000, true),
+            (10., 0., 10_000, true),
+            (10., 10., 0, true),
+            (10., 10., 10_000, false),
+        ] {
+            assert_eq!(run(crop, fuel, hours, open), (0., 0., 0.));
+        }
+        let (sugar, coal, worked) = run(10., 0.5, 10_000, true);
+        assert!(sugar > 0. && sugar <= 1.);
+        assert!((coal - 0.5 * sugar).abs() <= 1e-12);
+        assert!(worked > 0. && worked <= 10_000.);
+        let (sugar, coal, _) = run(100., 0.125, 10_000, true);
+        assert!((sugar - 0.25).abs() <= 1e-12);
+        assert!((coal - 0.125).abs() <= 1e-12);
+    }
+
+    #[test]
+    fn l1_primary_routes_require_the_matching_resource_and_worked_hours() {
+        use super::super::local::PRIMARY_SHIFT_HOURS;
+        assert_eq!(PRIMARY_SHIFT_HOURS.len(), 16);
+        for &(good, _) in PRIMARY_SHIFT_HOURS {
+            let run = |matching: bool, hours: u64, open: bool| {
+                let (mut economy, mut inputs) = wheat_market(0., 0.);
+                let resource = economy.commodity_index(if matching { good } else { "wheat" }).unwrap();
+                let slots = Arc::new(Catchment::from(vec![district(1, 1., &[(resource, 1.)])]));
+                let pop = inputs.get_mut("local").unwrap();
+                pop.resources = ResourceDay::new(0, &slots, hours, 1., &BTreeMap::new(), |_| open);
+                pop.hours = pop.resources.available_labor_hours();
+                let node = economy.local.get_mut("local").unwrap();
+                node.set_test_factory_order(good, 1.);
+                economy.settle_local_markets(&inputs).unwrap();
+                let node = &economy.local["local"];
+                (node.goods[good].produced, node.worked_hours)
+            };
+            assert_eq!(run(false, 100_000, true).0, 0., "{good}: other resource only");
+            assert_eq!(run(true, 0, true).0, 0., "{good}: no labor");
+            assert_eq!(run(true, 100_000, false).0, 0., "{good}: closed district");
+            let (produced, hours) = run(true, 100_000, true);
+            assert!(produced > 0. && produced <= 1. && hours > 0., "{good}: {produced} / {hours}");
+        }
+    }
+
+    #[test]
+    fn l1_documented_renewable_site_still_needs_matching_land() {
+        let catalog = MarketInputs::load(BTreeMap::new()).unwrap();
+        let registry = serde_json::from_str(include_str!(
+            "../../../../data/world_map/historical/admin_id_registry.json"
+        )).unwrap();
+        let raw: Opening = serde_json::from_slice(include_bytes!(
+            "../../../../data/world_map/historical/district_resources_1900.json"
+        )).unwrap();
+        let opening = ResourceOpening::load(&catalog, &registry).unwrap();
+        let mut zero_pasture_sites = 0;
+        for (id, good, _) in raw.sites.iter().filter(|(_, good, _)| good == "wool") {
+            let (_, _, _, _, _, _, pasture, _) = raw.districts.iter()
+                .find(|row| row.0 == *id).unwrap();
+            if *pasture == 0. {
+                zero_pasture_sites += 1;
+                let slot = &opening.districts[id];
+                let good = catalog.indexes[good];
+                assert!(!slot.supports_working_capacity(good, 1));
+                let slots = Arc::new(Catchment::from(vec![Arc::clone(slot)]));
+                let mut day = ResourceDay::new(0, &slots, 100_000, 1., &BTreeMap::new(), |_| true);
+                assert_eq!(day.extract(good, 1., 1., None), 0.);
+            }
+        }
+        assert!(zero_pasture_sites > 0, "opening must exercise the legacy-site conflict");
+    }
+
+    #[test]
+    fn l1_raw_sugar_crop_is_a_finite_same_shift_resource() {
+        let mut slot = district(1, 1., &[]);
+        Arc::get_mut(&mut slot).unwrap().sugar_crop.base = 10.;
+        let slots = Arc::new(Catchment::from(vec![slot]));
+        let mut day = ResourceDay::new(0, &slots, 160, 1., &BTreeMap::new(), |_| true);
+        assert_eq!(day.available_labor_hours(), 160.);
+        assert_eq!(day.sugar_crop_capacity(16.), 10.);
+        assert_eq!(day.harvest_sugar_crop_for_mill(6., 16.), 6.);
+        assert_eq!(day.harvest_sugar_crop_for_mill(6., 16.), 4.);
+        assert_eq!(day.harvest_sugar_crop_for_mill(1., 16.), 0.);
+        assert_eq!(day.available_labor_hours(), 0.);
+    }
+
+    #[test]
     fn p495c_shift_reallocates_real_harvest_and_buys_grain() {
         let (mut economy, mut pop) = wheat_market(10., 1.);
         let slots = Arc::new(Catchment::from(vec![district(1, 1., &[
@@ -890,7 +1037,7 @@ mod tests {
         let slots = Arc::new(Catchment::from(vec![Arc::new(DistrictSlots {
             id: extraction, polity: "fixture".into(), parent: None, point: [0., 0.],
             land: 1., limits: vec![(0, DailyLimit { base: 1_000., crop: false })],
-            sea_salt_milli: 0, eligible_limits_milli: BTreeMap::new(),
+            sugar_crop: DailyLimit { base: 0., crop: false }, sea_salt_milli: 0, eligible_limits_milli: BTreeMap::new(),
         })]));
 
         // Ten located extraction hours, twenty located workshop hours, and
