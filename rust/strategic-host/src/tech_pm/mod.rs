@@ -167,7 +167,7 @@ impl ProductionMethodCatalog {
         let mut methods = BTreeMap::new();
         let extra = industrial::definitions()?;
         for mut m in file.methods.into_iter().chain(extra.methods.iter().cloned()) {
-            if extra.bridges(&m.id) {
+            if extra.bridges(&m.id) || m.equipment_milli.len() > 1 {
                 for id in &m.requires {
                     crate::tech_v2::catalog_audit::verified_trial_result(id)
                         .map_err(|_| invalid(format!("production method lacks registered technology: {id}")))?;
@@ -185,12 +185,11 @@ impl ProductionMethodCatalog {
                 || m.batches_per_day == 0
                 || m.retrofit_centimes == 0
                 || m.retrofit_days == 0
-                || m.equipment_milli
-                    .keys()
-                    .map(String::as_str)
-                    .ne(["machinery"])
-                || m.equipment_milli["machinery"] == 0
-                || !goods.contains_key("machinery")
+                || !m.equipment_milli.contains_key("machinery")
+                || m.equipment_milli.iter().any(|(id, &q)| {
+                    !matches!(id.as_str(), "machinery" | "steel" | "lumber" | "cement" | "limestone")
+                        || !goods.contains_key(id.as_str()) || !(1..=u32::MAX / 1000).contains(&q)
+                })
                 || crate::formal_population::workforce::production_recipe(&m.recipe).is_none()
             {
                 return Err(bad());
@@ -352,9 +351,10 @@ impl ProductionMethodCatalog {
             .map(|m| {
                 let mut row = m.batch(scale);
                 row.batches_per_day *= lines as u16;
-                let (fee, equipment) = m.capital(lines, scale);
-                row.retrofit_centimes = fee;
-                row.equipment_milli.insert("machinery".into(), equipment);
+                row.retrofit_centimes = m.capital(lines, scale).0;
+                for quantity in row.equipment_milli.values_mut() {
+                    *quantity = (*quantity * lines).div_ceil(scale);
+                }
                 (row.id.clone(), row)
             })
             .collect();

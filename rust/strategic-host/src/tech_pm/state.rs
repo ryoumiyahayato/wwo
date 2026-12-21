@@ -251,6 +251,11 @@ impl FacilityPmState {
         close: OldMethodClose<'_>,
         resources: RetrofitResources<'_>,
     ) -> io::Result<()> {
+        // This convenience entry point carries only machines. Site works also
+        // need their own paid delivery lots at the receiving plant.
+        if catalog.method(target_id)?.equipment_milli.len() != 1 {
+            return Err(invalid("conversion requires delivered site materials"));
+        }
         self.begin_funded(
             catalog, target_id, decision, clock, knows, close, resources, 1, 1, 0,
         )

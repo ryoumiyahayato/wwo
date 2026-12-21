@@ -151,6 +151,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_method_technology(&self) -> io::Result<()> {
+        self.validate_construction_method_technology()?;
         for line in self.enterprises.lines.values() {
             for job in line.state.contracts() {
                 let mut start = crate::formal_clock::GameClock::default();
@@ -515,6 +516,9 @@ impl InitialWorld {
             return Ok(());
         };
         let method = options.method(target)?;
+        if !order.matches_bill(options.method(line.state.current_id())?, method) {
+            return Err(invalid("delivered conversion materials do not match the contract"));
+        }
         self.ledger.ensure_market_seller(&market)?;
         let contractor = Ledger::market_account_id(&market);
         let current = line.state.current_id().to_owned();

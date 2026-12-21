@@ -45,7 +45,14 @@ pub(in crate::formal_bootstrap) struct Order {
     pub lines: u32,
     pub ready: bool,
     pub machinery: i64,
+    quantities: BTreeMap<String, i64>,
     key: String,
+}
+
+impl Order {
+    pub(in crate::formal_bootstrap) fn matches_bill(&self, active: &ProductionMethod, target: &ProductionMethod) -> bool {
+        self.ready && self.quantities == bill(active, target, self.key.ends_with("|works"))
+    }
 }
 
 fn terminal(world: &InitialWorld, center: &str) -> Option<String> {
@@ -56,12 +63,14 @@ fn terminal(world: &InitialWorld, center: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn bill(active: &ProductionMethod, target: &ProductionMethod) -> BTreeMap<String, i64> {
+fn bill(active: &ProductionMethod, target: &ProductionMethod, works: bool) -> BTreeMap<String, i64> {
     let mut goods = target.starting_fuel(active);
-    goods.insert(
-        "machinery".into(),
-        i64::from(target.equipment_milli["machinery"]),
-    );
+    // Old orders keep the sealed bill their payer actually bought.
+    for (id, &qty) in &target.equipment_milli {
+        if works || id == "machinery" {
+            *goods.entry(id.clone()).or_default() += i64::from(qty);
+        }
+    }
     goods
 }
 
@@ -174,7 +183,9 @@ impl InitialWorld {
             return Ok(None);
         };
         let now = self.clock.snapshot().total_minutes;
-        let key = format!("{PREFIX}{now}|{}|{}|{lines}", plant.firm(), target.id);
+        let works = target.equipment_milli.len() > 1;
+        let suffix = if works { "|works" } else { "" };
+        let key = format!("{PREFIX}{now}|{}|{}|{lines}{suffix}", plant.firm(), target.id);
         let policy = self.trade_policy();
         let mut kit = Kit {
             cargo: Vec::new(),
@@ -184,7 +195,7 @@ impl InitialWorld {
         // Each wave owns real stock and a distinct dispatch. Keep the quote
         // read-only until every wave can be paid and booked together.
         let mut receipts = BTreeMap::<String, i64>::new();
-        for (good, mut qty) in bill(plant.method.as_ref().unwrap(), target) {
+        for (good, mut qty) in bill(plant.method.as_ref().unwrap(), target, works) {
             let Some((mass, days, _)) = self.macro_economy.freight_terms(&good) else {
                 return Ok(None);
             };
@@ -440,6 +451,10 @@ impl InitialWorld {
         loan: Option<Vec<RetrofitLoan>>,
     ) -> io::Result<()> {
         let now = self.clock.snapshot().total_minutes;
+        // A payment for the old-format key also owns this order slot.
+        if kit.key().strip_suffix("|works").is_some_and(|old| self.ledger.has_payment_batch(old)) {
+            return Err(invalid("retrofit order already paid"));
+        }
         if let Some(contracts) = &loan {
             let lot = &kit.cargo[0].0;
             let mut lenders = BTreeSet::new();
@@ -614,12 +629,20 @@ impl InitialWorld {
             lines,
             ready: true,
             machinery: 0,
+            quantities: BTreeMap::new(),
             key,
         };
         for lot in lots {
-            order.ready &= matches!(lot.state, FreightState::Delivered { .. });
+            order.ready &= lot.equipment.as_ref().is_some_and(|e| e.hold == order.key)
+                && matches!(lot.state, FreightState::Delivered { .. });
+            let qty = order.quantities.entry(lot.good.clone()).or_default();
+            if let Some(total) = qty.checked_add(lot.quantity_milli) {
+                *qty = total;
+            } else {
+                order.ready = false;
+            }
             if lot.good == "machinery" {
-                order.machinery += lot.quantity_milli;
+                order.machinery = *qty;
             }
         }
         Some(order)
@@ -646,7 +669,10 @@ fn parse_key(key: &str) -> Option<(i64, &str, &str, u32)> {
         parts.next()?,
         parts.next()?.parse().ok()?,
     );
-    parts.next().is_none().then_some(result)
+    match (parts.next(), parts.next()) {
+        (None, None) | (Some("works"), None) => Some(result),
+        _ => None,
+    }
 }
 
 impl InitialWorld {
@@ -804,7 +830,7 @@ impl InitialWorld {
                 previous = line.state.current_id();
             }
             if target == previous
-                || goods != bill(options.method(previous)?, options.method(target)?)
+                || goods != bill(options.method(previous)?, options.method(target)?, key.ends_with("|works"))
             {
                 return Err(bad());
             }

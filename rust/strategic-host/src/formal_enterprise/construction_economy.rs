@@ -20,6 +20,8 @@ pub(crate) struct ConstructionEconomy {
     cost: i64,
     building_minutes: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    work_method: Option<WorkMethod>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     settled: Option<SettledConstruction>,
 }
 
@@ -28,6 +30,18 @@ pub(crate) struct ConstructionEconomy {
 struct SettledConstruction {
     delivery: Option<i64>,
     materials_paid: Vec<i64>,
+}
+
+// None is the original hand-built contract and retains its wire representation.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+enum WorkMethod { PoweredHoist }
+
+fn build_minutes(area: u32, method: Option<WorkMethod>) -> i64 {
+    let shifts = match method {
+        None => area.div_ceil(36),
+        Some(WorkMethod::PoweredHoist) => 1 + area.div_ceil(72), // erect the rig, then raise two bays per shift
+    };
+    i64::from(shifts) * MINUTES_PER_DAY
 }
 
 impl ConstructionStart {
@@ -126,15 +140,15 @@ impl InitialWorld {
                 .filter(|a| a.account_id == format!("account:treasury:{owner}")).map(|a| a.account_id),
             None => self.organization(&project.organization).and_then(|o| o.account.as_deref()),
         }.ok_or_else(|| invalid("construction requires a registered payer"))?;
+        let work_method = self.construction_work_method(project, &place);
         Ok(ConstructionEconomy {
-            settled: None, place, plant, payment_id: project.id.clone(), payer: payer.into(),
+            settled: None, work_method, place, plant, payment_id: project.id.clone(), payer: payer.into(),
             contractor: format!("account:market_receipts:{market}"),
             kind: if government.is_some() { "public_construction" } else { "capital_equipment" }.into(),
             contract_minute: self.clock.snapshot().total_minutes,
             // Simulation assumptions: one centime/m² for the work, plus spot materials.
-            // A complete active day builds 36 m².
             cost: i64::from(project.footprint_m2),
-            building_minutes: i64::from(project.footprint_m2.div_ceil(36)) * MINUTES_PER_DAY,
+            building_minutes: build_minutes(project.footprint_m2, work_method),
         })
     }
 
@@ -164,6 +178,9 @@ impl InitialWorld {
                 Some(e) => e.clone(),
                 None => {
                     let Ok(mut e) = self.prepare_construction_economy(&project, None) else { continue };
+                    // The original contract predates the hoist option.
+                    e.work_method = None;
+                    e.building_minutes = build_minutes(project.footprint_m2, None);
                     if self.ledger.has_payment(&project.id, &e.payer, &e.contractor, e.cost, &e.kind, &project.id) {
                         e.contract_minute = self.ledger.payment_minute(&project.id).unwrap();
                     } else {
@@ -217,13 +234,26 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(in crate::formal_bootstrap) fn validate_construction_method_technology(&self) -> io::Result<()> {
+        // Called after organization research is restored, not before.
+        for record in self.construction_records() {
+            if let Some(e) = record.economy.as_ref().filter(|e| e.work_method.is_some()) {
+                if !self.technology_known_by(&record.project.organization, "machine_tools", e.contract_minute / MINUTES_PER_DAY) {
+                    return Err(invalid("hoisted construction lacks the sponsor's process knowledge"));
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(in crate::formal_bootstrap) fn restore_constructed_enterprises(&mut self) -> io::Result<()> {
         for record in self.enterprises.construction.0.values() {
             self.validate_construction_delivery(record)?;
             let Some(e) = &record.economy else { continue };
             let (place, expected) = self.construction_plant(&record.project)?;
             if place != e.place || expected != e.plant || e.cost != i64::from(record.project.footprint_m2)
-                || e.building_minutes != i64::from(record.project.footprint_m2.div_ceil(36)) * MINUTES_PER_DAY
+                || e.building_minutes != build_minutes(record.project.footprint_m2, e.work_method)
+                || e.work_method.is_some() && record.project.footprint_m2 < 144
                 || e.contract_minute < record.transitions.first().map_or(i64::MAX, |t| t.minute)
                 || e.contract_minute > self.clock.snapshot().total_minutes || !self.construction_paid(record)
                 || !matches!(e.kind.as_str(), "capital_equipment" | "public_construction")
