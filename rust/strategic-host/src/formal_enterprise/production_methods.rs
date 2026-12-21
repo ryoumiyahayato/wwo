@@ -1015,7 +1015,7 @@ mod tests {
                 // ordinary market plant constructor against an existing district.
                 assert_eq!(recipe, "paper_mill");
                 let (host, _) = w.industrial_plants().find(|(p, _)| p.recipe == "steelworks").unwrap();
-                let center = w.credit_center(host).unwrap();
+                let center = w.credit_center(host).unwrap_or_else(|_| w.macro_economy.markets()[&host.polity].id.clone());
                 let row = crate::formal_population::workforce::production_recipe(recipe).unwrap();
                 let paper = crate::formal_enterprise::IndustrialPlant::market_plant(
                     &center, "纸厂", &host.polity, &host.district, host.district_id, &host.labor_pool,
@@ -1101,26 +1101,28 @@ mod tests {
             stock.goods.get_mut(output).unwrap().set_price(1_000.);
             stock.producer_cash = 100_000.;
             stock.set_test_factory_order(output, 100.);
-            let opening = w.macro_economy.domestic_supply_shortfall(&center, output);
+            let opening = w.macro_economy.commissioning_shortfall(&center, output);
+            assert!(opening > projected.outputs[output] as f64 / 1000.);
+            let minute = completed.snapshot().total_minutes + 1;
             match w.macro_economy.process_industrial_materials_with_wages(
-                &projected, &center, shift(), 10_000, true, None, None, &mut w.ledger, now + 1, None,
+                &projected, &center, shift(), 10_000, true, None, None, &mut w.ledger, minute, None,
             )? {
                 IndustrialRun::Stopped(StopReason::MissingMaterials, Some(a)) => {
                     assert!(a.missing_materials.iter().any(|m| m.good == key_input));
                 }
                 _ => panic!("{recipe}: real production must stop without {key_input}"),
             }
-            assert_eq!(w.macro_economy.domestic_supply_shortfall(&center, output), opening);
+            assert_eq!(w.macro_economy.commissioning_shortfall(&center, output), opening);
 
             let required = projected.inputs[key_input] as f64 / 1000.;
             let supply = required + 1.;
             w.macro_economy.set_test_local_inventory(&center, key_input, supply);
             assert!(matches!(w.macro_economy.process_industrial_materials_with_wages(
-                &projected, &center, shift(), 10_000, true, None, None, &mut w.ledger, now + 1, None,
+                &projected, &center, shift(), 10_000, true, None, None, &mut w.ledger, minute, None,
             )?, IndustrialRun::Produced(1)), "{recipe}: funded and physically supplied batch");
             let goods = &w.macro_economy.local[&center].goods;
             assert!((goods[key_input].inventory - (supply - required)).abs() <= 1e-12);
-            let after = w.macro_economy.domestic_supply_shortfall(&center, output);
+            let after = w.macro_economy.commissioning_shortfall(&center, output);
             assert!((opening - after - projected.outputs[output] as f64 / 1000.).abs() <= 1e-12);
             assert_eq!(w.ledger.cash_conservation(), money_before, "{recipe}");
         }

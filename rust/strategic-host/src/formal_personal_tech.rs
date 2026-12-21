@@ -142,7 +142,7 @@ impl InitialWorld {
         let methods = catalog()
             .methods()
             .filter_map(|m| {
-                if !m.required_technologies().any(|id| tree[id].category == category) {
+                if !m.requires.iter().any(|id| tree[id].category == category) {
                     return None;
                 }
                 let status = if line.is_some_and(|l| l.current_id() == m.id) {
@@ -153,7 +153,7 @@ impl InitialWorld {
                 {
                     MethodStatus::Converting
                 } else {
-                    let researching = m.required_technologies().any(|id| current == Some(id));
+                    let researching = m.requires.iter().any(|id| current == Some(id.as_str()));
                     if !m.unlocked(self.clock, |id| {
                         current == Some(id) || self.technology_known_by(owner, id, self.clock.current_day())
                     }) {

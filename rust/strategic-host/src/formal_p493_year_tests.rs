@@ -757,7 +757,7 @@ fn formal_bridge_wwob_45_plus_45() -> io::Result<()> {
     write_native_slot(&immediate, &resumed)?;
     let d45 = std::fs::read(&checkpoint)?;
     assert!(d45.starts_with(b"WWOB\x02"));
-    assert_eq!(std::fs::read(immediate)?, d45, "D45 re-encode mismatch");
+    assert!(std::fs::read(immediate)? == d45, "D45 re-encode mismatch");
 
     let direct = run(&mut world, 46, 90, "PM bridge uninterrupted", &mut stats)?;
     let replay = run(&mut resumed, 46, 90, "PM bridge read-back", &mut stats)?;
@@ -767,7 +767,7 @@ fn formal_bridge_wwob_45_plus_45() -> io::Result<()> {
     write_native_slot(&b, &resumed)?;
     let d90 = std::fs::read(&a)?;
     assert!(d90.starts_with(b"WWOB\x02"));
-    assert_eq!(std::fs::read(b)?, d90, "D45 + 45 replay differs");
+    assert!(std::fs::read(b)? == d90, "D45 + 45 replay differs");
     println!("PM_BRIDGE markets={count} d45_bytes={} d90_bytes={} cash_zero_days=90 replay_zero_days=45 goods=65 max_relative={:e} max_raw={:e}",
         d45.len(), d90.len(), stats.max_relative, pre.max(direct).max(replay));
     Ok(())
