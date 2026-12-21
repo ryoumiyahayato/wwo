@@ -245,6 +245,20 @@ pub struct CommercialMarketSite {
 }
 
 impl InitialWorld {
+    /// Currently assigned resident headcounts in registered districts of an
+    /// opening population unit. These are operating counts, not census-source
+    /// rows; an observed pool with only a broad scope may still be absent.
+    pub fn resident_counts_by_district(&self, unit: &str) -> Option<BTreeMap<AdminId, u64>> {
+        self.population.totals().get(unit)?;
+        let mut counts = BTreeMap::new();
+        for node in self.administrative_market_book()?.nodes.values().filter(|n| n.unit == unit) {
+            for (&id, &n) in &node.population.district_residents {
+                *counts.entry(id).or_default() += n;
+            }
+        }
+        Some(counts)
+    }
+
     pub fn commercial_market_sites(&self) -> impl Iterator<Item = CommercialMarketSite> {
         let layout = self.market_layout;
         commercial_cities().iter().map(move |city| CommercialMarketSite {

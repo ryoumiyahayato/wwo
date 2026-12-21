@@ -36,6 +36,7 @@ fn subpopulation_full_map_opening() -> io::Result<()> {
             plain_count += 1;
             plain_residents += value;
             assert!(book.district_shares.contains_key(unit), "no district plan for {unit}");
+            assert_eq!(world.resident_counts_by_district(unit).unwrap().values().sum::<u64>(), value, "{unit}");
         }
     }
     assert_eq!(markets.values().sum::<u64>(), world.population.global_total());
