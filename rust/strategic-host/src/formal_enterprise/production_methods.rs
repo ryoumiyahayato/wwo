@@ -569,6 +569,8 @@ mod tests {
         funded_by(1_000_000)
     }
 
+    mod batch2_tests { include!("batch2_production_tests.rs"); }
+
     mod p493 {
         include!("retrofit_loan_tests.rs");
     }
