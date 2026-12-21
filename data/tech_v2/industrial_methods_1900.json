@@ -1,0 +1,210 @@
+{
+  "marine_sites": [
+    "cunard",
+    "p_and_o",
+    "china_merchants",
+    "nippon_yusen",
+    "union_steamship_nz",
+    "northern_steamship_nz"
+  ],
+  "methods": [
+    {
+      "id": "coal_mine.steam_drainage",
+      "recipe": "coal_mine",
+      "name_zh": "蒸汽排水与机械提升",
+      "requires": [
+        "machine_tools"
+      ],
+      "inputs_milli": {
+        "coal": 500,
+        "timber": 400,
+        "machinery": 10
+      },
+      "labor": [
+        {
+          "occupation_id": "laborer",
+          "workers": 380
+        },
+        {
+          "occupation_id": "skilled_worker",
+          "workers": 200
+        },
+        {
+          "occupation_id": "skilled_worker",
+          "skill_id": "engineering",
+          "workers": 45
+        }
+      ],
+      "hours_per_worker": 8,
+      "batches_per_day": 1,
+      "primary_output": "coal",
+      "outputs_milli": {
+        "coal": 25000
+      },
+      "losses_milli": {},
+      "source_kg": {
+        "deposit": 25000
+      },
+      "residue_kg": 935,
+      "retrofit_centimes": 24500,
+      "retrofit_days": 32,
+      "equipment_zh": "井下排水泵、锅炉与提升绞车",
+      "equipment_milli": {
+        "machinery": 3400
+      }
+    },
+    {
+      "id": "chemical_works.phosphate_acidulation",
+      "recipe": "chemical_works",
+      "name_zh": "磷肥联产工场",
+      "requires": [
+        "chemical_processing",
+        "superphosphate"
+      ],
+      "inputs_milli": {
+        "phosphate_guano": 3100,
+        "sulfur": 640,
+        "coal": 420
+      },
+      "labor": [
+        {
+          "occupation_id": "laborer",
+          "workers": 270
+        },
+        {
+          "occupation_id": "skilled_worker",
+          "workers": 230
+        },
+        {
+          "occupation_id": "skilled_worker",
+          "skill_id": "engineering",
+          "workers": 60
+        }
+      ],
+      "hours_per_worker": 8,
+      "batches_per_day": 1,
+      "primary_output": "industrial_chemicals",
+      "outputs_milli": {
+        "industrial_chemicals": 5060
+      },
+      "losses_milli": {},
+      "source_kg": {
+        "air_water": 1320
+      },
+      "residue_kg": 420,
+      "retrofit_centimes": 36500,
+      "retrofit_days": 42,
+      "equipment_zh": "硫酸铅室、磷矿磨机与熟化仓",
+      "equipment_milli": {
+        "machinery": 4400
+      }
+    },
+    {
+      "id": "freight_network.marine_compound",
+      "recipe": "freight_network",
+      "name_zh": "复胀轮船",
+      "requires": [
+        "ironworks",
+        "machine_tools"
+      ],
+      "inputs_milli": {
+        "coal": 2000,
+        "machinery": 10,
+        "steel": 25
+      },
+      "labor": [
+        {
+          "occupation_id": "laborer",
+          "workers": 65
+        },
+        {
+          "occupation_id": "skilled_worker",
+          "workers": 50
+        },
+        {
+          "occupation_id": "skilled_worker",
+          "skill_id": "engineering",
+          "workers": 12
+        }
+      ],
+      "hours_per_worker": 8,
+      "batches_per_day": 1,
+      "primary_output": "freight_service",
+      "outputs_milli": {
+        "freight_service": 149940
+      },
+      "losses_milli": {},
+      "source_kg": {},
+      "residue_kg": 2060,
+      "retrofit_centimes": 23000,
+      "retrofit_days": 30,
+      "equipment_zh": "船用锅炉、汽缸机组与推进轴",
+      "equipment_milli": {
+        "machinery": 3400
+      }
+    },
+    {
+      "id": "freight_network.marine_triple",
+      "recipe": "freight_network",
+      "name_zh": "三胀轮船",
+      "requires": [
+        "ironworks",
+        "machine_tools"
+      ],
+      "inputs_milli": {
+        "coal": 1400,
+        "machinery": 10,
+        "steel": 25
+      },
+      "labor": [
+        {
+          "occupation_id": "laborer",
+          "workers": 55
+        },
+        {
+          "occupation_id": "skilled_worker",
+          "workers": 52
+        },
+        {
+          "occupation_id": "skilled_worker",
+          "skill_id": "engineering",
+          "workers": 15
+        }
+      ],
+      "hours_per_worker": 8,
+      "batches_per_day": 1,
+      "primary_output": "freight_service",
+      "outputs_milli": {
+        "freight_service": 150540
+      },
+      "losses_milli": {},
+      "source_kg": {},
+      "residue_kg": 1460,
+      "retrofit_centimes": 40000,
+      "retrofit_days": 48,
+      "equipment_zh": "船用锅炉、汽缸机组与推进轴",
+      "equipment_milli": {
+        "machinery": 5300
+      }
+    }
+  ],
+  "hulls": {
+    "freight_network.marine_compound": {
+      "deadweight_kg": 152000,
+      "bunker_kg": 5000,
+      "stores_kg": 60,
+      "reference_km": 100,
+      "coal_kg_per_km": 20
+    },
+    "freight_network.marine_triple": {
+      "deadweight_kg": 152000,
+      "bunker_kg": 5000,
+      "stores_kg": 60,
+      "reference_km": 100,
+      "coal_kg_per_km": 14
+    }
+  },
+  "bridge_methods": [
+    "chemical_works.solvay"
+  ]
+}

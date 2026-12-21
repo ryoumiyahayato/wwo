@@ -98,6 +98,10 @@ impl Deposit {
     pub fn discovered(&self) -> bool { self.state.discovered_on.is_some() }
     pub fn deep_surveyed(&self) -> bool { self.state.deep_surveyed_on.is_some() }
 
+    pub(crate) fn shallow_limit_milli(&self) -> u64 {
+        self.daily_limit_milli().min(self.shallow.saturating_sub(self.extracted_milli()))
+    }
+
     pub fn daily_limit_milli(&self) -> u64 {
         self.working_capacity().min(self.reserve_milli())
     }

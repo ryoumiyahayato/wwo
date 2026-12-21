@@ -6,6 +6,7 @@ use std::{
     io,
 };
 
+pub mod industrial;
 mod economics;
 mod state;
 pub use economics::{DailyAccount, Decision, Estimate, LocalTerms, MarketPrices};
@@ -164,7 +165,14 @@ impl ProductionMethodCatalog {
         let jobs: Jobs = serde_json::from_str(JOBS)?;
         let file: File = serde_json::from_str(data)?;
         let mut methods = BTreeMap::new();
-        for mut m in file.methods {
+        let extra = industrial::definitions()?;
+        for mut m in file.methods.into_iter().chain(extra.methods.iter().cloned()) {
+            if extra.bridges(&m.id) {
+                for id in &m.requires {
+                    crate::tech_v2::catalog_audit::verified_trial_result(id)
+                        .map_err(|_| invalid(format!("production method lacks registered technology: {id}")))?;
+                }
+            }
             let bad = || invalid(format!("invalid production method: {}", m.id));
             if m.id.is_empty()
                 || methods.contains_key(&m.id)
@@ -240,7 +248,7 @@ impl ProductionMethodCatalog {
                 "oil_well" => Some("deposit"),
                 "timber_camp" => Some("forest"),
                 "farm_livestock" => Some("pasture"),
-                _ if m.id == "chemical_works.haber" => Some("air_water"),
+                _ if matches!(m.id.as_str(), "chemical_works.haber" | "chemical_works.phosphate_acidulation") => Some("air_water"),
                 _ => None,
             };
             if m.source_kg.keys().map(String::as_str).ne(expected_source)
@@ -277,6 +285,7 @@ impl ProductionMethodCatalog {
         {
             return Err(invalid("missing legacy production method"));
         }
+        extra.validate(&methods)?;
         Ok(Self { methods })
     }
 
