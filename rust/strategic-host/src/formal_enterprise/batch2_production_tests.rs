@@ -13,7 +13,7 @@ fn batch2_actual_shifts_withhold_each_missing_input_and_book_accurate_bills() ->
         let target_method=catalog().method(target)?;
         let base=w.industrial_plants().map(|(p,_)|p)
             .find(|p|p.recipe==target_method.recipe && p.batch_scale()==1 &&
-                crate::tech_pm::industrial::site_allows(p.site().trim_start_matches("site:"),target))
+                crate::tech_pm::industrial::site_allows(p.registered_key(),target))
             .expect("representative registered plant").clone();
         let center=w.credit_center(&base).unwrap_or_else(|_|w.macro_economy.markets()[&base.polity].id.clone());
         let market=w.macro_economy.markets()[&base.polity].id.clone();

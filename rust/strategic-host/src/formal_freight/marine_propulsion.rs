@@ -12,7 +12,7 @@ impl InitialWorld {
         let Some(account) = route.carrier_account_id.as_deref() else { return Ok(None); };
         if !route.legs.iter().any(|l| l.mode == TransportMode::Shipping) { return Ok(None); }
         let Some(line) = self.enterprises.lines.values().find(|line| line.plant.recipe == "freight_network"
-            && tech_pm::industrial::site_allows(line.plant.site().trim_start_matches("site:"), "freight_network.marine_compound")
+            && tech_pm::industrial::site_allows(line.plant.registered_key(), "freight_network.marine_compound")
             && line.plant.account() == account) else { return Ok(None); };
         if line.state.retrofit().is_some() || self.enterprises.stopped.contains(&line.plant.firm()) {
             return Err(invalid("船厂停航，无法承运。"));
@@ -60,4 +60,50 @@ impl InitialWorld {
             ], minute, &BTreeMap::new()))
         })
     }
+}
+
+#[cfg(test)]
+#[test]
+fn batch2_named_voyage_refuses_missing_bunker_then_debits_real_shipowner_and_books_only_once() -> io::Result<()> {
+    use crate::formal_bootstrap::WorldBootstrap;
+    let mut b=WorldBootstrap::load()?;
+    let investor="person:formal_generated_country_fra_0001";
+    *b.residents.get_mut(investor).unwrap()=1_000_000;
+    let mut w=b.create("empire_of_japan")?;
+    let minute=w.clock.snapshot().total_minutes;
+    let source=w.ledger.default_account(investor).unwrap().account_id.to_owned();
+    let firm="firm:nippon_yusen";
+    let carrier=w.ledger.default_account(firm).unwrap().account_id.to_owned();
+    w.ledger.transfer("test:marine:cash",&source,&carrier,100_000,minute,"capital_equipment",firm)?;
+    let good="tea";
+    let ask=w.quote_stock(good,1000)?.unit_centimes;
+    let lot=w.buy_freight(good,1000,ask)?;
+    let plan=w.quote_freight(lot,"area:qing_empire",ModeSet::ALL)?.with_carrier_account(carrier.clone());
+    let expected=w.marine_manifest(&plan,good,1000)?.expect("named coastal passage");
+    assert!(expected.coal_kg>0);
+    let Bunker{unit,center,coal_kg,..}=expected;
+    let market=w.macro_economy.markets()[&unit].id.clone();
+    let budget=w.ledger.cash_conservation();
+    w.macro_economy.set_test_local_inventory(&center,"coal",0.);
+    let before=w.ledger.default_account(firm).unwrap().cash;
+    let owner=w.balance().unwrap().cash;
+    assert!(w.dispatch_quoted_freight(lot,plan.clone()).is_err());
+    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before);
+    assert_eq!(w.balance().unwrap().cash,owner);
+    assert!(matches!(w.freight.lots[&lot].state,FreightState::Purchased));
+    let available=coal_kg as f64/1000.+1.;
+    w.macro_economy.set_test_local_inventory(&center,"coal",available);
+    let cost=w.macro_economy.construction_input_quote(&unit,&center,"coal",coal_kg)?;
+    let seller=w.ledger.market_cash(&market);
+    let fare=plan.fare_centimes();
+    let id=w.dispatch_quoted_freight(lot,plan.clone())?;
+    assert_eq!(w.ledger.market_cash(&market),seller+cost);
+    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before-cost);
+    assert_eq!(w.balance().unwrap().cash,owner-fare);
+    assert_eq!(w.ledger.cash_conservation(),budget);
+    assert!((w.macro_economy.local[&center].goods["coal"].inventory-1.).abs()<=1e-12);
+    assert!(w.ledger.has_payment(&format!("marine_bunker:{id}"),&carrier,&Ledger::market_account_id(&market),cost,"goods","coal"));
+    assert!(w.dispatch_quoted_freight(lot,plan).is_err());
+    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before-cost);
+    Ok(())
 }

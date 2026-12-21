@@ -178,6 +178,8 @@ impl IndustrialPlant {
         Some((&first.commodity_id, first.units * ratio / f64::from(self.batch_scale())))
     }
 
+    pub(crate) fn registered_key(&self) -> &str { &self.key }
+
     pub fn organization(&self) -> String {
         format!("organization:{}", self.key)
     }
