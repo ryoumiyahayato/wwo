@@ -1,5 +1,4 @@
-//! Shared loading animation. All geometry is in the 1900 mock-up's logical units.
-use crate::overlay::Mesh;
+//! Native startup dialog animation in the 1900 mock-up's logical units.
 use std::{f32::consts::PI, sync::LazyLock};
 use tiny_skia::{
     Color, FillRule::Winding, GradientStop, LinearGradient, Mask, Paint, Path, PathBuilder,
@@ -255,17 +254,4 @@ pub(crate) fn sand_pixels(
             pixel(left+x as i32, top+y as i32, [p.red(), p.green(), p.blue(), p.alpha()]);
         }
     }
-}
-
-pub(crate) fn hourglass(mesh: &mut Mesh, seconds: f32, center: [f32; 2], scale: f32) {
-    sand_pixels(seconds, center, scale, |x,y,rgba| {
-        mesh.rect(x as f32, y as f32, 1., 1., rgba);
-    });
-}
-
-pub(crate) fn draw(mesh: &mut Mesh, seconds: f32, center: [f32; 2], scale: f32, bar: [f32; 4]) {
-    sweep(seconds, bar, [98,94,80], |x,y,w,h,rgba| {
-        mesh.rect(x as f32, y as f32, w as f32, h as f32, rgba);
-    });
-    hourglass(mesh, seconds, center, scale);
 }

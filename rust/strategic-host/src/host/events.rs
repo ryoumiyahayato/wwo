@@ -325,6 +325,8 @@ impl Host {
                     self.hud_action(HudCommand::Page(HudPage::Map));
                 }else if self.details{
                     self.details=false;
+                }else if self.mode==Mode::Economic && self.logistics_ui.active(){
+                    self.logistics_ui.reset();
                 }else if self.selected.is_some(){
                     self.select(None);
                 }else if self.transport_selection.is_some(){
@@ -449,7 +451,8 @@ impl Host {
         let connected=self.state.session.is_some();
         // Ordinary ticks use the day and administration revision as the palette key.
         if loaded || had_session!=connected {
-            self.freight_overlay=None;
+            self.logistics=Default::default();
+            self.logistics_ui=Default::default();
             self.last_palette=None;
             self.thematic.invalidate();
             if self.population_debug.as_ref().is_some_and(|panel| panel.page == pop_debug_ui::Page::Market) {
@@ -472,11 +475,9 @@ impl Host {
             if let Some(catalogue)=&mut self.city_models { catalogue.idle_plans(); }
             self.battle_terrain = None;
             if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
-            if connected && self.lobby_page == lobby::Page::Prologue && self.opening_nav.departure_cloud.is_some() {
-                self.opening_nav.arrival_cloud = self.opening_nav.departure_cloud.take().map(|_| now);
-            } else if connected {
-                self.loading_fade = Some(now);
-                self.loading_status = "正在载入世界与历史档案，请稍候…".into();
+            if connected {
+                self.opening_nav.departure_cloud = None;
+                self.opening_nav.arrival_cloud = (!self.hud.reduce_opening_motion).then_some(now);
             }
             self.prologue = None;
             self.hud=Hud{fullscreen:self.hud.fullscreen,volume:self.hud.volume,english:self.hud.english,reduce_opening_motion:self.hud.reduce_opening_motion,map_style_theme:self.hud.map_style_theme,..Hud::default()};
@@ -1440,9 +1441,8 @@ impl ApplicationHandler<HostEvent> for Host {
         let profile_flag_deadline = (profile_active && !selection_profile_flag).then_some(())
             .filter(|_| false);
         let _ = profile_flag_deadline;
-        let animated=self.loading() || clock_animating || selection_profile_flag;
-        let transitioning = self.loading_fade.is_some_and(|t| t.elapsed() < Duration::from_millis(320))
-            || self.opening_transition_active();
+        let animated=clock_animating || selection_profile_flag;
+        let transitioning = self.opening_transition_active();
         let clock_moving = self.hud.mechanical.moving();
         let mut redraw_deadline=None;
         let mut map_release_deadline=None;
@@ -1517,7 +1517,8 @@ impl ApplicationHandler<HostEvent> for Host {
         #[cfg(not(windows))]
         let worker_pending = false;
         let sim_wake = running_sim || worker_pending || self.dirty;
-        if fast || transitioning || animated || sim_wake || polling_mode || redraw_deadline.is_some() {
+        // A held cloud needs worker polling but no animation redraws.
+        if fast || transitioning || animated || self.loading() || sim_wake || polling_mode || redraw_deadline.is_some() {
             let globe_auto = self.in_lobby() && !self.hud.reduce_opening_motion
                 && self.lobby_page == lobby::Page::Selection
                 && self.selection_globe_rotating(now);

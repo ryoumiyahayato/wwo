@@ -1,0 +1,537 @@
+use crate::{formal_ui::Display, overlay::Mesh, transport_ui::ObjectId, ui::{Action,Hit}};
+use wwo_map_lab::{formal_bootstrap::{InitialWorld, freight::{FreightState, logistics::*}},
+    transport::{ModeSet, operations::Plan}};
+
+#[derive(Clone,Copy)]
+pub enum Command { Overview, Good(i32), Heat, Shop, Quantity(i64), Preview, PauseQuote, Reset, Dispatch,
+    NextLot, Reroute(u64), CommerceLot(u64) }
+
+#[derive(Default)]
+pub struct State {
+    pub good: Option<String>,
+    pub debug: bool,
+    pub heat: bool,
+    pub selected: Option<ObjectId>,
+    pub hover: Option<ObjectId>,
+    pub preview_edges: Vec<String>,
+    viewer: Option<(String,bool,bool,Option<String>)>,
+    recheck: bool,
+    detail: Option<LogisticsEdgeDetail>,
+    detail_key: Option<(String,Option<String>,bool,String,i64)>,
+    origin: Option<String>,
+    destination: Option<String>,
+    shops: Vec<String>,
+    held: Vec<u64>,
+    quantity: i64,
+    preview: Option<ShipmentPreview>,
+    reroute: Option<u64>,
+    plan: Option<Plan>,
+    quoted_at: Option<i64>,
+    note: String,
+}
+
+fn denied(reason:DenyReason)->&'static str {
+    match reason {
+        DenyReason::Unauthorized=>"无权调度该商号",
+        DenyReason::InvalidRoute=>"起讫站、货品或货量不符",
+        DenyReason::NoCash=>"商号资金不足",
+        DenyReason::NoStock=>"发货地可售库存不足",
+        DenyReason::Blocked=>"商号停业或运输受阻",
+        DenyReason::LowMargin=>"预计净利不足",
+        DenyReason::NoPublishedQuote=>"尚无目的地行情电报",
+        DenyReason::NoFundedDemand=>"买方需求或收购资金不足",
+    }
+}
+
+fn telegram_age(now:i64,observed:i64)->Option<String> {
+    let minutes=now.checked_sub(observed).filter(|age|*age>=0 && observed>=0)?;
+    Some(format!("{}时{}分",minutes/60,minutes%60))
+}
+
+fn confirmable(paused:bool,now:i64,quoted_at:Option<i64>)->bool {
+    paused && quoted_at==Some(now)
+}
+
+impl State {
+    pub fn clear_scope(&mut self) {
+        self.reset();
+        self.viewer=None;
+        self.hover=None;
+        self.invalidate_detail();
+    }
+
+    pub fn invalidate_detail(&mut self) {
+        self.recheck=true;
+        self.detail=None;
+        self.detail_key=None;
+    }
+
+    pub fn sync_viewer(&mut self,w:&InitialWorld) {
+        let actor=&w.player().id;
+        let readable=w.can_read_translated_records();
+        let place=w.player_current_place();
+        if self.viewer.as_ref().is_some_and(|(id,alive,reading,location)|
+            id!=actor || *alive!=w.player_alive() || *reading!=readable || location.as_deref()!=place) {
+            self.clear_scope();
+        }
+        self.viewer.get_or_insert_with(||(actor.clone(),w.player_alive(),readable,place.map(str::to_owned)));
+        let recheck=std::mem::take(&mut self.recheck);
+        if recheck && (
+            self.shops.iter().any(|org|!w.organization_can_manage(org,actor))
+            || self.reroute.is_some_and(|id|!w.freight_lots().any(|lot|lot.id==id))) {
+            self.reset();
+            self.note=denied(DenyReason::Unauthorized).into();
+        }
+        if recheck && self.reroute.is_none() && self.destination.is_none() {self.refresh_held(w);}
+    }
+
+    pub fn set_hover(&mut self, hit:Option<ObjectId>, w:&InitialWorld) {
+        let actor=&w.player().id;
+        self.hover = hit;
+        let Some(ObjectId::Segment(edge)) = self.hover.as_ref().or(self.selected.as_ref()) else {
+            self.detail=None;
+            self.detail_key=None;
+            return;
+        };
+        // Same-day route, access and policy changes invalidate via Logistics::update.
+        let day=w.clock().current_day();
+        if self.detail_key.as_ref().is_some_and(|(id,good,debug,owner,t)|
+            id==edge && good==&self.good && *debug==self.debug && owner==actor && *t==day) {return;}
+        let scope=if self.debug {ViewerScope::DebugGlobal} else {ViewerScope::Player{actor_id:actor}};
+        self.detail=w.query_edge_detail(scope,LogisticsQuery{good:self.good.as_deref()},edge).ok().flatten();
+        self.detail_key=Some((edge.clone(),self.good.clone(),self.debug,actor.clone(),day));
+    }
+
+    pub fn active(&self)->bool { self.selected.is_some() || self.origin.is_some() || !self.note.is_empty() }
+
+    pub fn reset(&mut self) {
+        self.selected=None;
+        self.origin=None;
+        self.destination=None;
+        self.shops.clear();
+        self.held.clear();
+        self.quantity=1000;
+        self.reroute=None;
+        self.clear_quote();
+    }
+
+    fn clear_quote(&mut self) {
+        self.quoted_at=None;
+        self.note.clear();
+        self.preview=None;
+        self.preview_edges.clear();
+        self.plan=None;
+    }
+
+    fn refresh_held(&mut self,w:&InitialWorld) {
+        self.held.clear();
+        let Some(from)=&self.origin else {return;};
+        if !w.can_read_translated_records(){return;}
+        // Global map visibility does not confer the right to inspect a private lot.
+        self.held.extend(w.freight_lots().filter(|lot|
+            self.good.as_ref().is_none_or(|g|g==&lot.good)
+            && matches!(&lot.state,FreightState::Interrupted{place} if place==from))
+            .map(|lot|lot.id));
+    }
+
+    pub fn reroute(&mut self,w:&InitialWorld,id:u64) {
+        self.reset();
+        let Some(lot)=w.freight_lots().find(|lot|lot.id==id) else {self.note="货批不存在".into();return;};
+        let from=match &lot.state {
+            FreightState::Interrupted{place}=>place,
+            FreightState::Delivered{destination}=>destination,
+            FreightState::Purchased=>&lot.origin,
+            _=>{self.note="该批货物无法改道".into();return;}
+        };
+        self.reroute=Some(id);
+        self.good=Some(lot.good.clone());
+        self.quantity=lot.quantity_milli;
+        self.origin=Some(from.clone());
+        self.selected=Some(ObjectId::Node(from.clone()));
+    }
+
+    pub fn pick(&mut self,w:&mut InitialWorld,hit:ObjectId,observer:bool) {
+        self.selected=Some(hit.clone());
+        let ObjectId::Node(node)=hit else {return;};
+        if observer {return;}
+        self.clear_quote();
+        if self.origin.is_some() {
+            self.destination=Some(node);
+            self.quote(w);
+            return;
+        }
+        self.origin=Some(node.clone());
+        self.quantity=1000;
+        self.refresh_held(w);
+        self.shops=w.shipment_merchants(&w.player().id,&node).unwrap_or_default();
+        if !self.shops.is_empty() && self.held.is_empty() && self.good.is_none(){self.choose_good(w);}
+    }
+
+    fn choose_good(&mut self,w:&InitialWorld) {
+        let Some(org)=self.shops.first().and_then(|id|w.organization(id)) else {
+            self.note=denied(DenyReason::Unauthorized).into();
+            return;
+        };
+        if !org.goods.iter().any(|g|Some(g)==self.good.as_ref()) {self.good=org.goods.first().cloned();}
+    }
+
+    fn quote(&mut self,w:&mut InitialWorld) {
+        self.clear_quote();
+        let Some(to)=self.destination.clone() else {return;};
+        if let Some(id)=self.reroute {
+            match w.quote_freight(id,&to,ModeSet::ALL) {
+                Ok(plan)=>{
+                    self.quoted_at=Some(w.clock().snapshot().total_minutes);
+                    self.preview_edges=plan.route().legs.iter().map(|l|l.segment_id.clone()).collect();
+                    self.plan=Some(plan);
+                }
+                Err(e)=>self.note=e.to_string(),
+            }
+            return;
+        }
+        let Some(origin)=self.origin.as_deref() else {return;};
+        match w.shipment_merchants(&w.player().id,origin) {
+            Err(reason)=>{self.note=denied(reason).into();return;}
+            Ok(shops) if self.shops.first().is_none_or(|org|!shops.contains(org))=>{
+                self.shops=shops;
+                self.choose_good(w);
+            }
+            Ok(_)=>{}
+        }
+        if self.good.is_none(){self.choose_good(w);}
+        let (Some(org),Some(good))=(self.shops.first(),&self.good) else {
+            self.note=denied(DenyReason::InvalidRoute).into();return;
+        };
+        let actor=w.player().id.clone();
+        let request=ShipmentRequest{organization:org.clone(),destination:to,good:good.clone(),
+            quantity_milli:self.quantity,minimum_margin_centimes:0};
+        match w.preview_shipment(&actor,&request) {
+            Ok(preview)=>{
+                self.quoted_at=Some(w.clock().snapshot().total_minutes);
+                self.preview_edges=preview.legs.iter().map(|leg|leg.0.clone()).collect();
+                self.preview=Some(preview);
+            }
+            Err(DenyReason::Unauthorized) if !w.can_read_translated_records()=>
+                self.note="无法读懂异地行情电报".into(),
+            Err(reason)=>self.note=denied(reason).into(),
+        }
+    }
+
+    // Observers share only the immutable map controls.
+    pub fn filter(&mut self,w:&InitialWorld,cmd:Command) {
+        match cmd {
+            Command::Reset=>self.reset(),
+            Command::Overview=>{self.reset(); self.good=None; self.heat=false;}
+            Command::Heat=>self.heat=self.good.is_some() && !self.heat,
+            Command::Good(step) if self.reroute.is_none()=>{
+                let economy=w.macro_economy();
+                let choices=if let Some(org)=self.shops.first().and_then(|id|w.organization(id)) {
+                    org.goods.iter().map(String::as_str).collect::<Vec<_>>()
+                } else {
+                    economy.markets().values().next().into_iter().flat_map(|m|m.commodities.keys())
+                        .filter(|id|economy.freight_tonnes(id,1.).is_some()).map(String::as_str).collect()
+                };
+                if !choices.is_empty() {
+                    let i=choices.iter().position(|g|Some(*g)==self.good.as_deref())
+                        .map_or(if step>0 {0}else{choices.len()-1},|i|(i as i32+step).rem_euclid(choices.len() as i32) as usize);
+                    self.good=Some(choices[i].to_owned());
+                }
+            }
+            _=>{}
+        }
+    }
+
+    // Return true only after a real reservation was written.
+    pub fn command(&mut self,w:&mut InitialWorld,cmd:Command,observer:bool)->bool {
+        match cmd {
+            Command::Reset | Command::Overview | Command::Heat | Command::Good(_)=>{
+                self.filter(w,cmd);
+                if !observer && matches!(cmd,Command::Good(_)) && self.destination.is_some() && self.reroute.is_none() {
+                    self.quote(w);
+                }
+            }
+            _ if observer=>return false,
+            Command::NextLot if self.held.len()>1=>self.held.rotate_left(1),
+            Command::Reroute(id) if self.held.contains(&id) && w.can_read_translated_records()=>self.reroute(w,id),
+            Command::Shop if self.shops.len()>1=>{
+                self.shops.rotate_left(1);
+                self.choose_good(w);
+                if self.destination.is_some(){self.quote(w);}
+            }
+            Command::Quantity(step) if self.reroute.is_none()=>{
+                self.quantity=self.quantity.saturating_add(step).max(1);
+                if self.destination.is_some(){self.quote(w);}
+            }
+            Command::Preview=>self.quote(w),
+            Command::Dispatch=>{
+                if self.quoted_at!=Some(w.clock().snapshot().total_minutes) {
+                    self.quote(w);
+                    return false;
+                }
+                if let Some(preview)=self.preview.take() {
+                    self.preview_edges.clear();
+                    let actor=w.player().id.clone();
+                    match w.submit_shipment(&actor,&preview) {
+                        Ok(Ok(id))=>{
+                            self.reset();
+                            self.note=format!("已发运 · 货批 #{id}");
+                            self.detail_key=None;
+                            return true;
+                        }
+                        Ok(Err(reason))=>self.note=denied(reason).into(),
+                        Err(e)=>self.note=e.to_string(),
+                    }
+                }
+                if let (Some(id),Some(plan))=(self.reroute,self.plan.take()) {
+                    if plan.departure_minute()<w.clock().snapshot().total_minutes {
+                        self.quote(w);
+                        if self.plan.is_some(){self.note="班次已更新，请再次确认".into();}
+                        return false;
+                    }
+                    self.preview_edges.clear();
+                    match w.dispatch_quoted_freight(id,plan) {
+                        Ok(_)=>{self.reset();self.note=format!("货批 #{id} 已改道");self.detail_key=None;return true;}
+                        Err(e)=>self.note=e.to_string(),
+                    }
+                }
+            }
+            _=>{}
+        }
+        false
+    }
+}
+
+impl State {
+    pub fn bounds(&self,size:[u32;2])->[f32;4] {
+        let width=322_f32.min(size[0] as f32-30.);
+        let height=if self.origin.is_some() {if self.detail.is_some(){478.}else{372.}} else if self.detail.is_some() || self.hover.is_some() || self.selected.is_some(){224.}else{158.};
+        [size[0] as f32-width-15.,121.,width,height]
+    }
+
+    pub fn draw(&self,d:&Display<'_>,snapshot:Option<&LogisticsMapSnapshot>,resources:bool,
+        mesh:&mut Mesh,text:&mut Mesh,hits:&mut Vec<Hit>) {
+        use Command::*;
+        let Some(w)=d.written_world else{return;};
+        let skin=d.skin;
+        let palette=crate::skin1900::palette();
+        let bounds=self.bounds(d.size);
+        let [left,top,width,_]=bounds;
+        let x=left+11.;
+        let span=width-22.;
+        let row=|offset,dy,width| [x+offset,top+dy,width,26.];
+        let place=|id:&str|w.place_display_name(id,skin.english()).to_owned();
+        let label=|t:&mut Mesh,dy,value:&str,ink| skin.text(t,value,0,[x,top+dy],span,ink);
+        crate::skin1900::panel(mesh,bounds);
+        label(text,9.,skin.choose("商路与货运","Trade routes"),palette.gold);
+        if self.active() {
+            d.row(mesh,text,hits,row(span-86.,6.,86.),skin.choose("重选","Reset"),Some(Action::Logistics(Reset)),false);
+        }
+        d.row(mesh,text,hits,row(0.,38.,76.),skin.choose("综合","All"),Some(Action::Logistics(Overview)),self.good.is_none());
+        let info=self.good.as_ref().and_then(|id|w.macro_economy().commodity_info(id));
+        let name=self.good.as_ref().map(|id|wwo_map_lab::display_names::entity_or("commodities",id,
+            info.map_or("",|v|v.0),skin.english())).unwrap_or_else(||skin.choose("选择单品","Commodity").into());
+        if self.reroute.is_none() {
+            d.row(mesh,text,hits,row(80.,38.,32.),"<",Some(Action::Logistics(Good(-1))),false);
+            d.row(mesh,text,hits,row(116.,38.,span-152.),&name,Some(Action::Logistics(Good(1))),self.good.is_some());
+            d.row(mesh,text,hits,row(span-32.,38.,32.),">",Some(Action::Logistics(Good(1))),false);
+        } else {
+            skin.text(text,&name,0,[x+92.,top+40.],span-96.,palette.ivory);
+        }
+        d.row(mesh,text,hits,row(0.,68.,span*0.5-2.),skin.choose("政区温差","District heat"),
+            self.good.as_ref().map(|_|Action::Logistics(Heat)),self.heat);
+        d.row(mesh,text,hits,row(span*0.5+2.,68.,span*0.5-2.),skin.choose("资源分布","Resources"),
+            Some(Action::Resources(crate::resource_map::Command::Toggle)),resources);
+        if let Some(from)=&self.origin {
+            let to=self.destination.as_deref().map(place).unwrap_or_else(||skin.choose("选择终点","Pick destination").into());
+            label(text,101.,&format!("{} → {to}",place(from)),palette.ivory);
+            if let Some(id)=self.reroute {
+                label(text,129.,&format!("货批 #{id} · {:.3} {}",self.quantity as f64/1000.,info.map_or("",|v|v.2)),palette.ivory);
+            } else if let Some(org)=self.shops.first() {
+                let title=w.organization_display_name(org,skin.english());
+                if self.shops.len()>1 {
+                    d.row(mesh,text,hits,row(0.,126.,span),&format!("{title}  >"),Some(Action::Logistics(Shop)),false);
+                } else {label(text,129.,&title,palette.ivory);}
+                label(text,158.,&format!("货量 {:.3} {}",self.quantity as f64/1000.,info.map_or("",|v|v.2)),palette.muted);
+                for (i,step) in [-10000,-1000,-100,100,1000,10000].into_iter().enumerate() {
+                    let cell=(span+3.)/6.;
+                    d.row(mesh,text,hits,row(i as f32*cell,181.,cell-3.),&format!("{:+}",step as f64/1000.),
+                        (step>0||self.quantity>1).then_some(Action::Logistics(Quantity(step))),false);
+                }
+            }
+            if self.shops.is_empty() && self.reroute.is_none() && self.destination.is_none(){
+                label(text,129.,"点选终点查验商号调度权",palette.muted);
+            }
+            if let Some(&id)=self.held.first().filter(|_|self.destination.is_none() && w.can_read_translated_records()) {
+                let caption=format!("滞留货批 #{id}");
+                if self.held.len()>1 {
+                    d.row(mesh,text,hits,row(0.,241.,span),&format!("{caption} · 共 {} 批  >",self.held.len()),Some(Action::Logistics(NextLot)),false);
+                } else {label(text,244.,&caption,palette.gold);}
+                d.row(mesh,text,hits,row(0.,273.,span*0.5-2.),"选点改道",Some(Action::Logistics(Reroute(id))),false);
+                d.row(mesh,text,hits,row(span*0.5+2.,273.,span*0.5-2.),"就地出售",Some(Action::Logistics(CommerceLot(id))),false);
+            }
+            if let Some(q)=&self.preview {
+                let elapsed=q.arrival_minute-q.departure_minute;
+                label(text,210.,&format!("用时 {}时{}分 · 货本 {} 生丁",elapsed/60,elapsed%60,q.purchase_centimes),palette.ivory);
+                label(text,230.,&format!("运费 {} · 关税 {} 生丁",q.fare_centimes,q.duty_centimes),palette.ivory);
+                label(text,250.,&format!("电报货值 {} 生丁",q.telegraph_value_centimes),palette.ivory);
+                label(text,270.,&format!("电报参考毛利 {} 生丁",q.gross_margin_centimes),palette.ivory);
+                label(text,290.,&format!("预计损耗 {} · 净利 {} 生丁",q.expected_loss_centimes,q.expected_margin_centimes),palette.gold);
+                if let Some(age)=telegram_age(w.clock().snapshot().total_minutes,q.quote_minute) {
+                    label(text,310.,&format!("行情电报距今 {age}"),palette.muted);
+                }
+            }
+            if let Some(p)=&self.plan {
+                let elapsed=p.arrival_minute()-p.departure_minute();
+                label(text,159.,&format!("改道 {}时{}分 · 运费 {} 生丁",elapsed/60,elapsed%60,p.fare_centimes()),palette.ivory);
+            }
+            if self.destination.is_some(){
+                let paused=d.session.is_some_and(|s|s.paused);
+                let (title,cmd)=if paused {(skin.choose("重新询价","Update quote"),Preview)}
+                    else {(skin.choose("暂停并询价","Pause & quote"),PauseQuote)};
+                d.row(mesh,text,hits,row(0.,335.,span*0.5-2.),title,Some(Action::Logistics(cmd)),false);
+                if self.preview.is_some() || self.plan.is_some() {
+                    if confirmable(paused,w.clock().snapshot().total_minutes,self.quoted_at) {
+                        let confirm=if self.plan.is_some(){skin.choose("确认改道","Reroute")}else{skin.choose("确认发运","Dispatch")};
+                        d.row(mesh,text,hits,row(span*0.5+2.,335.,span*0.5-2.),confirm,Some(Action::Logistics(Dispatch)),true);
+                    } else {
+                        let hint=if paused {"时刻已变，请询价"}else{"暂停后可确认"};
+                        skin.text(text,hint,0,[x+span*0.5+6.,top+339.],span*0.5-6.,palette.muted);
+                    }
+                }
+            }
+            if !self.note.is_empty(){label(text,216.,&self.note,palette.gold);}
+        } else if !self.note.is_empty() && self.detail.is_none() {
+            label(text,107.,&self.note,palette.gold);
+        } else if self.detail.is_none() {
+            if let Some(ObjectId::Node(id))=self.hover.as_ref().or(self.selected.as_ref()) {
+                label(text,104.,&place(id),palette.ivory);
+                if let Some(node)=snapshot.and_then(|s|s.nodes.binary_search_by(|n|n.id.cmp(id)).ok()
+                    .and_then(|i|s.nodes.get(i))) {
+                    let status=match node.status {
+                        NodeStatus::Normal=>"畅通",NodeStatus::Shortage=>"短缺",
+                        NodeStatus::Congested=>"压港",NodeStatus::NoData=>"暂无站报",
+                    };
+                    label(text,129.,&format!("{status} · 吞吐 {} 舱位",node.throughput_slots),palette.muted);
+                    if let Some(balance)=&node.balance {
+                        label(text,153.,&format!("日净供给 {:+.1} · 缺口 {:.1}",balance.net_units_per_day,balance.unmet_units_per_day),palette.gold);
+                    }
+                    if let Some(price)=node.quote_price_centimes {
+                        let age=node.balance.as_ref().and_then(|b|telegram_age(w.clock().snapshot().total_minutes,b.observed_minute));
+                        let suffix=age.map_or_else(String::new,|age|format!(" · 电报距今 {age}"));
+                        label(text,177.,&format!("报价 {price} 生丁{suffix}"),palette.muted);
+                    }
+                    if self.debug && self.good.is_some() && node.held_trade_count>0 {
+                        label(text,199.,&format!("滞留商运 {} 批",node.held_trade_count),palette.gold);
+                    }
+                }
+            } else {
+                let hint=if d.session.is_some_and(|s|s.observer) {skin.choose("点选站点查看行情","Pick a station for quotes")}
+                    else {skin.choose("点选商号所在站发货","Pick a station to ship")};
+                label(text,104.,hint,palette.ivory);
+                label(text,128.,skin.choose("悬停通道查看运力","Hover a route for capacity"),palette.muted);
+            }
+        }
+        if let Some(detail)=&self.detail {
+            let edge=&detail.edge;
+            let y=if self.origin.is_some(){366.}else{105.};
+            let mode=match edge.mode {
+                wwo_map_lab::transport::TransportMode::Road=>"公路",
+                wwo_map_lab::transport::TransportMode::Rail=>"铁路",
+                wwo_map_lab::transport::TransportMode::Shipping=>"海运",
+                wwo_map_lab::transport::TransportMode::InlandWaterway=>"河运",
+                wwo_map_lab::transport::TransportMode::PortTransfer=>"转港",
+                _=>"转运",
+            };
+            label(text,y,&format!("{} — {}",place(&edge.from),place(&edge.to)),palette.ivory);
+            let moving=detail.flows.iter().map(|f|f.moving_slots).sum::<u64>();
+            let booked=detail.flows.iter().map(|f|f.booked_slots).sum::<u64>();
+            let access=if !edge.open{"停运"}else if edge.restricted || !detail.interruptions.is_empty(){"受限"}else{"通行"};
+            let load=if self.debug {format!("运力 {}",edge.capacity_slots)} else {
+                match edge.load_bp { None=>"无运报",Some(0..=7499)=>"可见负荷<75%",
+                    Some(7500..=9999)=>"可见负荷≥75%",Some(_)=>"可见负荷满载" }.into()
+            };
+            let traffic=format!("{mode}{access} · {load} · 在途 {moving} · 预约 {booked}");
+            let scale=(span/(skin.width(&traffic,0)+1.)).min(1.);
+            skin.text_scaled(text,&traffic,0,[x,top+y+22.,span],palette.gold,scale,false);
+            let rate=|v:Option<i64>|v.map_or_else(||"—".into(),|bp|format!("{:.2}%",bp as f64/100.));
+            label(text,y+44.,&format!("基础运费 {} 生丁",detail.base_fare_centimes),palette.ivory);
+            label(text,y+66.,&format!("去程关税 {} · 返程关税 {}",rate(detail.bilateral_tariff_bp),rate(detail.reverse_tariff_bp)),palette.muted);
+            if !detail.interruptions.is_empty() {
+                use LogisticsRestriction::*;
+                let reasons=detail.interruptions.iter().map(|reason|match reason {
+                    BrokenBridge=>"桥梁中断",Blockade=>"通道封锁",Closed=>"通道关闭",NoCapacity=>"无运力",
+                    ReducedCapacity=>"运力削减",Embargo=>"双向禁运",ForwardEmbargo=>"去程禁运",
+                    ReverseEmbargo=>"返程禁运",NavalRestriction=>"海军局部封锁",
+                }).collect::<Vec<_>>().join(" · ");
+                label(text,y+88.,&reasons,palette.gold);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wwo_map_lab::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn logistics_frontend_two_picks_show_denial_and_clear_cached_selection() {
+        let mut w=WorldBootstrap::load().unwrap().create("british_isles_1900").unwrap();
+        let viewer=ViewerScope::Player{actor_id:&w.player().id};
+        let map=w.logistics_map_snapshot(viewer,LogisticsQuery::default()).unwrap();
+        let from=map.nodes.iter().find(|n|matches!(
+            w.shipment_merchants(&w.player().id,&n.id),Err(DenyReason::Unauthorized))).unwrap();
+        let to=map.nodes.iter().find(|n|n.id!=from.id).unwrap();
+        let mut state=State::default();
+        state.pick(&mut w,ObjectId::Node(from.id.clone()),false);
+        assert_eq!(state.origin.as_ref(),Some(&from.id));
+        assert!(state.destination.is_none());
+        state.pick(&mut w,ObjectId::Node(to.id.clone()),false);
+        assert_eq!(state.destination.as_ref(),Some(&to.id));
+        assert_eq!(state.note,denied(DenyReason::Unauthorized));
+        assert!(state.preview.is_none());
+        assert!(!state.command(&mut w,Command::Dispatch,false));
+        state.set_hover(Some(ObjectId::Segment(map.edges[0].id.clone())),&w);
+        assert_eq!(state.detail.as_ref().unwrap().edge.id,map.edges[0].id);
+        let hovered=state.detail.clone();
+        state.pick(&mut w,ObjectId::Segment(map.edges[0].id.clone()),false);
+        state.set_hover(None,&w);
+        assert_eq!(state.detail,hovered);
+        state.viewer=Some(("previous-player".into(),true,false,None));
+        state.sync_viewer(&w);
+        assert!(state.detail.is_none() && state.hover.is_none() && !state.active());
+        state.filter(&w,Command::Good(1));
+        state.filter(&w,Command::Heat);
+        assert!(state.good.is_some() && state.heat);
+        state.filter(&w,Command::Dispatch);
+        assert!(!state.active());
+        state.command(&mut w,Command::Overview,false);
+        assert!(state.good.is_none() && !state.heat);
+    }
+
+    #[test]
+    fn logistics_frontend_confirmation_needs_paused_current_quote() {
+        assert!(!confirmable(false,1500,Some(1500)));
+        assert!(!confirmable(true,1515,Some(1500)));
+        assert!(!confirmable(true,1515,None));
+        assert!(confirmable(true,1515,Some(1515)));
+    }
+
+    #[test]
+    fn logistics_frontend_telegram_age_is_elapsed_since_observation() {
+        assert_eq!(telegram_age(1500,1338).as_deref(),Some("2时42分"));
+        assert_eq!(telegram_age(1440,1440).as_deref(),Some("0时0分"));
+        assert_eq!(telegram_age(1439,1440),None);
+        assert_eq!(telegram_age(0,-1),None);
+    }
+
+    #[test]
+    fn logistics_frontend_resource_drawer_does_not_cover_route_controls() {
+        let state=State{origin:Some("station".into()),..State::default()};
+        for size in [[800,600],[1280,720],[1920,1080]] {
+            let [left,_,width,_]=crate::resource_map::bounds(size);
+            let [x,y,w,h]=state.bounds(size);
+            assert!(left+width < x && x+w <= size[0] as f32 && y+h <= size[1] as f32);
+        }
+    }
+}

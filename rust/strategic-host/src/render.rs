@@ -554,6 +554,7 @@ pub struct TransportOverlay<'a> {
     pub network: Option<(u64, &'a Mesh)>,
     pub economy: Option<(u64, &'a Mesh)>,
     pub vehicles: &'a Mesh,
+    pub logistics: bool,
 }
 
 fn road_scissor(camera: &Camera, size: [u32; 2], [w,s,e,n]: [f64; 4]) -> Option<[u32; 4]> {
@@ -710,7 +711,6 @@ pub struct Renderer {
     glyph:wgpu::RenderPipeline,
     country_glyph:wgpu::RenderPipeline,
     flag:wgpu::RenderPipeline,
-    loading:wgpu::RenderPipeline,
     history_light:wgpu::RenderPipeline,
     clock_gears:wgpu::RenderPipeline,
     clock_face:wgpu::RenderPipeline,
@@ -1009,7 +1009,7 @@ struct WaterRaster {
     gaps:[wgpu::BindGroup;2],
     buffers:Option<wgpu::BindGroup>,
     size:[u32;2],
-    previous:Option<([[f32;4];3],[f32;4],[f32;4],u64)>,
+    previous:Option<([[f32;4];3],[f32;4],[f32;4],u64,bool)>,
 }
 
 fn water_storage(binding:u32, visibility:wgpu::ShaderStages, read_only:bool)->wgpu::BindGroupLayoutEntry {
@@ -1021,7 +1021,7 @@ fn water_storage(binding:u32, visibility:wgpu::ShaderStages, read_only:bool)->wg
 fn water_pixels(device:&wgpu::Device, bytes:u64)->wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label:Some("Water surface viewport classification"),size:bytes,
-        usage:wgpu::BufferUsages::STORAGE,mapped_at_creation:false,
+        usage:wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,mapped_at_creation:false,
     })
 }
 
@@ -1239,9 +1239,11 @@ impl GroundSurface {
         WaterRaster{pipeline,view,gaps,buffers:None,size:[0,0],previous:None}
     }
 
-    fn project_water(&mut self,device:&wgpu::Device,encoder:&mut wgpu::CommandEncoder,
-                     size:[u32;2],view:&View,revision:u64) {
-        if view.viewport[2]*EARTH as f32>=crate::hydrology::WATER_MPP as f32
+    fn project_water(&mut self,device:&wgpu::Device,queue:&wgpu::Queue,encoder:&mut wgpu::CommandEncoder,
+                     size:[u32;2],view:&View,revision:u64,grid_mask:Option<&[u8]>) {
+        // The military grid still needs QWG land coverage after the water
+        // material has faded out. Its upper limit matches the QWG prefetch.
+        if (view.viewport[2]*EARTH as f32>=crate::hydrology::WATER_MPP as f32 && view.map_style[3]<=0.)
             || view.projection_origin[3]>0.5 {return;}
         let Some(raster)=&mut self.water_raster else {return;};
         // One dispatch timestamp followed by four packed samples per word.
@@ -1266,9 +1268,12 @@ impl GroundSurface {
             crate::map_timing::stage_end("water_resize_storage_bind",allocation_start);
         }
         let Some(buffers)=&raster.buffers else {return;};
-        let key=(view.projection_axes,view.projection_origin,view.viewport,revision);
+        let key=(view.projection_axes,view.projection_origin,view.viewport,revision,grid_mask.is_some());
         if raster.previous==Some(key) {return;}
         raster.previous=Some(key);
+        if let Some(mask) = grid_mask {
+            queue.write_buffer(&self.water_pixels,4,mask);
+        }
         let mut pass=encoder.begin_compute_pass(&wgpu::ComputePassDescriptor{
             label:Some("Project visible water boundaries"),timestamp_writes:None,
         });
@@ -2512,10 +2517,11 @@ impl Renderer {
     }
 
     pub(crate) fn prepare_cold_instances(&mut self, camera: &Camera, size: [u32; 2], mode: crate::ui::Mode,
-        resident: bool, active: Option<&wwo_map_lab::transport::TransportNetwork>, phase: f64, paused: bool,
+        resident: bool, active: Option<&wwo_map_lab::transport::TransportNetwork>,
+        logistics: Option<&crate::thematic_map::Logistics>, phase: f64, paused: bool,
         covered: impl Fn([f64; 2]) -> bool) {
         if let Some(scene) = &mut self.cold_scene {
-            scene.prepare(&self.queue, camera, size, mode, resident, active, phase, paused, covered);
+            scene.prepare(&self.queue, camera, size, mode, resident, active, logistics, phase, paused, covered);
         }
     }
 
@@ -2536,6 +2542,10 @@ impl Renderer {
 
     pub fn political_water_at(&self, point: [f64; 2]) -> Option<bool> {
         self.water_pages.as_ref()?.point_is_water(point)
+    }
+
+    pub fn military_water_at(&self, camera: &Camera, size: [u32; 2], point: [f64; 2]) -> Option<bool> {
+        self.water_pages.as_ref()?.grid_water_at(camera, size, point)
     }
 
     pub(crate) fn show_prologue_scene(&mut self, index: usize) -> std::io::Result<()> {
@@ -2744,7 +2754,7 @@ impl Renderer {
         };
         let [hud_art,hud_type,menu_art,prologue_paper,opening_cloud]=hud;
         let (hud_art,_)=upload_hud(hud_art)?;
-        let (skin_art,_)=upload_hud(crate::decode_rgba(&include_bytes!("art1900/interface.png")[..])?)?;
+        let (skin_art,_)=upload_hud(crate::skin1900::sheet()?)?;
         let hud_alpha=glyph_alpha(&hud_type.pixels);
         let (hud_type_texture,hud_type,country_type)=glyph_views(&device,&queue,&font_layout,&linear,&hud_alpha,2304);
         let menu_art=OpeningArt::new(menu_art);
@@ -2813,7 +2823,6 @@ impl Renderer {
         let country_glyph=pipeline(&[&screen_layout,&font_layout],&hud_shader,"screen_vertex","country_glyph",&mesh_layout);
         let text=pipeline(&[&screen_layout,&font_layout],&hud_shader,"screen_vertex","image",&mesh_layout);
         let flag=pipeline(&[&screen_layout,&font_layout],&hud_shader,"screen_vertex","flag",&mesh_layout);
-        let loading=pipeline(&[&screen_layout],&hud_shader,"screen_vertex","loading",&mesh_layout);
         let clock_face=pipeline(&[&screen_layout,&font_layout],&hud_shader,"screen_vertex","clock_face",&mesh_layout);
         let clock_gears=pipeline(&[&screen_layout],&hud_shader,"screen_vertex","clock_gears",&mesh_layout);
         let history_light=pipeline(&[&screen_layout],&hud_shader,"screen_vertex","history_light",&mesh_layout);
@@ -2857,7 +2866,7 @@ impl Renderer {
                 frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,regional_upload:None,palette,flag_poses,svg_pages:None,suspended_flags:None,fallback,survey_arrays:Mutex::default(),
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
                 political_globe:political_globe.unwrap_or_else(||globe.clone()),globe,near,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
-                solid,skin_solid,skin_art,text,glyph,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
+                solid,skin_solid,skin_art,text,glyph,flag,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
                 country_type,country_glyph,hud_alpha,
                 prologue:None,prologue_scene:None,prologue_paper,opening_cloud,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,relief,
@@ -3119,7 +3128,7 @@ impl Renderer {
         let Some(terrain)=self.terrain.as_mut() else {return true;};
         if !Landscape::outside_model_scale(camera.mpp,size) {return true;}
         terrain.reveal_pages(&HashSet::new(),now);
-        let ready=terrain.selected_ready() && !self.water_pages.as_ref().is_some_and(|p|p.pending());
+        let ready=terrain.selected_ready() && !self.water_pages.as_ref().is_some_and(|p|p.jump_pending());
         if !ready { self.queue.submit([]); }
         ready
     }
@@ -3944,6 +3953,7 @@ impl Renderer {
         let stencil_ready = !replaces_survey || self.survey_stencil.prepare(&self.device,size,&mut city_uploads,now);
         let plan_geometry = city_plan.filter(|_| stencil_ready).map(|plan| (plan.revision,plan.mesh));
         let draw_city_plan=self.prepare_city_plan(plan_geometry,&mut city_uploads,now);
+        let logistics = transport.as_ref().is_some_and(|layer|layer.logistics);
         let [draw_network,draw_economy,draw_vehicles]=self.prepare_transport(transport.filter(|_|show_map && battle.is_none() && view.road_layer[0]==0));
         let (texture,copy_src)=match &self.target {
             RenderTarget::Window(_,config)=>(&frame.as_ref().unwrap().texture,config.usage.contains(wgpu::TextureUsages::COPY_SRC)),
@@ -3961,12 +3971,21 @@ impl Renderer {
         let upload_start=crate::map_timing::timer();
         let cache_political=map_frame && show_map && self.near.political.is_some()
             && view.projection_axes[1][3]>0. && self.terrain.is_some() && self.water_pages.is_some();
+        let grid_enabled = map_frame && show_map && view.map_style[3]>0. && view.projection_origin[3]<=0.5;
+        if let Some(water)=&mut self.water_pages {
+            water.update_grid(camera,[w,h],grid_enabled,moving)?;
+        }
         if map_frame || (audit_overview && show_map) {
             let mut frame_view=*view;
             frame_view.projection_axes[0][3]=seconds;
             frame_view.projection_axes[2][3]=f32::from(cache_political);
             if let Some(water)=&self.water_pages {
                 frame_view.water_clock=water.shader_clock(now);
+                // The sign enables the unused eighth bit of each QWG screen
+                // sample. The magnitude remains the last valid chart index.
+                if water.grid_mask(camera,[w,h]).is_some() {
+                    frame_view.military_chart[3] = -frame_view.military_chart[3];
+                }
             }
             self.queue.write_buffer(&self.view,0,bytemuck::bytes_of(&frame_view));
         }
@@ -4038,7 +4057,8 @@ impl Renderer {
                 if let Some(scene)=&mut self.cold_scene {
                     scene.forest.compute(&mut encoder,[&self.globals,&self.close_group,&self.surface.group]);
                 }
-                crate::map_timing::timed("project_water_cpu_encode",||self.surface.project_water(&self.device,&mut encoder,[w,h],view,water.revision()));
+                crate::map_timing::timed("project_water_cpu_encode",||self.surface.project_water(
+                    &self.device,&self.queue,&mut encoder,[w,h],view,water.revision(),water.grid_mask(camera,[w,h])));
             }
         }
         let mut site_results=None;
@@ -4233,7 +4253,7 @@ impl Renderer {
             if let Some(layer)=&mut self.landscape {
                 layer.draw(&self.device,&mut encoder,ground_image,[&self.globals,&base.group,&self.close_group,&self.surface.group],[w,h]);
             }
-            if draw_city||draw_roads||draw_city_plan||draw_network||draw_economy||draw_vehicles {
+            if draw_city||draw_roads||draw_city_plan||(!logistics && (draw_network||draw_economy||draw_vehicles)) {
                 let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label:Some("WWO map overlays"),
                     color_attachments:&[Some(wgpu::RenderPassColorAttachment {
@@ -4275,9 +4295,11 @@ impl Renderer {
                 crate::map_timing::pipeline(&mut pass,if mask_survey { &self.survey_stencil.solid } else { &self.solid });
                 pass.set_bind_group(0,&self.screen,&[]);
                 if draw_city_plan {self.city_plan.as_ref().unwrap().buffers.draw(&mut pass);}
-                if draw_network {self.transport_network.as_ref().unwrap().1.draw(&mut pass);}
-                if draw_economy {self.transport_economy.as_ref().unwrap().1.draw(&mut pass);}
-                if draw_vehicles {self.transport_vehicles.as_ref().unwrap().draw(&mut pass);}
+                if !logistics {
+                    if draw_network {self.transport_network.as_ref().unwrap().1.draw(&mut pass);}
+                    if draw_economy {self.transport_economy.as_ref().unwrap().1.draw(&mut pass);}
+                    if draw_vehicles {self.transport_vehicles.as_ref().unwrap().draw(&mut pass);}
+                }
             }
             let cold = self.cold_scene.as_ref().filter(|scene| show_map && scene.visible());
             // Only screenshots request visibility results. Normal map frames
@@ -4310,7 +4332,22 @@ impl Renderer {
                     view:&image,resolve_target:None,ops:wgpu::Operations {load,store:wgpu::StoreOp::Store}
                 })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None
             });
-            for ((_,ink),draw) in layers().zip(self.meshes.iter()) {
+            // Logistics uses the same screen coordinates as picking. Do not
+            // warp these marks through terrain relief or stencil them out
+            // under city models. Keep the network behind place labels and
+            // put the pickable hubs above city icons, below panel surfaces.
+            if logistics && draw_network {
+                crate::map_timing::pipeline(&mut pass,&self.solid);
+                pass.set_bind_group(0,&self.screen,&[]);
+                self.transport_network.as_ref().unwrap().1.draw(&mut pass);
+            }
+            for (index,((_,ink),draw)) in layers().zip(self.meshes.iter()).enumerate() {
+                if logistics && index==4 && (draw_economy||draw_vehicles) {
+                    crate::map_timing::pipeline(&mut pass,&self.solid);
+                    pass.set_bind_group(0,&self.screen,&[]);
+                    if draw_economy {self.transport_economy.as_ref().unwrap().1.draw(&mut pass);}
+                    if draw_vehicles {self.transport_vehicles.as_ref().unwrap().draw(&mut pass);}
+                }
                 if draw.count==0 {continue;}
                 match ink {
                     Ink::ClockGears=>crate::map_timing::pipeline(&mut pass,&self.clock_gears),
@@ -4318,7 +4355,6 @@ impl Renderer {
                         crate::map_timing::pipeline(&mut pass,&self.skin_solid);
                         pass.set_bind_group(1,&self.skin_art,&[]);
                     }
-                    Ink::Loading=>crate::map_timing::pipeline(&mut pass,&self.loading),
                     Ink::HistoryLight=>crate::map_timing::pipeline(&mut pass,&self.history_light),
                     Ink::CountryText=>{
                         crate::map_timing::pipeline(&mut pass,&self.country_glyph);

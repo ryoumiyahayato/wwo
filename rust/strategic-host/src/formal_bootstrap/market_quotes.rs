@@ -205,6 +205,18 @@ impl InitialWorld {
         self.market_quotes.at(self.clock.snapshot().total_minutes - delay, source)
     }
 
+    pub(super) fn delivered_shortage(&self, observer: &str, source: &str) -> Option<bool> {
+        let mut quotes = self.delivered(observer, source)?.goods.iter().flatten().peekable();
+        quotes.peek()?;
+        Some(quotes.any(|q| q.unmet > 0.))
+    }
+
+    /// Only already-published sessions can change this reading before the next close.
+    pub(super) fn next_quote_receipt(&self, delay: i64) -> Option<i64> {
+        let now = self.clock.snapshot().total_minutes;
+        self.market_quotes.0.iter().map(|frame| frame.minute + delay).find(|&at| at > now)
+    }
+
     /// For an exchange or other authorized observer. Both arguments are market IDs.
     pub fn market_quote_snapshot(&self, observer: &str, source: &str, good: &str) -> Option<&MarketQuoteSnapshot> {
         let i = self.macro_economy.trade_index(good)?;

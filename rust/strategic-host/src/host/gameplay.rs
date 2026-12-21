@@ -157,6 +157,13 @@ impl Host {
         self.velocity=[0.;2];
     }
     pub(super) fn dismiss_gameplay(&mut self) {
+        if self.hud.desk.drawer == Drawer::Commerce {
+            let back = if self.written_world().is_some_and(|w| w.can_read_translated_records()) {
+                self.hud.desk.commerce_back()
+            } else { Control::Open(Drawer::Closed) };
+            self.gameplay_action(back);
+            return;
+        }
         let desk = &mut self.hud.desk;
         if desk.operations.dismiss() || desk.briefings.dismiss()
             || desk.operations.dismiss_detail(desk.drawer) || std::mem::take(&mut desk.select_cession) {
@@ -182,6 +189,16 @@ impl Host {
         self.stop_map_drag();self.dirty=true;
         true
     }
+    #[cfg(windows)]
+    pub(super) fn open_commerce_lot(&mut self, id: u64) {
+        if self.observing() || self.gameplay_modal()
+            || !self.written_world().is_some_and(|w| w.can_read_translated_records()) { return; }
+        if self.hud.desk.drawer != Drawer::Commerce {
+            self.gameplay_action(Control::Open(Drawer::Commerce));
+        }
+        self.gameplay_action(Control::Commerce(gameplay::commerce::Order::Quote(id)));
+    }
+
     pub(super) fn gameplay_action(&mut self, control: Control) {
         self.stop_map_drag();
         if matches!(control, Control::Open(_) | Control::FocusCrisis) {
@@ -224,6 +241,14 @@ impl Host {
         }
         let mut locate=None;
         match control {
+            Control::Commerce(order) => {
+                if desk.drawer != Drawer::Commerce || !w.can_read_translated_records() { return Ok(()); }
+                if let gameplay::commerce::Order::Reroute(id) = order {
+                    self.start_logistics_reroute(id);
+                    return Ok(());
+                }
+                gameplay::commerce::apply(order, desk, w)?;
+            }
             Control::Operations(c) => {
                 gameplay::operations::apply(c, desk, w, self.hud.reduce_opening_motion)?;
                 if desk.operations.military.is_some() {
@@ -368,10 +393,13 @@ impl Host {
                 | Control::Research(_)
                 | Control::Operations(_)
                 | Control::Briefings(_)
+                | Control::Commerce(gameplay::commerce::Order::Sell(..) | gameplay::commerce::Order::Register)
         ) {
             w.refresh_administrative_markets();
             native.update_view(&mut self.state)?;
             self.thematic.invalidate();
+            self.logistics.invalidate();
+            self.logistics_ui.invalidate_detail();
             self.last_palette=None;
         }
         if let Some(point)=locate {self.locate(point,self.camera.mpp.min(1500.));}

@@ -153,6 +153,11 @@ mod tests {
         let restored=Preferences::load(&path);
         assert_eq!(restored.map_style_theme, MapStyleTheme::OilAtlas);
         assert_eq!(restored.interface_theme, crate::skin1900::Style::Walnut);
+        prefs.interface_theme = crate::skin1900::Style::Enamel;
+        prefs.save(&path).expect("save enamel");
+        let restored = Preferences::load(&path);
+        assert_eq!(restored.interface_theme, crate::skin1900::Style::Enamel);
+        assert_eq!(restored.map_style_theme, MapStyleTheme::OilAtlas);
         let _ = fs::remove_file(&path);
         let _ = fs::remove_dir(&dir);
     }

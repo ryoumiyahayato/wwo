@@ -1,0 +1,387 @@
+//! Trade ledger. Only the current order draft and menu choices live in the drawer.
+use super::{Control, Desk, Drawer, InitialWorld, List};
+use std::io;
+use wwo_map_lab::{display_names as names, formal_bootstrap::freight::{
+    FreightState, logistics::{DenyReason, ShipmentRequest, StandingRouteStatus},
+}};
+
+#[derive(Clone, Copy)]
+pub enum Order {
+    Home, New, Pick(usize), Destination(usize), Page(usize),
+    Quantity(i64), Margin(i64), Preview, Register,
+    Pause(u64, bool), ReviewRemoval(u64), Remove(u64),
+    Reroute(u64), Quote(u64), Sell(u64, i64, i64),
+}
+
+#[derive(Default)]
+pub(super) struct State {
+    choices: Vec<(String, String)>,
+    destinations: Vec<String>,
+    page: usize,
+    draft: Option<ShipmentRequest>,
+    selecting: bool,
+    focused_lot: Option<u64>,
+    removing: Option<u64>,
+    quote: Option<(u64, i64, i64)>,
+}
+
+fn reason(r: DenyReason) -> &'static str {
+    match r {
+        DenyReason::Unauthorized => "无权经办此商号",
+        DenyReason::InvalidRoute => "请核对航线、货品和数量，勿重复登记",
+        DenyReason::NoCash => "商号资金不足",
+        DenyReason::NoStock => "货源不足",
+        DenyReason::Blocked => "运输受阻",
+        DenyReason::LowMargin => "预计净利低于下限",
+        DenyReason::NoPublishedQuote => "市面尚无报价",
+        DenyReason::NoFundedDemand => "买方需求或收购资金不足",
+    }
+}
+
+fn goods(w: &InitialWorld, good: &str, qty: i64) -> String {
+    let (name, _, unit) = w.macro_economy().commodity_info(good).unwrap_or(("货品", "", ""));
+    let label = names::entity_or("commodities", good, name, false);
+    let value = format!("{}.{:03}", qty / 1000, qty % 1000);
+    format!("{label} {}{unit}", value.trim_end_matches('0').trim_end_matches('.'))
+}
+
+fn details(list: &mut List, w: &InitialWorld, req: &ShipmentRequest) {
+    list.text(w.organization_display_name(&req.organization, false));
+    if let Some(org) = w.organization(&req.organization) {
+        list.text(format!("{} → {}", w.place_name(&org.place), w.place_name(&req.destination)));
+    }
+    list.text(format!("每批 {} · 净利下限 {} 生丁",
+        goods(w, &req.good, req.quantity_milli), req.minimum_margin_centimes));
+}
+
+const PAGE: usize = 16;
+impl Desk {
+    pub(crate) fn commerce_back(&self) -> Control {
+        self.commerce.back()
+    }
+}
+
+impl State {
+    fn back(&self) -> Control {
+        use Order::*;
+        if self.selecting {
+            return Control::Commerce(match &self.draft {
+                None => Home,
+                Some(req) if req.destination.is_empty() => New,
+                Some(_) => Page(self.page),
+            });
+        }
+        if self.removing.is_some() || self.focused_lot.is_some() {
+            Control::Commerce(Home)
+        } else {
+            Control::Open(Drawer::Closed)
+        }
+    }
+}
+
+pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
+    use Order::*;
+    list.back(state.back());
+    if let Some(id) = state.removing {
+        let Some(route) = w.standing_routes().find(|r| r.id == id) else {
+            list.note("商路已撤销或已不归你经办");
+            return;
+        };
+        list.heading(format!("删除商路 {id}？"));
+        details(list, w, &route.request);
+        list.note("删除后不再发运新货批，在途货批照常运送。");
+        list.button("确认删除商路", Control::Commerce(Remove(id)));
+        list.button("保留商路", Control::Commerce(Home));
+        return;
+    }
+    if state.selecting {
+        let Some(req) = &state.draft else {
+            list.heading("选定商号与货品");
+            for (i, (org, good)) in state.choices.iter().enumerate() {
+                if w.organization_can_manage(org, &w.character().id) {
+                    list.button(format!("{} · {}", w.organization_display_name(org, false),
+                        goods(w, good, 1000)), Control::Commerce(Pick(i)));
+                }
+            }
+            return;
+        };
+        if req.destination.is_empty() {
+            list.heading(format!("选定收货地 · 第 {} 页", state.page + 1));
+            if state.page > 0 { list.button("上一页", Control::Commerce(Page(state.page-1))); }
+            for (i,id) in state.destinations.iter().enumerate().skip(state.page*PAGE).take(PAGE) {
+                list.button(w.place_name(id), Control::Commerce(Destination(i)));
+            }
+            if state.destinations.len() > (state.page+1)*PAGE {
+                list.button("下一页", Control::Commerce(Page(state.page+1)));
+            }
+            return;
+        }
+        list.heading("登记长期商路");
+        details(list, w, req);
+        for delta in [-10,-1,1,10] {
+            if req.quantity_milli+delta*1000>0 {
+                list.button(format!("每批数量 {delta:+}"), Control::Commerce(Quantity(delta*1000)));
+            }
+        }
+        for delta in [-100,-1,1,100] {
+            if req.minimum_margin_centimes + delta >= 0 {
+                list.button(format!("净利下限 {delta:+} 生丁"), Control::Commerce(Margin(delta)));
+            }
+        }
+        list.button("询价", Control::Commerce(Preview));
+        list.note("登记后每日尝试发运一批，次日起办。");
+        list.button("确认登记", Control::Commerce(Register));
+        return;
+    }
+    if state.focused_lot.is_some() {
+        draw_lots(list, state, w);
+        return;
+    }
+    list.heading("个人持仓");
+    list.link("持有物", super::super::Command::Page(super::super::Page::Property));
+    if w.goods_held().next().is_none() { list.note("暂无可用存货"); }
+    for (good, qty, _) in w.goods_held() { list.text(goods(w, good, qty)); }
+
+    list.heading("长期商路");
+    let actor = &w.character().id;
+    if w.player_alive() && w.organizations().any(|o| o.is_merchant() && !o.goods.is_empty()
+        && w.organization_can_manage(&o.id, actor)) {
+        list.button("登记商路", Control::Commerce(New));
+    } else {
+        list.note("须有商号经营权方可登记");
+    }
+    if w.standing_routes().next().is_none() { list.note("暂无经办商路"); }
+    for route in w.standing_routes() {
+        use StandingRouteStatus::*;
+        let status = match route.status {
+            Ready => "待发运", Dispatched => "已发运",
+            PausedNoCash if route.reason == Some(DenyReason::NoFundedDemand) => "买方承接不足",
+            PausedNoCash => "资金告急",
+            NoStock => "缺货", Blocked => "受阻", LowMargin => "收益告警",
+        };
+        if route.manually_paused {
+            list.heading(format!("商路 {} · 已停用", route.id));
+            list.note(format!("停用前 · {status}"));
+        } else {
+            list.heading(format!("商路 {} · {status}", route.id));
+        }
+        if let Some(r) = route.reason { list.text(reason(r)); }
+        details(list, w, &route.request);
+        if let Some(id) = route.latest_lot { list.note(format!("最近发运 · 第 {id} 批")); }
+        list.button(if route.manually_paused { "重新启用" } else { "停用商路" },
+            Control::Commerce(Pause(route.id, !route.manually_paused)));
+        list.button("删除商路", Control::Commerce(ReviewRemoval(route.id)));
+    }
+
+    list.heading("在途与待处置货批");
+    draw_lots(list, state, w);
+}
+
+fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
+    use Order::*;
+    let actor = &w.character().id;
+    let mut any = false;
+    for lot in w.freight_lots().rev() {
+        if state.focused_lot.is_some_and(|id| id != lot.id) { continue; }
+        use FreightState::*;
+        let (status, place) = match &lot.state {
+            InTransit { reservation_id, destination } => {
+                if w.transport_return_arrival_minute(*reservation_id).is_some() {
+                    ("返航", w.freight_progress(*reservation_id).0.unwrap_or(&lot.origin))
+                } else { ("运往", destination.as_str()) }
+            }
+            Interrupted { place } => ("运输中断", place.as_str()),
+            Delivered { destination } => ("已抵达", destination.as_str()),
+            Purchased => ("待发运", lot.origin.as_str()),
+            Sold { .. } => continue,
+        };
+        any = true;
+        let owner = if lot.owner()==actor { "个人".to_owned() } else {
+            let org = w.organizations().find(|o| o.firm.as_deref()==Some(lot.owner()));
+            w.organization_display_name(org.map_or(lot.owner(), |o| &o.id), false)
+        };
+        list.heading(format!("第 {} 批 · {status} {}", lot.id, w.place_name(place)));
+        list.text(format!("{} · {owner}", goods(w, &lot.good, lot.quantity_milli)));
+        if matches!(lot.state, Delivered { .. } | Interrupted { .. }) {
+            if let Some((id, price, amount)) = state.quote.filter(|q| q.0==lot.id) {
+                list.text(format!("每单位 {price} 生丁 · 本次货款 {amount} 生丁"));
+                list.button("确认就地出售", Control::Commerce(Sell(id,price,amount)));
+            } else {
+                list.button("询当地收购价", Control::Commerce(Quote(lot.id)));
+            }
+            list.button("在地图上选点改道", Control::Commerce(Reroute(lot.id)));
+        }
+    }
+    if !any {
+        list.note(if state.focused_lot.is_some() { "该货批已成交或已不归你经办" } else { "暂无货批" });
+    }
+}
+
+pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::Result<()> {
+    use Order::*;
+    let actor = w.character().id.clone();
+    let stale = || io::Error::other("商簿内容有变，请重新选择");
+    let state = &mut desk.commerce;
+    desk.message.clear();
+    match order {
+        Home => *state = State::default(),
+        New => {
+            let mut choices = Vec::new();
+            for org in w.organizations().filter(|org| org.is_merchant() && w.organization_can_manage(&org.id, &actor)) {
+                choices.extend(org.goods.iter().map(|good| (org.id.clone(),good.clone())));
+            }
+            if choices.is_empty() || !w.player_alive() { return Err(stale()); }
+            *state = State { selecting: true, choices, ..State::default() };
+        }
+        Pick(i) => {
+            let (organization, good) = state.choices.get(i).cloned().ok_or_else(stale)?;
+            let org = w.organization(&organization).ok_or_else(stale)?;
+            if !w.organization_can_manage(&organization, &actor) { return Err(stale()); }
+            // Gather destinations once on selection. Rendering only reads the current page.
+            let net = w.transport();
+            let origin = net.routing_node(&org.place);
+            let mut destinations: Vec<_> = net.nodes().filter(|node| {
+                let id = node.id.as_str();
+                Some(id) != origin && net.routing_node(id) == Some(id)
+                    && w.can_read_place_record(id) && w.market_unit_at(id).is_some()
+            }).map(|node| node.id.clone()).collect();
+            destinations.sort_by_cached_key(|id| w.place_name(id).to_owned());
+            if destinations.is_empty() { return Err(io::Error::other("暂无可查的收货地")); }
+            state.destinations = destinations;
+            state.page = 0;
+            state.draft = Some(ShipmentRequest { organization, good, destination: String::new(),
+                quantity_milli: 1000, minimum_margin_centimes: 0 });
+        }
+        Page(page) => {
+            if page > state.destinations.len().saturating_sub(1)/PAGE { return Err(stale()); }
+            state.draft.as_mut().ok_or_else(stale)?.destination.clear();
+            state.page = page;
+        }
+        Destination(i) => {
+            let id = state.destinations.get(i).ok_or_else(stale)?;
+            state.draft.as_mut().ok_or_else(stale)?.destination = id.clone();
+        }
+        Quantity(delta) | Margin(delta) => {
+            let req = state.draft.as_mut().ok_or_else(stale)?;
+            if matches!(order, Quantity(_)) {
+                req.quantity_milli = req.quantity_milli.saturating_add(delta).max(1);
+            } else {
+                req.minimum_margin_centimes = req.minimum_margin_centimes.saturating_add(delta).max(0);
+            }
+            return Ok(());
+        }
+        Preview => {
+            let req = state.draft.as_ref().ok_or_else(stale)?;
+            desk.message = match w.preview_shipment(&actor, req) {
+                Ok(q) => format!("进货 {} · 运费 {} · 税 {} · 预计净利 {} 生丁",
+                    q.purchase_centimes, q.fare_centimes, q.duty_centimes, q.expected_margin_centimes),
+                Err(r) => reason(r).into(),
+            };
+            return Ok(());
+        }
+        Register => {
+            let req = state.draft.as_ref().ok_or_else(stale)?;
+            let id = w.add_standing_route(&actor, req.clone()).map_err(|r| io::Error::other(reason(r)))?;
+            *state = State::default();
+            desk.message = format!("商路 {id} 已登记，次日起办");
+        }
+        Pause(id, paused) => {
+            w.set_standing_route_paused(&actor, id, paused).map_err(|r| io::Error::other(reason(r)))?;
+            desk.message = if paused { format!("商路 {id} 已停用，在途货批照常运送") }
+                else { format!("商路 {id} 已启用，下次结算办理") };
+            return Ok(());
+        }
+        ReviewRemoval(id) => {
+            if !w.standing_routes().any(|r| r.id == id) { return Err(stale()); }
+            *state = State { removing: Some(id), ..State::default() };
+        }
+        Remove(id) => {
+            if state.removing != Some(id) || !w.cancel_standing_route(&actor, id) {
+                return Err(stale());
+            }
+            *state = State::default();
+            desk.message = format!("商路 {id} 已删除，在途货批照常运送");
+        }
+        Quote(id) => {
+            *state = State { focused_lot: Some(id), ..State::default() };
+            desk.offset = 0;
+            let (price, amount) = w.freight_sale_quote(id)?;
+            state.quote = Some((id, price, amount));
+            return Ok(());
+        }
+        Sell(id, price, amount) => {
+            if state.quote.take() != Some((id, price, amount)) || w.freight_sale_quote(id)? != (price, amount) {
+                return Err(io::Error::other("收购价已变，请重新询价"));
+            }
+            w.sell_freight(id, price)?;
+            desk.message = format!("第 {id} 批已成交，货款 {amount} 生丁");
+            return Ok(());
+        }
+        Reroute(_) => return Err(stale()),
+    }
+    desk.offset = 0;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use super::super::{Action, Command, Entry};
+    use wwo_map_lab::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn commerce_escape_follows_back_through_draft_and_lot_views() {
+        let mut desk = Desk::default();
+        desk.open(Drawer::Commerce);
+        assert!(matches!(desk.commerce_back(), Control::Open(Drawer::Closed)));
+        desk.commerce.focused_lot = Some(1);
+        assert!(matches!(desk.commerce_back(), Control::Commerce(Order::Home)));
+        desk.commerce = State { removing: Some(1), ..State::default() };
+        assert!(matches!(desk.commerce_back(), Control::Commerce(Order::Home)));
+        desk.commerce = State { selecting: true, page: 2, ..State::default() };
+        assert!(matches!(desk.commerce_back(), Control::Commerce(Order::Home)));
+        desk.commerce.draft = Some(ShipmentRequest {
+            organization: "organization:opening_london_merchant".into(), destination: String::new(),
+            good: "kerosene".into(), quantity_milli: 1000, minimum_margin_centimes: 1,
+        });
+        assert!(matches!(desk.commerce_back(), Control::Commerce(Order::New)));
+        desk.commerce.draft.as_mut().unwrap().destination = "place:berlin".into();
+        assert!(matches!(desk.commerce_back(), Control::Commerce(Order::Page(2))));
+    }
+
+    #[test]
+    fn commerce_route_requires_confirmation_and_keeps_pause_separate() {
+        let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let bootstrap = WorldBootstrap::load_from(&data).unwrap();
+        let mut world = bootstrap.create("british_isles_1900").unwrap();
+        world.advance_migrated_domains(1440, &std::collections::BTreeMap::new()).unwrap();
+        let shop = "organization:opening_london_merchant";
+        world.accept_organization_partnership(shop).unwrap();
+        world.contribute_to_business(shop, 500).unwrap();
+        let mut desk = Desk::default();
+        desk.open(Drawer::Commerce);
+        desk.commerce.draft = Some(ShipmentRequest {
+            organization: shop.into(), destination: "place:berlin".into(),
+            good: "kerosene".into(), quantity_milli: 1000, minimum_margin_centimes: 1,
+        });
+        apply(Order::Register, &mut desk, &mut world).unwrap();
+        let id = world.standing_routes().next().unwrap().id;
+        let mut list = List::default();
+        draw(&mut list, &desk.commerce, &world);
+        assert!(list.entries.iter().any(|row| matches!(row,
+            Entry::Button(_, Action::Hud(Command::Page(crate::formal_ui::Page::Property))))));
+        assert!(list.entries.iter().any(|row| matches!(row,
+            Entry::Button(_, Action::Hud(Command::Gameplay(Control::Commerce(Order::ReviewRemoval(key))))) if *key == id)));
+        for paused in [true, false] {
+            apply(Order::Pause(id, paused), &mut desk, &mut world).unwrap();
+            assert_eq!(world.standing_routes().find(|r| r.id == id).unwrap().manually_paused, paused);
+        }
+        assert!(apply(Order::Remove(id), &mut desk, &mut world).is_err());
+        apply(Order::ReviewRemoval(id), &mut desk, &mut world).unwrap();
+        apply(Order::Home, &mut desk, &mut world).unwrap();
+        assert!(apply(Order::Remove(id), &mut desk, &mut world).is_err());
+        apply(Order::ReviewRemoval(id), &mut desk, &mut world).unwrap();
+        apply(Order::Remove(id), &mut desk, &mut world).unwrap();
+        assert!(world.standing_routes().all(|route| route.id != id));
+    }
+}

@@ -28,6 +28,12 @@ fn price_band_start(range: &MarketPriceRange, band: usize) -> i128 {
     low + (span * band as i128 + intervals - 1) / intervals
 }
 
+pub(crate) fn quote_color(range: &MarketPriceRange, price: i64) -> [u8;4] {
+    if range.lowest == range.highest { return MARKET_HEAT[2]; }
+    let band = (1..MARKET_HEAT.len()).take_while(|&i| i128::from(price) >= price_band_start(range, i)).count();
+    MARKET_HEAT[band]
+}
+
 fn administrative_market_color(table: &AdminStateTable, state: &AdminState) -> [u8; 4] {
     let index = match state.market_display() {
         MarketDisplay::Unselected => 0,
@@ -39,9 +45,7 @@ fn administrative_market_color(table: &AdminStateTable, state: &AdminState) -> [
         MarketDisplay::Expired => 6,
         MarketDisplay::Modeled(price) | MarketDisplay::Ask(price) => {
             if let Some(range) = table.market_price_range() {
-                if range.lowest == range.highest { return MARKET_HEAT[2]; }
-                let band = (1..MARKET_HEAT.len()).take_while(|&i| i128::from(price) >= price_band_start(range, i)).count();
-                return MARKET_HEAT[band];
+                return quote_color(range, price);
             }
             0
         }

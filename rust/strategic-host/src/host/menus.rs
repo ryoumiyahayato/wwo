@@ -112,7 +112,7 @@ impl Host {
                 self.hud.market_offset=0;
                 self.details=false;self.country=None;self.search=None;
             }
-            HudCommand::PortraitAction(_,page)=>self.hud_action(HudCommand::Page(page)),
+            HudCommand::PortraitAction(i)=>self.hud_action(formal_ui::portrait_actions(self.native_session_active())[i].2),
             HudCommand::RelationDrawer(id)=>{
                 self.hud.market_offset=0;
                 self.emit(Request::Relations{verb:"drawer",id});

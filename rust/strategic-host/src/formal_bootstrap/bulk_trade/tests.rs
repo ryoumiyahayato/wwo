@@ -636,6 +636,40 @@ fn p73b_cash_only_booking_is_atomic_for_missing_goods_or_unpaid_fare() {
 }
 
 #[test]
+fn logistics_backend_held_bulk_is_counted_only_at_station_for_debug_commodity() {
+    use crate::formal_bootstrap::freight::logistics::{LogisticsQuery, ViewerScope};
+    let (_, mut w) = opening(false);
+    let origin = w.market_unit_at(NEW_YORK).unwrap().to_owned();
+    let receiver = w.market_unit_at(BERLIN).unwrap().to_owned();
+    let source = w.stock_center(&origin, NEW_YORK);
+    let destination = w.stock_center(&receiver, BERLIN);
+    let plan = w.transport.quote_service(NEW_YORK, BERLIN, ModeSet::ALL, 10, 1, Traffic::Trade).unwrap();
+    w.macro_economy.book_trade(&origin, &receiver, SUGAR, 10., 3000, plan,
+        Some([NEW_YORK.into(), BERLIN.into()]), Some([source, destination]),
+        &mut w.transport, &mut w.ledger, 0).unwrap();
+    let query = LogisticsQuery { good: Some(SUGAR) };
+    let debug = ViewerScope::DebugGlobal;
+    let before = w.logistics_map_snapshot(debug, query).unwrap();
+    assert!(before.nodes.iter().all(|n| n.held_trade_count == 0));
+    restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
+    let carriage = w.macro_economy.shipments()[0].carriage.as_ref().unwrap();
+    assert!(carriage.held);
+    let station = w.transport.held(carriage.reservation).unwrap();
+    let after = w.logistics_map_snapshot(debug, query).unwrap();
+    assert_ne!(before.revision, after.revision);
+    assert_eq!(after.nodes.iter().map(|n| n.held_trade_count).sum::<usize>(), 1);
+    let node = after.nodes.iter().find(|n| n.id == station).unwrap();
+    assert!(node.has_interruption() && node.interrupted_lots.is_empty());
+    assert!(after.cargo.iter().all(|c| c.reservation != carriage.reservation));
+    let player = ViewerScope::Player { actor_id: &w.player };
+    for (scope, filter) in [(player, query), (debug, LogisticsQuery::default()),
+        (debug, LogisticsQuery { good: Some("kerosene") })] {
+        let other = w.logistics_map_snapshot(scope, filter).unwrap();
+        assert!(other.nodes.iter().all(|n| n.held_trade_count == 0 && n.interrupted_lots.is_empty()));
+    }
+}
+
+#[test]
 fn embargoed_cargo_keeps_ownership_but_leaves_fulfillable_inbound() {
     let (b, mut w) = opening(false);
     let origin = w.market_unit_at(NEW_YORK).unwrap().to_owned();

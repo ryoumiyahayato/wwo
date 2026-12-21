@@ -14,7 +14,7 @@ use std::{
 use wwo_map_lab::diagnostics::{Diagnostic, DiagnosticReport};
 
 use wwo_map_lab::water_geometry::{
-    page_point_is_water, valid_water_page, MAX_PAGE_BYTES, WATER_COLUMNS, WATER_ROWS, WATER_PAGES,
+    page_point_is_water, valid_water_page, WaterGeometry, MAX_PAGE_BYTES, WATER_COLUMNS, WATER_ROWS, WATER_PAGES,
 };
 // Detailed water stays in a single bounded store. Backends with a smaller
 // storage binding limit retain the same page selection and fallback.
@@ -33,6 +33,93 @@ struct WaterPage {
     radius: f64,
     latitude_bands: Option<[(V3, f64); 4]>,
     range: std::ops::Range<u64>,
+}
+
+// Large military views can cover more mixed QWG pages than fit on the GPU.
+// Sample only those pages on a worker, using the same archive and camera.
+// One unused bit per existing screen sample carries this dry-ground mask.
+struct GridView {
+    camera: Camera,
+    size: [u32; 2],
+    revision: u64,
+}
+
+struct GridCoverage {
+    view: GridView,
+    dry: Vec<u8>,
+}
+
+impl GridCoverage {
+    fn matches(&self, camera: &Camera, size: [u32; 2], revision: u64) -> bool {
+        self.view.camera == *camera && self.view.size == size && self.view.revision == revision
+    }
+
+    fn draw_page(&mut self, index: usize, axis: V3, radius: f64,
+                 land: impl Fn([f64; 2]) -> io::Result<bool>) -> io::Result<()> {
+        let camera = &self.view.camera;
+        let size = self.view.size;
+        // Maximum stretch on a hemisphere in the regional projection is π/2.
+        let projection = camera.point_projection(size);
+        let mut pad = (radius * FRAC_PI_2 * EARTH / camera.mpp).ceil() + 1.;
+        let center = if let Some(p) = projection.project(axis) { p } else {
+            // Only the rim of a page whose centre is behind the horizon
+            // can be visible. Bound it from the closest point on the limb.
+            let [x, y, z] = projection.axes.map(|v| dot(v, axis));
+            if z < -radius.sin() { return Ok(()); }
+            let edge = (1. + projection.blend * (FRAC_PI_2 - 1.)) * EARTH / camera.mpp / x.hypot(y);
+            pad *= 2.;
+            [projection.center[0] + x * edge, projection.center[1] - y * edge * projection.pitch_cos]
+        };
+        let range = |i: usize| (center[i]-pad).floor() as u32..size[i].min((center[i]+pad).ceil() as u32);
+        let stride = size[0].next_multiple_of(4) as usize;
+        for y in range(1) {
+            for x in range(0) {
+                let Some(v) = camera.vector([x as f64 + 0.5, y as f64 + 0.5], size) else { continue; };
+                let point = crate::camera::geographic(v);
+                let col = ((point[0] + 180.).rem_euclid(360.) * WATER_COLUMNS as f64 / 360.) as usize;
+                let row = ((90. - point[1]) * WATER_ROWS as f64 / 180.) as usize;
+                if row * WATER_COLUMNS + col == index && land(point)? {
+                    self.dry[y as usize * stride + x as usize] = 0x80;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn dry_at(&self, point: [f64; 2]) -> Option<bool> {
+        let size = self.view.size;
+        let [x, y] = self.view.camera.project(point, size)?;
+        if x < 0. || y < 0. || x >= size[0] as f64 || y >= size[1] as f64 { return None; }
+        self.dry.get(y as usize * size[0].next_multiple_of(4) as usize + x as usize).map(|&b| b != 0)
+    }
+}
+
+#[derive(Default)]
+struct GridCache {
+    path: std::path::PathBuf,
+    overflow: Vec<usize>,
+    worker: Option<mpsc::Sender<GridRequest>>,
+    active: bool,
+    deferred: bool,
+    result: Option<GridCoverage>,
+    pending: Option<mpsc::Receiver<io::Result<GridCoverage>>>,
+}
+
+struct GridRequest {
+    view: GridView,
+    pages: Vec<(usize, V3, f64)>,
+    reply: mpsc::Sender<io::Result<GridCoverage>>,
+}
+
+impl GridRequest {
+    fn sample(self, water: &WaterGeometry) {
+        let size = self.view.size;
+        let mut mask = GridCoverage { view: self.view,
+            dry: vec![0; size[0].next_multiple_of(4) as usize * size[1] as usize] };
+        let result = self.pages.into_iter().try_for_each(|(index, axis, radius)|
+            mask.draw_page(index, axis, radius, |p|water.point_is_land(p)));
+        let _ = self.reply.send(result.map(|_| mask));
+    }
 }
 
 type WaterBatch = Vec<(usize, io::Result<Vec<u32>>)>;
@@ -101,6 +188,7 @@ impl WaterViewport {
 }
 
 pub struct WaterPages {
+    grid: GridCache,
     classes: Vec<u32>,
     table: Vec<u32>,
     pages: Vec<WaterPage>,
@@ -176,6 +264,68 @@ fn order_water_edges(words: &mut [u32]) -> io::Result<()> {
 }
 
 impl WaterPages {
+    pub fn grid_water_at(&self, camera: &Camera, size: [u32; 2], point: [f64; 2]) -> Option<bool> {
+        self.point_is_water(point).or_else(|| {
+            let mask = self.grid.result.as_ref().filter(|m|m.matches(camera, size, self.revision))?;
+            mask.dry_at(point).map(|dry| !dry)
+        })
+    }
+
+    pub fn update_grid(&mut self, camera: &Camera, size: [u32; 2], enabled: bool, moving: bool) -> io::Result<()> {
+        self.grid.active = enabled && !self.grid.overflow.is_empty();
+        self.grid.deferred = self.grid.active && moving;
+        if !self.grid.active || moving { return Ok(()); }
+        if let Some(rx) = &self.grid.pending {
+            match rx.try_recv() {
+                Ok(result) => {
+                    self.grid.pending = None;
+                    self.grid.result = Some(result?);
+                }
+                Err(mpsc::TryRecvError::Empty) => return Ok(()),
+                Err(mpsc::TryRecvError::Disconnected) => return Err(io::Error::other("军格水陆分片读取中断")),
+            }
+        }
+        if self.inflight || self.grid.result.as_ref().is_some_and(|m| m.matches(camera, size, self.revision)) {
+            return Ok(());
+        }
+        let Some(viewport) = &self.viewport else { return Ok(()); };
+        let missing: Vec<_> = self.grid.overflow.iter().map(|&i| &self.pages[i])
+            .filter(|p| viewport.priority(p) == 2 && !self.resident.contains_key(&p.index))
+            .map(|p| (p.index, p.axis, p.radius)).collect();
+        let view = GridView { camera: camera.clone(), size, revision: self.revision };
+        if missing.is_empty() {
+            self.grid.result = Some(GridCoverage { view, dry: Vec::new() });
+            return Ok(());
+        }
+        // One lazy worker, one job in flight. Obsolete views are discarded
+        // without ever publishing their screen coordinates to the GPU.
+        if self.grid.worker.is_none() {
+            let path = self.grid.path.clone();
+            let (sender, jobs) = mpsc::channel::<GridRequest>();
+            std::thread::Builder::new().name("WWO military QWG".into()).spawn(move || {
+                let water = WaterGeometry::open(&path);
+                for job in jobs {
+                    match &water {
+                        Ok(water) => job.sample(water),
+                        Err(e) => { let _ = job.reply.send(Err(io::Error::new(e.kind(), e.to_string()))); }
+                    }
+                }
+            })?;
+            self.grid.worker = Some(sender);
+        }
+        let (tx, rx) = mpsc::channel();
+        self.grid.worker.as_ref().unwrap().send(GridRequest { view, pages: missing, reply: tx })
+            .map_err(|_|io::Error::other("军格水陆分片读取中断"))?;
+        self.grid.pending = Some(rx);
+        Ok(())
+    }
+
+    pub fn grid_mask(&self, camera: &Camera, size: [u32; 2]) -> Option<&[u8]> {
+        if !self.grid.active { return None; }
+        self.grid.result.as_ref().filter(|m| !m.dry.is_empty() && m.matches(camera, size, self.revision))
+            .map(|m| m.dry.as_slice())
+    }
+
     pub fn point_is_water(&self, [lon, lat]: [f64; 2]) -> Option<bool> {
         let x = ((lon as f32 / 360. + 0.5).rem_euclid(1.)).min(0.99999994) * WATER_COLUMNS as f32;
         let y = (0.5 - lat as f32 / 180.).clamp(0., 0.99999994) * WATER_ROWS as f32;
@@ -283,6 +433,7 @@ impl WaterPages {
             })?;
         let epoch = Instant::now();
         Ok(Self {
+            grid: GridCache { path: path.to_owned(), ..Default::default() },
             table: classes.clone(),
             classes,
             pages,
@@ -475,6 +626,7 @@ impl WaterPages {
             .collect();
         nearby.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| b.2.total_cmp(&a.2)));
         self.desired.clear();
+        self.grid.overflow.clear();
         let mut budget = self.capacity_words - WATER_PAGES;
         for (i, priority, _) in nearby {
             let visible = priority > 0;
@@ -483,6 +635,8 @@ impl WaterPages {
             if words <= budget {
                 budget -= words;
                 self.desired.push((i, visible));
+            } else if visible {
+                self.grid.overflow.push(i);
             }
         }
         self.viewport = Some(viewport);
@@ -586,8 +740,14 @@ impl WaterPages {
         if tick == 0 { HANDOFF_TICK_LIMIT } else { tick }
     }
 
-    pub fn pending(&self) -> bool {
+    pub fn jump_pending(&self) -> bool {
+        // Grid coverage can only advance in the draw that follows the jump.
         self.inflight || self.handoff_active()
+    }
+
+    pub fn pending(&self) -> bool {
+        self.jump_pending() || self.grid.deferred ||
+            (self.grid.active && self.grid.pending.is_some())
     }
 
     pub fn handoff_active(&self) -> bool {
@@ -638,6 +798,31 @@ mod water_page_tests {
     use super::*;
 
     #[test]
+    fn military_grid_overflow_uses_screen_centers_and_rejects_stale_views() {
+        let size = [19, 11];
+        let center = [14.4, 38.4];
+        let mut camera = Camera::new(size);
+        camera.axes = frame(center);
+        camera.mpp = 1480.;
+        let mut coverage = GridCoverage {
+            view: GridView { camera: camera.clone(), size, revision: 3 },
+            dry: vec![0; 20 * 11],
+        };
+        let (axis, radius) = water_cap(14.765625, 38.671875, 0.703125, 0.703125);
+        coverage.draw_page(36 * WATER_COLUMNS + 138, axis, radius, |p| Ok(p[0] < center[0])).unwrap();
+        for (x, dry) in [(0, true), (7, true), (11, false), (18, false)] {
+            let point = crate::camera::geographic(camera.vector([x as f64 + 0.5, 5.5], size).unwrap());
+            assert_eq!(coverage.dry_at(point), Some(dry));
+            assert_eq!(coverage.dry[5 * 20 + x], if dry { 0x80 } else { 0 });
+        }
+        assert!(coverage.matches(&camera, size, 3));
+        assert!(!coverage.matches(&camera, size, 4));
+        assert!(!coverage.matches(&camera, [20, 11], 3));
+        camera.mpp += 0.1;
+        assert!(!coverage.matches(&camera, size, 3));
+    }
+
+    #[test]
     fn rejected_water_page_is_counted_when_reused_view_reaches_it() {
         let capacity_words = 9 * 1024 * 1024;
         let size = [640, 400];
@@ -662,6 +847,7 @@ mod water_page_tests {
         ];
         let now = Instant::now();
         let mut water = WaterPages {
+            grid: GridCache::default(),
             classes: Vec::new(),
             table: Vec::new(),
             pages,
@@ -691,6 +877,20 @@ mod water_page_tests {
         water.select(&camera, size, now);
         assert_eq!(water.selection.as_ref().unwrap().center, selection_center);
         assert_eq!(water.missing_view_pages_outside_budget(), 1);
+        assert_eq!(water.grid.overflow, vec![1]);
+        water.update_grid(&camera, size, true, true).unwrap();
+        assert!(water.grid.worker.is_none() && water.grid.deferred);
+        assert!(water.pending() && !water.jump_pending());
+        water.grid.deferred = false;
+        let (_sender, receiver) = mpsc::channel();
+        water.grid.pending = Some(receiver);
+        assert!(water.pending() && !water.jump_pending());
+        water.inflight = true;
+        assert!(water.jump_pending());
+        water.inflight = false;
+        water.grid.pending = None;
+        water.update_grid(&camera, size, false, false).unwrap();
+        assert!(water.grid.worker.is_none() && !water.grid.deferred);
 
         camera.axes = frame([0., 0.]);
         water.select(&camera, size, now);

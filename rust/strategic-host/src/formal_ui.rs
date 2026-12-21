@@ -669,7 +669,7 @@ pub enum Command {
     TransportDetail(usize),ToggleTransportDetail,CloseTransportDetail,
     TransportDirectory,TransportCategory(usize),TransportSteps,TransportLots,
     Training(&'static str),
-    PortraitAction(usize,Page),Relation(Option<usize>),RelationDrawer(&'static str),
+    PortraitAction(usize),Relation(Option<usize>),RelationDrawer(&'static str),
     WorkAction(usize,usize,u64),OralWorkAction(u64),OralReferral,WorkConfirm(bool),
     Consume(usize),
     PersonalActivity(PersonalActivity),
@@ -720,8 +720,14 @@ pub(crate) fn back_button(m: &mut Mesh, hits: &mut Vec<Hit>, area: [f32; 4], act
     hits.push(Hit { area, action });
 }
 pub(crate) fn status_plaque(size:[u32;2])->[f32;4] {
-    let [x,_,w,_]=gameplay::drawer_rect(size);
-    [x,10.,w,66.]
+    let [x,top,_,_]=gameplay::drawer_rect(size);
+    let height=top-18.;
+    [x,10.,height*2.,height]
+}
+fn clock_readings(date:crate::timeline::Date,session:&Session,english:bool)->[String;3] {
+    let day=if english {format!("{:02}/{:02}",date.month,date.day)}
+        else {format!("{:02}月{:02}日",date.month,date.day)};
+    [format!("{:04}",date.year),day,format!("{:02}:{:02}",session.hour,session.minute)]
 }
 pub(crate) fn volume_track([x,y,w,h]:[f32;4])->[f32;4] {
     [x+42.,y+143.*h/596.-12.,w-84.,24.]
@@ -851,62 +857,31 @@ impl Display<'_> {
         circle(clock,pivot,gear_radius*0.26);
         for angle in [105.,135.,165.] {circle(clock,radial(angle,gear_radius*0.51,0.),gear_radius*0.055);}
         }
-        if self.can_read_world() {
+        // The clock is a time control. Its readings are independent of access to written records.
         if let Some(session)=self.session {
-            let x=w-72.*factor;
-            let time=format!("{:02}:{:02}",session.hour,session.minute);
-            let day=if self.skin.english(){format!("{:02}/{:02}",self.date.month,self.date.day)}
-                else{format!("{:02}月{:02}日",self.date.month,self.date.day)};
-            for (value,font,baseline,ascent) in [(format!("{:04}",self.date.year),1,48.,20.),
-                (day,4,72.,10.),(time,3,96.,13.)] {
-                let y=baseline*factor-ascent-2.;
+            let [year,day,time]=clock_readings(self.date,session,self.skin.english());
+            // The atlas is a quarter dial. Leave the top-right winding gear and the outer ticks clear.
+            for (value,font,inset,top) in [(year,1,54.,4.),
+                (day,3,46.,30.),(time,0,41.,49.)] {
+                let x=w-inset*radius/116.;
+                let y=top*radius/116.;
                 for offset in [[-1.,0.],[1.,0.],[0.,-1.],[0.,1.]] {
                     self.center(text,&value,font,[x+offset[0],y+offset[1]],radius,[5,8,8,230]);
                 }
                 self.center(text,&value,font,[x,y],radius,ivory);
             }
         }
-        } else {
-            for (offset, baseline, width) in [(26., 48., 50.), (23., 72., 45.), (21., 96., 42.)] {
-                self.ink_block(clock,[w-(72.+offset)*factor,(baseline-17.)*factor,width*factor,13.*factor]);
-            }
-        }
         Self::hit(hits,[w-gear_radius,0.,gear_radius,gear_radius],Command::Menu(Menu::System));
     }
-    fn player_plaque(&self,m:&mut Mesh,t:&mut Mesh,flags:&mut Mesh,hits:&mut Vec<Hit>,session:&Session) {
-        let area @ [x,y,w,h]=status_plaque(self.size);
-        let p=palette();
-        skin1900::panel(m,area);
-        let open=self.hud.page==Page::Map && self.hud.desk.drawer!=gameplay::Drawer::Closed;
-        if open || crate::lobby::contains(area,self.cursor) {
-            m.line([x+15.,y+h-5.],[x+w-15.,y+h-5.],1.5,p.gold);
-        }
-        let left=if let Some(slot)=self.flags {
-            let fw=(w*0.15).min(62.);
-            flags.flag_wave([x+18.,y+(h-fw*0.5)*0.5,fw,fw*0.5],slot,1.,255.);
-            x+29.+fw
-        } else {x+18.};
-        let name=session.character.as_ref().map_or("",|c| c.profile.name.as_str());
-        let (country,name,command)=if let Some(world)=self.written_world {
-            let id=world.opening_source();
-            let country=names::entity_or("political_units",id,&world.sources().polities()[id].name_zh,self.skin.english());
-            let drawer=if open {gameplay::Drawer::Closed} else {gameplay::Drawer::Register};
-            (country,world.character().name.as_str(),Command::Gameplay(gameplay::Control::Open(drawer)))
+    fn player_flag(&self,flags:&mut Mesh,hits:&mut Vec<Hit>) {
+        let Some(slot)=self.flags else {return;};
+        let area=status_plaque(self.size);
+        flags.flag_wave(area,slot,1.,255.);
+        let command=if self.written_world.is_some() {
+            Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Register))
         } else {
-            (session.technology.country.clone(),name,Command::PlayerCountry)
+            Command::PlayerCountry
         };
-        let available=x+w-left-18.;
-        let split=left+available*0.44;
-        let span=if name.is_empty() {available} else {split-left-9.};
-        let label=|t:&mut Mesh,s:&str,l:f32,width:f32,color,scale:f32| {
-            let top=if self.skin.width(s,0)*scale>width-1. {y+12.} else {y+h*0.5-11.*scale};
-            self.skin.person_name(t,s,0,[l,top,width,42.],color,scale);
-        };
-        label(t,&country,left,span,p.gold,1.1);
-        if !name.is_empty() {
-            m.line([split,y+19.],[split,y+h-19.],1.,p.edge);
-            label(t,name,split+10.,x+w-split-28.,p.ivory,1.);
-        }
         // A settling native day has temporarily loaned the world to a worker.
         // Never bind the compatibility country command during that interval.
         if !self.native_session || self.written_world.is_some() {Self::hit(hits,area,command);}
@@ -920,8 +895,8 @@ impl Display<'_> {
         let visual=self.skin;
         self.draw_clock(art,clock,text,hits);
         if self.hud.menu.modal(){self.menu(panels,text,hits);return;}
-        if let Some(session)=s.filter(|s| !s.observer) {
-            self.player_plaque(panels,text,flags,hits,session);
+        if s.is_some_and(|s| !s.observer) {
+            self.player_flag(flags,hits);
         } else if let Some(slot)=self.flags {
             flags.flag_wave([14.,22.,88.,44.], slot, 1., 255.);
         }
@@ -951,14 +926,14 @@ impl Display<'_> {
               self.cursor[1]>=f64::from(h-168.) && self.cursor[1]<=f64::from(h-44.) {[255;4]}else{[242,236,224,255]};
           visual.tinted_sprite(art,"portrait",[34.,h-168.,88.,124.],tint);
           Self::hit(hits,[34.,h-168.,88.,124.],Command::Player);
-          for (i,(key,label,page)) in [("accounts","财务",Page::Finance),("belongings","持有物",Page::Property),
-              ("relations","关系与工作",Page::Relations)].into_iter().enumerate() {
+          for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
             let [cx,cy]=portrait_action_center(i,h);
             let hover=portrait_action_hit(i,h,self.cursor);
             let tint=if hover {[255;4]} else {[231,222,206,255]};
             visual.tinted_sprite(art,key,[cx-19.,cy-21.,38.,42.],tint);
-            Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i,page));
+            Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i));
             if hover {
+                let label=if label=="商簿" {visual.choose(label,"Trade ledger")} else {label};
                 let width=(visual.width(label,0)+28.).max(64.);
                 skin1900::panel(panels,[156.,cy-17.,width,34.]);
                 visual.text(text,label,0,[170.,cy-13.],width-22.,palette().ivory);
@@ -977,7 +952,9 @@ impl Display<'_> {
         Self::hit(hits,[cx-radius-20.,h-radius-20.,2.*radius+40.,radius+20.],Command::Compass);
         let center=((116.+20.+h-120.)*0.5).max(190.);
         if !observer && !matches!(self.hud.menu,Menu::System|Menu::Settings|Menu::Save|Menu::Load|Menu::Overwrite(_)|Menu::Departure){
-            self.message_tab(panels,text,hits,[w-38.,center-65.,38.,130.]);
+            let handle=[w-36.,center-61.,36.,122.];
+            visual.sprite(art,"messages",handle);
+            Self::hit(hits,handle,Command::Messages);
         }
         let target=self.camera.mpp*crate::camera::SCALE_TARGET_PIXELS;
         let magnitude=10_f64.powf(target.log10().floor());
@@ -1535,9 +1512,13 @@ impl Display<'_> {
         }
         let profile = &character.profile;
         let social = &profile.social;
-        let caption=if skin.english(){
-            format!("{} · About {} years old · {}",skin.localized(&profile.name),profile.age_years,skin.localized(&profile.health_status))
-        }else{format!("{} · 约 {} 岁 · {}",profile.name,profile.age_years,profile.health_status)};
+        let mut caption=if skin.english(){
+            format!("About {} years old · {}",profile.age_years,skin.localized(&profile.health_status))
+        }else{format!("约 {} 岁 · {}",profile.age_years,profile.health_status)};
+        let name=profile.name.trim();
+        if !name.is_empty() && name!="姓名未记录" {
+            caption=format!("{} · {caption}",skin.localized(name));
+        }
         let absent=say("暂无记录","No record");
         let location = if character.in_transit { say("旅途中","In transit") }
             else { character.location.as_deref().unwrap_or(absent) };
@@ -1749,25 +1730,6 @@ impl Display<'_> {
             }
         }
     }
-    fn message_tab(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,area:[f32;4]) {
-        let [x,y,w,h]=area;
-        self.button_face(m,area,self.hud.messages,true);
-        let p=palette();
-        let cx=x+w*0.5;
-        let cy=y+h*0.5;
-        for dy in [-43.,43.] {diamond(m,[cx,cy+dy],3.,p.gold);}
-        if self.skin.english() {
-            let ink=p.ivory;
-            let corners=[[cx-10.,cy-7.],[cx+10.,cy-7.],[cx+10.,cy+7.],[cx-10.,cy+7.]];
-            for i in 0..4 {m.line(corners[i],corners[(i+1)%4],1.4,ink);}
-            for corner in &corners[..2] {m.line(*corner,[cx,cy+1.],1.4,ink);}
-        } else {
-            for (label,dy) in [("消",-23.),("息",1.)] {
-                self.center(t,label,0,[cx,cy+dy],w-8.,p.ivory);
-            }
-        }
-        Self::hit(hits,area,Command::Messages);
-    }
     fn messages(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,center:f32){
         let [w,h]=self.size.map(|v|v as f32);
         let a @ [x,y,width,height]=message_rect([w,h],center);
@@ -1871,17 +1833,13 @@ impl Display<'_> {
                 close_button(m,hits,[x+width-23.,y+17.],Action::Hud(Command::Menu(Menu::None)));
                 let rows=[("保存",slots.then_some(Command::Menu(Menu::Save))),("加载",slots.then_some(Command::Menu(Menu::Load))),
                     ("设置",Some(Command::Menu(Menu::Settings))),
-                    (self.skin.choose("主菜单","Main menu"),self.managed.then_some(Command::Departure("system:main_menu"))),
+                    (self.skin.choose("返回主菜单","Return to main menu"),self.managed.then_some(Command::Departure("system:main_menu"))),
                     ("退出",(!connected||self.managed).then_some(Command::Quit))];
                 for (i,(label,cmd)) in rows.into_iter().enumerate() {
                     let a=[x+32.,y+63.+i as f32*45.,width-64.,36.];
                     let color=if cmd.is_some(){palette().ivory}else{palette().muted};
-                    if i==3 {
-                        skin1900::back(m,[a[0],a[1],45.,a[3]],cmd.is_some());
-                    } else {
-                        self.button_face(m,a,false,cmd.is_some());
-                    }
-                    self.center(t,label,0,[x+width*0.5,a[1]+7.],a[2]-94.,color);
+                    self.button_face(m,a,false,cmd.is_some());
+                    self.center(t,label,0,[x+width*0.5,a[1]+7.],a[2]-16.,color);
                     if let Some(cmd)=cmd {Self::hit(hits,a,cmd);}
                 }
             },
@@ -1968,6 +1926,12 @@ pub fn clock_hit([x,y]:[f64;2],width:u32,session:Option<&Session>,display:Option
 pub fn gear_hit([x,y]:[f64;2],width:u32)->bool {
     (x-f64::from(width)).hypot(y)<=f64::from(clock_radius(width as f32)*34./184.)
 }
+pub(crate) fn portrait_actions(native:bool)->[(&'static str,&'static str,Command);3] {
+    [("accounts","财务",Command::Page(Page::Finance)),
+     if native { ("belongings","商簿",Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Commerce))) }
+     else { ("belongings","持有物",Command::Page(Page::Property)) },
+     ("relations","关系与工作",Command::Page(Page::Relations))]
+}
 fn portrait_action_center(index:usize,height:f32)->[f32;2] {
     [12.+[23.,66.,109.][index],height-168.+[127.,135.,127.][index]]
 }
@@ -2016,6 +1980,45 @@ pub fn menu_rect(hud:&Hud,size:[u32;2])->[f32;4]{
 #[cfg(test)]
 mod centered_system_test {
     use super::*;
+    #[test]
+    fn flag_and_clock_keep_controls_without_written_access() {
+        let size=[1920,1080];
+        let [_,y,w,h]=status_plaque(size);
+        assert_eq!(w,2.*h);
+        assert!(w>62. && y+h<gameplay::drawer_rect(size)[1]);
+        let mut session=Session{hour:6,minute:9,paused:true,speed:2,written_access:false,..Session::default()};
+        assert!(!record_readable(None,Some(&session)));
+        let date=crate::timeline::Date::new(1900,2,3);
+        assert_eq!(clock_readings(date,&session,false),["1900","02月03日","06:09"]);
+        assert_eq!(clock_index(Some(&session)),0);
+        session.paused=false;
+        session.minute=10;
+        assert_eq!(clock_index(Some(&session)),2);
+        assert_eq!(clock_readings(date,&session,false)[2],"06:10");
+        assert!(gear_hit([1912.,8.],size[0]));
+        assert!(clock_hit([1866.,44.],size[0],Some(&session),None));
+    }
+    #[test]
+    fn commerce_uses_middle_brass_portrait_action() {
+        let actions=portrait_actions(true);
+        assert!(matches!(actions, [
+            ("accounts",_,Command::Page(Page::Finance)),
+            ("belongings","商簿",Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Commerce))),
+            ("relations",_,Command::Page(Page::Relations)),
+        ]));
+        assert!(matches!(portrait_actions(false)[1].2,Command::Page(Page::Property)));
+        for height in [720.,1080.] {
+            for (index,[x,dy]) in [[35.,41.],[78.,33.],[121.,41.]].into_iter().enumerate() {
+                let center=[x,height-dy];
+                assert_eq!(portrait_action_center(index,height),center);
+                for i in 0..actions.len() {
+                    assert_eq!(portrait_action_hit(i,height,center.map(f64::from)),i==index);
+                }
+                assert!(!portrait_action_hit(index,height,center.map(|v|f64::from(v)+18.)));
+                assert!(!portrait_action_hit(index,height,[151.,f64::from(height)-84.]));
+            }
+        }
+    }
     #[test]
     fn system_panel_keeps_both_axes_centered_on_resize() {
         let hud=Hud{menu:Menu::System,..Hud::default()};

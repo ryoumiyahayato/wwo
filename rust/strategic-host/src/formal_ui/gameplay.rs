@@ -14,6 +14,7 @@ use wwo_map_lab::{
 };
 
 mod decisions;
+pub(crate) mod commerce;
 mod pages;
 pub(crate) mod operations;
 pub(crate) mod briefings;
@@ -22,6 +23,7 @@ pub(crate) mod briefings;
 pub enum Drawer {
     #[default]
     Closed,
+    Commerce,
     Region(usize),
     Economy,
     Research,
@@ -38,6 +40,7 @@ pub enum Drawer {
 
 #[derive(Clone, Copy)]
 pub enum Control {
+    Commerce(commerce::Order),
     Operations(operations::Control),
     Briefings(briefings::Control),
     Open(Drawer),
@@ -69,6 +72,7 @@ pub enum Terms {
 
 #[derive(Default)]
 pub struct Desk {
+    commerce: commerce::State,
     pub operations: operations::State,
     pub briefings: briefings::State,
     pub row_count: std::cell::Cell<usize>,
@@ -87,6 +91,7 @@ pub struct Desk {
 impl Desk {
     pub fn open(&mut self, drawer: Drawer) {
         if self.drawer != drawer {
+            self.commerce = commerce::State::default();
             while self.operations.dismiss() {}
             while self.briefings.dismiss() {}
         }
@@ -271,6 +276,14 @@ impl Display<'_> {
         let mut list = List::default();
         let title = match desk.drawer {
             Drawer::Closed => return,
+            Drawer::Commerce => {
+                if !self.can_read_world() {
+                    self.desk_list(self.skin.choose("商簿", "Trade ledger"), None, m, t, hits);
+                    return;
+                }
+                commerce::draw(&mut list, &desk.commerce, world);
+                self.skin.choose("商簿", "Trade ledger")
+            }
             Drawer::Region(i) => {
                 self.district(&mut list, map, world, i);
                 self.skin.choose("政区与经济","District and economy")

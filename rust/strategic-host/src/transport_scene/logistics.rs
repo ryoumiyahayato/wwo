@@ -1,0 +1,578 @@
+//! Scope, data and screen projection have separate lifetimes. Only geometry
+//! and dates come from the physical transport scene.
+use super::*;
+use crate::{
+    freight_overlay::{self, DirectionalLoad, Lod},
+    transport_ribbons::{logistics_opacity, logistics_width, MAX_RIBBON_QUADS},
+};
+use std::cmp::Reverse;
+use wwo_map_lab::formal_bootstrap::freight::logistics::{
+    LogisticsEdge, LogisticsMapSnapshot, LogisticsQuery, NodeStatus, ViewerScope,
+};
+
+const CLEAR: [u8;4] = [44, 184, 154, 255];
+const BUSY: [u8;4] = [236, 176, 79, 236];
+const FULL: [u8;4] = [224, 105, 51, 248];
+const IDLE: [u8;4] = [35, 79, 96, 235];
+const PAPER: [u8;4] = [248, 231, 189, 255];
+const UNREPORTED: [u8;4] = [152, 177, 185, 255];
+const SURPLUS: [u8;4] = [76, 207, 167, 255];
+const DEFICIT: [u8;4] = [239, 115, 84, 255];
+const BALANCED: [u8;4] = [237, 218, 159, 255];
+
+#[derive(PartialEq)]
+struct Source {
+    actor: String,
+    place: Option<String>,
+    alive: bool,
+    readable: bool,
+    debug: bool,
+    good: Option<String>,
+    refresh_minute: i64,
+    movement: u64,
+    booking: u64,
+    access: u64,
+    administration: u64,
+}
+
+#[derive(Default)]
+pub(crate) struct Logistics {
+    source: Option<Source>,
+    stale: bool,
+    data: Option<LogisticsMapSnapshot>,
+    cargo: Option<freight_overlay::State>,
+    registered: BTreeMap<String, Path>,
+    loads: BTreeMap<String, DirectionalLoad>,
+    station: Option<String>,
+    edges: Vec<usize>,
+    nodes: Vec<usize>,
+    projection: Option<(Camera, [u32;2], String, Vec<String>)>,
+    paths: Vec<VisiblePath>,
+    dots: Vec<(String, Vec2, f32)>,
+    lines: Mesh,
+    symbols: Mesh,
+    revision: u64,
+}
+
+fn edge_color(edge: &LogisticsEdge, moving: u64) -> [u8;4] {
+    if !edge.open || edge.capacity_slots == 0 { BLOCKED }
+    else if edge.load_bp == Some(10_000) { FULL }
+    else if edge.load_bp.is_some_and(|bp|bp>=7_500) { BUSY }
+    else if moving > 0 { CLEAR }
+    else { IDLE }
+}
+
+impl Logistics {
+    pub(crate) fn snapshot(&self) -> Option<&LogisticsMapSnapshot> { self.data.as_ref() }
+
+    pub(crate) fn edge_visible(&self, id:&str) -> bool {
+        self.paths.iter().any(|p|p.id == id) || self.cargo.as_ref().is_some_and(|state|
+            state.frame().markers.iter().any(|m| m.segment_id == id) ||
+            state.frame().warnings.iter().any(|w| w.segment_id == id))
+    }
+
+    pub(crate) fn prepare_cargo(&mut self, world:&InitialWorld, scene:&TransportScene,
+        camera:&Camera, size:[u32;2]) -> io::Result<()> {
+        let Some(data)=&self.data else { self.cargo=None; return Ok(()); };
+        if self.cargo.is_none() {
+            let layer = freight_overlay::State::new(world)?;
+            self.registered = layer.registered_links()
+                .filter(|(id,_)| !scene.backbone.contains_key(*id) && !scene.schematic.contains_key(*id))
+                .map(|(id, points)| (id.to_owned(), Path::new(points))).collect();
+            self.cargo = Some(layer);
+            self.projection = None;
+        }
+        if let Some(layer) = self.cargo.as_mut() {layer.update_map(world,data,camera,size,Some(scene));}
+        Ok(())
+    }
+
+    pub(crate) fn invalidate(&mut self) { self.stale = true; }
+
+    pub(crate) fn update(&mut self, world: &InitialWorld, debug: bool, good: Option<&str>, administration: u64) -> bool {
+        let actor = world.player().id.as_str();
+        let place = world.player_current_place();
+        let alive = world.player_alive();
+        let readable = world.can_read_translated_records();
+        let minute = world.clock().snapshot().total_minutes;
+        let movement = world.freight_movement_revision();
+        let booking = world.logistics_booking_revision();
+        let access = world.transport().availability_revision();
+        // The projection schedules its next relevant receipt or daily close.
+        // Dispatch and other same-minute user mutations explicitly invalidate.
+        if !self.stale && self.source.as_ref().is_some_and(|s| s.actor == actor && s.place.as_deref() == place
+            && s.alive == alive && s.readable == readable && s.debug == debug && s.good.as_deref() == good && minute < s.refresh_minute
+            && s.movement == movement && s.booking == booking && s.access == access && s.administration == administration)
+        { return false; }
+        // Directional rates and interruption causes are queried on demand.
+        // A change can affect the detail without changing the projected mesh.
+        let refresh_detail = self.stale || self.source.as_ref().is_none_or(|s|
+            s.administration != administration || s.access != access || s.alive != alive || s.readable != readable);
+        self.stale = false;
+        let changed_scope = self.source.as_ref().is_none_or(|s|
+            s.actor != actor || s.place.as_deref()!=place || s.debug != debug || s.good.as_deref() != good);
+        let scope = if debug { ViewerScope::DebugGlobal } else { ViewerScope::Player { actor_id: actor } };
+        let data = world.logistics_map_snapshot(scope, LogisticsQuery { good }).ok();
+        let refresh_minute = data.as_ref().map_or(i64::MAX,|s|s.refresh_minute);
+        self.source = Some(Source { actor: actor.into(), place: place.map(str::to_owned), alive, readable, debug,
+            good: good.map(str::to_owned), refresh_minute, movement, booking, access, administration });
+        if !changed_scope && self.data.as_ref().map(|s|s.revision) == data.as_ref().map(|s|s.revision) {
+            if let Some(snapshot) = &mut self.data {snapshot.refresh_minute=refresh_minute;}
+            return refresh_detail;
+        }
+        self.data = data;
+        self.projection = None;
+        self.paths.clear();
+        self.dots.clear();
+        self.lines = Mesh::default();
+        self.symbols = Mesh::default();
+        self.edges.clear();
+        self.nodes.clear();
+        self.loads.clear();
+        self.station = place.and_then(|p|world.transport().routing_node(p)).map(str::to_owned);
+        if let Some(snapshot) = &self.data {
+            self.loads = freight_overlay::logistics_loads(snapshot);
+            let mut links = BTreeMap::<&str, usize>::new();
+            for e in &snapshot.edges {
+                *links.entry(&e.from).or_default() += 1;
+                *links.entry(&e.to).or_default() += 1;
+            }
+            self.edges.extend(0..snapshot.edges.len());
+            self.edges.sort_by_cached_key(|&i| {
+                let e = &snapshot.edges[i];
+                let n = self.loads.get(&e.id).copied().unwrap_or_default().total();
+                (n == 0, e.open, Reverse(n), !matches!(e.mode,TransportMode::Shipping|TransportMode::Rail))
+            });
+            self.nodes.extend(0..snapshot.nodes.len());
+            self.nodes.sort_by_cached_key(|&i| {
+                let n = &snapshot.nodes[i];
+                let balance = n.balance.as_ref().map_or(0., |b| b.net_units_per_day.abs());
+                (self.station.as_ref()!=Some(&n.id), !n.has_interruption(), Reverse(n.throughput_slots),
+                    n.balance.is_none(), Reverse(balance.to_bits()), Reverse(links.get(n.id.as_str()).copied().unwrap_or(0)))
+            });
+        }
+        true
+    }
+
+    pub(crate) fn traffic(&self, id: &str) -> Option<(bool, u64)> {
+        let data = self.data.as_ref()?;
+        let i = data.edges.binary_search_by(|e|e.id.as_str().cmp(id)).ok()?;
+        let e = &data.edges[i];
+        Some((e.open && e.capacity_slots > 0, self.loads.get(id).copied().unwrap_or_default().total()))
+    }
+
+    pub(crate) fn prepare(&mut self, scene: &TransportScene, camera: &Camera, size: [u32;2],
+        date: &str, preview: &[String]) {
+        if self.projection.as_ref().is_some_and(|(c,s,d,p)| c == camera && *s == size && d == date && p == preview) {
+            return;
+        }
+        self.projection = Some((camera.clone(), size, date.into(), preview.to_vec()));
+        self.revision = next_revision();
+        self.lines.vertices.clear();
+        self.lines.indices.clear();
+        self.symbols.vertices.clear();
+        self.symbols.indices.clear();
+        self.paths.clear();
+        self.dots.clear();
+        let alpha = logistics_opacity(camera.mpp);
+        let Some(data) = self.data.as_ref().filter(|_|alpha > 0.01) else { return; };
+        let lod = Lod::logistics(camera);
+        let far = lod == Lod::Far;
+        let center = size.map(|x| f64::from(x)*0.5);
+        let reach = ViewReach {
+            center: DVec3::from_array(camera.vector(center,size).unwrap_or(camera.projection(size).0[2])),
+            radius: camera.extent(size,0.)*EARTH + camera.mpp*24.,
+        };
+        let cap = if far { 384 } else { 1536 };
+        let mut cells = BTreeSet::new();
+        let mut arrow_cells = BTreeSet::new();
+        // Share geometry selection across both paths, never their permissions.
+        // Only the physical endpoints of this exact leg can supply a dashed
+        // fallback. Historical geometry wins throughout its validity period.
+        let registered = &self.registered;
+        let course = |id: &str| {
+            if let Some(sea) = scene.sea.get(id) {
+                return Some((&sea.path, sea.navigation_path().is_none()));
+            }
+            scene.backbone.get(id).map(Arc::as_ref)
+                .or_else(|| scene.regions.iter().filter_map(|r|r.geometry.as_ref().ok())
+                    .filter(|g|g.period.contains(date)).find_map(|g|g.routes.get(id)))
+                .map(|p|(p,false))
+                .or_else(|| scene.schematic.get(id).or_else(||registered.get(id)).map(|p|(p,true)))
+        };
+        // A legitimate quote may cross lanes outside the observer's
+        // operating area. Draw only the quoted physical course. Do not add
+        // those segments to the operating map, hover index or detail cache.
+        for id in preview.iter().filter(|id|data.edges.binary_search_by(|e|e.id.cmp(id)).is_err()) {
+            let Some((path, schematic)) = course(id) else {continue;};
+            if !reach.intersects(path.center,path.radius) {continue;}
+            let mut projected = VisiblePath { id:id.clone(), fragments:Vec::new(), dash_strokes:schematic.then(Vec::new) };
+            draw_path(&mut self.lines,camera,size,&reach,path,4.2,SELECTED,&mut projected);
+        }
+        let selected = preview.iter().filter_map(|id| data.edges.binary_search_by(|e|e.id.cmp(id)).ok());
+        for i in selected.chain(self.edges.iter().copied().filter(|&i| !preview.contains(&data.edges[i].id))) {
+            let e = &data.edges[i];
+            let highlighted = preview.contains(&e.id);
+            let loads = self.loads.get(&e.id).copied().unwrap_or_default();
+            let moving = loads.total();
+            let Some((path, schematic)) = course(&e.id) else {continue;};
+            if !reach.intersects(path.center,path.radius) { continue; }
+            let local = self.station.as_ref().is_some_and(|s|*s==e.from || *s==e.to);
+            if !highlighted && !local && far && e.open && moving == 0 &&
+                (path.length < camera.mpp * 15. || !matches!(e.mode, TransportMode::Shipping|TransportMode::Rail|TransportMode::InlandWaterway))
+            { continue; }
+            let mut visible = VisiblePath { id:e.id.clone(), fragments:Vec::new(),
+                dash_strokes:(schematic || !e.open || e.restricted).then(Vec::new) };
+            let ink = if highlighted { SELECTED } else { edge_color(e,moving) };
+            let width = if highlighted { 4.2 } else { logistics_width(e.mode,moving,far) };
+            let start = (self.lines.vertices.len(), self.lines.indices.len());
+            if path.ground_rail && visible.dash_strokes.is_none() {
+                draw_rail(&mut self.lines,camera,size,&reach,path,width,ink,&mut visible);
+            } else {
+                draw_path(&mut self.lines,camera,size,&reach,path,width,ink,&mut visible);
+            }
+            if visible.strokes().is_empty() { continue; }
+            if self.lines.vertices.len() > MAX_RIBBON_QUADS*4 {
+                self.lines.vertices.truncate(start.0);
+                self.lines.indices.truncate(start.1);
+                break;
+            }
+            // The marks denote directions on the visible line, never the
+            // presumed real-time position of a particular shipment.
+            if moving > 0 && arrow_cells.len() < lod.marker_limit() {
+                let strokes = visible.strokes();
+                let (a,b) = strokes[strokes.len()/2];
+                if let Some(dir) = (b-a).try_normalize() {
+                    let at = (a+b)*0.5;
+                    let heading = (dir.y.atan2(dir.x)*4./std::f32::consts::PI).round() as i32;
+                    for (sign, n) in [1.,-1.].into_iter().zip(loads.moving) {
+                        if n == 0 {continue;}
+                        let cell = (at / lod.cell_pixels() as f32).floor().as_ivec2();
+                        let bucket = (heading + if sign < 0. {4} else {0}).rem_euclid(8);
+                        if arrow_cells.insert((cell.x,cell.y,bucket)) {
+                            let off = if loads.moving.iter().all(|&n| n>0) {4.} else {0.};
+                            arrow(&mut self.symbols,at+dir.perp()*off*sign,dir*sign,flow_radius(n.min(u32::MAX as u64) as u32));
+                        }
+                    }
+                }
+            }
+            self.paths.push(visible);
+            if self.paths.len() >= cap { break; }
+        }
+        let single = self.source.as_ref().is_some_and(|s|s.good.is_some());
+        let projection = camera.point_projection(size);
+        for &i in &self.nodes {
+            let n = &data.nodes[i];
+            let Some(coords) = n.coordinates else {continue;};
+            let Some(pos) = projection.project(radial(coords).to_array()) else {continue;};
+            let point = Vec2::new(pos[0] as f32,pos[1] as f32);
+            if !visible(point,size,0.) {continue;}
+            let volume = n.throughput_slots;
+            let degree = scene.incident.get(&n.id).map_or(0,Vec::len);
+            let local = self.station.as_ref()==Some(&n.id);
+            if far && !local && volume == 0 && degree < 2 && n.status == NodeStatus::NoData
+                && n.balance.is_none() && !n.has_interruption() {continue;}
+            let cell = (point / lod.cell_pixels() as f32).floor().as_ivec2();
+            if !cells.insert((cell.x,cell.y)) {continue;}
+            let radius = (if local {8.} else {5.6}) + if single {
+                n.balance.as_ref().map_or(0., |b| (b.net_units_per_day.abs().ln_1p() as f32 * 0.55).min(6.))
+            } else { ((volume as f32).ln_1p()*0.75).min(6.) };
+            let ink = if single {
+                match n.balance.as_ref().map(|b| b.net_units_per_day) {
+                    Some(v) if v>0. => SURPLUS,
+                    Some(v) if v<0. => DEFICIT,
+                    Some(_) => BALANCED,
+                    None => UNREPORTED,
+                }
+            } else { match n.status {
+                NodeStatus::Normal => CLEAR,
+                NodeStatus::Shortage => DEFICIT,
+                NodeStatus::Congested => BUSY,
+                NodeStatus::NoData => UNREPORTED,
+            }};
+            dot(&mut self.symbols,point,radius+3.,PAPER);
+            dot(&mut self.symbols,point,radius+2.,DARK);
+            dot(&mut self.symbols,point,radius,ink);
+            if local || ink==UNREPORTED {
+                dot(&mut self.symbols,point,if local {3.3} else {2.6},DARK);
+                if local {dot(&mut self.symbols,point,1.8,PAPER);}
+            }
+            if n.has_interruption() {
+                selection_corners(&mut self.symbols,point,radius+3.);
+            }
+            self.dots.push((n.id.clone(),point,radius+3.));
+            if self.dots.len()>=lod.marker_limit() {break;}
+        }
+        if alpha < 1. {
+            for v in self.lines.vertices.iter_mut().chain(&mut self.symbols.vertices) {
+                v.color[3] = (f64::from(v.color[3])*alpha).round() as u8;
+            }
+        }
+    }
+
+    pub(crate) fn node_at(&self, cursor:[f64;2]) -> Option<&str> {
+        let p=Vec2::new(cursor[0] as f32,cursor[1] as f32);
+        self.dots.iter().rev().find(|(_,at,r)|p.distance_squared(*at)<=(r+2.).powi(2))
+            .map(|(id,_,_)|id.as_str())
+    }
+
+    pub(crate) fn pick(&self, cursor: [f64;2]) -> Option<ObjectId> {
+        let p = Vec2::new(cursor[0] as f32,cursor[1] as f32);
+        if !p.is_finite() {return None;}
+        if let Some(id) = self.node_at(cursor) {
+            return Some(ObjectId::Node(id.to_owned()));
+        }
+        if let Some(layer) = &self.cargo {
+            if let Some(m) = layer.hit_test(cursor) {return Some(ObjectId::Segment(m.segment_id.clone()));}
+            if let Some(w) = layer.frame().warnings.iter().find(|w|w.strokes.iter().any(|&[a,b]|
+                distance_to_stroke(p,Vec2::from_array(a),Vec2::from_array(b))<=16.)) {
+                return Some(ObjectId::Segment(w.segment_id.clone()));
+            }
+        }
+        self.paths.iter().filter_map(|path| {
+            let d = path.strokes().iter().map(|&(a,b)|distance_to_stroke(p,a,b)).min_by(f32::total_cmp)?;
+            (d<=16.).then_some((d,&path.id))
+        }).min_by(|a,b|a.0.total_cmp(&b.0)).map(|(_,id)| ObjectId::Segment(id.clone()))
+    }
+
+    pub(crate) fn highlight(&self, mesh:&mut Mesh, target:Option<&ObjectId>) {
+        mesh.vertices.clear();
+        mesh.indices.clear();
+        if let Some(layer)=&self.cargo {mesh.append(layer.mesh());}
+        let Some((camera, ..)) = &self.projection else { return; };
+        let alpha = logistics_opacity(camera.mpp);
+        if alpha <= 0.01 { return; }
+        let first = mesh.vertices.len();
+        match target {
+            Some(ObjectId::Node(id)) => if let Some((_,p,r)) = self.dots.iter().find(|(key,_,_)|key==id) {
+                selection_corners(mesh,*p,r+3.);
+            },
+            Some(ObjectId::Segment(id)) => if let Some(path) = self.paths.iter().find(|p|p.id==*id) {
+                for &(a,b) in path.strokes() {mesh.line(a.to_array(),b.to_array(),2.8,SELECTED);}
+            },
+            _ => {}
+        }
+        // Cargo is already faded by freight_overlay. Apply the same curve
+        // once to the additional selection ink, including all node corners.
+        if alpha < 1. {
+            for vertex in &mut mesh.vertices[first..] {
+                vertex.color[3] = (f64::from(vertex.color[3]) * alpha).round() as u8;
+            }
+        }
+    }
+
+    pub(crate) fn overlay<'a>(&'a self, vehicles:&'a Mesh) -> crate::render::TransportOverlay<'a> {
+        crate::render::TransportOverlay {
+            logistics:true,
+            network: (!self.lines.indices.is_empty()).then_some((self.revision,&self.lines)),
+            economy: (!self.symbols.indices.is_empty()).then_some((self.revision,&self.symbols)), vehicles,
+        }
+    }
+
+    pub(crate) fn legend(&self, formal:&crate::formal_ui::Display<'_>, panels:&mut Mesh, text:&mut Mesh) {
+        if self.data.is_none() || logistics_opacity(formal.camera.mpp) <= 0.01 { return; }
+        let single = self.source.as_ref().is_some_and(|s|s.good.is_some());
+        let style = crate::skin1900::palette();
+        crate::skin1900::panel(panels,[15.,116.,240.,96.]);
+        formal.skin.text(text, if single {"节点余缺 · 日供给减需求"} else {"节点大小 · 在途货位吞吐"},
+            0,[26.,124.],220.,style.ivory);
+        let nodes = if single { [(SURPLUS,"盈余"),(BALANCED,"平衡"),(DEFICIT,"短缺")] }
+            else { [(CLEAR,"正常"),(DEFICIT,"缺货"),(BUSY,"压港")] };
+        for (i,(ink,label)) in nodes.into_iter().enumerate() {
+            let x = 31.+i as f32*72.;
+            dot(panels,Vec2::new(x,154.),4.,ink);
+            formal.skin.text(text,label,0,[x+10.,145.],54.,style.ivory);
+        }
+        let load = if self.source.as_ref().is_some_and(|s|s.debug) {"在途负荷"} else {"可见负荷"};
+        formal.skin.text(text,load,0,[26.,165.],80.,style.muted);
+        dot(panels,Vec2::new(167.,174.),4.,UNREPORTED);
+        formal.skin.text(text,"无站报",0,[176.,165.],68.,style.muted);
+        for (x,ink,label,width) in [(25.,CLEAR,"<75%",42.),(81.,BUSY,"≥75%",49.),(143.,FULL,"满载",38.),(195.,BLOCKED,"中断",38.)] {
+            panels.rect(x,190.,9.,3.,ink);
+            let scale=(width/(formal.skin.width(label,0)+1.)).min(0.88);
+            formal.skin.text_scaled(text,label,0,[x+12.,183.,width],style.ivory,scale,false);
+        }
+    }
+}
+
+fn dot(mesh:&mut Mesh, p:Vec2, r:f32, color:[u8;4]) {
+    let points: [[f32;2];10] = std::array::from_fn(|i| {
+        let a = i as f32 * std::f32::consts::TAU / 10.;
+        (p + r * Vec2::new(a.cos(),a.sin())).to_array()
+    });
+    mesh.shape(&points,color);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn logistics_frontend_chantilly_preview_uses_registered_legs_without_remote_picking() {
+        let world = wwo_map_lab::formal_bootstrap::WorldBootstrap::load().unwrap().create("german_empire").unwrap();
+        let scene = TransportScene::new(world.transport()).unwrap();
+        let mut layer = Logistics::default();
+        let size = [1920,1080];
+        let mut camera = Camera::new(size);
+        camera.focus([2.417,49.065],114.,size);
+        // The return journey uses two reverse legs and a forward leg, not
+        // a single line connecting Chantilly directly to Versailles.
+        let legs = ["rail:fr:local:saint_denis:chantilly", "rail:fr:local:paris:saint_denis",
+            "rail:fr:local:paris:versailles"].map(str::to_owned);
+        assert!(layer.update(&world,false,None,0));
+        layer.prepare_cargo(&world,&scene,&camera,size).unwrap();
+        for id in &legs {
+            let edge = world.transport().segment(id).unwrap();
+            let path = &layer.registered[id];
+            assert_eq!(path.spans.len(),1);
+            assert_eq!(path.spans[0].start,radial(world.transport().node_coordinates(&edge.from).unwrap()));
+            assert_eq!(path.spans[0].end,radial(world.transport().node_coordinates(&edge.to).unwrap()));
+            layer.prepare(&scene,&camera,size,"1900-01-01",std::slice::from_ref(id));
+            assert!(layer.lines.vertices.iter().any(|v|v.color == SELECTED));
+            assert!(!layer.edge_visible(id));
+        }
+        layer.prepare(&scene,&camera,size,"1900-01-01",&legs);
+        let revision = layer.revision;
+        layer.prepare(&scene,&camera,size,"1900-01-01",&legs);
+        assert_eq!(revision,layer.revision);
+        assert!(layer.update(&world,true,None,0));
+        layer.prepare_cargo(&world,&scene,&camera,size).unwrap();
+        layer.prepare(&scene,&camera,size,"1900-01-01",&[]);
+        for id in &legs {
+            let path = layer.paths.iter().find(|p| &p.id==id).unwrap();
+            assert!(path.dash_strokes.is_some() && path.strokes().len()>1);
+            let (a,b) = path.strokes()[path.strokes().len()/2];
+            assert_eq!(layer.pick(((a+b)*0.5).as_dvec2().to_array()),Some(ObjectId::Segment(id.clone())));
+        }
+    }
+
+    #[test]
+    fn logistics_frontend_berlin_player_projects_idle_rails_and_station() {
+        let world = wwo_map_lab::formal_bootstrap::WorldBootstrap::load().unwrap().create("german_empire").unwrap();
+        let scene = TransportScene::new(world.transport()).unwrap();
+        let mut layer = Logistics::default();
+        let size = [1920,1080];
+        let mut camera = Camera::new(size);
+        camera.focus([13.405,52.52],620.,size);
+        assert!(layer.update(&world,false,None,0));
+        layer.prepare(&scene,&camera,size,"1900-01-01",&[]);
+        let station = world.transport().routing_node("place:berlin").unwrap();
+        assert!(matches!(layer.pick([960.,540.]),Some(ObjectId::Node(id)) if id==station));
+        assert!(layer.edge_visible("rail:de:berlin_hamburg"));
+        assert!(!layer.lines.indices.is_empty() && !layer.symbols.indices.is_empty());
+        let revision = layer.revision;
+        assert!(!layer.update(&world,false,None,0));
+        layer.invalidate();
+        assert!(layer.update(&world,false,None,0));
+        assert!(!layer.update(&world,false,None,0));
+        layer.prepare(&scene,&camera,size,"1900-01-01",&[]);
+        assert_eq!(layer.revision,revision);
+    }
+
+    #[test]
+    fn logistics_frontend_cold_warm_scope_and_commodity_projection() {
+        let world = wwo_map_lab::formal_bootstrap::WorldBootstrap::load().unwrap().create("german_empire").unwrap();
+        let scene = TransportScene::new(world.transport()).unwrap();
+        let mut layer = Logistics::default();
+        let size = [1280, 720];
+        let mut camera = Camera::new(size);
+        camera.focus([13.405, 52.52], 620., size);
+        let good = Some("kerosene");
+        assert!(layer.update(&world, false, None, 0));
+        let local = layer.snapshot().unwrap().edges.len();
+        let mut previous = layer.snapshot().unwrap().revision;
+        for (debug, commodity) in [(false, good), (true, good), (true, None), (false, None)] {
+            assert!(layer.update(&world, debug, commodity, 0));
+            let snapshot = layer.snapshot().unwrap();
+            assert_ne!(snapshot.revision, previous);
+            previous = snapshot.revision;
+            if debug {
+                assert!(snapshot.edges.len() > local);
+            } else {
+                assert_eq!(snapshot.edges.len(), local);
+            }
+            if commodity.is_none() {
+                assert!(snapshot.nodes.iter().all(|n| n.balance.is_none()));
+            } else if debug {
+                assert!(snapshot.nodes.iter().any(|n| n.balance.is_some()));
+            }
+            layer.prepare(&scene, &camera, size, "1900-01-01", &[]);
+            let projected = layer.revision;
+            let nodes = layer.snapshot().unwrap().nodes.as_ptr();
+            assert!(!layer.update(&world, debug, commodity, 0));
+            layer.prepare(&scene, &camera, size, "1900-01-01", &[]);
+            assert_eq!(layer.snapshot().unwrap().nodes.as_ptr(), nodes);
+            assert_eq!(layer.revision, projected);
+        }
+    }
+
+    #[test]
+    fn logistics_frontend_station_and_player_marker_share_only_the_tip() {
+        let mut layer=Logistics::default();
+        let marker=[948.,511.,24.,31.];
+        layer.dots.push(("berlin".into(),Vec2::new(960.,540.),8.));
+        for cursor in [[960.,540.],[965.,536.]] {
+            assert!(crate::lobby::contains(marker,cursor));
+            assert_eq!(layer.node_at(cursor),Some("berlin"));
+            assert!(matches!(layer.pick(cursor),Some(ObjectId::Node(id)) if id=="berlin"));
+        }
+        for cursor in [[960.,523.],[949.,540.]] {
+            assert!(crate::lobby::contains(marker,cursor));
+            assert_eq!(layer.node_at(cursor),None);
+        }
+        layer.dots.clear();
+        assert_eq!(layer.node_at([960.,540.]),None);
+    }
+
+    #[test]
+    fn logistics_frontend_selected_strokes_and_corners_fade_with_network() {
+        let mut layer = Logistics::default();
+        layer.paths.push(VisiblePath {
+            id: "rail".into(), fragments: vec![(Vec2::ZERO, Vec2::X * 40.)], dash_strokes: None,
+        });
+        layer.dots.push(("port".into(), Vec2::ZERO, 4.));
+        let size = [1280, 720];
+        let mut mesh = Mesh::default();
+        for scale in [5000., 3500., 2300., 2000.] {
+            let mut camera = Camera::new(size);
+            camera.mpp = scale / crate::camera::SCALE_TARGET_PIXELS;
+            let alpha = logistics_opacity(camera.mpp);
+            layer.projection = Some((camera, size, "1900-01-01".into(), Vec::new()));
+            for target in [ObjectId::Segment("rail".into()), ObjectId::Node("port".into())] {
+                layer.highlight(&mut mesh, Some(&target));
+                assert_eq!(mesh.vertices.is_empty(), alpha <= 0.01);
+                let expected = (f64::from(SELECTED[3]) * alpha).round() as u8;
+                assert!(mesh.vertices.iter().all(|v| v.color[3] == expected));
+            }
+        }
+    }
+
+    #[test]
+    fn logistics_frontend_visible_strokes_and_scale_handoff() {
+        let mut layer = Logistics::default();
+        layer.paths.push(VisiblePath {
+            id: "lane".into(),
+            fragments: vec![(Vec2::ZERO, Vec2::X*40.)],
+            dash_strokes: Some(vec![(Vec2::ZERO,Vec2::X*10.),(Vec2::X*30.,Vec2::X*40.)]),
+        });
+        assert!(matches!(layer.pick([5.,1.]), Some(ObjectId::Segment(id)) if id == "lane"));
+        assert!(layer.pick([20.,0.]).is_none());
+        assert!(layer.pick([f64::NAN,0.]).is_none());
+        layer.dots.push(("port".into(),Vec2::X*5.,4.));
+        assert!(matches!(layer.pick([5.,1.]), Some(ObjectId::Node(id)) if id == "port"));
+        let scale = crate::camera::SCALE_TARGET_PIXELS;
+        assert_eq!(logistics_opacity(crate::camera::MIN_MPP),0.);
+        assert!((0.0..1.0).contains(&logistics_opacity(3500./scale)));
+        assert_eq!(logistics_opacity(5000./scale),1.);
+    }
+
+    #[test]
+    fn logistics_frontend_bookings_do_not_move_vehicles() {
+        let mut load = DirectionalLoad::default();
+        load.add(true,0,120);
+        assert_eq!(load.total(),0);
+        load.add(true,3,0);
+        load.add(false,2,30);
+        assert_eq!(load.moving,[2,3]);
+        assert_eq!(load.total(),5);
+    }
+}

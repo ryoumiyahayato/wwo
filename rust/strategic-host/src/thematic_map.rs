@@ -1,10 +1,11 @@
-//! Render-only thematic views. Daily values come exclusively from the native world cache.
+//! Political readings and the scoped economic map projection.
+pub(crate) use crate::transport_scene::logistics::Logistics;
 use crate::{
-    camera::{Camera, Level},
+    camera::Camera,
     formal_ui::{Display, Menu, Page},
     overlay::Mesh,
     state::{Request, ADMIN_PALETTE_ROW_BYTES, LEGACY_PALETTE_BYTES},
-    ui::{Action, Hit, Mode},
+    ui::Mode,
 };
 use wwo_map_lab::{
     administrative::AdminId,
@@ -19,8 +20,23 @@ const CRISIS: u32 = 1 << 19;
 const HEAT: u32 = 1 << 20;
 const RESERVED: u32 = THEMATIC | CRISIS | HEAT;
 
-pub(crate) fn panel_left(width: f32) -> f32 {
-    width - (width - 34.).clamp(180., 326.) - 17.
+impl Logistics {
+    /// Update only the fourth word in the existing fixed-admin table. Zero
+    /// alpha leaves terrain visible where no traded quote was delivered.
+    pub(crate) fn apply_prices(&self, state: &crate::state::State, bytes: &mut [u8]) {
+        let prices = self.snapshot().map(|s| &s.market_prices);
+        let range = prices.and_then(|p| Some(crate::administrative::MarketPriceRange {
+            lowest: *p.values().min()?, highest: *p.values().max()?, unit: String::new(),
+        }));
+        for (i, row) in bytes[LEGACY_PALETTE_BYTES..].chunks_exact_mut(ADMIN_PALETTE_ROW_BYTES).enumerate() {
+            let price = range.as_ref().and_then(|range| {
+                let id = AdminId::from_pixel(u16::try_from(i).ok()?)?;
+                let source = state.administration(id)?.market_id.as_deref()?;
+                Some(crate::state::quote_color(range,*prices?.get(source)?))
+            });
+            row[12..16].copy_from_slice(&price.unwrap_or([0;4]));
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -31,22 +47,13 @@ pub enum Command {
     Accents,
 }
 
-struct MarkerLabel {
-    name: String,
-    point: [f32; 2],
-    radius: f32,
-    capacity: u16,
-}
-
 pub struct State {
     pub cache: ThematicOverlayCache,
     political: bool,
-    economic: bool,
     heat: bool,
     accents: bool,
     projection: Option<(Camera, [u32; 2], ThematicLayer)>,
     mesh: Mesh,
-    labels: Vec<MarkerLabel>,
 }
 
 impl Default for State {
@@ -54,12 +61,10 @@ impl Default for State {
         Self {
             cache: ThematicOverlayCache::default(),
             political: false,
-            economic: false,
             heat: true,
             accents: true,
             projection: None,
             mesh: Mesh::default(),
-            labels: Vec::new(),
         }
     }
 }
@@ -68,28 +73,19 @@ impl State {
     pub fn layer(&self, mode: Mode) -> Option<ThematicLayer> {
         match mode {
             Mode::Political if self.political => Some(ThematicLayer::Unrest),
-            Mode::Economic if self.economic => Some(ThematicLayer::MarketCapacity),
             _ => None,
         }
     }
 
-    // Market hubs belong to both price and capacity maps. Only the district
-    // palette and its legend depend on which economic reading is selected.
     pub fn markers(&self, mode: Mode) -> Option<ThematicLayer> {
-        match mode {
-            Mode::Economic => Some(ThematicLayer::MarketCapacity),
-            Mode::Political if self.political && self.accents => Some(ThematicLayer::Unrest),
-            _ => None,
-        }
+        self.layer(mode).filter(|_| self.accents)
     }
 
     pub fn command(&mut self, mode: Mode, command: Command) {
         match command {
             Command::Select(ThematicLayer::Unrest) if mode == Mode::Political => self.political = true,
-            Command::Select(ThematicLayer::MarketCapacity) if mode == Mode::Economic => self.economic = true,
             Command::Overview => match mode {
                 Mode::Political => self.political = false,
-                Mode::Economic => self.economic = false,
                 _ => {}
             },
             Command::Heat if self.layer(mode).is_some() => self.heat = !self.heat,
@@ -131,7 +127,6 @@ impl State {
         let Some(layer) = self.markers(mode) else {
             self.projection = None;
             self.mesh = Mesh::default();
-            self.labels.clear();
             return;
         };
         if self.projection.as_ref().is_some_and(|(old, old_size, old_layer)|
@@ -139,93 +134,20 @@ impl State {
         { return; }
         self.projection = Some((camera.clone(), size, layer));
         self.mesh = Mesh::default();
-        self.labels.clear();
         let Some(snapshot) = self.cache.snapshot() else { return; };
         let screen = |coordinates| camera.project(coordinates, size).map(|p| p.map(|x| x as f32))
             .filter(|p| p.iter().all(|x| x.is_finite()))
             .filter(|p| p[0] >= -20. && p[0] <= size[0] as f32 + 20.
                 && p[1] >= 55. && p[1] <= size[1] as f32 - 48.);
-        match layer {
-            ThematicLayer::Unrest => {
-                for district in snapshot.districts.iter().filter(|district| !district.active_crises.is_empty()) {
-                    if let Some(point) = district.coordinates.and_then(screen) {
-                        warning(&mut self.mesh, point, 7.);
-                    }
-                }
-            }
-            ThematicLayer::MarketCapacity => {
-                let projected: Vec<_> = snapshot.hubs.iter().map(|hub| screen(hub.coordinates)).collect();
-                let limit = if camera.level == Level::World { 384 } else { 1536 };
-                // Fair sampling across visible hubs keeps later administrative IDs
-                // represented. This work runs only when the projection cache changes.
-                let mut groups: Vec<Vec<([f32; 2], [f32; 2], f32, [u8; 4])>> =
-                    (0..projected.len()).map(|_| Vec::new()).collect();
-                for link in &snapshot.supply_links {
-                    let Some(from) = projected.get(link.hub_index).copied().flatten() else { continue; };
-                    let Some(to) = screen(link.to) else { continue; };
-                    let length = (from[0] - to[0]).hypot(from[1] - to[1]);
-                    if length < 3. || length > size[0] as f32 * 0.75 { continue; }
-                    let alpha = if link.coverage_bps >= 6000 { 72 } else { 48 };
-                    groups[link.hub_index].push((from, to,
-                        0.65 + f32::from(link.capacity_bps) / 20000., [137, 188, 174, alpha]));
-                }
-                let mut drawn = 0;
-                let mut round = 0;
-                'rounds: loop {
-                    let mut any = false;
-                    for group in &groups {
-                        let Some(&(from, to, width, color)) = group.get(round) else { continue; };
-                        self.mesh.line(from, to, width, color);
-                        any = true;
-                        drawn += 1;
-                        if drawn >= limit { break 'rounds; }
-                    }
-                    if !any { break; }
-                    round += 1;
-                }
-                for (hub, point) in snapshot.hubs.iter().zip(projected) {
-                    let Some(point) = point else { continue; };
-                    let radius = 5. + (f32::from(hub.capacity_bps) / 10000.).sqrt() * 12.;
-                    let color = if hub.capacity_bps >= 6500 { [218, 184, 95, 220] } else { [96, 185, 153, 205] };
-                    ring(&mut self.mesh, point, radius + 1.5, 2.6, [19, 36, 44, 145]);
-                    ring(&mut self.mesh, point, radius, 1.5, color);
-                    if hub.shortage_bps >= 4000 {
-                        warning(&mut self.mesh, [point[0] + radius * 0.72, point[1] - radius * 0.72], 5.);
-                    }
-                    self.labels.push(MarkerLabel { name: hub.name_zh.clone(), point, radius, capacity: hub.capacity_bps });
-                }
-                self.labels.sort_by(|a, b| b.capacity.cmp(&a.capacity).then(a.name.cmp(&b.name)));
+        for district in snapshot.districts.iter().filter(|district| !district.active_crises.is_empty()) {
+            if let Some(point) = district.coordinates.and_then(screen) {
+                warning(&mut self.mesh, point, 7.);
             }
         }
     }
 
-    pub fn draw_layer(&self, formal: &Display<'_>, occupied: &mut Vec<[f32; 4]>, map: &mut Mesh, text: &mut Mesh) {
-        if self.markers(formal.mode).is_none() { return; }
-        let offset = map.vertices.len() as u32;
-        map.vertices.extend(self.mesh.vertices.iter().copied());
-        map.indices.extend(self.mesh.indices.iter().map(|i| i + offset));
-        // The base economy already labels cities. Add market names only
-        // with the capacity reading to avoid duplicate place captions.
-        if self.layer(formal.mode).is_none() || !formal.labels || !formal.can_read_world() { return; }
-        let mut count = 0;
-        for label in &self.labels {
-            let width = formal.skin.width(&label.name, 0);
-            let [x, y] = [label.point[0] + label.radius + 4., label.point[1] - 8.];
-            let area = [x - 2., y - 2., width + 4., 20.];
-            if x + width > formal.size[0] as f32 - 8. || occupied.iter().any(|&old| intersects(area, old)) { continue; }
-            occupied.push(area);
-            for [dx, dy] in [[-1., 0.], [1., 0.], [0., -1.], [0., 1.]] {
-                formal.skin.text(text, &label.name, 0, [x + dx, y + dy], width + 1., [18, 32, 40, 235]);
-            }
-            formal.skin.text(text, &label.name, 0, [x, y], width + 1., [237, 224, 186, 245]);
-            count += 1;
-            if count >= 32 { break; }
-        }
-    }
-
-    pub fn bounds(&self, size: [u32; 2], mode: Mode) -> [f32; 4] {
-        let left = panel_left(size[0] as f32);
-        [left, 82., size[0] as f32 - left - 17., if self.layer(mode).is_some() { 268. } else { 39. }]
+    pub fn draw_layer(&self, formal: &Display<'_>, _occupied: &mut Vec<[f32; 4]>, map: &mut Mesh, _text: &mut Mesh) {
+        if self.markers(formal.mode).is_some() {map.append(&self.mesh);}
     }
 
     pub(crate) fn crisis_controls(&self) -> Vec<(&'static str, Command)> {
@@ -239,80 +161,9 @@ impl State {
         ]
     }
 
-    pub fn interaction_bounds(&self, size: [u32; 2], mode: Mode) -> Option<[f32; 4]> {
-        if mode != Mode::Economic { return None; }
-        let mut bounds = self.bounds(size, mode);
-        if self.layer(mode).is_some() { bounds[3] = (size[1] as f32 - bounds[1] - 65.).max(bounds[3]); }
-        Some(bounds)
-    }
-
-    pub fn draw_panel(&self, formal: &Display<'_>, hover: Option<AdminId>, panels: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
-        let mode = formal.mode;
-        if mode != Mode::Economic { return; }
-        let [x, y, width, height] = self.bounds(formal.size, mode);
-        let layer = self.layer(mode);
-        let theme = crate::skin1900::palette();
-        crate::skin1900::panel(panels, [x, y, width, height]);
-        let half = (width - 24.) / 2.;
-        formal.row(panels, text, hits, [x + 8., y + 6., half, 27.], "商品物价",
-            Some(Action::Thematic(Command::Overview)), layer.is_none());
-        formal.row(panels, text, hits, [x + 16. + half, y + 6., half, 27.], "市场能力",
-            Some(Action::Thematic(Command::Select(ThematicLayer::MarketCapacity))), layer.is_some());
-        let Some(layer) = layer else { return; };
-        formal.row(panels, text, hits, [x + 8., y + 42., width - 16., 25.], "热力底色",
-            Some(Action::Thematic(Command::Heat)), self.heat);
-        let Some(snapshot) = self.cache.snapshot() else {
-            formal.skin.text(text, "当前没有进行中的游戏，暂无专题读数", 0, [x + 12., y + 80.], width - 24., theme.muted);
-            return;
-        };
-        formal.skin.text(text, &format!("{} · 每日更新", snapshot.date_zh), 0, [x + 12., y + 77.], width - 24., theme.muted);
-        for (i, entry) in snapshot.legend(layer).iter().enumerate() {
-            let top = y + 103. + i as f32 * 21.;
-            let mut color = rgba8(entry.rgba);
-            color[3] = 255;
-            panels.rect(x + 12., top + 4., 14., 11., color);
-            formal.skin.text(text, &format!("{}  {}—{}", entry.label_zh, entry.min_bps, entry.max_bps),
-                0, [x + 35., top], width - 47., theme.ivory);
-        }
-        let unknown = snapshot.no_data_legend();
-        let mut color = rgba8(unknown.rgba);
-        color[3] = 255;
-        panels.rect(x + 12., y + 212., 14., 11., color);
-        formal.skin.text(text, unknown.label_zh, 0, [x + 35., y + 208.], width - 47., theme.muted);
-        let note = if layer == ThematicLayer::Unrest { "指数为万分比；斜线与红框标示活跃危机" }
-            else if snapshot.day == 0 { "圆环大小为能级；红菱形表示储粮不足风险" }
-            else { "圆环大小为能级；红菱形表示严重缺货" };
-        for (i, line) in note.split('；').enumerate() {
-            formal.skin.text(text, line, 0, [x + 12., y + 233. + i as f32 * 18.], width - 24., theme.muted);
-        }
-        let Some(id) = hover else { return; };
-        let Some(district) = snapshot.district(id) else { return; };
-        let fields = if layer == ThematicLayer::Unrest { &district.unrest_components } else { &district.market_components };
-        let mut lines = snapshot.hover(id, layer);
-        lines.truncate(lines.len().saturating_sub(fields.len()));
-        let field_lines: Vec<_> = fields.iter().map(|field| {
-            let name = field.label_zh.strip_prefix("所属市场").unwrap_or(field.label_zh);
-            let value = field.value_bps.map(|value| format!("{:.1}%", f32::from(value) / 100.))
-                .unwrap_or_else(|| "资料不足".to_owned());
-            format!("{name}：{value} × {}%", field.weight_bps / 100)
-        }).collect();
-        let top = y + height + 8.;
-        let max_lines = ((formal.size[1] as f32 - top - 70.) / 19.).floor().max(0.) as usize;
-        if lines.len() + field_lines.len() > max_lines {
-            lines.truncate(max_lines.saturating_sub(field_lines.len()));
-        }
-        lines.extend(field_lines);
-        if max_lines == 0 { return; }
-        crate::skin1900::panel(panels, [x, top, width, (lines.len().min(max_lines) as f32 * 19. + 12.).max(25.)]);
-        for (i, line) in lines.iter().take(max_lines).enumerate() {
-            formal.skin.text(text, line, 0, [x + 10., top + 5. + i as f32 * 19.], width - 20.,
-                if i == 0 { theme.gold } else { theme.ivory });
-        }
-    }
 }
-
 pub fn available(mode: Mode, page: Page, menu: Menu, market_map: bool, transport_detail: bool) -> bool {
-    matches!(mode, Mode::Political | Mode::Economic) && page == Page::Map && menu == Menu::None
+    mode == Mode::Political && page == Page::Map && menu == Menu::None
         && !market_map && !transport_detail
 }
 
@@ -333,18 +184,6 @@ fn paint_row(row: &mut [u8], color: [f32; 4], heat: bool, crisis: bool) {
 
 fn rgba8(color: [f32; 4]) -> [u8; 4] {
     color.map(|value| if value.is_finite() { (value.clamp(0., 1.) * 255.).round() as u8 } else { 0 })
-}
-
-fn intersects([x, y, w, h]: [f32; 4], [a, b, c, d]: [f32; 4]) -> bool {
-    x < a + c && x + w > a && y < b + d && y + h > b
-}
-
-fn ring(mesh: &mut Mesh, center: [f32; 2], radius: f32, width: f32, color: [u8; 4]) {
-    let point = |i: usize| {
-        let angle = i as f32 * std::f32::consts::TAU / 32.;
-        [center[0] + radius * angle.cos(), center[1] + radius * angle.sin()]
-    };
-    for i in 0..32 { mesh.line(point(i), point(i + 1), width, color); }
 }
 
 fn warning(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32) {

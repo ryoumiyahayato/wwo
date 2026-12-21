@@ -673,7 +673,9 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
     let thematic=(state.x&262144u)!=0u;
     if view.settings.y>1.5 && !(thematic && (state.x&1048576u)!=0u) {
         let commodity=unpack4x8unorm(state.w);
-        let economic=mix(base,mix(unknown,commodity.rgb,commodity.a),.78*smoothstep(140.,440.,mpp));
+        // Fade with the 80 px HUD ruler from 2 km to 5 km. A missing
+        // delivered quote has zero alpha and must not tint the district.
+        let economic=mix(base,commodity.rgb,.78*commodity.a*smoothstep(2040.,5000.,mpp*80.));
         return economic;
     }
     let display=state.x>>24u;
@@ -893,19 +895,26 @@ fn geographic_water_weight() -> f32 {
 
 fn water_sample(at:vec2u,stride:u32) -> u32 {
     let packed=water_pixels[1u+at.y*stride+at.x/4u];
-    let value=(packed>>((at.x%4u)*8u))&255u;
+    // Five bits of age (at most 20 ticks) and two bits of class.
+    // The high bit is private to the military overflow mask.
+    let value=(packed>>((at.x%4u)*8u))&127u;
     let age=value>>2u;
     if age==0u {return value;}
     return ((water_pixels[0]+1u-age)<<2u)|(value&3u);
 }
 
-fn screen_water(pixel:vec2f) -> u32 {
-    if view.chart_origin.w>.5 || view.viewport.z*EARTH>=4200.
+fn projected_water_sample(pixel:vec2f) -> u32 {
+    if view.chart_origin.w>.5
         || any(pixel<vec2f(0.)) || any(pixel>=view.viewport.xy) {return 0u;}
     let at=vec2u(pixel);
     let stride=(u32(view.viewport.x)+3u)/4u;
     if arrayLength(&water_pixels)<=stride*u32(view.viewport.y) {return 0u;}
     return water_sample(at,stride);
+}
+
+fn screen_water(pixel:vec2f) -> u32 {
+    if view.viewport.z*EARTH>=4200. {return 0u;}
+    return projected_water_sample(pixel);
 }
 
 fn water_weight(sample:u32) -> f32 {
@@ -1802,7 +1811,7 @@ fn military_point(ll:vec2f)->vec4f {
     let width=view.military_chart.x;
     let earth=view.military_chart.y;
     let lon=select(ll.x,-180.,ll.x>=180.);
-    var band=min(u32(floor((lon+180.)/width)),u32(view.military_chart.w));
+    var band=min(u32(floor((lon+180.)/width)),u32(abs(view.military_chart.w)));
     if band>0u && lon<military_band_edge(band,width) {
         band-=1u;
     }
@@ -1813,8 +1822,7 @@ fn military_point(ll:vec2f)->vec4f {
     let cos_lat=cos(lat);
     let point=earth*vec2f(asin(cos_lat*sin(delta)),atan2(sin(lat),cos_lat*cos(delta)));
     let band_edge=asin(cos_lat*sin(radians(min(lon-west,east-lon))));
-    let polar_edge=radians(view.military_chart.z-abs(ll.y));
-    return vec4f(point,f32(band),earth*min(band_edge,polar_edge));
+    return vec4f(point,f32(band),earth*band_edge);
 }
 
 fn legacy_military_point(ll:vec2f)->vec2f {
@@ -2440,6 +2448,10 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
     let regional=clamp(view.viewport.w,0.,1.);
     let lighting=1.-regional;
     color=lit_surface(color,normal_world,normal_view,surface_water,lighting,base_mpp);
+    if view.settings.y==2. {
+        let paper = mix(color,vec3f(.24,.31,.32),.29);
+        color=mix(color,paper,(1.-surface_water)*smoothstep(2040.,5000.,base_mpp*80.));
+    }
     let lit_terrain=color;
     let politics=select(1.,political_opacity(base_mpp),view.settings.y<1.5);
     // The final water mix completely removes ink on opaque ocean. Avoid
@@ -2580,16 +2592,47 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             point=select(point,old_point,legacy);
             step=select(step,max(step,25000.),legacy);
         }
-        // A projection seam may jump in metres, but may not widen a stroke.
+        // Differentiate the continuous globe. Neighbouring transverse charts
+        // have opposite easting signs at their common meridian.
         let world_pixel=max(.01,view.military_chart.y*max(length(dpdx(normal_world)),length(dpdy(normal_world))));
-        let pixel_m=clamp(fwidth(point),vec2f(world_pixel*.2),vec2f(world_pixel*1.5));
+        let pixel_m=vec2f(world_pixel);
+        // QWG class 1 is confirmed dry ground. Unloaded pages, subpixel
+        // shores and fallback water must also clip the entire selection.
+        var mask=shore.sample;
+        if base_mpp>=4200. {mask=projected_water_sample(pixel);}
+        var grid_land=(mask&3u)==1u;
+        if mask==0u && view.military_chart.w<0. {
+            let at=vec2u(pixel);
+            let word=1u+at.y*((u32(view.viewport.x)+3u)/4u)+at.x/4u;
+            if word<arrayLength(&water_pixels) {
+                grid_land=(water_pixels[word]&(128u<<((at.x%4u)*8u)))!=0u;
+            }
+        }
+        if !grid_land || shore.wet>0. || surface_water>0. {return color;}
         let gap=abs(fract(point/step+vec2f(.5))-.5)*step/pixel_m;
-        let clip_px=select(chart.w/world_pixel,1.e6,legacy);
-        let fade=(1.-smoothstep(3200.,5100.,base_mpp))*select(0.,1.,clip_px>=0.);
-        let stroke=(1.-smoothstep(.22,.95,min(min(gap.x,gap.y),clip_px)))*fade;
+        let polar_m=view.military_chart.y*radians(view.military_chart.z-abs(ll.y));
+        let clip_px=select(min(chart.w,polar_m)/world_pixel,1.e6,legacy);
+        let fade=(1.-smoothstep(3200.,5000.,base_mpp))*select(0.,1.,clip_px>=0.);
+        let lines=vec2f(1.)-smoothstep(vec2f(.22),vec2f(.95),gap);
+        var stroke=max(lines.x,lines.y);
+        if !legacy {
+            // The two partial outer columns face each other symmetrically.
+            // Where their lines converge, blend them into one stroke.
+            // Elsewhere leave the joint uninked unless the pair is wider
+            // than a full column. Marks retain the exact clipped cell.
+            let half_band=view.military_chart.y*asin(cos(lat)*sin(radians(view.military_chart.x*.5)));
+            let rim=fract(half_band/step);
+            let seam_px=chart.w/world_pixel;
+            let spread=min(.30*step/world_pixel,7.);
+            let separate=smoothstep(.25*spread,spread,seam_px);
+            let merge=1.-smoothstep(.25*spread,spread,rim*step/world_pixel);
+            let seam=max(merge,smoothstep(.55,.85,rim))*(1.-smoothstep(.22,.95,seam_px));
+            let polar_fade=smoothstep(0.,min(.6*step,8.*world_pixel),polar_m);
+            stroke=max(lines.y,max(lines.x*separate,seam))*polar_fade;
+        }
         let selected=military_mark(view.military_selected,point,u32(chart.z),legacy,pixel_m,clip_px);
         let hover=military_mark(view.military_hover,point,u32(chart.z),legacy,pixel_m,clip_px);
-        color=mix(color,vec3f(.72,.81,.63),stroke*mix(.66,.50,select(data.b,terrain.a,use_natural)));
+        color=mix(color,vec3f(.72,.81,.63),stroke*.66*fade);
         color=mix(color,vec3f(.72,.81,.63),(.055*hover.x+.52*hover.y)*fade);
         color=mix(color,vec3f(.93,.72,.38),(.12*selected.x+.73*selected.y)*fade);
     }
@@ -3048,7 +3091,10 @@ fn raster_water(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocatio
     workgroupBarrier();
     if any(id.xy>=size) || lane%4u!=0u {return;}
     if all(id.xy==vec2u(0u)) {water_output[0]=view.water_clock;}
-    water_output[1u+id.y*((size.x+3u)/4u)+id.x/4u]=water_lanes[lane]
+    let word=1u+id.y*((size.x+3u)/4u)+id.x/4u;
+    var grid_bits=0u;
+    if view.military_chart.w<0. {grid_bits=water_output[word]&0x80808080u;}
+    water_output[word]=grid_bits|water_lanes[lane]
         |(water_lanes[lane+1u]<<8u)|(water_lanes[lane+2u]<<16u)|(water_lanes[lane+3u]<<24u);
 }
 

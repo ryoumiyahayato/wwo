@@ -7,7 +7,7 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 use crate::{map_facilities::{self, Facility}, map_markers};
 #[derive(Clone,Copy)]
-pub enum Ink { HudArtGlass, ClockGears, Solid, Text, CountryText, Flag, HudArt, HudText, Instrument, MenuArt, PrologueArt, ProloguePaper, OpeningCloud, Loading, HistoryLight }
+pub enum Ink { HudArtGlass, ClockGears, Solid, Text, CountryText, Flag, HudArt, HudText, Instrument, MenuArt, PrologueArt, ProloguePaper, OpeningCloud, HistoryLight }
 
 const GOLD:[u8;4]=[183,151,95,255];
 
@@ -42,6 +42,7 @@ pub enum Action {
     Mode(Mode),Home,Back,Search,Close,Details,Locate,Select(Object),Country(CountryAction),DeskSurface,
     Hud(crate::formal_ui::Command),
     Resources(crate::resource_map::Command),
+    Logistics(crate::logistics_ui::Command),
     Thematic(crate::thematic_map::Command),
 }
 #[derive(Clone,Copy)]
@@ -69,10 +70,10 @@ pub struct Ui<'a> {
     pub econ_label:&'a str,
     pub econ_legend:&'a [(String,[u8;4])],
     pub resources: &'a crate::resource_map::State,
+    pub logistics_ui: &'a crate::logistics_ui::State,
+    pub logistics: &'a crate::thematic_map::Logistics,
     pub resource_controls: bool,
     pub thematic: &'a crate::thematic_map::State,
-    pub thematic_controls: bool,
-    pub thematic_hover: Option<crate::administrative::AdminId>,
     pub year: i32,
     pub labels:bool,
     pub transport_detail:Option<&'a crate::transport_ui::Detail>,
@@ -191,7 +192,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         if overview && city_nameplates::fade([255;4],opacity)[3]==0 {continue;}
         let no_icon=(name_only && !population_marker) || (sprite.is_none() && facility.is_none());
         if !population_marker && (no_icon || tier==Some(Tier::Town)) && opacity<=0. {continue;}
-        if no_icon && !(ui.map_name_visible)(Object::Place(index)) {continue;}
+        if no_icon && !city_nameplates::public_name(kind,facility) && !(ui.map_name_visible)(Object::Place(index)) {continue;}
         let px=if no_icon {0.} else {map_markers::PLACE_SIZE*if regional {1.} else {0.78}};
         let area=[x-px/2.,y-px/2.,px,px];
         if area[0]<0.||area[1]<0.||area[0]+px>w||area[1]+px>h {continue;}
@@ -255,7 +256,9 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         } else {opacity};
         if city_nameplates::fade([255;4],opacity)[3]==0 {continue;}
         let object=Object::Place(i);
-        let name=readable_map_name(world,skin,(ui.map_name_visible)(object),object);
+        // Only the navigation caption is public. Search, records and facility labels retain their own scope.
+        let public=city_nameplates::public_name(map_facilities::symbol(&place.symbol),Facility::at(place,ui.date));
+        let name=readable_map_name(world,skin,public || (ui.map_name_visible)(object),object);
         if let (Some(tier), Some(name))=(tier,name) {
             let plate=Plate {tier,opacity,anchor,chosen};
             if let Some(area)=plate.draw(skin,name,[w,h],occupied,map,text) {
@@ -381,15 +384,14 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     if ui.gameplay_visible && ui.formal.hud.desk.drawer!=crate::formal_ui::gameplay::Drawer::Closed {occupied.push(ui.formal.hud.drawer_bounds(ui.size));}
     if let Some(rect)=ui.formal.page_rect(){occupied.push(rect);}
     let resource_detail=ui.resource_controls && ui.resources.open;
+    let logistics=ui.mode==Mode::Economic && ui.resource_controls && ui.formal.written_world.is_some();
+    if logistics {occupied.push(ui.logistics_ui.bounds(ui.size));}
     let map_page=ui.formal.hud.page==crate::formal_ui::Page::Map && !ui.formal.hud.market_map
         && !ui.formal.population_debug;
-    if ui.thematic_controls {
-        occupied.extend(ui.thematic.interaction_bounds(ui.size,ui.mode));
-    }
     if resource_detail {
         occupied.push(crate::resource_map::bounds(ui.size));
         crate::resource_map::draw_layer(ui.resources,&ui.formal,ui.year,&mut map,&mut marker_type,&mut hits);
-    } else if map_page && ui.labels && ui.mode!=Mode::Military {
+    } else if map_page && ui.labels && !matches!(ui.mode,Mode::Military|Mode::Economic) {
         ui.resources.draw_overview(ui.camera,ui.size,ui.year,ui.mode,&mut map);
     }
     if map_page {
@@ -539,7 +541,16 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         }
     }
     let mut debug_right=145.;
-    if crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some())
+    if logistics {
+        if resource_detail {
+            crate::resource_map::draw_panel(ui.resources,world,&ui.formal,ui.size,ui.year,&mut panels,&mut hud_type,&mut hits);
+        } else {
+            ui.logistics.legend(&ui.formal,&mut panels,&mut hud_type);
+        }
+        ui.logistics_ui.draw(&ui.formal,ui.logistics.snapshot(),resource_detail,&mut panels,&mut hud_type,&mut hits);
+        let [_,y,_,height]=ui.logistics_ui.bounds(ui.size);
+        debug_right=y+height+6.;
+    } else if crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some())
         && ui.thematic.layer(ui.mode).is_none() {
         let geographic=ui.mode==Mode::Geographic;
         let title=if geographic {skin.choose("自然资源","Natural resources")} else {ui.econ_label};
@@ -566,10 +577,6 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
             }
         }
         debug_right=182.+lines as f32*20.+extra;
-    }
-    if ui.thematic_controls {
-        ui.thematic.draw_panel(&ui.formal,ui.thematic_hover,&mut panels,&mut hud_type,&mut hits);
-        if ui.mode == Mode::Economic && ui.thematic.layer(ui.mode).is_some() {debug_right=350.;}
     }
     if ui.formal.hud.market_map && ui.formal.hud.menu==crate::formal_ui::Menu::None {
         if let Some(market)=ui.formal.session.and_then(|s|s.market.as_ref()) {

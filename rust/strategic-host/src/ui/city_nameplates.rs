@@ -127,6 +127,10 @@ pub(super) fn urban(kind: &str) -> bool {
     )
 }
 
+pub(super) fn public_name(kind: &str, facility: Option<Facility>) -> bool {
+    facility.is_none() && urban(kind)
+}
+
 impl Tier {
     pub(super) fn classify(
         world: &World,
@@ -440,6 +444,16 @@ mod tests {
     };
 
     #[test]
+    fn logistics_frontend_city_names_do_not_unmask_facilities() {
+        for kind in ["capital", "admin_primary", "city", "town", "port"] {
+            assert!(public_name(kind, None));
+            assert!(!public_name(kind, Some(Facility::MilitaryBase)));
+            assert!(!public_name(kind, Some(Facility::Industrial)));
+        }
+        assert!(!public_name("station", None));
+    }
+
+    #[test]
     fn political_world_markers_use_city_counts_and_capital_status() {
         let overview = Camera::overview([1280, 720]);
         let city = |population| WorldCity::classify("city", population, 18_000., overview);
@@ -700,9 +714,9 @@ mod tests {
                         econ_legend: &[],
                         resources: &crate::resource_map::State::default(),
                         resource_controls: false,
+                        logistics: &crate::thematic_map::Logistics::default(),
+                        logistics_ui: &crate::logistics_ui::State::default(),
                         thematic: &crate::thematic_map::State::default(),
-                        thematic_controls: false,
-                        thematic_hover: None,
                         year: 1900,
                         labels: true,
                         transport_detail: None,
@@ -763,10 +777,7 @@ mod tests {
                         ).unwrap();
                         assert!(visible_sprite(&art, marker.area), "{id}: invisible sprite");
                     }
-                    if !readable {
-                        assert!(text.vertices.is_empty());
-                        continue;
-                    }
+                    // Urban navigation labels remain visible outside the home polity.
                     let name_hit = hits.iter().find(|hit| {
                         matches!(hit.action,Action::Select(Object::Place(i)) if i==index)
                             && occupied.contains(&hit.area)

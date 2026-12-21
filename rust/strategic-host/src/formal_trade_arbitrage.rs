@@ -725,7 +725,8 @@ impl InitialWorld {
         if fare <= 0 { return Err(DenyReason::Blocked); }
         if landed > cash { return Err(DenyReason::NoCash); }
         let risk = expected_loss(good, bid, &plan).ok_or(DenyReason::InvalidRoute)?.max(1);
-        let profit = bid - landed - risk;
+        let gross_margin = bid - landed;
+        let profit = gross_margin - risk;
         if profit <= 0 || profit < request.minimum_margin_centimes { return Err(DenyReason::LowMargin); }
         // No estimate or budget advance from regional clearing can back this
         // order. The receiving market must already be able to fund its bid.
@@ -741,8 +742,13 @@ impl InitialWorld {
         if quantity > (need * 1000.).floor() as i64 { return Err(DenyReason::NoFundedDemand); }
         if let Some(account) = self.bulk_carriers().get(to) { plan = plan.with_carrier_account(account); }
         let preview = ShipmentPreview {
+            request: request.clone(),
+            legs: plan.route().legs.iter().map(|leg|
+                (leg.segment_id.clone(), leg.from.clone(), leg.to.clone())).collect(),
+            next_lot: self.freight.next_id().map_err(|_| DenyReason::InvalidRoute)?,
             origin: owner.place.clone(), destination: to.to_owned(), quantity_milli: quantity,
             purchase_centimes: ask.amount_centimes, fare_centimes: fare, duty_centimes: duty,
+            telegraph_value_centimes: bid, gross_margin_centimes: gross_margin, expected_loss_centimes: risk,
             expected_margin_centimes: profit, departure_minute: plan.departure_minute(),
             arrival_minute: plan.arrival_minute(), quote_minute: sale.observed_minute,
         };
@@ -759,15 +765,66 @@ impl InitialWorld {
         Ok((owner, order, preview))
     }
 
+    /// A station can serve multiple shop locations. Return only manageable merchants.
+    pub fn shipment_merchants(&self, actor_id: &str, origin: &str) -> Result<Vec<String>, DenyReason> {
+        if actor_id != self.player || !self.player_alive() { return Err(DenyReason::Unauthorized); }
+        let station = self.transport.network().routing_node(origin).ok_or(DenyReason::InvalidRoute)?;
+        let shops = self.organizations().filter(|org| org.is_merchant()
+            && self.transport.network().routing_node(&org.place) == Some(station)
+            && self.organization_can_manage(&org.id, actor_id))
+            .map(|org| org.id.clone()).collect::<Vec<_>>();
+        if shops.is_empty() { Err(DenyReason::Unauthorized) } else { Ok(shops) }
+    }
+
+    // A merchant can operate on its own telegrams. A manual instruction must
+    // also be readable at the player's location, including on confirmation.
+    fn manual_shipment_quote(&mut self, actor_id: &str, request: &ShipmentRequest)
+        -> Result<(Merchant, Order, ShipmentPreview), DenyReason> {
+        if actor_id != self.player || !self.player_alive()
+            || !self.organization_can_manage(&request.organization, actor_id) {
+            return Err(DenyReason::Unauthorized);
+        }
+        self.validate_shipment_request(request)?;
+        let viewer = self.player_quote_center().ok_or(DenyReason::NoPublishedQuote)?;
+        let target = self.market_unit_at(&request.destination).ok_or(DenyReason::InvalidRoute)?;
+        let destination = self.stock_center(target, &request.destination);
+        if viewer != destination && !self.can_read_polity_record(target) {
+            return Err(DenyReason::Unauthorized);
+        }
+        let observed = self.market_quote_snapshot(&viewer, &destination, &request.good)
+            .ok_or(DenyReason::NoPublishedQuote)?.observed_minute;
+        // Even a failed margin or demand check would disclose a newer telegram.
+        let merchant = self.organization(&request.organization).ok_or(DenyReason::Unauthorized)?;
+        let origin = self.market_center_at(&merchant.place).ok_or(DenyReason::InvalidRoute)?;
+        let received = self.market_quote_snapshot(&origin, &destination, &request.good)
+            .ok_or(DenyReason::NoPublishedQuote)?.observed_minute;
+        if observed < received { return Err(DenyReason::NoPublishedQuote); }
+        self.standing_order_quote(actor_id, request, &mut None)
+    }
+
     /// Route-probe caches may be filled, but this never changes the simulation,
     /// finances, transport occupancy, or serialized state.
     pub fn preview_shipment(&mut self, actor_id: &str, request: &ShipmentRequest) -> Result<ShipmentPreview, DenyReason> {
-        self.standing_order_quote(actor_id, request, &mut None).map(|(_, _, view)| view)
+        self.manual_shipment_quote(actor_id, request).map(|(_, _, view)| view)
+    }
+
+    /// Requote against current authority, stock, demand, capacity and cash.
+    /// The quote is transient. Committing any new lot retires its sequence slot.
+    pub fn submit_shipment(&mut self, actor_id: &str, preview: &ShipmentPreview)
+        -> io::Result<Result<u64, DenyReason>> {
+        let (owner, order, current) = match self.manual_shipment_quote(actor_id, &preview.request) {
+            Ok(quote) => quote,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        if &current != preview {
+            return Err(invalid("报价已变动，请重新询价。"));
+        }
+        Ok(self.book_consignment(&owner, order)?.ok_or(DenyReason::NoFundedDemand))
     }
 
     pub(in crate::formal_bootstrap) fn settle_standing_routes(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
-        let due = self.freight.standing.values().filter(|r| r.last_attempt_day < day)
+        let due = self.freight.standing.values().filter(|r| !r.manually_paused && r.last_attempt_day < day)
             .map(|r| (r.id, r.actor_id.clone(), r.request.clone())).collect::<Vec<_>>();
         let mut inbound = None;
         for (id, actor, request) in due {
@@ -1061,9 +1118,121 @@ mod tests {
     }
 
     #[test]
+    fn logistics_backend_edge_reason_requires_visible_lane() {
+        use super::super::logistics::{LogisticsQuery, LogisticsRestriction, ViewerScope};
+        use crate::transport::{InterruptionCause,SegmentAvailability};
+        let mut w=fixture(&WorldBootstrap::load().unwrap());
+        let actor=w.player.clone();
+        let scope=ViewerScope::Player {actor_id:&actor};
+        let query=LogisticsQuery::default();
+        let map=w.logistics_map_snapshot(scope,query).unwrap();
+        let id=&map.edges.iter().find(|e|e.open).unwrap().id;
+        let before=w.query_edge_detail(scope,query,id).unwrap().unwrap();
+        for (cause,reason) in [(InterruptionCause::Blockade,LogisticsRestriction::Blockade),
+            (InterruptionCause::BrokenBridge,LogisticsRestriction::BrokenBridge)] {
+            w.apply_segment_availability(id,SegmentAvailability{open:false,capacity_units:0,cause:Some(cause)}).unwrap();
+            let detail=w.query_edge_detail(scope,query,id).unwrap().unwrap();
+            assert!(!detail.edge.open && detail.interruptions.contains(&reason));
+            assert_eq!(detail.base_fare_centimes,before.base_fare_centimes);
+            assert_eq!(detail.bilateral_tariff_bp,None);
+            assert!(w.query_edge_detail(ViewerScope::Player{actor_id:"foreign"},query,id).is_err());
+        }
+    }
+
+    #[test]
+    fn logistics_backend_late_telegram_masks_merchant_refusals() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut w = manual_london_market(&bootstrap, wwo_character_core::Education::ReadingLessons);
+        let actor = w.player.clone();
+        let mut request = standing_request();
+        let preview = w.preview_shipment(&actor, &request).unwrap();
+        let destination = center(&w, TO);
+        // Choose a station where the earlier Berlin bulletin has arrived,
+        // but the one already in London is still in transit.
+        let station = w.transport.network().nodes().find_map(|node| {
+            let market = w.market_center_at(&node.id)?;
+            let report = w.market_quote_snapshot(&market, &destination, GOOD)?;
+            (report.observed_minute < preview.quote_minute).then(|| node.id.clone())
+        }).expect("a real station with an older delivered Berlin quote");
+        std::sync::Arc::make_mut(&mut w.player_origin).place_id = station.clone();
+        assert_eq!(w.player_current_place(), Some(station.as_str()));
+        let viewer = w.player_quote_center().unwrap();
+        let old = w.market_quote_snapshot(&viewer, &destination, GOOD).unwrap();
+        assert!(old.observed_minute < preview.quote_minute);
+        request.minimum_margin_centimes = super::super::MAX_AMOUNT;
+        assert!(matches!(w.standing_order_quote(&actor, &request, &mut None), Err(DenyReason::LowMargin)));
+        assert_eq!(w.preview_shipment(&actor, &request), Err(DenyReason::NoPublishedQuote));
+        request.minimum_margin_centimes = preview.request.minimum_margin_centimes;
+        w.macro_economy.set_test_local_inventory(&destination, GOOD, 100_000.);
+        assert!(matches!(w.standing_order_quote(&actor, &request, &mut None), Err(DenyReason::NoFundedDemand)));
+        assert_eq!(w.preview_shipment(&actor, &request), Err(DenyReason::NoPublishedQuote));
+        assert_eq!(w.submit_shipment(&actor, &preview).unwrap(), Err(DenyReason::NoPublishedQuote));
+        assert!(w.freight.lots.is_empty());
+    }
+
+    #[test]
+    fn logistics_backend_unreadable_telegram_cannot_quote_or_confirm() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut w = manual_london_market(&bootstrap, wwo_character_core::Education::HomeWork);
+        let actor = w.player.clone();
+        assert!(w.organization_can_manage(SHOP, &actor));
+        assert!(!w.can_read_translated_records());
+        let request = standing_request();
+        let (_, _, internal) = w.standing_order_quote(&actor, &request, &mut None).unwrap();
+        assert_eq!(w.preview_shipment(&actor, &request), Err(DenyReason::Unauthorized));
+        assert_eq!(w.submit_shipment(&actor, &internal).unwrap(), Err(DenyReason::Unauthorized));
+        assert!(w.freight.lots.is_empty());
+    }
+
+    fn manual_london_market(b: &WorldBootstrap, education: wwo_character_core::Education) -> InitialWorld {
+        use wwo_character_core::{Family, Prologue, Temperament, Youth};
+        let mut w = b.create_at_with_prologue("british_isles_1900", FROM, Prologue {
+            age: 20, family: Family::Ordinary, education,
+            youth: Youth::Labor, temperament: Temperament::Practice,
+        }, None).unwrap();
+        advance(&mut w, 1440);
+        w.accept_organization_partnership(SHOP).unwrap();
+        w.contribute_to_business(SHOP, 500).unwrap();
+        prepare_london_quotes(w)
+    }
+
+    #[test]
+    fn logistics_backend_single_shipment_requotes_and_books_once() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut w = manual_london_market(&bootstrap, wwo_character_core::Education::ReadingLessons);
+        let actor = w.player.clone();
+        let quote = w.preview_shipment(&actor, &standing_request()).unwrap();
+        assert!(w.shipment_merchants(&actor, &quote.origin).unwrap().contains(&quote.request.organization));
+        assert_eq!(w.shipment_merchants("not-the-player", &quote.origin), Err(DenyReason::Unauthorized));
+        assert!(!quote.legs.is_empty());
+        assert_eq!(quote.gross_margin_centimes,quote.telegraph_value_centimes
+            -quote.purchase_centimes-quote.fare_centimes-quote.duty_centimes);
+        assert!(quote.expected_loss_centimes>0);
+        assert_eq!(quote.expected_margin_centimes,quote.gross_margin_centimes-quote.expected_loss_centimes);
+        assert!(quote.legs.windows(2).all(|pair| pair[0].2 == pair[1].1));
+        let before = w.snapshot();
+        let mut expired = quote.clone();
+        expired.fare_centimes += 1;
+        assert!(w.submit_shipment(&actor, &expired).is_err());
+        assert_eq!(w.submit_shipment("not-the-player", &quote).unwrap(), Err(DenyReason::Unauthorized));
+        assert_eq!(before, w.snapshot());
+        let balance = cash(&w, OWNER);
+        let id = w.submit_shipment(&actor, &quote).unwrap().unwrap();
+        let lot = &w.freight.lots[&id];
+        assert!(matches!(&lot.state, FreightState::InTransit { destination, .. } if destination == TO));
+        assert_eq!(lot.quantity_milli, quote.quantity_milli);
+        assert_eq!(cash(&w, OWNER), balance - quote.purchase_centimes - quote.fare_centimes);
+        assert!(w.standing_routes().next().is_none());
+        let booked = w.snapshot();
+        assert!(!matches!(w.submit_shipment(&actor, &quote), Ok(Ok(_))));
+        assert_eq!(booked, w.snapshot());
+        bootstrap.restore_native(serde_json::from_value(booked).unwrap()).unwrap();
+    }
+
+    #[test]
     fn logistics_backend_preview_refusals_are_read_only() {
         let bootstrap = WorldBootstrap::load().unwrap();
-        let mut w = fixture(&bootstrap);
+        let mut w = manual_london_market(&bootstrap, wwo_character_core::Education::ReadingLessons);
         let actor = w.player.clone();
         let request = standing_request();
         let before = w.snapshot();
@@ -1162,9 +1331,46 @@ mod tests {
     }
 
     #[test]
-    fn logistics_backend_standing_dispatch_and_automatic_pause() {
+    fn logistics_backend_manual_pause_preserves_route_and_native_history() {
+        use crate::formal_save::{read_native_slot, write_native_slot};
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut w = fixture(&bootstrap);
+        let actor = w.player.clone();
+        let id = w.add_standing_route(&actor, standing_request()).unwrap();
+        let legacy = w.snapshot();
+        assert!(legacy["freight"]["standing"][id.to_string()].get("manually_paused").is_none());
+        let restored = bootstrap.restore_native(serde_json::from_value(legacy).unwrap()).unwrap();
+        assert!(!restored.freight.standing[&id].manually_paused);
+        drop(restored);
+        assert_eq!(w.set_standing_route_paused("another", id, true), Err(DenyReason::Unauthorized));
+        w.freight.standing.get_mut(&id).unwrap().last_attempt_day -= 1;
+        let previous = w.freight.standing[&id].clone();
+        w.set_standing_route_paused(&actor, id, true).unwrap();
+        w.settle_standing_routes().unwrap();
+        assert!(w.freight.lots.is_empty());
+        w.set_standing_route_paused(&actor, id, false).unwrap();
+        assert_eq!(w.freight.standing[&id], previous);
+        w.settle_standing_routes().unwrap();
+        let dispatched = w.freight.standing[&id].clone();
+        assert!(dispatched.latest_lot.is_some());
+        w.set_standing_route_paused(&actor, id, true).unwrap();
+        let path = std::env::temp_dir().join(format!("wwo-standing-{}-{}.json", std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        write_native_slot(&path, &w).unwrap();
+        let restored = read_native_slot(&path, &bootstrap);
+        std::fs::remove_file(&path).unwrap();
+        let mut w = restored.unwrap();
+        assert!(w.freight.standing[&id].manually_paused);
+        w.set_standing_route_paused(&actor, id, false).unwrap();
+        assert_eq!(w.freight.standing[&id], dispatched);
+        w.settle_standing_routes().unwrap();
+        assert_eq!(w.freight.lots.len(), 1);
+    }
+
+    #[test]
+    fn logistics_backend_standing_dispatch_and_automatic_pause() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut w = manual_london_market(&bootstrap, wwo_character_core::Education::ReadingLessons);
         let actor = w.player.clone();
         let request = standing_request();
         let preview = w.preview_shipment(&actor, &request).unwrap();

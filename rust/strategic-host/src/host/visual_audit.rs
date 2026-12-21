@@ -33,7 +33,6 @@ impl Host {
         let content = native.install_visual_audit()?;
         native.update_view(&mut self.state)?;
         self.world_view_changed(false, true, Instant::now());
-        self.loading_fade = None;
         self.hud.desk.deferred = content.deferred_events;
         self.locate([2.3522, 48.8566], 6000.);
         self.camera.north_up();

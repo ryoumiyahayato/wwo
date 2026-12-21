@@ -355,7 +355,7 @@ impl Host {
                 "jump":self.jump_started.is_some(),
                 "dirty":self.dirty,
                 "loading":self.loading(),
-                "transition":self.opening_transition_active() || self.loading_fade.is_some_and(|t| t.elapsed().as_millis()<320),
+                "transition":self.opening_transition_active(),
                 "pending":self.renderer.as_ref().is_some_and(|r| r.terrain_fading() || r.upload_pending()),
                 "acquiring":self.renderer.as_ref().is_some_and(Renderer::frame_pending),
                 "timed_frames":self.trial.frames.len(),

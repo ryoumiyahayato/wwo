@@ -678,6 +678,7 @@ impl Scene {
         mode: crate::ui::Mode,
         resident: bool,
         active: Option<&TransportNetwork>,
+        logistics: Option<&crate::thematic_map::Logistics>,
         phase: f64,
         paused: bool,
         covered: impl Fn(Geo) -> bool,
@@ -736,7 +737,13 @@ impl Scene {
             }
         }
         for &pose in &self.fixed[start..] { stage(pose, true); }
-        if let Some(network) = active.filter(|_| mode.transport_overlay() && camera.mpp < traffic::MAX_MPP) {
+        if mode == crate::ui::Mode::Economic {
+            if let Some(snapshot) = logistics {
+                self.traffic.visit_services(clock, snapshot, false, |pose|stage(pose,false));
+            } else {
+                self.traffic.clear(clock);
+            }
+        } else if let Some(network) = active.filter(|_| mode.transport_overlay() && camera.mpp < traffic::MAX_MPP) {
             self.traffic.visit_services(
                 clock,
                 &live_traffic::LiveTraffic::new(network),
