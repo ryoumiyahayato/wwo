@@ -626,6 +626,7 @@ fn p495c_britain() -> io::Result<()> {
 }
 
 #[test]
+#[ignore = "requires installed map and a fresh run directory"]
 fn logistics_backend_installed_45_plus_45() -> io::Result<()> {
     use crate::formal_bootstrap::freight::logistics::{ShipmentRequest, StandingRouteStatus};
     let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
