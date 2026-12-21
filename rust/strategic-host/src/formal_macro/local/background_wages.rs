@@ -136,38 +136,50 @@ impl BackgroundWages {
     pub(super) fn move_claims(&mut self, minute: i64, from: usize, to: usize,
         moved: u64, population: u64) -> io::Result<()> {
         let ratio = moved as f64 / population as f64;
-        let mut parts = BTreeMap::<Source, [f64; GROUPS]>::new();
+        let mut carries = Vec::new();
         for (source, carry) in &mut self.fractional {
             let transfer = carry[from] * ratio;
             if transfer > 0. {
                 carry[from] -= transfer;
-                parts.entry(source.clone()).or_default()[to] += transfer;
+                let mut amounts = [0.; GROUPS];
+                amounts[to] = transfer;
+                carries.push((source.clone(), amounts));
             }
         }
         self.fractional.retain(|(_, carry)| *carry != [0.; GROUPS]);
+        // Sum the numerators for each source before splitting a cent. Ten
+        // transfers of 50/500 cent must credit one whole cent, not 0.999...
         let denominator = i128::from(population);
+        let mut splits = BTreeMap::<Source, (i128, Option<(bool, i64, usize)>)>::new();
         for key @ (_, work, index) in std::mem::take(&mut self.outstanding[from]) {
             let claim = &mut self.accruals.get_mut(&work).unwrap()[index];
-            let numerator = i128::from(claim.unpaid[from]) * i128::from(moved);
+            let (remainder, last) = splits.entry(claim.source.clone()).or_default();
+            let numerator = i128::from(claim.unpaid[from]) * i128::from(moved) + *remainder;
             let whole = (numerator / denominator) as i64;
-            let remainder = numerator % denominator;
-            // Split only the straddling cent. Both pieces retain their
-            // source and can mature only in their respective cohort.
-            let debit = whole + i64::from(remainder != 0);
-            if remainder != 0 {
-                let fraction = remainder as f64 / population as f64;
-                let split = parts.entry(claim.source.clone()).or_default();
-                split[from] += 1. - fraction;
-                split[to] += fraction;
-            }
-            claim.payable[from] -= debit;
-            claim.unpaid[from] -= debit;
+            *remainder = numerator % denominator;
+            claim.payable[from] -= whole;
+            claim.unpaid[from] -= whole;
             claim.payable[to] += whole;
             claim.unpaid[to] += whole;
-            if claim.unpaid[from] > 0 { self.outstanding[from].insert(key); }
+            if claim.unpaid[from] > 0 {
+                self.outstanding[from].insert(key);
+                *last = Some(key);
+            }
             if whole > 0 { self.outstanding[to].insert(key); }
         }
-        for (source, amounts) in parts {
+        for (source, amounts) in carries {
+            self.accrue(minute, source, 0., amounts)?;
+        }
+        for (source, (remainder, last)) in splits {
+            if remainder == 0 { continue; }
+            let key @ (_, work, index) = last.ok_or_else(|| invalid("missing partial wage claim"))?;
+            let claim = &mut self.accruals.get_mut(&work).unwrap()[index];
+            claim.payable[from] -= 1;
+            claim.unpaid[from] -= 1;
+            if claim.unpaid[from] == 0 { self.outstanding[from].remove(&key); }
+            let mut amounts = [0.; GROUPS];
+            amounts[from] = (denominator - remainder) as f64 / population as f64;
+            amounts[to] = remainder as f64 / population as f64;
             self.accrue(minute, source, 0., amounts)?;
         }
         Ok(())
@@ -398,6 +410,21 @@ mod tests {
             assert!(branch.accruals.values().flatten().all(|r| r.source == mine && r.unpaid == [0; GROUPS]));
         }
         assert_eq!(serde_json::to_vec(&book).unwrap(), serde_json::to_vec(&resumed).unwrap());
+    }
+
+    #[test]
+    fn l1_wages_same_mine_ten_tenths_transfer_as_an_exact_cent() {
+        let mut book = BackgroundWages::default();
+        let mine = worker(WorkKind::Mine, "iron");
+        for day in 1..=10 {
+            book.accrue(day, mine.clone(), 8., [50, 0, 0, 0, 0].map(f64::from)).unwrap();
+        }
+        book.move_claims(30, 0, 2, 1, 500).unwrap();
+        assert!(book.fractional.is_empty());
+        book.settle(31, Window::Producer, [499, 0, 1, 0, 0]).unwrap();
+        book.validate().unwrap();
+        assert_eq!(book.accruals.len(), 10);
+        assert!(book.accruals.values().flatten().all(|r| r.source == mine && r.unpaid == [0; GROUPS]));
     }
 
     #[test]

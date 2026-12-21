@@ -1553,7 +1553,11 @@ mod tests {
         // Hold the shop's capital while the two reports travel at different speeds.
         let capital = w.ledger.default_account(OWNER).unwrap().available;
         w.ledger.reserve("fixture:compare", &owner.party.account, capital).unwrap();
+        // Carriage fees can arrive while initial capital is reserved. Hold
+        // the counter closed until both reports reach the same auction.
+        w.set_counter_open(SHOP, false).unwrap();
         publish_and_wait(&mut w, "place:tokyo");
+        w.set_counter_open(SHOP, true).unwrap();
         w.ledger.release("fixture:compare", capital).unwrap();
         // Matching chooses one destination per commodity. Only kerosene is
         // available to export in this auction, even after the overnight close.
@@ -1597,9 +1601,19 @@ mod tests {
     fn no_order_under_embargo_blockade_unfunded_or_unprofitable() {
         let b = WorldBootstrap::load().unwrap();
         let mut w = fixture(&b);
-        // Let the morning's unrelated arrivals settle before recording the
-        // seller balance. Both distant quotes must still travel in full.
-        advance(&mut w, 8 * 60);
+        // Advance the report and routing clocks without settling unrelated
+        // wholesale carriage into the same wallet during the offer check.
+        let deliver = |w: &mut InitialWorld| {
+            let before = w.ledger.cash_conservation();
+            w.clock.advance_minutes(1).unwrap();
+            w.sync_market_quotes();
+            let delay = w.market_quote_delay_minutes(&center(w, FROM), &center(w, TO)).unwrap();
+            assert!(delay > 0);
+            w.clock.advance_minutes(delay).unwrap();
+            w.transport.advance(w.clock.snapshot().total_minutes);
+            assert_eq!(w.ledger.cash_conservation(), before);
+            assert_eq!(before.0, before.1);
+        };
         let merchants = w.freight_merchants();
         let owner = merchants.iter().find(|m| m.party.firm == OWNER).unwrap();
         let carrier = merchants.iter().find(|m| m.party.firm == CARRIER).unwrap();
@@ -1619,11 +1633,11 @@ mod tests {
         w.macro_economy.local.get_mut(&target).unwrap().goods.get_mut(GOOD).unwrap().set_price(121.);
         assert!(offer(&mut w).is_some(), "a distant intraday price is not visible yet");
         w.macro_economy.set_test_local_inventory(&target, GOOD, 0.);
-        publish_and_wait(&mut w, TO);
+        deliver(&mut w);
         assert!(offer(&mut w).is_none());
         w.macro_economy.local.get_mut(&target).unwrap().goods.get_mut(GOOD).unwrap().set_price(800.);
         w.macro_economy.set_test_local_inventory(&target, GOOD, 0.);
-        publish_and_wait(&mut w, TO);
+        deliver(&mut w);
         let uk = "organization:gov_british_isles_1900";
         let sea = w
             .transport

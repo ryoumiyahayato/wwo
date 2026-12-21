@@ -5,6 +5,21 @@ use crate::formal_bootstrap::freight::FreightState;
 use crate::formal_ledger::MonetaryVoucherKind::*;
 use std::io::{BufWriter, Write};
 
+// Main connected eleven more commercial centers after the L1 branches split.
+// Check every added address and keep the original roster count independently.
+fn check_l1_market_roster(world: &InitialWorld) {
+    use crate::formal_bootstrap::MarketLayout;
+    let markets = &world.macro_economy.local;
+    let added = [
+        "san_francisco", "rotterdam", "pittsburgh", "barcelona", "genoa", "sao_paulo",
+        "baku", "rangoon", "chongqing", "manila", "havana",
+    ].map(|city| format!("market:center:place:{city}"));
+    assert!(MarketLayout::COMMERCIAL_CENTERS.iter().all(|&id| markets.contains_key(id)));
+    assert!(added.iter().all(|id| markets.contains_key(id)));
+    assert_eq!(markets.keys().filter(|id| !added.contains(id)).count(), 333);
+    assert_eq!(markets.len(), 344);
+}
+
 // Count only the opening roster, including during the autonomous year.
 // Round down from the 496 British run (15,591 at D90, 51,572 at D365).
 const MIN_D90_PLANT_DAYS: usize = 15_000;
@@ -24,7 +39,7 @@ fn l1_sugar_primaries_formal_d90() -> io::Result<()> {
     let bootstrap = WorldBootstrap::load_from(&data)?;
     let mut world = bootstrap.create("british_isles_1900")?;
     assert_eq!(world.administrative_opening.market_regions.len(), 9_058);
-    assert_eq!(world.macro_economy.local.len(), 333, "current formal stock centers");
+    check_l1_market_roster(&world);
     let mut book = YearBook::default();
     let mut abs_error = 0_f64;
     let mut sugar = 0_f64;
@@ -790,7 +805,7 @@ fn l1_wages_formal_90_days() -> io::Result<()> {
     let bootstrap = WorldBootstrap::load_from(&data)?;
     let mut world = bootstrap.create("british_isles_1900")?;
     assert_eq!(world.administrative_opening.market_regions.len(), 9058);
-    assert_eq!(world.macro_economy.local.len(), 333, "current main market roster");
+    check_l1_market_roster(&world);
     let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
     let slot = out.join("l1_wages_day45.wwob");
     let roundtrip = out.join("l1_wages_day45_roundtrip.wwob");
