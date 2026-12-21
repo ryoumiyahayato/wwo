@@ -260,7 +260,7 @@ impl LocalMarket {
         let inputs = self.input_orders.get(good).copied().unwrap_or_default();
         let demand = (row.demanded - meals).max(0.) + (inputs - workshop).max(0.)
             + self.paid_order_rate(good);
-        (demand, (row.produced - meals - workshop).max(0.))
+        (demand, (row.produced - meals - workshop - self.seasonal.retained.get(good).copied().unwrap_or_default()).max(0.))
     }
     #[cfg(test)]
     pub(crate) fn set_test_factory_order(&mut self, good: &str, quantity: f64) {
@@ -1216,6 +1216,7 @@ impl LocalMarket {
         }
         let goods = &catalog.commodities;
         self.seasonal.windows.clear();
+        self.seasonal.retained.clear();
         for (i,g) in goods.iter().enumerate().filter(|(_,g)| crate::l0_seasons::reserve::cereal(&g.commodity_id)) {
             let h = pop.resources.reserve_window(i);
             let id = g.commodity_id.as_str();
@@ -1501,7 +1502,7 @@ impl LocalMarket {
             }
             let mut quote = *row;
             let [meals, workshop] = self.internal_use.get(&g.commodity_id).copied().unwrap_or_default();
-            quote.produced = (row.produced - meals - workshop).max(0.);
+            quote.produced = (row.produced - meals - workshop - self.seasonal.retained.get(&g.commodity_id).copied().unwrap_or_default()).max(0.);
             let coverage = self.seasonal.windows.get(&g.commodity_id)
                 .map_or(g.target_stock_days, |(h,_)| g.target_stock_days.max(seasonal::grain_days(&g.commodity_id,*h)));
             quote.clear_price_for(g, traded, open_bids, previous[i], gap, coverage);
@@ -1878,7 +1879,16 @@ impl LocalMarket {
                     let output = actual * q;
                     let saleable = if process.inputs.is_empty()
                         && goods[i].category == "agricultural_food" && staple(&goods[i].commodity_id) {
-                        rations.harvest(i, output)
+                        let remaining = rations.harvest(i, output);
+                        let id = goods[i].commodity_id.as_str();
+                        let farmer_meal = rations.eaten[i] + rations.needs[i];
+                        let domestic = pop.basket.get(id).copied().unwrap_or_default();
+                        // Only the unincorporated farm's own surplus goes into its
+                        // pantry. Keep today's other meals and contracted lots on sale.
+                        let leave = (domestic - farmer_meal).max(0.)
+                            + self.export_bids.get(id).copied().unwrap_or_default();
+                        remaining - self.seasonal.keep_harvest(id,remaining,rows[i].inventory,
+                            leave,pop.classes[SMALLHOLDER],farmer_meal)
                     } else { output };
                     rows[i].add_local_output(saleable);
                     rows[i].produced += output;
@@ -2296,6 +2306,15 @@ mod migration_cash_tests {
         assert_eq!(local.seasonal.release_public("wheat",4.,10.,false),2.);
         assert_eq!(local.seasonal.release_public("wheat",4.,8.,true),4.);
         assert_eq!(local.seasonal.granary["wheat"],4.);
+        // Own crop is physical, not subsidized: no harvest/insufficient surplus
+        // yields none, and only the smallholder share enters private storage.
+        assert_eq!(local.seasonal.keep_harvest("wheat",0.,20.,2.,0.5,1.),0.);
+        assert_eq!(local.seasonal.keep_harvest("wheat",2.,0.,3.,0.5,1.),0.);
+        assert_eq!(local.seasonal.keep_harvest("wheat",10.,0.,2.,0.5,1.),5.);
+        assert_eq!(local.seasonal.holding("wheat",SMALLHOLDER),5.);
+        assert_eq!(local.seasonal.holding("wheat",0),0.);
+        assert_eq!(local.seasonal.retained["wheat"],5.);
+        assert_eq!(local.household_cash,100.);
     }
 
     // Same civil calendar, food demand, private purse, available sources and

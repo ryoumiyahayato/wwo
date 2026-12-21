@@ -362,7 +362,7 @@ impl ResourceDay {
     pub(crate) fn reserve_window(&self, good: usize) -> crate::l0_seasons::reserve::Horizon {
         let mut weights = [0.; 3];
         for &(index, cap) in self.slots.by_good.get(&good).into_iter().flatten() {
-            if !cap.crop || self.district_hours[index] == Some(0.) { continue; }
+            if !cap.crop || self.district_hours[index].unwrap_or(self.unlocated_hours) <= 0. { continue; }
             let lat = self.slots.districts[index].point[1];
             weights[if lat <= -23.5 { 0 } else if lat >= 23.5 { 2 } else { 1 }] += cap.base;
         }

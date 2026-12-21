@@ -7,6 +7,9 @@ use crate::l0_seasons::reserve::{cereal, Horizon};
 pub(crate) struct ReserveBook {
     pub(super) windows: BTreeMap<String, (Horizon, f64)>,
     pub(crate) pantry: BTreeMap<String, [f64; 5]>,
+    /// Subset of this shift's output never offered for sale; already inside pantry.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) retained: BTreeMap<String, f64>,
     // Subset, not an additional inventory: the seasonal part of relief_food.
     pub(crate) granary: BTreeMap<String, f64>,
 }
@@ -20,11 +23,12 @@ pub(super) fn grain_days(g: &str, horizon: Horizon) -> f64 {
 
 impl ReserveBook {
     pub(super) fn is_empty(&self) -> bool {
-        self.windows.is_empty() && self.pantry.is_empty() && self.granary.is_empty()
+        self.windows.is_empty() && self.retained.is_empty() && self.pantry.is_empty() && self.granary.is_empty()
     }
     pub(super) fn valid(&self, relief: &BTreeMap<String,f64>) -> bool {
         let valid = |x: f64| x.is_finite() && (0. ..=MAX_AMOUNT as f64 / 1000.).contains(&x);
         self.windows.iter().all(|(g,(h,q))| cereal(g) && (1..=366).contains(&h.days) && valid(*q))
+            && self.retained.iter().all(|(g,q)| cereal(g) && valid(*q))
             && self.pantry.iter().all(|(g,c)| cereal(g) && c.iter().all(|&x| valid(x)))
             && self.granary.iter().all(|(g,q)| cereal(g) && valid(*q)
                 && *q <= relief.get(g).copied().unwrap_or_default() + QUANTITY_EPSILON)
@@ -43,6 +47,19 @@ impl ReserveBook {
         let meal = remaining.min(shortage);
         *remaining -= meal;
         meal
+    }
+    pub(super) fn keep_harvest(&mut self, g: &str, output_after_meals: f64, shelf: f64,
+        keep_on_sale: f64, farm_share: f64, farm_ration: f64) -> f64 {
+        let Some(&(h,_)) = self.windows.get(g) else { return 0.; };
+        if !h.stocking { return 0.; }
+        let deficit = (farm_ration * grain_days(g,h) - self.holding(g,SMALLHOLDER)).max(0.);
+        let kept = deficit.min((shelf + output_after_meals - keep_on_sale).max(0.))
+            .min(output_after_meals * farm_share.clamp(0.,1.));
+        if kept > 0. {
+            self.pantry.entry(g.into()).or_default()[SMALLHOLDER] += kept;
+            *self.retained.entry(g.into()).or_default() += kept;
+        }
+        kept
     }
     pub(super) fn release_public(&mut self, good: &str, need: f64, store: f64, emergency: bool) -> f64 {
         let Some(saved) = self.granary.get_mut(good) else { return need.min(store); };
