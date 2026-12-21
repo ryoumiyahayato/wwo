@@ -39,8 +39,10 @@ fn subpopulation_full_map_opening() -> io::Result<()> {
         }
     }
     assert_eq!(markets.values().sum::<u64>(), world.population.global_total());
+    assert_eq!((plain_count, plain_residents), (115, 228_523_312));
     let mut rows = 0;
     let mut projected_residents = 0;
+    let mut regional = BTreeMap::<&str, u64>::new();
     for (pool, plan) in &book.district_shares {
         let n = world.population.resident_pool(pool).unwrap();
         let primary = &book.pool_markets[pool];
@@ -50,24 +52,24 @@ fn subpopulation_full_map_opening() -> io::Result<()> {
             let count = background + if center == primary { named } else { 0 };
             for (id, people) in alignment::district_portions(count, &plan[center]) {
                 assert_eq!(&book.resource_centers[&id], center, "{pool}: {id:?}");
+                assert!(world.administrative_opening.market_regions.contains_key(&id));
                 rows += usize::from(people > 0);
                 assigned += people;
             }
         }
         assert_eq!(assigned, n, "{pool}");
         projected_residents += assigned;
-        if matches!(pool.as_str(), "qing_empire" | "qing_hist_sichuan_unlocated"
-            | "qing_hist_shandong_unlocated" | "cshapes_gw_750" | "raj_agra_unlocated_table_ii_a"
-            | "raj_bengal_unlocated_comparison" | "cshapes_gw_840" | "cshapes_gw_850")
-        {
+        let unit = world.population.parent_unit(pool).unwrap();
+        if alignment::GAP_UNITS.contains(&unit) {
+            *regional.entry(unit).or_default() += assigned;
             println!("SUBPOP GAP {pool} {n} -> {assigned}, district rows={}", plan.values().map(Vec::len).sum::<usize>());
         }
     }
-    for pool in ["qing_empire", "qing_hist_sichuan_unlocated", "qing_hist_shandong_unlocated",
-        "cshapes_gw_750", "raj_agra_unlocated_table_ii_a", "raj_bengal_unlocated_comparison",
-        "cshapes_gw_840", "cshapes_gw_850"] {
-        assert!(book.district_shares.contains_key(pool), "no district plan for {pool}");
+    let expected = [23_342_689, 13_841_367, 5_511_725, 16_271_347];
+    for (unit, count) in alignment::GAP_UNITS.into_iter().zip(expected) {
+        assert_eq!(regional.get(unit), Some(&count), "gap {unit}");
     }
+    assert_eq!(projected_residents, plain_residents + expected.iter().sum::<u64>());
     let cash = world.ledger.cash_conservation();
     assert_eq!(cash.0, cash.1);
     println!("SUBPOP TOTAL polities={} population={} plain_count={plain_count} plain_residents={plain_residents} projected_residents={projected_residents} rows={rows}",

@@ -5,6 +5,8 @@ use super::*;
 type DistrictMarkets = BTreeMap<AdminId, (String, Arc<MarketScope>)>;
 type Centers = BTreeMap<AdminId, String>;
 type Shares = BTreeMap<String, Vec<(String, u64)>>;
+pub(super) const GAP_UNITS: [&str; 4] = ["qing_empire", "cshapes_gw_750", "cshapes_gw_840", "cshapes_gw_850"];
+
 pub(super) type DistrictShares = BTreeMap<String, BTreeMap<String, Vec<(AdminId, u64)>>>;
 
 // Read only the physical areas and the historical label crosswalk. Neither
@@ -15,6 +17,7 @@ struct Sources {
     areas: BTreeMap<AdminId, (f64, f64)>,
     historical: BTreeMap<String, String>,
     settlement: BTreeMap<AdminId, u64>,
+    unlocated_leaves: BTreeSet<String>,
 }
 
 fn sources() -> &'static Sources {
@@ -48,6 +51,8 @@ fn sources() -> &'static Sources {
     struct Row {
         unit_id: String,
         wwo_admin_label: Option<String>,
+        #[serde(default)]
+        geographically_unlocated: bool,
     }
     static CACHE: OnceLock<Sources> = OnceLock::new();
     CACHE.get_or_init(|| {
@@ -80,6 +85,9 @@ fn sources() -> &'static Sources {
         .expect("historical administrative label keys");
         for group in reference.groups {
             for row in group.units.into_iter().chain(group.statistical_aggregates) {
+                if row.geographically_unlocated {
+                    source.unlocated_leaves.insert(row.unit_id.clone());
+                }
                 let Some(id) = row.wwo_admin_label else { continue };
                 if id
                     .split_once(":label:")
@@ -100,7 +108,7 @@ fn sources() -> &'static Sources {
 fn settlement_weight(id: AdminId, crops: f64, forest: f64, pasture: f64) -> Option<u64> {
     use crate::resource_geography::{Coverage, district_natural_traits};
     let traits = district_natural_traits(id)?;
-    if matches!(traits.coverage, Coverage::Aggregate | Coverage::ZeroOverlap | Coverage::ZeroUnresolved) {
+    if !matches!(traits.coverage, Coverage::Resource | Coverage::ResourcePoint | Coverage::ZeroMapped) {
         return None;
     }
     let dry_land = crops + forest + pasture;
@@ -572,7 +580,24 @@ pub(super) fn align(
         if fallback.is_empty() || share(&fallback) * total < share(&entire) * unplaced {
             fallback = entire;
         }
-        for (pool, n, territory) in plan {
+        let unpartitioned = world.population.partitions(unit).next().is_none();
+        let mut sibling_districts = BTreeMap::<&str, BTreeSet<AdminId>>::new();
+        for (pool, _, territory) in &plan {
+            if let Some(ids) = territory {
+                let path = world.population.opening_geography(pool);
+                if let Some((scope, _)) = path.iter().rev().nth(1) {
+                    sibling_districts.entry(scope).or_default().extend(ids);
+                }
+            }
+        }
+        for (pool, n, mut territory) in plan {
+            let residual_leaf = GAP_UNITS.contains(&unit) && sources().unlocated_leaves.contains(pool);
+            if residual_leaf && territory.is_none() {
+                let path = world.population.opening_geography(pool);
+                if let Some((scope, _)) = path.iter().rev().nth(1) {
+                    territory = sibling_districts.get(scope).map(|ids| ids.iter().copied().collect());
+                }
+            }
             let mut row = territory
                 .as_deref()
                 .map(|ids| weights(ids, centers))
@@ -601,13 +626,9 @@ pub(super) fn align(
             if row.is_empty() {
                 row.clone_from(&fallback);
             }
-            // Root balances cover both previously unpartitioned units and
-            // national residuals. These four source leaves are explicit
-            // unresolved differences within otherwise named census scopes.
-            let residual_leaf = matches!(pool,
-                "qing_hist_sichuan_unlocated" | "qing_hist_shandong_unlocated"
-                | "raj_agra_unlocated_table_ii_a" | "raj_bengal_unlocated_comparison");
-            if n > 0 && (pool == unit || residual_leaf) {
+            // Project the documented opening coverage gaps, not a second
+            // census. Already geographically identified observations win.
+            if n > 0 && (pool == unit && (unpartitioned || GAP_UNITS.contains(&unit)) || residual_leaf) {
                 let all = district_weights(&ids, centers);
                 let open = district_weights(&residual, centers);
                 let weight = |plan: &BTreeMap<String, Vec<(AdminId, u64)>>|
