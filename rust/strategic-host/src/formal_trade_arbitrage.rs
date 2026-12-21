@@ -1210,6 +1210,14 @@ mod tests {
         assert_eq!(w.freight.lots.len(), 1);
         let (cash, base) = w.ledger.cash_conservation();
         assert_eq!(cash, base);
+
+        w.ledger.release("test:standing-pause", available).unwrap();
+        let mut paused = w.snapshot();
+        bootstrap.restore_native(serde_json::from_value(paused.clone()).unwrap()).unwrap();
+        paused["freight"]["standing"][id.to_string()]["latest_lot"] = serde_json::Value::Null;
+        assert!(bootstrap.restore_native(serde_json::from_value(paused.clone()).unwrap()).is_err());
+        paused["freight"]["standing"][id.to_string()]["request"]["quantity_milli"] = 999.into();
+        assert!(bootstrap.restore_native(serde_json::from_value(paused).unwrap()).is_err());
     }
 
     #[test]

@@ -856,7 +856,8 @@ impl InitialWorld {
             let purchaser = self.ledger.payment_party(&receipt, true)
                 .ok_or_else(|| invalid("freight lacks purchase payer"))?;
             let purchase_account = self.ledger.default_account(purchaser).ok_or_else(|| invalid("unknown cargo purchaser"))?;
-            let personal_owner = self.ledger.payment_minute(&receipt)
+            let purchased_at = self.ledger.payment_minute(&receipt);
+            let personal_owner = purchased_at
                 .is_some_and(|minute| self.was_controller_at(purchaser, minute));
             let titled = if let FreightState::Sold { destination, .. } = &lot.state {
                 self.ledger.payment_minute(&format!("sale:freight-lot:{id}:{destination}"))
@@ -865,9 +866,23 @@ impl InitialWorld {
             if !titled { return Err(invalid("cargo ownership differs from purchase and estate title")); }
             let expected_purchase = match &lot.arbitrage {
                 Some(order) => {
-                    if order.standing_route.is_some_and(|id| id == 0 || id > self.freight.standing_sequence
-                        || order.duties.is_none() || !lot.spot_contract(&self.ledger)) {
-                        return Err(invalid("长期货批的原始路线或付款合同无效。"));
+                    if let Some(route) = order.standing_route {
+                        if route == 0 || route > self.freight.standing_sequence
+                            || order.duties.is_none() || !lot.spot_contract(&self.ledger) {
+                            return Err(invalid("长期货批的原始路线或付款合同无效。"));
+                        }
+                        // A cancelled instruction leaves its contracts intact. For a live
+                        // instruction even older, partially sold loads retain the original terms.
+                        if let Some(row) = self.freight.standing.get(&route) {
+                            if row.latest_lot.is_none_or(|last| last < id)
+                                || purchased_at.is_none_or(|minute| !self.was_controller_at(&row.actor_id, minute)
+                                    || minute / MINUTES_PER_DAY > row.last_attempt_day)
+                                || self.work_opening.organization(&lot.owner) != Some(row.request.organization.as_str())
+                                || lot.good != row.request.good || lot.purchase_quantity() != row.request.quantity_milli
+                                || lot.dispatches.first().is_none_or(|leg| leg.to != row.request.destination) {
+                                return Err(invalid("长期货批与原始路线不符。"));
+                            }
+                        }
                     }
                     order.invoice(lot, account, &self.ledger)?
                 }

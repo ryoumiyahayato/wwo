@@ -321,13 +321,7 @@ impl InitialWorld {
             let Some(last) = row.latest_lot else { continue };
             let Some(lot) = self.freight.lots.get(&last) else { continue };
             let terms = lot.arbitrage.as_ref().ok_or_else(|| invalid("长期路线缺少采购合同。"))?;
-            let minute = self.ledger.payment_minute(&format!("purchase:{}", lot.purchase_reference()))
-                .ok_or_else(|| invalid("长期路线缺少采购付款记录。"))?;
-            if lot.id != last || terms.standing_route.is_some_and(|route| route != id) || !lot.spot_contract(&self.ledger)
-                || !self.was_controller_at(&row.actor_id, minute) || minute / MINUTES_PER_DAY > row.last_attempt_day
-                || self.work_opening.organization(&lot.owner) != Some(row.request.organization.as_str())
-                || lot.good != row.request.good || lot.purchase_quantity() != row.request.quantity_milli
-                || lot.dispatches.first().is_none_or(|leg| leg.to != row.request.destination) {
+            if lot.id != last || terms.standing_route.is_some_and(|route| route != id) || !lot.spot_contract(&self.ledger) {
                 return Err(invalid("长期货运路线与原始货批不符。"));
             }
             if terms.standing_route.is_none() { legacy.push((last, id)); }
