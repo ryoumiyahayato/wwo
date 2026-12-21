@@ -1008,8 +1008,22 @@ mod tests {
             ("paper_mill", "paper_mill.electric", "process_air_control", "electricity_service", "coal"),
         ] {
             let (_, mut w) = funded()?;
-            let base = w.industrial_plants().find(|(p, _)| p.recipe == recipe && p.batch_scale() == 1)
-                .expect("registered opening facility for this bill").0.clone();
+            let opening = w.industrial_plants().find(|(p, _)| p.recipe == recipe && p.batch_scale() == 1)
+                .map(|(p, _)| p.clone());
+            let base = if let Some(opening) = opening { opening } else {
+                // Paper has no registered full-size D0 mill. Exercise the
+                // ordinary market plant constructor against an existing district.
+                assert_eq!(recipe, "paper_mill");
+                let (host, _) = w.industrial_plants().find(|(p, _)| p.recipe == "steelworks").unwrap();
+                let center = w.credit_center(host).unwrap();
+                let row = crate::formal_population::workforce::production_recipe(recipe).unwrap();
+                let paper = crate::formal_enterprise::IndustrialPlant::market_plant(
+                    &center, "纸厂", &host.polity, &host.district, host.district_id, &host.labor_pool,
+                    row, row.outputs[0].units, 100_000,
+                )?.unwrap();
+                w.ledger.open_firm(&paper.firm(), &paper.account(), 0)?;
+                paper
+            };
             let firm = base.firm();
             let center = w.credit_center(&base).unwrap_or_else(|_| w.macro_economy.markets()[&base.polity].id.clone());
             let market = w.macro_economy.markets()[&base.polity].id.clone();
