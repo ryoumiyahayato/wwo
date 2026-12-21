@@ -1,5 +1,5 @@
 use crate::{
-    formal_ui::{Skin, BRASS, IVORY, MUTED},
+    formal_ui::{Skin, IVORY},
     overlay::Mesh,
     ui::{Ink, Layers},
 };
@@ -286,8 +286,8 @@ fn buttons([width, _]: [u32; 2]) -> [([f32; 4], &'static str, Command); 7] {
         ([232., 47., 110., 30.], "3  Vehicle", Command::View(Scale::Vehicle)),
         ([348., 47., 114., 30.], "Tab  Next", Command::Next),
         ([468., 47., 87., 30.], "P  Time", Command::Pause),
-        ([width as f32 - 239., 47., 98., 30.], "End battle", Command::End),
-        ([width as f32 - 135., 47., 119., 30.], "Esc  World", Command::Back),
+        ([width as f32 - 168., 47., 102., 30.], "End battle", Command::End),
+        ([width as f32 - 58., 47., 42., 30.], "", Command::Back),
     ]
 }
 
@@ -343,9 +343,9 @@ pub fn hud(
     let (solid, text) = layers.split_at_mut(12);
     let solid = &mut solid[6].0;
     let text = &mut text[0].0;
-    let panel = [13, 21, 23, 239];
-    solid.rect(0., 0., width, 87., panel);
-    solid.rect(0., height - 74., width, 74., panel);
+    let theme = crate::skin1900::palette();
+    crate::skin1900::panel(solid, [0., 0., width, 87.]);
+    crate::skin1900::panel(solid, [0., height - 74., width, 74.]);
     let label = |team| roster.count(team, battle, skin.choose("无可读编制", "No roster"));
     let tactical = battle.elapsed_seconds() as u64;
     let time = clock.map_or_else(String::new, |clock| {
@@ -358,14 +358,18 @@ pub fn hud(
         fixture.id, tactical / 60, tactical % 60, skin.choose("甲方", "A"), label(LandTeam::Friendly),
         skin.choose("乙方", "B"), label(LandTeam::Opposing));
     let heading = if let Some(fps) = fps { format!("{headline}   {fps:.1} FPS") } else { headline };
-    skin.text(text, &heading, 0, [16., 13.], width - 32., IVORY);
+    skin.text(text, &heading, 0, [16., 13.], width - 32., theme.gold);
     for ([x, y, w, h], label, command) in buttons(size) {
-        let color = if matches!(command, Command::View(scale) if scale == view.camera.view) { BRASS } else { [60, 74, 70, 255] };
-        solid.rect(x, y, w, h, color);
+        if matches!(command, Command::Back) {
+            crate::skin1900::back(solid, [x, y, w, h], true);
+            continue;
+        }
+        let selected = matches!(command, Command::View(scale) if scale == view.camera.view);
+        crate::skin1900::button(solid, [x, y, w, h], selected, true);
         let label = if !roster.exercise && matches!(command, Command::View(Scale::Vehicle)) {
             skin.choose("3  近景", "3  Detail")
         } else { label };
-        skin.text(text, label, 0, [x + 8., y + 5.], w - 12., IVORY);
+        skin.text(text, label, 0, [x + 8., y + 5.], w - 12., theme.ivory);
     }
     let status = if let Some(outcome) = battle.outcome {
         match outcome {
@@ -383,19 +387,19 @@ pub fn hud(
     } else {
         "No controllable vehicles".into()
     };
-    skin.text(text, &status, 0, [16., height - 66.], width - 32., IVORY);
+    skin.text(text, &status, 0, [16., height - 67.], width - 32., theme.ivory);
     let detail = if !roster.exercise {
         roster.army(LandTeam::Opposing).map_or_else(String::new,
             |a| format!("B    {}", composition(a, skin.english())))
     } else {
         "WASD drive   Q/E turret   Space/left fire   Right order   +/- clock speed   Wheel zoom   Arrows pan".into()
     };
-    skin.text(text, &detail, 0, [16., height - 44.], width - 32., MUTED);
+    skin.text(text, &detail, 0, [16., height - 47.], width - 32., theme.muted);
     if !roster.exercise {
         skin.text(text, skin.choose("战术标记代表编组，非车辆数。", "Markers represent groups, not vehicles."),
-            0, [16., height - 22.], width - 32., MUTED);
+            0, [16., height - 27.], width - 32., theme.muted);
     } else if !original_model {
-        skin.text(text, "Vehicle asset unavailable", 0, [16., height - 22.], width - 32., MUTED);
+        skin.text(text, "Vehicle asset unavailable", 0, [16., height - 27.], width - 32., theme.muted);
     }
     let matrix = view.camera.view_projection(size);
     let current = battle.selected_unit().map(|unit| unit.id);

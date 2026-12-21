@@ -1,4 +1,4 @@
-use crate::{formal_ui::Skin, overlay::Mesh};
+use crate::{formal_ui::Skin, overlay::Mesh, skin1900::palette};
 use serde_json::Value;
 use std::{cell::{Cell, RefCell}, cmp::Reverse, collections::BTreeMap};
 use wwo_map_lab::{
@@ -22,10 +22,7 @@ type Color = [u8; 4];
 mod market_chart;
 mod population_chart;
 
-const PANEL: Color = [15, 25, 32, 255];
-const ROW: Color = [23, 35, 43, 255];
-const LINE: Color = [54, 73, 81, 255];
-const INK: Color = [241, 234, 217, 255];
+// Preserve the series colors used to distinguish unchanged, rising and falling values.
 const MUTED: Color = [172, 188, 192, 255];
 const GOLD: Color = [222, 189, 123, 255];
 const TEAL: Color = [98, 185, 170, 255];
@@ -843,18 +840,18 @@ impl Panel {
         let [x, y, w, h] = self.panel_bounds(size);
         if w < 240. || h < 150. { return; }
         let mut ui = Surface { skin, fill: background, text, market: self.page == Page::Market };
-        ui.fill.rect(x, y, w, h, PANEL);
-        ui.fill.rect(x, y, w, 2., GOLD);
+        crate::skin1900::panel(ui.fill, [x, y, w, h]);
+        crate::skin1900::rule(ui.fill, x + 12., y + h - FOOTER, w - 24.);
         let title = match self.overview.name.as_str() {
             "world" => skin.choose("全球", "World"),
             "unmapped" | "" => skin.choose("未选地区", "No area selected"),
             name => name,
         };
         if self.page == Page::Market {
-            ui.label(("Debug 市场监控", "Debug market monitor"), [x + 13., y + 11., w - 66., 19.], GOLD);
-            ui.button(("×", "×"), close_rect(size), false);
+            ui.label(("Debug 市场监控", "Debug market monitor"), [x + 13., y + 11., w - 66., 19.], palette().gold);
+            crate::skin1900::close(ui.fill, close_rect(size), true);
         } else {
-            ui.label(("人口", "Population"), [x + 13., y + 11., 80., 19.], GOLD);
+            ui.label(("人口", "Population"), [x + 13., y + 11., 80., 19.], palette().gold);
             let scope;
             let title = if self.overview.relation == "containing_population_account" {
                 let id = self.overview.account.as_deref().unwrap_or_default();
@@ -862,14 +859,14 @@ impl Panel {
                 scope = format!("{} {}  ·  {}", skin.choose("上级统计范围", "Parent scope"), account, title);
                 &scope
             } else { title };
-            ui.text(title, [x + 95., y + 11., w - 108., 19.], INK);
+            ui.text(title, [x + 95., y + 11., w - 108., 19.], palette().ivory);
         }
         let tab_w = (w - 24.) / PAGES.len() as f32;
         for (index, &(page, label)) in PAGES.iter().enumerate() {
             ui.button(label, [x + 12. + tab_w * index as f32, y + 42., tab_w - 2., 30.], page == self.page);
         }
         if self.failed && self.page != Page::Market {
-            ui.label(("查询失败", "Query failed"), self.body(size), MUTED);
+            ui.label(("查询失败", "Query failed"), self.body(size), palette().muted);
         } else {
             let body = self.body(size);
             match self.page {
@@ -884,14 +881,14 @@ impl Panel {
         if self.page == Page::Market && self.market.section == MarketSection::Goods {
             ui.market_note(ui.word(("点表头排序  ·  涨跌幅对比目录基价  ·  缺口 = 未成交量 / 有资金需求  ·  点图看量价  ·  Enter 刷新  ·  F6 关闭",
                 "Sort by header  ·  Move vs base  ·  Gap = unfilled / funded  ·  Click chart to inspect  ·  Enter refresh  ·  F6 close")),
-                footer, MUTED);
+                footer, palette().muted);
         } else if self.page == Page::Market {
-            ui.label(("每日刷新  ·  Enter 手动刷新  ·  F6 关闭", "Daily update  ·  Enter refreshes  ·  F6 closes"), footer, MUTED);
+            ui.label(("每日刷新  ·  Enter 手动刷新  ·  F6 关闭", "Daily update  ·  Enter refreshes  ·  F6 closes"), footer, palette().muted);
         } else if self.input.is_empty() {
             ui.label(("点击地图切换地区  ·  右击国家  ·  F7 关闭",
-                "Select an area  ·  Right-click a country  ·  F7 closes"), footer, MUTED);
+                "Select an area  ·  Right-click a country  ·  F7 closes"), footer, palette().muted);
         } else {
-            ui.text(&self.input, footer, GOLD);
+            ui.text(&self.input, footer, palette().gold);
         }
     }
 
@@ -916,7 +913,7 @@ impl Panel {
             Some(Ok(report)) => report,
             Some(Err(error)) => {
                 ui.label(("快照失败 · Enter 重试", "Snapshot failed · Enter to retry"), [x, y + 31., w, 20.], ALERT);
-                if h > 78. { ui.text(&error.to_string(), [x, y + 55., w, 20.], MUTED); }
+                if h > 78. { ui.text(&error.to_string(), [x, y + 55., w, 20.], palette().muted); }
                 return;
             }
             None => return,
@@ -924,9 +921,9 @@ impl Panel {
         let diff = data.cash.conservation_difference;
         let scope = format!("{} {}  ·  {}", data.markets, ui.word(("国内市场", "domestic")), sample_time(data.cash.minute));
         let balance = format!("{} {diff}", ui.word(("现金守恒差额", "Cash difference")));
-        ui.fill.rect(x, y + 30., w, 26., ROW);
+        ui.fill.rect(x, y + 30., w, 26., palette().shade);
         ui.text(&balance, [x + 5., y + 34., w * 0.52, 20.], if diff == 0 { BALANCED } else { ALERT });
-        ui.right(&scope, [x + w * 0.52, y + 34., w * 0.48 - 7., 20.], MUTED);
+        ui.right(&scope, [x + w * 0.52, y + 34., w * 0.48 - 7., 20.], palette().muted);
         if h < 81. { return; }
         let note = [x + 3., y + 60., w - 6., 20.];
         let table = [x, y + 83., w, (h - 83.).max(0.)];
@@ -948,7 +945,7 @@ impl Panel {
                 let [back, next] = product_arrows(x, y, w);
                 ui.button(("<", "<"), back, false);
                 ui.button((">", ">"), next, false);
-                ui.center(&caption, [x + 36., y + 60., w - 72., 20.], GOLD);
+                ui.center(&caption, [x + 36., y + 60., w - 72., 20.], palette().gold);
                 let rows = markets.enumerate().map(|(index, (center, polity, goods))| {
                     let original = world.sources().polities().get(polity).map_or(polity, |p| p.name_zh.as_str());
                     let country = wwo_map_lab::display_names::entity_or("political_units", polity, original, skin.english());
@@ -970,7 +967,7 @@ impl Panel {
             MarketSection::Cash => {
                 if let Some(baseline) = self.market.baseline {
                     let origin = ui.word(("单位为生丁 · 净变化基准", "Centimes · Net change since"));
-                    ui.text(&format!("{origin}  {}", sample_time(baseline.minute)), note, MUTED);
+                    ui.text(&format!("{origin}  {}", sample_time(baseline.minute)), note, palette().muted);
                 }
                 let labels = [
                     ("居民", "Residents"), ("私营企业", "Private firms"), ("银行与信贷（净）", "Banks & credit (net)"),
@@ -993,7 +990,7 @@ impl Panel {
                 let summary = format!("{} {rate}   ·   {} {} / {total}   ·   {} {}",
                     ui.word(("全球开工率", "Operating rate")), ui.word(("开工", "Running")), industry.operating,
                     ui.word(("停工", "Stopped")), industry.stopped);
-                ui.text(&summary, note, GOLD);
+                ui.text(&summary, note, palette().gold);
                 let rows = data.stops.iter().map(|&((zh, en), count)| vec![
                     skin.choose(zh, en).into(), number(count as u64), share(count as u64, industry.stopped as u64),
                 ]);
@@ -1005,7 +1002,7 @@ impl Panel {
             }
             MarketSection::Ranking => {
                 ui.market_note(ui.word(("涨跌各前 3（对比目录基价） · 缺口前 10（未成交量 / 有资金需求）",
-                    "Top 3 up/down vs base · Top 10 gaps by % of funded demand unfilled")), note, MUTED);
+                    "Top 3 up/down vs base · Top 10 gaps by % of funded demand unfilled")), note, palette().muted);
                 let rows = data.goods.iter().map(|good| vec![
                     format!("{}  {}", skin.choose(good.group.0, good.group.1), good.name),
                     good.price.clone(), good.change.clone(), good.days.clone(), good.gap.clone(),
@@ -1037,10 +1034,10 @@ impl Panel {
         let local_label = if data.relation == "world" { ("全球总人口", "World population") }
             else if data.relation == "containing_population_account" { ("上级统计账户总人口", "Parent account population") }
             else { ("当地总人口", "Local population") };
-        ui.fill.rect(x, y, w, 68., ROW);
-        ui.label(local_label, [x + 11., y + 7., w - 22., 17.], MUTED);
+        ui.fill.rect(x, y, w, 68., palette().shade);
+        ui.label(local_label, [x + 11., y + 7., w - 22., 17.], palette().muted);
         ui.text(&data.current.map(number).unwrap_or_else(|| ui.word(("未知", "Unknown")).into()),
-            [x + 11., y + 28., w - 22., 22.], INK);
+            [x + 11., y + 28., w - 22., 22.], palette().ivory);
         if !present {
             let mut top = y + 80.;
             if let Some((population, date)) = &data.dated {
@@ -1050,8 +1047,8 @@ impl Panel {
                 top += 25.;
             }
             if let Some(account) = &data.account {
-                ui.label(("所属统计账户", "Containing statistical account"), [x + 4., top, w - 8., 19.], MUTED);
-                ui.text(account, [x + 4., top + 22., w - 8., 20.], INK);
+                ui.label(("所属统计账户", "Containing statistical account"), [x + 4., top, w - 8., 19.], palette().muted);
+                ui.text(account, [x + 4., top + 22., w - 8., 20.], palette().ivory);
             }
             return;
         }
@@ -1068,9 +1065,9 @@ impl Panel {
             let left = x + (i % 2) as f32 * half;
             let top = y + 80. + (i / 2) as f32 * 62.;
             if top + 54. > y + h { break; }
-            ui.fill.rect(left, top, half - 5., 54., ROW);
-            ui.label(label, [left + 9., top + 5., half - 21., 16.], MUTED);
-            ui.text(&option_number(count), [left + 9., top + 24., half - 21., 19.], INK);
+            ui.fill.rect(left, top, half - 5., 54., palette().shade);
+            ui.label(label, [left + 9., top + 5., half - 21., 16.], palette().muted);
+            ui.text(&option_number(count), [left + 9., top + 24., half - 21., 19.], palette().ivory);
         }
         if y + 305. <= y + h {
             if let Some(parent) = &data.parent {
@@ -1086,13 +1083,13 @@ impl Panel {
         let start = structure_start(y);
         let Some(total) = self.overview.current else {
             self.max_scroll.set(0);
-            ui.label(("当地人口未分配", "Local population unallocated"), [x, start, w, 22.], MUTED);
+            ui.label(("当地人口未分配", "Local population unallocated"), [x, start, w, 22.], palette().muted);
             return;
         };
         let skin = ui.skin;
         if DIMENSIONS[self.dimension].0 == "labour" {
             ui.label(("估算 · 各配方为备选 · 产量 / 自用", "Estimated · Alternative recipes · Output / own use"),
-                [x, start, w, 22.], MUTED);
+                [x, start, w, 22.], palette().muted);
             let headers = [("行业或商品", "Sector or good"), ("人数", "People"), ("万小时/年", "1,000 h/year"),
                 ("并行批次产量", "Parallel batch output")];
             let hour_unit = if skin.english() { 1_000. } else { 10_000. };
@@ -1111,7 +1108,7 @@ impl Panel {
         };
         let start = if modelled > 0 {
             ui.text(&format!("{} {}", ui.word(("含模型估算", "Modelled residents")), number(modelled)),
-                [x, start, w, 18.], MUTED);
+                [x, start, w, 18.], palette().muted);
             start + 20.
         } else { start };
         let chart = if self.dimension == 0 { (h - 180.).clamp(72., 150.) }
@@ -1139,7 +1136,7 @@ impl Panel {
     }
 
     fn draw_pyramid(&self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4]) {
-        ui.fill.rect(x, y, w, h, ROW);
+        ui.fill.rect(x, y, w, h, palette().shade);
         let axis = x + w / 2.;
         let pad = 28.;
         let bar = (w / 2. - pad).max(0.);
@@ -1147,7 +1144,7 @@ impl Panel {
         ui.label(("男性", "Male"), [x + 11., y + 3., 75., 16.], TEAL);
         ui.right(ui.word(("女性", "Female")), [x + w - 85., y + 3., 72., 16.], GOLD);
         if max == 0 {
-            ui.center(ui.word(("没有年龄与性别联合数据", "No joint age and sex data")), [x, y + h / 2. - 9., w, 20.], MUTED);
+            ui.center(ui.word(("没有年龄与性别联合数据", "No joint age and sex data")), [x, y + h / 2. - 9., w, 20.], palette().muted);
             return;
         }
         let label = if self.structure.age.len() > PYRAMID_ROWS {
@@ -1155,7 +1152,7 @@ impl Panel {
         } else {
             ("底账年龄组", "Ledger age groups")
         };
-        ui.center(ui.word(label), [x, y + 3., w, 16.], MUTED);
+        ui.center(ui.word(label), [x, y + 3., w, 16.], palette().muted);
         let span = ((h - 26.) / self.structure.pyramid.len() as f32).min(30.);
         for (i, &index) in self.structure.pyramid.iter().rev().enumerate() {
             let (label, values) = &self.structure.age[index];
@@ -1163,7 +1160,7 @@ impl Panel {
             let width = |value| bar * value as f32 / max as f32;
             ui.fill.rect(axis - pad - width(values[0]), top, width(values[0]), (span - 2.).max(1.), TEAL);
             ui.fill.rect(axis + pad, top, width(values[1]), (span - 2.).max(1.), GOLD);
-            ui.center(label, [axis - pad, top - 2., 2. * pad, span], MUTED);
+            ui.center(label, [axis - pad, top - 2., 2. * pad, span], palette().muted);
         }
     }
 
@@ -1171,11 +1168,11 @@ impl Panel {
         let classes = &self.needs.classes;
         let group = self.class.checked_sub(1).and_then(|i| classes.get(i));
         let filter = group.map_or(ui.word(("全部人口", "All residents")), |group| group.label(ui.skin));
-        ui.fill.rect(x, y, w, 28., ROW);
-        ui.label(("阶层", "Class"), [x + 7., y + 3., 65., 20.], MUTED);
-        ui.text(filter, [x + 72., y + 3., w - 220., 20.], INK);
+        ui.fill.rect(x, y, w, 28., palette().shade);
+        ui.label(("阶层", "Class"), [x + 7., y + 3., 65., 20.], palette().muted);
+        ui.text(filter, [x + 72., y + 3., w - 220., 20.], palette().ivory);
         if let Some(group) = group {
-            ui.right(&number(group.count), [x + w - 149., y + 3., 77., 20.], MUTED);
+            ui.right(&number(group.count), [x + w - 149., y + 3., 77., 20.], palette().muted);
         }
         if !classes.is_empty() {
             ui.button(("‹", "‹"), [x + w - 63., y, 30., 28.], false);
@@ -1193,7 +1190,7 @@ impl Panel {
         } else {
             ("需求为模型估算  ·  实际消费与满足率未统计", "Modelled needs  ·  Actual use and fulfilment unmeasured")
         };
-        ui.label(note, [x + 2., y + 33., w - 4., 22.], MUTED);
+        ui.label(note, [x + 2., y + 33., w - 4., 22.], palette().muted);
         let headers = [("商品或服务", "Good or service"), ("人均需求", "Per person"),
             ("总需求", "Total need"), ("实际消费", "Actual use"), ("满足率", "Fulfilled")];
         let widths = [0.245, 0.218, 0.247, 0.166, 0.124];
@@ -1221,12 +1218,12 @@ impl Panel {
             let headers = [("原阶层", "From class"), ("新阶层", "To class"), ("人数", "Residents")];
             ui.row(&headers.map(|label| ui.word(label).to_owned()), &[0.38, 0.38, 0.24], [x, top, w, 23.], true);
             top += 24.;
-            ui.label(("阶层流动未统计", "Class mobility unmeasured"), [x + 7., top, w - 14., 23.], MUTED);
+            ui.label(("阶层流动未统计", "Class mobility unmeasured"), [x + 7., top, w - 14., 23.], palette().muted);
             top += 28.;
         }
         if top + 20. > y + h { return; }
         ui.label(("底账事件  ·  缺日不连线  ·  — 无统计", "Ledger events  ·  Gaps not interpolated  ·  — unavailable"),
-            [x + 4., top, w - 8., 20.], MUTED);
+            [x + 4., top, w - 8., 20.], palette().muted);
         top += 23.;
         let headers = [("日期", "Date"), ("出生", "Births"), ("死亡", "Deaths"), ("迁入", "In"),
             ("迁出", "Out"), ("记录净变", "Recorded net")];
@@ -1257,8 +1254,8 @@ impl Panel {
         if limit > 0 && visible > 0 {
             let track = visible as f32 * ROW_H;
             let thumb = (track * visible as f32 / len as f32).max(13.);
-            ui.fill.rect(x + w - 4., y + ROW_H, 3., track, LINE);
-            ui.fill.rect(x + w - 4., y + ROW_H + (track - thumb) * first as f32 / limit as f32, 3., thumb, GOLD);
+            ui.fill.rect(x + w - 4., y + ROW_H, 3., track, palette().line);
+            ui.fill.rect(x + w - 4., y + ROW_H + (track - thumb) * first as f32 / limit as f32, 3., thumb, palette().gold);
         }
     }
 }
@@ -1301,23 +1298,23 @@ impl Surface<'_> {
     }
 
     fn button_text(&mut self, label: &str, [x, y, w, h]: [f32; 4], active: bool) {
-        self.fill.rect(x, y, w, h, if active { [47, 62, 67, 255] } else { ROW });
-        if active { self.fill.rect(x, y + h - 2., w, 2., GOLD); }
-        self.center(label, [x, y + (h - 18.).max(0.) * 0.5, w, h], if active { GOLD } else { INK });
+        crate::skin1900::button(self.fill, [x, y, w, h], active, true);
+        self.center(label, [x, y + (h - 18.).max(0.) * 0.5, w, h], if active { palette().gold } else { palette().ivory });
     }
 
     fn pair(&mut self, label: Words, value: &str, [x, y, w, h]: [f32; 4]) {
-        self.label(label, [x + 4., y, w * 0.45, h], MUTED);
-        self.right(value, [x + w * 0.45, y, w * 0.55 - 5., h], INK);
+        self.label(label, [x + 4., y, w * 0.45, h], palette().muted);
+        self.right(value, [x + w * 0.45, y, w * 0.55 - 5., h], palette().ivory);
     }
 
     fn row(&mut self, cells: &[String], widths: &[f32], [x, y, w, h]: [f32; 4], header: bool) {
-        self.fill.rect(x, y, w, h - 1., if header { [33, 51, 56, 255] } else { ROW });
+        let theme = palette();
+        self.fill.rect(x, y, w, h - 1., if header { theme.raised } else { theme.shade });
         let mut left = x;
         for (i, (value, fraction)) in cells.iter().zip(widths).enumerate() {
             let width = w * fraction;
             let area = [left + 5., y + 3., width - 10., h];
-            let color = if header || value == "—" { MUTED } else { INK };
+            let color = if header || value == "—" { theme.muted } else { theme.ivory };
             if i == 0 || header { self.text(value, area, color); }
             else if self.market {
                 // Keep all digits of large balances visible even in a narrow window.
@@ -1334,7 +1331,7 @@ impl Surface<'_> {
 pub(crate) fn bounds([w, h]: [u32; 2]) -> [f32; 4] {
     let (w, h) = (w as f32, h as f32);
     let width = if w > 1050. { (w * 0.44).clamp(520., 630.) } else { (w * 0.59).min(520.) };
-    let top = if h >= 630. { 103. } else { 65. };
+    let top = if h >= 630. { 103. } else { 83. };
     [(w - width - 41.).max(0.), top, width, (h - top - 115.).max(0.)]
 }
 

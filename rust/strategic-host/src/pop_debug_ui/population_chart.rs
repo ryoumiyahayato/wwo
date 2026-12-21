@@ -79,10 +79,10 @@ pub(super) fn draw_pie(ui: &mut Surface<'_>, area @ [x, y, w, h]: [f32; 4], data
     if h < 20. {
         return;
     }
-    ui.fill.rect(x, y, w, h, ROW);
+    ui.fill.rect(x, y, w, h, palette().shade);
     if data.slices.is_empty() {
         let empty = ui.word(("暂无分组数据", "No distribution"));
-        fitted(ui, empty, area, MUTED, false);
+        fitted(ui, empty, area, palette().muted, false);
         return;
     }
     let r = (h * 0.5 - 6.).min(w * 0.16);
@@ -117,7 +117,7 @@ pub(super) fn draw_pie(ui: &mut Surface<'_>, area @ [x, y, w, h]: [f32; 4], data
             ui,
             name,
             [left + 15., top, percent_x - left - 20., spacing],
-            INK,
+            palette().ivory,
             false,
         );
         let mut percent = share(slice.count, total);
@@ -127,7 +127,7 @@ pub(super) fn draw_pie(ui: &mut Surface<'_>, area @ [x, y, w, h]: [f32; 4], data
         if percent == "100.0%" && slice.count < total {
             percent = ">99.9%".into();
         }
-        fitted(ui, &percent, [percent_x, top, percent_w, spacing], INK, true);
+        fitted(ui, &percent, [percent_x, top, percent_w, spacing], palette().ivory, true);
     }
 }
 
@@ -272,10 +272,10 @@ pub(super) fn draw_trends(
     if h < 22. {
         return;
     }
-    ui.fill.rect(x, y, w, h, ROW);
+    ui.fill.rect(x, y, w, h, palette().shade);
     if days.is_empty() {
         let empty = ui.word(("暂无人口记录", "No population records"));
-        fitted(ui, empty, [x + 8., y, w - 16., h], MUTED, false);
+        fitted(ui, empty, [x + 8., y, w - 16., h], palette().muted, false);
         return;
     }
     let panels: [&[Series]; 2] = [&[Population], &[Births, Deaths]];
@@ -305,7 +305,7 @@ pub(super) fn draw_trends(
     let births = title(("每日出生", "Daily births"), Births);
     let deaths = title(("每日死亡", "Daily deaths"), Deaths);
     let header = band.min(20.);
-    fitted(ui, &date, [x + 8., y, w * 0.38 - 12., header], INK, false);
+    fitted(ui, &date, [x + 8., y, w * 0.38 - 12., header], palette().ivory, false);
     fitted(
         ui,
         &population,
@@ -335,16 +335,16 @@ pub(super) fn draw_trends(
         let plot = [left, top, span, band - 39.];
         let Some(limits @ (lo, hi)) = ranges[row] else {
             let empty = ui.word(("无完整记录", "No complete records"));
-            fitted(ui, empty, plot, MUTED, false);
+            fitted(ui, empty, plot, palette().muted, false);
             continue;
         };
-        ui.fill.rect(left, top, 1., plot[3], LINE);
+        ui.fill.rect(left, top, 1., plot[3], palette().line);
         ui.fill
-            .rect(day_x(plot, selected, days.len()) - 0.5, top, 1., plot[3], MUTED);
+            .rect(day_x(plot, selected, days.len()) - 0.5, top, 1., plot[3], palette().muted);
         for v in [hi, lo] {
             let tick = ordinate(plot, limits, v);
-            ui.fill.rect(left, tick, span, 1., LINE);
-            fitted(ui, &number(v), [x + 6., tick - 9., axis + 2., 18.], MUTED, true);
+            ui.fill.rect(left, tick, span, 1., palette().line);
+            fitted(ui, &number(v), [x + 6., tick - 9., axis + 2., 18.], palette().muted, true);
             if lo == hi {
                 break;
             }
@@ -355,8 +355,8 @@ pub(super) fn draw_trends(
     }
     let dates = [left, y + h - 22., span, 21.];
     if days.len() > 1 {
-        fitted(ui, &short_date(&days[0]), dates, MUTED, false);
-        fitted(ui, &short_date(days.last().unwrap()), dates, MUTED, true);
+        fitted(ui, &short_date(&days[0]), dates, palette().muted, false);
+        fitted(ui, &short_date(days.last().unwrap()), dates, palette().muted, true);
     }
     if days.len() == 1 || (days.len() >= 5 && span > 210.) {
         let mid = days.len() / 2;
@@ -371,7 +371,7 @@ pub(super) fn draw_trends(
                 width,
                 dates[3],
             ],
-            MUTED,
+            palette().muted,
             false,
         );
     }

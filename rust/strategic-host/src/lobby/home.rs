@@ -1,4 +1,5 @@
 //! Home uses the same hit rectangles as the rendered brass buttons. No map UI shares this layout.
+use crate::skin1900;
 use super::{action, contains, Command, Page, Rect};
 use crate::{formal_ui::{Skin, IVORY}, overlay::Mesh, ui::Hit};
 
@@ -58,79 +59,38 @@ fn diamond(mesh: &mut Mesh, x: f32, y: f32, r: f32, color: [u8; 4]) {
     mesh.shape(&[[x, y - r], [x + r, y], [x, y + r], [x - r, y]], color);
 }
 
-fn draw_title(mesh: &mut Mesh, center: f32, top: f32, u: f32) -> Option<()> {
-    use crate::ui::country_labels::fonts::title_digit;
-    let zero = title_digit('0')?;
-    let digits = [title_digit('1')?, title_digit('9')?, zero, zero];
-    let width: f32 = digits.iter().map(|g| g.advance).sum();
-    let min_y = digits.iter().map(|g| g.bounds[1]).fold(f32::INFINITY, f32::min);
-    let max_y = digits.iter().map(|g| g.bounds[1] + g.bounds[3]).fold(f32::NEG_INFINITY, f32::max);
-    let scale = u * (300. / width).min(94. / (max_y - min_y));
-    let mut pen = center - width * scale * 0.5;
-    let y = top + 54. * u - (min_y + max_y) * scale * 0.5;
-    for glyph in digits {
-        let [dx, dy, w, h] = glyph.bounds;
-        let left = (pen + dx * scale).round();
-        let baseline = (y + dy * scale).round();
-        mesh.image([left, baseline + (3. * u).round(), w * scale, h * scale], glyph.uv, [6, 4, 2, 215]);
-        mesh.image([left, baseline, w * scale, h * scale], glyph.uv, GOLD);
-        pen += glyph.advance * scale;
-    }
-    Some(())
-}
-
 pub(super) fn draw(
     skin: &Skin, size: [u32; 2], cursor: [f64; 2], ready: bool, status: &str,
-    aspect: f32, painting: &mut Mesh, panels: &mut Mesh, title: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
+    aspect: f32, painting: &mut Mesh, panels: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>,
 ) {
     let layout = Layout::new(size);
-    let Layout { rail, unit: u, top } = layout;
+    let Layout { rail, unit: u, .. } = layout;
     let [w, h] = size.map(|n| n as f32);
     let center = rail * 0.5;
-    let stroke = u.round().max(1.);
     let (canvas, uv) = layout.painting([w, h], aspect);
     painting.image(canvas, uv, [255; 4]);
-    wash(panels, [0., 0., rail, h], [41, 31, 18, 209], [13, 15, 18, 228]);
-    panels.rect(rail - 9. * stroke, 0., stroke, h, [197, 156, 87, 160]);
-    wash(panels, [rail - 4. * stroke, 0., 3. * stroke, h], GOLD, [125, 85, 38, 255]);
-    panels.rect(rail, 0., 3. * stroke, h, [13, 10, 6, 110]);
-
-    if draw_title(title, center, top, u).is_none() {
-        // A system without an outline font can still show the native HUD size.
-        let width = skin.width("1900", 2);
-        skin.text(text, "1900", 2, [center - width * 0.5, top + 54. * u - 16.], width + 1., GOLD);
-    }
-    let rule = top + 119. * u;
-    for side in [-1., 1.] {
-        let end = center + side * rail * 0.35;
-        panels.line([center + side * 15. * u, rule], [end, rule], stroke, GOLD);
-        panels.line([center + side * 21. * u, rule + 4. * u],
-                    [end - side * 20. * u, rule + 4. * u], stroke, [168, 127, 63, 190]);
-        diamond(panels, end, rule, 3. * u, GOLD);
-    }
-    diamond(panels, center, rule, 10. * u, GOLD);
-    diamond(panels, center, rule, 7. * u, [38, 27, 15, 255]);
-    diamond(panels, center, rule, 3. * u, GOLD);
-
+    let p=skin1900::palette();
+    skin1900::cover(panels,[0.,0.,rail,h]);
+    let lip=layout.button(0)[1]-2.;
+    let size=(rail*0.64).min((lip-0.06*h)/0.8);
+    skin1900::emblem(panels,skin1900::current(),center,lip,size,0.8);
+    let [x,_,width,_]=layout.button(0);
+    panels.rect(x-5.,lip,width+10.,2.,p.gold);
+    for end in [x-5.,x+width+5.] {diamond(panels,end,lip,3.*u,p.gold);}
+    let [_,last,_,height]=layout.button(4);
+    skin1900::rule(panels,rail*0.27,(last+height+h)*0.5,rail*0.46);
     for (index, (label, command)) in entries(ready).into_iter().enumerate() {
         let area @ [x, y, width, height] = layout.button(index);
         let hover = command.is_some() && contains(area, cursor);
-        let (edge, face, shade, ink) = if command.is_none() {
-            ([115, 98, 72, 190], [43, 38, 33, 210], [23, 23, 23, 210], [162, 152, 134, 255])
-        } else if hover {
-            ([255, 227, 159, 255], [137, 92, 39, 255], [74, 44, 19, 255], [255, 246, 214, 255])
-        } else if index == 0 {
-            (GOLD, [101, 54, 37, 238], [57, 26, 23, 238], IVORY)
-        } else {
-            ([183, 144, 80, 245], [56, 48, 37, 218], [20, 20, 21, 228], IVORY)
-        };
-        let bevel = if hover { 2. * stroke } else { stroke };
-        wash(panels, area, edge, if hover { GOLD } else { [104, 77, 44, 240] });
-        wash(panels, [x + bevel, y + bevel, width - 2. * bevel, height - 2. * bevel], face, shade);
-        if hover {
-            for end in [x + 23. * u, x + width - 23. * u] {
-                diamond(panels, end, y + height * 0.5, 5. * u, edge);
-            }
+        let primary = index == 0 && ready;
+        skin1900::button(panels,area,primary || hover,command.is_some());
+        let ink=if primary && !p.walnut {
+            wash(panels,[x+2.,y+2.,width-4.,height-4.],[235,211,160,255],[174,148,102,255]);
+            p.shade
+        }else if command.is_none() {p.muted} else {p.ivory};
+        for end in [x + 23. * u, x + width - 23. * u] {
+            if p.walnut { diamond(panels,end,y+height*0.5,2.6*u,p.gold); }
+            if hover { diamond(panels,end,y+height*0.5,5.*u,ink); }
         }
         let natural = skin.width(label, 1);
         let scale = u.max(1.).min((width - 60. * u) / natural.max(1.));
@@ -154,7 +114,7 @@ pub(super) fn draw(
         let rows = skin.wrapped_lines(status, 0, width - 32., 1.);
         let height = (rows.len() as f32 * 20. + 18.).min((version[1] - 32.).max(0.));
         let y = version[1] - height - 14.;
-        panels.rect(right - width, y, width, height, [16, 17, 19, 229]);
+        skin1900::panel(panels,[right - width, y, width, height]);
         panels.rect(right - width, y, 2., height, GOLD);
         skin.paragraph(text, status, 0, [right - width + 16., y + 8., width - 32., height - 16.], IVORY, 1.);
     }
@@ -211,25 +171,22 @@ mod tests {
                 let layout = Layout::new(size);
                 let render = |cursor, ready| {
                     let (mut fill, mut text, mut hits) = (Mesh::default(), Mesh::default(), Vec::new());
-                    let (mut painting, mut title) = (Mesh::default(), Mesh::default());
+                    let mut painting = Mesh::default();
                     draw(&skin, size, cursor, ready, "第一行\n第二行", 1.33,
-                         &mut painting, &mut fill, &mut title, &mut text, &mut hits);
+                         &mut painting, &mut fill, &mut text, &mut hits);
                     let (_, [u, v, a, b]) = layout.painting(size.map(|n| n as f32), 1.33);
                     assert_eq!(painting.vertices[0].uv, [u, v]);
                     assert_eq!(painting.vertices[2].uv, [a, b]);
-                    #[cfg(windows)]
-                    {
-                        assert_eq!(title.vertices.len(), 32);
-                        assert!(title.vertices.iter().all(|v| v.position[0] < layout.rail
-                            && v.position[1] < layout.top + 119. * layout.unit));
-                    }
+                    let emblem=&fill.vertices[4..8];
+                    assert!(emblem.iter().all(|v| v.uv[0]>=4. && v.position[0]<layout.rail
+                        && v.position[1]<layout.button(0)[1]));
                     (fill, text, hits)
                 };
                 let (fill, text, hits) = render([-1.; 2], true);
                 assert_eq!(hits.len(), 5);
                 assert!(matches!(hits[0].action, Action::Hud(formal_ui::Command::Lobby(Command::Page(Page::Selection)))));
                 assert!(matches!(hits[4].action, Action::Hud(formal_ui::Command::Lobby(Command::Exit))));
-                assert!(fill.vertices.iter().any(|v| v.position == [0., 0.] && v.color[3] < 255));
+                assert!(fill.vertices.iter().any(|v| v.position == [0., 0.] && v.uv[0] >= 4.));
                 assert!(fill.vertices.iter().any(|v| v.position == [0., size[1] as f32]));
                 assert!(text.vertices.iter().all(|v| v.position.iter().zip(size)
                     .all(|(&n, bound)| n >= 0. && n <= bound as f32)));

@@ -1,5 +1,15 @@
 # #493 界面盘点
 
+## Build 728 实装
+
+[双主题实机截图与缩放复测](runtime/README.md) 覆盖主菜单、设置、主题管理、选国地球、国家目录、出生地展开、政务簿、消息、罗盘组、加载页与原生启动框。其余分支按源码核对，未逐页实机操作。
+
+- 逐项处理原清单的 33 处返回导航与两处共用文字关窗入口。← 回上一级，× 关闭浮窗或面板，覆盖政务簿等 12 种抽屉及资源面板。出生地行改用方向图标，消息抽屉移除未迁移提示。“返回母港”下达舰队命令，“关闭军事格网”切换显示，F6、F7 页脚为快捷键说明。
+- `skin1900.rs` 共用图标、框面、颜色和图集。A、B 共用一次上传的界面纹理。界面设置 `interface_theme` 独立保存，默认 `staff`，胡桃木为 `walnut`。不改右上钟表。
+- `desktop_start.rs` 和 `lobby.rs` 共用 `loading1900.rs` 的沙漏动画。启动框、全屏油画页均用左侧机车和右下金沙漏。进入世界和读取存档时在后台准备候选会话。
+
+## 改动前的盘点原文
+
 基线为 `map-ux-arc` 的 `fdc2399c8`。入口为 Windows 的 `wwo-map-lab --play`。用 `git grep HEAD` 检索全仓，包含稀疏工作树未检出的文件。逐项核对绘制与输入分支。行号相对 [rust/strategic-host/src](../../rust/strategic-host/src/) 的该版源码。
 
 Build 707 实机截图覆盖[地球选国后的出生地卡](../map-ux-arc/selection-profile.png)、[罗盘组](../map-ux-arc/political.png)、[国家资料](../map-ux-arc/country.png)和[搜索](../map-ux-arc/search.png)。Build 718 再次确认[选国返回与出生地卡](../map-ux-arc/zoom-profile.png)和[局内常驻控件](../map-ux-arc/zoom-city.png)。

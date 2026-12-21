@@ -472,11 +472,11 @@ impl Host {
             if let Some(catalogue)=&mut self.city_models { catalogue.idle_plans(); }
             self.battle_terrain = None;
             if let Some(renderer) = &mut self.renderer { renderer.clear_battle(); }
-            if connected && self.lobby_page == lobby::Page::Prologue {
+            if connected && self.lobby_page == lobby::Page::Prologue && self.opening_nav.departure_cloud.is_some() {
                 self.opening_nav.arrival_cloud = self.opening_nav.departure_cloud.take().map(|_| now);
             } else if connected {
                 self.loading_fade = Some(now);
-                self.loading_status = "正在安装地图".into();
+                self.loading_status = "正在载入世界与历史档案，请稍候…".into();
             }
             self.prologue = None;
             self.hud=Hud{fullscreen:self.hud.fullscreen,volume:self.hud.volume,english:self.hud.english,reduce_opening_motion:self.hud.reduce_opening_motion,map_style_theme:self.hud.map_style_theme,..Hud::default()};
@@ -606,10 +606,30 @@ impl Host {
                     self.dirty=true;
                 }
             }
-            if self.lobby_request&&now.duration_since(self.bridge_wait)>Duration::from_secs(90){
+            if self.lobby_request&&!self.opening_pending()&&now.duration_since(self.bridge_wait)>Duration::from_secs(90){
                 self.lobby_request=false;self.feedback="正在等待 R68，检查兼容进程日志。".into();self.dirty=true;
             }
             self.observe(event_loop);
+        }
+        #[cfg(windows)]
+        if let Some(job)=&self.opening_job {
+            if !job.ready() {return;}
+            let job=self.opening_job.take().unwrap();
+            let native=self.config.native.as_mut().expect("native opening");
+            let had_session=self.state.session.is_some();
+            let revision=native.revision;
+            let result=native.complete_opening(job,&mut self.state);
+            native.clear_view_dirty();
+            let loaded=native.revision!=revision;
+            self.lobby_request=false;
+            self.hud.waiting_slot=false;
+            if let Some(lobby)=&mut self.state.lobby { lobby.bind_map_areas(&self.world); }
+            match result {
+                Ok(())=>self.world_view_changed(had_session,loaded,now),
+                Err(error)=>self.feedback=error.to_string(),
+            }
+            self.sync_diagnostics();
+            self.dirty=true;
         }
         #[cfg(windows)]
         if let Some(native)=&mut self.config.native {
@@ -1052,6 +1072,13 @@ impl ApplicationHandler<HostEvent> for Host {
         }
         match event {
             WindowEvent::CloseRequested=>{
+                // Discard a read-only candidate before asking how to leave
+                // the original session. A detached result cannot be installed.
+                #[cfg(windows)]
+                if self.opening_job.take().is_some() {
+                    self.lobby_request=false;
+                    self.hud.waiting_slot=false;
+                }
                 #[cfg(windows)]
                 if let Some(native) = &self.config.native { native.request_close(); }
                 if self.battle_view.is_some() { self.battle_command(battle_view::Command::Back); }
@@ -1420,7 +1447,7 @@ impl ApplicationHandler<HostEvent> for Host {
         let mut redraw_deadline=None;
         let mut map_release_deadline=None;
         if let Some(window)=&self.window {
-            let periodic=(animated||transitioning||fading||gpu_uploading)&&now.saturating_duration_since(self.last_present)>=Duration::from_millis(if fading||transitioning||gpu_uploading||clock_moving{16}else if selection_profile_flag{33}else{100});
+            let periodic=(animated||transitioning||fading||gpu_uploading)&&now.saturating_duration_since(self.last_present)>=Duration::from_millis(if fading||transitioning||gpu_uploading||clock_moving||self.loading(){16}else if selection_profile_flag{33}else{100});
             let foreground_play = self.state.session.as_ref().is_some_and(|session| !session.paused)
                 && !self.config.background && window.has_focus()
                 && window.is_visible() != Some(false) && window.is_minimized() != Some(true);
@@ -1499,7 +1526,7 @@ impl ApplicationHandler<HostEvent> for Host {
                     || self.lobby_page == lobby::Page::Cloud
                     || self.lobby_page == lobby::Page::Prologue && self.prologue.as_ref().is_some_and(|draft| draft.previous_stage.is_some() && draft.changed.elapsed() < crate::prologue_ui::CHAPTER_FADE))
                 || self.focus.is_some()||self.animate||clock_moving||(self.trial.timing&&!self.trial.passive_timing)||self.trial.movement.is_some()||self.velocity[0].hypot(self.velocity[1])>9.||fading||gpu_uploading;
-            let frame=now+Duration::from_millis(if other_fast||transitioning{16}else if globe_auto||selection_profile_flag{33}else if animated||running_sim{50}else{120});
+            let frame=now+Duration::from_millis(if other_fast||transitioning||self.loading(){16}else if globe_auto||selection_profile_flag{33}else if animated||running_sim{50}else{120});
             // Poll settlement independently of surface acquisition. Only the
             // redraw path above may request a frame on a paused map.
             let frame = if self.window.is_some() && sim_wake {

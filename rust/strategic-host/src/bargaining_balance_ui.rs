@@ -23,7 +23,6 @@ const BRASS_BANDS: [(f32, Color); 6] = [
 
 struct MeetingLayout {
     width: f32,
-    height: f32,
     scale: f32,
     portrait_top: f32,
     angle: f32,
@@ -44,7 +43,7 @@ impl MeetingLayout {
         // Allow room below the lowest tilted pan, including its hover ring.
         let lowest_pan = meeting::pan_floor(Pan::Right, MAX_TILT_RADIANS)[1];
         let portrait_top = at([0., lowest_pan + 38.])[1];
-        Self { width: size[0] as f32, height: size[1] as f32, scale, portrait_top,
+        Self { width: size[0] as f32, scale, portrait_top,
             angle, pivot, pans, shared_foot_offset }
     }
 }
@@ -335,6 +334,18 @@ impl HudCanvas<'_> {
 }
 
 impl Canvas for HudCanvas<'_> {
+    fn meeting_panel(&mut self, bounds: [f32; 4]) -> bool {
+        crate::skin1900::panel(self.solid, bounds);
+        // Only the engraving that follows the sidebar is moved by place_portrait.
+        self.portrait_start = self.solid.vertices.len();
+        true
+    }
+
+    fn meeting_button(&mut self, bounds: [f32; 4], highlighted: bool) -> bool {
+        crate::skin1900::button(self.solid, bounds, highlighted, true);
+        true
+    }
+
     fn polygon(&mut self, points: &[Point], color: Color) {
         match self.instrument {
             InstrumentPass::Start => {
@@ -348,16 +359,7 @@ impl Canvas for HudCanvas<'_> {
                     self.instrument = InstrumentPass::Chips(pan);
                 }
             }
-            _ => {
-                self.solid.shape(points, color);
-                // The full-height sidebar immediately precedes its engraving.
-                if self.portraits < 2 && points.len() == 4
-                    && points.iter().any(|p| p[1].abs() < 0.5)
-                    && points.iter().any(|p| (p[1] - self.layout.height).abs() < 0.5)
-                {
-                    self.portrait_start = self.solid.vertices.len();
-                }
-            }
+            _ => self.solid.shape(points, color),
         }
     }
 
@@ -436,7 +438,9 @@ pub fn meeting_layers(
     layers[12].1 = Ink::HudText;
     let (solid, text) = layers.split_at_mut(12);
     // Leave the live map visible under the curtain and its darker sidebars.
-    solid[5].0.rect(0., 0., size[0] as f32, size[1] as f32, [32, 33, 35, 153]);
+    let mut curtain = crate::skin1900::palette().face;
+    curtain[3] = 153;
+    solid[5].0.rect(0., 0., size[0] as f32, size[1] as f32, curtain);
     let mut canvas = HudCanvas {
         solid: &mut solid[6].0,
         text: &mut text[0].0,

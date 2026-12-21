@@ -1,4 +1,4 @@
-use crate::{overlay::Mesh, ui::{Action,CountryAction,CountryPanel,CountryView,Hit,Mode}, camera::Camera,
+use crate::{skin1900::{self, palette}, overlay::Mesh, ui::{Action,CountryAction,CountryPanel,CountryView,Hit,Mode}, camera::Camera,
     world::{Admin,Polity,World}};
 pub(crate) mod compass;
 pub(crate) mod gameplay;
@@ -632,7 +632,7 @@ pub enum Tech {#[default] Capacity,Chronicle,Public}
 pub struct Hud {
     pub(crate) floating: crate::ui::floating::Layout,
     pub desk: gameplay::Desk,
-    pub page:Page,pub menu:Menu,pub messages:bool,pub message_offset:usize,pub tech:Tech,pub milestone:usize,
+    pub page:Page,pub menu:Menu,pub messages:bool,pub message_offset:usize,pub message_line:usize,pub tech:Tech,pub milestone:usize,
     pub(crate) compass:compass::Compass,
     pub clock_origin:Option<[f64;2]>,
     pub mechanical:crate::mechanical::Mechanical,
@@ -676,10 +676,8 @@ pub enum Command {
     Lobby(crate::lobby::Command),Departure(&'static str),
 }
 pub const BRASS:[u8;4]=[167,137,81,255];
-const RIM:[u8;4]=[89,64,34,255];
 pub(crate) const IVORY:[u8;4]=[237,227,202,255];
 pub(crate) const MUTED:[u8;4]=[166,186,183,255];
-const FACE:[u8;4]=[33,33,36,220];
 
 fn polity_status<'a>(skin:&Skin,p:&'a Polity)->&'a str {
     let (zh,en)=match p.status.as_str() {
@@ -709,20 +707,34 @@ fn rim(m:&mut Mesh,area:[f32;4],r:f32,width:f32,color:[u8;4]){
     let points=cornered(area,r);
     for i in 0..8 {m.line(points[i],points[(i+1)%8],width,color);}
 }
-pub(crate) fn panel(m:&mut Mesh,area:[f32;4],fill:[u8;4]){
-    m.shape(&cornered(area,13.),fill);
-    rim(m,area,13.,5.,RIM);
-    rim(m,area,13.,2.,BRASS);
-    rim(m,inset(area,5.),10.,1.,BRASS);
+pub(crate) fn panel(m:&mut Mesh,area:[f32;4],_fill:[u8;4]){
+    skin1900::panel(m,area);
 }
 pub(crate) fn close_button(m: &mut Mesh, hits: &mut Vec<Hit>, [right, top]: [f32; 2], action: Action) {
     let area = [right - 28., top, 28., 26.];
-    m.shape(&cornered(area, 5.), [9, 14, 20, 245]);
-    rim(m, area, 5., 1., RIM);
-    let [cx, cy] = [right - 14., top + 13.];
-    m.line([cx - 4., cy - 4.], [cx + 4., cy + 4.], 1.5, IVORY);
-    m.line([cx - 4., cy + 4.], [cx + 4., cy - 4.], 1.5, IVORY);
+    skin1900::close(m,area,true);
     hits.push(Hit { area, action });
+}
+pub(crate) fn back_button(m: &mut Mesh, hits: &mut Vec<Hit>, area: [f32; 4], action: Action) {
+    skin1900::back(m,area,true);
+    hits.push(Hit { area, action });
+}
+pub(crate) fn status_plaque(size:[u32;2])->[f32;4] {
+    let [x,_,w,_]=gameplay::drawer_rect(size);
+    [x,10.,w,66.]
+}
+pub(crate) fn volume_track([x,y,w,h]:[f32;4])->[f32;4] {
+    [x+42.,y+143.*h/596.-12.,w-84.,24.]
+}
+fn diamond(m:&mut Mesh,[x,y]:[f32;2],r:f32,color:[u8;4]) {
+    m.shape(&[[x-r,y],[x,y-r],[x+r,y],[x,y+r]],color);
+}
+fn knob(m:&mut Mesh,[x,y]:[f32;2],r:f32,color:[u8;4]) {
+    let points: [[f32;2];24]=std::array::from_fn(|i|{
+        let (s,c)=(std::f32::consts::TAU*i as f32/24.).sin_cos();
+        [x+c*r,y+s*r]
+    });
+    m.shape(&points,color);
 }
 fn arc(m:&mut Mesh,[x,y]:[f32;2],r:f32,a:f32,b:f32,width:f32,color:[u8;4]){
     let mut previous=[x+r*a.cos(),y+r*a.sin()];
@@ -745,6 +757,7 @@ pub struct Display<'a> {
     pub resource_warnings: &'a [String],
     pub city_sources: &'a [String],
     pub country:Option<(&'a World,CountryPanel,Option<u8>)>,
+    pub native_session:bool,
     pub written_world: Option<&'a wwo_map_lab::formal_bootstrap::InitialWorld>,
     pub managed:bool,
     pub debug:Option<&'a crate::Diagnostics>,
@@ -766,7 +779,10 @@ impl Display<'_> {
 
     fn history_rect(&self)->[f32;4] {
         let w=self.size[0] as f32;
-        let left = 148.;
+        let left = if self.session.is_some_and(|s| !s.observer) {
+            let [x,_,width,_]=status_plaque(self.size);
+            x+width+18.
+        } else {148.};
         let mut right = w - clock_radius(w) - 36.;
         if self.hud.page == Page::Map && self.hud.menu == Menu::None
             && self.written_world.is_some_and(|world| world.player_active_crises().next().is_some()) {
@@ -857,6 +873,44 @@ impl Display<'_> {
         }
         Self::hit(hits,[w-gear_radius,0.,gear_radius,gear_radius],Command::Menu(Menu::System));
     }
+    fn player_plaque(&self,m:&mut Mesh,t:&mut Mesh,flags:&mut Mesh,hits:&mut Vec<Hit>,session:&Session) {
+        let area @ [x,y,w,h]=status_plaque(self.size);
+        let p=palette();
+        skin1900::panel(m,area);
+        let open=self.hud.page==Page::Map && self.hud.desk.drawer!=gameplay::Drawer::Closed;
+        if open || crate::lobby::contains(area,self.cursor) {
+            m.line([x+15.,y+h-5.],[x+w-15.,y+h-5.],1.5,p.gold);
+        }
+        let left=if let Some(slot)=self.flags {
+            let fw=(w*0.15).min(62.);
+            flags.flag_wave([x+18.,y+(h-fw*0.5)*0.5,fw,fw*0.5],slot,1.,255.);
+            x+29.+fw
+        } else {x+18.};
+        let name=session.character.as_ref().map_or("",|c| c.profile.name.as_str());
+        let (country,name,command)=if let Some(world)=self.written_world {
+            let id=world.opening_source();
+            let country=names::entity_or("political_units",id,&world.sources().polities()[id].name_zh,self.skin.english());
+            let drawer=if open {gameplay::Drawer::Closed} else {gameplay::Drawer::Register};
+            (country,world.character().name.as_str(),Command::Gameplay(gameplay::Control::Open(drawer)))
+        } else {
+            (session.technology.country.clone(),name,Command::PlayerCountry)
+        };
+        let available=x+w-left-18.;
+        let split=left+available*0.44;
+        let span=if name.is_empty() {available} else {split-left-9.};
+        let label=|t:&mut Mesh,s:&str,l:f32,width:f32,color,scale:f32| {
+            let top=if self.skin.width(s,0)*scale>width-1. {y+12.} else {y+h*0.5-11.*scale};
+            self.skin.person_name(t,s,0,[l,top,width,42.],color,scale);
+        };
+        label(t,&country,left,span,p.gold,1.1);
+        if !name.is_empty() {
+            m.line([split,y+19.],[split,y+h-19.],1.,p.edge);
+            label(t,name,split+10.,x+w-split-28.,p.ivory,1.);
+        }
+        // A settling native day has temporarily loaned the world to a worker.
+        // Never bind the compatibility country command during that interval.
+        if !self.native_session || self.written_world.is_some() {Self::hit(hits,area,command);}
+    }
     pub fn draw(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, clock:&mut Mesh, flags:&mut Mesh, instrument:&mut Mesh, hits:&mut Vec<Hit>){
         let [w,h]=self.size.map(|v|v as f32);
         let radius=globe_radius(w);
@@ -864,30 +918,21 @@ impl Display<'_> {
         let s=self.session;
         let observer=s.is_some_and(|s|s.observer);
         let visual=self.skin;
-        if let Some(slot)=self.flags {
-            let area = [14., 22., 88., 44.];
-            flags.flag_wave(area, slot, 1., 255.);
-            if s.is_some() && !observer {
-                let open = self.hud.page == Page::Map && self.hud.desk.drawer != gameplay::Drawer::Closed;
-                let command = if self.written_world.is_some() {
-                    let drawer = if open { gameplay::Drawer::Closed } else { gameplay::Drawer::Register };
-                    Command::Gameplay(gameplay::Control::Open(drawer))
-                } else {
-                    Command::PlayerCountry
-                };
-                Self::hit(hits, area, command);
-            }
-        }
         self.draw_clock(art,clock,text,hits);
         if self.hud.menu.modal(){self.menu(panels,text,hits);return;}
+        if let Some(session)=s.filter(|s| !s.observer) {
+            self.player_plaque(panels,text,flags,hits,session);
+        } else if let Some(slot)=self.flags {
+            flags.flag_wave([14.,22.,88.,44.], slot, 1., 255.);
+        }
         if self.hud.menu==Menu::None && clock_hit(self.cursor,self.size[0],self.session,self.hud.mechanical.angle) && self.hud.clock_drag.is_none() {
             let hint=visual.choose("拖动指针调节速度 · 顶端暂停，向下加快 · 空格开始或暂停",
                 "Drag to set speed · Top to pause · Space to toggle");
             let width=visual.width(hint,0)+28.;
             let x=(w-clock_radius(w)-width-12.).max(12.);
             let y=(self.cursor[1] as f32+16.).min(h-48.);
-            panel(panels,[x,y,width,34.],[8,14,21,249]);
-            visual.text(text,hint,0,[x+14.,y+6.],width-28.,IVORY);
+            skin1900::panel(panels,[x,y,width,34.]);
+            visual.text(text,hint,0,[x+14.,y+6.],width-28.,palette().ivory);
         }
         let [left,top,width,_]=self.history_rect();
         if observer {
@@ -895,9 +940,9 @@ impl Display<'_> {
             let subtitle = visual.choose("F6 市场  /  F7 人口", "F6 Markets  /  F7 Population");
             let width = visual.width(subtitle, 0).max(visual.width(title, 0)) + 26.;
             let x = if self.flags.is_some() { 110. } else { 12. };
-            panel(panels,[x,14.,width,54.],[6,14,23,225]);
-            visual.text(text,title,0,[x+13.,20.],width-24.,IVORY);
-            visual.text(text,subtitle,0,[x+13.,42.],width-24.,MUTED);
+            skin1900::panel(panels,[x,14.,width,54.]);
+            visual.text(text,title,0,[x+13.,20.],width-24.,palette().ivory);
+            visual.text(text,subtitle,0,[x+13.,42.],width-24.,palette().muted);
         } else {
             Self::hit(hits,[left-8.,top-17.,width+16.,51.],Command::Page(Page::Technology));
         }
@@ -915,25 +960,24 @@ impl Display<'_> {
             Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i,page));
             if hover {
                 let width=(visual.width(label,0)+28.).max(64.);
-                panel(panels,[156.,cy-17.,width,34.],[8,14,21,249]);
-                visual.text(text,label,0,[170.,cy-13.],width-22.,IVORY);
+                skin1900::panel(panels,[156.,cy-17.,width,34.]);
+                visual.text(text,label,0,[170.,cy-13.],width-22.,palette().ivory);
             }
           }
         }
         self.draw_compass_seals(panels,text,hits);
         instrument.rect(cx-radius,h-radius,radius*2.,radius,[255;4]);
-        for (r,width,color) in [(radius+14.,8.,RIM),(radius+14.,4.,BRASS),(radius+18.,1.3,IVORY),(radius+0.8,2.2,BRASS)] {
+        for (r,width,color) in [(radius+14.,8.,palette().edge),(radius+14.,4.,palette().gold),(radius+18.,1.3,palette().ivory),(radius+0.8,2.2,palette().gold)] {
             arc(panels,[cx,h],r,std::f32::consts::PI,std::f32::consts::TAU,width,color);
         }
         for i in 0..21 {
             let a=std::f32::consts::PI*(1.+i as f32/20.);
-            panels.line([cx+a.cos()*(radius+11.),h+a.sin()*(radius+11.)],[cx+a.cos()*(radius+17.),h+a.sin()*(radius+17.)],1.1,RIM);
+            panels.line([cx+a.cos()*(radius+11.),h+a.sin()*(radius+11.)],[cx+a.cos()*(radius+17.),h+a.sin()*(radius+17.)],1.1,palette().edge);
         }
         Self::hit(hits,[cx-radius-20.,h-radius-20.,2.*radius+40.,radius+20.],Command::Compass);
         let center=((116.+20.+h-120.)*0.5).max(190.);
         if !observer && !matches!(self.hud.menu,Menu::System|Menu::Settings|Menu::Save|Menu::Load|Menu::Overwrite(_)|Menu::Departure){
-            visual.sprite(art,"messages",[w-36.,center-61.,36.,122.]);
-            Self::hit(hits,[w-36.,center-61.,36.,122.],Command::Messages);
+            self.message_tab(panels,text,hits,[w-38.,center-65.,38.,130.]);
         }
         let target=self.camera.mpp*crate::camera::SCALE_TARGET_PIXELS;
         let magnitude=10_f64.powf(target.log10().floor());
@@ -966,22 +1010,23 @@ impl Display<'_> {
             search[1]=h-height-54.;
         }
         self.map_search(panels,text,hits,search);
-        panels.rect(right-width,h-height-6.,width,height,[11,20,27,203]);
+        skin1900::panel(panels,[right-width-5.,h-height-10.,width+10.,height+6.]);
         let right_line=|label:&str|right-visual.width(label,0).min(width-16.)-9.;
-        visual.text(text,version,0,[right_line(version),h-66.],width-16.,IVORY);
-        visual.text(text,label,0,[right_line(label),h-86.],width-16.,MUTED);
-        visual.text(text,&coordinates,0,[right_line(&coordinates),h-46.],width-16.,MUTED);
+        visual.text(text,version,0,[right_line(version),h-66.],width-16.,palette().ivory);
+        visual.text(text,label,0,[right_line(label),h-86.],width-16.,palette().muted);
+        visual.text(text,&coordinates,0,[right_line(&coordinates),h-46.],width-16.,palette().muted);
         let start=right-visual.width(&scale,0)-length-17.;
-        panels.line([start,h-17.],[start+length,h-17.],1.,BRASS);
-        for x in [start,start+length]{panels.line([x,h-21.],[x,h-14.],1.,BRASS);}
-        visual.text(text,&scale,0,[start+length+8.,h-28.],75.,IVORY);
+        panels.line([start,h-17.],[start+length,h-17.],1.,palette().gold);
+        for x in [start,start+length]{panels.line([x,h-21.],[x,h-14.],1.,palette().gold);}
+        visual.text(text,&scale,0,[start+length+8.,h-28.],75.,palette().ivory);
         let feedback = [(!self.feedback.is_empty()).then_some(self.feedback), self.saved_battle_feedback];
         let count = feedback.iter().flatten().count();
         if count>0 && self.hud.menu==Menu::None {
-            let width=(w-64.).min(680.);let x=(w-width)*0.5;
-            panel(panels,[x,59.,width,12.+20.*count as f32],[8,13,20,249]);
+            let x=left.max((w-680.)*0.5);
+            let width=(w-clock_radius(w)-x-24.).min(680.);
+            skin1900::panel(panels,[x,59.,width,12.+20.*count as f32]);
             for (row,line) in feedback.into_iter().flatten().enumerate() {
-                visual.text(text,line,0,[x+12.,66.+20.*row as f32],width-24.,IVORY);
+                visual.text(text,line,0,[x+12.,66.+20.*row as f32],width-24.,palette().ivory);
             }
         }
         if self.hud.page==Page::Map && self.hud.menu==Menu::None {
@@ -1032,19 +1077,30 @@ impl Display<'_> {
                 self.country(world,country,flag,panels,art,text,flags,hits);
             } else {
                 let [x,y,w,h] = self.hud.country_bounds(country,self.size);
-                panel(panels,[x,y,w,h],FACE);
+                skin1900::panel(panels,[x,y,w,h]);
                 if let Some(slot) = flag { flags.flag_wave([x+18.,y+18.,44.,22.],slot,1.,255.); }
                 if let Some(home)=self.session.map(|s|s.polity.strip_prefix("state:").unwrap_or(&s.polity)) {
                     if let Some(polity)=world.polities.get(country.polity).filter(|p|p.id==home) {
-                        self.skin.text(text,self.skin.country_name(polity),1,[x+74.,y+15.],w-128.,IVORY);
+                        self.skin.text(text,self.skin.country_name(polity),1,[x+74.,y+15.],w-128.,palette().ivory);
                     }
                 }
                 close_button(panels, hits, [x + w - 15., y + 8.], Action::Country(CountryAction::Close));
                 self.mask_record(panels,text,[x,y,w,h]);
             }
         }
-        if self.hud.messages {self.messages(panels,text,hits,center);}
-        self.menu(panels,text,hits);
+    }
+
+    pub(crate) fn floating_menu(&self,panels:&mut Mesh,text:&mut Mesh,hits:&mut Vec<Hit>){
+        let size=self.size.map(|v|v as f32);
+        let center=((size[1]+16.)*0.5).max(190.);
+        if self.hud.messages {
+            hits.push(Hit{area:message_rect(size,center),action:Action::DeskSurface});
+            self.messages(panels,text,hits,center);
+        }
+        if self.hud.menu!=Menu::None {
+            hits.push(Hit{area:menu_rect(self.hud,self.size),action:Action::DeskSurface});
+            self.menu(panels,text,hits);
+        }
     }
 
     pub(crate) fn diagnostics(&self,m:&mut Mesh,t:&mut Mesh,left:f32,right:f32){
@@ -1056,7 +1112,7 @@ impl Display<'_> {
             let text = format!("运行诊断（{count}项） · F10 查看详情");
             let width = self.skin.width(&text,0).min((w-32.).max(0.)) + 16.;
             let x = (w-width-16.).max(8.);
-            m.rect(x,right,width,29.,[54,24,20,236]);
+            skin1900::panel(m,[x,right,width,29.]);
             self.skin.text(t,&text,0,[x+8.,right+5.],width-16.,[255,212,176,255]);
         }
         let Some(d)=self.debug else{return;};
@@ -1091,9 +1147,9 @@ impl Display<'_> {
         for (x,y,span,bottom,rows) in [(left_x,left,left_width,h-173.,build_lines.as_slice()),(right_x,right,width,h-90.,lines.as_slice())] {
             let count=(((bottom-y-12.)/17.).floor().max(0.) as usize).min(rows.len());
             if count<2 {continue;}
-            m.rect(x,y,span,12.+count as f32*17.,[8,13,20,227]);
+            skin1900::panel(m,[x,y,span,12.+count as f32*17.]);
             for (i,row) in rows.iter().take(count).enumerate(){
-                self.skin.text_raw(t,row,0,[x+7.,y+5.+i as f32*17.],span-14.,if i==0{IVORY}else{MUTED});
+                self.skin.text_raw(t,row,0,[x+7.,y+5.+i as f32*17.],span-14.,if i==0{palette().ivory}else{palette().muted});
             }
         }
     }
@@ -1109,21 +1165,25 @@ impl Display<'_> {
         let name=skin.country_name(p);
         let area=self.hud.country_bounds(country,self.size);
         let [x,y,w,h]=area;
-        panel(m,area,[11,19,28,255]);
+        skin1900::panel(m,area);
         let heading=match country.view {
             CountryView::Summary=>say("国家简卡","Country summary"),
             CountryView::Record=>say("国家资料","Country record"),
             CountryView::Directory(_)=>say("历史行政名录","Historical administrative directory"),
             CountryView::Region{..}=>say("历史行政区资料","Historical division record"),
         };
-        skin.text(t,heading,0,[x+18.,y+12.],w-72.,BRASS);
+        skin.text(t,heading,0,[x+18.,y+12.],w-72.,palette().gold);
         close_button(m, hits, [x + w - 15., y + 8.], Action::Country(Go::Close));
         let bottom=y+h-45.;
         match country.view {
             CountryView::Summary|CountryView::Record=>{
                 let summary=matches!(country.view,CountryView::Summary);
-                if !summary {skin.sprite(art,"country_crest",[x+w*0.5-103.,y-40.,206.,44.]);}
-                skin.paragraph(t,name,1,[x+18.,y+38.,w-36.,54.],IVORY,1.);
+                let [px,py,pw,ph]=status_plaque(self.size);
+                let crest=x+w*0.5-103.;
+                if !summary && (self.session.is_none_or(|s|s.observer) || crest>=px+pw || y-40.>=py+ph) {
+                    skin.sprite(art,"country_crest",[crest,y-40.,206.,44.]);
+                }
+                skin.paragraph(t,name,1,[x+18.,y+38.,w-36.,54.],palette().ivory,1.);
                 let status=polity_status(skin,p);
                 let capital=names::entity_ref("capitals", &p.id, skin.english())
                     .or_else(|| skin.geographic_name(&format!("name:{}",p.capital)))
@@ -1150,7 +1210,7 @@ impl Display<'_> {
                     rows.push(format!("{} · {}",say("资料来源","Source"),if p.display_only && !p.authority_id.is_empty(){&p.authority_id}else{"WWO / CShapes 2.0"}));
                 }
                 for (i,row) in rows.iter().enumerate(){
-                    skin.text(t,row,0,[x+18.,y+96.+i as f32*23.],if i<2{width}else{w-36.},IVORY);
+                    skin.text(t,row,0,[x+18.,y+96.+i as f32*23.],if i<2{width}else{w-36.},palette().ivory);
                 }
                 if summary {
                     self.row(m,t,hits,[x+18.,bottom,136.,29.],say("完整资料","Full record"),Some(Action::Country(Go::Record)),false);
@@ -1160,18 +1220,18 @@ impl Display<'_> {
                             say("近似历史边界","Approximate historical boundary")
                         }else{say("历史边界参考","Historical boundary reference")};
                         let source=format!("{boundary} · {}",p.source_geometry_date);
-                        skin.text(t,&source,0,[x+18.,bottom-25.],w-36.,MUTED);
+                        skin.text(t,&source,0,[x+18.,bottom-25.],w-36.,palette().muted);
                     }
                     if !p.authority_note.is_empty() {
                         let note=format!("{} · {}",say("史料原文","Source note"),p.authority_note);
                         let top=y+96.+rows.len() as f32*23.;
-                        skin.paragraph(t,&note,0,[x+18.,top,w-36.,(bottom-28.-top).max(0.)],MUTED,0.9);
+                        skin.paragraph(t,&note,0,[x+18.,top,w-36.,(bottom-28.-top).max(0.)],palette().muted,0.9);
                     }
                     if skin.admin_count(world,p)>0 {
                         self.row(m,t,hits,[x+18.,bottom,300.,29.],say("历史行政名录","Historical administrative directory"),Some(Action::Country(Go::Directory)),false);
                     }
                     if self.session.is_none_or(|s|s.polity!=p.map_id()) {
-                        self.row(m,t,hits,[x+w-115.,bottom,98.,29.],say("返回","Back"),Some(Action::Country(Go::Back)),false);
+                        back_button(m,hits,[x+w-67.,bottom,49.,29.],Action::Country(Go::Back));
                     }
                 }
             }
@@ -1180,7 +1240,7 @@ impl Display<'_> {
                 let count=skin.admin_count(world,p);
                 let page=page.min(count.saturating_sub(1)/limit);
                 let subtitle=format!("{name} · {}",say("1900 年公开史料","Public records, 1900"));
-                skin.text(t,&subtitle,0,[x+18.,y+39.],w-36.,MUTED);
+                skin.text(t,&subtitle,0,[x+18.,y+39.],w-36.,palette().muted);
                 for (r,index) in (page*limit..count).take(limit).enumerate(){
                     if let Some(record)=skin.admin_record(world,p,index) {
                         self.row(m,t,hits,[x+18.,y+65.+r as f32*29.,w-36.,25.],record.name,
@@ -1193,31 +1253,31 @@ impl Display<'_> {
                 if (page+1)*limit<count {
                     self.row(m,t,hits,[x+138.,bottom,110.,29.],say("下一页","Next"),Some(Action::Country(Go::Page(1))),false);
                 }
-                self.row(m,t,hits,[x+w-115.,bottom,98.,29.],say("返回","Back"),Some(Action::Country(Go::Back)),false);
+                back_button(m,hits,[x+w-67.,bottom,49.,29.],Action::Country(Go::Back));
             }
             CountryView::Region{index,..}=>{
                 let Some(record)=skin.admin_record(world,p,index) else{return;};
-                skin.paragraph(t,record.name,1,[x+18.,y+39.,w-36.,53.],IVORY,1.);
-                skin.text(t,&format!("{name} · {}",say("1900 年","1900")),0,[x+18.,y+99.],w-36.,IVORY);
+                skin.paragraph(t,record.name,1,[x+18.,y+39.,w-36.,53.],palette().ivory,1.);
+                skin.text(t,&format!("{name} · {}",say("1900 年","1900")),0,[x+18.,y+99.],w-36.,palette().ivory);
                 if record.name!=record.original {
-                    skin.text(t,&format!("{} · {}",say("历史原名","Historical name"),record.original),0,[x+18.,y+125.],w-36.,MUTED);
+                    skin.text(t,&format!("{} · {}",say("历史原名","Historical name"),record.original),0,[x+18.,y+125.],w-36.,palette().muted);
                 }
                 let description=if let Some(source) = record.source {
                     format!("{} · {source}", say("边界资料", "Boundary source"))
                 } else {
                     say("本条目为公开历史名称资料。","This entry is a public historical name record.").to_owned()
                 };
-                skin.paragraph(t,&description,0,[x+18.,y+157.,w-36.,68.],MUTED,1.);
+                skin.paragraph(t,&description,0,[x+18.,y+157.,w-36.,68.],palette().muted,1.);
                 if let Some(boundary)=record.boundary {
                     self.row(m,t,hits,[x+18.,bottom,174.,29.],say("查看地图边界","Show map boundary"),Some(Action::Country(Go::Boundary(boundary))),false);
                 }
-                self.row(m,t,hits,[x+w-115.,bottom,98.,29.],say("返回","Back"),Some(Action::Country(Go::Back)),false);
+                back_button(m,hits,[x+w-67.,bottom,49.,29.],Action::Country(Go::Back));
             }
         }
     }
     fn mask_record(&self, m: &mut Mesh, t: &mut Mesh, [x,y,w,h]: [f32;4]) {
         self.skin.text(t,self.skin.choose("无法阅读此语言。","You cannot read this language."),
-            0,[x+22.,y+58.],w-44.,MUTED);
+            0,[x+22.,y+58.],w-44.,palette().muted);
         for index in 0..((h-104.)/29.).clamp(0.,4.) as usize {
             self.ink_block(m,[x+22.,y+90.+29.*index as f32,(w-44.)*(0.8-0.11*index as f32),13.]);
         }
@@ -1226,74 +1286,108 @@ impl Display<'_> {
     fn center(&self,t:&mut Mesh,label:&str,font:usize,[x,y]:[f32;2],limit:f32,color:[u8;4]){
         self.skin.text(t,label,font,[x-self.skin.width(label,font).min(limit)*0.5,y],limit,color);
     }
+    fn button_face(&self,m:&mut Mesh,a:[f32;4],active:bool,enabled:bool) {
+        let hover=enabled && crate::lobby::contains(a,self.cursor);
+        skin1900::button_state(m,a,active,enabled,hover);
+    }
+
     pub(crate) fn row(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],label:&str,action:Option<Action>,active:bool){
-        let [x,y,w,_]=a;
-        m.shape(&cornered(a,5.),if active{[63,66,60,255]}else{[9,14,20,245]});
-        rim(m,a,5.,1.,if active{BRASS}else{RIM});
-        let color=if action.is_some(){IVORY}else{MUTED};
+        let [x,y,w,h]=a;
+        self.button_face(m,a,active,action.is_some());
+        let p=palette();
+        let color=if action.is_some(){p.ivory}else{p.muted};
+        let top=y+(h-21.)*0.5;
         if w<40. {
-            self.center(t,label,0,[x+w*0.5,y+4.],w,color);
+            self.center(t,label,0,[x+w*0.5,top],w,color);
         } else {
-            self.skin.text(t,label,0,[x+9.,y+4.],w-18.,color);
+            self.skin.text(t,label,0,[x+9.,top],w-18.,color);
         }
         if let Some(action)=action{hits.push(Hit{area:a,action});}
     }
-    pub(crate) fn settings(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,[x,y,width,_]:[f32;4],back:Command,slider:bool){
-        let half=(width-40.)*0.5;
-        let caption=self.skin.localized("主音量 · %d%%").replace("%d",&self.hud.volume.to_string()).replace("%%","%");
-        self.skin.text(t,&caption,5,[x+16.,y+46.],width-32.,IVORY);
-        let row=|m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],label:&str,cmd:Command,selected:bool| {
-            let [left,top,w,h]=a;
-            let hover=self.cursor[0]>=f64::from(left)&&self.cursor[0]<f64::from(left+w)
-                &&self.cursor[1]>=f64::from(top)&&self.cursor[1]<f64::from(top+h);
-            m.shape(&cornered(a,5.),if selected{[99,145,143,184]}else if hover{[26,31,35,240]}else{[6,11,16,240]});
-            rim(m,a,5.,0.9,if selected||hover{[209,184,125,230]}else{[59,46,28,245]});
-            if selected{m.line([left+8.,top+h-3.],[left+w-8.,top+h-3.],1.,[209,184,125,230]);}
-            self.skin.text(t,label,6,[left+9.,top+7.],w-18.,IVORY);
-            hits.push(Hit{area:a,action:Action::Hud(cmd)});
+
+    pub(crate) fn settings(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],back:Command,slider:bool){
+        use crate::interface::MapStyleTheme::{OilAtlas,RealisticNatural};
+        let [x,y,width,height]=a;
+        let p=palette();
+        let say=|zh,en|self.skin.choose(zh,en);
+        let left=x+40.;
+        let span=width-80.;
+        let half=(span-12.)*0.5;
+        let scale=height/596.;
+        let top=|offset:f32|y+scale*offset;
+        let line_h=40.*scale;
+        self.center(t,say("设置","Settings"),2,[x+width*0.5,top(57.)-15.],span-108.,p.ivory);
+        back_button(m,hits,[left,top(57.)-15.,46.,30.],Action::Hud(back));
+        skin1900::rule(m,left,top(88.),span);
+        self.skin.text(t,say("主音量","Master volume"),0,[left,top(113.)-10.],span-90.,p.ivory);
+        let amount=format!("{}%",self.hud.volume);
+        self.skin.text_scaled(t,&amount,0,[left+span,top(113.)-10.,86.],p.gold,1.,true);
+        let choice=|m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,col:f32,offset:f32,label:&str,cmd:Command,selected:bool| {
+            let l=left+col*(half+12.);
+            let a=[l,top(offset),half,line_h];
+            self.button_face(m,a,selected,true);
+            self.center(t,label,0,[l+half*0.5,top(offset)+line_h*0.5-10.],half-16.,p.ivory);
+            // Display mode uses a toggle command. Only the other mode may flip it.
+            if !selected || !matches!(cmd,Command::Fullscreen) {Self::hit(hits,a,cmd);}
         };
         if slider {
-            let left=x+16.;let span=width-32.;
-            m.rect(left,y+82.,span,3.,RIM);
-            m.rect(left,y+82.,span*f32::from(self.hud.volume)/100.,3.,BRASS);
-            m.rect(left+span*f32::from(self.hud.volume)/100.-4.,y+76.,8.,15.,IVORY);
+            let [l,track_y,w,h]=volume_track(a);
+            let cy=track_y+h*0.5;
+            let amount=w*f32::from(self.hud.volume)/100.;
+            m.rect(l,cy-1.5,w,3.,p.line);
+            m.rect(l,cy-1.5,amount,3.,p.gold);
+            knob(m,[l+amount,cy],9.,p.gold);
+            knob(m,[l+amount,cy],7.3,p.shade);
+            diamond(m,[l+amount,cy],3.5,p.gold);
         } else {
-            row(m,t,hits,[x+16.,y+73.,half,28.],"− 10%",Command::Volume(self.hud.volume.saturating_sub(10)),false);
-            row(m,t,hits,[x+24.+half,y+73.,half,28.],"＋ 10%",Command::Volume((self.hud.volume+10).min(100)),false);
+            choice(m,t,hits,0.,130.,"− 10%",Command::Volume(self.hud.volume.saturating_sub(10)),false);
+            choice(m,t,hits,1.,130.,"＋ 10%",Command::Volume(self.hud.volume.saturating_add(10).min(100)),false);
         }
-        row(m,t,hits,[x+16.,y+112.,width-32.,29.],if self.hud.fullscreen{"全屏"}else{"窗口"},Command::Fullscreen,self.hud.fullscreen);
-        row(m,t,hits,[x+16.,y+154.,width-32.,28.],if self.labels{"地图名称 · 开启"}else{"地图名称 · 关闭"},Command::Labels,self.labels);
-        self.skin.text(t,"语言",7,[x+16.,y+185.],width-32.,IVORY);
-        row(m,t,hits,[x+16.,y+207.,half,29.],"简体中文",Command::Language(false),!self.hud.english);
-        row(m,t,hits,[x+24.+half,y+207.,half,29.],"English",Command::Language(true),self.hud.english);
-        self.skin.text(t,self.skin.choose("地图画风","Map style"),7,[x+16.,y+243.],width-32.,IVORY);
-        row(m,t,hits,[x+16.,y+265.,half,29.],self.skin.choose("油画地形图","Oil Atlas"),
-            Command::MapTheme(crate::interface::MapStyleTheme::OilAtlas),self.hud.map_style_theme==crate::interface::MapStyleTheme::OilAtlas);
-        row(m,t,hits,[x+24.+half,y+265.,half,29.],self.skin.choose("写实自然","Realistic Natural"),
-            Command::MapTheme(crate::interface::MapStyleTheme::RealisticNatural),self.hud.map_style_theme==crate::interface::MapStyleTheme::RealisticNatural);
-        let back_y = if slider {
-            let label = if self.hud.reduce_opening_motion {
-                self.skin.choose("减少开局动效 · 开启", "Reduce opening motion: On")
-            } else {
-                self.skin.choose("减少开局动效 · 关闭", "Reduce opening motion: Off")
-            };
-            row(m,t,hits,[x+16.,y+306.,width-32.,29.],label,
+        let section=|t:&mut Mesh,offset:f32,label:&str| {
+            self.skin.text(t,label,5,[left,top(offset)-20.],span,p.muted);
+        };
+        section(t,203.,say("显示模式","Display mode"));
+        choice(m,t,hits,0.,203.,say("窗口","Windowed"),Command::Fullscreen,!self.hud.fullscreen);
+        choice(m,t,hits,1.,203.,say("全屏","Fullscreen"),Command::Fullscreen,self.hud.fullscreen);
+        let toggle=|m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,offset:f32,label:&str,cmd:Command,on:bool| {
+            let cy=top(offset);
+            let l=left+span-62.;
+            let a=[left,cy-16.*scale,span,32.*scale];
+            self.skin.text(t,label,0,[left,cy-10.],span-72.,p.ivory);
+            skin1900::button(m,[l,a[1],62.,a[3]],on,true);
+            let c=[l+if on {46.} else {16.},cy];
+            knob(m,c,8.*scale,p.gold);
+            if on {diamond(m,c,3.3*scale,p.shade);}
+            Self::hit(hits,a,cmd);
+        };
+        toggle(m,t,hits,275.,say("地图名称","Map labels"),Command::Labels,self.labels);
+        if slider {
+            toggle(m,t,hits,315.,say("减少开局动效","Reduce opening motion"),
                 Command::Lobby(crate::lobby::Command::ToggleOpeningMotion),self.hud.reduce_opening_motion);
-            347.
-        } else { 306. };
-        row(m,t,hits,[x+16.,y+back_y,width-32.,29.],"返回",back,false);
+        }
+        let language=if slider {371.} else {335.};
+        section(t,language,say("语言","Language"));
+        choice(m,t,hits,0.,language,"简体中文",Command::Language(false),!self.hud.english);
+        choice(m,t,hits,1.,language,"English",Command::Language(true),self.hud.english);
+        let style=language+88.;
+        section(t,style,say("地图画风","Map style"));
+        choice(m,t,hits,0.,style,say("油画地形图","Oil Atlas"),Command::MapTheme(OilAtlas),self.hud.map_style_theme==OilAtlas);
+        choice(m,t,hits,1.,style,say("写实自然","Realistic Natural"),Command::MapTheme(RealisticNatural),self.hud.map_style_theme==RealisticNatural);
+        skin1900::rule(m,left+span*0.15,top((style+636.)*0.5),span*0.7);
     }
     pub(crate) fn folio(&self,m:&mut Mesh,art:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],title:&str){
         self.decorated_folio(m,art,t,hits,a,title,"crest");
     }
     pub(crate) fn decorated_folio(&self,m:&mut Mesh,art:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],title:&str,crest:&str){
-        let [x,y,w,h]=a;
-        panel(m,a,FACE);
-        self.skin.sprite(art,crest,[x+w*0.5-97.,y-49.,194.,55.]);
-        rim(m,[x+15.,y+8.,w-30.,38.],10.,1.7,BRASS);
-        m.line([x+13.,y+52.],[x+w-13.,y+52.],1.4,BRASS);
-        arc(m,[x+w*0.5,y+h-5.],13.,3.142,6.283,5.,BRASS);
-        self.center(t,title,1,[x+w*0.5,y+12.],w-118.,IVORY);
+        let [x,y,w,_]=a;
+        skin1900::panel(m,a);
+        let [px,py,pw,ph]=status_plaque(self.size);
+        let crest_x=x+w*0.5-97.;
+        if self.session.is_none_or(|s|s.observer) || crest_x>=px+pw || y-49.>=py+ph {
+            self.skin.sprite(art,crest,[crest_x,y-49.,194.,55.]);
+        }
+        skin1900::rule(m,x+20.,y+52.,w-40.);
+        self.center(t,title,1,[x+w*0.5,y+12.],w-118.,palette().ivory);
         close_button(m, hits, [x + w - 25., y + 14.], Action::Hud(Command::Page(Page::Map)));
     }
     pub fn page_rect(&self)->Option<[f32;4]>{page_rect(self.hud,self.size)}
@@ -1308,14 +1402,14 @@ impl Display<'_> {
             Some(view) if view.drawer=="work"=>max_height,
             _=>190.,
         };
-        panel(m,[x,y,w,height],FACE);
-        arc(m,[x+w*0.5,y+height-5.],10.,3.142,6.283,4.,BRASS);
+        skin1900::panel(m,[x,y,w,height]);
+        skin1900::rule(m,x+20.,y+44.,w-40.);
         let selected_name=selected.map(|row| names::entity_or("civic_organizations", &row.id, &row.label, self.skin.english()));
-        self.skin.text(t,selected_name.as_deref().unwrap_or(say("组织与工作","Organisations and work")),1,[x+20.,y+14.],w-110.,IVORY);
-        self.row(m,t,hits,[x+w-80.,y+12.,64.,26.],say("返回","Back"),Some(Action::Hud(
-            if selected.is_some(){Command::Relation(None)}else{Command::Page(Page::Map)})),false);
+        self.skin.text(t,selected_name.as_deref().unwrap_or(say("组织与工作","Organisations and work")),1,[x+20.,y+14.],w-110.,palette().ivory);
+        back_button(m,hits,[x+w-72.,y+12.,50.,28.],Action::Hud(
+            if selected.is_some(){Command::Relation(None)}else{Command::Page(Page::Map)}));
         let Some(view)=view else {
-            self.skin.text(t,say("正在读取组织关系","Loading relations"),0,[x+20.,y+72.],w-40.,MUTED);
+            self.skin.text(t,say("正在读取组织关系","Loading relations"),0,[x+20.,y+72.],w-40.,palette().muted);
             return;
         };
         if let Some(row)=selected.filter(|_|!view.has_local) {
@@ -1323,12 +1417,12 @@ impl Display<'_> {
                 names::label("organization_roles", &row.role, self.skin.english()),
                 names::entity_or("places", &row.place, &row.place, self.skin.english()), row.basis.clone()];
             for (i,value) in values.iter().filter(|v|!v.is_empty()).enumerate() {
-                self.skin.text(t,value,0,[x+20.,y+74.+i as f32*29.],w-40.,IVORY);
+                self.skin.text(t,value,0,[x+20.,y+74.+i as f32*29.],w-40.,palette().ivory);
             }
             return;
         }
         if !view.work_feedback.is_empty() {
-            self.skin.text(t,&view.work_feedback,0,[x+20.,y+48.],w-40.,IVORY);
+            self.skin.text(t,&view.work_feedback,0,[x+20.,y+48.],w-40.,palette().ivory);
         }
         let work_title=if view.work_title.is_empty(){say("工作与经营","Work and business")}
             else{say(view.work_title.as_str(),"Livelihood, work and travel")};
@@ -1346,8 +1440,8 @@ impl Display<'_> {
         if view.drawer=="work" || selected.is_some() {
             let start=if selected.is_some(){y+83.}else{y+125.};
             if let Some(confirmation)=&view.confirmation {
-                self.skin.text(t,&confirmation.title,1,[x+20.,start],w-40.,IVORY);
-                self.skin.text(t,&confirmation.body,0,[x+20.,start+35.],w-40.,MUTED);
+                self.skin.text(t,&confirmation.title,1,[x+20.,start],w-40.,palette().ivory);
+                self.skin.text(t,&confirmation.body,0,[x+20.,start+35.],w-40.,palette().muted);
                 for (index,(label, confirmed)) in [(say("确认","Confirm"),true),(say("取消","Cancel"),false)].into_iter().enumerate() {
                     self.row(m,t,hits,[x+20.+index as f32*120.,start+71.,110.,26.],label,Some(Action::Hud(Command::WorkConfirm(confirmed))),false);
                 }
@@ -1361,9 +1455,9 @@ impl Display<'_> {
                 let detail_height=22.+row.details.len() as f32*18.;
                 let row_height=detail_height+action_height;
                 if top+row_height>y+height-41. {break;}
-                self.skin.text(t,&row.label,1,[x+20.,top],w-40.,IVORY);
+                self.skin.text(t,&row.label,1,[x+20.,top],w-40.,palette().ivory);
                 for (i,line) in row.details.iter().enumerate() {
-                    self.skin.text(t,line,0,[x+20.,top+22.+i as f32*18.],w-40.,MUTED);
+                    self.skin.text(t,line,0,[x+20.,top+22.+i as f32*18.],w-40.,palette().muted);
                 }
                 for (action_index, action) in row.actions.iter().enumerate() {
                     self.row(m,t,hits,[x+20.+action_index as f32*166.,top+detail_height,156.,25.],&action.label,
@@ -1385,7 +1479,7 @@ impl Display<'_> {
         if view.rows.is_empty(){
             let label=if view.drawer=="local"{say("此地暂无已登记的组织。","No organisations registered here.")}
                 else{say("暂无成员或任职记录。","No membership or position records.")};
-            self.skin.text(t,label,0,[x+20.,y+127.],w-40.,MUTED);
+            self.skin.text(t,label,0,[x+20.,y+127.],w-40.,palette().muted);
         }
         let offset=self.hud.market_offset.min(view.rows.len().saturating_sub(1));
         let capacity=((height-166.)/34.).max(1.) as usize;
@@ -1419,7 +1513,7 @@ impl Display<'_> {
             self.mask_record(m,t,[x,y,w,if has_contacts || has_referral {90.} else {157.}]);
             if has_contacts {
                 let offset=self.hud.market_offset.min(character.oral_contacts.len()-1);
-                self.skin.paragraph(t,&character.oral_contacts[offset],0,[x+22.,y+87.,w-44.,53.],IVORY,1.);
+                self.skin.paragraph(t,&character.oral_contacts[offset],0,[x+22.,y+87.,w-44.,53.],palette().ivory,1.);
                 if character.oral_contacts.len()>1 {
                     for (i,(label,step,enabled)) in [
                         (say("向上","Up"),-1,offset>0),
@@ -1449,7 +1543,7 @@ impl Display<'_> {
             else { character.location.as_deref().unwrap_or(absent) };
         let place_and_day = if skin.english() { format!("Location · {location} · Day {}", character.settled_day + 1) }
             else { format!("所在地 · {location} · 第 {} 日", character.settled_day + 1) };
-        let caption_height = skin.person_name(t, &caption, 0, [x+22.,y+61.,w-44.,42.], IVORY, 1.);
+        let caption_height = skin.person_name(t, &caption, 0, [x+22.,y+61.,w-44.,42.], palette().ivory, 1.);
         let extra = (caption_height - 22.).max(0.);
         let entries = [
             place_and_day,
@@ -1459,7 +1553,7 @@ impl Display<'_> {
             format!("{} · {}",social.family_background.as_deref().unwrap_or(absent),social.education.as_deref().unwrap_or(absent)),
         ];
         for (index, entry) in entries.iter().enumerate() {
-            skin.text(t, entry, 0, [x+22.,y+83.+extra+index as f32*22.], w-44., IVORY);
+            skin.text(t, entry, 0, [x+22.,y+83.+extra+index as f32*22.], w-44., palette().ivory);
         }
         let history = if profile.history.is_empty() { absent.to_owned() } else { profile.history.join("、") };
         let oral_work = self.session.and_then(|session| session.activities.as_ref())
@@ -1469,18 +1563,18 @@ impl Display<'_> {
         let history_height = history_height - extra;
         if history_height >= 18. {
             skin.paragraph(t, &format!("{} · {history}", say("经历","History")),
-                0, [x+22.,y+193.+extra,w-44.,history_height], IVORY, 1.);
+                0, [x+22.,y+193.+extra,w-44.,history_height], palette().ivory, 1.);
         }
         let conditions = profile.traits.iter().filter(|value| !profile.history.contains(value)).map(String::as_str).collect::<Vec<_>>();
         let traits_y = y + (h - 140.).clamp(221., 282.);
         if !conditions.is_empty() && (!oral_work || traits_y + 21. <= y+h-139.) {
-            skin.text(t,&conditions.join("、"),0,[x+22.,traits_y],w-44.,IVORY);
+            skin.text(t,&conditions.join("、"),0,[x+22.,traits_y],w-44.,palette().ivory);
         }
         if self.session.is_some_and(|session| session.activities.is_some()) {
             self.personal_activities(m,t,hits,[x,y+h-151.,w,151.]);
         } else if let Some(assessment) = &character.assessment {
             for (index, line) in assessment.explanation.iter().skip(1).take(2).enumerate() {
-                skin.text(t,line,0,[x+22.,traits_y+25.+index as f32*22.],w-44.,MUTED);
+                skin.text(t,line,0,[x+22.,traits_y+25.+index as f32*22.],w-44.,palette().muted);
             }
         }
         for (index, (label, action)) in [
@@ -1539,8 +1633,8 @@ impl Display<'_> {
             };
             let title = format!("{title} · {employer}");
             let actions_width = if confirming { 188. } else { 136. };
-            self.skin.text(t,&title,0,[x+22.,top],w-52.-actions_width,IVORY);
-            self.skin.text(t,&details,0,[x+22.,top+18.],w-52.-actions_width,MUTED);
+            self.skin.text(t,&title,0,[x+22.,top],w-52.-actions_width,palette().ivory);
+            self.skin.text(t,&details,0,[x+22.,top+18.],w-52.-actions_width,palette().muted);
             let button_x = x+w-22.-actions_width;
             if confirming {
                 for (index,(label,confirm)) in [(say("确认申请","Confirm"),true),(say("取消","Cancel"),false)].into_iter().enumerate() {
@@ -1558,7 +1652,7 @@ impl Display<'_> {
                 Some(OralWorkFeedback::Unavailable) => say("该岗位当前无法申请。","The job is no longer available."),
                 None => &label,
             };
-            self.skin.text(t,status,0,[x+22.,top+5.],w-44.,IVORY);
+            self.skin.text(t,status,0,[x+22.,top+5.],w-44.,palette().ivory);
         }
         let button_width = (w-56.)/3.;
         for (index,(kind,label,enabled)) in rows.into_iter().enumerate() {
@@ -1571,13 +1665,13 @@ impl Display<'_> {
         let Some([x,y,w,h])=self.page_rect() else{return;};
         self.folio(m,art,t,hits,[x,y,w,h],"财务");
         let Some(s)=self.session else {
-            self.skin.text(t,"正式世界未连接",0,[x+20.,y+69.],w-40.,MUTED);return;
+            self.skin.text(t,self.skin.choose("当前没有可用的账务记录。","No account records available."),0,[x+20.,y+69.],w-40.,palette().muted);return;
         };
-        self.skin.text(t,&s.finance.summary,0,[x+18.,y+68.],w-36.,IVORY);
-        if s.finance.rows.is_empty(){self.skin.text(t,"暂无账务记录。",0,[x+18.,y+108.],w-36.,MUTED);}
+        self.skin.text(t,&s.finance.summary,0,[x+18.,y+68.],w-36.,palette().ivory);
+        if s.finance.rows.is_empty(){self.skin.text(t,"暂无账务记录。",0,[x+18.,y+108.],w-36.,palette().muted);}
         for (i,row) in s.finance.rows.iter().enumerate(){
             let top=y+110.+i as f32*28.;
-            self.skin.text(t,&row.description,0,[x+18.,top],w*0.72,IVORY);
+            self.skin.text(t,&row.description,0,[x+18.,top],w*0.72,palette().ivory);
             let ink=if row.amount.starts_with('+'){[195,218,174,255]}else{[235,183,145,255]};
             self.skin.text(t,&row.amount,0,[x+w-18.-self.skin.width(&row.amount,0),top],120.,ink);
         }
@@ -1592,87 +1686,142 @@ impl Display<'_> {
         let technology=self.session.map(|s|&s.technology);
         let title=technology.map(|p|format!("{} · 科技",p.country)).unwrap_or_else(||"科技".into());
         self.folio(m,art,t,hits,[x,y,w,h],&title);
-        let Some(p)=technology else{self.skin.text(t,"正式世界未连接",0,[x+20.,y+69.],w-40.,MUTED);return;};
+        let Some(p)=technology else{self.skin.text(t,self.skin.choose("暂无科技资料。","No technology records available."),0,[x+20.,y+69.],w-40.,palette().muted);return;};
         for (i,(section,label)) in [(Tech::Capacity,"工程与能力"),(Tech::Chronicle,"发展纪事"),(Tech::Public,p.public_country.as_str())].into_iter().enumerate(){
             if label.is_empty(){continue;}
             self.row(m,t,hits,[x+22.+i as f32*132.,y+60.,122.,29.],label,Some(Action::Hud(Command::Technology(section))),self.hud.tech==section);
         }
         let start=y+103.;
         if self.hud.tech==Tech::Chronicle {
-            if p.milestones.is_empty(){self.skin.text(t,"本局还没有科技里程碑。",0,[x+22.,start+12.],w-44.,MUTED);}
+            if p.milestones.is_empty(){self.skin.text(t,"本局还没有科技里程碑。",0,[x+22.,start+12.],w-44.,palette().muted);}
             for (i,row) in p.milestones.iter().enumerate().take(3){
                 let top=start+i as f32*36.;
-                self.skin.text(t,&row.date,0,[x+24.,top+3.],145.,MUTED);
+                self.skin.text(t,&row.date,0,[x+24.,top+3.],145.,palette().muted);
                 self.row(m,t,hits,[x+173.,top,w-199.,28.],&names::entity_or("technologies", &row.title, &row.title, self.skin.english()),Some(Action::Hud(Command::Milestone(i))),self.hud.milestone==i);
             }
             if let Some(row)=p.milestones.get(self.hud.milestone).or_else(||p.milestones.last()){
-                self.skin.text(t,&names::label("technology_categories", &row.kind, self.skin.english()),0,[x+22.,y+h-79.],w-44.,MUTED);
-                self.skin.text(t,&names::label("technology_modifiers", &row.effect, self.skin.english()),0,[x+22.,y+h-54.],w-44.,IVORY);
+                self.skin.text(t,&names::label("technology_categories", &row.kind, self.skin.english()),0,[x+22.,y+h-79.],w-44.,palette().muted);
+                self.skin.text(t,&names::label("technology_modifiers", &row.effect, self.skin.english()),0,[x+22.,y+h-54.],w-44.,palette().ivory);
             }
             return;
         }
         let public=self.hud.tech==Tech::Public;
         let heading=if public{"公开的开局能力"}else{"1900 年 · 开局技术底册"};
-        self.skin.text(t,heading,0,[x+22.,start],w-44.,IVORY);
+        self.skin.text(t,heading,0,[x+22.,start],w-44.,palette().ivory);
         let plates=if public{&p.public_foundation}else{&p.foundation};
-        if plates.is_empty(){self.skin.text(t,"尚无该国的科技基础资料。",0,[x+22.,start+48.],w-44.,MUTED);}
+        if plates.is_empty(){self.skin.text(t,"尚无该国的科技基础资料。",0,[x+22.,start+48.],w-44.,palette().muted);}
         let width=(w-44.)/plates.len().max(1) as f32;
         for (i,entry) in plates.iter().enumerate(){
             let left=x+22.+i as f32*width;
-            m.rect(left,start+28.,width,146.,[46,50,51,165]);
-            for j in 0..(width/16.) as usize {m.rect(left+j as f32*16.,start+28.,0.7,146.,[112,125,124,90]);}
-            for j in 0..10 {m.rect(left,start+28.+j as f32*16.,width,0.7,[112,125,124,90]);}
+            m.rect(left,start+28.,width,146.,palette().shade);
+            let mut grid=palette().line;
+            grid[3]=70;
+            for j in 0..(width/16.) as usize {m.rect(left+j as f32*16.,start+28.,0.7,146.,grid);}
+            for j in 0..10 {m.rect(left,start+28.+j as f32*16.,width,0.7,grid);}
             Self::engraving(m,[left+width*0.5,start+73.],&entry.kind);
-            self.skin.text(t,&names::entity_or("technologies", &entry.title, &entry.title, self.skin.english()),0,[left+9.,start+99.],width-18.,IVORY);
-            self.skin.text(t,&entry.description,0,[left+9.,start+123.],width-18.,MUTED);
+            self.skin.text(t,&names::entity_or("technologies", &entry.title, &entry.title, self.skin.english()),0,[left+9.,start+99.],width-18.,palette().ivory);
+            self.skin.text(t,&entry.description,0,[left+9.,start+123.],width-18.,palette().muted);
         }
         if !public && self.written_world.is_some() {
             self.row(m,t,hits,[x+22.,y+h-48.,156.,28.],self.skin.choose("打开科技研发","Research"),
                 Some(Action::Hud(Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Research)))),false);
         } else if !public {
-            self.skin.text(t,if p.project_active{"工程项目操作尚未迁移。"}else{"本局暂无可查看的工程项目。"},0,[x+22.,y+h-48.],w-44.,MUTED);
+            let status=if p.project_active {
+                self.skin.choose("工程进行中，无法在此页变更。","Project in progress. Changes are unavailable here.")
+            } else {
+                self.skin.choose("本局暂无可查看的工程项目。","No projects to display.")
+            };
+            self.skin.text(t,status,0,[x+22.,y+h-48.],w-44.,palette().muted);
         }
     }
     fn engraving(m:&mut Mesh,[x,y]:[f32;2],kind:&str){
         match kind {
             "rail"=>{
-                for dx in [-10.,-5.,0.,5.,10.] {m.rect(x+dx,y-10.,1.5,20.,IVORY);}
-                for dy in [-7.,7.] {m.rect(x-13.,y+dy,26.,1.7,IVORY);}
+                for dx in [-10.,-5.,0.,5.,10.] {m.rect(x+dx,y-10.,1.5,20.,palette().ivory);}
+                for dy in [-7.,7.] {m.rect(x-13.,y+dy,26.,1.7,palette().ivory);}
             },
             "rollers"=>for dy in [-8.,0.,8.] {
-                m.rect(x-13.,y+dy,26.,1.7,IVORY);rim(m,[x-10.,y+dy-2.,20.,5.],1.,0.8,IVORY);
+                m.rect(x-13.,y+dy,26.,1.7,palette().ivory);rim(m,[x-10.,y+dy-2.,20.,5.],1.,0.8,palette().ivory);
             },
             _=>{
-                arc(m,[x,y],10.,0.,6.283,1.8,IVORY);arc(m,[x,y],5.,0.,6.283,1.2,IVORY);
-                m.rect(x-14.,y,28.,1.5,IVORY);m.rect(x-9.,y+11.,18.,1.5,IVORY);
+                arc(m,[x,y],10.,0.,6.283,1.8,palette().ivory);arc(m,[x,y],5.,0.,6.283,1.2,palette().ivory);
+                m.rect(x-14.,y,28.,1.5,palette().ivory);m.rect(x-9.,y+11.,18.,1.5,palette().ivory);
             }
         }
     }
+    fn message_tab(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,area:[f32;4]) {
+        let [x,y,w,h]=area;
+        self.button_face(m,area,self.hud.messages,true);
+        let p=palette();
+        let cx=x+w*0.5;
+        let cy=y+h*0.5;
+        for dy in [-43.,43.] {diamond(m,[cx,cy+dy],3.,p.gold);}
+        if self.skin.english() {
+            let ink=p.ivory;
+            let corners=[[cx-10.,cy-7.],[cx+10.,cy-7.],[cx+10.,cy+7.],[cx-10.,cy+7.]];
+            for i in 0..4 {m.line(corners[i],corners[(i+1)%4],1.4,ink);}
+            for corner in &corners[..2] {m.line(*corner,[cx,cy+1.],1.4,ink);}
+        } else {
+            for (label,dy) in [("消",-23.),("息",1.)] {
+                self.center(t,label,0,[cx,cy+dy],w-8.,p.ivory);
+            }
+        }
+        Self::hit(hits,area,Command::Messages);
+    }
     fn messages(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,center:f32){
         let [w,h]=self.size.map(|v|v as f32);
-        let a=message_rect([w,h],center);let [x,y,width,height]=a;
-        panel(m,a,FACE);
-        self.skin.text(t,"消息记录",1,[x+14.,y+11.],width-54.,IVORY);
-        self.skin.text(t,"当前会话 · 最近记录",0,[x+14.,y+43.],width-54.,MUTED);
-        m.rect(x+14.,y+63.,width-47.,1.5,BRASS);
-        let Some(s)=self.session else {self.skin.text(t,"正式世界未连接",0,[x+14.,y+69.],width-53.,MUTED);return;};
+        let a @ [x,y,width,height]=message_rect([w,h],center);
+        let p=palette();
+        let left=x+23.;
+        let span=width-46.;
+        skin1900::panel(m,a);
+        self.center(t,self.skin.choose("消息记录","Messages"),1,[x+width*0.5,y+17.],width-108.,p.ivory);
+        close_button(m,hits,[x+width-21.,y+17.],Action::Hud(Command::Messages));
+        skin1900::rule(m,left,y+51.,span);
+        let Some(s)=self.session else {self.skin.text(t,self.skin.choose("暂无消息。","No messages."),0,[left,y+69.],span,p.muted);return;};
         if !self.can_read_world() {
-            self.mask_record(m,t,[x,y+14.,width,height-14.]);
+            self.mask_record(m,t,a);
             return;
         }
-        if s.messages.is_empty(){self.skin.text(t,"暂无消息。",0,[x+14.,y+69.],width-53.,MUTED);}
-        let mut top=y+70.;
-        for (i,msg) in s.messages.iter().enumerate().skip(self.hud.message_offset){
-            if top>y+height-101. {break;}
-            self.skin.text(t,&format!("{} · 接收于 {}",msg.source,msg.received_at),0,[x+14.,top],width-50.,MUTED);
-            self.skin.text(t,&msg.text,0,[x+14.,top+20.],width-50.,IVORY);
-            if !msg.action.is_empty(){
-                self.row(m,t,hits,[x+14.,top+40.,65.,24.],"查看",Some(Action::Hud(Command::MessageLink(i))),false);
-                top+=25.;
-            }
-            top+=55.;
+        if s.messages.is_empty() {
+            self.center(t,self.skin.choose("暂无消息。","No messages."),0,[x+width*0.5,y+height*0.5],span,p.muted);
+            return;
         }
-        self.row(m,t,hits,[x+14.,y+height-45.,width-49.,26.],"百科 / 帮助 · 未迁移",None,false);
+        let offset=self.hud.message_offset.min(s.messages.len()-1);
+        let mut top=y+64.;
+        let bottom=y+height-20.;
+        let mut visible=0;
+        for (i,msg) in s.messages.iter().enumerate().skip(offset) {
+            let action=!msg.action.is_empty();
+            let command_h=if action {31.} else {0.};
+            let available=bottom-top-23.-command_h;
+            if available<22. {break;}
+            let wrapped=self.skin.wrapped_lines(&msg.text,0,span,1.);
+            let skip=if i==offset {self.hud.message_line.min(wrapped.len().saturating_sub(1))} else {0};
+            let lines=wrapped.len().saturating_sub(skip).max(1);
+            let body=(lines as f32*21.+2.).min(available);
+            if visible>0 && body<lines as f32*21.+2. {break;}
+            if visible>0 {m.rect(left,top-7.,span,1.,p.line);}
+            let date_w=(self.skin.width(&msg.received_at,5)+2.).min(span*0.56);
+            self.skin.text(t,&msg.source,5,[left,top],span-date_w-6.,p.gold);
+            self.skin.text_scaled(t,&msg.received_at,5,[left+span,top,date_w],p.muted,1.,true);
+            let count=(body/21.).floor() as usize;
+            for (j,line) in wrapped.iter().skip(skip).take(count).enumerate() {
+                self.skin.text_raw(t,line,0,[left,top+23.+21.*j as f32],span,p.ivory);
+            }
+            if lines>count {m.rect(left,top+23.+body,span,1.,p.edge);}
+            top+=23.+body;
+            if action {
+                self.row(m,t,hits,[left,top+4.,78.,26.],self.skin.choose("查看","View"),
+                    Some(Action::Hud(Command::MessageLink(i))),false);
+            }
+            top+=command_h+14.;
+            visible+=1;
+        }
+        if let Some((track,thumb))=drawer_scrollbar([x+1.,y+60.,width,height-79.],visible,s.messages.len(),offset) {
+            m.rect(track[0],track[1],1.,track[3],p.line);
+            m.rect(thumb[0]-1.,thumb[1],3.,thumb[3],p.gold);
+        }
     }
     fn map_search(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,area:[f32;4]) {
         let [x,y,w,h]=area;
@@ -1680,7 +1829,7 @@ impl Display<'_> {
         let hovered=compass::contains(&hit,self.cursor);
         let [cx,cy]=[x+w*0.5,y+h*0.5];
         compass::roundel(m,[cx,cy],w*0.5,self.search_open,hovered);
-        let ink=[255,230,178,255];
+        let ink=compass::ink(self.search_open,hovered);
         arc(m,[cx-2.5,cy-2.5],6.75,0.,std::f32::consts::TAU,2.,ink);
         m.line([cx+2.,cy+2.],[cx+10.,cy+10.],2.75,ink);
         hits.push(hit);
@@ -1688,8 +1837,8 @@ impl Display<'_> {
             let label=self.skin.choose("搜索地图","Search map");
             let width=self.skin.width(label,0)+20.;
             let left=(x+w*0.5-8.).min(self.size[0] as f32-width-8.);
-            panel(m,[left,y-33.,width,28.],[8,13,20,249]);
-            self.skin.text(t,label,0,[left+10.,y-30.],width-20.,IVORY);
+            skin1900::panel(m,[left,y-33.,width,28.]);
+            self.skin.text(t,label,0,[left+10.,y-30.],width-20.,palette().ivory);
         }
     }
 
@@ -1697,37 +1846,48 @@ impl Display<'_> {
         let [w,h]=self.size.map(|v|v as f32);
         let menu=self.hud.menu;
         if menu==Menu::None{return;}
-        let dark=[8,13,20,249];
         let area=menu_rect(self.hud,self.size);
         let [x,y,width,height]=area;
         if menu.modal(){
             m.rect(0.,0.,w,h,[0,0,0,130]);hits.clear();
         }
-        if menu==Menu::Settings {
-            m.shape(&cornered(inset([x,y,width,height],4.),12.),dark);
-            rim(m,inset([x,y,width,height],4.),12.,4.,RIM);
-            rim(m,inset([x,y,width,height],4.),12.,1.5,[189,152,88,255]);
-            rim(m,inset([x,y,width,height],9.),9.,1.,[142,119,81,173]);
-        } else {panel(m,[x,y,width,height],dark);}
-        let title=match menu{Menu::System=>"系统菜单",Menu::Settings=>"设置",Menu::Save=>"保存",Menu::Load=>"加载",Menu::Overwrite(_)=>"覆盖已有存档？",Menu::Departure=>"保存当前游戏？",Menu::None=>unreachable!()};
-        self.skin.text(t,title,if menu==Menu::Settings{0}else{1},[x+16.,y+7.],width-32.,IVORY);
-        m.rect(x+13.,y+31.,width-26.,1.5,BRASS);
+        skin1900::panel(m,area);
+        let title=match menu{
+            Menu::System=>"系统菜单",Menu::Save=>"保存",Menu::Load=>"加载",
+            Menu::Overwrite(_)=>"覆盖已有存档？",Menu::Departure=>"保存当前游戏？",
+            Menu::Settings=>{
+                self.settings(m,t,hits,area,Command::Menu(Menu::System),false);
+                return;
+            }
+            Menu::None=>unreachable!(),
+        };
+        self.center(t,title,1,[x+width*0.5,y+17.],width-116.,palette().ivory);
+        skin1900::rule(m,x+28.,y+49.,width-56.);
         let action=|command|Some(Action::Hud(command));
         match menu {
             Menu::System=>{
                 let connected=self.session.is_some();
                 let slots=self.session.is_some_and(|s|!s.observer);
+                close_button(m,hits,[x+width-23.,y+17.],Action::Hud(Command::Menu(Menu::None)));
                 let rows=[("保存",slots.then_some(Command::Menu(Menu::Save))),("加载",slots.then_some(Command::Menu(Menu::Load))),
-                    ("设置",Some(Command::Menu(Menu::Settings))),("返回主菜单",self.managed.then_some(Command::Departure("system:main_menu"))),
+                    ("设置",Some(Command::Menu(Menu::Settings))),
+                    (self.skin.choose("主菜单","Main menu"),self.managed.then_some(Command::Departure("system:main_menu"))),
                     ("退出",(!connected||self.managed).then_some(Command::Quit))];
-                for (i,(label,cmd)) in rows.into_iter().enumerate(){self.row(m,t,hits,[x+14.,y+40.+i as f32*39.,width-28.,30.],label,cmd.map(Action::Hud),false);}
-            },
-            Menu::Settings=>{
-                self.settings(m,t,hits,[x,y,width,height],Command::Menu(Menu::System),false);
+                for (i,(label,cmd)) in rows.into_iter().enumerate() {
+                    let a=[x+32.,y+63.+i as f32*45.,width-64.,36.];
+                    let color=if cmd.is_some(){palette().ivory}else{palette().muted};
+                    if i==3 {
+                        skin1900::back(m,[a[0],a[1],45.,a[3]],cmd.is_some());
+                    } else {
+                        self.button_face(m,a,false,cmd.is_some());
+                    }
+                    self.center(t,label,0,[x+width*0.5,a[1]+7.],a[2]-94.,color);
+                    if let Some(cmd)=cmd {Self::hit(hits,a,cmd);}
+                }
             },
             Menu::Save|Menu::Load=>{
                 if let Some(session)=self.session {
-                    let mut top=y+40.;
+                    let mut top=y+61.;
                     for row in session.slots.iter().filter(|r|menu==Menu::Load||r.slot>0){
                         let show_diagnostic=menu==Menu::Load&&!row.can_read&&row.diagnostic.is_some();
                         let enabled=!self.hud.waiting_slot&&(menu==Menu::Save||row.can_read||show_diagnostic);
@@ -1741,18 +1901,18 @@ impl Display<'_> {
                                 (!self.hud.waiting_slot).then_some(Action::Hud(Command::SlotDiagnostic(row.slot))),false);
                         }
                         if self.can_read_world() || row.empty || row.diagnostic.is_some() {
-                            self.skin.text(t,&row.description,0,[x+18.,top+27.],width-36.,MUTED);
+                            self.skin.text(t,&row.description,0,[x+18.,top+27.],width-36.,palette().muted);
                         } else { self.ink_block(m,[x+18.,top+31.,88.,11.]); }
                         top+=55.;
                     }
                     let error = if self.can_read_world() || session.slot_error.is_empty() { &session.slot_error }
                         else { "存档操作失败" };
-                    self.skin.text(t,error,0,[x+14.,y+height-50.],width-140.,IVORY);
-                }else{self.skin.text(t,"正式世界未连接",0,[x+14.,y+46.],width-28.,MUTED);}
-                self.row(m,t,hits,[x+width-100.,y+height-42.,85.,27.],"返回",action(Command::Menu(Menu::None)),false);
+                    self.skin.text(t,error,0,[x+14.,y+height-50.],width-140.,palette().ivory);
+                }else{self.skin.text(t,self.skin.choose("当前无法读取存档。","Saved games unavailable."),0,[x+24.,y+61.],width-48.,palette().muted);}
+                back_button(m,hits,[x+width-77.,y+height-49.,49.,29.],Action::Hud(Command::Menu(Menu::None)));
             },
             Menu::Overwrite(slot)=>{
-                self.row(m,t,hits,[x+15.,y+65.,140.,28.],"返回",action(Command::Menu(Menu::Save)),false);
+                back_button(m,hits,[x+26.,y+65.,49.,28.],Action::Hud(Command::Menu(Menu::Save)));
                 self.row(m,t,hits,[x+width-156.,y+65.,140.,28.],"覆盖",action(Command::ConfirmSlot(slot)),false);
             },
             Menu::Departure=>{
@@ -1762,10 +1922,10 @@ impl Display<'_> {
                 }
                 if let Some(s)=self.session {
                     let error = if self.can_read_world() || s.slot_error.is_empty() { &s.slot_error } else { "存档操作失败" };
-                    self.skin.text(t,error,0,[x+16.,y+107.],width-32.,IVORY);
+                    self.skin.text(t,error,0,[x+16.,y+107.],width-32.,palette().ivory);
                 }
             },
-            Menu::None=>(),
+            Menu::None|Menu::Settings=>(),
         }
     }
 }
@@ -1845,9 +2005,9 @@ pub fn page_rect(hud:&Hud,size:[u32;2])->Option<[f32;4]>{
 pub fn menu_rect(hud:&Hud,size:[u32;2])->[f32;4]{
     let [w,h]=size.map(|v|v as f32);
     match hud.menu {
-        Menu::System=>[(w-280.)*0.5,(h-252.)*0.5,280.,252.],
-        Menu::Settings=>[(w-340.)*0.5,(h-348.)*0.5,340.,348.],
-        Menu::Save|Menu::Load=>[(w-500.)*0.5,(h-368.)*0.5,500.,368.],
+        Menu::System=>[(w-320.)*0.5,(h-312.)*0.5,320.,312.],
+        Menu::Settings=>crate::lobby::settings_rect(size),
+        Menu::Save|Menu::Load=>[(w-500.)*0.5,(h-408.)*0.5,500.,408.],
         Menu::Overwrite(_)=>[(w-430.)*0.5,(h-130.)*0.5,430.,130.],
         Menu::Departure=>[(w-440.)*0.5,(h-150.)*0.5,440.,150.],
         Menu::None=>[0.;4],
@@ -1877,8 +2037,13 @@ pub(crate) fn drawer_scrollbar([x,y,w,h]:[f32;4],visible:usize,rows:usize,offset
     let dy=(h-height)*offset.min(max) as f32/max as f32;
     Some((track,[track[0],y+dy,track[2],height]))
 }
+pub(crate) fn last_message_line(skin:&Skin,size:[u32;2],msg:&Message)->usize {
+    let [_,_,width,height]=message_rect(size.map(|v|v as f32),0.);
+    let body=height-107.-if msg.action.is_empty(){0.}else{31.};
+    skin.wrapped_lines(&msg.text,0,width-46.,1.).len().saturating_sub((body/21.).floor() as usize)
+}
 pub fn message_rect([w,h]:[f32;2],center:f32)->[f32;4]{
     let width=(w*0.34).min(320.);
     let height=(h-256.).clamp(200.,430.);
-    [w-width,center-height*0.5,width,height]
+    [w-width-43.,center-height*0.5,width,height]
 }

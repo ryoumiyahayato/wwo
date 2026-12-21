@@ -132,6 +132,8 @@ struct Host {
     menu_themes:menu_theme::Themes,
     lobby_page:lobby::Page,lobby_country:usize,lobby_request:bool,country_directory:lobby::Directory,
     bridge_wait:Instant,seen_lobby_busy:bool,departure_requested:bool,
+    #[cfg(windows)]
+    opening_job:Option<native_start::OpeningJob>,
     loading_fade:Option<Instant>,loading_status:String,
     debug:bool,perf_at:Instant,perf_frames:u32,perf:Diagnostics,
     population_debug:Option<pop_debug_ui::Panel>,
@@ -347,6 +349,7 @@ impl Host {
         let lobby_country=world.polities.iter().position(|p|p.id=="country_fra").unwrap_or(0);
         let mode=if config.terrain_review {Mode::Geographic} else {Mode::Political};
         let preferences=config.preferences.as_deref().map(interface::Preferences::load).unwrap_or_default();
+        crate::skin1900::select(preferences.interface_theme);
         skin.set_english(preferences.english);
         let menu_themes=menu_theme::Themes::open(&config.root,preferences.fixed_painting,preferences.last_painting);
         let visuals=PoliticalVisuals::open(&map_root,&world)?;
@@ -377,6 +380,8 @@ impl Host {
             opening_nav: lobby::Selection::default(),
             lobby_page:lobby::Page::Home,lobby_country,lobby_request:false,country_directory:lobby::Directory::default(),
             bridge_wait:Instant::now(),seen_lobby_busy:false,departure_requested:false,
+            #[cfg(windows)]
+            opening_job:None,
             loading_fade:None,loading_status:String::new(),debug:false,perf_at:Instant::now(),perf_frames:0,population_debug:None,published_desk:None,
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
@@ -391,6 +396,26 @@ impl Host {
         let changes_thematic=crate::thematic_map::changes_metrics(&request);
         #[cfg(windows)]
         if let Some(native)=&mut self.config.native {
+            if self.opening_job.is_some() {return;}
+            match native.begin_opening(&request) {
+                Ok(Some(job))=>{
+                    self.opening_job=Some(job);
+                    self.opening_nav.departure_cloud=None;
+                    self.lobby_request=true;
+                    self.feedback.clear();
+                    self.bridge_wait=Instant::now();
+                    self.dirty=true;
+                    return;
+                }
+                Err(error)=>{
+                    self.feedback=format!("无法开始读取：{error}");
+                    self.hud.waiting_slot=false;
+                    self.lobby_request=false;
+                    self.dirty=true;
+                    return;
+                }
+                Ok(None)=>{}
+            }
             // Native inspection only selects the local drawer. The bridge still needs its request.
             if matches!(request, Request::Inspect { .. }) {
                 self.dirty = true;
@@ -424,7 +449,7 @@ impl Host {
         if let Err(e)=request.output(self.config.requests.as_deref()) {self.feedback=format!("Host request: {e}");}
     }
     fn market_command(&mut self,verb:&'static str,index:usize){
-        if self.state.session.is_none(){self.feedback="正式世界未连接".into();return;}
+        if self.state.session.is_none(){self.feedback="当前没有进行中的游戏".into();return;}
         if verb=="open"{
             if self.mode!=Mode::Economic || self.hud.page==HudPage::Market{return;}
             let selected=self.selected.filter(|o|matches!(o,Object::Polity(i) if !self.world.polities[*i].display_only));
@@ -1309,7 +1334,7 @@ impl Host {
         let home=self.player_polity();
         let may_read=formal_ui::record_readable(written_world,self.state.session.as_ref());
         let map_name_visible=|object| may_read || self.home_map_object(home,object);
-        let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,session:self.state.session.as_ref(),date:season,country,
+        let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,native_session:self.native_session_active(),session:self.state.session.as_ref(),date:season,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
             written_world, modern_terrain:view.map_style[1]>0.,
@@ -1322,8 +1347,8 @@ impl Host {
         let seconds=self.started.elapsed().as_secs_f32();
         let ui_start=crate::map_timing::timer();
         let (mut meshes,hits)=if loading {
-            let status=self.state.lobby.as_ref().map(|s|s.status.as_str()).filter(|s|!s.is_empty())
-                .unwrap_or(if self.lobby_request{"正在进入世界"}else{"正在读取地图资料"});
+            let status=if self.opening_pending() {"正在载入世界与历史档案，请稍候…"} else {self.state.lobby.as_ref().map(|s|s.status.as_str()).filter(|s|!s.is_empty())
+                .unwrap_or(if self.lobby_request{"正在进入世界"}else{"正在读取地图资料"})};
             (formal.loading(status,seconds,self.menu_themes.aspect),Vec::new())
         }else if self.in_lobby(){
             formal.lobby(&self.world,self.state.lobby.as_ref(),self.lobby_page,self.lobby_country,self.lobby_request,&self.country_directory,self.prologue.as_ref(),
@@ -1410,6 +1435,14 @@ impl Host {
             if let Some(map)=&mut self.published_map { map.staff=None; }
         }
         let staff_layers=journal.len();
+        // Batch the floating panel after underlying labels, flags and clock art.
+        // Modal pages already have an exclusive pass in ui::compose.
+        if !loading && !self.in_lobby() && !self.hud.menu.modal()
+            && (self.hud.messages || self.hud.menu!=HudMenu::None) {
+            let (mut surface,mut text)=(crate::overlay::Mesh::default(),crate::overlay::Mesh::default());
+            formal.floating_menu(&mut surface,&mut text,&mut hits);
+            journal.extend([(surface,ui::Ink::Solid),(text,ui::Ink::HudText)]);
+        }
         if !loading && !self.in_lobby() && self.gameplay_visible() {
             let drawer = self.hud.desk.drawer;
             let current = self.published_desk.as_ref().is_some_and(|(page, size, ..)| *page == drawer && *size == self.size);
@@ -1446,7 +1479,7 @@ impl Host {
                 if let Some((background, _)) = background_layers.iter_mut().rev()
                     .find(|(_, ink)| matches!(ink, ui::Ink::Solid))
                 {
-                    background.rect(x, y, width, 28., [8, 13, 20, 247]);
+                    crate::skin1900::panel(background,[x,y,width,28.]);
                 }
                 self.skin.text(&mut text_layers[0].0, status, 0, [x + 9., y + 4.], width - 18., formal_ui::IVORY);
             }

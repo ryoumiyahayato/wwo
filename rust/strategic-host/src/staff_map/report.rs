@@ -128,9 +128,10 @@ fn force(
     };
     rows.push((
         format!("{side} · {country}   /   {id}"),
-        [222, 185, 117, 255],
+        crate::skin1900::palette().gold,
     ));
-    let mut row = |s| rows.push((s, IVORY));
+    let ink = crate::skin1900::palette().ivory;
+    let mut row = |s| rows.push((s, ink));
     row(format!(
         "{} {}   {} {}   {} {}",
         l("现役", "Active"),
@@ -244,6 +245,7 @@ pub(super) fn draw(
 ) -> Option<Rect> {
     let l = |zh, en| v.skin.choose(zh, en);
     let mut rows = Vec::new();
+    let theme = crate::skin1900::palette();
     let title = match target {
         Target::Army(id) => {
             let side = SIDE
@@ -262,7 +264,7 @@ pub(super) fn draw(
             if rows.is_empty() && v.readable {
                 rows.push((
                     l("本次交战未关联军团编制", "No linked army roster").into(),
-                    IVORY,
+                    theme.ivory,
                 ));
             }
             l("交战记录  /  只读", "CONTACT   /   INSPECT")
@@ -277,7 +279,7 @@ pub(super) fn draw(
             "Personnel · No separate fort bonus · Stores not issued",
         )
         .into(),
-        [182, 195, 206, 255],
+        theme.muted,
     ));
     let [sw, sh] = v.size.map(|n| n as f32);
     let width = (sw - 32.).min(425.);
@@ -289,20 +291,11 @@ pub(super) fn draw(
     let [x, y] = [16., 84.];
     let mut m = Mesh::default();
     let mut text = Mesh::default();
-    m.rect(x + 3., y + 4., width, height, [8, 16, 29, 135]);
-    m.rect(x, y, width, height, GOLD);
-    m.rect(x + 1., y + 1., width - 2., height - 2., NAVY);
-    m.rect(x + 8., y + 32., width - 16., 1., GOLD);
-    for s in [-1., 1.] {
-        m.line(
-            [x + width - 23., y + 16. - s * 5.],
-            [x + width - 13., y + 16. + s * 5.],
-            1.6,
-            IVORY,
-        );
-    }
+    crate::skin1900::panel(&mut m, [x, y, width, height]);
+    crate::skin1900::rule(&mut m, x + 8., y + 33., width - 16.);
+    crate::skin1900::close(&mut m, [x + width - 34., y + 5., 28., 26.], true);
     v.skin
-        .text(&mut text, title, 0, [x + 12., y + 7.], width - 48., IVORY);
+        .text(&mut text, title, 0, [x + 12., y + 7.], width - 48., theme.gold);
     for (i, (line, c)) in rows.iter().enumerate() {
         let scale = ((width - 24.) / v.skin.width(line, 0).max(1.))
             .min(dy / 21.)

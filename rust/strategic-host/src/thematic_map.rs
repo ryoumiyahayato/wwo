@@ -233,7 +233,7 @@ impl State {
             return vec![("显示动荡地图", Command::Select(ThematicLayer::Unrest))];
         }
         vec![
-            ("返回政区总览", Command::Overview),
+            ("政区总览", Command::Overview),
             (if self.heat { "隐藏热力底色" } else { "显示热力底色" }, Command::Heat),
             (if self.accents { "隐藏地图危机标记" } else { "显示地图危机标记" }, Command::Accents),
         ]
@@ -251,8 +251,8 @@ impl State {
         if mode != Mode::Economic { return; }
         let [x, y, width, height] = self.bounds(formal.size, mode);
         let layer = self.layer(mode);
-        panels.rect(x, y, width, height, [15, 25, 34, 240]);
-        panels.rect(x, y, width, 1., [183, 151, 95, 255]);
+        let theme = crate::skin1900::palette();
+        crate::skin1900::panel(panels, [x, y, width, height]);
         let half = (width - 24.) / 2.;
         formal.row(panels, text, hits, [x + 8., y + 6., half, 27.], "商品物价",
             Some(Action::Thematic(Command::Overview)), layer.is_none());
@@ -262,28 +262,28 @@ impl State {
         formal.row(panels, text, hits, [x + 8., y + 42., width - 16., 25.], "热力底色",
             Some(Action::Thematic(Command::Heat)), self.heat);
         let Some(snapshot) = self.cache.snapshot() else {
-            formal.skin.text(text, "正式世界未连接，暂无专题读数", 0, [x + 12., y + 80.], width - 24., [220, 211, 189, 255]);
+            formal.skin.text(text, "当前没有进行中的游戏，暂无专题读数", 0, [x + 12., y + 80.], width - 24., theme.muted);
             return;
         };
-        formal.skin.text(text, &format!("{} · 每日更新", snapshot.date_zh), 0, [x + 12., y + 77.], width - 24., [220, 211, 189, 255]);
+        formal.skin.text(text, &format!("{} · 每日更新", snapshot.date_zh), 0, [x + 12., y + 77.], width - 24., theme.muted);
         for (i, entry) in snapshot.legend(layer).iter().enumerate() {
             let top = y + 103. + i as f32 * 21.;
             let mut color = rgba8(entry.rgba);
             color[3] = 255;
             panels.rect(x + 12., top + 4., 14., 11., color);
             formal.skin.text(text, &format!("{}  {}—{}", entry.label_zh, entry.min_bps, entry.max_bps),
-                0, [x + 35., top], width - 47., [231, 222, 202, 255]);
+                0, [x + 35., top], width - 47., theme.ivory);
         }
         let unknown = snapshot.no_data_legend();
         let mut color = rgba8(unknown.rgba);
         color[3] = 255;
         panels.rect(x + 12., y + 212., 14., 11., color);
-        formal.skin.text(text, unknown.label_zh, 0, [x + 35., y + 208.], width - 47., [198, 196, 181, 255]);
+        formal.skin.text(text, unknown.label_zh, 0, [x + 35., y + 208.], width - 47., theme.muted);
         let note = if layer == ThematicLayer::Unrest { "指数为万分比；斜线与红框标示活跃危机" }
             else if snapshot.day == 0 { "圆环大小为能级；红菱形表示储粮不足风险" }
             else { "圆环大小为能级；红菱形表示严重缺货" };
         for (i, line) in note.split('；').enumerate() {
-            formal.skin.text(text, line, 0, [x + 12., y + 233. + i as f32 * 18.], width - 24., [193, 192, 174, 255]);
+            formal.skin.text(text, line, 0, [x + 12., y + 233. + i as f32 * 18.], width - 24., theme.muted);
         }
         let Some(id) = hover else { return; };
         let Some(district) = snapshot.district(id) else { return; };
@@ -303,10 +303,10 @@ impl State {
         }
         lines.extend(field_lines);
         if max_lines == 0 { return; }
-        panels.rect(x, top, width, (lines.len().min(max_lines) as f32 * 19. + 12.).max(25.), [12, 23, 32, 244]);
+        crate::skin1900::panel(panels, [x, top, width, (lines.len().min(max_lines) as f32 * 19. + 12.).max(25.)]);
         for (i, line) in lines.iter().take(max_lines).enumerate() {
             formal.skin.text(text, line, 0, [x + 10., top + 5. + i as f32 * 19.], width - 20.,
-                if i == 0 { [237, 220, 177, 255] } else { [218, 214, 198, 255] });
+                if i == 0 { theme.gold } else { theme.ivory });
         }
     }
 }

@@ -1,4 +1,4 @@
-use super::{arc, cornered, globe_radius, inset, Action, Command, Display, Hit, Mesh, Mode, Page, Menu};
+use super::{arc, cornered, globe_radius, inset, palette, Action, Command, Display, Hit, Mesh, Mode, Page, Menu};
 use std::{f32::consts::{PI, TAU}, time::Instant};
 
 const TRAVEL_SECONDS: f32 = 0.15;
@@ -71,16 +71,24 @@ fn metal(mesh: &mut Mesh, points: &[[f32;2]], y: f32, r: f32, top: [u8;3], base:
 }
 
 fn layers(active: bool, hover: bool) -> [(f32, [u8;3], [u8;3]); 5] {
-    let (bright,dark) = if active { ([160,62,33],[78,19,12]) }
-        else if hover { ([140,89,45],[78,39,22]) }
-        else { ([93,58,34],[46,24,17]) };
+    let p=palette();
+    let rgb=|[r,g,b,_]:[u8;4]| [r,g,b];
+    let (bright,dark) = if active && !p.walnut { (p.gold,p.edge) }
+        else if active { (p.accent,p.raised) }
+        else if hover { (p.raised,p.face) }
+        else { (p.raised,p.shade) };
     [
-        (-1.,[66,40,21],[31,17,10]),
-        (0.,[255,225,150],[127,66,26]),
-        (1.5,[119,65,28],[246,187,91]),
-        (3.,[255,218,135],[141,81,36]),
-        (4.,bright,dark),
+        (-1.,rgb(p.line),rgb(p.shade)),
+        (0.,rgb(p.ivory),rgb(p.edge)),
+        (1.5,rgb(p.edge),rgb(p.gold)),
+        (3.,rgb(p.gold),rgb(p.edge)),
+        (4.,rgb(bright),rgb(dark)),
     ]
+}
+
+pub(super) fn ink(active:bool,hover:bool)->[u8;4] {
+    let p=palette();
+    if active && !p.walnut {p.shade} else if active || hover {p.ivory} else {p.gold}
 }
 
 pub(super) fn roundel(mesh: &mut Mesh, center @ [x,y]: [f32;2], r: f32, active: bool, hover: bool) {
@@ -94,8 +102,8 @@ pub(super) fn roundel(mesh: &mut Mesh, center @ [x,y]: [f32;2], r: f32, active: 
         metal(mesh, &points, cy, radius, top, base);
     }
     if active || hover {
-        arc(mesh,center,r-1.,PI,TAU,1.5,[255,241,179,255]);
-        arc(mesh,center,r-4.5,0.,TAU,1.,[255,207,116,255]);
+        arc(mesh,center,r-1.,PI,TAU,1.5,palette().ivory);
+        arc(mesh,center,r-4.5,0.,TAU,1.,palette().gold);
     }
 }
 
@@ -112,7 +120,7 @@ impl Display<'_> {
         }
         let label_width = self.skin.width(label,0).max(1.);
         let scale = ((w-32.)/label_width).min(1.);
-        let ink = if hover || active { [255,244,199,255] } else { [248,214,152,255] };
+        let ink = ink(active,hover);
         for u in [x+11.,x+w-11.] {
             mesh.shape(&[[u-2.5,cy],[u,cy-3.],[u+2.5,cy],[u,cy+3.]],ink);
         }
@@ -152,14 +160,14 @@ impl Display<'_> {
             roundel(mesh,center,r,active,hover);
             for sign in [-1.,1.] {
                 let cy = y + sign*(r-9.);
-                mesh.shape(&[[x-2.,cy],[x,cy-1.5],[x+2.,cy],[x,cy+1.5]], [250,203,119,255]);
+                mesh.shape(&[[x-2.,cy],[x,cy-1.5],[x+2.,cy],[x,cy+1.5]], ink(active,hover));
             }
             let label = self.skin.choose(zh,en);
             let width = self.skin.width(label,0).max(1.);
             let scale = ((r*2. - 13.)/width).min(1.);
             let text_start = text.vertices.len();
             self.skin.text_scaled(text,label,0,[x-width*scale*0.5,y-11.*scale,width*scale+1.],
-                if active || hover { [255,244,199,255] } else { [248,214,152,255] },scale,false);
+                ink(active,hover),scale,false);
             // The instrument is in an earlier render pass. Fade each vertex
             // across its curved lip while the seals slide out from behind it.
             if t < 1. {

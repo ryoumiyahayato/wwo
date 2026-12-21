@@ -458,6 +458,23 @@ impl Host {
             }
             return;
         }
+        // Non-modal HUD overlays are painted after country and thematic panels.
+        // Stop at the panel surface, including blank margins and disabled rows.
+        if !self.in_lobby() && !self.hud.menu.modal() {
+            let [w,h]=self.size.map(|v|v as f32);
+            let over_menu=self.hud.menu!=HudMenu::None && contains(formal_ui::menu_rect(&self.hud,self.size));
+            let over_messages=self.hud.messages && contains(formal_ui::message_rect([w,h],((h+16.)*0.5).max(190.)));
+            if over_menu || over_messages {
+                if let Some(hit)=self.hits.iter().rev().take_while(|hit|!matches!(hit.action,Action::DeskSurface))
+                    .find(|hit|contains(hit.area)) {self.action(hit.action);}
+                return;
+            }
+            if let Some(hit)=self.hits.iter().rev().find(|hit|contains(hit.area)
+                && matches!(hit.action,Action::Hud(HudCommand::Messages))) {
+                self.action(hit.action);
+                return;
+            }
+        }
         let resource_map=self.resources_available()&&self.resources.open;
         let in_thematic=self.thematic_available()&&self.thematic.interaction_bounds(self.size,self.mode).is_some_and(contains);
         let in_menu=self.hud.menu!=HudMenu::None&&contains(formal_ui::menu_rect(&self.hud,self.size));
@@ -745,7 +762,7 @@ impl Host {
                     lobby::SelectionStage::Directory => lobby::contains(lobby::directory_rect(self.size), p),
                     lobby::SelectionStage::Profile => self.opening_layout().is_some_and(|layout| layout.contains(&self.opening_nav, p)),
                 })
-                    || lobby::contains([12., 14., 67., 30.], p)
+                    || lobby::contains(lobby::SELECTION_BACK, p)
                     || lobby::contains([12., h - 44., 124., 30.], p),
                 _=>true,
             };

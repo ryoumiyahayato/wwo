@@ -6,7 +6,7 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
     if state.tabs[Panel::Government.index()] == 2 { succession(list, state, w); return; }
     let id = w.appointed_government().map(str::to_owned).unwrap_or_else(|| super::super::owner(w));
     let Some(government) = w.regime_government(&id) else {
-        list.note("当前没有可展示的正式政府记录");
+        list.note("暂无政府记录");
         return;
     };
     list.heading(org_name(w, &id));

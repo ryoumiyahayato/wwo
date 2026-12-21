@@ -563,7 +563,7 @@ mod tests {
                         camera: &camera,
                         session: None,
                         date: crate::timeline::Date::new(1900, 1, 1),
-                        written_world: Some(&sim),
+                        native_session: false, written_world: Some(&sim),
                         flags: None,
                         cursor: [0., 0.],
                         source: "",

@@ -1,5 +1,5 @@
 use crate::{
-    formal_ui::{Command, Display, Skin, BRASS, IVORY, MUTED},
+    formal_ui::{Command, Display, Skin},
     overlay::Mesh,
     transport_scene::{GeometryEvidence, TransportScene},
     ui::{Action, Hit, Mode},
@@ -279,14 +279,15 @@ impl Display<'_> {
         let [x, y, w, h] = d.floating_rect(self.hud,self.size);
         let left = x + 14.;
         let width = w - 28.;
-        panel.rect(x, y, w, h, [13, 24, 31, 246]);
-        panel.rect(x, y, w, 1., BRASS);
-        self.skin.paragraph(text, &d.title, 1, [left, y + 10., width - 38., 38.], IVORY, 0.94);
+        let theme = crate::skin1900::palette();
+        crate::skin1900::panel(panel, [x, y, w, h]);
+        crate::skin1900::rule(panel, left, y + 42., width);
+        self.skin.paragraph(text, &d.title, 1, [left, y + 10., width - 38., 38.], theme.ivory, 0.94);
         crate::formal_ui::close_button(panel, hits, [x + w - 15., y + 8.],
             Action::Hud(Command::CloseTransportDetail));
         let mut top = y + 48.;
         for value in &d.summary {
-            self.skin.text(text, value, 0, [left, top], width, MUTED);
+            self.skin.text(text, value, 0, [left, top], width, theme.muted);
             top += 23.;
         }
         for (index, (value, _)) in d.links.iter().enumerate() {
@@ -295,13 +296,13 @@ impl Display<'_> {
             top += ROW;
         }
         if !d.details.is_empty() {
-            self.row(panel, text, hits, [left, top, 102., 25.], if expanded { "收起" } else { "详细资料" },
-                Some(Action::Hud(Command::ToggleTransportDetail)), false);
+            self.transport_toggle(panel, text, hits, [left, top, 124., 25.], self.skin.choose("详细资料", "Details"),
+                Command::ToggleTransportDetail, expanded);
             top += ROW;
             if expanded {
                 for value in &d.details {
                     if top + 34. > y + h { break; }
-                    self.skin.paragraph(text, value, 0, [left, top, width, 34.], MUTED, 0.94);
+                    self.skin.paragraph(text, value, 0, [left, top, width, 34.], theme.muted, 0.94);
                     top += 36.;
                 }
             }
@@ -374,6 +375,7 @@ impl Display<'_> {
     }
 
     fn transport_form(&self, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>, [x,y,w,h]: [f32;4], freight: bool) {
+        let theme = crate::skin1900::palette();
         let Some(v) = self.session.and_then(|s| s.transport.as_ref()) else { return };
         let half = w * 0.5;
         if let Some(query) = &self.hud.transport_directory {
@@ -386,7 +388,7 @@ impl Display<'_> {
             }
             if v.destinations.is_empty() {
                 self.skin.text(t,if query.is_empty() { "输入名称或选择类别" } else { "未找到可办理运输的地点" },
-                    0,[x,y+78.],w,MUTED);
+                    0,[x,y+78.],w,theme.muted);
             }
             let rows = ((h-76.)/32.).max(0.) as usize;
             for (i, row) in v.destinations.iter().take(rows).enumerate() {
@@ -400,10 +402,10 @@ impl Display<'_> {
         let mut top = y;
         let heading = if v.destination_label.is_empty() { "选择目的地".to_owned() }
             else { format!("运往 {}", names::entity_or("places", &v.destination, &v.destination_label, self.skin.english())) };
-        self.skin.text(t,&heading,1,[x,top],w,IVORY);
+        self.skin.text(t,&heading,1,[x,top],w,theme.ivory);
         top += 30.;
         if v.planning() {
-            self.skin.text(t,"点击地图上的城市或港口",0,[x,top+5.],half-4.,MUTED);
+            self.skin.text(t,"点击地图上的城市或港口",0,[x,top+5.],half-4.,theme.muted);
         }
         self.row(m,t,hits,[x+half,top,half,27.],"搜索地点",action(Command::TransportDirectory),false);
         top += 36.;
@@ -415,11 +417,12 @@ impl Display<'_> {
 
         if cargo {
             if v.lots.is_empty() {
-                self.skin.text(t,"暂无可办理的货物",0,[x,top],w,MUTED);
+                self.skin.text(t,"暂无可办理的货物",0,[x,top],w,theme.muted);
                 return;
             }
             let lot = v.lots.iter().find(|lot| lot.selected).map_or("选择货物", |lot| &lot.label);
-            self.row(m,t,hits,[x,top,w,28.],&names::text(lot, self.skin.english()),action(Command::TransportLots),self.hud.transport_lots_open);
+            self.transport_toggle(m, t, hits, [x,top,w,28.], &names::text(lot, self.skin.english()),
+                Command::TransportLots, self.hud.transport_lots_open);
             top += 35.;
             if self.hud.transport_lots_open {
                 let rows = ((y+h-top)/31.).max(0.) as usize;
@@ -441,13 +444,13 @@ impl Display<'_> {
                 buttons.push((row.label.as_str(),transport(verb,0)));
             }
             if !freight && v.freight_lines.len() > 3 {
-                buttons.push((if self.hud.transport_steps { "收起" } else { "行程详情" },action(Command::TransportSteps)));
+                buttons.push((self.skin.choose("行程详情", "Itinerary"),action(Command::TransportSteps)));
             }
             top = self.transport_buttons(m,t,hits,[x,top,w],&buttons);
             self.transport_lines(t,[x,top,w,y+h-top],&v.freight_lines,&v.freight_notice,4);
         } else {
             let station = if v.station_location.is_empty() { &v.location } else { &v.station_location };
-            self.skin.text(t,&format!("{} {}",if v.active { "上一站" } else { "出发地" }, names::text(station, self.skin.english())),0,[x,top],w,MUTED);
+            self.skin.text(t,&format!("{} {}",if v.active { "上一站" } else { "出发地" }, names::text(station, self.skin.english())),0,[x,top],w,theme.muted);
             top += 25.;
             let mut buttons = Vec::new();
             if v.active {
@@ -462,7 +465,7 @@ impl Display<'_> {
             }
             if v.can_plan_work_trip && !v.travel_confirm { buttons.push(("查询赴任路线",transport("work_trip",0))); }
             if !v.passenger_lines.is_empty() || v.can_commute || v.can_move_home {
-                buttons.push((if self.hud.transport_steps { "收起" } else { "行程详情" },action(Command::TransportSteps)));
+                buttons.push((self.skin.choose("行程详情", "Itinerary"),action(Command::TransportSteps)));
             }
             top = self.transport_buttons(m,t,hits,[x,top,w],&buttons);
             if self.hud.transport_steps && !v.travel_confirm {
@@ -475,26 +478,43 @@ impl Display<'_> {
         }
     }
 
+    fn transport_toggle(&self, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>, area: [f32; 4],
+        label: &str, command: Command, expanded: bool) {
+        let [x, y, w, h] = area;
+        crate::skin1900::button(m, area, expanded || crate::lobby::contains(area, self.cursor), true);
+        let scale = ((w - 38.) / self.skin.width(label, 0).max(1.)).clamp(0.8, 1.);
+        self.skin.text_scaled(t, label, 0, [x + 8., y + (h - 18. * scale) * 0.5, w - 38.],
+            crate::skin1900::palette().ivory, scale, false);
+        crate::skin1900::chevron(m, [x + w - 27., y, 24., h], expanded);
+        hits.push(Hit { area, action: Action::Hud(command) });
+    }
+
     fn transport_buttons(&self, m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,[x,y,w]:[f32;3],
         buttons:&[(&str,Option<Action>)]) -> f32 {
         if buttons.is_empty() { return y; }
         let cell=w/buttons.len() as f32;
         for (i,(label,action)) in buttons.iter().enumerate() {
-            self.row(m,t,hits,[x+i as f32*cell,y,cell-4.,29.],&names::text(label, self.skin.english()),*action,false);
+            let area = [x+i as f32*cell,y,cell-4.,29.];
+            if matches!(action, Some(Action::Hud(Command::TransportSteps))) {
+                self.transport_toggle(m, t, hits, area, label, Command::TransportSteps, self.hud.transport_steps);
+            } else {
+                self.row(m,t,hits,area,&names::text(label, self.skin.english()),*action,false);
+            }
         }
         y+36.
     }
 
     fn transport_lines(&self, t:&mut Mesh,[x,y,w,h]:[f32;4],lines:&[String],notice:&str,summary:usize) {
+        let theme = crate::skin1900::palette();
         let mut top = y;
         if !notice.is_empty() {
-            self.skin.paragraph(t, &names::text(notice, self.skin.english()), 0, [x,top,w,37.], MUTED, 1.);
+            self.skin.paragraph(t, &names::text(notice, self.skin.english()), 0, [x,top,w,37.], theme.muted, 1.);
             top += 40.;
         }
         let limit = if self.hud.transport_steps { lines.len() } else { summary };
         for (i,line) in lines.iter().take(limit).enumerate() {
             if top+22. > y+h { break; }
-            self.skin.text(t,&names::text(line, self.skin.english()),usize::from(i==1),[x,top],w,IVORY);
+            self.skin.text(t,&names::text(line, self.skin.english()),usize::from(i==1),[x,top],w,theme.ivory);
             top += 24.;
         }
     }

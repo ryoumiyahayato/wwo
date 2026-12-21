@@ -9,6 +9,9 @@ use std::f32::consts::{PI, TAU};
 
 pub type Color = [u8; 4];
 pub trait Canvas {
+    /// A host can draw its own frame. Returning false keeps the standalone artwork.
+    fn meeting_panel(&mut self, _bounds: Rect) -> bool { false }
+    fn meeting_button(&mut self, _bounds: Rect, _highlighted: bool) -> bool { false }
     fn polygon(&mut self, points: &[Point], color: Color);
     fn line(&mut self, from: Point, to: Point, width: f32, color: Color);
     fn text(&mut self, text: &str, origin: Point, size: f32, width: f32, color: Color);
@@ -87,6 +90,10 @@ struct Paint<'a, C> {
 impl<C: Canvas> Paint<'_, C> {
     fn at(&self, [x, y]: Point) -> Point {
         [self.origin[0] + x * self.s, self.origin[1] + y * self.s]
+    }
+    fn bounds(&self, [x, y, w, h]: Rect) -> Rect {
+        let [x, y] = self.at([x, y]);
+        [x, y, w * self.s, h * self.s]
     }
     fn poly(&mut self, pts: &[Point], c: Color) {
         self.c
@@ -425,19 +432,25 @@ fn engraving<C: Canvas>(p: &mut Paint<C>, [x, y]: Point, facing_right: bool) {
 
 fn gold_button<C: Canvas>(p: &mut Paint<C>, rect: Rect, label: &str, highlighted: bool) {
     let [x, y, w, h] = rect;
-    let color = if highlighted { [80, 65, 43, 194] } else { [21, 27, 32, 168] };
-    p.poly(&[[x + 5., y], [x + w - 5., y], [x + w, y + 5.], [x + w, y + h - 5.],
-             [x + w - 5., y + h], [x + 5., y + h], [x, y + h - 5.], [x, y + 5.]], color);
-    p.line([x + 6., y + h - 1.], [x + w - 6., y + h - 1.], 0.9,
-        if highlighted { GLEAM } else { alpha(BRASS, 0.65) });
+    let screen = p.bounds(rect);
+    if !p.c.meeting_button(screen, highlighted) {
+        let color = if highlighted { [80, 65, 43, 194] } else { [21, 27, 32, 168] };
+        p.poly(&[[x + 5., y], [x + w - 5., y], [x + w, y + 5.], [x + w, y + h - 5.],
+                 [x + w - 5., y + h], [x + 5., y + h], [x, y + h - 5.], [x, y + 5.]], color);
+        p.line([x + 6., y + h - 1.], [x + w - 6., y + h - 1.], 0.9,
+            if highlighted { GLEAM } else { alpha(BRASS, 0.65) });
+    }
     let width: f32 = label.chars().map(|ch| if ch.is_ascii() { 9. } else { 18. }).sum();
     p.text(label, [x + (w - width) * 0.5, y + 6.], 18., w - 16., PAPER);
 }
 
 fn chip_card<C: Canvas>(p: &mut Paint<C>, [x, y, w, h]: Rect, kind: ChipKind,
                         chip: &super::Chip, highlighted: bool) {
-    let color = if highlighted { [72, 60, 41, 171] } else { [27, 33, 37, 136] };
-    p.rect([x, y, w, h], color);
+    let screen = p.bounds([x, y, w, h]);
+    if !p.c.meeting_button(screen, highlighted) {
+        let color = if highlighted { [72, 60, 41, 171] } else { [27, 33, 37, 136] };
+        p.rect([x, y, w, h], color);
+    }
     symbol(p, kind, [x + 16., y + h * 0.67], still(kind), 0.95, 0.49);
     let label = chip.label.split(" · ").next().unwrap_or(&chip.label);
     let baseline = y + (h - 20.) * 0.5;
@@ -457,7 +470,10 @@ pub fn draw_meeting<C: Canvas>(
     for side in [Pan::Left, Pan::Right] {
         let bounds = meeting::condition_bar(size, side);
         let [x, y, w, _] = bounds;
-        p.rect(bounds, [19, 21, 24, 140]);
+        let screen = p.bounds(bounds);
+        if !p.c.meeting_panel(screen) {
+            p.rect(bounds, [19, 21, 24, 140]);
+        }
         let person = &m.people[side.index()];
         let origin = p.at([x + 32., y + 39.]);
         let mut portrait = Paint { c: &mut *p.c, origin, s: p.s * 0.36 };

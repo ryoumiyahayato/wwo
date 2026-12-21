@@ -704,6 +704,8 @@ pub struct Renderer {
     close_group:wgpu::BindGroup,
     detail:Option<terrain_detail::Stream>,
     solid:wgpu::RenderPipeline,
+    skin_solid:wgpu::RenderPipeline,
+    skin_art:wgpu::BindGroup,
     text:wgpu::RenderPipeline,
     glyph:wgpu::RenderPipeline,
     country_glyph:wgpu::RenderPipeline,
@@ -2742,6 +2744,7 @@ impl Renderer {
         };
         let [hud_art,hud_type,menu_art,prologue_paper,opening_cloud]=hud;
         let (hud_art,_)=upload_hud(hud_art)?;
+        let (skin_art,_)=upload_hud(crate::decode_rgba(&include_bytes!("art1900/interface.png")[..])?)?;
         let hud_alpha=glyph_alpha(&hud_type.pixels);
         let (hud_type_texture,hud_type,country_type)=glyph_views(&device,&queue,&font_layout,&linear,&hud_alpha,2304);
         let menu_art=OpeningArt::new(menu_art);
@@ -2804,6 +2807,7 @@ impl Renderer {
             map:stencil_map, roads:stencil_roads, solid:screen_stencil("solid", wgpu::StencilFaceState::IGNORE),
             target:None,
         };
+        let skin_solid=pipeline(&[&screen_layout,&font_layout],&hud_shader,"screen_vertex","skin_solid",&mesh_layout);
         let solid=pipeline(&[&screen_layout],&hud_shader,"screen_vertex","solid",&mesh_layout);
         let glyph=pipeline(&[&screen_layout,&font_layout],&hud_shader,"screen_vertex","glyph",&mesh_layout);
         let country_glyph=pipeline(&[&screen_layout,&font_layout],&hud_shader,"screen_vertex","country_glyph",&mesh_layout);
@@ -2853,7 +2857,7 @@ impl Renderer {
                 frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,regional_upload:None,palette,flag_poses,svg_pages:None,suspended_flags:None,fallback,survey_arrays:Mutex::default(),
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
                 political_globe:political_globe.unwrap_or_else(||globe.clone()),globe,near,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
-                solid,text,glyph,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
+                solid,skin_solid,skin_art,text,glyph,flag,loading,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
                 country_type,country_glyph,hud_alpha,
                 prologue:None,prologue_scene:None,prologue_paper,opening_cloud,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,relief,
@@ -4310,7 +4314,10 @@ impl Renderer {
                 if draw.count==0 {continue;}
                 match ink {
                     Ink::ClockGears=>crate::map_timing::pipeline(&mut pass,&self.clock_gears),
-                    Ink::Solid=>crate::map_timing::pipeline(&mut pass,&self.solid),
+                    Ink::Solid=>{
+                        crate::map_timing::pipeline(&mut pass,&self.skin_solid);
+                        pass.set_bind_group(1,&self.skin_art,&[]);
+                    }
                     Ink::Loading=>crate::map_timing::pipeline(&mut pass,&self.loading),
                     Ink::HistoryLight=>crate::map_timing::pipeline(&mut pass,&self.history_light),
                     Ink::CountryText=>{

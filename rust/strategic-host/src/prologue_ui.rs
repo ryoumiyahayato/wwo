@@ -311,13 +311,10 @@ fn paper_choice(
     area: [f32; 4], label: &str, command: Option<Command>, selected: bool, scale: f32,
 ) {
     let [x, y, w, h] = area;
-    let fill = if selected { [190, 133, 70, 98] }
-        else if command.is_some() { [245, 222, 177, 59] }
-        else { [235, 219, 190, 45] };
-    surface.rect(x, y, w, h, fill);
-    if selected { surface.rect(x, y, 3., h, [112, 63, 31, 148]); }
+    let theme = crate::skin1900::palette();
+    crate::skin1900::button(surface, area, selected, command.is_some());
     skin.paragraph(text, label, 0, [x + 9., y + 3., w - 18., h - 3.],
-        if command.is_some() { INK } else { FAINT_INK }, scale);
+        if command.is_some() { theme.ivory } else { theme.muted }, scale);
     if let Some(command) = command { hits.push(Hit { area, action: lobby::action(command) }); }
 }
 
@@ -363,8 +360,10 @@ impl Display<'_> {
         let card_h = header_height + prompt_height + option_count as f32 * stride + 57. * scale;
         let card_y = (height * vertical - card_h * 0.5).clamp(12., (height - card_h - 28.).max(12.));
         paper.image([card_x, card_y, card_w, card_h], [0., 0., 1., 1.], [255, 255, 255, 148]);
-        surface.rect(card_x + 7., card_y + 4., card_w - 14., 1., [120, 82, 51, 73]);
-        surface.rect(card_x + 7., card_y + card_h - 5., card_w - 14., 1., [120, 82, 51, 73]);
+        let theme = crate::skin1900::palette();
+        for y in [card_y + 5., card_y + card_h - 6.] {
+            crate::skin1900::rule(surface, card_x + 7., y, card_w - 14.);
+        }
         let left = card_x + 21.;
         let (zh, en) = STAGES[draft.stage];
         skin.paragraph(text, say(zh, en), 1, [left, card_y + 16. * scale, text_width, 36. * scale], INK, 1.08 * scale);
@@ -437,8 +436,8 @@ impl Display<'_> {
                 );
                 if draft.language.is_none() {
                     say(
-                        "这里尚未接入可学的阅读语言。",
-                        "No reading language is configured for this opening.",
+                        "当地没有可选的识字课程。",
+                        "No reading lessons are available here.",
                     )
                 } else {
                     scene.map_or(
@@ -555,16 +554,15 @@ impl Display<'_> {
         );
 
         let foot = card_y + card_h - 44. * scale;
-        let back = [left, foot, 86., 30. * scale];
+        let back = [left, foot, 42., 30. * scale];
         let next = [card_x + card_w - 134., foot, 113., 30. * scale];
-        paper_choice(skin, surface, text, hits, back, say("返回", "Back"),
-            Some(Command::PrologueBack), false, scale);
+        formal_ui::back_button(surface, hits, back, lobby::action(Command::PrologueBack));
         let next_label = if draft.confirm() { say("进入世界", "Enter world") } else { say("继续", "Continue") };
         paper_choice(skin, surface, text, hits, next, next_label,
             Some(Command::PrologueNext), true, scale);
         let progress_x = (back[0] + back[2] + next[0]) * 0.5 - 29.;
         for i in 0..STAGES.len() {
-            let color = if i <= draft.stage { [107, 65, 31, 255] } else { [152, 125, 92, 141] };
+            let color = if i <= draft.stage { theme.face } else { theme.edge };
             surface.rect(progress_x + i as f32 * 13., foot + 13. * scale, 8., 3., color);
         }
     }

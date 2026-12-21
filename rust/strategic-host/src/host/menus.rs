@@ -32,6 +32,7 @@ impl Host {
         let preferences=interface::Preferences{
             fullscreen:self.hud.fullscreen,volume:self.hud.volume,english:self.hud.english,
             reduce_opening_motion:self.hud.reduce_opening_motion,
+            interface_theme:crate::skin1900::current(),
             map_style_theme:self.map_style_theme,
             fixed_painting:fixed.map(str::to_owned),last_painting:last.map(str::to_owned),
         };
@@ -43,7 +44,7 @@ impl Host {
     }
     pub(super) fn volume_slider(&self)->Option<[f64;4]> {
         (self.in_lobby()&&self.lobby_page==lobby::Page::Settings).then(||{
-            [(f64::from(self.size[0])-365.)*0.5+16.,(f64::from(self.size[1])-f64::from(lobby::SETTINGS_HEIGHT))*0.5+73.,333.,28.]
+            crate::formal_ui::volume_track(lobby::settings_rect(self.size)).map(f64::from)
         })
     }
     pub(super) fn slide_volume(&mut self) {
@@ -173,8 +174,21 @@ impl Host {
                 self.hud.messages=!self.hud.messages;self.hud.menu=HudMenu::None;
             }
             HudCommand::MessageScroll(delta)=>{
-                let max=self.state.session.as_ref().map_or(0,|s|s.messages.len().saturating_sub(1));
-                self.hud.message_offset=self.hud.message_offset.saturating_add_signed(delta as isize).min(max);
+                if let Some(s)=self.state.session.as_ref().filter(|s|!s.messages.is_empty()) {
+                    let i=self.hud.message_offset.min(s.messages.len()-1);
+                    let last=|i:usize| formal_ui::last_message_line(&self.skin,self.size,&s.messages[i]);
+                    let end=last(i);
+                    let line=self.hud.message_line.min(end);
+                    let (offset,line)=match delta.cmp(&0) {
+                        std::cmp::Ordering::Greater if line<end=>(i,(line+3).min(end)),
+                        std::cmp::Ordering::Greater if i+1<s.messages.len()=>(i+1,0),
+                        std::cmp::Ordering::Less if line>0=>(i,line.saturating_sub(3)),
+                        std::cmp::Ordering::Less if i>0=>(i-1,last(i-1)),
+                        _=>(i,line),
+                    };
+                    self.hud.message_offset=offset;
+                    self.hud.message_line=line;
+                }
             }
             HudCommand::Technology(tab)=>self.hud.tech=tab,
             HudCommand::Milestone(index)=>self.hud.milestone=index,
@@ -198,7 +212,7 @@ impl Host {
             HudCommand::LocatePlayer=>{
                 let position=self.state.session.as_ref().and_then(|s|match s.coordinates.as_slice(){[lon,lat]=>Some(([*lon,*lat],s.place.clone())),_=>None});
                 if let Some((p,id))=position{self.emit(Request::Locate{id:&id});self.locate(p,1400.);self.hud.page=HudPage::Map;}
-                else{self.feedback="正式世界未连接".into();}
+                else{self.feedback="当前没有进行中的游戏".into();}
             }
             HudCommand::PlayerMarker=>{
                 if self.hud.page==HudPage::Market {
@@ -225,7 +239,7 @@ impl Host {
                     if action=="person:accounts"{self.hud_action(HudCommand::Page(HudPage::Finance));}
                     else if action.starts_with("holding:select:")||action=="person:goods"{self.hud_action(HudCommand::Page(HudPage::Property));}
                     else if action.starts_with("technology:"){self.hud_action(HudCommand::Page(HudPage::Technology));}
-                    else{self.feedback="此消息的后续操作尚未迁移".into();}
+                    else{self.feedback="此消息没有可用操作。".into();}
                 }
             }
             HudCommand::Labels=>self.labels=!self.labels,
@@ -341,8 +355,15 @@ impl Host {
         self.dirty = true;
     }
 
+    pub(super) fn opening_pending(&self)->bool {
+        #[cfg(windows)]
+        { self.opening_job.is_some() }
+        #[cfg(not(windows))]
+        { false }
+    }
+
     pub(super) fn loading(&self)->bool {
-        self.config.managed && (self.lobby_request||self.state.lobby.as_ref().is_some_and(|s|s.loading||s.busy||
+        self.opening_pending() || self.config.managed && (self.lobby_request||self.state.lobby.as_ref().is_some_and(|s|s.loading||s.busy||
                 self.lobby_page==lobby::Page::Selection&&!s.selection_ready&&self.feedback.is_empty()&&s.status.is_empty())
             || self.state.lobby.is_none()&&self.state.session.is_none()&&self.feedback.is_empty())
     }
@@ -613,7 +634,7 @@ impl Host {
         self.bridge_wait = Instant::now();
         self.seen_lobby_busy = false;
         self.emit(Request::NewPlayer { polity: &polity, place: &place, prologue, health });
-        if self.state.session.is_none() {
+        if self.state.session.is_none() && !self.opening_pending() {
             self.lobby_request = false;
             self.opening_nav.departure_cloud = None;
             self.opening_nav.arrival_cloud = None;
@@ -781,6 +802,11 @@ impl Host {
                     }
                 }
             }
+            Command::InterfaceTheme(style)=>{
+                crate::skin1900::select(style);
+                self.save_preferences();
+                self.dirty=true;
+            }
             Command::FixPainting(fixed)=>{
                 self.menu_themes.set_fixed(fixed);
                 self.save_preferences();
@@ -797,8 +823,7 @@ impl Host {
                 self.bridge_wait = Instant::now();
                 self.seen_lobby_busy = false;
                 self.emit(Request::Lobby { verb: "observe", polity: "", slot: 0 });
-                // Native dispatch completes synchronously. Allow retry even on a view error.
-                self.lobby_request = false;
+                if !self.opening_pending() {self.lobby_request = false;}
             }
             Command::Officeholder => {
                 if self.lobby_page!=Page::Selection || self.opening_nav.stage!=SelectionStage::Profile || self.lobby_request {return}
