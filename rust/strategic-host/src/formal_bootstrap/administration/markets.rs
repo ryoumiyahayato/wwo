@@ -592,7 +592,8 @@ impl MarketBook {
             let node=nodes.get_mut(&center).expect("district resource market");
             let mut catchment:crate::formal_macro::resources::Catchment=resources.into();
             let place=center.strip_prefix("market:center:").or_else(||network.market_capital(&node.unit));
-            catchment.locate_hub(place.and_then(|p|market_coordinates(world,p)),place.and_then(|p|network.routing_node(p)));
+            catchment.locate_hub(place.and_then(|p|market_coordinates(world,p)),place.and_then(|p|network.routing_node(p)),
+                |from,to| opening.land_segment(from,to).unwrap_or(false));
             node.resources=Arc::new(catchment);
         }
         Self {

@@ -18,7 +18,7 @@ impl Leg {
             t.and_then(|r|r.forest_fraction).unwrap_or(0.),
             t.and_then(|r|r.water_availability_index).unwrap_or(0.))
     }
-    fn overland(km:f64,slope:f64,forest:f64,moisture:f64)->Self {
+    pub(super) fn overland(km:f64,slope:f64,forest:f64,moisture:f64)->Self {
         // Distance is a lower bound; wet ground is road friction, not a navigable river.
         Self {effort_km:km*(1.+slope.max(0.)/12.+0.35*forest.clamp(0.,1.)
             +0.25*(moisture-0.5).clamp(0.,1.))}
@@ -54,6 +54,21 @@ impl Book {
             && (self.last_day.is_some() || (self.paid_centimes==0 && self.origin.is_empty()&&self.arrivals.is_empty()))
             && self.origin.values().all(|v|!v.is_empty() && v.iter().all(|(g,s)|s.since>=0&&s.since<=day&&ok(g,s.units)))
             && self.arrivals.iter().all(|(due,v)|*due>0&&!v.is_empty()&&v.iter().all(|(g,q)|ok(g,*q)))
+    }
+    pub(super) fn apply_storage_loss(&mut self)->BTreeMap<String,f64> {
+        let mut lost=BTreeMap::new();
+        let mut spoil=|g:&str,qty:&mut f64| {
+            let bp=super::warehouse::base_loss_bp(g).expect("catalogued physical cargo");
+            if bp==0 {return}
+            let before=*qty; *qty-=before*(f64::from(bp)/10_000.);
+            let removed=before-*qty;
+            if removed>0. {*lost.entry(g.to_owned()).or_default()+=removed;}
+        };
+        for goods in self.origin.values_mut() {for (g,s) in goods {spoil(g,&mut s.units)}}
+        for goods in self.arrivals.values_mut() {for (g,q) in goods {spoil(g,q)}}
+        self.origin.retain(|_,m|{m.retain(|_,s|s.units>0.);!m.is_empty()});
+        self.arrivals.retain(|_,m|{m.retain(|_,q|*q>0.);!m.is_empty()});
+        lost
     }
     #[cfg(test)]
     pub(crate) fn off_shelf(&self,good:&str)->f64 {

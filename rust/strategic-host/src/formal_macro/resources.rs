@@ -204,8 +204,8 @@ pub(crate) struct Catchment {
 pub(crate) type CatchmentSlots = Arc<Catchment>;
 
 impl Catchment {
-    pub(crate) fn locate_hub(&mut self, point:Option<[f64;2]>, station:Option<&str>) {
-        self.collection=Some(self.districts.iter().filter_map(|s|point.map(|hub|
+    pub(crate) fn locate_hub(&mut self, point:Option<[f64;2]>, station:Option<&str>, can_collect:impl Fn([f64;2],[f64;2])->bool) {
+        self.collection=Some(self.districts.iter().filter_map(|s|point.filter(|hub|can_collect(s.point,*hub)).map(|hub|
             (s.id,super::short_legs::Leg::from_site(s.id,s.point,hub)))).collect());
         self.station=station.map(str::to_owned);
     }
@@ -727,6 +727,43 @@ mod tests {
         assert_eq!(go(&mut b,4,1.,0,100),(0,1./mass));
         assert_eq!(go(&mut b,5,3.,0,100),(0,3./mass));
         assert_eq!(b.paid_centimes,ledger_total);
+    }
+
+    #[test]
+    fn short_legs_actual_fee_and_travel_for_plain_port_versus_inland_mountain() {
+        use super::super::short_legs::Leg;
+        let case=|leg:Leg| {
+            let (mut economy,mut rows)=wheat_market(100.,0.);
+            let id=AdminId::from_pixel(1).unwrap();
+            let mut sites=Catchment::from(vec![district(1,1.,&[(0,100.)])]);
+            sites.collection=Some(BTreeMap::from([(id,leg)]));
+            let sites=Arc::new(sites);
+            let mut ledger=Ledger::initialize_people([("person:buyer",1000)]).unwrap();
+            let payer=economy.markets["german_empire"].id.clone();
+            ledger.buy_from_market("person:buyer",&payer,"opening-stock",1000,0).unwrap();
+            let mass=economy.inputs.commodities[economy.inputs.indexes["coal"]].unit_mass_kg as f64/1000.;
+            let node=economy.local.get_mut("local").unwrap();
+            node.short_legs.add(id,"coal",1./mass);
+            let mut arrived=None;
+            for day in 1..=20 {
+                let input=rows.get_mut("local").unwrap();
+                input.hours=1000.;input.resources=ResourceDay::new(day,&sites,1000,1.,&BTreeMap::new(),|_|true);
+                economy.collect_short_legs(day*1440,&mut rows,&mut ledger,&BTreeMap::new()).unwrap();
+                let n=&economy.local["local"];
+                assert!((n.goods["coal"].inventory+n.short_legs.off_shelf("coal")-1./mass).abs()<1e-12);
+                assert_eq!(ledger.cash_conservation(),(1000,1000));
+                if n.goods["coal"].inventory==1./mass {arrived=Some(day);break}
+            }
+            let cost=economy.local["local"].short_legs.paid_centimes;
+            assert_eq!(ledger.market_cash(&payer),1000-cost);
+            assert!(ledger.has_payment("local_carriage:1440:local",&Ledger::market_account_id(&payer),
+                super::super::TRANSPORT_ACCOUNT,cost,1440,"service_fee","local"));
+            (cost,arrived.unwrap())
+        };
+        let p=case(Leg::overland(4.,1.,0.,0.5));
+        let m=case(Leg::overland(56.,19.,0.6,0.9));
+        eprintln!("SHORT_LEGS sample near_port={p:?}, inland_mountain={m:?}");
+        assert!(p.0<m.0 && p.1<m.1);
     }
 
     #[test]
