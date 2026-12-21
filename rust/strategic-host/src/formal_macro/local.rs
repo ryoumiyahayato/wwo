@@ -177,6 +177,8 @@ pub(crate) struct LocalMarket {
     pub(super) private_exports: BTreeMap<String, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) cargo_losses: BTreeMap<String, super::detention::CargoLoss>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) civic_upkeep: BTreeMap<String, super::civic_upkeep::CivicUpkeep>,
     pub unit: String,
     pub goods: BTreeMap<String, CommodityState>,
     #[serde(default)]
@@ -553,6 +555,7 @@ impl MacroEconomy {
                     internal_use: BTreeMap::new(),
                     private_exports: BTreeMap::new(),
                     cargo_losses: BTreeMap::new(),
+                    civic_upkeep: BTreeMap::new(),
                     history: history::TradeHistory::new(&self.inputs),
                     relief_food: BTreeMap::new(),
                     unit: unit.into(),
@@ -665,7 +668,9 @@ impl MacroEconomy {
             } else {
                 node.warehouse = expected.warehouse.clone();
             }
-            if node.staffed_jobs.is_some_and(|jobs| jobs[1] != 0
+            if node.civic_upkeep.iter().any(|(owner, review)| owner.is_empty()
+                || !review.valid(self.last_settlement_hour() / 24))
+                || node.staffed_jobs.is_some_and(|jobs| jobs[1] != 0
                 || jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
                 || !node.farm.valid() || !(0.0..=1.).contains(&node.disappointment)
                 || node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
@@ -2177,6 +2182,7 @@ mod migration_cash_tests {
             internal_use: BTreeMap::new(),
             private_exports: BTreeMap::new(),
             cargo_losses: BTreeMap::new(),
+            civic_upkeep: BTreeMap::new(),
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(),
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),

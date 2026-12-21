@@ -46,6 +46,8 @@ impl InitialWorld {
 mod industry;
 #[path = "formal_ai/asset_depreciation.rs"]
 pub(crate) mod asset_depreciation;
+#[path = "formal_ai/civic_upkeep.rs"]
+mod civic_upkeep;
 #[path = "formal_ai/government.rs"]
 mod government;
 #[path = "formal_ai/enterprise_lifecycle.rs"]
@@ -224,18 +226,21 @@ impl InitialWorld {
                     controlled.entry(owner.to_owned()).or_default().push(id);
                 }
             }
-            for owner in self.collect_domestic_tax(area, day)? {
-                if !self.player_directs(&owner) && reviewed.insert(owner.clone()) {
-                    self.review_government(&owner, area, controlled.get(&owner).map(Vec::as_slice).unwrap_or_default())?;
-                    if !self.fiscal_standing(&owner).is_some_and(|s| s.under_pressure)
-                        && self.discretionary_cash(&owner) > 0
+            let owners = self.collect_domestic_tax(area, day)?;
+            for owner in &owners {
+                if !self.player_directs(owner) && reviewed.insert(owner.clone()) {
+                    self.review_government(owner, area, controlled.get(owner).map(Vec::as_slice).unwrap_or_default())?;
+                    if !self.fiscal_standing(owner).is_some_and(|s| s.under_pressure)
+                        && self.discretionary_cash(owner) > 0
                     {
-                        if let Some(project) = self.evaluate_research(&owner, unit) {
-                            self.start_research(&owner, &project)?;
+                        if let Some(project) = self.evaluate_research(owner, unit) {
+                            self.start_research(owner, &project)?;
                         }
                     }
                 }
             }
+            // The established relief and treasury decisions have first claim.
+            self.review_civic_upkeep(area, &owners)?;
         }
         self.review_diplomacy(day)?;
         crate::formal_bootstrap::step::mark("government_diplomacy");

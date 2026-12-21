@@ -624,3 +624,47 @@ fn p495c_britain() -> io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn l1_civic_upkeep_formal_d90() -> io::Result<()> {
+    let root = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA")
+        .ok_or_else(|| io::Error::other("WWO_FORMAL_MAP_DATA must point to the installed 1900 atlas"))?);
+    let scratch = PathBuf::from(std::env::var_os("WWO_CIVIC_UPKEEP_SCRATCH")
+        .ok_or_else(|| io::Error::other("WWO_CIVIC_UPKEEP_SCRATCH must point to a separate test folder"))?);
+    let bootstrap = WorldBootstrap::load_from(&root)?;
+    let mut world = bootstrap.create("british_isles_1900")?;
+    let checkpoint = scratch.join("civic-d45.wwob");
+    let direct = scratch.join("civic-d90-direct.wwob");
+    let replay = scratch.join("civic-d90-replay.wwob");
+    let initial = physical_stocks(&world);
+    assert_eq!(initial.len(), 65);
+    eprintln!("CIVIC FORMAL markets={} physical={}", world.macro_economy.local.len(), initial.len());
+    let mut absolute: f64 = 0.;
+    for day in 1..=90 {
+        absolute = absolute.max(advance(&mut world, day, "civic-direct")?);
+        if day == 45 { write_native_slot(&checkpoint, &world)?; }
+    }
+    let mut housing = 0;
+    let mut services = 0;
+    let mut paid = 0_i128;
+    for row in world.macro_economy.local.values().flat_map(|m| m.civic_upkeep.values()) {
+        housing += usize::from(row.coverage()[0].is_some());
+        services += usize::from(row.coverage()[1].is_some());
+        paid += i128::from(row.paid_centimes);
+    }
+    assert!(housing > 0 && services > 0 && paid > 0, "no real civic purchasing on formal review path");
+    eprintln!("CIVIC D90 housing_records={housing} service_records={services} last_reviews_paid={paid} max_raw_absolute={absolute:e}");
+    write_native_slot(&direct, &world)?;
+    drop(world);
+    let mut world = read_native_slot(&checkpoint, &bootstrap)?;
+    assert_eq!(world.clock().snapshot().total_minutes, 45 * MINUTES_PER_DAY);
+    for day in 46..=90 {
+        absolute = absolute.max(advance(&mut world, day, "civic-replay")?);
+    }
+    write_native_slot(&replay, &world)?;
+    let expected = std::fs::read(direct)?;
+    let actual = std::fs::read(replay)?;
+    assert!(expected.starts_with(b"WWOB\x02") && actual == expected, "civic 45+45 native replay differs");
+    eprintln!("CIVIC WWOB v2 45+45 identical: {} bytes; max raw absolute={absolute:e}", actual.len());
+    Ok(())
+}

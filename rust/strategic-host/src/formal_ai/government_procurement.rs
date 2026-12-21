@@ -9,7 +9,7 @@ impl InitialWorld {
     // A production mandate is paid at settlement, so no Ledger hold exists for
     // tomorrow's loss. Price the designated shifts at replacement cost for the
     // next review interval. Do not reduce the mandates' own spending authority.
-    pub(super) fn supply_subsidy_reserve(&self, owner: &str) -> i64 {
+    pub(in crate::formal_bootstrap::ai) fn supply_subsidy_reserve(&self, owner: &str) -> i64 {
         let crisis = self.dynamic_crises.industry_effects(self.clock.current_day());
         let mut daily = 0_i64;
         for (plant, _) in self.industrial_plants() {

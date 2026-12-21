@@ -11,6 +11,8 @@ mod settlement;
 mod purchase_budget;
 pub(crate) use purchase_budget::DailyBuyer;
 mod service;
+pub(crate) mod civic_upkeep;
+pub use civic_upkeep::CivicUpkeep;
 mod detention;
 pub use settlement::{Agreement, SettlementMode};
 #[path = "formal_enterprise/credit_market.rs"]
