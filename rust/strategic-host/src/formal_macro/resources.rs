@@ -761,7 +761,7 @@ mod tests {
             let cost=economy.local["local"].short_legs.paid_centimes;
             assert_eq!(ledger.market_cash(&payer),1000-cost);
             assert!(ledger.has_payment("local_carriage:1440:local",&Ledger::market_account_id(&payer),
-                super::super::TRANSPORT_ACCOUNT,cost,1440,"service_fee","local"));
+                super::super::TRANSPORT_ACCOUNT,cost,"service_fee","local"));
             (cost,arrived.unwrap())
         };
         let p=case(Leg::overland(4.,1.,0.,0.5));
