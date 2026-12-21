@@ -166,6 +166,7 @@ type Stamp = (i64, usize, u64, u64, u64, u64, usize, usize);
 #[derive(Clone, Default)]
 pub struct MarketPopulation {
     pub residents: u64,
+    pub(in crate::formal_bootstrap) urban_residents: u64,
     pub(in crate::formal_bootstrap) classes: [u64; 5],
     pub(in crate::formal_bootstrap) background: u64,
     pub annual_civilian_labor_hours: u64,
@@ -771,6 +772,7 @@ impl MarketBook {
             for (pool, residents, hours, needs, classes, background, ratio) in rows {
                 for (count, n) in population.classes.iter_mut().zip(classes) { *count += n; }
                 population.residents += residents;
+                if world.population.urban_household_pool(pool) { population.urban_residents += residents; }
                 population.background += background;
                 population.annual_civilian_labor_hours += hours;
                 if let Some(&district) = districts.get(pool) { *population.district_hours.entry(district).or_default() += hours; }

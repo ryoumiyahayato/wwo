@@ -1,0 +1,160 @@
+//! Posted public maintenance purchases: remove stock only after treasury payment.
+use super::*;
+
+pub(crate) const HOUSING_GOODS: [&str; 5] = ["timber", "lumber", "cement", "glass", "steel"];
+pub(crate) const SERVICE_GOODS: [&str; 9] = [
+    "preserved_food", "clothing", "coal", "steel", "lumber", "cement", "railway_equipment",
+    "small_arms", "ammunition",
+];
+
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct CivicLine {
+    pub(crate) requested: i64,
+    pub(crate) offered: i64,
+    pub(crate) delivered: i64,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CivicUpkeep {
+    pub(crate) day: i64,
+    housing: [CivicLine; HOUSING_GOODS.len()],
+    services: [CivicLine; SERVICE_GOODS.len()],
+    pub(crate) paid_centimes: i64,
+}
+
+fn fulfillment(lines: &[CivicLine]) -> Option<u16> {
+    let (count, shares) = lines.iter().filter(|l| l.requested > 0)
+        .fold((0_u32, 0_u32), |(n, sum), l| {
+            (n + 1, sum + (i128::from(l.delivered) * 10000 / i128::from(l.requested)) as u32)
+        });
+    shares.checked_div(count).map(|p| p as u16)
+}
+
+impl CivicUpkeep {
+    pub(crate) fn valid(&self, day: i64) -> bool {
+        (0..=day).contains(&self.day) && (0..=MAX_AMOUNT).contains(&self.paid_centimes)
+            && self.housing.iter().chain(&self.services).all(|l| {
+                (0..=MAX_AMOUNT).contains(&l.requested) && (0..=l.requested).contains(&l.offered)
+                    && (0..=l.offered).contains(&l.delivered)
+            })
+            && (self.paid_centimes > 0) == self.housing.iter().chain(&self.services).any(|l| l.delivered > 0)
+    }
+
+    /// Latest settled review, not a production or labor modifier. No demand is distinct from zero coverage.
+    pub fn coverage(&self) -> [Option<u16>; 2] {
+        [fulfillment(&self.housing), fulfillment(&self.services)]
+    }
+
+    /// Missing stock and delivered cash shortfall are disjoint. No payable is created.
+    pub fn unfilled_milli(&self, good: &str, housing: bool) -> Option<(i64, i64)> {
+        let (goods, lines): (&[&str], &[CivicLine]) = if housing {
+            (&HOUSING_GOODS, &self.housing)
+        } else { (&SERVICE_GOODS, &self.services) };
+        let line = &lines[goods.iter().position(|&g| g == good)?];
+        Some((line.requested - line.offered, line.offered - line.delivered))
+    }
+}
+
+impl MacroEconomy {
+    pub(crate) fn settle_civic_upkeep(
+        &mut self, ledger: &mut Ledger, center: &str, owner: &str, minute: i64, budgets: [i64; 2],
+        housing: [i64; HOUSING_GOODS.len()], services: [i64; SERVICE_GOODS.len()],
+    ) -> io::Result<[i64; 2]> {
+        let day = minute / MINUTES_PER_DAY;
+        let local = self.local.get(center).ok_or_else(|| invalid("unregistered civic market"))?;
+        if minute < 0 || budgets.iter().any(|n| *n < 0) || housing.iter().chain(&services).any(|&n| !(0..=MAX_AMOUNT).contains(&n)) {
+            return Err(invalid("invalid civic appropriation"));
+        }
+        if local.civic_upkeep.get(owner).is_some_and(|entry| entry.day >= day) { return Ok([0; 2]); }
+        let payer = ledger.treasury_account(owner)?;
+        let balance = ledger.default_account(owner).filter(|a| a.account_id == payer).map_or(0, |a| a.available);
+        let housing_cap = budgets[0].min(balance);
+        let unit = local.unit.clone();
+        let market = self.markets[&unit].id.clone();
+        let begin = format!("civic-upkeep:{owner}:{day}:{center}");
+        if ["housing", "services"].iter().any(|key| ledger.has_payment_batch(&format!("{begin}:{key}"))) {
+            return Err(invalid("civic settlement record missing for a posted payment"));
+        }
+        let (housing, h_paid) = self.buy_civic_lots(
+            ledger, &unit, center, &market, &payer, &format!("{begin}:housing"), minute,
+            housing_cap, HOUSING_GOODS, housing,
+        )?;
+        let (services, s_paid) = self.buy_civic_lots(
+            ledger, &unit, center, &market, &payer, &format!("{begin}:services"), minute,
+            budgets[1].min(balance - h_paid), SERVICE_GOODS, services,
+        )?;
+        let row = CivicUpkeep { day, housing, services, paid_centimes: h_paid + s_paid };
+        debug_assert!(row.valid(day));
+        self.local.get_mut(center).unwrap().civic_upkeep.insert(owner.into(), row);
+        Ok([h_paid, s_paid])
+    }
+
+    fn buy_civic_lots<const N: usize>(
+        &mut self, ledger: &mut Ledger, unit: &str, center: &str, market: &str,
+        payer: &str, id: &str, minute: i64, budget: i64, goods: [&str; N], wanted: [i64; N],
+    ) -> io::Result<([CivicLine; N], i64)> {
+        let local = &self.local[center];
+        let seller = Ledger::market_account_id(market);
+        let seller_balance = ledger.default_account(market).filter(|a| a.account_id == seller)
+            .map_or(0, |a| a.cash);
+        let limit = budget.min(MAX_AMOUNT - local.receipts_due).min(MAX_AMOUNT - seller_balance);
+        let mut room = limit;
+        let mut results = [CivicLine::default(); N];
+        let mut lots = Vec::new();
+        let available = goods.map(|good| {
+            let local_stock = local.goods[good].inventory;
+            let national_stock = self.markets[unit].commodities[good].inventory;
+            ((local_stock.min(national_stock) * 1000.).floor() as i64).max(0)
+        });
+        let ready = |i: usize| wanted[i].min(available[i]).min(1_000_000_000);
+        let fully_funded = goods.iter().enumerate().filter(|(i, _)| ready(*i) > 0)
+            .try_fold(0_i128, |total, (i, &good)| {
+                self.construction_input_quote(unit, center, good, ready(i)).ok()
+                    .map(|cost| total + i128::from(cost))
+            }).is_some_and(|total| total <= i128::from(limit));
+        for (i, (&good, need)) in goods.iter().zip(wanted).enumerate() {
+            let offered = need.min(available[i]);
+            let mut low = 0;
+            let mut high = offered.min(1_000_000_000); // formal spot invoice lot limit
+            // Give every stocked material a chance before a high-volume line spends the cycle.
+            let available_lines = (i..goods.len()).filter(|&j| ready(j) > 0).count().max(1) as i64;
+            let share = if fully_funded { room } else { room / available_lines };
+            while low < high {
+                let qty = low + (high - low + 1) / 2;
+                if self.construction_input_quote(unit, center, good, qty).is_ok_and(|v| v > 0 && v <= share) {
+                    low = qty;
+                } else {
+                    high = qty - 1;
+                }
+            }
+            if low > 0 {
+                let price = self.construction_input_quote(unit, center, good, low)?;
+                room -= price;
+                lots.push((good, low));
+            }
+            results[i] = CivicLine { requested: need, offered, delivered: low };
+        }
+        if lots.is_empty() { return Ok((results, 0)); }
+        let ids = lots.iter().map(|(g, _)| format!("{id}:{g}")).collect::<Vec<_>>();
+        let refs = lots.iter().map(|(g, q)| format!("{center}|{g}|{q}")).collect::<Vec<_>>();
+        self.purchase_construction_inputs(unit, center, &lots, |amounts| {
+            if amounts.iter().copied().sum::<i64>() != limit - room {
+                return Err(invalid("civic invoice changed before posting"));
+            }
+            let legs: Vec<_> = amounts.iter().enumerate().map(|(i, &amount)| PaymentLeg {
+                id: &ids[i], from: payer, to: &seller, amount, kind: "goods", reference: &refs[i],
+            }).collect();
+            ledger.with_market_seller(market, |l| l.batch_payment(id, &legs, minute, &BTreeMap::new()))
+        })?;
+        Ok((results, limit - room))
+    }
+}
+
+impl MacroEconomy {
+    /// Latest assessed upkeep, absent if the treasury has not reviewed this market yet.
+    pub fn civic_upkeep_at(&self, center: &str, government: &str) -> Option<&CivicUpkeep> {
+        self.local.get(center)?.civic_upkeep.get(government)
+    }
+}

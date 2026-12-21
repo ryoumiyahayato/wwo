@@ -72,6 +72,10 @@ impl Residents {
 }
 
 impl Population {
+    pub(crate) fn urban_household_pool(&self, pool: &str) -> bool {
+        self.household_profile(pool).1
+    }
+
     fn household_market_root(&self, unit: &str) -> Option<&str> {
         let mut scope = unit;
         let mut seen = std::collections::BTreeSet::new();
