@@ -753,6 +753,12 @@ fn pop_ethos_formal_45_plus_45() -> io::Result<()> {
     let pool_count = direct.population.resident_pools()
         .filter(|(pool, _)| direct.population.ethos().profile(pool).is_some()).count();
     assert!(pool_count > 0, "monthly population review was not reached");
+    for region in ["united_states_1900", "german_empire", "empire_of_japan"] {
+        assert!(direct.population.resident_pools().any(|(pool, _)|
+            direct.population.pool_in_scope(pool, region)
+                && direct.population.ethos().profile(pool).is_some()),
+            "no settled ethos in {region}");
+    }
     let checkpoint = out.join("ethos_d45.wwob");
     write_native_slot(&checkpoint, &direct)?;
     let mut replay = read_native_slot(&checkpoint, &bootstrap)?;
