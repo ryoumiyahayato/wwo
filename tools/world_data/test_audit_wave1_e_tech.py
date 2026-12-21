@@ -12,7 +12,7 @@ class TechAuditTests(unittest.TestCase):
         cls.data = read_json(ROOT / TECH_PATH)
         cls.political = read_json(ROOT / POLITY_PATH)
         cls.profiles = read_json(ROOT / PROFILE_PATH)
-        cls.rust = (ROOT / 'rust/strategic-host/src/formal_tech.rs').read_text()
+        cls.rust = (ROOT / 'rust/strategic-host/src/formal_tech.rs').read_text(encoding='utf-8')
 
     def check(self, data):
         return audit(data, self.political, self.rust, self.profiles)
@@ -38,6 +38,14 @@ class TechAuditTests(unittest.TestCase):
             data = copy.deepcopy(self.data)
             data['technologies']['ironworks'][field] = value
             with self.assertRaisesRegex(ValueError, 'invalid category|invalid modifier'):
+                self.check(data)
+
+    def test_rejects_unretired_empty_and_invalid_amounts(self):
+        for value in ({}, {'population_health': -1}, {'population_health': 65536},
+                      {'population_health': True}):
+            data = copy.deepcopy(self.data)
+            data['technologies']['meat_inspection']['modifiers'] = value
+            with self.assertRaisesRegex(ValueError, 'invalid modifier|modifier is not a u16'):
                 self.check(data)
 
     def test_rejects_cycle_and_unknown_prerequisite(self):

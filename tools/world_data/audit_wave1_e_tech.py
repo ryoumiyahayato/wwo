@@ -46,7 +46,66 @@ def rust_enum(source, name):
             for x in re.findall(r'\b[A-Z][a-zA-Z]+\b', match[1])}
 
 
-def audit(data, political, rust_source, profiles):
+def retired_production_modifiers(root, techs):
+    # The migration table records historical bonuses. PM requirements alone
+    # also include technologies whose non-production modifiers must remain.
+    methods = read_json(root / 'data/alpha/tech_pm_1900_1925.json')['methods']
+    direct = {}
+    for method in methods:
+        for key in method['requires']:
+            if key not in techs:
+                raise ValueError(f'{key}: unknown PM prerequisite')
+            direct.setdefault(key, set()).add(method['id'])
+
+    catalog = root / 'data/tech_v2'
+    bridge = read_json(catalog / 'tech_pm_bridge_1900.json')
+    gates = {r['tech_id']: r for r in bridge['entries'] + bridge['prerequisite_only']}
+    sealed = {r['tech_id']: r for r in read_json(catalog / 'sealed_and_prereq_27.json')['rows']}
+    expansion = {r['tech_id']: r for r in read_json(catalog / 'pm_expansion_51.json')['entries']}
+
+    def pending(key):
+        if key not in gates:
+            return False
+        gate = gates[key]
+        binding = gate.get('binding')
+        pre = sorted(techs[key]['prerequisites'])
+        if sorted(gate['requires']) != pre:
+            return False
+        if binding and binding['kind'] == 'proposed':
+            if key not in expansion:
+                return False
+            entry = expansion[key]
+            output = entry['commission']['output']
+            return (sorted(entry['requires']) == pre and output['object'] == binding['object']
+                    and output['kind'] == binding['asset_kind'])
+        if key not in sealed:
+            return False
+        record = sealed[key]
+        return (sorted(record['requires']) == pre and record['acceptance']
+                and record['capabilities'] and record['observations']
+                and ((not binding and record['kind'] == 'prerequisite_record' and record['subject'] == key)
+                     or (binding and binding['kind'] == 'held' and record['kind'] == 'facility_record'
+                         and record['subject'] == binding['object'])))
+
+    retired = set()
+    table = (root / 'docs/tech_pm_migration.md').read_text(encoding='utf-8')
+    for line in table.splitlines():
+        if not line.startswith('| `'):
+            continue
+        _, token, name, *values, target, _ = map(str.strip, line.split('|'))
+        key = token.strip('`')
+        ids = set(re.findall(r'`([a-z0-9_.]+)`', target))
+        if (key in retired or key not in techs or techs[key]['name'] != name
+                or len(values) != 3 or values == ['—'] * 3
+                or not all(re.fullmatch(r'—|\+[1-9]\d*', v) for v in values)
+                # Later methods can add dependencies beyond the migration snapshot.
+                or not ids <= direct.get(key, set()) or (not ids and (key in direct or not pending(key)))):
+            raise ValueError(f'{key}: invalid production modifier migration')
+        retired.add(key)
+    return retired
+
+
+def audit(data, political, rust_source, profiles, root=ROOT):
     def require(condition, message):
         if not condition:
             raise ValueError(message)
@@ -83,7 +142,7 @@ def audit(data, political, rust_source, profiles):
         require(all(isinstance(row[x], str) and row[x].strip() for x in ['name', 'history', 'source']),
                 f'{key}: empty text')
         require(row['source'].startswith('https://'), f'{key}: missing HTTPS source')
-        require(isinstance(row['modifiers'], dict) and row['modifiers'] and
+        require(isinstance(row['modifiers'], dict) and
                 set(row['modifiers']) <= modifiers, f'{key}: invalid modifier')
         require(all(type(v) is int and 0 <= v <= 65535 for v in row['modifiers'].values()),
                 f'{key}: modifier is not a u16')
@@ -98,6 +157,9 @@ def audit(data, political, rust_source, profiles):
     for key, row in techs.items():
         require(all(techs[p]['available_from'] <= row['available_from'] for p in graph[key]),
                 f'{key}: prerequisite dated after child')
+    retired = retired_production_modifiers(root, techs)
+    for key, row in techs.items():
+        require(row['modifiers'] or key in retired, f'{key}: invalid modifier')
     counts, tier_stats, bonuses = [], {}, {}
     for owner, seed in opening.items():
         require(set(seed) == {'unlocked', 'agenda'}, f'{owner}: invalid opening schema')
@@ -267,7 +329,8 @@ def main():
     data = read_json(args.root / TECH_PATH)
     profiles = read_json(args.root / PROFILE_PATH)
     result, order = audit(data, read_json(args.root / POLITY_PATH),
-                          (args.root / 'rust/strategic-host/src/formal_tech.rs').read_text(), profiles)
+                          (args.root / 'rust/strategic-host/src/formal_tech.rs').read_text(encoding='utf-8'),
+                          profiles, args.root)
     out.mkdir(parents=True, exist_ok=True)
     (out / 'wave1_e_tech_audit.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     if args.plots:
