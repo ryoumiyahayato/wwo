@@ -25,7 +25,7 @@ impl MacroEconomy {
                 continue;
             }
             let row = &node.goods[&c.commodity_id];
-            calories += (row.inventory
+            calories += (row.inventory + node.seasonal.private(&c.commodity_id)
                 + node.relief_food.get(&c.commodity_id).copied().unwrap_or(0.))
                 * energy;
             let normal = c.base_daily_units_per_million * node.residents_served / 1_000_000.;

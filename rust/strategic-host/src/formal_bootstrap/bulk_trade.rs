@@ -253,7 +253,7 @@ impl InitialWorld {
             let seller = &self.macro_economy.local[&bid.origin.pool.stock];
             let stock = &seller.goods[bid.good.as_str()];
             let (_, days, _) = self.macro_economy.center_terms(&bid.good).expect("freight bid");
-            let spare = (stock.inventory - available_reserve(&bid.good, seller.funded_daily_orders(&bid.good), stock.produced, days)).max(0.);
+            let spare = (stock.inventory - available_reserve(&bid.good, seller.funded_daily_orders(&bid.good), stock.produced, days).max(seller.reserve_shelf(&bid.good))).max(0.);
             // The warehouse target can span months. Commission only the
             // uncovered spot window or one shift's net replacement today.
             let buyer = &self.macro_economy.local[&bid.destination.pool.stock];
@@ -1071,7 +1071,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 // saleable even if the general warehouse buffer isn't full.
                 let commissioned = world.macro_economy.local[*key].export_bids.get(*good)
                     .copied().unwrap_or_default().min(q.production_units_per_day);
+                let winter = world.macro_economy.local[*key].reserve_shelf(good);
                 let supply = (q.allocated_stock_units - reserve).max(commissioned)
+                    .min((q.allocated_stock_units - winter).max(0.))
                     .min(q.allocated_stock_units).min(liquidity);
                 let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
                     && (potential_outputs.contains(&(*key, *good))
@@ -1143,7 +1145,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let funded = demand(key, good, q.demand_units_per_day);
             let daily_deficit = (funded - q.production_units_per_day).max(0.);
             let assets = if *good == "machinery" { machines.get(*key).copied().unwrap_or_default() } else { 0. };
-            let target = spot_days * funded + (days - spot_days) * daily_deficit + assets;
+            let winter = world.macro_economy.local[*key].reserve_bid(good,funded);
+            let target = (spot_days * funded + (days - spot_days) * daily_deficit + assets).max(winter);
             let need = (target - q.allocated_stock_units).min(liquidity);
             if need < 0.001 { continue; }
             // All spot, industrial and ordinary lots are bounded by need.
@@ -1172,7 +1175,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 // Durable fuel, logs and furnace charges keep the catalogue reserve horizon.
                 // Cutting that horizon also cuts the buyer's pro-rata freight
                 // allowance. Let real surplus compete for the entire deficit.
-                if bulk_feedstock(good) { need }
+                if bulk_feedstock(good) || winter > 0. { need }
                 else { (funded * days.min(7.) + assets - q.allocated_stock_units).min(need) }
             } else { 0. };
             let order_good = (want_orders || want_bids).then(|| Arc::new((*good).to_owned()));

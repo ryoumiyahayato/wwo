@@ -91,7 +91,7 @@ pub struct Purchases {
     /// Open orders payable from the wallets' actual remaining cash.
     pub unfilled_funded: Vec<u64>,
 }
-fn allocate_stock(stock: u64, requested: [u64; 5]) -> [u64; 5] {
+pub(crate) fn allocate_stock(stock: u64, requested: [u64; 5]) -> [u64; 5] {
     let total: u128 = requested.iter().map(|&q| u128::from(q)).sum();
     if total <= u128::from(stock) { return requested; }
     let weighted = requested.map(|q| u128::from(q) * u128::from(stock));

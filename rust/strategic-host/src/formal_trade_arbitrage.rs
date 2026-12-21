@@ -490,7 +490,7 @@ impl InitialWorld {
         let daily = demand(&to_stock, sale.demand);
         let on_hand = self.macro_economy.local[&to_stock].goods[good].inventory;
         let financing = if source == target { 1. } else { 1. + carrier.import_credit_bp as f64 / 10_000. };
-        let target_units = days * financing * daily - on_hand;
+        let target_units = (days * financing * daily).max(self.macro_economy.local[&to_stock].reserve_bid(good,daily)) - on_hand;
         let total = incoming.get(&key).copied().unwrap_or_default();
         let need = crate::formal_bootstrap::bulk_trade::uncovered(target_units,
             crate::formal_macro::SPOT_DAYS * daily - on_hand,
@@ -499,7 +499,9 @@ impl InitialWorld {
         let settled = self.macro_economy.last_settlement_hour() > 0;
         let (spot_reserve, discount_reserve) = merchant_export_reserves(good, settled, daily,
             buy.production_units_per_day, days);
-        let mut supply = buy.allocated_stock_units - spot_reserve;
+        let winter = self.macro_economy.local[&from_stock].reserve_shelf(good);
+        let discount_reserve = discount_reserve.max(winter);
+        let mut supply = buy.allocated_stock_units - spot_reserve.max(winter);
         if need <= 0. || supply <= 0. {
             return None;
         }

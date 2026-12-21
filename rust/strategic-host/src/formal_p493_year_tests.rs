@@ -82,7 +82,7 @@ impl YearBook {
                 row.consumed += g.consumed;
                 row.unmet += g.unmet;
                 row.shortage_market_days += usize::from(g.unmet > 0.);
-                row.closing += g.inventory + n.relief_food.get(id).copied().unwrap_or_default();
+                row.closing += g.inventory + n.seasonal.private(id) + n.relief_food.get(id).copied().unwrap_or_default();
             }
         }
         for (lot, quantity, equipment) in world.commercial_dispatches() {

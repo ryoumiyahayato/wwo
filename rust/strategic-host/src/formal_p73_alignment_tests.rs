@@ -289,7 +289,7 @@ fn physical_stocks(world: &InitialWorld) -> BTreeMap<String, f64> {
         let domestic: f64 = economy.markets().values().map(|m| m.commodities[good].inventory).sum();
         assert!((shelves - domestic).abs() <= shelves.max(1.) * 1e-12, "{good} consolidated stock");
         let relief: f64 = economy.local.values().filter_map(|n| n.relief_food.get(good)).sum();
-        totals.insert(good.to_owned(), shelves + relief);
+        totals.insert(good.to_owned(), shelves + relief + economy.local.values().map(|n| n.seasonal.private(good)).sum::<f64>());
     }
     totals
 }
@@ -622,5 +622,39 @@ fn p495c_britain() -> io::Result<()> {
             eprintln!("495C WWOB v2 15+15 identical {} bytes",expected.len());
         }
     }
+    Ok(())
+}
+
+
+#[test]
+#[ignore = "requires installed formal atlas and an exclusive scratch output directory"]
+fn seasonal_reserve_formal_d90_d45() -> io::Result<()> {
+    let atlas = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
+    let out = PathBuf::from(std::env::var_os("WWO_SEASONAL_OUT").expect("WWO_SEASONAL_OUT"));
+    std::fs::create_dir(&out)?;
+    let boot = WorldBootstrap::load_from(&atlas)?;
+    let mut world = boot.create("british_isles_1900")?;
+    assert_eq!(physical_stocks(&world).len(),65);
+    assert_eq!(world.administrative_opening.market_regions.len(),9058);
+    let mut book = year::YearBook::default();
+    let mut raw = 0f64;
+    let mut d45_holders = 0;
+    for day in 1..=90 {
+        raw = raw.max(advance_observed(&mut world,day,"reserve-full",Some(&mut book))?);
+        if day == 45 {
+            d45_holders = world.macro_economy.local.values().filter(|m| !m.seasonal.pantry.is_empty()).count();
+            write_native_slot(&out.join("day45.wwob"), &world)?;
+        }
+    }
+    write_native_slot(&out.join("day90.wwob"), &world)?;
+    drop(world);
+    let mut replay = read_native_slot(&out.join("day45.wwob"), &boot)?;
+    assert_eq!(replay.clock().current_day(),45);
+    for day in 46..=90 { advance_observed(&mut replay,day,"reserve-replay",Some(&mut book))?; }
+    write_native_slot(&out.join("day45plus45.wwob"), &replay)?;
+    let expected = std::fs::read(out.join("day90.wwob"))?;
+    assert!(expected.starts_with(b"WWOB\x02"));
+    assert!(expected == std::fs::read(out.join("day45plus45.wwob"))?, "D45+45 differs from uninterrupted D90");
+    eprintln!("SEASONAL D90 markets={} cash_zero_days=90 physical=65 max_abs={raw:e} max_relative={:e} D45_pantry_markets={d45_holders} identical_bytes={}", replay.macro_economy.local.len(),book.max_relative,expected.len());
     Ok(())
 }

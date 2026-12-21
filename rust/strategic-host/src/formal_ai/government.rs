@@ -361,7 +361,7 @@ impl InitialWorld {
             let lot = local.goods.iter().filter_map(|(good, row)| {
                 if !self.macro_economy.is_staple(good) { return None; }
                 let stored = local.relief_food.get(good).copied().unwrap_or_default();
-                let need = (row.demanded - stored).min(row.inventory - row.demanded)
+                let need = (row.demanded - stored).max(local.reserve_bid(good, row.demanded)).min(row.inventory - row.demanded)
                     .min(MAX_AMOUNT as f64 / 1000. - stored);
                 let milli = affordable_lot(rations, row.price_ticks(), (need * 1000.).floor() as i64);
                 if milli == 0 { return None; }
@@ -370,10 +370,18 @@ impl InitialWorld {
             let Some((milli, good)) = lot else { continue };
             self.ledger.ensure_market_seller(&market)?;
             let id = format!("public_rations:{owner}:{center}:{good}:{}", self.clock.current_day());
+            let old_target = (local.goods[&good].demanded - local.relief_food.get(&good).copied().unwrap_or_default()).max(0.);
+            let winter_milli = if local.reserve_bid(&good, local.goods[&good].demanded) > 0. {
+                (milli - (old_target * 1000.).ceil() as i64).max(0)
+            } else { 0 };
             let ledger = &mut self.ledger;
             let paid = self.macro_economy.procure_crisis_relief(unit, &center, &good, milli, false, |amount| {
                 ledger.transfer(&id, &payer, &seller, amount, now, "purchase", &center)
             })?;
+            let local = self.macro_economy.local.get_mut(&center).unwrap();
+            if winter_milli > 0 {
+                *local.seasonal.granary.entry(good).or_default() += winter_milli as f64 / 1000.;
+            }
             rations -= paid;
             budget -= paid;
         }
