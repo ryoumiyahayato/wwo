@@ -1902,7 +1902,7 @@
       "inputs": [
         {
           "commodity_id": "coal",
-          "units": 2
+          "units": 0.489
         },
         {
           "commodity_id": "lumber",
