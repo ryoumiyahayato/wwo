@@ -4,6 +4,226 @@
   "binding_basis": "Five existing capital hubs use the government roster residence_pool and the unchanged historical partition. No population estimates, cohort counts or coextensive-city claims are changed. Versions 1-44 remain immutable.",
   "groups": [
     {
+      "unit_id": "australia_colonies_1900",
+      "date": "1900-01-01",
+      "source_id": "ft_world_v5",
+      "population_value": 3837578,
+      "method": "linear between nominal July 1 midyear values in thousands, multiply by 1000 then round once; elapsed fraction 184/365",
+      "locator": "Country series!FS103 and Country series!FS104; Appendix I, printed pp. 109-110",
+      "endpoint_dates": [
+        "1899-07-01",
+        "1900-07-01"
+      ],
+      "country_endpoint_values": [
+        3813456,
+        3861305
+      ],
+      "scope": "Six pre-federation colonies combined under WWO economic alias. Study explicitly adds the Smith Aboriginal reconstruction; state-level ABS figures have narrower enumeration. The ABS-counted population is separated by colony. The arithmetic balance between the two historical series remains geographically unallocated. It cannot identify the size or distribution of Aboriginal and Torres Strait Islander populations.",
+      "research_unit_ids": [
+        "ft_australia"
+      ],
+      "population_lower": 3693667,
+      "population_upper": 3981487,
+      "uncertainty_kind": "linear interpolation of endpoint sensitivity envelopes; between-date deviation is unquantified",
+      "units": [
+        {
+          "unit_id": "abs_new_south_wales",
+          "name": "New South Wales",
+          "population_value": 1339272,
+          "subdivision_of": "australia_colonies_1900",
+          "source_id": "abs_historical_population_2021",
+          "source_unit_ids": [
+            "abs_new_south_wales"
+          ],
+          "source_dates": [
+            "1899-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "eastern:6",
+            "eastern:7"
+          ],
+          "endpoint_values": [
+            1339214,
+            1360305
+          ],
+          "locator": "Table 1, Person, New South Wales, 1899",
+          "scope": "Persons present, historical ABS series. Full estimates of the Aboriginal and Torres Strait Islander population are included only from 1961. Historical series cannot supply an all-resident total. Includes the territory of the later Australian Capital Territory.",
+          "method": "Linear daily interpolation, elapsed fraction 1/365. Integer people use largest remainders within the six Australian colonies.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [
+            "place:sydney"
+          ],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "abs_queensland",
+          "name": "Queensland",
+          "population_value": 486336,
+          "subdivision_of": "australia_colonies_1900",
+          "source_id": "abs_historical_population_2021",
+          "source_unit_ids": [
+            "abs_queensland"
+          ],
+          "source_dates": [
+            "1899-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "eastern:10",
+            "eastern:11"
+          ],
+          "endpoint_values": [
+            486315,
+            493847
+          ],
+          "locator": "Table 1, Person, Queensland, 1899",
+          "scope": "Persons present, historical ABS series. Full estimates of the Aboriginal and Torres Strait Islander population are included only from 1961. Historical series cannot supply an all-resident total.",
+          "method": "Linear daily interpolation, elapsed fraction 1/365. Integer people use largest remainders within the six Australian colonies.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "abs_south_australia",
+          "name": "South Australia",
+          "population_value": 359306,
+          "subdivision_of": "australia_colonies_1900",
+          "source_id": "abs_historical_population_2021",
+          "source_unit_ids": [
+            "abs_south_australia"
+          ],
+          "source_dates": [
+            "1899-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "eastern:14",
+            "eastern:15"
+          ],
+          "endpoint_values": [
+            359298,
+            362107
+          ],
+          "locator": "Table 1, Person, South Australia, 1899",
+          "scope": "Persons present, historical ABS series. Full estimates of the Aboriginal and Torres Strait Islander population are included only from 1961. Historical series cannot supply an all-resident total. Includes the Northern Territory.",
+          "method": "Linear daily interpolation, elapsed fraction 1/365. Integer people use largest remainders within the six Australian colonies.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "abs_tasmania",
+          "name": "Tasmania",
+          "population_value": 172363,
+          "subdivision_of": "australia_colonies_1900",
+          "source_id": "abs_historical_population_2021",
+          "source_unit_ids": [
+            "abs_tasmania"
+          ],
+          "source_dates": [
+            "1899-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "eastern:18",
+            "eastern:19"
+          ],
+          "endpoint_values": [
+            172362,
+            172900
+          ],
+          "locator": "Table 1, Person, Tasmania, 1899",
+          "scope": "Persons present, historical ABS series. Full estimates of the Aboriginal and Torres Strait Islander population are included only from 1961. Historical series cannot supply an all-resident total.",
+          "method": "Linear daily interpolation, elapsed fraction 1/365. Integer people use largest remainders within the six Australian colonies.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "abs_victoria",
+          "name": "Victoria",
+          "population_value": 1188562,
+          "subdivision_of": "australia_colonies_1900",
+          "source_id": "abs_historical_population_2021",
+          "source_unit_ids": [
+            "abs_victoria"
+          ],
+          "source_dates": [
+            "1899-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "eastern:22",
+            "eastern:23"
+          ],
+          "endpoint_values": [
+            1188541,
+            1196213
+          ],
+          "locator": "Table 1, Person, Victoria, 1899",
+          "scope": "Persons present, historical ABS series. Full estimates of the Aboriginal and Torres Strait Islander population are included only from 1961. Historical series cannot supply an all-resident total.",
+          "method": "Linear daily interpolation, elapsed fraction 1/365. Integer people use largest remainders within the six Australian colonies.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        },
+        {
+          "unit_id": "abs_western_australia",
+          "name": "Western Australia",
+          "population_value": 170284,
+          "subdivision_of": "australia_colonies_1900",
+          "source_id": "abs_historical_population_2021",
+          "source_unit_ids": [
+            "abs_western_australia"
+          ],
+          "source_dates": [
+            "1899-12-31",
+            "1900-12-31"
+          ],
+          "source_observations": [
+            "eastern:26",
+            "eastern:27"
+          ],
+          "endpoint_values": [
+            170258,
+            179967
+          ],
+          "locator": "Table 1, Person, Western Australia, 1899",
+          "scope": "Persons present, historical ABS series. Full estimates of the Aboriginal and Torres Strait Islander population are included only from 1961. Historical series cannot supply an all-resident total.",
+          "method": "Linear daily interpolation, elapsed fraction 1/365. Integer people use largest remainders within the six Australian colonies.",
+          "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
+          "place_ids": [],
+          "population_lower": null,
+          "population_upper": null
+        }
+      ],
+      "subdivision_source": "collections/eastern/observations.jsonl",
+      "subdivision_control": {
+        "source_id": "abs_historical_population_2021",
+        "source_dates": [
+          "1899-12-31",
+          "1900-12-31"
+        ],
+        "population_value": 3716123,
+        "endpoint_values": [
+          3715988,
+          3765339
+        ],
+        "source_observations": [
+          "eastern:2",
+          "eastern:3"
+        ],
+        "geography_reference": "https://www.abs.gov.au/methodologies/historical-population-methodology/2021"
+      },
+      "research_unlocated_balance": 121455
+    },
+    {
       "unit_id": "kingdom_of_denmark",
       "name": "Denmark proper",
       "date": "1900-01-01",

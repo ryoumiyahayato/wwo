@@ -75,6 +75,36 @@ pub enum SocialTraitAxis {
     Mobility,
 }
 
+impl SocialTraitAxis {
+    /// Central band of the axis, inclusive. These are simulation thresholds,
+    /// not historical measurements or productivity modifiers.
+    fn central_band(self) -> (Bp, Bp) {
+        use SocialTraitAxis::*;
+        let width = match self {
+            CivicOrganization => 500,
+            MarketConsumption => 600,
+            CivicMobilization => 450,
+            PrecautionarySaving => 425,
+            Mobility => 650,
+        };
+        (Bp(Bp::NEUTRAL.get() - width), Bp(Bp::NEUTRAL.get() + width))
+    }
+
+    fn band(self, value: Bp) -> i8 {
+        let (lower, upper) = self.central_band();
+        if value < lower { -1 } else if value > upper { 1 } else { 0 }
+    }
+
+    fn monthly_rate(self, current: Bp, target: Bp) -> Bp {
+        let base = RegionalEthosRule::MONTHLY_RATE.get();
+        match (self.band(current), self.band(target)) {
+            (a, b) if a != 0 && b != 0 && a != b => Bp(base + 200),
+            (a, b) if a != 0 && a == b => Bp(base - 200),
+            _ => RegionalEthosRule::MONTHLY_RATE,
+        }
+    }
+}
+
 const AXES: [SocialTraitAxis; 5] = [
     SocialTraitAxis::CivicOrganization,
     SocialTraitAxis::MarketConsumption,
@@ -121,8 +151,15 @@ impl EthosProfile {
     }
 
     pub fn converge(&mut self, target: &Self, rate: Bp) {
+        self.converge_with(target, |_, _, _| rate);
+    }
+
+    fn converge_with(&mut self, target: &Self, rate: impl Fn(SocialTraitAxis, Bp, Bp) -> Bp) {
         for axis in AXES {
-            self.set(axis, Bp(integer_converge_u16(self.axis(axis).get(), target.axis(axis).get(), rate)));
+            let current = self.axis(axis);
+            let goal = target.axis(axis);
+            let next = integer_converge_u16(current.get(), goal.get(), rate(axis, current, goal));
+            self.set(axis, Bp(next));
         }
     }
 }
@@ -222,7 +259,10 @@ impl PopulationEthosState {
     pub(super) fn monthly_review(&mut self, pool: &str, target: &EthosProfile) {
         if target.0.is_empty() && !self.0.contains_key(pool) { return; }
         let profile = self.0.entry(pool.to_owned()).or_default();
-        profile.converge(target, RegionalEthosRule::MONTHLY_RATE);
+        // Established dispositions adjust more slowly within the same band.
+        // An opposite regional signal changes the profile faster, without
+        // overshoot, changing the population total, or modifying production.
+        profile.converge_with(target, SocialTraitAxis::monthly_rate);
         if profile.0.is_empty() { self.0.remove(pool); }
     }
 
