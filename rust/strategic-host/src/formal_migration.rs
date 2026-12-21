@@ -828,9 +828,22 @@ mod tests {
         (bootstrap, world, source, destination, cohort)
     }
 
+    // A real, accepted UK host opening. Leave the historical old-wallet fixture
+    // and its independent opening regression untouched; the paid-ticket tests
+    // use the ledger-backed liveness route rather than old float-only balances.
+    fn paid_ticket_world() -> (WorldBootstrap, InitialWorld, String, CohortId) {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("british_isles_1900").unwrap();
+        world.refresh_administrative_markets();
+        let source = world.migration_market(SOURCE).unwrap();
+        assert_ne!(source, world.migration_market(DESTINATION).unwrap());
+        let cohort = world.population.cohorts_in(SOURCE).find(|(_, _, n)| *n >= 3).unwrap().0.clone();
+        (bootstrap, world, source, cohort)
+    }
+
     #[test]
     fn population_ticket_paid_distance_and_carrier_restore_no_replay() {
-        let (bootstrap,mut w,source,_,cohort)=cash_fixture();
+        let (bootstrap,mut w,source,cohort)=paid_ticket_world();
         w.fund_test_migration(SOURCE,DESTINATION,3);
         let (from,to)=(w.migration_node(SOURCE).unwrap().to_owned(),w.migration_node(DESTINATION).unwrap().to_owned());
         let expected=w.transport.quote_service(&from,&to,
@@ -871,7 +884,7 @@ mod tests {
 
     #[test]
     fn population_ticket_no_cash_or_blockade_leaves_cash_people_and_seats_unchanged() {
-        let (_,mut w,source,_,cohort)=cash_fixture();
+        let (_,mut w,source,cohort)=paid_ticket_world();
         let now=w.clock.snapshot().total_minutes;
         for (i,wallet) in w.ledger.household_wallets(&source,now).unwrap().into_iter().enumerate() {
             if wallet.available>0 {
