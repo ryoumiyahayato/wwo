@@ -47,6 +47,10 @@ impl Hull {
 pub fn installed_hull(method: &ProductionMethod) -> Option<&'static Hull> {
     definitions().ok()?.hulls.get(&method.id)
 }
+pub(crate) fn installation_valid(site: &str, id: &str) -> bool {
+    let defs=definitions().expect("validated industrial catalogue");
+    !defs.hulls.contains_key(id) || defs.marine_sites.contains(site)
+}
 pub(crate) fn site_allows(site: &str, id: &str) -> bool {
     // An existing opening freight ledger is not evidence of ships. The
     // company register distinguishes sea freight operators from rail and canal.

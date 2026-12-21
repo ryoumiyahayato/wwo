@@ -156,7 +156,7 @@ impl InitialWorld {
                 let mut start = crate::formal_clock::GameClock::default();
                 start.advance_minutes(job.started_minute)?;
                 let org = line.plant.organization();
-                if !crate::tech_pm::industrial::site_allows(line.plant.registered_key(), &job.target_id)
+                if !crate::tech_pm::industrial::installation_valid(line.plant.registered_key(), &job.target_id)
                     || !catalog().method(&job.target_id)?.unlocked(start, |id| {
                     self.technology_known_by(&org, id, start.current_day())
                 }) {
@@ -348,7 +348,7 @@ impl InitialWorld {
             &terms,
             HORIZON,
             |m| {
-                if !crate::tech_pm::industrial::site_allows(plant.registered_key(), &m.id) { return None; }
+                if m.id != line.state.current_id() && !crate::tech_pm::industrial::site_allows(plant.registered_key(), &m.id) { return None; }
                 if m.id == line.state.current_id() {
                     return m
                         .inputs_milli
