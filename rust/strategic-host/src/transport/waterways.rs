@@ -45,12 +45,10 @@ impl WaterLink {
 
 impl TransportNetwork {
     pub(crate) fn grain_ice_window(&self, station: usize, day: i64) -> crate::l0_seasons::reserve::Horizon {
-        let links: Vec<_> = self.outgoing[station].iter().filter_map(|arc|
-            self.waterways.get(&arc.segment).map(|link|
-                (link,self.segments[arc.segment].profile.capacity_units))).collect();
-        if links.is_empty() { return Default::default(); }
-        crate::l0_seasons::reserve::horizon(day,
-            |d| links.iter().any(|(link, capacity)| link.limit(d, *capacity) > 0), 45)
+        let Some(links) = self.grain_inlets.get(&station) else { return Default::default(); };
+        let open = |i: usize, d| self.waterways[&i].limit(d, self.segments[i].profile.capacity_units) > 0;
+        crate::l0_seasons::reserve::horizon(day, |d| links.iter().any(|&(water,transfer)|
+            open(water,d) && transfer.is_none_or(|i| open(i,d))), 45)
     }
 
     pub(super) fn bind_waterways(&mut self, rivers: &BTreeMap<String, u32>) -> io::Result<()> {
@@ -93,6 +91,23 @@ impl TransportNetwork {
                 },
             );
         }
+        let mut inlets = BTreeMap::<usize,Vec<(usize,Option<usize>)>>::new();
+        for &i in links.keys() {
+            let edge = &self.segments[i];
+            if edge.mode == TransportMode::PortTransfer {continue;}
+            let mut arrivals = vec![self.node_ids[&edge.to]];
+            if edge.bidirectional { arrivals.push(self.node_ids[&edge.from]); }
+            for port in arrivals {
+                inlets.entry(port).or_default().push((i,None));
+                for arc in &self.outgoing[port] {
+                    if self.segments[arc.segment].mode == TransportMode::PortTransfer
+                        && self.nodes[arc.to].kind == NodeKind::City {
+                        inlets.entry(arc.to).or_default().push((i,Some(arc.segment)));
+                    }
+                }
+            }
+        }
+        self.grain_inlets = inlets;
         self.waterways = links;
         Ok(())
     }

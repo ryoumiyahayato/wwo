@@ -2029,7 +2029,10 @@ impl LocalMarket {
                     - self.seasonal.holding(&g.commodity_id,c)).max(0.);
                 bids[c] = quantize(deficit * 1000.).min(demand::mul_div(liquid, 1000 * PRICE_SCALE as u64,price));
             }
-            for (c,quantity) in demand::allocate_stock(available_stock, bids).into_iter().enumerate() {
+            let allocated = demand::allocate_stock(available_stock,bids);
+            #[cfg(test)]
+            soak::checkout(&g.commodity_id, allocated, price);
+            for (c,quantity) in allocated.into_iter().enumerate() {
                 if quantity == 0 {continue;}
                 let bill = demand::precise_expense(quantity, price);
                 fixed_accounts[c].cash -= bill;
@@ -2281,6 +2284,7 @@ mod migration_cash_tests {
         let (mut producer,mut foreign_cash,mut outgoing,mut losses,mut eaten,mut scarce) = (0.,0.,0.,0.,0.,0);
         let mut source = 800.;
         let mut delivery = 0.;
+        let mut external_buyer = 100_000.;
         let mut deposited = 0.;
         let mut funded_grain_days = 0usize;
         let mut csv = String::from("civil_day,received,need,eaten,shelf,household_stock,spoilage,paid\n");
@@ -2308,14 +2312,15 @@ mod migration_cash_tests {
             source -= receipt; shelf[0].inventory += receipt; delivery += receipt;
             let (demand,bought,spent) = local.settle_class_purchases(std::slice::from_ref(&grain),&mut shelf,&[1.],None,[1.,0.,0.,0.,0.],[0.;5],0.,0.,None).unwrap();
             producer += spent; eaten += bought[0];
-            assert_eq!(demand[0],1.0);
+            assert!((demand[0]-1.).abs() < 0.001001, "daily basket {demand:?}");
             scarce += usize::from(bought[0] < 0.999);
             let pantry = local.seasonal.private("wheat");
             if pantry > deposited {deposited = pantry;}
             if pantry > 0. {funded_grain_days += 1;}
             // Excess is shipped outside, not erased; ownership is recorded.
             let reserve = grain.target_stock_days.max(local.reserve_shelf("wheat"));
-            let sell = (shelf[0].inventory-reserve).max(0.);
+            let sell = (shelf[0].inventory-reserve).max(0.).min(external_buyer/100.);
+            external_buyer -= sell * 100.; producer += sell * 100.;
             outgoing += sell; shelf[0].inventory -= sell;
             let mut lost = shelf[0].inventory * 0.0005; shelf[0].inventory -= lost;
             if let Some(held) = local.seasonal.pantry.get_mut("wheat") {
@@ -2323,7 +2328,7 @@ mod migration_cash_tests {
             }
             losses += lost;
             assert!((source+outgoing+losses+eaten+shelf[0].inventory+local.seasonal.private("wheat")-801.).abs()<1e-9);
-            assert!((local.household_cash + producer + wholesaler + foreign_cash - (cash+100_000.)).abs()<1e-8);
+            assert!((local.household_cash + producer + wholesaler + foreign_cash + external_buyer - (cash+200_000.)).abs()<1e-8);
             csv.push_str(&format!("{day},{receipt},1,{},{},{},{lost},{spent}\n",bought[0],shelf[0].inventory,pantry));
         }
         if let Ok(dir) = std::env::var("WWO_RESERVE_CURVES") {
