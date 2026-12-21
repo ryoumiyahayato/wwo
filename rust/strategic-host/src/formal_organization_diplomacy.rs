@@ -26,7 +26,8 @@ pub struct Treaty {
     pub until_day: Option<u32>,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Conflict {
     #[default]
     Peace,

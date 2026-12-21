@@ -342,6 +342,13 @@ pub struct Import<'a> {
     pub base_bp: Option<u16>,
     pub comparisons: &'a [ComparableRate<'a>],
 }
+/// Flags describe current treaty entitlement, not a price or a permission to ship.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct CommercialTerms {
+    pub has_commercial_clause: bool,
+    pub most_favoured_nation: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DutyQuote {
     pub ad_valorem_bp: Option<u16>,
@@ -544,6 +551,28 @@ impl Ledger {
             })
             .collect()
     }
+    /// Importer grants these rights to goods from origin; the reverse is a separate query.
+    pub fn commercial_terms(&self, importer: &str, origin: &str) -> CommercialTerms {
+        let mut terms = CommercialTerms::default();
+        for (_, clause) in self.live() {
+            match clause {
+                Clause::Mfn { importer: a, origin: b } if a == importer && b == origin => {
+                    terms.most_favoured_nation = true;
+                    terms.has_commercial_clause = true;
+                }
+                Clause::DutyFree { importer: a, origin: b, .. }
+                | Clause::SpecificCap { importer: a, origin: b, .. }
+                | Clause::UnenumeratedCap { importer: a, origin: b, .. }
+                    if a == importer && b == origin => terms.has_commercial_clause = true,
+                Clause::CustomsUnion { a, b } if pair(a, b, importer, origin) => {
+                    terms.has_commercial_clause = true;
+                }
+                _ => {}
+            }
+        }
+        terms
+    }
+
     pub fn permits(&self, grantor: &str, visitor: &str, right: Right) -> bool {
         self.live().any(|(_,c)|matches!(c,Clause::Access{grantor:g,visitor:v,right:r} if g==grantor&&v==visitor&&*r==right))
     }

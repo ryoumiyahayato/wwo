@@ -84,6 +84,8 @@ pub mod regime;
 pub mod organization_activity;
 #[path = "formal_organization_diplomacy.rs"]
 pub mod organization_diplomacy;
+#[path = "formal_diplomacy_bridge.rs"]
+pub mod diplomacy_bridge;
 #[path = "formal_counter.rs"]
 pub mod counter;
 use organization_registration::{OrganizationDirectory, OrganizationMembers};
