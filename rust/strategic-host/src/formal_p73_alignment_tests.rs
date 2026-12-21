@@ -633,6 +633,7 @@ fn subpopulation_formal_45_plus_45() -> io::Result<()> {
     let mut world = bootstrap.create("british_isles_1900")?;
     assert_eq!(world.administrative_opening.market_regions.len(), 9058);
     assert_eq!(world.district_resources.districts.len(), 8722);
+    assert_eq!(world.macro_economy.local.len(), 344);
     assert_eq!(physical_stocks(&world).len(), 65);
     let midway = scratch.join("subpop-d45.wwob");
     let continuous = scratch.join("subpop-d90.wwob");
@@ -658,7 +659,9 @@ fn subpopulation_formal_45_plus_45() -> io::Result<()> {
     write_native_slot(&replay, &restored)?;
     let expected = std::fs::read(&continuous)?;
     assert!(expected.starts_with(b"WWOB\x02"));
-    assert_eq!(std::fs::read(&replay)?, expected);
+    let actual = std::fs::read(&replay)?;
+    assert!(actual == expected, "D90 native replay differs: continuous {} bytes, replay {} bytes, first byte difference {:?}",
+        expected.len(), actual.len(), expected.iter().zip(&actual).position(|(a, b)| a != b));
     eprintln!("SUBPOP REPLAY 45+45 bytes={} max_abs={max_absolute:e} max_relative={:e}",
         expected.len(), continuous_book.max_relative.max(replay_book.max_relative));
     Ok(())

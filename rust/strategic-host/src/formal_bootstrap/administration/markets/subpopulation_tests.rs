@@ -11,6 +11,7 @@ fn subpopulation_full_map_opening() -> io::Result<()> {
     let book = world.administrative_market_book().unwrap();
     assert_eq!(world.administrative_opening.market_regions.len(), 9058);
     assert_eq!(world.population.totals().len(), 151);
+    assert_eq!(world.macro_economy.local.len(), 344);
     let mut markets = BTreeMap::<_, u64>::new();
     for (center, node) in &book.nodes {
         *markets.entry(node.unit.as_str()).or_default() += node.population.residents;
@@ -66,7 +67,13 @@ fn subpopulation_full_map_opening() -> io::Result<()> {
             println!("SUBPOP GAP {pool} {n} -> {assigned}, district rows={}", plan.values().map(Vec::len).sum::<usize>());
         }
     }
-    let expected = [23_342_689, 13_841_367, 5_511_725, 16_271_347];
+    // Berar's separate railway enumeration specifies no district of
+    // residence and the atlas has no confirmed Berar boundary. Preserve the
+    // full balance without assigning these people a false home district.
+    let railway = "raj_berar_railway_passengers";
+    assert_eq!(world.population.resident_pool(railway), Some(52));
+    assert!(!book.district_shares.contains_key(railway));
+    let expected = [23_342_689, 13_841_367 - 52, 5_511_725, 16_271_347];
     for (unit, count) in alignment::GAP_UNITS.into_iter().zip(expected) {
         assert_eq!(regional.get(unit), Some(&count), "gap {unit}");
     }
@@ -78,8 +85,9 @@ fn subpopulation_full_map_opening() -> io::Result<()> {
     let snapshot = world.snapshot();
     let mut restored = bootstrap.restore_native(serde_json::from_value(snapshot.clone()).unwrap())?;
     restored.refresh_administrative_markets();
-    assert_eq!(restored.snapshot(), snapshot);
-    assert_eq!(restored.administrative_market_book().unwrap().district_shares, book.district_shares);
+    assert!(restored.snapshot() == snapshot, "D0 snapshot differs after reading");
+    assert!(restored.administrative_market_book().unwrap().district_shares == book.district_shares,
+        "D0 district projection differs after reading");
     Ok(())
 }
 
