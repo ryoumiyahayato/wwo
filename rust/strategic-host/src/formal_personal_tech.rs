@@ -38,7 +38,7 @@ impl InitialWorld {
         let mut trades = BTreeMap::<&str, BTreeSet<String>>::new();
         for method in crate::tech_pm::catalog().methods() {
             let trade = trades.entry(&method.recipe).or_default();
-            let mut pending = method.requires.clone();
+            let mut pending: Vec<_> = method.required_technologies().map(str::to_owned).collect();
             while let Some(id) = pending.pop() {
                 if trade.insert(id.clone()) {
                     pending.extend(catalog.technologies[&id].prerequisites.iter().cloned());
@@ -142,7 +142,7 @@ impl InitialWorld {
         let methods = catalog()
             .methods()
             .filter_map(|m| {
-                if !m.requires.iter().any(|id| tree[id].category == category) {
+                if !m.required_technologies().any(|id| tree[id].category == category) {
                     return None;
                 }
                 let status = if line.is_some_and(|l| l.current_id() == m.id) {
@@ -153,7 +153,7 @@ impl InitialWorld {
                 {
                     MethodStatus::Converting
                 } else {
-                    let researching = m.requires.iter().any(|id| current == Some(id.as_str()));
+                    let researching = m.required_technologies().any(|id| current == Some(id));
                     if !m.unlocked(self.clock, |id| {
                         current == Some(id) || self.technology_known_by(owner, id, self.clock.current_day())
                     }) {

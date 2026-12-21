@@ -330,7 +330,7 @@
       "category": "industry",
       "layer": "Layer1Blueprint",
       "requires": ["ironworks"],
-      "binding": {"kind":"existing_pm","ids":["steelworks.open_hearth"]},
+      "binding": {"kind":"existing_pm","ids":["steelworks.open_hearth"],"formal_activation":true},
       "trial": {"materials":["pig_iron","steel"],"tool":"sample_instruments","site":"foundry","skill":"foundry_worker","min_level":2,"recommended_scale":"operating_unit"}
     },
     {
@@ -594,7 +594,7 @@
       "category": "industry",
       "layer": "Layer1Blueprint",
       "requires": ["machine_tools"],
-      "binding": {"kind":"existing_pm","ids":["cotton_mill.electric","paper_mill.electric"]},
+      "binding": {"kind":"existing_pm","ids":["cotton_mill.electric","paper_mill.electric"],"formal_activation":true},
       "trial": {"materials":["machinery","paper"],"tool":"humidity_recorder","site":"mill_plant","skill":"mill_engineer","min_level":2,"recommended_scale":"operating_unit"}
     },
     {

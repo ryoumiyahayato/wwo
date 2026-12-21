@@ -45,6 +45,8 @@ pub struct ProductionMethod {
     pub name_zh: String,
     pub requires: Vec<String>,
     #[serde(skip)]
+    bridge_requires: BTreeSet<String>,
+    #[serde(skip)]
     pub available_from: u16,
     pub inputs_milli: BTreeMap<String, u32>,
     pub labor: Vec<Labor>,
@@ -95,7 +97,12 @@ impl<'a> ProductionShift<'a> {
 impl ProductionMethod {
     pub fn unlocked(&self, clock: GameClock, knows: impl Fn(&str) -> bool) -> bool {
         clock.current_date().year >= i64::from(self.available_from)
-            && self.requires.iter().all(|id| knows(id))
+            && self.required_technologies().all(&knows)
+    }
+
+    pub(crate) fn required_technologies(&self) -> impl Iterator<Item = &str> {
+        self.requires.iter().filter(|id| !self.bridge_requires.contains(*id))
+            .chain(&self.bridge_requires).map(String::as_str)
     }
 
     pub fn crew(&self) -> i64 {
@@ -124,6 +131,12 @@ impl ProductionMethodCatalog {
     }
 
     fn parse(data: &str) -> io::Result<Self> {
+        Self::parse_with_bridge(data, crate::tech_v2::catalog_audit::BRIDGE)
+    }
+
+    fn parse_with_bridge(data: &str, bridge: &str) -> io::Result<Self> {
+        let mut promoted = crate::tech_v2::catalog_audit::formal_pm_requirements(bridge)
+            .map_err(invalid)?;
         #[derive(Deserialize)]
         struct Market {
             commodities: Vec<Commodity>,
@@ -214,13 +227,21 @@ impl ProductionMethodCatalog {
                     return Err(bad());
                 }
             }
-            for key in &m.requires {
+            if let Some(gates) = promoted.remove(&m.id) {
+                if m.recipe == m.id || !m.requires.iter().any(|id| gates.contains(id)) {
+                    return Err(bad());
+                }
+                m.bridge_requires = gates;
+            }
+            let mut available_from = 0;
+            for key in m.required_technologies() {
                 let tech = tree
                     .technologies
                     .get(key)
                     .ok_or_else(|| invalid(format!("unknown technology: {key}")))?;
-                m.available_from = m.available_from.max(tech.available_from);
+                available_from = available_from.max(tech.available_from);
             }
+            m.available_from = available_from;
             let mass = |rows: &BTreeMap<String, u32>| -> io::Result<i128> {
                 let mut grams = 0;
                 for (id, &qty) in rows {
@@ -268,7 +289,7 @@ impl ProductionMethodCatalog {
             }
             methods.insert(m.id.clone(), m);
         }
-        if methods.is_empty()
+        if !promoted.is_empty() || methods.is_empty()
             || methods.values().any(|m| {
                 !methods
                     .get(&m.recipe)

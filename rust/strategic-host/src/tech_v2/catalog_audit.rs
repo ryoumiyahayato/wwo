@@ -62,6 +62,41 @@ pub fn verified_trial_result(id: &str) -> Result<(ResultClass, &str)> {
     }).as_ref().map_err(Clone::clone)?;
     table.get(id).map(|(k,v)|(*k,v.as_str())).ok_or_else(||format!("unregistered trial outcome: {id}"))
 }
+/// The only production methods promoted to the formal host in this wave.
+pub(crate) const FORMAL_PM_METHODS: [&str; 3] = [
+    "cotton_mill.electric", "paper_mill.electric", "steelworks.open_hearth",
+];
+
+/// Resolve operating knowledge from existing trainable blueprints, never from
+/// trial material IDs, proposed objects, held rows, or global milestones.
+/// The formal tech book tracks ownership, dates and actual prerequisite completion.
+pub(crate) fn formal_pm_requirements(json: &str) -> Result<BTreeMap<String, BTreeSet<String>>> {
+    let b: Bridge = decode("bridge", json)?;
+    let mut rows = BTreeMap::<String, BTreeSet<String>>::new();
+    for e in b.entries {
+        if !matches!(e.layer, Layer::Layer1Blueprint) {
+            continue;
+        }
+        let Binding::ExistingPm { ids, formal_activation: true } = e.binding else {
+            continue;
+        };
+        if ids.is_empty() || !ordered(&ids)
+            || ids.iter().any(|id| !FORMAL_PM_METHODS.contains(&id.as_str()))
+        {
+            return Err(format!("invalid formal production links: {}", e.tech_id));
+        }
+        for id in ids {
+            let gate = rows.entry(id).or_default();
+            gate.insert(e.tech_id.clone());
+            gate.extend(e.requires.iter().cloned());
+        }
+    }
+    if rows.keys().map(String::as_str).ne(FORMAL_PM_METHODS) {
+        return Err("missing promoted formal production link".into());
+    }
+    Ok(rows)
+}
+
 fn checked_auxiliary(b: &Bridge) -> Result<()> {
     match b.auxiliary_results.as_slice() {
         [a] if a.project_id == "timber_testing" && a.record_id == a.project_id
@@ -99,6 +134,8 @@ enum Layer {
 enum Binding {
     ExistingPm {
         ids: Vec<String>,
+        #[serde(default)]
+        formal_activation: bool,
     },
     Proposed {
         asset_kind: AssetKind,
@@ -404,7 +441,7 @@ pub fn audit_catalog(json: &str) -> Result<AuditCounts> {
             .map(|m| m.id.clone())
             .collect();
         match e.binding {
-            Binding::ExistingPm { ids } => {
+            Binding::ExistingPm { ids, .. } => {
                 ensure(
                     !ids.is_empty()
                         && ordered(&ids)

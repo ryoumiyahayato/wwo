@@ -335,9 +335,8 @@ impl InitialWorld {
         };
         let knows: BTreeSet<_> = options
             .methods()
-            .flat_map(|m| &m.requires)
+            .flat_map(ProductionMethod::required_technologies)
             .filter(|id| known(id))
-            .map(String::as_str)
             .collect();
         let knows = |id: &str| knows.contains(id);
         let decision = options.evaluate_supplied(
