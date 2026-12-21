@@ -361,6 +361,10 @@ impl ResourceDay {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn short_leg_coverage(&self)->(usize,usize) {
+        (self.slots.districts.len(),self.slots.collection.as_ref().map_or(0,BTreeMap::len))
+    }
     pub(crate) fn short_legs_active(&self)->bool {self.slots.collection.is_some()}
     pub(super) fn short_leg(&self,id:AdminId)->Option<super::short_legs::Leg> {
         self.slots.collection.as_ref()?.get(&id).copied()

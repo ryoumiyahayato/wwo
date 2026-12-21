@@ -635,13 +635,19 @@ fn short_legs_formal_d90_with_d45_restart() -> io::Result<()> {
     assert_eq!(world.administrative_opening.market_regions.len(),9058);
     assert_eq!(physical_stocks(&world).len(),65);
     let mut book=year::YearBook::default();
+    let counts=world.local_economic_inputs(&world.managed_residents(&BTreeMap::new())?).values()
+        .map(|row|row.resources.short_leg_coverage()).fold((0,0),|(x,y),(a,b)|(x+a,y+b));
+    assert!(counts.1>0 && counts.1<=counts.0);
+    eprintln!("SHORT_LEGS opening catchment_sources={} dry_segments={} pending_topology={}",counts.0,counts.1,counts.0-counts.1);
     let mut raw=0_f64;
     for day in 1..=90 {
         raw=raw.max(advance_observed(&mut world,day,"short_legs",Some(&mut book))?);
         if day==45 {write_native_slot(&output.join("d45.bin"),&world)?;}
     }
     let fees:i64=world.macro_economy.local.values().map(|n|n.short_legs.paid_centimes).sum();
-    assert!(fees>0);
+    let paid_markets=world.macro_economy.local.values().filter(|n|n.short_legs.paid_centimes>0).count();
+    assert!(fees>0 && paid_markets>0);
+    eprintln!("SHORT_LEGS paying_markets={paid_markets}");
     write_native_slot(&output.join("d90.bin"),&world)?;
     drop(world);
     let mut resumed=read_native_slot(&output.join("d45.bin"),&bootstrap)?;
