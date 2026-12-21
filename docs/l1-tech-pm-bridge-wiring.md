@@ -17,3 +17,8 @@
 - `formal_bridge_catalog_rejects_missing_promoted_link`：桥表单独的先决条件影响正式可用性，禁用必要绑定后目录失败，不默默退回旧逻辑。
 - `formal_bridge_facilities_switch_paid_bills_and_stop_without_new_input`：比较同一配方在有无技术的条件下的改造资格；从既有钱包出资，通过正式设施改造状态与正常投料入口；正、负场景都查货与账。
 - `formal_bridge_wwob_45_plus_45`：真实开局地图运行 45 天，比较存读立刻重编码；继续跑至 D90，与从 D45 读档复跑到 D90 的完整 WWOB 比字节。使用宿主现有的 65 实物账逻辑，同时报告最大绝对误差和相对误差。1900 开局 90 天内没有跨过这些技术的最早可用年份，技术切换因果由定向设施用例单独验证。
+
+## 已记录的验证
+
+- 正式 Linux 宿主 `cargo check --locked --lib --features winit/x11` 成功。相对原始 `8867f04a`，21 条既有告警逐条一致，新增 0。
+- 正式场景的现金、实物与 WWOB 结果等定向验收结束后单独记录；这里不把编译检查当作场景验收。
