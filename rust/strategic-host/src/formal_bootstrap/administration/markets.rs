@@ -168,6 +168,7 @@ pub struct MarketPopulation {
     pub residents: u64,
     pub(in crate::formal_bootstrap) urban_residents: u64,
     pub district_residents: BTreeMap<AdminId, u64>,
+    pub(in crate::formal_bootstrap) district_urban_residents: BTreeMap<AdminId, u64>,
     pub(in crate::formal_bootstrap) classes: [u64; 5],
     pub(in crate::formal_bootstrap) background: u64,
     pub annual_civilian_labor_hours: u64,
@@ -791,7 +792,8 @@ impl MarketBook {
             for (pool, residents, hours, needs, classes, background, ratio) in rows {
                 for (count, n) in population.classes.iter_mut().zip(classes) { *count += n; }
                 population.residents += residents;
-                if world.population.urban_household_pool(pool) { population.urban_residents += residents; }
+                let urban = world.population.urban_household_pool(pool);
+                if urban { population.urban_residents += residents; }
                 population.background += background;
                 population.annual_civilian_labor_hours += hours;
                 if let Some(rows) = district_shares.get(pool).and_then(|markets| markets.get(market.as_str())) {
@@ -800,11 +802,13 @@ impl MarketBook {
                         if n == 0 { continue; }
                         let labor = alignment::pro_rata(hours, assigned, assigned + n, residents);
                         *population.district_residents.entry(id).or_default() += n;
+                        if urban { *population.district_urban_residents.entry(id).or_default() += n; }
                         *population.district_hours.entry(id).or_default() += labor;
                         assigned += n;
                     }
                 } else if let Some(&district) = districts.get(pool) {
                     *population.district_residents.entry(district).or_default() += residents;
+                    if urban { *population.district_urban_residents.entry(district).or_default() += residents; }
                     *population.district_hours.entry(district).or_default() += hours;
                 }
                 for need in needs {
