@@ -43,7 +43,7 @@ impl Compass {
 
     pub(crate) fn target(&self, button: Mode, current: Mode) -> Option<Mode> {
         if !self.open || self.travel < 0.5 { return None; }
-        Some(if button == Mode::Political && current == button { Mode::Geographic } else { button })
+        Some(if current == button { Mode::Geographic } else { button })
     }
 }
 

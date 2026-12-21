@@ -8,7 +8,7 @@ use std::{cell::RefCell, time::Instant};
 #[serde(tag="event",rename_all="snake_case")]
 pub(crate) enum Event {
     Select { cpu_ms:f64, center:[f64;2], mpp:f64, selected:usize },
-    Readiness { wanted:usize, missing:usize, inflight:Option<Key>, selected_ready:bool },
+    Readiness { wanted:usize, missing:usize, visible_missing:usize, blended_missing:usize, inflight:Option<Key>, selected_ready:bool },
     Decode { kind:&'static str, key:Key, queue_ms:f64, worker_ms:f64, delivery_ms:f64, ok:bool },
     LayerUpload { layer:&'static str, cpu_ms:f64, bytes:usize, levels:u32 },
     WaterDispatch { groups:[u32;2] },

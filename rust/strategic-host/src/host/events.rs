@@ -19,6 +19,17 @@ const ACTIVE_FRAME: Duration = Duration::from_nanos(16_666_667);
 const IDLE_FRAME: Duration = Duration::from_nanos(33_333_334);
 
 impl Host {
+    pub(super) fn apply_window_mode(&self) {
+        let Some(window) = &self.window else { return; };
+        if self.config.background { return; }
+        // A queued focus or menu event can arrive after the user switched away.
+        #[cfg(windows)]
+        if !crate::desktop_start::is_foreground(window) { return; }
+        if window.fullscreen().is_some() != self.hud.fullscreen {
+            window.set_fullscreen(self.hud.fullscreen.then_some(winit::window::Fullscreen::Borderless(None)));
+        }
+    }
+
     pub(super) fn key(&mut self,key:Key) {
         self.country_click=None;
         if self.hud.floating.moving() {
@@ -519,7 +530,7 @@ impl Host {
             if let Some(prefix)=&self.trial.drag_capture {
                 let png=prefix.with_extension(format!("{:03}.png",i+1));
                 self.trial.captures.push_back(super::observe::ObservationCapture {
-                    id:format!("drag-{}",i+1), png, terrain_samples:false,
+                    id:format!("drag-{}",i+1), png, terrain_samples:false, live:false,
                 });
             }
             i+=1;if i<steps{self.trial.movement=Some((from,to,steps,i,wheel));}
@@ -695,12 +706,19 @@ impl ApplicationHandler<HostEvent> for Host {
     }
     fn resumed(&mut self,event_loop:&ActiveEventLoop) {
         if self.renderer.is_some(){return;}
+        #[cfg(windows)]
+        let previous = crate::desktop_start::foreground_window();
         let result=(|| -> Result<_,Box<dyn std::error::Error>>{
             let window=if self.config.offscreen() {None} else {
                 let mut attributes=Window::default_attributes().with_title(crate::build_identity::window_title())
                     .with_visible(false)
-                    .with_inner_size(PhysicalSize::new(VIEW_SIZE[0],VIEW_SIZE[1])).with_min_inner_size(LogicalSize::new(800.,480.))
-                    .with_fullscreen((self.hud.fullscreen&&!self.config.background).then_some(winit::window::Fullscreen::Borderless(None)));
+                    .with_inner_size(PhysicalSize::new(VIEW_SIZE[0],VIEW_SIZE[1])).with_min_inner_size(LogicalSize::new(800.,480.));
+                // winit 0.30.12 forces activation via synthetic Alt input if
+                // fullscreen is set at creation, even on a hidden Win32 window.
+                #[cfg(windows)]
+                { attributes=attributes.with_active(false); }
+                #[cfg(not(windows))]
+                { attributes=attributes.with_fullscreen((self.hud.fullscreen&&!self.config.background).then_some(winit::window::Fullscreen::Borderless(None))); }
                 if self.config.background {attributes=attributes.with_active(false).with_position(winit::dpi::PhysicalPosition::new(10000,10000));}
                 Some(Arc::new(event_loop.create_window(attributes)?))
             };
@@ -823,6 +841,10 @@ impl ApplicationHandler<HostEvent> for Host {
                     }
                 }
                 if let Some(window) = &self.window {
+                    #[cfg(windows)]
+                    if self.config.background { window.set_visible(true); }
+                    else { crate::desktop_start::show_main_window(window, previous); }
+                    #[cfg(not(windows))]
                     window.set_visible(true);
                 }
                 #[cfg(windows)]
@@ -1296,6 +1318,8 @@ impl ApplicationHandler<HostEvent> for Host {
                 }
             }
             WindowEvent::KeyboardInput{event,..} if event.state==ElementState::Pressed && !event.repeat=>self.key(event.logical_key),
+            #[cfg(windows)]
+            WindowEvent::Focused(true)=>self.apply_window_mode(),
             WindowEvent::Focused(false)=>{if let Some(m)=self.meeting_mut(){m.cancel();self.dirty=true;}
                 if let Some(view) = &mut self.battle_view {view.clear_controls();}
                 self.drag=None;self.country_click=None;self.hud.volume_drag=false;self.dirty|=self.hud.clock_drag.take().is_some();

@@ -403,8 +403,7 @@ fn flag_weight(mpp: f32) -> f32 {
     return mix(.92,1.,smoothstep(log(3000.),log(5500.),scale));
 }
 fn flag_slot(pose:vec4f) -> u32 {
-    let size=textureDimensions(flags);
-    return u32(select(pose.z,pose.w,size.y*2u<size.x));
+    return u32(pose.z);
 }
 fn political_flag(slot:u32, uv:vec2f) -> vec4f {
     if slot==0u || slot>255u { return vec4f(0.); }
@@ -539,7 +538,7 @@ fn flag_page(row:i32,count:u32,level:u32,unit:vec2f,aspect:f32) -> vec4f {
 fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
     let source=flag_pose(3,i32(controller));
     let slot=flag_slot(flag_pose(2,i32(controller)));
-    if textureDimensions(flag_poses).x>16u && source.x>0. {
+    if source.x>0. {
         let east=bounds.z+select(0.,360.,bounds.z<bounds.x);
         var anchor=center;
         var span=vec2f(east,bounds.w)-bounds.xy;
@@ -557,7 +556,12 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
         let metric=max(.001,cos(radians(anchor.y)));
         let extent=vec2f(span.x*metric/source.y,span.y);
         let pennant=source.z>0.;
-        let h=max(select(max(extent.x,extent.y),.32*min(extent.x,extent.y),pennant),.000001);
+        // Fit the complete colour sequence of plain stripes to the land.
+        // Other artwork retains its original aspect and cover placement.
+        var cover=max(extent.x,extent.y);
+        if source.w>0. {cover=extent.x;}
+        if source.w<0. {cover=extent.y;}
+        let h=max(select(cover,.32*min(extent.x,extent.y),pennant),.000001);
         let d=ll.x-anchor.x;
         let mid=anchor.y-select(0.,.05*extent.y,pennant);
         let unit=vec2f((d-360.*round(d/360.))*metric,mid-ll.y)/h+vec2f(source.y,1.)*.5;
@@ -566,27 +570,32 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
             return vec4f(backing,1.);
         }
         let row=i32(source.x);
-        let header=directory_word(u32(row)*258u);
+        var header=0u;
+        if textureDimensions(flag_poses).x>16u {header=directory_word(u32(row)*258u);}
         // Match the Rust cache. Reuse the finest scale on each side of the fade midpoint.
         let band=select(625.,937.5,mpp>=937.5);
         let ink_mpp=select(mpp,band,view.viewport.w==1. && mpp<1250. && view.administration.x!=0u);
         let level=u32(max(0.,min(63.,ceil(log2(h*111195./ink_mpp)*4.))-f32(header>>16u)));
         let count=header&65535u;
-        // Keep a single scale throughout the gesture. Look up the known
-        // complete level first instead of searching for missing pages per pixel.
-        var preferred=level;
-        if view.road_layer.z!=0u {
+        // Reuse a cached exact level on the return trip. Don't magnify a
+        // small globe fragment past the resolution of the resident atlas.
+        var texel=flag_page(row,count,level,unit,source.y);
+        if texel.a<0. && view.road_layer.z!=0u {
             let prior=bitcast<f32>(view.road_layer.z);
-            preferred=u32(clamp(ceil(log2(h*111195./prior)*4.),0.,63.));
+            let previous=u32(clamp(ceil(log2(h*111195./prior)*4.),0.,63.));
+            if previous!=level && exp2(f32(previous)*.25)>=f32(textureDimensions(flags).y)/16. {
+                texel=flag_page(row,count,previous,unit,source.y);
+            }
         }
-        var texel=flag_page(row,count,preferred,unit,source.y);
-        if texel.a<0. && preferred!=level {texel=flag_page(row,count,level,unit,source.y);}
         if texel.a>=0. {
             if pennant {return vec4f(texel.rgb+backing*(1.-texel.a),1.);}
             return vec4f(texel.rgb/max(texel.a,1./255.),texel.a);
         }
-        // Never stretch an icon from the HUD atlas across a country.
-        return vec4f(backing,1.);
+        // The resident mip has centred, aspect-fitted artwork in 2:1 cells.
+        let fit=min(vec2f(1.),vec2f(source.y*.5,2./source.y));
+        let uv=clamp(unit/vec2f(source.y,1.),vec2f(0.),vec2f(1.));
+        let mip=political_flag(slot,vec2f(.5)+(uv-.5)*fit);
+        return vec4f(mix(backing,mip.rgb,mip.a),1.);
     }
     let flag=political_flag(slot,cover_uv(bounds,center,ll));
     return flag;
@@ -595,7 +604,12 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
 fn terrain_print(ground:vec3f, pigment:vec3f) -> vec3f {
     let paper=clamp(ground,vec3f(0.),vec3f(1.));
     let light=dot(paper,vec3f(.2126,.7152,.0722));
-    return pigment*(.48+.70*light);
+    // Leave headroom in white ink and retain terrain relief in black ink.
+    let high=max(pigment.r,max(pigment.g,pigment.b));
+    let low=min(pigment.r,min(pigment.g,pigment.b));
+    let printed=pigment*(.48+.70*light);
+    let white=mix(printed,pigment*(.48+.51*light),smoothstep(.8,1.,low));
+    return mix(vec3f(.08+.20*light),white,smoothstep(0.,.22,high));
 }
 // Reserved occupation bits 18..20 select read-only daily thematic ink.
 // The legal/control fields and the national display slot in bits 24..31 stay intact.

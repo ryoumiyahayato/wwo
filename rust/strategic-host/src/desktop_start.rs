@@ -42,6 +42,48 @@ pub(crate) fn configured_data() -> io::Result<Option<PathBuf>> {
 
 static SPLASH_CLOSED: AtomicBool = AtomicBool::new(false);
 static SPLASH_HWND: AtomicIsize = AtomicIsize::new(0);
+static START_FOREGROUND: OnceLock<isize> = OnceLock::new();
+
+pub(crate) fn foreground_window() -> isize {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetForegroundWindow() -> *mut c_void;
+    }
+    unsafe { GetForegroundWindow() as isize }
+}
+
+fn window_handle(window: &winit::window::Window) -> Option<isize> {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let RawWindowHandle::Win32(handle) = window.window_handle().ok()?.as_raw() else { return None; };
+    Some(handle.hwnd.get())
+}
+
+pub(crate) fn is_foreground(window: &winit::window::Window) -> bool {
+    window_handle(window) == Some(foreground_window())
+}
+
+/// The hidden main window is created inactive. Only transfer focus from our
+/// original launcher while it remains in front. The splash never activates.
+pub(crate) fn show_main_window(window: &winit::window::Window, previous: isize) {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn SetForegroundWindow(hwnd: *mut c_void) -> i32;
+        fn SetWindowPos(hwnd: *mut c_void, after: *mut c_void, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
+    }
+    window.set_visible(true);
+    let Some(hwnd) = window_handle(window) else { return; };
+    let expected = START_FOREGROUND.get().copied().unwrap_or(previous);
+    let foreground = foreground_window();
+    if foreground == hwnd { return; }
+    if foreground != 0 && foreground == expected {
+        unsafe { SetForegroundWindow(hwnd as *mut c_void); }
+    } else {
+        // SW_SHOWNOACTIVATE alone can still cover the app the user switched to.
+        const HWND_BOTTOM: *mut c_void = 1usize as *mut c_void;
+        const KEEP_BOUNDS_NO_ACTIVATE: u32 = 0x0001 | 0x0002 | 0x0010;
+        unsafe { SetWindowPos(hwnd as *mut c_void, HWND_BOTTOM, 0, 0, 0, 0, KEEP_BOUNDS_NO_ACTIVATE); }
+    }
+}
 
 pub(crate) fn close_splash_if_open() {
     SPLASH_CLOSED.store(true, Ordering::SeqCst);
@@ -184,6 +226,7 @@ fn focus_existing_wwo_window() -> bool {
         fn GetClassNameW(hwnd: *mut c_void, buf: *mut u16, max: i32) -> i32;
         fn GetWindowTextW(hwnd: *mut c_void, buf: *mut u16, max: i32) -> i32;
         fn IsIconic(hwnd: *mut c_void) -> i32;
+        fn IsWindowVisible(hwnd: *mut c_void) -> i32;
         fn ShowWindow(hwnd: *mut c_void, cmd: i32) -> i32;
         fn SetForegroundWindow(hwnd: *mut c_void) -> i32;
     }
@@ -196,6 +239,12 @@ fn focus_existing_wwo_window() -> bool {
         let title = if tlen > 0 { String::from_utf16_lossy(&title_buf[..tlen as usize]) } else { String::new() };
         if class_name == "WWOStartupSplash" || title.starts_with("WWO |") || title == "WWO 运行诊断" {
             let found = unsafe { &mut *(lparam as *mut isize) };
+            // A repeated launch must not show the hidden renderer or activate
+            // a splash. Only a visible application window is a focus target.
+            if class_name == "WWOStartupSplash" || unsafe { IsWindowVisible(hwnd) } == 0 {
+                *found = -1;
+                return 1;
+            }
             *found = hwnd as isize;
             return 0;
         }
@@ -204,6 +253,7 @@ fn focus_existing_wwo_window() -> bool {
     let mut found: isize = 0;
     unsafe {
         EnumWindows(find_proc, (&mut found as *mut isize) as isize);
+        if found == -1 { return true; }
         if found != 0 {
             let hwnd = found as *mut c_void;
             ShowWindow(hwnd, if IsIconic(hwnd) != 0 { 9 } else { 5 });
@@ -220,6 +270,7 @@ pub(crate) struct StartupSplash {
 
 impl StartupSplash {
     pub(crate) fn show() -> Self {
+        START_FOREGROUND.get_or_init(foreground_window);
         SPLASH_CLOSED.store(false, Ordering::SeqCst);
         SPLASH_HWND.store(0, Ordering::SeqCst);
         let worker = thread::Builder::new().name("WWO splash".into()).spawn(move || {
@@ -397,13 +448,14 @@ fn run_splash_window() {
     let x = unsafe { (GetSystemMetrics(0) - w) / 2 };
     let y = unsafe { (GetSystemMetrics(1) - h) / 2 };
     const WS_POPUP: u32 = 0x8000_0000;
-    const WS_VISIBLE: u32 = 0x1000_0000;
+    const WS_EX_NOACTIVATE: u32 = 0x0800_0000;
+    const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
     let hwnd = unsafe {
         CreateWindowExW(
-            0x0000_0080, // WS_EX_TOOLWINDOW
+            WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             class_name.as_ptr(),
             title.as_ptr(),
-            WS_POPUP | WS_VISIBLE,
+            WS_POPUP,
             x, y, w, h,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
@@ -420,6 +472,17 @@ fn run_splash_window() {
         unsafe { DestroyWindow(hwnd); }
         return;
     }
+    // Show without activation, and below other applications if the user
+    // switched away while the worker was starting.
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn SetWindowPos(hwnd: *mut c_void, after: *mut c_void, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
+    }
+    let foreground = foreground_window();
+    let switched = foreground == 0 || Some(&foreground) != START_FOREGROUND.get();
+    let after = if switched { 1usize as *mut c_void } else { std::ptr::null_mut() };
+    const SHOW_NO_ACTIVATE: u32 = 0x0040 | 0x0010 | 0x0002 | 0x0001;
+    unsafe { SetWindowPos(hwnd, after, 0, 0, 0, 0, SHOW_NO_ACTIVATE); }
     let mut msg = unsafe { std::mem::zeroed::<Msg>() };
     while unsafe { GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) } > 0 {
         unsafe {

@@ -234,9 +234,9 @@ impl Host {
                 self.feedback.clear();
             }
             HudCommand::Fullscreen=>{
-                if let Some(window)=&self.window {
+                if self.window.is_some() {
                     self.hud.fullscreen=!self.hud.fullscreen;
-                    if !self.config.background {window.set_fullscreen(self.hud.fullscreen.then_some(winit::window::Fullscreen::Borderless(None)));}
+                    self.apply_window_mode();
                     self.save_interface();
                 }
             }

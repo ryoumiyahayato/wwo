@@ -815,8 +815,16 @@ impl Rivers {
         let opacity = (1. - t * t * (3. - 2. * t)) * 0.82;
         let color = [58, 107, 124, (opacity * 255.).round() as u8];
         let scale = EARTH / camera.mpp;
-        let project = |point| {
-            let [x, y, z] = axes.map(|axis| dot(point, axis));
+        // The azimuthal correction expands offsets from the origin. Reject
+        // segments already beyond the same edge in orthographic space before
+        // evaluating two hypot/atan2 pairs. Include the origin for shifted
+        // viewports, plus a pixel for the f32 source coordinates.
+        let left = (-3. - center[0]).min(0.) / scale;
+        let right = (w + 3. - center[0]).max(0.) / scale;
+        let bottom = (center[1] - h - 3.).min(0.) / (scale * pitch);
+        let top = (center[1] + 3.).max(0.) / (scale * pitch);
+        let project = |point, x: f64, y: f64| {
+            let z = dot(point, axes[2]);
             if z <= 0. {
                 return None;
             }
@@ -833,7 +841,16 @@ impl Rivers {
                 continue;
             }
             for &[a, b] in &cell.segments {
-                let (Some(a), Some(b)) = (project(a.map(f64::from)), project(b.map(f64::from)))
+                let (a, b) = (a.map(f64::from), b.map(f64::from));
+                let (ax, bx) = (dot(a, axes[0]), dot(b, axes[0]));
+                if (ax < left && bx < left) || (ax > right && bx > right) {
+                    continue;
+                }
+                let (ay, by) = (dot(a, axes[1]), dot(b, axes[1]));
+                if (ay < bottom && by < bottom) || (ay > top && by > top) {
+                    continue;
+                }
+                let (Some(a), Some(b)) = (project(a, ax, ay), project(b, bx, by))
                 else {
                     continue;
                 };

@@ -8,6 +8,14 @@ pub(super) struct WheelZoom {
     steps: f64,
 }
 
+impl WheelZoom {
+    pub(super) fn destination(&self, current: &Camera, size: [u32; 2]) -> Camera {
+        let mut next = current.clone();
+        next.zoom(self.anchor, 1.22f64.powf(-self.steps), size);
+        next
+    }
+}
+
 impl Host {
     pub(super) fn available(&self,object:Object)->bool {
         let day=self.state.date.to_string();

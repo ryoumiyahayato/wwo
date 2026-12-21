@@ -34,7 +34,6 @@ const HEADER: usize = 258;
 const DIRECTORY: usize = 36;
 const PACKED: u32 = SLOT / 2;
 const ROWS: u32 = PACKED + 4;
-const FAR_COUNT: usize = 448;
 const SOLID: u32 = 0xff00_0000;
 const RAW: u32 = 1 << 23;
 const UNIT: usize = 1024;
@@ -175,6 +174,7 @@ pub(super) struct Pages {
     recent: BTreeMap<Key, u64>,
     generation: u64,
     last: Option<ViewKey>,
+    warming: Option<Camera>,
     coverage: Option<(u64, f64, [f64; 4])>,
 }
 
@@ -229,7 +229,7 @@ impl Plan {
                 let mut emit = |owner: usize,
                                 [west, south, mut east, north]: [f32; 4],
                                 [a, b, c, d]: [f32; 4]| {
-                    let [source, aspect, pennant, _] = flags[owner].vector;
+                    let [source, aspect, pennant, stripes] = flags[owner].vector;
                     if source == 0. {
                         return true;
                     }
@@ -272,6 +272,10 @@ impl Plan {
                             let height = if pennant > 0. {
                                 mid -= 0.05 * (north - south);
                                 0.32 * (north - south).min(width_as_height)
+                            } else if stripes > 0. {
+                                width_as_height
+                            } else if stripes < 0. {
+                                height
                             } else {
                                 height.max(width_as_height)
                             }
@@ -428,6 +432,7 @@ impl Pages {
             recent: BTreeMap::new(),
             generation: 0,
             last: None,
+            warming: None,
             coverage: None,
         }
     }
@@ -443,14 +448,30 @@ impl Pages {
         self.snapshot = None;
         self.planning = None;
         self.last = None;
+        self.warming = None;
         self.coverage = None;
     }
 
-    pub fn resume(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, flags: &[FlagUniform]) {
-        if self.ink.width() == 16 && self.capacity > 0 {
-            self.repack(device, queue, flags, 0);
-            self.advance(device, queue, flags, true);
+    // Hold a moving target long enough for the asynchronous scan to finish.
+    // Coalesce wheel notches, but switch to the actual view immediately at rest.
+    pub fn warm_view(&mut self, target: Option<&Camera>) -> Option<Camera> {
+        let Some(next) = target else {
+            self.warming = None;
+            return None;
+        };
+        if self.warming.as_ref().is_none_or(|old| {
+            let band = |mpp: f64| {
+                let start = crate::flag_territory::FLAG_START_MPP;
+                if mpp < start * 1.5 { 0 } else if mpp < start * 2. { 1 } else { 2 }
+            };
+            self.planning.is_none() && (!self.missing_visible()
+                || band(next.mpp) != band(old.mpp)
+                || !(0.625..1.6).contains(&(next.mpp / old.mpp))
+                || old.axes[2].iter().zip(next.axes[2]).any(|(a,b)| (a-b).abs()*EARTH > old.mpp*64.))
+        }) {
+            self.warming = Some(next.clone());
         }
+        self.warming.clone()
     }
 
     pub fn usage(&self) -> [usize; 3] {
@@ -621,32 +642,20 @@ impl Pages {
         self.last = Some(key);
         self.coverage = coverage.map(|area| (version, ink_mpp, area));
         self.required = required;
-        // Hysteresis keeps a short pan from reallocating the atlas.
-        // A return to the whole globe releases the larger allocation.
-        let far = camera.mpp >= 10_000. && wanted.len() <= FAR_COUNT;
-        let capacity = if far && (self.capacity <= FAR_COUNT || wanted.len() <= FAR_COUNT - 32) {
-            FAR_COUNT
-        } else {
-            COUNT
-        };
-        let shrinking = capacity < self.capacity;
+        // Page numbers are logical. Only packed bytes allocate GPU space.
+        // Keep hot fragments across a return to the globe or a mode switch.
         let restore = self.ink.width() == 16;
-        if shrinking || restore {
-            self.resident.retain(|key, _| wanted.contains(key));
-            self.packed.retain(|key, _| wanted.contains(key));
-            self.recent.retain(|key, _| wanted.contains(key));
-        }
-        self.capacity = capacity;
-        if shrinking || restore {
+        self.capacity = COUNT;
+        if restore {
             self.repack(device, queue, flags, 0);
         }
-        if self.wanted != wanted || self.bias != bias || shrinking || restore {
+        if self.wanted != wanted || self.bias != bias || restore {
             self.generation += 1;
             for key in self.resident.keys().filter(|k| wanted.contains(k)) {
                 self.recent.insert(*key, self.generation);
             }
             self.wanted = wanted;
-            let rebias = self.bias != bias || shrinking || restore;
+            let rebias = self.bias != bias || restore;
             self.bias = bias;
             self.advance(device, queue, flags, rebias);
         } else if self.pending() {
@@ -689,7 +698,10 @@ impl Pages {
         if let Some((trees, batches)) = self.job.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.job = None;
             self.trees = trees;
-            for batch in batches {
+            // A worker returns many small SVG groups. Compute free ranges
+            // once for their combined upload, not once per drawing.
+            {
+                let batch: Batch = batches.into_iter().flatten().collect();
                 // Retain the preceding scale until the incoming pixels actually
                 // need those slots. Never evict an exact current-view page.
                 let incoming = batch

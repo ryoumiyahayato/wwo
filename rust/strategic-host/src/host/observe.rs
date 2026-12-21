@@ -39,6 +39,7 @@ pub(super) struct ObservationCapture {
     pub(super) id: String,
     pub(super) png: PathBuf,
     pub(super) terrain_samples: bool,
+    pub(super) live: bool,
 }
 
 impl ObservationCapture {
@@ -464,6 +465,7 @@ impl Host {
                     self.trial.captures.push_back(ObservationCapture {
                         id:input.id,png:path.with_file_name(format!("{}.png",input.label)),
                         terrain_samples:self.config.terrain_review || input.value=="terrain-samples",
+                        live:input.value=="live" && !self.config.terrain_review && !self.trial.timing,
                     });
                     self.dirty=true;
                     return;

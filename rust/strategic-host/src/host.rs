@@ -1581,18 +1581,27 @@ impl Host {
         let timing_frame=self.trial.timing_frame(capture.is_some());
         let city_plan=self.city_models.as_mut().filter(|_|show_city_plan).and_then(|catalogue|
             catalogue.plan_mesh(&self.camera,self.size,self.mode,geographic_detail,view.road_layer[0]<2,written_world,&self.events));
-        // The atlas is indexed by territory, independent of screen position. Hold its
-        // last complete resolution during a wheel gesture, then refine at rest.
-        if (self.wheel_zoom.is_some() || self.focus.is_some()) && capture.is_none() && !changed_frames {
-            view.road_layer[2]=renderer.previous_ink_scale().to_bits();
-        }
+        // Plan for the queued destination without moving the actual camera.
+        // A live observer screenshot must show the same fallback as the player.
+        // Ordinary screenshots and audits still require the complete directory.
+        let live=audit_png.is_none() && !player_capture && self.trial.captures.front().is_some_and(|r|r.live);
+        let settled_capture=capture.is_some() && !live;
+        let ink_target = if !settled_capture && !changed_frames && self.mode==Mode::Political {
+            self.wheel_zoom.as_ref().map(|z|z.destination(&self.camera,self.size)).or_else(||{
+                let focus=self.focus.as_ref()?;
+                let mut target=self.camera.clone();
+                target.focus_toward(focus.target,1.,focus.mpp);
+                Some(target)
+            })
+        } else { None };
+        if ink_target.is_some() { view.road_layer[2]=renderer.previous_ink_scale().to_bits(); }
         crate::map_timing::timed("political_overview", || renderer.update_overview(
-            self.base.as_mut().unwrap(),&view,&self.camera,self.size,&self.index,&self.flag_frames));
+            self.base.as_mut().unwrap(),&view,&self.camera,self.size,&self.index,&self.flag_frames,ink_target.as_ref()));
         // Interactive frames may reuse ink from the same flag. Only readbacks
         // need to wait for the complete current directory.
         if !loading && self.config.audit_output.is_none() &&
-            (renderer.awaiting_flag_ink() || (capture.is_some() && self.flag_frames.borders_pending())) {
-            if capture.is_some() {
+            (renderer.awaiting_flag_ink() || (settled_capture && self.flag_frames.borders_pending())) {
+            if settled_capture {
                 crate::map_timing::stage_end("deferred_for_flags",self.trial.timing_frame(false).map(|_|now));
                 self.dirty=true;
                 return Ok(false);

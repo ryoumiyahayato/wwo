@@ -128,6 +128,30 @@ fn sample_bilinear_rgba(
     ]
 }
 
+// Only artwork constant along an entire axis can be extended past that
+// edge without cropping a motif. Determine this once per distinct SVG.
+fn stripe_axis(tree: &resvg::usvg::Tree) -> f32 {
+    use resvg::tiny_skia::{Pixmap, Transform};
+    const W: usize = 96;
+    const H: usize = 64;
+    let mut sample = Pixmap::new(W as u32, H as u32).unwrap();
+    let size = tree.size();
+    let tr = Transform::from_scale(W as f32 / size.width(), H as f32 / size.height());
+    resvg::render(tree, tr, &mut sample.as_mut());
+    let pixels = sample.pixels();
+    let (mut vertical, mut horizontal) = (true, true);
+    for y in 1..H - 1 {
+        for x in 1..W - 1 {
+            let p = pixels[y * W + x];
+            if p.alpha() != 255 { return 0.; }
+            vertical &= p == pixels[W + x];
+            horizontal &= p == pixels[y * W + 1];
+            if !vertical && !horizontal { return 0.; }
+        }
+    }
+    f32::from(vertical) - f32::from(horizontal)
+}
+
 impl PoliticalVisuals {
     pub(super) fn bind_historical_flags(&mut self, world: &World) -> io::Result<()> {
         let registry: Registry = serde_json::from_str(FLAGS)?;
@@ -296,7 +320,7 @@ impl PoliticalVisuals {
                     // The transparent notch between the pennants must not
                     // occupy the entire centre of a narrow land component.
                     let pennant = key == "nepal_historical_pennants";
-                    entry.insert([(i + 1) as f32, size.width() / size.height(), f32::from(pennant), 0.]);
+                    entry.insert([(i + 1) as f32, size.width() / size.height(), f32::from(pennant), stripe_axis(&tree)]);
                 }
                 row.vector = sizes[&i];
             }
