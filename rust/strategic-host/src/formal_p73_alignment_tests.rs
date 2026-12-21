@@ -624,3 +624,42 @@ fn p495c_britain() -> io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn subpopulation_formal_45_plus_45() -> io::Result<()> {
+    let map = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("installed map"));
+    let scratch = PathBuf::from(std::env::var_os("WWO_SUBPOP_RUN_DIR").expect("fresh run directory"));
+    let bootstrap = WorldBootstrap::load_from(&map)?;
+    let mut world = bootstrap.create("british_isles_1900")?;
+    assert_eq!(world.administrative_opening.market_regions.len(), 9058);
+    assert_eq!(world.district_resources.districts.len(), 8722);
+    assert_eq!(physical_stocks(&world).len(), 65);
+    let midway = scratch.join("subpop-d45.wwob");
+    let continuous = scratch.join("subpop-d90.wwob");
+    let replay = scratch.join("subpop-d90-replay.wwob");
+    let mut continuous_book = year::YearBook::default();
+    let mut replay_book = year::YearBook::default();
+    let mut max_absolute = 0f64;
+    for day in 1..=90 {
+        max_absolute = max_absolute.max(advance_observed(&mut world, day, "subpop-continuous", Some(&mut continuous_book))?);
+        world.validate_banknotes()?;
+        if day == 45 {
+            write_native_slot(&midway, &world)?;
+        }
+    }
+    write_native_slot(&continuous, &world)?;
+    drop(world);
+    let mut restored = read_native_slot(&midway, &bootstrap)?;
+    assert_eq!(restored.clock().snapshot().total_minutes, 45 * MINUTES_PER_DAY);
+    for day in 46..=90 {
+        max_absolute = max_absolute.max(advance_observed(&mut restored, day, "subpop-replay", Some(&mut replay_book))?);
+        restored.validate_banknotes()?;
+    }
+    write_native_slot(&replay, &restored)?;
+    let expected = std::fs::read(&continuous)?;
+    assert!(expected.starts_with(b"WWOB\x02"));
+    assert_eq!(std::fs::read(&replay)?, expected);
+    eprintln!("SUBPOP REPLAY 45+45 bytes={} max_abs={max_absolute:e} max_relative={:e}",
+        expected.len(), continuous_book.max_relative.max(replay_book.max_relative));
+    Ok(())
+}

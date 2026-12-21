@@ -5,6 +5,7 @@ use super::*;
 type DistrictMarkets = BTreeMap<AdminId, (String, Arc<MarketScope>)>;
 type Centers = BTreeMap<AdminId, String>;
 type Shares = BTreeMap<String, Vec<(String, u64)>>;
+pub(super) type DistrictShares = BTreeMap<String, BTreeMap<String, Vec<(AdminId, u64)>>>;
 
 // Read only the physical areas and the historical label crosswalk. Neither
 // regional headcounts nor balances are taken from this reference: the loaded
@@ -13,6 +14,7 @@ type Shares = BTreeMap<String, Vec<(String, u64)>>;
 struct Sources {
     areas: BTreeMap<AdminId, (f64, f64)>,
     historical: BTreeMap<String, String>,
+    settlement: BTreeMap<AdminId, u64>,
 }
 
 fn sources() -> &'static Sources {
@@ -56,6 +58,9 @@ fn sources() -> &'static Sources {
         .expect("validated regional land registry");
         for (id, _, _, _, crops, forest, pasture, coast) in area.districts {
             source.areas.insert(id, (crops, crops + forest + pasture + coast));
+            if let Some(weight) = settlement_weight(id, crops, forest, pasture) {
+                source.settlement.insert(id, weight);
+            }
         }
         let countries: Countries = serde_json::from_slice(include_bytes!(
             "../../../../../../data/world_map/historical/historical_admin1_1900.json"
@@ -87,6 +92,56 @@ fn sources() -> &'static Sources {
             }
         }
         source
+    })
+}
+
+// These weights distribute an existing balance; they are not a census or
+// a productivity multiplier. Do not add coastal kilometres to square km.
+fn settlement_weight(id: AdminId, crops: f64, forest: f64, pasture: f64) -> Option<u64> {
+    use crate::resource_geography::{Coverage, district_natural_traits};
+    let traits = district_natural_traits(id)?;
+    if matches!(traits.coverage, Coverage::Aggregate | Coverage::ZeroOverlap | Coverage::ZeroUnresolved) {
+        return None;
+    }
+    let dry_land = crops + forest + pasture;
+    if dry_land <= 0. {
+        return None;
+    }
+    let farm = 0.25 + 0.75 * traits.soil_fertility_index.unwrap_or(0.5);
+    let water = 0.25 + 0.75 * traits.water_availability_index.unwrap_or(0.5);
+    let desert = 1.0 - 0.9 * traits.desert_fraction.unwrap_or(0.);
+    let frost = 1.0 - 0.9 * traits.permafrost_fraction.unwrap_or(0.);
+    let slope = 1.0 / (1.0 + traits.mean_slope_deg.unwrap_or(0.) / 30.);
+    let coast = 1.0 + 0.35 * traits.coastal_fraction.unwrap_or(0.);
+    let base = crops * (1. + farm) + pasture * 0.35 + forest * 0.08;
+    Some((100. * base * water * desert * frost * slope * coast).round().max(1.) as u64)
+}
+
+fn district_weights(ids: &[AdminId], centers: &Centers) -> BTreeMap<String, Vec<(AdminId,u64)>> {
+    let mut result = BTreeMap::<String, Vec<_>>::new();
+    for &id in ids {
+        if let Some(&weight) = sources().settlement.get(&id) {
+            result.entry(centers[&id].clone()).or_default().push((id, weight));
+        }
+    }
+    for rows in result.values_mut() {
+        rows.sort_unstable_by_key(|&(id, weight)| (weight, id));
+    }
+    result
+}
+
+// Exact integer partition of residents and hours within one market. The
+// source roster and the cohorts stay whole; no resident is cloned or posted.
+pub(super) fn district_portions(total: u64, rows: &[(AdminId, u64)]) -> impl Iterator<Item = (AdminId, u64)> + '_ {
+    let sum = rows.iter().map(|&(_, weight)| weight).sum();
+    let mut prefix = 0;
+    let mut previous = 0;
+    rows.iter().map(move |&(id, weight)| {
+        prefix += weight;
+        let end = portion(total, prefix, sum);
+        let count = end - previous;
+        previous = end;
+        (id, count)
     })
 }
 
@@ -391,8 +446,9 @@ pub(super) fn align(
     centers: &mut Centers,
     primary: &mut BTreeMap<String, String>,
     fixed: &mut BTreeMap<String, AdminId>,
-) -> Shares {
+) -> (Shares, DistrictShares) {
     let mut shares = Shares::new();
+    let mut district_shares = DistrictShares::new();
     let mut grouped = BTreeMap::<&str, Vec<AdminId>>::new();
     for (&id, center) in centers.iter() {
         grouped.entry(&nodes[center].unit).or_default().push(id);
@@ -545,6 +601,32 @@ pub(super) fn align(
             if row.is_empty() {
                 row.clone_from(&fallback);
             }
+            // Root balances cover both previously unpartitioned units and
+            // national residuals. These four source leaves are explicit
+            // unresolved differences within otherwise named census scopes.
+            let residual_leaf = matches!(pool,
+                "qing_hist_sichuan_unlocated" | "qing_hist_shandong_unlocated"
+                | "raj_agra_unlocated_table_ii_a" | "raj_bengal_unlocated_comparison");
+            if n > 0 && (pool == unit || residual_leaf) {
+                let all = district_weights(&ids, centers);
+                let open = district_weights(&residual, centers);
+                let weight = |plan: &BTreeMap<String, Vec<(AdminId, u64)>>|
+                    plan.values().flatten().map(|&(_, w)| u128::from(w)).sum::<u128>();
+                let planned = if let Some(territory) = territory.as_deref() {
+                    district_weights(territory, centers)
+                } else if !open.is_empty() && weight(&open) * total >= weight(&all) * unplaced {
+                    open
+                } else {
+                    all
+                };
+                if !planned.is_empty() {
+                    row = planned.iter().map(|(center, weights)|
+                        (center.clone(), weights.iter().map(|&(_, w)| w).sum::<u64>())).collect();
+                    row.sort_by_key(|(_, weight)| *weight);
+                    district_shares.insert(pool.to_owned(), planned);
+                    fixed.remove(pool);
+                }
+            }
             let Some((main, _)) = row.last() else {
                 continue;
             };
@@ -612,7 +694,7 @@ pub(super) fn align(
             );
         }
     }
-    shares
+    (shares, district_shares)
 }
 
 // Prefix differences retain every last resident and hour. All products are

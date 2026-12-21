@@ -166,6 +166,7 @@ type Stamp = (i64, usize, u64, u64, u64, u64, usize, usize);
 #[derive(Clone, Default)]
 pub struct MarketPopulation {
     pub residents: u64,
+    pub district_residents: BTreeMap<AdminId, u64>,
     pub(in crate::formal_bootstrap) classes: [u64; 5],
     pub(in crate::formal_bootstrap) background: u64,
     pub annual_civilian_labor_hours: u64,
@@ -213,6 +214,7 @@ pub(in crate::formal_bootstrap) struct MarketBook {
     // authoritative for named residents, migration, cohorts and native saves.
     pool_shares: BTreeMap<String, Vec<(String, u64)>>,
     pool_districts: BTreeMap<String,AdminId>,
+    district_shares: alignment::DistrictShares,
     population_stamp: Option<(i64, bool, bool, usize, u64, u64)>,
     stamp: Option<Stamp>,
     arrivals: usize,
@@ -567,6 +569,7 @@ impl MarketBook {
             if let Some(center) = center { resource_centers.insert(id,center.clone()); district_slots.entry(center.clone()).or_default().push(Arc::clone(slot)); }
         }
         let mut pool_shares = BTreeMap::new();
+        let mut district_shares = BTreeMap::new();
         if installed {
             // A listed town remains a stock owner when its census leaf
             // happens to share the nearest district with a larger neighbour.
@@ -581,7 +584,7 @@ impl MarketBook {
                     nodes.insert(format!("market:center:{place}"), Node::new(unit));
                 }
             }
-            pool_shares = alignment::align(world, &nodes, &mut districts, &mut resource_centers,
+            (pool_shares, district_shares) = alignment::align(world, &nodes, &mut districts, &mut resource_centers,
                 &mut pool_markets, &mut census_districts);
             district_slots.clear();
             for (&id, center) in &resource_centers {
@@ -598,6 +601,7 @@ impl MarketBook {
             pool_markets,
             pool_shares,
             pool_districts:census_districts,
+            district_shares,
             readable: BTreeSet::new(),
             domestic_prices: BTreeMap::new(),
             population_stamp: None,
@@ -762,6 +766,7 @@ impl MarketBook {
             }
         }
         let districts = &self.pool_districts;
+        let district_shares = &self.district_shares;
         let populations: Vec<_> = grouped.into_par_iter().map(|(market, rows)| {
             let mut population = MarketPopulation::default();
             for (pool, residents, hours, needs, classes, background, ratio) in rows {
@@ -769,7 +774,16 @@ impl MarketBook {
                 population.residents += residents;
                 population.background += background;
                 population.annual_civilian_labor_hours += hours;
-                if let Some(&district) = districts.get(pool) { *population.district_hours.entry(district).or_default() += hours; }
+                if let Some(rows) = district_shares.get(pool).and_then(|markets| markets.get(market.as_str())) {
+                    for ((id, n), (_, labor)) in alignment::district_portions(residents, rows)
+                        .zip(alignment::district_portions(hours, rows)) {
+                        *population.district_residents.entry(id).or_default() += n;
+                        *population.district_hours.entry(id).or_default() += labor;
+                    }
+                } else if let Some(&district) = districts.get(pool) {
+                    *population.district_residents.entry(district).or_default() += residents;
+                    *population.district_hours.entry(district).or_default() += hours;
+                }
                 for need in needs {
                     let Some(good) = need.commodity_id else { continue };
                     let daily = match need.period {
@@ -1520,3 +1534,7 @@ mod tests {
         assert!(restored.administrative_price_index(new_york).is_none());
     }
 }
+
+#[cfg(test)]
+#[path = "markets/subpopulation_tests.rs"]
+mod subpopulation_tests;
