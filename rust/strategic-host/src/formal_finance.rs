@@ -174,6 +174,17 @@ pub struct DebtPayments {
     pub principal: i64,
 }
 
+/// Deferred principal and coupon keep their original creditor and kind.
+const BOND_WORKOUT_GRACE_DAYS: i64 = 90;
+const BOND_WORKOUT_INSTALLMENT_DAYS: i64 = 90;
+const BOND_WORKOUT_INSTALLMENTS: i64 = 4;
+
+#[derive(Clone, Copy)]
+struct BondWorkout {
+    starts: i64,
+    paid_at_start: DebtPayments,
+}
+
 struct Debt {
     government: String,
     creditor_account: String,
@@ -185,10 +196,11 @@ struct Debt {
     maturity_principal: i64,
     paid: DebtPayments,
     defaulted: bool,
+    workout: Option<BondWorkout>,
 }
 
 impl Debt {
-    fn due(&self, day: i64) -> DebtPayments {
+    fn contractual_due(&self, day: i64) -> DebtPayments {
         let n = ((day - self.start_day).max(0) / i64::from(self.interval)).min(i64::from(self.periods));
         DebtPayments {
             interest: self.interest_per_period * n,
@@ -205,17 +217,50 @@ impl Debt {
         self.start_day + i64::from(self.interval) * i64::from(self.periods)
     }
 
+    fn begin_workout(&mut self, day: i64) {
+        let starts = self.maturity_day() + BOND_WORKOUT_GRACE_DAYS;
+        if self.maturity_principal > 0
+            && self.defaulted
+            && day >= starts
+            && self.workout.is_none()
+            && self.paid != self.contractual_due(self.maturity_day())
+        {
+            // The live debt index is not serialized. Restore reconstructs this
+            // same opening balance from the original terms and funded receipts.
+            self.workout = Some(BondWorkout { starts, paid_at_start: self.paid });
+        }
+    }
+
+    fn due(&self, day: i64) -> DebtPayments {
+        if let Some(plan) = self.workout.filter(|plan| day >= plan.starts) {
+            let installments = ((day - plan.starts) / BOND_WORKOUT_INSTALLMENT_DAYS)
+                .min(BOND_WORKOUT_INSTALLMENTS);
+            let original = self.contractual_due(self.maturity_day());
+            return DebtPayments {
+                interest: plan.paid_at_start.interest + fraction(
+                    original.interest - plan.paid_at_start.interest,
+                    installments, BOND_WORKOUT_INSTALLMENTS,
+                ),
+                principal: plan.paid_at_start.principal + fraction(
+                    original.principal - plan.paid_at_start.principal,
+                    installments, BOND_WORKOUT_INSTALLMENTS,
+                ),
+            };
+        }
+        self.contractual_due(day)
+    }
+
     fn arrears(&self, day: i64) -> bool {
         let due = self.due(day);
         self.paid.interest < due.interest || self.paid.principal < due.principal
     }
 
-    fn restructured(&self, day: i64) -> bool {
-        self.defaulted && day >= self.maturity_day() + 90
+    fn inactive_reparation(&self, day: i64) -> bool {
+        self.maturity_principal == 0 && self.defaulted && day >= self.maturity_day() + 90
     }
 
     fn late(&self, day: i64) -> bool {
-        !self.restructured(day) && self.arrears(day)
+        !self.inactive_reparation(day) && self.arrears(day)
     }
 
     fn principal_kind(&self) -> &'static str {
@@ -290,6 +335,7 @@ impl BondOrder {
             maturity_principal: self.principal,
             paid: Default::default(),
             defaulted: false,
+            workout: None,
         })
     }
 }
@@ -339,6 +385,7 @@ impl Finance {
                     maturity_principal: 0,
                     paid: Default::default(),
                     defaulted: false,
+                    workout: None,
                 },
             );
         }
@@ -422,12 +469,12 @@ impl InitialWorld {
         self.finance
             .debts
             .values()
-            .filter(|d| d.government == government && !d.restructured(today))
+            .filter(|d| d.government == government && !d.inactive_reparation(today))
             .fold(0i64, |total, d| {
                 let due = d.due(today + days);
                 total
-                    .saturating_add(due.interest - d.paid.interest)
-                    .saturating_add(due.principal - d.paid.principal)
+                    .saturating_add(due.interest.saturating_sub(d.paid.interest).max(0))
+                    .saturating_add(due.principal.saturating_sub(d.paid.principal).max(0))
             })
     }
 
@@ -450,6 +497,9 @@ impl InitialWorld {
     pub(super) fn service_government_debt(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         let minute = day * MINUTES_PER_DAY;
+        for debt in self.finance.debts.values_mut() {
+            debt.begin_workout(day);
+        }
         let mut dues = BTreeMap::<String, i64>::new();
         for debt in self.finance.debts.values().filter(|d| d.late(day)) {
             let due = debt.due(day);
@@ -571,7 +621,6 @@ impl InitialWorld {
                 continue;
             }
             let day = minute / MINUTES_PER_DAY;
-            let due = debt.due(day);
             if minute % MINUTES_PER_DAY != 0
                 || id != format!("{kind}:{reference}:{day}")
                 || from != format!("account:treasury:{}", debt.government)
@@ -580,6 +629,8 @@ impl InitialWorld {
                 return Err(invalid("invalid debt service receipt"));
             }
             debt.defaulted |= debt.arrears(day - 1);
+            debt.begin_workout(day);
+            let due = debt.due(day);
             match kind {
                 "bond_interest" if amount <= due.interest - debt.paid.interest => debt.paid.interest += amount,
                 k if k == debt.principal_kind() && amount <= due.principal - debt.paid.principal => {
@@ -590,6 +641,7 @@ impl InitialWorld {
         }
         for debt in book.debts.values_mut() {
             debt.defaulted |= debt.arrears(self.clock.current_day());
+            debt.begin_workout(self.clock.current_day());
         }
         self.finance = book;
         self.restore_banknotes()?;
