@@ -781,6 +781,10 @@ mod tests {
             w.accept_organization_partnership(SHOP).unwrap();
             w.contribute_to_business(SHOP, 500).unwrap();
         }
+        prepare_london_quotes(w)
+    }
+
+    fn prepare_london_quotes(mut w: InitialWorld) -> InitialWorld {
         let target = w.market_unit_at(TO).unwrap().to_owned();
         let market = w.macro_economy.markets()[&target].id.clone();
         let payer = w.balance().unwrap().account_id.to_owned();
@@ -1600,7 +1604,14 @@ mod tests {
     #[test]
     fn no_order_under_embargo_blockade_unfunded_or_unprofitable() {
         let b = WorldBootstrap::load().unwrap();
-        let mut w = fixture(&b);
+        let mut w = b.create("british_isles_1900").unwrap();
+        // Keep the seller out of day-one bulk carriage that the embargo would settle.
+        w.accept_organization_partnership(SHOP).unwrap();
+        w.set_counter_open(SHOP, false).unwrap();
+        advance(&mut w, 1440);
+        w.set_counter_open(SHOP, true).unwrap();
+        w.contribute_to_business(SHOP, 500).unwrap();
+        let mut w = prepare_london_quotes(w);
         // Advance the report and routing clocks without settling unrelated
         // wholesale carriage into the same wallet during the offer check.
         let deliver = |w: &mut InitialWorld| {
