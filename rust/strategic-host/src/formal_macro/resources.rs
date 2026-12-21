@@ -232,6 +232,8 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
 pub(crate) struct ResourceDay {
     slots: CatchmentSlots,
     harvest: Arc<[f64]>,
+    crop_windows: [crate::l0_seasons::reserve::Horizon; 3],
+    pub(crate) ice_window: crate::l0_seasons::reserve::Horizon,
     // Some(h) pins h hours to the district (zero if closed). None draws
     // from the one unlocated workforce shared by open, uncensused sites.
     district_hours: Vec<Option<f64>>,
@@ -339,6 +341,10 @@ impl ResourceDay {
             }).sum::<f64>();
         Self {
             slots: Arc::clone(slots),
+            crop_windows: [-45., 0., 45.].map(|lat|
+                crate::l0_seasons::reserve::horizon(day, |d|
+                    crate::l0_seasons::harvest_month(crate::calendar::date_at_day(d).1, lat), 93)),
+            ice_window: Default::default(),
             harvest: slots.districts.iter().map(|slot|
                 slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.)
             ).collect(),
@@ -351,6 +357,20 @@ impl ResourceDay {
             used: BTreeMap::new(),
             mines: BTreeMap::new(),
         }
+    }
+
+    pub(crate) fn reserve_window(&self, good: usize) -> crate::l0_seasons::reserve::Horizon {
+        let mut weights = [0.; 3];
+        for &(index, cap) in self.slots.by_good.get(&good).into_iter().flatten() {
+            if !cap.crop || self.district_hours[index] == Some(0.) { continue; }
+            let lat = self.slots.districts[index].point[1];
+            weights[if lat <= -23.5 { 0 } else if lat >= 23.5 { 2 } else { 1 }] += cap.base;
+        }
+        let total: f64 = weights.iter().sum();
+        if total <= 0. { return self.ice_window; }
+        let days = weights.iter().zip(self.crop_windows).map(|(w,h)| w / total * f64::from(h.days)).sum::<f64>().ceil() as u16;
+        let stocking = weights.iter().zip(self.crop_windows).any(|(w,h)| *w > 0. && h.stocking);
+        crate::l0_seasons::reserve::Horizon {days,stocking}.combine(self.ice_window)
     }
 
     pub(crate) fn district_budget(&mut self, id: AdminId) -> Option<&mut f64> {

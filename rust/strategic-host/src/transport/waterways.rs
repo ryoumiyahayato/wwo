@@ -44,6 +44,15 @@ impl WaterLink {
 }
 
 impl TransportNetwork {
+    pub(crate) fn grain_ice_window(&self, station: usize, day: i64) -> crate::l0_seasons::reserve::Horizon {
+        let links: Vec<_> = self.outgoing[station].iter().filter_map(|arc|
+            self.waterways.get(&arc.segment).map(|link|
+                (link,self.segments[arc.segment].profile.capacity_units))).collect();
+        if links.is_empty() { return Default::default(); }
+        crate::l0_seasons::reserve::horizon(day,
+            |d| links.iter().any(|(link, capacity)| link.limit(d, *capacity) > 0), 45)
+    }
+
     pub(super) fn bind_waterways(&mut self, rivers: &BTreeMap<String, u32>) -> io::Result<()> {
         let latitude = |node: &str| {
             self.node_coordinates(node).map(|p| p[1]).ok_or_else(|| {
