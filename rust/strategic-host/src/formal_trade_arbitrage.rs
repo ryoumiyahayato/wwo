@@ -330,7 +330,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn settle_arbitrage_with(&mut self,
         mut book: crate::formal_bootstrap::bulk_trade::InboundBook) -> io::Result<()> {
-        let policy = self.trade_policy();
+        let policy = self.bilateral_trade_rules();
         self.appoint_merchant_managers()?;
         let before_retry = self.macro_economy.stock_revision();
         for id in self.freight.awaiting_bid.clone() {
@@ -583,7 +583,7 @@ impl InitialWorld {
             if plan.arrival_minute() > cutoff && quantity as f64 / 1000. > regular_need { return None; }
             let ask = self.macro_economy.retail_quote(source, from_stock, good, quantity, price).ok()?;
             let bid = i64::try_from(i128::from(quantity) * i128::from(bid_ticks) / scale).ok()?;
-            let dues = self.import_duties(source, target, Some((&owner.place, to)), bid);
+            let dues = policy.duties(self, (source, target), (&owner.place, to), bid);
             let duty = Ledger::import_quote_total(&dues).ok()?;
             let fare = plan.fare_centimes();
             let landed = ask.amount_centimes.checked_add(fare)?.checked_add(duty)?;
@@ -693,7 +693,7 @@ impl InitialWorld {
         let quantity = request.quantity_milli;
         let cash = self.ledger.default_account(&owner.party.firm).ok_or(DenyReason::NoCash)?.available;
         if cash <= 0 { return Err(DenyReason::NoCash); }
-        let policy = self.trade_policy();
+        let policy = self.bilateral_trade_rules();
         let modes = policy.modes(&owner.station, to, None).ok_or(DenyReason::Blocked)?;
         let source = self.market_unit_at(&owner.place).ok_or(DenyReason::InvalidRoute)?.to_owned();
         let target = self.market_unit_at(to).ok_or(DenyReason::InvalidRoute)?.to_owned();
@@ -717,7 +717,7 @@ impl InitialWorld {
         }
         let bid = i64::try_from(i128::from(quantity) * i128::from(sale.unit_centimes) / 1000)
             .ok().filter(|n| (1..=super::MAX_AMOUNT).contains(n)).ok_or(DenyReason::LowMargin)?;
-        let dues = self.import_duties(&source, &target, Some((&owner.place, to)), bid);
+        let dues = policy.duties(self, (&source, &target), (&owner.place, to), bid);
         let duty = Ledger::import_quote_total(&dues).map_err(|_| DenyReason::InvalidRoute)?;
         let fare = plan.fare_centimes();
         let landed = ask.amount_centimes.checked_add(fare).and_then(|n| n.checked_add(duty))

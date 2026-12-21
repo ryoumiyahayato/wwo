@@ -1,5 +1,5 @@
 //! Daily orders between distinct market catchments. Each reservation carries both physical stock endpoints.
-use super::{market_party::BackgroundPool, administration::MarketBook, organization_diplomacy::TradeRestrictions, InitialWorld};
+use super::{market_party::BackgroundPool, administration::MarketBook, InitialWorld};
 use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
@@ -83,78 +83,12 @@ fn assign_carrier(plan: Plan, carriers: &BTreeMap<String, String>) -> Plan {
     }
 }
 
-#[derive(Default)]
-pub(crate) struct TradePolicy {
-    owners: BTreeMap<String, Vec<String>>,
-    restrictions: BTreeMap<String, BTreeMap<String, TradeRestrictions>>,
-}
-
-impl TradePolicy {
-    pub(super) fn is_empty(&self) -> bool { self.restrictions.is_empty() }
-
-    fn embargo_target(&self, place: &str) -> bool {
-        self.owners.get(place).is_some_and(|owners| owners.iter().any(|owner|
-            self.restrictions.values().any(|row| row.get(owner).is_some_and(|r| r.embargo))))
-    }
-
-    fn access(&self, from: &str, to: &str) -> TradeRestrictions {
-        let mut result = TradeRestrictions::default();
-        if let (Some(origins), Some(destinations)) = (self.owners.get(from), self.owners.get(to)) {
-            for row in origins.iter().filter_map(|a| self.restrictions.get(a)) {
-                for restriction in destinations.iter().filter_map(|b| row.get(b)) {
-                    result.embargo |= restriction.embargo;
-                }
-            }
-        }
-        result
-    }
-
-    pub(crate) fn modes(&self, origin: &str, destination: &str, centers: Option<&[String; 2]>) -> Option<ModeSet> {
-        let (from, to) = centers.map_or((origin, destination), |[a,b]| (a.as_str(), b.as_str()));
-        let restriction = self.access(from, to);
-        if restriction.embargo { None }
-        else { Some(ModeSet::ALL) }
-    }
-}
+pub(crate) use super::bilateral_rules::BilateralTradeRules as TradePolicy;
 
 impl InitialWorld {
     pub(super) fn trade_policy(&self) -> TradePolicy {
         #[cfg(test)] super::step::settlement_tests::count(0, 1);
-        let mut policy = TradePolicy::default();
-        for (issuer, target, restriction) in self.active_trade_restrictions() {
-            policy.restrictions.entry(issuer.into()).or_default().insert(target.into(), restriction);
-        }
-        if policy.is_empty() { return policy; }
-        for (place, &district) in &self.administrative_opening.places {
-            if let Some(owner) = self.administration().get(district).and_then(|r| r.controlling_government_org_id.as_deref()) {
-                policy.owners.insert(place.clone(), vec![owner.into()]);
-                // A quoted route uses the operational node, including city aliases.
-                // Keep its actual controller instead of falling back to the whole country.
-                if let Some(node) = self.transport.network().routing_node(place).filter(|node| *node != place) {
-                    let owners = policy.owners.entry(node.into()).or_default();
-                    if !owners.iter().any(|government| government == owner) { owners.push(owner.into()); }
-                }
-            }
-        }
-        // Aggregate fallback has no more precise contracting government. Its route
-        // must be open to the represented jurisdictions. Located centers use their own controller.
-        let units: Vec<_> = self.macro_economy.markets().keys().collect();
-        let jurisdictions: Vec<_> = units.into_par_iter().map(|unit| {
-            let owners: Vec<_> = self.customs_shares(unit, None).into_keys().flatten().collect();
-            (unit, owners)
-        }).collect();
-        for (unit, owners) in jurisdictions {
-            if let Some(place) = self.transport.network().area_node(unit) {
-                policy.owners.entry(place.into()).or_insert_with(|| owners.clone());
-            }
-            policy.owners.insert(unit.clone(), owners);
-        }
-        for station in self.transport.network().nodes() {
-            if let Some(owners) = self.transport.network().unit_at(&station.id).and_then(|u| policy.owners.get(u)).cloned() {
-                policy.owners.entry(station.id.clone()).or_insert(owners);
-            }
-        }
-        policy
+        self.embargo_trade_rules()
     }
 
     pub(super) fn enforce_trade_restrictions(&mut self) -> io::Result<()> {

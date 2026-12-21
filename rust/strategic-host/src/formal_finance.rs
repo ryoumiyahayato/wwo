@@ -252,6 +252,19 @@ impl CustomsEndpoint {
         }).sum()
     }
 
+    pub(super) fn assess_from(&self, source: &Self, domestic: bool, value: i64) -> Vec<(String, i64)> {
+        if self.total == 0 || source.total == 0 || (domestic && !(self.located && source.located)) {
+            return Vec::new();
+        }
+        self.shares.iter().filter_map(|(owner, &(share, rate))| {
+            let foreign = source.known - source.shares.get(owner).map_or(0, |(n, _)| *n);
+            let imported = fraction(fraction(value, share, self.total), foreign, source.total);
+            let owner = owner.as_ref()?;
+            let duty = Self::duty(imported, rate);
+            (duty > 0).then(|| (owner.clone(), duty))
+        }).collect()
+    }
+
     pub(super) fn duty(value: i64, rate: u16) -> i64 {
         fraction(value, i64::from(rate), BP)
     }
@@ -743,28 +756,11 @@ impl InitialWorld {
         {
             return Vec::new();
         }
-        let sources = self.customs_shares(origin, places.map(|p| p.0));
-        let receivers = self.customs_shares(destination, places.map(|p| p.1));
-        let source_total = sources.values().sum();
-        let receiving_total = receivers.values().sum();
-        let known_sources: i64 = sources
-            .iter()
-            .filter(|(owner, _)| owner.is_some())
-            .map(|(_, n)| n)
-            .sum();
-        if source_total == 0 || receiving_total == 0 {
-            return Vec::new();
-        }
-        receivers
-            .into_iter()
-            .filter_map(|(owner, share)| {
-                let foreign = known_sources - sources.get(&owner).copied().unwrap_or(0);
-                let owner = owner?;
-                let imported = fraction(fraction(value, share, receiving_total), foreign, source_total);
-                let duty = CustomsEndpoint::duty(imported, self.tax_rates(&owner)?.import_bp);
-                (duty > 0).then_some((owner, duty))
-            })
-            .collect()
+        let mut rates = BTreeMap::new();
+        let (from, to) = places.unwrap_or(("", ""));
+        let sources = self.cached_customs_endpoint(origin, from, &mut rates);
+        let receivers = self.cached_customs_endpoint(destination, to, &mut rates);
+        receivers.assess_from(&sources, origin == destination, value)
     }
 
     fn assessed_balances(&self, destination: &str, dues: Vec<(String, i64)>) -> io::Result<Vec<(String, i64)>> {

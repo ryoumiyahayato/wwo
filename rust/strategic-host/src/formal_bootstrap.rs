@@ -54,6 +54,8 @@ mod economic_population;
 mod minerals;
 mod population_lookup;
 pub(crate) mod bulk_trade;
+#[path = "formal_trade/bilateral_rules.rs"]
+pub mod bilateral_rules;
 pub mod market_party;
 pub(crate) use save::WorldSnapshot;
 #[cfg(test)]
