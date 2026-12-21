@@ -7,6 +7,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 pub(super) const GROUPS: usize = 5;
 pub(super) type Shares = [i64; GROUPS];
 
+mod snapshot_wire;
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum WorkKind {
@@ -32,7 +34,9 @@ pub(super) struct Shift {
 struct Accrual {
     source: Source,
     worked_hours: f64,
+    #[serde(with = "snapshot_wire::shares")]
     payable: Shares,
+    #[serde(default, with = "snapshot_wire::shares", skip_serializing_if = "snapshot_wire::is_zero")]
     unpaid: Shares,
 }
 
@@ -60,6 +64,7 @@ struct PrivatePayment {
 struct Allocation {
     work_minute: i64,
     row: usize,
+    #[serde(with = "snapshot_wire::shares")]
     amount: Shares,
 }
 
@@ -68,6 +73,7 @@ struct Allocation {
 struct Remittance {
     minute: i64,
     window: Window,
+    #[serde(with = "snapshot_wire::shares")]
     amount: Shares,
     allocations: Vec<Allocation>,
 }
@@ -79,7 +85,7 @@ struct Remittance {
 pub(super) struct BackgroundWages {
     accruals: BTreeMap<i64, Vec<Accrual>>,
     remittances: Vec<Remittance>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(default, with = "snapshot_wire::payments", skip_serializing_if = "BTreeMap::is_empty")]
     private_payments: BTreeMap<String, PrivatePayment>,
     /// Integer accounting must not manufacture a cent from sub-cent accruals.
     fractional: Vec<(Source, [f64; GROUPS])>,
