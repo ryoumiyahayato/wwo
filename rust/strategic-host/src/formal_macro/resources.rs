@@ -694,6 +694,42 @@ mod tests {
     }
 
     #[test]
+    fn short_legs_retain_source_then_bound_paid_loads_and_unloads_without_replay() {
+        use super::super::short_legs::{Book,Leg};
+        let (economy,mut rows)=wheat_market(1000.,0.);
+        let input=rows.get_mut("local").unwrap();
+        let id=AdminId::from_pixel(1).unwrap();
+        let mut slots=Catchment::from(vec![district(1,1.,&[(0,100.)])]);
+        slots.collection=Some(BTreeMap::from([(id,Leg{effort_km:3.})]));
+        let slots=Arc::new(slots);
+        let mut b=Book::default();
+        let mass=economy.inputs.commodities[economy.inputs.indexes["steel"]].unit_mass_kg as f64/1000.;
+        b.add(id,"steel",10./mass);
+        let mut ledger_total=0;
+        let mut receipt_total=0.;
+        let mut go=|b:&mut Book,day,dock,cash,crew| {
+            input.hours=crew as f64;
+            input.resources=ResourceDay::new(day,&slots,crew,1.,&BTreeMap::new(),|_|true);
+            let (paid,goods)=b.step(day,dock,cash,input,&economy.inputs).unwrap();
+            ledger_total+=paid;
+            let received=goods.get("steel").copied().unwrap_or_default();
+            receipt_total+=received;
+            assert!((b.off_shelf("steel")+receipt_total-10./mass).abs()<1e-12);
+            (paid,received)
+        };
+        assert_eq!(go(&mut b,1,4.,0,100),(0,0.));
+        assert_eq!(go(&mut b,2,4.,100,0),(0,0.));
+        assert_eq!(go(&mut b,3,4.,100,100),(10,0.));
+        assert_eq!(go(&mut b,3,4.,100,100),(0,0.));
+        let bytes=serde_json::to_vec(&b).unwrap();
+        let mut b:Book=serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(bytes,serde_json::to_vec(&b).unwrap());
+        assert_eq!(go(&mut b,4,1.,0,100),(0,1./mass));
+        assert_eq!(go(&mut b,5,3.,0,100),(0,3./mass));
+        assert_eq!(b.paid_centimes,ledger_total);
+    }
+
+    #[test]
     fn l0_seasons_district_harvest_and_market_output_over_365_days() {
         let (mut economy, mut inputs) = wheat_market(100., 0.);
         let registry = serde_json::from_str(include_str!(

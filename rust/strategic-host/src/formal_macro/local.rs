@@ -677,7 +677,7 @@ impl MacroEconomy {
             }
             if node.staffed_jobs.is_some_and(|jobs| jobs[1] != 0
                 || jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
-                || !node.farm.valid() || !(0.0..=1.).contains(&node.disappointment)
+                || !node.short_legs.valid(&self.inputs) || !node.farm.valid() || !(0.0..=1.).contains(&node.disappointment)
                 || node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
                 || node.class_accounts.is_some_and(|accounts| {
                 accounts.iter().any(|a| {

@@ -46,6 +46,15 @@ impl Book {
             .or_insert(Stock{since:self.last_day.unwrap_or(0),units:0.});
         lot.units+=qty;
     }
+    pub(super) fn valid(&self, catalog:&MarketInputs)->bool {
+        let ok=|id:&str,q:f64|q.is_finite() && q>0. && catalog.indexes.get(id)
+            .is_some_and(|&i|catalog.commodities[i].unit_mass_kg>0);
+        let day=self.last_day.unwrap_or(0);
+        day>=0 && self.paid_centimes>=0
+            && (self.last_day.is_some() || (self.paid_centimes==0 && self.origin.is_empty()&&self.arrivals.is_empty()))
+            && self.origin.values().all(|v|!v.is_empty() && v.iter().all(|(g,s)|s.since>=0&&s.since<=day&&ok(g,s.units)))
+            && self.arrivals.iter().all(|(due,v)|*due>0&&!v.is_empty()&&v.iter().all(|(g,q)|ok(g,*q)))
+    }
     #[cfg(test)]
     pub(crate) fn off_shelf(&self,good:&str)->f64 {
         self.origin.values().filter_map(|m|m.get(good)).map(|s|s.units).sum::<f64>()
@@ -53,7 +62,7 @@ impl Book {
     }
     // One depot shift shares the same dock-hours for both new loads and unloads.
     // Each origin draws its drivers from the actual district or its shared uncensused pool.
-    fn step(&mut self,day:i64,mut dock:f64, mut cash:i64,input:&mut LocalInputs,catalog:&MarketInputs)
+    pub(super) fn step(&mut self,day:i64,mut dock:f64, mut cash:i64,input:&mut LocalInputs,catalog:&MarketInputs)
         ->io::Result<(i64,BTreeMap<String,f64>)> {
         if self.last_day.is_some_and(|d|d>day) {return Err(invalid("short haul day reversed"))}
         if self.last_day==Some(day) {return Ok((0,BTreeMap::new()))}
@@ -125,5 +134,20 @@ impl MacroEconomy {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn short_legs_near_plain_and_inland_mountain_are_not_equivalent() {
+        let port=Leg::overland(4.,1.,0.,0.5);
+        let upland=Leg::overland(56.,19.,0.6,0.9);
+        assert!(upland.cart_hours()>port.cart_hours());
+        assert!(upland.fee_per_tonne()>port.fee_per_tonne());
+        assert_eq!(port.days(),1);
+        assert!(upland.days()>port.days());
+        assert!(Leg::overland(4.,10.,0.,0.8).cart_hours()>port.cart_hours());
     }
 }
