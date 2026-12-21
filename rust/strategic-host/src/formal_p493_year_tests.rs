@@ -760,10 +760,11 @@ fn formal_bridge_wwob_45_plus_45() -> io::Result<()> {
     assert!(std::fs::read(immediate)? == d45, "D45 re-encode mismatch");
 
     let direct = run(&mut world, 46, 90, "PM bridge uninterrupted", &mut stats)?;
-    let replay = run(&mut resumed, 46, 90, "PM bridge read-back", &mut stats)?;
     let a = out.join("pm-bridge-d90.wwob");
-    let b = out.join("pm-bridge-d90-resumed.wwob");
     write_native_slot(&a, &world)?;
+    drop(world);
+    let replay = run(&mut resumed, 46, 90, "PM bridge read-back", &mut stats)?;
+    let b = out.join("pm-bridge-d90-resumed.wwob");
     write_native_slot(&b, &resumed)?;
     let d90 = std::fs::read(&a)?;
     assert!(d90.starts_with(b"WWOB\x02"));

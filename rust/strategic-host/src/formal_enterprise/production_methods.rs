@@ -1057,27 +1057,41 @@ mod tests {
             w.ledger.buy_from_market(INVESTOR, &market, "test:bridge:buyer", 30_000, 0)?;
             let money_before = w.ledger.cash_conservation();
             let balance_before = w.ledger.default_account(&firm).unwrap().available;
+            let equipment_cost = 5_000;
             let mut equipment = i64::from(target_method.equipment_milli["machinery"]);
             let key = base.site();
             let close = || OldMethodClose {
                 site_key: &key, method_id: recipe, through_minute: now, open_batches: 0,
                 reserved_input_milli: 0, undelivered_output_milli: 0, unpaid_centimes: 0,
             };
-            assert!(state.begin_retrofit(&options, target, &decision, later,
+            assert!(state.begin_funded(&options, target, &decision, later,
                 |id| id != technology && allows(id), close(), RetrofitResources {
                     ledger: &mut w.ledger, payer: &payer, contractor: &contractor,
                     free_machinery_milli: &mut equipment,
-                }).is_err());
+                }, 1, 1, equipment_cost).is_err());
             assert_eq!(state.operating_id(), Some(recipe));
             assert_eq!(w.ledger.default_account(&firm).unwrap().available, balance_before);
-            state.begin_retrofit(&options, target, &decision, later, allows, close(), RetrofitResources {
+            state.begin_funded(&options, target, &decision, later, allows, close(), RetrofitResources {
                 ledger: &mut w.ledger, payer: &payer, contractor: &contractor,
                 free_machinery_milli: &mut equipment,
-            })?;
+            }, 1, 1, equipment_cost)?;
             assert_eq!(state.operating_id(), None);
             assert_eq!(equipment, 0);
             assert_eq!(w.ledger.default_account(&firm).unwrap().available,
-                balance_before - i64::from(target_method.retrofit_centimes));
+                balance_before - i64::from(target_method.retrofit_centimes) - equipment_cost);
+            let elapsed = 45.min(i64::from(target_method.retrofit_days) - 1);
+            let mut midway = later;
+            midway.advance_minutes(elapsed * MINUTES_PER_DAY)?;
+            state.advance(catalog(), midway, allows)?;
+            assert_eq!(state.operating_id(), None);
+            assert_eq!(i64::from(state.retrofit().unwrap().remaining_days),
+                i64::from(target_method.retrofit_days) - elapsed);
+            let checkpoint = serde_json::to_vec(&state)?;
+            let restored = FacilityPmState::restore(
+                catalog(), serde_json::from_slice(&checkpoint)?, &w.ledger, midway,
+            )?;
+            assert_eq!(serde_json::to_vec(&restored)?, checkpoint);
+            state = restored;
             let mut completed = later;
             completed.advance_minutes(i64::from(target_method.retrofit_days) * MINUTES_PER_DAY)?;
             state.advance(catalog(), completed, allows)?;
