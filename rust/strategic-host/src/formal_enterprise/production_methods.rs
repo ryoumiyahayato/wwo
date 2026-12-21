@@ -1041,7 +1041,11 @@ mod tests {
             let mut state = FacilityPmState::from_legacy(catalog(), &base.site(), recipe)?;
             let locked = options.evaluate(&state, later,
                 |id| id != technology && allows(id), &terms, 1000)?;
-            assert_eq!(locked.recommended_id(), recipe);
+            // A valid, unrelated older process (e.g. puddling) may be
+            // recommended. Lack of the pilot blueprint must exclude its bill.
+            assert_ne!(locked.recommended_id(), target);
+            assert!(!locked.estimates.iter().any(|row| row.method_id == target));
+            assert_eq!(state.operating_id(), Some(recipe));
             let decision = options.evaluate(&state, later, allows, &terms, 1000)?;
             assert_eq!(decision.recommended_id(), target, "{recipe}");
 
