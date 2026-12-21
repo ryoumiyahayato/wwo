@@ -67,12 +67,21 @@ pub(crate) const FORMAL_PM_METHODS: [&str; 3] = [
     "cotton_mill.electric", "paper_mill.electric", "steelworks.open_hearth",
 ];
 
+#[derive(Default)]
+pub(crate) struct FormalPmGate {
+    pub(crate) bound_blueprints: BTreeSet<String>,
+    pub(crate) required_knowledge: BTreeSet<String>,
+}
+
 /// Resolve operating knowledge from existing trainable blueprints, never from
 /// trial material IDs, proposed objects, held rows, or global milestones.
 /// The formal tech book tracks ownership, dates and actual prerequisite completion.
-pub(crate) fn formal_pm_requirements(json: &str) -> Result<BTreeMap<String, BTreeSet<String>>> {
+pub(crate) fn formal_pm_requirements(json: &str) -> Result<BTreeMap<String, FormalPmGate>> {
     let b: Bridge = decode("bridge", json)?;
-    let mut rows = BTreeMap::<String, BTreeSet<String>>::new();
+    if b.version != 1 {
+        return Err("unsupported formal production bridge version".into());
+    }
+    let mut rows = BTreeMap::<String, FormalPmGate>::new();
     for e in b.entries {
         if !matches!(e.layer, Layer::Layer1Blueprint) {
             continue;
@@ -87,8 +96,11 @@ pub(crate) fn formal_pm_requirements(json: &str) -> Result<BTreeMap<String, BTre
         }
         for id in ids {
             let gate = rows.entry(id).or_default();
-            gate.insert(e.tech_id.clone());
-            gate.extend(e.requires.iter().cloned());
+            if !gate.bound_blueprints.insert(e.tech_id.clone()) {
+                return Err(format!("duplicate formal production link: {}", e.tech_id));
+            }
+            gate.required_knowledge.insert(e.tech_id.clone());
+            gate.required_knowledge.extend(e.requires.iter().cloned());
         }
     }
     if rows.keys().map(String::as_str).ne(FORMAL_PM_METHODS) {

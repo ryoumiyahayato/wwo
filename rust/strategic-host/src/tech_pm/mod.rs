@@ -227,11 +227,11 @@ impl ProductionMethodCatalog {
                     return Err(bad());
                 }
             }
-            if let Some(gates) = promoted.remove(&m.id) {
-                if m.recipe == m.id || !m.requires.iter().any(|id| gates.contains(id)) {
+            if let Some(gate) = promoted.remove(&m.id) {
+                if m.recipe == m.id || !gate.bound_blueprints.iter().all(|id| m.requires.contains(id)) {
                     return Err(bad());
                 }
-                m.bridge_requires = gates;
+                m.bridge_requires = gate.required_knowledge;
             }
             let mut available_from = 0;
             for key in m.required_technologies() {

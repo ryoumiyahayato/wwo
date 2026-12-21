@@ -721,6 +721,12 @@ fn formal_bridge_catalog_rejects_missing_promoted_link() -> io::Result<()> {
     let row = bridge["entries"].as_array_mut().unwrap().iter_mut()
         .find(|row| row["tech_id"] == "process_air_control").unwrap();
     row["binding"]["formal_activation"] = false.into();
+    let missing = bridge.to_string();
+    let row = bridge["entries"].as_array_mut().unwrap().iter_mut()
+        .find(|row| row["tech_id"] == "process_air_control").unwrap();
+    row["binding"]["formal_activation"] = true.into();
+    row["tech_id"] = "machine_tools".into(); // Valid technology but not this direct bridge link.
+    assert!(ProductionMethodCatalog::parse_with_bridge(DATA, &missing).is_err());
     assert!(ProductionMethodCatalog::parse_with_bridge(DATA, &bridge.to_string()).is_err());
     Ok(())
 }
