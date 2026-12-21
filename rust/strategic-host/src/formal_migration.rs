@@ -637,7 +637,7 @@ mod tests {
 
     fn cash_fixture() -> (WorldBootstrap, InitialWorld, String, String, CohortId) {
         let bootstrap = WorldBootstrap::load().unwrap();
-        let mut world = bootstrap.create("cshapes_gw_901").unwrap();
+        let mut world = bootstrap.create("empire_of_japan").unwrap();
         world.refresh_administrative_markets();
         let source = world.migration_market(SOURCE).unwrap();
         let destination = world.migration_market(DESTINATION).unwrap();
