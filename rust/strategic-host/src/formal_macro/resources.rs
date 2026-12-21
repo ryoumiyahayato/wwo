@@ -743,6 +743,7 @@ mod tests {
             sites.collection=Some(BTreeMap::from([(id,leg)]));
             let sites=Arc::new(sites);
             let mut ledger=Ledger::initialize_people([("person:buyer",1000)]).unwrap();
+            ledger.open_firm("firm:short_leg_fixture_carrier", "account:short_leg_fixture_carrier", 0).unwrap();
             let payer=economy.markets["german_empire"].id.clone();
             ledger.buy_from_market("person:buyer",&payer,"opening-stock",1000,0).unwrap();
             let mass=economy.inputs.commodities[economy.inputs.indexes["coal"]].unit_mass_kg as f64/1000.;
