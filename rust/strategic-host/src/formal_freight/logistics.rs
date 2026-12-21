@@ -145,11 +145,6 @@ impl InitialWorld {
         }
     }
 
-    fn logistics_owned(&self, lot: &FreightLot) -> bool {
-        lot.owner == self.player || self.work_opening.organization(&lot.owner)
-            .is_some_and(|org| self.organization_can_manage(org, &self.player))
-    }
-
     fn logistics_center(&self, place: &str) -> Option<String> {
         let unit = self.market_unit_at(place)?;
         Some(self.stock_center(unit, place))
@@ -166,15 +161,16 @@ impl InitialWorld {
         let debug = scope == ViewerScope::DebugGlobal;
         let mut directions = BTreeMap::<(&str, &str), (u64, u64)>::new();
         for row in self.transport.reserved_legs(&segment.id) {
-            let lot = self.freight_for_reservation(row.id);
             let visible = if debug {
                 match row.traffic {
-                    Traffic::PlayerFreight => lot.is_some_and(|lot| query.good.is_none_or(|g| lot.good == g)),
+                    Traffic::PlayerFreight => self.freight.moving.get(&row.id)
+                        .and_then(|id| self.freight.lots.get(id))
+                        .is_some_and(|lot| query.good.is_none_or(|g| lot.good == g)),
                     Traffic::Trade => bulk.is_none_or(|ids| ids.contains(&row.id)),
                     _ => false,
                 }
             } else {
-                lot.is_some_and(|lot| self.logistics_owned(lot) && query.good.is_none_or(|g| lot.good == g))
+                self.freight_for_reservation(row.id).is_some_and(|lot| query.good.is_none_or(|g| lot.good == g))
             };
             if visible {
                 let (moving, booked) = directions.entry((&row.leg.from, &row.leg.to)).or_default();
@@ -302,8 +298,10 @@ impl InitialWorld {
         self.freight.standing.remove(&id).is_some()
     }
 
-    pub(super) fn validate_standing_routes(&self) -> io::Result<()> {
+    pub(super) fn restore_standing_routes(&mut self) -> io::Result<()> {
         let mut keys = BTreeSet::new();
+        let mut legacy = Vec::new();
+        let next = self.freight.next_id()?;
         for (&id, row) in &self.freight.standing {
             let policy_valid = row.reason.map_or(
                 matches!(row.status, StandingRouteStatus::Ready | StandingRouteStatus::Dispatched),
@@ -311,11 +309,32 @@ impl InitialWorld {
             if id == 0 || id != row.id || id > self.freight.standing_sequence ||
                 !keys.insert((&row.request.organization, &row.request.destination, &row.request.good)) ||
                 !policy_valid || row.actor_id.is_empty() || row.last_attempt_day < 0 ||
+                (row.actor_id != self.player && !self.will_succession_history().iter()
+                    .any(|entry| entry.predecessor == row.actor_id)) ||
                 row.last_attempt_day > self.clock.current_day() || self.validate_shipment_request(&row.request).is_err() ||
-                row.latest_lot.is_some_and(|last| last == 0 || self.freight.next_id().is_ok_and(|next| last >= next)) ||
+                row.latest_lot.is_some_and(|last| last == 0 || last >= next || row.status == StandingRouteStatus::Ready) ||
                 row.status == StandingRouteStatus::Dispatched && row.latest_lot.is_none() {
                 return Err(invalid("长期货运路线存档无效。"));
             }
+            // Closed lots may already have left the live book. A later loss
+            // of management authority pauses the instruction at settlement.
+            let Some(last) = row.latest_lot else { continue };
+            let Some(lot) = self.freight.lots.get(&last) else { continue };
+            let terms = lot.arbitrage.as_ref().ok_or_else(|| invalid("长期路线缺少采购合同。"))?;
+            let minute = self.ledger.payment_minute(&format!("purchase:{}", lot.purchase_reference()))
+                .ok_or_else(|| invalid("长期路线缺少采购付款记录。"))?;
+            if lot.id != last || terms.standing_route.is_some_and(|route| route != id) || !lot.spot_contract(&self.ledger)
+                || !self.was_controller_at(&row.actor_id, minute) || minute / MINUTES_PER_DAY > row.last_attempt_day
+                || self.work_opening.organization(&lot.owner) != Some(row.request.organization.as_str())
+                || lot.good != row.request.good || lot.purchase_quantity() != row.request.quantity_milli
+                || lot.dispatches.first().is_none_or(|leg| leg.to != row.request.destination) {
+                return Err(invalid("长期货运路线与原始货批不符。"));
+            }
+            if terms.standing_route.is_none() { legacy.push((last, id)); }
+        }
+        // Only a still-linked legacy dispatch has an identifiable source.
+        for (lot, route) in legacy {
+            self.freight.lots.get_mut(&lot).unwrap().arbitrage.as_mut().unwrap().standing_route = Some(route);
         }
         Ok(())
     }

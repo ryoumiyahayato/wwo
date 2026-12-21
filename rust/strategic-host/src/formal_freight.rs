@@ -671,6 +671,7 @@ impl InitialWorld {
     // A new replenishment authorization is possible only on a later day.
     // An initial sale can never draw a second advance against its signed order.
     fn remainder_funds(&self, lot: &FreightLot, unit: &str, center: &str) -> i64 {
+        if lot.arbitrage.as_ref().is_some_and(|terms| terms.standing_route.is_some()) { return 0; }
         let Some((i, last)) = lot.fills().iter().enumerate().next_back() else { return 0 };
         if lot.dispatches.len() != 1 || self.macro_economy.spot_cash_shortfall(unit, &self.ledger) > 0 {
             return 0;
@@ -829,7 +830,7 @@ impl InitialWorld {
     }
 
     pub(super) fn restore_freight_routes(&mut self) -> io::Result<()> {
-        self.validate_standing_routes()?;
+        self.restore_standing_routes()?;
         let mut used = BTreeSet::new();
         let mut moving = BTreeMap::new();
         let mut sales = 0;
@@ -863,7 +864,13 @@ impl InitialWorld {
             } else { self.estates.stock_custodian(purchaser) == lot.owner };
             if !titled { return Err(invalid("cargo ownership differs from purchase and estate title")); }
             let expected_purchase = match &lot.arbitrage {
-                Some(order) => order.invoice(lot, account, &self.ledger)?,
+                Some(order) => {
+                    if order.standing_route.is_some_and(|id| id == 0 || id > self.freight.standing_sequence
+                        || order.duties.is_none() || !lot.spot_contract(&self.ledger)) {
+                        return Err(invalid("长期货批的原始路线或付款合同无效。"));
+                    }
+                    order.invoice(lot, account, &self.ledger)?
+                }
                 None if lot.equipment.is_some() => self.equipment_invoice(lot, account, &reference)?,
                 None => (i128::from(lot.quantity_milli) * i128::from(lot.purchase_unit_price) + 999) / 1000,
             };
