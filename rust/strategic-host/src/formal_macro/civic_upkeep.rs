@@ -33,6 +33,13 @@ fn fulfillment(lines: &[CivicLine]) -> Option<u16> {
 }
 
 impl CivicUpkeep {
+    #[cfg(test)]
+    pub(crate) fn delivered_lots(&self) -> impl Iterator<Item = (&'static str, &'static str, i64)> + '_ {
+        HOUSING_GOODS.into_iter().zip(&self.housing).map(|(good, line)| ("housing", good, line.delivered))
+            .chain(SERVICE_GOODS.into_iter().zip(&self.services).map(|(good, line)| ("services", good, line.delivered)))
+            .filter(|&(_, _, quantity)| quantity > 0)
+    }
+
     pub(crate) fn valid(&self, day: i64) -> bool {
         (0..=day).contains(&self.day) && (0..=MAX_AMOUNT).contains(&self.paid_centimes)
             && self.housing.iter().chain(&self.services).all(|l| {

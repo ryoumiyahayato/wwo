@@ -642,9 +642,36 @@ fn l1_civic_upkeep_formal_d90() -> io::Result<()> {
     eprintln!("CIVIC FORMAL markets={} physical={}", world.macro_economy.local.len(), initial.len());
     let mut absolute: f64 = 0.;
     let mut flows = year::YearBook::default();
+    let mut purchases = BTreeMap::<&str, (usize, i128)>::new();
     for day in 1..=90 {
         absolute = absolute.max(advance_observed(&mut world, day, "civic-direct", Some(&mut flows))?);
+        // Read each receipt on its posting day, before ledger finality retires its detail.
+        for (center, local) in &world.macro_economy.local {
+            for (owner, row) in local.civic_upkeep.iter().filter(|(_, row)| row.day == day) {
+                let payer = format!("account:treasury:{owner}");
+                let market = &world.macro_economy.markets()[&local.unit].id;
+                let seller = crate::formal_ledger::Ledger::market_account_id(market);
+                let mut paid = 0;
+                for (kind, good, quantity) in row.delivered_lots() {
+                    let id = format!("civic-upkeep:{owner}:{day}:{center}:{kind}:{good}");
+                    let reference = format!("{center}|{good}|{quantity}");
+                    let amount = world.ledger.posted_amount(&id, &payer, &seller, "goods", &reference)
+                        .unwrap_or_else(|| panic!("missing civic payment {id} for {reference}"));
+                    assert!(amount > 0, "unpaid civic delivery {id}");
+                    paid += amount;
+                    let totals = purchases.entry(kind).or_default();
+                    totals.0 += 1;
+                    totals.1 += i128::from(amount);
+                }
+                assert_eq!(paid, row.paid_centimes, "civic receipts {owner} {center} D{day}");
+            }
+        }
         if day == 45 { write_native_slot(&checkpoint, &world)?; }
+    }
+    for kind in ["housing", "services"] {
+        let (lots, cents) = purchases.get(kind).copied().unwrap_or_default();
+        eprintln!("CIVIC D1-D90 kind={kind} delivered_lots={lots} paid_centimes={cents}");
+        assert!(lots > 0 && cents > 0, "no paid {kind} deliveries on formal review path");
     }
     let mut housing = 0;
     let mut services = 0;

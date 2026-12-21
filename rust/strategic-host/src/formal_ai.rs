@@ -226,7 +226,7 @@ impl InitialWorld {
                     controlled.entry(owner.to_owned()).or_default().push(id);
                 }
             }
-            let owners = self.collect_domestic_tax(area, day)?;
+            let mut owners = self.collect_domestic_tax(area, day)?;
             for owner in &owners {
                 if !self.player_directs(owner) && reviewed.insert(owner.clone()) {
                     self.review_government(owner, area, controlled.get(owner).map(Vec::as_slice).unwrap_or_default())?;
@@ -240,6 +240,7 @@ impl InitialWorld {
                 }
             }
             // The established relief and treasury decisions have first claim.
+            owners.retain(|owner| !self.player_directs(owner));
             self.review_civic_upkeep(area, &owners)?;
         }
         self.review_diplomacy(day)?;

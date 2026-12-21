@@ -9,6 +9,21 @@ use wwo_sim::p1_recovered_modules::{Housing, ServiceLoad, procurement_budget};
 
 type Residents = (u64, u64); // rural, urban
 
+fn district_households(
+    population: &crate::formal_bootstrap::administration::MarketPopulation,
+    payers: &BTreeMap<AdminId, String>,
+) -> BTreeMap<String, Residents> {
+    let mut assigned = BTreeMap::<String, Residents>::new();
+    for (district, &count) in &population.district_residents {
+        let Some(owner) = payers.get(district) else { continue; };
+        let urban = population.district_urban_residents.get(district).copied().unwrap_or_default();
+        let residents = assigned.entry(owner.clone()).or_default();
+        residents.0 += count - urban;
+        residents.1 += urban;
+    }
+    assigned
+}
+
 fn owned_residents(
     rural: u64, urban: u64, shares: BTreeMap<Option<String>, i64>,
 ) -> impl Iterator<Item = (String, Residents)> {
@@ -26,35 +41,25 @@ impl InitialWorld {
     pub(super) fn review_civic_upkeep(&mut self, area: &Assessment, owners: &[String]) -> io::Result<()> {
         let Some(book) = self.administrative_market_book() else { return Ok(()); };
         let allowed = owners.iter().collect::<BTreeSet<_>>();
-        let mut by_center = BTreeMap::<&str, BTreeMap<Option<String>, i64>>::new();
-        for &district in &area.districts {
-            let Some((center, _)) = book.districts.get(&district) else { continue; };
-            let owner = self.administration().get(district).filter(|s| !s.contested)
-                .and_then(|s| s.controlling_government_org_id.clone()).filter(|o| allowed.contains(o));
-            *by_center.entry(center).or_default().entry(owner).or_default() += 1;
-        }
+        let payers = area.districts.iter().filter_map(|&district| {
+            let state = self.administration().get(district).filter(|s| !s.contested)?;
+            let owner = state.controlling_government_org_id.as_ref().filter(|o| allowed.contains(*o))?;
+            Some((district, owner.clone()))
+        }).collect::<BTreeMap<_, _>>();
         let mut places = BTreeMap::<String, BTreeMap<String, Residents>>::new();
         for (center, node) in book.nodes.iter().filter(|(_, n)| n.unit == area.unit) {
-            let shares = by_center.get(center.as_str()).cloned().unwrap_or_else(|| {
-                let place = center.strip_prefix("market:center:");
-                if !area.districts.is_empty() && place.is_some() {
-                    if let Some(&district) = place.and_then(|p| self.administrative_opening.places.get(p)) {
-                        let owner = self.administration().get(district).filter(|s| !s.contested)
-                            .and_then(|s| s.controlling_government_org_id.clone()).filter(|o| allowed.contains(o));
-                        return BTreeMap::from([(owner, 1)]);
-                    }
-                }
-                // A detached named city in a mapped jurisdiction has no proved payer.
-                // A statutory remainder has only the coarser unit-level authority.
-                if !area.districts.is_empty() && place.is_some() { return BTreeMap::new(); }
-                self.customs_shares(&area.unit, None).into_iter().fold(BTreeMap::new(), |mut all, (owner, n)| {
-                    *all.entry(owner.filter(|o| allowed.contains(o))).or_default() += n;
-                    all
-                })
-            });
-            let urban = node.population.urban_residents;
-            let rural = node.population.residents - urban;
-            for (owner, residents) in owned_residents(rural, urban, shares) {
+            let population = &node.population;
+            let households = if area.districts.is_empty() && population.district_residents.is_empty() {
+                // Only a jurisdiction without district administration uses its statutory shares.
+                let shares = self.customs_shares(&area.unit, None);
+                let urban = population.urban_residents;
+                owned_residents(population.residents - urban, urban, shares)
+                    .filter(|(owner, _)| allowed.contains(owner)).collect()
+            } else {
+                // No payer for disputed districts or unlocated residents in a mapped area.
+                district_households(population, &payers)
+            };
+            for (owner, residents) in households {
                 places.entry(owner).or_default().insert(center.clone(), residents);
             }
         }
@@ -175,6 +180,15 @@ mod tests {
         let shares = BTreeMap::from([(None, 1), (Some("a".into()), 1), (Some("b".into()), 1)]);
         assert_eq!(owned_residents(10, 8, shares).collect::<BTreeMap<_, _>>(),
             BTreeMap::from([("a".into(), (3, 3)), ("b".into(), (4, 3))]));
+        let [a, b, disputed] = [1, 2, 3].map(|id| AdminId::from_pixel(id).unwrap());
+        let mut population = crate::formal_bootstrap::administration::MarketPopulation::default();
+        population.residents = 1_000;
+        population.urban_residents = 300;
+        population.district_residents = BTreeMap::from([(a, 700), (b, 20), (disputed, 200)]);
+        population.district_urban_residents = BTreeMap::from([(a, 100), (b, 20), (disputed, 150)]);
+        let payers = BTreeMap::from([(a, "a".into()), (b, "b".into())]);
+        assert_eq!(district_households(&population, &payers),
+            BTreeMap::from([("a".into(), (600, 100)), ("b".into(), (0, 20))]));
     }
 
     #[test]
