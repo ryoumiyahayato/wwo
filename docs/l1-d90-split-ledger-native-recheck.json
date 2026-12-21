@@ -1,0 +1,61 @@
+{
+  "role": "offline acceptance receipt, not runtime data",
+  "interim": {
+    "status": "continuous_D90_and_D45_immediate_verified; interim_duplicate_replay_deliberately_stopped",
+    "continuous_cash_zero_days": 90,
+    "D90": {
+      "markets": "333",
+      "goods": "65",
+      "cumulative_rows": "1948050",
+      "rows_over_1e_minus_12": "0",
+      "raw_rows_over_1e_minus_12": "17494",
+      "max_abs": "1.77635683940025046e-15",
+      "raw_max_abs": "1.89345428225351498e-10",
+      "transit_max_abs": "0.00000000000000000e0",
+      "machine_clamp_max_abs": "4.54747350886464119e-13",
+      "unexplained_clamp_rows": "0"
+    },
+    "global_max_relative": 2.3152093049803883e-15,
+    "global_max_raw": 6.51925802230835e-09,
+    "production_files_identical_to_old_except": [
+      "oilseeds",
+      "wool"
+    ],
+    "mass": {
+      "basis": "catalogue_mass",
+      "recipe_tonnes": "3.08870023158777058e7",
+      "primary_tonnes": "1.05963619471334338e8",
+      "generic_tonnes": "4.92758663096957952e7",
+      "recipe_share": "1.65946301526928325e-1",
+      "primary_share": "5.69309723483117369e-1",
+      "generic_share": "2.64743974989954278e-1"
+    },
+    "native": {
+      "d45.wwob": {
+        "len": 23070823,
+        "sha256": "b34a870490a36838d61918498bb570a0220819081ee2790d89d99785d3a34863"
+      },
+      "d45-reencoded.wwob": {
+        "len": 23070823,
+        "sha256": "b34a870490a36838d61918498bb570a0220819081ee2790d89d99785d3a34863"
+      },
+      "continuous-d90.wwob": {
+        "len": 29685658,
+        "sha256": "47b767256e0ce610fbf35671cda9ff52f9db8fee7879b76ec478856dd180fdaf"
+      }
+    },
+    "tested_remote_source": "d90066627fefc24d75095e7b22728d754c0e1641",
+    "records": {
+      "production_lines": 733568,
+      "transit_rows": 123451
+    },
+    "unrepaired_origin_error_in_interim": {
+      "oilseeds": 369.906,
+      "wool": 26.163,
+      "unit": "catalogue units",
+      "from": "generic",
+      "misclassified_as": "explicit_primary"
+    }
+  },
+  "final_verification": "pending final native continuous D90 and restored D45+45 comparison"
+}
