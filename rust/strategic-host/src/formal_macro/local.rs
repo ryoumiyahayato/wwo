@@ -2274,7 +2274,22 @@ mod migration_cash_tests {
     // prices in each A/B. The former fixed target never changes. This is
     // a controlled two-market stress fixture, not an annual global forecast.
     fn seasonal_curve(port: bool, seasonal: bool, supply_limit: f64, cash: f64) -> (usize,f64,f64) {
-        use crate::l0_seasons::{crop_day, harvest_month, navigation, Waterway, reserve::horizon};
+        use crate::transport::operations::{Operations, OperationsState};
+        use crate::formal_macro::resources::{Catchment, ResourceDay, ResourceOpening};
+        use crate::administrative::AdminId;
+        use std::sync::Arc;
+        let bootstrap = crate::formal_bootstrap::WorldBootstrap::load().unwrap();
+        let mut transport = Operations::restore(bootstrap.sources(),0,OperationsState::default()).unwrap();
+        let sea = transport.network().segment("sea:061").unwrap().to.clone(); // Copenhagen to Reykjavík.
+        let port_station = transport.freight_station(&sea).unwrap();
+        let catalog = MarketInputs::load(BTreeMap::new()).unwrap();
+        let registry = serde_json::from_str(include_str!("../../../../data/world_map/historical/admin_id_registry.json")).unwrap();
+        let opening = ResourceOpening::load(&catalog,&registry).unwrap();
+        let id = AdminId::from_pixel(573).unwrap(); // Temperate Brandenburg wheat.
+        let slot = Arc::clone(&opening.districts[&id]);
+        assert_eq!(slot.crop_day(243).unwrap().shock,crate::l0_seasons::Shock::None);
+        let sites = Arc::new(Catchment::from(vec![slot]));
+        let wheat = catalog.indexes["wheat"];
         let (mut local, mut grain) = household_fixture();
         grain.commodity_id = "wheat".into(); grain.category = "agricultural_food".into();
         grain.target_stock_days = 7.; grain.base_price_centimes = 100;
@@ -2282,7 +2297,7 @@ mod migration_cash_tests {
         local.household_cash = cash;
         let mut wholesaler = 100_000.;
         let (mut producer,mut foreign_cash,mut outgoing,mut losses,mut eaten,mut scarce) = (0.,0.,0.,0.,0.,0);
-        let mut source = 800.;
+        let mut source = if port {800.} else {0.};
         let mut delivery = 0.;
         let mut external_buyer = 100_000.;
         let mut deposited = 0.;
@@ -2290,24 +2305,26 @@ mod migration_cash_tests {
         let mut csv = String::from("civil_day,received,need,eaten,shelf,household_stock,spoilage,paid\n");
         for offset in 0..365 {
             let day = 243 + offset;
-            let open = |d| navigation(d,65., Waterway::Port).navigable;
-            let window = if port { horizon(day,open,45) }
-                else { horizon(day,|d| harvest_month(crate::calendar::date_at_day(d).1,47.),93) };
+            transport.advance(day * MINUTES_PER_DAY);
+            let mut shift = ResourceDay::new(day,&sites,8,1.,&BTreeMap::new(), |_| true);
+            let window = if port { transport.network().grain_ice_window(port_station,day) }
+                else { shift.reserve_window(wheat) };
             if seasonal && window.days > 0 { local.seasonal.windows.insert("wheat".into(),(window,1.)); }
             else { local.seasonal.windows.clear(); }
             let mut receipt = 0.;
             if port {
-                if open(day) {
+                if transport.network().availability("sea:061").unwrap().open {
                     let need = grain.target_stock_days.max(local.reserve_bid("wheat",1.)) - shelf[0].inventory;
                     receipt = need.max(0.).min(supply_limit).min(source).min(wholesaler/100.);
                     // The source seller receives precisely the importer's expenditure.
                     wholesaler -= 100.*receipt; foreign_cash += 100.*receipt;
                 }
             } else {
-                let harvest = crop_day(day,[3.,47.]);
-                if harvest.output_bp > 0 {
-                    receipt = (f64::from(harvest.output_bp)/10_000.*1.4).min(supply_limit).min(source);
-                }
+                let hours = shift.available_labor_hours();
+                receipt = shift.extract(wheat,supply_limit,1.,Some(id));
+                assert!((hours - shift.available_labor_hours() - receipt).abs() < 1e-9);
+                // Only real land/harvest/labor can add grain to this fixture.
+                source += receipt;
             }
             source -= receipt; shelf[0].inventory += receipt; delivery += receipt;
             let (demand,bought,spent) = local.settle_class_purchases(std::slice::from_ref(&grain),&mut shelf,&[1.],None,[1.,0.,0.,0.,0.],[0.;5],0.,0.,None).unwrap();
@@ -2327,7 +2344,7 @@ mod migration_cash_tests {
                 let loss = held[0] * 0.0005; lost += loss; held[0] -= loss;
             }
             losses += lost;
-            assert!((source+outgoing+losses+eaten+shelf[0].inventory+local.seasonal.private("wheat")-801.).abs()<1e-9);
+            assert!((source+outgoing+losses+eaten+shelf[0].inventory+local.seasonal.private("wheat") - if port {801.} else {1.+delivery}).abs()<1e-9);
             assert!((local.household_cash + producer + wholesaler + foreign_cash + external_buyer - (cash+200_000.)).abs()<1e-8);
             csv.push_str(&format!("{day},{receipt},1,{},{},{},{lost},{spent}\n",bought[0],shelf[0].inventory,pantry));
         }
