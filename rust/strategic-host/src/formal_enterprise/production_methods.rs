@@ -1029,8 +1029,8 @@ mod tests {
             let options = catalog().site_options(recipe, 1, scale);
             let target_method = options.method(target)?;
             assert!(!base.inputs.contains_key(key_input), "{recipe}");
-            let knowledge = target_method.required_technologies().collect::<BTreeSet<_>>();
-            let allows = |id: &str| knowledge.contains(id);
+            let required = target_method.required_technologies().collect::<BTreeSet<_>>();
+            assert!(required.contains(technology));
             let quote = |good: &str| Some(if good == expensive_old { 100_000 }
                 else if good == target_method.primary_output { 1_000 } else { 1 });
             let terms = LocalTerms {
@@ -1040,15 +1040,12 @@ mod tests {
             };
             let mut state = FacilityPmState::from_legacy(catalog(), &base.site(), recipe)?;
             let locked = options.evaluate(&state, later,
-                |id| id != technology && allows(id), &terms, 1000)?;
+                |id| id != technology && required.contains(id), &terms, 1000)?;
             // A valid, unrelated older process (e.g. puddling) may be
             // recommended. Lack of the pilot blueprint must exclude its bill.
             assert_ne!(locked.recommended_id(), target);
             assert!(!locked.estimates.iter().any(|row| row.method_id == target));
             assert_eq!(state.operating_id(), Some(recipe));
-            let decision = options.evaluate(&state, later, allows, &terms, 1000)?;
-            assert_eq!(decision.recommended_id(), target, "{recipe}");
-
             // Pay from an existing wallet and preserve the market seller's
             // balance. Machine stock represents the delivered equipment lot.
             let payer = base.account();
@@ -1059,6 +1056,52 @@ mod tests {
                 0, "capital_equipment", &firm)?;
             w.ledger.buy_from_market(INVESTOR, &market, "test:bridge:buyer", 30_000, 0)?;
             let money_before = w.ledger.cash_conservation();
+            let org = base.organization();
+            assert!(!w.technology_known_by(&org, technology, 0));
+            assert!(w.start_research(&org, technology).is_err());
+            // Advance only the research calendar in this component test. The
+            // opening firm must pay for every missing prerequisite from its account.
+            w.clock.advance_minutes(6 * 366 * MINUTES_PER_DAY)?;
+            let knowledge = if let Some(line) = w.production_method(&firm) {
+                assert_eq!(line.operating_id(), Some(recipe));
+                assert_eq!(w.organization(&org).unwrap().firm.as_deref(), Some(firm.as_str()));
+                let projects: &[&str] = if recipe == "steelworks" {
+                    &["ironworks", technology]
+                } else {
+                    &["machine_tools", "electric_generators", "ac_distribution", technology]
+                };
+                for &id in projects {
+                    if w.technology_known_by(&org, id, w.clock.current_day()) { continue; }
+                    let fee = i64::from(w.technologies()[id].research_days);
+                    let minute = w.clock.snapshot().total_minutes;
+                    let before = w.ledger.default_account(&firm).unwrap().available;
+                    w.start_research(&org, id)?;
+                    assert!(w.ledger.has_payment(&format!("research:{org}:{id}:{minute}:0"),
+                        &payer, &contractor, fee, "research", id));
+                    assert_eq!(w.ledger.default_account(&firm).unwrap().available, before - fee);
+                    w.clock.advance_minutes((fee - 1) * MINUTES_PER_DAY)?;
+                    w.settle_research_day(w.clock);
+                    assert!(!w.technology_known_by(&org, id, w.clock.current_day()));
+                    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+                    w.settle_research_day(w.clock);
+                    assert!(w.technology_known_by(&org, id, w.clock.current_day()));
+                }
+                assert!(w.clock.current_day() <= later.current_day());
+                let known = |id: &str| w.technology_known_by(&org, id, later.current_day());
+                assert!(target_method.unlocked(later, known));
+                required.into_iter().filter(|id| known(id)).collect::<BTreeSet<_>>()
+            } else {
+                // An uncommissioned paper workshop has no research owner. Its
+                // isolated bill below is not a registered firm's conversion.
+                assert_eq!(recipe, "paper_mill");
+                assert!(w.organization(&org).is_none());
+                assert!(w.start_research(&org, technology).is_err());
+                assert!(!target_method.unlocked(later, |id| w.technology_known_by(&org, id, later.current_day())));
+                required
+            };
+            let allows = |id: &str| knowledge.contains(id);
+            let decision = options.evaluate(&state, later, allows, &terms, 1000)?;
+            assert_eq!(decision.recommended_id(), target, "{recipe}");
             let balance_before = w.ledger.default_account(&firm).unwrap().available;
             let equipment_cost = 5_000;
             let mut equipment = i64::from(target_method.equipment_milli["machinery"]);
