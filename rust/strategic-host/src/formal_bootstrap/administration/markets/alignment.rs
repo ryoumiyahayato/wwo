@@ -608,12 +608,14 @@ pub(super) fn align(
         }
         for (pool, n, mut territory) in plan {
             let residual_leaf = GAP_UNITS.contains(&unit) && sources().unlocated_leaves.contains(pool);
-            if residual_leaf && territory.is_none() {
-                let path = world.population.opening_geography(pool);
-                if let Some((scope, _)) = path.iter().rev().nth(1) {
+            let path = residual_leaf.then(|| world.population.opening_geography(pool));
+            let statistical_parent = path.as_ref().and_then(|path| path.iter().rev().nth(1));
+            if territory.is_none() {
+                if let Some((scope, _)) = statistical_parent {
                     territory = sibling_districts.get(scope).map(|ids| ids.iter().copied().collect());
                 }
             }
+            let scope_resolved = statistical_parent.is_none() || territory.is_some();
             let mut row = territory
                 .as_deref()
                 .map(|ids| weights(ids, centers))
@@ -644,7 +646,9 @@ pub(super) fn align(
             }
             // Project the documented opening coverage gaps, not a second
             // census. Already geographically identified observations win.
-            if n > 0 && (pool == unit && (unpartitioned || GAP_UNITS.contains(&unit)) || residual_leaf) {
+            if n > 0 && scope_resolved
+                && (pool == unit && (unpartitioned || GAP_UNITS.contains(&unit)) || residual_leaf)
+            {
                 let all = district_weights(world, unit, &ids, centers);
                 let open = district_weights(world, unit, &residual, centers);
                 let weight = |plan: &BTreeMap<String, Vec<(AdminId, u64)>>|
