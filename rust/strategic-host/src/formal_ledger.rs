@@ -447,6 +447,15 @@ impl Ledger {
         (balances - deposits, authorized)
     }
 
+    #[cfg(test)]
+    pub(crate) fn cash_by_other_currency(&self) -> BTreeMap<&str, i128> {
+        let mut totals = BTreeMap::new();
+        for account in self.accounts.values().filter(|row| row.denomination != CURRENCY) {
+            *totals.entry(account.denomination.as_str()).or_default() += i128::from(account.balance);
+        }
+        totals
+    }
+
     pub fn issue_currency(&mut self, id: &str, to: &str, amount: i64, minute: i64) -> io::Result<()> {
         self.post_money(id, MonetaryVoucherKind::CurrencyIssuance, to, None, amount, minute)
     }

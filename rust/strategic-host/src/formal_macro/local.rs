@@ -9,6 +9,32 @@ use crate::formal_ledger::producer_clearing::PlantInvoice;
 mod carryover;
 mod living;
 mod farming;
+mod background_wages;
+use background_wages::{BackgroundWages, Shift as BackgroundShift, Source as WorkSource, Window as WageWindow, WorkKind};
+
+type BackgroundShifts = BTreeMap<WorkSource, BackgroundShift>;
+
+fn operating_income(name: &str) -> WorkSource {
+    WorkSource { kind: WorkKind::OperatingIncome, operation: name.into() }
+}
+
+fn track_shift(shifts: &mut BackgroundShifts, kind: WorkKind, operation: &str,
+    hours: f64, payroll: f64, crop_payroll: f64,
+) {
+    if hours > 0. {
+        let row = shifts.entry(WorkSource { kind, operation: operation.into() }).or_default();
+        row.hours += hours;
+        row.payroll += payroll;
+        row.crop_payroll += crop_payroll;
+    }
+}
+
+fn resource_kind(category: &str) -> WorkKind {
+    match category {
+        "energy_raw" | "mineral_raw" => WorkKind::Mine,
+        _ => WorkKind::Farm,
+    }
+}
 
 fn reorder_value(funded: f64, shelf: f64, inbound: f64, price: f64) -> f64 {
     (funded - shelf - inbound).max(0.) * price
@@ -197,6 +223,10 @@ pub(crate) struct LocalMarket {
     /// Actual local wages paid by comparable production processes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) workshop_hourly_wages: BTreeMap<String, f64>,
+    #[serde(default, skip_serializing_if = "BackgroundWages::is_empty")]
+    background_wages: BackgroundWages,
+    #[serde(skip)]
+    background_shifts: BackgroundShifts,
     pub producer_cash: f64,
     pub receipts_due: i64,
     pub household_cash: f64,
@@ -596,6 +626,7 @@ impl MacroEconomy {
                     household_remainders: BTreeMap::new(),
                     material_turnover: BTreeMap::new(),
                     workshop_hourly_wages: BTreeMap::new(),
+                    background_wages: Default::default(), background_shifts: Default::default(),
                     producer_cash: till * 6. / 7.,
                     receipts_due: 0,
                     household_cash: till / 7.,
@@ -678,7 +709,9 @@ impl MacroEconomy {
         self.stock_revision += 1;
     }
 
-    pub(crate) fn restore_local(&mut self, mut local: BTreeMap<String, LocalMarket>, migration: CatalogMigration) -> io::Result<()> {
+    pub(crate) fn restore_local(&mut self, mut local: BTreeMap<String, LocalMarket>, migration: CatalogMigration,
+        ledger: &Ledger, minute: i64,
+    ) -> io::Result<()> {
         // Seed only catchments belonging to the explicit catalogue additions.
         // Existing stocks and working capital must come entirely from the slot.
         for (id, node) in self.local.iter().filter(|(_, node)| migration.added_units().contains(&node.unit.as_str())) {
@@ -691,6 +724,7 @@ impl MacroEconomy {
         }
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         for (id, node) in &mut local {
+            node.background_wages.restore(ledger, id, minute)?;
             let expected = &self.local[id];
             if let Some(store) = &node.warehouse {
                 store.validate(&node.goods)?;
@@ -818,6 +852,7 @@ impl MacroEconomy {
                     row.surplus, "goods", &row.site) {
                     if row.premium > 0 {
                         ledger.pay_private_income(&row.account, &center, &row.site, minute, row.premium, "wage")?;
+                        node.background_wages.accept_private_payment(ledger, &center, minute, &row.account, &row.site, row.premium)?;
                     }
                 } else {
                     bills.push(row);
@@ -831,6 +866,7 @@ impl MacroEconomy {
             // Never touch another center's balance, an accrued wage, the next
             // sales draw or a shift of working capital.
             let mut paid = 0;
+            let mut reserve_draw = [0.; 5];
             if minute > 0 && minute % (7 * MINUTES_PER_DAY) == 0 {
                 let business: i64 = bills.iter().map(|b| b.surplus).sum();
                 let prior = classes.iter().sum::<i64>() + business;
@@ -839,14 +875,21 @@ impl MacroEconomy {
                     .min(cents(node.producer_cash - reserve));
                 if free > 0 {
                     let due = earned_shares(inputs[&center].classes, 0., free as f64);
-                    for (class, amount) in classes.iter_mut().zip(due) {
+                    for ((class, draw), amount) in classes.iter_mut().zip(&mut reserve_draw).zip(due) {
                         let credit = cents(amount).min(free - paid);
                         *class += credit;
+                        *draw = credit as f64;
                         paid += credit;
                     }
                 }
             }
-            ledger.settle_producer_income(&center, &self.markets[&node.unit].id, minute, budget, classes, &bills)?;
+            let posted = ledger.settle_producer_income(
+                &center, &self.markets[&node.unit].id, minute, budget, classes, &bills)?;
+            node.background_wages.accrue(minute, operating_income("weekly_residual"), 0., reserve_draw)?;
+            node.background_wages.accept_posted(ledger, &center, minute, WageWindow::Producer, posted)?;
+            for row in bills.iter().filter(|row| row.premium > 0) {
+                node.background_wages.accept_private_payment(ledger, &center, minute, &row.account, &row.site, row.premium)?;
+            }
             node.producer_cash -= paid as f64;
         }
         Ok(())
@@ -1233,6 +1276,12 @@ impl LocalMarket {
         carriage: f64,
         checkout: Option<Checkout<'_>>,
     ) -> io::Result<(f64, f64, i64, resources::MineLots)> {
+        let work_minute = match &checkout {
+            Some(Checkout::Planned { minute, .. }) => Some(*minute),
+            #[cfg(test)]
+            Some(Checkout::Direct { minute, .. }) => Some(*minute),
+            None => None,
+        };
         let replacement = match &checkout {
             Some(Checkout::Planned { incoming, available, .. }) => Some((*incoming, *available)),
             _ => None,
@@ -1439,6 +1488,31 @@ impl LocalMarket {
         let mut withholding = gross * pop.technology.tax;
         self.income = gross - withholding;
         self.producer_cash -= gross;
+        let shifts = std::mem::take(&mut self.background_shifts);
+        if let Some(minute) = work_minute {
+            // The class shares and withholding below are the same as the
+            // checkout's aggregate. Decompose, rather than fund, that accrual.
+            let crop = self.farm.earnings.min(wages);
+            let mut labor = earned_shares(pop.classes, wages - crop, 0.);
+            labor[SMALLHOLDER] += crop;
+            let net = earned_shares(pop.classes, 0., proprietor_income);
+            let booked: f64 = labor.iter().zip(net).map(|(a,b)| a+b).sum();
+            let observed: f64 = shifts.values().map(|s| s.payroll).sum();
+            if (wages - observed).abs() > wages.max(1.) * 1e-12 {
+                return Err(invalid("background shift wages differ from completed production"));
+            }
+            let rate = if booked > 0. { self.income / booked } else { 0. };
+            // Historical cohorts are assigned in aggregate, not by named
+            // workers. Split the same aggregate wages across worked sources.
+            let crop_share = if self.farm.earnings > 0. { crop / self.farm.earnings } else { 0. };
+            for (source, shift) in shifts {
+                let smallholder = (shift.crop_payroll * crop_share).min(shift.payroll);
+                let mut pay = earned_shares(pop.classes, shift.payroll - smallholder, 0.);
+                pay[SMALLHOLDER] += smallholder;
+                self.background_wages.accrue(minute, source, shift.hours, pay.map(|n| n * rate))?;
+            }
+            self.background_wages.accrue(minute, operating_income("market_sales"), 0., net.map(|n| n * rate))?;
+        }
         let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
         substitute(catalog, rows, &mut household, &shelf);
         let own_shelf: Vec<_> = shelf.iter().map(|q| q * pop.classes[SMALLHOLDER]).collect();
@@ -1552,8 +1626,13 @@ impl LocalMarket {
                 let prior = accounts.iter().map(|a| a.unpaid_income.unwrap_or_default()).sum::<f64>();
                 reorder = reorder_room(needed, available, self.sales, prior, wages);
             }
+            let before = accounts.map(|a| a.unpaid_income.unwrap_or_default());
             withholding += accrue_retail_draw(accounts, pop.classes, &mut self.sales,
                 wages + reorder as f64, pop.technology.tax);
+            if let Some(minute) = work_minute {
+                let delta = std::array::from_fn(|i| accounts[i].unpaid_income.unwrap_or_default() - before[i]);
+                self.background_wages.accrue(minute, operating_income("retail_draw"), 0., delta)?;
+            }
         }
         self.producer_cash += self.sales;
         self.reserve_upstream_orders(catalog, &processes, rows, &pop.resources, (pop.hours - plant_hours).max(0.));
@@ -1929,9 +2008,15 @@ impl LocalMarket {
                 let payroll = 0.72 * (added_value - materials).max(0.);
                 wages += payroll;
                 if payroll > 0. { self.paid_workshop_hours += worked; }
+                let product = &goods[process.outputs[0].0];
+                let kind = if process.inputs.is_empty() { resource_kind(&product.category) }
+                    else { WorkKind::Workshop };
+                let before_crop = self.farm.earnings;
                 if process.inputs.is_empty() {
-                    self.farm.harvest_pay(&goods[process.outputs[0].0].commodity_id, hours, worked, payroll);
+                    self.farm.harvest_pay(&product.commodity_id, hours, worked, payroll);
                 }
+                track_shift(&mut self.background_shifts, kind,
+                    process.recipe.unwrap_or(&product.commodity_id), worked, payroll, self.farm.earnings - before_crop);
                 if let Some(recipe) = process.recipe.filter(|_| *completed == 0. && worked > 0. && payroll > 0.) {
                     let observed = payroll / worked;
                     self.workshop_hourly_wages.entry(recipe.into())
@@ -1954,6 +2039,7 @@ impl LocalMarket {
         if accounts.iter().all(|a| a.spending == 0.) { return Ok(()); }
         let due = accounts.map(|a| a.unpaid_income.unwrap_or_default().floor().min(MAX_AMOUNT as f64) as i64);
         let paid = ledger.settle_retail_income(center, market, minute, due)?;
+        self.background_wages.accept_posted(ledger, center, minute, WageWindow::Retail, paid)?;
         for (account, credit) in accounts.iter_mut().zip(paid) {
             if credit == 0 { continue; }
             account.cash += credit as f64;
@@ -2243,6 +2329,7 @@ mod migration_cash_tests {
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), household_remainders: BTreeMap::new(),
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
+            background_wages: Default::default(), background_shifts: Default::default(),
             producer_cash: 0., receipts_due: 0, household_cash: 100., class_accounts: None,
             residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),
@@ -2466,6 +2553,24 @@ mod migration_cash_tests {
 }
 
 impl MacroEconomy {
+    pub(crate) fn record_factory_shift(&mut self, center: &str, site: &str,
+        suppliers: BTreeMap<String, [f64; 2]>, hours: f64, payroll: f64,
+    ) {
+        if let Some(node) = self.local.get_mut(center) {
+            track_shift(&mut node.background_shifts, WorkKind::Factory, site, hours, payroll, 0.);
+            for (good, [hours, wages]) in suppliers {
+                let kind = resource_kind(&self.inputs.commodities[self.inputs.indexes[&good]].category);
+                track_shift(&mut node.background_shifts, kind, &format!("direct:{good}"), hours, wages, 0.);
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn check_background_wages(&self) -> io::Result<usize> {
+        for market in self.local.values() { market.background_wages.validate()?; }
+        Ok(self.local.values().filter(|node| !node.background_wages.is_empty()).count())
+    }
+
     pub(crate) fn is_staple(&self, good: &str) -> bool { staple(good) }
     pub(crate) fn relief_limit(&self, center: &str, good: &str) -> i64 {
         if !staple(good) { return 0; }

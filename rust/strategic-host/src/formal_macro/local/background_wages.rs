@@ -1,0 +1,391 @@
+//! Background producer payroll. This book attributes cleared receipts without
+//! withdrawing from the collector twice or making a claim household cash.
+use crate::{formal_ledger::Ledger, formal_save::invalid};
+use serde::{Deserialize, Serialize};
+use std::{collections::{BTreeMap, BTreeSet}, io};
+
+pub(super) const GROUPS: usize = 5;
+pub(super) type Shares = [i64; GROUPS];
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum WorkKind {
+    Farm, Mine, Workshop, Factory, OperatingIncome, LegacyIncome,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Source {
+    pub(super) kind: WorkKind,
+    pub(super) operation: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct Shift {
+    pub(super) hours: f64,
+    pub(super) payroll: f64,
+    pub(super) crop_payroll: f64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Accrual {
+    source: Source,
+    worked_hours: f64,
+    payable: Shares,
+    unpaid: Shares,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Window { Producer, Retail }
+
+impl Window {
+    fn prefix(self) -> &'static str {
+        match self { Self::Producer => "producer-payout", Self::Retail => "retail-income" }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct PrivatePayment {
+    minute: i64,
+    firm_account: String,
+    site: String,
+    paid: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Allocation {
+    work_minute: i64,
+    row: usize,
+    amount: Shares,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Remittance {
+    minute: i64,
+    window: Window,
+    amount: Shares,
+    allocations: Vec<Allocation>,
+}
+
+/// Scope is one local market. The unique recipient is the actual class
+/// wallet (market center + class); the actual payer is the sales collector.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct BackgroundWages {
+    accruals: BTreeMap<i64, Vec<Accrual>>,
+    remittances: Vec<Remittance>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    private_payments: BTreeMap<String, PrivatePayment>,
+    /// Integer accounting must not manufacture a cent from sub-cent accruals.
+    fractional: Vec<(Source, [f64; GROUPS])>,
+    #[serde(skip)]
+    outstanding: [BTreeSet<(bool, i64, usize)>; GROUPS],
+}
+
+fn row(source: Source, hours: f64, amounts: Shares) -> Accrual {
+    Accrual { source, worked_hours: hours, payable: amounts, unpaid: amounts }
+}
+
+impl BackgroundWages {
+    pub(super) fn is_empty(&self) -> bool {
+        self.accruals.is_empty() && self.remittances.is_empty() && self.private_payments.is_empty()
+            && self.fractional.is_empty()
+    }
+
+    pub(super) fn accrue(&mut self, minute: i64, source: Source, hours: f64,
+                         amounts: [f64; GROUPS]) -> io::Result<()> {
+        if minute < 0 || !hours.is_finite() || hours < 0.
+            || amounts.iter().any(|x| !x.is_finite() || *x < 0. || *x >= i64::MAX as f64)
+        {
+            return Err(invalid("invalid background producer accrual"));
+        }
+        if hours == 0. && amounts.iter().all(|x| *x == 0.) { return Ok(()); }
+        let position = self.fractional.binary_search_by(|(key, _)| key.cmp(&source));
+        let mut carry = position.map(|i| self.fractional[i].1).unwrap_or_default();
+        let mut payable = [0; GROUPS];
+        for i in 0..GROUPS {
+            let total = amounts[i] + carry[i];
+            payable[i] = total.floor() as i64;
+            carry[i] = total - payable[i] as f64;
+        }
+        match position {
+            Ok(i) if carry == [0.; GROUPS] => { self.fractional.remove(i); }
+            Ok(i) => self.fractional[i].1 = carry,
+            Err(i) if carry != [0.; GROUPS] => self.fractional.insert(i, (source.clone(), carry)),
+            Err(_) => {}
+        }
+        if hours > 0. || payable.iter().any(|x| *x > 0) {
+            let rows = self.accruals.entry(minute).or_default();
+            let index = rows.len();
+            let income = non_wage(source.kind);
+            rows.push(row(source, hours, payable));
+            for (i, &amount) in payable.iter().enumerate() {
+                if amount > 0 { self.outstanding[i].insert((income, minute, index)); }
+            }
+        }
+        Ok(())
+    }
+
+    /// Record only cents already posted in a producer-incomes ledger batch.
+    /// Wages receive priority over residual draws. Legacy WWOB slots do not
+    /// carry a work source; their preexisting balances remain unclassified.
+    pub(super) fn settle(&mut self, minute: i64, window: Window, actual: Shares) -> io::Result<()> {
+        if actual.iter().any(|x| *x < 0) || self.remittances.last().is_some_and(|r|
+            (minute, window) <= (r.minute, r.window))
+        { return Err(invalid("invalid or repeated background remittance")); }
+        if actual == [0; GROUPS] { return Ok(()); }
+        let mut left = actual;
+        let mut allocations = BTreeMap::<(i64, usize), Shares>::new();
+        for (i, remaining) in left.iter_mut().enumerate() {
+            while *remaining > 0 {
+                let Some(&(income, work, index)) = self.outstanding[i].first() else { break; };
+                if work > minute { return Err(invalid("background wage paid before work")); }
+                let claim = &mut self.accruals.get_mut(&work).unwrap()[index];
+                let paid = claim.unpaid[i].min(*remaining);
+                claim.unpaid[i] -= paid;
+                *remaining -= paid;
+                allocations.entry((work, index)).or_default()[i] = paid;
+                if claim.unpaid[i] == 0 { self.outstanding[i].remove(&(income, work, index)); }
+            }
+        }
+        if left != [0; GROUPS] {
+            // Cross-source rounding does not become any source's wage.
+            // Retire the fractions funded by this mixed credit so they
+            // cannot become newly payable cents on the next shift.
+            for (i, cents) in left.iter().enumerate() {
+                let mut remainder = *cents as f64;
+                for (_, fraction) in &mut self.fractional {
+                    if remainder == 0. { break; }
+                    let retired = remainder.min(fraction[i]);
+                    fraction[i] -= retired;
+                    remainder -= retired;
+                }
+            }
+            self.fractional.retain(|(_, fraction)| *fraction != [0.; GROUPS]);
+            // Pre-upgrade and mixed cents cannot be attributed to a source.
+            let rows = self.accruals.entry(minute).or_default();
+            let index = rows.len();
+            let mut earned = row(Source { kind: WorkKind::LegacyIncome, operation: "legacy_or_rounding".into() }, 0., left);
+            earned.unpaid = [0; GROUPS];
+            rows.push(earned);
+            allocations.insert((minute, index), left);
+        }
+        let allocations = allocations.into_iter().map(|((work_minute, row), amount)| {
+            Allocation { work_minute, row, amount }
+        }).collect();
+        self.remittances.push(Remittance { minute, window, amount: actual, allocations });
+        Ok(())
+    }
+
+    pub(super) fn accept_posted(&mut self, ledger: &Ledger, center: &str, minute: i64,
+        window: Window, posted: Shares,
+    ) -> io::Result<()> {
+        check_remittance(ledger, center, minute, window, posted)?;
+        self.settle(minute, window, posted)
+    }
+
+    pub(super) fn accept_private_payment(&mut self, ledger: &Ledger, center: &str,
+        minute: i64, firm_account: &str, site: &str, paid: i64,
+    ) -> io::Result<()> {
+        let id = format!("private-wage:{site}:{minute}");
+        if paid <= 0 || !ledger.has_payment(&id, firm_account, &cohort(center, 0), paid, "wage", site)
+            || self.private_payments.contains_key(&id)
+        { return Err(invalid("invalid or repeated private factory wage")); }
+        self.private_payments.insert(id, PrivatePayment {
+            minute, firm_account: firm_account.into(), site: site.into(), paid,
+        });
+        Ok(())
+    }
+
+    pub(super) fn restore(&mut self, ledger: &Ledger, center: &str, now: i64) -> io::Result<()> {
+        self.validate()?;
+        let cutoff = now - crate::formal_ledger::WINDOW;
+        for payment in &self.remittances {
+            if payment.minute > now { return Err(invalid("future background wage payment")); }
+            if payment.minute > cutoff {
+                check_remittance(ledger, center, payment.minute, payment.window, payment.amount)?;
+            }
+        }
+        for (id, row) in &self.private_payments {
+            if row.minute > now || (row.minute > cutoff && !ledger.has_payment(
+                id, &row.firm_account, &cohort(center, 0), row.paid, "wage", &row.site))
+            { return Err(invalid("private factory wage lacks native ledger receipt")); }
+        }
+        if self.accruals.last_key_value().is_some_and(|(&minute, _)| minute > now) {
+            return Err(invalid("future background wage claim"));
+        }
+        self.rebuild_outstanding();
+        Ok(())
+    }
+
+    fn rebuild_outstanding(&mut self) {
+        self.outstanding = Default::default();
+        for (&minute, rows) in &self.accruals {
+            for (index, claim) in rows.iter().enumerate() {
+                for (i, &amount) in claim.unpaid.iter().enumerate() {
+                    if amount > 0 { self.outstanding[i].insert((non_wage(claim.source.kind), minute, index)); }
+                }
+            }
+        }
+    }
+
+    pub(super) fn validate(&self) -> io::Result<()> {
+        for (id, row) in &self.private_payments {
+            if row.minute < 0 || row.paid <= 0 || row.site.is_empty() || row.firm_account.is_empty()
+                || *id != format!("private-wage:{}:{}", row.site, row.minute)
+            { return Err(invalid("invalid private factory wage record")); }
+        }
+        let mut balances = BTreeMap::new();
+        for (&minute, accruals) in &self.accruals {
+            for (index, earned) in accruals.iter().enumerate() {
+                if minute < 0 || earned.source.operation.is_empty()
+                    || !earned.worked_hours.is_finite() || earned.worked_hours < 0.
+                    || (0..GROUPS).any(|i| !(0..=earned.payable[i]).contains(&earned.unpaid[i]))
+                { return Err(invalid("invalid background wage claim")); }
+                balances.insert((minute, index), earned.payable);
+            }
+        }
+        if self.fractional.windows(2).any(|x| x[0].0 >= x[1].0)
+            || self.fractional.iter().any(|(key, carry)| key.operation.is_empty()
+                || carry.iter().any(|x| !(0. ..1.).contains(x)))
+        { return Err(invalid("invalid background wage fractional balance")); }
+        let mut last = None;
+        for payment in &self.remittances {
+            let id = (payment.minute, payment.window);
+            if payment.minute < 0 || last.is_some_and(|prior| id <= prior)
+                || payment.amount == [0; GROUPS] || payment.amount.iter().any(|n| *n < 0)
+            { return Err(invalid("invalid or repeated background wage payment")); }
+            last = Some(id);
+            let mut left = payment.amount;
+            let mut prior_allocation = None;
+            for allocation in &payment.allocations {
+                let id = (allocation.work_minute, allocation.row);
+                if allocation.work_minute > payment.minute || prior_allocation.is_some_and(|prior| id <= prior) {
+                    return Err(invalid("invalid background wage allocation order"));
+                }
+                prior_allocation = Some(id);
+                let due = balances.get_mut(&id).ok_or_else(|| invalid("background wage payment lacks accrual"))?;
+                for i in 0..GROUPS {
+                    let n = allocation.amount[i];
+                    if n < 0 || n > left[i] || n > due[i] {
+                        return Err(invalid("background wage payment exceeds funded amount or accrual"));
+                    }
+                    left[i] -= n;
+                    due[i] -= n;
+                }
+            }
+            if left != [0; GROUPS] { return Err(invalid("background wage debit/credit mismatch")); }
+        }
+        for (&minute, accruals) in &self.accruals {
+            for (index, earned) in accruals.iter().enumerate() {
+                if balances[&(minute, index)] != earned.unpaid {
+                    return Err(invalid("background wage arrears do not reconcile"));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn non_wage(kind: WorkKind) -> bool {
+    matches!(kind, WorkKind::OperatingIncome | WorkKind::LegacyIncome)
+}
+
+fn check_remittance(ledger: &Ledger, center: &str, minute: i64, window: Window, actual: Shares) -> io::Result<()> {
+    for (class, &credit) in actual.iter().enumerate().filter(|(_, credit)| **credit > 0) {
+        let id = format!("{}:{center}:{minute}:income:{class}", window.prefix());
+        if !ledger.has_payment(&id, crate::formal_ledger::SOURCE, &cohort(center, class),
+            credit, "producer_receipts", center)
+        { return Err(invalid("background wage debit and household receipt differ")); }
+    }
+    Ok(())
+}
+
+fn cohort(center: &str, class: usize) -> String {
+    format!("account:cohort:producers:{center}:{class}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn worker(kind: WorkKind, name: &str) -> Source { Source { kind, operation: name.into() } }
+
+    #[test]
+    fn l1_wages_partial_retry_and_replay() {
+        let mut book = BackgroundWages::default();
+        book.accrue(1, worker(WorkKind::Mine, "iron"), 11., [5., 0., 4., 0., 0.]).unwrap();
+        book.settle(1, Window::Retail, [2, 0, 0, 0, 0]).unwrap();
+        assert_eq!(book.accruals[&1][0].unpaid, [3, 0, 4, 0, 0]);
+        assert!(book.settle(1, Window::Retail, [2, 0, 0, 0, 0]).is_err());
+        let bytes = serde_json::to_vec(&book).unwrap();
+        let mut restored: BackgroundWages = serde_json::from_slice(&bytes).unwrap();
+        restored.validate().unwrap();
+        restored.rebuild_outstanding();
+        for branch in [&mut restored, &mut book] {
+            branch.settle(2, Window::Producer, [3, 0, 4, 0, 0]).unwrap();
+            branch.validate().unwrap();
+            assert_eq!(branch.accruals[&1][0].unpaid, [0; GROUPS]);
+        }
+        assert_eq!(serde_json::to_vec(&restored).unwrap(), serde_json::to_vec(&book).unwrap());
+    }
+
+    #[test]
+    fn l1_wages_proprietor_draw_cannot_take_a_payroll_cent() {
+        let mut book = BackgroundWages::default();
+        book.accrue(1, worker(WorkKind::OperatingIncome, "sale"), 0., [10., 0., 0., 0., 0.]).unwrap();
+        book.accrue(2, worker(WorkKind::Farm, "grain"), 2., [3., 0., 0., 0., 0.]).unwrap();
+        book.settle(2, Window::Retail, [5, 0, 0, 0, 0]).unwrap();
+        assert_eq!(book.accruals[&1][0].unpaid[0], 8);
+        assert_eq!(book.accruals[&2][0].unpaid[0], 0);
+        book.validate().unwrap();
+        book.remittances[0].amount[0] += 1;
+        assert!(book.validate().is_err());
+    }
+
+    #[test]
+    fn l1_wages_private_premium_matches_firm_debit_and_cohort_credit() {
+        let mut ledger = Ledger::initialize_people([]).unwrap();
+        ledger.open_firm("firm:mill", "account:mill", 30).unwrap();
+        let mut book = BackgroundWages::default();
+        assert!(book.accept_private_payment(&ledger, "town", 1, "account:mill", "mill", 20).is_err());
+        ledger.pay_private_income("account:mill", "town", "mill", 1, 20, "wage").unwrap();
+        assert!(book.accept_private_payment(&ledger, "town", 1, "account:mill", "mill", 19).is_err());
+        book.accept_private_payment(&ledger, "town", 1, "account:mill", "mill", 20).unwrap();
+        assert!(book.accept_private_payment(&ledger, "town", 1, "account:mill", "mill", 20).is_err());
+        assert_eq!(ledger.default_account("firm:mill").unwrap().cash, 10);
+        assert_eq!(ledger.default_account("cohort:producers:town:0").unwrap().cash, 20);
+        assert_eq!(ledger.cash_conservation().0, ledger.cash_conservation().1);
+        book.validate().unwrap();
+    }
+
+    #[test]
+    fn l1_wages_draw_fraction_cannot_round_into_a_wage_cent() {
+        let mut book = BackgroundWages::default();
+        book.accrue(1, worker(WorkKind::OperatingIncome, "draw"), 0., [0.75, 0., 0., 0., 0.]).unwrap();
+        book.accrue(1, worker(WorkKind::Workshop, "flour"), 1., [0.5, 0., 0., 0., 0.]).unwrap();
+        book.settle(1, Window::Retail, [1, 0, 0, 0, 0]).unwrap();
+        assert_eq!(book.accruals[&1][0].payable[0], 0);
+        assert_eq!(book.accruals[&1][1].source.kind, WorkKind::LegacyIncome);
+        assert_eq!(book.accruals[&1][1].payable[0], 1);
+        assert_eq!(book.fractional.iter().map(|(_, carry)| carry[0]).sum::<f64>(), 0.25);
+        book.accrue(2, worker(WorkKind::Workshop, "flour"), 1., [0.5, 0., 0., 0., 0.]).unwrap();
+        assert_eq!(book.accruals[&2][0].payable[0], 0, "already funded cents cannot reappear");
+        book.validate().unwrap();
+    }
+
+    #[test]
+    fn l1_wages_carry_cannot_credit_another_group() {
+        let mut book = BackgroundWages::default();
+        let key = worker(WorkKind::Workshop, "flour");
+        book.accrue(1, key.clone(), 1., [0.5, 0., 0.75, 0., 0.]).unwrap();
+        book.accrue(2, key, 1., [0.5, 0., 0.5, 0., 0.]).unwrap();
+        book.settle(2, Window::Retail, [1, 0, 0, 0, 0]).unwrap();
+        assert_eq!(book.accruals[&2][0].unpaid, [0, 0, 1, 0, 0]);
+        book.validate().unwrap();
+    }
+}

@@ -765,6 +765,7 @@ impl MacroEconomy {
         // local producers before the general workshop/retail clearing. Trial
         // the whole kit on a copy, including competing district labor.
         let mut direct = std::collections::BTreeMap::new();
+        let mut supplier_work = BTreeMap::new();
         let mut supplier_hours = 0.;
         let mut supplier_wages = 0.;
         let mut delivery = None;
@@ -788,7 +789,9 @@ impl MacroEconomy {
                     if supplied < units { return false; }
                     direct.insert(id.clone(), missing);
                     supplier_hours += worked;
-                    supplier_wages += 0.72 * units * stock(id).unit_price();
+                    let pay = 0.72 * units * stock(id).unit_price();
+                    supplier_wages += pay;
+                    supplier_work.insert(id.clone(), [worked, pay]);
                     true
                 });
                 let (_, draw, profit) = settlement(1);
@@ -876,12 +879,13 @@ impl MacroEconomy {
             }
             market.commodities.get_mut(good).unwrap().inventory -= amount;
         }
+        let plant_hours = mining_hours.unwrap_or((batches * crew * plant.shift_hours()) as f64);
+        self.record_factory_shift(center, &plant.site(), supplier_work, plant_hours, batches as f64 * ordinary);
         *self
             .industrial_payroll
             .entry(center.to_owned())
             .or_default() += batches as f64 * ordinary + supplier_wages;
-        *self.industrial_hours.entry(center.to_owned()).or_default() +=
-            mining_hours.unwrap_or((batches * crew * plant.shift_hours()) as f64) + supplier_hours;
+        *self.industrial_hours.entry(center.to_owned()).or_default() += plant_hours + supplier_hours;
         let outputs = self
             .industrial_output_milli
             .entry(center.to_owned())
