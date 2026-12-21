@@ -465,8 +465,8 @@ impl InitialWorld {
             self.clock.snapshot().total_minutes, &BTreeMap::new())?;
         let reservation = booking.commit();
         if funds.ledger_backed {
-            // Posted wallets (not accrued pay) own the cash. Refresh the local
-            // mirrors from the ledger; divergent legacy decimal slots stay as-is.
+            // Posted wallets (not accrued pay) own the cash. Mirror exactly
+            // this fare debit; legacy decimal slots stay as-is.
             let node = self.macro_economy.local.get_mut(&funds.source_market).unwrap();
             for (account,spent) in node.class_accounts.as_mut().unwrap().iter_mut().zip(by_class) {
                 account.cash -= spent as f64;
@@ -591,7 +591,8 @@ impl InitialWorld {
                 // A held passenger may board the same remaining contracted legs
                 // without paying twice. An alternate carrier/itinerary is not
                 // covered by that fare: wait for the paid corridor to reopen.
-                if !ticket.segments.iter().skip(row.traversed.len()+passed.len())
+                if ticket.carrier != plan.route().carrier_account_id.as_deref().unwrap_or(crate::formal_ledger::TRANSPORT_ACCOUNT)
+                    || !ticket.segments.iter().skip(row.traversed.len()+passed.len())
                     .eq(plan.route().legs.iter().map(|l| &l.segment_id)) { continue; }
             }
             if let Ok(reservation) = self.transport.reserve_migration(plan) {
@@ -727,6 +728,7 @@ impl InitialWorld {
 
     pub(super) fn validate_migrations(&self, reservations: &mut BTreeSet<u64>) -> bool {
         let network = self.transport.network();
+        let mut ticket_ids = BTreeSet::new();
         self.migration.pending.iter().all(|(source, row)| {
             let traversed = self.migration_node(source).and_then(|origin| {
                 row.traversed.iter().try_fold(origin, |station, id| {
@@ -743,10 +745,15 @@ impl InitialWorld {
                 && self.transport.traffic(row.reservation) == Some(Traffic::Migration)
                 && self.transport.completed(row.reservation).is_none()
                 && self.transport.plan(row.reservation).is_some_and(|plan| {
-                    row.ticket.as_ref().is_none_or(|t| row.funds.as_ref().is_some_and(|f| t.valid(self,f))
-                        && t.booking <= row.reservation
-                        && t.segments.iter().eq(row.traversed.iter().chain(plan.route().legs.iter().map(|leg| &leg.segment_id))))
-                    && plan.load_units() == row.members && plan.route().from == row.from
+                    let valid_ticket = match &row.ticket {
+                        None => !self.ledger.has_payment_batch(&format!("population-ticket:{}",row.reservation)),
+                        Some(t) => row.funds.as_ref().is_some_and(|f| t.valid(self,f))
+                            && ticket_ids.insert(t.booking) && t.booking <= row.reservation
+                            && (t.booking!=row.reservation || plan.fare_centimes()==t.fare)
+                            && t.carrier == plan.route().carrier_account_id.as_deref().unwrap_or(crate::formal_ledger::TRANSPORT_ACCOUNT)
+                            && t.segments.iter().eq(row.traversed.iter().chain(plan.route().legs.iter().map(|leg| &leg.segment_id))),
+                    };
+                    valid_ticket && plan.load_units() == row.members && plan.route().from == row.from
                         && Some(plan.route().to.as_str()) == self.migration_node(&row.destination)
                 })
         })
@@ -846,6 +853,9 @@ mod tests {
         let mut restored=bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
         assert_eq!(restored.ledger.household_wallets(&source,0).unwrap().map(|x|x.cash),after);
         assert_eq!(restored.migration.pending[SOURCE].ticket.as_ref(),Some(&ticket));
+        let mut stripped=saved.clone();
+        stripped["migration"]["pending"][SOURCE].as_object_mut().unwrap().remove("ticket");
+        assert!(bootstrap.restore_native(serde_json::from_value(stripped).unwrap()).is_err());
         saved["migration"]["pending"][SOURCE]["ticket"]["fare"]=(ticket.fare+1).into();
         assert!(bootstrap.restore_native(serde_json::from_value(saved).unwrap()).is_err());
         let arrival=expected.arrival_minute();
