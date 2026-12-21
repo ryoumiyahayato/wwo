@@ -628,7 +628,12 @@ fn p495c_britain() -> io::Result<()> {
 #[test]
 fn logistics_backend_installed_45_plus_45() -> io::Result<()> {
     use crate::formal_bootstrap::freight::logistics::{ShipmentRequest, StandingRouteStatus};
-    let (bootstrap, mut world) = installed()?;
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let mut world = bootstrap.create("british_isles_1900")?;
+    // This ticket pins 8867f04a; after the L0 integration this full installed
+    // opening has 344 rather than the older profile's 331 stock centers.
+    assert_eq!(world.macro_economy.local.len(), 344);
     let out = PathBuf::from(std::env::var_os("WWO_LOGISTICS_OUT").expect("WWO_LOGISTICS_OUT"));
     std::fs::create_dir_all(&out)?;
     let d45 = out.join("logistics-d45.wwob");
