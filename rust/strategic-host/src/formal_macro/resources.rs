@@ -977,3 +977,17 @@ mod tests {
     }
 
 }
+
+#[cfg(test)]
+#[test]
+fn batch2_surveyed_deep_coal_requires_a_pumped_shift() {
+    let mut site=MineShift{slot:0,sea_salt:0,available:25000,shallow:1000,mined:0,factor:1.0};
+    assert_eq!(site.capacity(500.,1.,false),1000);
+    site.mined=1000;
+    assert_eq!(site.capacity(500.,1.,false),0);
+    assert_eq!(site.capacity(500.,1.,true),24000);
+    assert_eq!(site.capacity(0.,1.,true),0);
+    site.mined=25000;
+    assert_eq!(site.capacity(500.,1.,false),0);
+    assert_eq!(site.capacity(500.,1.,true),0);
+}

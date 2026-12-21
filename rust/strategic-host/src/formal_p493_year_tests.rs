@@ -728,3 +728,41 @@ fn build494_formal_d0_sentinels() -> io::Result<()> {
         *unit == "country_fra" && key.starts_with("market:center:")).count(), 26);
     Ok(())
 }
+
+#[test]
+#[ignore = "installed physical atlas and a fresh WWO_YEAR_DIR"]
+fn batch2_installed_d90_plus_45() -> io::Result<()> {
+    let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let mut world = bootstrap.create("british_isles_1900")?;
+    assert_eq!(world.administrative_opening.market_regions.len(),9058);
+    assert_eq!(world.macro_economy.local.len(),333);
+    let metal = world.currency_balances();
+    let run = |world: &mut InitialWorld, from, through, label| -> io::Result<()> {
+        let mut book = YearBook::default();
+        let mut raw = 0.0_f64;
+        for day in from..=through {
+            raw=raw.max(advance_observed(world,day,label,Some(&mut book))?);
+            world.validate_banknotes()?;
+            assert_eq!(world.currency_balances(),metal);
+            assert_eq!(physical_stocks(world).len(),65);
+            let (cash,authorized)=world.ledger.cash_conservation();
+            assert_eq!(cash,authorized); assert_eq!(cash,i128::from(world.ledger.base_money()));
+        }
+        eprintln!("BATCH2 {label} D{from}-D{through} max_relative={:e} max_raw={:e}",book.max_relative,raw);
+        Ok(())
+    };
+    run(&mut world,1,45,"first")?;
+    let mid=out.join("batch2_d45.wwob");
+    write_native_slot(&mid,&world)?;
+    run(&mut world,46,90,"continuous-second")?;
+    let direct=out.join("batch2_d90.wwob");
+    write_native_slot(&direct,&world)?; drop(world);
+    let mut replay=read_native_slot(&mid,&bootstrap)?;
+    run(&mut replay,46,90,"continued")?;
+    let replayed=out.join("batch2_d90_replayed.wwob"); write_native_slot(&replayed,&replay)?;
+    let bytes=std::fs::read(&direct)?;
+    assert!(bytes.starts_with(b"WWOB\x02")); assert!(bytes==std::fs::read(&replayed)?,"WWOB 45+45 differs");
+    eprintln!("BATCH2 WWOB D90 byte-identical {} bytes",bytes.len()); Ok(())
+}

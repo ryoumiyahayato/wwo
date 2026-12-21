@@ -707,3 +707,74 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
     }
     Ok(())
 }
+
+#[test]
+fn batch2_paid_retrofit_stops_and_needs_knowledge_cash_and_equipment_on_all_three_chains() -> io::Result<()> {
+    let c=ProductionMethodCatalog::load()?;
+    for target in ["coal_mine.steam_drainage","chemical_works.phosphate_acidulation","chemical_works.solvay","freight_network.marine_triple"] {
+        let m=c.method(target)?;
+        let now=GameClock::default();
+        let mut s=FacilityPmState::from_legacy(&c,"private", &m.recipe)?;
+        let p=c.evaluate_supplied(&s,now,|_|true,&terms(&|_|Some(1)),365,
+            |row| (row.id==target || row.id==m.recipe).then_some(1),
+            |row|Ok(DailyAccount{revenue_milli:if row.id==target {10_000_000} else {0},..Default::default()}))?;
+        assert_eq!(p.recommended_id(),target);
+        let close=OldMethodClose{site_key:"private",method_id:&m.recipe,..closed()};
+        let mut money=ledger(i64::from(m.retrofit_centimes)-1);
+        let mut parts=i64::from(m.equipment_milli["machinery"]);
+        assert!(s.begin_retrofit(&c,target,&p,now,|_|true,close,funds(&mut money,&mut parts)).is_err());
+        let mut money=ledger(i64::from(m.retrofit_centimes));
+        let opening=money.snapshot();
+        let mut short=parts-1;
+        assert!(s.begin_retrofit(&c,target,&p,now,|_|true,close,funds(&mut money,&mut short)).is_err());
+        assert!(s.begin_retrofit(&c,target,&p,now,|id| id!=m.requires[0],close,funds(&mut money,&mut parts)).is_err());
+        assert_eq!(money.snapshot(),opening);
+        s.begin_retrofit(&c,target,&p,now,|_|true,close,funds(&mut money,&mut parts))?;
+        assert_eq!(parts,0); assert!(s.operating_id().is_none());
+        assert_eq!(money.default_account("firm:mill").unwrap().cash,0);
+        assert_eq!(money.default_account("firm:builder").unwrap().cash,10+i64::from(m.retrofit_centimes));
+        let mut end=now;end.advance_minutes(i64::from(m.retrofit_days)*MINUTES_PER_DAY)?;
+        s.advance(&c,end,|_|true)?;
+        assert_eq!(s.operating_id(),Some(target));
+        let loaded=FacilityPmState::restore(&c,serde_json::from_value(serde_json::to_value(&s)?)?,&money,end)?;
+        assert_eq!(s,loaded);
+    }
+    Ok(())
+}
+
+#[test]
+fn batch2_coal_stores_and_freight_work_bind_payload_and_range() -> io::Result<()> {
+    let c=ProductionMethodCatalog::load()?;
+    let mut runs=Vec::new();
+    for (id,rate) in [("freight_network.marine_compound",4),("freight_network.marine_triple",3)] {
+        let m=c.method(id)?;let hull=industrial::installed_hull(m).unwrap();
+        assert!(hull.passage(100,100*rate-1).is_none());
+        let passage=hull.passage(100,20000).unwrap();
+        assert_eq!(passage.coal_kg,100*rate);
+        assert_eq!(passage.payload_kg,152000-60-passage.coal_kg);
+        assert_eq!(m.outputs_milli["freight_service"],passage.payload_kg);
+        assert!(hull.passage(passage.maximum_km+1,u32::MAX).is_none());
+        assert!(industrial::site_allows("cunard",id));
+        assert!(!industrial::site_allows("canadian_pacific",id));
+        runs.push(passage);
+    }
+    assert!(runs[1].maximum_km>runs[0].maximum_km && runs[1].payload_kg>runs[0].payload_kg);
+    Ok(())
+}
+
+#[test]
+fn batch2_physical_material_balance_and_registered_inputs() -> io::Result<()> {
+    let c=ProductionMethodCatalog::load()?;
+    let m=c.method("chemical_works.phosphate_acidulation")?;
+    assert_eq!(m.inputs_milli["phosphate_guano"],3100);
+    assert_eq!(m.inputs_milli["sulfur"],640);
+    assert_eq!(3100+640+m.source_kg["air_water"],m.outputs_milli["industrial_chemicals"]);
+    assert_eq!(m.inputs_milli["coal"],m.residue_kg);
+    let s=c.method("chemical_works.solvay")?;
+    assert!(u64::from(s.inputs_milli["salt"])*106>=u64::from(s.outputs_milli["industrial_chemicals"])*117);
+    assert!(u64::from(s.inputs_milli["limestone"])*106>=u64::from(s.outputs_milli["industrial_chemicals"])*100);
+    let pump=c.method("coal_mine.steam_drainage")?;
+    assert_eq!(pump.source_kg["deposit"],pump.outputs_milli["coal"]);
+    assert_eq!(pump.inputs_milli["coal"]+pump.inputs_milli["timber"]+pump.inputs_milli["machinery"]*3500/1000,pump.residue_kg);
+    Ok(())
+}

@@ -108,7 +108,7 @@
         "machine_tools"
       ],
       "inputs_milli": {
-        "coal": 2000,
+        "coal": 400,
         "machinery": 10,
         "steel": 25
       },
@@ -131,11 +131,11 @@
       "batches_per_day": 1,
       "primary_output": "freight_service",
       "outputs_milli": {
-        "freight_service": 149940
+        "freight_service": 151540
       },
       "losses_milli": {},
       "source_kg": {},
-      "residue_kg": 2060,
+      "residue_kg": 460,
       "retrofit_centimes": 23000,
       "retrofit_days": 30,
       "equipment_zh": "船用锅炉、汽缸机组与推进轴",
@@ -152,7 +152,7 @@
         "machine_tools"
       ],
       "inputs_milli": {
-        "coal": 1400,
+        "coal": 300,
         "machinery": 10,
         "steel": 25
       },
@@ -175,11 +175,11 @@
       "batches_per_day": 1,
       "primary_output": "freight_service",
       "outputs_milli": {
-        "freight_service": 150540
+        "freight_service": 151640
       },
       "losses_milli": {},
       "source_kg": {},
-      "residue_kg": 1460,
+      "residue_kg": 360,
       "retrofit_centimes": 40000,
       "retrofit_days": 48,
       "equipment_zh": "船用锅炉、汽缸机组与推进轴",
@@ -191,17 +191,17 @@
   "hulls": {
     "freight_network.marine_compound": {
       "deadweight_kg": 152000,
-      "bunker_kg": 5000,
+      "bunker_kg": 20000,
       "stores_kg": 60,
       "reference_km": 100,
-      "coal_kg_per_km": 20
+      "coal_kg_per_km": 4
     },
     "freight_network.marine_triple": {
       "deadweight_kg": 152000,
-      "bunker_kg": 5000,
+      "bunker_kg": 20000,
       "stores_kg": 60,
       "reference_km": 100,
-      "coal_kg_per_km": 14
+      "coal_kg_per_km": 3
     }
   },
   "bridge_methods": [
