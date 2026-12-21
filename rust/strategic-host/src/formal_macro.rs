@@ -106,6 +106,11 @@ impl FreightMass {
         Ok(slots as u32)
     }
 
+    pub(crate) fn fits_payload_kg(self, milli: i64, capacity_kg: u32) -> bool {
+        (1..=MAX_AMOUNT).contains(&milli) && self.0 > 0
+            && i128::from(milli) * i128::from(self.0) <= i128::from(capacity_kg) * 1000
+    }
+
     pub(crate) fn slots_milli(self, milli: i64) -> io::Result<u32> {
         if !(1..=MAX_AMOUNT).contains(&milli) { return Err(invalid("invalid freight quantity")); }
         let grams = i128::from(milli) * i128::from(self.0);

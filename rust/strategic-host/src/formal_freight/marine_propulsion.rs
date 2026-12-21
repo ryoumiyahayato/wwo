@@ -37,8 +37,7 @@ impl InitialWorld {
         }
         if !(0.0..=f64::from(u32::MAX)).contains(&km) { return Err(invalid("无有效航路里程。")); }
         let p = hull.passage(km.ceil() as u32, u32::MAX).ok_or_else(|| invalid("燃煤舱不足以走完本航程。"))?;
-        let cargo = self.macro_economy.freight_mass(good)?.tonnes(milli as f64 / 1000.) * 1000.;
-        if cargo > f64::from(p.payload_kg) { return Err(invalid("货物与航程燃煤合重超出船舶载重。")); }
+        if !self.macro_economy.freight_mass(good)?.fits_payload_kg(milli, p.payload_kg) { return Err(invalid("货物与航程燃煤合重超出船舶载重。")); }
         let port = &route.legs.iter().find(|l| l.mode == TransportMode::Shipping).unwrap().from;
         let unit = self.market_unit_at(port).ok_or_else(|| invalid("装煤港无市场。"))?.to_owned();
         let center = self.stock_center(&unit,port);
