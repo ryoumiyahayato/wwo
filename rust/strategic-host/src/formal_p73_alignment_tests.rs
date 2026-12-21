@@ -632,6 +632,9 @@ fn migration_tickets_native_d90_and_d45_restart() -> io::Result<()> {
     let out=PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("unique WWO_YEAR_DIR"));
     let bootstrap=WorldBootstrap::load_from(&atlas)?;
     let mut world=bootstrap.create("british_isles_1900")?;
+    assert_eq!(world.administrative_opening.market_regions.len(),9058,"installed administrative release, not fixtures");
+    eprintln!("MIGRATION official regions={} markets={} factories={}",world.administrative_opening.market_regions.len(),
+        world.macro_economy.local.len(),world.industrial_plants().count());
     assert_eq!(physical_stocks(&world).len(),65);
     let d45=out.join("migration-d45.wwob"); let direct=out.join("migration-direct90.wwob");
     let replay=out.join("migration-reload90.wwob");
