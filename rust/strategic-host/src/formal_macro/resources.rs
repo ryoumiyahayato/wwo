@@ -198,10 +198,17 @@ impl ResourceOpening {
 pub(crate) struct Catchment {
     pub districts: Vec<Arc<DistrictSlots>>,
     by_good: BTreeMap<usize, Vec<(usize, DailyLimit)>>,
+    collection: Option<BTreeMap<AdminId, super::short_legs::Leg>>,
+    station: Option<String>,
 }
 pub(crate) type CatchmentSlots = Arc<Catchment>;
 
 impl Catchment {
+    pub(crate) fn locate_hub(&mut self, point:Option<[f64;2]>, station:Option<&str>) {
+        self.collection=Some(self.districts.iter().filter_map(|s|point.map(|hub|
+            (s.id,super::short_legs::Leg::from_site(s.id,s.point,hub)))).collect());
+        self.station=station.map(str::to_owned);
+    }
     pub fn produces(&self, good: usize) -> bool {
         self.by_good.contains_key(&good)
     }
@@ -224,13 +231,14 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
         for sites in by_good.values_mut() {
             sites.sort_by_key(|&(i, _)| std::cmp::Reverse(fewest_sources[i]));
         }
-        Self { districts, by_good }
+        Self { districts, by_good, collection:None, station:None }
     }
 }
 
 #[derive(Clone)]
 pub(crate) struct ResourceDay {
     slots: CatchmentSlots,
+    pub(super) last_draw: Vec<(AdminId,f64)>,
     harvest: Arc<[f64]>,
     // Some(h) pins h hours to the district (zero if closed). None draws
     // from the one unlocated workforce shared by open, uncensused sites.
@@ -338,7 +346,7 @@ impl ResourceDay {
                 } else { 0. }
             }).sum::<f64>();
         Self {
-            slots: Arc::clone(slots),
+            slots: Arc::clone(slots), last_draw: Vec::new(),
             harvest: slots.districts.iter().map(|slot|
                 slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.)
             ).collect(),
@@ -353,6 +361,11 @@ impl ResourceDay {
         }
     }
 
+    pub(crate) fn short_legs_active(&self)->bool {self.slots.collection.is_some()}
+    pub(super) fn short_leg(&self,id:AdminId)->Option<super::short_legs::Leg> {
+        self.slots.collection.as_ref()?.get(&id).copied()
+    }
+    pub(super) fn short_leg_station(&self)->Option<&str>{self.slots.station.as_deref()}
     pub(crate) fn district_budget(&mut self, id: AdminId) -> Option<&mut f64> {
         let slot = self.slots.districts.iter().position(|s| s.id == id)?;
         Some(self.district_hours[slot].as_mut().unwrap_or(&mut self.unlocated_hours))
@@ -486,6 +499,7 @@ impl ResourceDay {
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
         district: Option<AdminId>, budget: f64,
     ) -> (f64, f64) {
+        self.last_draw.clear();
         // LocalMarket::produce has already weighted the request by orders,
         // inventory coverage and spot margin, then capped labor and payroll.
         // A larger bid may draw more hours, never more than the funded lot.
@@ -505,6 +519,7 @@ impl ResourceDay {
                 site.mined += lot - sea;
                 *hours = (*hours - cost).max(0.);
                 worked += cost;
+                if lot > 0 {self.last_draw.push((self.slots.districts[site.slot].id,lot as f64/1000.));}
                 taken += lot;
                 if taken == wanted { break; }
             }
@@ -525,6 +540,7 @@ impl ResourceDay {
             if units > 0. {
                 *self.used.entry((id, good)).or_default() += units;
                 *hours = (*hours - units * hours_per_unit).max(0.);
+                self.last_draw.push((id,units));
                 extracted += units;
                 if extracted >= requested {
                     break;

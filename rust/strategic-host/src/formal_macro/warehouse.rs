@@ -72,6 +72,10 @@ pub struct Warehouse {
 }
 
 impl Warehouse {
+    pub(super) fn transfer_tonnes(&self)->f64 {
+        // One full indoor turn per ten operating days, bounded separately by labor.
+        self.capacity_slots/(10.*self.slots_per_tonne)
+    }
     pub(super) fn open(residents: u64, industry: u64) -> Self {
         // Scenario estimates. Capacity is fixed at opening, independent of
         // subsequent deliveries, population loss or the current inventory.

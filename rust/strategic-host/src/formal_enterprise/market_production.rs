@@ -784,7 +784,8 @@ impl MacroEconomy {
                     let Some((index, hours)) = self.inputs.primary_labor(country, id)
                     else { return false };
                     let units = missing as f64 / 1000.;
-                    let (supplied, worked) = resources.extract_with_budget(index, units, hours, None, *remaining - supplier_hours);
+                    let on_site=resources.short_legs_active().then_some(plant.district_id);
+                    let (supplied, worked) = resources.extract_with_budget(index, units, hours, on_site, *remaining - supplier_hours);
                     if supplied < units { return false; }
                     direct.insert(id.clone(), missing);
                     supplier_hours += worked;
@@ -887,7 +888,11 @@ impl MacroEconomy {
             .entry(center.to_owned())
             .or_default();
         for (good, per_batch) in &plant.outputs {
-            *outputs.entry(good.clone()).or_default() += batches * per_batch;
+            let quantity=batches*per_batch;
+            if plant.resource_lot().is_some() && self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg>0 {
+                if let Some(node)=self.local.get_mut(center) {node.named_source(plant.district_id,good,quantity);}
+            }
+            *outputs.entry(good.clone()).or_default() += quantity;
         }
         Ok(IndustrialRun::Produced(batches))
     }

@@ -289,7 +289,8 @@ fn physical_stocks(world: &InitialWorld) -> BTreeMap<String, f64> {
         let domestic: f64 = economy.markets().values().map(|m| m.commodities[good].inventory).sum();
         assert!((shelves - domestic).abs() <= shelves.max(1.) * 1e-12, "{good} consolidated stock");
         let relief: f64 = economy.local.values().filter_map(|n| n.relief_food.get(good)).sum();
-        totals.insert(good.to_owned(), shelves + relief);
+        let short_haul:f64=economy.local.values().map(|n|n.short_legs.off_shelf(good)).sum();
+        totals.insert(good.to_owned(), shelves + relief + short_haul);
     }
     totals
 }

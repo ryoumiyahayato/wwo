@@ -537,6 +537,8 @@ impl InitialWorld {
         checkpoint()?;
         let mut local = self.local_economic_inputs(&managed);
         self.prepare_mineral_shifts(boundary.current_day(), &mut local)?;
+        let carriers=self.bulk_carriers();
+        self.macro_economy.collect_short_legs(minute,&mut local,&mut self.ledger,&carriers)?;
         mark("local_economic_inputs");
         self.observe_replacement_costs();
         mark("observe_replacement_costs");
