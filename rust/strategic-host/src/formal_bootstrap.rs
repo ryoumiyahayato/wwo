@@ -52,6 +52,7 @@ mod administration;
 pub use administration::CommercialMarketSite;
 mod economic_population;
 mod minerals;
+pub mod resource_query;
 mod population_lookup;
 pub(crate) mod bulk_trade;
 pub mod market_party;

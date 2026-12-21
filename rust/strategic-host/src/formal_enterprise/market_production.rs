@@ -202,6 +202,17 @@ impl MacroEconomy {
     /// replacement margin or freight. The plant and its prepaid lots stay intact.
     pub(crate) fn shift_recipe(&self, plant: &IndustrialPlant, center: &str,
         resources: Option<&super::resources::ResourceDay>) -> Option<IndustrialPlant> {
+        if let (Some(resources), Some((id, units))) = (resources, plant.resource_lot()) {
+            let idx = *self.inputs.indexes.get(id)?;
+            let rates = resources.named_lift_cost(plant.district_id, idx, units);
+            if rates != [0; 2] {
+                let mut line = plant.clone();
+                for (name, qty) in ["coal", "machinery"].into_iter().zip(rates) {
+                    if qty > 0 { *line.inputs.entry(name.to_owned()).or_default() += qty; }
+                }
+                return Some(line);
+            }
+        }
         // Base steam mills can fire the same boiler with purchased wood.
         // Upgraded methods retain their own specified fuel and equipment.
         if plant.method.as_ref().is_some_and(|m| !matches!(m.id.as_str(),
@@ -785,7 +796,9 @@ impl MacroEconomy {
                     let Some((index, hours)) = self.inputs.primary_labor(country, id)
                     else { return false };
                     let units = missing as f64 / 1000.;
-                    let (supplied, worked) = resources.extract_with_budget(index, units, hours, None, *remaining - supplier_hours);
+                    // A direct delivery has no invoice for a separate mine kit.
+                    // Only sites that can supply the lot without extra inputs may fill it.
+                    let (supplied, worked, _) = resources.extract_equipped(index, units, hours, None, *remaining - supplier_hours, [0.; 2]);
                     if supplied < units { return false; }
                     direct.insert(id.clone(), missing);
                     supplier_hours += worked;

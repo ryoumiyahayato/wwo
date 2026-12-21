@@ -1970,6 +1970,7 @@ impl LocalMarket {
                         actual = actual.min(own + (self.producer_cash - plant_wages - wages).max(0.) / rate);
                     }
                 }
+                let mut lift_value = 0.;
                 let mut worked = hours * actual / batches;
                 if process.recipe == Some(SUGAR_REFINERY) {
                     // Apply after stock/payroll/shift gates, before either side
@@ -1987,8 +1988,16 @@ impl LocalMarket {
                     let rate = hours / (batches * units);
                     if resources.is_mineral(primary) {
                         let budget = if retry { (pop.hours - self.worked_hours).max(0.) } else { worked };
-                        let (extracted, used) = resources.extract_with_budget(
-                            primary, actual * units, rate, None, budget);
+                        let ids = [catalog.indexes["coal"], catalog.indexes["machinery"]];
+                        let supplies = ids.map(|i| rows[i].inventory.max(0.));
+                        let (extracted, used, spent) = resources.extract_equipped(
+                            primary, actual * units, rate, None, budget, supplies);
+                        for (i, q) in ids.into_iter().zip(spent) {
+                            inputs_used[i] += q;
+                            input_orders[i] += q;
+                            lift_value += rows[i].unit_price() * q;
+                            rows[i].inventory -= q;
+                        }
                         actual = extracted / units;
                         worked = used;
                     } else {
@@ -1997,7 +2006,7 @@ impl LocalMarket {
                     }
                 }
                 let mut added_value = 0.;
-                let mut materials = 0.;
+                let mut materials = lift_value;
                 for &(i, q) in &process.inputs {
                     // The second pass posts only extra material actually withdrawn.
                     if retry { input_orders[i] += (*completed + actual - batches * share).max(0.) * q; }

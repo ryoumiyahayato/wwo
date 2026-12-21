@@ -35,6 +35,10 @@ pub(crate) struct DistrictSlots {
 }
 
 impl DistrictSlots {
+    pub(crate) fn annual_slots(&self) -> impl Iterator<Item=(usize, f64, bool)> + '_ {
+        self.limits.iter().map(|&(i, cap)| (i, cap.base, cap.crop))
+    }
+
     pub(crate) fn crop_day(&self, day: i64) -> Option<CropDay> {
         (self.limits.iter().any(|(_, limit)| limit.crop)
             || (self.sugar_crop.crop && self.sugar_crop.base > 0.)).then(|| crop_day(day, self.point))
@@ -277,6 +281,7 @@ struct MineShift {
     available: u64,
     mined: u64,
     factor: f64,
+    depth: u8,
 }
 
 impl MineShift {
@@ -391,15 +396,16 @@ impl ResourceDay {
         let sites = self.mines.entry(good).or_insert_with(|| {
             if name != "salt" { return Vec::new(); }
             self.slots.districts.iter().enumerate().filter(|(_, d)| d.sea_salt_milli > 0)
-                .map(|(slot, d)| MineShift { slot, sea_salt: d.sea_salt_milli, available: 0, mined: 0, factor: 1. })
+                .map(|(slot, d)| MineShift { slot, sea_salt: d.sea_salt_milli, available: 0, mined: 0, depth: 0, factor: 1. })
                 .collect()
         });
         if let Some(site) = sites.iter_mut().find(|s| s.slot == slot) {
-            site.available = deposit.daily_limit_milli();
+            site.available = deposit.seam_allowance();
+            site.depth = deposit.working_depth();
             site.factor = deposit.hours_factor();
         } else {
             sites.push(MineShift {
-                slot, sea_salt: 0, available: deposit.daily_limit_milli(), mined: 0, factor: deposit.hours_factor(),
+                slot, sea_salt: 0, available: deposit.seam_allowance(), mined: 0, depth: deposit.working_depth(), factor: deposit.hours_factor(),
             });
         }
     }
@@ -408,13 +414,30 @@ impl ResourceDay {
         self.mines.contains_key(&good)
     }
 
+    // Units of coal and replacement machinery per native tonne lifted. Surface
+    // workings retain their existing recipe. Sea-evaporated salt uses neither.
+    fn lift_cost(depth: u8) -> [f64; 2] {
+        match depth { 0 => [0., 0.], 1 => [0.010, 0.00010], _ => [0.030, 0.00030] }
+    }
+
+    pub(crate) fn named_lift_cost(&self, id: AdminId, good: usize, units: f64) -> [i64; 2] {
+        self.mine(id, good).map_or([0; 2], |s| {
+            if s.sea_salt > 0 { return [0; 2]; }
+            Self::lift_cost(s.depth).map(|q| (q * units * 1000.).ceil() as i64)
+        })
+    }
+
     fn mine(&self, id: AdminId, good: usize) -> Option<&MineShift> {
         self.mines.get(&good)?.iter().find(|s| self.slots.districts[s.slot].id == id)
     }
 
     pub(crate) fn mine_batches(&self, id: AdminId, good: usize, units: f64, hours: f64, nominal: f64) -> f64 {
         self.mine(id, good).map_or(hours / nominal, |s| {
-            s.labor_limit(hours, nominal / units) as f64 / (1000. * units)
+            let mut limit = s.labor_limit(hours, nominal / units);
+            // Do not quote one prepaid named shift across salt evaporation and
+            // a mechanised shaft. Fractional workshops can work both separately.
+            if s.depth > 0 && s.sea_salt > 0 { limit = limit.min(s.sea_salt); }
+            limit as f64 / (1000. * units)
         })
     }
 
@@ -522,21 +545,39 @@ impl ResourceDay {
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
         district: Option<AdminId>, budget: f64,
     ) -> (f64, f64) {
+        let (output, hours, _) = self.extract_equipped(good, requested, hours_per_unit, district,
+            budget, [f64::INFINITY; 2]);
+        (output, hours)
+    }
+
+    pub(crate) fn extract_equipped(
+        &mut self, good: usize, requested: f64, hours_per_unit: f64,
+        district: Option<AdminId>, budget: f64, supplies: [f64; 2],
+    ) -> (f64, f64, [f64; 2]) {
         // LocalMarket::produce has already weighted the request by orders,
         // inventory coverage and spot margin, then capped labor and payroll.
         // A larger bid may draw more hours, never more than the funded lot.
         if !requested.is_finite() || requested <= 0. || !hours_per_unit.is_finite() || hours_per_unit <= 0. {
-            return (0., 0.);
+            return (0., 0., [0.; 2]);
         }
         if let Some(sites) = self.mines.get_mut(&good) {
             let wanted = milli(requested);
             let (mut taken, mut worked) = (0, 0.);
+            let mut spent = [0.; 2];
             for site in sites {
                 if district.is_some_and(|id| self.slots.districts[site.slot].id != id) { continue; }
                 let hours = self.district_hours[site.slot].as_mut().unwrap_or(&mut self.unlocated_hours);
-                let lot = (wanted - taken).min(site.capacity(hours.min(budget - worked), hours_per_unit));
+                let mut lot = (wanted - taken).min(site.capacity(hours.min(budget - worked), hours_per_unit));
+                let rates = Self::lift_cost(site.depth);
+                for j in 0..2 {
+                    if rates[j] > 0. {
+                        let max = ((supplies[j] - spent[j]).max(0.) / rates[j] * 1000.).floor() as u64;
+                        lot = lot.min(site.sea_salt.saturating_add(max));
+                    }
+                }
                 let cost = site.hours(lot, hours_per_unit);
                 let sea = lot.min(site.sea_salt);
+                for j in 0..2 { spent[j] += (lot - sea) as f64 / 1000. * rates[j]; }
                 site.sea_salt -= sea;
                 site.mined += lot - sea;
                 *hours = (*hours - cost).max(0.);
@@ -544,10 +585,10 @@ impl ResourceDay {
                 taken += lot;
                 if taken == wanted { break; }
             }
-            return (taken as f64 / 1000., worked);
+            return (taken as f64 / 1000., worked, spent);
         }
         let extracted = self.extract_for(ResourceKey::Commodity(good), requested, hours_per_unit, district);
-        (extracted, extracted * hours_per_unit)
+        (extracted, extracted * hours_per_unit, [0.; 2])
     }
 
     pub(super) fn harvest_sugar_crop_for_mill(&mut self, tonnes: f64, hours_per_tonne: f64) -> f64 {

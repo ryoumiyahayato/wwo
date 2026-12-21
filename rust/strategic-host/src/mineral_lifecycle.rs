@@ -43,6 +43,8 @@ struct Stock {
     discovered_on: Option<i64>,
     deep_surveyed_on: Option<i64>,
     last_extraction: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_quantity_milli: Option<u64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -82,7 +84,7 @@ impl Deposit {
             state: Stock {
                 reserve_milli, unproven_milli: shallow + deep - reserve_milli,
                 extracted_milli: 0, discovered_on: (opening_capacity > 0).then_some(0),
-                deep_surveyed_on: None, last_extraction: None,
+                deep_surveyed_on: None, last_extraction: None, last_quantity_milli: None,
             },
         }
     }
@@ -97,6 +99,30 @@ impl Deposit {
     pub fn extracted_milli(&self) -> u64 { self.state.extracted_milli }
     pub fn discovered(&self) -> bool { self.state.discovered_on.is_some() }
     pub fn deep_surveyed(&self) -> bool { self.state.deep_surveyed_on.is_some() }
+
+    /// Old saves know the last extraction day but not its size.
+    pub fn extraction_at(&self, day: i64) -> Option<u64> {
+        match self.state.last_extraction {
+            None => Some(0),
+            Some(last) if day > last => Some(0),
+            Some(last) if day == last => self.state.last_quantity_milli,
+            Some(_) => None,
+        }
+    }
+
+    pub fn working_depth(&self) -> u8 {
+        if self.extracted_milli() >= self.shallow { 2 }
+        else if self.extracted_milli() >= self.shallow.div_ceil(2) { 1 }
+        else { 0 }
+    }
+
+    /// Limit one shift to its current seam; tomorrow uses the new material tariff.
+    pub(crate) fn seam_allowance(&self) -> u64 {
+        let end = match self.working_depth() {
+            0 => self.shallow.div_ceil(2), 1 => self.shallow, _ => self.shallow + self.deep,
+        };
+        self.daily_limit_milli().min(end - self.extracted_milli())
+    }
 
     pub fn daily_limit_milli(&self) -> u64 {
         self.working_capacity().min(self.reserve_milli())
@@ -130,6 +156,8 @@ impl Deposit {
         if !(0..=day).contains(&discovered) || (discovered == 0) != (self.opening_capacity > 0)
             || stock.deep_surveyed_on.is_some_and(|d| d <= discovered || d > day)
             || stock.last_extraction.is_some() != (stock.extracted_milli > 0)
+            || stock.last_quantity_milli.is_some_and(|q| q == 0 || q > self.working_capacity()
+                || q > stock.extracted_milli || stock.last_extraction.is_none())
         { return false; }
         let limit = self.working_capacity();
         if let Some(last) = stock.last_extraction {
@@ -168,6 +196,10 @@ impl Deposit {
 impl MineralBook {
     pub fn get(&self, admin_id: u16, good: &str) -> Option<&Deposit> {
         self.rows.get(&admin_id)?.get(good)
+    }
+
+    pub fn district(&self, id: u16) -> impl Iterator<Item = (&'static str, &Deposit)> {
+        self.rows.get(&id).into_iter().flat_map(|m| m.iter().map(|(&k,v)| (k,v)))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (u16, &'static str, &Deposit)> {
@@ -210,6 +242,7 @@ impl MineralBook {
             || mine.state.deep_surveyed_on.is_some_and(|d| d > day)
         { return Err(invalid("invalid or repeated mineral settlement")); }
         mine.state.last_extraction = Some(day);
+        mine.state.last_quantity_milli = Some(quantity_milli);
         mine.state.extracted_milli += quantity_milli;
         mine.state.reserve_milli -= quantity_milli;
         Ok(())
