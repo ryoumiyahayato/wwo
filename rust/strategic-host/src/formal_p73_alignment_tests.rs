@@ -671,3 +671,57 @@ fn l1_civic_upkeep_formal_d90() -> io::Result<()> {
         actual.len(), flows.max_relative);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires installed map and a fresh run directory"]
+fn logistics_backend_installed_45_plus_45() -> io::Result<()> {
+    use crate::formal_bootstrap::freight::logistics::{ShipmentRequest, StandingRouteStatus};
+    let data = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
+    let bootstrap = WorldBootstrap::load_from(&data)?;
+    let mut world = bootstrap.create("british_isles_1900")?;
+    // This ticket pins 8867f04a; after the L0 integration this full installed
+    // opening has 344 rather than the older profile's 331 stock centers.
+    assert_eq!(world.macro_economy.local.len(), 344);
+    let out = PathBuf::from(std::env::var_os("WWO_LOGISTICS_OUT").expect("WWO_LOGISTICS_OUT"));
+    std::fs::create_dir_all(&out)?;
+    let d45 = out.join("logistics-d45.wwob");
+    let d90 = out.join("logistics-d90.wwob");
+    let replay = out.join("logistics-replay.wwob");
+    let actor = world.player.clone();
+    let shop = "organization:opening_london_merchant";
+    assert_eq!(physical_stocks(&world).len(), 65);
+    let mut book = year::YearBook::default();
+    // The opening shop appoints its local manager on the first formal close.
+    let mut raw = advance_observed(&mut world, 1, "standing continuous", Some(&mut book))?;
+    world.accept_organization_partnership(shop)?;
+    world.contribute_to_business(shop, 500)?;
+    let id = world.add_standing_route(&actor, ShipmentRequest {
+        organization: shop.into(), destination: "place:berlin".into(), good: "kerosene".into(),
+        quantity_milli: 1000, minimum_margin_centimes: 1,
+    }).expect("formal opening merchant and foreign market");
+    let mut dispatched = 0;
+    for day in 2..=90 {
+        raw = raw.max(advance_observed(&mut world, day, "standing continuous", Some(&mut book))?);
+        let route = world.standing_routes().find(|s| s.id == id).expect("live standing route");
+        assert_eq!(route.last_attempt_day, day);
+        dispatched += usize::from(route.status == StandingRouteStatus::Dispatched);
+        if day == 45 { write_native_slot(&d45, &world)?; }
+    }
+    write_native_slot(&d90, &world)?;
+    let continuous = std::fs::read(&d90)?;
+    drop(world);
+    let mut world = read_native_slot(&d45, &bootstrap)?;
+    let d45_rewrite = out.join("logistics-d45-rewrite.wwob");
+    write_native_slot(&d45_rewrite, &world)?;
+    assert_eq!(std::fs::read(&d45)?, std::fs::read(&d45_rewrite)?);
+    for day in 46..=90 {
+        raw = raw.max(advance_observed(&mut world, day, "standing replay", Some(&mut book))?);
+    }
+    write_native_slot(&replay, &world)?;
+    let resumed = std::fs::read(&replay)?;
+    assert!(continuous.starts_with(b"WWOB\x02"));
+    assert!(continuous == resumed, "formal standing-route WWOB v2 45+45 differs");
+    eprintln!("LOGISTICS ACCEPTANCE days=90 replay=45 cash_delta=0 goods=65 raw_max={raw:e} relative_max={:e} bytes={} dispatched={dispatched}",
+        book.max_relative, resumed.len());
+    Ok(())
+}
