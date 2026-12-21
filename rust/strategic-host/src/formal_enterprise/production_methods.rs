@@ -1011,23 +1011,22 @@ mod tests {
             let opening = w.industrial_plants().find(|(p, _)| p.recipe == recipe && p.batch_scale() == 1)
                 .map(|(p, _)| p.clone());
             let base = if let Some(opening) = opening { opening } else {
-                // Paper has no registered full-size D0 mill. Exercise the
-                // ordinary market plant constructor against an existing district.
+                // Paper has no registered full-size D0 mill. Use the same
+                // constructor and batch scale as a completed formal workshop.
                 assert_eq!(recipe, "paper_mill");
                 let (host, _) = w.industrial_plants().find(|(p, _)| p.recipe == "steelworks").unwrap();
-                let center = w.credit_center(host).unwrap_or_else(|_| w.macro_economy.markets()[&host.polity].id.clone());
-                let row = crate::formal_population::workforce::production_recipe(recipe).unwrap();
-                let paper = crate::formal_enterprise::IndustrialPlant::market_plant(
-                    &center, "纸厂", &host.polity, &host.district, host.district_id, &host.labor_pool,
-                    row, row.outputs[0].units, 100_000,
-                )?.unwrap();
+                let paper = crate::formal_enterprise::IndustrialPlant::construction_plant(
+                    "tech_bridge_paper", "纸厂", &host.polity, &host.district,
+                    host.district_id, &host.labor_pool, recipe, 36,
+                )?;
                 w.ledger.open_firm(&paper.firm(), &paper.account(), 0)?;
                 paper
             };
             let firm = base.firm();
             let center = w.credit_center(&base).unwrap_or_else(|_| w.macro_economy.markets()[&base.polity].id.clone());
             let market = w.macro_economy.markets()[&base.polity].id.clone();
-            let options = catalog().site_options(recipe, 1, 1);
+            let scale = base.batch_scale();
+            let options = catalog().site_options(recipe, 1, scale);
             let target_method = options.method(target)?;
             assert!(!base.inputs.contains_key(key_input), "{recipe}");
             let knowledge = target_method.required_technologies().collect::<BTreeSet<_>>();
@@ -1068,13 +1067,13 @@ mod tests {
                 |id| id != technology && allows(id), close(), RetrofitResources {
                     ledger: &mut w.ledger, payer: &payer, contractor: &contractor,
                     free_machinery_milli: &mut equipment,
-                }, 1, 1, equipment_cost).is_err());
+                }, 1, scale, equipment_cost).is_err());
             assert_eq!(state.operating_id(), Some(recipe));
             assert_eq!(w.ledger.default_account(&firm).unwrap().available, balance_before);
             state.begin_funded(&options, target, &decision, later, allows, close(), RetrofitResources {
                 ledger: &mut w.ledger, payer: &payer, contractor: &contractor,
                 free_machinery_milli: &mut equipment,
-            }, 1, 1, equipment_cost)?;
+            }, 1, scale, equipment_cost)?;
             assert_eq!(state.operating_id(), None);
             assert_eq!(equipment, 0);
             assert_eq!(w.ledger.default_account(&firm).unwrap().available,
