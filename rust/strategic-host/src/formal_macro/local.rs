@@ -892,6 +892,7 @@ impl MacroEconomy {
             let available = payment.as_ref().map_or(0, |(ledger, _)| {
                 markets[&node.unit].available_cash(ledger, Self::producer_receipts_due(claims, &node.unit))
             });
+            let previous_reserves = node.seasonal.clone();
             let result = node.settle(
                 catalog, &mut fills, &inputs[id], &mut rows, &plant, crew, wages, orders,
                 fares.get(id).copied().unwrap_or_default(),
@@ -908,12 +909,15 @@ impl MacroEconomy {
                     rows[i].imports = node.goods[&catalog.commodities[i].commodity_id].imports;
                 }
             }
-            (id, node, rows, fills, spent, result)
+            // No new physical claim exists before the cash receipt succeeds.
+            // If any center's payment fails, unposted centers retain their own opening stores.
+            let staged_reserves = std::mem::replace(&mut node.seasonal, previous_reserves);
+            (id, node, rows, fills, spent, result, staged_reserves)
         }).collect();
         // Indexed collection preserves BTreeMap center order, including the
         // original floating point sum, rebate and working capital order.
         let mut staple_needs = BTreeMap::<String, i64>::new();
-        for (id, node, rows, fills, spent, result) in results {
+        for (id, node, rows, fills, spent, result, staged_reserves) in results {
             #[cfg(test)]
             let result = {
                 let (result, audit) = result;
@@ -959,6 +963,7 @@ impl MacroEconomy {
                     self.reorders.insert(id.clone(), draw);
                 }
             }
+            node.seasonal = staged_reserves;
             for (i, price, units) in fills {
                 node.history.fill(&mut self.trade_sequence, i, price, units);
             }
@@ -1948,9 +1953,12 @@ impl LocalMarket {
         proprietor_income: f64,
         checkout: Option<Checkout<'_>>,
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64)> {
-        let (demand, eaten, spent, _) = self.checkout_with_reserves(goods, rows, needs,
-            smallholder_needs, shares, reserved, wages, proprietor_income, checkout)?;
-        Ok((demand, eaten, spent))
+        let old = self.seasonal.clone();
+        match self.checkout_with_reserves(goods, rows, needs, smallholder_needs, shares,
+            reserved, wages, proprietor_income, checkout) {
+            Ok((demand,eaten,spent,_)) => Ok((demand,eaten,spent)),
+            Err(error) => { self.seasonal = old; Err(error) }
+        }
     }
 
     fn checkout_with_reserves(
@@ -2349,7 +2357,7 @@ mod migration_cash_tests {
         let mut external_buyer = 100_000_u64;
         let mut deposited = 0.;
         let mut funded_grain_days = 0usize;
-        let mut csv = String::from("civil_day,received,need,eaten,shelf,household_stock,spoilage,paid\n");
+        let mut csv = String::from("civil_day,received,menu,posted_need,eaten,shelf,household_stock,spoilage,paid\n");
         for offset in 0..365 {
             let day = 243 + offset;
             transport.advance(day * MINUTES_PER_DAY);
@@ -2380,7 +2388,7 @@ mod migration_cash_tests {
             let (demand,bought,spent) = local.settle_class_purchases(std::slice::from_ref(grain),&mut shelf,&[1.],None,[1.,0.,0.,0.,0.],[0.;5],0.,0.,None).unwrap();
             assert_eq!(spent.fract(),0.); producer += spent as u64; eaten += bought[0];
             assert!((demand[0]-1.).abs() < 0.001001, "daily basket {demand:?}");
-            scarce += usize::from(bought[0] < 0.999);
+            scarce += usize::from(demand[0] - bought[0] > 1e-12);
             let pantry = local.seasonal.private("wheat");
             if pantry > deposited {deposited = pantry;}
             if pantry > 0. {funded_grain_days += 1;}
@@ -2400,13 +2408,40 @@ mod migration_cash_tests {
             assert!((source+outgoing+losses+eaten+shelf[0].inventory+local.seasonal.private("wheat")-goods).abs() <= goods * 1e-12);
             assert_eq!(local.household_cash.fract(),0.);
             assert_eq!(local.household_cash as u64 + producer + wholesaler + foreign_cash + external_buyer, cash as u64 + 200_000);
-            csv.push_str(&format!("{day},{receipt},1,{},{},{},{lost},{spent}\n",bought[0],shelf[0].inventory,pantry));
+            csv.push_str(&format!("{day},{receipt},1,{},{},{},{},{lost},{spent}\n",demand[0],bought[0],shelf[0].inventory,pantry));
         }
         if let Ok(dir) = std::env::var("WWO_RESERVE_CURVES") {
             std::fs::write(std::path::Path::new(&dir).join(format!("port-{port}-adaptive-{seasonal}-cap-{supply_limit}-cash-{cash}.csv")),csv).unwrap();
         }
         eprintln!("SEASONAL 365 port={port} adaptive={seasonal} limit={supply_limit} cash={cash} shortage_days={scarce} eaten={eaten:.5}/365 delivered={delivery:.5} peak_paid_pantry={deposited:.5} pantry_days={funded_grain_days}");
         (scarce,eaten,deposited)
+    }
+
+    #[test]
+    fn seasonal_reserve_rejected_duplicate_checkout_cannot_create_private_stock() {
+        let (mut m, mut wheat)=household_fixture();
+        wheat.commodity_id="wheat".into(); wheat.category="agricultural_food".into();
+        let h=crate::l0_seasons::reserve::Horizon {days:30,stocking:true};
+        m.seasonal.windows.insert("wheat".into(),(h,1.));
+        let mut rows=[CommodityState {inventory:5.,price_centimes:100,..Default::default()}];
+        let mut ledger=Ledger::initialize_people([]).unwrap();
+        ledger.open_firm("firm:mill","account:mill",0).unwrap();
+        ledger.open_household_accounts("town",[10_000,0,0,0,0]).unwrap();
+        let execute=|m:&mut LocalMarket,rows:&mut [CommodityState],ledger:&mut Ledger| {
+            m.settle_class_purchases(std::slice::from_ref(&wheat), rows,&[1.],None,
+                [1.,0.,0.,0.,0.],[0.;5],0.,0.,Some(Checkout::Direct {ledger,
+                center:"town",market:"market",minute:1440}))
+        };
+        execute(&mut m,&mut rows,&mut ledger).unwrap();
+        assert_eq!(m.seasonal.private("wheat"),3.);
+        // A later delivery is present, but this day's receipt already exists.
+        rows[0].inventory=10.;
+        let before=serde_json::to_vec(&m.seasonal).unwrap();
+        let cash=ledger.snapshot();
+        assert!(execute(&mut m,&mut rows,&mut ledger).is_err());
+        assert_eq!(serde_json::to_vec(&m.seasonal).unwrap(),before);
+        assert_eq!(rows[0].inventory,10.);
+        assert_eq!(ledger.snapshot(),cash);
     }
 
     #[test]
