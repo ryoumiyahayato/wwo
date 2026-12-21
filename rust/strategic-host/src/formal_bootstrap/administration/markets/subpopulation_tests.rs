@@ -3,6 +3,7 @@ use crate::formal_bootstrap::WorldBootstrap;
 use std::io;
 
 #[test]
+#[ignore = "requires installed formal map"]
 fn subpopulation_full_map_opening() -> io::Result<()> {
     let path = std::env::var_os("WWO_FORMAL_MAP_DATA").expect("installed WWO_FORMAL_MAP_DATA");
     let bootstrap = WorldBootstrap::load_from(std::path::Path::new(&path))?;

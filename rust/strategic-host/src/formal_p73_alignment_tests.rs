@@ -626,6 +626,7 @@ fn p495c_britain() -> io::Result<()> {
 }
 
 #[test]
+#[ignore = "requires installed formal map and fresh WWO_SUBPOP_RUN_DIR"]
 fn subpopulation_formal_45_plus_45() -> io::Result<()> {
     let map = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("installed map"));
     let scratch = PathBuf::from(std::env::var_os("WWO_SUBPOP_RUN_DIR").expect("fresh run directory"));
