@@ -628,10 +628,10 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
     let catalog = ProductionMethodCatalog::load()?;
     let groups = [
         ("steelworks", "puddling converter open_hearth electric_arc inspected"),
-        ("chemical_works", "leblanc solvay haber"),
+        ("chemical_works", "leblanc solvay haber phosphate_acidulation"),
         ("paper_mill", "electric"),
         ("machine_works", "assembly inspected ground"),
-        ("coal_mine", "electric"),
+        ("coal_mine", "electric steam_drainage"),
         ("iron_mine", "electric"),
         ("copper_mine", "electric flotation"),
         ("farm_wheat", "reaper tractor precision screened spring zoned graded"),
@@ -646,7 +646,7 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
         ("cotton_plantation", "gin"),
         ("oil_press", "hydraulic"),
         ("flour_mill", "roller"),
-        ("freight_network", "compound"),
+        ("freight_network", "compound marine_compound marine_triple"),
         ("arms_factory", "gauges"),
         ("railway_works", "pneumatic"),
         ("blast_furnace", "hot_blast"),
@@ -660,7 +660,11 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
         ("preserving", "retort"),
     ];
     assert_eq!(groups.len(), 31);
-    assert_eq!(catalog.methods().count(), 82);
+    let legacy:Value=serde_json::from_str(DATA)?;
+    let old=legacy["methods"].as_array().unwrap();
+    assert_eq!(old.len(),82);
+    assert!(old.iter().all(|row| catalog.method(row["id"].as_str().unwrap()).is_ok()));
+    assert_eq!(catalog.methods().count(), 82 + 4);
     for (group, suffixes) in groups {
         let expected: BTreeSet<_> = suffixes.split_whitespace().map(|s| format!("{group}.{s}"))
             .chain([group.to_string()]).collect();
