@@ -125,9 +125,25 @@ fn settlement_weight(id: AdminId, crops: f64, forest: f64, pasture: f64) -> Opti
     Some((100. * base * water * desert * frost * slope * coast).round().max(1.) as u64)
 }
 
-fn district_weights(ids: &[AdminId], centers: &Centers) -> BTreeMap<String, Vec<(AdminId,u64)>> {
+fn district_weights(
+    world: &InitialWorld,
+    unit: &str,
+    ids: &[AdminId],
+    centers: &Centers,
+) -> BTreeMap<String, Vec<(AdminId, u64)>> {
     let mut result = BTreeMap::<String, Vec<_>>::new();
     for &id in ids {
+        let opening = &world.administrative_opening;
+        if !opening.market_regions.contains_key(&id) {
+            continue;
+        }
+        let owner = opening.initial.get(id).and_then(|s| s.legal_polity_id.as_deref());
+        if owner.is_some_and(|id| {
+            let id = id.strip_prefix("state:").unwrap_or(id);
+            id != unit && world.sources.polity_population_bindings().get(id).is_none_or(|u| u != unit)
+        }) {
+            continue;
+        }
         if let Some(&weight) = sources().settlement.get(&id) {
             result.entry(centers[&id].clone()).or_default().push((id, weight));
         }
@@ -629,12 +645,12 @@ pub(super) fn align(
             // Project the documented opening coverage gaps, not a second
             // census. Already geographically identified observations win.
             if n > 0 && (pool == unit && (unpartitioned || GAP_UNITS.contains(&unit)) || residual_leaf) {
-                let all = district_weights(&ids, centers);
-                let open = district_weights(&residual, centers);
+                let all = district_weights(world, unit, &ids, centers);
+                let open = district_weights(world, unit, &residual, centers);
                 let weight = |plan: &BTreeMap<String, Vec<(AdminId, u64)>>|
                     plan.values().flatten().map(|&(_, w)| u128::from(w)).sum::<u128>();
                 let planned = if let Some(territory) = territory.as_deref() {
-                    district_weights(territory, centers)
+                    district_weights(world, unit, territory, centers)
                 } else if !open.is_empty() && weight(&open) * total >= weight(&all) * unplaced {
                     open
                 } else {

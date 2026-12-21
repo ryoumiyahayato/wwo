@@ -775,10 +775,13 @@ impl MarketBook {
                 population.background += background;
                 population.annual_civilian_labor_hours += hours;
                 if let Some(rows) = district_shares.get(pool).and_then(|markets| markets.get(market.as_str())) {
-                    for ((id, n), (_, labor)) in alignment::district_portions(residents, rows)
-                        .zip(alignment::district_portions(hours, rows)) {
+                    let mut assigned = 0;
+                    for (id, n) in alignment::district_portions(residents, rows) {
+                        if n == 0 { continue; }
+                        let labor = alignment::pro_rata(hours, assigned, assigned + n, residents);
                         *population.district_residents.entry(id).or_default() += n;
                         *population.district_hours.entry(id).or_default() += labor;
+                        assigned += n;
                     }
                 } else if let Some(&district) = districts.get(pool) {
                     *population.district_residents.entry(district).or_default() += residents;
