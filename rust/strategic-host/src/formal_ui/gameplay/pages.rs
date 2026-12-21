@@ -82,6 +82,31 @@ impl Display<'_> {
         if let Some(p) = world.administrative_market_population(id) {
             list.text(format!("市场服务人口   {}", p.residents));
         }
+        list.heading("本区组织（查看头目与共振）");
+        let mut org_ids = Vec::new();
+        if let Some(g) = gov {
+            org_ids.push(g.to_owned());
+        }
+        for org in world.organizations() {
+            if world.character_location_at(&org.place).admin_id == Some(id)
+                && !org_ids.iter().any(|existing| existing == &org.id)
+            {
+                org_ids.push(org.id.clone());
+            }
+            if org_ids.len() >= 5 {
+                break;
+            }
+        }
+        let mut stored_orgs = self.hud.desk.region_orgs.borrow_mut();
+        *stored_orgs = org_ids.clone();
+        if org_ids.is_empty() {
+            list.note("本区暂无已登记组织");
+        } else {
+            for (idx, org_id) in org_ids.iter().enumerate() {
+                let label = world.organization_display_name(org_id, self.skin.english());
+                list.button(format!("接触头目 · {label}"), Control::ContactOrg(idx));
+            }
+        }
         list.heading("中心市场与报价");
         if let Some(s) = &state.market_scope {
             list.text(s.center_place.as_deref().map_or_else(

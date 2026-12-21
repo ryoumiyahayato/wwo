@@ -571,6 +571,7 @@ impl InitialWorld {
         self.service_retrofits()?;
         self.settle_production_methods()?;
         self.recover_character_exposure();
+        self.settle_character_engine_day();
         self.settle_will_succession()?;
         self.expire_diplomacy_day();
         mark("research_succession");

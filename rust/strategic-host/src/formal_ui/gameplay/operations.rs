@@ -58,6 +58,13 @@ impl Default for State {
     }
 }
 impl State {
+    pub(crate) fn select_org(&mut self, id: String) {
+        self.tabs[Panel::Actions.index()] = 1;
+        self.selected[Panel::Actions.index()] = Some(id);
+        self.picker = Picker::None;
+        self.pending = None;
+    }
+
     pub(crate) fn dismiss_detail(&mut self, drawer: super::Drawer) -> bool {
         let panel = match drawer {
             super::Drawer::Actions => Panel::Actions,
@@ -94,6 +101,7 @@ struct Offer { title: String, detail: String, request: Request, confirm: bool }
 #[derive(Clone)]
 enum Request {
     Select(Panel, String), Bank(String), LandingArmy(String),
+    LeverAmplify(String), LeverReduce(String),
     Character(CharacterAction), CancelCharacter(u64),
     Amend(String, Amendment), Vote(String, bool), Enact(String), Withdraw(String), Heir(Option<String>),
     Challenge(PoliticalChallenge), Endorse(String), ResolveChallenge(String),
@@ -231,6 +239,9 @@ pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, red
     match request {
         Request::Select(panel, id) => {
             state.army_cash = 0;
+            if panel == Panel::Actions {
+                let _ = w.contact_organization_leader(&id);
+            }
             state.selected[panel.index()] = Some(id);
             state.picker = Picker::None;
             return Ok(());
@@ -256,6 +267,8 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
     match request {
         Request::Character(order) => { w.start_character_action(&player, order)?; Ok("行动已开始，费用与占用时间已登记".into()) }
         Request::CancelCharacter(id) => { w.cancel_character_action(&player, id)?; Ok("行动已取消；按既有规则释放预留资本".into()) }
+        Request::LeverAmplify(org_id) => w.apply_player_lever_amplify(&org_id),
+        Request::LeverReduce(org_id) => w.apply_player_lever_reduce(&org_id),
         Request::Amend(gov, amendment) => { w.propose_government_change(&gov, &player, wwo_map_lab::formal_bootstrap::regime::GovernmentProposal::Amend(amendment))?; Ok("修正案已提交，等待法定表决".into()) }
         Request::Vote(gov, approve) => { w.vote_government_change(&gov, &player, approve)?; Ok("表决意见已登记".into()) }
         Request::Enact(gov) => { w.enact_government_change(&gov, &player)?; Ok("提案已依法生效".into()) }

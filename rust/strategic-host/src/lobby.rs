@@ -72,7 +72,8 @@ pub enum Page {#[default] Home,Selection,Cloud,Prologue,Load,Settings,Themes}
 #[derive(Clone,Copy)]
 pub enum Command {
     Page(Page), Country(usize), Back, Drawer, Area(usize, usize), MapArea(usize), Site(usize),
-    Up, Search, ClearSearch, ChangePainting, FixPainting(bool), InterfaceTheme(Style), Enter, Observe, Officeholder, PrologueChoice(usize),
+    Up, Search, ClearSearch, ChangePainting, FixPainting(bool), InterfaceTheme(Style), Enter, Observe, Officeholder,
+    PrologueRandom, PrologueToggleRemember, PrologueCity(i8), PrologueTag(usize), PrologueStarter(usize), PrologueGolden(usize),
     PrologueNext, PrologueBack, ToggleOpeningMotion, Load(u8), Exit,
 }
 
@@ -647,28 +648,7 @@ impl Display<'_> {
                 if let Some((draft, opening)) = draft.and_then(|draft| {
                     world.polities.get(draft.country).and_then(|polity| state?.opening(polity)).map(|opening| (draft, opening))
                 }) {
-                    let elapsed = draft.changed.elapsed();
-                    let duration = crate::prologue_ui::CHAPTER_FADE;
-                    let previous = draft.previous_stage.filter(|_| !self.hud.reduce_opening_motion && elapsed < duration);
-                    if let Some(stage) = previous {
-                        let mut previous = (*draft).clone();
-                        previous.stage = stage;
-                        self.draw_prologue(&mut Mesh::default(), &mut paper, &mut panels, &mut text,
-                            &mut Vec::new(), &previous, opening, world);
-                    }
-                    let previous_lengths = [paper.vertices.len(), panels.vertices.len(), text.vertices.len()];
                     self.draw_prologue(&mut scenes, &mut paper, &mut panels, &mut text, &mut hits, draft, opening, world);
-                    if previous.is_some() {
-                        let progress = ease_cloud(elapsed.as_secs_f32() / duration.as_secs_f32());
-                        for (mesh, length) in [&mut paper, &mut panels, &mut text].into_iter().zip(previous_lengths) {
-                            for vertex in &mut mesh.vertices[..length] {
-                                vertex.color[3] = (f32::from(vertex.color[3]) * (1. - progress)).round() as u8;
-                            }
-                            for vertex in &mut mesh.vertices[length..] {
-                                vertex.color[3] = (f32::from(vertex.color[3]) * progress).round() as u8;
-                            }
-                        }
-                    }
                 }
             }
             Page::Load=>{

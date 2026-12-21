@@ -1,0 +1,581 @@
+{
+  "schema": "wwo_minimal_traits_v2",
+  "version": 1,
+  "traits": [
+    {
+      "id": "eth_gaul_civic",
+      "label_zh": "市民共和传统",
+      "label_en": "Civic Republican",
+      "layers": ["ethnicity", "culture"],
+      "preference": [-5, 5, 18, -5],
+      "action_coeff": [4, 2, 12, -4],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "eth_anglo_commerce",
+      "label_zh": "契约商贸传统",
+      "label_en": "Charter Commerce",
+      "layers": ["ethnicity", "culture"],
+      "preference": [16, 4, -4, 4],
+      "action_coeff": [10, 4, 0, 8],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "eth_prussian_order",
+      "label_zh": "纪律科层传统",
+      "label_en": "Bureaucratic Order",
+      "layers": ["ethnicity", "culture"],
+      "preference": [-4, 14, 6, 6],
+      "action_coeff": [12, 0, -2, 12],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "eth_slav_commune",
+      "label_zh": "村社共同体",
+      "label_en": "Communal Village",
+      "layers": ["ethnicity", "culture"],
+      "preference": [-6, 0, 14, 8],
+      "action_coeff": [-2, 8, 12, 6],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "eth_han_clan",
+      "label_zh": "宗族乡党",
+      "label_en": "Clan Kinship",
+      "layers": ["ethnicity", "culture"],
+      "preference": [8, 8, 6, 10],
+      "action_coeff": [4, 10, 6, 10],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "eth_yamato_guild",
+      "label_zh": "藩阀实学",
+      "label_en": "Domains Pragmatism",
+      "layers": ["ethnicity", "culture"],
+      "preference": [4, 14, 10, 4],
+      "action_coeff": [10, 6, 4, 12],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "eth_ottoman_mosaic",
+      "label_zh": "教派共处",
+      "label_en": "Millet Pluralism",
+      "layers": ["ethnicity", "culture"],
+      "preference": [10, 6, 8, 12],
+      "action_coeff": [2, 10, 2, 6],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "eth_latin_patrimony",
+      "label_zh": "地方豪强网络",
+      "label_en": "Local Patrimony",
+      "layers": ["ethnicity", "culture"],
+      "preference": [12, 14, 4, 10],
+      "action_coeff": [0, 8, 8, 2],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "eth_frontier_selfrule",
+      "label_zh": "边疆自治",
+      "label_en": "Frontier Self-Rule",
+      "layers": ["ethnicity", "culture"],
+      "preference": [12, 6, 4, 0],
+      "action_coeff": [8, 2, 8, 6],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_print_salon",
+      "label_zh": "报刊沙龙",
+      "label_en": "Print Salon",
+      "layers": ["culture", "faction", "person"],
+      "preference": [-4, 2, 16, 4],
+      "action_coeff": [6, 4, 16, 0],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_parliamentary",
+      "label_zh": "议会妥协",
+      "label_en": "Parliamentary Habit",
+      "layers": ["culture", "faction", "person"],
+      "preference": [6, 12, 4, 6],
+      "action_coeff": [6, 2, 4, 10],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_martial_ethos",
+      "label_zh": "尚武服从",
+      "label_en": "Martial Discipline",
+      "layers": ["culture", "class", "faction", "person"],
+      "preference": [-6, 14, 10, 4],
+      "action_coeff": [8, 0, 6, 14],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_craft_pride",
+      "label_zh": "行会工匠精神",
+      "label_en": "Craft Guild Ethos",
+      "layers": ["culture", "class", "person"],
+      "preference": [10, -4, 6, 0],
+      "action_coeff": [12, 2, 2, 8],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_confucian_exam",
+      "label_zh": "科举礼法",
+      "label_en": "Scholarly Order",
+      "layers": ["culture", "class", "person"],
+      "preference": [-4, 12, 12, 8],
+      "action_coeff": [6, 4, 6, 10],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_underground_cell",
+      "label_zh": "密室暗线",
+      "label_en": "Clandestine Cell",
+      "layers": ["culture", "faction", "person"],
+      "preference": [-8, 6, 14, 18],
+      "action_coeff": [4, 22, 10, 6],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "cult_coastal_mercantile",
+      "label_zh": "口岸通商",
+      "label_en": "Port Mercantile",
+      "layers": ["culture", "class", "person"],
+      "preference": [18, 4, -6, 6],
+      "action_coeff": [10, 6, 4, 4],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "poor_laborer",
+      "label_zh": "贫苦劳工",
+      "label_en": "Laborer Origin",
+      "layers": ["class", "person"],
+      "preference": [12, -4, 10, 4],
+      "action_coeff": [2, 6, 12, 6],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": true
+    },
+    {
+      "id": "guild_apprentice",
+      "label_zh": "工场学徒",
+      "label_en": "Workshop Apprentice",
+      "layers": ["class", "person"],
+      "preference": [10, 0, 4, 0],
+      "action_coeff": [14, 4, 4, 6],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": true
+    },
+    {
+      "id": "merchant_clerk",
+      "label_zh": "商行账房",
+      "label_en": "Merchant Clerk",
+      "layers": ["class", "person"],
+      "preference": [20, 4, -6, 8],
+      "action_coeff": [14, 6, 2, 6],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": true
+    },
+    {
+      "id": "gentry_heir",
+      "label_zh": "士绅子弟",
+      "label_en": "Gentry Household",
+      "layers": ["class", "person"],
+      "preference": [8, 16, 4, 8],
+      "action_coeff": [6, 4, 6, 10],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": true
+    },
+    {
+      "id": "literate",
+      "label_zh": "通晓读写",
+      "label_en": "Literate",
+      "layers": ["class", "person"],
+      "preference": [0, 6, 12, 6],
+      "action_coeff": [12, 4, 10, 4],
+      "resonance_weight": 10,
+      "physical_exclusivity": "literacy",
+      "opening_pickable": true
+    },
+    {
+      "id": "illiterate",
+      "label_zh": "目不识丁",
+      "label_en": "Illiterate",
+      "layers": ["class", "person"],
+      "preference": [8, -2, -4, 0],
+      "action_coeff": [-8, 0, 0, 2],
+      "resonance_weight": 8,
+      "physical_exclusivity": "literacy",
+      "opening_pickable": false
+    },
+    {
+      "id": "robust_body",
+      "label_zh": "体魄强健",
+      "label_en": "Robust Physique",
+      "layers": ["person"],
+      "preference": [0, 4, 0, -2],
+      "action_coeff": [8, 0, 4, 14],
+      "resonance_weight": 6,
+      "physical_exclusivity": "physique",
+      "opening_pickable": true
+    },
+    {
+      "id": "old_injury",
+      "label_zh": "陈年旧伤",
+      "label_en": "Old Injury",
+      "layers": ["person"],
+      "preference": [2, 0, 6, 6],
+      "action_coeff": [-6, 4, 4, -8],
+      "resonance_weight": 8,
+      "physical_exclusivity": "physique",
+      "opening_pickable": true
+    },
+    {
+      "id": "frail_body",
+      "label_zh": "体弱多病",
+      "label_en": "Frail Health",
+      "layers": ["person"],
+      "preference": [6, 0, 2, 4],
+      "action_coeff": [-10, 4, 0, -14],
+      "resonance_weight": 4,
+      "physical_exclusivity": "physique",
+      "opening_pickable": false
+    },
+    {
+      "id": "press_writer",
+      "label_zh": "报馆撰稿",
+      "label_en": "Press Writer",
+      "layers": ["class", "faction", "person"],
+      "preference": [-4, 4, 18, 8],
+      "action_coeff": [8, 6, 18, 0],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": true
+    },
+    {
+      "id": "army_veteran",
+      "label_zh": "退伍老兵",
+      "label_en": "Army Veteran",
+      "layers": ["class", "faction", "person"],
+      "preference": [2, 10, 4, 4],
+      "action_coeff": [8, 6, 6, 14],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": true
+    },
+    {
+      "id": "local_networks",
+      "label_zh": "地方熟人网",
+      "label_en": "Local Networks",
+      "layers": ["culture", "class", "faction", "person"],
+      "preference": [8, 8, 0, 12],
+      "action_coeff": [6, 12, 12, 6],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": true
+    },
+    {
+      "id": "class_peasantry",
+      "label_zh": "小农本位",
+      "label_en": "Smallholder Base",
+      "layers": ["class", "faction"],
+      "preference": [14, -4, 4, 2],
+      "action_coeff": [0, 4, 4, 8],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "class_capitalist",
+      "label_zh": "资本增殖",
+      "label_en": "Capital Owner",
+      "layers": ["class", "faction", "person"],
+      "preference": [24, 10, -8, 10],
+      "action_coeff": [14, 4, 0, 6],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "class_bureaucrat",
+      "label_zh": "衙门科员",
+      "label_en": "Civil Clerk",
+      "layers": ["class", "faction", "person"],
+      "preference": [6, 20, -2, 12],
+      "action_coeff": [10, 6, -4, 12],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "fac_conservative",
+      "label_zh": "守成护序",
+      "label_en": "Conservative Order",
+      "layers": ["faction", "person"],
+      "preference": [6, 14, 10, 6],
+      "action_coeff": [4, 0, -4, 16],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "fac_liberal_reform",
+      "label_zh": "渐进立宪",
+      "label_en": "Liberal Reform",
+      "layers": ["faction", "person"],
+      "preference": [10, 8, 12, 2],
+      "action_coeff": [8, 2, 10, 6],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "fac_nationalist",
+      "label_zh": "民族振奋",
+      "label_en": "National Revival",
+      "layers": ["faction", "person"],
+      "preference": [-4, 14, 20, 4],
+      "action_coeff": [6, 0, 18, 6],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "fac_labor_solidarity",
+      "label_zh": "工运互助",
+      "label_en": "Labor Solidarity",
+      "layers": ["class", "faction", "person"],
+      "preference": [2, 2, 22, 6],
+      "action_coeff": [4, 8, 22, 6],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "fac_militarist",
+      "label_zh": "铁血强军",
+      "label_en": "Iron Garrison",
+      "layers": ["faction", "person"],
+      "preference": [4, 22, 12, 8],
+      "action_coeff": [10, 2, 12, 14],
+      "resonance_weight": 12,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "per_pragmatic",
+      "label_zh": "务实权衡",
+      "label_en": "Pragmatic",
+      "layers": ["person", "faction"],
+      "preference": [12, 10, -10, 8],
+      "action_coeff": [10, 6, 4, 8],
+      "resonance_weight": 8,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "per_mercenary",
+      "label_zh": "重利精算",
+      "label_en": "Mercenary",
+      "layers": ["person", "faction"],
+      "preference": [28, 6, -16, 10],
+      "action_coeff": [8, 6, -2, -4],
+      "resonance_weight": 8,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "per_zealous",
+      "label_zh": "笃信偏执",
+      "label_en": "Zealous",
+      "layers": ["person", "faction"],
+      "preference": [-18, 4, 30, -8],
+      "action_coeff": [2, -6, 20, 10],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "per_suspicious",
+      "label_zh": "多疑自保",
+      "label_en": "Suspicious",
+      "layers": ["person"],
+      "preference": [0, 8, -4, 24],
+      "action_coeff": [2, 18, -6, 6],
+      "resonance_weight": 6,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "per_incorruptible",
+      "label_zh": "廉洁自守",
+      "label_en": "Incorruptible",
+      "layers": ["person", "faction"],
+      "preference": [-24, 2, 16, 6],
+      "action_coeff": [6, 4, 8, 12],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "scarred_veteran",
+      "label_zh": "百战留疤",
+      "label_en": "Scarred Survivor",
+      "layers": ["person"],
+      "preference": [-2, 6, 8, 10],
+      "action_coeff": [6, 8, 8, 14],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "solvent_magnate",
+      "label_zh": "信誉殷实",
+      "label_en": "Solvent Credit",
+      "layers": ["person", "class"],
+      "preference": [16, 8, -2, -4],
+      "action_coeff": [12, 4, 8, 10],
+      "resonance_weight": 10,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "bankrupt_hardened",
+      "label_zh": "破产淬炼",
+      "label_en": "Bankruptcy Hardened",
+      "layers": ["person"],
+      "preference": [14, 4, 4, 14],
+      "action_coeff": [6, 12, 4, 8],
+      "resonance_weight": 8,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "serial_defaulter",
+      "label_zh": "失信前科",
+      "label_en": "Known Defaulter",
+      "layers": ["person"],
+      "preference": [12, -4, -8, 22],
+      "action_coeff": [-6, 4, -8, -10],
+      "resonance_weight": 4,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "hunted_fugitive",
+      "label_zh": "密档盯防",
+      "label_en": "Watched Figure",
+      "layers": ["person"],
+      "preference": [-6, 6, 10, 26],
+      "action_coeff": [-2, 18, 8, -6],
+      "resonance_weight": 8,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    },
+    {
+      "id": "pragmatic_broker",
+      "label_zh": "纵横撮合者",
+      "label_en": "Seasoned Broker",
+      "layers": ["person"],
+      "preference": [10, 12, -2, 12],
+      "action_coeff": [10, 10, 14, 8],
+      "resonance_weight": 14,
+      "physical_exclusivity": null,
+      "opening_pickable": false
+    }
+  ],
+  "polity_defaults": {
+    "country_fra": {
+      "ethnicity": ["eth_gaul_civic"],
+      "culture": ["cult_print_salon"]
+    },
+    "british_isles_1900": {
+      "ethnicity": ["eth_anglo_commerce"],
+      "culture": ["cult_parliamentary"]
+    },
+    "german_empire": {
+      "ethnicity": ["eth_prussian_order"],
+      "culture": ["cult_martial_ethos"]
+    },
+    "austria_hungary": {
+      "ethnicity": ["eth_prussian_order"],
+      "culture": ["cult_parliamentary"]
+    },
+    "russian_empire": {
+      "ethnicity": ["eth_slav_commune"],
+      "culture": ["cult_underground_cell"]
+    },
+    "qing_empire": {
+      "ethnicity": ["eth_han_clan"],
+      "culture": ["cult_confucian_exam"]
+    },
+    "empire_of_japan": {
+      "ethnicity": ["eth_yamato_guild"],
+      "culture": ["cult_martial_ethos"]
+    },
+    "united_states_1900": {
+      "ethnicity": ["eth_frontier_selfrule"],
+      "culture": ["cult_coastal_mercantile"]
+    },
+    "ottoman_empire": {
+      "ethnicity": ["eth_ottoman_mosaic"],
+      "culture": ["cult_coastal_mercantile"]
+    },
+    "italy_1900": {
+      "ethnicity": ["eth_latin_patrimony"],
+      "culture": ["cult_craft_pride"]
+    },
+    "spain_1900": {
+      "ethnicity": ["eth_latin_patrimony"],
+      "culture": ["cult_print_salon"]
+    },
+    "argentina_1900": {
+      "ethnicity": ["eth_latin_patrimony"],
+      "culture": ["cult_coastal_mercantile"]
+    },
+    "brazil_1900": {
+      "ethnicity": ["eth_latin_patrimony"],
+      "culture": ["cult_coastal_mercantile"]
+    },
+    "default": {
+      "ethnicity": ["eth_frontier_selfrule"],
+      "culture": ["cult_craft_pride"]
+    }
+  }
+}

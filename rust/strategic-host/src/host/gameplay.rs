@@ -261,6 +261,14 @@ impl Host {
                 desk.partner = Some(i);
                 desk.open(Drawer::Diplomacy);
             }
+            Control::ContactOrg(i) => {
+                let Some(org_id) = desk.region_orgs.borrow().get(i).cloned() else {
+                    return Err(invalid("组织入口已失效"));
+                };
+                w.contact_organization_leader(&org_id)?;
+                desk.open(Drawer::Actions);
+                desk.operations.select_org(org_id);
+            }
             Control::Partners => {
                 desk.partner = None;
                 desk.open(Drawer::Diplomacy);

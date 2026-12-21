@@ -5,8 +5,8 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
     tabs(list, state, Panel::Actions, &["行动与特质", "组织与舆论", "经商办厂", "秘密斗争"]);
     match state.tabs[Panel::Actions.index()] {
         0 => overview(list, state, w),
+        1 => organizations(list, state, map, w, can_read),
         _ if !can_read => list.note("此分栏须能阅读当地书面语，可在人物页学习。"),
-        1 => organizations(list, state, map, w),
         2 => business(list, state, w),
         3 => intrigue(list, state, map, w),
         _ => overview(list, state, w),
@@ -15,6 +15,42 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
 
 fn overview(list: &mut List, state: &State, w: &InitialWorld) {
     list.person(person_name(w, actor(w)), super::super::palette().gold);
+    let engine = w.character_engine();
+    if !engine.player_tags.is_empty() {
+        let tags = engine
+            .player_tags
+            .iter()
+            .map(|id| wwo_map_lab::formal_character::traits::trait_label_zh(id))
+            .collect::<Vec<_>>()
+            .join(" · ");
+        list.text(format!("特质标签：{tags}"));
+    }
+    if let Some(gf) = engine.golden_finger {
+        list.text(format!("金手指：{} · {}", gf.label_zh(), gf.summary_zh()));
+    }
+    if let Some(starter) = engine.starter {
+        list.text(format!("起手物：{} · {}", starter.label_zh(), starter.summary_zh()));
+    }
+    let pref = engine.player_preferences();
+    let coeff = engine.player_action_coeffs();
+    list.note(format!(
+        "自身偏好 [物质 {} 权力 {} 理念 {} 把柄 {}]",
+        pref.material, pref.power, pref.ideology, pref.leverage
+    ));
+    list.note(format!(
+        "行动系数 [效率 {} 隐蔽 {} 动员 {} 稳定 {}]",
+        coeff.efficiency, coeff.stealth_risk, coeff.mobilization, coeff.stability
+    ));
+    let c = &engine.counters;
+    if !c.is_zero() {
+        list.note(format!(
+            "计数：负伤 {} · 连盈 {} / 连亏 {} · 违约 {} · 高暴露 {} · 杠杆 {}",
+            c.wounds, c.consecutive_profit_days, c.consecutive_loss_days, c.defaults, c.high_exposure_ticks, c.lever_uses
+        ));
+    }
+    for notice in engine.notices.iter().rev().take(3) {
+        list.note(format!("第 {} 日 · {}", notice.day, notice.message));
+    }
     let Some(resources) = w.character_resources(actor(w)) else { list.note("人物资源尚未登记"); return; };
     let traits = resources.traits.iter().map(|t| trait_label(*t)).collect::<Vec<_>>().join(" · ");
     list.text(if traits.is_empty() { "破局特质：尚未习得".into() } else { format!("破局特质：{traits}") });
@@ -34,9 +70,9 @@ fn overview(list: &mut List, state: &State, w: &InitialWorld) {
     }
 }
 
-fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
+fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld, can_read: bool) {
     let selected = state.selected[Panel::Actions.index()].as_deref();
-    if state.picker == Picker::Organizations || selected.and_then(|id| w.civic_organization(id)).is_none() {
+    if state.picker == Picker::Organizations || selected.and_then(|id| w.organization(id)).is_none() {
         list.heading("选择所在地的组织");
         let mut count = 0;
         for o in w.organizations().filter(|o| w.civic_organization(&o.id).is_some() && w.organization_is_local(o)) {
@@ -49,6 +85,50 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) 
     let id = selected.unwrap();
     list.heading(org_name(w, id));
     button(list, "切换组织", Control::Picker(Picker::Organizations));
+    if let Some(fulcrum) = w.evaluate_organization_fulcrum(id) {
+        list.heading(format!("活跃头目 · {}（{}）", fulcrum.leader_name, fulcrum.leader_title));
+        let ltags = fulcrum
+            .leader_tags
+            .iter()
+            .map(|tag| wwo_map_lab::formal_character::traits::trait_label_zh(tag))
+            .collect::<Vec<_>>()
+            .join(" · ");
+        list.note(format!("头目标签：{ltags}"));
+        if let Some(p) = fulcrum.preference {
+            list.text(format!(
+                "4 维偏好 [物质 {} · 权力 {} · 理念 {} · 把柄 {}]",
+                p.material, p.power, p.ideology, p.leverage
+            ));
+        } else {
+            list.text(format!("主导倾向：{}（透视底牌或 3 项共振解锁精确值）", fulcrum.dominant_channel));
+        }
+        let shared = if fulcrum.resonance.shared_tags.is_empty() {
+            "无".to_owned()
+        } else {
+            fulcrum.resonance.shared_tags.iter()
+                .map(|tag| wwo_map_lab::formal_character::traits::trait_label_zh(tag))
+                .collect::<Vec<_>>()
+                .join("、")
+        };
+        list.text(format!(
+            "标签共振：{} · 门槛 -{}% · 动员 +{}%",
+            shared, fulcrum.resonance.threshold_discount_pct, fulcrum.resonance.mobilization_bonus_pct
+        ));
+        list.note(format!(
+            "组织张力：动员 {:.1}% · 摩擦 {:.1}%",
+            f32::from(fulcrum.mobilization_bp) / 100.,
+            f32::from(fulcrum.friction_bp) / 100.
+        ));
+        offer(list, state, "杠杆 · 放大动员", "按行动系数与共振放大组织动员推进。", Request::LeverAmplify(id.into()), false);
+        offer(list, state, "杠杆 · 压制震荡", "按稳定与隐蔽系数压低组织摩擦风险。", Request::LeverReduce(id.into()), false);
+    }
+    if !can_read {
+        list.note("组织文书行动须能阅读当地书面语，可在人物页学习。");
+        return;
+    }
+    if w.civic_organization(id).is_none() {
+        return;
+    }
     list.text(format!("组织控制力 {:.1}%", w.organization_control_bps(id, actor(w)) as f32 / 100.));
     character_offer(list, state, w, "公开加入", CharacterAction::Join { organization: id.into(), covert: false });
     character_offer(list, state, w, "秘密渗透", CharacterAction::Join { organization: id.into(), covert: true });

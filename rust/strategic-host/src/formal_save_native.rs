@@ -33,6 +33,8 @@ pub(crate) struct WorldSnapshot {
     #[serde(default)]
     character_actions: character_actions::CharacterActions,
     #[serde(default)]
+    character_engine: formal_character::CharacterEngineState,
+    #[serde(default)]
     negotiations: negotiation::NegotiationBook,
     #[serde(default)]
     historical_events: Vec<events::Occurrence>,
@@ -191,6 +193,9 @@ impl InitialWorld {
         }
         if !self.negotiations.is_empty() {
             snapshot["negotiations"] = serde_json::json!(&self.negotiations);
+        }
+        if !self.character_engine.is_empty() {
+            snapshot["character_engine"] = serde_json::json!(&self.character_engine);
         }
         if let Some(id)=&self.opening_appointment { snapshot["opening_appointment"] = Value::String(id.clone()); }
         if !self.administrative_state.is_empty() {
@@ -355,6 +360,7 @@ impl WorldBootstrap {
         world.enterprises = saved.enterprises.unwrap_or_else(|| Enterprises::initialize(&self.enterprise_opening, i64::from(day)));
         world.enterprises.industry_batches.get_or_insert_with(Default::default);
         world.character_actions = saved.character_actions;
+        world.character_engine = saved.character_engine;
         world.restore_production_methods(saved.production_methods)?;
         world.restore_character_enterprises()?;
         world.livelihood = saved.livelihood;

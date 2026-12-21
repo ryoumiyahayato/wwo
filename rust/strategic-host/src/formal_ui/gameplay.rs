@@ -57,6 +57,7 @@ pub enum Control {
     Later(usize),
     Reopen(usize),
     Choose(usize, usize),
+    ContactOrg(usize),
 }
 #[derive(Clone, Copy)]
 pub enum Terms {
@@ -77,6 +78,7 @@ pub struct Desk {
     pub offset: usize,
     pub category: usize,
     pub research_orders: std::cell::RefCell<Vec<wwo_map_lab::formal_bootstrap::tech::ResearchOrder>>,
+    pub region_orgs: std::cell::RefCell<Vec<String>>,
     pub partner: Option<usize>,
     pub select_cession: bool,
     pub proposal: Option<(DiplomaticOrder, ProposalAssessment)>,

@@ -425,6 +425,7 @@ pub struct InitialWorld {
     pub(crate) population: Population,
     macro_economy: MacroEconomy,
     character: CharacterOutput,
+    character_engine: formal_character::CharacterEngineState,
     ledger: Ledger,
     pub(crate) holdings: BTreeMap<String, BTreeMap<String, PersonalHolding>>,
     next_living_record: u64,
@@ -948,6 +949,151 @@ impl InitialWorld {
 
     pub fn character(&self) -> &wwo_character_core::PersonView {
         &self.character.profile
+    }
+
+    pub fn character_engine(&self) -> &formal_character::CharacterEngineState {
+        &self.character_engine
+    }
+
+    pub fn contact_organization_leader(&mut self, org_id: &str) -> io::Result<formal_character::ActiveLeader> {
+        let org = self.organization(org_id).ok_or_else(|| invalid("组织尚未登记"))?;
+        let polity = self.place_polity_id(&org.place)
+            .unwrap_or_else(|| self.opening_source.as_str())
+            .to_owned();
+        let kind_key = match org.kind {
+            organization_registration::OrganizationKind::Enterprise => "enterprise",
+            organization_registration::OrganizationKind::Conglomerate
+            | organization_registration::OrganizationKind::Syndicate => "chamber",
+            organization_registration::OrganizationKind::LaborUnion => "union",
+            organization_registration::OrganizationKind::Government => "government",
+            organization_registration::OrganizationKind::PoliticalParty
+            | organization_registration::OrganizationKind::ParliamentaryFaction => "party",
+            _ => "civic",
+        };
+        let ideology_idx = self
+            .organization_policy_bps(org_id)
+            .and_then(|bps| bps.into_iter().enumerate().max_by_key(|(_, v)| *v).map(|(i, _)| i))
+            .unwrap_or(0);
+        let seed = self.clock.current_day().max(0) as u64;
+        let leader = self
+            .character_engine
+            .pool
+            .contact_organization(org_id, &polity, kind_key, ideology_idx, seed)
+            .clone();
+        Ok(leader)
+    }
+
+    pub fn evaluate_organization_fulcrum(&self, org_id: &str) -> Option<formal_character::FulcrumReport> {
+        self.character_engine.evaluate_fulcrum(org_id)
+    }
+
+    pub fn apply_player_lever_amplify(&mut self, org_id: &str) -> io::Result<String> {
+        if !self.character_engine.pool.active.contains_key(org_id) {
+            let _ = self.contact_organization_leader(org_id)?;
+        }
+        let plan = self
+            .character_engine
+            .compute_amplifier(org_id)
+            .ok_or_else(|| invalid("尚未接触该组织头目"))?;
+        let leader = self
+            .character_engine
+            .pool
+            .active
+            .get_mut(org_id)
+            .ok_or_else(|| invalid("尚未接触该组织头目"))?;
+        leader.mobilization_bp = leader
+            .mobilization_bp
+            .saturating_add(plan.mobilization_delta_bp)
+            .min(10_000);
+        leader.friction_bp = leader
+            .friction_bp
+            .saturating_add(plan.friction_delta_bp)
+            .min(10_000);
+        let leader_name = leader.name.clone();
+        let day = self.clock.current_day().max(0) as u32;
+        formal_character::growth::record_lever_use(
+            &mut self.character_engine.player_tags,
+            &mut self.character_engine.counters,
+            &mut self.character_engine.notices,
+            day,
+        );
+        Ok(format!(
+            "已放大对 {} 的动员推进（动员 +{:.1}%，摩擦 +{:.1}%）",
+            leader_name,
+            f32::from(plan.mobilization_delta_bp) / 100.,
+            f32::from(plan.friction_delta_bp) / 100.
+        ))
+    }
+
+    pub fn apply_player_lever_reduce(&mut self, org_id: &str) -> io::Result<String> {
+        if !self.character_engine.pool.active.contains_key(org_id) {
+            let _ = self.contact_organization_leader(org_id)?;
+        }
+        let plan = self
+            .character_engine
+            .compute_reducer(org_id)
+            .ok_or_else(|| invalid("尚未接触该组织头目"))?;
+        let leader = self
+            .character_engine
+            .pool
+            .active
+            .get_mut(org_id)
+            .ok_or_else(|| invalid("尚未接触该组织头目"))?;
+        leader.friction_bp = leader.friction_bp.saturating_sub(plan.friction_reduction_bp);
+        let leader_name = leader.name.clone();
+        let day = self.clock.current_day().max(0) as u32;
+        formal_character::growth::record_lever_use(
+            &mut self.character_engine.player_tags,
+            &mut self.character_engine.counters,
+            &mut self.character_engine.notices,
+            day,
+        );
+        Ok(format!(
+            "已压制 {} 的内部震荡与风险（摩擦 -{:.1}%，压险 {}）",
+            leader_name,
+            f32::from(plan.friction_reduction_bp) / 100.,
+            plan.exposure_reduction
+        ))
+    }
+
+    pub(crate) fn settle_character_engine_day(&mut self) {
+        if self.character_engine.player_tags.is_empty() {
+            return;
+        }
+        let day = self.clock.current_day().max(0) as u32;
+        if let Some(cash) = self.balance().map(|b| b.cash) {
+            if let Some(prev) = self.character_engine.last_cash.replace(cash) {
+                formal_character::growth::record_cash_delta(
+                    &mut self.character_engine.player_tags,
+                    &mut self.character_engine.counters,
+                    &mut self.character_engine.notices,
+                    day,
+                    cash - prev,
+                );
+            }
+        }
+        if let Some(resources) = self.character_resources(&self.player) {
+            if resources.exposure >= 6000 {
+                formal_character::growth::record_high_exposure(
+                    &mut self.character_engine.player_tags,
+                    &mut self.character_engine.counters,
+                    &mut self.character_engine.notices,
+                    day,
+                );
+            }
+        }
+        if self.character().health_status.contains("伤") {
+            formal_character::growth::record_wound(
+                &mut self.character_engine.player_tags,
+                &mut self.character_engine.counters,
+                &mut self.character_engine.notices,
+                day,
+            );
+        }
+    }
+
+    fn place_polity_id(&self, place: &str) -> Option<&str> {
+        self.sources.places.get(place).map(|row| row.parent_country_id.as_str())
     }
 
     pub fn character_for_player(&self) -> wwo_character_core::PersonView {
