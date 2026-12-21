@@ -122,8 +122,8 @@ impl Deposit {
         !self.deep_surveyed() && self.reserve_milli() <= self.shallow / 10
     }
 
-    pub(crate) fn can_survey(&self, tech: SurveyTechnology, hours: f64) -> bool {
-        tech.triangulation_mapping && tech.machine_tools && (!self.discovered() || tech.ac_distribution)
+    pub(crate) fn can_survey(&self, tech: SurveyTechnology, hours: f64, working_pump: bool) -> bool {
+        tech.triangulation_mapping && tech.machine_tools && (!self.discovered() || tech.ac_distribution || working_pump)
             && hours.is_finite() && self.survey_hours().is_some_and(|cost| hours >= cost as f64)
     }
 
@@ -185,10 +185,14 @@ impl MineralBook {
 
     /// One paid operation per layer. Reject before changing the labor balance or stock.
     pub fn survey(&mut self, id: u16, good: &str, day: i64, tech: SurveyTechnology, hours: &mut f64) -> io::Result<()> {
+        self.survey_at_working_pit(id, good, day, tech, hours, false)
+    }
+
+    pub(crate) fn survey_at_working_pit(&mut self, id:u16, good:&str, day:i64, tech:SurveyTechnology, hours:&mut f64, pump:bool) -> io::Result<()> {
         let mine = self.site(id, good)?;
         let cost = mine.survey_hours().ok_or_else(|| invalid("no unexplored layer"))? as f64;
         let deep = mine.discovered();
-        if !mine.can_survey(tech, *hours) || day <= 0
+        if !mine.can_survey(tech, *hours, pump && good == "coal") || day <= 0
             || mine.state.discovered_on.is_some_and(|d| d >= day)
             || mine.state.last_extraction.is_some_and(|d| d >= day)
         { return Err(invalid("survey needs technology, time and available district labor")); }
