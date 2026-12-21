@@ -1,4 +1,5 @@
 use super::*;
+use crate::formal_save::{read_native_slot, write_native_slot};
 use crate::{formal_bootstrap::{InitialWorld, WorldBootstrap}, formal_clock::MINUTES_PER_DAY};
 use std::{env, fs::{self, File}, io::BufWriter, path::{Path, PathBuf}};
 
@@ -116,14 +117,19 @@ fn d90_formal_split_ledger() -> io::Result<()> {
     let map = PathBuf::from(env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
     let out = PathBuf::from(env::var_os("WWO_SPLIT_LEDGER_DIR").expect("WWO_SPLIT_LEDGER_DIR"));
     fs::create_dir(&out)?;
-    let mut world = WorldBootstrap::load_from(&map)?.create("british_isles_1900")?;
+    let bootstrap = WorldBootstrap::load_from(&map)?;
+    let mut world = bootstrap.create("british_isles_1900")?;
+    let d45 = out.join("d45.wwob");
+    let d90 = out.join("continuous-d90.wwob");
+    let mut global_abs = 0_f64;
+    let mut global_rel = 0_f64;
     let mut market_file = writer(&out, "market-goods.csv")?;
     let mut lines = writer(&out, "production-lines.ndjson")?;
     let mut ship_file = writer(&out, "transit.csv")?;
     let mut daily = writer(&out, "daily.csv")?;
     writeln!(market_file, "day,market,commodity,opening_shelf,opening_relief,{},closing_shelf,closing_relief,raw_residual,posted_residual", COLUMNS.join(","))?;
     writeln!(ship_file, "day,origin,commodity,opening_gross,dispatch_gross,settled_gross,arrived_net,loss,private_recipient,closing_gross,gross_residual,allocation_residual,explicit_org_dispatch_memo,explicit_org_arrival_memo")?;
-    writeln!(daily, "day,markets,goods,cumulative_rows,rows_over_1e_minus_12,raw_rows_over_1e_minus_12,transit_rows_over_1e_minus_12,max_abs,raw_max_abs,transit_max_abs,machine_clamp_max_abs,unexplained_clamp_rows,cash_delta")?;
+    writeln!(daily, "day,markets,goods,cumulative_rows,rows_over_1e_minus_12,raw_rows_over_1e_minus_12,transit_rows_over_1e_minus_12,max_abs,raw_max_abs,transit_max_abs,machine_clamp_max_abs,unexplained_clamp_rows,cash_delta,global_raw_max,global_relative_max")?;
     let mut production = BTreeMap::<String, [Exact; 3]>::new();
     let mut metrics = Metrics::default();
     let economy = world.macro_economy();
@@ -136,9 +142,11 @@ fn d90_formal_split_ledger() -> io::Result<()> {
         let opening = balances(world.macro_economy());
         let cargo = in_transit(world.macro_economy());
         start(None);
-        let result = (0..MINUTES_PER_DAY / 15).try_for_each(|_| world.advance_migrated_domains(15, &BTreeMap::new()));
+        let result = world.split_ledger_observed_day(day, "split continuous");
         let tape = finish();
-        result?;
+        let (abs, rel) = result?;
+        global_abs = global_abs.max(abs);
+        global_rel = global_rel.max(rel);
         assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY);
         let economy = world.macro_economy();
         assert!(economy.local.keys().eq(opening_centers.iter()), "the formal stock-center roster changed on D{day}");
@@ -153,20 +161,64 @@ fn d90_formal_split_ledger() -> io::Result<()> {
             writeln!(lines)?;
         }
         let (cash, authorized) = world.ledger().cash_conservation();
-        writeln!(daily, "{day},{},{good_count},{},{},{},{},{:.17e},{:.17e},{:.17e},{:.17e},{},{}",
+        writeln!(daily, "{day},{},{good_count},{},{},{},{},{:.17e},{:.17e},{:.17e},{:.17e},{},{},{abs:.17e},{rel:.17e}",
             economy.local.len(), metrics.checked, metrics.bad, metrics.raw_bad, metrics.transit_bad,
             metrics.max, metrics.raw_max, metrics.transit_max, metrics.machine_clamp_max,
             metrics.unexplained_clamp_rows, cash-authorized)?;
         assert_eq!(cash, authorized, "cash D{day}");
+        // Commit the real midpoint from the uninterrupted timeline before continuing.
+        if day == 45 { write_native_slot(&d45, &world)?; }
         for w in [&mut market_file, &mut lines, &mut ship_file, &mut daily] { w.flush()?; }
         eprintln!("L1 posting tape D{day} rows={} bad={} raw_bad={} max={:.17e} transit_max={:.17e}",
             metrics.checked, metrics.bad, metrics.raw_bad, metrics.max, metrics.transit_max);
     }
+    write_native_slot(&d90, &world)?;
     production_report(&world, &out, production)?;
     assert_eq!(metrics.checked, 90 * opening_centers.len() * good_count);
     assert_eq!(metrics.bad, 0, "posted shelf+relief unexplained max={:.17e}", metrics.max);
     assert_eq!(metrics.unexplained_clamp_rows, 0, "non-machine stock clipping");
     assert_eq!(metrics.transit_bad, 0, "unexplained transit max={:.17e}", metrics.transit_max);
+    let expected = fs::read(&d90)?;
+    assert!(expected.starts_with(b"WWOB\x02"));
+    drop(world);
+    let mut world = read_native_slot(&d45, &bootstrap)?;
+    let reread = out.join("d45-reencoded.wwob");
+    write_native_slot(&reread, &world)?;
+    let midpoint = fs::read(&d45)?;
+    assert!(midpoint.starts_with(b"WWOB\x02") && midpoint == fs::read(&reread)?);
+
+    let mut replay_daily = writer(&out, "replay-daily.csv")?;
+    writeln!(replay_daily, "day,cash_delta,global_raw_max,global_relative_max")?;
+    let mut replay = Metrics::default();
+    let mut replay_production = BTreeMap::new();
+    for day in 46..=90 {
+        let opening = balances(world.macro_economy());
+        let cargo = in_transit(world.macro_economy());
+        start(None);
+        let result = world.split_ledger_observed_day(day, "split replay");
+        let tape = finish();
+        let (abs, rel) = result?;
+        global_abs = global_abs.max(abs);
+        global_rel = global_rel.max(rel);
+        let economy = world.macro_economy();
+        assert!(economy.local.keys().eq(opening_centers.iter()));
+        record_markets(day, opening, balances(economy), &tape, &mut io::sink(), &mut replay_production, &mut replay)?;
+        record_transit(day, cargo, in_transit(economy), &tape, &mut io::sink(), &mut replay)?;
+        let (cash, authorized) = world.ledger().cash_conservation();
+        assert_eq!(cash, authorized, "cash replay D{day}");
+        writeln!(replay_daily, "{day},{},{abs:.17e},{rel:.17e}", cash-authorized)?;
+        replay_daily.flush()?;
+    }
+    assert_eq!(replay.checked, 45 * opening_centers.len() * good_count);
+    assert_eq!(replay.bad, 0, "unexplained replay max={:.17e}", replay.max);
+    assert_eq!(replay.unexplained_clamp_rows, 0);
+    assert_eq!(replay.transit_bad, 0);
+    assert!(global_rel <= 1e-12);
+    let resumed = out.join("d45-plus-45.wwob");
+    write_native_slot(&resumed, &world)?;
+    assert!(expected == fs::read(&resumed)?, "continuous D90 and reloaded D45+45 differ");
+    eprintln!("L1 split native D45={} D90={} cash_days=90+45 goods={} raw_global={global_abs:e} relative_global={global_rel:e} direct_rows={} replay_rows={}",
+              midpoint.len(), expected.len(), good_count, metrics.checked, replay.checked);
     Ok(())
 }
 
