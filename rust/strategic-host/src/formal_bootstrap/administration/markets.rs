@@ -1215,7 +1215,12 @@ mod tests {
         for good in ["raw_cotton", "sugar", "coffee", "natural_rubber", "coal", "iron_ore",
             "copper_ore", "crude_petroleum", "phosphate_guano", "sulfur", "salt", "nitrates", "limestone"] {
             let index = economy.commodity_index(good).unwrap();
-            let eligible: Vec<_> = slots.values().filter(|slot| slot.supports_working_capacity(index, 1)).collect();
+            let eligible: Vec<_> = if good == "sugar" {
+                assert!(slots.values().all(|slot| !slot.supports_working_capacity(index, 1)));
+                slots.values().filter(|slot| slot.supports_sugar_crop(1)).collect()
+            } else {
+                slots.values().filter(|slot| slot.supports_working_capacity(index, 1)).collect()
+            };
             let suppliers: BTreeSet<_> = eligible.iter().map(|slot| &slot.polity).collect();
             assert!(!suppliers.is_empty(), "{good}");
             println!("{good}: districts={} polities={}", eligible.len(), suppliers.len());

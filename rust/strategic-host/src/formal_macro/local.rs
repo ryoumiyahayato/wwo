@@ -310,6 +310,11 @@ impl LocalMarket {
         });
     }
 
+    pub(crate) fn move_unpaid_claims(&mut self, minute: i64, from: usize, to: usize,
+        moved: u64, population: u64) -> io::Result<()> {
+        self.background_wages.move_claims(minute, from, to, moved, population)
+    }
+
     pub(crate) fn initialize_household_accounts(&mut self, shares: [f64; 5]) {
         self.class_accounts.get_or_insert_with(|| {
             shares.map(|share| ClassAccount { cash: share * self.household_cash, ..ClassAccount::default() })
@@ -385,7 +390,7 @@ pub(super) const PRIMARY_SHIFT_HOURS: &[(&str, f64)] = &[
 ];
 
 const SUGAR_REFINERY: &str = "sugar_refinery";
-const SUGAR_CROP_TONNES: f64 = 10.;
+pub(super) const SUGAR_CROP_TONNES: f64 = 10.;
 const SUGAR_COAL_TONNES: f64 = 0.5;
 const SUGAR_BATCH_HOURS: f64 = 160.;
 

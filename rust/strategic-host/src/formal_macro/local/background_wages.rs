@@ -131,6 +131,48 @@ impl BackgroundWages {
         Ok(())
     }
 
+    // The occupational review moves a proportional share of unpaid income.
+    // Leave every cleared cent and its receipt in the original wallet.
+    pub(super) fn move_claims(&mut self, minute: i64, from: usize, to: usize,
+        moved: u64, population: u64) -> io::Result<()> {
+        let ratio = moved as f64 / population as f64;
+        let mut parts = BTreeMap::<Source, [f64; GROUPS]>::new();
+        for (source, carry) in &mut self.fractional {
+            let transfer = carry[from] * ratio;
+            if transfer > 0. {
+                carry[from] -= transfer;
+                parts.entry(source.clone()).or_default()[to] += transfer;
+            }
+        }
+        self.fractional.retain(|(_, carry)| *carry != [0.; GROUPS]);
+        let denominator = i128::from(population);
+        for key @ (_, work, index) in std::mem::take(&mut self.outstanding[from]) {
+            let claim = &mut self.accruals.get_mut(&work).unwrap()[index];
+            let numerator = i128::from(claim.unpaid[from]) * i128::from(moved);
+            let whole = (numerator / denominator) as i64;
+            let remainder = numerator % denominator;
+            // Split only the straddling cent. Both pieces retain their
+            // source and can mature only in their respective cohort.
+            let debit = whole + i64::from(remainder != 0);
+            if remainder != 0 {
+                let fraction = remainder as f64 / population as f64;
+                let split = parts.entry(claim.source.clone()).or_default();
+                split[from] += 1. - fraction;
+                split[to] += fraction;
+            }
+            claim.payable[from] -= debit;
+            claim.unpaid[from] -= debit;
+            claim.payable[to] += whole;
+            claim.unpaid[to] += whole;
+            if claim.unpaid[from] > 0 { self.outstanding[from].insert(key); }
+            if whole > 0 { self.outstanding[to].insert(key); }
+        }
+        for (source, amounts) in parts {
+            self.accrue(minute, source, 0., amounts)?;
+        }
+        Ok(())
+    }
+
     /// Record only cents already posted in a producer-incomes ledger batch.
     /// Wages receive priority over residual draws. Legacy WWOB slots do not
     /// carry a work source; their preexisting balances remain unclassified.
@@ -332,6 +374,30 @@ mod tests {
             assert_eq!(branch.accruals[&1][0].unpaid, [0; GROUPS]);
         }
         assert_eq!(serde_json::to_vec(&restored).unwrap(), serde_json::to_vec(&book).unwrap());
+    }
+
+    #[test]
+    fn l1_wages_mobility_moves_only_unpaid_claims_and_fractional_carry() {
+        let mut book = BackgroundWages::default();
+        let mine = worker(WorkKind::Mine, "iron");
+        book.accrue(1, mine.clone(), 8., [1380.5, 0., 0., 0., 0.]).unwrap();
+        book.settle(1, Window::Retail, [1000, 0, 0, 0, 0]).unwrap();
+        book.move_claims(2, 0, 2, 380, 3800).unwrap();
+        assert_eq!(book.accruals[&1][0].unpaid, [342, 0, 38, 0, 0]);
+        assert_eq!(book.remittances[0].amount, [1000, 0, 0, 0, 0]);
+        assert_eq!(book.fractional[0].1, [0.45, 0., 0.05, 0., 0.]);
+        book.move_claims(3, 2, 0, 1, 4).unwrap();
+        assert_eq!(book.accruals[&1][0].unpaid, [351, 0, 28, 0, 0]);
+        book.validate().unwrap();
+        let mut resumed: BackgroundWages = serde_json::from_slice(&serde_json::to_vec(&book).unwrap()).unwrap();
+        resumed.rebuild_outstanding();
+        for branch in [&mut book, &mut resumed] {
+            branch.accrue(4, mine.clone(), 1., [0.0375, 0., 0.4625, 0., 0.]).unwrap();
+            branch.settle(4, Window::Producer, [352, 0, 29, 0, 0]).unwrap();
+            branch.validate().unwrap();
+            assert!(branch.accruals.values().flatten().all(|r| r.source == mine && r.unpaid == [0; GROUPS]));
+        }
+        assert_eq!(serde_json::to_vec(&book).unwrap(), serde_json::to_vec(&resumed).unwrap());
     }
 
     #[test]

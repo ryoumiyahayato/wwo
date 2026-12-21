@@ -449,21 +449,6 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
         fade_new(&mut map,first,alpha);
         hits.push(Hit{area,action:Action::Select(label.object)});
     }
-    // At globe scale the place catalogue suppresses city sprites. The polity
-    // record still locates its capital, including cities without a sprite.
-    if ui.labels && ui.mode==Mode::Political && ui.camera.level==crate::camera::Level::World {
-        for (i,p) in world.polities.iter().enumerate() {
-            if p.rank>2 || p.display_only || p.capital.is_empty() || !p.active(ui.date) {continue;}
-            let Some(point)=projection.project(crate::camera::frame(p.capital_coordinates)[2]) else {continue;};
-            let [x,y]=point.map(|v|v as f32);
-            let area=[x-8.,y-8.,16.,16.];
-            if x<8. || x>w-8. || occupied.iter().any(|&old|intersects(area,old)) || y<8. || y>h-8. {continue;}
-            city_nameplates::capital_star(&mut map,[x,y+1.],[25,38,36,220]);
-            city_nameplates::capital_star(&mut map,[x,y],[246,207,126,255]);
-            occupied.push(area);
-            hits.push(Hit{area,action:Action::Select(Object::Polity(i))});
-        }
-    }
     crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,markers,&mut marker_art,&mut marker_type,&mut map,&mut hits));
     let skin=ui.formal.skin;
     let theme=crate::skin1900::palette();

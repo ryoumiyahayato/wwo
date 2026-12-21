@@ -1033,12 +1033,22 @@ mod tests {
 
     #[test]
     fn p491_tax_inclusive_offer_and_affordable_purchase() {
-        let mut w = fixture(&WorldBootstrap::load().unwrap());
+        use crate::formal_bootstrap::bulk_trade::tests::three_continent_markets;
+        let b = three_continent_markets(&[
+            (531, FROM, "administrative_region:gb_historic_surrey", "british_isles_1900", 2),
+        ]);
+        let mut w = fixture(&b);
+        // The archived London district has no opening controller. Exercise
+        // a defined foreign exporter, since unassigned trade carries no duty.
+        let origin = w.administrative_opening.places[FROM];
+        std::sync::Arc::make_mut(&mut w.administrative_state).set_control(
+            origin, "organization:gov_british_isles_1900", crate::administrative::Occupation::Unoccupied,
+        );
         let owner = w.freight_merchants().into_iter().find(|m| m.party.firm == OWNER).unwrap();
         let cash = w.ledger.default_account(OWNER).unwrap().available;
         let full = offer(&mut w, cash);
         let tax = full.terms.duty_total().unwrap();
-        assert!(tax > 0);
+        assert!(tax > 0, "untaxed bid {} for {} milli", full.terms.bid, full.quantity);
         let cost = full.ask.amount_centimes + full.plan.fare_centimes() + tax;
         assert_eq!(full.profit, full.terms.bid - cost - expected_loss(GOOD, full.terms.bid, &full.plan).unwrap().max(1));
         let budget = cost - tax;
@@ -1545,6 +1555,12 @@ mod tests {
         w.ledger.reserve("fixture:compare", &owner.party.account, capital).unwrap();
         publish_and_wait(&mut w, "place:tokyo");
         w.ledger.release("fixture:compare", capital).unwrap();
+        // Matching chooses one destination per commodity. Only kerosene is
+        // available to export in this auction, even after the overnight close.
+        for good in owner.goods.iter().filter(|good| good.as_str() != GOOD) {
+            w.macro_economy.set_test_local_inventory(&source, good, 0.);
+        }
+        assert!(w.freight.lots.values().all(|lot| lot.owner() != OWNER));
         for place in ["place:tokyo", "place:new_york"] {
             let carrier = merchants.iter().find(|m| m.place == place).unwrap();
             let offer = w
@@ -1563,7 +1579,7 @@ mod tests {
         }
         w.settle_trade_arbitrage().unwrap();
         let lots: Vec<_> = w.freight.lots.values().filter(|lot| lot.owner() == OWNER).collect();
-        assert_eq!(lots.len(), 1);
+        assert_eq!(lots.len(), 1, "shipments: {:?}", lots.iter().map(|lot| &lot.good).collect::<Vec<_>>());
         let lot = lots[0];
         assert_eq!(lot.good, GOOD);
         assert!(accounts.contains(lot.carrier_account_id.as_ref().unwrap()), "carrier={:?} expected={accounts:?}", lot.carrier_account_id);
@@ -1581,6 +1597,9 @@ mod tests {
     fn no_order_under_embargo_blockade_unfunded_or_unprofitable() {
         let b = WorldBootstrap::load().unwrap();
         let mut w = fixture(&b);
+        // Let the morning's unrelated arrivals settle before recording the
+        // seller balance. Both distant quotes must still travel in full.
+        advance(&mut w, 8 * 60);
         let merchants = w.freight_merchants();
         let owner = merchants.iter().find(|m| m.party.firm == OWNER).unwrap();
         let carrier = merchants.iter().find(|m| m.party.firm == CARRIER).unwrap();
@@ -1626,7 +1645,8 @@ mod tests {
         .unwrap();
         assert!(offer(&mut w).is_none());
         assert!(w.freight.lots.is_empty());
-        assert_eq!(cash(&w, OWNER), cash_before);
+        assert_eq!(cash(&w, OWNER), cash_before, "receipts: {:?}", w.ledger.personal_receipts(OWNER)
+            .take(6).map(|row| (row.id, row.minute, row.amount)).collect::<Vec<_>>());
         assert_eq!(w.macro_economy.local[&center(&w, FROM)].goods[GOOD].inventory, stock_before);
         assert_eq!(w.ledger.freight_transaction_counts(), (0, 0, 0));
         w.settle_trade_arbitrage().unwrap();

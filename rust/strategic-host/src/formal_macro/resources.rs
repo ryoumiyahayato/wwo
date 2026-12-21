@@ -40,6 +40,12 @@ impl DistrictSlots {
             || (self.sugar_crop.crop && self.sugar_crop.base > 0.)).then(|| crop_day(day, self.point))
     }
 
+    #[cfg(test)]
+    pub(crate) fn supports_sugar_crop(&self, sugar_milli: u64) -> bool {
+        self.sugar_crop.crop
+            && self.sugar_crop.base * 1000. >= sugar_milli as f64 * super::local::SUGAR_CROP_TONNES
+    }
+
     /// Daily milligoods physically available at a working site, bounded by its endowment.
     pub(crate) fn supports_working_capacity(&self, good: usize, required_milli: u64) -> bool {
         self.eligible_limits_milli.get(&good).is_some_and(|&limit| limit >= required_milli)

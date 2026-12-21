@@ -235,12 +235,13 @@ impl State {
             key: None, view: None, frame: Frame::default(), mesh: Mesh::default() })
     }
 
-    /// No simulation mutation, booking, route search or full-world serialization.
-    /// Lot metadata is refreshed only at a world-minute/access change.
+    #[cfg(test)]
     pub fn update(&mut self, world: &InitialWorld, camera: &Camera, size: [u32; 2]) {
         self.update_map(world,camera,size,None);
     }
 
+    /// No simulation mutation, booking, route search or full-world serialization.
+    /// Lot metadata is refreshed only at a world-minute/access change.
     pub fn update_map(&mut self, world: &InitialWorld, camera: &Camera, size: [u32; 2], scene: Option<&crate::transport_scene::TransportScene>) {
         if self.geometry_day != world.clock().current_day() {
             let date = arrival_date(world.clock().snapshot().total_minutes).expect("valid world clock");

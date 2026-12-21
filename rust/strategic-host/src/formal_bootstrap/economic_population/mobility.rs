@@ -35,6 +35,7 @@ fn move_group(
         let closing = a.closing_income.unwrap_or(0) + sign * credit;
         a.closing_income = (closing > 0).then_some(closing);
     }
+    node.move_unpaid_claims(minute, from, to, moved, population)?;
     for (pool, n) in moves {
         let mut counts = pop.market_classes(pool, pop.resident_pool(pool).unwrap());
         counts[from] -= n;
