@@ -43,6 +43,17 @@ fn subpopulation_full_map_opening() -> io::Result<()> {
     }
     assert_eq!(markets.values().sum::<u64>(), world.population.global_total());
     assert_eq!((plain_count, plain_residents), (115, 228_523_312));
+    // With no anonymous residents, even a split pool has one social weight.
+    let (split, _) = book.pool_shares.iter().find(|(_, row)| row.len() > 1).expect("cross-market pool");
+    let primary = &book.pool_markets[split];
+    assert_eq!(book.resident_portions(split, primary, 7, 7)
+        .filter(|(_, residents, _)| *residents > 0).collect::<Vec<_>>(), [(primary, 7, 0)]);
+    for (pool, account) in &book.settlement_centers {
+        let projected = &book.pool_markets[pool];
+        assert_ne!(projected, account);
+        assert_eq!(book.settlement_market(pool), Some(account));
+        assert_eq!(book.nodes[account].unit, book.nodes[projected].unit);
+    }
     let mut rows = 0;
     let mut projected_residents = 0;
     let mut regional = BTreeMap::<&str, u64>::new();
@@ -89,6 +100,7 @@ fn subpopulation_full_map_opening() -> io::Result<()> {
     assert!(restored.snapshot() == snapshot, "D0 snapshot differs after reading");
     assert!(restored.administrative_market_book().unwrap().district_shares == book.district_shares,
         "D0 district projection differs after reading");
+    assert_eq!(restored.administrative_market_book().unwrap().settlement_centers, book.settlement_centers);
     Ok(())
 }
 

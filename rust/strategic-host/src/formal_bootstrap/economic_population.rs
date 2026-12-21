@@ -200,7 +200,9 @@ impl InitialWorld {
                         * if self.crisis_famine_at(center) {1.25} else {1.},
                 ]
             });
-            let mut carry = node.demographic_remainders.get(pool).copied().unwrap_or_default();
+            let account = book.settlement_market(pool).expect("registered census pool");
+            let mut carry = self.macro_economy.local[account].demographic_remainders
+                .get(pool).copied().unwrap_or_default();
             let [births, natural, famine] = daily_vitals(exposure, rates, &mut carry, day);
             let deaths = (natural + famine).min(exposure);
             // Rotate the rounding point through [0, available) so that a small
@@ -219,11 +221,10 @@ impl InitialWorld {
                     removed += loss;
                 }
             }
-            (pool, center, carry, losses, births, deaths.saturating_sub(natural))
+            (pool, center, account, carry, losses, births, deaths.saturating_sub(natural))
         }).collect();
-        for (pool, center, carry, losses, births, famine) in changes {
-            let node = self.macro_economy.local.get_mut(center).unwrap();
-            node.demographic_remainders.insert(pool.clone(), carry);
+        for (pool, center, account, carry, losses, births, famine) in changes {
+            self.macro_economy.local.get_mut(account).unwrap().demographic_remainders.insert(pool.clone(), carry);
             for (id, loss) in losses {
                 match id {
                     Some(id) => self.population.record_cohort_deaths(pool, &id, loss, minute)?,
@@ -234,7 +235,7 @@ impl InitialWorld {
                 self.population
                     .record_anonymous_births(pool, births, minute)?;
             }
-            node.famine_deaths += famine;
+            self.macro_economy.local.get_mut(center).unwrap().famine_deaths += famine;
         }
         // Use the existing 30-day social review boundary. Economic settlement
         // has already posted, and the bridge does not feed this day's inputs.
@@ -260,10 +261,10 @@ impl InitialWorld {
             let residents = self.population.resident_pool(pool).unwrap_or_default();
             if residents == 0 { continue; }
             let [urban_share, literacy_share] = self.population.ethos_social_shares(pool);
-            let portions = book.portions(pool, center, residents);
+            let portions = book.resident_portions(pool, center, residents, self.population.named_in_pool(pool));
             let mut sum = 0_u128;
             let mut has_industry_observation = false;
-            for (center, residents) in portions {
+            for (center, residents, _) in portions {
                 let bp = industrial.get(center.as_str()).copied();
                 has_industry_observation |= bp.is_some() && residents > 0;
                 sum += u128::from(residents) * u128::from(bp.unwrap_or(Bp::NEUTRAL).get());

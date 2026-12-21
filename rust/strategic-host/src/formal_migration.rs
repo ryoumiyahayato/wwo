@@ -171,7 +171,7 @@ impl InitialWorld {
     }
 
     fn migration_market(&self, pool: &str) -> io::Result<String> {
-        self.administrative_market_book.as_ref().and_then(|book| book.pool_markets.get(pool))
+        self.administrative_market_book.as_ref().and_then(|book| book.settlement_market(pool))
             .cloned().ok_or_else(|| invalid("迁移人口缺少正式市场账户。"))
     }
 
@@ -180,7 +180,7 @@ impl InitialWorld {
             .ok_or_else(|| invalid("迁移市场不存在。"))?;
         let mut counts = [0; 5];
         for (pool, residents) in self.population.resident_pools()
-            .filter(|(pool, _)| book.pool_markets.get(*pool).is_some_and(|id| id == market))
+            .filter(|(pool, _)| book.settlement_market(pool).is_some_and(|id| id == market))
         {
             for (sum, count) in counts.iter_mut().zip(self.population.market_classes(pool, residents)) { *sum += count; }
         }
@@ -216,7 +216,7 @@ impl InitialWorld {
         let mut classes = [0; 5];
         if let Some(book) = &self.administrative_market_book {
             for (pool, _) in self.population.resident_pools()
-                .filter(|(pool, _)| book.pool_markets.get(*pool).is_some_and(|id| id == market))
+                .filter(|(pool, _)| book.settlement_market(pool).is_some_and(|id| id == market))
             {
                 for (sum, count) in classes.iter_mut().zip(self.migration_pool_classes(pool)) { *sum += count; }
             }
@@ -335,7 +335,7 @@ impl InitialWorld {
             network.area_node(unit)
         } else {
             network.population_node(unit).or_else(|| {
-                self.administrative_market_book.as_ref()?.pool_markets.get(unit)?.strip_prefix("market:center:")
+                self.administrative_market_book.as_ref()?.settlement_market(unit)?.strip_prefix("market:center:")
             })
         }?;
         network.routing_node(node)

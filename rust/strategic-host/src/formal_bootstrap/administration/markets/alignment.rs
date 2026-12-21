@@ -470,9 +470,10 @@ pub(super) fn align(
     centers: &mut Centers,
     primary: &mut BTreeMap<String, String>,
     fixed: &mut BTreeMap<String, AdminId>,
-) -> (Shares, DistrictShares) {
+) -> (Shares, DistrictShares, BTreeMap<String, String>) {
     let mut shares = Shares::new();
     let mut district_shares = DistrictShares::new();
+    let mut settlement_centers = BTreeMap::new();
     let mut grouped = BTreeMap::<&str, Vec<AdminId>>::new();
     for (&id, center) in centers.iter() {
         grouped.entry(&nodes[center].unit).or_default().push(id);
@@ -610,12 +611,6 @@ pub(super) fn align(
             let residual_leaf = GAP_UNITS.contains(&unit) && sources().unlocated_leaves.contains(pool);
             let path = residual_leaf.then(|| world.population.opening_geography(pool));
             let statistical_parent = path.as_ref().and_then(|path| path.iter().rev().nth(1));
-            if territory.is_none() {
-                if let Some((scope, _)) = statistical_parent {
-                    territory = sibling_districts.get(scope).map(|ids| ids.iter().copied().collect());
-                }
-            }
-            let scope_resolved = statistical_parent.is_none() || territory.is_some();
             let mut row = territory
                 .as_deref()
                 .map(|ids| weights(ids, centers))
@@ -644,6 +639,19 @@ pub(super) fn align(
             if row.is_empty() {
                 row.clone_from(&fallback);
             }
+            // In-flight migration contracts and demographic fractions use the
+            // original census address, before either spatial refinement.
+            let account = row.last().map(|(id, _)| id).or_else(|| primary.get(pool)).cloned();
+            if territory.is_none() {
+                if let Some((scope, _)) = statistical_parent {
+                    territory = sibling_districts.get(scope).map(|ids| ids.iter().copied().collect());
+                    if let Some(ids) = &territory {
+                        let scoped = weights(ids, centers);
+                        if !scoped.is_empty() { row = scoped; }
+                    }
+                }
+            }
+            let scope_resolved = statistical_parent.is_none() || territory.is_some();
             // Project the documented opening coverage gaps, not a second
             // census. Already geographically identified observations win.
             if n > 0 && scope_resolved
@@ -671,6 +679,9 @@ pub(super) fn align(
             let Some((main, _)) = row.last() else {
                 continue;
             };
+            if let Some(account) = account.filter(|id| id != main) {
+                settlement_centers.insert(pool.to_owned(), account);
+            }
             primary.insert(pool.to_owned(), main.clone());
             // Keep exact pre-existing district assignments only. A provincial
             // representative must not lock all its workers to a single site.
@@ -735,7 +746,7 @@ pub(super) fn align(
             );
         }
     }
-    (shares, district_shares)
+    (shares, district_shares, settlement_centers)
 }
 
 // Prefix differences retain every last resident and hour. All products are
@@ -745,6 +756,25 @@ fn portion(n: u64, weight: u64, sum: u64) -> u64 {
 }
 
 impl MarketBook {
+    pub(in crate::formal_bootstrap) fn settlement_market(&self, pool: &str) -> Option<&String> {
+        self.settlement_centers.get(pool).or_else(|| self.pool_markets.get(pool))
+    }
+
+    // Split only the anonymous population. Named residents all count at the
+    // primary market, including when its anonymous share rounds down to zero.
+    pub(in crate::formal_bootstrap) fn resident_portions<'a>(
+        &'a self,
+        pool: &str,
+        primary: &'a String,
+        residents: u64,
+        named: u64,
+    ) -> impl Iterator<Item = (&'a String, u64, u64)> + 'a {
+        self.portions(pool, primary, residents - named).into_iter().map(move |(center, background)| {
+            let count = background + if center == primary { named } else { 0 };
+            (center, count, background)
+        })
+    }
+
     #[cfg(test)]
     pub(in crate::formal_bootstrap) fn p73_land(id: AdminId) -> (f64, f64) {
         sources().areas[&id]

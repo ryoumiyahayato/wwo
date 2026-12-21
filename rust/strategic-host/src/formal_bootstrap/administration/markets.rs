@@ -212,6 +212,8 @@ pub(in crate::formal_bootstrap) struct MarketBook {
     pub(super) readable: BTreeSet<String>,
     pub(super) domestic_prices: BTreeMap<String, i64>,
     pub(in crate::formal_bootstrap) pool_markets: BTreeMap<String, String>,
+    // Only pools whose projected main market differs from their original account.
+    settlement_centers: BTreeMap<String, String>,
     // Only broad census pools have multiple shares. Original pool IDs remain
     // authoritative for named residents, migration, cohorts and native saves.
     pool_shares: BTreeMap<String, Vec<(String, u64)>>,
@@ -586,6 +588,7 @@ impl MarketBook {
         }
         let mut pool_shares = BTreeMap::new();
         let mut district_shares = BTreeMap::new();
+        let mut settlement_centers = BTreeMap::new();
         if installed {
             // A listed town remains a stock owner when its census leaf
             // happens to share the nearest district with a larger neighbour.
@@ -600,7 +603,7 @@ impl MarketBook {
                     nodes.insert(format!("market:center:{place}"), Node::new(unit));
                 }
             }
-            (pool_shares, district_shares) = alignment::align(world, &nodes, &mut districts, &mut resource_centers,
+            (pool_shares, district_shares, settlement_centers) = alignment::align(world, &nodes, &mut districts, &mut resource_centers,
                 &mut pool_markets, &mut census_districts);
             district_slots.clear();
             for (&id, center) in &resource_centers {
@@ -615,6 +618,7 @@ impl MarketBook {
             resource_centers,
             nodes,
             pool_markets,
+            settlement_centers,
             pool_shares,
             pool_districts:census_districts,
             district_shares,
@@ -774,8 +778,7 @@ impl MarketBook {
             let mut classes = *classes;
             let named = world.population.named_in_pool(pool);
             let mut before = 0;
-            for (center, background) in self.portions(pool, market_id, residents - named) {
-                let n = background + if center == *market_id { named } else { 0 };
+            for (center, n, background) in self.resident_portions(pool, market_id, *residents, named) {
                 if n == 0 { continue; }
                 let labor = alignment::pro_rata(*hours, before, before + n, *residents);
                 let counts = alignment::split_classes(&mut classes, n);
