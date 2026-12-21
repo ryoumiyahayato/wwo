@@ -1059,8 +1059,9 @@ mod tests {
         ] {
             let mut w = bootstrap.create("united_states_1900")?;
             let treasury = w.ledger.treasury_account("organization:gov_german_empire")?;
-            let capital = if commissioned { 10_000 } else { 100_000 };
-            w.macro_economy.remit_levy("german_empire", &mut w.ledger, &treasury, 0, capital + 30_000)?;
+            let capital = if commissioned { 10_000 } else { 50_000 };
+            let buyer_cash = 10_000;
+            w.macro_economy.remit_levy("german_empire", &mut w.ledger, &treasury, 0, capital + buyer_cash)?;
             let opening = w.industrial_plants().find(|(p, _)| p.recipe == recipe && p.batch_scale() == 1)
                 .map(|(p, _)| p.clone());
             if opening.is_none() {
@@ -1103,7 +1104,7 @@ mod tests {
             let minute = w.clock.snapshot().total_minutes;
             w.ledger.transfer("test:bridge:capital", &treasury, &payer, capital,
                 minute, "capital_equipment", &firm)?;
-            w.ledger.transfer("test:bridge:buyer", &treasury, &contractor, 30_000, minute, "purchase", &market)?;
+            w.ledger.transfer("test:bridge:buyer", &treasury, &contractor, buyer_cash, minute, "purchase", &market)?;
             let money_before = w.ledger.cash_conservation();
             let org = base.organization();
             let before_locked = w.ledger.default_account(&firm).unwrap().available;
