@@ -831,6 +831,7 @@ impl MacroEconomy {
                 return Err(invalid("local and consolidated stock disagree"));
             }
         }
+        self.validate_civic_receipts(&local, ledger, minute)?;
         let mut sequence = 0;
         for node in local.values_mut() {
             sequence = sequence.max(node.history.restore(&self.inputs, self.last_settlement_hour / HOURS_PER_DAY)?);

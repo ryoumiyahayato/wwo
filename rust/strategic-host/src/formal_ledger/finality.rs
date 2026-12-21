@@ -209,6 +209,18 @@ impl Ledger {
         self.carry.as_ref().is_some_and(|c| (0..c.cutoff).contains(&minute))
     }
 
+    pub(crate) fn civic_payment_ids_since(&self, since: i64) -> BTreeSet<&str> {
+        self.transaction_indexes.range("civic-upkeep:".to_owned()..)
+            .take_while(|(id, _)| id.starts_with("civic-upkeep:"))
+            .filter_map(|(id, &index)| (self.transactions[index].minute > since).then_some(id.as_str()))
+            .collect()
+    }
+
+    pub(crate) fn carried_treasury_expense(&self, owner: &str, minute: i64) -> i64 {
+        self.carry.as_ref().and_then(|c| c.fiscal.get(owner))
+            .and_then(|rows| rows.get(&minute)).map_or(0, |row| row.expense)
+    }
+
     pub(crate) fn retired_order(&self, id: &str) -> bool {
         self.carry.as_ref().is_some_and(|c| c.fund_orders.contains(id))
     }
@@ -462,8 +474,11 @@ impl Ledger {
             carry.producers = prefix.producers;
         }
         use rayon::prelude::*;
+        // A civic invoice remains a live claim against the four-week appropriation.
+        let civic_since = now - REVIEW_DAYS * MINUTES_PER_DAY;
         let mut keep: Vec<_> = self.transactions[..end].par_iter().with_min_len(256)
-            .map(|r| live.ids.contains(&*r.id) || live.references.contains(&*r.reference)).collect();
+            .map(|r| live.ids.contains(&*r.id) || live.references.contains(&*r.reference)
+                || (r.minute > civic_since && r.id.starts_with("civic-upkeep:"))).collect();
         if let Some(regional) = &mut self.regional {
             for (id, indices) in batches.rows {
                 // One private credit payment can cover independent borrowers.

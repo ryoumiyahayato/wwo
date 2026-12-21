@@ -33,7 +33,6 @@ fn fulfillment(lines: &[CivicLine]) -> Option<u16> {
 }
 
 impl CivicUpkeep {
-    #[cfg(test)]
     pub(crate) fn delivered_lots(&self) -> impl Iterator<Item = (&'static str, &'static str, i64)> + '_ {
         HOUSING_GOODS.into_iter().zip(&self.housing).map(|(good, line)| ("housing", good, line.delivered))
             .chain(SERVICE_GOODS.into_iter().zip(&self.services).map(|(good, line)| ("services", good, line.delivered)))
@@ -65,6 +64,58 @@ impl CivicUpkeep {
 }
 
 impl MacroEconomy {
+    pub(crate) fn validate_civic_receipts(
+        &self, local: &BTreeMap<String, LocalMarket>, ledger: &Ledger, minute: i64,
+    ) -> io::Result<()> {
+        let since = minute - crate::formal_bootstrap::ai::REVIEW_DAYS * MINUTES_PER_DAY;
+        let mut unmatched = ledger.civic_payment_ids_since(since);
+        let mut carried = BTreeMap::<(&str, i64), i128>::new();
+        for (center, node) in local {
+            for (owner, review) in &node.civic_upkeep {
+                let posted = review.day * MINUTES_PER_DAY;
+                let payer = format!("account:treasury:{owner}");
+                let seller = Ledger::market_account_id(&self.markets[&node.unit].id);
+                let mut paid = 0_i128;
+                let mut missing = 0_i128;
+                for (kind, good, quantity) in review.delivered_lots() {
+                    let batch = format!("civic-upkeep:{owner}:{}:{center}:{kind}", review.day);
+                    let id = format!("{batch}:{good}");
+                    if ledger.before_window(posted) && !ledger.has_payment_batch(&batch)
+                        && ledger.payment_minute(&id).is_none()
+                    {
+                        // Older slots retired the entire atomic batch after seven days.
+                        missing += 1;
+                        continue;
+                    }
+                    let reference = format!("{center}|{good}|{quantity}");
+                    let amount = ledger.posted_amount(&id, &payer, &seller, "goods", &reference)
+                        .ok_or_else(|| invalid("civic delivery has no matching payment"))?;
+                    if amount <= 0 || !ledger.has_payment_batch(&batch)
+                        || ledger.payment_minute(&id) != Some(posted)
+                    {
+                        return Err(invalid("invalid civic payment batch or posting date"));
+                    }
+                    unmatched.remove(id.as_str());
+                    paid += i128::from(amount);
+                }
+                let remainder = i128::from(review.paid_centimes) - paid;
+                if missing == 0 && remainder != 0 || remainder < missing {
+                    return Err(invalid("civic review differs from its paid deliveries"));
+                }
+                if missing > 0 && posted > since {
+                    // A legacy fiscal summary bounds total spend but cannot recover individual prices.
+                    let sum = carried.entry((owner, posted)).or_default();
+                    *sum += remainder;
+                    if *sum > i128::from(ledger.carried_treasury_expense(owner, posted)) {
+                        return Err(invalid("civic reviews exceed carried treasury expenditure"));
+                    }
+                }
+            }
+        }
+        if !unmatched.is_empty() { return Err(invalid("unmatched civic payment in appropriation window")); }
+        Ok(())
+    }
+
     pub(crate) fn settle_civic_upkeep(
         &mut self, ledger: &mut Ledger, center: &str, owner: &str, minute: i64, budgets: [i64; 2],
         housing: [i64; HOUSING_GOODS.len()], services: [i64; SERVICE_GOODS.len()],

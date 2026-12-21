@@ -236,6 +236,24 @@ mod tests {
                 &center, &owner, 0, [200, 200], [125; 5], [125; 9])?, [0; 2]);
             assert_eq!(world.ledger.market_cash(&market), to + 320);
         }
+        let center = world.stock_center("empire_of_japan", "place:tokyo");
+        let owner = &world.ai_calendar.jurisdictions["empire_of_japan"].opening[0];
+        let economy = &mut world.macro_economy;
+        let mut forged = economy.local.clone();
+        let review = forged.get_mut(&center).unwrap().civic_upkeep.get_mut(owner).unwrap();
+        assert_eq!(review.paid_centimes, 320);
+        review.paid_centimes = 1;
+        let migration = crate::formal_macro::CatalogMigration::None;
+        economy.restore_local(economy.local.clone(), migration, &world.ledger, 0)?;
+        assert!(economy.restore_local(forged.clone(), migration, &world.ledger, 0).is_err());
+        let after_week = 8 * MINUTES_PER_DAY;
+        world.ledger.close_history(after_week, Default::default())?;
+        economy.validate_civic_receipts(&economy.local, &world.ledger, after_week)?;
+        assert!(economy.validate_civic_receipts(&forged, &world.ledger, after_week).is_err());
+        let expired = REVIEW_DAYS * MINUTES_PER_DAY;
+        world.ledger.close_history(expired, Default::default())?;
+        assert!(world.ledger.civic_payment_ids_since(-1).is_empty());
+        economy.validate_civic_receipts(&economy.local, &world.ledger, expired)?;
         Ok(())
     }
 
