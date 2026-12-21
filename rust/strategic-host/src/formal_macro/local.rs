@@ -1218,7 +1218,13 @@ impl LocalMarket {
         self.seasonal.windows.clear();
         for (i,g) in goods.iter().enumerate().filter(|(_,g)| crate::l0_seasons::reserve::cereal(&g.commodity_id)) {
             let h = pop.resources.reserve_window(i);
-            let need = pop.basket.get(g.commodity_id.as_str()).copied().unwrap_or_default();
+            let id = g.commodity_id.as_str();
+            // Bread-eating districts have no raw wheat on their nominal menu.
+            // Keep the grain actually drawn by mills and the preceding real
+            // local basket, not an invented bread -> wheat conversion.
+            let need = pop.basket.get(id).copied().unwrap_or_default().max(rows[i].demanded)
+                + self.material_turnover.get(id).copied().unwrap_or_default()
+                    .max(material_orders.get(id).map_or(0., |order| order.taken));
             if h.days > 0 && need > 0. { self.seasonal.windows.insert(g.commodity_id.clone(), (h, need)); }
         }
         let mut household = Vec::with_capacity(goods.len());
@@ -2044,7 +2050,10 @@ impl LocalMarket {
             let mut bids = [0;5];
             for c in 0..5 {
                 let liquid = fixed_accounts[c].cash.saturating_sub(basic[c].saturating_mul(demand::SAVINGS_DAYS));
-                let deficit = ((daily * seasonal::grain_days(&g.commodity_id,h) - public).max(0.) * shares[c]
+                // The household may reserve only its own realized food basket,
+                // never a mill's industrial input budget at the family's expense.
+                let need = class_needs[c][i].min(daily * shares[c]);
+                let deficit = (need * seasonal::grain_days(&g.commodity_id,h) - public * shares[c]
                     - self.seasonal.holding(&g.commodity_id,c)).max(0.);
                 bids[c] = quantize(deficit * 1000.).min(demand::mul_div(liquid, 1000 * PRICE_SCALE as u64,price));
             }
@@ -2309,10 +2318,10 @@ mod migration_cash_tests {
         assert_eq!(slot.crop_day(243).unwrap().shock,crate::l0_seasons::Shock::None);
         let sites = Arc::new(Catchment::from(vec![slot]));
         let wheat = catalog.indexes["wheat"];
-        let (mut local, mut grain) = household_fixture();
-        grain.commodity_id = "wheat".into(); grain.category = "agricultural_food".into();
-        grain.target_stock_days = 7.; grain.base_price_centimes = 100;
-        let mut shelf = [CommodityState {price_centimes:100,inventory:1.,..Default::default()}];
+        let (mut local, _) = household_fixture();
+        let grain = &catalog.commodities[wheat]; // Real legacy wheat target: 30 days.
+        let price = grain.base_price_centimes as f64;
+        let mut shelf = [CommodityState {price_centimes:grain.base_price_centimes,inventory:1.,..Default::default()}];
         local.household_cash = cash;
         let mut wholesaler = 100_000.;
         let (mut producer,mut foreign_cash,mut outgoing,mut losses,mut eaten,mut scarce) = (0.,0.,0.,0.,0.,0);
@@ -2334,9 +2343,9 @@ mod migration_cash_tests {
             if port {
                 if transport.network().availability("sea:061").unwrap().open {
                     let need = grain.target_stock_days.max(local.reserve_bid("wheat",1.)) - shelf[0].inventory;
-                    receipt = need.max(0.).min(supply_limit).min(source).min(wholesaler/100.);
+                    receipt = need.max(0.).min(supply_limit).min(source).min(wholesaler/price);
                     // The source seller receives precisely the importer's expenditure.
-                    wholesaler -= 100.*receipt; foreign_cash += 100.*receipt;
+                    wholesaler -= price*receipt; foreign_cash += price*receipt;
                 }
             } else {
                 let hours = shift.available_labor_hours();
@@ -2346,7 +2355,7 @@ mod migration_cash_tests {
                 source += receipt;
             }
             source -= receipt; shelf[0].inventory += receipt; delivery += receipt;
-            let (demand,bought,spent) = local.settle_class_purchases(std::slice::from_ref(&grain),&mut shelf,&[1.],None,[1.,0.,0.,0.,0.],[0.;5],0.,0.,None).unwrap();
+            let (demand,bought,spent) = local.settle_class_purchases(std::slice::from_ref(grain),&mut shelf,&[1.],None,[1.,0.,0.,0.,0.],[0.;5],0.,0.,None).unwrap();
             producer += spent; eaten += bought[0];
             assert!((demand[0]-1.).abs() < 0.001001, "daily basket {demand:?}");
             scarce += usize::from(bought[0] < 0.999);
@@ -2355,8 +2364,8 @@ mod migration_cash_tests {
             if pantry > 0. {funded_grain_days += 1;}
             // Excess is shipped outside, not erased; ownership is recorded.
             let reserve = grain.target_stock_days.max(local.reserve_shelf("wheat"));
-            let sell = (shelf[0].inventory-reserve).max(0.).min(external_buyer/100.);
-            external_buyer -= sell * 100.; producer += sell * 100.;
+            let sell = (shelf[0].inventory-reserve).max(0.).min(external_buyer/price);
+            external_buyer -= sell * price; producer += sell * price;
             outgoing += sell; shelf[0].inventory -= sell;
             let mut lost = shelf[0].inventory * 0.0005; shelf[0].inventory -= lost;
             if let Some(held) = local.seasonal.pantry.get_mut("wheat") {
