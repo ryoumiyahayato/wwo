@@ -585,7 +585,8 @@ impl InitialWorld {
             let row = self.migration.pending.get_mut(&source).expect("held migration exists");
             let passed: Vec<_> = self.transport.plan(row.reservation).expect("held reservation has a plan")
                 .route().legs.iter().take_while(|leg| leg.from != from).map(|leg| leg.segment_id.clone()).collect();
-            let plan = self.transport.quote_service(&from, &to, ModeSet::ALL, row.members, now, Traffic::Migration);
+            let plan = if row.ticket.is_some() { self.transport.requote_held_migration(row.reservation, now) }
+                else { self.transport.quote_service(&from, &to, ModeSet::ALL, row.members, now, Traffic::Migration) };
             let Ok(plan) = plan else { continue };
             if let Some(ticket) = &row.ticket {
                 // A held passenger may board the same remaining contracted legs
@@ -831,7 +832,8 @@ mod tests {
     fn population_ticket_paid_distance_and_carrier_restore_no_replay() {
         let (bootstrap,mut w,source,_,cohort)=cash_fixture();
         w.fund_test_migration(SOURCE,DESTINATION,3);
-        let expected=w.transport.quote_service(w.migration_node(SOURCE).unwrap(),w.migration_node(DESTINATION).unwrap(),
+        let (from,to)=(w.migration_node(SOURCE).unwrap().to_owned(),w.migration_node(DESTINATION).unwrap().to_owned());
+        let expected=w.transport.quote_service(&from,&to,
             ModeSet::ALL,3,0,Traffic::Migration).unwrap();
         let before=w.ledger.household_wallets(&source,0).unwrap().map(|x|x.cash);
         let carrier=crate::formal_ledger::TRANSPORT_ACCOUNT;
