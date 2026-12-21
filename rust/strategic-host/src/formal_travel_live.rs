@@ -969,6 +969,7 @@ mod tests {
         println!("blocked_migration {source} -> {destination}: {blocked}");
         assert_eq!(world.population().population_total(source), Some(initial_source));
         for segment in &access { world.close_transport_segment(segment, false).unwrap(); }
+        world.fund_test_migration(source,destination,members);
         world.dispatch_cohort_migration(source, destination, &cohort, members, 0).unwrap();
         assert!(world.dispatch_cohort_migration(source, destination, &cohort, members, 0).is_err());
         assert_eq!(world.population().population_total(source), Some(initial_source));

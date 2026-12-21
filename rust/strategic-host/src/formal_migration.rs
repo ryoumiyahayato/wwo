@@ -753,6 +753,41 @@ impl InitialWorld {
     }
 }
 
+// A paid-success regression needs funded families, rather than relying on an
+// unrelated opening's wealth distribution. Opening vouchers are test fixtures
+// only. The actual purchase below always traverses the ordinary ledger.
+#[cfg(test)]
+impl InitialWorld {
+    pub(super) fn fund_test_migration(&mut self, source: &str, destination: &str, members:u32) {
+        if self.administrative_market_book.is_none() { self.refresh_administrative_markets(); }
+        let market=self.migration_market(source).unwrap();
+        let from=self.migration_node(source).unwrap().to_owned();
+        let to=self.migration_node(destination).unwrap().to_owned();
+        let now=self.clock.snapshot().total_minutes;
+        let plan=self.transport.quote_service(&from,&to,ModeSet::ALL,members,now,Traffic::Migration).unwrap();
+        let per_head=(plan.fare_centimes()+i64::from(members)-1)/i64::from(members)+4;
+        let counts=self.migration_market_classes(&market);
+        if self.ledger.default_account(&format!("cohort:producers:{market}:0")).is_none() {
+            self.ledger.open_household_accounts(&market,[0;5]).unwrap();
+        }
+        let wallets=self.ledger.household_wallets(&market,now).unwrap();
+        for c in 0..5 {
+            let grant=(per_head*i64::try_from(counts[c]).unwrap()-wallets[c].available).max(0);
+            if grant>0 {
+                self.ledger.issue_currency(&format!("fixture:passengers:{market}:{c}"), &household_account(&market,c),grant,now).unwrap();
+            }
+        }
+        let wallets=self.ledger.household_wallets(&market,now).unwrap();
+        self.initialize_migration_accounts(&market).unwrap();
+        let node=self.macro_economy.local.get_mut(&market).unwrap();
+        for (a,w) in node.class_accounts.as_mut().unwrap().iter_mut().zip(wallets) {
+            a.cash=w.cash as f64;
+            a.unpaid_income=Some(0.);
+        }
+        node.household_cash=wallets.iter().map(|w| w.cash as f64).sum();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -783,6 +818,97 @@ mod tests {
         node.household_cash = 200.;
         let cohort = world.population.cohorts_in(SOURCE).find(|(_, _, n)| *n >= 3).unwrap().0.clone();
         (bootstrap, world, source, destination, cohort)
+    }
+
+    #[test]
+    fn population_ticket_paid_distance_and_carrier_restore_no_replay() {
+        let (bootstrap,mut w,source,_,cohort)=cash_fixture();
+        w.fund_test_migration(SOURCE,DESTINATION,3);
+        let expected=w.transport.quote_service(w.migration_node(SOURCE).unwrap(),w.migration_node(DESTINATION).unwrap(),
+            ModeSet::ALL,3,0,Traffic::Migration).unwrap();
+        let before=w.ledger.household_wallets(&source,0).unwrap().map(|x|x.cash);
+        let carrier=crate::formal_ledger::TRANSPORT_ACCOUNT;
+        let before_carrier=w.ledger.default_account("service:formal_transport").unwrap().cash;
+        let people=w.population.resident_pool(SOURCE);
+        w.dispatch_cohort_migration(SOURCE,DESTINATION,&cohort,3,0).unwrap();
+        let row=&w.migration.pending[SOURCE]; let ticket=row.ticket.as_ref().unwrap().clone();
+        assert_eq!(ticket.fare,expected.fare_centimes());
+        assert!(expected.arrival_minute()>0 && !expected.route().legs.is_empty());
+        assert_eq!(row.reservation,ticket.booking);
+        assert_eq!(ticket.carrier,carrier);
+        assert_eq!(ticket.by_class.iter().sum::<i64>(),ticket.fare);
+        let after=w.ledger.household_wallets(&source,0).unwrap().map(|x|x.cash);
+        for i in 0..5 {assert_eq!(before[i]-after[i],ticket.by_class[i]);}
+        assert_eq!(w.ledger.default_account("service:formal_transport").unwrap().cash-before_carrier,ticket.fare);
+        assert_eq!(w.population.resident_pool(SOURCE),people);
+        assert!(w.dispatch_cohort_migration(SOURCE,DESTINATION,&cohort,3,0).is_err());
+        let mut saved=w.snapshot();
+        let mut restored=bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
+        assert_eq!(restored.ledger.household_wallets(&source,0).unwrap().map(|x|x.cash),after);
+        assert_eq!(restored.migration.pending[SOURCE].ticket.as_ref(),Some(&ticket));
+        saved["migration"]["pending"][SOURCE]["ticket"]["fare"]=(ticket.fare+1).into();
+        assert!(bootstrap.restore_native(serde_json::from_value(saved).unwrap()).is_err());
+        let arrival=expected.arrival_minute();
+        restored.clock.advance_minutes(arrival).unwrap();
+        restored.transport.advance(arrival);
+        restored.settle_background_migrations(arrival).unwrap();
+        assert_eq!(restored.population.resident_pool(SOURCE),people.map(|n|n-3));
+        assert_eq!(restored.ledger.default_account("service:formal_transport").unwrap().cash,before_carrier+ticket.fare);
+        let (cash,issued)=restored.ledger.cash_conservation(); assert_eq!(cash,issued);
+    }
+
+    #[test]
+    fn population_ticket_no_cash_or_blockade_leaves_cash_people_and_seats_unchanged() {
+        let (_,mut w,source,_,cohort)=cash_fixture();
+        let now=w.clock.snapshot().total_minutes;
+        for (i,wallet) in w.ledger.household_wallets(&source,now).unwrap().into_iter().enumerate() {
+            if wallet.available>0 {
+                w.ledger.transfer(&format!("fixture:spent:{i}"),&household_account(&source,i),
+                    crate::formal_ledger::SOURCE,wallet.available,now,"purchase","opening-goods").unwrap();
+            }
+        }
+        let slots=serde_json::to_vec(w.transport.state()).unwrap();
+        let people=w.population.resident_pool(SOURCE);
+        assert!(w.dispatch_cohort_migration(SOURCE,DESTINATION,&cohort,3,0).unwrap_err().to_string().contains("现金不足"));
+        assert_eq!(serde_json::to_vec(w.transport.state()).unwrap(),slots);
+        assert_eq!(w.population.resident_pool(SOURCE),people);
+        assert!(w.migration.pending.is_empty());
+        w.fund_test_migration(SOURCE,DESTINATION,3);
+        let origin=w.migration_node(SOURCE).unwrap().to_owned();
+        let edges=w.transport.network().segments().filter(|s|s.from==origin||s.to==origin).map(|s|s.id.clone()).collect::<Vec<_>>();
+        assert!(!edges.is_empty());
+        for edge in edges {w.close_transport_segment(&edge,true).unwrap();}
+        let wallets=w.ledger.household_wallets(&source,now).unwrap().map(|x|x.cash);
+        let slots=serde_json::to_vec(w.transport.state()).unwrap();
+        assert!(w.dispatch_cohort_migration(SOURCE,DESTINATION,&cohort,3,0).is_err());
+        assert_eq!(serde_json::to_vec(w.transport.state()).unwrap(),slots);
+        assert_eq!(w.ledger.household_wallets(&source,now).unwrap().map(|x|x.cash),wallets);
+        assert_eq!(w.population.resident_pool(SOURCE),people);
+        assert!(w.migration.pending.is_empty());
+    }
+
+    #[test]
+    fn population_ticket_shares_passenger_seats_and_obeys_winter_ice() {
+        let bootstrap=WorldBootstrap::load().unwrap();
+        let mut ops=crate::transport::operations::Operations::restore(bootstrap.sources(),0,Default::default()).unwrap();
+        let e=ops.network().segment("river:volga_caspian:0").unwrap().clone();
+        assert!(!ops.network().availability(&e.id).unwrap().open);
+        let modes=ModeSet::only(e.mode);
+        assert!(ops.quote_service(&e.from,&e.to,modes,1,0,Traffic::Migration).is_err());
+        let summer=182*MINUTES_PER_DAY;
+        ops.advance(summer);
+        let seats=ops.service_capacity(&e.id,&e.from).unwrap().seat_limit;
+        assert!(seats>0 && ops.network().availability(&e.id).unwrap().open);
+        let first=ops.quote_service(&e.from,&e.to,modes,seats,summer,Traffic::Passenger).unwrap();
+        let first_end=first.arrival_minute();
+        assert_eq!(first.route().legs.len(),1);
+        ops.reserve(first).unwrap();
+        if let Ok(queued)=ops.quote_service(&e.from,&e.to,modes,1,summer,Traffic::Migration) {
+            assert!(queued.first_departure_minute()>=first_end);
+        } else {
+            ops.advance(first_end);
+            assert!(ops.quote_service(&e.from,&e.to,modes,1,first_end,Traffic::Migration).is_ok());
+        }
     }
 
     fn legacy_manifest(world: &mut InitialWorld, cohort: &CohortId) {

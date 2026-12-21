@@ -1002,6 +1002,7 @@ fn rural_market_population_audit() {
         }
         let cohort = world.population.cohorts_in(CITY).find(|(_, _, n)| *n >= 8)
             .map(|(id, _, _)| id.clone());
+        if connected { world.fund_test_migration(CITY,RURAL,8); }
         let trip = match cohort {
             Some(id) => world.dispatch_cohort_migration(CITY, RURAL, &id, 8, 0),
             None => world.dispatch_background_migration(CITY, RURAL, 8, 0),
