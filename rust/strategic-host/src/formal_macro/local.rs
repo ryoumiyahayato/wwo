@@ -1436,7 +1436,7 @@ impl LocalMarket {
         // Yesterday's closing receipts fund this checkout. They were already
         // reported as income yesterday and must not enter today's report twice.
         let carried = self.class_accounts.unwrap_or_default().map(|a| a.closing_income.unwrap_or(0));
-        let (effective, consumed, spending) = self.settle_class_purchases(
+        let (effective, consumed, spending, stock_sales) = self.checkout_with_reserves(
             goods,
             rows,
             &household,
@@ -1480,10 +1480,11 @@ impl LocalMarket {
             }
             let [paid, open] = self.funded_household_orders(&g.commodity_id);
             // Checkout used these exact ticks. clear_price posts tomorrow's quote.
-            if paid > 0. { fills.push((i, row.ask_ticks() as f64 / PRICE_SCALE as f64, paid)); }
+            let sold = paid + stock_sales[i] as f64 / 1000.;
+            if sold > 0. { fills.push((i, row.ask_ticks() as f64 / PRICE_SCALE as f64, sold)); }
             // The rolling spot rate already buffers stock in previous[i].
             // A past sale cannot act as a fresh funded bid every day.
-            let traded = paid + other_sales[i];
+            let traded = sold + other_sales[i];
             let open_bids = open + (input_orders[i] - inputs_used[i]).max(0.)
                 + self.export_bids.get(&g.commodity_id).copied().unwrap_or_default();
             let mut gap = material_gap[i].unwrap_or_default();
@@ -1918,6 +1919,7 @@ impl LocalMarket {
         Ok(())
     }
 
+    #[cfg(test)]
     fn settle_class_purchases(
         &mut self,
         goods: &[Commodity],
@@ -1930,6 +1932,23 @@ impl LocalMarket {
         proprietor_income: f64,
         checkout: Option<Checkout<'_>>,
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64)> {
+        let (demand, eaten, spent, _) = self.checkout_with_reserves(goods, rows, needs,
+            smallholder_needs, shares, reserved, wages, proprietor_income, checkout)?;
+        Ok((demand, eaten, spent))
+    }
+
+    fn checkout_with_reserves(
+        &mut self,
+        goods: &[Commodity],
+        rows: &mut [CommodityState],
+        needs: &[f64],
+        smallholder_needs: Option<&[f64]>,
+        shares: [f64; 5],
+        reserved: [f64; 5],
+        wages: f64,
+        proprietor_income: f64,
+        checkout: Option<Checkout<'_>>,
+    ) -> io::Result<(Vec<f64>, Vec<f64>, f64, Vec<u64>)> {
         let wallets = match &checkout {
             Some(Checkout::Planned { ledger, center, minute, .. }) =>
                 Some(ledger.household_wallets(center, *minute)?),
@@ -2103,7 +2122,7 @@ impl LocalMarket {
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
         if wallets.is_some() { self.income = accounts.iter().map(|a| a.income).sum(); }
         self.class_accounts = Some(accounts);
-        Ok((demand, bought, accounts.iter().map(|a| a.spending).sum()))
+        Ok((demand, bought, accounts.iter().map(|a| a.spending).sum(), stored))
     }
 }
 
