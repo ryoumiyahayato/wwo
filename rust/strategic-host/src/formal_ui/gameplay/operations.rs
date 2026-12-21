@@ -106,6 +106,9 @@ enum Request {
 fn button(list: &mut List, label: impl Into<String>, c: Control) {
     list.button(label, super::Control::Operations(c));
 }
+fn back(list: &mut List, c: Control) {
+    list.back(super::Control::Operations(c));
+}
 fn offer(list: &mut List, state: &State, title: impl Into<String>, detail: impl Into<String>, request: Request, confirm: bool) {
     let title = title.into();
     let control = offer_control(state, title.clone(), detail, request, confirm);
@@ -122,7 +125,7 @@ fn tabs(list: &mut List, state: &State, panel: Panel, labels: &[&str]) {
         super::Control::Operations(Control::Tab(panel, i)), state.tabs[panel.index()] == i)).collect());
 }
 fn progress(list: &mut List, label: impl Into<String>, value: u16) {
-    list.0.push(Entry::Progress(label.into(), f32::from(value.min(10_000)) / 10_000.));
+    list.entries.push(Entry::Progress(label.into(), f32::from(value.min(10_000)) / 10_000.));
 }
 fn actor(w: &InitialWorld) -> &str { &w.character().id }
 fn org_name(w: &InitialWorld, id: &str) -> String { w.organization_display_name(id, false) }
@@ -155,7 +158,7 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, w: &Init
         list.text(&pending.detail);
         list.note("提交时将重新校验当前身份、资源和目标状态。");
         button(list, "确认提交", Control::Confirm);
-        button(list, "返回", Control::Cancel);
+        back(list, Control::Cancel);
         return;
     }
     match kind {

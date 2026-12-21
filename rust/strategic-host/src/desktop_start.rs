@@ -42,6 +42,48 @@ pub(crate) fn configured_data() -> io::Result<Option<PathBuf>> {
 
 static SPLASH_CLOSED: AtomicBool = AtomicBool::new(false);
 static SPLASH_HWND: AtomicIsize = AtomicIsize::new(0);
+static START_FOREGROUND: OnceLock<isize> = OnceLock::new();
+
+pub(crate) fn foreground_window() -> isize {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetForegroundWindow() -> *mut c_void;
+    }
+    unsafe { GetForegroundWindow() as isize }
+}
+
+fn window_handle(window: &winit::window::Window) -> Option<isize> {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let RawWindowHandle::Win32(handle) = window.window_handle().ok()?.as_raw() else { return None; };
+    Some(handle.hwnd.get())
+}
+
+pub(crate) fn is_foreground(window: &winit::window::Window) -> bool {
+    window_handle(window) == Some(foreground_window())
+}
+
+/// The hidden main window is created inactive. Only transfer focus from our
+/// original launcher while it remains in front. The splash never activates.
+pub(crate) fn show_main_window(window: &winit::window::Window, previous: isize) {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn SetForegroundWindow(hwnd: *mut c_void) -> i32;
+        fn SetWindowPos(hwnd: *mut c_void, after: *mut c_void, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
+    }
+    window.set_visible(true);
+    let Some(hwnd) = window_handle(window) else { return; };
+    let expected = START_FOREGROUND.get().copied().unwrap_or(previous);
+    let foreground = foreground_window();
+    if foreground == hwnd { return; }
+    if foreground != 0 && foreground == expected {
+        unsafe { SetForegroundWindow(hwnd as *mut c_void); }
+    } else {
+        // SW_SHOWNOACTIVATE alone can still cover the app the user switched to.
+        const HWND_BOTTOM: *mut c_void = 1usize as *mut c_void;
+        const KEEP_BOUNDS_NO_ACTIVATE: u32 = 0x0001 | 0x0002 | 0x0010;
+        unsafe { SetWindowPos(hwnd as *mut c_void, HWND_BOTTOM, 0, 0, 0, 0, KEEP_BOUNDS_NO_ACTIVATE); }
+    }
+}
 
 pub(crate) fn close_splash_if_open() {
     SPLASH_CLOSED.store(true, Ordering::SeqCst);
@@ -184,6 +226,7 @@ fn focus_existing_wwo_window() -> bool {
         fn GetClassNameW(hwnd: *mut c_void, buf: *mut u16, max: i32) -> i32;
         fn GetWindowTextW(hwnd: *mut c_void, buf: *mut u16, max: i32) -> i32;
         fn IsIconic(hwnd: *mut c_void) -> i32;
+        fn IsWindowVisible(hwnd: *mut c_void) -> i32;
         fn ShowWindow(hwnd: *mut c_void, cmd: i32) -> i32;
         fn SetForegroundWindow(hwnd: *mut c_void) -> i32;
     }
@@ -196,6 +239,12 @@ fn focus_existing_wwo_window() -> bool {
         let title = if tlen > 0 { String::from_utf16_lossy(&title_buf[..tlen as usize]) } else { String::new() };
         if class_name == "WWOStartupSplash" || title.starts_with("WWO |") || title == "WWO 运行诊断" {
             let found = unsafe { &mut *(lparam as *mut isize) };
+            // A repeated launch must not show the hidden renderer or activate
+            // a splash. Only a visible application window is a focus target.
+            if class_name == "WWOStartupSplash" || unsafe { IsWindowVisible(hwnd) } == 0 {
+                *found = -1;
+                return 1;
+            }
             *found = hwnd as isize;
             return 0;
         }
@@ -204,6 +253,7 @@ fn focus_existing_wwo_window() -> bool {
     let mut found: isize = 0;
     unsafe {
         EnumWindows(find_proc, (&mut found as *mut isize) as isize);
+        if found == -1 { return true; }
         if found != 0 {
             let hwnd = found as *mut c_void;
             ShowWindow(hwnd, if IsIconic(hwnd) != 0 { 9 } else { 5 });
@@ -220,6 +270,7 @@ pub(crate) struct StartupSplash {
 
 impl StartupSplash {
     pub(crate) fn show() -> Self {
+        START_FOREGROUND.get_or_init(foreground_window);
         SPLASH_CLOSED.store(false, Ordering::SeqCst);
         SPLASH_HWND.store(0, Ordering::SeqCst);
         let worker = thread::Builder::new().name("WWO splash".into()).spawn(move || {
@@ -240,6 +291,69 @@ impl Drop for StartupSplash {
     fn drop(&mut self) {
         self.close();
     }
+}
+
+const SPLASH_W: i32 = 440;
+const SPLASH_H: i32 = 152;
+
+fn splash_train() -> Option<tiny_skia::Pixmap> {
+    let mut decoder = png::Decoder::new(&include_bytes!("art1900/loading-train.png")[..]);
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().ok()?;
+    let mut bytes = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut bytes).ok()?;
+    if info.color_type != png::ColorType::Rgba { return None; }
+    let mut train = tiny_skia::Pixmap::new(info.width, info.height)?;
+    for (target, p) in train.pixels_mut().iter_mut().zip(bytes.chunks_exact(4)) {
+        *target = tiny_skia::ColorU8::from_rgba(p[0], p[1], p[2], p[3]).premultiply();
+    }
+    Some(train)
+}
+
+fn splash_background() -> Vec<u8> {
+    use tiny_skia::{Color, FilterQuality, GradientStop, Paint, Pixmap, PixmapPaint, Point,
+                    RadialGradient, Rect, SpreadMode, Transform};
+    let mut image = Pixmap::new(SPLASH_W as u32, SPLASH_H as u32).unwrap();
+    image.fill(Color::from_rgba8(176, 153, 104, 255));
+    let shader = RadialGradient::new(
+        Point::from_xy(82.5,70.), Point::from_xy(80.,70.), 347.,
+        vec![
+            GradientStop::new(0., Color::from_rgba8(33,49,58,255)),
+            GradientStop::new(0.54, Color::from_rgba8(22,33,40,255)),
+            GradientStop::new(1., Color::from_rgba8(16,25,30,255)),
+        ],
+        SpreadMode::Pad, Transform::identity(),
+    ).unwrap();
+    let body = Rect::from_xywh(1., 1., (SPLASH_W-2) as f32, (SPLASH_H-2) as f32).unwrap();
+    image.fill_rect(body, &Paint { shader, ..Paint::default() }, Transform::identity(), None);
+    if let Some(train) = splash_train() {
+        let scale = 93. / train.width().max(train.height()) as f32;
+        let x = 69. - scale * train.width() as f32 / 2.;
+        let y = 77. - scale * train.height() as f32 / 2.;
+        let paint = PixmapPaint { quality: FilterQuality::Bicubic, ..PixmapPaint::default() };
+        image.draw_pixmap(0, 0, train.as_ref(), &paint, Transform::from_row(scale,0.,0.,scale,x,y), None);
+    }
+    let mut pixels = image.take();
+    for p in pixels.chunks_exact_mut(4) { p.swap(0, 2); } // top-down BI_RGB uses BGRX
+    pixels
+}
+
+fn splash_animation(pixels: &mut [u8], seconds: f32) {
+    use crate::loading1900;
+    let mut blend = |x: i32, y: i32, [r,g,b,a]: [u8; 4]| {
+        if !(0..SPLASH_W).contains(&x) || !(0..SPLASH_H).contains(&y) { return; }
+        let i = ((y*SPLASH_W + x)*4) as usize;
+        let alpha = u16::from(a);
+        for (dst, src) in pixels[i..i+3].iter_mut().zip([b,g,r]) {
+            *dst = ((u16::from(src)*alpha + u16::from(*dst)*(255-alpha) + 127) / 255) as u8;
+        }
+    };
+    loading1900::sweep(seconds, [136.,110.,221.,2.], [89,88,77], |x,y,w,h,rgba| {
+        for row in y..y+h {
+            for col in x..x+w { blend(col,row,rgba); }
+        }
+    });
+    loading1900::sand_pixels(seconds, [399.,111.], 1., blend);
 }
 
 fn run_splash_window() {
@@ -300,16 +414,33 @@ fn run_splash_window() {
         fn DispatchMessageW(msg: *const Msg) -> isize;
         fn BeginPaint(hwnd: *mut c_void, ps: *mut PaintStruct) -> *mut c_void;
         fn EndPaint(hwnd: *mut c_void, ps: *const PaintStruct) -> i32;
-        fn GetClientRect(hwnd: *mut c_void, rect: *mut Rect) -> i32;
-        fn FillRect(hdc: *mut c_void, rect: *const Rect, brush: *mut c_void) -> i32;
-        fn FrameRect(hdc: *mut c_void, rect: *const Rect, brush: *mut c_void) -> i32;
+        fn SetTimer(hwnd: *mut c_void, id: usize, interval: u32, proc: *const c_void) -> usize;
+        fn KillTimer(hwnd: *mut c_void, id: usize) -> i32;
+        fn InvalidateRect(hwnd: *mut c_void, rect: *const Rect, erase: i32) -> i32;
         fn DrawTextW(hdc: *mut c_void, text: *const u16, cch: i32, rect: *mut Rect, fmt: u32) -> i32;
         fn GetSystemMetrics(index: i32) -> i32;
         fn LoadCursorW(inst: *mut c_void, name: *const u16) -> *mut c_void;
     }
+    // BITMAPINFOHEADER for a 32-bit top-down DIB, no palette or bit masks.
+    #[repr(C)]
+    struct BitmapInfo {
+        size: u32, width: i32, height: i32, planes: u16, depth: u16,
+        compression: u32, image_size: u32, x_ppm: i32, y_ppm: i32, used: u32, important: u32,
+    }
+    const INFO: BitmapInfo = BitmapInfo {
+        size: std::mem::size_of::<BitmapInfo>() as u32, width: SPLASH_W, height: -SPLASH_H,
+        planes: 1, depth: 32, compression: 0, image_size: 0, x_ppm: 0, y_ppm: 0, used: 0, important: 0,
+    };
     #[link(name = "gdi32")]
     unsafe extern "system" {
-        fn CreateSolidBrush(color: u32) -> *mut c_void;
+        fn CreateCompatibleDC(dc: *mut c_void) -> *mut c_void;
+        fn DeleteDC(dc: *mut c_void) -> i32;
+        fn CreateDIBSection(dc: *mut c_void, info: *const BitmapInfo, usage: u32,
+            bits: *mut *mut c_void, section: *mut c_void, offset: u32) -> *mut c_void;
+        fn GdiFlush() -> i32;
+        fn SetDIBitsToDevice(dc: *mut c_void, x: i32, y: i32, w: u32, h: u32,
+            src_x: i32, src_y: i32, start: u32, lines: u32, bits: *const c_void,
+            info: *const BitmapInfo, usage: u32) -> i32;
         fn DeleteObject(obj: *mut c_void) -> i32;
         fn SetBkMode(hdc: *mut c_void, mode: i32) -> i32;
         fn SetTextColor(hdc: *mut c_void, color: u32) -> u32;
@@ -320,42 +451,98 @@ fn run_splash_window() {
         ) -> *mut c_void;
         fn SelectObject(hdc: *mut c_void, obj: *mut c_void) -> *mut c_void;
     }
+
+    fn labels(dc: *mut c_void) {
+        unsafe { SetBkMode(dc, 1); } // TRANSPARENT
+        for (face, size, weight, color, top, bottom, text) in [
+            ("Georgia\0", 27, 700, 0x007f_c2e9, 21, 63, "WWO · 1900"),
+            ("Microsoft YaHei UI\0", 14, 400, 0x00dc_e6e7, 66, 95, "正在载入世界与历史档案，请稍候…"),
+        ] {
+            let face: Vec<_> = face.encode_utf16().collect();
+            let text: Vec<_> = text.encode_utf16().collect();
+            let mut rect = Rect { left: 136, top, right: 380, bottom };
+            unsafe {
+                let font = CreateFontW(-size, 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 5, 0, face.as_ptr());
+                let old = if font.is_null() { std::ptr::null_mut() } else { SelectObject(dc, font) };
+                SetTextColor(dc, color);
+                DrawTextW(dc, text.as_ptr(), text.len() as i32, &mut rect, 0x0004 | 0x0020);
+                if !old.is_null() { SelectObject(dc, old); }
+                if !font.is_null() { DeleteObject(font); }
+            }
+        }
+    }
+
+    // Bake the text once. Release every GDI object before the animation starts.
+    fn cache_labels(pixels: &mut [u8]) -> bool {
+        use std::ptr::{copy_nonoverlapping, null_mut};
+        unsafe {
+            let dc = CreateCompatibleDC(null_mut());
+            if dc.is_null() { return false; }
+            let mut bits = null_mut();
+            let bitmap = CreateDIBSection(dc, &INFO, 0, &mut bits, null_mut(), 0);
+            let mut ready = false;
+            if !bitmap.is_null() {
+                let old = SelectObject(dc, bitmap);
+                if !old.is_null() {
+                    if !bits.is_null() {
+                        copy_nonoverlapping(pixels.as_ptr(), bits.cast(), pixels.len());
+                        labels(dc);
+                        GdiFlush();
+                        copy_nonoverlapping(bits.cast(), pixels.as_mut_ptr(), pixels.len());
+                        ready = true;
+                    }
+                    SelectObject(dc, old);
+                }
+                DeleteObject(bitmap);
+            }
+            DeleteDC(dc);
+            ready
+        }
+    }
+
+    struct SplashFrame {
+        background: Vec<u8>,
+        pixels: Vec<u8>,
+        cached_labels: bool,
+        start: std::time::Instant,
+    }
+    thread_local! {
+        static FRAME: std::cell::RefCell<SplashFrame> = {
+            let mut background = splash_background();
+            let cached_labels = cache_labels(&mut background);
+            std::cell::RefCell::new(SplashFrame {
+                pixels: background.clone(), background, cached_labels, start: std::time::Instant::now(),
+            })
+        };
+    }
+    const TIMER: usize = 1;
     unsafe extern "system" fn wnd_proc(hwnd: *mut c_void, msg: u32, wp: usize, lp: isize) -> isize {
         const WM_DESTROY: u32 = 0x0002;
         const WM_CLOSE: u32 = 0x0010;
         const WM_PAINT: u32 = 0x000F;
+        const WM_ERASEBKGND: u32 = 0x0014;
+        const WM_TIMER: u32 = 0x0113;
         match msg {
+            WM_ERASEBKGND => 1,
+            WM_TIMER if wp == TIMER => {
+                unsafe { InvalidateRect(hwnd, std::ptr::null(), 0); }
+                0
+            }
             WM_PAINT => {
                 let mut ps = unsafe { std::mem::zeroed::<PaintStruct>() };
                 let hdc = unsafe { BeginPaint(hwnd, &mut ps) };
-                let mut rc = Rect { left: 0, top: 0, right: 0, bottom: 0 };
-                unsafe { GetClientRect(hwnd, &mut rc); }
-                let bg = unsafe { CreateSolidBrush(0x001E_1911) }; // RGB(17, 25, 30)
-                let border = unsafe { CreateSolidBrush(0x006C_A8C4) }; // RGB(196, 168, 108)
-                unsafe {
-                    FillRect(hdc, &rc, bg);
-                    FrameRect(hdc, &rc, border);
-                    SetBkMode(hdc, 1); // TRANSPARENT
-                    let face: Vec<u16> = "Microsoft YaHei UI\0".encode_utf16().collect();
-                    let title_font = CreateFontW(-26, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, face.as_ptr());
-                    let old_font = SelectObject(hdc, title_font);
-                    SetTextColor(hdc, 0x0078_B5D1); // soft gold
-                    let mut title_rc = Rect { left: rc.left + 16, top: rc.top + 32, right: rc.right - 16, bottom: rc.top + 74 };
-                    let title: Vec<u16> = "WWO · 1900".encode_utf16().collect();
-                    DrawTextW(hdc, title.as_ptr(), title.len() as i32, &mut title_rc, 0x0001 | 0x0020);
-                    let sub_font = CreateFontW(-15, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, face.as_ptr());
-                    SelectObject(hdc, sub_font);
-                    SetTextColor(hdc, 0x00C4_D3D8);
-                    let mut sub_rc = Rect { left: rc.left + 16, top: rc.top + 88, right: rc.right - 16, bottom: rc.top + 124 };
-                    let sub: Vec<u16> = "正在载入世界与历史档案，请稍候…".encode_utf16().collect();
-                    DrawTextW(hdc, sub.as_ptr(), sub.len() as i32, &mut sub_rc, 0x0001 | 0x0020);
-                    SelectObject(hdc, old_font);
-                    DeleteObject(title_font);
-                    DeleteObject(sub_font);
-                    DeleteObject(bg);
-                    DeleteObject(border);
-                    EndPaint(hwnd, &ps);
+                if !hdc.is_null() {
+                    FRAME.with_borrow_mut(|frame| {
+                        frame.pixels.copy_from_slice(&frame.background);
+                        splash_animation(&mut frame.pixels, frame.start.elapsed().as_secs_f32());
+                        unsafe {
+                            SetDIBitsToDevice(hdc, 0, 0, SPLASH_W as u32, SPLASH_H as u32,
+                                0, 0, 0, SPLASH_H as u32, frame.pixels.as_ptr().cast(), &INFO, 0);
+                        }
+                        if !frame.cached_labels { labels(hdc); }
+                    });
                 }
+                unsafe { EndPaint(hwnd, &ps); }
                 0
             }
             WM_CLOSE => {
@@ -363,7 +550,7 @@ fn run_splash_window() {
                 0
             }
             WM_DESTROY => {
-                unsafe { PostQuitMessage(0); }
+                unsafe { KillTimer(hwnd, TIMER); PostQuitMessage(0); }
                 0
             }
             _ => unsafe { DefWindowProcW(hwnd, msg, wp, lp) },
@@ -392,18 +579,19 @@ fn run_splash_window() {
         h_icon_sm: std::ptr::null_mut(),
     };
     unsafe { RegisterClassExW(&wc); }
-    let w = 440;
-    let h = 152;
+    let w = SPLASH_W;
+    let h = SPLASH_H;
     let x = unsafe { (GetSystemMetrics(0) - w) / 2 };
     let y = unsafe { (GetSystemMetrics(1) - h) / 2 };
     const WS_POPUP: u32 = 0x8000_0000;
-    const WS_VISIBLE: u32 = 0x1000_0000;
+    const WS_EX_NOACTIVATE: u32 = 0x0800_0000;
+    const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
     let hwnd = unsafe {
         CreateWindowExW(
-            0x0000_0080, // WS_EX_TOOLWINDOW
+            WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             class_name.as_ptr(),
             title.as_ptr(),
-            WS_POPUP | WS_VISIBLE,
+            WS_POPUP,
             x, y, w, h,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
@@ -419,6 +607,20 @@ fn run_splash_window() {
         let _ = SPLASH_HWND.compare_exchange(hwnd as isize, 0, Ordering::SeqCst, Ordering::SeqCst);
         unsafe { DestroyWindow(hwnd); }
         return;
+    }
+    // Show without activation, and below other applications if the user
+    // switched away while the worker was starting.
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn SetWindowPos(hwnd: *mut c_void, after: *mut c_void, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
+    }
+    let foreground = foreground_window();
+    let switched = foreground == 0 || Some(&foreground) != START_FOREGROUND.get();
+    let after = if switched { 1usize as *mut c_void } else { std::ptr::null_mut() };
+    const SHOW_NO_ACTIVATE: u32 = 0x0040 | 0x0010 | 0x0002 | 0x0001;
+    unsafe {
+        SetWindowPos(hwnd, after, 0, 0, 0, 0, SHOW_NO_ACTIVATE);
+        SetTimer(hwnd, TIMER, 40, std::ptr::null());
     }
     let mut msg = unsafe { std::mem::zeroed::<Msg>() };
     while unsafe { GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) } > 0 {

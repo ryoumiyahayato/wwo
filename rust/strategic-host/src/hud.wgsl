@@ -35,7 +35,14 @@ fn output(p: vec2<f32>, v: Input) -> Output {
 @vertex fn screen_vertex(v: Input) -> Output {
     return output(v.pos, v);
 }
-@fragment fn solid(o: Output) -> @location(0) vec4<f32> {
+@fragment fn solid(o: Output) -> @location(0) vec4f { return solid_color(o); }
+@fragment fn skin_solid(o: Output) -> @location(0) vec4f {
+    if o.uv.x >= 4. && o.uv.y >= 4. {
+        return textureSampleLevel(atlas, atlas_sampler, o.uv - vec2f(4.), 0.) * o.color;
+    }
+    return solid_color(o);
+}
+fn solid_color(o: Output) -> vec4f {
     // Constant UV tags on clock quads; ordinary solid geometry keeps UV=(0,0).
     if o.uv.y == -2. {return clock_menu_wheel(o);}
     if o.uv.y == -3. {return clock_original_hand(o);}

@@ -238,6 +238,10 @@ impl State {
     /// No simulation mutation, booking, route search or full-world serialization.
     /// Lot metadata is refreshed only at a world-minute/access change.
     pub fn update(&mut self, world: &InitialWorld, camera: &Camera, size: [u32; 2]) {
+        self.update_map(world,camera,size,None);
+    }
+
+    pub fn update_map(&mut self, world: &InitialWorld, camera: &Camera, size: [u32; 2], scene: Option<&crate::transport_scene::TransportScene>) {
         if self.geometry_day != world.clock().current_day() {
             let date = arrival_date(world.clock().snapshot().total_minutes).expect("valid world clock");
             for path in self.geometry.values_mut() { path.select_date(&date); }
@@ -255,7 +259,7 @@ impl State {
         }
         if !changed && self.view.as_ref().is_some_and(|(view, viewport)| view == camera && *viewport == size) { return; }
         self.view = Some((camera.clone(), size));
-        (self.mesh, self.frame) = project(&self.snapshot, &self.geometry, camera, size);
+        (self.mesh, self.frame) = project_map(&self.snapshot, &self.geometry, camera, size, scene);
     }
 
     pub fn mesh(&self) -> &Mesh { &self.mesh }
@@ -611,7 +615,13 @@ fn projected_pose(sample: PathSample, camera: &Camera, size: [u32;2]) -> Option<
     Some((position.map(|v| v as f32), difference.map(|v| (v/length) as f32)))
 }
 
+#[cfg(test)]
 fn project(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, camera: &Camera, size: [u32;2]) -> (Mesh, Frame) {
+    project_map(snapshot,geometry,camera,size,None)
+}
+
+fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, camera: &Camera, size: [u32;2],
+    scene: Option<&crate::transport_scene::TransportScene>) -> (Mesh, Frame) {
     let lod = Lod::for_camera(camera);
     let mut frame = Frame { minute: snapshot.minute, lod,
         stats: Stats { moving_cargo: snapshot.moving_count, unsupported_or_unmapped: snapshot.unsupported,
@@ -627,7 +637,8 @@ fn project(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, came
         let Some(path) = geometry.get(&cargo.segment_id) else { continue; };
         let Some(progress) = cargo.return_progress.or_else(|| normalized_progress(snapshot.minute, cargo.starts, cargo.ends))
             .filter(|progress| progress.is_finite()) else { frame.stats.unsupported_or_unmapped += 1; continue; };
-        let Some(sample) = path.path.sample(progress, cargo.reversed) else { continue; };
+        let Some(sample) = scene.and_then(|scene| scene.rail_sample(&cargo.segment_id, progress, cargo.reversed))
+            .or_else(||path.path.sample(progress,cargo.reversed)) else { continue; };
         let Some((position,tangent)) = projected_pose(sample, camera, size) else { frame.stats.culled_cargo += 1; continue; };
         let Some(kind) = VehicleKind::for_mode(path.mode) else { continue; };
         frame.stats.projected_cargo += 1;

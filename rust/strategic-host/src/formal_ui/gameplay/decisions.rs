@@ -129,14 +129,15 @@ impl Display<'_> {
         let x = (sw - width) * 0.5;
         let y = (sh - h) * 0.5;
         hits.clear();
-        panel(m, [x, y, width, h], FACE);
+        skin1900::panel(m, [x, y, width, h]);
+        skin1900::rule(m, x + 24., y + 41., width - 48.);
         self.skin.text(
             t,
             &format!("待决历史事件   ·   {}", instant(r.opened)),
             0,
             [x + 20., y + 12.],
             inner - 72.,
-            BRASS,
+            palette().gold,
         );
         self.desk_button(
             m,
@@ -153,7 +154,7 @@ impl Display<'_> {
             let block_h = rows.len() as f32 * 25. * scale + 6.;
             if j >= 2 {
                 let a = [x + 17., yy, width - 34., block_h];
-                panel(m, a, BLUE);
+                self.button_face(m,a,false,true);
                 hits.push(Hit {
                     area: a,
                     action: act(Control::Choose(i, j - 2)),
@@ -170,7 +171,7 @@ impl Display<'_> {
                         inner,
                         30. * scale,
                     ],
-                    IVORY,
+                    palette().ivory,
                     scale,
                 );
             }
@@ -182,7 +183,7 @@ impl Display<'_> {
                 &self.hud.desk.message,
                 0,
                 [x + 20., yy, inner, 25.],
-                MUTED,
+                palette().muted,
                 0.8,
             );
         }
@@ -207,7 +208,7 @@ impl Display<'_> {
         for chip in &a.chips { list.note(format!("{}   {:.1}", chip.label, a.value(chip))); }
         list.text(format!("对方估值 {:.1}   /   接受门槛 {:.1}", a.total(), a.threshold));
         list.button("提交提案",Control::Submit);
-        list.button("返回外交",Control::Dismiss);
+        list.back(Control::Dismiss);
     }
 }
 

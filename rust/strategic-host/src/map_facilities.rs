@@ -5,15 +5,19 @@ use crate::{formal_ui::MapSymbol, map_markers, overlay::Mesh, ui::{active, Mode}
 pub enum Facility { Industrial, Mining, Government, MilitaryBase, Aviation }
 
 impl Facility {
-    pub fn at(place: &Place, date: &str) -> Option<Self> {
-        let facility = place.facility.or(match place.symbol.as_str() {
+    fn category(place: &Place) -> Option<Self> {
+        place.facility.or(match place.symbol.as_str() {
             "industrial" | "industrial_facility" => Some(Self::Industrial),
             "mining" | "mine" => Some(Self::Mining),
             "government" | "government_building" => Some(Self::Government),
             "military_base" => Some(Self::MilitaryBase),
             "aviation" | "airfield" => Some(Self::Aviation),
             _ => None,
-        })?;
+        })
+    }
+
+    pub fn at(place: &Place, date: &str) -> Option<Self> {
+        let facility = Self::category(place)?;
         if !active(date, &place.from_date, &place.to_date) || place.facility_active == Some(false) {
             return None;
         }
@@ -57,21 +61,27 @@ impl Facility {
     }
 }
 
-#[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
-pub enum PlaceFilter { #[default] Overview, Settlements, Heritage, Transport, Economy, Government, Military, Aviation }
+pub fn military(place: &Place) -> bool {
+    place.military_facility_active && place.facility_active != Some(false)
+        && Facility::category(place) != Some(Facility::Aviation)
+}
 
-impl PlaceFilter {
-    pub fn visible(self, place: &Place, kind: &str, facility: Option<Facility>) -> bool {
-        match self {
-            Self::Overview => true,
-            Self::Settlements => matches!(kind,"capital"|"admin_primary"|"admin_secondary"|"city"|"town"|"village"),
-            Self::Heritage => matches!(kind,"historic_site"|"castle"|"fort"|"monument"|"religious"|"eiffel"|"clock_tower"|"pyramids"),
-            Self::Transport => matches!(kind,"station"|"bridge"|"port"),
-            Self::Economy => matches!(facility,Some(Facility::Industrial|Facility::Mining)),
-            Self::Government => facility == Some(Facility::Government),
-            Self::Military => place.military_facility_active && place.facility_active != Some(false),
-            Self::Aviation => facility == Some(Facility::Aviation) && !place.military_facility_active,
-        }
+pub fn visible(mode: Mode, place: &Place, kind: &str, facility: Option<Facility>) -> bool {
+    // Never fall back to the underlying town/fort sprite for an inactive facility.
+    if facility.is_none() && Facility::category(place).is_some() { return false; }
+    if facility == Some(Facility::Aviation) { return mode == Mode::Economic; }
+    if military(place) {
+        return mode == Mode::Military || mode == Mode::Political
+            && (facility == Some(Facility::MilitaryBase) || kind == "fort");
+    }
+    let transport = matches!(kind, "station" | "bridge" | "port");
+    match mode {
+        Mode::Geographic => facility.is_none() && !transport,
+        Mode::Political => !transport || kind == "port",
+        Mode::Economic => transport || matches!(facility, Some(Facility::Industrial | Facility::Mining))
+            || facility.is_none() && matches!(kind, "capital" | "city" | "town" | "admin_primary"),
+        Mode::Military => facility.is_none()
+            && matches!(kind, "capital" | "admin_primary" | "admin_secondary" | "city"),
     }
 }
 

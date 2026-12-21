@@ -32,6 +32,7 @@ impl Host {
         let preferences=interface::Preferences{
             fullscreen:self.hud.fullscreen,volume:self.hud.volume,english:self.hud.english,
             reduce_opening_motion:self.hud.reduce_opening_motion,
+            interface_theme:crate::skin1900::current(),
             map_style_theme:self.map_style_theme,
             fixed_painting:fixed.map(str::to_owned),last_painting:last.map(str::to_owned),
         };
@@ -43,7 +44,7 @@ impl Host {
     }
     pub(super) fn volume_slider(&self)->Option<[f64;4]> {
         (self.in_lobby()&&self.lobby_page==lobby::Page::Settings).then(||{
-            [(f64::from(self.size[0])-365.)*0.5+16.,(f64::from(self.size[1])-f64::from(lobby::SETTINGS_HEIGHT))*0.5+73.,333.,28.]
+            crate::formal_ui::volume_track(lobby::settings_rect(self.size)).map(f64::from)
         })
     }
     pub(super) fn slide_volume(&mut self) {
@@ -58,8 +59,8 @@ impl Host {
         // Also gate keyboard shortcuts and lingering hits from the prior frame.
         if self.observing() && !matches!(command,
             HudCommand::Page(HudPage::Map) | HudCommand::Clock(_) | HudCommand::Market("open", _)
-            | HudCommand::Menu(HudMenu::None | HudMenu::MapModes | HudMenu::System | HudMenu::Settings)
-            | HudCommand::PlaceFilters(_) | HudCommand::PlaceFilterScroll(_) | HudCommand::MilitaryGrid
+            | HudCommand::Menu(HudMenu::None | HudMenu::System | HudMenu::Settings)
+            | HudCommand::Compass | HudCommand::MapSeal(_) | HudCommand::MilitaryGrid
             | HudCommand::Labels | HudCommand::Fullscreen | HudCommand::Volume(_) | HudCommand::Language(_)
             | HudCommand::MapTheme(_) | HudCommand::Quit | HudCommand::Departure(_)
             | HudCommand::ToggleTransportDetail | HudCommand::CloseTransportDetail) {
@@ -67,28 +68,23 @@ impl Host {
         }
         match command {
             HudCommand::Gameplay(control) => self.gameplay_action(control),
-            HudCommand::PlaceFilters(mode) => {
-                if self.hud.place_filters_open == Some(mode) {
-                    self.hud.place_filters_open = None;
-                } else {
-                    if self.mode != mode {
-                        self.action(Action::Mode(mode));
-                        self.hud.menu = HudMenu::MapModes;
-                    }
-                    self.hud.place_filters_open = Some(mode);
-                    let (_, visible) = formal_ui::place_filter_drawer(self.size, mode);
-                    let filters = formal_ui::place_filters(mode);
-                    let active = filters.iter()
-                        .position(|(filter, _, _)| *filter == self.hud.place_filter(mode)).unwrap_or_default();
-                    self.hud.place_filter_offset = active.min(filters.len() - visible);
+            HudCommand::Compass => {
+                if self.hud.menu.modal() { return; }
+                if self.hud.page != HudPage::Travel && self.hud.page != HudPage::Map {
+                    self.hud_action(HudCommand::Page(HudPage::Map));
+                }
+                self.hud.menu = HudMenu::None;
+                self.hud.messages = false;
+                self.search = None;
+                self.hud.compass.toggle(Instant::now());
+                if !self.hud.compass.open() && self.mode != Mode::Political {
+                    self.action(Action::Mode(Mode::Political));
                 }
             }
-            HudCommand::PlaceFilterScroll(steps) => {
-                if let Some(mode) = self.hud.place_filters_open {
-                    let (_, visible) = formal_ui::place_filter_drawer(self.size, mode);
-                    let max = formal_ui::place_filters(mode).len() - visible;
-                    self.hud.place_filter_offset = self.hud.place_filter_offset.min(max)
-                        .saturating_add_signed(steps as isize).min(max);
+            HudCommand::MapSeal(button) => {
+                if self.hud.menu != HudMenu::None || !matches!(self.hud.page,HudPage::Map|HudPage::Travel) { return; }
+                if let Some(mode) = self.hud.compass.target(button, self.mode) {
+                    self.action(Action::Mode(mode));
                 }
             }
             HudCommand::Page(HudPage::Technology) if self.native_session_active() => {
@@ -167,13 +163,6 @@ impl Host {
                 let previous=self.hud.menu;
                 self.hud.menu=if previous==menu{HudMenu::None}else{menu};
                 self.hud.waiting_slot=false;
-                if menu==HudMenu::MapModes {
-                    self.hud.place_filters_open=None;
-                    self.search=None;
-                    if self.hud.page==HudPage::Market{self.market_command("close",0);}
-                    if self.hud.page==HudPage::Relations{self.emit(Request::Relations{verb:"close",id:""});}
-                    if self.hud.page!=HudPage::Travel {self.hud.page=HudPage::Map;}
-                }
                 self.hud.messages=false;
                 if matches!(self.hud.menu,HudMenu::Save|HudMenu::Load){
                     self.emit(Request::OpenSlots{mode:if menu==HudMenu::Save{"save"}else{"load"}});
@@ -185,8 +174,21 @@ impl Host {
                 self.hud.messages=!self.hud.messages;self.hud.menu=HudMenu::None;
             }
             HudCommand::MessageScroll(delta)=>{
-                let max=self.state.session.as_ref().map_or(0,|s|s.messages.len().saturating_sub(1));
-                self.hud.message_offset=self.hud.message_offset.saturating_add_signed(delta as isize).min(max);
+                if let Some(s)=self.state.session.as_ref().filter(|s|!s.messages.is_empty()) {
+                    let i=self.hud.message_offset.min(s.messages.len()-1);
+                    let last=|i:usize| formal_ui::last_message_line(&self.skin,self.size,&s.messages[i]);
+                    let end=last(i);
+                    let line=self.hud.message_line.min(end);
+                    let (offset,line)=match delta.cmp(&0) {
+                        std::cmp::Ordering::Greater if line<end=>(i,(line+3).min(end)),
+                        std::cmp::Ordering::Greater if i+1<s.messages.len()=>(i+1,0),
+                        std::cmp::Ordering::Less if line>0=>(i,line.saturating_sub(3)),
+                        std::cmp::Ordering::Less if i>0=>(i-1,last(i-1)),
+                        _=>(i,line),
+                    };
+                    self.hud.message_offset=offset;
+                    self.hud.message_line=line;
+                }
             }
             HudCommand::Technology(tab)=>self.hud.tech=tab,
             HudCommand::Milestone(index)=>self.hud.milestone=index,
@@ -210,7 +212,7 @@ impl Host {
             HudCommand::LocatePlayer=>{
                 let position=self.state.session.as_ref().and_then(|s|match s.coordinates.as_slice(){[lon,lat]=>Some(([*lon,*lat],s.place.clone())),_=>None});
                 if let Some((p,id))=position{self.emit(Request::Locate{id:&id});self.locate(p,1400.);self.hud.page=HudPage::Map;}
-                else{self.feedback="正式世界未连接".into();}
+                else{self.feedback="当前没有进行中的游戏".into();}
             }
             HudCommand::PlayerMarker=>{
                 if self.hud.page==HudPage::Market {
@@ -237,7 +239,7 @@ impl Host {
                     if action=="person:accounts"{self.hud_action(HudCommand::Page(HudPage::Finance));}
                     else if action.starts_with("holding:select:")||action=="person:goods"{self.hud_action(HudCommand::Page(HudPage::Property));}
                     else if action.starts_with("technology:"){self.hud_action(HudCommand::Page(HudPage::Technology));}
-                    else{self.feedback="此消息的后续操作尚未迁移".into();}
+                    else{self.feedback="此消息没有可用操作。".into();}
                 }
             }
             HudCommand::Labels=>self.labels=!self.labels,
@@ -246,9 +248,9 @@ impl Host {
                 self.feedback.clear();
             }
             HudCommand::Fullscreen=>{
-                if let Some(window)=&self.window {
+                if self.window.is_some() {
                     self.hud.fullscreen=!self.hud.fullscreen;
-                    if !self.config.background {window.set_fullscreen(self.hud.fullscreen.then_some(winit::window::Fullscreen::Borderless(None)));}
+                    self.apply_window_mode();
                     self.save_interface();
                 }
             }
@@ -353,8 +355,15 @@ impl Host {
         self.dirty = true;
     }
 
+    pub(super) fn opening_pending(&self)->bool {
+        #[cfg(windows)]
+        { self.opening_job.is_some() }
+        #[cfg(not(windows))]
+        { false }
+    }
+
     pub(super) fn loading(&self)->bool {
-        self.config.managed && (self.lobby_request||self.state.lobby.as_ref().is_some_and(|s|s.loading||s.busy||
+        self.opening_pending() || self.config.managed && (self.lobby_request||self.state.lobby.as_ref().is_some_and(|s|s.loading||s.busy||
                 self.lobby_page==lobby::Page::Selection&&!s.selection_ready&&self.feedback.is_empty()&&s.status.is_empty())
             || self.state.lobby.is_none()&&self.state.session.is_none()&&self.feedback.is_empty())
     }
@@ -448,12 +457,13 @@ impl Host {
     }
 
     pub(super) fn opening_focus(&mut self, target: [f64; 2], mpp: f64) {
+        crate::map_timing::sample(|_|crate::map_timing::Event::Input{kind:"country",mpp:self.camera.mpp});
         self.velocity = [0.; 2];
         if self.hud.reduce_opening_motion {
             self.focus = None;
             self.camera.focus(target, mpp, self.size);
         } else {
-            self.focus = Some(Focus { start: Instant::now(), camera: self.camera.clone(), target, mpp });
+            self.focus = Some(Focus { start: Instant::now(), elapsed:Duration::ZERO, camera: self.camera.clone(), target, mpp });
         }
         self.dirty = true;
     }
@@ -624,7 +634,7 @@ impl Host {
         self.bridge_wait = Instant::now();
         self.seen_lobby_busy = false;
         self.emit(Request::NewPlayer { polity: &polity, place: &place, prologue, health });
-        if self.state.session.is_none() {
+        if self.state.session.is_none() && !self.opening_pending() {
             self.lobby_request = false;
             self.opening_nav.departure_cloud = None;
             self.opening_nav.arrival_cloud = None;
@@ -792,6 +802,11 @@ impl Host {
                     }
                 }
             }
+            Command::InterfaceTheme(style)=>{
+                crate::skin1900::select(style);
+                self.save_preferences();
+                self.dirty=true;
+            }
             Command::FixPainting(fixed)=>{
                 self.menu_themes.set_fixed(fixed);
                 self.save_preferences();
@@ -808,8 +823,7 @@ impl Host {
                 self.bridge_wait = Instant::now();
                 self.seen_lobby_busy = false;
                 self.emit(Request::Lobby { verb: "observe", polity: "", slot: 0 });
-                // Native dispatch completes synchronously. Allow retry even on a view error.
-                self.lobby_request = false;
+                if !self.opening_pending() {self.lobby_request = false;}
             }
             Command::Officeholder => {
                 if self.lobby_page!=Page::Selection || self.opening_nav.stage!=SelectionStage::Profile || self.lobby_request {return}
@@ -890,17 +904,12 @@ impl Host {
         self.dirty = true;
     }
 
-    pub(super) fn scroll_place_filters(&mut self, point: [f64; 2], steps: f64) -> bool {
+    pub(super) fn scroll_resources(&mut self, point: [f64; 2], steps: f64) -> bool {
         if self.resources_available() && self.resources.scroll_categories(self.size,point,steps) {
             self.dirty = true;
             return true;
         }
-        if self.hud.menu != HudMenu::MapModes { return false; }
-        let Some(mode) = self.hud.place_filters_open else { return false; };
-        let (drawer, _) = formal_ui::place_filter_drawer(self.size, mode);
-        if !lobby::contains(drawer, point) { return false; }
-        self.action(Action::Hud(HudCommand::PlaceFilterScroll(-(steps.signum() as i32))));
-        true
+        false
     }
 
     pub(super) fn scroll_countries(&mut self, point: [f64; 2], steps: f64) -> bool {

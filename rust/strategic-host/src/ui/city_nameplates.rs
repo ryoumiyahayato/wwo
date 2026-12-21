@@ -62,10 +62,14 @@ impl Hubs {
                     .map(|(id, _)| id.to_owned()),
             );
         }
-        self.ids.contains(place)
-            || network.routing_node(place).is_some_and(|node| {
-                self.ids.contains(node) || network.node(node).is_some_and(|n| n.kind == NodeKind::Port)
-            })
+        if self.ids.contains(place) { return true; }
+        if network.routing_node(place).is_some_and(|node| {
+            self.ids.contains(node) || network.node(node).is_some_and(|n| n.kind == NodeKind::Port)
+        }) {
+            self.ids.insert(place.to_owned());
+            return true;
+        }
+        false
     }
 }
 
@@ -120,7 +124,13 @@ impl Tier {
         }
         if kind == "port"
             || facility == Some(Facility::Industrial)
-            || sim.is_some_and(|s| HUBS.with(|h| h.borrow_mut().includes(s, &place.id)))
+            || HUBS.with(|h| {
+                let mut hubs=h.borrow_mut();
+                match sim {
+                    Some(s) => hubs.includes(s, &place.id),
+                    None => hubs.districts.strong_count() > 0 && hubs.ids.contains(&place.id),
+                }
+            })
         {
             return Some(Self::Hub);
         }
@@ -553,7 +563,7 @@ mod tests {
                         camera: &camera,
                         session: None,
                         date: crate::timeline::Date::new(1900, 1, 1),
-                        written_world: Some(&sim),
+                        native_session: false, written_world: Some(&sim),
                         flags: None,
                         cursor: [0., 0.],
                         source: "",
@@ -589,8 +599,10 @@ mod tests {
                         search_results: &[],
                         econ_label: "",
                         econ_legend: &[],
-                        resources: None,
-                        thematic: None,
+                        resources: &crate::resource_map::State::default(),
+                        resource_controls: false,
+                        thematic: &crate::thematic_map::State::default(),
+                        thematic_controls: false,
                         thematic_hover: None,
                         year: 1900,
                         labels: true,

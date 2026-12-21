@@ -234,6 +234,14 @@ impl Borders {
     }
 }
 
+// Immutable inputs to SVG page selection. Land masks stay shared with the
+// renderer. Ownership and component rows belong to one palette revision.
+pub(crate) struct FlagSpans {
+    layers: Vec<(usize, Arc<Mask>)>,
+    rows: Vec<[[u32; 4]; 2]>,
+    owners: Vec<u64>,
+}
+
 impl TerritoryFrames {
     pub fn political_runs(&self) -> &PoliticalRuns {
         &self.borders.frame.runs
@@ -247,19 +255,27 @@ impl TerritoryFrames {
         self.borders.pending = None;
     }
 
+    pub(crate) fn flag_snapshot(&self, resolved: bool) -> FlagSpans {
+        let ids = if resolved { self.borders.frame.runs.layers.as_slice() } else { &[0][..] };
+        FlagSpans {
+            layers: ids.iter().filter_map(|&id| self.borders.pages.get(&id).map(|m| (id, m.clone()))).collect(),
+            rows: self.rows.clone(),
+            owners: self.owners.clone(),
+        }
+    }
+}
+
+impl FlagSpans {
     // Only request SVG texels intersecting actual land runs. Keep the frame
     // on the component, even when just a thin peninsula enters the view.
     pub(crate) fn flag_spans(
         &self,
         [west, south, east, north]: [f64; 4],
-        resolved: bool,
         mut emit: impl FnMut(usize, [f32; 4], [f32; 4]) -> bool,
     ) {
         // The orthographic globe has no screen-space ownership resolve.
         // Walk the overview mask too, using the same component frames.
-        let layers = if resolved {self.borders.frame.runs.layers.as_slice()} else {&[0][..]};
-        for id in layers {
-            let Some(mask) = self.borders.pages.get(id) else {continue;};
+        for (id, mask) in &self.layers {
             let [dx, dy] = mask.spacing();
             // The overview also supplies uncovered QWG land. A visible island
             // may use a seed outside the viewport or a different SVG page.
@@ -310,6 +326,9 @@ impl TerritoryFrames {
         }
     }
 
+}
+
+impl TerritoryFrames {
     pub fn local_borders(
         &mut self,
         camera: &Camera,
@@ -371,11 +390,13 @@ impl TerritoryFrames {
             }
         }
         let covered = covers(&cache.frame);
-        if !covered || (visible != cache.frame.visible && cache.pending.is_none()) {
-            // New regional surveys can arrive on consecutive frames. Keep
-            // the last complete lines and ID runs together until their
-            // replacement is ready. Never defer a missing geographic area.
-            let defer = covered && flags;
+        if !covered {
+            // Use the overview ownership until a complete local result covers
+            // this view. Never bind the previous view's incomplete ID runs.
+            cache.frame.visible.clear();
+            cache.frame.runs.layers.clear();
+        }
+        if cache.pending.is_none() && (!covered || visible != cache.frame.visible) {
             let sources: Vec<_> = visible.iter().map(|id| Arc::clone(&cache.pages[id])).collect();
             let build = move |cache: &mut BorderFrame, pieces: &[(u16, super::Bounds)], owners: &[u64]| {
                 let masks: Vec<_> = sources.iter().map(Arc::as_ref).collect();
@@ -464,26 +485,22 @@ impl TerritoryFrames {
                 }
                 cache.visible = visible;
             };
-            if defer {
-                let mut next = BorderFrame {
-                    blocks: cache.frame.blocks.clone(),
-                    step: cache.frame.step,
-                    ..Default::default()
-                };
-                next.runs.version = cache.frame.runs.version;
-                let pieces = self.pieces.clone();
-                let owners = self.owners.clone();
-                let (tx, rx) = std::sync::mpsc::channel();
-                cache.pending = Some(rx);
-                rayon::spawn(move || {
-                    build(&mut next, &pieces, &owners);
-                    let _ = tx.send(next);
-                });
-            } else {
-                cache.pending = None;
-                build(&mut cache.frame, &self.pieces, &self.owners);
-            }
+            let mut next = BorderFrame {
+                blocks: cache.frame.blocks.clone(),
+                step: cache.frame.step,
+                ..Default::default()
+            };
+            next.runs.version = cache.frame.runs.version;
+            let pieces = self.pieces.clone();
+            let owners = self.owners.clone();
+            let (tx, rx) = std::sync::mpsc::channel();
+            cache.pending = Some(rx);
+            rayon::spawn(move || {
+                build(&mut next, &pieces, &owners);
+                let _ = tx.send(next);
+            });
         }
+        if !covered { return; }
         // The resolved land layer still supplies SVG ownership above 800 m/px.
         // Only the separate line mesh is invisible there.
         if opacity <= 0. { return; }

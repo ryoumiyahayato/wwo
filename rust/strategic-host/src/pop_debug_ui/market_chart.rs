@@ -9,7 +9,7 @@ use wwo_map_lab::{
 pub(super) fn bounds([w, h]: [u32; 2]) -> [f32; 4] {
     let (w, h) = (w as f32, h as f32);
     let width = (w - 36.).clamp(0., 1140.);
-    let top = if h >= 800. { 100. } else { 52. };
+    let top = if h >= 800. { 100. } else { 83. };
     [(w - width) * 0.5, top, width, (h - top - 96.).max(0.)]
 }
 
@@ -363,8 +363,9 @@ impl Panel {
 impl Panel {
     pub(super) fn draw_quotes(&self, ui: &mut Surface<'_>, area: [f32; 4], world: &InitialWorld,
         data: &MarketReport) {
+        let theme = palette();
         if area[2] < 400. || area[3] < 175. {
-            ui.label(("请放大窗口", "Enlarge window"), [area[0], area[1] + 60., area[2], 22.], MUTED);
+            ui.label(("请放大窗口", "Enlarge window"), [area[0], area[1] + 60., area[2], 22.], theme.muted);
             return;
         }
         let layout = Layout::new(area);
@@ -395,7 +396,7 @@ impl Panel {
         let arrow_x = x + (w - 7.) * COLUMNS[..=column].iter().sum::<f32>() - 10.;
         let arrow_y = y + ROW_H * 0.5;
         let d = if chart.descending { 3. } else { -3. };
-        ui.fill.shape(&[[arrow_x - 4., arrow_y - d], [arrow_x + 4., arrow_y - d], [arrow_x, arrow_y + d]], GOLD);
+        ui.fill.shape(&[[arrow_x - 4., arrow_y - d], [arrow_x + 4., arrow_y - d], [arrow_x, arrow_y + d]], theme.gold);
         for (i, row) in rows.iter().skip(first).take(visible).enumerate() {
             let top = y + (i + 1) as f32 * ROW_H;
             let cells = [row.name.clone(), format!("{:.2}", row.price),
@@ -403,15 +404,16 @@ impl Panel {
                 row.gap.map_or_else(|| "—".to_owned(), |gap| format!("{:.2}%", gap * 100.))];
             ui.row(&cells, &COLUMNS, [x, top, w - 7., ROW_H], false);
             if row.product == market.product {
-                ui.fill.rect(x, top, 3., ROW_H - 1., GOLD);
-                ui.fill.rect(x + 3., top, w - 10., ROW_H - 1., [222, 189, 123, 28]);
+                ui.fill.rect(x, top, 3., ROW_H - 1., theme.gold);
+                let [r, g, b, _] = theme.gold;
+                ui.fill.rect(x + 3., top, w - 10., ROW_H - 1., [r, g, b, 28]);
             }
         }
         if limit > 0 {
             let track = visible as f32 * ROW_H;
             let thumb = (track * visible as f32 / rows.len() as f32).max(13.);
-            ui.fill.rect(x + w - 4., y + ROW_H, 3., track, LINE);
-            ui.fill.rect(x + w - 4., y + ROW_H + (track - thumb) * first as f32 / limit as f32, 3., thumb, GOLD);
+            ui.fill.rect(x + w - 4., y + ROW_H, 3., track, theme.line);
+            ui.fill.rect(x + w - 4., y + ROW_H + (track - thumb) * first as f32 / limit as f32, 3., thumb, theme.gold);
         }
         let Some(row) = rows.iter().find(|r| r.product == market.product) else { return; };
         let id = &market.products[row.product];
@@ -430,9 +432,9 @@ impl Panel {
         let title = format!("{basis}  ·  {}  ·  {}  ·  {} / {}    {} {}",
             chart.scope.label(world, ui.skin.english()), row.name, ui.word(("生丁", "c")), unit,
             ui.word(("目录基价", "Base")), row.base);
-        ui.market_note(&title, [x, y + 3., w, 21.], GOLD);
+        ui.market_note(&title, [x, y + 3., w, 21.], theme.gold);
         if h < 220. {
-            ui.label(("请放大窗口", "Enlarge window"), [x, y + 30., w, 20.], MUTED);
+            ui.label(("请放大窗口", "Enlarge window"), [x, y + 30., w, 20.], theme.muted);
             return;
         }
         draw_candles(ui, layout.plot, &bars[window], chart.selected_day, unit, aggregate && chart.period == Period::Day);
@@ -453,6 +455,7 @@ fn date_label(day: i64) -> String {
 
 fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle],
     selected: Option<i64>, unit: &str, vwap_line: bool) {
+    let theme = palette();
     let left = x + 6.;
     let width = w - 90.;
     let top = y + 53.;
@@ -460,11 +463,11 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     let height = bottom - top;
     let split = top + height * 0.72;
     let volume = candles.iter().map(|c| c.volume).fold(0., f64::max);
-    ui.fill.rect(x, top, w, height, ROW);
+    ui.fill.rect(x, top, w, height, theme.shade);
     if volume == 0. {
         let message = if candles.is_empty() { ("尚无日结记录", "No settled days yet") }
             else { ("所选区间无成交", "No trades in this window") };
-        ui.center(ui.word(message), [x, top + height * 0.45, w, 20.], MUTED);
+        ui.center(ui.word(message), [x, top + height * 0.45, w, 20.], theme.muted);
         return;
     };
     let current = candles.iter().find(|c| Some(c.start) == selected).unwrap_or_else(|| candles.last().unwrap());
@@ -481,28 +484,29 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
             ui.word(("缺成交额", "Turnover unavailable")), ui.word(("量", "V")), magnitude(current.volume, ui.skin)),
         (None, None) => format!("{label}   {}", ui.word(("无成交", "No trade"))),
     };
-    ui.market_note(&detail, [x, y + 26., w, 21.], INK);
+    ui.market_note(&detail, [x, y + 26., w, 21.], theme.ivory);
 
     let step = width / candles.len() as f32;
     let body = (step * 0.62).clamp(2., 19.);
     let axis = left + width + 4.;
-    ui.market_note(ui.word(("成交量", "Volume")), [axis, split + 2., 76., 18.], MUTED);
-    ui.market_note(&magnitude(volume, ui.skin), [axis, bottom - 18., 76., 18.], INK);
+    ui.market_note(ui.word(("成交量", "Volume")), [axis, split + 2., 76., 18.], theme.muted);
+    ui.market_note(&magnitude(volume, ui.skin), [axis, bottom - 18., 76., 18.], theme.ivory);
     for (i, candle) in candles.iter().enumerate() {
         let cx = left + (i as f32 + 0.5) * step;
         if candle.start == current.start {
-            ui.fill.rect(cx - 0.5, top, 1., height, [222, 189, 123, 130]);
+            let [r, g, b, _] = theme.gold;
+            ui.fill.rect(cx - 0.5, top, 1., height, [r, g, b, 130]);
         }
         if candle.volume > 0. {
             let bar = (bottom - split - 5.) * (candle.volume / volume) as f32;
             ui.fill.rect(cx - body * 0.5, bottom - bar, body, bar, candle.color);
         }
     }
-    ui.text(&date_label(candles[0].start), [x, bottom + 3., w / 2., 20.], MUTED);
-    ui.right(&date_label(candles.last().unwrap().end), [x + w / 2., bottom + 3., w / 2. - 3., 20.], MUTED);
+    ui.text(&date_label(candles[0].start), [x, bottom + 3., w / 2., 20.], theme.muted);
+    ui.right(&date_label(candles.last().unwrap().end), [x + w / 2., bottom + 3., w / 2. - 3., 20.], theme.muted);
     let mut traded = candles.iter().filter_map(|c| c.bar);
     let Some(first) = traded.next() else {
-        ui.center(ui.word(("缺成交额", "Turnover unavailable")), [x, top + height * 0.35, w, 20.], MUTED);
+        ui.center(ui.word(("缺成交额", "Turnover unavailable")), [x, top + height * 0.35, w, 20.], theme.muted);
         return;
     };
     let (mut high, mut low) = (first.high, first.low);
@@ -517,17 +521,17 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     let center = (high + low) / 2.;
     let price_y = |p: f64| top + (split - top) * (0.5 - ((p - center) / span) as f32 * 0.84);
     for i in 0..=4 {
-        ui.fill.rect(left, top + (split - top) * i as f32 / 4., width, 1., LINE);
+        ui.fill.rect(left, top + (split - top) * i as f32 / 4., width, 1., theme.line);
     }
     let axis_label = |ui: &mut Surface<'_>, label, value, at, color| {
         ui.market_note(&format!("{} {}", ui.word(label), price(value)), [axis, at, 76., 18.], color);
     };
-    axis_label(ui, ("高", "H"), high, top + 1., INK);
-    axis_label(ui, if first_vwap.is_some() { ("首期", "First") } else { ("首开", "O") }, reference, (top + split) * 0.5 - 9., GOLD);
-    axis_label(ui, ("低", "L"), low, split - 19., INK);
+    axis_label(ui, ("高", "H"), high, top + 1., theme.ivory);
+    axis_label(ui, if first_vwap.is_some() { ("首期", "First") } else { ("首开", "O") }, reference, (top + split) * 0.5 - 9., theme.gold);
+    axis_label(ui, ("低", "L"), low, split - 19., theme.ivory);
     let mut dash = left;
     while dash < left + width {
-        ui.fill.rect(dash, price_y(reference), (left + width - dash).min(5.), 1., GOLD);
+        ui.fill.rect(dash, price_y(reference), (left + width - dash).min(5.), 1., theme.gold);
         dash += 9.;
     }
 
@@ -544,17 +548,17 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
             ui.fill.rect(cx - body * 0.5, open.min(close), body, (open - close).abs().max(1.8), color);
         }
         if mark_high && b.high == high {
-            ui.fill.shape(&[[cx - 3., wick - 7.], [cx + 3., wick - 7.], [cx, wick - 2.]], INK);
+            ui.fill.shape(&[[cx - 3., wick - 7.], [cx + 3., wick - 7.], [cx, wick - 2.]], theme.ivory);
             mark_high = false;
         }
         if mark_low && b.low == low {
             let end = price_y(low);
-            ui.fill.shape(&[[cx - 3., end + 7.], [cx + 3., end + 7.], [cx, end + 3.]], INK);
+            ui.fill.shape(&[[cx - 3., end + 7.], [cx + 3., end + 7.], [cx, end + 3.]], theme.ivory);
             mark_low = false;
         }
         let point = [cx, price_y(candle.vwap.unwrap_or(b.close))];
         if let Some(prev) = last_close { ui.fill.line(prev, point, 1.6, BLUE); }
-        let (size, ink) = if candle.vwap.is_some() { (body.min(6.), candle.color) } else { (3.2, INK) };
+        let (size, ink) = if candle.vwap.is_some() { (body.min(6.), candle.color) } else { (3.2, theme.ivory) };
         ui.fill.rect(cx - size * 0.5, point[1] - size * 0.5, size, size, ink);
         last_close = Some(point);
     }

@@ -6,7 +6,6 @@ pub(crate) const SIZE: [u32; 2] = [2048, 4096];
 const STANDARD_ROWS: u32 = 1024;
 const STANDARD_EM: u16 = 48;
 const LARGE_EM: u16 = 96;
-const TITLE_EM: u16 = 320;
 const LABEL_EM: f32 = 15.;
 pub(super) const STANDARD_MAX_SCALE: f32 = STANDARD_EM as f32 / LABEL_EM;
 
@@ -159,10 +158,6 @@ thread_local! {
 
 pub(super) fn glyph(character: char, cjk: bool, large: bool) -> Option<Glyph> {
     cached_glyph(character, cjk, if large { LARGE_EM } else { STANDARD_EM })
-}
-
-pub(crate) fn title_digit(character: char) -> Option<Glyph> {
-    cached_glyph(character, false, TITLE_EM)
 }
 
 fn cached_glyph(character: char, cjk: bool, em: u16) -> Option<Glyph> {

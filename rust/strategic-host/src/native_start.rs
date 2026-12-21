@@ -21,8 +21,20 @@ use wwo_map_lab::{
     transport::{ModeSet, NodeCoverage, Route, operations::Plan},
 };
 
+// The worker owns a candidate only. Keep the current game, input, diagnostics
+// and graphics on the host until a fully validated world is available.
+pub(crate) struct OpeningJob {
+    worker: std::thread::JoinHandle<io::Result<InitialWorld>>,
+    slot: Option<u8>,
+    observer: bool,
+}
+
+impl OpeningJob {
+    pub fn ready(&self) -> bool { self.worker.is_finished() }
+}
+
 pub struct NativeSession {
-    bootstrap: WorldBootstrap,
+    bootstrap: std::sync::Arc<WorldBootstrap>,
     world: Option<InitialWorld>,
     closing: Option<DaySettlement>,
     save_after_step: bool,
@@ -31,7 +43,7 @@ pub struct NativeSession {
     pub revision: u64,
     save_dir: PathBuf,
     pub preferences: PathBuf,
-    _lock: File,
+    _lock: std::sync::Arc<File>,
     slots: Vec<Slot>,
     control: TimeControl,
     next_tick: Instant,
@@ -157,9 +169,10 @@ impl NativeSession {
         Ok(session)
     }
 
-    fn from_bootstrap(bootstrap: WorldBootstrap, save_dir: PathBuf, preferences: PathBuf, lock: File) -> Self {
+    fn from_bootstrap(bootstrap: impl Into<std::sync::Arc<WorldBootstrap>>, save_dir: PathBuf,
+                      preferences: PathBuf, lock: impl Into<std::sync::Arc<File>>) -> Self {
         Self {
-            bootstrap, world: None, closing: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock,
+            bootstrap: bootstrap.into(), world: None, closing: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
             lobby_status: String::new(), departure: None, exit: false, market: None, market_serial: 0,
@@ -208,13 +221,17 @@ impl NativeSession {
         Ok(())
     }
 
-    fn enter_observer(&mut self) -> io::Result<()> {
+    fn observer_world(bootstrap: &WorldBootstrap) -> io::Result<InitialWorld> {
         // InitialWorld requires an internal person. Reuse a resident already in
         // the common 1900 roll (no new claim, prologue, appointment or money).
-        let source = self.bootstrap.openings().map(|(unit, _)| unit)
+        let source = bootstrap.openings().map(|(unit, _)| unit)
             .find(|unit| wwo_map_lab::formal_bootstrap::OPENINGS.iter().any(|(id, _)| id == unit))
             .ok_or_else(|| io::Error::other("未找到已登记的开局居民。"))?;
-        self.install(self.bootstrap.create(source))?;
+        bootstrap.create(source)
+    }
+
+    fn enter_observer(&mut self) -> io::Result<()> {
+        self.install(Self::observer_world(&self.bootstrap))?;
         self.observer = true;
         Ok(())
     }
@@ -292,9 +309,14 @@ impl NativeSession {
 
     fn load(&mut self, slot: u8) -> io::Result<()> {
         let path = self.slot_path(slot);
-        let world = match read_native_slot(&path, &self.bootstrap) {
+        self.finish_load(slot, read_native_slot(&path, &self.bootstrap))
+    }
+
+    fn finish_load(&mut self, slot: u8, result: io::Result<InitialWorld>) -> io::Result<()> {
+        let world = match result {
             Ok(world) => world,
             Err(error) => {
+                let path=self.slot_path(slot);
                 let mut diagnostic = slot_diagnostic(&path, "save.load", &error);
                 for item in &diagnostic.report.diagnostics { diagnostics::record(item.clone()); }
                 let saved = diagnostics::persist_current_report();
@@ -316,6 +338,75 @@ impl NativeSession {
             }
         };
         self.install(Ok(world))
+    }
+
+    pub(crate) fn begin_opening(&self, request: &Request<'_>) -> io::Result<Option<OpeningJob>> {
+        if self.observer || self.closing.is_some() { return Ok(None); }
+        let slot=match request {
+            Request::Lobby {verb:"load", slot, ..} if self.world.is_none() && *slot<=4 => Some(*slot),
+            Request::HostAction { action } if self.world.is_some() => action.strip_prefix("slot:load:")
+                .and_then(|s|s.parse::<u8>().ok()).filter(|n|*n<=4),
+            _=>None,
+        };
+        let observer=matches!(request, Request::Lobby {verb:"observe",..});
+        let bootstrap=self.bootstrap.clone();
+        let prepare: Box<dyn FnOnce() -> io::Result<InitialWorld> + Send> = if let Some(index)=slot {
+            let path=self.slot_path(index);
+            Box::new(move || read_native_slot(&path,&bootstrap))
+        } else if self.world.is_none() {
+            match request {
+                Request::Lobby {verb:"observe",..} => Box::new(move || Self::observer_world(&bootstrap)),
+                Request::Lobby {verb:"officeholder"|"new", polity, ..} => {
+                    let id=polity.trim_start_matches("state:").to_owned();
+                    let sovereign=matches!(request, Request::Lobby {verb:"officeholder",..});
+                    Box::new(move || if sovereign {bootstrap.create_sovereign(&id)} else {bootstrap.create(&id)})
+                }
+                Request::NewPlayer {polity,place,prologue,health} => {
+                    let id=polity.trim_start_matches("state:").to_owned();
+                    let (place,prologue,health)=(place.to_string(),*prologue,*health);
+                    Box::new(move || bootstrap.create_at_with_prologue(&id,&place,prologue,health))
+                }
+                _=>return Ok(None),
+            }
+        } else { return Ok(None); };
+        let worker=std::thread::Builder::new().name("world-opening".into()).stack_size(16*1024*1024).spawn(move || {
+            let mut world=prepare()?;
+            if !world.administrative_markets_cached() {world.refresh_administrative_markets();}
+            Ok(world)
+        })?;
+        Ok(Some(OpeningJob {worker,slot,observer}))
+    }
+
+    pub(crate) fn complete_opening(&mut self, job: OpeningJob, state: &mut State) -> io::Result<()> {
+        let world=job.worker.join().map_err(|_|io::Error::other("开局读取任务中断"))?;
+        // Report a bad slot on the live session. A valid read still has to
+        // produce a full UI view before it can replace the running game.
+        let result=(|| {
+            let world=match (job.slot,world) {
+                (Some(slot),Err(error))=>return self.finish_load(slot,Err(error)),
+                (_,result)=>result?,
+            };
+            let mut candidate=Self::from_bootstrap(self.bootstrap.clone(),self.save_dir.clone(),
+                self.preferences.clone(),self._lock.clone());
+            candidate.slots.clone_from(&self.slots);
+            candidate.revision=self.revision;
+            candidate.work_revision=self.work_revision;
+            candidate.market_serial=self.market_serial;
+            candidate.clock_ack=self.clock_ack;
+            candidate.install(Ok(world))?;
+            candidate.observer=job.observer;
+            // update_view performs its fallible conversions before publishing.
+            candidate.update_view(state)?;
+            candidate.reset_world_tick();
+            *self=candidate;
+            Ok(())
+        })();
+        if let Err(error)=result {
+            if self.world.is_none() {self.lobby_status=format!("无法进入世界：{error}");}
+            else {self.slot_error=error.to_string();}
+            self.update_view(state)?;
+        }
+        Ok(())
     }
 
     fn save(&mut self, slot: u8) -> io::Result<()> {
@@ -373,6 +464,11 @@ impl NativeSession {
                 _ => {}
             }
         }
+        // Changing the map only dismisses the local market panel. It does not borrow the world.
+        if matches!(request, Request::SetMapMode { .. }) {
+            self.market = None;
+            return Ok(());
+        }
         if self.closing.is_some() && !matches!(request, Request::Clock { .. }) {
             return Err(io::Error::new(io::ErrorKind::WouldBlock, "正在结算当日，请稍后重试。"));
         }
@@ -418,7 +514,6 @@ impl NativeSession {
                 }
             }
             Request::Market { verb, id, site, quantity, token, .. } => self.market_action(verb, id, site, quantity, token)?,
-            Request::SetMapMode { .. } => self.market = None,
             Request::Relations { verb, id } => self.relations_action(verb, id),
             Request::Transport { verb, id } => self.transport_action(verb, id),
             Request::Training { .. } => return Err(io::Error::other("3D 训练仍需从 R68 对照入口启动。")),

@@ -236,6 +236,8 @@ impl Host {
                 self.country_click = None;
                 self.details = false;
                 self.hud.messages = false;
+                self.search = None;
+                self.hud.market_map = false;
                 self.transport_detail = None;
                 if let Control::Open(d) = control {
                     desk.open(if desk.drawer == d { Drawer::Closed } else { d });

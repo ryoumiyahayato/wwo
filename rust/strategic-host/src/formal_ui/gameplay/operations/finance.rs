@@ -34,13 +34,19 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld) {
     let id = plant.organization();
     if matches!(state.picker, Picker::Loan | Picker::Banks) {
         list.heading(org_name(w, &id));
-        button(list, "返回企业详情", Control::Picker(Picker::None));
+        if state.picker==Picker::Banks && w.organization_can_manage(&id,actor(w)) {
+            // Keep a direct shortcut to the firm as well as the one-level footer.
+            list.entries.push(super::super::Entry::Parent("企业详情".into(),
+                super::super::act(super::super::Control::Operations(Control::Picker(Picker::None)))));
+        } else {
+            back(list, Control::Picker(Picker::None));
+        }
         if w.organization_can_manage(&id, actor(w)) { draw_loan_application(list, state, w, &id); }
         else { list.disabled("申请扩产贷款", "须由当前企业所有人或经理办理"); }
         return;
     }
     list.heading(org_name(w, &id));
-    button(list, "返回企业列表", Control::Tab(Panel::Finance, 0));
+    back(list, Control::Tab(Panel::Finance, 0));
     let site = w.private_credit().sites().find(|s| s.organization == id);
     let mut capacity = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
     let may_view = w.player_controls_research(&id);
@@ -90,7 +96,7 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld) {
 fn draw_loan_application(list: &mut List, state: &State, w: &InitialWorld, borrower: &str) {
     if state.picker == Picker::Banks {
         list.heading("选择贷款银行");
-        button(list, "返回贷款申请", Control::Picker(Picker::Loan));
+        back(list, Control::Picker(Picker::Loan));
         let mut count = 0;
         for bank in w.private_credit().banks().filter(|b| b.organization != borrower) {
             let name = org_name(w, &bank.organization);

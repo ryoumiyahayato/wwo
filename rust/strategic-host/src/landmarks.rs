@@ -461,9 +461,10 @@ impl Landmarks {
     }
 
     pub fn visible(&self, date: &str, camera: &Camera, size: [u32; 2],
-        geographic_detail: bool, covered: impl Fn([f64;2])->bool) -> Vec<VisibleModel> {
+        geographic_detail: bool, show_landmarks: bool, covered: impl Fn([f64;2])->bool) -> Vec<VisibleModel> {
         let pitch = camera.pitch();
-        let mut visible: Vec<_> = self.landmarks.iter().filter_map(|(place, asset, row)| {
+        let sites = if show_landmarks { self.landmarks.as_slice() } else { &[] };
+        let mut visible: Vec<_> = sites.iter().filter_map(|(place, asset, row)| {
             row.project(*place, *asset, date, camera, pitch, size)
         }).collect();
         if !geographic_detail { return visible; }

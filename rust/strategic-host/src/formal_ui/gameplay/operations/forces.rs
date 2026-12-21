@@ -25,7 +25,7 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
     match state.picker {
         Picker::Patrol => {
             list.heading("选择巡弋航路与海区");
-            button(list, "返回舰队", Control::Cancel);
+            back(list, Control::Cancel);
             match w.naval_patrol_choices() {
                 Ok(choices) => for (route, zone) in choices.filter(|(_, zone)| w.naval_zone_open(zone)) {
                     let route_name = names::entity("shipping_routes", route, false);
@@ -37,7 +37,7 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
         }
         Picker::Blockade => {
             list.heading("选择封锁对象");
-            button(list, "返回舰队", Control::Cancel);
+            back(list, Control::Cancel);
             let mut count = 0;
             for government in w.player_naval_blockade_targets(id) {
                 offer(list, state, format!("封锁{}", org_name(w, government)), "封锁只有在舰队已出海、具有有效战力并取得海区控制时才会限制敌方航运。", Request::Blockade(id.into(), Some(government.into())), true);
@@ -48,7 +48,7 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
         }
         Picker::LandingArmy => {
             list.heading("选择搭载军团");
-            button(list, "返回舰队", Control::Cancel);
+            back(list, Control::Cancel);
             let mut count = 0;
             for (i, (army_id, army)) in w.armies().iter().enumerate().filter(|(_, (_, a))| a.government == fleet.government && a.strength > 0
                 && w.military_organization(&a.organization).and_then(|o| o.parent())
@@ -61,7 +61,7 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
         }
         Picker::LandingPort => {
             list.heading("选择登陆敌方港口");
-            button(list, "返回舰队", Control::Picker(Picker::None));
+            back(list, Control::Picker(Picker::None));
             if let (Some(army), NavalStation::Port(origin)) = (&state.landing_army, &fleet.station) {
                 if let Ok(ports) = w.naval_port_choices() {
                     let mut count = 0;
@@ -79,9 +79,9 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
     }
     list.heading(format!("{}舰队 · 母港{}", org_name(w, &fleet.government), port_name(w, &fleet.home_port_id)));
     let ready = fleet.voyage.is_none() && !fleet.repairing && fleet.embarked_army.is_none();
+    back(list, Control::Tab(Panel::Forces, 1));
     if ready {
         let mut choices = vec![
-            ("舰队列表".into(), super::super::Control::Operations(Control::Tab(Panel::Forces, 1)), false),
             ("选择航路出航".into(), super::super::Control::Operations(Control::Picker(Picker::Patrol)), false),
             ("返回母港".into(), offer_control(state, "返回母港", "", Request::ReturnFleet(id.into()), false), false),
         ];
@@ -90,7 +90,6 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
         }
         list.tabs(choices);
     } else {
-        button(list, "返回舰队列表", Control::Tab(Panel::Forces, 1));
         list.disabled("出航与登陆", "舰队正在航行、维修或搭载部队");
     }
     if let Some(target) = &fleet.blockade_target {

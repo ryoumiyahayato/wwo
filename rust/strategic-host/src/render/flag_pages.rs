@@ -34,7 +34,6 @@ const HEADER: usize = 258;
 const DIRECTORY: usize = 36;
 const PACKED: u32 = SLOT / 2;
 const ROWS: u32 = PACKED + 4;
-const FAR_COUNT: usize = 448;
 const SOLID: u32 = 0xff00_0000;
 const RAW: u32 = 1 << 23;
 const UNIT: usize = 1024;
@@ -133,10 +132,39 @@ struct Key {
     x: u32,
 }
 
-pub(super) struct Pages {
+struct Plan {
     wanted: BTreeSet<Key>,
     required: BTreeSet<Key>,
     bias: u32,
+    coverage: Option<[f64; 4]>,
+}
+
+#[derive(PartialEq)]
+struct ViewKey {
+    version: u64,
+    size: [u32; 2],
+    camera: Camera,
+}
+
+impl ViewKey {
+    fn covers(&self, other: &Self) -> bool {
+        // Keep the original eight-pixel margin for a slowly rotating globe.
+        // Regional offsets and bearings, scale and viewport must match exactly.
+        self == other || (self.version == other.version && self.size == other.size
+            && self.camera.blend() == 0. && self.camera.mpp == other.camera.mpp
+            && self.camera.screen_offset_x == other.camera.screen_offset_x
+            && self.camera.axes.iter().flatten().zip(other.camera.axes.iter().flatten())
+                .all(|(a, b)| (a - b).abs() * EARTH < 8. * self.camera.mpp))
+    }
+}
+
+pub(super) struct Pages {
+    snapshot: Option<(u64, Arc<crate::flag_territory::FlagSpans>)>,
+    planning: Option<(ViewKey, mpsc::Receiver<Plan>)>,
+    wanted: BTreeSet<Key>,
+    required: BTreeSet<Key>,
+    bias: u32,
+    pub(super) last_complete_scale: f32,
     job: Option<Job>,
     pub(super) ink: wgpu::Texture,
     capacity: usize,
@@ -145,16 +173,256 @@ pub(super) struct Pages {
     packed: BTreeMap<Key, Vec<u8>>,
     recent: BTreeMap<Key, u64>,
     generation: u64,
-    last: Option<(u64, Camera)>,
+    last: Option<ViewKey>,
+    warming: Option<Camera>,
     coverage: Option<(u64, f64, [f64; 4])>,
+}
+
+impl Plan {
+    fn build(
+        frames: &crate::flag_territory::FlagSpans,
+        flags: &[FlagUniform],
+        camera: &Camera,
+        size: [u32; 2],
+        legacy: bool,
+        local: bool,
+        ink_mpp: f64,
+        bounds: [f64; 4],
+        ahead: [f64; 4],
+    ) -> Self {
+        let mut coverage = None;
+        let start = crate::flag_territory::FLAG_START_MPP;
+        let [w, h] = size.map(f64::from);
+        // Conservatively cull hidden globe runs before budgeting SVG ink.
+        let (axes, origin) = camera.projection(size);
+        let radius = EARTH / camera.mpp;
+        let visible = |[a, b, c, d]: [f32; 4]| {
+            if camera.blend() == 1. {
+                return true;
+            }
+            let [a, b, c, d] = [a, b, c, d].map(f64::from);
+            let v = crate::camera::frame([(a + c) * 0.5, (b + d) * 0.5])[2];
+            let [x, y, z] = axes.map(|axis| crate::camera::dot(axis, v));
+            let margin = ((c - a) + (d - b)).to_radians() * 0.5 + 40. / radius;
+            let px = origin[0] + x * radius;
+            let py = origin[1] - y * radius;
+            z >= -margin
+                && px >= -margin * radius
+                && px <= w + margin * radius
+                && py >= -margin * radius
+                && py <= h + margin * radius
+        };
+        let mut wanted = BTreeSet::new();
+        let mut required = BTreeSet::new();
+        // Quantize the SVG scale in quarter octaves. Page coordinates and
+        // raster origin never depend on the camera's fractional pixel phase.
+        let mut bias = 0u32;
+        loop {
+            wanted.clear();
+            // Adjacent rows of one country often cover the same atlas pages.
+            // Reuse only identical geographic frames and fully covered ranges.
+            let mut projections = [None::<Projection>; 256];
+            let mut covered = [None; 256];
+
+            let mut collect = |area, wanted: &mut BTreeSet<Key>, limit: usize| {
+                covered.fill(None);
+                let mut emit = |owner: usize,
+                                [west, south, mut east, north]: [f32; 4],
+                                [a, b, c, d]: [f32; 4]| {
+                    let [source, aspect, pennant, stripes] = flags[owner].vector;
+                    if source == 0. {
+                        return true;
+                    }
+                    let frame = [west, south, east, north];
+                    let Projection {
+                        center,
+                        mid,
+                        metric,
+                        height,
+                        level,
+                        scale,
+                        pad,
+                        ..
+                    } = match projections[owner] {
+                        Some(p) if p.frame == frame => p,
+                        _ => {
+                            if west > east {
+                                east += 360.;
+                            }
+                            let mut mid = (north + south) * 0.5;
+                            let mut center = (west + east) * 0.5;
+                            let mut height = north - south;
+                            let mut width = east - west;
+                            // Use the authored home-field placement only on
+                            // the component containing its anchor (see fixed_flag).
+                            let [sx, sy, ox, oy] = flags[owner].transform;
+                            if sx > 1. && sy > 1. {
+                                let [w, s, e, n] = flags[owner].bounds;
+                                let x = (e + w) * 0.5 - ox * (e - w) / sx;
+                                let y = (n + s) * 0.5 + oy * (n - s) / sy;
+                                if (west..=east).contains(&x) && (south..=north).contains(&y) {
+                                    center = x;
+                                    mid = y;
+                                    width = (e - w) / sx;
+                                    height = (n - s) / sy;
+                                }
+                            }
+                            let metric = mid.to_radians().cos().max(0.001);
+                            let width_as_height = width * metric / aspect;
+                            let height = if pennant > 0. {
+                                mid -= 0.05 * (north - south);
+                                0.32 * (north - south).min(width_as_height)
+                            } else if stripes > 0. {
+                                width_as_height
+                            } else if stripes < 0. {
+                                height
+                            } else {
+                                height.max(width_as_height)
+                            }
+                            .max(0.000001);
+                            let pixels = height * 111195. / ink_mpp as f32;
+                            let level = ((pixels.log2() * 4.).ceil() as u32)
+                                .min(63)
+                                .saturating_sub(bias);
+                            let scale = (level as f32 * 0.25).exp2();
+                            let pad = (scale / pixels.max(1.) * 6.).min(16.);
+                            let p = Projection {
+                                frame,
+                                center,
+                                mid,
+                                metric,
+                                height,
+                                level,
+                                scale,
+                                pad,
+                            };
+                            projections[owner] = Some(p);
+                            p
+                        }
+                    };
+                    let delta = 360. * ((center - (a + c) * 0.5) / 360.).round();
+                    let x =
+                        |l: f32| ((l + delta - center) * metric / height + aspect * 0.5) * scale;
+                    let y = |l: f32| ((mid - l) / height + 0.5) * scale;
+                    let pages = |lo: f32, hi: f32, max: f32| {
+                        let last = (max.floor() - 1.).max(0.);
+                        ((lo - pad).clamp(0., last) as u32 / SIDE)
+                            ..=((hi + pad).clamp(0., last) as u32 / SIDE)
+                    };
+                    let xs = pages(x(a), x(c), aspect * scale);
+                    let ys = pages(y(d), y(b), scale);
+                    if let Some((z, left, right, top, bottom)) = covered[owner] {
+                        if level == z
+                            && *xs.start() >= left
+                            && *xs.end() <= right
+                            && *ys.start() >= top
+                            && *ys.end() <= bottom
+                        {
+                            return true;
+                        }
+                    }
+                    if !visible([a, b, c, d]) { return true; }
+                    let mut rect = (level, *xs.start(), *xs.end(), *ys.start(), *ys.end());
+                    if let Some((z, left, right, top, bottom)) = covered[owner] {
+                        // Merge only complete rectangles. A bounding box across
+                        // a gap would suppress requests for unseen flag texels.
+                        if level == z
+                            && rect.3 == top
+                            && rect.4 == bottom
+                            && rect.1 <= right + 1
+                            && rect.2 + 1 >= left
+                        {
+                            rect.1 = rect.1.min(left);
+                            rect.2 = rect.2.max(right);
+                        } else if level == z
+                            && rect.1 == left
+                            && rect.2 == right
+                            && rect.3 <= bottom + 1
+                            && rect.4 + 1 >= top
+                        {
+                            rect.3 = rect.3.min(top);
+                            rect.4 = rect.4.max(bottom);
+                        }
+                    }
+                    covered[owner] = Some(rect);
+                    for iy in ys {
+                        for ix in xs.clone() {
+                            wanted.insert(Key {
+                                source: source as usize,
+                                level,
+                                x: ix,
+                                y: iy,
+                            });
+                            if wanted.len() > limit {
+                                return false;
+                            }
+                        }
+                    }
+                    true
+                };
+                if legacy {
+                    for (owner, pose) in flags.iter().enumerate() {
+                        if pose.vector[0] == 0. {
+                            continue;
+                        }
+                        let mut bbox = pose.bounds;
+                        if bbox[0] > bbox[2] {
+                            bbox[2] += 360.;
+                        }
+                        if !emit(owner, pose.bounds, bbox) {
+                            break;
+                        }
+                    }
+                } else {
+                    frames.flag_spans(area, &mut emit);
+                }
+            };
+            collect(bounds, &mut wanted, COUNT);
+            if wanted.len() <= COUNT {
+                if camera.mpp >= start {
+                    required.clone_from(&wanted);
+                }
+                // Cover all edges symmetrically. On dense coastlines back
+                // off the margin instead of dropping the southern rows.
+                if local && wanted.len() < COUNT && bias == 0 {
+                    let core = wanted.clone();
+                    let [w, s, e, n] = bounds;
+                    for fraction in [1., 0.4, 0.15] {
+                        let area =
+                            std::array::from_fn(|i| bounds[i] + fraction * (ahead[i] - bounds[i]));
+                        // Extend only the four margins. Rewalking the whole
+                        // visible mask on every zoom step stalls dense views.
+                        let [a, b, c, d] = area;
+                        for strip in [[a,b,c,s], [a,n,c,d], [a,s,w,n], [e,s,c,n]] {
+                            if strip[0] < strip[2] && strip[1] < strip[3] {
+                                collect(strip, &mut wanted, COUNT);
+                            }
+                            if wanted.len() > COUNT { break; }
+                        }
+                        if wanted.len() <= COUNT {
+                            coverage = Some(area);
+                            break;
+                        }
+                        wanted.clone_from(&core);
+                    }
+                }
+                break;
+            }
+            bias += 1;
+        }
+        Self { wanted, required, bias, coverage }
+    }
 }
 
 impl Pages {
     pub fn new(texture: &wgpu::Texture) -> Self {
         Self {
+            snapshot: None,
+            planning: None,
             wanted: BTreeSet::new(),
             required: BTreeSet::new(),
             bias: 0,
+            last_complete_scale: 0.,
             job: None,
             ink: texture.clone(),
             capacity: 0,
@@ -164,6 +432,7 @@ impl Pages {
             recent: BTreeMap::new(),
             generation: 0,
             last: None,
+            warming: None,
             coverage: None,
         }
     }
@@ -172,8 +441,37 @@ impl Pages {
     // belongs to the renderer and is already needed by the other mode.
     pub fn suspend(&mut self, poses: &wgpu::Texture) {
         self.ink = poses.clone();
+        self.invalidate();
+    }
+
+    pub fn invalidate(&mut self) {
+        self.snapshot = None;
+        self.planning = None;
         self.last = None;
+        self.warming = None;
         self.coverage = None;
+    }
+
+    // Hold a moving target long enough for the asynchronous scan to finish.
+    // Coalesce wheel notches, but switch to the actual view immediately at rest.
+    pub fn warm_view(&mut self, target: Option<&Camera>) -> Option<Camera> {
+        let Some(next) = target else {
+            self.warming = None;
+            return None;
+        };
+        if self.warming.as_ref().is_none_or(|old| {
+            let band = |mpp: f64| {
+                let start = crate::flag_territory::FLAG_START_MPP;
+                if mpp < start * 1.5 { 0 } else if mpp < start * 2. { 1 } else { 2 }
+            };
+            self.planning.is_none() && (!self.missing_visible()
+                || band(next.mpp) != band(old.mpp)
+                || !(0.625..1.6).contains(&(next.mpp / old.mpp))
+                || old.axes[2].iter().zip(next.axes[2]).any(|(a,b)| (a-b).abs()*EARTH > old.mpp*64.))
+        }) {
+            self.warming = Some(next.clone());
+        }
+        self.warming.clone()
     }
 
     pub fn usage(&self) -> [usize; 3] {
@@ -181,15 +479,24 @@ impl Pages {
     }
 
     pub fn missing_visible(&self) -> bool {
-        self.required
+        self.planning.is_some() || self.required
             .iter()
             .any(|key| !self.resident.contains_key(key))
     }
 
     pub fn pending(&self) -> bool {
-        self.wanted
+        self.planning.is_some() || self.wanted
             .iter()
             .any(|key| !self.resident.contains_key(key))
+    }
+
+    pub fn remember_complete_scale(&mut self, camera: &Camera, legacy: bool) {
+        if self.missing_visible() || camera.mpp < crate::flag_territory::FLAG_START_MPP { return; }
+        let start = crate::flag_territory::FLAG_START_MPP;
+        let mpp = if camera.blend() == 1. && camera.mpp < 2. * start && !legacy {
+            if camera.mpp < 1.5 * start { start } else { 1.5 * start }
+        } else { camera.mpp };
+        self.last_complete_scale = mpp as f32 * (self.bias as f32 * 0.25).exp2();
     }
 
     pub fn update(
@@ -200,7 +507,6 @@ impl Pages {
         flags: &[FlagUniform],
         camera: &Camera,
         size: [u32; 2],
-        changed: bool,
         resolved: bool,
         legacy: bool,
     ) {
@@ -210,24 +516,13 @@ impl Pages {
         if flags.is_empty() {
             return;
         }
-        if !changed
-            && self.last.as_ref().is_some_and(|(v, c)| {
-                *v == version
-                    && c.mpp == camera.mpp
-                    && c.screen_offset_x == camera.screen_offset_x
-                    && c.axes.iter().zip(camera.axes).all(|(a, b)| {
-                        a.iter()
-                            .zip(b)
-                            .all(|(x, y)| (x - y).abs() * EARTH < 8. * camera.mpp)
-                    })
-            })
-        {
+        let key = ViewKey { version, size, camera: camera.clone() };
+        if self.planning.is_none() && self.last.as_ref().is_some_and(|old| old.covers(&key)) {
             if self.pending() {
                 self.advance(device, queue, flags, false);
             }
             return;
         }
-        self.last = Some((version, camera.clone()));
         let [lon, lat] = camera.coordinates();
         let mut bounds = [lon, lat, lon, lat];
         let [w, h] = size.map(f64::from);
@@ -306,7 +601,6 @@ impl Pages {
         // A completed, fully covered rectangle remains valid across pans and
         // fractional zooms at this SVG scale. Never reuse a truncated request.
         if local
-            && !changed
             && !self.pending()
             && self.coverage.is_some_and(|(v, scale, area)| {
                 v == version
@@ -317,249 +611,51 @@ impl Pages {
                     && area[3] >= bounds[3]
             })
         {
+            self.last = Some(key);
             return;
         }
-        self.coverage = None;
-        // Conservatively cull hidden globe runs before budgeting SVG ink.
-        // The chord to any point of a run is bounded by its angular radius.
-        let (axes, origin) = camera.projection(size);
-        let radius = EARTH / camera.mpp;
-        let visible = |[a, b, c, d]: [f32; 4]| {
-            if camera.blend() == 1. {
-                return true;
+        // At most one scan at a time. If the camera moved while the worker
+        // was scanning, submit only the latest view, discarding any obsolete result.
+        let ready = if let Some((requested, rx)) = &self.planning {
+            match rx.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => return,
+                Ok(plan) if requested.covers(&key) => Some(plan),
+                _ => None,
             }
-            let [a, b, c, d] = [a, b, c, d].map(f64::from);
-            let v = crate::camera::frame([(a + c) * 0.5, (b + d) * 0.5])[2];
-            let [x, y, z] = axes.map(|axis| crate::camera::dot(axis, v));
-            let margin = ((c - a) + (d - b)).to_radians() * 0.5 + 40. / radius;
-            let px = origin[0] + x * radius;
-            let py = origin[1] - y * radius;
-            z >= -margin
-                && px >= -margin * radius
-                && px <= w + margin * radius
-                && py >= -margin * radius
-                && py <= h + margin * radius
+        } else { None };
+        let Some(Plan { wanted, required, bias, coverage }) = ready else {
+            if self.snapshot.as_ref().is_none_or(|(v, _)| *v != version) {
+                self.snapshot = Some((version, Arc::new(frames.flag_snapshot(resolved))));
+            }
+            let frames = self.snapshot.as_ref().unwrap().1.clone();
+            let flags = flags.to_vec();
+            let camera = camera.clone();
+            let (tx, rx) = mpsc::channel();
+            self.planning = Some((key, rx));
+            rayon::spawn(move || {
+                let plan = Plan::build(&frames, &flags, &camera, size, legacy, local, ink_mpp, bounds, ahead);
+                let _ = tx.send(plan);
+            });
+            return;
         };
-        let mut wanted = BTreeSet::new();
-        let mut required = BTreeSet::new();
-        // Quantize the SVG scale in quarter octaves. Page coordinates and
-        // raster origin never depend on the camera's fractional pixel phase.
-        let mut bias = 0u32;
-        loop {
-            wanted.clear();
-            // Adjacent rows of one country often cover the same atlas pages.
-            // Reuse only identical geographic frames and fully covered ranges.
-            let mut projections = [None::<Projection>; 256];
-            let mut covered = [None; 256];
-
-            let mut collect = |area, wanted: &mut BTreeSet<Key>, limit: usize| {
-                covered.fill(None);
-                let mut emit = |owner: usize,
-                                [west, south, mut east, north]: [f32; 4],
-                                [a, b, c, d]: [f32; 4]| {
-                    let [source, aspect, pennant, _] = flags[owner].vector;
-                    if source == 0. || !visible([a, b, c, d]) {
-                        return true;
-                    }
-                    let frame = [west, south, east, north];
-                    let Projection {
-                        center,
-                        mid,
-                        metric,
-                        height,
-                        level,
-                        scale,
-                        pad,
-                        ..
-                    } = match projections[owner] {
-                        Some(p) if p.frame == frame => p,
-                        _ => {
-                            if west > east {
-                                east += 360.;
-                            }
-                            let mut mid = (north + south) * 0.5;
-                            let mut center = (west + east) * 0.5;
-                            let mut height = north - south;
-                            let mut width = east - west;
-                            // Use the authored home-field placement only on
-                            // the component containing its anchor (see fixed_flag).
-                            let [sx, sy, ox, oy] = flags[owner].transform;
-                            if sx > 1. && sy > 1. {
-                                let [w, s, e, n] = flags[owner].bounds;
-                                let x = (e + w) * 0.5 - ox * (e - w) / sx;
-                                let y = (n + s) * 0.5 + oy * (n - s) / sy;
-                                if (west..=east).contains(&x) && (south..=north).contains(&y) {
-                                    center = x;
-                                    mid = y;
-                                    width = (e - w) / sx;
-                                    height = (n - s) / sy;
-                                }
-                            }
-                            let metric = mid.to_radians().cos().max(0.001);
-                            let width_as_height = width * metric / aspect;
-                            let height = if pennant > 0. {
-                                mid -= 0.05 * (north - south);
-                                0.32 * (north - south).min(width_as_height)
-                            } else {
-                                height.max(width_as_height)
-                            }
-                            .max(0.000001);
-                            let pixels = height * 111195. / ink_mpp as f32;
-                            let level = ((pixels.log2() * 4.).ceil() as u32)
-                                .min(63)
-                                .saturating_sub(bias);
-                            let scale = (level as f32 * 0.25).exp2();
-                            let pad = (scale / pixels.max(1.) * 6.).min(16.);
-                            let p = Projection {
-                                frame,
-                                center,
-                                mid,
-                                metric,
-                                height,
-                                level,
-                                scale,
-                                pad,
-                            };
-                            projections[owner] = Some(p);
-                            p
-                        }
-                    };
-                    let delta = 360. * ((center - (a + c) * 0.5) / 360.).round();
-                    let x =
-                        |l: f32| ((l + delta - center) * metric / height + aspect * 0.5) * scale;
-                    let y = |l: f32| ((mid - l) / height + 0.5) * scale;
-                    let pages = |lo: f32, hi: f32, max: f32| {
-                        let last = (max.floor() - 1.).max(0.);
-                        ((lo - pad).clamp(0., last) as u32 / SIDE)
-                            ..=((hi + pad).clamp(0., last) as u32 / SIDE)
-                    };
-                    let xs = pages(x(a), x(c), aspect * scale);
-                    let ys = pages(y(d), y(b), scale);
-                    if let Some((z, left, right, top, bottom)) = covered[owner] {
-                        if level == z
-                            && *xs.start() >= left
-                            && *xs.end() <= right
-                            && *ys.start() >= top
-                            && *ys.end() <= bottom
-                        {
-                            return true;
-                        }
-                    }
-                    let mut rect = (level, *xs.start(), *xs.end(), *ys.start(), *ys.end());
-                    if let Some((z, left, right, top, bottom)) = covered[owner] {
-                        // Merge only complete rectangles. A bounding box across
-                        // a gap would suppress requests for unseen flag texels.
-                        if level == z
-                            && rect.3 == top
-                            && rect.4 == bottom
-                            && rect.1 <= right + 1
-                            && rect.2 + 1 >= left
-                        {
-                            rect.1 = rect.1.min(left);
-                            rect.2 = rect.2.max(right);
-                        } else if level == z
-                            && rect.1 == left
-                            && rect.2 == right
-                            && rect.3 <= bottom + 1
-                            && rect.4 + 1 >= top
-                        {
-                            rect.3 = rect.3.min(top);
-                            rect.4 = rect.4.max(bottom);
-                        }
-                    }
-                    covered[owner] = Some(rect);
-                    for iy in ys {
-                        for ix in xs.clone() {
-                            wanted.insert(Key {
-                                source: source as usize,
-                                level,
-                                x: ix,
-                                y: iy,
-                            });
-                            if wanted.len() > limit {
-                                return false;
-                            }
-                        }
-                    }
-                    true
-                };
-                if legacy {
-                    for (owner, pose) in flags.iter().enumerate() {
-                        if pose.vector[0] == 0. {
-                            continue;
-                        }
-                        let mut bbox = pose.bounds;
-                        if bbox[0] > bbox[2] {
-                            bbox[2] += 360.;
-                        }
-                        if !emit(owner, pose.bounds, bbox) {
-                            break;
-                        }
-                    }
-                } else {
-                    frames.flag_spans(area, resolved, &mut emit);
-                }
-            };
-            collect(bounds, &mut wanted, COUNT);
-            if wanted.len() <= COUNT {
-                if camera.mpp >= start {
-                    required.clone_from(&wanted);
-                }
-                // Cover all edges symmetrically. On dense coastlines back
-                // off the margin instead of dropping the southern rows.
-                if local && wanted.len() < COUNT && bias == 0 {
-                    let core = wanted.clone();
-                    let [w, s, e, n] = bounds;
-                    for fraction in [1., 0.4, 0.15] {
-                        let area =
-                            std::array::from_fn(|i| bounds[i] + fraction * (ahead[i] - bounds[i]));
-                        // Extend only the four margins. Rewalking the whole
-                        // visible mask on every zoom step stalls dense views.
-                        let [a, b, c, d] = area;
-                        for strip in [[a,b,c,s], [a,n,c,d], [a,s,w,n], [e,s,c,n]] {
-                            if strip[0] < strip[2] && strip[1] < strip[3] {
-                                collect(strip, &mut wanted, COUNT);
-                            }
-                            if wanted.len() > COUNT { break; }
-                        }
-                        if wanted.len() <= COUNT {
-                            self.coverage = Some((version, ink_mpp, area));
-                            break;
-                        }
-                        wanted.clone_from(&core);
-                    }
-                }
-                break;
-            }
-            bias += 1;
-        }
+        self.planning = None;
+        self.last = Some(key);
+        self.coverage = coverage.map(|area| (version, ink_mpp, area));
         self.required = required;
-        // Hysteresis keeps a short pan from reallocating the atlas.
-        // A return to the whole globe releases the larger allocation.
-        let far = camera.mpp >= 10_000. && wanted.len() <= FAR_COUNT;
-        let capacity = if far && (self.capacity <= FAR_COUNT || wanted.len() <= FAR_COUNT - 32) {
-            FAR_COUNT
-        } else {
-            COUNT
-        };
-        let shrinking = capacity < self.capacity;
+        // Page numbers are logical. Only packed bytes allocate GPU space.
+        // Keep hot fragments across a return to the globe or a mode switch.
         let restore = self.ink.width() == 16;
-        if shrinking || restore {
-            self.resident.retain(|key, _| wanted.contains(key));
-            self.packed.retain(|key, _| wanted.contains(key));
-            self.recent.retain(|key, _| wanted.contains(key));
-        }
-        self.capacity = capacity;
-        if shrinking || restore {
+        self.capacity = COUNT;
+        if restore {
             self.repack(device, queue, flags, 0);
         }
-        if self.wanted != wanted || self.bias != bias || shrinking || restore {
+        if self.wanted != wanted || self.bias != bias || restore {
             self.generation += 1;
             for key in self.resident.keys().filter(|k| wanted.contains(k)) {
                 self.recent.insert(*key, self.generation);
             }
             self.wanted = wanted;
-            let rebias = self.bias != bias || shrinking || restore;
+            let rebias = self.bias != bias || restore;
             self.bias = bias;
             self.advance(device, queue, flags, rebias);
         } else if self.pending() {
@@ -602,7 +698,10 @@ impl Pages {
         if let Some((trees, batches)) = self.job.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.job = None;
             self.trees = trees;
-            for batch in batches {
+            // A worker returns many small SVG groups. Compute free ranges
+            // once for their combined upload, not once per drawing.
+            {
+                let batch: Batch = batches.into_iter().flatten().collect();
                 // Retain the preceding scale until the incoming pixels actually
                 // need those slots. Never evict an exact current-view page.
                 let incoming = batch

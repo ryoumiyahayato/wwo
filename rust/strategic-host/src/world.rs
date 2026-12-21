@@ -377,6 +377,7 @@ pub struct Pixels {
     pub terrain:Vec<u8>,
     pub cover:Vec<u8>,
     pub city:Vec<u8>,
+    pub city_blocks:Vec<Vec<u8>>,
     pub ids: PoliticalIds,
 }
 
@@ -549,6 +550,7 @@ impl Pixels {
             terrain:pack.block("render/terrain",len*4)?,
             cover:optional(cover&&tile.cover,"render/cover",tile.cover_size())?,
             city,
+            city_blocks:Vec::new(),
             ids,
         })
     }

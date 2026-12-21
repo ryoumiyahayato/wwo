@@ -18,7 +18,6 @@ use crate::{
 };
 
 const INK: [u8; 4] = [241, 230, 206, 255];
-const SUBTLE: [u8; 4] = [190, 185, 166, 255];
 const GOLD: [u8; 4] = [183, 151, 95, 255];
 const DARK: [u8; 4] = [13, 23, 31, 250];
 
@@ -41,6 +40,7 @@ pub struct State {
     strategic: Option<Option<ResourceKind>>,
     strategic_offset: usize,
     overlay: RefCell<Option<CachedOverlay>>,
+    overview: RefCell<Option<(Camera, [u32; 2], i32, Mode, Mesh)>>,
     category_offset: usize,
     category: Option<Category>,
     kind: Option<ResourceType>,
@@ -72,6 +72,19 @@ enum Selection {
 }
 
 impl State {
+    pub fn draw_overview(&self, camera: &Camera, size: [u32; 2], year: i32, mode: Mode, map: &mut Mesh) {
+        let mut cache = self.overview.borrow_mut();
+        if let Some((previous, viewport, date, layer, mesh)) = cache.as_ref() {
+            if previous == camera && *viewport == size && *date == year && *layer == mode {
+                map.append(mesh);
+                return;
+            }
+        }
+        let mesh = resource_overlay::overview(camera, size, year, mode);
+        map.append(&mesh);
+        *cache = Some((camera.clone(), size, year, mode, mesh));
+    }
+
     pub fn new(data: &Path) -> Self {
         Self { suitability: suitability::Directory::open(data), strategic: Some(None), ..Self::default() }
     }
@@ -514,16 +527,19 @@ fn format_reserve(precious: bool, milli: u64, english: bool) -> String {
 pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32; 2],
     year: i32, panel: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
     let [x, y, w, h] = bounds(size);
-    panel.rect(x, y, w, h, DARK);
-    panel.rect(x, y, w, 1., GOLD);
-    panel.rect(x, y + h - 1., w, 1., GOLD);
+    let theme = crate::skin1900::palette();
+    crate::skin1900::panel(panel, [x, y, w, h]);
     let skin = formal.skin;
     let title = |labels: [&str; 2]| skin.choose(labels[0], labels[1]).to_owned();
     let label = |text: &mut Mesh, value: &str, dy: f32, ink| skin.text(text, value, 0, [x + 12., y + dy], w - 24., ink);
     let command = |area, name: &str, action, active, panel: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>|
         formal.row(panel, text, hits, area, name, Some(Action::Resources(action)), active);
-    label(text, skin.choose("资源分布", "Resources"), 8., INK);
-    command([x + w - 74., y + 7., 62., 25.], skin.choose("关闭", "Close"), Command::Toggle, false, panel, text, hits);
+    let back = |panel: &mut Mesh, hits: &mut Vec<Hit>, top, action| {
+        crate::formal_ui::back_button(panel, hits, [x + 12., top, 38., 25.], Action::Resources(action));
+    };
+    label(text, skin.choose("资源分布", "Resources"), 8., theme.gold);
+    crate::formal_ui::close_button(panel, hits, [x + w - 12., y + 7.], Action::Resources(Command::Toggle));
+    crate::skin1900::rule(panel, x + 12., y + 36., w - 24.);
     if let Some(filter) = state.strategic {
         let half = (w - 29.) * 0.5;
         command([x + 12., y + 41., half, 25.], skin.choose("战略资源总览", "Overview"),
@@ -542,8 +558,8 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             panel.rect(left + column - 8., top + 7., 3., 11., kind.color());
         }
         if let Some((track, thumb)) = scrollbar {
-            panel.rect(track[0], track[1], track[2], track[3], DARK);
-            panel.rect(thumb[0] + 3., thumb[1], thumb[2] - 6., thumb[3], GOLD);
+            panel.rect(track[0], track[1], track[2], track[3], theme.shade);
+            panel.rect(thumb[0] + 3., thumb[1], thumb[2] - 6., thumb[3], theme.gold);
         }
         let footer = drawer[1] + drawer[3] - y + 8.;
         let cached = state.overlay.borrow();
@@ -553,23 +569,23 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             .and_then(|hit| hit.reserve_milli.map(|value| (hit, value)));
         if let Some((hit, reserve)) = hovered {
             let scope = if hit.cluster_count > 1 { skin.choose("代表矿藏 · ", "Representative · ") } else { "" };
-            label(text, &format!("{scope}{} · {}", title(hit.kind.name()), hit.place_name), footer, INK);
+            label(text, &format!("{scope}{} · {}", title(hit.kind.name()), hit.place_name), footer, theme.ivory);
             let amount = format!("{}  {}", skin.choose("剩余已探明储量", "Proven reserves left"),
                 reserve_text(hit.kind, reserve, skin.english()));
             let scale = ((w - 24.) / skin.width(&amount, 0).max(1.)).min(1.);
-            skin.text_scaled(text, &amount, 0, [x + 12., y + footer + 22., w - 24.], INK, scale, false);
+            skin.text_scaled(text, &amount, 0, [x + 12., y + footer + 22., w - 24.], theme.ivory, scale, false);
         } else {
-            label(text, skin.choose("色块为土地覆盖，空心为开局未开发", "Land cover · Hollow if idle in 1900"), footer, SUBTLE);
-            label(text, skin.choose("悬停矿藏查看剩余已探明储量", "Hover a deposit for proven reserves"), footer + 22., SUBTLE);
+            label(text, skin.choose("色块为土地覆盖，空心为开局未开发", "Land cover · Hollow if idle in 1900"), footer, theme.muted);
+            label(text, skin.choose("悬停矿藏查看剩余已探明储量", "Hover a deposit for proven reserves"), footer + 22., theme.muted);
         }
         if let Some(cached) = cached.as_ref().filter(|_| footer + 66. <= h) {
             let stats = &cached.snapshot.stats;
             label(text, &format!("{} {} / {} · {} {}", skin.choose("标记", "Markers"),
                 stats.drawn_markers, stats.marker_budget, skin.choose("标签", "Labels"),
-                cached.snapshot.labels.len()), footer + 44., SUBTLE);
+                cached.snapshot.labels.len()), footer + 44., theme.muted);
         }
         if footer + 88. <= h {
-            label(text, skin.choose("渔港显示邻近海岸资源", "Ports show nearby coastal potential"), footer + 66., SUBTLE);
+            label(text, skin.choose("渔港显示邻近海岸资源", "Ports show nearby coastal potential"), footer + 66., theme.muted);
         }
         return;
     }
@@ -583,18 +599,18 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 &title(category.name()), Command::Category(category), false, panel, text, hits);
         }
         if let Some((track,thumb)) = scrollbar {
-            panel.rect(track[0],track[1],track[2],track[3],DARK);
-            panel.rect(thumb[0]+3.,thumb[1],thumb[2]-6.,thumb[3],GOLD);
+            panel.rect(track[0],track[1],track[2],track[3],theme.shade);
+            panel.rect(thumb[0]+3.,thumb[1],thumb[2]-6.,thumb[3],theme.gold);
         }
-        command([x + 12., y + h - 31., w - 24., 25.], skin.choose("战略资源总览", "Strategic overview"),
-            Command::Strategic(None), false, panel, text, hits);
+        back(panel, hits, y + h - 31., Command::Strategic(None));
+        skin.text(text, skin.choose("详细资源目录", "Detailed catalogue"), 0, [x + 58., y + h - 29.], w - 70., theme.muted);
         return;
     };
     if let Some(field) = state.agriculture {
         let column = (w - 29.) * 0.5;
         if let Some(crop_view) = &state.crop {
-            command([x + 12., y + 41., 105., 25.], skin.choose("农业资源", "Agriculture"), Command::Agriculture(field), false, panel, text, hits);
-            skin.text(text, skin.choose("作物适宜性", "Crop suitability"), 0, [x + 127., y + 43.], w - 139., INK);
+            back(panel, hits, y + 41., Command::Agriculture(field));
+            skin.text(text, skin.choose("作物适宜性", "Crop suitability"), 0, [x + 58., y + 43.], w - 70., theme.ivory);
             match crop_view {
                 CropView::Directory(page) => {
                     const PER_PAGE: usize = 8;
@@ -623,35 +639,35 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                                 &title(name), Command::Suitability(band.index, scenario), band.scenario == scenario, panel, text, hits);
                         }
                     }
-                    label(text, skin.choose("1961–1990 气候 · 低投入", "1961–1990 climate · Low inputs"), 135., SUBTLE);
+                    label(text, skin.choose("1961–1990 气候 · 低投入", "1961–1990 climate · Low inputs"), 135., theme.muted);
                     let strip = (w - 24.) / 8.;
                     for (i, color) in SUITABILITY_COLORS.into_iter().enumerate() {
                         panel.rect(x + 12. + i as f32 * strip, y + 160., strip, 8., color);
                     }
-                    label(text, skin.choose("1 最高 · 8 不适宜", "1 Highest · 8 Unsuitable"), 174., SUBTLE);
-                    label(text, skin.choose("透明 · 无资料或水域", "Clear · Water or no data"), 195., SUBTLE);
+                    label(text, skin.choose("1 最高 · 8 不适宜", "1 Highest · 8 Unsuitable"), 174., theme.muted);
+                    label(text, skin.choose("透明 · 无资料或水域", "Clear · Water or no data"), 195., theme.muted);
                     if let Some(Selection::Agricultural(cell)) = state.selected {
                         let class = match band.class_at(cell) {
                             Some(9) => skin.choose("水域", "Water").to_owned(),
                             Some(class) => format!("{} {class} / 8", skin.choose("适宜性等级", "Suitability class")),
                             None => skin.choose("无资料", "No data").to_owned(),
                         };
-                        label(text, &class, 217., INK);
+                        label(text, &class, 217., theme.ivory);
                         if h >= 266. {
-                            label(text, &cell.to_string(), 239., SUBTLE);
+                            label(text, &cell.to_string(), 239., theme.muted);
                         }
                     }
                 }
                 CropView::Unreadable => {
                     command([x + 12., y + 73., column, 25.], skin.choose("选择作物", "Choose crop"),
                         Command::Crops(0), false, panel, text, hits);
-                    label(text, skin.choose("无法读取作物数据", "Crop data could not be read"), 110., SUBTLE);
+                    label(text, skin.choose("无法读取作物数据", "Crop data could not be read"), 110., theme.muted);
                 }
             }
             return;
         }
-        command([x + 12., y + 41., 105., 25.], &title(category.name()), Command::Category(category), false, panel, text, hits);
-        skin.text(text, skin.choose("农业资源", "Agriculture"), 0, [x + 127., y + 43.], w - 139., INK);
+        back(panel, hits, y + 41., Command::Category(category));
+        skin.text(text, skin.choose("农业资源", "Agriculture"), 0, [x + 58., y + 43.], w - 70., theme.ivory);
         let fields = [Field::Cropland, Field::Grazing, Field::Pasture, Field::Irrigated, Field::Rainfed, Field::Rice];
         for (i, choice) in fields.into_iter().enumerate() {
             command([x + 12. + (column + 5.) * (i % 2) as f32, y + 73. + (i / 2) as f32 * 29., column, 25.],
@@ -662,26 +678,26 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 Command::Crops(0), false, panel, text, hits);
             29.
         };
-        label(text, skin.choose("1900 年估算 · 5 角分网格", "1900 estimates · 5 arc-minute cells"), 163. + offset, SUBTLE);
-        label(text, skin.choose("深灰 · 零   透明 · 无资料", "Gray · zero   Clear · no data"), 185. + offset, SUBTLE);
+        label(text, skin.choose("1900 年估算 · 5 角分网格", "1900 estimates · 5 arc-minute cells"), 163. + offset, theme.muted);
+        label(text, skin.choose("深灰 · 零   透明 · 无资料", "Gray · zero   Clear · no data"), 185. + offset, theme.muted);
         if let Some(Selection::Agricultural(id)) = state.selected {
             let amount = |value: Option<f32>| value.map_or_else(
                 || skin.choose("无资料", "No data").to_owned(),
                 |area| format!("{area:.2} ha"),
             );
-            label(text, &format!("{}  {}", title(field.name()), amount(id.hectares(field))), 208. + offset, INK);
+            label(text, &format!("{}  {}", title(field.name()), amount(id.hectares(field))), 208. + offset, theme.ivory);
             if h >= 251. + offset {
-                label(text, &format!("{}  {}", skin.choose("陆地", "Land"), amount(id.hectares(Field::Land))), 230. + offset, SUBTLE);
+                label(text, &format!("{}  {}", skin.choose("陆地", "Land"), amount(id.hectares(Field::Land))), 230. + offset, theme.muted);
             }
             if h >= 298. + offset {
-                label(text, &format!("{}  {:.2} ha", skin.choose("网格总面积", "Cell area"), id.area_ha()), 252. + offset, SUBTLE);
-                label(text, &id.to_string(), 274. + offset, SUBTLE);
+                label(text, &format!("{}  {:.2} ha", skin.choose("网格总面积", "Cell area"), id.area_ha()), 252. + offset, theme.muted);
+                label(text, &id.to_string(), 274. + offset, theme.muted);
             }
         }
         return;
     }
-    command([x + 12., y + 41., 83., 25.], skin.choose("类别", "Categories"), Command::Categories, false, panel, text, hits);
-    skin.text(text, &title(category.name()), 0, [x + 106., y + 43.], w - 117., INK);
+    back(panel, hits, y + 41., Command::Categories);
+    skin.text(text, &title(category.name()), 0, [x + 58., y + 43.], w - 70., theme.ivory);
     let column = (w - 29.) * 0.5;
     let mut count: usize = 0;
     for (i, kind) in ResourceType::ALL.iter().copied().filter(|kind| kind.category() == category).enumerate() {
@@ -783,7 +799,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     }
     for line in lines {
         if dy + 20. > h { break; }
-        label(text, &line, dy, SUBTLE);
+        label(text, &line, dy, theme.muted);
         dy += 22.;
     }
 }

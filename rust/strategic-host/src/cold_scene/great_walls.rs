@@ -124,9 +124,9 @@ fn trace(
 pub(super) struct Walls {
     lines: [Vec<Node>; 2],
     vertices: wgpu::Buffer,
-    spans: [Range<u32>; 4],
+    spans: [Range<u32>; 6],
     instances: wgpu::Buffer,
-    batches: [Vec<Matrix>; 4],
+    batches: [Vec<Matrix>; 6],
     pipeline: wgpu::RenderPipeline,
 }
 
@@ -150,11 +150,12 @@ impl Walls {
             contents: bytemuck::cast_slice(&mesh),
             usage: wgpu::BufferUsages::VERTEX,
         });
-        let capacity = lines
-            .iter()
-            .flatten()
-            .map(|n| usize::from(n.connects) + usize::from(n.tower.is_some()))
-            .sum::<usize>();
+        let capacity = lines.iter().map(|line| {
+            let spans = line.iter().filter(|n| n.connects).count();
+            let towers = line.iter().filter(|n| n.tower.is_some()).count();
+            let runs = line.windows(2).filter(|w| !w[0].connects && w[1].connects).count();
+            spans + towers + 2 * runs
+        }).sum::<usize>();
         let instances = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Frontier spans and towers"),
             size: (capacity.max(1) * size_of::<Matrix>()) as u64,
@@ -225,19 +226,28 @@ impl Walls {
                 {
                     continue;
                 }
-                let flat = |d: DVec2| DVec2::new(d.x, d.y / view.cos).normalize_or_zero();
+                let flat = |d: DVec2| DVec2::new(d.x, d.y / view.cos);
                 let screen = |d: DVec2| axis(DVec2::new(d.x, d.y * view.cos) * px);
-                let dir = flat(b - a);
+                let span = flat(b - a);
+                let Some(dir) = span.try_normalize() else { continue; };
                 let join = |other: DVec2| {
-                    let m = (dir + other).normalize_or_zero();
-                    screen(m.perp() / m.dot(dir).max(0.65))
+                    // Bound each corner to its own half of the shorter span.
+                    // Both sides compute the same limit, even on a switchback.
+                    let unit = other.normalize_or_zero();
+                    let m = (dir + unit).normalize_or_zero();
+                    let cosine = ((1. + dir.dot(unit)) * 0.5).max(0.).sqrt();
+                    let sine = ((1. - dir.dot(unit)) * 0.5).max(0.).sqrt();
+                    let limit = 0.96 * span.length().min(other.length());
+                    screen(m.perp() / cosine.max(0.65).max(px * sine / limit.max(1e-6)))
                 };
-                let left = if i >= 2 && line[i - 1].connects {
+                let previous = line[i - 1].connects;
+                let next = line.get(i + 1).filter(|n| n.connects);
+                let left = if previous {
                     join(flat(a - project(&line[i - 2]).unwrap_or(a)))
                 } else {
                     screen(dir.perp())
                 };
-                let right = if let Some(n) = line.get(i + 1).filter(|n| n.connects) {
+                let right = if let Some(n) = next {
                     join(flat(project(n).unwrap_or(b) - b))
                 } else {
                     screen(dir.perp())
@@ -253,7 +263,21 @@ impl Walls {
                         row(origin, fade),
                     ])
                 };
-                self.batches[kind * 2].push(matrix(clip(a), axis(b - a), left, right, alpha));
+                // Store both absolute clip endpoints. Reconstructing the far one
+                // by adding a rounded delta risks a depth seam at every joint.
+                let course = |a, b, left, right| {
+                    let mut m = matrix(clip(a), clip(b), left, right, alpha);
+                    m.0[1][0] = if kind == 0 { view.mpp as f32 } else { -1. };
+                    m
+                };
+                let base = kind * 3;
+                self.batches[base].push(course(a, b, left, right));
+                if !previous {
+                    self.batches[base + 2].push(course(a, a - (b - a), left, left));
+                }
+                if next.is_none() {
+                    self.batches[base + 2].push(course(b, b + (b - a), right, right));
+                }
                 if let Some(no) = node.tower {
                     // Preserve a legible run of curtain between towers. Fade
                     // alternate nodes as projected intervals fall below 20 px.
@@ -262,7 +286,7 @@ impl Walls {
                     let fade = camera::smooth(17., 24., spacing);
                     if fade > 0. {
                         let across = screen(dir.perp());
-                        self.batches[kind * 2 + 1].push(matrix(
+                        self.batches[base + 1].push(matrix(
                             clip(b),
                             screen(dir),
                             across,

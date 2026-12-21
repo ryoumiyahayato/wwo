@@ -429,8 +429,29 @@ impl Crossings {
         Ok(out)
     }
 
-    // Keep disconnected pieces separate. A ferry is traversable on the map
-    // only when this exact pair of dry ends matches a bound span, either way.
+    // A ferry is traversable on the map only when this exact pair of dry
+    // ends matches a bound bridge, either way.
+    fn bridge_between(&self, a: &Leg, b: &Leg) -> Option<f64> {
+        if b.leg != a.leg + 2 { return None; }
+        let (banks, height) = self.bindings.get(&a.edge_id)?.get(&(a.leg + 1))?;
+        let from = *a.lon_lat.last()?;
+        let to = b.lon_lat[0];
+        let same = |x, y| radial(x).distance(radial(y)) * EARTH < 2.;
+        ((same(from, banks[0]) && same(to, banks[1]))
+            || (same(from, banks[1]) && same(to, banks[0]))).then_some(*height)
+    }
+
+    // Use all dry pieces after both station trims, including the shorter
+    // pieces that are unsuitable for a train's turn-around.
+    pub(super) fn overview_rails(&self, legs: &[Leg], scene: &mut crate::transport_scene::TransportScene) {
+        for group in legs.chunk_by(|a, b| a.edge_id == b.edge_id) {
+            if group[0].grade_1900.unwrap_or(0) < 2 { continue; }
+            let parts = group.chunk_by(|a, b| self.bridge_between(a, b).is_some())
+                .map(|part| part.iter().flat_map(|leg| leg.lon_lat.iter().copied()));
+            scene.install_rail(&group[0].edge_id, parts);
+        }
+    }
+
     pub(super) fn rail_paths<'a>(
         &self, legs: &'a [Leg], departures: &std::collections::BTreeSet<&str>,
     ) -> BTreeMap<&'a str, traffic::Track> {
@@ -447,17 +468,7 @@ impl Crossings {
                 let (a, b) = (&pair[0], &pair[1]);
                 let from = *a.lon_lat.last().unwrap();
                 let to = b.lon_lat[0];
-                let same = |x, y| radial(x).distance(radial(y)) * EARTH < 2.;
-                let span = self
-                    .bindings
-                    .get(id)
-                    .and_then(|map| map.get(&(a.leg + 1)))
-                    .filter(|(banks, _)| {
-                        b.leg == a.leg + 2
-                            && ((same(from, banks[0]) && same(to, banks[1]))
-                                || (same(from, banks[1]) && same(to, banks[0])))
-                    });
-                if let Some(&(_, height)) = span {
+                if let Some(height) = self.bridge_between(a, b) {
                     path.extend(&[from, to], height);
                     path.extend(&b.lon_lat, 0.);
                 } else {

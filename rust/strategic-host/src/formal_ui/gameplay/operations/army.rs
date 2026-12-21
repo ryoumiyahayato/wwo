@@ -202,7 +202,7 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
         } else {
             "选择请调目的地 · 交由签约人议价"
         });
-        button(list, "返回军团", Control::Cancel);
+        back(list, Control::Cancel);
         for place in w.sources().places().values() {
             let Some(destination) = place
                 .lon_lat
@@ -227,7 +227,7 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
     }
     let home = district_name(map, unit.district);
     list.heading(format!("征募地 · {home}"));
-    button(list, "返回军团列表", Control::Tab(Panel::Forces, 0));
+    back(list, Control::Tab(Panel::Forces, 0));
     if let Some(duty) = w.player_field_duty().filter(|_| serving(w, id)) {
         let status = match duty.condition {
             DutyCondition::Active => {
@@ -342,7 +342,7 @@ fn service(list: &mut List, state: &State, w: &InitialWorld, id: &str) {
     let signer = w.army_signatory(id).filter(|p| *p != actor(w));
     if let Some(peer) = signer.filter(|_| w.military_counter_public(&w.armies()[id])) {
         list.heading("与军团签约人议价");
-        list.person(person_name(w, peer), super::super::IVORY);
+        list.person(person_name(w, peer), super::super::palette().ivory);
         let cash = available(w);
         let bid = state.army_cash.min(cash);
         list.note(format!(

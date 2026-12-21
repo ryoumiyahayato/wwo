@@ -1,4 +1,4 @@
-use super::{arc, panel, Command, Display, BRASS, IVORY, MUTED, RIM};
+use super::{arc, back_button, close_button, palette, skin1900, Command, Display};
 use crate::{
     overlay::Mesh,
     ui::{Action, Hit, Mode},
@@ -143,9 +143,6 @@ impl Terms {
     }
 }
 
-const FACE: [u8; 4] = [12, 22, 31, 249];
-const BLUE: [u8; 4] = [66, 80, 96, 255];
-const GREEN: [u8; 4] = [99, 133, 107, 255];
 fn act(c: Control) -> Action {
     Action::Hud(Command::Gameplay(c))
 }
@@ -169,27 +166,36 @@ enum Entry {
     Text(String, [u8; 4]),
     Person(String, [u8; 4]),
     Button(String, Action),
+    Category(String, usize),
+    Parent(String, Action),
     Progress(String, f32),
 }
-struct List(Vec<Entry>);
+#[derive(Default)]
+struct List {
+    entries: Vec<Entry>,
+    back: Option<Control>,
+}
 impl List {
+    fn back(&mut self, c: Control) {
+        self.back = Some(c);
+    }
     fn text(&mut self, v: impl Into<String>) {
-        self.0.push(Entry::Text(v.into(), IVORY));
+        self.entries.push(Entry::Text(v.into(), palette().ivory));
     }
     fn person(&mut self, name: impl Into<String>, color: [u8; 4]) {
-        self.0.push(Entry::Person(name.into(), color));
+        self.entries.push(Entry::Person(name.into(), color));
     }
     fn note(&mut self, v: impl Into<String>) {
-        self.0.push(Entry::Text(v.into(), MUTED));
+        self.entries.push(Entry::Text(v.into(), palette().muted));
     }
     fn heading(&mut self, v: impl Into<String>) {
-        self.0.push(Entry::Text(v.into(), BRASS));
+        self.entries.push(Entry::Text(v.into(), palette().gold));
     }
     fn button(&mut self, v: impl Into<String>, c: Control) {
-        self.0.push(Entry::Button(v.into(), act(c)));
+        self.entries.push(Entry::Button(v.into(), act(c)));
     }
     fn link(&mut self, v: impl Into<String>, cmd: Command) {
-        self.0.push(Entry::Button(v.into(), Action::Hud(cmd)));
+        self.entries.push(Entry::Button(v.into(), Action::Hud(cmd)));
     }
     fn disabled(&mut self, label: impl Into<String>, reason: impl Into<String>) {
         self.note(format!("{} · {}", label.into(), reason.into()));
@@ -215,11 +221,12 @@ impl Display<'_> {
         active: bool,
     ) {
         let [x, y, w, h] = a;
-        self.row(m, t, hits, a, "", Some(action), active);
+        self.button_face(m,a,active,true);
+        hits.push(Hit {area:a,action});
         let margin = if w < 65. { 4. } else { 9. };
         let width = w - 2. * margin;
         let scale = (width / self.skin.width(label, 0).max(1.)).min(1.);
-        self.skin.paragraph(t, label, 0, [x + margin, y + (h - 18. * scale) * 0.5, width + 0.1, h], IVORY, scale);
+        self.skin.text_scaled(t,label,0,[x+margin,y+(h-21.*scale)*0.5,width+0.1],palette().ivory,scale,false);
     }
 
     pub(crate) fn pending_region(&self, name: Option<&str>, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
@@ -261,7 +268,7 @@ impl Display<'_> {
                 return;
             }
         }
-        let mut list = List(Vec::new());
+        let mut list = List::default();
         let title = match desk.drawer {
             Drawer::Closed => return,
             Drawer::Region(i) => {
@@ -283,8 +290,6 @@ impl Display<'_> {
                 "外交与条约"
             }
             Drawer::Register => {
-                list.heading(&world.sources().polities()[world.opening_source()].name_zh);
-                list.person(&world.character().name, IVORY);
                 list.button("科技研发", Control::Open(Drawer::Research));
                 list.button("外交与条约", Control::Open(Drawer::Diplomacy));
                 list.link("人物档案", Command::Page(super::Page::Character));
@@ -311,8 +316,12 @@ impl Display<'_> {
             Drawer::Telegraph => { briefings::draw(self, &mut list, map, world, false); "世界电讯报" }
             Drawer::Crises => {
                 if self.mode == Mode::Political {
-                    list.0.extend(thematic.crisis_controls().into_iter()
-                        .map(|(label, command)| Entry::Button(label.into(), Action::Thematic(command))));
+                    for (label, command) in thematic.crisis_controls() {
+                        list.entries.push(match command {
+                            crate::thematic_map::Command::Overview => Entry::Parent(label.into(), Action::Thematic(command)),
+                            _ => Entry::Button(label.into(), Action::Thematic(command)),
+                        });
+                    }
                 }
                 briefings::draw(self, &mut list, map, world, true);
                 "动荡与危机"
@@ -330,14 +339,14 @@ impl Display<'_> {
         let hovering = (self.cursor[0] as f32 - x).hypot(self.cursor[1] as f32 - y) <= radius;
         let selected = self.hud.desk.drawer == Drawer::Crises;
         medallion_disc(m, [x, y + 2.], radius + 1., [5, 8, 12, 210]);
-        medallion_disc(m, center, radius - 2., if selected || hovering { [40, 48, 52, 255] } else { [16, 29, 40, 255] });
-        for (r, w, color) in [(27., 3., RIM), (26., 1.2, IVORY), (23., 1.4, BRASS), (20.5, 0.8, RIM)] {
+        medallion_disc(m, center, radius - 2., if selected || hovering { palette().accent } else { palette().face });
+        for (r, w, color) in [(27., 3., palette().edge), (26., 1.2, palette().ivory), (23., 1.4, palette().gold), (20.5, 0.8, palette().edge)] {
             arc(m, center, r, 0., TAU, w, color);
         }
         for i in 0..16 {
             let (s, c) = (TAU * (i as f32 + 0.5) / 16.).sin_cos();
             let point = |r| [x + c * r, y + s * r];
-            m.line(point(21.3), point(22.7), 0.8, IVORY);
+            m.line(point(21.3), point(22.7), 0.8, palette().ivory);
         }
 
         // Separate silhouettes stay legible on the native HUD at one pixel per unit.
@@ -346,118 +355,138 @@ impl Display<'_> {
             m.shape(&translated, color);
         };
         // Sword, flame and the two open leaves of the book.
-        shape(&[[14., -15.], [14., -8.], [3., 5.], [0., 3.]], IVORY);
-        shape(&[[1., 1.], [7., 6.], [5., 8.], [-1., 3.]], BRASS);
+        shape(&[[14., -15.], [14., -8.], [3., 5.], [0., 3.]], palette().ivory);
+        shape(&[[1., 1.], [7., 6.], [5., 8.], [-1., 3.]], palette().gold);
         shape(&[[-8., -14.], [-3., -19.], [-4., -13.], [0., -10.], [-2., -5.], [-8., -5.], [-11., -9.]], [215, 142, 69, 255]);
-        shape(&[[-8., -9.], [-5., -12.], [-3., -8.], [-5., -5.], [-8., -6.]], IVORY);
-        shape(&[[-9., -5.], [-3., -5.], [-5., 3.], [-7., 3.]], BRASS);
-        shape(&[[-16., 5.], [-8., 5.], [0., 9.], [0., 17.], [-8., 13.], [-16., 13.]], IVORY);
+        shape(&[[-8., -9.], [-5., -12.], [-3., -8.], [-5., -5.], [-8., -6.]], palette().ivory);
+        shape(&[[-9., -5.], [-3., -5.], [-5., 3.], [-7., 3.]], palette().gold);
+        shape(&[[-16., 5.], [-8., 5.], [0., 9.], [0., 17.], [-8., 13.], [-16., 13.]], palette().ivory);
         shape(&[[0., 9.], [8., 5.], [16., 5.], [16., 13.], [8., 13.], [0., 17.]], [203, 174, 113, 255]);
         for offset in [0., 3.] {
-            m.line([x - 14., y + 7. + offset], [x - 4., y + 9. + offset], 0.75, RIM);
-            m.line([x + 4., y + 9. + offset], [x + 14., y + 7. + offset], 0.75, RIM);
+            m.line([x - 14., y + 7. + offset], [x - 4., y + 9. + offset], 0.75, palette().edge);
+            m.line([x + 4., y + 9. + offset], [x + 14., y + 7. + offset], 0.75, palette().edge);
         }
 
         let count = if active > 999 { "999+".into() } else { active.to_string() };
         let [bx, by] = [x + 18., y - 17.];
-        medallion_disc(m, [bx, by], 10., BRASS);
+        medallion_disc(m, [bx, by], 10., palette().gold);
         medallion_disc(m, [bx, by], 8.7, [108, 41, 41, 255]);
         let scale = (16. / self.skin.width(&count, 0).max(1.)).min(0.62);
         let text_width = self.skin.width(&count, 0) * scale;
-        self.skin.paragraph(t, &count, 0, [bx - text_width * 0.5, by - 6., text_width + 1., 15.], IVORY, scale);
+        self.skin.paragraph(t, &count, 0, [bx - text_width * 0.5, by - 6., text_width + 1., 15.], palette().ivory, scale);
         hits.push(Hit { area: bounds, action: act(Control::FocusCrisis) });
     }
 
+    fn register_line(&self, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>, area: [f32;4],
+        number: usize, label: &str, action: Action) {
+        let [x,y,w,h]=area;
+        let p=palette();
+        let cy=y+h*0.5;
+        let hovered=crate::lobby::contains(area,self.cursor);
+        if hovered {
+            skin1900::button(m,area,true,true);
+        } else {
+            m.rect(x+6.,y+h,w-12.,1.,p.line);
+        }
+        self.center(t,&format!("{number:02}"),5,[x+26.,cy-9.],32.,p.gold);
+        m.rect(x+51.,cy-8.,1.,16.,p.edge);
+        self.skin.text(t,label,0,[x+65.,cy-10.],w-94.,p.ivory);
+        for sign in [-1.,1.] {m.line([x+w-21.,cy+sign*4.],[x+w-17.,cy],1.,p.gold);}
+        hits.push(Hit {area,action});
+    }
+
     fn desk_list(&self, title: &str, list: Option<List>, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
-        let [x, y, w, h] = self.hud.drawer_bounds(self.size);
+        let area @ [x, y, w, h] = self.hud.drawer_bounds(self.size);
+        let desk=&self.hud.desk;
+        let p=palette();
+        let register=desk.drawer==Drawer::Register;
+        let margin=if register {w*0.09} else {22.};
+        let left=x+margin;
+        let width=w-2.*margin;
         hits.push(Hit { area:[-1.,-1.,0.,0.], action: Action::DeskSurface });
-        panel(m, [x, y, w, h], FACE);
-        self.skin
-            .text(t, title, 1, [x + 16., y + 9.], w - 70., IVORY);
-        self.desk_button(
-            m,
-            t,
-            hits,
-            [x + w - 50., y + 8., 39., 25.],
-            "关闭",
-            act(Control::Open(Drawer::Closed)),
-            false,
-        );
+        skin1900::panel(m,area);
+        self.center(t,title,1,[x+w*0.5,y+21.],w-114.,p.ivory);
+        // Keep the control inside the strip excluded from dragging by ui::floating.
+        close_button(m,hits,[x+w-23.,y+21.],act(Control::Open(Drawer::Closed)));
+        skin1900::rule(m,left,y+56.,width);
         let Some(list)=list else {
-            self.mask_record(m,t,[x,y,w,h]);
+            self.mask_record(m,t,area);
             return;
         };
-        let width = w - 32.;
-        let msg = &self.hud.desk.message;
-        let bottom = y + h - if msg.is_empty() { 40. } else { 80. };
-        let mut entries = Vec::new();
-        for row in list.0 {
+        let msg=&desk.message;
+        let bottom=y+h-if msg.is_empty(){51.}else{94.};
+        let mut entries=Vec::new();
+        for row in list.entries {
             match row {
-                Entry::Text(s, color) => {
-                    for line in self.skin.wrapped_lines(&s, 0, width, 1.) {
-                        entries.push(Entry::Text(line, color));
+                Entry::Text(s,color) => {
+                    for line in self.skin.wrapped_lines(&s,0,width,1.) {
+                        entries.push(Entry::Text(line,color));
                     }
                 }
                 other => entries.push(other),
             }
         }
-        self.hud.desk.row_count.set(entries.len());
-        let offset = self.hud.desk.offset.min(entries.len().saturating_sub(1));
-        let mut yy = y + 47.;
-        let mut end = offset;
+        desk.row_count.set(entries.len());
+        let offset=desk.offset.min(entries.len().saturating_sub(1));
+        let mut yy=y+66.;
+        let mut end=offset;
         for entry in &entries[offset..] {
-            let height = match entry {
-                Entry::Text(_, _) => 24.,
-                Entry::Person(name, _) => if self.skin.width(name, 0) <= width - 1. { 24. } else { 44. },
-                _ => 34.,
+            let height=match entry {
+                Entry::Text(_,_)=>24.,
+                Entry::Person(name,_)=>if self.skin.width(name,0)<=width-1. {24.} else {44.},
+                Entry::Button(_,_) if register=>36.,
+                _=>34.,
             };
-            if yy + height > bottom {
-                break;
-            }
+            if yy+height>bottom {break;}
+            let a=[left,yy,width,29.];
             match entry {
-                Entry::Text(s, c) => self.skin.text(t, s, 0, [x + 16., yy], width + 1., *c),
-                Entry::Person(name, color) => {
-                    self.skin.person_name(t, name, 0, [x + 16., yy, width, height - 2.], *color, 1.);
+                Entry::Text(s,c)=>self.skin.text(t,s,0,[left,yy],width+1.,*c),
+                Entry::Person(name,color)=>{
+                    self.skin.person_name(t,name,0,[left,yy,width,height-2.],*color,1.);
                 }
-                Entry::Button(s, a) => {
-                    self.desk_button(m, t, hits, [x + 16., yy, width, 29.], s, *a, false)
+                Entry::Button(label,action) if register=>{
+                    self.register_line(m,t,hits,[left,yy,width,34.],end+1,label,*action);
                 }
-                Entry::Progress(s, frac) => {
-                    self.skin.text(t, s, 0, [x + 16., yy], width, IVORY);
-                    m.rect(x + 16., yy + 23., width, 4., BLUE);
-                    m.rect(x + 16., yy + 23., width * frac.clamp(0., 1.), 4., GREEN);
+                Entry::Button(label,action)=>self.desk_button(m,t,hits,a,label,*action,false),
+                Entry::Parent(label,action)=>{
+                    back_button(m,hits,[left,yy,41.,29.],*action);
+                    self.skin.text(t,label,0,[left+48.,yy+4.],width-48.,p.ivory);
+                }
+                Entry::Category(label,index)=>{
+                    let selected=desk.category==*index;
+                    self.desk_button(m,t,hits,a,label,act(Control::Category(*index)),selected);
+                    if selected {super::diamond(m,[left+width-18.,yy+14.],4.,p.gold);}
+                }
+                Entry::Progress(s,frac)=>{
+                    self.skin.text(t,s,0,[left,yy],width,p.ivory);
+                    m.rect(left,yy+23.,width,4.,p.line);
+                    m.rect(left,yy+23.,width*frac.clamp(0.,1.),4.,p.gold);
                 }
             }
-            yy += height;
-            end += 1;
+            yy+=height;
+            end+=1;
         }
         if !msg.is_empty() {
-            self.skin
-                .paragraph(t, msg, 0, [x + 16., bottom + 2., width, 40.], BRASS, 0.84);
+            self.skin.paragraph(t,msg,0,[left,bottom+2.,width,40.],p.gold,0.84);
         }
-        if offset > 0 {
-            self.desk_button(
-                m,
-                t,
-                hits,
-                [x + 16., y + h - 33., 92., 26.],
-                "上一页",
-                act(Control::Scroll(
-                    offset.saturating_sub((end - offset).max(1)),
-                )),
-                false,
-            );
+        let footer=y+h-44.;
+        if !matches!(desk.drawer,Drawer::Register|Drawer::Region(_)) {
+            let parent=list.back.unwrap_or(Control::Open(Drawer::Register));
+            back_button(m,hits,[left,footer,36.,27.],act(parent));
         }
-        if end < entries.len() {
-            self.desk_button(
-                m,
-                t,
-                hits,
-                [x + w - 108., y + h - 33., 92., 26.],
-                "下一页",
-                act(Control::Scroll(end)),
-                false,
-            );
+        if offset>0 || end<entries.len() {
+            let part=((width-51.)*0.5).min(86.);
+            for (i,(label,next,enabled)) in [
+                (self.skin.choose("上一页","Previous"),offset.saturating_sub((end-offset).max(1)),offset>0),
+                (self.skin.choose("下一页","Next"),end,end<entries.len()),
+            ].into_iter().enumerate() {
+                let xpos=left+width-part-(1-i) as f32*(part+6.);
+                self.row(m,t,hits,[xpos,footer,part,27.],label,enabled.then_some(act(Control::Scroll(next))),false);
+            }
+            if let Some((track,thumb))=super::drawer_scrollbar([x,y+67.,w,bottom-y-67.],end-offset,entries.len(),offset) {
+                m.rect(track[0],track[1],1.,track[3],p.line);
+                m.rect(thumb[0]-1.,thumb[1],3.,thumb[3],p.gold);
+            }
         }
     }
 }

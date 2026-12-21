@@ -451,10 +451,12 @@ impl Clock {
 
 pub(crate) struct Scene {
     pub(crate) forest: forests::Forest,
+    pub(crate) rails: crate::transport_scene::GroundRails,
     city_walls: city_walls::Walls,
     great_walls: great_walls::Walls,
     fixed: Vec<Pose>,
     landmarks: BTreeMap<String, usize>,
+    heritage: Vec<usize>,
     supercities: BTreeMap<GpuMeshId, String>,
     clock: Clock,
     traffic: traffic::Traffic,
@@ -491,6 +493,7 @@ impl Scene {
         elevation: Option<&crate::terrain::SharedElevation>,
         masks: &[CityMask],
         ground: &mut crate::terrain::CityGround,
+        transport: &mut crate::transport_scene::TransportScene,
     ) -> io::Result<Self> {
         let start = std::time::Instant::now();
         let catalog = Catalog::read(meshes)?;
@@ -533,6 +536,7 @@ impl Scene {
         plan.instances.iter().copied().for_each(count);
         eprintln!("P77 opening world kit {totals:?}");
         let city_walls = city_walls::Walls::upload(device, &plan)?;
+        plan.crossings.overview_rails(&plan.ground.1, transport);
         *ground = plan.ground;
         let mut supercities = BTreeMap::new();
         for (&name, &i) in &plan.landmarks {
@@ -599,11 +603,18 @@ impl Scene {
             legacy,
         )?;
         fixed.extend(plan.crossings.models);
+        // Bridges also carry traffic. Keep their physical spans when omitting
+        // heritage models from the economic and military views.
+        let mut heritage: Vec<_> = plan.landmarks.iter().filter_map(|(name, &index)|
+            (!placement::bridge(name)).then_some(index)).collect();
+        heritage.sort_unstable();
         Ok(Self {
             forest,
+            rails: transport.ground_rails(),
             city_walls,
             great_walls: great_walls::Walls::new(device, format, grid, water, elevation)?,
             fixed,
+            heritage,
             traffic,
             landmarks: plan
                 .landmarks
@@ -664,6 +675,8 @@ impl Scene {
         queue: &wgpu::Queue,
         camera: &Camera,
         size: [u32; 2],
+        mode: crate::ui::Mode,
+        resident: bool,
         active: Option<&TransportNetwork>,
         phase: f64,
         paused: bool,
@@ -674,11 +687,11 @@ impl Scene {
         self.smoke_range = 0..0;
         self.batches.clear();
         let view = View::new(camera, size);
-        self.great_walls.prepare(queue, &view, active.is_some());
-        let Some(network) = active.filter(|_| camera.mpp < traffic::MAX_MPP) else {
+        self.great_walls.prepare(queue, &view, resident && mode.landmarks());
+        if !resident || camera.mpp >= placement::MAX_MPP {
             self.traffic.clear(clock);
             return;
-        };
+        }
         let buckets = &mut self.buckets;
         let mut stage = |pose: Pose, stationary: bool| {
             if let Some(matrix) = view.matrix(pose) {
@@ -715,17 +728,26 @@ impl Scene {
                 }
             }
         };
-        if camera.mpp < placement::MAX_MPP {
-            for &pose in &self.fixed {
-                stage(pose, true);
+        let mut start = 0;
+        if !mode.landmarks() {
+            for &index in &self.heritage {
+                for &pose in &self.fixed[start..index] { stage(pose, true); }
+                start = index + 1;
             }
         }
-        self.traffic.visit_services(
-            clock,
-            &live_traffic::LiveTraffic::new(network),
-            true,
-            |pose| stage(pose, false),
-        );
+        for &pose in &self.fixed[start..] { stage(pose, true); }
+        if let Some(network) = active.filter(|_| mode.transport_overlay() && camera.mpp < traffic::MAX_MPP) {
+            self.traffic.visit_services(
+                clock,
+                &live_traffic::LiveTraffic::new(network),
+                true,
+                |pose| stage(pose, false),
+            );
+        } else if mode.transport_overlay() && camera.mpp < traffic::MAX_MPP {
+            self.traffic.visit_published(clock, |pose| stage(pose, false));
+        } else {
+            self.traffic.clear(clock);
+        }
         for (&id, part) in &mut self.buckets {
             if part.is_empty() {
                 continue;

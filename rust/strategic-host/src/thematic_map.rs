@@ -73,6 +73,16 @@ impl State {
         }
     }
 
+    // Market hubs belong to both price and capacity maps. Only the district
+    // palette and its legend depend on which economic reading is selected.
+    pub fn markers(&self, mode: Mode) -> Option<ThematicLayer> {
+        match mode {
+            Mode::Economic => Some(ThematicLayer::MarketCapacity),
+            Mode::Political if self.political && self.accents => Some(ThematicLayer::Unrest),
+            _ => None,
+        }
+    }
+
     pub fn command(&mut self, mode: Mode, command: Command) {
         match command {
             Command::Select(ThematicLayer::Unrest) if mode == Mode::Political => self.political = true,
@@ -83,7 +93,7 @@ impl State {
                 _ => {}
             },
             Command::Heat if self.layer(mode).is_some() => self.heat = !self.heat,
-            Command::Accents if self.layer(mode).is_some() => self.accents = !self.accents,
+            Command::Accents if mode == Mode::Political && self.political => self.accents = !self.accents,
             _ => {}
         }
         self.projection = None;
@@ -118,7 +128,7 @@ impl State {
 
     /// The camera cache avoids projecting every district at 60 fps as well.
     pub fn prepare(&mut self, camera: &Camera, size: [u32; 2], mode: Mode) {
-        let Some(layer) = self.layer(mode) else {
+        let Some(layer) = self.markers(mode) else {
             self.projection = None;
             self.mesh = Mesh::default();
             self.labels.clear();
@@ -130,7 +140,6 @@ impl State {
         self.projection = Some((camera.clone(), size, layer));
         self.mesh = Mesh::default();
         self.labels.clear();
-        if !self.accents { return; }
         let Some(snapshot) = self.cache.snapshot() else { return; };
         let screen = |coordinates| camera.project(coordinates, size).map(|p| p.map(|x| x as f32))
             .filter(|p| p.iter().all(|x| x.is_finite()))
@@ -191,10 +200,13 @@ impl State {
     }
 
     pub fn draw_layer(&self, formal: &Display<'_>, occupied: &mut Vec<[f32; 4]>, map: &mut Mesh, text: &mut Mesh) {
-        if self.layer(formal.mode).is_none() { return; }
+        if self.markers(formal.mode).is_none() { return; }
         let offset = map.vertices.len() as u32;
         map.vertices.extend(self.mesh.vertices.iter().copied());
         map.indices.extend(self.mesh.indices.iter().map(|i| i + offset));
+        // The base economy already labels cities. Add market names only
+        // with the capacity reading to avoid duplicate place captions.
+        if self.layer(formal.mode).is_none() || !formal.labels || !formal.can_read_world() { return; }
         let mut count = 0;
         for label in &self.labels {
             let width = formal.skin.width(&label.name, 0);
@@ -221,7 +233,7 @@ impl State {
             return vec![("显示动荡地图", Command::Select(ThematicLayer::Unrest))];
         }
         vec![
-            ("返回政区总览", Command::Overview),
+            ("政区总览", Command::Overview),
             (if self.heat { "隐藏热力底色" } else { "显示热力底色" }, Command::Heat),
             (if self.accents { "隐藏地图危机标记" } else { "显示地图危机标记" }, Command::Accents),
         ]
@@ -239,42 +251,39 @@ impl State {
         if mode != Mode::Economic { return; }
         let [x, y, width, height] = self.bounds(formal.size, mode);
         let layer = self.layer(mode);
-        panels.rect(x, y, width, height, [15, 25, 34, 240]);
-        panels.rect(x, y, width, 1., [183, 151, 95, 255]);
+        let theme = crate::skin1900::palette();
+        crate::skin1900::panel(panels, [x, y, width, height]);
         let half = (width - 24.) / 2.;
         formal.row(panels, text, hits, [x + 8., y + 6., half, 27.], "商品物价",
             Some(Action::Thematic(Command::Overview)), layer.is_none());
         formal.row(panels, text, hits, [x + 16. + half, y + 6., half, 27.], "市场能力",
             Some(Action::Thematic(Command::Select(ThematicLayer::MarketCapacity))), layer.is_some());
         let Some(layer) = layer else { return; };
-        formal.row(panels, text, hits, [x + 8., y + 42., half, 25.], "热力底色",
+        formal.row(panels, text, hits, [x + 8., y + 42., width - 16., 25.], "热力底色",
             Some(Action::Thematic(Command::Heat)), self.heat);
-        formal.row(panels, text, hits, [x + 16. + half, y + 42., half, 25.],
-            if layer == ThematicLayer::Unrest { "危机警示" } else { "枢纽与辐射" },
-            Some(Action::Thematic(Command::Accents)), self.accents);
         let Some(snapshot) = self.cache.snapshot() else {
-            formal.skin.text(text, "正式世界未连接，暂无专题读数", 0, [x + 12., y + 80.], width - 24., [220, 211, 189, 255]);
+            formal.skin.text(text, "当前没有进行中的游戏，暂无专题读数", 0, [x + 12., y + 80.], width - 24., theme.muted);
             return;
         };
-        formal.skin.text(text, &format!("{} · 每日更新", snapshot.date_zh), 0, [x + 12., y + 77.], width - 24., [220, 211, 189, 255]);
+        formal.skin.text(text, &format!("{} · 每日更新", snapshot.date_zh), 0, [x + 12., y + 77.], width - 24., theme.muted);
         for (i, entry) in snapshot.legend(layer).iter().enumerate() {
             let top = y + 103. + i as f32 * 21.;
             let mut color = rgba8(entry.rgba);
             color[3] = 255;
             panels.rect(x + 12., top + 4., 14., 11., color);
             formal.skin.text(text, &format!("{}  {}—{}", entry.label_zh, entry.min_bps, entry.max_bps),
-                0, [x + 35., top], width - 47., [231, 222, 202, 255]);
+                0, [x + 35., top], width - 47., theme.ivory);
         }
         let unknown = snapshot.no_data_legend();
         let mut color = rgba8(unknown.rgba);
         color[3] = 255;
         panels.rect(x + 12., y + 212., 14., 11., color);
-        formal.skin.text(text, unknown.label_zh, 0, [x + 35., y + 208.], width - 47., [198, 196, 181, 255]);
+        formal.skin.text(text, unknown.label_zh, 0, [x + 35., y + 208.], width - 47., theme.muted);
         let note = if layer == ThematicLayer::Unrest { "指数为万分比；斜线与红框标示活跃危机" }
             else if snapshot.day == 0 { "圆环大小为能级；红菱形表示储粮不足风险" }
             else { "圆环大小为能级；红菱形表示严重缺货" };
         for (i, line) in note.split('；').enumerate() {
-            formal.skin.text(text, line, 0, [x + 12., y + 233. + i as f32 * 18.], width - 24., [193, 192, 174, 255]);
+            formal.skin.text(text, line, 0, [x + 12., y + 233. + i as f32 * 18.], width - 24., theme.muted);
         }
         let Some(id) = hover else { return; };
         let Some(district) = snapshot.district(id) else { return; };
@@ -294,10 +303,10 @@ impl State {
         }
         lines.extend(field_lines);
         if max_lines == 0 { return; }
-        panels.rect(x, top, width, (lines.len().min(max_lines) as f32 * 19. + 12.).max(25.), [12, 23, 32, 244]);
+        crate::skin1900::panel(panels, [x, top, width, (lines.len().min(max_lines) as f32 * 19. + 12.).max(25.)]);
         for (i, line) in lines.iter().take(max_lines).enumerate() {
             formal.skin.text(text, line, 0, [x + 10., top + 5. + i as f32 * 19.], width - 20.,
-                if i == 0 { [237, 220, 177, 255] } else { [218, 214, 198, 255] });
+                if i == 0 { theme.gold } else { theme.ivory });
         }
     }
 }

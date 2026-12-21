@@ -39,13 +39,14 @@ pub struct Preferences {
     pub volume:u8,
     pub english:bool,
     pub reduce_opening_motion:bool,
+    pub interface_theme:crate::skin1900::Style,
     pub map_style_theme:MapStyleTheme,
     pub fixed_painting:Option<String>,
     pub last_painting:Option<String>,
 }
 
 impl Default for Preferences {
-    fn default()->Self {Self{fullscreen:false,volume:80,english:false,reduce_opening_motion:false,map_style_theme:MapStyleTheme::default(),fixed_painting:None,last_painting:None}}
+    fn default()->Self {Self{fullscreen:false,volume:80,english:false,reduce_opening_motion:false,interface_theme:Default::default(),map_style_theme:MapStyleTheme::default(),fixed_painting:None,last_painting:None}}
 }
 
 impl Preferences {
@@ -61,6 +62,7 @@ impl Preferences {
                 ("[display]","fullscreen")=>value.fullscreen=raw=="true",
                 ("[display]","locale")=>value.english=raw.trim_matches('"').starts_with("en"),
                 ("[display]","reduce_opening_motion")=>value.reduce_opening_motion=raw=="true",
+                ("[display]","interface_theme")=>value.interface_theme=crate::skin1900::Style::from_id(raw),
                 ("[display]","map_style_theme")=>value.map_style_theme=MapStyleTheme::from_id(raw),
                 ("[menu]","fixed")=>value.fixed_painting=painting_id(raw),
                 ("[menu]","last")=>value.last_painting=painting_id(raw),
@@ -90,6 +92,7 @@ impl Preferences {
         };
         set(&mut text,"[display]","fullscreen",&self.fullscreen.to_string());
         set(&mut text,"[display]","reduce_opening_motion",&self.reduce_opening_motion.to_string());
+        set(&mut text,"[display]","interface_theme",&format!("\"{}\"",self.interface_theme.id()));
         set(&mut text,"[display]","map_style_theme",&format!("\"{}\"",self.map_style_theme()));
         set(&mut text,"[display]","locale",&format!("\"{}\"",self.locale()));
         set(&mut text,"[audio]","volume",&format!("{:.2}",f64::from(self.volume)/100.));
@@ -140,12 +143,16 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("wwo_prefs_test_{}", std::process::id()));
         let _ = fs::create_dir_all(&dir);
         let path = dir.join("prefs.cfg");
+        assert_eq!(prefs.interface_theme, crate::skin1900::Style::Staff);
+        prefs.interface_theme = crate::skin1900::Style::Walnut;
         prefs.map_style_theme = MapStyleTheme::RealisticNatural;
         prefs.save(&path).expect("save realistic");
         assert_eq!(Preferences::load(&path).map_style_theme, MapStyleTheme::RealisticNatural);
         prefs.map_style_theme = MapStyleTheme::OilAtlas;
         prefs.save(&path).expect("save oil atlas");
-        assert_eq!(Preferences::load(&path).map_style_theme, MapStyleTheme::OilAtlas);
+        let restored=Preferences::load(&path);
+        assert_eq!(restored.map_style_theme, MapStyleTheme::OilAtlas);
+        assert_eq!(restored.interface_theme, crate::skin1900::Style::Walnut);
         let _ = fs::remove_file(&path);
         let _ = fs::remove_dir(&dir);
     }

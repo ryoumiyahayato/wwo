@@ -44,11 +44,11 @@ impl Display<'_> {
             list.note(c.label().0);
         }
         let Some(id) = region.admin_id else {
-            list.note("此区域没有正式二级政区编号");
+            list.note("此区域未登记二级政区编号");
             return;
         };
         let Some(state) = world.administration().get(id) else {
-            list.note("尚无正式政区记录");
+            list.note("暂无政区记录");
             return;
         };
         let gov = state.controlling_government_org_id.as_deref();
@@ -187,7 +187,7 @@ impl Display<'_> {
             w.player_current_place().and_then(|p| w.market_unit_at(p))
         };
         let Some((market_unit, m)) = unit.and_then(|id| w.macro_economy().markets().get_key_value(id)) else {
-            list.note("没有正式国内市场账户");
+            list.note("没有国内市场账户");
             return;
         };
         list.text(format!("贸易差额   {:+} 生丁", m.trade_balance_centimes));
@@ -210,8 +210,7 @@ impl Display<'_> {
             return;
         }
         for (i, (_, name)) in CATEGORIES.iter().enumerate() {
-            let mark = if desk.category == i { "−" } else { "+" };
-            list.button(format!("{mark} {name}"), Control::Category(i));
+            list.entries.push(Entry::Category((*name).into(), i));
         }
         let (category, field) = CATEGORIES[desk.category];
         let records = w.player_technology(category);
@@ -223,7 +222,7 @@ impl Display<'_> {
             if let Some((p, tech)) = record.active {
                 let name = names::entity_or("technologies", p.technology, &tech.name, self.skin.english());
                 list.text(format!("在研 · {name}"));
-                list.0.push(Entry::Progress(
+                list.entries.push(Entry::Progress(
                     format!("{} / {} 天", p.elapsed_days, p.required_days),
                     p.elapsed_days as f32 / f32::from(p.required_days),
                 ));
@@ -285,7 +284,7 @@ impl Display<'_> {
         };
         let p = &map.polities[i];
         let target = format!("organization:gov_{}", p.id);
-        list.button("选择其他政府", Control::Partners);
+        list.back(if desk.select_cession {Control::Partner(i)} else {Control::Partners});
         let Some(pair) = w.bilateral_relation(&issuer, &target) else {
             list.note("当前没有有效双边关系");
             return;

@@ -166,12 +166,12 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, world: &
         return;
     };
     let Some(row) = world.player_active_crises().find(|row| row.id == id) else {
-        button(list, "返回危机列表", Control::Back);
+        list.back(super::Control::Briefings(Control::Back));
         list.note("该危机记录已失效，请重新选择。");
         return;
     };
     if let Some(preview) = state.pending.as_ref().filter(|p| p.crisis_id == id) {
-        button(list, "返回决策选项", Control::Back);
+        list.back(super::Control::Briefings(Control::Back));
         list.heading(format!("确认：{}", preview.label));
         list.text(preview.detail.clone());
         list.note("提交时将再次核对权限、库存和国库余额；条件变化后须重新选择。");
@@ -182,7 +182,7 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, world: &
         }
         return;
     }
-    button(list, "返回危机列表", Control::Back);
+    list.back(super::Control::Briefings(Control::Back));
     list.heading(format!("{} · {}", crisis_name(row.signal.kind), scope_name(world, map, row)));
     let age = row.resolved_day.unwrap_or_else(|| world.clock().current_day()).saturating_sub(row.opened_day).max(0);
     list.note(if row.active() { format!("持续 {age} 日") } else { format!("已经解除，历时 {age} 日") });
@@ -211,7 +211,7 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, world: &
             list.disabled(option.label, reason);
         } else if option.decision.is_some() {
             button(list, option.label, Control::Prepare(id, index));
-        } else { list.disabled(option.label, "当前没有可提交的正式命令"); }
+        } else { list.disabled(option.label, "当前没有可提交的命令"); }
         list.text(option.detail.clone());
     }
     *state.offers.borrow_mut() = options;
@@ -219,7 +219,7 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, world: &
 
 fn draw_telegraph(state: &State, list: &mut List, map: &World, world: &InitialWorld) {
     if let Some(id) = state.dispatch {
-        button(list, "返回电讯目录", Control::Back);
+        list.back(super::Control::Briefings(Control::Back));
         let Some(row) = dispatch(world, id) else { list.note("该电讯已移出近期记录，请重新选择。"); return; };
         list.heading(row.title.clone());
         list.note(format!("{} · {}", section_name(Some(row.section)), row.dateline));

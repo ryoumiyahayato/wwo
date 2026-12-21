@@ -668,6 +668,17 @@ impl Traffic {
     ) {
         self.visit_services(clock, network, false, emit);
     }
+    // A daily worker temporarily owns the live network. Reproject the last
+    // published services at the current camera without inventing new flow.
+    pub(super) fn visit_published(&mut self, clock: f64, mut emit: impl FnMut(Pose)) {
+        self.1 = clock;
+        for actor in &self.0 {
+            for slot in 0..actor.active {
+                actor.body.visit_span(&actor.path, actor.elapsed, actor.phase, slot, actor.active, &mut emit);
+            }
+        }
+    }
+
     pub(super) fn visit_services(
         &mut self,
         clock: f64,
