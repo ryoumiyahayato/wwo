@@ -4,7 +4,7 @@ use super::*;
 use crate::{formal_ledger::PaymentLeg, tech_pm, transport::TransportMode};
 
 pub(super) struct Bunker {
-    carrier: String, unit: String, center: String, coal_kg: i64,
+    pub(super) carrier: String, pub(super) owner: String, pub(super) unit: String, pub(super) center: String, pub(super) coal_kg: i64,
 }
 impl InitialWorld {
     pub(super) fn marine_manifest(&self, plan: &Plan, good: &str, milli: i64) -> io::Result<Option<Bunker>> {
@@ -41,7 +41,7 @@ impl InitialWorld {
         let port = &route.legs.iter().find(|l| l.mode == TransportMode::Shipping).unwrap().from;
         let unit = self.market_unit_at(port).ok_or_else(|| invalid("装煤港无市场。"))?.to_owned();
         let center = self.stock_center(&unit,port);
-        Ok(Some(Bunker { carrier:account.into(), unit, center, coal_kg:i64::from(p.coal_kg) }))
+        Ok(Some(Bunker { carrier:account.into(), owner:line.plant.firm(), unit, center, coal_kg:i64::from(p.coal_kg) }))
     }
 
     pub(super) fn settle_marine_passage(&mut self, owner: &str, fare: i64, ticket: u64, fuel: Bunker) -> io::Result<()> {
