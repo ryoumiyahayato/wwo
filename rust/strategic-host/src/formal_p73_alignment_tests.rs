@@ -637,8 +637,14 @@ fn migration_tickets_native_d90_and_d45_restart() -> io::Result<()> {
     let replay=out.join("migration-reload90.wwob");
     assert!(!d45.exists() && !direct.exists() && !replay.exists());
     let mut book=year::YearBook::default();let mut raw=0.0f64;
+    let mut receipts=BTreeSet::new(); let mut tickets=BTreeSet::new(); let mut fares=0i128;
     for day in 1..=90 {
         raw=raw.max(advance_observed(&mut world,day,"migration direct",Some(&mut book))?);
+        for r in world.ledger.personal_receipts("service:formal_transport")
+            .take_while(|r|r.minute>=(day-1)*MINUTES_PER_DAY)
+            .filter(|r|r.incoming && r.kind=="transport_fare" && r.id.starts_with("population-ticket:")) {
+            if receipts.insert(r.id.to_owned()) { tickets.insert(r.reference.to_owned()); fares+=i128::from(r.amount); }
+        }
         world.validate_banknotes()?; assert_eq!(physical_stocks(&world).len(),65);
         if day==45 {write_native_slot(&d45,&world)?;}
     }
@@ -655,5 +661,6 @@ fn migration_tickets_native_d90_and_d45_restart() -> io::Result<()> {
     let bytes=std::fs::read(&direct)?;
     assert!(bytes.starts_with(b"WWOB\x02") && std::fs::read(&replay)?==bytes,"D90 WWOB differs");
     eprintln!("MIGRATION 90/90 cash=0 goods=65 relative={:e} raw={:e} replay_days=45 D90_WWOB_bytes={}",book.max_relative,raw,bytes.len());
+    eprintln!("MIGRATION observed public-carrier tickets={} cash paid={fares}",tickets.len());
     Ok(())
 }
