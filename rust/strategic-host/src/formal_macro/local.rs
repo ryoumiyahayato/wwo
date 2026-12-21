@@ -360,6 +360,15 @@ impl Process {
     }
 }
 
+#[cfg(test)]
+impl MarketInputs {
+    pub(super) fn direct_primary_posting(&self, index: usize) -> Option<Kind> {
+        // The same first eligible catalog entry as MarketInputs::primary_labor.
+        self.processes.iter().find(|p| p.primary_hours(index).is_some())
+            .map(|p| if p.recipe.is_some() { Kind::Primary } else { Kind::Fallback })
+    }
+}
+
 pub(super) fn processes(
     goods: &[Commodity],
     index: &BTreeMap<String, usize>,
@@ -1404,8 +1413,10 @@ impl LocalMarket {
             // Direct primary lots were extracted and consumed at source.
             // Count the output once without adding it to the shelf.
             #[cfg(test)]
-            {
-                split::post(None, &id, Kind::Primary, book.direct);
+            if book.direct > 0. && split::recording() {
+                // A direct delivery changes the route, not its production method.
+                let kind = catalog.direct_primary_posting(i).expect("settled direct source");
+                split::post(None, &id, kind, book.direct);
                 split::post(None, &id, Kind::Industry, book.direct);
             }
             rows[i].produced += book.direct;

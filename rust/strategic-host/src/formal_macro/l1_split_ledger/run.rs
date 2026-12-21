@@ -257,3 +257,14 @@ fn non_machine_clamp_is_never_credited() {
     assert_eq!(row.0[Kind::UnexplainedClamp as usize].value(), 0.5);
     assert_eq!(row.error([0.5, 0.], [0., 0.], true), -0.5);
 }
+
+#[test]
+fn direct_supplier_uses_the_formal_process_origin_not_delivery_mode() -> io::Result<()> {
+    let catalog = crate::formal_macro::MarketInputs::load(BTreeMap::new())?;
+    for id in ["wool", "oilseeds"] {
+        assert!(matches!(catalog.direct_primary_posting(catalog.indexes[id]), Some(Kind::Fallback)));
+    }
+    assert!(matches!(catalog.direct_primary_posting(catalog.indexes["coal"]), Some(Kind::Primary)));
+    assert!(catalog.direct_primary_posting(catalog.indexes["steel"]).is_none());
+    Ok(())
+}
