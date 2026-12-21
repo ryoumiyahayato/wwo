@@ -103,16 +103,24 @@ impl MacroEconomy {
         let mut room = limit;
         let mut results = [CivicLine::default(); N];
         let mut lots = Vec::new();
-        for (i, (&good, need)) in goods.iter().zip(wanted).enumerate() {
+        let available = goods.map(|good| {
             let local_stock = local.goods[good].inventory;
             let national_stock = self.markets[unit].commodities[good].inventory;
-            let offered = need.min((local_stock.min(national_stock) * 1000.).floor() as i64).max(0);
+            ((local_stock.min(national_stock) * 1000.).floor() as i64).max(0)
+        });
+        let ready = |i: usize| wanted[i].min(available[i]).min(1_000_000_000);
+        let fully_funded = goods.iter().enumerate().filter(|(i, _)| ready(*i) > 0)
+            .try_fold(0_i128, |total, (i, &good)| {
+                self.construction_input_quote(unit, center, good, ready(i)).ok()
+                    .map(|cost| total + i128::from(cost))
+            }).is_some_and(|total| total <= i128::from(limit));
+        for (i, (&good, need)) in goods.iter().zip(wanted).enumerate() {
+            let offered = need.min(available[i]);
             let mut low = 0;
             let mut high = offered.min(1_000_000_000); // formal spot invoice lot limit
             // Give every stocked material a chance before a high-volume line spends the cycle.
-            let available_lines = goods[i..].iter().zip(&wanted[i..])
-                .filter(|(g, q)| **q > 0 && local.goods[**g].inventory >= 0.001).count().max(1) as i64;
-            let share = room / available_lines;
+            let available_lines = (i..goods.len()).filter(|&j| ready(j) > 0).count().max(1) as i64;
+            let share = if fully_funded { room } else { room / available_lines };
             while low < high {
                 let qty = low + (high - low + 1) / 2;
                 if self.construction_input_quote(unit, center, good, qty).is_ok_and(|v| v > 0 && v <= share) {

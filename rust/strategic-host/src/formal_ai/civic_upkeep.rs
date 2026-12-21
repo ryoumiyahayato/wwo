@@ -195,7 +195,8 @@ mod tests {
             let mut expected = BTreeMap::<_, i64>::new();
             for id in &ids {
                 world.macro_economy.set_test_local_inventory(&center, id, 2.);
-                world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(*id).unwrap().set_price(80.);
+                let price = if *id == "steel" { 800. } else { 80. };
+                world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(*id).unwrap().set_price(price);
             }
             for &id in HOUSING_GOODS.iter().chain(&SERVICE_GOODS) { *expected.entry(id).or_default() += 125; }
             let total = world.ledger.cash_conservation();
@@ -205,7 +206,7 @@ mod tests {
                 .collect::<BTreeMap<_, _>>();
             let [housing_paid, service_paid] = world.macro_economy.settle_civic_upkeep(&mut world.ledger,
                 &center, &owner, 0, [200, 200], [125; 5], [125; 9])?;
-            assert_eq!([housing_paid, service_paid], [50, 90]);
+            assert_eq!([housing_paid, service_paid], [140, 180]);
             assert_eq!(world.macro_economy.civic_upkeep_at(&center, &owner).unwrap().coverage(),
                 [Some(10_000), Some(10_000)]);
             for (&id, qty) in &expected {
@@ -214,12 +215,12 @@ mod tests {
                 assert!((world.macro_economy.markets()[unit].commodities[id].inventory
                     - (stocks[id] - *qty as f64 / 1000.)).abs() <= 1e-12);
             }
-            assert_eq!(world.ledger.default_account(&owner).unwrap().cash, from - 140);
-            assert_eq!(world.ledger.market_cash(&market), to + 140);
+            assert_eq!(world.ledger.default_account(&owner).unwrap().cash, from - 320);
+            assert_eq!(world.ledger.market_cash(&market), to + 320);
             assert_eq!(world.ledger.cash_conservation(), total);
             assert_eq!(world.macro_economy.settle_civic_upkeep(&mut world.ledger,
                 &center, &owner, 0, [200, 200], [125; 5], [125; 9])?, [0; 2]);
-            assert_eq!(world.ledger.market_cash(&market), to + 140);
+            assert_eq!(world.ledger.market_cash(&market), to + 320);
         }
         Ok(())
     }

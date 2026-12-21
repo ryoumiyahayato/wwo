@@ -626,6 +626,7 @@ fn p495c_britain() -> io::Result<()> {
 }
 
 #[test]
+#[ignore = "explicit installed-atlas D90 plus native 45-day replay"]
 fn l1_civic_upkeep_formal_d90() -> io::Result<()> {
     let root = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA")
         .ok_or_else(|| io::Error::other("WWO_FORMAL_MAP_DATA must point to the installed 1900 atlas"))?);
