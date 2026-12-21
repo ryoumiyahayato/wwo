@@ -35,3 +35,5 @@
 ## 验收
 
 以正式地图运行 `subpopulation_full_map_opening`（151 个逐账、全国总数、全部新增 `AdminId`、现金与读回一致）、`subpopulation_integer_district_shares_close_at_full_width`（含 u64 上限）、`subpopulation_formal_45_plus_45`（D45 后分两路实跑并逐字节比 D90、每日现金与 65 种实物）。正式商品对账沿用按相对误差计算的宿主断言；实际绝对误差和相对误差分开报告。
+
+阶段实测：正式宿主 Linux `cargo check --locked --lib --features winit/x11` 通过（固定基线 21 条既有告警，逐条相同，新增 0）。官方行政资料与 L0 台账交叉扫描：151 个开局政治单元均有有效土地候选，共 8,035 条有效 `AdminId`，清／英印／菲律宾／荷属东印度分别有 122／170／192／69 条候选；候选数不等于实际有居民的分区数。
