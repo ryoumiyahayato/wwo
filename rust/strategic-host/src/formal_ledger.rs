@@ -13,7 +13,7 @@ mod market_budget;
 
 fn protected_payment(id: &str) -> bool {
     firm_budget::restricted(id) || destination_order::restricted(id)
-        || import_duty::restricted(id) || market_budget::restricted(id)
+        || import_duty::restricted(id) || market_budget::restricted(id) || id.starts_with("covered-draft:")
 }
 pub use finality::Exception;
 pub(crate) use finality::{Retention, WINDOW};
@@ -632,6 +632,38 @@ impl Ledger {
             }
         }
         Ok((to, created))
+    }
+
+    pub(crate) fn covered_draft_holds(&self) -> impl Iterator<Item = (&str, &str, i64)> {
+        self.regional.iter().flat_map(|r| r.reservations.range("covered-draft:".to_owned()..))
+            .take_while(|(id, _)| id.starts_with("covered-draft:"))
+            .map(|(id, row)| (id.as_str(), row.account_id.as_str(), row.amount))
+    }
+
+    pub(crate) fn buy_covered_draft(&mut self, id: &str, acceptor: &str, face: i64,
+        advance: &PaymentLeg<'_>, minute: i64) -> io::Result<()> {
+        let hold = format!("covered-draft:{id}");
+        if self.regional.as_ref().is_none_or(|r| r.reservations.contains_key(&hold)) {
+            return Err(invalid("duplicate covered acceptance"));
+        }
+        self.reserve_checked(&hold, acceptor, face)?;
+        if let Err(e) = self.transfer(advance.id, advance.from, advance.to, advance.amount, minute,
+            advance.kind, advance.reference) {
+            self.release_checked(&hold, face)?;
+            return Err(e);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn collect_covered_draft(&mut self, id: &str, face: i64, legs: &[PaymentLeg<'_>],
+        minute: i64) -> io::Result<()> {
+        let hold = format!("covered-draft:{id}");
+        if !self.regional.as_ref().and_then(|r| r.reservations.get(&hold)).is_some_and(|r|
+            r.amount == face && legs.iter().all(|leg| leg.from == r.account_id)
+            && legs.iter().map(|leg| i128::from(leg.amount)).sum::<i128>() == i128::from(face)) {
+            return Err(invalid("acceptance cover differs from its collection"));
+        }
+        self.commit_batch(&hold, legs, minute, &BTreeMap::from([(hold.as_str(), face)]))
     }
 
     pub(crate) fn character_action_holds(&self) -> impl Iterator<Item = (&str, &str, i64)> {
@@ -1454,7 +1486,7 @@ fn valid_kind(kind: &str, regional: bool) -> bool {
             | "loan_issue" | "loan_repayment" | "fx_principal" | "fx_target" | "fx_fee" | "asset_trade"
             | "dividend" | "equity_issue" | "person_travel" | "service_fee" | "lease_rent" | "capital_equipment" | "market_levy" | "import_duty" | "bond_issue" | "bond_interest" | "bond_principal" | "war_reparations" | "research" | "public_construction"
             | "crisis_relief" | "crisis_enforcement" | "crisis_charter" | "production_subsidy"
-            | "bank_capital" | "bank_deposit" | "bank_withdrawal" | "private_loan_interest" | "bank_rescue" | "bank_liquidation" | "bank_equity_return" | "estate_equity_return")
+            | "bank_capital" | "bank_deposit" | "bank_withdrawal" | "private_loan_interest" | "bill_discount_interest" | "bank_rescue" | "bank_liquidation" | "bank_equity_return" | "estate_equity_return")
 }
 
 fn amount(value: &Value) -> io::Result<i64> {

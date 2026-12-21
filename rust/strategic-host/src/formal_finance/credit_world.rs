@@ -21,9 +21,10 @@ impl InitialWorld {
     /// must first check the organization's management mandate. No funds are created.
     pub fn register_commercial_bank(&mut self, organization: &str, policy: BankPolicy) -> io::Result<()> {
         let org = self.organization(organization).ok_or_else(|| invalid("unknown banking organization"))?;
-        if !matches!(org.kind, OrganizationKind::Enterprise | OrganizationKind::Conglomerate)
+        let guild = self.chamber(organization).is_some_and(|c| c.charter == super::super::organization_registration::chambers::Charter::Guild);
+        if !(matches!(org.kind, OrganizationKind::Enterprise | OrganizationKind::Conglomerate) || guild)
             || self.finance.private_credit.sites.contains_key(organization) {
-            return Err(invalid("bank requires a registered enterprise or conglomerate separate from borrowers"));
+            return Err(invalid("institution requires a separate registered enterprise, conglomerate or chartered guild"));
         }
         if self.finance.private_credit.banks.is_empty() {
             self.finance.private_credit.settled_day = self.clock.current_day();
@@ -464,6 +465,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.settle_time_drafts(day)?;
         let banks: Vec<_> = self.finance.private_credit.banks.keys().cloned().collect();
         for bank in banks { self.finance.private_credit.settle_withdrawals(&mut self.ledger, &bank, day)?; }
         self.review_factory_defaults(day)?;

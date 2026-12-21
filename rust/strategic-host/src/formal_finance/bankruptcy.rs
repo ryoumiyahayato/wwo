@@ -268,11 +268,16 @@ impl PrivateCredit {
             }
             return self.return_closed_bank_equity(ledger, bank, day, batch);
         }
-        if row.status == BankStatus::Insolvent { return self.update_reserve(ledger, bank); }
+        if row.status == BankStatus::Insolvent {
+            if row.withdrawal_requests.is_empty() { return self.update_reserve(ledger, bank); }
+            self.banks.get_mut(bank).unwrap().status = BankStatus::WindingDown;
+        }
+        let row = &self.banks[bank];
         let balance = ledger.default_account(&row.owner()).unwrap();
         let cash = balance.cash;
         let winding = row.status == BankStatus::WindingDown;
-        let outstanding = self.loans.values().any(|l| l.order.lender == bank && !l.closed);
+        let outstanding = self.loans.values().any(|l| l.order.lender == bank && !l.closed)
+            || self.clearings.values().any(|c| c.unmatured_for(bank));
         if winding && outstanding { return self.update_reserve(ledger, bank); }
         let claims = if winding { row.deposits.clone() } else { row.withdrawal_requests.clone() };
         let total: i64 = claims.values().sum();

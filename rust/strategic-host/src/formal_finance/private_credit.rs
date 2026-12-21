@@ -38,6 +38,8 @@ pub struct CommercialBank {
     pub policy: BankPolicy,
     pub capital_paid: i64,
     pub interest_received: i64,
+    #[serde(default, skip_serializing_if = "zero_fee")]
+    pub remittance_fees: i64,
     pub principal_written_off: i64,
     pub deposits: BTreeMap<String, i64>,
     pub withdrawal_requests: BTreeMap<String, i64>,
@@ -49,9 +51,10 @@ pub struct CommercialBank {
     pub status: BankStatus,
     pub ever_in_crisis: bool,
 }
+fn zero_fee(amount: &i64) -> bool { *amount == 0 }
 impl CommercialBank {
     pub fn deposit_total(&self) -> i64 { self.deposits.values().sum() }
-    pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received - self.principal_written_off + self.deposit_haircuts - self.equity_returned }
+    pub fn capital(&self) -> i64 { self.capital_paid + self.interest_received + self.remittance_fees - self.principal_written_off + self.deposit_haircuts - self.equity_returned }
     pub(super) fn single_borrower_limit(&self) -> i64 {
         fraction(self.capital().max(0), i64::from(self.policy.single_borrower_bp), BP)
     }
@@ -276,6 +279,8 @@ pub struct PrivateCredit {
     // Drained at the enclosing world operation, including intraday reserve changes.
     #[serde(skip)]
     pub(crate) liquidity_notices: Vec<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) clearings: BTreeMap<String, super::institution_clearing::Contract>,
     pub(crate) banks: BTreeMap<String, CommercialBank>,
     pub(crate) loans: BTreeMap<String, EnterpriseLoan>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -298,7 +303,7 @@ pub struct PrivateCredit {
 }
 impl Default for PrivateCredit {
     fn default() -> Self {
-        Self { site_carry: Default::default(), loan_carry: Default::default(), liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
+        Self { clearings: Default::default(), site_carry: Default::default(), loan_carry: Default::default(), liquidation_revision: 1, operator_assets: BTreeMap::new(), liquidity_notices: Vec::new(),
             retrofits: BTreeMap::new(), banks: BTreeMap::new(), loans: BTreeMap::new(), sites: BTreeMap::new(), cases: BTreeMap::new(),
             flows: BTreeMap::new(), external_orders: BTreeMap::new(), investments: BTreeMap::new(), production: Vec::new(), settled_day: 0,
             insolvency_review_day: 0 }
@@ -469,7 +474,7 @@ impl PrivateCredit {
         let account = format!("account:private_bank:{org}");
         ledger.open_private_bank(org)?;
         self.banks.insert(org.into(), CommercialBank { organization: org.into(), account, policy, capital_paid: 0,
-            interest_received: 0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
+            interest_received: 0, remittance_fees: 0, principal_written_off: 0, deposits: BTreeMap::new(), withdrawal_requests: BTreeMap::new(),
             withdrawal_batch: 0,
             deposit_haircuts: 0, deposit_haircut_claims: BTreeMap::new(), equity_returned: 0,
             status: BankStatus::Operating, ever_in_crisis: false });

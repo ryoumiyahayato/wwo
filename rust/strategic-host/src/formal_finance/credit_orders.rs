@@ -6,6 +6,8 @@ use std::io;
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PrivateFinanceOrder {
+    DiscountCoveredBill { id: String, bank: String, acceptor: String, holder: String, face: i64, term_days: u16, annual_bp: u16 },
+    RemitAcrossRegions { id: String, bank: String, payer: String, payee: String, principal: i64, fee_bp: u16 },
     RegisterBank { organization: String, policy: BankPolicy },
     Capital { id: String, bank: String, investor: String, amount: i64 },
     Deposit { id: String, bank: String, depositor: String, amount: i64 },
@@ -47,6 +49,8 @@ impl InitialWorld {
     /// establish management/treasury authority, as with the existing fiscal API.
     pub fn apply_private_finance_order(&mut self, order: PrivateFinanceOrder) -> io::Result<()> {
         match order {
+            PrivateFinanceOrder::DiscountCoveredBill { id, bank, acceptor, holder, face, term_days, annual_bp } => self.discount_covered_bill(&id, &bank, &acceptor, &holder, face, term_days, annual_bp),
+            PrivateFinanceOrder::RemitAcrossRegions { id, bank, payer, payee, principal, fee_bp } => self.remit_across_regions(&id, &bank, &payer, &payee, principal, fee_bp),
             PrivateFinanceOrder::RegisterBank { organization, policy } => self.register_commercial_bank(&organization, policy),
             PrivateFinanceOrder::Capital { id, bank, investor, amount } => self.subscribe_bank_capital(&id, &bank, &investor, amount),
             PrivateFinanceOrder::Deposit { id, bank, depositor, amount } => self.deposit_in_bank(&id, &bank, &depositor, amount),
