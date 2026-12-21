@@ -12,6 +12,7 @@ const DATA: &str = include_str!("../../../../data/tech_v2/industrial_methods_190
 pub(super) struct Definitions {
     pub(super) methods: Vec<ProductionMethod>,
     bridge_methods: BTreeSet<String>,
+    technology_bindings: BTreeMap<String,Vec<String>>,
     marine_sites: BTreeSet<String>,
     hulls: BTreeMap<String, Hull>,
 }
@@ -55,10 +56,23 @@ pub(crate) fn site_allows(site: &str, id: &str) -> bool {
 }
 pub(super) fn definitions() -> io::Result<&'static Definitions> {
     static FILE: OnceLock<Result<Definitions, String>> = OnceLock::new();
-    FILE.get_or_init(|| serde_json::from_str(DATA).map_err(|e| e.to_string()))
+    FILE.get_or_init(|| Definitions::decode(DATA))
         .as_ref().map_err(invalid)
 }
 impl Definitions {
+    fn decode(raw: &str) -> Result<Self,String> {
+        let mut file:Self=serde_json::from_str(raw).map_err(|e|e.to_string())?;
+        if file.technology_bindings.len()!=file.methods.len() { return Err("missing industrial technology binding".into()); }
+        for m in &mut file.methods {
+            let gates=file.technology_bindings.get(&m.id).ok_or_else(||format!("missing industrial binding: {}",m.id))?;
+            if gates.is_empty() || gates.iter().collect::<BTreeSet<_>>().len()!=gates.len() { return Err("invalid industrial technology binding".into()); }
+            for id in gates {
+                crate::tech_v2::catalog_audit::verified_trial_result(id)?;
+                if !m.requires.contains(id) { m.requires.push(id.clone()); }
+            }
+        }
+        Ok(file)
+    }
     pub(super) fn bridges(&self, id: &str) -> bool {
         self.bridge_methods.contains(id) || self.methods.iter().any(|m| m.id == id)
     }
@@ -78,4 +92,15 @@ impl Definitions {
         }
         Ok(())
     }
+}
+
+#[cfg(test)]
+#[test]
+fn batch2_detached_or_unregistered_site_binding_cannot_load() {
+    let mut v:serde_json::Value=serde_json::from_str(DATA).unwrap();
+    let key="coal_mine.steam_drainage";
+    v["technology_bindings"].as_object_mut().unwrap().remove(key);
+    assert!(Definitions::decode(&v.to_string()).is_err());
+    v["technology_bindings"][key]=serde_json::json!(["unregistered_steam_pump"]);
+    assert!(Definitions::decode(&v.to_string()).is_err());
 }

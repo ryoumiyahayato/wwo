@@ -206,5 +206,22 @@
   },
   "bridge_methods": [
     "chemical_works.solvay"
-  ]
+  ],
+  "technology_bindings": {
+    "coal_mine.steam_drainage": [
+      "machine_tools"
+    ],
+    "chemical_works.phosphate_acidulation": [
+      "chemical_processing",
+      "superphosphate"
+    ],
+    "freight_network.marine_compound": [
+      "ironworks",
+      "machine_tools"
+    ],
+    "freight_network.marine_triple": [
+      "ironworks",
+      "machine_tools"
+    ]
+  }
 }
