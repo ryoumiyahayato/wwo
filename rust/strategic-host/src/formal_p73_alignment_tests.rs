@@ -640,8 +640,9 @@ fn l1_civic_upkeep_formal_d90() -> io::Result<()> {
     assert_eq!(initial.len(), 65);
     eprintln!("CIVIC FORMAL markets={} physical={}", world.macro_economy.local.len(), initial.len());
     let mut absolute: f64 = 0.;
+    let mut flows = year::YearBook::default();
     for day in 1..=90 {
-        absolute = absolute.max(advance(&mut world, day, "civic-direct")?);
+        absolute = absolute.max(advance_observed(&mut world, day, "civic-direct", Some(&mut flows))?);
         if day == 45 { write_native_slot(&checkpoint, &world)?; }
     }
     let mut housing = 0;
@@ -659,12 +660,13 @@ fn l1_civic_upkeep_formal_d90() -> io::Result<()> {
     let mut world = read_native_slot(&checkpoint, &bootstrap)?;
     assert_eq!(world.clock().snapshot().total_minutes, 45 * MINUTES_PER_DAY);
     for day in 46..=90 {
-        absolute = absolute.max(advance(&mut world, day, "civic-replay")?);
+        absolute = absolute.max(advance_observed(&mut world, day, "civic-replay", Some(&mut flows))?);
     }
     write_native_slot(&replay, &world)?;
     let expected = std::fs::read(direct)?;
     let actual = std::fs::read(replay)?;
     assert!(expected.starts_with(b"WWOB\x02") && actual == expected, "civic 45+45 native replay differs");
-    eprintln!("CIVIC WWOB v2 45+45 identical: {} bytes; max raw absolute={absolute:e}", actual.len());
+    eprintln!("CIVIC WWOB v2 45+45 identical: {} bytes; max raw absolute={absolute:e} max relative={:e}",
+        actual.len(), flows.max_relative);
     Ok(())
 }

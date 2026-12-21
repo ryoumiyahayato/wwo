@@ -128,24 +128,31 @@ impl InitialWorld {
         let fleet_tonnes = self.naval_fleets().values()
             .filter(|f| home_account && f.government == owner && f.integrity_bp > 0)
             .map(|f| f.ships.tonnage()).fold(0_u64, u64::saturating_add);
-        ServiceLoad { personnel, fleet_tonnes,
+        let plan = ServiceLoad { personnel, fleet_tonnes,
             rail_km: share(stats.map_or(0, |s| u64::from(s.rail_route_km))),
             ports: share(stats.map_or(0, |s| s.gateway_ports.len() as u64)),
             towns: located + share(unlocated),
-        }.review().map(|(_, n)| n.min(crate::formal_ledger::MAX_AMOUNT as u128) as i64)
+        }.review();
+        SERVICE_GOODS.map(|good| plan.iter().find(|(id, _)| *id == good).expect("existing public-service load").1
+            .min(crate::formal_ledger::MAX_AMOUNT as u128) as i64)
     }
 
     fn civic_appropriation(&self, owner: &str) -> i64 {
         let now = self.clock.snapshot().total_minutes;
         let since = now - REVIEW_DAYS * MINUTES_PER_DAY;
         let prior = self.ledger.carried_fiscal(owner, since);
-        let (mut tax, mut subsidies, mut spent) = (prior.income, prior.subsidies, 0_i64);
+        let (mut tax, mut subsidies) = (prior.income, prior.subsidies);
+        // The ledger compacts old spot receipts to the general expense bucket.
+        // Each center reviews at a 28-day cadence, so its latest posted review
+        // provides the precise civic spend in the appropriation window.
+        let spent = self.macro_economy.local.values().filter_map(|market| market.civic_upkeep.get(owner))
+            .filter(|review| review.day * MINUTES_PER_DAY > since)
+            .map(|review| review.paid_centimes).fold(0_i64, i64::saturating_add);
         for row in self.ledger.personal_receipts(owner).take_while(|r| r.minute > since) {
             if row.incoming && matches!(row.kind, "market_levy" | "import_duty") {
                 tax = tax.saturating_add(row.amount);
             } else if !row.incoming {
                 if row.kind == "production_subsidy" { subsidies = subsidies.saturating_add(row.amount); }
-                if row.id.starts_with("civic-upkeep:") { spent = spent.saturating_add(row.amount); }
             }
         }
         let outstanding = self.government_bonds(owner).fold(0_i64, |sum, bond| {
@@ -188,17 +195,17 @@ mod tests {
             let mut expected = BTreeMap::<_, i64>::new();
             for id in &ids {
                 world.macro_economy.set_test_local_inventory(&center, id, 2.);
-                world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(*id).unwrap().set_price(100.);
+                world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(*id).unwrap().set_price(80.);
             }
-            for &id in HOUSING_GOODS.iter().chain(&SERVICE_GOODS) { *expected.entry(id).or_default() += 50; }
+            for &id in HOUSING_GOODS.iter().chain(&SERVICE_GOODS) { *expected.entry(id).or_default() += 125; }
             let total = world.ledger.cash_conservation();
             let from = world.ledger.default_account(&owner).unwrap().cash;
             let to = world.ledger.market_cash(&market);
             let stocks = ids.iter().map(|&id| (id, world.macro_economy.markets()[unit].commodities[id].inventory))
                 .collect::<BTreeMap<_, _>>();
             let [housing_paid, service_paid] = world.macro_economy.settle_civic_upkeep(&mut world.ledger,
-                &center, &owner, 0, [200, 200], [50; 5], [50; 9])?;
-            assert_eq!([housing_paid, service_paid], [25, 45]);
+                &center, &owner, 0, [200, 200], [125; 5], [125; 9])?;
+            assert_eq!([housing_paid, service_paid], [50, 90]);
             assert_eq!(world.macro_economy.civic_upkeep_at(&center, &owner).unwrap().coverage(),
                 [Some(10_000), Some(10_000)]);
             for (&id, qty) in &expected {
@@ -207,12 +214,12 @@ mod tests {
                 assert!((world.macro_economy.markets()[unit].commodities[id].inventory
                     - (stocks[id] - *qty as f64 / 1000.)).abs() <= 1e-12);
             }
-            assert_eq!(world.ledger.default_account(&owner).unwrap().cash, from - 70);
-            assert_eq!(world.ledger.market_cash(&market), to + 70);
+            assert_eq!(world.ledger.default_account(&owner).unwrap().cash, from - 140);
+            assert_eq!(world.ledger.market_cash(&market), to + 140);
             assert_eq!(world.ledger.cash_conservation(), total);
             assert_eq!(world.macro_economy.settle_civic_upkeep(&mut world.ledger,
-                &center, &owner, 0, [200, 200], [50; 5], [50; 9])?, [0; 2]);
-            assert_eq!(world.ledger.market_cash(&market), to + 70);
+                &center, &owner, 0, [200, 200], [125; 5], [125; 9])?, [0; 2]);
+            assert_eq!(world.ledger.market_cash(&market), to + 140);
         }
         Ok(())
     }
