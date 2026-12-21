@@ -72,6 +72,11 @@ pub(super) fn joint_limit(outputs: impl Iterator<Item = (f64, f64, f64, f64)>, c
 }
 
 impl CommodityState {
+    pub(super) fn receive_local_haul(&mut self,units:f64) {
+        // Paid carriage has its own balanced receipts. Blend domestic stock into
+        // the shelf rather than carrying an exhausted import's landed quote.
+        self.add_local_output(units);
+    }
     fn add_local_output(&mut self, units: f64) {
         if units <= 0. { return; }
         // Exhausted imports cannot set the cost of future domestic batches.
@@ -138,6 +143,7 @@ pub(crate) struct Productivity {
     pub tax: f64,
 }
 
+#[derive(Clone)]
 pub(crate) struct LocalInputs {
     pub resources: resources::ResourceDay,
     pub people: f64,

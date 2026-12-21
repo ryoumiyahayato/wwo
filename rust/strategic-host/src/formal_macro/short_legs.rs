@@ -136,16 +136,26 @@ impl MacroEconomy {
             let claims=Self::producer_receipts_due(&self.producer_receipts,&node.unit);
             let cash=market.available_cash(ledger,claims).clamp(0,MAX_AMOUNT);
             let dock=node.warehouse.as_ref().map_or(0.,|s|s.transfer_tonnes());
-            let (fee,received)=node.short_legs.step(day,dock,cash,input,&self.inputs)?;
+            // Test the whole movement on copies. A rejected ledger posting cannot
+            // consume crews or spend a second day of dock capacity.
+            let mut plan=node.short_legs.clone();
+            let mut crews=input.clone();
+            let (fee,received)=plan.step(day,dock,cash,&mut crews,&self.inputs)?;
+            if received.keys().any(|good|!node.goods.contains_key(good)||!market.commodities.contains_key(good)) {
+                return Err(invalid("missing local delivery inventory"));
+            }
             if fee>0 {
                 let carrier=input.resources.short_leg_station().and_then(|s|carriers.get(s)).map(String::as_str).unwrap_or(TRANSPORT_ACCOUNT);
                 if carrier==TRANSPORT_ACCOUNT {ledger.ensure_transport_account()?}
                 ledger.transfer(&format!("local_carriage:{minute}:{center}"),
                     &Ledger::market_account_id(&market.id),carrier,fee,minute,"service_fee",center)?;
             }
+            node.short_legs=plan;
+            input.resources=crews.resources;
+            input.hours=crews.hours;
             for (good,qty) in received {
-                node.goods.get_mut(&good).ok_or_else(||invalid("unknown local freight"))?.inventory+=qty;
-                market.commodities.get_mut(&good).ok_or_else(||invalid("unknown local stock"))?.inventory+=qty;
+                node.goods.get_mut(&good).expect("verified hub stock").receive_local_haul(qty);
+                market.commodities.get_mut(&good).expect("verified domestic stock").receive_local_haul(qty);
             }
         }
         Ok(())
