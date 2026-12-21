@@ -12,6 +12,12 @@ pub struct ArmyCondition {
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub(super) last_field_day: Option<i64>,
     pub shortage_days: u16,
+    #[serde(default, skip_serializing_if = "is_zero_payroll_amount")]
+    pub unpaid_wages_centimes: i64,
+    #[serde(default, skip_serializing_if = "is_zero_payroll_days")]
+    pub arrears_days: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) last_payroll_day: Option<i64>,
     pub wounded: u64,
     /// Still living and reserved on the service roll, unavailable for recovery.
     #[serde(default)]
@@ -28,6 +34,9 @@ impl Default for ArmyCondition {
             organization_bp: FULL,
             conscripted: false, last_field_day: None,
             shortage_days: 0,
+            unpaid_wages_centimes: 0,
+            arrears_days: 0,
+            last_payroll_day: None,
             wounded: 0,
             captured: 0,
             march_credit: 0,
@@ -37,6 +46,9 @@ impl Default for ArmyCondition {
         }
     }
 }
+
+fn is_zero_payroll_amount(amount: &i64) -> bool { *amount == 0 }
+fn is_zero_payroll_days(days: &u16) -> bool { *days == 0 }
 
 /// Carry sub-person (or sub-metre) amounts across game days and native saves.
 fn accrue(count: u64, rate: u64, credit: &mut u16) -> u64 {
@@ -54,6 +66,11 @@ impl ArmyCondition {
 
     pub(super) fn valid(&self) -> bool {
         self.organization_bp <= FULL && self.last_field_day.is_none_or(|day|day>=0)
+            && (0..=crate::formal_ledger::MAX_AMOUNT).contains(&self.unpaid_wages_centimes)
+            && self.last_payroll_day.is_none_or(|day| day > 0)
+            && ((self.unpaid_wages_centimes == 0 && self.arrears_days == 0)
+                || (self.unpaid_wages_centimes > 0 && self.arrears_days > 0
+                    && self.last_payroll_day.is_some()))
             && [
                 self.march_credit,
                 self.attrition_credit,
@@ -412,6 +429,25 @@ impl InitialWorld {
             && MilitaryCell::at(other.point,c.size_km)==Some(c))))
     }
 
+    fn unblockaded_port_at(&self, sites: &board::Sites, cell: MilitaryCell, owner: &str) -> bool {
+        use crate::transport::{NodeKind, TransportMode};
+        if !sites.port_at(cell) { return false; }
+        // Only a blockade that closes the exits of this port removes its
+        // existing coastal escape. An unrelated theatre does not.
+        if !self.naval_blockade_pressure(owner) { return true; }
+        let network = self.transport.network();
+        network.nodes().filter(|node| node.kind == NodeKind::Port)
+            .filter(|node| self.place_coordinates(&node.id)
+                .and_then(|point| MilitaryCell::at(point, 5))
+                .is_some_and(|port| same_space(port, cell)))
+            .any(|port| network.segments().any(|edge|
+                edge.mode == TransportMode::Shipping
+                    && (edge.from == port.id || (edge.bidirectional && edge.to == port.id))
+                    && network.availability(&edge.id)
+                        .is_some_and(|access| access.open && access.capacity_units > 0)
+                    && self.naval_segment_open(owner, &edge.id)))
+    }
+
     pub(in crate::formal_bootstrap) fn resolve_army_retreat(&mut self,id:&str,winner:&str)->io::Result<()> {
         let sites=self.army_sites()?;
         let army=&self.armies.units[id];
@@ -420,7 +456,7 @@ impl InitialWorld {
             || self.army_unavailable_for_land(id) || self.army_unavailable_for_land(winner)
             || !same_space(army.cell,enemy.cell) {return Ok(());}
         let cell=sites.strategic_cell(army.point,army.cell.size_km).ok_or_else(||invalid("invalid retreat position"))?;
-        if sites.port_at(cell) {return Ok(());}
+        if self.unblockaded_port_at(&sites, cell, &army.government) { return Ok(()); }
         let exits=self.exit_cells(id,cell);
         if exits.iter().any(Option::is_some) {
             for c in exits.into_iter().flatten() {

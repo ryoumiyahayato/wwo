@@ -55,6 +55,7 @@ impl InitialWorld {
             if row
                 .parent()
                 .is_some_and(|parent| parent.as_str() != army.government)
+                || army.condition.last_payroll_day.is_some_and(|day| day > self.clock.current_day())
                 || self
                     .ledger
                     .default_account(&military_fund(&army.organization))
@@ -170,16 +171,19 @@ impl InitialWorld {
             .remit_levy(market, &mut self.ledger, &treasury, day, central)
     }
 
-    /// Called just before the single existing WageClaims daily close. Named
-    /// soldiers are paid separately from the anonymous cohort at their home
-    /// market, with no invented people or shadow wallet per soldier.
+    /// Named volunteers keep their personal contract; anonymous household
+    /// payroll is a bounded unit liability, not a second per-day claim history.
     pub(in crate::formal_bootstrap) fn record_volunteer_watch(
         &mut self,
         day: i64,
         voluntary: impl Fn(&StrategicArmy) -> bool,
         player_eligible: bool,
     ) -> io::Result<()> {
+        let minute = day.checked_mul(MINUTES_PER_DAY)
+            .filter(|&minute| (1..=MAX_AMOUNT).contains(&minute))
+            .ok_or_else(|| invalid("invalid military payroll day"))?;
         let mut shifts = Vec::new();
+        let mut rollups = Vec::new();
         let mut detached = Vec::new();
         let mut treasuries = BTreeSet::new();
         for (id, army) in self.armies() {
@@ -189,7 +193,7 @@ impl InitialWorld {
                 .strength
                 .checked_add(army.condition.wounded)
                 .ok_or_else(|| invalid("volunteer count overflow"))?;
-            if active == 0 {
+            if active == 0 && army.condition.unpaid_wages_centimes == 0 {
                 continue;
             }
             let Some(row) = self.military_organization(&army.organization) else {
@@ -205,7 +209,7 @@ impl InitialWorld {
                 detached.push(army.organization.clone());
                 military_fund(&army.organization)
             };
-            if player_assigned && player_eligible && self.player_alive() {
+            if active > 0 && player_assigned && player_eligible && self.player_alive() {
                 if self.work.booking(&self.player).is_some() {
                     return Err(invalid("soldier has civilian shift"));
                 }
@@ -214,28 +218,32 @@ impl InitialWorld {
                     Job::volunteer(id, &employer, &army.recruiting_place, 1)?,
                 ));
             }
-            if !voluntary(army) {
+            if army.condition.last_payroll_day.is_some_and(|last| last >= day) {
                 continue;
             }
-            let roster = self
-                .service
-                .assigned_cohorts(&army.pool, &target)
-                .map(|(_, n)| n)
-                .sum::<u64>();
-            let members =
-                roster.min(active.saturating_sub(u64::from(player_assigned && player_eligible)));
-            if members == 0 {
-                continue;
-            }
-            let center = self
-                .market_center_at(&army.recruiting_place)
+            let members = if active > 0 && voluntary(army) {
+                self.service.assigned_cohorts(&army.pool, &target)
+                    .map(|(_, n)| n).sum::<u64>()
+                    .min(active.saturating_sub(u64::from(player_assigned && player_eligible)))
+            } else {
+                0
+            };
+            let today = if members > 0 {
+                let job = Job::volunteer(id, &employer, &army.recruiting_place, members)?;
+                job.hours * job.wage_per_hour
+            } else {
+                0
+            };
+            let due = army.condition.unpaid_wages_centimes.checked_add(today)
+                .filter(|&n| n <= MAX_AMOUNT)
+                .ok_or_else(|| invalid("military payroll balance overflow"))?;
+            if due == 0 { continue; }
+            let center = self.market_center_at(&army.recruiting_place)
                 .ok_or_else(|| invalid("missing military home market"))?;
             let receiver = format!("cohort:producers:{center}:0");
-            if self.ledger.default_account(&receiver).is_none() {
-                return Err(invalid("missing military household wallet"));
-            }
-            let job = Job::volunteer(id, &employer, &army.recruiting_place, members)?;
-            shifts.push((receiver, job));
+            let account = self.ledger.default_account(&receiver)
+                .ok_or_else(|| invalid("missing military household wallet"))?.account_id.to_owned();
+            rollups.push((id.clone(), employer, row.parent().is_some(), account, due));
         }
         for parent in treasuries {
             self.ledger.treasury_account(&parent)?;
@@ -245,6 +253,30 @@ impl InitialWorld {
         }
         for (worker, job) in shifts {
             self.wages.record_shift(&worker, &job, day, &self.ledger)?;
+        }
+        for (id, employer, government, receiver, due) in rollups {
+            let account = self.ledger.default_account(&employer)
+                .ok_or_else(|| invalid("missing military wage payer"))?.account_id.to_owned();
+            // Existing named and legacy claims retain first call on liquidity
+            // at the original WageClaims close later in this same step.
+            let legacy = self.wages.unpaid_for(&account).min(MAX_AMOUNT as u64) as i64;
+            if government {
+                self.finance_shortfall(&employer, due.saturating_add(legacy).min(MAX_AMOUNT),
+                    minute, "military-pay", false)?;
+            }
+            let available = self.ledger.default_account(&employer)
+                .ok_or_else(|| invalid("missing military wage payer"))?.available;
+            let paid = due.min(available.saturating_sub(legacy).max(0));
+            if paid > 0 {
+                self.ledger.transfer(&format!("army-payroll:{day}:{id}"),
+                    &account, &receiver, paid, minute, "wage", &id)?;
+            }
+            let condition = &mut self.armies.units.get_mut(&id).unwrap().condition;
+            condition.last_payroll_day = Some(day);
+            condition.unpaid_wages_centimes = due - paid;
+            condition.arrears_days = if paid == due { 0 } else {
+                condition.arrears_days.saturating_add(1)
+            };
         }
         Ok(())
     }
@@ -281,7 +313,8 @@ impl InitialWorld {
                 .into_iter()
                 .chain(named)
                 .min()
-                .map_or(0, |due| (day - due + 1).max(0));
+                .map_or(0, |due| (day - due + 1).max(0))
+                .max(i64::from(army.condition.arrears_days));
             let current = row.factions()[SOLDIERS].discontent.get();
             let mood = if arrears > 0 {
                 current.saturating_add(arrears.min(10) as u8).min(100)

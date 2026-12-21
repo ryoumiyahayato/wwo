@@ -148,6 +148,21 @@ impl InitialWorld {
             && ordnance.ammunition_bp.min(ordnance.maintenance_bp).min(ordnance.equipment_bp) < 10_000
     }
 
+    fn local_army_supply_sources(&self, id: &str, sites: &board::Sites) -> Vec<(String, String, bool)> {
+        let army = &self.armies.units[id];
+        let Some(district) = self.deployed_district(army) else { return Vec::new() };
+        let network = self.transport.network();
+        sites.procurement_sources(self, army).into_iter().filter(|(unit, center, _)| {
+            // Check the actual stock node, not a nearby place alias which
+            // happens to quote this warehouse.
+            center.strip_prefix("market:center:")
+                .or_else(|| network.area_node(unit))
+                .is_some_and(|place| self.administrative_opening.station_district(network, place)
+                    .or_else(|| self.administrative_opening.district_for_place(place, self.place_coordinates(place)))
+                    == Some(district))
+        }).collect()
+    }
+
     pub(super) fn procure_army_day(&mut self, id: &str, sites: &board::Sites) -> io::Result<()> {
         self.procure_army_day_with_freight(id,sites,None)
     }
@@ -160,7 +175,7 @@ impl InitialWorld {
         if self.armies.units[id].strength == 0 {
             let army = &self.armies.units[id];
             let rations = if army.condition.wounded > 0 {
-                let sources = sites.procurement_sources(self, army);
+                let sources = self.local_army_supply_sources(id, sites);
                 let payer = self.ledger.treasury_account(&army.government)?;
                 Some(self.issue_land_rations(id, &sources, &payer)?)
             } else { None };
@@ -177,16 +192,13 @@ impl InitialWorld {
         let mut demand = self.armies.units[id].daily_military_demand(war);
         let consumables = demand.clone();
         let targets = self.armies.units[id].equipment_targets();
-        let sources = sites.procurement_sources(self, &self.armies.units[id]);
+        let sources = self.local_army_supply_sources(id, sites);
         let rail = sources.iter().any(|(_,_,r)| *r);
-        // Sealed government stores are reused, never credited as a market sale.
+        // Unlocated national depot stores are not available for local issue.
+        // The stores remain owned and accounted for; they are not deleted.
         for (good, required) in &targets {
             let current = self.armies.units[id].ordnance.equipment_milli.get(good).copied().unwrap_or(0);
-            let stores = self.armies.depots.entry(owner.clone()).or_default().entry(good.clone()).or_default();
-            let take = if sources.is_empty() { 0 } else { (*required - current).max(0).min(*stores) };
-            *stores -= take;
-            *self.armies.units.get_mut(id).unwrap().ordnance.equipment_milli.entry(good.clone()).or_default() += take;
-            let missing = (*required - current - take).max(0);
+            let missing = (*required - current).max(0);
             if missing > 0 {
                 let n = demand.entry(good.clone()).or_default();
                 *n = n.saturating_add(missing).min(MAX_AMOUNT);
