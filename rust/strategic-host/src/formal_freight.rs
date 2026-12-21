@@ -216,6 +216,7 @@ impl InitialWorld {
             .flat_map(|holding| holding.live_records()).chain(self.livelihood.live_records()).chain(self.enterprises.contested_records()).map(str::to_owned));
         live.ids.extend(self.final_fares());
         live.ids.extend(self.transport.fleet_receipts());
+        live.references.extend(self.active_population_ticket_references());
         live.references.extend(self.transport.reservation_ids().map(|id| format!("transport:{id}")));
         let ledger = &self.ledger;
         let retired = &mut self.freight.settled;

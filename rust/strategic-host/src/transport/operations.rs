@@ -784,6 +784,7 @@ impl Operations {
     pub fn reserve_freight(&mut self, plan: Plan) -> io::Result<u64> { self.book(plan, Traffic::PlayerFreight) }
 
     pub fn reserve_migration(&mut self, plan: Plan) -> io::Result<u64> { self.book(plan, Traffic::Migration) }
+    pub(crate) fn prepare_migration(&mut self, plan: Plan) -> io::Result<PendingBooking<'_>> { self.prepare(plan, Traffic::Migration) }
     pub(crate) fn prepare_trade(&mut self, plan: Plan) -> io::Result<PendingBooking<'_>> { self.prepare(plan, Traffic::Trade) }
     #[cfg(test)]
     pub(crate) fn reserve_trade(&mut self, plan: Plan) -> io::Result<u64> { self.book(plan, Traffic::Trade) }
