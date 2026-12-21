@@ -1,5 +1,6 @@
 //! Daily spot consignments from registered merchants to connected markets.
 //! The exporting firm bears the tariff, freight and resale price risk.
+use super::logistics::{DenyReason, ShipmentPreview, ShipmentRequest, StandingRouteStatus};
 use super::{FreightLot, FreightState, InitialWorld, Ledger, Plan, TradePolicy, Traffic, TRANSPORT_ACCOUNT};
 use crate::{
     formal_bootstrap::market_party::{BackgroundPool, MarketFirm, OrgId},
@@ -495,31 +496,10 @@ impl InitialWorld {
         let need = crate::formal_bootstrap::bulk_trade::uncovered(target_units,
             crate::formal_macro::SPOT_DAYS * daily - on_hand,
             total, soon.get(&key).copied().unwrap_or_default());
-        let daily = demand(&from_stock, buy.demand_units_per_day);
-        let settled = self.macro_economy.last_settlement_hour() > 0;
-        let (spot_reserve, discount_reserve) = merchant_export_reserves(good, settled, daily,
-            buy.production_units_per_day, days);
-        let mut supply = buy.allocated_stock_units - spot_reserve;
-        if need <= 0. || supply <= 0. {
-            return None;
-        }
-        // A consignment buys physical surplus from the same pool as bulk
-        // orders. Never discount the local reserve or future production.
-        let stock = self.macro_economy.local[&from_stock].goods[good];
-        let mut price = buy.unit_centimes;
-        if settled {
-            let surplus = (buy.allocated_stock_units - discount_reserve).min(liquidity);
-            let posted = stock.price_ticks_at(price) as f64 / PRICE_SCALE as f64;
-            let ask = self.macro_economy.surplus_input_ask(&from_stock, good, posted, surplus);
-            // Keep the posted fractional tick in the quote, invoice and
-            // stock debit. Round the discount down to respect the cost floor.
-            let discount = (posted - ask).floor() as i64;
-            if discount > 0 {
-                price -= discount;
-                supply = surplus;
-            }
-        }
-        let ticks = stock.ask_ticks_at(price);
+        if need <= 0. { return None; }
+        let (price, ticks, supply) = self.consignment_supply(
+            &from_stock, good, &buy, days, liquidity,
+        ).ok()?;
         let bid_ticks = sale.unit_centimes.checked_mul(PRICE_SCALE)?;
         if ticks >= bid_ticks {
             return None;
@@ -610,7 +590,169 @@ impl InitialWorld {
         Some(order)
     }
 
+    /// Same export reserve and wholesale-discount cost floor for spot and
+    /// recurring consignments. This never buys against anticipated production.
+    fn consignment_supply(
+        &self, from_stock: &str, good: &str, buy: &crate::administrative::DistrictMarketQuote,
+        days: f64, liquidity: f64,
+    ) -> Result<(i64, i64, f64), DenyReason> {
+        let settled = self.macro_economy.last_settlement_hour() > 0;
+        let daily = if settled { self.macro_economy.local[from_stock].funded_daily_orders(good) }
+            else { buy.demand_units_per_day };
+        let (spot, discount_reserve) = merchant_export_reserves(good, settled, daily, buy.production_units_per_day, days);
+        let stock = self.macro_economy.local[from_stock].goods[good];
+        let mut supply = buy.allocated_stock_units - spot;
+        if supply <= 0. { return Err(DenyReason::NoStock); }
+        let mut price = buy.unit_centimes;
+        if settled {
+            let surplus = (buy.allocated_stock_units - discount_reserve).min(liquidity);
+            let posted = stock.price_ticks_at(price) as f64 / PRICE_SCALE as f64;
+            let ask = self.macro_economy.surplus_input_ask(from_stock, good, posted, surplus);
+            // Keep the posted fractional tick in both the quote and invoice.
+            let discount = (posted - ask).floor() as i64;
+            if discount > 0 {
+                price -= discount;
+                supply = surplus;
+            }
+        }
+        Ok((price, stock.ask_ticks_at(price), supply))
+    }
+
+    pub(super) fn validate_shipment_request(&self, request: &ShipmentRequest) -> Result<(), DenyReason> {
+        let org = self.organization(&request.organization).ok_or(DenyReason::InvalidRoute)?;
+        let destination = request.destination.as_str();
+        if !org.is_merchant() || !org.goods.iter().any(|g| g == &request.good)
+            || !matches!(self.transport.network().routing_node(destination), Some(node) if node == destination)
+            || self.market_unit_at(destination).is_none()
+            || self.transport.network().routing_node(&org.place) == Some(destination)
+            || !(0..=super::MAX_AMOUNT).contains(&request.minimum_margin_centimes)
+            || !(1..=super::MAX_AMOUNT).contains(&request.quantity_milli) {
+            return Err(DenyReason::InvalidRoute);
+        }
+        self.macro_economy.freight_mass(&request.good).and_then(|m| m.slots_milli(request.quantity_milli))
+            .map_err(|_| DenyReason::InvalidRoute)?;
+        Ok(())
+    }
+
+    /// Same real stock, route and cash mechanisms as daily consignments. This
+    /// quotes an exact, explicitly requested lot; it never grants merchant or
+    /// buyer advances and never substitutes a different size or destination.
+    fn standing_order_quote(&mut self, actor_id: &str, request: &ShipmentRequest)
+        -> Result<(Merchant, Order, ShipmentPreview), DenyReason> {
+        if actor_id != self.player || !self.player_alive()
+            || !self.organization_can_manage(&request.organization, actor_id) {
+            return Err(DenyReason::Unauthorized);
+        }
+        self.validate_shipment_request(request)?;
+        let org = self.organization(&request.organization).ok_or(DenyReason::Unauthorized)?;
+        if !self.counter_open(&org.id) || self.merchant_operator(org).is_none() {
+            return Err(DenyReason::Blocked);
+        }
+        let place = org.place.clone();
+        let station = self.transport.network().routing_node(&place).ok_or(DenyReason::Blocked)?;
+        let owner = Merchant {
+            party: self.market_firm(&self.market_org_id(&org.id).map_err(|_| DenyReason::InvalidRoute)?)
+                .map_err(|_| DenyReason::Blocked)?,
+            place, station: station.to_owned(), goods: org.goods.clone(),
+        };
+        let to = request.destination.as_str();
+        let good = request.good.as_str();
+        let quantity = request.quantity_milli;
+        let cash = self.ledger.default_account(&owner.party.firm).ok_or(DenyReason::NoCash)?.available;
+        if cash <= 0 { return Err(DenyReason::NoCash); }
+        let policy = self.trade_policy();
+        let modes = policy.modes(&owner.station, to, None).ok_or(DenyReason::Blocked)?;
+        let source = self.market_unit_at(&owner.place).ok_or(DenyReason::InvalidRoute)?.to_owned();
+        let target = self.market_unit_at(to).ok_or(DenyReason::InvalidRoute)?.to_owned();
+        let from_stock = self.stock_center(&source, &owner.place);
+        let to_stock = self.stock_center(&target, to);
+        if from_stock == to_stock { return Err(DenyReason::InvalidRoute); }
+        let (mass, days, liquidity) = self.macro_economy.freight_terms(good).ok_or(DenyReason::InvalidRoute)?;
+        let buy = self.local_market_quote(&source, &from_stock, good).map_err(|_| DenyReason::NoStock)?;
+        let (price, ticks, supply) = self.consignment_supply(&from_stock, good, &buy, days, liquidity)?;
+        if quantity as f64 / 1000. > supply.min(liquidity) { return Err(DenyReason::NoStock); }
+        let ask = self.macro_economy.retail_quote(&source, &from_stock, good, quantity, price)
+            .map_err(|_| DenyReason::NoStock)?;
+        if cash < ask.amount_centimes { return Err(DenyReason::NoCash); }
+        let sale = *self.market_quote_snapshot(&from_stock, &to_stock, good).ok_or(DenyReason::NoPublishedQuote)?;
+        let slots = mass.slots_milli(quantity).map_err(|_| DenyReason::InvalidRoute)?;
+        let now = self.clock.snapshot().total_minutes;
+        let mut plan = self.transport.quote_service_from_origin(&owner.place, to, &owner.place, modes,
+            slots, now, Traffic::PlayerFreight).map_err(|_| DenyReason::Blocked)?;
+        let bid = i64::try_from(i128::from(quantity) * i128::from(sale.unit_centimes) / 1000)
+            .ok().filter(|n| (1..=super::MAX_AMOUNT).contains(n)).ok_or(DenyReason::LowMargin)?;
+        let dues = self.import_duties(&source, &target, Some((&owner.place, to)), bid);
+        let duty = Ledger::import_quote_total(&dues).map_err(|_| DenyReason::InvalidRoute)?;
+        let fare = plan.fare_centimes();
+        let landed = ask.amount_centimes.checked_add(fare).and_then(|n| n.checked_add(duty))
+            .ok_or(DenyReason::NoCash)?;
+        if fare <= 0 { return Err(DenyReason::Blocked); }
+        if landed > cash { return Err(DenyReason::NoCash); }
+        let risk = expected_loss(good, bid, &plan).ok_or(DenyReason::InvalidRoute)?.max(1);
+        let profit = bid - landed - risk;
+        if profit <= 0 || profit < request.minimum_margin_centimes { return Err(DenyReason::LowMargin); }
+        // No estimate or budget advance from regional clearing can back this
+        // order. The receiving market must already be able to fund its bid.
+        // Never return the other market's account balance to the caller.
+        let posted = self.spot_cash(&target);
+        if posted < bid { return Err(DenyReason::NoFundedDemand); }
+        if let Some(account) = self.bulk_carriers().get(to) { plan = plan.with_carrier_account(account); }
+        let preview = ShipmentPreview {
+            origin: owner.place.clone(), destination: to.to_owned(), quantity_milli: quantity,
+            purchase_centimes: ask.amount_centimes, fare_centimes: fare, duty_centimes: duty,
+            expected_margin_centimes: profit, departure_minute: plan.departure_minute(),
+            arrival_minute: plan.arrival_minute(), quote_minute: sale.observed_minute,
+        };
+        let order = Order {
+            merchant: owner.party.org.clone(), good: good.to_owned(), quantity,
+            terms: Consignment { ticks, bid, duties: Some(dues), fills: Vec::new() },
+            ask, plan, profit,
+            funding: Funding {
+                supplier: BackgroundPool { stock: from_stock, unit: source },
+                customer: BackgroundPool { stock: to_stock, unit: target },
+                capital: 0, restock: 0, posted,
+            },
+        };
+        Ok((owner, order, preview))
+    }
+
+    /// Route-probe caches may be filled, but this never changes the simulation,
+    /// finances, transport occupancy, or serialized state.
+    pub fn preview_shipment(&mut self, actor_id: &str, request: &ShipmentRequest) -> Result<ShipmentPreview, DenyReason> {
+        self.standing_order_quote(actor_id, request).map(|(_, _, view)| view)
+    }
+
+    pub(in crate::formal_bootstrap) fn settle_standing_routes(&mut self) -> io::Result<()> {
+        let day = self.clock.current_day();
+        let due = self.freight.standing.values().filter(|r| r.last_attempt_day < day)
+            .map(|r| (r.id, r.actor_id.clone(), r.request.clone())).collect::<Vec<_>>();
+        for (id, actor, request) in due {
+            let outcome = match self.standing_order_quote(&actor, &request) {
+                Err(reason) => Err(reason),
+                Ok((owner, order, _)) => self.book_consignment(&owner, order)?.ok_or(DenyReason::NoFundedDemand),
+            };
+            let route = self.freight.standing.get_mut(&id).expect("standing route remains registered");
+            route.last_attempt_day = day;
+            match outcome {
+                Ok(lot) => {
+                    route.latest_lot = Some(lot);
+                    route.status = StandingRouteStatus::Dispatched;
+                    route.reason = None;
+                }
+                Err(reason) => {
+                    route.status = reason.into();
+                    route.reason = Some(reason);
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn book_arbitrage(&mut self, owner: &Merchant, order: Order) -> io::Result<bool> {
+        self.book_consignment(owner, order).map(|lot| lot.is_some())
+    }
+
+    fn book_consignment(&mut self, owner: &Merchant, order: Order) -> io::Result<Option<u64>> {
         let target = self.market_unit_at(&order.plan.route().to).ok_or_else(|| invalid("missing bid market"))?.to_owned();
         if order.merchant != owner.party.org || order.funding.customer.unit != target
             || self.market_unit_at(&owner.place) != Some(order.funding.supplier.unit.as_str()) {
@@ -624,7 +766,7 @@ impl InitialWorld {
         let duty = terms.duty_total()?;
         if self.spot_cash(&target).saturating_add(funding.restock) < bid
             || funding.restock > 0 && self.macro_economy.spot_cash_shortfall(&target, &self.ledger) > 0 {
-            return Ok(false);
+            return Ok(None);
         }
         let center = funding.customer.stock.clone();
         let authorized = funding.posted + funding.restock;
@@ -706,7 +848,7 @@ impl InitialWorld {
         }
         self.freight.lots.insert(id, lot);
         self.record_dispatch(id, reservation);
-        Ok(true)
+        Ok(Some(id))
     }
 }
 
@@ -795,6 +937,122 @@ mod tests {
         w.sync_market_quotes();
         let delay = w.market_quote_delay_minutes(&center(w, FROM), &center(w, to)).unwrap();
         advance(w, delay);
+    }
+
+    fn standing_request() -> ShipmentRequest {
+        ShipmentRequest { organization: SHOP.into(), destination: TO.into(), good: GOOD.into(),
+            quantity_milli: 1000, minimum_margin_centimes: 1 }
+    }
+
+    #[test]
+    fn logistics_backend_projection_does_not_leak_foreign_reservations() {
+        use super::super::logistics::{LogisticsQuery, ViewerScope};
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut w = fixture(&bootstrap);
+        let actor = w.player.clone();
+        let viewer = ViewerScope::Player { actor_id: &actor };
+        let query = LogisticsQuery::default();
+        let before = w.logistics_map_snapshot(viewer, query).unwrap();
+        assert!(!before.edges.is_empty());
+        assert!(before.nodes.iter().all(|n| n.balance.is_none()));
+        assert!(w.logistics_map_snapshot(ViewerScope::Player { actor_id: "untrusted" }, query).is_err());
+        let debug = w.logistics_map_snapshot(ViewerScope::DebugGlobal, query).unwrap();
+        assert!(debug.edges.len() > before.edges.len());
+        let (foreign, plan) = debug.edges.iter()
+            .filter(|e| e.open && !before.edges.iter().any(|seen| seen.id == e.id))
+            .find_map(|e| w.transport.quote_service_from_origin(&e.from, &e.to, &e.from,
+                crate::transport::ModeSet::only(e.mode), 1, w.clock.snapshot().total_minutes, Traffic::Trade)
+                .ok().map(|p| (e, p))).expect("distant operating segment");
+        assert!(w.query_edge_detail(viewer, query, &foreign.id).unwrap().is_none());
+        let id = w.transport.reserve_trade(plan).unwrap();
+        assert_eq!(w.logistics_map_snapshot(viewer, query).unwrap(), before);
+        assert_ne!(w.logistics_map_snapshot(ViewerScope::DebugGlobal, query).unwrap(), debug);
+        w.transport.finish(id);
+        let one = LogisticsQuery { good: Some(GOOD) };
+        assert!(w.logistics_map_snapshot(viewer, one).unwrap().nodes.iter().any(|n| n.balance.is_some()));
+    }
+
+    #[test]
+    fn logistics_backend_preview_refusals_are_read_only() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut w = fixture(&bootstrap);
+        let actor = w.player.clone();
+        let request = standing_request();
+        let before = w.snapshot();
+        assert_eq!(w.preview_shipment("not-the-player", &request), Err(DenyReason::Unauthorized));
+        let preview = w.preview_shipment(&actor, &request).expect("funded physical quote");
+        assert_eq!(preview.quantity_milli, request.quantity_milli);
+        assert_eq!(before, w.snapshot(), "preview must not change serialized state");
+
+        let party = w.market_firm(&w.market_org_id(SHOP).unwrap()).unwrap();
+        let balance = w.ledger.default_account(OWNER).unwrap().available;
+        w.ledger.reserve("test:standing-budget", &party.account, balance).unwrap();
+        assert_eq!(w.preview_shipment(&actor, &request), Err(DenyReason::NoCash));
+        w.ledger.release("test:standing-budget", balance).unwrap();
+        let center = center(&w, FROM);
+        let stock = w.macro_economy.local[&center].goods[GOOD].inventory;
+        w.macro_economy.set_test_local_inventory(&center, GOOD, 0.);
+        assert_eq!(w.preview_shipment(&actor, &request), Err(DenyReason::NoStock));
+        w.macro_economy.set_test_local_inventory(&center, GOOD, stock);
+
+        let mut unprofitable = request.clone();
+        unprofitable.minimum_margin_centimes = super::super::MAX_AMOUNT;
+        assert_eq!(w.preview_shipment(&actor, &unprofitable), Err(DenyReason::LowMargin));
+        let uk = "organization:gov_british_isles_1900";
+        w.apply_diplomatic_order(DiplomaticOrder {
+            id: "test_standing_embargo".into(),
+            issuer: uk.into(),
+            counterparty: "organization:gov_german_empire".into(),
+            decision: DiplomaticAction::Conclude { treaty: TreatyKind::Embargo, until_day: None },
+        }).unwrap();
+        assert_eq!(w.preview_shipment(&actor, &request), Err(DenyReason::Blocked));
+        assert!(w.freight.lots.is_empty());
+        let (cash, base) = w.ledger.cash_conservation();
+        assert_eq!(cash, base);
+    }
+
+    #[test]
+    fn logistics_backend_standing_dispatch_and_automatic_pause() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut w = fixture(&bootstrap);
+        let actor = w.player.clone();
+        let request = standing_request();
+        let preview = w.preview_shipment(&actor, &request).unwrap();
+        let id = w.add_standing_route(&actor, request.clone()).unwrap();
+        assert!(w.add_standing_route(&actor, request).is_err());
+        let before = cash(&w, OWNER);
+        let start = center(&w, FROM);
+        let stock = w.macro_economy.local[&start].goods[GOOD].inventory;
+        w.settle_standing_routes().unwrap();
+        assert_eq!(w.standing_routes().next().unwrap().status, StandingRouteStatus::Ready);
+        // Use the already-settled fixture's official D1 clock and an instruction
+        // registered on D0, without advancing across a second auction here.
+        w.freight.standing.get_mut(&id).unwrap().last_attempt_day -= 1;
+        w.settle_standing_routes().unwrap();
+        let standing = w.standing_routes().next().unwrap();
+        assert_eq!(standing.status, StandingRouteStatus::Dispatched);
+        let lot_id = standing.latest_lot.unwrap();
+        let lot = &w.freight.lots[&lot_id];
+        assert_eq!(lot.quantity_milli, preview.quantity_milli);
+        assert!(matches!(&lot.state, FreightState::InTransit { destination, .. } if destination == TO));
+        assert_eq!(w.macro_economy.local[&start].goods[GOOD].inventory, stock - 1.);
+        assert_eq!(cash(&w, OWNER), before - preview.purchase_centimes - preview.fare_centimes);
+        w.validate_freight().unwrap();
+        w.settle_standing_routes().unwrap();
+        assert_eq!(w.freight.lots.len(), 1, "cannot dispatch twice on the same day");
+
+        let party = w.market_firm(&w.market_org_id(SHOP).unwrap()).unwrap();
+        let available = w.ledger.default_account(OWNER).unwrap().available;
+        w.ledger.reserve("test:standing-pause", &party.account, available).unwrap();
+        w.freight.standing.get_mut(&id).unwrap().last_attempt_day -= 1;
+        w.settle_standing_routes().unwrap();
+        let standing = w.standing_routes().next().unwrap();
+        assert_eq!(standing.status, StandingRouteStatus::PausedNoCash);
+        assert_eq!(standing.reason, Some(DenyReason::NoCash));
+        assert_eq!(standing.latest_lot, Some(lot_id));
+        assert_eq!(w.freight.lots.len(), 1);
+        let (cash, base) = w.ledger.cash_conservation();
+        assert_eq!(cash, base);
     }
 
     #[test]

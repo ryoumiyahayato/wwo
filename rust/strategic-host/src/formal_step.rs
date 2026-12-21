@@ -318,6 +318,7 @@ impl InitialWorld {
                 mark("place_restock_bids");
                 checkpoint()?;
                 self.settle_arbitrage_with(inbound)?;
+                self.settle_standing_routes()?;
                 mark("arbitrage");
                 checkpoint()?;
                 self.settle_customs()?;

@@ -5,6 +5,8 @@ mod trade_arbitrage;
 mod equipment;
 #[path = "formal_freight/retrofit.rs"]
 mod retrofit;
+#[path = "formal_freight/logistics.rs"]
+pub mod logistics;
 use equipment::OwnedEquipment;
 
 use super::{InitialWorld, market_party::FreightOwner};
@@ -29,6 +31,10 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub(crate) struct FreightBook {
     lots: BTreeMap<u64, FreightLot>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    standing: BTreeMap<u64, logistics::StandingRoute>,
+    #[serde(default, skip_serializing_if = "standing_sequence_is_zero")]
+    standing_sequence: u64,
     // Only explicitly addressed allocations. Untagged direct transfers,
     // personal consignments and commercial lots never enter this book.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -172,6 +178,8 @@ impl FreightLot {
         }
     }
 }
+
+fn standing_sequence_is_zero(id: &u64) -> bool { *id == 0 }
 
 impl FreightBook {
     fn next_id(&self) -> io::Result<u64> {
@@ -821,6 +829,7 @@ impl InitialWorld {
     }
 
     pub(super) fn restore_freight_routes(&mut self) -> io::Result<()> {
+        self.validate_standing_routes()?;
         let mut used = BTreeSet::new();
         let mut moving = BTreeMap::new();
         let mut sales = 0;
