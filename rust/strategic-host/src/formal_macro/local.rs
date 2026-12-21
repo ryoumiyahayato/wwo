@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 34115)
-Total output lines: 2709
-
 //! Physical stocks are owned by catchments. The domestic book is their consolidated report.
 use super::*;
 #[cfg(test)]
@@ -1048,7 +1045,738 @@ impl MacroEconomy {
                 market.withdraw_float(returned);
                 self.local.get_mut(&id).unwrap().producer_cash += returned;
                 let audit = market.wholesale_reserve_audit.as_mut().unwrap();
-                audit.working_capital -…9115 tokens truncated…   let hours = batches * process.hours / capacity;
+                audit.working_capital -= audit.post(-returned);
+                remaining -= returned;
+            }
+        }
+        for market in self.markets.values_mut() {
+            let audit = market.wholesale_reserve_audit.as_mut().unwrap();
+            if !audit.close(market.gold_reserve_units) {
+                return Err(invalid(format!("wholesale reserve mismatch for {}: {audit:?}", market.id)));
+            }
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn energy(id: &str) -> f64 {
+    match id {
+        "bread" => 2570.,
+        "flour" | "maize" => 3640.,
+        "rice" => 3560.,
+        "rye" => 3380.,
+        "potatoes" => 770.,
+        "vegetable_oil" => 8840.,
+        "wheat" | "pulses" => 3400.,
+        _ => 0.,
+    }
+}
+
+pub(super) fn staple(id: &str) -> bool {
+    energy(id) > 0.
+}
+
+// The smallholder wallet owns the unincorporated harvest. No other
+// household can claim its food, and named plants sell their own output.
+const SMALLHOLDER: usize = 1;
+
+struct Rations {
+    buy: Vec<f64>,
+    needs: Vec<f64>,
+    eaten: Vec<f64>,
+}
+
+impl Rations {
+    fn harvest(&mut self, i: usize, quantity: f64) -> f64 {
+        let meal = quantity.min(self.needs[i]);
+        self.needs[i] -= meal;
+        self.eaten[i] += meal;
+        quantity - meal
+    }
+}
+
+/// Replace shortages using local, physically obtainable equivalents. The
+/// preferred basket persists when none of its alternatives can be supplied. Unavailable fats or pulses can also be replaced on a calorie basis.
+fn substitute(catalog: &MarketInputs, rows: &[CommodityState], needs: &mut [f64], supply: &[f64]) {
+    let mut foods: Vec<_> = catalog
+        .commodities
+        .iter()
+        .enumerate()
+        .filter_map(|(i, g)| {
+            let kcal = energy(&g.commodity_id) * f64::from(g.unit_mass_kg);
+            (kcal > 0.).then_some((i, kcal))
+        })
+        .collect();
+    foods.sort_by(|&(a, x), &(b, y)| {
+        (rows[a].unit_price() / x).total_cmp(&(rows[b].unit_price() / y))
+    });
+    for &(i, kcal) in foods.iter().rev() {
+        let mut deficit = (needs[i] - supply[i]).max(0.) * kcal;
+        for &(other, equivalent) in &foods {
+            if deficit <= 0. {
+                break;
+            }
+            let replaced = deficit.min((supply[other] - needs[other]).max(0.) * equivalent);
+            needs[i] = (needs[i] - replaced / kcal).max(0.);
+            needs[other] += replaced / equivalent;
+            deficit -= replaced;
+        }
+    }
+    for rule in &catalog.heating {
+        let fuel = catalog.indexes[&rule.fuel];
+        let other = catalog.indexes[&rule.alternative];
+        let ratio = rule.units_per_fuel as f64;
+        let replacement = (needs[fuel] - supply[fuel]).max(0.)
+            .min((supply[other] - needs[other]).max(0.) / ratio);
+        needs[fuel] -= replacement;
+        needs[other] += ratio * replacement;
+    }
+}
+
+/// When the preferred diet exceeds a family's purse, switch food purchases
+/// toward cheaper calories on the same shelf before reducing meals.
+fn affordable_staples(
+    goods: &[Commodity],
+    rows: &[CommodityState],
+    needs: &mut [f64],
+    supply: &[f64],
+    cash: f64,
+) {
+    let expenditure: f64 = goods
+        .iter()
+        .zip(rows)
+        .zip(needs.iter())
+        .filter(|((g, _), _)| essential(&g.commodity_id))
+        .map(|((_, r), &q)| q * r.unit_price())
+        .sum();
+    let mut shortfall = expenditure - cash;
+    if shortfall <= 0. {
+        return;
+    }
+    let mut alternatives: Vec<_> = goods
+        .iter()
+        .enumerate()
+        .filter_map(|(i, g)| {
+            let energy = energy(&g.commodity_id) * f64::from(g.unit_mass_kg);
+            (energy > 0.).then_some((i, energy, rows[i].unit_price() / energy))
+        })
+        .collect();
+    alternatives.sort_by(|a, b| a.2.total_cmp(&b.2));
+    for &(from, kcal, price) in alternatives.iter().rev() {
+        for &(to, other, cheaper) in &alternatives {
+            if cheaper >= price || needs[from] <= 0. {
+                break;
+            }
+            let switched = (shortfall / (price - cheaper))
+                .min(needs[from] * kcal)
+                .min((supply[to] - needs[to]).max(0.) * other);
+            needs[from] = (needs[from] - switched / kcal).max(0.);
+            needs[to] += switched / other;
+            shortfall -= switched * (price - cheaper);
+            if shortfall <= 1e-8 {
+                return;
+            }
+        }
+    }
+}
+
+impl LocalMarket {
+    #[cfg(test)]
+    pub(crate) fn crop_shift_hours(&self) -> f64 { self.farm.shifted_hours }
+
+    pub(crate) fn unrest_bp(&self) -> u16 {
+        ((1. - (0.7 * self.nutrition + 0.3 * self.satisfaction) + 0.3 * self.disappointment)
+            .clamp(0., 1.) * 10_000.).round() as u16
+    }
+
+    fn settle(
+        &mut self,
+        catalog: &MarketInputs,
+        fills: &mut Vec<(usize, f64, f64)>,
+        pop: &LocalInputs,
+        rows: &mut [CommodityState],
+        plant: &BTreeMap<String, i64>,
+        plant_hours: f64,
+        plant_wages: f64,
+        material_orders: BTreeMap<String, MaterialOrder>,
+        carriage: f64,
+        checkout: Option<Checkout<'_>>,
+    ) -> io::Result<(f64, f64, i64)> {
+        let replacement = match &checkout {
+            Some(Checkout::Planned { incoming, available, .. }) => Some((*incoming, *available)),
+            _ => None,
+        };
+        self.residents_served = pop.people;
+        if let Some(store) = &mut self.warehouse {
+            store.set_shares(pop.classes);
+        }
+        let goods = &catalog.commodities;
+        let mut household = Vec::with_capacity(goods.len());
+        let mut free_meals = Vec::with_capacity(goods.len());
+        for (row, g) in rows.iter_mut().zip(goods) {
+            let quantity = pop
+                .basket
+                .get(g.commodity_id.as_str())
+                .copied()
+                .unwrap_or(0.);
+            let store=self.relief_food.entry(g.commodity_id.clone()).or_default();
+            let ration=quantity.min(*store);
+            #[cfg(test)]
+            split::mutation(None, &g.commodity_id, Kind::Household, ration, *store);
+            *store-=ration;
+            free_meals.push(ration);
+            household.push(quantity-ration);
+            row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
+            if g.category == "local_service" { row.inventory = 0.; }
+            #[cfg(test)]
+            split::rounding(None, &g.commodity_id, row.inventory, row.produced, 0.);
+            row.add_local_output(row.produced);
+        }
+        // Yesterday's funded discretionary orders guide the next shift and its upstream purchases.
+        // Preserve at most one shift of funded replacement inputs. Otherwise
+        // workshop and household checkout can empty the shelf every night
+        // before a whole industrial batch can accumulate. The stock remains
+        // in the warehouse, with no withdrawal or income until actually used.
+        let mut held = Vec::new();
+        for (id, book) in &material_orders {
+            let i = catalog.indexes[id];
+            let units = book.next_batch.min(rows[i].inventory).max(0.);
+            if units > 0. {
+                #[cfg(test)]
+                split::rounding(None, id, rows[i].inventory, -units, 0.);
+                rows[i].inventory -= units;
+                held.push((i, units));
+            }
+        }
+        let mut processes = catalog.processes.clone();
+        // Bulk kiln deliveries use no export sacks. Only fractional
+        // workshops use these shift rates, never named factory PMs or D0 stock.
+        // Establish the first shift at catalogue hours before sizing local crews.
+        for process in processes.iter_mut().filter(|_| self.worked_hours > 0.) {
+            let [(i, units)] = process.outputs.as_slice() else { continue };
+            let product = goods[*i].commodity_id.as_str();
+            if let Some(&(_, _, _, hours)) = WORKSHOPS.iter().find(|w| w.0 == product) {
+                process.hours = units * hours;
+                if product == "cement" {
+                    process.inputs.retain(|&(j, _)| goods[j].commodity_id != "jute");
+                }
+            }
+        }
+        for process in &mut processes {
+            let [(out, _)] = process.outputs.as_slice() else { continue };
+            if goods[*out].category != "processed_food" { continue; }
+            let Some((feed, qty)) = process.inputs.first_mut() else { continue };
+            if !catalog.milling_grains.contains(&goods[*feed].commodity_id)
+                || rows[*feed].inventory >= *qty { continue; }
+            if let Some(alt) = catalog.milling_grains.iter().map(|g| catalog.indexes[g])
+                .filter(|&i| goods[i].unit_mass_kg == goods[*feed].unit_mass_kg
+                    && rows[i].inventory >= *qty + household[i])
+                .min_by(|&a,&b| rows[a].unit_price().total_cmp(&rows[b].unit_price())) {
+                *feed = alt;
+            }
+        }
+        for rule in &catalog.heating {
+            let fuel = catalog.indexes[&rule.fuel];
+            let alt = catalog.indexes[&rule.alternative];
+            let local_alt = rows[alt].inventory > 0. || pop.resources.capacity(alt, 1., None) > 0.;
+            for process in &mut processes {
+                // The first ingredient is feedstock. Change only the heat
+                // input, and plan, price and withdraw the same physical kit.
+                let Some(i) = process.inputs.iter().skip(1).position(|&(j,_)| j == fuel)
+                    .map(|n| n+1) else { continue };
+                let qty = process.inputs[i].1;
+                if rows[fuel].inventory >= qty + household[fuel] { continue; }
+                if let ([(feed, units), _], [(product, out)]) =
+                    (process.inputs.as_slice(), process.outputs.as_slice()) {
+                    if rule.covers_heat(catalog, *feed, *units, *product, *out, qty) {
+                        process.inputs.remove(i);
+                        continue;
+                    }
+                }
+                if !local_alt || rows[fuel].inventory >= qty &&
+                    rows[alt].inventory < household[alt] + qty * rule.units_per_fuel as f64 { continue; }
+                let replacement = qty * rule.units_per_fuel as f64;
+                process.inputs.remove(i);
+                if let Some((_, q)) = process.inputs.iter_mut().find(|(j,_)| *j == alt) {
+                    *q += replacement;
+                } else {
+                    process.inputs.push((alt, replacement));
+                }
+            }
+        }
+        let mut forecast = rows
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                let local = if staple(&goods[i].commodity_id)
+                    || catalog.heating.iter().any(|r| r.fuel == goods[i].commodity_id || r.alternative == goods[i].commodity_id)
+                {
+                    pop.resources.capacity(i, 1., None)
+                } else {
+                    0.
+                };
+                r.inventory + r.produced.max(local)
+            })
+            .collect::<Vec<_>>();
+        // Reserve against the primary basket first. Forecast flour and bread
+        // below may require the very grain that would feed this household.
+        let mut own_plan = household.clone();
+        substitute(catalog, rows, &mut own_plan, &forecast);
+        for (i, q) in own_plan.iter_mut().enumerate() {
+            *q *= pop.classes[SMALLHOLDER];
+            if goods[i].category == "agricultural_food" && staple(&goods[i].commodity_id) {
+                forecast[i] = (forecast[i] - *q).max(0.);
+            }
+        }
+        for process in processes.iter().filter(|p| !p.inputs.is_empty()) {
+            let (i, qty) = process.outputs[0];
+            if staple(&goods[i].commodity_id) {
+                let batches = process
+                    .inputs
+                    .iter()
+                    .map(|&(j, q)| forecast[j] / q)
+                    .fold(f64::INFINITY, f64::min);
+                forecast[i] += qty * batches.min(pop.hours / process.hours);
+            }
+        }
+        let mut planned: Vec<_> = household.iter().map(|q| q * (1. - pop.classes[SMALLHOLDER])).collect();
+        substitute(catalog, rows, &mut planned, &forecast);
+        for (q, own) in planned.iter_mut().zip(&own_plan) { *q += own; }
+
+        let mut orders: Vec<_> = goods.iter().zip(&planned).map(|(good, &q)| {
+                let [filled, pending] = self.funded_household_orders(&good.commodity_id);
+                // Subsistence production can cover physical household needs.
+                // Only funded needs enter the wholesale order book.
+                // Unsold local services expire before the next checkout. Schedule
+                // against today's local needs, without posting a sale or a funded bid.
+                let households = if essential(&good.commodity_id) { q }
+                    else if good.category == "local_service" { q.max(filled + pending) }
+                    else { filled + pending };
+                households
+                    + self.paid_order_rate(&good.commodity_id)
+                    + self
+                        .export_bids
+                        .get(&good.commodity_id)
+                        .copied()
+                        .unwrap_or(0.)
+                    + material_orders.get(&good.commodity_id).map_or(0., |q| q.ordered)
+            })
+            .collect();
+        // Carriers already received the fare. Use the same paid volume as
+        // named producers to plan work, without posting another sale.
+        if let Some(&i) = catalog.indexes.get(market_production::CARRIAGE) {
+            orders[i] += carriage / rows[i].unit_price();
+        }
+        // Both passes of the harvest draw on the same ration balance.
+        let mut rations = Rations {
+            buy: vec![0.; goods.len()],
+            needs: own_plan,
+            eaten: vec![0.; goods.len()],
+        };
+        // Dispatch can follow the retail close. Price its public lots once in
+        // the next clearing, even if the trade bar has already been published.
+        let mut other_sales: Vec<_> = rows.iter().map(|row| row.exports).collect();
+        for (id, units) in std::mem::take(&mut self.private_exports) {
+            let i = catalog.indexes[&id];
+            other_sales[i] = (other_sales[i] - units).max(0.);
+        }
+        let equipment = material_orders.get("machinery").map_or(0., |q| q.pending_assets);
+        let (smallholder_wages, mut input_orders, mut inputs_used, material_gap) =
+            self.produce(catalog, &processes, pop, rows, &orders, plant_hours, plant_wages, &mut rations, equipment);
+        #[cfg(test)]
+        soak::workshop(goods.iter().map(|g| g.commodity_id.as_str()).zip(&inputs_used));
+        // Internal withdrawals are physical turnover only. Keep them separate
+        // from the invoiced plant inputs when deriving today's public supply.
+        self.internal_use.clear();
+        for (i, &meal) in rations.eaten.iter().enumerate() {
+            free_meals[i] += meal;
+            if meal > 0. || inputs_used[i] > 0. {
+                self.internal_use.insert(goods[i].commodity_id.clone(), [meal, inputs_used[i]]);
+            }
+        }
+        let mut import_quotes = vec![0.; goods.len()];
+        for (id, book) in material_orders {
+            let i = catalog.indexes[&id];
+            import_quotes[i] = book.replacement_cost;
+            input_orders[i] += book.ordered;
+            inputs_used[i] += book.taken;
+            other_sales[i] += book.taken;
+            // Direct primary lots were extracted and consumed at source.
+            // Count the output once without adding it to the shelf.
+            #[cfg(test)]
+            {
+                split::post(None, &id, Kind::Primary, book.direct);
+                split::post(None, &id, Kind::Industry, book.direct);
+            }
+            rows[i].produced += book.direct;
+        }
+        // A wage share of realized work plus smallholders' draw on yesterday's sales.
+        // Both are funded by the same till that receives today's retail payments.
+        let wages = smallholder_wages + plant_wages;
+        // A sold inventory lot still belongs to its producers on a day off.
+        let proprietor_income = (self.sales - wages).max(0.);
+        let gross = (wages + proprietor_income).min(self.producer_cash);
+        let mut withholding = gross * pop.technology.tax;
+        self.income = gross - withholding;
+        self.producer_cash -= gross;
+        let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
+        substitute(catalog, rows, &mut household, &shelf);
+        let own_shelf: Vec<_> = shelf.iter().map(|q| q * pop.classes[SMALLHOLDER]).collect();
+        for (need, buy) in rations.needs.iter_mut().zip(&rations.buy) { *need += buy; }
+        substitute(catalog, rows, &mut rations.needs, &own_shelf);
+        // Preserve the last funded book before today's purchases replace it.
+        let previous: Vec<_> = goods.iter()
+            .map(|g| {
+                let id = &g.commodity_id;
+                let [paid, pending] = self.funded_household_orders(id);
+                let inputs = self.input_orders.get(id).copied().unwrap_or_default();
+                let used = self.material_turnover.get(id).copied().unwrap_or_default();
+                paid + pending + (inputs - used).max(0.) + self.paid_order_rate(id)
+            })
+            .collect();
+        // Yesterday's closing receipts fund this checkout. They were already
+        // reported as income yesterday and must not enter today's report twice.
+        let carried = self.class_accounts.unwrap_or_default().map(|a| a.closing_income.unwrap_or(0));
+        let (effective, consumed, spending) = self.settle_class_purchases(
+            goods,
+            rows,
+            &household,
+            Some(&rations.needs),
+            pop.classes,
+            pop.reserved_household_cash,
+            wages,
+            proprietor_income,
+            checkout,
+        )?;
+        for (account, credit) in self.class_accounts.as_mut().unwrap().iter_mut().zip(carried) {
+            account.income -= credit as f64;
+            self.income -= credit as f64;
+        }
+        for (i, units) in held {
+            #[cfg(test)]
+            split::rounding(None, &goods[i].commodity_id, rows[i].inventory, units, 0.);
+            rows[i].inventory += units;
+        }
+        self.relief_food.retain(|_,q|*q>0.);
+        self.input_orders.clear();
+        self.material_turnover.clear();
+        let mut food = [0.; 2];
+        let mut basic = [0.; 2];
+        for (i, (row, g)) in rows.iter_mut().zip(goods).enumerate() {
+            let q = effective[i]+free_meals[i];
+            let eaten=consumed[i]+free_meals[i];
+            row.demanded = q;
+            row.consumed = eaten;
+            if staple(&g.commodity_id) {
+                let kcal = f64::from(g.unit_mass_kg) * energy(&g.commodity_id);
+                food[0] += eaten * kcal;
+                food[1] += q * kcal;
+            }
+            if essential(&g.commodity_id) {
+                basic[0] += eaten * g.base_price_centimes as f64;
+                basic[1] += q * g.base_price_centimes as f64;
+            }
+            if input_orders[i] > 0. {
+                self.input_orders
+                    .insert(g.commodity_id.clone(), input_orders[i]);
+            }
+            if inputs_used[i] > 0. {
+                self.material_turnover.insert(g.commodity_id.clone(), inputs_used[i]);
+            }
+            let [paid, open] = self.funded_household_orders(&g.commodity_id);
+            // Checkout used these exact ticks. clear_price posts tomorrow's quote.
+            if paid > 0. { fills.push((i, row.ask_ticks() as f64 / PRICE_SCALE as f64, paid)); }
+            // The rolling spot rate already buffers stock in previous[i].
+            // A past sale cannot act as a fresh funded bid every day.
+            let traded = paid + other_sales[i];
+            let open_bids = open + (input_orders[i] - inputs_used[i]).max(0.)
+                + self.export_bids.get(&g.commodity_id).copied().unwrap_or_default();
+            let mut gap = material_gap[i].unwrap_or_default();
+            // Only a currently funded shortage may respond to a physical
+            // seller. Apply the same markup and bounds as local input costs.
+            if open_bids > 0. && import_quotes[i] > row.unit_price() {
+                gap = gap.max(1. - row.unit_price() / import_quotes[i]);
+            }
+            let mut quote = *row;
+            let [meals, workshop] = self.internal_use.get(&g.commodity_id).copied().unwrap_or_default();
+            quote.produced = (row.produced - meals - workshop).max(0.);
+            quote.clear_price(g, traded, open_bids, previous[i], gap);
+            row.price_centimes = quote.price_centimes;
+            row.precise_price = quote.precise_price;
+        }
+        let fulfillment = |[bought, needed]: [f64; 2]| {
+            if needed > 0. {
+                (bought / needed).clamp(0., 1.)
+            } else {
+                1.
+            }
+        };
+        self.nutrition += (fulfillment(food) - self.nutrition) / 10.;
+        self.satisfaction += (fulfillment(basic) - self.satisfaction) / 10.;
+        // The distributor retains its retail commission to finance freight and replenishment.
+        let commission = spending * 0.02;
+        self.sales = spending - commission;
+        let mut reorder = 0;
+        if let Some(accounts) = self.class_accounts.as_mut().filter(|a| a[0].unpaid_income.is_some()) {
+            if let Some((incoming, available)) = replacement {
+                // A gross sale is not profit. Protect one day of actually
+                // funded purchases not already covered by stock, shipments
+                // or posted wholesale cash. No shortfall means no retention.
+                let mut needed = 0.;
+                for (g, row) in goods.iter().zip(rows.iter()) {
+                    if g.category == "local_service" || g.international_liquidity_units == 0
+                        || g.unit_mass_kg == 0 { continue; }
+                    let id = &g.commodity_id;
+                    let [sold, pending] = self.funded_household.get(id).copied().unwrap_or_default();
+                    let input = self.input_orders.get(id).copied().unwrap_or_default();
+                    let spot = self.paid_orders.get(id).map_or(0., |order| order[1]);
+                    let transit = incoming.and_then(|lots| lots.get(id)).copied().unwrap_or_default();
+                    needed += reorder_value(sold + pending + input + spot, row.inventory, transit, row.unit_price());
+                }
+                let prior = accounts.iter().map(|a| a.unpaid_income.unwrap_or_default()).sum::<f64>();
+                reorder = reorder_room(needed, available, self.sales, prior, wages);
+            }
+            withholding += accrue_retail_draw(accounts, pop.classes, &mut self.sales,
+                wages + reorder as f64, pop.technology.tax);
+        }
+        self.producer_cash += self.sales;
+        self.reserve_upstream_orders(catalog, &processes, rows, (pop.hours - plant_hours).max(0.));
+        Ok((commission, withholding, reorder))
+    }
+
+    fn reserve_upstream_orders(&mut self, catalog: &MarketInputs, processes: &[Process], rows: &[CommodityState], mut hours: f64) {
+        let goods = &catalog.commodities;
+        let mut requirements: Vec<_> = goods.iter().map(|good| {
+            let [sold, pending] = self.funded_household_orders(&good.commodity_id);
+            sold + pending + self.paid_order_rate(&good.commodity_id)
+                + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default()
+        }).collect();
+        let mut reserved = vec![0.; goods.len()];
+        let mut cash = self.producer_cash;
+        // Carry newly cleared sales upstream before the next named shift.
+        // These matched plans share one working-capital and labor budget.
+        for process in processes.iter().rev().filter(|process| !process.inputs.is_empty()) {
+            // The binding output can change from one day to the next.
+            // One batch replenishes all co-products. Do not sum the runs
+            // or pledge unsold co-products as working capital.
+            let needed = |&(product, units): &(usize, f64)| {
+                let daily = requirements[product];
+                let gap = (daily * goods[product].target_stock_days.max(1.) - rows[product].inventory).max(0.);
+                daily.min(gap) / units
+            };
+            let needs = process.outputs.iter().map(needed).fold(0., f64::max);
+            if needs <= 0. || cash <= 0. || hours <= 0. { continue; }
+            let materials = process.inputs.iter().map(|&(input, quantity)| quantity * rows[input].input_price()).sum::<f64>();
+            let receipts = process.outputs.iter().map(|item| {
+                let (output, quantity) = *item;
+                quantity * rows[output].unit_price() * (needed(item) / needs)
+            }).sum::<f64>();
+            let wage = process.recipe.and_then(|recipe| self.workshop_hourly_wages.get(recipe))
+                .map_or(0.72 * (receipts - materials).max(0.), |rate| rate * process.hours);
+            let cost = materials + wage;
+            if cost >= receipts { continue; }
+            let batches = needs.min(hours / process.hours).min(cash / cost);
+            hours -= batches * process.hours;
+            cash -= batches * cost;
+            for &(input, quantity) in &process.inputs {
+                let order = batches * quantity;
+                requirements[input] += order;
+                reserved[input] += order;
+            }
+        }
+        for ((good, stock), quantity) in goods.iter().zip(rows).zip(reserved) {
+            // A reservation against our own remaining stock does not require a purchase.
+            let shortage = quantity - stock.inventory;
+            if shortage <= 0. { continue; }
+            let order = self.input_orders.entry(good.commodity_id.clone()).or_default();
+            *order = order.max(shortage);
+        }
+    }
+
+    fn produce(
+        &mut self,
+        catalog: &MarketInputs,
+        processes: &[Process],
+        pop: &LocalInputs,
+        rows: &mut [CommodityState],
+        household: &[f64],
+        plant_hours: f64,
+        plant_wages: f64,
+        rations: &mut Rations,
+        equipment: f64,
+    ) -> (f64, Vec<f64>, Vec<f64>, Vec<Option<f64>>) {
+        let goods = &catalog.commodities;
+        let country = &catalog.countries[&self.unit];
+        let mut requirements: Vec<_> = household
+            .iter()
+            .zip(rows.iter_mut())
+            .map(|(q, row)| q + std::mem::take(&mut row.exports))
+            .collect();
+        // Merchants cannot quote mining output before a first lot exists.
+        // Size a working lot from active district limits, not national GDP.
+        // The export mines work to a longer shipping cycle than local mills.
+        // Unsold stock stops further work. This is a production plan only:
+        // margin, wages, joint labor, withdrawals and extraction still bind.
+        let site = |id: &str| pop.resources.capacity(catalog.indexes[id], 1., None);
+        // The first clearing establishes the district's actual wage bill.
+        // Do not pre-empt current orders with a speculative opening purchase.
+        let float = if self.worked_hours > 0. {
+            (self.producer_cash - plant_wages).max(0.)
+        } else { 0. };
+        for &(product, resource, fraction, _) in WORKSHOPS {
+            if fraction == 0. { continue; }
+            let i = catalog.indexes[product];
+            let (share, days) = match product {
+                "nitrates" => (0.15, 30.),
+                "sulfur" | "phosphate_guano" => (0.03, 14.),
+                "natural_rubber" => (0.01, 30.),
+                // A furnace charge and the following steel heat tie up
+                // more working capital than unprocessed ore (model estimate).
+                "pig_iron" | "steel" => (0.02, 7.),
+                _ => (0.01, 7.),
+            };
+            // Do not commission speculative sawmilling or coking against
+            // fuel and timber needed for local delivery. The full recipe
+            // still governs withdrawal and orders from actual customers.
+            let mut supply = site(resource);
+            if matches!(resource, "coal" | "timber") {
+                let j = catalog.indexes[resource];
+                supply = supply.min((rows[j].inventory - requirements[j]).max(0.));
+            }
+            // Furnaces can also work at the fuel end of the route. Size
+            // the indicative shift from a week's actual feedstock, using
+            // the catalogue charge. No delivery is assumed in execution.
+            if matches!(product, "pig_iron" | "steel") {
+                let feed = if product == "pig_iron" { "coke" } else { "pig_iron" };
+                let j = catalog.indexes[feed];
+                let spare = (rows[j].inventory - requirements[j]).max(0.);
+                if let Some(process) = processes.iter().find(|p| p.outputs[0].0 == i) {
+                    if let Some(&(_, input)) = process.inputs.iter().find(|&&(k, _)| k == j) {
+                        let output = spare / days * process.outputs[0].1 / input;
+                        supply = supply.max(output / fraction);
+                    }
+                }
+            }
+            let shift = (supply * fraction).min(share * float / rows[i].unit_price());
+            let room = (shift * days - rows[i].inventory).max(0.);
+            requirements[i] = requirements[i].max(shift.min(room));
+        }
+        let mut resources = pop.resources.clone();
+        let mut plans = vec![(0., 0.); processes.len()];
+        let mut material_gap = vec![None::<f64>; goods.len()];
+        let mut labor = 0.;
+        let mut payroll = 0.;
+        // Work backwards from retail and intermediate orders before allocating scarce hours.
+        for (process, plan) in processes.iter().zip(&mut plans).rev() {
+            let (i, _) = process.outputs[0];
+            let g = &goods[i];
+            // Geological availability is entirely district-local. Historical
+            // national output of a mineral is not a limit on its workers' efficiency.
+            let productivity = if process.inputs.is_empty()
+                && matches!(g.category.as_str(), "mineral_raw" | "energy_raw")
+            {
+                (country.industry as f64 / 100.).max(0.03)
+            } else if g.commodity_id == "timber" {
+                (country.agriculture as f64 / 100.).max(0.05)
+            } else {
+                country.production_factor(g)
+            };
+            let capacity = if process.inputs.is_empty() { productivity }
+                else { productivity * (1. + pop.technology.industry_crisis) };
+            if capacity <= 0. {
+                continue;
+            }
+            let value = |items: &[(usize, f64)], current: bool| {
+                items
+                    .iter()
+                    .map(|&(j, q)| {
+                        q * if current {
+                            rows[j].unit_price()
+                        } else {
+                            goods[j].base_price_centimes as f64
+                        }
+                    })
+                    .sum::<f64>()
+            };
+            let revenue = value(&process.outputs, true);
+            let cost = value(&process.inputs, true);
+            // A stopped line has no realized costs. Quote its actual recipe
+            // before the margin gate, valuing all co-products together.
+            // Use the least costly route when recipes share an output.
+            let gap = if cost > revenue && cost.is_finite() { (cost - revenue) / cost } else { 0. };
+            for &(output, _) in &process.outputs {
+                let best = material_gap[output].get_or_insert(gap);
+                *best = best.min(gap);
+            }
+            let reference = value(&process.outputs, false);
+            let standard_margin = (reference - value(&process.inputs, false)).max(reference * 0.1);
+            let margin = ((revenue - cost) / standard_margin).max(0.);
+            // Inventories clear gradually. Smoothed spot prices move jobs among profitable lines.
+            let orders = process
+                .outputs
+                .iter()
+                .map(|&(j, qty)| {
+                    let buffer = goods[j].target_stock_days.max(1.) * requirements[j];
+                    let coverage = if buffer > 0. {
+                        rows[j].inventory / buffer
+                    } else {
+                        1.
+                    };
+                    // A named plant has already delivered into this shelf.
+                    (requirements[j] * (1.25 - 0.25 * coverage).clamp(0., 1.25)
+                        - rows[j].produced).max(0.) / qty
+                })
+                .fold(0., f64::max);
+            // Capacity already determines hours per batch. Multiplying the
+            // order by it again idles labor even on an empty shelf. Refill at
+            // the daily replacement rate and use margin for buffer stock only.
+            let mut batches = if margin > 0. {
+                orders * (1. + 0.25 * (margin.sqrt() - 1.).clamp(-1., 1.))
+            } else { 0. };
+            // A funded capital request has no inventory horizon. Named
+            // deliveries are already on the shelf and cargo was netted
+            // before the shift. The same recipe, hours and material gates
+            // remain in force and other buyers still share the output.
+            let machines = if equipment > 0. && margin > 0. && g.commodity_id == "machinery" {
+                (equipment - rows[i].inventory).max(0.) / process.outputs[0].1
+            } else { 0. };
+            batches = batches.max(machines);
+            if process.outputs.len() > 1 && batches > 0. {
+                let replacement = process.inputs.iter().map(|&(i, q)| q * rows[i].input_price()).sum::<f64>();
+                let payroll = 0.72 * (revenue - cost).max(0.);
+                batches = batches.min(joint_limit(process.outputs.iter().map(|&(i, units)| {
+                    let good = &goods[i];
+                    let demand = requirements[i].min(self.funded_daily_orders(&good.commodity_id)
+                        + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default());
+                    (units, rows[i].unit_price(), rows[i].inventory, good.target_stock_days.max(1.) * demand)
+                }), replacement + payroll));
+            }
+            if g.category != "local_service" {
+                // Primary crops and processed goods share the same finite
+                // warehouse target. Do not pay to fill it a second time.
+                let remaining = process.outputs.iter().map(|&(j, qty)| {
+                    // Fractional workshops share the shelf with named plants.
+                    // Avoid replenishing months of equipment after one order.
+                    // A pit can dispatch its existing coal before paying for
+                    // another week of unsold output. Keep forward purchases
+                    // and actual export withdrawals in requirements.
+                    let id = goods[j].commodity_id.as_str();
+                    // Unfilled furnace plans can recur when a co-input is
+                    // missing. Do not mine sixty days of ore against them.
+                    let days = if market_production::industrial_buffer(id) {
+                        7.
+                    } else { goods[j].target_stock_days.max(1.) };
+                    ((days * requirements[j] - rows[j].inventory).max(0.)) / qty
+                }).fold(0., f64::max);
+                batches = batches.min(remaining.max(machines));
+            }
+            if process.inputs.is_empty() {
+                let (primary, units) = process.resource(catalog);
+                batches = batches.min(
+                    resources.capacity(primary, process.hours / (capacity * units), None) / units,
+                );
+            }
+            let hours = batches * process.hours / capacity;
             *plan = (batches, hours);
             labor += hours;
             payroll += 0.72 * batches * (revenue - cost).max(0.);

@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 27656)
-Total output lines: 2186
-
 #[path = "formal_enterprise/market_production.rs"]
 mod market_production;
 pub use market_production::{MaterialShortfall, PlantAssessment, StopReason, StoppedPlantAttribution};
@@ -1040,7 +1037,207 @@ impl MacroEconomy {
             ("total_hour", typed_int(clock.current_hour())),
             ("market_states", typed_map(markets)),
             ("shipments", json!(["array", shipments])),
-            ("next_shipment_sequence", typed_int(self.ne…2656 tokens truncated…units;
+            ("next_shipment_sequence", typed_int(self.next_shipment as i64)),
+            ("last_day_index", typed_int(last_day)),
+        ]
+    }
+
+    pub(crate) fn check_responsibility(
+        &self, population: &BTreeMap<String, u64>, managed_population: &BTreeMap<String, u64>,
+    ) -> io::Result<()> {
+        if population.len() != self.markets.len() || self.markets.keys().any(|id| !population.contains_key(id))
+            || managed_population.iter().any(|(id, managed)| population.get(id).is_none_or(|total| managed > total))
+        {
+            return Err(invalid("invalid macro population responsibility"));
+        }
+        Ok(())
+    }
+
+    // The simulation owner calls this with the formal clock and current
+    // population responsibility at each day boundary.
+    pub(crate) fn begin_settlement(
+        &mut self,
+        clock: GameClock,
+        population: &BTreeMap<String, u64>,
+        managed_population: &BTreeMap<String, u64>,
+        transport: &mut Operations,
+        ledger: &mut Ledger,
+    ) -> io::Result<usize> {
+        if self.last_settlement_hour.checked_add(HOURS_PER_DAY) != Some(clock.current_hour())
+            || clock.snapshot().total_minutes % MINUTES_PER_DAY != 0
+        {
+            return Err(invalid("macro settlement requires the next daily boundary"));
+        }
+        self.check_responsibility(population, managed_population)?;
+        // Close yesterday's stock before deliveries at the midnight boundary.
+        self.settle_warehouses(clock.snapshot().total_minutes, ledger)?;
+        self.industrial_bids.clear();
+        self.reorders.clear();
+        self.service_requests.clear();
+        let hour = clock.current_hour();
+        for market in self.markets.values_mut() {
+            for state in market.commodities.values_mut() {
+                state.imports = 0.0;
+            }
+        }
+        for node in self.local.values_mut() {
+            for row in node.goods.values_mut() { row.imports = 0.; }
+        }
+        let minute = clock.snapshot().total_minutes;
+        self.last_arrivals.retain(|row| {
+            if row.arrival_hour > hour - HOURS_PER_DAY { return true; }
+            self.settled_cargo.push(row.clone());
+            false
+        });
+        let claims = ledger.disputed_shipments();
+        self.settled_cargo.retain(|row| {
+            let delivered = row.carriage.as_ref().map_or(row.arrival_hour * 60, |c| c.arrival_minute);
+            delivered >= minute - crate::formal_ledger::WINDOW || claims.contains(row.id.as_str())
+        });
+        drop(claims);
+        // The transport clock has already delivered and assessed intraday
+        // receipts. Include them in this day's supply without posting stock,
+        // money or duties again. Midnight arrivals append below.
+        for row in &self.last_arrivals {
+            let center = self.receiving_market(row);
+            self.local.get_mut(&center).unwrap().goods.get_mut(&row.commodity).unwrap().imports += row.received_units();
+            self.markets.get_mut(&row.destination).unwrap().commodities.get_mut(&row.commodity).unwrap().imports += row.received_units();
+        }
+        let first_arrival = self.last_arrivals.len();
+        self.deliver_legacy_shipments(hour);
+        self.settle_transport(transport, ledger, minute)?;
+
+        for (id,node) in &mut self.local {
+            let paid = ledger.redeem_producer_receipts(&self.markets[&node.unit].id,id,node.receipts_due,minute)?;
+            Self::update_producer_receipts(&mut self.producer_receipts, node, -paid);
+            node.producer_cash += paid as f64;
+            node.sales += paid as f64;
+            node.roll_paid_orders();
+        }
+        Ok(first_arrival)
+    }
+
+    pub(crate) fn finish_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>) -> io::Result<()> {
+        self.settle_local_markets(inputs)?;
+        self.close_trade_day(clock.current_day());
+        self.last_settlement_hour = clock.current_hour();
+        self.stock_revision += 1;
+        Ok(())
+    }
+
+    fn deliver_legacy_shipments(&mut self, hour: i64) {
+        if self.shipments.len() == self.trade_positions.len() { return; }
+        let arrived: Vec<_> = self.shipments.extract_if(.., |_, row|
+            row.carriage.is_none() && row.arrival_hour <= hour).collect();
+        if !arrived.is_empty() { self.shipment_view.take(); }
+        for (_, shipment) in arrived { self.deliver(shipment); }
+    }
+
+    pub(crate) fn receiving_market(&self, shipment: &Shipment) -> String {
+        shipment.carriage.as_ref().and_then(|c| c.stock_markets.as_ref().map(|ids| ids[1].clone())
+            .or_else(|| c.centers.as_ref().map(|ids| format!("market:center:{}", ids[1]))))
+            .filter(|id| self.local.get(id).is_some_and(|node| node.unit == shipment.destination))
+            .unwrap_or_else(|| self.markets[&shipment.destination].id.clone())
+    }
+
+    /// Historical low-level fixture, with no contracted customs terms.
+    #[cfg(test)]
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn book_trade(&mut self, origin: &str, receiver: &str, commodity: &str, units: f64, value: i64,
+        plan: Plan, centers: Option<[String; 2]>, stock_markets: Option<[String; 2]>, transport: &mut Operations,
+        ledger: &mut Ledger, hour: i64,
+    ) -> io::Result<()> {
+        let cargo = Cargo { origin, receiver, commodity, units, centers, stock_markets };
+        self.dispatch_cargo(cargo, plan, SettlementMode::OpenMarket, value, transport, ledger, hour * MINUTES_PER_HOUR)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    #[cfg(test)]
+    pub(crate) fn dispatch_cargo(&mut self, cargo: Cargo<'_>, plan: Plan, settlement: SettlementMode,
+        value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
+    ) -> io::Result<()> {
+        self.dispatch_cargo_with_duty(cargo, plan, settlement, value, transport, ledger, now, None)
+    }
+
+    // Legacy fixture only: a one-off public order must not obtain a new
+    // single-buyer allowance outside the production auction.
+    #[cfg(test)]
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn dispatch_cargo_with_duty(&mut self, cargo: Cargo<'_>, plan: Plan, settlement: SettlementMode,
+        value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
+        import_duties: Option<Vec<(String, i64)>>,
+    ) -> io::Result<()> {
+        // A single negotiated transfer has no public auction. For a
+        // standalone public quote plan exactly one buyer by the same rules.
+        let target = cargo.stock_markets.as_ref().map_or(&self.markets[cargo.receiver].id, |m| &m[1]);
+        let day = now / MINUTES_PER_DAY;
+        let mut buyers = BTreeMap::new();
+        if settlement.public() {
+            let mut order = DailyBuyer::request(day, cargo.receiver, target, cargo.commodity);
+            order.consider(MAX_AMOUNT, cargo.receiver != cargo.origin);
+            buyers.insert(0, order);
+            self.approve_buyers(day, &mut buyers, ledger);
+        }
+        self.dispatch_order(cargo, plan, settlement, value, transport, ledger, now, import_duties, buyers.get_mut(&0))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn dispatch_order(&mut self, cargo: Cargo<'_>, plan: Plan, settlement: SettlementMode,
+        value: i64, transport: &mut Operations, ledger: &mut Ledger, now: i64,
+        import_duties: Option<Vec<(String, i64)>>, budget: Option<&mut DailyBuyer>,
+    ) -> io::Result<()> {
+        if settlement.public() != budget.is_some() {
+            return Err(invalid("dispatch mode and buyer voucher disagree"));
+        }
+        if let Some(duties) = &import_duties {
+            if matches!(settlement, SettlementMode::DirectAllocation)
+                || Ledger::import_quote_total(duties)? > value {
+                return Err(invalid("invalid contracted import tax"));
+            }
+        }
+        let Cargo { origin, receiver, commodity, units, centers, stock_markets } = cargo;
+        let source = stock_markets.as_ref().map_or(&self.markets[origin].id, |ids| &ids[0]).clone();
+        let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
+        let slots = self.freight_mass(commodity)?.slots(units)?;
+        if slots != plan.load_units() || source == destination
+            || !self.local.get(&source).is_some_and(|s| s.unit == origin && s.goods.get(commodity).is_some_and(|g| g.inventory >= units))
+            || !self.local.get(&destination).is_some_and(|s| s.unit == receiver && s.goods.contains_key(commodity)) {
+            return Err(invalid("invalid freight load, stock or destination"));
+        }
+        if plan.route().carrier_account_id.as_deref().is_some_and(|id| !ledger.is_carrier_account(id)) {
+            return Err(invalid("invalid macro carrier account"));
+        }
+        if !settlement.public() {
+            let aggregate = self.markets[origin].commodities[commodity].inventory;
+            let available = self.local[&source].goods[commodity].inventory;
+            let receiving = self.local[&destination].goods[commodity].inventory;
+            if aggregate < units || aggregate - units >= aggregate || available - units >= available
+                || receiving + units <= receiving {
+                return Err(invalid("insufficient or unrepresentable transfer stock"));
+            }
+        }
+        let booking = transport.prepare_trade(plan)?;
+        let plan = booking.plan();
+        let arrival = plan.arrival_minute();
+        let shipment = Shipment {
+            id: format!("formal_shipment:{}", self.next_shipment), origin: origin.into(), destination: receiver.into(),
+            commodity: commodity.into(), units, value_centimes: value, dispatch_hour: now / MINUTES_PER_HOUR,
+            arrival_hour: (arrival + 59) / 60, route_id: carriage_corridor(plan).into(),
+            carriage: Some(TradeCarriage {
+                stock_markets, centers, reservation: booking.id(), from: plan.route().from.clone(), fare_centimes: settlement.fare(plan),
+                arrival_minute: arrival, held: false, held_since: None, returning: false, mass_slots: Some(slots), settlement, import_duties,
+            }),
+        };
+        if !shipment.valid_invoice() { return Err(invalid("invalid dispatch invoice")); }
+        self.settle_dispatch(&shipment, &source, &destination, ledger, now, budget)?;
+        booking.commit();
+        self.release_stock(&source, shipment);
+        Ok(())
+    }
+
+    // All fallible work is complete. A single withdrawal creates a single in-transit lot.
+    fn release_stock(&mut self, source: &str, shipment: Shipment) {
+        let units = shipment.units;
         let node = self.local.get_mut(source).unwrap();
         if !shipment.settlement().public() {
             *node.private_exports.entry(shipment.commodity.clone()).or_default() += units;
