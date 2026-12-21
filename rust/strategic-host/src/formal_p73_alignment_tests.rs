@@ -743,10 +743,44 @@ fn subpopulation_formal_45_plus_45() -> io::Result<()> {
     let mut continuous_book = year::YearBook::default();
     let mut replay_book = year::YearBook::default();
     let mut max_absolute = 0f64;
+    const OPENING: u64 = 1_595_074_246;
+    let reconcile = |world: &InitialWorld, path: &str, net: i64| {
+        let day = world.clock().current_day();
+        let total = world.population.global_total();
+        let change = i128::from(total) - i128::from(OPENING);
+        let difference = change - i128::from(net);
+        if matches!(day, 0 | 45 | 90) {
+            eprintln!("SUBPOP POPULATION path={path} day={day} opening={OPENING} total={total} change={change} cumulative_net={net} difference={difference}");
+        }
+        assert_eq!(difference, 0, "{path} D{day} population journal");
+        assert_eq!(world.population.totals().values().sum::<u64>(), total, "{path} D{day} polity totals");
+    };
+    // The journal buckets events by calendar date. The opening midnight is
+    // already in the opening stock, while the closing midnight belongs to the next date.
+    let opening_net = |world: &InitialWorld| {
+        let rows = world.population.recorded_population_days(None, world.clock(), 1);
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].journal_covers_day);
+        rows[0].net()
+    };
+    let daily_net = |world: &InitialWorld, already_counted: i64| {
+        let rows = world.population.recorded_population_days(None, world.clock(), 2);
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|row| row.journal_covers_day));
+        rows[0].net() - already_counted + rows[1].net()
+    };
+    assert_eq!(world.population.global_total(), OPENING);
+    let mut continuous_net = 0;
+    let mut replay_net = 0;
+    reconcile(&world, "continuous", continuous_net);
     for day in 1..=90 {
+        let before = opening_net(&world);
         max_absolute = max_absolute.max(advance_observed(&mut world, day, "subpop-continuous", Some(&mut continuous_book))?);
         world.validate_banknotes()?;
+        continuous_net += daily_net(&world, before);
+        reconcile(&world, "continuous", continuous_net);
         if day == 45 {
+            replay_net = continuous_net;
             write_native_slot(&midway, &world)?;
         }
     }
@@ -754,10 +788,15 @@ fn subpopulation_formal_45_plus_45() -> io::Result<()> {
     drop(world);
     let mut restored = read_native_slot(&midway, &bootstrap)?;
     assert_eq!(restored.clock().snapshot().total_minutes, 45 * MINUTES_PER_DAY);
+    reconcile(&restored, "replay", replay_net);
     for day in 46..=90 {
+        let before = opening_net(&restored);
         max_absolute = max_absolute.max(advance_observed(&mut restored, day, "subpop-replay", Some(&mut replay_book))?);
         restored.validate_banknotes()?;
+        replay_net += daily_net(&restored, before);
+        reconcile(&restored, "replay", replay_net);
     }
+    assert_eq!(continuous_net, replay_net, "D90 cumulative population flow");
     write_native_slot(&replay, &restored)?;
     let expected = std::fs::read(&continuous)?;
     assert!(expected.starts_with(b"WWOB\x02"));
