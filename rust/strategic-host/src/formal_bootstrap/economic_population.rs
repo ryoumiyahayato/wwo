@@ -236,7 +236,45 @@ impl InitialWorld {
             }
             node.famine_deaths += famine;
         }
+        // Use the existing 30-day social review boundary. Economic settlement
+        // has already posted, and the bridge does not feed this day's inputs.
+        if day % 30 == 0 {
+            self.review_regional_ethos(inputs);
+        }
         Ok(())
+    }
+
+    fn review_regional_ethos(&mut self, inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>) {
+        use crate::formal_population::ethos::{Bp, RegionalEthosRule};
+        let book = self.administrative_market_book.as_ref().expect("opening markets");
+        let industrial: BTreeMap<_, _> = self.macro_economy.local.iter().filter_map(|(center, node)| {
+            let input = inputs.get(center)?;
+            if !input.hours.is_finite() || !node.plant_hours.is_finite() { return None; }
+            // Import the day's settled observations as whole worker-hours;
+            // all weighting and assimilation after this boundary are integer.
+            let hours = input.hours.round() as u64;
+            let plant = node.plant_hours.round() as u64;
+            Bp::share(plant, hours).map(|bp| (center.as_str(), bp))
+        }).collect();
+        for (pool, center) in &book.pool_markets {
+            let residents = self.population.resident_pool(pool).unwrap_or_default();
+            if residents == 0 { continue; }
+            let [urban_share, literacy_share] = self.population.ethos_social_shares(pool);
+            let portions = book.portions(pool, center, residents);
+            let mut sum = 0_u128;
+            let mut has_industry_observation = false;
+            for (center, residents) in portions {
+                let bp = industrial.get(center.as_str()).copied();
+                has_industry_observation |= bp.is_some() && residents > 0;
+                sum += u128::from(residents) * u128::from(bp.unwrap_or(Bp::NEUTRAL).get());
+            }
+            let industrial_share = has_industry_observation.then(|| {
+                Bp::try_from((sum / u128::from(residents)) as u16).expect("weighted basis points")
+            });
+            let district = book.ethos_district(pool).and_then(crate::resource_geography::district_natural_traits);
+            let target = RegionalEthosRule { urban_share, literacy_share, industrial_share }.target(district);
+            self.population.review_ethos(pool, &target);
+        }
     }
 }
 
