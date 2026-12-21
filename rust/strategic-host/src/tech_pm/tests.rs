@@ -707,3 +707,20 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
     }
     Ok(())
 }
+
+#[test]
+fn formal_bridge_catalog_rejects_missing_promoted_link() -> io::Result<()> {
+    let catalog = ProductionMethodCatalog::load()?;
+    let eligible = catalog.method("cotton_mill.electric")?;
+    assert!(!eligible.requires.iter().any(|id| id == "machine_tools"));
+    let mut later = GameClock::default();
+    later.advance_minutes(8 * 366 * MINUTES_PER_DAY)?;
+    assert!(!eligible.unlocked(later, |id| id != "machine_tools"));
+    assert!(eligible.unlocked(later, |_| true));
+    let mut bridge: Value = serde_json::from_str(crate::tech_v2::catalog_audit::BRIDGE)?;
+    let row = bridge["entries"].as_array_mut().unwrap().iter_mut()
+        .find(|row| row["tech_id"] == "process_air_control").unwrap();
+    row["binding"]["formal_activation"] = false.into();
+    assert!(ProductionMethodCatalog::parse_with_bridge(DATA, &bridge.to_string()).is_err());
+    Ok(())
+}

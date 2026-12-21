@@ -728,3 +728,47 @@ fn build494_formal_d0_sentinels() -> io::Result<()> {
         *unit == "country_fra" && key.starts_with("market:center:")).count(), 26);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires installed opening atlas and WWO_YEAR_DIR for native 45+45 replay"]
+fn formal_bridge_wwob_45_plus_45() -> io::Result<()> {
+    let root = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
+    let out = PathBuf::from(std::env::var_os("WWO_YEAR_DIR").expect("WWO_YEAR_DIR"));
+    let bootstrap = WorldBootstrap::load_from(&root)?;
+    let mut world = bootstrap.create("british_isles_1900")?;
+    let count = world.macro_economy.local.len();
+    assert!(count >= 331, "require installed global markets, found {count}");
+    let mut stats = YearBook::default();
+    let run = |world: &mut InitialWorld, lo, hi, label, stats: &mut YearBook| -> io::Result<f64> {
+        let mut max_abs = 0.0_f64;
+        for day in lo..=hi {
+            max_abs = max_abs.max(advance_observed(world, day, label, Some(stats))?);
+            world.validate_banknotes()?;
+            assert_eq!(physical_stocks(world).len(), 65);
+        }
+        Ok(max_abs)
+    };
+
+    let pre = run(&mut world, 1, 45, "PM bridge opening", &mut stats)?;
+    let checkpoint = out.join("pm-bridge-d45.wwob");
+    write_native_slot(&checkpoint, &world)?;
+    let mut resumed = read_native_slot(&checkpoint, &bootstrap)?;
+    let immediate = out.join("pm-bridge-d45-readback.wwob");
+    write_native_slot(&immediate, &resumed)?;
+    let d45 = std::fs::read(&checkpoint)?;
+    assert!(d45.starts_with(b"WWOB\x02"));
+    assert_eq!(std::fs::read(immediate)?, d45, "D45 re-encode mismatch");
+
+    let direct = run(&mut world, 46, 90, "PM bridge uninterrupted", &mut stats)?;
+    let replay = run(&mut resumed, 46, 90, "PM bridge read-back", &mut stats)?;
+    let a = out.join("pm-bridge-d90.wwob");
+    let b = out.join("pm-bridge-d90-resumed.wwob");
+    write_native_slot(&a, &world)?;
+    write_native_slot(&b, &resumed)?;
+    let d90 = std::fs::read(&a)?;
+    assert!(d90.starts_with(b"WWOB\x02"));
+    assert_eq!(std::fs::read(b)?, d90, "D45 + 45 replay differs");
+    println!("PM_BRIDGE markets={count} d45_bytes={} d90_bytes={} cash_zero_days=90 replay_zero_days=45 goods=65 max_relative={:e} max_raw={:e}",
+        d45.len(), d90.len(), stats.max_relative, pre.max(direct).max(replay));
+    Ok(())
+}

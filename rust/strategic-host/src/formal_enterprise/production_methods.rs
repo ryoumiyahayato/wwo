@@ -997,6 +997,123 @@ mod tests {
     }
 
     #[test]
+    fn formal_bridge_facilities_switch_paid_bills_and_stop_without_new_input() -> io::Result<()> {
+        use crate::formal_macro::{IndustrialRun, ShiftCapacity};
+        let mut later = crate::formal_clock::GameClock::default();
+        later.advance_minutes(8 * 366 * MINUTES_PER_DAY)?;
+        let now = later.snapshot().total_minutes;
+        for (recipe, target, technology, key_input, expensive_old) in [
+            ("steelworks", "steelworks.open_hearth", "foundry_reference_samples", "coal", "coke"),
+            ("cotton_mill", "cotton_mill.electric", "process_air_control", "electricity_service", "coal"),
+            ("paper_mill", "paper_mill.electric", "process_air_control", "electricity_service", "coal"),
+        ] {
+            let (_, mut w) = funded()?;
+            let base = w.industrial_plants().find(|(p, _)| p.recipe == recipe && p.batch_scale() == 1)
+                .expect("registered opening facility for this bill").0.clone();
+            let firm = base.firm();
+            let center = w.credit_center(&base).unwrap_or_else(|_| w.macro_economy.markets()[&base.polity].id.clone());
+            let market = w.macro_economy.markets()[&base.polity].id.clone();
+            let options = catalog().site_options(recipe, 1, 1);
+            let target_method = options.method(target)?;
+            assert!(!base.inputs.contains_key(key_input), "{recipe}");
+            let knowledge = target_method.required_technologies().collect::<BTreeSet<_>>();
+            let allows = |id: &str| knowledge.contains(id);
+            let quote = |good: &str| Some(if good == expensive_old { 100_000 }
+                else if good == target_method.primary_output { 1_000 } else { 1 });
+            let terms = LocalTerms {
+                unit_centimes: &quote,
+                hourly_wage_milli: &|_, _| Some(1),
+                available_electricity_milli: 100_000,
+            };
+            let mut state = FacilityPmState::from_legacy(catalog(), &base.site(), recipe)?;
+            let locked = options.evaluate(&state, later,
+                |id| id != technology && allows(id), &terms, 1000)?;
+            assert_eq!(locked.recommended_id(), recipe);
+            let decision = options.evaluate(&state, later, allows, &terms, 1000)?;
+            assert_eq!(decision.recommended_id(), target, "{recipe}");
+
+            // Pay from an existing wallet and preserve the market seller's
+            // balance. Machine stock represents the delivered equipment lot.
+            let payer = base.account();
+            let investor = w.ledger.default_account(INVESTOR).unwrap().account_id.to_owned();
+            let contractor = Ledger::market_account_id(&market);
+            w.ledger.ensure_market_seller(&market)?;
+            w.ledger.transfer("test:bridge:capital", &investor, &payer, 100_000,
+                0, "capital_equipment", &firm)?;
+            w.ledger.buy_from_market(INVESTOR, &market, "test:bridge:buyer", 30_000, 0)?;
+            let money_before = w.ledger.cash_conservation();
+            let balance_before = w.ledger.default_account(&firm).unwrap().available;
+            let mut equipment = i64::from(target_method.equipment_milli["machinery"]);
+            let key = base.site();
+            let close = || OldMethodClose {
+                site_key: &key, method_id: recipe, through_minute: now, open_batches: 0,
+                reserved_input_milli: 0, undelivered_output_milli: 0, unpaid_centimes: 0,
+            };
+            assert!(state.begin_retrofit(&options, target, &decision, later,
+                |id| id != technology && allows(id), close(), RetrofitResources {
+                    ledger: &mut w.ledger, payer: &payer, contractor: &contractor,
+                    free_machinery_milli: &mut equipment,
+                }).is_err());
+            assert_eq!(state.operating_id(), Some(recipe));
+            assert_eq!(w.ledger.default_account(&firm).unwrap().available, balance_before);
+            state.begin_retrofit(&options, target, &decision, later, allows, close(), RetrofitResources {
+                ledger: &mut w.ledger, payer: &payer, contractor: &contractor,
+                free_machinery_milli: &mut equipment,
+            })?;
+            assert_eq!(state.operating_id(), None);
+            assert_eq!(equipment, 0);
+            assert_eq!(w.ledger.default_account(&firm).unwrap().available,
+                balance_before - i64::from(target_method.retrofit_centimes));
+            let mut completed = later;
+            completed.advance_minutes(i64::from(target_method.retrofit_days) * MINUTES_PER_DAY)?;
+            state.advance(catalog(), completed, allows)?;
+            assert_eq!(state.operating_id(), Some(target));
+            let projected = Line::project(&base, &state)?;
+            assert_eq!(projected.method.as_ref().unwrap().id, target);
+            assert_eq!(projected.workers_per_batch, target_method.crew());
+            let output = &target_method.primary_output;
+            assert_eq!(projected.outputs[output], i64::from(target_method.outputs_milli[output]));
+
+            let shift = || ShiftCapacity {
+                batches: 1, crew: projected.workers_per_batch, labor_batches: 1, blocked_by: None,
+            };
+            for (good, amount) in &projected.inputs {
+                let units = if good == key_input { 0. } else { *amount as f64 / 1000. + 1. };
+                w.macro_economy.set_test_local_inventory(&center, good, units);
+                w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(1.);
+            }
+            w.macro_economy.set_test_local_inventory(&center, output, 0.);
+            let stock = w.macro_economy.local.get_mut(&center).unwrap();
+            stock.goods.get_mut(output).unwrap().set_price(1_000.);
+            stock.producer_cash = 100_000.;
+            stock.set_test_factory_order(output, 100.);
+            let opening = w.macro_economy.domestic_supply_shortfall(&center, output);
+            match w.macro_economy.process_industrial_materials_with_wages(
+                &projected, &center, shift(), 10_000, true, None, None, &mut w.ledger, now + 1, None,
+            )? {
+                IndustrialRun::Stopped(StopReason::MissingMaterials, Some(a)) => {
+                    assert!(a.missing_materials.iter().any(|m| m.good == key_input));
+                }
+                _ => panic!("{recipe}: real production must stop without {key_input}"),
+            }
+            assert_eq!(w.macro_economy.domestic_supply_shortfall(&center, output), opening);
+
+            let required = projected.inputs[key_input] as f64 / 1000.;
+            let supply = required + 1.;
+            w.macro_economy.set_test_local_inventory(&center, key_input, supply);
+            assert!(matches!(w.macro_economy.process_industrial_materials_with_wages(
+                &projected, &center, shift(), 10_000, true, None, None, &mut w.ledger, now + 1, None,
+            )?, IndustrialRun::Produced(1)), "{recipe}: funded and physically supplied batch");
+            let goods = &w.macro_economy.local[&center].goods;
+            assert!((goods[key_input].inventory - (supply - required)).abs() <= 1e-12);
+            let after = w.macro_economy.domestic_supply_shortfall(&center, output);
+            assert!((opening - after - projected.outputs[output] as f64 / 1000.).abs() <= 1e-12);
+            assert_eq!(w.ledger.cash_conservation(), money_before, "{recipe}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn p492_native_currency_cargo_and_active_contract() -> io::Result<()> {
         use crate::formal_bootstrap::finance::banknotes::Metal;
         let (b, mut w) = funded()?;
