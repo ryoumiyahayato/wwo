@@ -110,7 +110,18 @@ impl Encounter<'_> {
                 let cooling = pair.conflict_changed_day.is_some() && age < 6 * REVIEW_DAYS;
                 let protected = has(Alliance) || has(NonAggression) || pair.suzerain.is_some();
                 if !self.exhausted && !self.pressure && !cooling && !protected && self.neighbor && self.stronger && score <= -75. {
-                    return Some((8, DeclareWar));
+                    if let Some(crisis) = pair.crisis {
+                        if self.day - crisis.opened_day >= REVIEW_DAYS {
+                            return Some((8, DeclareWar));
+                        }
+                        return None;
+                    }
+                    if let Ok(until_day) = u32::try_from(self.day + 3 * REVIEW_DAYS) {
+                        return Some((8, OpenCrisis { until_day }));
+                    }
+                }
+                if pair.crisis.is_some() && (score > -35. || self.exhausted) {
+                    return Some((7, ResolveCrisis));
                 }
                 if !cooling && !has(Alliance) && score <= -35. && !has(Embargo) {
                     return treaty(5, Embargo);

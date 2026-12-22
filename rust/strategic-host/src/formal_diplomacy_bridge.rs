@@ -1,6 +1,6 @@
 //! Borrowed projections for trade and territory consumers. Decisions and treaty
 //! withdrawals stay in their owning systems; polling this view writes no events.
-use super::{navy, organization_diplomacy::{Conflict, TreatyKind}, InitialWorld};
+use super::{navy, organization_diplomacy::{BilateralCrisis, Conflict, TreatyKind}, InitialWorld};
 use crate::{diplomacy_v2::{CommercialTerms, Ledger}, transport::TransportMode};
 use serde::Serialize;
 use std::{collections::BTreeMap, io, sync::OnceLock};
@@ -12,6 +12,8 @@ pub struct BilateralStatus {
     pub day: i64,
     pub conflict: Conflict,
     pub conflict_changed_day: Option<i64>,
+    pub crisis: Option<BilateralCrisis>,
+    pub peace_mfn: bool,
     pub mutual_trade_agreement: bool,
     pub exporter_embargoes_importer: bool,
     pub importer_embargoes_exporter: bool,
@@ -92,12 +94,20 @@ impl<'a> DiplomacyStatusBridge<'a> {
     /// Orientation is shipment origin -> destination, not sorted treaty-party order.
     pub fn bilateral(&self, exporter: &str, importer: &str) -> Option<BilateralStatus> {
         let relation = self.world.bilateral_relation(exporter, importer)?;
-        let import_terms = self.instruments.and_then(|ledger| Some(ledger.commercial_terms(
+        let mut import_terms = self.instruments.and_then(|ledger| Some(ledger.commercial_terms(
             self.polity_id(importer)?, self.polity_id(exporter)?)));
+        let peace_mfn = relation.has_peace_mfn();
+        if peace_mfn {
+            let terms = import_terms.get_or_insert_with(CommercialTerms::default);
+            terms.has_commercial_clause = true;
+            terms.most_favoured_nation = true;
+        }
         Some(BilateralStatus {
             day: self.world.clock().current_day(),
             conflict: relation.conflict,
             conflict_changed_day: relation.conflict_changed_day,
+            crisis: relation.crisis,
+            peace_mfn,
             mutual_trade_agreement: relation.treaty_index(TreatyKind::TradeAgreement, exporter).is_some(),
             exporter_embargoes_importer: self.world.trade_restrictions(exporter, importer)?.embargo,
             importer_embargoes_exporter: self.world.trade_restrictions(importer, exporter)?.embargo,

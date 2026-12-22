@@ -328,6 +328,18 @@ impl InitialWorld {
         use DiplomaticAction::*;
         let (a, b) = (self.org_label(&o.issuer), self.org_label(&o.counterparty));
         Some(match &o.decision {
+            OpenCrisis { .. } => (
+                Diplomacy, format!("{a}与{b}邦交进入危机"),
+                "双方邦交生变，战事尚未开始。".into(),
+            ),
+            ResolveCrisis => (
+                Diplomacy, format!("{a}与{b}邦交危机缓解"),
+                "两国危机已解除。".into(),
+            ),
+            DefendAlly { principal, .. } => (
+                Diplomacy, format!("{a}依同盟承诺对{b}参战"),
+                format!("盟国{}遭宣战后，{a}照约参战。", self.org_label(principal)),
+            ),
             DeclareWar => (
                 Diplomacy,
                 format!("{a}向{b}宣战"),
@@ -365,6 +377,16 @@ impl InitialWorld {
                     cede.len()
                 ),
             ),
+            ConcludePeace { cede, payment, commerce } => (
+                Diplomacy, format!("{a}与{b}签订和约"),
+                format!("双方息战；交割政区{}处{}{}。", cede.len(),
+                    match payment {
+                        Some(crate::formal_bootstrap::organization_diplomacy::PeacePayment::LumpSum { .. }) => "，赔款已一次清偿",
+                        Some(crate::formal_bootstrap::organization_diplomacy::PeacePayment::Installments { .. }) => "，赔款按约分期",
+                        None => "",
+                    },
+                    if commerce.is_some() { "，双边贸易重开" } else { "" }),
+            ),
             _ => return None,
         })
     }
@@ -383,8 +405,10 @@ impl InitialWorld {
             orgs: vec![o.issuer.clone(), o.counterparty.clone()],
             ..Default::default()
         };
-        if matches!(&o.decision, DiplomaticAction::DeclareWar | DiplomaticAction::Armistice { .. }
-            | DiplomaticAction::MakePeace { .. } | DiplomaticAction::MakePeaceWithReparations { .. })
+        if matches!(&o.decision, DiplomaticAction::DeclareWar | DiplomaticAction::DefendAlly { .. }
+            | DiplomaticAction::Armistice { .. } | DiplomaticAction::OpenCrisis { .. } | DiplomaticAction::ResolveCrisis
+            | DiplomaticAction::MakePeace { .. } | DiplomaticAction::MakePeaceWithReparations { .. }
+            | DiplomaticAction::ConcludePeace { .. })
         {
             self.transmit(section, Headline, a, title, body, self.clock.snapshot().total_minutes);
         } else {

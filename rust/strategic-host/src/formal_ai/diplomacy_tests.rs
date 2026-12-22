@@ -84,18 +84,24 @@ fn three_continents_apply_economic_embargo_and_negotiate_peace_after_war_wearine
     let dates: BTreeSet<_> = PAIRS.iter().map(|(a, _)| due(&w, a)).collect();
     reviews(&mut w, dates.clone());
     for (a, b) in PAIRS {
-        assert_eq!(w.bilateral_relation(a, b).unwrap().conflict, Conflict::War, "{a} / {b}");
+        let relation = w.bilateral_relation(a, b).unwrap();
+        assert_eq!(relation.conflict, Conflict::Peace, "{a} / {b}");
+        assert!(relation.crisis.is_some(), "{a} / {b}");
     }
     reviews(&mut w, dates.iter().map(|&day| day + REVIEW_DAYS).collect());
+    for (a, b) in PAIRS {
+        assert_eq!(w.bilateral_relation(a, b).unwrap().conflict, Conflict::War, "{a} / {b}");
+    }
+    reviews(&mut w, dates.iter().map(|&day| day + 2 * REVIEW_DAYS).collect());
     for (a, b) in PAIRS {
         assert!(w.trade_restrictions(a, b).unwrap().embargo, "{a} / {b}");
         assert!(!has(&w, a, b, Blockade), "diplomatic AI must not invent sea control");
     }
-    reviews(&mut w, dates.iter().map(|&day| day + 3 * REVIEW_DAYS).collect());
+    reviews(&mut w, dates.iter().map(|&day| day + 4 * REVIEW_DAYS).collect());
     for (a, b) in PAIRS {
         assert!(matches!(w.bilateral_relation(a, b).unwrap().conflict, Conflict::Armistice { .. }), "{a} / {b}");
     }
-    reviews(&mut w, dates.iter().map(|&day| day + 4 * REVIEW_DAYS).collect());
+    reviews(&mut w, dates.iter().map(|&day| day + 5 * REVIEW_DAYS).collect());
     for (a, b) in PAIRS {
         assert_eq!(w.bilateral_relation(a, b).unwrap().conflict, Conflict::Peace);
         assert!(!has(&w, a, b, Blockade));

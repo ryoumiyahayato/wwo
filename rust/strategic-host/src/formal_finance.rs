@@ -2,7 +2,7 @@
 use super::{
     ai::Assessment,
     invalid, local_id,
-    organization_diplomacy::{DiplomaticAction, DiplomaticOrder},
+    organization_diplomacy::DiplomaticOrder,
     InitialWorld, MINUTES_PER_DAY,
 };
 use crate::formal_ledger::{Ledger, MAX_AMOUNT};
@@ -203,7 +203,12 @@ struct Debt {
 
 impl Debt {
     fn contractual_due(&self, day: i64) -> DebtPayments {
-        let n = ((day - self.start_day).max(0) / i64::from(self.interval)).min(i64::from(self.periods));
+        let n = if self.interval == 0 {
+            // Only funded immediate peace payments use a zero interval.
+            i64::from(day >= self.start_day)
+        } else {
+            ((day - self.start_day).max(0) / i64::from(self.interval)).min(i64::from(self.periods))
+        };
         DebtPayments {
             interest: self.interest_per_period * n,
             principal: self.principal_per_period * n
@@ -442,18 +447,27 @@ impl Finance {
         });
     }
 
+    pub(super) fn record_funded_peace(&mut self, reference: &str, amount: i64) {
+        let debt = self.debts.get_mut(reference).expect("committed immediate peace terms");
+        debug_assert_eq!(debt.interval, 0);
+        debt.paid.principal = amount;
+    }
+
     pub(super) fn record_peace(&mut self, order: &DiplomaticOrder, minute: i64) {
-        if let DiplomaticAction::MakePeaceWithReparations { terms, .. } = &order.decision {
+        if let Some((interval, periods, installment)) = order.installments()
+            .map(|terms| (terms.period_days, terms.periods, terms.installment))
+            .or_else(|| order.lump_sum().map(|amount| (0, 1, amount)))
+        {
             self.debts.insert(
                 format!("peace:{}", order.id),
                 Debt {
                     government: order.issuer.clone(),
                     creditor_account: format!("account:treasury:{}", order.counterparty),
                     start_day: minute / MINUTES_PER_DAY,
-                    interval: terms.period_days,
-                    periods: terms.periods,
+                    interval,
+                    periods,
                     interest_per_period: 0,
-                    principal_per_period: terms.installment,
+                    principal_per_period: installment,
                     maturity_principal: 0,
                     paid: Default::default(),
                     defaulted: false,
@@ -650,8 +664,12 @@ impl InitialWorld {
             return Err(invalid("invalid fiscal jurisdiction, assessment or policy"));
         }
         let now = self.clock.snapshot().total_minutes;
+        let mut immediate = BTreeMap::new();
         for event in self.diplomatic_events() {
             book.record_peace(&event.order, event.minute);
+            if let Some(amount) = event.order.lump_sum() {
+                immediate.insert(format!("peace:{}", event.order.id), (event.minute, amount));
+            }
         }
         if book.past_defaults.iter().any(|(g, count)|
             self.political_organization(g).is_none() || !(1..=20).contains(count)) {
@@ -700,6 +718,17 @@ impl InitialWorld {
                 continue;
             }
             let day = minute / MINUTES_PER_DAY;
+            if let Some(&(expected_minute, expected_amount)) = immediate.get(reference) {
+                if minute != expected_minute || amount != expected_amount || kind != "war_reparations"
+                    || id != format!("war_reparations:{reference}:{day}")
+                    || from != format!("account:treasury:{}", debt.government)
+                    || to != debt.creditor_account || debt.paid.principal != 0
+                {
+                    return Err(invalid("invalid funded peace receipt"));
+                }
+                debt.paid.principal = amount;
+                continue;
+            }
             if minute % MINUTES_PER_DAY != 0
                 || id != format!("{kind}:{reference}:{day}")
                 || from != format!("account:treasury:{}", debt.government)
@@ -716,6 +745,12 @@ impl InitialWorld {
                     debt.paid.principal += amount
                 }
                 _ => return Err(invalid("debt service exceeds its contractual schedule")),
+            }
+        }
+        for (reference, (_, amount)) in immediate {
+            let debt = book.debts.get(&reference).expect("restored immediate peace terms");
+            if debt.paid.principal != amount || debt.defaulted {
+                return Err(invalid("immediate peace requires a matching treasury payment"));
             }
         }
         for debt in book.debts.values_mut() {

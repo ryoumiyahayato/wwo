@@ -110,11 +110,19 @@ impl CommercialRules {
             .is_some_and(|goods| goods.contains(good))
     }
 
+    fn ordinary_mfn_rate(&self, _importer: &str, ordinary_bp: u16) -> u16 { ordinary_bp }
+
     fn rate(&self, importer: &str, exporter: &str, good: Option<&str>, base: u16) -> u16 {
         if base == 0 { return 0; }
         let Some(status) = self.pairs.get(exporter).and_then(|row| row.get(importer)) else { return base; };
+        // A peace MFN grant is an entitlement against the existing ordinary
+        // schedule; that schedule currently has exactly one unconditional rate
+        // per importing polity, so the ordinary comparator is the quoted base.
+        // Keep this floor independent of source-polity mappings (successor states
+        // can sign a live treaty) and still evaluate stricter historical rights.
+        let standard = if status.peace_mfn { base.min(self.ordinary_mfn_rate(importer, base)) } else { base };
         let (Some(ledger), Some(importer), Some(origin)) =
-            (&self.instruments, self.polity.get(importer), self.polity.get(exporter)) else { return base; };
+            (&self.instruments, self.polity.get(importer), self.polity.get(exporter)) else { return standard; };
         // The formal finance book has one unconditional ordinary import rate
         // per importer. It is also the ordinary MFN comparison rate. Never
         // substitute a third country's own rate, a duty-free concession, or a
@@ -122,7 +130,6 @@ impl CommercialRules {
         if !status.import_terms.is_some_and(|terms| terms.has_commercial_clause) {
             return base;
         }
-        let standard = base;
         ledger.tariff(&Import {
             importer, origin, good: good.unwrap_or_default(),
             // A listed inventory item does not prove a treaty classification or

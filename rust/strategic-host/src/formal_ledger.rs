@@ -888,6 +888,26 @@ impl Ledger {
         Ok(id)
     }
 
+    /// Validate a single funded, same-currency treasury debit without creating
+    /// an account or posting a receipt; the associated cession may still fail.
+    pub(crate) fn preflight_peace_payment(&self, id: &str, payer: &str, payee: &str, centimes: i64, minute: i64) -> io::Result<()> {
+        let payer_id = format!("account:treasury:{payer}");
+        let payee_id = format!("account:treasury:{payee}");
+        let funded = self.accounts.get(&payer_id).is_some_and(|a| a.owner == payer
+            && a.role == "public_treasury" && a.denomination == CURRENCY
+            && a.balance - a.reserved >= centimes);
+        let recipient = self.accounts.get(&payee_id).is_none_or(|a| a.owner == payee
+            && a.role == "public_treasury" && a.denomination == CURRENCY
+            && a.balance.checked_add(centimes).is_some_and(|next| next <= MAX_AMOUNT));
+        if payer == payee || !funded || !recipient || !(1..=MAX_AMOUNT).contains(&centimes)
+            || self.regional.is_none() || self.money.ids.contains(id) || self.transaction_indexes.contains_key(id)
+            || minute < self.last_minute || self.carry.as_ref().is_some_and(|carry| minute < carry.cutoff)
+        {
+            return Err(invalid("一次性和平赔款须由国库足额支付"));
+        }
+        Ok(())
+    }
+
     pub(crate) fn bond_investor(&self, owner: &str) -> Option<Balance<'_>> {
         self.default_account(owner).filter(|a| matches!(self.accounts[a.account_id].role.as_str(),
             PERSONAL_ROLE | "r1_firm" | CIVIC_FUND_ROLE | "public_treasury"))

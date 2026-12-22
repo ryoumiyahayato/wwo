@@ -3,6 +3,7 @@ use crate::{
     administrative::{AdminId, AdministrativeOpening, Occupation},
     formal_bootstrap::{
         ai::Calendar,
+        organization_diplomacy::DiplomaticAction,
         organization_registration::{TerritorialChange, TerritorialOrder},
         WorldBootstrap,
     },
