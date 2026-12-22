@@ -1,4 +1,5 @@
 use super::traits::{add_tag_with_physical_exclusivity, catalog};
+use crate::formal_population::ethos::{EthosProfile, SocialTraitAxis};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -80,6 +81,8 @@ pub struct ActiveLeader {
     pub tenure_days: u16,
     #[serde(default = "default_max_tenure")]
     pub max_tenure_days: u16,
+    #[serde(default)]
+    pub last_lever_day: u32,
 }
 
 impl ActiveLeader {
@@ -115,6 +118,7 @@ impl LeaderPool {
         ideology_idx: usize,
         seed: u64,
         bound_person_id: Option<String>,
+        regional_ethos: Option<&EthosProfile>,
     ) -> (&ActiveLeader, bool) {
         let needs_draw = self
             .active
@@ -132,6 +136,7 @@ impl LeaderPool {
                 generation,
                 seed,
                 bound_person_id,
+                regional_ethos,
             );
             self.active.insert(org_id.to_owned(), leader);
             return (self.active.get(org_id).expect("leader drawn"), true);
@@ -154,6 +159,7 @@ impl LeaderPool {
         ideology_idx: usize,
         seed: u64,
         bound_person_id: Option<String>,
+        regional_ethos: Option<&EthosProfile>,
     ) -> (ActiveLeader, Option<String>) {
         let old_name = self.active.get_mut(org_id).map(|existing| {
             existing.alive = false;
@@ -170,6 +176,7 @@ impl LeaderPool {
             generation,
             seed,
             bound_person_id,
+            regional_ethos,
         );
         self.active.insert(org_id.to_owned(), leader.clone());
         (leader, old_name)
@@ -187,6 +194,52 @@ fn mix(seed: u64, text: &str, salt: u64) -> u64 {
     h.wrapping_mul(0x94d049bb133111eb)
 }
 
+fn ethos_tag_weight(tag: &str, regional_ethos: Option<&EthosProfile>) -> u64 {
+    let Some(ethos) = regional_ethos else {
+        return 100;
+    };
+    let axis_delta = |axis| (i32::from(ethos.axis(axis).get()) - 5_000) / 25;
+    let d_org = axis_delta(SocialTraitAxis::CivicOrganization);
+    let d_mkt = axis_delta(SocialTraitAxis::MarketConsumption);
+    let d_mob = axis_delta(SocialTraitAxis::CivicMobilization);
+    let d_sav = axis_delta(SocialTraitAxis::PrecautionarySaving);
+    let d_mov = axis_delta(SocialTraitAxis::Mobility);
+    let delta = match tag {
+        "literate" => d_org + d_mob / 2,
+        "local_networks" => d_org - d_mov / 2,
+        "cult_print_salon" => d_mob + d_org / 2,
+        "cult_salon_diplomacy" => d_org + d_mkt / 2,
+        "per_charismatic" => d_mob,
+        "per_cautious" => d_sav - d_mob / 2,
+        "per_frugal" => d_sav - d_mkt / 2,
+        "per_patronizing" => d_mkt - d_mov / 2,
+        "class_artisan_master" => d_sav / 2 + d_org / 2,
+        "class_banker_financier" => d_mkt + d_mov / 2,
+        "per_pragmatic" => d_mkt / 2 + d_mov / 2,
+        "per_mercenary" => d_mkt - d_sav / 2,
+        "per_zealous" => d_mob - d_sav / 2,
+        "per_suspicious" => d_sav - d_mov / 2,
+        "per_incorruptible" => d_org / 2 + d_sav / 2,
+        "per_ruthless" => d_mob / 2 + d_mov / 2,
+        "cult_secret_brotherhood" => d_mob / 2 + d_org / 2,
+        _ => 0,
+    };
+    (100_i32 + delta).clamp(20, 300) as u64
+}
+
+fn pick_weighted<'a>(pool: &[&'a str], hash: u64, regional_ethos: Option<&EthosProfile>) -> &'a str {
+    let total: u64 = pool.iter().map(|tag| ethos_tag_weight(tag, regional_ethos)).sum();
+    let mut target = hash % total.max(1);
+    for &tag in pool {
+        let weight = ethos_tag_weight(tag, regional_ethos);
+        if target < weight {
+            return tag;
+        }
+        target -= weight;
+    }
+    pool[0]
+}
+
 fn draw_leader(
     org_id: &str,
     polity_id: &str,
@@ -195,6 +248,7 @@ fn draw_leader(
     generation: u32,
     seed: u64,
     bound_person_id: Option<String>,
+    regional_ethos: Option<&EthosProfile>,
 ) -> ActiveLeader {
     let profile = OrgTagProfile::for_org(polity_id, org_kind_key, ideology_idx);
     let mut tags = profile.merged();
@@ -223,19 +277,19 @@ fn draw_leader(
         "per_ruthless",
         "cult_secret_brotherhood",
     ];
-    add_tag_with_physical_exclusivity(&mut tags, public_pool[(h1 as usize) % public_pool.len()]);
+    add_tag_with_physical_exclusivity(&mut tags, pick_weighted(&public_pool, h1, regional_ethos));
     if (h2 & 1) == 0 {
-        let extra = public_pool[((h2 >> 8) as usize) % public_pool.len()];
+        let extra = pick_weighted(&public_pool, h2 >> 8, regional_ethos);
         add_tag_with_physical_exclusivity(&mut tags, extra);
     }
 
     let mut hidden_tags = Vec::new();
-    let h_first = hidden_pool[(h3 as usize) % hidden_pool.len()];
+    let h_first = pick_weighted(&hidden_pool, h3, regional_ethos);
     if !tags.iter().any(|t| t == h_first) {
         add_tag_with_physical_exclusivity(&mut hidden_tags, h_first);
     }
     if (h3 & 2) == 0 {
-        let h_second = hidden_pool[((h3 >> 12) as usize) % hidden_pool.len()];
+        let h_second = pick_weighted(&hidden_pool, h3 >> 12, regional_ethos);
         if !tags.iter().any(|t| t == h_second) {
             add_tag_with_physical_exclusivity(&mut hidden_tags, h_second);
         }
@@ -252,8 +306,20 @@ fn draw_leader(
         _ => "组织首领",
     }
     .to_owned();
-    let friction_bp = 1200 + ((h2 >> 16) % 2400) as u16;
-    let mobilization_bp = 1500 + ((h1 >> 16) % 2500) as u16;
+    let base_fric = 1200_i32 + ((h2 >> 16) % 2400) as i32;
+    let base_mob = 1500_i32 + ((h1 >> 16) % 2500) as i32;
+    let (friction_bp, mobilization_bp) = if let Some(ethos) = regional_ethos {
+        let mob_bias = (i32::from(ethos.axis(SocialTraitAxis::CivicMobilization).get()) - 5_000) / 5;
+        let org_bias = (i32::from(ethos.axis(SocialTraitAxis::CivicOrganization).get()) - 5_000) / 10;
+        let sav_bias = (i32::from(ethos.axis(SocialTraitAxis::PrecautionarySaving).get()) - 5_000) / 8;
+        let mov_bias = (i32::from(ethos.axis(SocialTraitAxis::Mobility).get()) - 5_000) / 10;
+        (
+            (base_fric + mob_bias / 2 + mov_bias - sav_bias).clamp(400, 5500) as u16,
+            (base_mob + mob_bias + org_bias).clamp(500, 6500) as u16,
+        )
+    } else {
+        (base_fric as u16, base_mob as u16)
+    };
     let max_tenure_days = 180 + ((h3 >> 20) % 361) as u16;
     ActiveLeader {
         id: format!("pool:{org_id}:g{generation}"),
@@ -269,6 +335,7 @@ fn draw_leader(
         mobilization_bp,
         tenure_days: 0,
         max_tenure_days,
+        last_lever_day: 0,
     }
 }
 

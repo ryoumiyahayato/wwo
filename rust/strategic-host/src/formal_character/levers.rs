@@ -315,6 +315,10 @@ pub struct FulcrumReport {
 pub struct AmplifierPlan {
     pub mobilization_delta_bp: u16,
     pub friction_delta_bp: u16,
+    pub ethos_mobilization_bp: u16,
+    pub ethos_organization_bp: u16,
+    pub unrest_delta_bp: u16,
+    pub exposure_delta: u16,
     pub used_golden_surge: bool,
 }
 
@@ -322,6 +326,9 @@ pub struct AmplifierPlan {
 pub struct ReducerPlan {
     pub exposure_reduction: u16,
     pub friction_reduction_bp: u16,
+    pub ethos_relax_mobilization_bp: u16,
+    pub ethos_saving_bp: u16,
+    pub unrest_reduce_bp: u16,
     pub used_golden_surge: bool,
 }
 
@@ -482,9 +489,21 @@ impl CharacterEngineState {
             .clamp(60, 280);
         let mobilization_delta_bp = (450 * scale / 100).clamp(200, 1600) as u16;
         let friction_delta_bp = if coeffs.stability >= 115 { 100 } else { 220 };
+        let ethos_mobilization_bp = (90 * scale / 100).clamp(30, 250) as u16;
+        let ethos_organization_bp = if !res.shared_tags.is_empty() || surge_ready || coeffs.efficiency >= 110 {
+            (40 * scale / 100).clamp(15, 120) as u16
+        } else {
+            0
+        };
+        let unrest_delta_bp = (140 * scale / 100 - (i32::from(coeffs.stability) - 100)).clamp(50, 450) as u16;
+        let exposure_delta = (150 * scale / 100 - (i32::from(coeffs.stealth_risk) - 100)).clamp(60, 400) as u16;
         Some(AmplifierPlan {
             mobilization_delta_bp,
             friction_delta_bp,
+            ethos_mobilization_bp,
+            ethos_organization_bp,
+            unrest_delta_bp,
+            exposure_delta,
             used_golden_surge: surge_ready,
         })
     }
@@ -511,9 +530,15 @@ impl CharacterEngineState {
             .clamp(60, 280);
         let exposure_reduction = (160 * scale / 100).clamp(80, 520) as u16;
         let friction_reduction_bp = (500 * scale / 100).clamp(250, 1900) as u16;
+        let ethos_relax_mobilization_bp = (70 * scale / 100).clamp(25, 200) as u16;
+        let ethos_saving_bp = (42 * scale / 100).clamp(15, 120) as u16;
+        let unrest_reduce_bp = (180 * scale / 100).clamp(60, 500) as u16;
         Some(ReducerPlan {
             exposure_reduction,
             friction_reduction_bp,
+            ethos_relax_mobilization_bp,
+            ethos_saving_bp,
+            unrest_reduce_bp,
             used_golden_surge: surge_ready,
         })
     }

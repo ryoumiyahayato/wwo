@@ -1016,15 +1016,74 @@ impl InitialWorld {
         None
     }
 
+    fn org_district_and_pool(&self, org_id: &str) -> (Option<AdminId>, Option<String>) {
+        let Some(org) = self.organization(org_id) else {
+            return (None, None);
+        };
+        let admin_id = self
+            .character_location_at(&org.place)
+            .admin_id
+            .or_else(|| self.administrative_opening.station_district(self.transport(), &org.place));
+        let live_pool = |unit: &str| self.population.resident_pool(unit).is_some_and(|n| n > 0);
+        let pool = admin_id
+            .and_then(|id| self.sources.district_census.get(&id).map(String::as_str))
+            .filter(|u| live_pool(u))
+            .or_else(|| self.residence_unit_at(&org.place).filter(|u| live_pool(u)))
+            .or_else(|| {
+                let id = admin_id?;
+                let book = self.administrative_market_book.as_ref()?;
+                book.pool_markets
+                    .keys()
+                    .find(|p| book.ethos_district(p) == Some(id) && live_pool(p))
+                    .map(String::as_str)
+            })
+            .or_else(|| live_pool(&org.unit).then_some(org.unit.as_str()))
+            .map(str::to_owned);
+        (admin_id, pool)
+    }
+
+    fn adjust_district_unrest(&mut self, district: AdminId, delta_bp: i32) {
+        if delta_bp == 0 {
+            return;
+        }
+        let Some(region_id) = self.administrative_opening.region_id(district).map(str::to_owned) else {
+            return;
+        };
+        let Some(mut state) = self.administrative_state.get(district).cloned() else {
+            return;
+        };
+        let next = (i32::from(state.unrest_bp) + delta_bp).clamp(0, 10_000) as u16;
+        if next == state.unrest_bp {
+            return;
+        }
+        state.unrest_bp = next;
+        let record = crate::administrative::AdminStateRecord {
+            admin_id: district,
+            region_id,
+            state,
+        };
+        if let Ok(merged) = self.administrative_opening.merge(&self.administrative_state, vec![record]) {
+            self.administrative_state = Arc::new(merged);
+            self.administrative_markets = None;
+        }
+    }
+
     pub fn contact_organization_leader(&mut self, org_id: &str) -> io::Result<formal_character::ActiveLeader> {
         let (polity, kind_key, ideology_idx, bound) = self
             .org_leader_meta(org_id)
             .ok_or_else(|| invalid("组织尚未登记"))?;
+        let (_, pool) = self.org_district_and_pool(org_id);
+        let regional_ethos = pool.as_deref().and_then(|p| self.population.ethos().profile(p));
         let seed = self.clock.current_day().max(0) as u64;
-        let (leader, is_new) = self
-            .character_engine
-            .pool
-            .contact_organization(org_id, &polity, kind_key, ideology_idx, seed, bound);
+        let (leader, is_new) = self.character_engine.pool.contact_organization(
+            org_id,
+            &polity,
+            kind_key,
+            ideology_idx,
+            seed,
+            bound,
+            regional_ethos,
+        );
         let leader = leader.clone();
         if is_new {
             let day = self.clock.current_day().max(0) as u32;
@@ -1079,10 +1138,17 @@ impl InitialWorld {
             let _ = self.contact_organization_leader(org_id)?;
         }
         let day = self.clock.current_day().max(0) as u32;
+        if let Some(existing) = self.character_engine.pool.active.get(org_id) {
+            if existing.last_lever_day > 0 && day.saturating_sub(existing.last_lever_day) < 15 {
+                let left = 15 - day.saturating_sub(existing.last_lever_day);
+                return Err(invalid(format!("该组织杠杆冷却中，剩余 {left} 天")));
+            }
+        }
         let plan = self
             .character_engine
             .compute_amplifier(org_id, day)
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
+        let (district, pool) = self.org_district_and_pool(org_id);
         let leader = self
             .character_engine
             .pool
@@ -1097,7 +1163,33 @@ impl InitialWorld {
             .friction_bp
             .saturating_add(plan.friction_delta_bp)
             .min(10_000);
+        leader.last_lever_day = day.max(1);
         let leader_name = leader.name.clone();
+        if let Some(pool) = pool.as_deref() {
+            self.population.nudge_ethos_axis(
+                pool,
+                crate::formal_population::ethos::SocialTraitAxis::CivicMobilization,
+                plan.ethos_mobilization_bp as i16,
+            );
+            if plan.ethos_organization_bp > 0 {
+                self.population.nudge_ethos_axis(
+                    pool,
+                    crate::formal_population::ethos::SocialTraitAxis::CivicOrganization,
+                    plan.ethos_organization_bp as i16,
+                );
+            }
+        }
+        if let Some(district) = district {
+            self.adjust_district_unrest(district, i32::from(plan.unrest_delta_bp));
+        }
+        if plan.exposure_delta >= 260 {
+            formal_character::growth::record_high_exposure(
+                &mut self.character_engine.player_tags,
+                &mut self.character_engine.counters,
+                &mut self.character_engine.notices,
+                day,
+            );
+        }
         if plan.used_golden_surge {
             self.character_engine.golden_cooldown_until_day = day.saturating_add(5);
         }
@@ -1109,10 +1201,12 @@ impl InitialWorld {
         );
         let surge = if plan.used_golden_surge { "（金手指强推）" } else { "" };
         Ok(format!(
-            "已放大 {} 的动员推进{surge}（动员 +{:.1}%，摩擦 +{:.1}%）",
+            "已放大 {} 的动员推进{surge}（动员 +{:.1}%，摩擦 +{:.1}%，动荡 +{:.1}%，暴露 +{}）",
             leader_name,
             f32::from(plan.mobilization_delta_bp) / 100.,
-            f32::from(plan.friction_delta_bp) / 100.
+            f32::from(plan.friction_delta_bp) / 100.,
+            f32::from(plan.unrest_delta_bp) / 100.,
+            plan.exposure_delta
         ))
     }
 
@@ -1121,10 +1215,17 @@ impl InitialWorld {
             let _ = self.contact_organization_leader(org_id)?;
         }
         let day = self.clock.current_day().max(0) as u32;
+        if let Some(existing) = self.character_engine.pool.active.get(org_id) {
+            if existing.last_lever_day > 0 && day.saturating_sub(existing.last_lever_day) < 15 {
+                let left = 15 - day.saturating_sub(existing.last_lever_day);
+                return Err(invalid(format!("该组织杠杆冷却中，剩余 {left} 天")));
+            }
+        }
         let plan = self
             .character_engine
             .compute_reducer(org_id, day)
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
+        let (district, pool) = self.org_district_and_pool(org_id);
         let leader = self
             .character_engine
             .pool
@@ -1132,7 +1233,23 @@ impl InitialWorld {
             .get_mut(org_id)
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
         leader.friction_bp = leader.friction_bp.saturating_sub(plan.friction_reduction_bp);
+        leader.last_lever_day = day.max(1);
         let leader_name = leader.name.clone();
+        if let Some(pool) = pool.as_deref() {
+            self.population.relax_ethos_axis(
+                pool,
+                crate::formal_population::ethos::SocialTraitAxis::CivicMobilization,
+                plan.ethos_relax_mobilization_bp,
+            );
+            self.population.nudge_ethos_axis(
+                pool,
+                crate::formal_population::ethos::SocialTraitAxis::PrecautionarySaving,
+                plan.ethos_saving_bp as i16,
+            );
+        }
+        if let Some(district) = district {
+            self.adjust_district_unrest(district, -i32::from(plan.unrest_reduce_bp));
+        }
         if plan.used_golden_surge {
             self.character_engine.golden_cooldown_until_day = day.saturating_add(5);
         }
@@ -1144,9 +1261,10 @@ impl InitialWorld {
         );
         let surge = if plan.used_golden_surge { "（金手指强压）" } else { "" };
         Ok(format!(
-            "已压制 {} 的内部震荡{surge}（摩擦 -{:.1}%，压险 {}）",
+            "已压制 {} 的内部震荡{surge}（摩擦 -{:.1}%，动荡 -{:.1}%，压险 {}）",
             leader_name,
             f32::from(plan.friction_reduction_bp) / 100.,
+            f32::from(plan.unrest_reduce_bp) / 100.,
             plan.exposure_reduction
         ))
     }
@@ -1366,6 +1484,8 @@ impl InitialWorld {
                 continue;
             };
             let next_bound = bound.filter(|id| id != person);
+            let (_, pool) = self.org_district_and_pool(&org_id);
+            let regional_ethos = pool.as_deref().and_then(|p| self.population.ethos().profile(p));
             let (new_leader, old_name) = self.character_engine.pool.replace_leader(
                 &org_id,
                 &polity,
@@ -1373,6 +1493,7 @@ impl InitialWorld {
                 ideology_idx,
                 u64::from(day).wrapping_add(13),
                 next_bound,
+                regional_ethos,
             );
             let prev = old_name.unwrap_or_else(|| "前任".into());
             formal_character::growth::push_short_notice(
@@ -1454,6 +1575,8 @@ impl InitialWorld {
                 }
             }
             if let (Some(reason), Some((polity, kind_key, ideology_idx, bound))) = (replace_reason, meta) {
+                let (_, pool) = self.org_district_and_pool(&org_id);
+                let regional_ethos = pool.as_deref().and_then(|p| self.population.ethos().profile(p));
                 let (new_leader, old_name) = self.character_engine.pool.replace_leader(
                     &org_id,
                     &polity,
@@ -1461,6 +1584,7 @@ impl InitialWorld {
                     ideology_idx,
                     u64::from(day).wrapping_add(u64::from(new_turnover_salt(&org_id))),
                     bound,
+                    regional_ethos,
                 );
                 let prev = old_name.unwrap_or_else(|| "前任".into());
                 formal_character::growth::push_short_notice(
