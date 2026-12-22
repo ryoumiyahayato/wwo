@@ -1,5 +1,6 @@
 //! Read-only trade projection and recurring orders over the formal freight book.
 use super::*;
+use crate::formal_bootstrap::bilateral_rules::CorridorTradeRules;
 use crate::transport::{TransportMode, TransportSegment};
 
 /// DebugGlobal is for trusted diagnostics, not a player-provided authorization.
@@ -63,6 +64,8 @@ pub struct LogisticsFlow {
 pub struct LogisticsEdgeDetail {
     pub edge: LogisticsEdge,
     pub flows: Vec<LogisticsFlow>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub bilateral: Vec<CorridorTradeRules>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -201,6 +204,7 @@ impl InitialWorld {
             edge: LogisticsEdge { id: segment.id.clone(), from: segment.from.clone(), to: segment.to.clone(),
                 mode: segment.mode, open, capacity_slots: if open { state.capacity_units } else { 0 } },
             flows,
+            bilateral: Vec::new(),
         })
     }
 
@@ -208,9 +212,14 @@ impl InitialWorld {
         id: &str) -> Result<Option<LogisticsEdgeDetail>, DenyReason> {
         let observer = self.logistics_viewer(scope)?;
         self.validate_logistics_query(query)?;
-        Ok(self.transport.network().segments().find(|s| s.id == id)
-            .and_then(|s| self.logistics_edge(scope, query, observer.as_deref(), s, &self.trade_policy(),
-                self.logistics_bulk_filter(scope, query).as_ref())))
+        let Some(segment) = self.transport.network().segments().find(|s| s.id == id) else { return Ok(None) };
+        let rules = self.bilateral_trade_rules();
+        let Some(mut detail) = self.logistics_edge(scope, query, observer.as_deref(), segment, &rules,
+            self.logistics_bulk_filter(scope, query).as_ref()) else { return Ok(None) };
+        detail.bilateral = rules.corridor(self, segment);
+        detail.edge.open = detail.bilateral.iter().any(|direction| direction.open);
+        if !detail.edge.open { detail.edge.capacity_slots = 0; }
+        Ok(Some(detail))
     }
 
     fn validate_logistics_query(&self, query: LogisticsQuery<'_>) -> Result<(), DenyReason> {
