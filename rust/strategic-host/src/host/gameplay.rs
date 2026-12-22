@@ -347,6 +347,29 @@ impl Host {
                 };
                 desk.message = w.apply_player_cross_org_broker(&org_id)?;
             }
+            Control::DistrictMineralSurvey(i) | Control::DistrictMineralInvest(i) => {
+                let (district, commodity_id, kind, is_invest) = desk
+                    .region_mineral_ops
+                    .borrow()
+                    .get(i)
+                    .cloned()
+                    .ok_or_else(|| invalid("矿务入口已失效"))?;
+                if is_invest != matches!(control, Control::DistrictMineralInvest(_)) {
+                    return Err(invalid("矿务操作已失效，请重新打开政区面板"));
+                }
+                let actor = w.character().id.clone();
+                let receipt = if is_invest {
+                    w.invest_mineral_mine(&actor, district, &commodity_id, None)?
+                } else {
+                    w.dispatch_mineral_survey(&actor, district, &commodity_id, kind)?
+                };
+                let label = if is_invest { "已投资扩建矿井" } else { "已派出地质勘探" };
+                desk.message = format!(
+                    "{label}（支出 {}，工时 {}）",
+                    w.local_currency().amount(receipt.cost_centimes),
+                    receipt.labor_hours
+                );
+            }
             Control::Partners => {
                 desk.partner = None;
                 desk.open(Drawer::Diplomacy);
@@ -454,11 +477,18 @@ impl Host {
                 | Control::Research(_)
                 | Control::Operations(_)
                 | Control::Briefings(_)
+                | Control::RegionLeverAmplify
+                | Control::RegionLeverReduce
+                | Control::DistrictMineralSurvey(_)
+                | Control::DistrictMineralInvest(_)
                 | Control::Commerce(gameplay::commerce::Order::Sell(..) | gameplay::commerce::Order::Register)
         ) {
             w.refresh_administrative_markets();
             native.update_view(&mut self.state)?;
             self.thematic.invalidate();
+            if matches!(control, Control::DistrictMineralSurvey(_) | Control::DistrictMineralInvest(_)) {
+                self.resources.invalidate();
+            }
             self.logistics.invalidate();
             self.logistics_ui.invalidate_detail();
             self.last_palette=None;

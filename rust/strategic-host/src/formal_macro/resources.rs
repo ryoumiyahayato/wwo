@@ -682,6 +682,8 @@ impl ResourceDay {
         located + unlocated_limit.min(self.unlocated_hours / hours_per_unit)
     }
 
+    /// Extracts renewable or shallow resources without lifting consumables.
+    /// Mechanized deep minerals (`depth >= 1`) require `extract_equipped` or `extract_shift`.
     pub fn extract(
         &mut self,
         good: usize,
@@ -689,9 +691,10 @@ impl ResourceDay {
         hours_per_unit: f64,
         district: Option<AdminId>,
     ) -> f64 {
-        self.extract_with_budget(good, requested, hours_per_unit, district, f64::INFINITY).0
+        self.extract_equipped(good, requested, hours_per_unit, district, f64::INFINITY, [0.; 2]).0
     }
 
+    #[cfg(test)]
     pub(crate) fn extract_with_budget(
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
         district: Option<AdminId>, budget: f64,

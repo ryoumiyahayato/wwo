@@ -68,6 +68,8 @@ pub enum Control {
     RegionLeverReferral,
     RegionLeverLeverage,
     RegionLeverBroker,
+    DistrictMineralSurvey(usize),
+    DistrictMineralInvest(usize),
 }
 #[derive(Clone, Copy)]
 pub enum Terms {
@@ -92,6 +94,7 @@ pub struct Desk {
     pub category: usize,
     pub research_orders: std::cell::RefCell<Vec<wwo_map_lab::formal_bootstrap::tech::ResearchOrder>>,
     pub region_orgs: std::cell::RefCell<Vec<String>>,
+    pub region_mineral_ops: std::cell::RefCell<Vec<(AdminId, String, wwo_map_lab::resource_layers::contract::MineralSurveyKind, bool)>>,
     pub selected_region_org: Option<String>,
     pub partner: Option<usize>,
     pub select_cession: bool,
@@ -109,6 +112,7 @@ impl Desk {
             self.selected_region_org = None;
         }
         self.research_orders.get_mut().clear();
+        self.region_mineral_ops.get_mut().clear();
         self.drawer = drawer;
         self.proposal = None;
         self.offset = 0;

@@ -13,6 +13,80 @@ pub struct DistrictPopulationSummary {
     pub urban_residents: u64,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DistrictPopulationCoverage {
+    DirectCensus,
+    LandWeightedShare,
+    Unmapped,
+}
+
+/// District-level resident readout separating local residents from market reach.
+/// Missing observations stay `None` rather than becoming zeroes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DistrictPopulationReadout {
+    pub admin_id: AdminId,
+    pub coverage: DistrictPopulationCoverage,
+    pub residents: Option<u64>,
+    pub urban_residents: u64,
+    pub literacy_bp: Option<u16>,
+    pub dominant_culture: Option<String>,
+    pub dominant_faith: Option<String>,
+}
+
+fn culture_catalog() -> Option<&'static crate::culture_v2::catalog::Catalog> {
+    static CATALOG: std::sync::OnceLock<Option<crate::culture_v2::catalog::Catalog>> = std::sync::OnceLock::new();
+    CATALOG.get_or_init(|| crate::culture_v2::catalog::Catalog::opening_1900().ok()).as_ref()
+}
+
+fn collect_social_labels(
+    dist: &crate::formal_population::SocialDistribution<'_>,
+    weight_num: u128,
+    weight_den: u128,
+    catalog: Option<&crate::culture_v2::catalog::Catalog>,
+    culture_weights: &mut std::collections::BTreeMap<String, u128>,
+    faith_weights: &mut std::collections::BTreeMap<String, u128>,
+) {
+    let denom = weight_den.max(1);
+    if let Some(buckets) = dist.dimensions.get("culture").and_then(|d| d.by_classification.values().next()) {
+        for (&label, &bucket_count) in buckets {
+            if bucket_count == 0 || label.trim().is_empty() || matches!(label, "Unknown" | "Unclassified") {
+                continue;
+            }
+            let w = (u128::from(bucket_count) * weight_num + denom / 2) / denom;
+            *culture_weights.entry(label.to_owned()).or_default() += w;
+        }
+    }
+    if let Some(buckets) = dist.dimensions.get("religion").and_then(|d| d.by_classification.values().next()) {
+        let raw: std::collections::BTreeMap<String, u64> = buckets.iter()
+            .filter(|(&label, &c)| c > 0 && !label.trim().is_empty() && !matches!(label, "Unknown" | "Unclassified"))
+            .map(|(&label, &c)| (label.to_owned(), c))
+            .collect();
+        if !raw.is_empty() {
+            if let Some(cat) = catalog {
+                for entry in cat.census_view(&raw, 0).rows {
+                    let name = entry.faith.as_deref()
+                        .and_then(|id| cat.faiths().get(id))
+                        .map_or(entry.label.as_str(), |p| p.label.as_str());
+                    let w = (u128::from(entry.count) * weight_num + denom / 2) / denom;
+                    *faith_weights.entry(name.to_owned()).or_default() += w;
+                }
+            } else {
+                for (label, bucket_count) in raw {
+                    let w = (u128::from(bucket_count) * weight_num + denom / 2) / denom;
+                    *faith_weights.entry(label).or_default() += w;
+                }
+            }
+        }
+    }
+}
+
+fn top_weighted_label(weights: std::collections::BTreeMap<String, u128>) -> Option<String> {
+    weights.into_iter()
+        .filter(|(_, weight)| *weight > 0)
+        .max_by(|(la, wa), (lb, wb)| wa.cmp(wb).then_with(|| lb.cmp(la)))
+        .map(|(label, _)| label)
+}
+
 impl InitialWorld {
     fn district_resident_pools(&self, district: AdminId) -> Option<Vec<(&str, u64)>> {
         let book = self.administrative_market_book.as_ref()?;
@@ -35,6 +109,99 @@ impl InitialWorld {
             }
         }
         Some(summary)
+    }
+
+    pub fn district_population_readout(&self, district: AdminId) -> DistrictPopulationReadout {
+        let empty = DistrictPopulationReadout {
+            admin_id: district,
+            coverage: DistrictPopulationCoverage::Unmapped,
+            residents: None,
+            urban_residents: 0,
+            literacy_bp: None,
+            dominant_culture: None,
+            dominant_faith: None,
+        };
+        let mut residents = 0_u64;
+        let mut urban_residents = 0_u64;
+        let mut lit_sum = 0_u128;
+        let mut lit_weight = 0_u128;
+        let mut culture_weights = std::collections::BTreeMap::<String, u128>::new();
+        let mut faith_weights = std::collections::BTreeMap::<String, u128>::new();
+        let catalog = culture_catalog();
+        if let Some(pools) = self.district_resident_pools(district) {
+            for (pool, count) in pools {
+                if count == 0 {
+                    continue;
+                }
+                residents += count;
+                if self.population.urban_household_pool(pool) {
+                    urban_residents += count;
+                }
+                if let Some(lit) = self.population.ethos_social_shares(pool)[1] {
+                    lit_sum += u128::from(lit.get()) * u128::from(count);
+                    lit_weight += u128::from(count);
+                }
+                let pool_total = u128::from(self.population.resident_pool(pool).unwrap_or(count).max(1));
+                if let Some(dist) = self.population.social_distribution(Some(pool)) {
+                    collect_social_labels(
+                        &dist,
+                        u128::from(count),
+                        pool_total,
+                        catalog,
+                        &mut culture_weights,
+                        &mut faith_weights,
+                    );
+                }
+            }
+        }
+        if residents == 0 {
+            if let Some(census_unit) = self.sources.district_census.get(&district).map(String::as_str) {
+                if let Some(total) = self.population.population_total(census_unit).filter(|&n| n > 0) {
+                    let dist = self.population.social_distribution(Some(census_unit));
+                    let urban = dist.as_ref()
+                        .and_then(|d| d.dimensions.get("residence"))
+                        .and_then(|d| d.by_classification.values().next())
+                        .map_or(0, |buckets| {
+                            buckets.iter()
+                                .filter(|(&label, _)| matches!(label, "Urban" | "Census cities"))
+                                .map(|(_, &c)| c)
+                                .sum::<u64>()
+                                .min(total)
+                        });
+                    if let Some(d) = dist.as_ref() {
+                        collect_social_labels(d, 1, 1, catalog, &mut culture_weights, &mut faith_weights);
+                    }
+                    let literacy_bp = self.population.ethos_social_shares(census_unit)[1].map(|bp| bp.get());
+                    return DistrictPopulationReadout {
+                        admin_id: district,
+                        coverage: DistrictPopulationCoverage::DirectCensus,
+                        residents: Some(total),
+                        urban_residents: urban,
+                        literacy_bp,
+                        dominant_culture: top_weighted_label(culture_weights),
+                        dominant_faith: top_weighted_label(faith_weights),
+                    };
+                }
+            }
+            return empty;
+        }
+        let coverage = if self.sources.district_census.get(&district)
+            .is_some_and(|u| self.population.population_total(u).is_some_and(|n| n > 0))
+        {
+            DistrictPopulationCoverage::DirectCensus
+        } else {
+            DistrictPopulationCoverage::LandWeightedShare
+        };
+        let literacy_bp = (lit_weight > 0).then(|| ((lit_sum + lit_weight / 2) / lit_weight).min(10_000) as u16);
+        DistrictPopulationReadout {
+            admin_id: district,
+            coverage,
+            residents: Some(residents),
+            urban_residents,
+            literacy_bp,
+            dominant_culture: top_weighted_label(culture_weights),
+            dominant_faith: top_weighted_label(faith_weights),
+        }
     }
 
     pub fn district_ethos_profile(&self, district: AdminId) -> Option<EthosProfile> {
@@ -147,5 +314,36 @@ mod tests {
             }
         }
         println!("atlas population scopes {counts:?}");
+    }
+
+    #[test]
+    fn district_population_readout_distinguishes_coverage_and_preserves_missing_literacy() {
+        use super::{DistrictPopulationCoverage, DistrictPopulationReadout};
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let mut world = bootstrap.create("united_states_1900").unwrap();
+        world.refresh_administrative_markets();
+        // Direct census district (Indiana)
+        let indiana_id = world.district_resources.by_region["administrative_region:newberry_us_in_state"];
+        let indiana: DistrictPopulationReadout = world.district_population_readout(indiana_id);
+        assert_eq!(indiana.coverage, DistrictPopulationCoverage::DirectCensus);
+        assert_eq!(indiana.residents, world.population.population_total("us_state_indiana"));
+        // Unmapped non-economic district slot (9505)
+        let unmapped_id = crate::administrative::AdminId::from_pixel(9505).unwrap();
+        let unmapped = world.district_population_readout(unmapped_id);
+        assert_eq!(unmapped.coverage, DistrictPopulationCoverage::Unmapped);
+        assert_eq!(unmapped.residents, None);
+        assert_eq!(unmapped.literacy_bp, None);
+        // Any land-weighted share district (if present in opening book) never fabricates literacy=0 when unobserved.
+        if let Some((&id, _)) = world.district_resources.districts.iter().find(|(id, _)| {
+            !world.sources.district_census.contains_key(id)
+                && world.district_population_summary(**id).is_some_and(|s| s.residents > 0)
+        }) {
+            let readout = world.district_population_readout(id);
+            assert_eq!(readout.coverage, DistrictPopulationCoverage::LandWeightedShare);
+            assert!(readout.residents.is_some_and(|n| n > 0));
+            let has_lit = world.district_resident_pools(id).unwrap().into_iter()
+                .any(|(pool, c)| c > 0 && world.population.ethos_social_shares(pool)[1].is_some());
+            assert_eq!(readout.literacy_bp.is_some(), has_lit);
+        }
     }
 }

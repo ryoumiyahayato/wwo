@@ -223,9 +223,24 @@ impl InitialWorld {
                 last_extraction_day: if discovered || scope.is_debug_global() { mine.last_extraction_day() } else { None },
                 extraction_rate_bp,
                 hours_factor: if discovered || has_survey_access { mine.hours_factor() } else { 1. },
+                working_depth: if discovered || has_survey_access || scope.is_debug_global() { mine.working_depth() } else { 0 },
+                seam_allowance_milli: if matches!(status, MineralSiteStatus::Active) { mine.seam_allowance() } else { 0 },
+                extraction_today_milli: if discovered || scope.is_debug_global() { mine.extraction_at(day) } else { None },
             });
         }
         rows
+    }
+
+    /// Resolves a resource layer entry's verified district without granting access.
+    pub fn resource_entry_district(&self, entry: &ResourceEntry) -> Option<AdminId> {
+        entry.regional_admin.or_else(|| match &entry.anchor {
+            ResourceAnchor::Admin(id) => Some(*id),
+            ResourceAnchor::Cell25(cell) | ResourceAnchor::Cell5(cell) => {
+                self.administrative_opening.district_at(cell.center_lon_lat())
+            }
+            ResourceAnchor::GeoCoord(pt) => self.administrative_opening.district_at(*pt),
+            ResourceAnchor::Place(place) => self.character_location_at(place).admin_id,
+        })
     }
 
     /// Unified observer-filtered resource layer entries combining live mineral sites,
@@ -638,5 +653,35 @@ impl InitialWorld {
         }
         let after = self.minerals().specie();
         self.credit_mined_specie(after[0] - before[0], after[1] - before[1])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::formal_bootstrap::WorldBootstrap;
+    use crate::resource_layers::contract::{MineralSiteStatus, ViewerScope};
+
+    #[test]
+    fn live_mineral_states_expose_depth_seam_and_today_and_hide_undiscovered() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let world = bootstrap.create("united_states_1900").unwrap();
+        let debug_rows = world.mineral_site_live_states(&ViewerScope::DebugGlobal);
+        let public_rows = world.mineral_site_live_states(&ViewerScope::Public);
+        assert!(!debug_rows.is_empty());
+        // Undiscovered deposits appear in DebugGlobal but never in Public.
+        let undiscovered = debug_rows.iter().find(|r| !r.discovered);
+        if let Some(hidden) = undiscovered {
+            assert!(!public_rows.iter().any(|r| r.resource_id == hidden.resource_id));
+        }
+        // Discovered active sites populate seam allowance and day extraction without panic.
+        let active = public_rows.iter().find(|r| matches!(r.status, MineralSiteStatus::Active))
+            .expect("at least one active discovered deposit");
+        assert!(active.seam_allowance_milli > 0);
+        assert_eq!(active.extraction_today_milli, Some(0));
+        assert!(active.working_depth <= 2);
+        // Non-active discovered sites report zero seam allowance.
+        for row in public_rows.iter().filter(|r| !matches!(r.status, MineralSiteStatus::Active)) {
+            assert_eq!(row.seam_allowance_milli, 0);
+        }
     }
 }

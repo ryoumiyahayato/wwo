@@ -8,6 +8,10 @@ use serde::{Deserialize, Serialize};
 use wwo_map_lab::{
     mineral_lifecycle::{self, MineralBook},
     resource_geography::{endowments, Bounds, LandGrid, ResourceType},
+    resource_layers::contract::{
+        MineralSiteLiveState, MineralSiteStatus, ResourceAnchor, ResourceEntry, ResourceLayerKind,
+        ResourceStatus,
+    },
 };
 
 use crate::{camera::{self, Camera}, overlay::Mesh, ui::Mode};
@@ -191,6 +195,14 @@ pub struct ResourceHit {
     pub cluster_count: usize,
     pub cluster_members: Vec<ResourceMembership>,
     pub quantity_scope_zh: &'static str,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live_status: Option<MineralSiteStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub working_depth: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seam_allowance_milli: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extraction_rate_bp: Option<u16>,
 }
 
 #[derive(Serialize)]
@@ -222,6 +234,16 @@ impl Snapshot {
     }
 }
 
+#[derive(Clone, Copy)]
+struct LiveMineralMeta {
+    status: MineralSiteStatus,
+    reserve_milli: u64,
+    working_depth: u8,
+    seam_allowance_milli: u64,
+    extraction_rate_bp: u16,
+}
+
+#[derive(Clone)]
 struct Record {
     id: String,
     name: String,
@@ -236,6 +258,7 @@ struct Record {
     from: i32,
     to: i32,
     priority: u8,
+    live: Option<LiveMineralMeta>,
 }
 
 type District = (u16, String, f64, f64, f64, f64, f64, f64);
@@ -246,30 +269,19 @@ struct DistrictTable {
 }
 
 const MINERAL_BASIS: &str = "剩余已探明储量与开局日产能";
+const LIVE_MINERAL_BASIS: &str = "实时矿账（按当前视角权限过滤）";
 const CAPACITY_BASIS: &str = "1900 情景日产能上限；不是储量、库存或实际产量";
 const CROPLAND_BASIS: &str = "命名高潜力麦区或粮食容量密度≥1000毫单位/日/平方公里；情景潜力，不是实测单产";
 const PORT_BASIS: &str = "正式港口邻近沿海资源；沿海长度代理，不代表港口捕鱼量";
 
-fn records() -> &'static [Record] {
-    static RECORDS: OnceLock<Vec<Record>> = OnceLock::new();
-    RECORDS.get_or_init(|| {
+fn non_mineral_records() -> &'static [Record] {
+    static NON_MINERALS: OnceLock<Vec<Record>> = OnceLock::new();
+    NON_MINERALS.get_or_init(|| {
         let data: DistrictTable = serde_json::from_str(include_str!(
             "../../../data/world_map/historical/district_resources_1900.json"
         )).expect("embedded district resource overlay");
         let mut rows = Vec::with_capacity(data.districts.len());
         let calibrated = endowments::calibration();
-        // Each district and commodity has one deposit, even with multiple sites.
-        for (admin, good, deposit) in mineral_lifecycle::opening().iter() {
-            let Some(kind) = ResourceKind::ALL.into_iter().find(|k| k.mineral_good() == Some(good))
-                else { continue; };
-            rows.push(Record {
-                id: deposit.id().to_owned(), name: deposit.name().to_owned(), kind,
-                point: deposit.anchor(), admin: Some(admin), capacity: Some(deposit.capacity_milli()),
-                available: Some(deposit.opening_capacity_milli()),
-                area: None, coast: None, basis: MINERAL_BASIS,
-                from: 1900, to: i32::MAX, priority: 4,
-            });
-        }
 
         for (id, _, lon, lat, crops, forest, pasture, coast) in &data.districts {
             let limits = endowments::renewable_limits(*id, (lon * 1000.).round() as i32,
@@ -286,6 +298,7 @@ fn records() -> &'static [Record] {
                     basis: CAPACITY_BASIS,
                     from: 1900, to: i32::MAX,
                     priority: if profile.is_some() { 2 } else { 0 },
+                    live: None,
                 });
             }
             let grain = ["wheat", "rice", "maize", "rye"].into_iter()
@@ -301,6 +314,7 @@ fn records() -> &'static [Record] {
                     capacity: Some(grain.0), available: Some(grain.1), area: Some(*crops), coast: None,
                     basis: CROPLAND_BASIS,
                     from: 1900, to: i32::MAX, priority: u8::from(enhanced_wheat),
+                    live: None,
                 });
             }
         }
@@ -335,8 +349,75 @@ fn records() -> &'static [Record] {
                 admin: Some(district.0), capacity: None, available: None, area: None,
                 coast: Some(district.7), basis: PORT_BASIS,
                 from: 1900, to: i32::MAX, priority: 3,
+                live: None,
             });
         }
+        rows.sort_by(|a, b| a.id.cmp(&b.id));
+        rows
+    })
+}
+
+fn live_mineral_record(site: &MineralSiteLiveState) -> Option<Record> {
+    let kind = ResourceKind::ALL.into_iter().find(|k| k.mineral_good() == Some(site.commodity_id.as_str()))?;
+    let available = if !site.discovered {
+        0
+    } else if matches!(site.status, MineralSiteStatus::Active) {
+        site.working_capacity_milli
+    } else {
+        0
+    };
+    Some(Record {
+        id: site.resource_id.clone(),
+        name: site.name.clone(),
+        kind,
+        point: site.anchor,
+        admin: Some(site.admin_id.index() as u16),
+        capacity: Some(site.working_capacity_milli),
+        available: Some(available),
+        area: None,
+        coast: None,
+        basis: LIVE_MINERAL_BASIS,
+        from: 1900,
+        to: i32::MAX,
+        priority: 4,
+        live: Some(LiveMineralMeta {
+            status: site.status,
+            reserve_milli: site.reserve_milli,
+            working_depth: site.working_depth,
+            seam_allowance_milli: site.seam_allowance_milli,
+            extraction_rate_bp: site.extraction_rate_bp,
+        }),
+    })
+}
+
+fn live_records(live_minerals: &[MineralSiteLiveState]) -> Vec<Record> {
+    let non_minerals = non_mineral_records();
+    let mut rows = Vec::with_capacity(non_minerals.len() + live_minerals.len());
+    rows.extend(live_minerals.iter().filter_map(live_mineral_record));
+    rows.extend(non_minerals.iter().cloned());
+    rows.sort_by(|a, b| a.id.cmp(&b.id));
+    rows
+}
+
+fn records() -> &'static [Record] {
+    static RECORDS: OnceLock<Vec<Record>> = OnceLock::new();
+    RECORDS.get_or_init(|| {
+        let non_minerals = non_mineral_records();
+        let mut rows = Vec::with_capacity(non_minerals.len() + 256);
+        // Each district and commodity has one deposit, even with multiple sites.
+        for (admin, good, deposit) in mineral_lifecycle::opening().iter() {
+            let Some(kind) = ResourceKind::ALL.into_iter().find(|k| k.mineral_good() == Some(good))
+                else { continue; };
+            rows.push(Record {
+                id: deposit.id().to_owned(), name: deposit.name().to_owned(), kind,
+                point: deposit.anchor(), admin: Some(admin), capacity: Some(deposit.capacity_milli()),
+                available: Some(deposit.opening_capacity_milli()),
+                area: None, coast: None, basis: MINERAL_BASIS,
+                from: 1900, to: i32::MAX, priority: 4,
+                live: None,
+            });
+        }
+        rows.extend(non_minerals.iter().cloned());
         rows.sort_by(|a, b| a.id.cmp(&b.id));
         rows
     })
@@ -365,8 +446,8 @@ fn view(camera: &Camera, size: [u32; 2]) -> Bounds {
 }
 
 fn land_patches(camera: &Camera, size: [u32; 2], filter: Option<ResourceKind>, b: Budget) -> Vec<Patch> {
-    // At city-model distance only symbols remain; no sheet is painted over roofs.
-    if camera.local_models && camera.mpp < camera::CITY_INK_MPP { return Vec::new(); }
+    // At theater/city close-up distance only symbols remain so terrain and roofs stay clear.
+    if camera.mpp < camera::CITY_INK_MPP { return Vec::new(); }
     let level = match b.lod { Lod::Far => 2, Lod::Middle => 1, Lod::Near => 0 };
     let mut cells = BTreeMap::new();
     for (kind, source) in [(ResourceKind::Cropland, ResourceType::AgriculturalLand),
@@ -420,9 +501,68 @@ pub fn snapshot(camera: &Camera, size: [u32; 2], year: i32, filter: Option<Resou
     build(records(), camera, size, year, filter, true)
 }
 
+/// Live-world projection backed exclusively by `ViewerScope`-filtered mineral
+/// states and layer entries. Undiscovered deposits absent from `live_minerals`
+/// are never rendered.
+pub fn snapshot_live(
+    camera: &Camera,
+    size: [u32; 2],
+    year: i32,
+    filter: Option<ResourceKind>,
+    live_minerals: &[MineralSiteLiveState],
+    layer_entries: &[ResourceEntry],
+) -> Snapshot {
+    let source = live_records(live_minerals);
+    let mut result = build(&source, camera, size, year, filter, true);
+    if filter.is_none() && camera.mpp < camera::CITY_INK_MPP {
+        append_layer_badges(
+            &mut result.mesh,
+            camera,
+            size,
+            Mode::Geographic,
+            layer_entries,
+            MAX_VERTICES.saturating_sub(MAX_LABEL_VERTICES),
+        );
+        result.stats.vertices = result.mesh.vertices.len();
+    }
+    result
+}
+
 // A sparse layer for the main map. The detailed resource panel alone needs
 // land cells, hover records, source strings and labels.
 pub fn overview(camera: &Camera, size: [u32; 2], year: i32, mode: Mode) -> Mesh {
+    overview_from(records(), camera, size, year, mode, &[])
+}
+
+/// Live-world main-map overlay driven by `ViewerScope`-filtered mineral states
+/// and sparse close-up salvage/hoard badges (`mpp < 900`).
+pub fn overview_live(
+    camera: &Camera,
+    size: [u32; 2],
+    year: i32,
+    mode: Mode,
+    live_minerals: &[MineralSiteLiveState],
+    layer_entries: &[ResourceEntry],
+) -> Mesh {
+    if mode == Mode::Military {
+        let mut mesh = Mesh::default();
+        if camera.mpp < camera::CITY_INK_MPP {
+            append_layer_badges(&mut mesh, camera, size, mode, layer_entries, MAX_VERTICES);
+        }
+        return mesh;
+    }
+    let source = live_records(live_minerals);
+    overview_from(&source, camera, size, year, mode, layer_entries)
+}
+
+fn overview_from(
+    source: &[Record],
+    camera: &Camera,
+    size: [u32; 2],
+    year: i32,
+    mode: Mode,
+    layer_entries: &[ResourceEntry],
+) -> Mesh {
     let mut mesh = Mesh::default();
     let (spacing, radius, limit, alpha) = match mode {
         Mode::Geographic => (42., 3.8, 96, 1. - camera::smooth(900., 2200., camera.mpp)),
@@ -430,34 +570,38 @@ pub fn overview(camera: &Camera, size: [u32; 2], year: i32, mode: Mode) -> Mesh 
         Mode::Economic => (26., 4.8, 192, 1. - camera::smooth(3800., 8000., camera.mpp)),
         Mode::Military => return mesh,
     };
-    if alpha <= 0. { return mesh; }
-    static POINTS: OnceLock<Vec<(&Record, camera::V3)>> = OnceLock::new();
-    let points = POINTS.get_or_init(|| {
-        let mut points: Vec<_> = records().iter().map(|r| (r, camera::frame(r.point)[2])).collect();
+    if alpha > 0. {
+        let mut points: Vec<_> = source.iter().map(|r| (r, camera::frame(r.point)[2])).collect();
         points.sort_by_key(|(r, _)| std::cmp::Reverse((r.priority, r.capacity)));
-        points
-    });
-    let projection = camera.point_projection(size);
-    let mut drawn: Vec<[f32; 2]> = Vec::with_capacity(limit);
-    for &(record, vector) in points {
-        if year < record.from || year >= record.to { continue; }
-        let mineral = matches!(record.kind, ResourceKind::Coal | ResourceKind::Iron | ResourceKind::Oil);
-        match mode {
-            Mode::Geographic if record.kind == ResourceKind::Fishery => continue,
-            Mode::Political if record.priority < 2 || record.available == Some(0) => continue,
-            Mode::Economic if !mineral => continue,
-            _ => {}
+        let projection = camera.point_projection(size);
+        let mut drawn: Vec<[f32; 2]> = Vec::with_capacity(limit);
+        for (record, vector) in points {
+            if year < record.from || year >= record.to { continue; }
+            let mineral = matches!(record.kind, ResourceKind::Coal | ResourceKind::Iron | ResourceKind::Oil);
+            let undeveloped = match record.live {
+                Some(meta) => meta.status == MineralSiteStatus::Undeveloped,
+                None => record.available == Some(0),
+            };
+            match mode {
+                Mode::Geographic if record.kind == ResourceKind::Fishery => continue,
+                Mode::Political if record.priority < 2 || record.available == Some(0) => continue,
+                Mode::Economic if !mineral => continue,
+                _ => {}
+            }
+            let Some(point) = projection.project(vector) else { continue; };
+            let [x, y] = point.map(|v| v as f32);
+            if x < 8. || x > size[0] as f32 - 8. || y < 64. || y > size[1] as f32 - 61. { continue; }
+            if drawn.iter().any(|p| (p[0] - x).abs() < spacing && (p[1] - y).abs() < spacing) { continue; }
+            draw_marker(&mut mesh, [x, y], radius, record.kind, undeveloped, record.live.map(|m| m.status));
+            drawn.push([x, y]);
+            if drawn.len() >= limit { break; }
         }
-        let Some(point) = projection.project(vector) else { continue; };
-        let [x, y] = point.map(|v| v as f32);
-        if x < 8. || x > size[0] as f32 - 8. || y < 64. || y > size[1] as f32 - 61. { continue; }
-        if drawn.iter().any(|p| (p[0] - x).abs() < spacing && (p[1] - y).abs() < spacing) { continue; }
-        draw_marker(&mut mesh, [x,y], radius, record.kind, record.available == Some(0));
-        drawn.push([x, y]);
-        if drawn.len() >= limit { break; }
+        for vertex in &mut mesh.vertices {
+            vertex.color[3] = (f64::from(vertex.color[3]) * alpha).round() as u8;
+        }
     }
-    for vertex in &mut mesh.vertices {
-        vertex.color[3] = (f64::from(vertex.color[3]) * alpha).round() as u8;
+    if camera.mpp < camera::CITY_INK_MPP && !layer_entries.is_empty() {
+        append_layer_badges(&mut mesh, camera, size, mode, layer_entries, MAX_VERTICES);
     }
     mesh
 }
@@ -504,11 +648,15 @@ fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
         let record = cluster.record;
         let radius = match b.lod { Lod::Far => 4., Lod::Middle => 5., Lod::Near => 5.75 }
             + (cluster.count as f32).ln_1p().min(3.) * 0.45;
+        let undeveloped = match record.live {
+            Some(meta) => meta.status == MineralSiteStatus::Undeveloped,
+            None => record.available == Some(0),
+        };
+        let live_status = record.live.map(|meta| meta.status);
         let marker = Marker { position: cluster.position, lon_lat: record.point, kind: record.kind,
-            radius, cluster_count: cluster.count, kind_counts: cluster.kinds,
-            undeveloped: record.available == Some(0) };
+            radius, cluster_count: cluster.count, kind_counts: cluster.kinds, undeveloped };
         let mut symbol = Mesh::default();
-        draw_marker(&mut symbol, marker.position, marker.radius, marker.kind, marker.undeveloped);
+        draw_marker(&mut symbol, marker.position, marker.radius, marker.kind, marker.undeveloped, live_status);
         if result.mesh.vertices.len() + symbol.vertices.len() > b.vertices - MAX_LABEL_VERTICES { break; }
         append(&symbol, &mut result.mesh);
         accepted_positions.push(cluster.position);
@@ -520,9 +668,12 @@ fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
             bounds: [x - radius - 3., y - radius - 3., 2. * radius + 6., 2. * radius + 6.],
             resource_id: record.id.clone(), kind: record.kind, resource_name_zh: record.kind.name()[0],
             place_name: record.name.clone(), admin_id: record.admin, lon_lat: record.point,
-            reserve_milli: record.kind.mineral_good()
-                .and_then(|good| mineral_lifecycle::opening().get(record.admin?, good))
-                .map(|deposit| deposit.reserve_milli()),
+            reserve_milli: match record.live {
+                Some(meta) => Some(meta.reserve_milli),
+                None => record.kind.mineral_good()
+                    .and_then(|good| mineral_lifecycle::opening().get(record.admin?, good))
+                    .map(|deposit| deposit.reserve_milli()),
+            },
             capacity_ceiling_milli_per_day: record.capacity,
             available_1900_milli_per_day: record.available, land_area_km2: record.area,
             coastal_km: record.coast, basis_zh: record.basis,
@@ -532,6 +683,10 @@ fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
                 .map(|(kind, count)| ResourceMembership { kind, resource_name_zh: kind.name()[0], records: count })
                 .collect(),
             quantity_scope_zh: "储量、产能、面积和海岸长度仅属代表记录；聚合数为资源记录数",
+            live_status,
+            working_depth: record.live.map(|meta| meta.working_depth),
+            seam_allowance_milli: record.live.map(|meta| meta.seam_allowance_milli),
+            extraction_rate_bp: record.live.map(|meta| meta.extraction_rate_bp),
         });
         if result.labels.len() < b.labels {
             let rect = [x + radius + 5., y - 10., 108., 22.];
@@ -562,9 +717,18 @@ fn intersects(a: [f32; 4], b: [f32; 4]) -> bool {
     a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
 }
 
-fn draw_marker(mesh: &mut Mesh, [x,y]: [f32;2], r: f32, kind: ResourceKind, undeveloped: bool) {
+fn draw_marker(mesh: &mut Mesh, [x,y]: [f32;2], r: f32, kind: ResourceKind, undeveloped: bool,
+    live_status: Option<MineralSiteStatus>) {
     let outline = [24, 38, 42, 218];
-    let color = kind.color();
+    let color = match live_status {
+        Some(MineralSiteStatus::Depleted) => [72, 76, 80, 220],
+        Some(MineralSiteStatus::Halted { .. }) => {
+            let [cr, cg, cb, ca] = kind.color();
+            [(u16::from(cr) * 55 / 100) as u8, (u16::from(cg) * 55 / 100) as u8,
+             (u16::from(cb) * 55 / 100) as u8, ca]
+        }
+        _ => kind.color(),
+    };
     let diamond = |r: f32| [[x, y-r], [x+r, y], [x, y+r], [x-r, y]];
     mesh.shape(&diamond(r + 1.5), outline);
     match kind {
@@ -588,6 +752,87 @@ fn draw_marker(mesh: &mut Mesh, [x,y]: [f32;2], r: f32, kind: ResourceKind, unde
         _ => mesh.shape(&diamond(r), color),
     }
     if undeveloped { mesh.shape(&diamond(r*0.4), outline); }
+    if matches!(live_status, Some(MineralSiteStatus::Halted { .. })) {
+        let ax = x + r * 0.55;
+        let ay = y - r * 0.55;
+        mesh.shape(&[[ax, ay - 2.3], [ax + 2.3, ay], [ax, ay + 2.3], [ax - 2.3, ay]], [198, 56, 48, 255]);
+    } else if matches!(live_status, Some(MineralSiteStatus::Depleted)) {
+        mesh.line([x - r * 0.45, y - r * 0.45], [x + r * 0.45, y + r * 0.45], 1.1, [160, 166, 170, 235]);
+        mesh.line([x - r * 0.45, y + r * 0.45], [x + r * 0.45, y - r * 0.45], 1.1, [160, 166, 170, 235]);
+    }
+}
+
+fn entry_coord(entry: &ResourceEntry) -> Option<[f64; 2]> {
+    match &entry.anchor {
+        ResourceAnchor::GeoCoord(pt) => Some(*pt),
+        ResourceAnchor::Cell25(cell) | ResourceAnchor::Cell5(cell) => Some(cell.center_lon_lat()),
+        _ => None,
+    }
+}
+
+fn octagon([x, y]: [f32; 2], r: f32) -> [[f32; 2]; 8] {
+    let k = r * 0.42;
+    [
+        [x - k, y - r], [x + k, y - r],
+        [x + r, y - k], [x + r, y + k],
+        [x + k, y + r], [x - k, y + r],
+        [x - r, y + k], [x - r, y - k],
+    ]
+}
+
+fn draw_entry_badge(mesh: &mut Mesh, pos: [f32; 2], r: f32, entry: &ResourceEntry) {
+    let outline = [24, 38, 42, 228];
+    match entry.kind {
+        ResourceLayerKind::UnclearedBattlefield => {
+            let fill = match entry.status {
+                ResourceStatus::Locked => [156, 70, 62, 235],
+                ResourceStatus::Clearing => [216, 178, 86, 235],
+                _ => [206, 152, 86, 235],
+            };
+            mesh.shape(&octagon(pos, r + 1.5), outline);
+            mesh.shape(&octagon(pos, r), fill);
+            if entry.status == ResourceStatus::Locked {
+                let [x, y] = pos;
+                mesh.shape(&[[x, y - 2.0], [x + 2.0, y], [x, y + 2.0], [x - 2.0, y]], [238, 220, 210, 255]);
+            }
+        }
+        ResourceLayerKind::PrivateHoards | ResourceLayerKind::LostTreasureAndWreck => {
+            mesh.shape(&octagon(pos, r + 1.5), [210, 166, 94, 240]);
+            mesh.shape(&octagon(pos, r * 0.72), [20, 26, 30, 240]);
+            let [x, y] = pos;
+            mesh.shape(&[[x, y - 2.0], [x + 2.0, y], [x, y + 2.0], [x - 2.0, y]], [210, 166, 94, 240]);
+        }
+        _ => {}
+    }
+}
+
+fn append_layer_badges(
+    mesh: &mut Mesh,
+    camera: &Camera,
+    size: [u32; 2],
+    mode: Mode,
+    entries: &[ResourceEntry],
+    vertex_budget: usize,
+) {
+    for entry in entries {
+        let allowed = match (mode, entry.kind) {
+            (Mode::Military, ResourceLayerKind::UnclearedBattlefield) => true,
+            (
+                Mode::Geographic,
+                ResourceLayerKind::UnclearedBattlefield
+                | ResourceLayerKind::PrivateHoards
+                | ResourceLayerKind::LostTreasureAndWreck,
+            ) => true,
+            _ => false,
+        };
+        if !allowed { continue; }
+        let Some(coord) = entry_coord(entry) else { continue; };
+        let Some(pos) = visible_point(camera, size, coord) else { continue; };
+        let mut badge = Mesh::default();
+        draw_entry_badge(&mut badge, pos, 5.2, entry);
+        if mesh.vertices.len() + badge.vertices.len() > vertex_budget { break; }
+        append(&badge, mesh);
+    }
 }
 
 fn append(source: &Mesh, target: &mut Mesh) {
@@ -607,7 +852,7 @@ mod tests {
     fn sample(id: usize, point: [f64; 2]) -> Record {
         Record { id: id.to_string(), name: "煤田".into(), kind: ResourceKind::Coal, point,
             admin: None, capacity: Some(1), available: Some(1), area: None, coast: None,
-            basis: MINERAL_BASIS, from: 1900, to: 2000, priority: 1 }
+            basis: MINERAL_BASIS, from: 1900, to: 2000, priority: 1, live: None }
     }
 
     #[test]
@@ -741,5 +986,87 @@ mod tests {
         assert!(result.patches.is_empty());
         assert!(result.markers.iter().all(|m| m.kind == ResourceKind::Coal));
         assert!(result.labels.len() <= 24 && result.stats.vertices <= MAX_VERTICES);
+    }
+
+    #[test]
+    fn live_snapshot_gates_undiscovered_minerals_and_draws_closeup_badges() {
+        use wwo_map_lab::administrative::AdminId;
+        use wwo_map_lab::resource_layers::contract::{
+            AccessRequirement, ResourceSummary, ResourceVisibility,
+        };
+        let size = [1280, 720];
+        let mut camera = Camera::new(size);
+        let focus = [10.0, 50.0];
+        camera.focus(focus, 150., size);
+        assert!(camera.mpp < camera::CITY_INK_MPP);
+
+        let admin = AdminId::from_pixel(100).unwrap();
+        let active_site = MineralSiteLiveState {
+            resource_id: "live:coal:100".into(),
+            name: "测试煤矿".into(),
+            admin_id: admin,
+            commodity_id: "coal".into(),
+            anchor: focus,
+            status: MineralSiteStatus::Halted {
+                reason: wwo_map_lab::resource_layers::contract::MineralHaltReason::Strike,
+            },
+            discovered: true,
+            deep_surveyed: false,
+            shallow_remaining_milli: 50_000,
+            deep_remaining_milli: 0,
+            reserve_milli: 50_000,
+            unproven_milli: 0,
+            extracted_milli: 1_000,
+            working_capacity_milli: 100,
+            daily_limit_milli: 0,
+            last_extracted_milli: 0,
+            last_extraction_day: None,
+            extraction_rate_bp: 0,
+            hours_factor: 1.0,
+            working_depth: 1,
+            seam_allowance_milli: 0,
+            extraction_today_milli: Some(0),
+        };
+        let coal_snap = snapshot_live(&camera, size, 1900, Some(ResourceKind::Coal), &[active_site], &[]);
+        // Only the single scoped mineral appears — no opening-book coal deposits leak.
+        assert_eq!(coal_snap.hits.len(), 1);
+        assert_eq!(coal_snap.hits[0].resource_id, "live:coal:100");
+        assert_eq!(coal_snap.hits[0].working_depth, Some(1));
+        assert!(matches!(coal_snap.hits[0].live_status, Some(MineralSiteStatus::Halted { .. })));
+        assert!(coal_snap.patches.is_empty());
+
+        let salvage = ResourceEntry {
+            id: "battlefield:test".into(),
+            anchor: ResourceAnchor::GeoCoord([10.02, 50.02]),
+            kind: ResourceLayerKind::UnclearedBattlefield,
+            stacks: Vec::new(),
+            status: ResourceStatus::Recoverable,
+            decay: None,
+            visibility: ResourceVisibility::Public,
+            access: AccessRequirement::None,
+            regional_admin: None,
+            observed_minute: None,
+            hover: ResourceSummary { title: "未打扫战场".into(), detail: None },
+        };
+        let hoard = ResourceEntry {
+            id: "hoard:test".into(),
+            anchor: ResourceAnchor::GeoCoord([9.98, 49.98]),
+            kind: ResourceLayerKind::PrivateHoards,
+            stacks: Vec::new(),
+            status: ResourceStatus::Locked,
+            decay: None,
+            visibility: ResourceVisibility::SecretIntel,
+            access: AccessRequirement::Intel("hoard:1:dossier:1".into()),
+            regional_admin: None,
+            observed_minute: Some(0),
+            hover: ResourceSummary { title: "私密窖藏".into(), detail: None },
+        };
+        let mil_empty = overview_live(&camera, size, 1900, Mode::Military, &[], &[]);
+        let mil_salvage = overview_live(&camera, size, 1900, Mode::Military, &[], &[salvage.clone(), hoard.clone()]);
+        assert_eq!(mil_empty.vertices.len(), 0);
+        // Military mode renders battlefield salvage only, never private hoards.
+        let geo_both = overview_live(&camera, size, 1900, Mode::Geographic, &[], &[salvage, hoard]);
+        assert!(mil_salvage.vertices.len() > 0);
+        assert!(geo_both.vertices.len() > mil_salvage.vertices.len());
     }
 }

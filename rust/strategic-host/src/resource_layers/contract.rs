@@ -397,6 +397,12 @@ pub struct MineralSiteLiveState {
     pub last_extraction_day: Option<i64>,
     pub extraction_rate_bp: u16,
     pub hours_factor: f64,
+    #[serde(default)]
+    pub working_depth: u8,
+    #[serde(default)]
+    pub seam_allowance_milli: u64,
+    #[serde(default)]
+    pub extraction_today_milli: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]

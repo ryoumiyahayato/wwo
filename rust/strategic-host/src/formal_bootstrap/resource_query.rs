@@ -60,6 +60,32 @@ fn occurrences() -> &'static BTreeMap<u16, Vec<(ResourceType, Development, u32)>
 }
 
 impl InitialWorld {
+    /// Public read-only L0 agricultural/renewable seasonal slots for a district.
+    pub fn district_renewable_slots(&self, district: AdminId) -> Vec<RenewableSlot> {
+        let Some(slot) = self.district_resources.districts.get(&district) else {
+            return Vec::new();
+        };
+        let day = self.clock().current_day();
+        let mut renewables = Vec::new();
+        for (index, daily, seasonal) in slot.annual_slots() {
+            let good = self.macro_economy.resource_commodity(index);
+            let base = if good == "salt" { slot.sea_salt_milli } else {
+                if crate::mineral_lifecycle::market_mineral(good) { continue; }
+                (daily * 1000.).round() as u64
+            };
+            if base == 0 { continue; }
+            let crop = seasonal.then(|| crate::l0_seasons::crop_day(day, slot.point));
+            let units = crop.map_or(base, |c| (u128::from(base) * u128::from(c.output_bp) / 10_000) as u64);
+            use crate::l0_seasons::CropPhase as Phase;
+            renewables.push(RenewableSlot { commodity: good.into(), daily_capacity_milli: units,
+                season: crop.map(|c| match c.phase { Phase::Sowing => HarvestPhase::Sowing,
+                    Phase::Growing => HarvestPhase::Growing, Phase::Harvest => HarvestPhase::Harvest,
+                    Phase::Dormant => HarvestPhase::Dormant }) });
+        }
+        renewables.sort_by(|a,b| a.commodity.cmp(&b.commodity));
+        renewables
+    }
+
     pub fn query_resources(&self, area: ResourceArea<'_>, scope: &crate::resource_layers::contract::ViewerScope) -> Vec<DistrictResources> {
         // Precise occurrence rows are a host diagnostic, not a player disclosure API.
         // UI consumers use mineral_site_live_states and resource_layer_entries.
@@ -70,23 +96,7 @@ impl InitialWorld {
         let view = |(&admin, slot): (&AdminId, &std::sync::Arc<crate::formal_macro::resources::DistrictSlots>)| {
             let node = centers.and_then(|c| c.get(&admin));
             let number = admin.index() as u16;
-            let mut renewables = Vec::new();
-            for (index, daily, seasonal) in slot.annual_slots() {
-                let good = self.macro_economy.resource_commodity(index);
-                let base = if good == "salt" { slot.sea_salt_milli } else {
-                    if crate::mineral_lifecycle::market_mineral(good) { continue; }
-                    (daily * 1000.).round() as u64
-                };
-                if base == 0 { continue; }
-                let crop = seasonal.then(|| crate::l0_seasons::crop_day(day, slot.point));
-                let units = crop.map_or(base, |c| (u128::from(base) * u128::from(c.output_bp) / 10_000) as u64);
-                use crate::l0_seasons::CropPhase as Phase;
-                renewables.push(RenewableSlot { commodity: good.into(), daily_capacity_milli: units,
-                    season: crop.map(|c| match c.phase { Phase::Sowing => HarvestPhase::Sowing,
-                        Phase::Growing => HarvestPhase::Growing, Phase::Harvest => HarvestPhase::Harvest,
-                        Phase::Dormant => HarvestPhase::Dormant }) });
-            }
-            renewables.sort_by(|a,b| a.commodity.cmp(&b.commodity));
+            let renewables = self.district_renewable_slots(admin);
             let deposits = self.minerals().district(number).filter(|(_,m)| m.discovered()).map(|(good,m)| {
                 let capacity = m.working_capacity_milli();
                 let remaining = match m.reserve_milli() {

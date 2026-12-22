@@ -54,7 +54,7 @@ mod economic_population;
 mod minerals;
 pub mod resource_query;
 mod population_lookup;
-pub use population_lookup::DistrictPopulationSummary;
+pub use population_lookup::{DistrictPopulationCoverage, DistrictPopulationReadout, DistrictPopulationSummary};
 pub(crate) mod bulk_trade;
 #[path = "formal_trade/bilateral_rules.rs"]
 pub mod bilateral_rules;

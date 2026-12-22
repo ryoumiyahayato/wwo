@@ -71,16 +71,123 @@ impl Display<'_> {
                 })
             }
         ));
-        list.text(
-            world
-                .population()
-                .population_total(&region.id)
-                .map_or("政区人口   暂无独立统计".into(), |p| {
-                    format!("政区人口   {p}")
-                }),
-        );
-        if let Some(p) = world.administrative_market_population(id) {
-            list.text(format!("市场服务人口   {}", p.residents));
+        list.heading("政区物理与人口");
+        let pop = world.district_population_readout(id);
+        let coverage = match pop.coverage {
+            wwo_map_lab::formal_bootstrap::DistrictPopulationCoverage::DirectCensus => "直属普查",
+            wwo_map_lab::formal_bootstrap::DistrictPopulationCoverage::LandWeightedShare => "土地权重分摊",
+            wwo_map_lab::formal_bootstrap::DistrictPopulationCoverage::Unmapped => "资料未覆盖",
+        };
+        if let Some(residents) = pop.residents {
+            list.text(format!("本区常住人口   {residents}（{coverage}）"));
+            if residents > 0 {
+                list.text(format!(
+                    "城镇人口占比   {:.1}%",
+                    pop.urban_residents as f64 * 100.0 / residents as f64
+                ));
+            }
+        } else {
+            list.text("本区常住人口   资料未覆盖");
+        }
+        list.text(pop.literacy_bp.map_or(
+            "识字率   资料未覆盖".into(),
+            |bp| format!("识字率   {:.1}%", f64::from(bp) / 100.0),
+        ));
+        list.text(format!(
+            "主导文化   {} · 信仰   {}",
+            pop.dominant_culture.as_deref().unwrap_or("资料未覆盖"),
+            pop.dominant_faith.as_deref().unwrap_or("资料未覆盖"),
+        ));
+        match world.district_ethos_profile(id) {
+            Some(ethos) => {
+                use wwo_map_lab::formal_population::ethos::SocialTraitAxis as Axis;
+                let parts: Vec<String> = [
+                    (Axis::CivicOrganization, "公共组织"),
+                    (Axis::MarketConsumption, "市场消费"),
+                    (Axis::CivicMobilization, "公民动员"),
+                    (Axis::PrecautionarySaving, "预防储蓄"),
+                    (Axis::Mobility, "人口流动"),
+                ]
+                .into_iter()
+                .filter_map(|(axis, label)| {
+                    let delta = i32::from(ethos.axis(axis).get()) - 5_000;
+                    (delta.abs() > 100).then(|| format!("{label} {:+.1}%", f64::from(delta) / 100.0))
+                })
+                .collect();
+                if parts.is_empty() {
+                    list.text("群体精神   均衡");
+                } else {
+                    list.text(format!("群体精神   {}", parts.join(" · ")));
+                }
+            }
+            None => list.text("群体精神   资料未覆盖"),
+        }
+        let scope = world.resource_viewer_for_player();
+        let mut mineral_ops = Vec::new();
+        for site in world.mineral_site_live_states(&scope).into_iter().filter(|s| s.admin_id == id) {
+            use wwo_map_lab::resource_layers::contract::{MineralHaltReason, MineralSiteStatus, MineralSurveyKind};
+            let good_name = names::entity_or("commodities", &site.commodity_id, &site.name, self.skin.english());
+            let status_label = match site.status {
+                MineralSiteStatus::Active => "开采中",
+                MineralSiteStatus::Undeveloped => "待开发",
+                MineralSiteStatus::Depleted => "已枯竭",
+                MineralSiteStatus::Halted { reason: MineralHaltReason::Contested } => "交战停工",
+                MineralSiteStatus::Halted { reason: MineralHaltReason::Strike } => "罢工停工",
+                MineralSiteStatus::Halted { reason: MineralHaltReason::Unfunded } => "资金不足停工",
+            };
+            let depth_label = match site.working_depth {
+                0 => "浅层",
+                1 => "中浅层",
+                _ => "深层",
+            };
+            let unit = if matches!(site.commodity_id.as_str(), "gold" | "silver") { "克" } else { "吨" };
+            list.text(format!(
+                "矿藏 · {good_name} · {status_label} · {depth_label} · {}.{:03} {unit}",
+                site.reserve_milli / 1000,
+                site.reserve_milli % 1000,
+            ));
+            if site.discovered && !site.deep_surveyed {
+                let idx = mineral_ops.len();
+                mineral_ops.push((id, site.commodity_id.clone(), MineralSurveyKind::Deep, false));
+                list.button(format!("深层勘探 · {good_name}"), Control::DistrictMineralSurvey(idx));
+            } else if site.discovered && site.reserve_milli > 0 {
+                let expandable = world
+                    .minerals()
+                    .get(id.index() as u16, &site.commodity_id)
+                    .is_some_and(|m| m.working_capacity_milli() < m.capacity_milli())
+                    || matches!(site.status, MineralSiteStatus::Halted { reason: MineralHaltReason::Unfunded });
+                if expandable {
+                    let idx = mineral_ops.len();
+                    mineral_ops.push((id, site.commodity_id.clone(), MineralSurveyKind::Deep, true));
+                    list.button(format!("投资扩建矿井 · {good_name}"), Control::DistrictMineralInvest(idx));
+                }
+            }
+        }
+        *self.hud.desk.region_mineral_ops.borrow_mut() = mineral_ops;
+        for slot in world.district_renewable_slots(id).into_iter().take(3) {
+            use wwo_map_lab::formal_bootstrap::resource_query::HarvestPhase;
+            let good_name = names::entity_or("commodities", &slot.commodity, &slot.commodity, self.skin.english());
+            let phase = match slot.season {
+                Some(HarvestPhase::Sowing) => "播种期",
+                Some(HarvestPhase::Growing) => "生长期",
+                Some(HarvestPhase::Harvest) => "收获期",
+                Some(HarvestPhase::Dormant) => "休眠期",
+                None => "常年",
+            };
+            list.note(format!("农林物候 · {good_name}（{phase}）"));
+        }
+        let local_entries: Vec<_> = world
+            .resource_layer_entries(&scope)
+            .into_iter()
+            .filter(|entry| {
+                use wwo_map_lab::resource_layers::contract::ResourceLayerKind as Kind;
+                matches!(entry.kind, Kind::UnclearedBattlefield | Kind::PrivateHoards | Kind::LostTreasureAndWreck)
+                    && world.resource_entry_district(entry) == Some(id)
+            })
+            .collect();
+        if !local_entries.is_empty() {
+            let titles: Vec<&str> = local_entries.iter().take(3).map(|e| e.hover.title.as_str()).collect();
+            list.note(format!("授权遗存（{}）：{}", local_entries.len(), titles.join("、")));
         }
         list.heading("本区组织（查看头目与共振）");
         let mut org_ids = Vec::new();
@@ -235,7 +342,10 @@ impl Display<'_> {
                 }
             }
         }
-        list.heading("中心市场与报价");
+        list.heading("所属中心市场（经济与物流）");
+        if let Some(p) = world.administrative_market_population(id) {
+            list.text(format!("市场辐射服务人口（非本区户籍）   {}", p.residents));
+        }
         if let Some(s) = &state.market_scope {
             list.text(s.center_place.as_deref().map_or_else(
                 || names::name(&s.domestic_market_id, self.skin.english()),
@@ -271,6 +381,7 @@ impl Display<'_> {
         if count == 0 {
             list.note("当前没有有效的主要商品报价");
         }
+        list.button("打开商簿与物流", Control::Open(Drawer::Commerce));
         if self.mode == Mode::Military {
             list.link(if self.hud.military_grid {"关闭军事格网"} else {"显示军事格网"}, Command::MilitaryGrid);
             if let Some(report) = self.saved_battle_feedback {list.note(report);}

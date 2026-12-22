@@ -1,6 +1,8 @@
 use std::{cell::{Ref, RefCell}, collections::HashMap, path::Path};
 
+use wwo_map_lab::formal_bootstrap::InitialWorld;
 use wwo_map_lab::mineral_lifecycle::{self, MineralBook};
+use wwo_map_lab::resource_layers::contract::{MineralHaltReason, MineralSiteStatus};
 use wwo_map_lab::resource_geography::{
     agriculture::{self, suitability::{self, Scenario}, CellId, Field},
     Bounds, Category, Development, Directory, EntityKind, Evidence, Geometry, GridCell, LandGrid,
@@ -40,7 +42,7 @@ pub struct State {
     strategic: Option<Option<ResourceKind>>,
     strategic_offset: usize,
     overlay: RefCell<Option<CachedOverlay>>,
-    overview: RefCell<Option<(Camera, [u32; 2], i32, Mode, Mesh)>>,
+    overview: RefCell<Option<(Camera, [u32; 2], i32, Mode, Option<i64>, Mesh)>>,
     category_offset: usize,
     category: Option<Category>,
     kind: Option<ResourceType>,
@@ -55,6 +57,7 @@ struct CachedOverlay {
     size: [u32; 2],
     year: i32,
     filter: Option<ResourceKind>,
+    world_minute: Option<i64>,
     snapshot: resource_overlay::Snapshot,
 }
 
@@ -72,21 +75,72 @@ enum Selection {
 }
 
 impl State {
-    pub fn draw_overview(&self, camera: &Camera, size: [u32; 2], year: i32, mode: Mode, map: &mut Mesh) {
+    pub fn invalidate(&mut self) {
+        self.overlay.get_mut().take();
+        self.overview.get_mut().take();
+    }
+
+    pub fn draw_overview(
+        &self,
+        camera: &Camera,
+        size: [u32; 2],
+        year: i32,
+        mode: Mode,
+        world: Option<&InitialWorld>,
+        map: &mut Mesh,
+    ) {
+        let minute = world.map(|w| w.clock().snapshot().total_minutes);
         let mut cache = self.overview.borrow_mut();
-        if let Some((previous, viewport, date, layer, mesh)) = cache.as_ref() {
-            if previous == camera && *viewport == size && *date == year && *layer == mode {
+        if let Some((previous, viewport, date, layer, cached_minute, mesh)) = cache.as_ref() {
+            if previous == camera && *viewport == size && *date == year && *layer == mode && *cached_minute == minute {
                 map.append(mesh);
                 return;
             }
         }
-        let mesh = resource_overlay::overview(camera, size, year, mode);
+        let mesh = match world {
+            Some(world) => {
+                let scope = world.resource_viewer_for_player();
+                let live_minerals = world.mineral_site_live_states(&scope);
+                let layer_entries = world.resource_layer_entries(&scope);
+                resource_overlay::overview_live(camera, size, year, mode, &live_minerals, &layer_entries)
+            }
+            None => resource_overlay::overview(camera, size, year, mode),
+        };
         map.append(&mesh);
-        *cache = Some((camera.clone(), size, year, mode, mesh));
+        *cache = Some((camera.clone(), size, year, mode, minute, mesh));
     }
 
     pub fn new(data: &Path) -> Self {
         Self { suitability: suitability::Directory::open(data), strategic: Some(None), ..Self::default() }
+    }
+
+    fn strategic_snapshot_world(
+        &self,
+        camera: &Camera,
+        size: [u32; 2],
+        year: i32,
+        world: &InitialWorld,
+    ) -> Option<Ref<'_, resource_overlay::Snapshot>> {
+        let filter = self.strategic?;
+        let minute = Some(world.clock().snapshot().total_minutes);
+        let changed = self.overlay.borrow().as_ref().is_none_or(|old| {
+            old.camera != *camera || old.size != size || old.year != year
+                || old.filter != filter || old.world_minute != minute
+        });
+        if changed {
+            let scope = world.resource_viewer_for_player();
+            let live_minerals = world.mineral_site_live_states(&scope);
+            let layer_entries = world.resource_layer_entries(&scope);
+            *self.overlay.borrow_mut() = Some(CachedOverlay {
+                camera: camera.clone(),
+                size,
+                year,
+                filter,
+                world_minute: minute,
+                snapshot: resource_overlay::snapshot_live(camera, size, year, filter, &live_minerals, &layer_entries),
+            });
+        }
+        Some(Ref::map(self.overlay.borrow(), |cached| &cached.as_ref().unwrap().snapshot))
     }
 
     /// Project only on view changes. A settlement or reload can change reserves
@@ -95,10 +149,11 @@ impl State {
         -> Option<Ref<'_, resource_overlay::Snapshot>> {
         let filter = self.strategic?;
         let changed = self.overlay.borrow().as_ref().is_none_or(|old|
-            old.camera != *camera || old.size != size || old.year != year || old.filter != filter);
+            old.camera != *camera || old.size != size || old.year != year
+                || old.filter != filter || old.world_minute.is_some());
         if changed {
             *self.overlay.borrow_mut() = Some(CachedOverlay { camera: camera.clone(), size,
-                year, filter, snapshot: resource_overlay::snapshot(camera, size, year, filter) });
+                year, filter, world_minute: None, snapshot: resource_overlay::snapshot(camera, size, year, filter) });
         }
         if !changed || minerals.is_some() {
             self.overlay.borrow_mut().as_mut().unwrap().snapshot
@@ -426,7 +481,11 @@ fn draw_area(map: &mut Mesh, camera: &Camera, size: [u32; 2], record: &Resource,
 
 pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
     let (camera, size) = (formal.camera, formal.size);
-    if let Some(snapshot) = state.strategic_snapshot(camera, size, year, formal.written_world.map(|w| w.minerals())) {
+    let snapshot = match formal.written_world {
+        Some(world) => state.strategic_snapshot_world(camera, size, year, world),
+        None => state.strategic_snapshot(camera, size, year, None),
+    };
+    if let Some(snapshot) = snapshot {
         resource_overlay::draw(&snapshot, map);
         draw_labels(&snapshot, formal, text);
         return;
@@ -514,6 +573,34 @@ fn reserve_text(kind: ResourceKind, milli: u64, english: bool) -> String {
     format_reserve(matches!(kind, ResourceKind::Gold | ResourceKind::Silver), milli, english)
 }
 
+fn mineral_status_label(status: MineralSiteStatus, english: bool) -> &'static str {
+    match (status, english) {
+        (MineralSiteStatus::Active, false) => "开采中",
+        (MineralSiteStatus::Active, true) => "Active",
+        (MineralSiteStatus::Undeveloped, false) => "待开发",
+        (MineralSiteStatus::Undeveloped, true) => "Undeveloped",
+        (MineralSiteStatus::Depleted, false) => "已枯竭",
+        (MineralSiteStatus::Depleted, true) => "Depleted",
+        (MineralSiteStatus::Halted { reason: MineralHaltReason::Contested }, false) => "交战停工",
+        (MineralSiteStatus::Halted { reason: MineralHaltReason::Contested }, true) => "Contested halt",
+        (MineralSiteStatus::Halted { reason: MineralHaltReason::Strike }, false) => "罢工停工",
+        (MineralSiteStatus::Halted { reason: MineralHaltReason::Strike }, true) => "Strike halt",
+        (MineralSiteStatus::Halted { reason: MineralHaltReason::Unfunded }, false) => "资金不足停工",
+        (MineralSiteStatus::Halted { reason: MineralHaltReason::Unfunded }, true) => "Unfunded halt",
+    }
+}
+
+fn mineral_depth_label(depth: u8, english: bool) -> &'static str {
+    match (depth, english) {
+        (0, false) => "浅层",
+        (0, true) => "Shallow",
+        (1, false) => "中浅层",
+        (1, true) => "Mid seam",
+        (_, false) => "深层",
+        (_, true) => "Deep seam",
+    }
+}
+
 fn format_reserve(precious: bool, milli: u64, english: bool) -> String {
     let unit = match (precious, english) {
         (true, true) => "g",
@@ -566,12 +653,24 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         let hovered = cached.as_ref()
             .filter(|_| !crate::lobby::contains([x, y, w, h], formal.cursor))
             .and_then(|c| c.snapshot.hit_test(formal.cursor.map(|v| v as f32)))
-            .and_then(|hit| hit.reserve_milli.map(|value| (hit, value)));
-        if let Some((hit, reserve)) = hovered {
+            .filter(|hit| hit.reserve_milli.is_some() || hit.live_status.is_some());
+        if let Some(hit) = hovered {
             let scope = if hit.cluster_count > 1 { skin.choose("代表矿藏 · ", "Representative · ") } else { "" };
-            label(text, &format!("{scope}{} · {}", title(hit.kind.name()), hit.place_name), footer, theme.ivory);
-            let amount = format!("{}  {}", skin.choose("剩余已探明储量", "Proven reserves left"),
-                reserve_text(hit.kind, reserve, skin.english()));
+            let status_suffix = hit.live_status
+                .map(|s| format!(" · {}", mineral_status_label(s, skin.english())))
+                .unwrap_or_default();
+            let heading = format!("{scope}{} · {}{status_suffix}", title(hit.kind.name()), hit.place_name);
+            let h_scale = ((w - 24.) / skin.width(&heading, 0).max(1.)).min(1.);
+            skin.text_scaled(text, &heading, 0, [x + 12., y + footer, w - 24.], theme.ivory, h_scale, false);
+            let amount = if let Some(reserve) = hit.reserve_milli {
+                let depth = hit.working_depth
+                    .map(|d| format!(" · {}", mineral_depth_label(d, skin.english())))
+                    .unwrap_or_default();
+                format!("{}  {}{depth}", skin.choose("剩余已探明储量", "Proven reserves left"),
+                    reserve_text(hit.kind, reserve, skin.english()))
+            } else {
+                skin.choose("暂无储量资料", "No reserve data").to_owned()
+            };
             let scale = ((w - 24.) / skin.width(&amount, 0).max(1.)).min(1.);
             skin.text_scaled(text, &amount, 0, [x + 12., y + footer + 22., w - 24.], theme.ivory, scale, false);
         } else {
@@ -764,18 +863,36 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 if let Some(attributes) = &site.attributes { lines.push(attributes.clone()); }
             } else {
                 lines.push(format!("{} · {}", skin.choose("开局状态", "Opening status"), title(status)));
-                let book = formal.written_world.map(|world| world.minerals())
-                    .unwrap_or_else(|| mineral_lifecycle::opening());
-                if let Some((_, good, mine)) = book.iter().find(|(_, _, m)| m.id() == site.resource_id) {
-                    let state = if !mine.discovered() {
-                        skin.choose("待勘探", "Unsurveyed")
-                    } else if mine.reserve_milli() == 0 && mine.unproven_milli() == 0 {
-                        skin.choose("已枯竭", "Depleted")
-                    } else if mine.reserve_milli() == 0 {
-                        skin.choose("待深勘", "Deep survey needed")
-                    } else { skin.choose("剩余已探明储量", "Proven reserves left") };
-                    let amount = format_reserve(matches!(good, "gold" | "silver"), mine.reserve_milli(), skin.english());
-                    lines.push(format!("{state} · {amount}"));
+                if let Some(world) = formal.written_world {
+                    let scope = world.resource_viewer_for_player();
+                    if let Some(live) = world.mineral_site_live_states(&scope).into_iter()
+                        .find(|s| s.resource_id == site.resource_id)
+                    {
+                        let precious = matches!(live.commodity_id.as_str(), "gold" | "silver");
+                        let status_text = mineral_status_label(live.status, skin.english());
+                        let depth_text = mineral_depth_label(live.working_depth, skin.english());
+                        let amount = format_reserve(precious, live.reserve_milli, skin.english());
+                        lines.push(format!("{status_text} · {depth_text} · {amount}"));
+                        if live.seam_allowance_milli > 0 {
+                            let seam = format_reserve(precious, live.seam_allowance_milli, skin.english());
+                            lines.push(format!("{} {seam}", skin.choose("当日可采上限", "Daily seam cap")));
+                        }
+                    } else {
+                        lines.push(skin.choose("未探明 · 暂无勘探资料", "Undiscovered · No survey data").into());
+                    }
+                } else {
+                    let book = mineral_lifecycle::opening();
+                    if let Some((_, good, mine)) = book.iter().find(|(_, _, m)| m.id() == site.resource_id) {
+                        let state = if !mine.discovered() {
+                            skin.choose("待勘探", "Unsurveyed")
+                        } else if mine.reserve_milli() == 0 && mine.unproven_milli() == 0 {
+                            skin.choose("已枯竭", "Depleted")
+                        } else if mine.reserve_milli() == 0 {
+                            skin.choose("待深勘", "Deep survey needed")
+                        } else { skin.choose("剩余已探明储量", "Proven reserves left") };
+                        let amount = format_reserve(matches!(good, "gold" | "silver"), mine.reserve_milli(), skin.english());
+                        lines.push(format!("{state} · {amount}"));
+                    }
                 }
                 if let Some(variant) = &site.variant { lines.push(variant.clone()); }
             }

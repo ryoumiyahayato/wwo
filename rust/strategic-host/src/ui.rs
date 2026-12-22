@@ -401,8 +401,9 @@ pub fn compose(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(La
     if resource_detail {
         occupied.push(crate::resource_map::bounds(ui.size));
         crate::resource_map::draw_layer(ui.resources,&ui.formal,ui.year,&mut map,&mut marker_type,&mut hits);
-    } else if map_page && ui.labels && !matches!(ui.mode,Mode::Military|Mode::Economic) {
-        ui.resources.draw_overview(ui.camera,ui.size,ui.year,ui.mode,&mut map);
+    } else if map_page && ui.labels && (!matches!(ui.mode,Mode::Military|Mode::Economic)
+        || (ui.mode==Mode::Military && ui.camera.mpp<crate::camera::CITY_INK_MPP && ui.formal.written_world.is_some())) {
+        ui.resources.draw_overview(ui.camera,ui.size,ui.year,ui.mode,ui.formal.written_world,&mut map);
     }
     if map_page {
         ui.thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
