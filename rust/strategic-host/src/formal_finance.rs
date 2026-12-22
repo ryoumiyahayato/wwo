@@ -23,6 +23,8 @@ pub mod personal_market;
 pub mod auction;
 #[path = "formal_finance/bankruptcy.rs"]
 mod bankruptcy;
+#[path = "formal_finance/institution_clearing.rs"]
+pub mod institution_clearing;
 #[path = "formal_finance/credit_world.rs"]
 mod credit_world;
 #[path = "formal_finance/rolling_credit.rs"]

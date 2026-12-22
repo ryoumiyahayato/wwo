@@ -9,7 +9,7 @@ impl InitialWorld {
         let day = self.clock.current_day();
         let minute = self.clock.snapshot().total_minutes;
         if credit.banks.values().any(|b| {
-            [b.capital_paid, b.interest_received, b.principal_written_off, b.deposit_haircuts, b.equity_returned].iter().any(|n| !(0..=MAX_AMOUNT).contains(n))
+            [b.capital_paid, b.interest_received, b.remittance_fees, b.principal_written_off, b.deposit_haircuts, b.equity_returned].iter().any(|n| !(0..=MAX_AMOUNT).contains(n))
                 || b.deposits.values().chain(b.deposit_haircut_claims.values()).any(|n| !(0..=MAX_AMOUNT).contains(n))
                 || b.deposits.values().map(|n| i128::from(*n)).sum::<i128>() > i128::from(MAX_AMOUNT)
                 || b.deposit_haircut_claims.values().map(|n| i128::from(*n)).sum::<i128>() != i128::from(b.deposit_haircuts)
@@ -46,6 +46,7 @@ impl InitialWorld {
             }) {
             return Err(invalid("external private finance orders differ from their receipts"));
         }
+        self.validate_institution_clearing()?;
         for flow in credit.flows.values() {
             if flow.external_order && (!flow.id.starts_with("private_credit:external:")
                 || !matches!(flow.kind.as_str(), "bank_capital" | "bank_deposit" | "bank_rescue")) {
@@ -53,6 +54,7 @@ impl InitialWorld {
             }
             if flow.id.starts_with("private_credit:claim:") && self.auctions().claims()
                 .any(|(key,c)| *key==flow.reference && c.kind.payment()==flow.kind) {continue}
+            if flow.id.starts_with("private_credit:institution:") { continue; } // Checked against its exact signed terms above.
             let linked = match flow.kind.as_str() {
                 "loan_issue" | "loan_repayment" | "private_loan_interest" => credit.loans.contains_key(&flow.reference)
                     || credit.retrofits.contains_key(&flow.reference),
@@ -90,7 +92,8 @@ impl InitialWorld {
             let interest = credit.loan_carry.get(id).map_or(0, |c| i128::from(c.interest));
             if net + interest != i128::from(cash.cash) || cash.reserved != expected_reserve
                 || i128::from(bank.capital_paid) != inflow("bank_capital") + inflow("bank_rescue")
-                || i128::from(bank.interest_received) != interest + inflow("private_loan_interest")
+                || i128::from(bank.interest_received) != interest + inflow("private_loan_interest") + inflow("bill_discount_interest")
+                || i128::from(bank.remittance_fees) != inflow("fx_fee")
                 || i128::from(bank.principal_written_off) != loss
                 || i128::from(bank.equity_returned) != outflow("bank_equity_return")
                 || i128::from(bank.deposit_total()) + i128::from(bank.deposit_haircuts)

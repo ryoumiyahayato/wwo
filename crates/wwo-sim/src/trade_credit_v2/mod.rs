@@ -8,6 +8,12 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const MIN_CREDIT: u16 = 60;
 const VERSION: u16 = 1;
 
+/// Commercial discount on the remaining term, on a 360-day basis, rounded down once.
+pub fn discount_amount(face: u64, days: u32, annual_bp: u16) -> Result<u64, Error> {
+    if face == 0 || days == 0 || annual_bp > 10_000 { return Err(Error::BadInput); }
+    u64::try_from(u128::from(face) * u128::from(days) * u128::from(annual_bp) / 3_600_000)
+        .map_err(|_| Error::Overflow)
+}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Account {
@@ -178,8 +184,7 @@ impl Ledger {
             return Err(Error::BadState);
         }
         if annual_bp > 10_000 || !self.accounts.get(bank).ok_or(Error::BadAccount)?.bank { return Err(Error::BadInput); }
-        let fee = u128::from(bill.terms.face) * u128::from(annual_bp) * u128::from(bill.due - day) / 3_600_000;
-        let discount = u64::try_from(fee).map_err(|_| Error::Overflow)?;
+        let discount = discount_amount(bill.terms.face, bill.due - day, annual_bp)?;
         let proceeds = bill.terms.face.checked_sub(discount).ok_or(Error::Overflow)?;
         self.transfer(bank, holder, &bill.terms.currency, proceeds)?;
         let open = self.bills.get_mut(id).ok_or(Error::UnknownBill)?;

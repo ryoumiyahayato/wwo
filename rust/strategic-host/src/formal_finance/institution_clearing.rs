@@ -1,0 +1,171 @@
+//! Registered institutions use the native bank and ledger; contracts are not parallel cash balances.
+use super::{invalid, local_id, InitialWorld, MINUTES_PER_DAY};
+use super::private_credit::{BankStatus, Cashflow};
+use crate::formal_ledger::{PaymentLeg, MAX_AMOUNT};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, io};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InstitutionKind { Bank, Guild }
+#[derive(Clone, Copy, Debug)]
+pub struct ReservePosition {
+    pub kind: InstitutionKind, pub minimum_ratio_bp: u16, pub deposits: i64,
+    pub cash: i64, pub held: i64, pub required: i64, pub available: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) enum Contract {
+    Draft { bank: String, from: String, to: String, face: i64, term: u16, rate: u16,
+        opened: i64, collected: Option<i64> },
+    Remittance { bank: String, from: String, to: String, principal: i64, rate: u16, opened: i64 },
+}
+impl Contract {
+    fn bank(&self) -> &str {
+        match self { Self::Draft {bank,..} | Self::Remittance {bank,..} => bank }
+    }
+    pub(super) fn unmatured_for(&self, id: &str) -> bool {
+        matches!(self, Self::Draft{bank, collected:None,..} if bank == id)
+    }
+    fn flows(&self, id: &str, account: &str) -> io::Result<Vec<Cashflow>> {
+        if !local_id(id) || id.len()>100 { return Err(invalid("invalid clearing identifier")); }
+        let mut rows = Vec::new();
+        let mut add = |suffix:&str, from:&str, to:&str, amount:i64, minute:i64, kind:&str| {
+            if amount != 0 { rows.push(Cashflow {id:format!("private_credit:institution:{id}:{suffix}"),
+                from:from.into(),to:to.into(),amount,minute,kind:kind.into(),reference:id.into(),external_order:false}); }
+        };
+        match self {
+            Self::Draft{from,to,face,term,rate,opened,collected,..} => {
+                if !(1..=MAX_AMOUNT).contains(face) || !matches!(term,30|60|90) || from==to || from==account || to==account
+                    || !(0..=MAX_AMOUNT).contains(opened) {return Err(invalid("invalid covered acceptance terms"));}
+                let fee=wwo_sim::trade_credit_v2::discount_amount(*face as u64,u32::from(*term),*rate)
+                    .map_err(|_|invalid("invalid commercial discount rate"))? as i64;
+                add("advance",account,to,*face-fee,*opened,"loan_issue");
+                if let Some(minute)=collected {
+                    if minute / MINUTES_PER_DAY < opened/MINUTES_PER_DAY + i64::from(*term) {
+                        return Err(invalid("acceptance collected before maturity"));
+                    }
+                    add("principal",from,account,*face-fee,*minute,"loan_repayment");
+                    add("interest",from,account,fee,*minute,"bill_discount_interest");
+                }
+            },
+            Self::Remittance{from,to,principal,rate,opened,..}=>{
+                if !(1..=MAX_AMOUNT).contains(principal) || *rate>10_000 || from==to || from==account || to==account
+                    || !(0..=MAX_AMOUNT).contains(opened) {return Err(invalid("invalid transfer instruction"));}
+                let fee=(i128::from(*principal)*i128::from(*rate)/10_000) as i64;
+                add("remit",from,to,*principal,*opened,"fx_principal");
+                add("fee",from,account,fee,*opened,"fx_fee");
+            }
+        }
+        Ok(rows)
+    }
+}
+fn leg(row:&Cashflow)->PaymentLeg<'_> {
+    PaymentLeg{id:&row.id,from:&row.from,to:&row.to,amount:row.amount,kind:&row.kind,reference:&row.reference}
+}
+impl InitialWorld {
+    pub fn institution_reserves(&self, id: &str) -> Option<ReservePosition> {
+        let bank=self.finance.private_credit.banks.get(id)?;
+        let cash=self.ledger.default_account(&bank.owner())?;
+        let guild=self.chamber(id).is_some_and(|c|c.charter==super::super::organization_registration::chambers::Charter::Guild);
+        Some(ReservePosition{kind:if guild {InstitutionKind::Guild}else{InstitutionKind::Bank},
+            minimum_ratio_bp:bank.policy.reserve_bp,deposits:bank.deposit_total(),cash:cash.cash,
+            held:cash.reserved,required:bank.reserve_commitment(),available:cash.available})
+    }
+    fn institution_order(&self,id:&str,bank:&str) -> io::Result<String> {
+        if self.finance.private_credit.clearings.contains_key(id) {return Err(invalid("duplicate clearing order"));}
+        let b=self.finance.private_credit.banks.get(bank).ok_or_else(||invalid("unknown institution"))?;
+        if b.status!=BankStatus::Operating || b.capital()<=0 || self.crisis_bank_restricted(bank) {
+            return Err(invalid("institution unavailable for new business"));
+        }
+        b.check_reserve(&self.ledger)?;
+        Ok(b.account.clone())
+    }
+    fn clearing_party(&self,org:&str)->io::Result<(String,String)> {
+        let org=self.organization(org).ok_or_else(||invalid("unregistered clearing party"))?;
+        let firm=org.firm.as_deref().ok_or_else(||invalid("clearing party needs an operating firm"))?;
+        let balance=self.ledger.default_account(firm).ok_or_else(||invalid("firm has no settlement account"))?;
+        let region=org.site.as_deref().and_then(|_|self.credit_plant(&org.id).ok()).and_then(|p|self.credit_center(p).ok())
+            .unwrap_or_else(||org.place.clone());
+        Ok((balance.account_id.into(),region))
+    }
+    /// Covered private acceptance; reserves the acceptor's funds and buys only from the named holder.
+    pub fn discount_covered_bill(&mut self,id:&str,bank:&str,acceptor:&str,holder:&str,face:i64,term:u16,rate:u16)->io::Result<()> {
+        let account=self.institution_order(id,bank)?;
+        if bank==acceptor || bank==holder {return Err(invalid("self discount is not permitted"));}
+        let (from,_) = self.clearing_party(acceptor)?;
+        let (to,_) = self.clearing_party(holder)?;
+        let opened=self.clock.snapshot().total_minutes;
+        let c=Contract::Draft {bank:bank.into(),from:from.clone(),to,face,term,rate,opened,collected:None};
+        let rows=c.flows(id,&account)?;
+        self.ledger.buy_covered_draft(id,&from,face,&leg(&rows[0]),opened)?;
+        self.post_institution(id,bank,c,rows)
+    }
+    /// Same-denomination interregional transfer; the fee is paid separately by the originator.
+    pub fn remit_across_regions(&mut self,id:&str,bank:&str,payer:&str,payee:&str,principal:i64,rate:u16)->io::Result<()> {
+        let account=self.institution_order(id,bank)?;
+        let (from,origin)=self.clearing_party(payer)?;
+        let (to,destination)=self.clearing_party(payee)?;
+        if origin.is_empty() || destination.is_empty() || origin==destination || payer==bank || payee==bank {
+            return Err(invalid("interregional order requires distinct regions and counterparties"));
+        }
+        let opened=self.clock.snapshot().total_minutes;
+        let c=Contract::Remittance{bank:bank.into(),from,to,principal,rate,opened};
+        let rows=c.flows(id,&account)?;
+        let fee=rows.get(1).map_or(0, |r|r.amount);
+        if self.finance.private_credit.banks[bank].remittance_fees>MAX_AMOUNT-fee {return Err(invalid("fee balance exceeds limit"));}
+        let legs=rows.iter().map(leg).collect::<Vec<_>>();
+        self.ledger.batch_payment(&format!("institution-remit:{id}"),&legs,opened,&BTreeMap::new())?;
+        self.finance.private_credit.banks.get_mut(bank).unwrap().remittance_fees+=fee;
+        self.post_institution(id,bank,c,rows)
+    }
+    fn post_institution(&mut self,id:&str,bank:&str,c:Contract,rows:Vec<Cashflow>)->io::Result<()> {
+        let book=&mut self.finance.private_credit;
+        for r in rows {book.flows.insert(r.id.clone(),r);}
+        book.clearings.insert(id.into(),c);
+        book.update_reserve(&mut self.ledger,bank)
+    }
+    pub(super) fn settle_time_drafts(&mut self,day:i64)->io::Result<()> {
+        let due:Vec<_>=self.finance.private_credit.clearings.iter().filter_map(|(id,c)|match c {
+            Contract::Draft{opened,term,collected:None,..} if opened/MINUTES_PER_DAY+i64::from(*term)<=day=>Some((id.clone(),c.clone())),_=>None
+        }).collect();
+        for (id,mut c) in due {
+            let minute=self.ledger.last_minute().max(day*MINUTES_PER_DAY);
+            let Contract::Draft{bank,face,collected,..}=&mut c else{unreachable!()};
+            *collected=Some(minute);
+            let (bank,face)=(bank.clone(),*face);
+            let b=&self.finance.private_credit.banks[&bank];
+            b.check_reserve(&self.ledger)?;
+            let rows:Vec<_>=c.flows(&id,&b.account)?.into_iter().skip(1).collect();
+            let income=rows.get(1).map_or(0,|r|r.amount);
+            if b.interest_received>MAX_AMOUNT-income {return Err(invalid("discount income exceeds limit"));}
+            self.ledger.collect_covered_draft(&id,face,&rows.iter().map(leg).collect::<Vec<_>>(),minute)?;
+            self.finance.private_credit.banks.get_mut(&bank).unwrap().interest_received+=income;
+            self.post_institution(&id,&bank,c,rows)?;
+        }
+        Ok(())
+    }
+    pub(super) fn validate_institution_clearing(&self)->io::Result<()> {
+        let book=&self.finance.private_credit;
+        let mut count=0;
+        let mut holds=BTreeMap::new();
+        for (id,c) in &book.clearings {
+            let b=book.banks.get(c.bank()).ok_or_else(||invalid("unknown institution in clearing"))?;
+            for row in c.flows(id,&b.account)? {
+                if book.flows.get(&row.id)!=Some(&row){return Err(invalid("clearing receipt differs from terms"));}
+                count+=1;
+            }
+            if let Contract::Draft{from,face,opened,term,collected:None,..}=c {
+                if b.status==BankStatus::Closed || opened/MINUTES_PER_DAY+i64::from(*term)<=book.settled_day {
+                    return Err(invalid("overdue covered acceptance"));
+                }
+                holds.insert(format!("covered-draft:{id}"),(from.as_str(),*face));
+            }
+        }
+        if count!=book.flows.keys().filter(|k|k.starts_with("private_credit:institution:")).count()
+            || holds!=self.ledger.covered_draft_holds().map(|(id,a,n)|(id.into(),(a,n))).collect() {
+            return Err(invalid("unmatched clearing receipt or acceptance cover"));
+        }
+        Ok(())
+    }
+}
