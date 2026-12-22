@@ -446,6 +446,7 @@ pub struct InitialWorld {
     freight: freight::FreightBook,
     land_battle: Option<WorldLandBattle>,
     armies: army::ArmyBook,
+    resource_hoards: crate::resource_layers::hoards_treasures::HoardBook,
     navy: navy::NavyBook,
     land_battle_history: Vec<WorldLandBattle>,
     parcel_revision: u64,

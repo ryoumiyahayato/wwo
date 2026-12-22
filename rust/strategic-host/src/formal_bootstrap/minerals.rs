@@ -1,11 +1,546 @@
-use super::{AdminId, BTreeMap, InitialWorld};
-use crate::formal_macro::LocalInputs;
+use super::{invalid, organization_registration::OrganizationRole as DirOrgRole, AdminId, BTreeMap, InitialWorld};
+use crate::formal_ledger::PaymentLeg;
+use crate::formal_macro::{LocalInputs, StopReason};
 use crate::mineral_lifecycle::{opening, MineralBook, SurveyTechnology};
+use crate::resource_layers::{
+    contract::{
+        AccessRequirement, CommodityStack, MineralHaltReason, MineralOperationReceipt, MineralSiteLiveState,
+        MineralSiteStatus, MineralSurveyKind, OrganizationOpenness, OrganizationRole, ResourceAnchor,
+        ResourceEntry, ResourceLayerKind, ResourceObserver, ResourceStatus, ResourceSummary,
+        ResourceVisibility, StandardCommodity, ViewerScope,
+    },
+    hoards_treasures::HoardBook,
+};
 use std::io;
+
+const SURVEY_CENTIMES_PER_HOUR: i64 = 25;
+const MINE_CENTIMES_PER_HOUR: i64 = 50;
 
 impl InitialWorld {
     pub fn minerals(&self) -> &MineralBook {
         &self.macro_economy.minerals
+    }
+
+    pub fn resource_hoards(&self) -> &HoardBook {
+        &self.resource_hoards
+    }
+
+    pub fn resource_hoards_mut(&mut self) -> &mut HoardBook {
+        &mut self.resource_hoards
+    }
+
+    /// Geographic source for the player observer, never the camera position.
+    pub fn resource_player_district(&self) -> Option<AdminId> {
+        self.administrative_opening
+            .district_at(self.place_coordinates(self.player_current_place()?)?)
+    }
+
+    /// Builds an observer capability snapshot for the current player and minute.
+    /// Default player views never grant global X-ray visibility.
+    pub fn resource_viewer_for_player(&self) -> ViewerScope {
+        if !self.player_alive() {
+            return ViewerScope::Public;
+        }
+        let now = self.clock.snapshot().total_minutes;
+        let mut observer = ResourceObserver::for_actor(self.player.clone(), now, self.resource_player_district());
+        for org in self.organizations() {
+            let Ok(org_id) = self.market_org_id(&org.id) else { continue };
+            let is_custodian = self.civic_leader(&org.id) == Some(self.player.as_str())
+                || self.player_directs(&org.id)
+                || self.organization_can_manage(&org.id, &self.player);
+            let role = if is_custodian {
+                OrganizationRole::Custodian
+            } else if self.player_organization_role(&org.id).is_some_and(|r| {
+                matches!(r, DirOrgRole::Owner | DirOrgRole::Manager | DirOrgRole::Officeholder)
+            }) {
+                OrganizationRole::Custodian
+            } else if self.player_organization_role(&org.id).is_some() {
+                OrganizationRole::Member
+            } else {
+                continue;
+            };
+            observer.register_membership(&self.player, &org_id, OrganizationOpenness::CustodiansOnly, role);
+        }
+        for entry in self.resource_hoards.entries_for(self, &self.player, None) {
+            if let AccessRequirement::Intel(ref key) = entry.access {
+                if let Some((site_part, dossier_part)) = key
+                    .strip_prefix("hoard:")
+                    .and_then(|rest| rest.split_once(":dossier:"))
+                {
+                    if let (Ok(site_id), Ok(dossier_id)) = (site_part.parse::<u64>(), dossier_part.parse::<u64>()) {
+                        observer.register_hoard_dossier(site_id, dossier_id);
+                    }
+                }
+            }
+        }
+        ViewerScope::Observer(observer)
+    }
+
+    /// Unified read-only live mineral-site state query backed by `world.minerals()`
+    /// and current-day operation status. Unproven reserves and undiscovered sites
+    /// are gated unless `ViewerScope::DebugGlobal` or an explicit survey grant applies.
+    pub fn mineral_site_live_states(&self, scope: &ViewerScope) -> Vec<MineralSiteLiveState> {
+        let day = self.clock.current_day();
+        let now = self.clock.snapshot().total_minutes;
+        let crisis = self.dynamic_crises.industry_effects(day);
+        let centers = self
+            .administrative_market_book
+            .as_ref()
+            .map(|book| &book.resource_centers);
+        let stops = self.stopped_plant_attributions();
+        let mut plants_by_site = BTreeMap::<(AdminId, &str), Vec<String>>::new();
+        for (plant, _) in self.industrial_plants() {
+            if !plant.inputs.is_empty() {
+                continue;
+            }
+            for good in plant.outputs.keys() {
+                plants_by_site
+                    .entry((plant.district_id, good.as_str()))
+                    .or_default()
+                    .push(plant.firm());
+            }
+        }
+        let mut rows = Vec::new();
+        for (admin_u16, good, mine) in self.minerals().iter() {
+            let Some(admin_id) = AdminId::from_pixel(admin_u16) else { continue };
+            let discovered = mine.discovered();
+            let deep_surveyed = mine.deep_surveyed();
+            if !discovered && !scope.is_debug_global() {
+                let gate_entry = ResourceEntry {
+                    id: format!("deposit:{}:survey", mine.id()),
+                    anchor: ResourceAnchor::GeoCoord(mine.anchor()),
+                    kind: ResourceLayerKind::UndergroundDeposit,
+                    stacks: Vec::new(),
+                    status: ResourceStatus::Geological,
+                    decay: None,
+                    visibility: ResourceVisibility::SecretIntel,
+                    access: AccessRequirement::Intel(format!("deposit:{}:survey", mine.id())),
+                    regional_admin: None,
+                    observed_minute: Some(now),
+                    hover: ResourceSummary { title: mine.name().to_owned(), detail: None },
+                };
+                if !scope.permits(&gate_entry) {
+                    continue;
+                }
+            }
+            let contested = self.administration().get(admin_id).is_some_and(|s| s.contested);
+            let strike = crisis.strikes(admin_id);
+            let site_plants = plants_by_site.get(&(admin_id, good));
+            let mut plant_contested = false;
+            let mut plant_strike = false;
+            let mut plant_unfunded = false;
+            let mut has_active_batch = false;
+            if let Some(firms) = site_plants {
+                for firm in firms {
+                    if self.enterprises.industry_daily_batches.get(firm).copied().unwrap_or(0) > 0 {
+                        has_active_batch = true;
+                        continue;
+                    }
+                    if let Some(stop) = stops.get(firm) {
+                        if stop.day == day || (stop.day + 1 == day && mine.last_extraction_day() != Some(day)) {
+                            match stop.reason {
+                                StopReason::Contested => plant_contested = true,
+                                StopReason::Strike => plant_strike = true,
+                                StopReason::InsufficientWorkingCash
+                                | StopReason::CreditSuspension
+                                | StopReason::InsufficientBacking
+                                | StopReason::SubsidySuspended
+                                | StopReason::NoFundedDemand
+                                | StopReason::NegativeMargin
+                                | StopReason::ZeroMargin
+                                | StopReason::OperatorStopped
+                                | StopReason::InactiveOperator => plant_unfunded = true,
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+            }
+            let catchment_unfunded = site_plants.is_none()
+                && day > 0
+                && mine.last_extraction_day().is_none_or(|d| d < day)
+                && centers
+                    .and_then(|map| map.get(&admin_id))
+                    .and_then(|center| self.macro_economy.local.get(center))
+                    .is_some_and(|market| !market.producer_cash.is_finite() || market.producer_cash <= 0.0);
+            let status = if !discovered {
+                MineralSiteStatus::Undeveloped
+            } else if mine.reserve_milli() == 0 {
+                MineralSiteStatus::Depleted
+            } else if contested || plant_contested {
+                MineralSiteStatus::Halted { reason: MineralHaltReason::Contested }
+            } else if strike || plant_strike {
+                MineralSiteStatus::Halted { reason: MineralHaltReason::Strike }
+            } else if mine.requires_mine_founding()
+                || (!has_active_batch && mine.last_extraction_day() != Some(day) && (plant_unfunded || catchment_unfunded))
+            {
+                MineralSiteStatus::Halted { reason: MineralHaltReason::Unfunded }
+            } else {
+                MineralSiteStatus::Active
+            };
+            let working_capacity_milli = mine.working_capacity_milli();
+            let daily_limit_milli = if matches!(status, MineralSiteStatus::Active) {
+                mine.daily_limit_milli()
+            } else {
+                0
+            };
+            let extraction_rate_bp = if !matches!(status, MineralSiteStatus::Active) || working_capacity_milli == 0 {
+                0
+            } else if mine.last_extracted_milli() > 0 && mine.last_extraction_day().is_some_and(|d| day - d <= 1) {
+                ((u128::from(mine.last_extracted_milli()) * 10_000) / u128::from(working_capacity_milli))
+                    .min(10_000) as u16
+            } else if day == 0 && daily_limit_milli > 0 {
+                ((u128::from(daily_limit_milli) * 10_000) / u128::from(working_capacity_milli))
+                    .min(10_000) as u16
+            } else {
+                0
+            };
+            let (shallow_remaining_milli, deep_remaining_milli, unproven_milli) = if scope.is_debug_global() {
+                (mine.shallow_remaining_milli(), mine.deep_remaining_milli(), mine.unproven_milli())
+            } else if !discovered {
+                (0, 0, 0)
+            } else if !deep_surveyed {
+                (mine.shallow_remaining_milli(), 0, 0)
+            } else {
+                (mine.shallow_remaining_milli(), mine.deep_remaining_milli(), 0)
+            };
+            rows.push(MineralSiteLiveState {
+                resource_id: mine.id().to_owned(),
+                name: mine.name().to_owned(),
+                admin_id,
+                commodity_id: good.to_owned(),
+                anchor: mine.anchor(),
+                status,
+                discovered,
+                deep_surveyed,
+                shallow_remaining_milli,
+                deep_remaining_milli,
+                reserve_milli: if discovered || scope.is_debug_global() { mine.reserve_milli() } else { 0 },
+                unproven_milli,
+                extracted_milli: if discovered || scope.is_debug_global() { mine.extracted_milli() } else { 0 },
+                working_capacity_milli: if discovered || scope.is_debug_global() { working_capacity_milli } else { 0 },
+                daily_limit_milli,
+                last_extracted_milli: if discovered || scope.is_debug_global() { mine.last_extracted_milli() } else { 0 },
+                last_extraction_day: if discovered || scope.is_debug_global() { mine.last_extraction_day() } else { None },
+                extraction_rate_bp,
+                hours_factor: mine.hours_factor(),
+            });
+        }
+        rows
+    }
+
+    /// Unified observer-filtered resource layer entries combining live mineral sites,
+    /// active battlefield salvage piles, and authorized hoards/lost caches/wrecks.
+    pub fn resource_layer_entries(&self, scope: &ViewerScope) -> Vec<ResourceEntry> {
+        let now = self.clock.snapshot().total_minutes;
+        let mut entries = Vec::new();
+        for site in self.mineral_site_live_states(scope) {
+            let (status, visibility, access, detail) = match site.status {
+                MineralSiteStatus::Undeveloped => (
+                    ResourceStatus::Geological,
+                    ResourceVisibility::SecretIntel,
+                    AccessRequirement::Intel(format!("deposit:{}:survey", site.resource_id)),
+                    Some("未探明地质点".to_owned()),
+                ),
+                MineralSiteStatus::Active => (
+                    ResourceStatus::Working,
+                    ResourceVisibility::Public,
+                    AccessRequirement::None,
+                    Some(format!(
+                        "正常开采 · 储量 {} · 开采率 {:.1}%",
+                        site.reserve_milli,
+                        f64::from(site.extraction_rate_bp) / 100.0
+                    )),
+                ),
+                MineralSiteStatus::Halted { reason } => {
+                    let label = match reason {
+                        MineralHaltReason::Contested => "交战停工",
+                        MineralHaltReason::Strike => "罢工停工",
+                        MineralHaltReason::Unfunded => "资金不足停工",
+                    };
+                    (
+                        ResourceStatus::Suspended,
+                        ResourceVisibility::Public,
+                        AccessRequirement::None,
+                        Some(format!("{label} · 储量 {}", site.reserve_milli)),
+                    )
+                }
+                MineralSiteStatus::Depleted => (
+                    ResourceStatus::Former,
+                    ResourceVisibility::Public,
+                    AccessRequirement::None,
+                    Some("已枯竭".to_owned()),
+                ),
+            };
+            let stacks = StandardCommodity::from_id(&site.commodity_id)
+                .into_iter()
+                .map(|commodity| CommodityStack {
+                    commodity,
+                    quantity_milli: site.reserve_milli,
+                })
+                .collect();
+            entries.push(ResourceEntry {
+                id: format!("deposit:{}:survey", site.resource_id),
+                anchor: ResourceAnchor::GeoCoord(site.anchor),
+                kind: ResourceLayerKind::UndergroundDeposit,
+                stacks,
+                status,
+                decay: None,
+                visibility,
+                access,
+                regional_admin: None,
+                observed_minute: Some(now),
+                hover: ResourceSummary {
+                    title: site.name,
+                    detail,
+                },
+            });
+        }
+        entries.extend(self.battlefield_resource_entries());
+        match scope {
+            ViewerScope::DebugGlobal => entries.extend(self.resource_hoards.debug_entries(now)),
+            ViewerScope::Observer(obs) => {
+                if let Some(actor) = obs.actor() {
+                    entries.extend(self.resource_hoards.entries_for(self, actor, None));
+                }
+            }
+            ViewerScope::Public => {}
+        }
+        scope.filter_entries(entries)
+    }
+
+    fn resolve_mineral_sponsor_account(&self, sponsor: &str, mine_founding: bool) -> io::Result<(String, i64, &'static str)> {
+        if let Some(org) = self.organization(sponsor) {
+            if let Some(account) = org.account.as_deref() {
+                if account.starts_with("account:treasury:") {
+                    let kind = if mine_founding { "public_construction" } else { "research" };
+                    return Ok((account.to_owned(), self.discretionary_cash(sponsor), kind));
+                }
+            }
+            if let Some(acc) = self.ledger.default_account(sponsor) {
+                let kind = if mine_founding { "capital_equipment" } else { "research" };
+                return Ok((acc.account_id.to_owned(), acc.available, kind));
+            }
+            if let Some(firm) = org.firm.as_deref() {
+                if let Some(acc) = self.ledger.default_account(firm) {
+                    let kind = if mine_founding { "capital_equipment" } else { "research" };
+                    return Ok((acc.account_id.to_owned(), acc.available, kind));
+                }
+            }
+            return Err(invalid("sponsor organization has no spendable ledger account"));
+        }
+        let acc = self
+            .ledger
+            .default_account(sponsor)
+            .ok_or_else(|| invalid("sponsor has no spendable ledger account"))?;
+        let kind = if mine_founding { "capital_equipment" } else { "research" };
+        Ok((acc.account_id.to_owned(), acc.available, kind))
+    }
+
+    fn district_available_mineral_hours(&self, district: AdminId) -> io::Result<(f64, String)> {
+        if self.administration().get(district).is_some_and(|s| s.contested) {
+            return Err(invalid("cannot dispatch mineral operations in a contested district"));
+        }
+        let book = self
+            .administrative_market_book
+            .as_ref()
+            .ok_or_else(|| invalid("administrative market book unavailable"))?;
+        let center = book
+            .resource_centers
+            .get(&district)
+            .ok_or_else(|| invalid("district has no resource catchment"))?;
+        let node = book
+            .nodes
+            .get(center)
+            .ok_or_else(|| invalid("resource catchment node missing"))?;
+        let market = self
+            .macro_economy
+            .markets()
+            .get(&node.unit)
+            .ok_or_else(|| invalid("district domestic market missing"))?
+            .id
+            .clone();
+        let pop = &node.population;
+        let base_hours = if let Some(&located) = pop.district_hours.get(&district) {
+            located as f64 / 365.0
+        } else {
+            let recorded: u64 = pop.district_hours.values().copied().sum();
+            let remaining = pop.annual_civilian_labor_hours.saturating_sub(recorded) as f64 / 365.0;
+            let unlocated_land: f64 = node
+                .resources
+                .districts
+                .iter()
+                .filter(|s| !pop.district_hours.contains_key(&s.id))
+                .map(|s| s.land)
+                .sum();
+            let own_land = node
+                .resources
+                .districts
+                .iter()
+                .find(|s| s.id == district)
+                .map_or(0.0, |s| s.land);
+            if unlocated_land > 0.0 {
+                remaining * (own_land / unlocated_land)
+            } else {
+                0.0
+            }
+        };
+        let spent = self.intraday.mineral_labor_spent.get(&district).copied().unwrap_or(0.0);
+        Ok(((base_hours - spent).max(0.0), market))
+    }
+
+    /// Explicit player/organization command to dispatch an initial or deep geological
+    /// survey team. Validates controlling-polity technology, district labor hours, and
+    /// real Ledger funds, settling payment into the district's domestic market account.
+    pub fn dispatch_mineral_survey(
+        &mut self,
+        sponsor: &str,
+        district: AdminId,
+        commodity_id: &str,
+        kind: MineralSurveyKind,
+    ) -> io::Result<MineralOperationReceipt> {
+        let admin_u16 = district.index() as u16;
+        let deep = matches!(kind, MineralSurveyKind::Deep);
+        let required_hours = {
+            let mine = self
+                .minerals()
+                .get(admin_u16, commodity_id)
+                .ok_or_else(|| invalid("mineral deposit not found in district"))?;
+            if deep && (!mine.discovered() || mine.deep_surveyed()) {
+                return Err(invalid("deep survey requires a discovered site without deep survey"));
+            }
+            if !deep && mine.discovered() {
+                return Err(invalid("initial survey requires an undiscovered deposit"));
+            }
+            mine.survey_hours().ok_or_else(|| invalid("no unexplored layer"))?
+        };
+        let tech = self.survey_technology(district);
+        if !tech.triangulation_mapping || !tech.machine_tools || (deep && !tech.ac_distribution) {
+            return Err(invalid("controlling polity lacks required survey technology"));
+        }
+        let (available_hours, market) = self.district_available_mineral_hours(district)?;
+        if available_hours < required_hours as f64 {
+            return Err(invalid("insufficient district labor hours for mineral survey"));
+        }
+        let cost_centimes = (required_hours as i64)
+            .checked_mul(SURVEY_CENTIMES_PER_HOUR)
+            .ok_or_else(|| invalid("survey cost overflow"))?;
+        let (payer, available_cash, pay_kind) = self.resolve_mineral_sponsor_account(sponsor, false)?;
+        if available_cash < cost_centimes {
+            return Err(invalid("insufficient funds for mineral survey"));
+        }
+        let day = self.clock.current_day();
+        let minute = self.clock.snapshot().total_minutes;
+        // Preflight mutation on a clone before touching the Ledger.
+        let mut preview_hours = available_hours;
+        let mut preview = self.macro_economy.minerals.clone();
+        preview.survey_explicit(admin_u16, commodity_id, day, deep, tech, &mut preview_hours)?;
+        let stage = if deep { "deep" } else { "initial" };
+        let batch_id = format!("mineral_survey:{admin_u16}:{commodity_id}:{stage}:{minute}");
+        let receipt_id = format!("{batch_id}:payment");
+        let contractor = format!("account:market_receipts:{market}");
+        self.ledger.ensure_market_seller(&market)?;
+        let leg = PaymentLeg {
+            id: &receipt_id,
+            from: &payer,
+            to: &contractor,
+            amount: cost_centimes,
+            kind: pay_kind,
+            reference: &batch_id,
+        };
+        self.ledger.batch_payment(&batch_id, &[leg], minute, &BTreeMap::new())?;
+        let mut commit_hours = available_hours;
+        self.macro_economy
+            .minerals
+            .survey_explicit(admin_u16, commodity_id, day, deep, tech, &mut commit_hours)?;
+        *self.intraday.mineral_labor_spent.entry(district).or_default() += required_hours as f64;
+        let updated = self.minerals().get(admin_u16, commodity_id).expect("verified deposit");
+        Ok(MineralOperationReceipt {
+            admin_id: district,
+            commodity_id: commodity_id.to_owned(),
+            sponsor: sponsor.to_owned(),
+            cost_centimes,
+            labor_hours: required_hours,
+            working_capacity_milli: updated.working_capacity_milli(),
+            reserve_milli: updated.reserve_milli(),
+        })
+    }
+
+    /// Explicit player/organization command to invest in founding or expanding a
+    /// discovered mine within its geological capacity ceiling.
+    pub fn invest_mineral_mine(
+        &mut self,
+        sponsor: &str,
+        district: AdminId,
+        commodity_id: &str,
+        target_capacity_milli: Option<u64>,
+    ) -> io::Result<MineralOperationReceipt> {
+        let admin_u16 = district.index() as u16;
+        let (target, added, needs_ac) = {
+            let mine = self
+                .minerals()
+                .get(admin_u16, commodity_id)
+                .ok_or_else(|| invalid("mineral deposit not found in district"))?;
+            if !mine.discovered() || mine.reserve_milli() == 0 {
+                return Err(invalid("mine founding requires discovered remaining reserves"));
+            }
+            let current = mine.working_capacity_milli();
+            let target = target_capacity_milli.unwrap_or(mine.capacity_milli());
+            if target <= current || target > mine.capacity_milli() {
+                return Err(invalid("target mine capacity must exceed current capacity within geological limit"));
+            }
+            (
+                target,
+                target - current,
+                mine.deep_surveyed() && mine.shallow_remaining_milli() == 0,
+            )
+        };
+        let tech = self.survey_technology(district);
+        if !tech.triangulation_mapping || !tech.machine_tools || (needs_ac && !tech.ac_distribution) {
+            return Err(invalid("controlling polity lacks required mine engineering technology"));
+        }
+        let max_capacity = self.minerals().get(admin_u16, commodity_id).unwrap().capacity_milli().max(1);
+        let share_bp = ((u128::from(added) * 10_000) / u128::from(max_capacity)).clamp(1_000, 10_000) as u64;
+        let labor_hours = (480 * share_bp / 10_000).max(120);
+        let (available_hours, market) = self.district_available_mineral_hours(district)?;
+        if available_hours < labor_hours as f64 {
+            return Err(invalid("insufficient district labor hours for mine investment"));
+        }
+        let cost_centimes = (labor_hours as i64)
+            .checked_mul(MINE_CENTIMES_PER_HOUR)
+            .ok_or_else(|| invalid("mine investment cost overflow"))?;
+        let (payer, available_cash, pay_kind) = self.resolve_mineral_sponsor_account(sponsor, true)?;
+        if available_cash < cost_centimes {
+            return Err(invalid("insufficient funds for mine investment"));
+        }
+        let minute = self.clock.snapshot().total_minutes;
+        let batch_id = format!("mineral_mine:{admin_u16}:{commodity_id}:{target}:{minute}");
+        let receipt_id = format!("{batch_id}:payment");
+        let contractor = format!("account:market_receipts:{market}");
+        self.ledger.ensure_market_seller(&market)?;
+        let leg = PaymentLeg {
+            id: &receipt_id,
+            from: &payer,
+            to: &contractor,
+            amount: cost_centimes,
+            kind: pay_kind,
+            reference: &batch_id,
+        };
+        self.ledger.batch_payment(&batch_id, &[leg], minute, &BTreeMap::new())?;
+        self.macro_economy
+            .minerals
+            .found_or_expand_mine(admin_u16, commodity_id, Some(target))?;
+        *self.intraday.mineral_labor_spent.entry(district).or_default() += labor_hours as f64;
+        let updated = self.minerals().get(admin_u16, commodity_id).expect("verified deposit");
+        Ok(MineralOperationReceipt {
+            admin_id: district,
+            commodity_id: commodity_id.to_owned(),
+            sponsor: sponsor.to_owned(),
+            cost_centimes,
+            labor_hours,
+            working_capacity_milli: updated.working_capacity_milli(),
+            reserve_milli: updated.reserve_milli(),
+        })
     }
 
     pub(super) fn supports_extraction(&self, district: AdminId, good: &str, required: u64) -> bool {
@@ -51,6 +586,7 @@ impl InitialWorld {
     pub(super) fn prepare_mineral_shifts(
         &mut self, day: i64, local: &mut BTreeMap<String, LocalInputs>,
     ) -> io::Result<()> {
+        let mut remaining_spent = std::mem::take(&mut self.intraday.mineral_labor_spent);
         let centers = &self.administrative_market_book.as_ref().unwrap().resource_centers;
         let before = self.minerals().specie();
         for (id, good, _) in opening().iter() {
@@ -58,6 +594,9 @@ impl InitialWorld {
             let Some(input) = centers.get(&district).and_then(|c| local.get_mut(c)) else { continue };
             let Some(hours) = input.resources.district_budget(district) else { continue };
             let start = *hours;
+            if let Some(spent) = remaining_spent.remove(&district) {
+                *hours = (*hours - spent).max(0.);
+            }
             let mine = self.minerals().get(id, good).unwrap();
             if mine.survey_due() {
                 let tech = self.survey_technology(district);

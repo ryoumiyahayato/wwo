@@ -34,6 +34,10 @@ pub struct Deposit {
     state: Stock,
 }
 
+fn is_zero(value: &u64) -> bool {
+    *value == 0
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Stock {
@@ -43,6 +47,14 @@ struct Stock {
     discovered_on: Option<i64>,
     deep_surveyed_on: Option<i64>,
     last_extraction: Option<i64>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    developed_capacity_milli: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    last_extracted_milli: u64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    explicit_deep_survey: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    explicit_survey_unbuilt: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -83,6 +95,8 @@ impl Deposit {
                 reserve_milli, unproven_milli: shallow + deep - reserve_milli,
                 extracted_milli: 0, discovered_on: (opening_capacity > 0).then_some(0),
                 deep_surveyed_on: None, last_extraction: None,
+                developed_capacity_milli: 0, last_extracted_milli: 0,
+                explicit_deep_survey: false, explicit_survey_unbuilt: false,
             },
         }
     }
@@ -97,6 +111,16 @@ impl Deposit {
     pub fn extracted_milli(&self) -> u64 { self.state.extracted_milli }
     pub fn discovered(&self) -> bool { self.state.discovered_on.is_some() }
     pub fn deep_surveyed(&self) -> bool { self.state.deep_surveyed_on.is_some() }
+    pub fn shallow_total_milli(&self) -> u64 { self.shallow }
+    pub fn deep_total_milli(&self) -> u64 { self.deep }
+    pub fn shallow_remaining_milli(&self) -> u64 { self.shallow.saturating_sub(self.state.extracted_milli) }
+    pub fn deep_remaining_milli(&self) -> u64 {
+        self.deep.saturating_sub(self.state.extracted_milli.saturating_sub(self.shallow))
+    }
+    pub fn working_capacity_milli(&self) -> u64 { self.working_capacity() }
+    pub fn last_extraction_day(&self) -> Option<i64> { self.state.last_extraction }
+    pub fn last_extracted_milli(&self) -> u64 { self.state.last_extracted_milli }
+    pub fn requires_mine_founding(&self) -> bool { self.discovered() && self.working_capacity() == 0 }
 
     pub fn daily_limit_milli(&self) -> u64 {
         self.working_capacity().min(self.reserve_milli())
@@ -127,11 +151,34 @@ impl Deposit {
         let Some(discovered) = stock.discovered_on else {
             return self.opening_capacity == 0 && stock == &self.state;
         };
-        if !(0..=day).contains(&discovered) || (discovered == 0) != (self.opening_capacity > 0)
-            || stock.deep_surveyed_on.is_some_and(|d| d <= discovered || d > day)
+        if stock.developed_capacity_milli > self.capacity
+            || (stock.explicit_deep_survey && stock.deep_surveyed_on.is_none())
+            || (stock.explicit_survey_unbuilt
+                && (self.opening_capacity > 0 || stock.developed_capacity_milli > 0))
+            || !(0..=day).contains(&discovered)
+            || (discovered == 0
+                && self.opening_capacity == 0
+                && !stock.explicit_survey_unbuilt
+                && stock.developed_capacity_milli == 0)
+            || (discovered > 0 && self.opening_capacity > 0)
+            || stock.deep_surveyed_on.is_some_and(|d| {
+                let before_discovery = if stock.explicit_deep_survey { d < discovered } else { d <= discovered };
+                before_discovery || d > day
+            })
             || stock.last_extraction.is_some() != (stock.extracted_milli > 0)
         { return false; }
-        let limit = self.working_capacity();
+        let limit = if stock.developed_capacity_milli > 0 {
+            stock.developed_capacity_milli.max(self.opening_capacity)
+        } else if self.opening_capacity > 0 {
+            self.opening_capacity
+        } else if stock.explicit_survey_unbuilt {
+            0
+        } else {
+            self.capacity
+        };
+        if stock.last_extracted_milli > limit.min(stock.extracted_milli) {
+            return false;
+        }
         if let Some(last) = stock.last_extraction {
             let first = discovered.max(1);
             if last < first || last > day
@@ -150,6 +197,9 @@ impl Deposit {
     }
 
     fn valid_automatic_survey(&self) -> bool {
+        if self.state.explicit_deep_survey {
+            return self.state.deep_surveyed_on.is_some();
+        }
         let Some(deep) = self.state.deep_surveyed_on else { return true };
         let first = self.state.discovered_on.unwrap().max(1);
         let threshold = self.shallow - self.shallow / 10;
@@ -161,7 +211,15 @@ impl Deposit {
     }
 
     fn working_capacity(&self) -> u64 {
-        if self.opening_capacity > 0 { self.opening_capacity } else { self.capacity }
+        if self.state.developed_capacity_milli > 0 {
+            self.state.developed_capacity_milli
+        } else if self.opening_capacity > 0 {
+            self.opening_capacity
+        } else if self.state.explicit_survey_unbuilt {
+            0
+        } else {
+            self.capacity
+        }
     }
 }
 
@@ -201,6 +259,72 @@ impl MineralBook {
         Ok(())
     }
 
+    /// Explicit player/organization prospecting command. Initial surveys reveal
+    /// shallow reserves without auto-opening a mine when opening_capacity is 0;
+    /// deep surveys may run prior to 90% shallow depletion and are persisted as explicit.
+    pub fn survey_explicit(
+        &mut self,
+        id: u16,
+        good: &str,
+        day: i64,
+        deep: bool,
+        tech: SurveyTechnology,
+        hours: &mut f64,
+    ) -> io::Result<u64> {
+        let mine = self.site(id, good)?;
+        if deep {
+            if !mine.discovered() || mine.deep_surveyed() {
+                return Err(invalid("deep survey requires a discovered site without deep survey"));
+            }
+        } else if mine.discovered() {
+            return Err(invalid("initial survey requires an undiscovered deposit"));
+        }
+        let cost = mine.survey_hours().ok_or_else(|| invalid("no unexplored layer"))? as f64;
+        if !mine.can_survey(tech, *hours)
+            || day < 0
+            || mine.state.discovered_on.is_some_and(|d| d > day)
+            || mine.state.last_extraction.is_some_and(|d| d > day)
+        {
+            return Err(invalid("survey needs technology, time and available district labor"));
+        }
+        let revealed = if deep {
+            mine.state.deep_surveyed_on = Some(day);
+            mine.state.explicit_deep_survey = true;
+            mine.deep
+        } else {
+            mine.state.discovered_on = Some(day);
+            if mine.opening_capacity == 0 && mine.state.developed_capacity_milli == 0 {
+                mine.state.explicit_survey_unbuilt = true;
+            }
+            mine.shallow
+        };
+        *hours -= cost;
+        mine.state.unproven_milli -= revealed;
+        mine.state.reserve_milli += revealed;
+        Ok(revealed)
+    }
+
+    /// Commission or expand a discovered deposit up to its physical capacity ceiling.
+    pub fn found_or_expand_mine(
+        &mut self,
+        id: u16,
+        good: &str,
+        target_capacity_milli: Option<u64>,
+    ) -> io::Result<u64> {
+        let mine = self.site(id, good)?;
+        if !mine.discovered() || mine.reserve_milli() == 0 {
+            return Err(invalid("mine founding requires discovered remaining reserves"));
+        }
+        let current = mine.working_capacity();
+        let target = target_capacity_milli.unwrap_or(mine.capacity);
+        if target <= current || target > mine.capacity {
+            return Err(invalid("target mine capacity must exceed current capacity within geological limit"));
+        }
+        mine.state.developed_capacity_milli = target;
+        mine.state.explicit_survey_unbuilt = false;
+        Ok(target - current)
+    }
+
     /// Commit the combined physical lot once, after operators have allocated their hours.
     pub fn extract(&mut self, id: u16, good: &str, day: i64, quantity_milli: u64) -> io::Result<()> {
         let mine = self.site(id, good)?;
@@ -210,6 +334,7 @@ impl MineralBook {
             || mine.state.deep_surveyed_on.is_some_and(|d| d > day)
         { return Err(invalid("invalid or repeated mineral settlement")); }
         mine.state.last_extraction = Some(day);
+        mine.state.last_extracted_milli = quantity_milli;
         mine.state.extracted_milli += quantity_milli;
         mine.state.reserve_milli -= quantity_milli;
         Ok(())

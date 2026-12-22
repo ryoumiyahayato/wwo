@@ -161,6 +161,7 @@ pub(super) struct Intraday {
     pub(super) wages: Option<(usize, Vec<usize>)>,
     pub(super) wear: BTreeMap<String, (super::ai::asset_depreciation::AssetWear, i64,
         super::ai::asset_depreciation::AssetWear, i64)>,
+    pub(super) mineral_labor_spent: BTreeMap<crate::administrative::AdminId, f64>,
 }
 
 impl InitialWorld {

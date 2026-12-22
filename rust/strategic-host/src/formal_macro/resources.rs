@@ -26,12 +26,40 @@ pub(crate) struct DistrictSlots {
     pub polity: String,
     pub parent: Option<Arc<str>>,
     pub point: [f64; 2],
-    land: f64,
+    pub(crate) land: f64,
     limits: Vec<(usize, DailyLimit)>,
     pub(crate) sea_salt_milli: u64,
     sugar_crop: DailyLimit,
+    natural_crop_factor: f64,
     /// Geological/suitability ceiling, including undeveloped deposits.
     pub eligible_limits_milli: BTreeMap<usize, u64>,
+}
+
+/// Pure physical/geographic crop multiplier derived from embedded terrain, soil,
+/// moisture, desert and permafrost observations. Missing values stay neutral.
+fn natural_crop_factor(traits: Option<&crate::resource_geography::DistrictNaturalTraits>) -> f64 {
+    let Some(t) = traits else { return 1.0 };
+    let finite_unit = |opt: Option<f64>| opt.filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 1.0));
+    let soil = finite_unit(t.soil_fertility_index)
+        .map_or(1.0, |v| (0.55 + 0.90 * v).clamp(0.55, 1.45));
+    let moisture = match (
+        finite_unit(t.water_availability_index),
+        t.annual_precipitation_mm.filter(|v| v.is_finite()),
+    ) {
+        (Some(w), Some(mm)) => {
+            let base = (0.50 + 0.85 * w).clamp(0.50, 1.35);
+            let arid_penalty = if mm < 250.0 { 0.75 + 0.25 * (mm.max(0.0) / 250.0) } else { 1.0 };
+            base * arid_penalty
+        }
+        (Some(w), None) => (0.50 + 0.85 * w).clamp(0.50, 1.35),
+        (None, Some(mm)) => (0.50 + 0.65 * (mm.max(0.0) / 1000.0).min(1.0)).clamp(0.50, 1.15),
+        (None, None) => 1.0,
+    };
+    let desert = finite_unit(t.desert_fraction)
+        .map_or(1.0, |v| (1.0 - 0.70 * v).clamp(0.30, 1.0));
+    let permafrost = finite_unit(t.permafrost_fraction)
+        .map_or(1.0, |v| (1.0 - 0.80 * v).clamp(0.20, 1.0));
+    (soil * moisture * desert * permafrost).clamp(0.15, 1.50)
 }
 
 impl DistrictSlots {
@@ -184,6 +212,9 @@ impl ResourceOpening {
                             ),
                             crop: true,
                         },
+                        natural_crop_factor: natural_crop_factor(
+                            crate::resource_geography::district_natural_traits(id),
+                        ),
                         eligible_limits_milli,
                     }),
                 )
@@ -367,9 +398,10 @@ impl ResourceDay {
             }).sum::<f64>();
         Self {
             slots: Arc::clone(slots),
-            harvest: slots.districts.iter().map(|slot|
-                slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.)
-            ).collect(),
+            harvest: slots.districts.iter().map(|slot| {
+                let seasonal = slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.);
+                seasonal * slot.natural_crop_factor
+            }).collect(),
             district_hours,
             unlocated_hours,
             // Missing extraction rights do not close ordinary workshops, but
@@ -592,7 +624,7 @@ mod tests {
         Arc::new(DistrictSlots {
             id: AdminId::from_pixel(id).unwrap(), polity: "fixture".into(), parent: None,
             point: [0., 0.], land, limits: limits.iter().map(|&(i, base)| (i, DailyLimit { base, crop: false })).collect(),
-            sugar_crop: DailyLimit { base: 0., crop: false }, sea_salt_milli: 0, eligible_limits_milli: BTreeMap::new(),
+            sugar_crop: DailyLimit { base: 0., crop: false }, sea_salt_milli: 0, natural_crop_factor: 1.0, eligible_limits_milli: BTreeMap::new(),
         })
     }
 
@@ -1043,7 +1075,7 @@ mod tests {
         let slots = Arc::new(Catchment::from(vec![Arc::new(DistrictSlots {
             id: extraction, polity: "fixture".into(), parent: None, point: [0., 0.],
             land: 1., limits: vec![(0, DailyLimit { base: 1_000., crop: false })],
-            sugar_crop: DailyLimit { base: 0., crop: false }, sea_salt_milli: 0, eligible_limits_milli: BTreeMap::new(),
+            sugar_crop: DailyLimit { base: 0., crop: false }, sea_salt_milli: 0, natural_crop_factor: 1.0, eligible_limits_milli: BTreeMap::new(),
         })]));
 
         // Ten located extraction hours, twenty located workshop hours, and

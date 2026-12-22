@@ -258,9 +258,9 @@ impl InitialWorld {
         army.condition.wound_credit = credit;
         army.resize_composition();
         if casualties > 0 || captured > 0 {
-            let equipment_removed_milli = equipment_before.into_iter().filter_map(|(id, before)| {
-                let after = army.ordnance.equipment_milli.get(&id).copied().unwrap_or(0);
-                (before > after).then(|| (id, before - after))
+            let equipment_removed_milli = equipment_before.iter().filter_map(|(good, &before)| {
+                let after = army.ordnance.equipment_milli.get(good).copied().unwrap_or(0);
+                (before > after).then(|| (good.clone(), before - after))
             }).collect();
             let event = TacticalLoss {
                 minute: self.clock.snapshot().total_minutes,
@@ -272,6 +272,7 @@ impl InitialWorld {
                 wounded, captured, equipment_removed_milli,
             };
             self.armies.on_tactical_loss(event);
+            self.capture_battlefield_salvage(id, &equipment_before);
         }
         Ok(())
     }
