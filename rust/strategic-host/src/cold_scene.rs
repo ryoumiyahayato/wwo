@@ -11,7 +11,7 @@ use glam::{DVec2, DVec3};
 use serde_json::Value;
 use std::{collections::BTreeMap, io, ops::Range};
 use wwo_map_lab::{
-    formal_bootstrap::InitialWorld, transport::TransportNetwork, water_geometry::WaterGeometry,
+    transport::TransportNetwork, water_geometry::WaterGeometry,
 };
 
 mod city_walls;
@@ -486,7 +486,9 @@ impl Scene {
         grid: &wgpu::BindGroupLayout,
         layouts: [&wgpu::BindGroupLayout; 3],
         water: &WaterGeometry,
-        world: &InitialWorld,
+        network: &TransportNetwork,
+        districts: &BTreeMap<wwo_map_lab::administrative::AdminId, u32>,
+        places: &[crate::world::Place],
         base: &Page,
         tile: &Tile,
         legacy: Option<&Landmarks>,
@@ -497,12 +499,7 @@ impl Scene {
     ) -> io::Result<Self> {
         let start = std::time::Instant::now();
         let catalog = Catalog::read(meshes)?;
-        let routes = traffic::Routes::opening(world.transport())?;
-        let mut districts = BTreeMap::new();
-        for (plant, _) in world.industrial_plants() {
-            let entry = districts.entry(plant.district_id).or_insert(0u32);
-            *entry = entry.saturating_add(1);
-        }
+        let routes = traffic::Routes::opening(network)?;
         let factories = |p| match base.ids_at(tile, p).1 {
             AdministrativePixel::FixedLevel2(id) => districts.get(&id).copied().unwrap_or(0),
             _ => 0,
@@ -514,7 +511,8 @@ impl Scene {
             old.reserve_footprints(|place, p, r| plan.legacy(place, p, r));
         }
         plan.sites(|name| meshes.canal_lock_at(name, [1900, 1, 1]).is_some())?;
-        plan.cities(&routes.axes, factories)?;
+        plan.cities(&routes.axes, &factories)?;
+        plan.named_places(places, &routes.axes, &factories)?;
         plan.crossings.models.append(&mut plan.crossings.avenues);
         plan.resources(&routes)?;
         let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
@@ -598,7 +596,7 @@ impl Scene {
             layouts,
             meshes,
             &catalog,
-            world.transport(),
+            network,
             &fixed,
             legacy,
         )?;

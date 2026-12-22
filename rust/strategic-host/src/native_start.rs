@@ -162,6 +162,15 @@ impl NativeSession {
         self.world.as_ref()
     }
 
+    pub fn opening_cold_inputs(
+        &self,
+    ) -> io::Result<(
+        wwo_map_lab::transport::TransportNetwork,
+        std::collections::BTreeMap<wwo_map_lab::administrative::AdminId, u32>,
+    )> {
+        self.bootstrap.opening_cold_inputs()
+    }
+
     pub fn request_close(&self) {
         if let Some(job) = &self.closing { job.request_close(); }
     }

@@ -531,6 +531,15 @@ impl InitialWorld {
 
     pub fn transport(&self) -> &TransportNetwork { self.transport.network() }
 
+    pub fn district_plant_counts(&self) -> BTreeMap<AdminId, u32> {
+        let mut districts = BTreeMap::new();
+        for (plant, _) in self.industrial_plants() {
+            let entry = districts.entry(plant.district_id).or_insert(0u32);
+            *entry = entry.saturating_add(1);
+        }
+        districts
+    }
+
     pub fn transport_stop_for_reservation(&self, reservation: u64) -> Option<&str> { self.transport.held(reservation) }
     pub fn occupied_transport_units(&self, segment: &str) -> u32 { self.transport.occupied_units(segment) }
 
@@ -2058,6 +2067,16 @@ impl InitialWorld {
 impl WorldBootstrap {
     pub fn sources(&self) -> &WorldSources {
         &self.world
+    }
+
+    pub fn opening_cold_inputs(&self) -> io::Result<(TransportNetwork, BTreeMap<AdminId, u32>)> {
+        let network = crate::transport::map_data::load_world_network(&self.world, 0)?;
+        let mut districts = BTreeMap::new();
+        for plant in self.enterprise_opening.industry.values() {
+            let entry = districts.entry(plant.district_id).or_insert(0u32);
+            *entry = entry.saturating_add(1);
+        }
+        Ok((network, districts))
     }
 
     pub(crate) fn restore_markets(

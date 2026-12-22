@@ -342,6 +342,8 @@ impl Host {
         }
     }
     pub(super) fn in_lobby(&self)->bool {self.config.managed&&self.state.session.is_none()}
+    pub(super) fn selection_globe(&self)->bool {self.in_lobby()&&self.lobby_page==lobby::Page::Selection}
+    pub(super) fn map_detail_active(&self)->bool {!self.in_lobby()||self.selection_globe()}
     pub(super) fn opening_transition_active(&self) -> bool {
         self.opening_nav.cloud.is_some() || self.opening_nav.departure_cloud.is_some()
             || self.opening_nav.arrival_cloud.is_some()

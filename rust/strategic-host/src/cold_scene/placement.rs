@@ -80,6 +80,32 @@ pub(super) struct City {
     population_value: Option<u64>,
 }
 
+#[derive(Deserialize)]
+struct OpeningCityRow<'a> {
+    id: &'a str,
+    capital_of: Option<&'a str>,
+    coordinates: Geo,
+    population: Option<u64>,
+}
+
+fn urban_floor(population: Option<u64>, is_capital: bool, is_major_symbol: bool) -> (u8, f64, usize) {
+    let raw_tier = population.map_or(if is_capital { 4 } else { 5 }, tier);
+    let eff_tier = if is_capital { raw_tier.min(4) } else { raw_tier };
+    if eff_tier == 2 {
+        (eff_tier, 2200., 105)
+    } else if eff_tier == 3 {
+        (eff_tier, 1650., 64)
+    } else if eff_tier == 4 && population.unwrap_or(0) >= 100_000 {
+        (eff_tier, 1250., 42)
+    } else if is_capital {
+        (eff_tier, 1050., 30)
+    } else if is_major_symbol {
+        (eff_tier, 850., 18)
+    } else {
+        (eff_tier, 700., 12)
+    }
+}
+
 pub(super) fn opening_cities() -> io::Result<Vec<City>> {
     let bytes =
         include_bytes!("../../../../data/historical_population_1900/gazetteer/cities.jsonl");
@@ -444,7 +470,7 @@ impl<'a> Plan<'a> {
         let asset = self.catalog.get(key)?;
         let span = |i: usize| f64::from(asset.bounds.max[i] - asset.bounds.min[i]);
         // One scale for all axes preserves proportions and the authored Y=0.
-        let diagonal = 1800. * [0., 1.12, 1.05, 1., 0.95, 0.9][tier as usize];
+        let diagonal = 1800. * [0., 1.12, 1.00, 0.72, 0.52, 0.42][tier as usize];
         let scale = diagonal / span(0).hypot(span(2));
         // +Z faces south. Search closest first and rotate on narrow banks.
         for ring in 0..=24 {
@@ -973,7 +999,16 @@ impl<'a> Plan<'a> {
         let factory = self.catalog.get(&format!("t2_{culture}_factory"))?;
         let merchant = self.catalog.get(&format!("t2_{culture}_core_commercial"))?;
         let mut plants = factories.min(5);
-        let radius = [0., 3650., 2500., 1560., 995., 665.][tier as usize];
+        let mut radius: f64 = [0., 3650., 2500., 1560., 995., 665.][tier as usize];
+        if tier >= 2 {
+            if let Some(name) = (city == "kyoto").then_some("kyoto").or_else(|| landmark(city)) {
+                if let Some(&slot) = self.landmarks.get(name) {
+                    let pose = self.instances[slot];
+                    let e = pose.asset.extent() * pose.scale;
+                    radius = radius.max(e.x.hypot(e.z) + 780.);
+                }
+            }
+        }
         let mask = self.masks.iter().find(|m| tier == 1 && m.contains(origin));
         let spread = nodes.iter().map(|p| p.length()).fold(0., f64::max);
         let reach = spread + radius * 1.85;
@@ -1004,7 +1039,7 @@ impl<'a> Plan<'a> {
         let start = self.instances.len();
         // Setbacks, facade directions and paving all follow the pruned graph.
         let mut frontage: Vec<(DVec2, DVec2, u8)> = Vec::new();
-        let attempts = [0, 23500, 2100, 720, 245, 120][tier as usize];
+        let attempts = [0, 23500, 2600, 1400, 760, 420][tier as usize];
         for i in 0..attempts {
             let node = nodes[i % nodes.len()];
             let angle = rng.next() * std::f64::consts::TAU;
@@ -1020,7 +1055,7 @@ impl<'a> Plan<'a> {
                 continue;
             }
             let avenue = avenues::nearest(&roads, d);
-            let boulevard = if tier <= 2 { 159. } else { 115. };
+            let boulevard = [0., 159., 145., 90., 76., 64.][tier as usize];
             if avenue.0 < boulevard
                 || ground.parks.iter().any(|(center, v)| {
                     let local = d - *center;
@@ -1066,7 +1101,14 @@ impl<'a> Plan<'a> {
                 continue;
             }
             let mid = t > 0.58 && t < 1.08;
-            if mid && !surveyed && (spoke * distance < 130. || bend > 0.56) {
+            if mid
+                && !surveyed
+                && if tier <= 2 {
+                    spoke * distance < 130. || bend > 0.56
+                } else {
+                    spoke * distance < 60. || bend > 0.68
+                }
+            {
                 continue;
             }
             let roll = rng.next();
@@ -1329,6 +1371,335 @@ impl<'a> Plan<'a> {
         if hamlets != 5895 || !layouts.is_empty() || self.instances.len() >= LIMIT {
             return Err(invalid("incomplete opening plan"));
         }
+        let mut opening_rows: Vec<OpeningCityRow<'_>> =
+            include_str!("../../../../data/world_map/historical/opening_cities_1900.jsonl")
+                .lines()
+                .map(serde_json::from_str)
+                .collect::<Result<_, _>>()?;
+        opening_rows.sort_by_key(|row| {
+            (
+                row.capital_of.is_none(),
+                std::cmp::Reverse(row.population.unwrap_or(0)),
+                row.id,
+            )
+        });
+        for row in opening_rows {
+            self.ensure_urban_anchor(
+                row.id,
+                row.coordinates,
+                row.population,
+                row.capital_of.is_some(),
+                true,
+                axes,
+                &factories,
+            )?;
+        }
+        self.trim_site_landmarks()?;
+        Ok(())
+    }
+
+    pub(super) fn named_places(
+        &mut self,
+        places: &[crate::world::Place],
+        axes: &traffic::Axes,
+        factories: impl Fn(Geo) -> u32,
+    ) -> io::Result<()> {
+        let mut targets: Vec<_> = places
+            .iter()
+            .filter(|place| {
+                !place.reference
+                    && crate::ui::active(
+                        crate::world::POLITICAL_OPENING_DATE,
+                        &place.from_date,
+                        &place.to_date,
+                    )
+                    && matches!(
+                        place.symbol.as_str(),
+                        "capital" | "city" | "town" | "settlement" | "admin_primary"
+                    )
+            })
+            .collect();
+        targets.sort_by_key(|place| {
+            (
+                place.symbol != "capital",
+                std::cmp::Reverse(place.city_population.unwrap_or(0)),
+                place.id.as_str(),
+            )
+        });
+        for place in targets {
+            let is_capital = place.symbol == "capital";
+            let is_major_symbol =
+                matches!(place.symbol.as_str(), "capital" | "city" | "admin_primary");
+            self.ensure_urban_anchor(
+                &place.id,
+                place.coordinates,
+                place.city_population,
+                is_capital,
+                is_major_symbol,
+                axes,
+                &factories,
+            )?;
+        }
+        Ok(())
+    }
+
+    fn dry_town_anchor(&self, anchor: Geo) -> io::Result<Option<Geo>> {
+        if self.water.land(anchor)? {
+            return Ok(Some(anchor));
+        }
+        for ring in 1..=9 {
+            let dist = f64::from(ring * 200);
+            let steps = ring * 12;
+            for j in 0..steps {
+                let angle = std::f64::consts::TAU * f64::from(j) / f64::from(steps);
+                let p = shifted(anchor, DVec2::from_angle(angle) * dist);
+                if self.water.land(p)? {
+                    return Ok(Some(p));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    fn count_architecture_within(&self, center_up: DVec3, radius_m: f64) -> usize {
+        let chord_sq = (radius_m / EARTH).powi(2);
+        self.instances
+            .iter()
+            .filter(|pose| {
+                pose.asset.architecture && pose.up.distance_squared(center_up) <= chord_sq
+            })
+            .count()
+    }
+
+    fn steep_drop(&mut self, p: Geo, axis: DVec2, size: DVec3) -> io::Result<bool> {
+        let Some(dem) = &mut self.elevation else {
+            return Ok(false);
+        };
+        let a = axis * size.z;
+        let b = axis.perp() * size.x;
+        let mut lo = dem.sample(p)?;
+        let mut hi = lo;
+        for v in [a + b, a - b, -a - b, b - a] {
+            let h = dem.sample(shifted(p, v))?;
+            lo = lo.min(h);
+            hi = hi.max(h);
+        }
+        Ok(hi - lo > 42.)
+    }
+
+    fn ensure_urban_anchor(
+        &mut self,
+        id: &str,
+        anchor: Geo,
+        population: Option<u64>,
+        is_capital: bool,
+        is_major_symbol: bool,
+        axes: &traffic::Axes,
+        factories: &impl Fn(Geo) -> u32,
+    ) -> io::Result<()> {
+        if self.instances.len() + 2048 >= LIMIT {
+            return Ok(());
+        }
+        let Some(center) = self.dry_town_anchor(anchor)? else {
+            return Ok(());
+        };
+        let center_up = radial(center);
+        let (eff_tier, check_radius, min_buildings) =
+            urban_floor(population, is_capital, is_major_symbol);
+        let existing = self.count_architecture_within(center_up, check_radius);
+        if existing >= min_buildings {
+            return Ok(());
+        }
+        let mut ran_streets = false;
+        if existing == 0 {
+            let culture = kit(center);
+            let core = match eff_tier {
+                2 => format!("t2_{culture}_core_civic"),
+                3 => format!("t3_{culture}_regional_core"),
+                4 => format!("t4_{culture}_civic_square"),
+                _ => format!("t5_{culture}_rural_hub"),
+            };
+            let asset = self.catalog.get(&core)?;
+            let scale = [0., 8., 7., 6., 5., 4.5][eff_tier as usize];
+            let slot = self.instances.len();
+            for factor in [scale, scale * 0.65, 1.] {
+                if self.place_scaled(asset, center, -DVec2::Y, MAX_MPP, factor)? {
+                    break;
+                }
+            }
+            if self.instances.len() == slot {
+                self.nearby(&core, center, -DVec2::Y, MAX_MPP, 1200.)?;
+            }
+            if self.instances.len() > slot {
+                self.instances[slot].pigment = palette(id, center).pigment(0., 0);
+                self.placed[usize::from(eff_tier - 1)] += 1;
+                let core_pos = camera::geographic(self.instances[slot].up.to_array());
+                let layout = corridors::Layout {
+                    anchor: core_pos,
+                    ..Default::default()
+                };
+                let plants = factories(core_pos);
+                let mut preview = Plan::new(self.catalog, self.water);
+                preview.masks = self.masks;
+                preview.streets(&[core_pos], eff_tier, id, axes, plants, &layout, None)?;
+                self.streets(
+                    &[core_pos],
+                    eff_tier,
+                    id,
+                    axes,
+                    plants,
+                    &layout,
+                    Some(&preview.instances),
+                )?;
+                ran_streets = true;
+            }
+        }
+        let after_streets = self.count_architecture_within(center_up, check_radius);
+        if after_streets < min_buildings {
+            let placed = self.top_up_town(
+                id,
+                center,
+                eff_tier,
+                check_radius,
+                min_buildings - after_streets,
+                axes,
+            )?;
+            if !ran_streets && existing < 6 && !placed.is_empty() {
+                let radius = [0., 3650., 2500., 1560., 995., 665.][eff_tier as usize];
+                let mut ground = crate::terrain::District::new(
+                    center,
+                    check_radius,
+                    radius,
+                    eff_tier,
+                    palette(id, center),
+                );
+                ground.lot(DVec2::ZERO, 1.);
+                for offset in placed {
+                    ground.lot(offset, 0.9);
+                }
+                self.ground.add(ground);
+            }
+        }
+        Ok(())
+    }
+
+    fn top_up_town(
+        &mut self,
+        id: &str,
+        center: Geo,
+        tier: u8,
+        check_radius: f64,
+        need: usize,
+        axes: &traffic::Axes,
+    ) -> io::Result<Vec<DVec2>> {
+        let culture = kit(center);
+        let block = self.catalog.get(street_kit(culture))?;
+        let homes = self.catalog.get(&format!("t5_{culture}_sparse_homes"))?;
+        let suburb = self.catalog.get(&format!("t2_{culture}_suburb"))?;
+        let compact = self.catalog.get(&format!("t4_{culture}_compact_block"))?;
+        let workshop = self.catalog.get(&format!("t2_{culture}_workshop"))?;
+        let merchant = self.catalog.get(&format!("t2_{culture}_core_commercial"))?;
+        let colors = palette(id, center);
+        let [east, north, up] = camera::frame(center).map(DVec3::from_array);
+        let project = |v: DVec3| DVec2::new(east.dot(v), north.dot(v));
+        let lines: Vec<_> = axes
+            .lines()
+            .filter(|(line, _)| corridor(up, *line) < check_radius + 500.)
+            .collect();
+        let mut rng = Stream(seed(id).rotate_left(7).max(1));
+        let phase = rng.next() * std::f64::consts::TAU;
+        let max_attempts = (need * 42).max(1);
+        let max_r = check_radius * 0.96;
+        let mut placed = Vec::with_capacity(need);
+        let roof_ref = f64::from(block.bounds.max[1]) * INNER_WIDTH / 10.;
+        for step in 0..max_attempts {
+            if placed.len() >= need || self.instances.len() + 2048 >= LIMIT {
+                break;
+            }
+            let frac = (step as f64 / max_attempts as f64).sqrt();
+            let r = 110. + (max_r - 110.).max(0.) * frac;
+            let angle = phase + step as f64 * 2.399963229728653;
+            let d = DVec2::from_angle(angle) * r;
+            let p = shifted(center, d);
+            let here = radial(p);
+            if !self.water.land(p)? {
+                continue;
+            }
+            let mut nearest = (1e6, DVec2::ZERO);
+            for &(line, _) in &lines {
+                let gap = corridor(here, line);
+                if gap < nearest.0 {
+                    nearest = (gap, project(line.1).normalize_or_zero());
+                }
+            }
+            let (gap, tangent) = nearest;
+            if gap < 26. {
+                continue;
+            }
+            let t = r / check_radius.max(1.);
+            let roll = rng.next();
+            let outer = t > 0.72 && tier >= 4;
+            let asset = if outer {
+                if roll < 0.60 {
+                    homes
+                } else {
+                    suburb
+                }
+            } else if roll < 0.14 {
+                merchant
+            } else if roll < 0.34 {
+                compact
+            } else if roll < 0.48 {
+                workshop
+            } else {
+                block
+            };
+            let bank = self.shore_axis(p, 380.)?;
+            let flow = if gap < 460. && tangent != DVec2::ZERO {
+                tangent
+            } else {
+                DVec2::from_angle(phase + 0.35 * (d.dot(DVec2::new(0.0017, 0.0009))).sin())
+            };
+            let axis = DVec2::from_angle((rng.next() - 0.5) * 0.14).rotate(bank.unwrap_or(flow));
+            let e = asset.extent();
+            let mut succeeded = false;
+            for width_factor in [0.82, 0.64, 0.48] {
+                let width = INNER_WIDTH * width_factor;
+                let scale = width / (2. * e.x.max(e.z));
+                if self.steep_drop(p, axis, e * scale)? {
+                    continue;
+                }
+                if self.place_plot(asset, p, axis, MAX_MPP, scale, false, true)? {
+                    let pose = self.instances.last_mut().unwrap();
+                    let band = (t * 3.).floor().min(4.);
+                    pose.roof = roof_ref * (0.94 + 0.06 * rng.next() - band * 0.068)
+                        / (scale * f64::from(asset.bounds.max[1]));
+                    let finish = ((roll * 3. + phase).rem_euclid(3.)) as usize;
+                    let form = if outer {
+                        0
+                    } else if roll > 0.77 {
+                        CORNER
+                    } else if roll > 0.51
+                        || (roll > 0.28 && matches!(culture, "east_asia" | "islamic_mena"))
+                    {
+                        ROW
+                    } else {
+                        0
+                    };
+                    pose.pigment = colors.pigment(t, finish) | form;
+                    placed.push(d);
+                    succeeded = true;
+                    break;
+                }
+            }
+            if !succeeded {
+                continue;
+            }
+        }
+        Ok(placed)
+    }
+
+    fn trim_site_landmarks(&mut self) -> io::Result<()> {
         // Cap adjacent blocks where tightly spaced anchors forced smaller
         // landmarks. Only shrink existing footprints, keeping streets intact.
         for &slot in self.landmarks.values() {

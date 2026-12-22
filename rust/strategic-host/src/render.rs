@@ -2459,11 +2459,17 @@ impl Renderer {
     pub fn cold_meshes(&self) -> &crate::glb_cold_loader::ColdMeshes { &self.cold_meshes }
     pub(crate) fn has_cold_scene(&self) -> bool { self.cold_scene.is_some() }
 
-    pub(crate) fn startup_cold_upload(&mut self, world: &wwo_map_lab::formal_bootstrap::InitialWorld,
-        base: &Page, tile: &Tile, landmarks: Option<&crate::landmarks::Landmarks>,
+    pub(crate) fn startup_cold_upload(
+        &mut self,
+        network: &wwo_map_lab::transport::TransportNetwork,
+        districts: &std::collections::BTreeMap<wwo_map_lab::administrative::AdminId, u32>,
+        places: &[crate::world::Place],
+        base: &Page,
+        tile: &Tile,
+        landmarks: Option<&crate::landmarks::Landmarks>,
         elevation: Option<&crate::terrain::SharedElevation>,
         transport: &mut crate::transport_scene::TransportScene,
-        ) -> io::Result<()> {
+    ) -> io::Result<()> {
         if let Some(scene) = &self.cold_scene {
             transport.reuse_rails(&scene.rails);
             return Ok(());
@@ -2477,7 +2483,7 @@ impl Renderer {
         let mut ground=crate::terrain::CityGround::default();
         self.cold_scene = Some(crate::cold_scene::Scene::startup_cold_upload(
             &self.device, format, &self.cold_meshes, &self.landscape_shader, &self.relief.layout,
-            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, world, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground,transport)?);
+            [&self.map_layout,&self.close_layout,&self.surface.layout], &water, network, districts, places, base, tile, landmarks, elevation, &self.surface.city_masks,&mut ground,transport)?);
         let indexing=Instant::now();
         let (words,masks)=ground.encode()?;
         self.surface.last_local=None;
