@@ -17,6 +17,9 @@ use std::{
 const COMPACT: &[u8] = include_bytes!(
     "../../../../data/alpha/historical_transport_network_1900/transport_compact.json"
 );
+const MARITIME_FEEDERS: &[u8] = include_bytes!(
+    "../../../../data/alpha/historical_transport_network_1900/maritime_feeders_1900.json"
+);
 const POSITIONS: &[u8] = include_bytes!(
     "../../../../data/alpha/historical_transport_network_1900/gateway_positions.json"
 );
@@ -662,7 +665,7 @@ pub(super) fn load(
         b.catalogue.domestic.insert(unit, stats);
     }
     for route in maritime {
-        b.import_sea(route)?;
+        b.import_sea(route, "transport_compact.json/maritime_rows")?;
     }
     b.import_naval_extensions()?;
     for river in rivers {
@@ -677,30 +680,76 @@ pub(super) fn load(
     b.bind_domestic();
     b.bind_external(&external);
     b.allocate_national_capacity(false);
-    let former_access: Vec<_> = b.segments.split_off(access_start).into_iter().map(|segment| {
+    let mut former_access: Vec<_> = b.segments.split_off(access_start).into_iter().map(|segment| {
         let evidence = b.catalogue.evidence.remove(&segment.id).expect("catalogued domestic access");
-        (segment, evidence)
+        (segment, evidence, ProfileVersion::BeforeNamedRail)
     }).collect();
 
     b.import_international_rail(sources, NAMED_RAIL)?;
+    let before_feeders = b.segments.len();
     b.bind_domestic();
     b.bind_external(&external);
     b.allocate_national_capacity(true);
-    let current_access: BTreeMap<_, _> = b.segments[access_start..].iter()
+    let former_ports: BTreeMap<_, _> = b.segments.iter().filter(|s| s.mode == TransportMode::PortTransfer)
+        .map(|s| (s.id.clone(), s.profile)).collect();
+    // Freeze the actual preceding opening, not the later total before redistribution.
+    let recent_access: Vec<_> = b.segments.split_off(before_feeders).into_iter().map(|segment| {
+        let evidence = b.catalogue.evidence.remove(&segment.id).expect("released domestic access");
+        (segment, evidence, ProfileVersion::BeforeMaritimeFeeders)
+    }).collect();
+    // If a link has become obsolete twice, retain the most recent released shape.
+    former_access.splice(0..0, recent_access);
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Feeders {
+        ports: Vec<(String, [f64; 2])>,
+        routes: Vec<Maritime>,
+    }
+    let feeders: Feeders = serde_json::from_slice(MARITIME_FEEDERS)?;
+    for (name, [lon, lat]) in feeders.ports {
+        if !(-180.0..=180.0).contains(&lon) || !(-90.0..=90.0).contains(&lat)
+            || b.positions.insert(key(&name), [lon, lat]).is_some()
+        {
+            return Err(invalid("invalid or repeated maritime feeder port position"));
+        }
+    }
+    for route in feeders.routes {
+        b.import_sea(route, "maritime_feeders_1900.json/routes")?;
+    }
+    let feeder_access_start = b.segments.len();
+    b.bind_domestic();
+    b.bind_external(&external);
+    b.allocate_national_capacity(true);
+    for segment in b.segments.iter().filter(|s| s.mode == TransportMode::PortTransfer) {
+        if let Some(&profile) = former_ports.get(&segment.id).filter(|&&p| p != segment.profile) {
+            b.catalogue.remember_profile(segment.id.clone(), HistoricalProfile {
+                version: ProfileVersion::BeforeMaritimeFeeders, profile,
+                prototype_only: segment.prototype_only,
+            });
+        }
+    }
+    let current_access: BTreeMap<_, _> = b.segments[feeder_access_start..].iter()
         .filter(|segment| segment.mode == TransportMode::Domestic)
         .map(|segment| (segment.id.clone(), segment.profile)).collect();
     let mut retired = Vec::new();
-    for (segment, origin) in former_access {
+    let mut retired_ids = BTreeSet::new();
+    for (segment, origin, version) in former_access {
         match current_access.get(&segment.id) {
             Some(&profile) if profile != segment.profile => {
                 b.catalogue.remember_profile(segment.id.clone(), HistoricalProfile {
-                    version: ProfileVersion::BeforeNamedRail,
+                    version,
                     profile: segment.profile,
                     prototype_only: false,
                 });
             }
             Some(_) => {}
-            None => retired.push((segment, origin)),
+            None if retired_ids.insert(segment.id.clone()) => retired.push((segment, origin)),
+            None => {
+                b.catalogue.remember_profile(segment.id.clone(), HistoricalProfile {
+                    version, profile: segment.profile, prototype_only: segment.prototype_only,
+                });
+            }
         }
     }
     for (id, historical) in super::profile_history::port_profiles()? {
@@ -1159,7 +1208,7 @@ impl Builder {
         Ok(())
     }
 
-    fn import_sea(&mut self, sea: Maritime) -> io::Result<()> {
+    fn import_sea(&mut self, sea: Maritime, table: &str) -> io::Result<()> {
         if sea.mode != "steamship"
             || sea.duration_days == 0
             || sea.capacity_index == 0
@@ -1174,7 +1223,7 @@ impl Builder {
             )));
         }
         let source = format!(
-            "transport_compact.json/maritime_rows/{} ({} days, capacity index {})",
+            "{table}/{} ({} days, capacity index {})",
             sea.corridor_id, sea.duration_days, sea.capacity_index
         );
         let origin = evidence(

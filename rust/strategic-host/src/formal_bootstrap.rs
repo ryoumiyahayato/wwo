@@ -472,6 +472,7 @@ pub struct InitialWorld {
     resource_clues: resource_intel::ResourceClues,
     navy: navy::NavyBook,
     land_battle_history: Vec<WorldLandBattle>,
+    retired_land_battles: battle::LandBattleArchive,
     parcel_revision: u64,
 }
 

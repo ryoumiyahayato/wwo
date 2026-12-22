@@ -1,7 +1,7 @@
 //! The active world's time boundaries and cross-domain settlement order.
 use super::{formal_character, invalid, GameClock, InitialWorld, PersonalActivity, MINUTES_PER_DAY};
 use crate::formal_character::DayActivity;
-use std::{collections::BTreeMap, io};
+use std::{collections::{BTreeMap, BTreeSet}, io};
 
 #[cfg(test)]
 #[path = "formal_settlement_tests.rs"]
@@ -451,23 +451,21 @@ impl InitialWorld {
         let day = u32::try_from(boundary.current_day()).map_err(|_| invalid("unsupported formal character date"))?;
         #[cfg(any(test, feature = "baseline-profile"))]
         let mut measure = day_measurement::start();
-        let work = self.work.booked_workers().map(|person| {
-            let job = self.work.contract(&self.work_opening, person).expect("booking has a live contract");
-            (person.clone(), job.id.clone())
-        }).collect::<BTreeMap<_, _>>();
-        let period = self.activities.work_injury_interval;
-        let injury = (self.opening_language().is_some() && work.contains_key(&self.player)
-            && day.wrapping_mul(17).wrapping_add(9) % period == 0)
-            .then_some((self.activities.work_injury_damage, self.activities.work_injury_permanent_loss));
         let booking = self.scheduled_activity();
         let lesson = if booking == Some(PersonalActivity::Lesson) {
             self.lesson_language().map(|language| (language, self.activities.lesson_effort,
                 format!("reading-room:{}:{day}", self.player().place_id)))
         } else { None };
+        let mut work = BTreeMap::new();
         for worker in self.work.booked_workers() {
             let job = self.work.contract(&self.work_opening, worker).expect("booking has a live contract");
             self.wages.record_shift(worker, job, i64::from(day), &self.ledger)?;
+            work.insert(worker.clone(), job.id.clone());
         }
+        let period = self.activities.work_injury_interval;
+        let injury = (self.opening_language().is_some() && work.contains_key(&self.player)
+            && day.wrapping_mul(17).wrapping_add(9) % period == 0)
+            .then_some((self.activities.work_injury_damage, self.activities.work_injury_permanent_loss));
         let player_active = !self.service.field_duty(&self.player).is_some_and(|d| d.condition == crate::formal_service::DutyCondition::Captured);
         self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted, player_active)?;
         for (issuer, due) in self.wages.military_pay_due(i64::from(day)) {
@@ -508,12 +506,12 @@ impl InitialWorld {
         // including shortfalls after an unaffordable local purchase.
         // A completed or cancelled action still occupied part of this day.
         // Aggregate once for the roster rather than scanning history per person.
-        let mut action_minutes = BTreeMap::<String, i64>::new();
+        let mut action_minutes = BTreeMap::<&str, i64>::new();
         for action in self.character_action_records() {
             let start = action.start_minute.max(minute - MINUTES_PER_DAY);
             let end = action.completed_minute.unwrap_or(action.end_minute).min(minute);
             if end > start {
-                *action_minutes.entry(action.actor.clone()).or_default() += end - start;
+                *action_minutes.entry(action.actor.as_str()).or_default() += end - start;
             }
         }
         // Settle civilians' uncommitted time as rest from this day's actual
@@ -531,27 +529,26 @@ impl InitialWorld {
                 let lesson_minutes = if person == &self.player && lesson.is_some() {
                     self.activities.lesson_hours * super::MINUTES_PER_HOUR
                 } else { 0 };
-                let committed_action = action_minutes.get(person).copied().unwrap_or(0);
+                let committed_action = action_minutes.get(person.as_str()).copied().unwrap_or(0);
                 ((MINUTES_PER_DAY - work_minutes - lesson_minutes - committed_action).clamp(0, MINUTES_PER_DAY)
                     * 1000 / MINUTES_PER_DAY) as u16
             };
-            (person.clone(), rest)
+            (person.as_str(), rest)
         }).collect();
-        let medical_care_by_person = self.identities.keys().map(|person| (person.clone(), 0)).collect();
         let activity = DayActivity {
             work, lesson, injury,
             nutrition: None,
             nutrition_by_person,
             rest_by_person,
-            medical_care_by_person,
+            medical_care_known_zero: true,
             settled_meal_purchases,
         };
         let character = formal_character::advance_opening_day(
             &self.player, &self.identities, day, &self.character, activity,
         ).map_err(io::Error::other)?;
+        let deaths: BTreeSet<_> = character.deaths.iter().map(|notice| notice.person_id.as_str()).collect();
         for death in &character.deaths {
-            self.settle_death_with_roll(&death.person_id, minute, |id|
-                character.deaths.iter().any(|notice| notice.person_id == id))?;
+            self.settle_death_with_roll(&death.person_id, minute, |id| deaths.contains(id))?;
         }
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 3);

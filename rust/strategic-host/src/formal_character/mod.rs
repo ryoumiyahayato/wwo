@@ -222,11 +222,11 @@ pub(crate) fn restore_native_identities(
 }
 
 #[derive(Default)]
-pub(crate) struct DayActivity {
+pub(crate) struct DayActivity<'a> {
     pub work: BTreeMap<String, String>,
     pub lesson: Option<(Language, u16, String)>,
-    pub rest_by_person: BTreeMap<String, u16>,
-    pub medical_care_by_person: BTreeMap<String, u16>,
+    pub rest_by_person: BTreeMap<&'a str, u16>,
+    pub medical_care_known_zero: bool,
     pub nutrition: Option<u16>,
     pub nutrition_by_person: BTreeMap<String, u16>,
     pub settled_meal_purchases: BTreeSet<String>,
@@ -234,7 +234,7 @@ pub(crate) struct DayActivity {
 }
 
 pub(crate) fn advance_opening_day(
-    player: &str, people: &BTreeMap<String, Identity>, day: u32, previous: &CharacterOutput, activity: DayActivity,
+    player: &str, people: &BTreeMap<String, Identity>, day: u32, previous: &CharacterOutput, activity: DayActivity<'_>,
 ) -> Result<CharacterOutput> {
     let mut input = RuntimeRequest::new("day", player, people, day);
     input.activity = Some(&activity);
@@ -301,7 +301,7 @@ struct RuntimeRequest<'a> {
     nutrition: Option<&'a BTreeMap<String, u16>>,
     work: Option<&'a BTreeSet<String>>,
     quote: Option<&'a Quote>,
-    activity: Option<&'a DayActivity>,
+    activity: Option<&'a DayActivity<'a>>,
     political_death: Option<(&'a str, &'a str)>,
 }
 
@@ -336,7 +336,7 @@ impl CharacterHost for RuntimeRequest<'_> {
                 })
             }).or_else(|| self.nutrition.and_then(|nutrition| nutrition.get(id).copied())),
             rest: self.activity.and_then(|activity| activity.rest_by_person.get(id).copied()),
-            medical_care: self.activity.and_then(|activity| activity.medical_care_by_person.get(id).copied()),
+            medical_care: self.activity.and_then(|activity| activity.medical_care_known_zero.then_some(0)),
             ..ObservedConditions::default()
         })
     }

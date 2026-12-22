@@ -23,6 +23,15 @@ impl TryFrom<Value> for WorldSnapshot {
     }
 }
 
+/// Format marker for authoritative current AdminStateRecord ownership. The
+/// sparse counters preserve effective civic cursors, not departed battle rows.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct DistrictControlCheckpoint {
+    version: u8,
+    battle_controls: BTreeMap<AdminId, usize>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WorldSnapshotData {
@@ -38,6 +47,8 @@ struct WorldSnapshotData {
     finance: finance::Finance,
     #[serde(default)]
     admin_state: Vec<crate::administrative::AdminStateRecord>,
+    #[serde(default)]
+    district_control_checkpoint: Option<DistrictControlCheckpoint>,
     #[serde(default)]
     organization_members: Option<OrganizationMembers>,
     #[serde(default)]
@@ -131,6 +142,8 @@ struct WorldSnapshotData {
     navy: Option<navy::NavyBook>,
     #[serde(default)]
     land_battle_history: Vec<WorldLandBattle>,
+    #[serde(default)]
+    retired_land_battles: super::battle::LandBattleArchive,
 }
 
 #[derive(Deserialize)]
@@ -204,6 +217,9 @@ impl InitialWorld {
             "land_battle_history": self.land_battle_history,
         });
         snapshot["technology_v2"] = serde_json::json!(&self.technology_v2);
+        if !self.retired_land_battles.is_empty() {
+            snapshot["retired_land_battles"] = serde_json::json!(&self.retired_land_battles);
+        }
         snapshot["org_registry"] = serde_json::json!(&self.org_registry);
         snapshot["mineral_version"] = serde_json::json!(1);
         snapshot["minerals"] = serde_json::json!(self.minerals().snapshot());
@@ -231,6 +247,10 @@ impl InitialWorld {
             snapshot["character_engine"] = serde_json::json!(&self.character_engine);
         }
         if let Some(id)=&self.opening_appointment { snapshot["opening_appointment"] = Value::String(id.clone()); }
+        snapshot["district_control_checkpoint"] = serde_json::json!({
+            "version": 1,
+            "battle_controls": self.administrative_state.battle_control_by_district(),
+        });
         if !self.administrative_state.is_empty() {
             snapshot["admin_state"] = serde_json::json!(self.administrative_opening.records(&self.administrative_state));
         }
@@ -405,9 +425,29 @@ impl WorldBootstrap {
         let minute = clock.snapshot().total_minutes;
         let migrate_organizations = saved.organization_members.is_none();
         world.organization_members = saved.organization_members.unwrap_or_default();
+        saved.retired_land_battles.validate(clock)?;
         let battle_changes = || saved.land_battle_history.iter()
             .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change);
-        world.restore_territory(saved.admin_state, battle_changes())?;
+        let checkpointed_control = saved.district_control_checkpoint.is_some();
+        if let Some(checkpoint) = saved.district_control_checkpoint {
+            if checkpoint.version != 1 {
+                return Err(invalid("unknown district control checkpoint version"));
+            }
+            saved.retired_land_battles.validate_report_window(&saved.land_battle_history)?;
+            let deployed = saved.land_battle.as_ref().map_or(0, |b| b.id);
+            let former_controls = checkpoint.battle_controls.values()
+                .try_fold(0u64, |sum, &count| sum.checked_add(u64::try_from(count).ok()?));
+            let mut recent = BTreeMap::<AdminId, usize>::new();
+            for change in battle_changes() { *recent.entry(change.admin_id).or_default() += 1; }
+            if former_controls.is_none_or(|total| total > deployed) || recent.iter().any(|(id, &n)|
+                checkpoint.battle_controls.get(id).is_none_or(|&total| n > total))
+            {
+                return Err(invalid("district control checkpoint disagrees with retained battle reports"));
+            }
+            world.restore_territory_checkpoint(saved.admin_state, checkpoint.battle_controls)?;
+        } else {
+            world.restore_territory(saved.admin_state, battle_changes())?;
+        }
         world.validate_estates()?;
         world.restore_constructed_enterprises()?;
         if world.enterprises.industry_materials_milli.is_none() {
@@ -439,8 +479,14 @@ impl WorldBootstrap {
             world.technology_v2 = technology_v2;
         }
         world.validate_method_technology()?;
-        let booked_technology = world.booked_transport_technology(battle_changes());
-        world.transport = Operations::restore_with_freight_technology(&world.sources, minute, saved.transport, booked_technology)?;
+        world.transport = if checkpointed_control {
+            // Booked profile, window and paid cargo/ledger checks are independent
+            // of which old fight happened to remain in the report window.
+            Operations::restore(&world.sources, minute, saved.transport)?
+        } else {
+            let booked_technology = world.booked_transport_technology(battle_changes());
+            Operations::restore_with_freight_technology(&world.sources, minute, saved.transport, booked_technology)?
+        };
         world.refresh_transport_technology();
         for (route, availability) in saved.transport_restrictions {
             world.transport.apply_access(&route, availability)?;
@@ -473,7 +519,10 @@ impl WorldBootstrap {
                 }
             }
         }
-        if let Some(navy) = saved.navy { world.navy = navy; }
+        if let Some(mut navy) = saved.navy {
+            navy.trim_encounters();
+            world.navy = navy;
+        }
         world.service = ServiceRoster::restore(saved.service, &world.population, |target|
             world.armies.contains_target(target) || known_service_target(target))?;
         world.validate_travel()?;
@@ -520,6 +569,7 @@ impl WorldBootstrap {
         report.extend(world.opening_technology_diagnostics());
         report.extend(world.opening_market_reference_diagnostics());
         if report.has_errors() { return Err(report.into_io()); }
+        world.retired_land_battles = saved.retired_land_battles;
         world.restore_land_battles(saved.land_battle, saved.land_battle_history)?;
         let invalid_booking = world.player_day.booking.is_some_and(|booking| {
             !world.player_alive() || world.work.booking(&world.player).is_some()
@@ -590,6 +640,10 @@ impl WorldBootstrap {
         world.validate_organization_activity()?;
         world.validate_enterprise_construction()?;
         world.validate_military_reserves()?;
+        // Validate legacy cohorts, domain effects and original event counts
+        // before reducing the report window.
+        world.compact_land_battle_reports();
+        world.trim_archived_landings();
         world.validate_ai_accounts()?;
         world.validate_counters()?;
         world.restore_historical_events(saved.historical_events, &saved.ledger)?;

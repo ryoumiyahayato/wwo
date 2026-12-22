@@ -569,6 +569,133 @@ impl InitialWorld {
         }
     }
 
+    /// A checkpointed slot persists the current administrative rows. Earlier
+    /// province flips no longer carry combat rosters solely to regenerate those
+    /// rows. The cumulative count per district is finite, and keeps the civic
+    /// order cursors meaningful without storing one entry per flip.
+    pub(in crate::formal_bootstrap) fn restore_territory_checkpoint(
+        &mut self, records: Vec<AdminStateRecord>, counts: BTreeMap<AdminId, usize>,
+    ) -> io::Result<()> {
+        if counts.is_empty() {
+            // Every civic order is still fully replayable when no battle changed control.
+            return self.restore_territory(records, std::iter::empty());
+        }
+        let saved = std::mem::take(&mut self.organization_members.territory);
+        let directory = &self.organization_directory;
+        let opening = &self.administrative_opening.initial;
+        let mut projected = Arc::clone(opening);
+        let mut history = TerritorialHistory::default();
+        let now = self.clock.snapshot().total_minutes;
+        if !Arc::make_mut(&mut projected).restore_battle_control_counts(counts) {
+            return Err(invalid("invalid district control checkpoint counters"));
+        }
+        let mut minute = 0;
+        let mut battle_cursor = 0;
+        for event in saved.events {
+            if !(minute..=now).contains(&event.minute) || !event.order.valid()
+                || history.by_id.contains_key(&event.order.id)
+                || !(battle_cursor..=projected.battle_control_count()).contains(&event.battle_controls_before)
+            {
+                return Err(invalid("invalid checkpointed civic order chronology"));
+            }
+            minute = event.minute;
+            battle_cursor = event.battle_controls_before;
+            if event.rejected {
+                if !event.changes.is_empty() { return Err(invalid("rejected civic order has effects")); }
+                history.record(event);
+                continue;
+            }
+
+            let (regions, from, to, founded) = match &event.order.change {
+                TerritorialChange::Initialize { regions, controller } => match controller {
+                    InitialController::Existing(to) => (Some(regions), None, to, None),
+                    InitialController::Founded(seed) => (Some(regions), None, &seed.id, Some(seed)),
+                },
+                TerritorialChange::Transfer { regions, from, to } => (Some(regions), Some(from), to, None),
+                TerritorialChange::Secede { regions, from, founded } =>
+                    (Some(regions), Some(from), &founded.id, Some(founded)),
+                TerritorialChange::Merge { from, into } => (None, Some(from), into, None),
+            };
+            let new_identity = match founded {
+                Some(seed) => seed.id.strip_prefix("organization:gov_").is_some_and(local_id)
+                    && seed.id.len() <= 240 && !seed.name.trim().is_empty() && seed.name.len() <= 240
+                    && !directory.rows.contains_key(to) && !directory.governments.contains(to)
+                    && !history.founded.contains_key(to),
+                None => history.active(&directory.governments, to),
+            };
+            let changes: BTreeSet<_> = event.changes.iter().map(|change| change.admin_id).collect();
+            let known_exclusion = |id: AdminId| !projected.battle_control_by_district().contains_key(&id);
+            if !new_identity || from.is_some_and(|old| old == to || !history.active(&directory.governments, old))
+                || changes.is_empty() || event.changes.len() != changes.len()
+                || !event.changes.windows(2).all(|w| w[0].admin_id < w[1].admin_id)
+                || regions.is_some_and(|r| *r != changes)
+                || from.is_some_and(|old| match &event.order.change {
+                    TerritorialChange::Merge { .. } => projected.controlled_by(old)
+                        .any(|id| known_exclusion(id) && !changes.contains(&id)),
+                    TerritorialChange::Secede { .. } =>
+                        !projected.controlled_by(old).any(|id| !changes.contains(&id))
+                        && !projected.battle_control_by_district().keys().any(|id| !changes.contains(id)),
+                    _ => false,
+                })
+                || event.changes.iter().any(|change| change.previous_controller.as_ref() != from
+                    || Some(&change.controller) != Some(to) || change.occupation != event.order.occupation
+                    || opening.get(change.admin_id).is_none()
+                    || known_exclusion(change.admin_id) && projected.get(change.admin_id).is_none_or(|row|
+                        row.controlling_government_org_id != change.previous_controller || row.occupation != change.previous_occupation))
+            {
+                return Err(invalid("invalid checkpointed civic order effects"));
+            }
+
+            let rows = Arc::make_mut(&mut projected);
+            for change in &event.changes {
+                rows.set_control(change.admin_id, &change.controller, change.occupation);
+            }
+            if let Some(seed) = founded {
+                history.founded.insert(seed.id.clone(), PoliticalOrganization {
+                    identity: seed.clone(), opening_polity_id: None,
+                    predecessor: from.cloned(), founded_minute: minute,
+                });
+            }
+            if let TerritorialChange::Merge { from, into } = &event.order.change {
+                history.successors.insert(from.clone(), into.clone());
+                rows.retire_government(from);
+            }
+            history.record(event);
+        }
+        let mut remaining: BTreeSet<_> = projected.battle_control_by_district().keys().copied().collect();
+        for record in &records {
+            let expected = projected.get(record.admin_id)
+                .ok_or_else(|| invalid("control checkpoint references an unknown district"))?;
+            if remaining.remove(&record.admin_id) {
+                let Some(owner) = record.state.controlling_government_org_id.as_deref() else {
+                    return Err(invalid("a captured district lacks a controller"));
+                };
+                if record.state.occupation == Occupation::Unknown || history.successors.contains_key(owner)
+                    || (!history.active(&directory.governments, owner) && !opening.has_controller(owner))
+                {
+                    return Err(invalid("a captured district has invalid current authority"));
+                }
+            } else if expected.controlling_government_org_id != record.state.controlling_government_org_id
+                || expected.occupation != record.state.occupation
+            {
+                return Err(invalid("an untouched district disagrees with civic history"));
+            }
+        }
+        if !remaining.is_empty() {
+            return Err(invalid("captured districts lack current state"));
+        }
+        let state = Arc::new(self.administrative_opening.merge(&projected, records)?);
+        if !self.organization_members.territorial_schedule.is_empty() {
+            history.clone().validate_schedule(
+                directory, opening, Arc::clone(&state), &self.organization_members.territorial_schedule, now, None,
+            )?;
+        }
+        self.administrative_state = state;
+        self.administrative_markets = None;
+        self.organization_members.territory = history;
+        Ok(())
+    }
+
     pub(in crate::formal_bootstrap) fn restore_territory<'a>(
         &mut self, mut records: Vec<AdminStateRecord>, battles: impl Iterator<Item = &'a BattleControlChange>,
     ) -> io::Result<()> {

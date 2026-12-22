@@ -11,6 +11,7 @@ use std::{collections::BTreeSet, io};
 pub(super) enum ProfileVersion {
     UnsplitNationalAccess,
     BeforeNamedRail,
+    BeforeMaritimeFeeders,
     PrototypeMap,
     FormerPrototypeShippingDistance,
     UnsplitPorts,

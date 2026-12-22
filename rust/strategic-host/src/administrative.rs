@@ -194,6 +194,7 @@ pub struct AdminStateTable {
     commodity_id: Option<String>,
     market_price_range: Option<MarketPriceRange>,
     battle_control_count: usize,
+    battle_control_by_district: BTreeMap<AdminId, usize>,
     retired_governments: BTreeSet<String>,
 }
 
@@ -454,6 +455,7 @@ impl AdministrativeOpening {
         }).collect();
         let mut merged = AdminStateTable::from_records(records, size, |_, _| true)?;
         merged.battle_control_count = current.battle_control_count;
+        merged.battle_control_by_district.clone_from(&current.battle_control_by_district);
         merged.retired_governments = current.retired_governments.clone();
         Ok(merged)
     }
@@ -641,6 +643,19 @@ impl AdminStateTable {
 
     pub(crate) fn battle_control_count(&self) -> usize { self.battle_control_count }
 
+    pub(crate) fn battle_control_by_district(&self) -> &BTreeMap<AdminId, usize> { &self.battle_control_by_district }
+
+    pub(crate) fn restore_battle_control_counts(&mut self, counts: BTreeMap<AdminId, usize>) -> bool {
+        let total = counts.iter().try_fold(0usize, |sum, (&id, &count)| {
+            if count == 0 || self.get(id).is_none() { return None; }
+            sum.checked_add(count)
+        });
+        let Some(total) = total.filter(|&count| count < usize::MAX) else { return false };
+        self.battle_control_count = total;
+        self.battle_control_by_district = counts;
+        true
+    }
+
     pub(crate) fn retire_government(&mut self, organization: &str) {
         self.retired_governments.insert(organization.to_owned());
     }
@@ -666,9 +681,11 @@ impl AdminStateTable {
         {
             return false;
         }
+        let Some(next) = table.battle_control_count.checked_add(1) else { return false };
         let table = Arc::make_mut(table);
         table.set_control(id, &change.controlling_government_org_id, Occupation::Occupied);
-        table.battle_control_count += 1;
+        table.battle_control_count = next;
+        *table.battle_control_by_district.entry(id).or_default() += 1;
         true
     }
 

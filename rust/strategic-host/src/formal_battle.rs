@@ -215,6 +215,73 @@ fn contains_objective(deployment: MilitaryCell, objective: MilitaryCell) -> bool
         && std::iter::successors(Some(objective), |cell| cell.parent()).any(|cell| cell == deployment)
 }
 
+const BATTLE_REPORT_WINDOW: usize = 60;
+
+/// Keep causal state after a detailed combat roster leaves the report window.
+/// County flips live in current district control, not in report history.
+/// Parcel snapshots are keyed by physical parcel; the
+/// sparse count checkpoints correspond only to existing occupancy starts.
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct LandBattleArchive {
+    through_id: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    parcels: Vec<ParcelBattleSnapshot>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    landings: BTreeMap<u64, ArchivedLandingBattle>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ParcelBattleSnapshot {
+    latest: CityParcelBattleEvent,
+    events: usize,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    at_occupancy: BTreeMap<i64, usize>,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ArchivedLandingBattle {
+    pub(super) cell: MilitaryCell,
+    pub(super) ended_minute: i64,
+}
+
+impl LandBattleArchive {
+    pub(super) fn is_empty(&self) -> bool { self.through_id == 0 }
+
+    fn parcel(&self, parcel: &CityParcelId) -> Option<&ParcelBattleSnapshot> {
+        self.parcels.binary_search_by(|p| p.latest.parcel.cmp(parcel))
+            .ok().map(|index| &self.parcels[index])
+    }
+
+    pub(super) fn validate_report_window(&self, history: &[WorldLandBattle]) -> io::Result<()> {
+        if history.len() > BATTLE_REPORT_WINDOW || history.iter().any(|b| b.id <= self.through_id) {
+            return Err(invalid("checkpointed land battle reports exceed their retained window"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn validate(&self, clock: GameClock) -> io::Result<()> {
+        let now = clock.snapshot().total_minutes;
+        let valid_time = |at| GameClock::restore(at).is_ok_and(|t| clock.fixed_steps_since(t) >= 0);
+        if self.through_id.checked_add(1).is_none()
+            || self.is_empty() && (!self.parcels.is_empty() || !self.landings.is_empty())
+            || self.parcels.windows(2).any(|w| w[0].latest.parcel >= w[1].latest.parcel)
+            || self.parcels.iter().any(|p| p.events == 0 || p.events == usize::MAX || p.latest.parcel.city_id.trim().is_empty()
+                || !valid_time(p.latest.at) || !matches!(p.latest.building, BuildingState::Damaged | BuildingState::Standing)
+                || p.at_occupancy.iter().any(|(time, count)| !(0..p.latest.at.total_minutes).contains(time)
+                    || *count >= p.events)
+                || !p.at_occupancy.values().is_sorted())
+            || self.landings.iter().any(|(&id, l)| id == 0 || id > self.through_id
+                || !l.cell.is_valid() || !(0..=now).contains(&l.ended_minute))
+        {
+            return Err(invalid("invalid saved retired battle state"));
+        }
+        Ok(())
+    }
+}
+
 impl InitialWorld {
     pub fn land_battle_record(&self) -> Option<&WorldLandBattle> { self.land_battle.as_ref() }
 
@@ -316,9 +383,14 @@ impl InitialWorld {
         {
             return Err(io::Error::other("invalid land exercise deployment"));
         }
-        if let Some(previous) = self.land_battle.take() { self.land_battle_history.push(previous); }
+        let id = self.land_battle.as_ref().map_or(Some(1), |old| old.id.checked_add(1))
+            .ok_or_else(|| invalid("land battle identifier overflow"))?;
+        if let Some(previous) = self.land_battle.take() {
+            self.land_battle_history.push(previous);
+            self.compact_land_battle_reports();
+        }
         self.land_battle = Some(WorldLandBattle {
-            id: self.land_battle_history.len() as u64 + 1,
+            id,
             region: cell.region(),
             deployment_cell: Some(cell),
             started_minute: Some(self.clock.snapshot().total_minutes),
@@ -544,9 +616,19 @@ impl InitialWorld {
         }
     }
 
-    pub(super) fn city_parcel_battle_events<'a>(&'a self, parcel: &'a CityParcelId) -> impl DoubleEndedIterator<Item = &'a CityParcelBattleEvent> {
+    fn recent_parcel_battle_events<'a>(&'a self, parcel: &'a CityParcelId)
+        -> impl DoubleEndedIterator<Item = &'a CityParcelBattleEvent> {
         self.land_battle_history.iter().chain(self.land_battle.iter())
             .flat_map(|record| record.parcel_events.iter()).filter(move |event| &event.parcel == parcel)
+    }
+
+    pub(super) fn city_parcel_battle_event_count(&self, parcel: &CityParcelId, through: Option<i64>) -> usize {
+        let retired = self.retired_land_battles.parcel(parcel).map_or(0, |p| match through {
+            Some(at) if at < p.latest.at.total_minutes => p.at_occupancy.get(&at).copied().unwrap_or(0),
+            _ => p.events,
+        });
+        retired.saturating_add(self.recent_parcel_battle_events(parcel)
+            .take_while(|event| through.is_none_or(|at| event.at.total_minutes <= at)).count())
     }
 
     pub fn city_parcel_is_damaged(&self, parcel: &CityParcelId) -> bool {
@@ -555,12 +637,88 @@ impl InitialWorld {
             .or_else(|| self.military_reserve_uses().find(|(_, row)| &row.parcel == parcel && row.released.is_none())
                 .map(|(_, row)| (row.prior_parcel_events, row.occupied_minute)));
         let (skip, start) = occupancy.unwrap_or((0, 0));
-        self.city_parcel_battle_events(parcel).skip(skip).last().is_some_and(|event|
+        let count = self.city_parcel_battle_event_count(parcel, None);
+        count > skip && self.city_parcel_battle_event(parcel).is_some_and(|event|
             event.at.total_minutes >= start && event.building == BuildingState::Damaged)
     }
 
     pub fn city_parcel_battle_event<'a>(&'a self, parcel: &'a CityParcelId) -> Option<&'a CityParcelBattleEvent> {
-        self.city_parcel_battle_events(parcel).next_back()
+        self.recent_parcel_battle_events(parcel).next_back()
+            .or_else(|| self.retired_land_battles.parcel(parcel).map(|p| &p.latest))
+    }
+
+    pub(super) fn historic_battle_id(&self, id: u64) -> bool {
+        id <= self.land_battle_history.last().map_or(self.retired_land_battles.through_id, |b| b.id)
+    }
+
+    pub(super) fn archived_landing_battle(&self, id: u64) -> Option<ArchivedLandingBattle> {
+        self.retired_land_battles.landings.get(&id).copied()
+    }
+
+    pub(super) fn trim_archived_landings(&mut self) {
+        if self.retired_land_battles.landings.is_empty() { return; }
+        let live: BTreeSet<_> = self.amphibious_landings().values().filter(|row| matches!(
+            row.status,
+            super::navy::LandingStatus::Withdrawing | super::navy::LandingStatus::Captured | super::navy::LandingStatus::Interned,
+        )).filter_map(|row| row.battle_id).collect();
+        self.retired_land_battles.landings.retain(|id, _| live.contains(id));
+    }
+
+    pub(super) fn compact_land_battle_reports(&mut self) {
+        let retired_through = self.retired_land_battles.through_id;
+        // Transitional readers retained some previously archived control rows
+        // for old territory replay. Native checkpoints already own those effects.
+        self.land_battle_history.retain(|b| b.id > retired_through);
+        let discard = self.land_battle_history.len().saturating_sub(BATTLE_REPORT_WINDOW);
+        if discard == 0 { return; }
+        let through_id = self.land_battle_history[discard - 1].id;
+        let mut starts = BTreeMap::<CityParcelId, BTreeSet<i64>>::new();
+        for record in self.construction_records() {
+            if let Some(start) = record.transitions.first() {
+                starts.entry(record.project.parcel.clone()).or_default().insert(start.minute);
+            }
+        }
+        for (_, reserve) in self.military_reserve_uses() {
+            starts.entry(reserve.parcel.clone()).or_default().insert(reserve.occupied_minute);
+        }
+        let referenced_landings: BTreeSet<_> = self.amphibious_landings().values().filter(|row| matches!(
+            row.status,
+            super::navy::LandingStatus::Withdrawing | super::navy::LandingStatus::Captured | super::navy::LandingStatus::Interned,
+        )).filter_map(|row| row.battle_id).collect();
+        let archive = &mut self.retired_land_battles;
+        archive.landings.retain(|id, _| referenced_landings.contains(id));
+        for mut battle in self.land_battle_history.drain(..discard) {
+            if referenced_landings.contains(&battle.id) && battle.battle.outcome.is_some() && battle.control_change.is_none() {
+                archive.landings.insert(battle.id, ArchivedLandingBattle {
+                    cell: battle.cell(), ended_minute: battle.ended_minute.unwrap_or(0),
+                });
+            }
+            for event in std::mem::take(&mut battle.parcel_events) {
+                let time = event.at.total_minutes;
+                let index = archive.parcels.binary_search_by(|p| p.latest.parcel.cmp(&event.parcel));
+                match index {
+                    Ok(index) => {
+                        let p = &mut archive.parcels[index];
+                        let keys = starts.get(&event.parcel);
+                        p.at_occupancy.retain(|at, _| keys.is_some_and(|keys| keys.contains(at)));
+                        if let Some(keys) = keys.filter(|_| p.latest.at.total_minutes <= time) {
+                            for &at in keys.range(p.latest.at.total_minutes..time) {
+                                p.at_occupancy.insert(at, p.events);
+                            }
+                        }
+                        p.events += 1;
+                        p.latest = event;
+                    }
+                    Err(index) => {
+                        // Before the first ever effect, the inferred count is zero.
+                        archive.parcels.insert(index, ParcelBattleSnapshot {
+                            latest: event, events: 1, at_occupancy: BTreeMap::new(),
+                        });
+                    }
+                }
+            }
+        }
+        archive.through_id = through_id;
     }
 
     /// Called by the formal construction system after repair work completes.
@@ -584,15 +742,32 @@ impl InitialWorld {
     pub(super) fn restore_land_battles(
         &mut self, mut current: Option<WorldLandBattle>, mut history: Vec<WorldLandBattle>,
     ) -> io::Result<()> {
+        let through = self.retired_land_battles.through_id;
+        let mut previous_control_id = 0;
+        let mut last_recent_id = through;
+        let historical_count = history.len();
         for (index, battle) in history.iter_mut().chain(current.iter_mut()).enumerate() {
-            if !battle.restore(index as u64 + 1, self.clock) { return Err(invalid("invalid saved land battle")); }
+            let expected = if through != 0 && battle.id <= through {
+                if index == historical_count || battle.id <= previous_control_id || last_recent_id != through
+                    || battle.control_change.is_none() || !battle.parcel_events.is_empty()
+                {
+                    return Err(invalid("invalid saved retained battle-control record"));
+                }
+                previous_control_id = battle.id;
+                battle.id
+            } else {
+                last_recent_id = last_recent_id.checked_add(1)
+                    .ok_or_else(|| invalid("invalid saved land battle identifier"))?;
+                last_recent_id
+            };
+            if !battle.restore(expected, self.clock) { return Err(invalid("invalid saved land battle")); }
             if battle.engagement.as_ref().is_some_and(|engagement| self.administrative_state.get(engagement.admin_id).is_none())
                 || battle.contested.iter().any(|&id| !self.administrative_state.get(id).is_some_and(|row| row.contested))
             {
                 return Err(invalid("saved land engagement references inconsistent administration"));
             }
         }
-        if history.iter().any(|state| state.battle.outcome.is_none()) || (current.is_none() && !history.is_empty()) {
+        if history.iter().any(|state| state.battle.outcome.is_none()) || (current.is_none() && (!history.is_empty() || !self.retired_land_battles.is_empty())) {
             return Err(invalid("inconsistent land battle history"));
         }
         self.land_battle = current;

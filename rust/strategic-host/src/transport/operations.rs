@@ -163,6 +163,10 @@ impl ServiceCapacity {
     }
 }
 
+// Sum of the 27 retired transport allowances in the frozen legacy catalogue
+// (formal_tech::LEGACY_BOOKED_TRANSPORT_BP). Never a live quote allowance.
+const MAX_BOOKED_LEGACY_BP: u16 = 2160;
+
 #[derive(Serialize, Deserialize)]
 struct Reservation {
     plan: Plan,
@@ -176,6 +180,10 @@ struct Reservation {
     // turns the ship back from its actual position, not from the departure port.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     intercepted_at: Option<i64>,
+    // A legacy save may have paid for a directional slot under a released
+    // technology allowance. Store that provenance on the occupied leg only.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    booked_legacy_bp: BTreeMap<usize, u16>,
 }
 
 impl Reservation {
@@ -562,7 +570,7 @@ impl Operations {
             let pool = berth_pools.get_mut(key).expect("bound port berth pool");
             pool.slots = pool.slots.checked_add(extra).ok_or_else(|| invalid("存档港口泊位数超限。"))?;
         }
-        let mut operations = Self { steam, berth_edges, berth_pools, aboard: vec![[0; 4]; network.segments.len()], calendars: (0..network.segments.len()).map(|_| CapacityCalendar::default()).collect(), network, freight_technology, state, incoming, trade_events: BTreeSet::new(), bulk_routes: Default::default(), bulk_trees: BTreeMap::new(), merchant_trees: BTreeMap::new(), fleet_limits: Vec::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, freight_booking_revision: 0, now };
+        let mut operations = Self { steam, berth_edges, berth_pools, aboard: vec![[0; 4]; network.segments.len()], calendars: (0..network.segments.len()).map(|_| CapacityCalendar::default()).collect(), network, freight_technology: Vec::new(), state, incoming, trade_events: BTreeSet::new(), bulk_routes: Default::default(), bulk_trees: BTreeMap::new(), merchant_trees: BTreeMap::new(), fleet_limits: Vec::new(), freight_catchments, freight_rates: RwLock::default(), occupied: BTreeMap::new(), visible: BTreeSet::new(), events: BTreeSet::new(), freight_movement_revision: 0, freight_booking_revision: 0, now };
         operations.restore_fleet(now)?;
         if operations.state.next_id == 0 {
             return Err(invalid("运输预约编号无效。"));
@@ -590,6 +598,7 @@ impl Operations {
             if reservation.freight && reservation.traffic == Traffic::Passenger { reservation.traffic = Traffic::PlayerFreight; }
             if reservation.freight == reservation.traffic.seats() { return Err(invalid("存档运输服务与载荷种类不符。")); }
         }
+        let mut grandfathered = Vec::new();
         for (&id, reservation) in &operations.state.reservations {
             if reservation.traffic.visible() { operations.visible.insert(id); }
             operations.validate_plan_profiles(&reservation.plan, true, None)?;
@@ -613,6 +622,10 @@ impl Operations {
             };
             if id == 0 || id >= operations.state.next_id || !status_valid || !interception_valid
                 || (reservation.stop_at_next && reservation.status != Status::Moving)
+                || reservation.booked_legacy_bp.iter().any(|(&index, &bp)| {
+                    bp == 0 || bp > MAX_BOOKED_LEGACY_BP || index >= count
+                        || !reservation.plan.service_limits || !reservation.occupies(index)
+                })
             {
                 return Err(invalid("存档运输预约状态无效。"));
             }
@@ -623,7 +636,20 @@ impl Operations {
             for (index, window) in reservation.plan.windows.iter().enumerate() {
                 if reservation.occupies(index) {
                     let leg = &reservation.plan.route.legs[index];
-                    if !operations.fits_reserved(leg, *window, reservation.plan.load, reservation.traffic, reservation.plan.service_limits) {
+                    let recorded = reservation.booked_legacy_bp.get(&index).copied().unwrap_or(0);
+                    let bp = if freight_technology.is_empty() || !reservation.plan.service_limits {
+                        recorded
+                    } else {
+                        let released = operations.network.node_ids.get(&leg.from)
+                            .and_then(|&node| freight_technology.get(node)).copied().unwrap_or(0);
+                        let released = u16::try_from(released).ok()
+                            .filter(|bp| *bp <= MAX_BOOKED_LEGACY_BP && *bp >= recorded)
+                            .ok_or_else(|| invalid("存档运输预约与已发布的旧航段许可不符。"))?;
+                        if released != 0 { grandfathered.push((id, index, released)); }
+                        released
+                    };
+                    if !operations.fits_reserved(leg, *window, reservation.plan.load, reservation.traffic,
+                        reservation.plan.service_limits, bp) {
                         return Err(invalid("存档运输预约超出线路容量。"));
                     }
                     operations.occupied.entry(leg.segment_id.clone()).or_default().push((id, index));
@@ -637,6 +663,10 @@ impl Operations {
                     }
                 }
             }
+        }
+        for (id, index, bp) in grandfathered {
+            operations.state.reservations.get_mut(&id).expect("validated booking")
+                .booked_legacy_bp.insert(index, bp);
         }
         // Validate the original bookings first. A forced return can delay an
         // already booked later departure; can_start still checks actual aboard
@@ -1113,7 +1143,8 @@ impl Operations {
             }
         }
         if traffic.visible() { self.visible.insert(id); }
-        let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false, intercepted_at: None };
+        let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false,
+            intercepted_at: None, booked_legacy_bp: BTreeMap::new() };
         if reservation.freight {
             self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
         }
@@ -1674,7 +1705,8 @@ impl Operations {
                 let leg = &r.plan.route.legs[r.leg];
                 // In-flight loads retain their booked limits through access cuts.
                 // Nominal windows alone cannot detect an overlap after a late return.
-                let mut limits = self.directional_limits(&leg.segment_id, &leg.from, nominal);
+                let bp = r.booked_legacy_bp.get(&r.leg).copied().unwrap_or(0);
+                let mut limits = self.network.freight_limits(self.network.segment_ids[segment], nominal, u64::from(bp));
                 for other in &aboard {
                     limits.line_used = limits.line_used.saturating_add(other.plan.load);
                     if other.plan.route.legs[other.leg].from == leg.from {
@@ -1694,6 +1726,9 @@ impl Operations {
     }
 
     fn release_edge(&mut self, edge: &str, id: u64, index: usize) {
+        if let Some(reservation) = self.state.reservations.get_mut(&id) {
+            reservation.booked_legacy_bp.remove(&index);
+        }
         let Some(entries) = self.occupied.get_mut(edge) else { return };
         let Some(i) = entries.iter().position(|row| *row == (id, index)) else { return };
         if self.state.reservations[&id].freight {
@@ -1746,10 +1781,11 @@ impl Operations {
         }
         None
     }
-    fn fits_reserved(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic, service_limits: bool) -> bool {
+    fn fits_reserved(&self, leg: &RouteLeg, window: Window, load: u32, traffic: Traffic, service_limits: bool, booked_bp: u16) -> bool {
         // validate_plan_profiles has already required an exact released profile.
-        // Restore the complete booked line/cargo/seat limits, not just its line limit.
-        let limits = self.directional_limits(&leg.segment_id, &leg.from, leg.profile.capacity_units);
+        // Old permissions are limited to this booked direction and do not affect quotes.
+        let limits = self.network.freight_limits(self.network.segment_ids[&leg.segment_id],
+            leg.profile.capacity_units, u64::from(booked_bp));
         self.fits(&leg.segment_id, window, load, limits, traffic, &leg.from, service_limits)
     }
 
@@ -1929,7 +1965,8 @@ mod tests {
                 windows: vec![Window { starts: departure, ends: departure + i64::from(profile.travel_minutes) }],
                 congestion_tariff: true, service_limits: true };
             state.reservations.insert(state.next_id, Reservation { plan, freight: !traffic.seats(), traffic, leg: 0,
-                status: if departure == 0 { Status::Moving } else { Status::Scheduled }, stop_at_next: false, intercepted_at: None });
+                status: if departure == 0 { Status::Moving } else { Status::Scheduled }, stop_at_next: false, intercepted_at: None,
+                booked_legacy_bp: BTreeMap::new() });
             state.next_id += 1;
         }
         state

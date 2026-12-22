@@ -518,7 +518,7 @@ impl TacticalWritebackDelta {
     /// or promotion to history. Completion is keyed by the world's battle ID.
     pub fn apply(&self, world: &mut InitialWorld) -> io::Result<bool> {
         let id = self.battle_id();
-        if id <= world.land_battle_history().len() as u64 {
+        if world.historic_battle_id(id) {
             return Ok(false);
         }
         let state = world

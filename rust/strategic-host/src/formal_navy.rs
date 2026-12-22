@@ -147,6 +147,12 @@ pub(super) struct NavyBook {
     pub(super) last_day: Option<i64>,
 }
 impl NavyBook {
+    pub(super) fn trim_encounters(&mut self) {
+        const NAVAL_REPORT_WINDOW: usize = 60;
+        let discard = self.encounters.len().saturating_sub(NAVAL_REPORT_WINDOW);
+        drop(self.encounters.drain(..discard));
+    }
+
     pub(super) fn opening() -> io::Result<Self> {
         Ok(Self {
             fleets: catalogue()?

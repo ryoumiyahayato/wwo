@@ -1,0 +1,19 @@
+{
+  "ports": [
+    ["Brisbane", [153.02809, -27.46794]],
+    ["Dunedin", [170.504, -45.875]],
+    ["Coronel", [-73.14019, -37.03386]],
+    ["Talcahuano", [-73.11684, -36.72494]]
+  ],
+  "routes": [
+    {"corridor_id":"sea:feeder:wellington_sydney","origin_port":"Wellington","destination_port":"Sydney","origin_entity_id":"cshapes_gw_920","destination_entity_id":"cshapes_gw_901","duration_days":5,"capacity_index":36,"mode":"steamship","confidence_bp":6500},
+    {"corridor_id":"sea:feeder:wellington_lyttelton","origin_port":"Wellington","destination_port":"Lyttelton","origin_entity_id":"cshapes_gw_920","destination_entity_id":"cshapes_gw_920","duration_days":1,"capacity_index":19,"mode":"steamship","confidence_bp":6500},
+    {"corridor_id":"sea:feeder:lyttelton_dunedin","origin_port":"Lyttelton","destination_port":"Dunedin","origin_entity_id":"cshapes_gw_920","destination_entity_id":"cshapes_gw_920","duration_days":1,"capacity_index":19,"mode":"steamship","confidence_bp":6500},
+    {"corridor_id":"sea:feeder:sydney_brisbane","origin_port":"Sydney","destination_port":"Brisbane","origin_entity_id":"cshapes_gw_901","destination_entity_id":"cshapes_gw_905","duration_days":2,"capacity_index":19,"mode":"steamship","confidence_bp":6500},
+    {"corridor_id":"sea:feeder:recife_salvador","origin_port":"Recife","destination_port":"Salvador","origin_entity_id":"brazil_1900","destination_entity_id":"brazil_1900","duration_days":2,"capacity_index":19,"mode":"steamship","confidence_bp":5200},
+    {"corridor_id":"sea:feeder:salvador_rio","origin_port":"Salvador","destination_port":"Rio de Janeiro","origin_entity_id":"brazil_1900","destination_entity_id":"brazil_1900","duration_days":4,"capacity_index":19,"mode":"steamship","confidence_bp":5200},
+    {"corridor_id":"sea:feeder:coronel_talcahuano","origin_port":"Coronel","destination_port":"Talcahuano","origin_entity_id":"chile_1900","destination_entity_id":"chile_1900","duration_days":1,"capacity_index":19,"mode":"steamship","confidence_bp":5200},
+    {"corridor_id":"sea:feeder:talcahuano_valparaiso","origin_port":"Talcahuano","destination_port":"Valparaiso","origin_entity_id":"chile_1900","destination_entity_id":"chile_1900","duration_days":2,"capacity_index":19,"mode":"steamship","confidence_bp":5200},
+    {"corridor_id":"sea:feeder:nagasaki_kobe","origin_port":"Nagasaki","destination_port":"Kobe","origin_entity_id":"empire_of_japan","destination_entity_id":"empire_of_japan","duration_days":2,"capacity_index":19,"mode":"steamship","confidence_bp":6500}
+  ]
+}

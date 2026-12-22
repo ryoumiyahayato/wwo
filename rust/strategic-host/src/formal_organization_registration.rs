@@ -237,7 +237,7 @@ impl InitialWorld {
         }
         super::enterprise_construction::reserve_capacity(&self.enterprise_opening.city_models, &parcel, "reserved_military")?;
         let occupied_minute = self.clock().snapshot().total_minutes;
-        let prior_parcel_events = self.city_parcel_battle_events(&parcel).count();
+        let prior_parcel_events = self.city_parcel_battle_event_count(&parcel, None);
         let governance_at_allocation = self.office_history_count(organization);
         self.organization_members.military_reserves.insert(id.to_owned(), MilitaryReserveUse {
             parcel, organization: organization.into(), actor: actor.into(), occupied_minute, prior_parcel_events, released: None,
@@ -292,7 +292,7 @@ impl InitialWorld {
             if !local_id(id) || id.len() > 240 || office.is_none()
                 || !served(&row.actor, row.occupied_minute, row.governance_at_allocation)
                 || !(0..=now).contains(&row.occupied_minute)
-                || row.prior_parcel_events > self.city_parcel_battle_events(&row.parcel).take_while(|e| e.at.total_minutes <= row.occupied_minute).count()
+                || row.prior_parcel_events > self.city_parcel_battle_event_count(&row.parcel, Some(row.occupied_minute))
                 || row.released.is_none() && row.governance_at_release.is_some()
                 || row.released.as_ref().is_some_and(|(actor, end)| !served(actor, *end, row.governance_at_release) || !(row.occupied_minute..=now).contains(end)) {
                 return Err(invalid("invalid saved military parcel allocation"));

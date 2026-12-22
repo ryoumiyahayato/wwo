@@ -579,11 +579,19 @@ impl InitialWorld {
             }
             if l.status == LandingStatus::Withdrawing || detained {
                 let battle = self.land_battle_history().iter().chain(self.land_battle_record())
-                    .find(|b| Some(b.id) == l.battle_id)
-                    .ok_or_else(|| invalid("failed landing lacks its land battle"))?;
+                    .find(|b| Some(b.id) == l.battle_id);
+                let (battle_cell, finished_minute) = if let Some(battle) = battle {
+                    if battle.battle.outcome.is_none() || battle.control_change().is_some() {
+                        return Err(invalid("failed landing has an invalid land battle outcome"));
+                    }
+                    (battle.cell(), battle.ended_minute.unwrap_or(0))
+                } else {
+                    let archived = l.battle_id.and_then(|id| self.archived_landing_battle(id))
+                        .ok_or_else(|| invalid("failed landing lacks its land battle"))?;
+                    (archived.cell, archived.ended_minute)
+                };
                 let (point, cell) = self.landing_point(&l.target)?;
-                if battle.battle.outcome.is_none() || battle.control_change().is_some()
-                    || battle.cell() != cell || MilitaryCell::at(point, a.cell.size_km) != Some(a.cell)
+                if battle_cell != cell || MilitaryCell::at(point, a.cell.size_km) != Some(a.cell)
                     || a.destination.is_some() || self.armies.engaged(&l.army)
                     || self.armies.pending.contains(&l.army) || l.beachhead_until_day.is_some() || l.returning
                 {
@@ -594,7 +602,7 @@ impl InitialWorld {
                     || l.detained_by.as_ref().is_none_or(|owner| self.political_organization(owner).is_none()
                         || l.status == LandingStatus::Captured && owner == &l.government)
                     || l.detained_minute.is_none_or(|minute|
-                        !(battle.ended_minute.unwrap_or(0)..=self.clock.snapshot().total_minutes).contains(&minute)))
+                        !(finished_minute..=self.clock.snapshot().total_minutes).contains(&minute)))
                 {
                     return Err(invalid("invalid landing detention record"));
                 }

@@ -133,7 +133,7 @@ impl InitialWorld {
         self.pay_construction(&project, &economy, true)?;
         let id = project.id.clone();
         let record = ConstructionRecord {
-            prior_parcel_events: Some(self.city_parcel_battle_events(&project.parcel).count()),
+            prior_parcel_events: Some(self.city_parcel_battle_event_count(&project.parcel, None)),
             enterprise_id,
             expansion_site,
             project,
@@ -213,7 +213,7 @@ impl InitialWorld {
                 || record.expansion_site.as_deref() != (project.kind == ConstructionKind::Expansion).then_some(site)
                 || start.phase != ConstructionPhase::Building || start.minute < 0 || start.minute > minute
                 || record.prior_parcel_events.is_some_and(|count| count >
-                    self.city_parcel_battle_events(&project.parcel).take_while(|e| e.at.total_minutes <= start.minute).count())
+                    self.city_parcel_battle_event_count(&project.parcel, Some(start.minute)))
                 || self.person(&start.actor).is_none()
             {
                 return Err(invalid("invalid saved construction start or enterprise binding"));

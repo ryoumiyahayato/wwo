@@ -454,6 +454,7 @@ impl InitialWorld {
                     fleets: [a.clone(), b.clone()],
                     damage_bp: [da, db],
                 });
+                self.navy.trim_encounters();
             }
         }
         for (id, loss) in damage {
@@ -533,7 +534,9 @@ impl InitialWorld {
         }
         self.navy.last_day = Some(day);
         self.refresh_naval_access()?;
-        self.advance_landings()
+        self.advance_landings()?;
+        self.trim_archived_landings();
+        Ok(())
     }
 }
 

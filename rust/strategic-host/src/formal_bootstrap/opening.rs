@@ -600,6 +600,7 @@ impl WorldBootstrap {
             resource_clues: Default::default(),
             navy: super::navy::NavyBook::opening()?,
             land_battle_history: Vec::new(),
+            retired_land_battles: Default::default(),
             parcel_revision: super::next_parcel_revision(),
         };
         world.seed_opening_org_registry()?;
