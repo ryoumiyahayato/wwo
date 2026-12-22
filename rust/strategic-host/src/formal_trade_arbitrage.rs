@@ -284,7 +284,7 @@ impl InitialWorld {
         if lot.dispatches.len() != 1 || !lot.fills().is_empty() || !lot.spot_contract(&self.ledger) { return 0; }
         let dispatch = &lot.dispatches[0];
         let Some(slots) = dispatch.mass_slots else { return 0 };
-        let Some(modes) = policy.modes(&dispatch.from, &dispatch.to, None) else { return 0 };
+        let Some(modes) = policy.modes_for_good(&dispatch.from, &dispatch.to, None, &lot.good) else { return 0 };
         self.transport.quote_service_from_origin(&lot.origin, &dispatch.to, &lot.origin,
             modes, slots, self.clock.snapshot().total_minutes, Traffic::PlayerFreight)
             .map_or(0, |plan| (plan.fare_centimes() - dispatch.fare_centimes).max(0))
@@ -529,7 +529,7 @@ impl InitialWorld {
         room: Option<Room>,
     ) -> Option<Order> {
         let to = &carrier.station;
-        let modes = policy.modes(&owner.station, to, None)?;
+        let modes = policy.modes_for_good(&owner.station, to, None, good)?;
         let BackgroundPool { unit: source, stock: from_stock } = &supply.market;
         let BackgroundPool { unit: target, stock: to_stock } = &carrier.market;
         if from_stock == to_stock { return None; }
@@ -585,7 +585,7 @@ impl InitialWorld {
             if plan.arrival_minute() > cutoff && quantity as f64 / 1000. > regular_need { return None; }
             let ask = self.macro_economy.retail_quote(source, from_stock, good, quantity, price).ok()?;
             let bid = i64::try_from(i128::from(quantity) * i128::from(bid_ticks) / scale).ok()?;
-            let dues = policy.duties(self, (source, target), (&owner.place, to), bid);
+            let dues = policy.duties(self, (source, target), (&owner.place, to), good, bid);
             let duty = Ledger::import_quote_total(&dues).ok()?;
             let fare = plan.fare_centimes();
             let landed = ask.amount_centimes.checked_add(fare)?.checked_add(duty)?;
@@ -703,7 +703,7 @@ impl InitialWorld {
         let cash = self.ledger.default_account(&owner.party.firm).ok_or(DenyReason::NoCash)?.available;
         if cash <= 0 { return Err(DenyReason::NoCash); }
         let policy = self.bilateral_trade_rules();
-        let modes = policy.modes(&owner.station, to, None).ok_or(DenyReason::Blocked)?;
+        let modes = policy.modes_for_good(&owner.station, to, None, good).ok_or(DenyReason::Blocked)?;
         let source = self.market_unit_at(&owner.place).ok_or(DenyReason::InvalidRoute)?.to_owned();
         let target = self.market_unit_at(to).ok_or(DenyReason::InvalidRoute)?.to_owned();
         let from_stock = self.stock_center(&source, &owner.place);
@@ -726,7 +726,7 @@ impl InitialWorld {
         }
         let bid = i64::try_from(i128::from(quantity) * i128::from(sale.unit_centimes) / 1000)
             .ok().filter(|n| (1..=super::MAX_AMOUNT).contains(n)).ok_or(DenyReason::LowMargin)?;
-        let dues = policy.duties(self, (&source, &target), (&owner.place, to), bid);
+        let dues = policy.duties(self, (&source, &target), (&owner.place, to), good, bid);
         let duty = Ledger::import_quote_total(&dues).map_err(|_| DenyReason::InvalidRoute)?;
         let fare = plan.fare_centimes();
         let landed = ask.amount_centimes.checked_add(fare).and_then(|n| n.checked_add(duty))

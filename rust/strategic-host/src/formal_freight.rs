@@ -455,7 +455,8 @@ impl InitialWorld {
         let from = network.routing_node(from)?;
         let to = network.routing_node(to)?;
         // Forwarding the same owned lot cannot erase its original trading source.
-        Some(policy.modes(origin, to, None)?.intersection(policy.modes(from, to, None)?))
+        Some(policy.modes_for_good(origin, to, None, &lot.good)?
+            .intersection(policy.modes_for_good(from, to, None, &lot.good)?))
     }
 
     pub fn quote_freight(&mut self, id: u64, to: &str, modes: ModeSet) -> io::Result<Plan> {
@@ -802,7 +803,7 @@ impl InitialWorld {
                 self.transport.network().routing_node(arrived) == self.transport.network().routing_node(&leg.to)
                     && self.market_unit_at(&leg.to) == Some(unit.as_str())
             }));
-        let duties = if prepaid { Vec::new() } else { self.freight_duties(&lot.origin, &destination, &unit, value)? };
+        let duties = if prepaid { Vec::new() } else { self.freight_duties(&lot.origin, &destination, &unit, &lot.good, value)? };
         let center = self.stock_center(&unit, &destination);
         let mut bid = self.freight_bid_at(&unit, &center, &lot.good, quantity)?;
         bid.amount_centimes = value;

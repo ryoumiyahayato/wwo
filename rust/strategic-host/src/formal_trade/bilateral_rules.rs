@@ -1,9 +1,15 @@
 //! Immutable trade policy derived from live diplomacy, customs and transport.
-use super::{finance::CustomsEndpoint, organization_diplomacy::TradeRestrictions, InitialWorld};
-use crate::transport::{ModeSet, TransportSegment};
+use super::{
+    diplomacy_bridge::BilateralStatus, finance::{CustomsEndpoint, TreatyDutySchedule},
+    organization_diplomacy::TradeRestrictions, InitialWorld,
+};
+use crate::{
+    diplomacy_v2::{Clause, Export, Import, Ledger, TariffClass},
+    transport::{ModeSet, TransportSegment},
+};
 use rayon::prelude::*;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct CorridorTradeRules {
@@ -32,19 +38,120 @@ impl TariffTable {
     }
 }
 
+/// The formal treaty journal still owns formal embargoes and agreements.
+/// Historical commercial instruments add specific, directional clauses.
+#[derive(Default)]
+struct CommercialRules {
+    instruments: Option<Ledger>,
+    polity: BTreeMap<String, String>,
+    pairs: BTreeMap<String, BTreeMap<String, BilateralStatus>>,
+    goods_bans: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
+}
+
+impl CommercialRules {
+    fn read(world: &InitialWorld) -> Self {
+        let instruments = world.opening_commercial_instruments();
+        let bridge = world.diplomacy_status_bridge(instruments.as_ref());
+        let polity: BTreeMap<String, String> = world.controlling_polities().into_iter()
+            .filter_map(|(government, polity)| {
+                let polity = polity.strip_prefix("state:")?;
+                world.diplomatic_actor(&government).then(|| (government, polity.to_owned()))
+            }).collect();
+        let governments: BTreeMap<&str, &str> = polity.iter()
+            .map(|(government, id)| (id.as_str(), government.as_str())).collect();
+        let mut pairs = BTreeMap::<String, BTreeMap<String, BilateralStatus>>::new();
+        let mut remember = |exporter: &str, importer: &str| {
+            if let Some(status) = bridge.bilateral(exporter, importer) {
+                if status.mutual_trade_agreement || status.import_terms.is_some_and(|t| t.has_commercial_clause) {
+                    pairs.entry(exporter.into()).or_default().insert(importer.into(), status);
+                }
+            }
+        };
+        for (a, b) in world.active_trade_agreements() {
+            remember(a, b);
+            remember(b, a);
+        }
+        let mut goods_bans = BTreeMap::<String, BTreeMap<String, BTreeSet<String>>>::new();
+        if let Some(ledger) = &instruments {
+            for instrument in ledger.records().values().filter(|i| ledger.active(&i.id)) {
+                for clause in &instrument.clauses {
+                    match clause {
+                        Clause::Mfn { importer, origin }
+                        | Clause::DutyFree { importer, origin, .. }
+                        | Clause::UnenumeratedCap { importer, origin, .. }
+                        | Clause::SpecificCap { importer, origin, .. } => {
+                            if let (Some(a), Some(b)) = (governments.get(origin.as_str()), governments.get(importer.as_str())) {
+                                remember(a, b);
+                            }
+                        }
+                        Clause::CustomsUnion { a, b } => {
+                            if let (Some(a), Some(b)) = (governments.get(a.as_str()), governments.get(b.as_str())) {
+                                remember(a, b);
+                                remember(b, a);
+                            }
+                        }
+                        Clause::Embargo { exporter, destination, item: Export::Good(good) }
+                            if ledger.embargoed(exporter, destination, &Export::Good(good.clone())) => {
+                            if let (Some(a), Some(b)) = (governments.get(exporter.as_str()), governments.get(destination.as_str())) {
+                                goods_bans.entry((*a).into()).or_default()
+                                    .entry((*b).into()).or_default().insert(good.clone());
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        Self { instruments, polity, pairs, goods_bans }
+    }
+
+    fn banned(&self, exporter: &str, importer: &str, good: &str) -> bool {
+        self.goods_bans.get(exporter).and_then(|row| row.get(importer))
+            .is_some_and(|goods| goods.contains(good))
+    }
+
+    fn rate(&self, importer: &str, exporter: &str, good: Option<&str>, base: u16) -> u16 {
+        if base == 0 { return 0; }
+        let Some(status) = self.pairs.get(exporter).and_then(|row| row.get(importer)) else { return base; };
+        let (Some(ledger), Some(importer), Some(origin)) =
+            (&self.instruments, self.polity.get(importer), self.polity.get(exporter)) else { return base; };
+        // The formal finance book has one unconditional ordinary import rate
+        // per importer. It is also the ordinary MFN comparison rate. Never
+        // substitute a third country's own rate, a duty-free concession, or a
+        // customs union preference for an ordinary like-good comparison.
+        if !status.import_terms.is_some_and(|terms| terms.has_commercial_clause) {
+            return base;
+        }
+        let standard = base;
+        ledger.tariff(&Import {
+            importer, origin, good: good.unwrap_or_default(),
+            // A listed inventory item does not prove a treaty classification or
+            // grade. Don't apply an unenumerated/specific cap to unknown goods.
+            class: TariffClass::Unknown,
+            // Market origin is goods already available for circulation there.
+            // The V2 ledger still requires an active union between both parties.
+            free_circulation: true, grade: None, base_bp: Some(standard), comparisons: &[],
+        }).ad_valorem_bp.unwrap_or(standard)
+    }
+}
+
 #[derive(Default)]
 pub struct BilateralTradeRules {
     pub(super) owners: BTreeMap<String, Vec<String>>,
     pub(super) restrictions: BTreeMap<String, BTreeMap<String, TradeRestrictions>>,
     tariffs: Option<TariffTable>,
+    commercial: CommercialRules,
 }
 
 impl BilateralTradeRules {
-    pub(super) fn is_empty(&self) -> bool { self.restrictions.is_empty() }
+    pub(super) fn is_empty(&self) -> bool {
+        self.restrictions.is_empty() && self.commercial.goods_bans.is_empty()
+    }
 
     pub(super) fn embargo_target(&self, place: &str) -> bool {
         self.owners.get(place).is_some_and(|owners| owners.iter().any(|owner|
-            self.restrictions.values().any(|row| row.get(owner).is_some_and(|r| r.embargo))))
+            self.restrictions.values().any(|row| row.get(owner).is_some_and(|r| r.embargo))
+            || self.commercial.goods_bans.values().any(|row| row.contains_key(owner))))
     }
 
     pub(super) fn access(&self, from: &str, to: &str) -> TradeRestrictions {
@@ -61,15 +168,40 @@ impl BilateralTradeRules {
 
     pub(crate) fn modes(&self, origin: &str, destination: &str, centers: Option<&[String; 2]>) -> Option<ModeSet> {
         let (from, to) = centers.map_or((origin, destination), |[a,b]| (a.as_str(), b.as_str()));
-        let restriction = self.access(from, to);
-        if restriction.embargo { None }
-        else { Some(ModeSet::ALL) }
+        (!self.access(from, to).embargo).then_some(ModeSet::ALL)
+    }
+
+    pub(crate) fn modes_for_good(&self, origin: &str, destination: &str,
+        centers: Option<&[String; 2]>, good: &str,
+    ) -> Option<ModeSet> {
+        let (from, to) = centers.map_or((origin, destination), |[a,b]| (a.as_str(), b.as_str()));
+        if let (Some(sources), Some(targets)) = (self.owners.get(from), self.owners.get(to)) {
+            if sources.iter().any(|a| targets.iter().any(|b| self.commercial.banned(a, b, good))) {
+                return None;
+            }
+        }
+        self.modes(origin, destination, centers)
+    }
+
+    pub(super) fn treaty_duty_schedule(&self, source: &CustomsEndpoint, destination: &CustomsEndpoint,
+        domestic: bool, good: Option<&str>,
+    ) -> Option<TreatyDutySchedule> {
+        if self.commercial.pairs.is_empty() { return None; }
+        destination.treaty_schedule(source, domestic, |importer, exporter, base|
+            self.commercial.rate(importer, exporter, good, base))
+    }
+
+    pub(super) fn assess_duty(&self, source: &CustomsEndpoint, destination: &CustomsEndpoint,
+        domestic: bool, good: Option<&str>, value: i64,
+    ) -> Vec<(String, i64)> {
+        self.treaty_duty_schedule(source, destination, domestic, good)
+            .map_or_else(|| destination.assess_from(source, domestic, value), |q| q.assess(value))
     }
 }
 
 impl InitialWorld {
     pub(super) fn embargo_trade_rules(&self) -> BilateralTradeRules {
-        let mut policy = BilateralTradeRules::default();
+        let mut policy = BilateralTradeRules { commercial: CommercialRules::read(self), ..Default::default() };
         for (issuer, target, restriction) in self.active_trade_restrictions() {
             policy.restrictions.entry(issuer.into()).or_default().insert(target.into(), restriction);
         }
@@ -121,11 +253,13 @@ impl InitialWorld {
 
 impl BilateralTradeRules {
     pub(super) fn duties(&self, world: &InitialWorld, units: (&str, &str),
-        places: (&str, &str), value: i64) -> Vec<(String, i64)> {
+        places: (&str, &str), good: &str, value: i64) -> Vec<(String, i64)> {
         let Some((origin, destination)) = self.tariffs.as_ref().and_then(|t| t.pair(units, places)) else {
-            return world.import_duties(units.0, units.1, Some(places), value);
+            let source = world.customs_endpoint(units.0, places.0);
+            let target = world.customs_endpoint(units.1, places.1);
+            return self.assess_duty(&source, &target, units.0 == units.1, Some(good), value);
         };
-        destination.assess_from(origin, units.0 == units.1, value)
+        self.assess_duty(origin, destination, units.0 == units.1, Some(good), value)
     }
 
     pub(super) fn corridor(&self, world: &InitialWorld, segment: &TransportSegment) -> Vec<CorridorTradeRules> {
@@ -139,7 +273,11 @@ impl BilateralTradeRules {
             let uniform_import_bp = (|| {
                 let units = (world.market_unit_at(from)?, world.market_unit_at(to)?);
                 let (source, target) = self.tariffs.as_ref()?.pair(units, (from, to))?;
-                target.uniform_rate(source, units.0 == units.1)
+                let domestic = units.0 == units.1;
+                if self.treaty_duty_schedule(source, target, domestic, None).is_some() {
+                    return None;
+                }
+                target.uniform_rate(source, domestic)
             })();
             CorridorTradeRules {
                 from: from.into(), to: to.into(), embargoed, blockaded,

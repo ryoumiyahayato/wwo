@@ -1519,8 +1519,8 @@ impl MacroEconomy {
             let market = self.markets.get_mut(&row.destination).unwrap();
             let receipts_due = Self::producer_receipts_due(&self.producer_receipts, &row.destination);
             let mut quote = |target: &str, returning: bool| {
-                let modes = if returning { policy.modes(&from, target, None) }
-                    else { policy.modes(&row.origin, &row.destination, c.centers.as_ref()) }?;
+                let modes = if returning { policy.modes_for_good(&from, target, None, &row.commodity) }
+                    else { policy.modes_for_good(&row.origin, &row.destination, c.centers.as_ref(), &row.commodity) }?;
                 let modes = if c.settlement.public() && fresh_terms(&row.commodity).is_some() {
                     modes.intersection(FRESH_MODES)
                 } else { modes };

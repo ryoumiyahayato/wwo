@@ -281,6 +281,34 @@ pub(super) struct CustomsEndpoint {
     known: i64,
 }
 
+/// One immutable quote, used unchanged for the bid and treasury split.
+pub(super) struct TreatyDutySchedule {
+    total_export: i64,
+    total_import: i64,
+    // Importing controller, destination share, and grouped source shares by rate.
+    rows: Vec<(String, i64, BTreeMap<u16, i64>)>,
+}
+
+impl TreatyDutySchedule {
+    fn amounts(&self, value: i64) -> impl Iterator<Item = (&String, i64)> {
+        self.rows.iter().map(move |(owner, share, rates)| {
+            let local = fraction(value, *share, self.total_import);
+            let duty = rates.iter().map(|(&rate, &units)|
+                CustomsEndpoint::duty(fraction(local, units, self.total_export), rate)).sum();
+            (owner, duty)
+        })
+    }
+
+    pub(super) fn total(&self, value: i64) -> i64 {
+        self.amounts(value).map(|(_, duty)| duty).sum()
+    }
+
+    pub(super) fn assess(&self, value: i64) -> Vec<(String, i64)> {
+        self.amounts(value).filter_map(|(owner, duty)|
+            (duty > 0).then(|| (owner.clone(), duty))).collect()
+    }
+}
+
 impl CustomsEndpoint {
     pub(super) fn uniform_rate(&self, source: &Self, domestic: bool) -> Option<u16> {
         if self.total == 0 || source.total == 0 || domestic && !(self.located && source.located) { return Some(0); }
@@ -310,6 +338,35 @@ impl CustomsEndpoint {
             let duty = Self::duty(imported, rate);
             (duty > 0).then(|| (owner.clone(), duty))
         }).collect()
+    }
+
+    pub(super) fn treaty_schedule(
+        &self, source: &Self, domestic: bool,
+        rate_for: impl Fn(&str, &str, u16) -> u16,
+    ) -> Option<TreatyDutySchedule> {
+        if self.total == 0 || source.total == 0 || (domestic && !(self.located && source.located)) {
+            return None;
+        }
+        let adjusted = self.shares.iter().any(|(owner, &(_, base))| {
+            owner.as_deref().is_some_and(|owner| source.shares.keys().any(|issuer|
+                issuer.as_deref().is_some_and(|issuer|
+                    issuer != owner && rate_for(owner, issuer, base) != base)))
+        });
+        if !adjusted { return None; }
+        let rows = self.shares.iter().filter_map(|(owner, &(share, base))| {
+            let owner = owner.as_deref()?;
+            let mut rates = BTreeMap::new();
+            for (issuer, &(units, _)) in &source.shares {
+                let Some(issuer) = issuer.as_deref() else { continue };
+                if issuer == owner { continue; }
+                let rate = rate_for(owner, issuer, base);
+                *rates.entry(rate).or_insert(0i64) += units;
+            }
+            Some((owner.to_owned(), share, rates))
+        }).collect();
+        Some(TreatyDutySchedule {
+            total_export: source.total, total_import: self.total, rows,
+        })
     }
 
     pub(super) fn duty(value: i64, rate: u16) -> i64 {
@@ -810,11 +867,18 @@ impl InitialWorld {
         {
             return Vec::new();
         }
+        self.import_duties_at(origin, destination, places, None, value)
+    }
+
+    pub(super) fn import_duties_at(&self, origin: &str, destination: &str,
+        places: Option<(&str, &str)>, good: Option<&str>, value: i64,
+    ) -> Vec<(String, i64)> {
         let mut rates = BTreeMap::new();
         let (from, to) = places.unwrap_or(("", ""));
         let sources = self.cached_customs_endpoint(origin, from, &mut rates);
         let receivers = self.cached_customs_endpoint(destination, to, &mut rates);
-        receivers.assess_from(&sources, origin == destination, value)
+        let policy = self.trade_policy();
+        policy.assess_duty(&sources, &receivers, origin == destination, good, value)
     }
 
     fn assessed_balances(&self, destination: &str, dues: Vec<(String, i64)>) -> io::Result<Vec<(String, i64)>> {
@@ -842,6 +906,7 @@ impl InitialWorld {
         origin: &str,
         destination: &str,
         unit: &str,
+        good: &str,
         value: i64,
     ) -> io::Result<Vec<(String, i64)>> {
         let source = self
@@ -849,7 +914,7 @@ impl InitialWorld {
             .ok_or_else(|| invalid("unknown freight origin market"))?;
         self.assessed_balances(
             unit,
-            self.import_duties(source, unit, Some((origin, destination)), value),
+            self.import_duties_at(source, unit, Some((origin, destination)), Some(good), value),
         )
     }
 
@@ -917,7 +982,7 @@ impl InitialWorld {
                 self.book_arrival_duty(&id, &payer, &destination, Some(expected), dues.clone(), now)?
             } else {
                 let places = row.carriage.as_ref().and_then(|c| c.centers.as_ref()).map(|[a,b]| (a.as_str(), b.as_str()));
-                let dues = self.import_duties(&row.origin, &destination, places, row.value_centimes);
+                let dues = self.import_duties_at(&row.origin, &destination, places, Some(&row.commodity), row.value_centimes);
                 let duty = dues.iter().map(|(_, value)| *value).sum::<i64>();
                 let balances = self.assessed_balances(&destination, dues)?;
                 self.record_duties(&destination, balances);

@@ -503,6 +503,13 @@ impl InitialWorld {
         })
     }
 
+    pub(super) fn active_trade_agreements(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.diplomacy.pairs.iter().flat_map(|(a, row)|
+            row.keys().map(move |b| (a.as_str(), b.as_str())))
+            .filter(|&(a, b)| self.bilateral_relation(a, b)
+                .is_some_and(|r| r.treaty_index(TreatyKind::TradeAgreement, a).is_some()))
+    }
+
     pub fn diplomatic_events(&self) -> &[DiplomaticEvent] { self.diplomacy.events() }
 
     pub fn armistice_expiration_events(&self) -> &[ArmisticeExpiration] { &self.diplomacy.expirations }

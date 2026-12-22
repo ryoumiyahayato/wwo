@@ -430,23 +430,22 @@ impl InitialWorld {
             && MilitaryCell::at(other.point,c.size_km)==Some(c))))
     }
 
-    fn unblockaded_port_at(&self, sites: &board::Sites, cell: MilitaryCell, owner: &str) -> bool {
-        use crate::transport::{NodeKind, TransportMode};
-        if !sites.port_at(cell) { return false; }
-        // Only a blockade that closes the exits of this port removes its
-        // existing coastal escape. An unrelated theatre does not.
-        if !self.naval_blockade_pressure(owner) { return true; }
-        let network = self.transport.network();
-        network.nodes().filter(|node| node.kind == NodeKind::Port)
-            .filter(|node| self.place_coordinates(&node.id)
-                .and_then(|point| MilitaryCell::at(point, 5))
-                .is_some_and(|port| same_space(port, cell)))
-            .any(|port| network.segments().any(|edge|
-                edge.mode == TransportMode::Shipping
-                    && (edge.from == port.id || (edge.bidirectional && edge.to == port.id))
-                    && network.availability(&edge.id)
-                        .is_some_and(|access| access.open && access.capacity_units > 0)
-                    && self.naval_segment_open(owner, &edge.id)))
+    fn unblockaded_port_at(&self, sites: &board::Sites, cell: MilitaryCell, owner: &str) -> io::Result<bool> {
+        if !sites.port_at(cell) { return Ok(false); }
+        let bridge = self.diplomacy_status_bridge(None);
+        let mut known = false;
+        for port in super::super::navy::catalogue()?.ports.values() {
+            let Some(location) = port.lon_lat.and_then(|p| MilitaryCell::at(p, 5)) else { continue };
+            if !same_space(location, cell) { continue; }
+            match bridge.port_for_government(&port.id, owner)?.and_then(|status| status.outbound.fully_blockaded()) {
+                Some(false) => return Ok(true),
+                Some(true) => known = true,
+                None => {}
+            }
+        }
+        // An unmodelled approach is not evidence of a blockade. Preserve
+        // undeclared coastal access only when there is no active pressure.
+        Ok(!known && !self.naval_blockade_pressure(owner))
     }
 
     pub(in crate::formal_bootstrap) fn resolve_army_retreat(&mut self,id:&str,winner:&str)->io::Result<()> {
@@ -457,7 +456,7 @@ impl InitialWorld {
             || self.army_unavailable_for_land(id) || self.army_unavailable_for_land(winner)
             || !same_space(army.cell,enemy.cell) {return Ok(());}
         let cell=sites.strategic_cell(army.point,army.cell.size_km).ok_or_else(||invalid("invalid retreat position"))?;
-        if self.unblockaded_port_at(&sites, cell, &army.government) { return Ok(()); }
+        if self.unblockaded_port_at(&sites, cell, &army.government)? { return Ok(()); }
         let exits=self.exit_cells(id,cell);
         if exits.iter().any(Option::is_some) {
             for c in exits.into_iter().flatten() {

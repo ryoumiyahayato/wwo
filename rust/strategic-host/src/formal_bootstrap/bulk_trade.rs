@@ -103,7 +103,7 @@ impl InitialWorld {
         if policy.is_empty() { return Ok(()); }
         for row in self.macro_economy.fulfillable_shipments() {
             let Some(c) = &row.carriage else { continue };
-            let modes = policy.modes(&row.origin, &row.destination, c.centers.as_ref());
+            let modes = policy.modes_for_good(&row.origin, &row.destination, c.centers.as_ref(), &row.commodity);
             if modes.is_none_or(|modes| self.transport.remaining_modes(c.reservation).any(|mode| !modes.contains(mode))) {
                 self.transport.stop(c.reservation)?;
             }
@@ -461,8 +461,7 @@ impl InitialWorld {
                 let origin = &offer.origin.pool.unit;
                 let receiver = &offer.destination.pool.unit;
                 let centers = (!offer.aggregate).then(|| [offer.origin.place.clone(), offer.destination.place.clone()]);
-                let places = centers.as_ref().map(|[a, b]| (a.as_str(), b.as_str()));
-                let duties = self.import_duties(origin, receiver, places, value);
+                let duties = offer.assess_duties(value);
                 if crate::formal_ledger::Ledger::import_quote_total(&duties)? != landed - value - plan.fare_centimes() {
                     return Err(crate::formal_save::invalid("customs terms changed during quote"));
                 }
@@ -558,17 +557,20 @@ impl InitialWorld {
                 for &(origin, source, supply, ask) in origins {
                     if origin.pool.unit == *unit || ask >= bid
                         || center_units.contains(unit) && center_units.contains(&origin.pool.unit) { continue; }
-                    let Some(modes) = policy.modes(&origin.pool.unit, unit, None) else { continue };
+                    let Some(modes) = policy.modes_for_good(&origin.pool.unit, unit, None, &good) else { continue };
                     let Some(rate) = self.transport.freight_rates_from(source, *station, modes, false)[source] else { continue };
                     let margin = bid - ask - rate.fare as f64 * mass.tonnes(1.);
                     if margin <= 0. { continue; }
                     let a = indices[origin.pool.stock.as_str()];
                     let b = indices[target.as_str()];
+                    let schedule = policy.treaty_duty_schedule(&origin.customs, &destination.customs, false, Some(&good)).map(Arc::new);
+                    let duty_bp = if schedule.is_some() { None }
+                        else { destination.customs.uniform_rate(&origin.customs, false) };
                     offers.push(Offer {
                         source: offset + a, target: offset + b, pair: first + b * n + a,
                         aggregate: true, origin: Arc::clone(origin), destination: Arc::clone(destination),
                         good: Arc::new(good.clone()), mass, modes, ask, bid, margin, supply, need,
-                        duty_bp: destination.customs.uniform_rate(&origin.customs, false),
+                        duty_bp, treaty_duties: schedule,
                         fare_floor: rate.fare, minutes: rate.minutes, route_units: mass.units_fitting(rate.slots),
                     });
                 }
@@ -720,7 +722,8 @@ pub(super) struct Offer {
     source: usize, target: usize, pair: usize, aggregate: bool,
     origin: Arc<Endpoint>, destination: Arc<Endpoint>, good: Arc<String>, mass: FreightMass,
     modes: ModeSet, ask: f64, bid: f64, margin: f64, supply: f64, need: f64,
-    duty_bp: Option<u16>, fare_floor: u64, minutes: u64, route_units: f64,
+    duty_bp: Option<u16>, treaty_duties: Option<Arc<super::finance::TreatyDutySchedule>>,
+    fare_floor: u64, minutes: u64, route_units: f64,
 }
 
 #[derive(Default, Clone)]
@@ -826,7 +829,14 @@ impl Offer {
         Ok(Some(lot))
     }
 
+    fn assess_duties(&self, value: i64) -> Vec<(String, i64)> {
+        if let Some(schedule) = &self.treaty_duties { return schedule.assess(value); }
+        self.destination.customs.assess_from(&self.origin.customs,
+            self.origin.pool.unit == self.destination.pool.unit, value)
+    }
+
     fn duties(&self, value: i64) -> i64 {
+        if let Some(schedule) = &self.treaty_duties { return schedule.total(value); }
         if let Some(rate) = self.duty_bp { return super::finance::CustomsEndpoint::duty(value, rate); }
         self.destination.customs.duty_from(&self.origin.customs, self.origin.pool.unit == self.destination.pool.unit, value)
     }
@@ -1149,8 +1159,11 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                         normal_saving = normal_saving.max(saving(rate));
                     }
                 }
+                // A product-specific ban is not part of the route cache key.
+                if !policy.is_empty() && policy.modes_for_good(from, to, None, good).is_none() {
+                    continue;
+                }
                 let access = by_source[source_index].get_or_insert_with(|| {
-                    if !policy.is_empty() && policy.access(from, to).embargo { return None; }
                     if origin_sensitive {
                         world.transport.freight_rates_from(route, *destination, modes, false)[route]
                     } else {
@@ -1163,16 +1176,20 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 if want_premiums { open_saving = open_saving.max(saving(rate)); }
                 if !pricing && orders.is_none() && bids.is_none() { continue; }
                 let route_units = mass.units_fitting(rate.slots);
-                let duty_bp = *duty_rates[index].get_or_insert_with(|| {
-                    endpoints[target_index].customs.uniform_rate(&endpoints[index].customs,
-                        endpoints[index].pool.unit == endpoints[target_index].pool.unit)
-                });
+                let domestic = endpoints[index].pool.unit == endpoints[target_index].pool.unit;
+                let treaty_duties = policy.treaty_duty_schedule(&endpoints[index].customs,
+                    &endpoints[target_index].customs, domestic, Some(good)).map(Arc::new);
+                let duty_bp = if treaty_duties.is_some() { None } else {
+                    *duty_rates[index].get_or_insert_with(|| endpoints[target_index].customs
+                        .uniform_rate(&endpoints[index].customs, domestic))
+                };
                 let offer = |price, bid, quantity| Offer {
                     source: offset + center_indices[index], target: offset + center_indices[target_index], aggregate: false, pair: (2 * target_index + fresh) * centers.len() + index,
                     origin: Arc::clone(&endpoints[index]), destination: Arc::clone(&endpoints[target_index]),
                     good: Arc::clone(order_good.as_ref().unwrap()), mass, modes, ask: price, bid,
                     margin: bid - price - mass.tonnes(1.) * rate.fare as f64, supply, need: quantity,
-                    duty_bp, fare_floor: rate.fare, minutes: rate.minutes, route_units,
+                    duty_bp, treaty_duties: treaty_duties.clone(),
+                    fare_floor: rate.fare, minutes: rate.minutes, route_units,
                 };
                 // An empty shelf may have no local price discovery. Keep
                 // the cheapest indicative landed offer for actual surplus.
@@ -1182,8 +1199,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     if units >= 0.001 {
                         let value = (units * wholesale).ceil() as i64;
                         let freight = mass.tonnes(units).ceil() * rate.fare as f64;
-                        let duty = endpoints[target_index].customs.duty_from(&endpoints[index].customs,
-                            endpoints[index].pool.unit == endpoints[target_index].pool.unit, value);
+                        let duty = treaty_duties.as_ref().map_or_else(||
+                            endpoints[target_index].customs.duty_from(&endpoints[index].customs, domestic, value),
+                            |schedule| schedule.total(value));
                         replacement = replacement.min((value as f64 + freight + duty as f64) / units);
                     }
                 }

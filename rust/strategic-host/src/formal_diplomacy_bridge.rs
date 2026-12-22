@@ -54,14 +54,27 @@ pub struct DiplomacyStatusBridge<'a> {
 }
 
 impl InitialWorld {
+    /// The host currently owns the opening instruments, not the optional V2
+    /// bundle. Date a read-only copy from the present clock on each policy build.
+    pub(super) fn opening_commercial_instruments(&self) -> Option<Ledger> {
+        static OPENING: OnceLock<Option<Ledger>> = OnceLock::new();
+        let mut ledger = OPENING.get_or_init(|| Ledger::opening().ok()).clone()?;
+        ledger.advance_to(self.diplomatic_date()?).ok()?;
+        Some(ledger)
+    }
+
+    fn diplomatic_date(&self) -> Option<u32> {
+        let date = self.clock().current_date();
+        let year = u32::try_from(date.year).ok().filter(|y| *y <= 9999)?;
+        Some(year * 10_000 + date.month * 100 + date.day)
+    }
+
     /// With a V2 bundle, pass its live treaties() ledger; no opening ledger is
     /// substituted when the world has advanced, or when a treaty was repudiated.
     pub fn diplomacy_status_bridge<'a>(&'a self, instruments: Option<&'a Ledger>)
         -> DiplomacyStatusBridge<'a>
     {
-        let date = self.clock().current_date();
-        let stamp = u32::try_from(date.year).ok().filter(|y| *y <= 9999)
-            .map(|y| y * 10000 + date.month * 100 + date.day);
+        let stamp = self.diplomatic_date();
         DiplomacyStatusBridge {
             world: self,
             instruments: instruments.filter(|ledger| Some(ledger.day()) == stamp),

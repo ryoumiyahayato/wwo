@@ -41,13 +41,13 @@ impl InitialWorld {
         let (receiver, destination, to, end) = endpoint(&places[1])?;
         let centers = [from, to];
         let policy = self.trade_policy();
-        let modes = policy.modes(&origin, &receiver, Some(&centers)).ok_or_else(|| invalid("restricted transfer"))?;
+        let modes = policy.modes_for_good(&origin, &receiver, Some(&centers), good).ok_or_else(|| invalid("restricted transfer"))?;
         let mass = self.macro_economy.freight_mass(good)?;
         let slots = mass.slots_milli(milli)?;
         let now = self.clock.snapshot().total_minutes;
         let plan = self.transport.quote_service(&start, &end, modes, slots, now, Traffic::Trade)?;
         let duty = (!matches!(settlement, SettlementMode::DirectAllocation)).then(||
-            self.import_duties(&origin, &receiver, Some((&centers[0], &centers[1])), value));
+            policy.duties(self, (&origin, &receiver), (&centers[0], &centers[1]), good, value));
         let cargo = Cargo {
             origin: &origin, receiver: &receiver, commodity: good, units: milli as f64 / 1000.,
             centers: Some(centers), stock_markets: Some([source, destination]),
