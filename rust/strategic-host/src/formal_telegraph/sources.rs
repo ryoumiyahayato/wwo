@@ -448,6 +448,31 @@ impl InitialWorld {
         );
     }
 
+    pub(in crate::formal_bootstrap) fn report_currency_suspension(
+        &mut self, government: &str, reason: crate::formal_bootstrap::finance::banknotes::Suspension,
+    ) {
+        use crate::formal_bootstrap::finance::banknotes::Suspension;
+        let sentence = match reason {
+            Suspension::War => "战事阻遏本埠款项周转。",
+            Suspension::Deflation => "市价连日急跌，钱庄收紧出纳。",
+            Suspension::Default => "到期款项未能付清，钱庄出纳转紧。",
+            Suspension::RateShock => "市面借息骤涨，短款难筹。",
+            Suspension::Run => "备兑不足，金款出纳暂行收紧。",
+        };
+        let name = self.org_label(government);
+        self.transmit(
+            Economy, Headline,
+            Attribution {
+                source: format!("currency_suspension:{government}:{}", self.clock.current_day()),
+                orgs: vec![government.to_owned()],
+                ..Default::default()
+            },
+            format!("{name}暂停纸券兑金"),
+            format!("{sentence}纸券兑付暂缓。市面仍可转让票据，票面债权未予注销。"),
+            self.clock.snapshot().total_minutes,
+        );
+    }
+
     /// Called only for an actually completed charter transition, never a
     /// proposed reform or a growing faction bar.
     pub(in crate::formal_bootstrap) fn report_charter_reform(&mut self, organization: &str, reference: &str) {

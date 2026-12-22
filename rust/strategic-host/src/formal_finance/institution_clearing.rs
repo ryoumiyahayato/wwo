@@ -111,12 +111,23 @@ impl InitialWorld {
             .unwrap_or_else(||org.place.clone());
         Ok((balance.account_id.into(),region))
     }
+    fn clearing_terms_for_party(&self, org: &str) -> Option<(String, u16)> {
+        self.clearing_currency_terms(&self.organization(org)?.unit)
+    }
+
     /// Covered private acceptance; reserves the acceptor's funds and buys only from the named holder.
     pub fn discount_covered_bill(&mut self,id:&str,bank:&str,acceptor:&str,holder:&str,face:i64,term:u16,rate:u16)->io::Result<()> {
         let account=self.institution_order(id,bank)?;
         if bank==acceptor || bank==holder {return Err(invalid("self discount is not permitted"));}
+        if rate > 10_000 { return Err(invalid("invalid commercial discount rate")); }
         let (from,_) = self.clearing_party(acceptor)?;
         let (to,_) = self.clearing_party(holder)?;
+        let risk = [bank, acceptor, holder].into_iter()
+            .filter_map(|org| self.clearing_terms_for_party(org).map(|(_, bp)| bp))
+            .max().unwrap_or_default();
+        // Fix the actual rate in the accepted draft. Collection remains
+        // at these agreed terms, not whatever rate a later crisis produces.
+        let rate = rate.saturating_add(risk).min(10_000);
         let opened=self.clock.snapshot().total_minutes;
         let c=Contract::Draft {bank:bank.into(),from:from.clone(),to,face,term,rate,opened,collected:None};
         let rows=c.flows(id,&account)?;
@@ -131,6 +142,17 @@ impl InitialWorld {
         if origin.is_empty() || destination.is_empty() || origin==destination || payer==bank || payee==bank {
             return Err(invalid("interregional order requires distinct regions and counterparties"));
         }
+        if rate > 10_000 { return Err(invalid("invalid transfer instruction")); }
+        let terms = [payer, payee, bank].map(|org| self.clearing_terms_for_party(org));
+        let foreign = terms.iter().flatten().map(|(id, _)| id).next().is_some_and(|first| {
+            terms.iter().flatten().any(|(id, _)| id != first)
+        });
+        let risk = if foreign {
+            terms.iter().flatten().map(|(_, bp)| *bp).max().unwrap_or_default()
+        } else { 0 };
+        // Settlement remains in the original denomination: only the funded
+        // service fee changes; the recipient is credited the same principal.
+        let rate = rate.saturating_add(risk).min(10_000);
         let opened=self.clock.snapshot().total_minutes;
         let c=Contract::Remittance{bank:bank.into(),from,to,principal,rate,opened};
         let rows=c.flows(id,&account)?;

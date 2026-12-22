@@ -108,6 +108,10 @@ impl InitialWorld {
         if self.war_emergency(id, bank) {
             return Some(Suspension::War);
         }
+        self.financial_emergency(id, bank)
+    }
+
+    fn financial_emergency(&self, id: &str, bank: &Issuer) -> Option<Suspension> {
         if !self.diplomatic_actor(id)
             || self
                 .finance
@@ -120,13 +124,63 @@ impl InitialWorld {
         if bank.cover().is_some_and(|bp| bp < RUN_BP) {
             return Some(Suspension::Run);
         }
+        if bank.liability > 0 && self.sovereign_clearing_shortfall(id) {
+            return Some(Suspension::Run);
+        }
         bank.stress
     }
+
+    fn sovereign_clearing_shortfall(&self, issuer: &str) -> bool {
+        let Some(unit) = self.political_organization(issuer)
+            .and_then(|g| g.opening_polity_id.as_deref())
+            .and_then(|p| p.strip_prefix("state:"))
+            .and_then(|p| self.sources.polity_population_bindings().get(p))
+        else { return false };
+        // A single small lender may close without stopping a sovereign's
+        // currency. Compare the actual banks' combined cash and encumbrances.
+        let (cash, required) = self.private_credit().banks()
+            .filter(|b| b.deposit_total() > 0)
+            .filter(|b| self.organization(&b.organization).is_some_and(|o| &o.unit == unit))
+            .filter_map(|b| b.balance(&self.ledger).map(|c| (c.cash, b.reserve_commitment())))
+            .fold((0_i128, 0_i128), |(cash, required), (on_hand, commitment)| {
+                (cash + i128::from(on_hand), required + i128::from(commitment))
+            });
+        required > cash
+    }
+
+    // Quoted margins are basis points; all actual postings remain integer
+    // centimes and neither the quotation nor a refusal alters the cash book.
+    pub(super) fn monetary_premium_bp(&self, issuer: &str, bank: &Issuer) -> u16 {
+        if bank.liability == 0 { return 0; }
+        let reserve = bank.cover().map_or(0, |bp| (RESUME_BP - bp).max(0) / 5);
+        // Reuse the declared war stop, but price current financial pressure
+        // immediately without re-walking home-front geography for each quote.
+        let crisis = self.financial_emergency(issuer, bank).or(bank.suspension).map_or(0, |reason| {
+            match reason {
+                Suspension::Default => 650,
+                Suspension::Run => 500,
+                Suspension::War => 350,
+                Suspension::RateShock => 300,
+                Suspension::Deflation => 200,
+            }
+        });
+        (reserve + crisis).min(1_500) as u16
+    }
+
+    pub(in crate::formal_bootstrap) fn clearing_currency_terms(&self, unit: &str) -> Option<(String, u16)> {
+        let book = self.finance.currency.as_ref()?;
+        let (issuer, _) = self.currency_units().into_iter().find(|(_, home)| home == unit)?;
+        let premium = self.monetary_premium_bp(&issuer, book.issuers.get(&issuer)?);
+        Some((issuer, premium))
+    }
+
     pub(in crate::formal_bootstrap) fn discount_rates(&self) -> BTreeMap<String, i64> {
         let Some(book) = &self.finance.currency else { return BTreeMap::new() };
         self.currency_units().into_iter().filter_map(|(id, unit)| {
             let bank = book.issuers.get(&id)?;
-            (bank.suspension.is_none() && bank.liability > 0).then(|| (unit, bank.discount_bp()))
+            (bank.suspension.is_none() && bank.liability > 0).then(|| {
+                (unit, bank.discount_bp() + i64::from(self.monetary_premium_bp(&id, bank)))
+            })
         }).collect()
     }
 
@@ -182,6 +236,7 @@ impl InitialWorld {
             .and_then(|b| b.issuers.get(id))
             .ok_or_else(|| invalid("unknown issuer"))?;
         let reason = self.currency_emergency(id, bank);
+        let previous = bank.suspension;
         let next = if convertible {
             if reason.is_some() || !bank.can_resume() {
                 return Err(invalid("unsafe resumption"));
@@ -201,6 +256,9 @@ impl InitialWorld {
         bank.suspension = next;
         if convertible {
             bank.suspended_days = 0;
+        }
+        if let (None, Some(reason)) = (previous, next) {
+            self.report_currency_suspension(id, reason);
         }
         Ok(())
     }
@@ -238,10 +296,15 @@ impl InitialWorld {
             .collect();
         let autonomous = self.finance.currency.as_ref().unwrap().needs_close(self.clock.current_day());
         self.clear_reserves()?;
+        let mut suspensions = Vec::new();
         for (id, unit, prices, rate, defaulted) in observations {
             let mut bank = self.finance.currency.as_ref().unwrap().issuers[&id].clone();
+            let previous = bank.suspension;
             bank.observe(prices, rate, defaulted);
             bank.settle_suspension(self.currency_emergency(&id, &bank));
+            if let (None, Some(reason)) = (previous, bank.suspension) {
+                suspensions.push((id.clone(), reason));
+            }
             if let Some((pressure, normal, buffered)) = self.sovereign_inputs(&id, &unit, &bank) {
                 let mut standing = bank.sovereign.unwrap_or_else(|| sovereign::Standing::new(normal));
                 standing.close(normal, buffered, pressure);
@@ -257,7 +320,11 @@ impl InitialWorld {
         if autonomous {
             self.allocate_notes()?;
         }
-        self.validate_banknotes()
+        self.validate_banknotes()?;
+        for (issuer, reason) in suspensions {
+            self.report_currency_suspension(&issuer, reason);
+        }
+        Ok(())
     }
 
     pub(in crate::formal_bootstrap) fn credit_mined_specie(

@@ -151,7 +151,7 @@ impl Book {
         Ok(net)
     }
 
-    fn settle_net(&mut self) -> io::Result<()> {
+    fn settle_net(&mut self, margins: &BTreeMap<String, u16>) -> io::Result<()> {
         let net = self.net_trade()?;
         // Surplus markets roll export proceeds into trade credit. Both
         // legs remain in net_trade until offset by imports or paid later.
@@ -168,7 +168,7 @@ impl Book {
             // slows shipments progressively below the neutral cover.
             let buffer = bank.liability - fraction(bank.liability, BP - RESUME_BP, BP);
             let free = (bank.reserves.gold - buffer).max(0);
-            let rate = bank.discount_bp();
+            let rate = bank.discount_bp() + i64::from(margins.get(id).copied().unwrap_or_default());
             let cap = (bank.reserves.total() + 19) / 20;
             let send = (-n).min(free).min(fraction(cap, 500, rate.max(500)));
             if send > 0 {
@@ -187,7 +187,8 @@ impl Book {
                 // Call less metal when foreign bills yield more. Above
                 // parity carry the whole balance as export credit.
                 let room = (bank.liability - bank.reserves.gold).max(0);
-                let spread = (foreign - bank.discount_bp()).max(0);
+                let domestic = bank.discount_bp() + i64::from(margins.get(id).copied().unwrap_or_default());
+                let spread = (foreign - domestic).max(0);
                 let weekly = (bank.reserves.total() + 19) / 20;
                 call = call.min(room).min(fraction(weekly, 200, 200 + spread));
             }
@@ -272,6 +273,12 @@ impl InitialWorld {
                 .entry(to.clone())
                 .or_default() += n;
         }
+        // Evaluate today’s banking/sovereign stress before the weekly metal
+        // settlement so newly defaulted debt already affects the real flow.
+        let margins = if day % 7 == 0 {
+            self.finance.currency.as_ref().unwrap().issuers.iter()
+                .map(|(id, bank)| (id.clone(), self.monetary_premium_bp(id, bank))).collect()
+        } else { BTreeMap::new() };
         let book = self.finance.currency.as_mut().unwrap();
         let ending = ((day + 6) / 7) * 7;
         if book
@@ -294,7 +301,7 @@ impl InitialWorld {
         }
         book.clearing.day = day;
         if day % 7 == 0 {
-            book.settle_net()?;
+            book.settle_net(&margins)?;
         }
         let mut due = BTreeMap::<String, Specie>::new();
         for v in &book.clearing.fiscal {
@@ -473,12 +480,12 @@ fn p495_surplus_rolls_into_credit_and_reverse_invoices_cancel_principal() -> io:
     };
     book.clearing.day = 7;
     book.clearing.weeks.push(week(7, "importer", "exporter"));
-    book.settle_net()?;
+    book.settle_net(&BTreeMap::new())?;
     assert!(book.clearing.transfers.is_empty());
     assert_eq!(book.net_trade()?["exporter"], 500);
     book.clearing.day = 14;
     book.clearing.weeks.push(week(14, "exporter", "importer"));
-    book.settle_net()?;
+    book.settle_net(&BTreeMap::new())?;
     assert!(book.net_trade()?.values().all(|&v| v == 0));
     assert!(book.clearing.transfers.is_empty());
     Ok(())

@@ -178,10 +178,14 @@ impl InitialWorld {
             payout
         };
         bank.suspension = self.currency_emergency(id, &bank);
+        let stopped = bank.suspension;
         let book = self.finance.currency.as_mut().unwrap();
         book.issuers.insert(id.into(), bank);
         if owner == DEALER { book.dealer = wallet; }
         else { book.holders.insert(owner.into(), wallet); }
+        if let Some(reason) = stopped {
+            self.report_currency_suspension(id, reason);
+        }
         Ok(amount)
     }
 
