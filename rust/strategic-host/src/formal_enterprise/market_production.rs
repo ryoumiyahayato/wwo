@@ -12,6 +12,7 @@ pub(crate) struct ShiftGrant {
 }
 
 pub(crate) enum ShiftFunding<'a> {
+    #[cfg(test)]
     Unscheduled,
     Measure(&'a mut Vec<i64>, &'a mut bool),
     Granted(ShiftGrant),
@@ -574,6 +575,7 @@ impl MacroEconomy {
             IndustrialRun::Stopped(..) => 0,
         })
     }
+    #[cfg(test)]
     pub(crate) fn process_industrial_materials_with_wages(
         &mut self,
         plant: &IndustrialPlant,

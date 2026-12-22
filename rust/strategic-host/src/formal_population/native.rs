@@ -373,6 +373,7 @@ impl Population {
     }
 
     /// Partition available aggregate residents using an explicitly identified source record.
+    #[cfg(test)]
     pub(crate) fn alloc_cohort(
         &mut self, unit: &str, id: CohortId, definition: CohortDefinition, members: u64, minute: i64,
     ) -> io::Result<()> {
@@ -415,6 +416,7 @@ impl Population {
         } })
     }
 
+    #[cfg(test)]
     pub(crate) fn arrive_person(&mut self, person: &str, unit: &str, minute: i64) -> io::Result<()> {
         self.apply_event(PopulationEvent {
             minute, change: Change::Arrival { person: person.to_owned(), unit: unit.to_owned() },

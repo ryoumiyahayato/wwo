@@ -136,6 +136,7 @@ impl Sites {
         self.ports.iter().any(|&p| inside(p,cell))
     }
 
+    #[cfg(test)]
     pub(super) fn objective(
         &self,
         cell: MilitaryCell,

@@ -300,14 +300,3 @@ impl Organizations {
         Ok(())
     }
 }
-
-impl Organizations {
-    pub(crate) fn detach_military(&mut self, child: &OrgId) -> io::Result<()> {
-        if self.live(child)?.kind != Kind::MilitaryUnit {
-            return Err(invalid("only military units can detach from command"));
-        }
-        self.row(child).owner = Owner::Independent;
-        self.change_treasury(child, None);
-        Ok(())
-    }
-}
