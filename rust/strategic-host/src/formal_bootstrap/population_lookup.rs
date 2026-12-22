@@ -1,7 +1,49 @@
 use super::InitialWorld;
+use crate::{
+    administrative::AdminId,
+    formal_population::ethos::{EthosProfile, PopulationEthosState},
+};
 use std::io;
 
+/// Current residents actually allocated to this atlas district.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DistrictPopulationSummary {
+    pub admin_id: AdminId,
+    pub residents: u64,
+    pub urban_residents: u64,
+}
+
 impl InitialWorld {
+    fn district_resident_pools(&self, district: AdminId) -> Option<Vec<(&str, u64)>> {
+        let book = self.administrative_market_book.as_ref()?;
+        if !book.districts.contains_key(&district) && !self.district_resources.districts.contains_key(&district) {
+            return None;
+        }
+        Some(book.pool_markets.iter().filter_map(|(pool, center)| {
+            let count = self.population.resident_pool(pool)?;
+            let picked = book.district_resident_portions(pool, center, count, self.population.named_in_pool(pool));
+            Some((pool.as_str(), *picked.get(&district)?))
+        }).collect())
+    }
+
+    pub fn district_population_summary(&self, district: AdminId) -> Option<DistrictPopulationSummary> {
+        let mut summary = DistrictPopulationSummary { admin_id: district, residents: 0, urban_residents: 0 };
+        for (pool, count) in self.district_resident_pools(district)? {
+            summary.residents += count;
+            if self.population.urban_household_pool(pool) {
+                summary.urban_residents += count;
+            }
+        }
+        Some(summary)
+    }
+
+    pub fn district_ethos_profile(&self, district: AdminId) -> Option<EthosProfile> {
+        PopulationEthosState::weighted_profile(
+            self.district_resident_pools(district)?.into_iter()
+                .map(|(pool, count)| (count, self.population.ethos().profile(pool))),
+        )
+    }
+
     /// Map selections refer to immutable geography, not to today's occupying government.
     /// An exact statistical ID already resolves in Population without any remapping.
     pub(super) fn district_population_scope(&self, region: &str) -> io::Result<Option<(&str, &'static str)>> {

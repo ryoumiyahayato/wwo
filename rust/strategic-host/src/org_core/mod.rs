@@ -9,6 +9,7 @@ use std::{collections::BTreeMap, io};
 
 mod charter;
 mod demands;
+pub mod ethos_bridge;
 mod finance;
 mod leaders;
 pub use charter::*;

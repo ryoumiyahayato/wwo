@@ -265,7 +265,7 @@ impl Population {
         Ok(self)
     }
 
-    pub(crate) fn restore_native(mut self, snapshot: PopulationSnapshot, minute: i64) -> io::Result<Self> {
+    pub(crate) fn restore_native(mut self, mut snapshot: PopulationSnapshot, minute: i64) -> io::Result<Self> {
         if snapshot.version != VERSION || snapshot.opening_version != self.opening_version() || minute < 0 {
             return Err(invalid("unsupported native population version or clock"));
         }
@@ -289,7 +289,9 @@ impl Population {
             }
         }
         self.history.classes = snapshot.classes;
-        if !snapshot.ethos.valid_for(&self.pools) {
+        if !snapshot.ethos.restore_month(minute / MINUTES_PER_DAY / 30)
+            || !snapshot.ethos.valid_for(&self.pools) {
+
             return Err(invalid("invalid residence pool ethos"));
         }
         self.ethos = snapshot.ethos;

@@ -53,6 +53,7 @@ pub use administration::CommercialMarketSite;
 mod economic_population;
 mod minerals;
 mod population_lookup;
+pub use population_lookup::DistrictPopulationSummary;
 pub(crate) mod bulk_trade;
 pub mod market_party;
 pub(crate) use save::WorldSnapshot;

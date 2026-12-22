@@ -1,7 +1,7 @@
 {
   "version": 45,
   "inherits": 44,
-  "binding_basis": "Five existing capital hubs use the government roster residence_pool and the unchanged historical partition. No population estimates, cohort counts or coextensive-city claims are changed. Versions 1-44 remain immutable.",
+  "binding_basis": "Five existing capital hubs use their government roster residence pools. The six Australian colonial capitals use their existing colony partitions. No population estimates, cohort counts or coextensive-city claims are changed. Versions 1-44 remain immutable.",
   "groups": [
     {
       "unit_id": "australia_colonies_1900",
@@ -82,7 +82,9 @@
           "scope": "Persons present, historical ABS series. Full estimates of the Aboriginal and Torres Strait Islander population are included only from 1961. Historical series cannot supply an all-resident total.",
           "method": "Linear daily interpolation, elapsed fraction 1/365. Integer people use largest remainders within the six Australian colonies.",
           "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
-          "place_ids": [],
+          "place_ids": [
+            "place:brisbane"
+          ],
           "population_lower": null,
           "population_upper": null
         },
@@ -111,7 +113,9 @@
           "scope": "Persons present, historical ABS series. Full estimates of the Aboriginal and Torres Strait Islander population are included only from 1961. Historical series cannot supply an all-resident total. Includes the Northern Territory.",
           "method": "Linear daily interpolation, elapsed fraction 1/365. Integer people use largest remainders within the six Australian colonies.",
           "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
-          "place_ids": [],
+          "place_ids": [
+            "place:adelaide"
+          ],
           "population_lower": null,
           "population_upper": null
         },
@@ -140,7 +144,9 @@
           "scope": "Persons present, historical ABS series. Full estimates of the Aboriginal and Torres Strait Islander population are included only from 1961. Historical series cannot supply an all-resident total.",
           "method": "Linear daily interpolation, elapsed fraction 1/365. Integer people use largest remainders within the six Australian colonies.",
           "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
-          "place_ids": [],
+          "place_ids": [
+            "place:hobart"
+          ],
           "population_lower": null,
           "population_upper": null
         },
@@ -169,7 +175,9 @@
           "scope": "Persons present, historical ABS series. Full estimates of the Aboriginal and Torres Strait Islander population are included only from 1961. Historical series cannot supply an all-resident total.",
           "method": "Linear daily interpolation, elapsed fraction 1/365. Integer people use largest remainders within the six Australian colonies.",
           "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
-          "place_ids": [],
+          "place_ids": [
+            "place:melbourne"
+          ],
           "population_lower": null,
           "population_upper": null
         },
@@ -198,7 +206,9 @@
           "scope": "Persons present, historical ABS series. Full estimates of the Aboriginal and Torres Strait Islander population are included only from 1961. Historical series cannot supply an all-resident total.",
           "method": "Linear daily interpolation, elapsed fraction 1/365. Integer people use largest remainders within the six Australian colonies.",
           "uncertainty_kind": "Enumeration coverage and interpolation error have no quantified interval.",
-          "place_ids": [],
+          "place_ids": [
+            "place:perth"
+          ],
           "population_lower": null,
           "population_upper": null
         }

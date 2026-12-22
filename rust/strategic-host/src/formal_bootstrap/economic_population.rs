@@ -239,14 +239,14 @@ impl InitialWorld {
         }
         // Use the existing 30-day social review boundary. Economic settlement
         // has already posted, and the bridge does not feed this day's inputs.
-        if day % 30 == 0 {
+        if day % 30 == 0 && self.population.begin_ethos_month(day / 30) {
             self.review_regional_ethos(inputs);
         }
         Ok(())
     }
 
     fn review_regional_ethos(&mut self, inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>) {
-        use crate::formal_population::ethos::{Bp, RegionalEthosRule};
+        use crate::{formal_population::ethos::{Bp, EthosGeography, RegionalEthosRule}, resource_geography::district_natural_traits};
         let book = self.administrative_market_book.as_ref().expect("opening markets");
         let industrial: BTreeMap<_, _> = self.macro_economy.local.iter().filter_map(|(center, node)| {
             let input = inputs.get(center)?;
@@ -272,8 +272,13 @@ impl InitialWorld {
             let industrial_share = has_industry_observation.then(|| {
                 Bp::try_from((sum / u128::from(residents)) as u16).expect("weighted basis points")
             });
-            let district = book.ethos_district(pool).and_then(crate::resource_geography::district_natural_traits);
-            let target = RegionalEthosRule { urban_share, literacy_share, industrial_share }.target(district);
+            let residents_by_district =
+                book.district_resident_portions(pool, center, residents, self.population.named_in_pool(pool));
+            let geography = EthosGeography::weighted(residents_by_district.into_iter().filter_map(|(id, n)| {
+                Some((district_natural_traits(id)?, n))
+            }));
+            let target = RegionalEthosRule { urban_share, literacy_share, industrial_share }
+                .target_with_geography(geography);
             self.population.review_ethos(pool, &target);
         }
     }
