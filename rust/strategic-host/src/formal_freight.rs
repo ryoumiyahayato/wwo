@@ -49,6 +49,9 @@ pub(crate) struct FreightBook {
     moving: BTreeMap<u64, u64>, // reservation -> lot; rebuilt on restore
     #[serde(skip)]
     awaiting_bid: BTreeSet<u64>,
+    // Runtime-only invalidation; native saves retain their existing freight layout.
+    #[serde(skip)]
+    network_geometry_revision: u64,
 }
 
 #[derive(Debug, Deserialize, Serialize)]

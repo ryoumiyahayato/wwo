@@ -19,6 +19,9 @@ pub struct LogisticsQuery<'a> {
 pub struct LogisticsMapSnapshot {
     /// Deterministic token over the visible projection only.
     pub revision: u64,
+    /// Trusted cache invalidation for an operation change, without editing coordinates.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network_geometry_revision: Option<u64>,
     pub nodes: Vec<LogisticsNode>,
     pub edges: Vec<LogisticsEdge>,
     pub flows: Vec<LogisticsFlow>,
@@ -48,6 +51,24 @@ pub struct LogisticsEdge {
     pub mode: TransportMode,
     pub open: bool,
     pub capacity_slots: u32,
+    /// Available for a local observer or trusted diagnostics, never remote third-party traffic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capacity: Option<LogisticsServiceCapacity>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub enum LogisticsPressure {
+    Open,
+    Congested,
+    Saturated,
+    Blocked,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct LogisticsServiceCapacity {
+    /// Unused cargo slots at the current instant in either permitted direction, not their sum.
+    pub available_cargo_slots: u32,
+    pub pressure: LogisticsPressure,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
@@ -183,23 +204,69 @@ impl InitialWorld {
         }).collect()
     }
 
+    fn logistics_service_capacity(
+        &self, segment: &TransportSegment, forward: bool, reverse: bool,
+    ) -> LogisticsServiceCapacity {
+        let status = |available_cargo_slots, pressure| LogisticsServiceCapacity { available_cargo_slots, pressure };
+        if !forward && !reverse {
+            return status(0, LogisticsPressure::Blocked);
+        }
+        // TransportOperations books both directions against the same line/port-transfer
+        // pool. It also enforces the directional service and cargo limits.
+        let room = |from: &str, allowed: bool| {
+            if !allowed { return 0; }
+            self.transport.service_capacity(&segment.id, from).map_or(0, |c| {
+                c.line_limit.saturating_sub(c.line_used)
+                    .min(c.service_limit.saturating_sub(c.service_used))
+                    .min(c.cargo_limit.saturating_sub(c.cargo_used))
+            })
+        };
+        let from_room = room(segment.from.as_str(), forward);
+        let to_room = room(segment.to.as_str(), reverse);
+        let cargo_room = from_room.max(to_room);
+        if cargo_room == 0 {
+            return status(0, LogisticsPressure::Saturated);
+        }
+        let now = self.clock.snapshot().total_minutes;
+        let waits_for_service = self.transport.reserved_legs(&segment.id).any(|row| {
+            let available = if row.leg.from == segment.from && forward { from_room }
+                else if row.leg.from == segment.to && reverse { to_room }
+                else { return false; };
+            !matches!(row.traffic, Traffic::Passenger | Traffic::Migration)
+                && !row.moving && row.starts > now && row.load_units > available
+                && self.transport.plan(row.id).is_some_and(|plan| {
+                    // Count only a loaded first leg already ready to depart, not a
+                    // future transfer whose cargo has yet to reach this terminal.
+                    plan.departure_minute() <= now && plan.first_departure_minute() == row.starts
+                        && plan.route().legs.first().is_some_and(|first|
+                            first.segment_id == segment.id && first.from == row.leg.from)
+                })
+        });
+        status(cargo_room, if waits_for_service { LogisticsPressure::Congested } else { LogisticsPressure::Open })
+    }
+
     fn logistics_edge(&self, scope: ViewerScope<'_>, query: LogisticsQuery<'_>, observer: Option<&str>,
         segment: &TransportSegment, policy: &TradePolicy, bulk: Option<&BTreeSet<u64>>) -> Option<LogisticsEdgeDetail> {
         let flows = self.logistics_edge_activity(scope, query, segment, bulk);
         // The current catchment and actual owned bookings can observe operations.
         // Remote quote readership alone must not expose live edge capacity.
-        if scope != ViewerScope::DebugGlobal && flows.is_empty() &&
-            !observer.is_some_and(|o| [segment.from.as_str(), segment.to.as_str()].into_iter()
-                .any(|p| self.logistics_center(p).as_deref() == Some(o))) {
+        let observes_operations = scope == ViewerScope::DebugGlobal || observer.is_some_and(|o| {
+            [segment.from.as_str(), segment.to.as_str()].into_iter()
+                .any(|p| self.logistics_center(p).as_deref() == Some(o))
+        });
+        if !observes_operations && flows.is_empty() {
             return None;
         }
         let state = self.transport.network().availability(&segment.id)?;
         let allowed = |from, to| policy.modes(from, to, None).is_some_and(|modes| modes.contains(segment.mode));
-        let open = state.open && state.capacity_units > 0 &&
-            (allowed(&segment.from, &segment.to) || segment.bidirectional && allowed(&segment.to, &segment.from));
+        let physically_open = state.open && state.capacity_units > 0;
+        let forward = physically_open && allowed(&segment.from, &segment.to);
+        let reverse = physically_open && segment.bidirectional && allowed(&segment.to, &segment.from);
+        let open = forward || reverse;
+        let capacity = observes_operations.then(|| self.logistics_service_capacity(segment, forward, reverse));
         Some(LogisticsEdgeDetail {
             edge: LogisticsEdge { id: segment.id.clone(), from: segment.from.clone(), to: segment.to.clone(),
-                mode: segment.mode, open, capacity_slots: if open { state.capacity_units } else { 0 } },
+                mode: segment.mode, open, capacity_slots: if open { state.capacity_units } else { 0 }, capacity },
             flows,
         })
     }
@@ -262,7 +329,36 @@ impl InitialWorld {
         let visible_bytes = serde_json::to_vec(&(&nodes, &edges, &flows)).map_err(|_| DenyReason::InvalidRoute)?;
         let revision = visible_bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64,
             |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3));
-        Ok(LogisticsMapSnapshot { revision, nodes, edges, flows })
+        let network_geometry_revision =
+            (scope == ViewerScope::DebugGlobal).then(|| self.network_geometry_revision());
+        Ok(LogisticsMapSnapshot { revision, network_geometry_revision, nodes, edges, flows })
+    }
+
+    pub fn network_geometry_revision(&self) -> u64 {
+        self.freight.network_geometry_revision
+    }
+
+    /// Return existing capacity to service after infrastructure work, up to the
+    /// installed profile. As the full nominal value clears an existing override,
+    /// this never creates a native save field or an extra restriction record.
+    /// New installed capacity needs a transport-catalogue operation, not a larger quote.
+    pub fn restore_logistics_capacity(&mut self, id: &str) -> io::Result<u64> {
+        let nominal = self.transport.network().segment(id).ok_or_else(|| invalid("运输线路不存在。"))?
+            .profile.capacity_units;
+        let before = self.transport.network().availability(id).ok_or_else(|| invalid("运输线路不存在。"))?;
+        if !before.open || before.cause.is_some() {
+            return Err(invalid("封闭线路不能补充运力。"));
+        }
+        if before.capacity_units < nominal {
+            self.apply_segment_availability(id, crate::transport::SegmentAvailability {
+                open: true, capacity_units: nominal, cause: None,
+            })?;
+            // Seasonal ceilings continue to apply; only visible capacity gain bumps the token.
+            if self.transport.network().availability(id).is_some_and(|a| a.capacity_units > before.capacity_units) {
+                self.freight.network_geometry_revision = self.freight.network_geometry_revision.saturating_add(1);
+            }
+        }
+        Ok(self.network_geometry_revision())
     }
 
     pub fn standing_routes(&self) -> impl Iterator<Item = &StandingRoute> {
