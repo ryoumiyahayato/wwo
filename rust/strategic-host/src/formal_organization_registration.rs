@@ -746,6 +746,7 @@ impl InitialWorld {
 
     pub(super) fn book_merchant_managers(&mut self) -> io::Result<()> {
         self.appoint_merchant_managers()?;
+        let wage_arrears = self.wages.unpaid_by_account();
         let managers: Vec<_> = self.organizations().filter(|o| o.is_merchant() && self.counter_open(&o.id))
             .filter_map(|org| {
                 let person = self.work.merchant_manager(org.firm.as_deref()?)?;
@@ -753,7 +754,8 @@ impl InitialWorld {
                 let payer = self.ledger.default_account(&job.employer)?;
                 (self.merchant_operator(org) == Some(person) && self.eligible_for_civil_work(person)
                     && !self.character_action_busy(person)
-                    && payer.available - job.hours * job.wage_per_hour >= self.wages.unpaid_for(payer.account_id) as i64
+                    && u64::try_from(payer.available - job.hours * job.wage_per_hour)
+                        .is_ok_and(|remaining| remaining >= wage_arrears.get(payer.account_id).copied().unwrap_or_default())
                     && self.work.can_book(&self.work_opening, person, Some(&org.place), self.clock))
                     .then(|| (person.to_owned(), org.place.clone()))
             }).collect();

@@ -144,8 +144,11 @@ impl InitialWorld {
         let mut room = self.ledger.producer_budgets(boundary.snapshot().total_minutes);
         for (id, amount) in &mut room {
             let prior = self.macro_economy.local[id].class_accounts.unwrap_or_default()
-                .iter().map(|a| a.unpaid_income.unwrap_or(a.income).ceil() as i64).sum::<i64>();
-            *amount = (*amount - prior).max(0);
+                .iter().map(|a| i128::from(a.unpaid_income.unwrap_or(a.income).ceil() as i64))
+                .sum::<i128>();
+            // An oversized accrued household claim blocks the discretionary
+            // plant grant, rather than overflowing into spendable cash.
+            *amount = (i128::from(*amount) - prior).clamp(0, i128::from(*amount)) as i64;
         }
         let mut distributions = Vec::new();
         let mut service = Vec::new();
@@ -156,7 +159,10 @@ impl InitialWorld {
         // Bind even idle sites before either direct or deferred production
         // sales can settle. An acquired plant uses the operator's real wallet.
         let sites = self.factory_roster();
-        let opening = self.ledger.open_factory_day(day, sites, |a| self.wages.unpaid_for(a))?;
+        let wage_arrears = self.wages.unpaid_by_account();
+        let opening = self.ledger.open_factory_day(day, sites, |a|
+            wage_arrears.get(a).copied().unwrap_or_default())?;
+        drop(wage_arrears);
         let review = private_distribution::review_due(day);
         let borrowers: std::collections::BTreeSet<_> = self.finance.private_credit.loans()
             .filter(|loan| !loan.closed).map(|loan| loan.borrower_account.clone()).collect();

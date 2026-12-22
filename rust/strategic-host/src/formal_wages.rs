@@ -93,7 +93,22 @@ impl WageClaims {
 
     pub(crate) fn unpaid_for(&self, account: &str) -> u64 {
         self.claims.values().filter(|c| c.from == account)
-            .map(|c| (c.amount - c.paid - c.written_off) as u64).sum()
+            .map(|c| (c.amount - c.paid - c.written_off) as u64)
+            .fold(0, u64::saturating_add)
+    }
+
+    /// Aggregate senior claims once when the whole roster needs a read-only
+    /// funding gate. Do not cap or alter any individual claim in the ledger.
+    pub(crate) fn unpaid_by_account(&self) -> BTreeMap<&str, u64> {
+        let mut by_account = BTreeMap::<&str, u64>::new();
+        for c in self.claims.values() {
+            let unpaid = (c.amount - c.paid - c.written_off) as u64;
+            if unpaid != 0 {
+                let total = by_account.entry(&c.from).or_default();
+                *total = total.saturating_add(unpaid);
+            }
+        }
+        by_account
     }
 
     pub(crate) fn military_pay_due(&self, day: i64) -> BTreeMap<String, i64> {

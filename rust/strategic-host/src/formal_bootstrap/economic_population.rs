@@ -234,13 +234,21 @@ impl InitialWorld {
             }
             self.macro_economy.local.get_mut(center).unwrap().famine_deaths += famine;
         }
-        // Use the existing 30-day social review boundary. Economic settlement
-        // has already posted, and the bridge does not feed this day's inputs.
+        Ok(())
+    }
+
+    pub(super) fn settle_population_development_day(
+        &mut self,
+        boundary: GameClock,
+        inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>,
+    ) {
+        // Review after finance and before diplomatic decisions. The consumed
+        // basket and work performed still come from the already-closed shift.
+        let day = boundary.current_day();
         if day % 30 == 0 && self.population.begin_ethos_month(day / 30) {
             self.review_regional_ethos(inputs);
         }
         self.advance_population_development(boundary, inputs);
-        Ok(())
     }
 
     fn review_regional_ethos(&mut self, inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>) {
