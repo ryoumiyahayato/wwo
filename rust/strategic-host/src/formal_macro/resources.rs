@@ -223,10 +223,17 @@ pub(super) enum ResourceKey {
 pub(crate) struct Catchment {
     pub districts: Vec<Arc<DistrictSlots>>,
     by_resource: BTreeMap<ResourceKey, Vec<(usize, DailyLimit)>>,
+    collection: Option<BTreeMap<AdminId, super::short_legs::Leg>>,
+    station: Option<String>,
 }
 pub(crate) type CatchmentSlots = Arc<Catchment>;
 
 impl Catchment {
+    pub(crate) fn locate_hub(&mut self, point:Option<[f64;2]>, station:Option<&str>, can_collect:impl Fn([f64;2],[f64;2])->bool) {
+        self.collection=Some(self.districts.iter().filter_map(|s|point.filter(|hub|can_collect(s.point,*hub)).map(|hub|
+            (s.id,super::short_legs::Leg::from_site(s.id,s.point,hub)))).collect());
+        self.station=station.map(str::to_owned);
+    }
     pub fn produces(&self, good: usize) -> bool {
         self.by_resource.contains_key(&ResourceKey::Commodity(good))
     }
@@ -252,13 +259,14 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
         for sites in by_resource.values_mut() {
             sites.sort_by_key(|&(i, _)| std::cmp::Reverse(fewest_sources[i]));
         }
-        Self { districts, by_resource }
+        Self { districts, by_resource, collection:None, station:None }
     }
 }
 
 #[derive(Clone)]
 pub(crate) struct ResourceDay {
     slots: CatchmentSlots,
+    pub(super) last_draw: Vec<(AdminId,f64)>,
     harvest: Arc<[f64]>,
     crop_windows: [crate::l0_seasons::reserve::Horizon; 3],
     pub(crate) ice_window: crate::l0_seasons::reserve::Horizon,
@@ -373,6 +381,7 @@ impl ResourceDay {
                 crate::l0_seasons::reserve::horizon(day, |d|
                     crate::l0_seasons::harvest_month(crate::calendar::date_at_day(d).1, lat), 93)),
             ice_window: Default::default(),
+            last_draw: Vec::new(),
             harvest: slots.districts.iter().map(|slot|
                 slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.)
             ).collect(),
@@ -389,7 +398,7 @@ impl ResourceDay {
 
     pub(crate) fn reserve_window(&self, good: usize) -> crate::l0_seasons::reserve::Horizon {
         let mut weights = [0.; 3];
-        for &(index, cap) in self.slots.by_good.get(&good).into_iter().flatten() {
+        for &(index, cap) in self.slots.by_resource.get(&ResourceKey::Commodity(good)).into_iter().flatten() {
             if !cap.crop || self.district_hours[index].unwrap_or(self.unlocated_hours) <= 0. { continue; }
             let lat = self.slots.districts[index].point[1];
             weights[if lat <= -23.5 { 0 } else if lat >= 23.5 { 2 } else { 1 }] += cap.base;
@@ -401,6 +410,15 @@ impl ResourceDay {
         crate::l0_seasons::reserve::Horizon {days,stocking}.combine(self.ice_window)
     }
 
+    #[cfg(test)]
+    pub(crate) fn short_leg_coverage(&self)->(usize,usize) {
+        (self.slots.districts.len(),self.slots.collection.as_ref().map_or(0,BTreeMap::len))
+    }
+    pub(crate) fn short_legs_active(&self)->bool {self.slots.collection.is_some()}
+    pub(super) fn short_leg(&self,id:AdminId)->Option<super::short_legs::Leg> {
+        self.slots.collection.as_ref()?.get(&id).copied()
+    }
+    pub(super) fn short_leg_station(&self)->Option<&str>{self.slots.station.as_deref()}
     pub(crate) fn district_budget(&mut self, id: AdminId) -> Option<&mut f64> {
         let slot = self.slots.districts.iter().position(|s| s.id == id)?;
         Some(self.district_hours[slot].as_mut().unwrap_or(&mut self.unlocated_hours))
@@ -542,6 +560,7 @@ impl ResourceDay {
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
         district: Option<AdminId>, budget: f64,
     ) -> (f64, f64) {
+        self.last_draw.clear();
         // LocalMarket::produce has already weighted the request by orders,
         // inventory coverage and spot margin, then capped labor and payroll.
         // A larger bid may draw more hours, never more than the funded lot.
@@ -561,6 +580,7 @@ impl ResourceDay {
                 site.mined += lot - sea;
                 *hours = (*hours - cost).max(0.);
                 worked += cost;
+                if lot > 0 {self.last_draw.push((self.slots.districts[site.slot].id,lot as f64/1000.));}
                 taken += lot;
                 if taken == wanted { break; }
             }
@@ -593,6 +613,7 @@ impl ResourceDay {
             if units > 0. {
                 *self.used.entry((id, good)).or_default() += units;
                 *hours = (*hours - units * hours_per_unit).max(0.);
+                self.last_draw.push((id,units));
                 extracted += units;
                 if extracted >= requested {
                     break;
@@ -743,6 +764,80 @@ mod tests {
             technology: Productivity::default(),
         };
         (economy, BTreeMap::from([("local".into(), pop)]))
+    }
+
+    #[test]
+    fn short_legs_retain_source_then_bound_paid_loads_and_unloads_without_replay() {
+        use super::super::short_legs::{Book,Leg};
+        let (economy,mut rows)=wheat_market(1000.,0.);
+        let input=rows.get_mut("local").unwrap();
+        let id=AdminId::from_pixel(1).unwrap();
+        let mut slots=Catchment::from(vec![district(1,1.,&[(0,100.)])]);
+        slots.collection=Some(BTreeMap::from([(id,Leg{effort_km:3.})]));
+        let slots=Arc::new(slots);
+        let mut b=Book::default();
+        let mass=economy.inputs.commodities[economy.inputs.indexes["steel"]].unit_mass_kg as f64/1000.;
+        b.add(id,"steel",10./mass);
+        let mut ledger_total=0;
+        let mut receipt_total=0.;
+        let mut go=|b:&mut Book,day,dock,cash,crew| {
+            input.hours=crew as f64;
+            input.resources=ResourceDay::new(day,&slots,crew,1.,&BTreeMap::new(),|_|true);
+            let (paid,goods)=b.step(day,dock,cash,input,&economy.inputs).unwrap();
+            ledger_total+=paid;
+            let received=goods.get("steel").copied().unwrap_or_default();
+            receipt_total+=received;
+            assert!((b.off_shelf("steel")+receipt_total-10./mass).abs()<1e-12);
+            (paid,received)
+        };
+        assert_eq!(go(&mut b,1,4.,0,100),(0,0.));
+        assert_eq!(go(&mut b,2,4.,100,0),(0,0.));
+        assert_eq!(go(&mut b,3,4.,100,100),(10,0.));
+        assert_eq!(go(&mut b,3,4.,100,100),(0,0.));
+        let bytes=serde_json::to_vec(&b).unwrap();
+        let mut b:Book=serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(bytes,serde_json::to_vec(&b).unwrap());
+        assert_eq!(go(&mut b,4,1.,0,100),(0,1./mass));
+        assert_eq!(go(&mut b,5,3.,0,100),(0,3./mass));
+        assert_eq!(b.paid_centimes,ledger_total);
+    }
+
+    #[test]
+    fn short_legs_actual_fee_and_travel_for_plain_port_versus_inland_mountain() {
+        use super::super::short_legs::Leg;
+        let case=|leg:Leg| {
+            let (mut economy,mut rows)=wheat_market(100.,0.);
+            let id=AdminId::from_pixel(1).unwrap();
+            let mut sites=Catchment::from(vec![district(1,1.,&[(0,100.)])]);
+            sites.collection=Some(BTreeMap::from([(id,leg)]));
+            let sites=Arc::new(sites);
+            let mut ledger=Ledger::initialize_people([("person:buyer",1000)]).unwrap();
+            ledger.open_firm("firm:short_leg_fixture_carrier", "account:short_leg_fixture_carrier", 0).unwrap();
+            let payer=economy.markets["german_empire"].id.clone();
+            ledger.buy_from_market("person:buyer",&payer,"opening-stock",1000,0).unwrap();
+            let mass=economy.inputs.commodities[economy.inputs.indexes["coal"]].unit_mass_kg as f64/1000.;
+            let node=economy.local.get_mut("local").unwrap();
+            node.short_legs.add(id,"coal",1./mass);
+            let mut arrived=None;
+            for day in 1..=20 {
+                let input=rows.get_mut("local").unwrap();
+                input.hours=1000.;input.resources=ResourceDay::new(day,&sites,1000,1.,&BTreeMap::new(),|_|true);
+                economy.collect_short_legs(day*1440,&mut rows,&mut ledger,&BTreeMap::new()).unwrap();
+                let n=&economy.local["local"];
+                assert!((n.goods["coal"].inventory+n.short_legs.off_shelf("coal")-1./mass).abs()<1e-12);
+                assert_eq!(ledger.cash_conservation(),(1000,1000));
+                if n.goods["coal"].inventory==1./mass {arrived=Some(day);break}
+            }
+            let cost=economy.local["local"].short_legs.paid_centimes;
+            assert_eq!(ledger.market_cash(&payer),1000-cost);
+            assert!(ledger.has_payment("local_carriage:1440:local",&Ledger::market_account_id(&payer),
+                super::super::TRANSPORT_ACCOUNT,cost,"service_fee","local"));
+            (cost,arrived.unwrap())
+        };
+        let p=case(Leg::overland(4.,1.,0.,0.5));
+        let m=case(Leg::overland(56.,19.,0.6,0.9));
+        eprintln!("SHORT_LEGS sample near_port={p:?}, inland_mountain={m:?}");
+        assert!(p.0<m.0 && p.1<m.1);
     }
 
     #[test]

@@ -1,0 +1,180 @@
+//! Local catchment collection. A field or mine is not a saleable hub shelf.
+use super::{invalid, Ledger, LocalInputs, MacroEconomy, MarketInputs, MAX_AMOUNT, TRANSPORT_ACCOUNT};
+use crate::{administrative::AdminId, resource_geography::district_natural_traits};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, io};
+
+#[derive(Clone,Copy)]
+pub(crate) struct Leg { pub effort_km: f64 }
+impl Leg {
+    pub(super) fn from_site(id: AdminId, site: [f64;2], hub: [f64;2]) -> Self {
+        let lat = site[1].to_radians();
+        let dest = hub[1].to_radians();
+        let h = ((dest-lat)/2.).sin().powi(2)
+            + lat.cos()*dest.cos()*((hub[0]-site[0]).to_radians()/2.).sin().powi(2);
+        let km = 12_742. * h.clamp(0.,1.).sqrt().asin();
+        let t = district_natural_traits(id);
+        Self::overland(km,t.and_then(|r|r.mean_slope_deg).unwrap_or(0.),
+            t.and_then(|r|r.forest_fraction).unwrap_or(0.),
+            t.and_then(|r|r.water_availability_index).unwrap_or(0.))
+    }
+    pub(super) fn overland(km:f64,slope:f64,forest:f64,moisture:f64)->Self {
+        // Distance is a lower bound; wet ground is road friction, not a navigable river.
+        Self {effort_km:km*(1.+slope.max(0.)/12.+0.35*forest.clamp(0.,1.)
+            +0.25*(moisture-0.5).clamp(0.,1.))}
+    }
+    fn cart_hours(self)->f64 { 0.25+self.effort_km/3. }
+    fn fee_per_tonne(self)->f64 { 2.+self.effort_km*0.12 }
+    fn days(self)->i64 { (self.effort_km/24.).ceil().max(1.) as i64 }
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Stock { since:i64, units:f64 }
+#[derive(Clone,Debug,Default,Deserialize,Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Book {
+    last_day: Option<i64>,
+    origin: BTreeMap<AdminId,BTreeMap<String,Stock>>,
+    arrivals: BTreeMap<i64,BTreeMap<String,f64>>,
+    pub(crate) paid_centimes: i64,
+}
+impl Book {
+    pub(crate) fn started(&self)->bool{self.last_day.is_some()}
+    pub(super) fn add(&mut self, id:AdminId, good:&str, qty:f64) {
+        if qty<=0. {return}
+        let lot=self.origin.entry(id).or_default().entry(good.to_owned())
+            .or_insert(Stock{since:self.last_day.unwrap_or(0),units:0.});
+        lot.units+=qty;
+    }
+    pub(super) fn valid(&self, catalog:&MarketInputs)->bool {
+        let ok=|id:&str,q:f64|q.is_finite() && q>0. && catalog.indexes.get(id)
+            .is_some_and(|&i|catalog.commodities[i].unit_mass_kg>0);
+        let day=self.last_day.unwrap_or(0);
+        day>=0 && self.paid_centimes>=0
+            && (self.last_day.is_some() || (self.paid_centimes==0 && self.origin.is_empty()&&self.arrivals.is_empty()))
+            && self.origin.values().all(|v|!v.is_empty() && v.iter().all(|(g,s)|s.since>=0&&s.since<=day&&ok(g,s.units)))
+            && self.arrivals.iter().all(|(due,v)|*due>0&&!v.is_empty()&&v.iter().all(|(g,q)|ok(g,*q)))
+    }
+    pub(super) fn apply_storage_loss(&mut self)->BTreeMap<String,f64> {
+        let mut lost=BTreeMap::new();
+        let mut spoil=|g:&str,qty:&mut f64| {
+            let bp=super::warehouse::base_loss_bp(g).expect("catalogued physical cargo");
+            if bp==0 {return}
+            let before=*qty; *qty-=before*(f64::from(bp)/10_000.);
+            let removed=before-*qty;
+            if removed>0. {*lost.entry(g.to_owned()).or_default()+=removed;}
+        };
+        for goods in self.origin.values_mut() {for (g,s) in goods {spoil(g,&mut s.units)}}
+        for goods in self.arrivals.values_mut() {for (g,q) in goods {spoil(g,q)}}
+        self.origin.retain(|_,m|{m.retain(|_,s|s.units>0.);!m.is_empty()});
+        self.arrivals.retain(|_,m|{m.retain(|_,q|*q>0.);!m.is_empty()});
+        lost
+    }
+    #[cfg(test)]
+    pub(crate) fn off_shelf(&self,good:&str)->f64 {
+        self.origin.values().filter_map(|m|m.get(good)).map(|s|s.units).sum::<f64>()
+            +self.arrivals.values().filter_map(|m|m.get(good)).sum::<f64>()
+    }
+    // One depot shift shares the same dock-hours for both new loads and unloads.
+    // Each origin draws its drivers from the actual district or its shared uncensused pool.
+    pub(super) fn step(&mut self,day:i64,mut dock:f64, mut cash:i64,input:&mut LocalInputs,catalog:&MarketInputs)
+        ->io::Result<(i64,BTreeMap<String,f64>)> {
+        if self.last_day.is_some_and(|d|d>day) {return Err(invalid("short haul day reversed"))}
+        if self.last_day==Some(day) {return Ok((0,BTreeMap::new()))}
+        self.last_day=Some(day);
+        let opening=cash;
+        let mut received=BTreeMap::<String,f64>::new();
+        for (_,goods) in self.arrivals.range_mut(..=day) {
+            for (id,q) in goods.iter_mut() {
+                let mass=f64::from(catalog.commodities[catalog.indexes[id]].unit_mass_kg)/1000.;
+                let qty=q.min(dock/mass).min(input.hours/(0.25*mass));
+                if qty>0. {
+                    *q-=qty; dock=(dock-qty*mass).max(0.);
+                    input.hours=(input.hours-qty*mass*0.25).max(0.);
+                    *received.entry(id.clone()).or_default()+=qty;
+                }
+            }
+            goods.retain(|_,q|*q>0.);
+        }
+        self.arrivals.retain(|_,items|!items.is_empty());
+        let mut order:Vec<_>=self.origin.iter().flat_map(|(&origin,goods)|goods.iter()
+            .map(move |(good,s)|(s.since,origin,good.clone()))).collect();
+        order.sort_unstable();
+        for (_,origin,good) in order {
+            if dock<=0.||cash<=0||input.hours<=0. {break}
+            let Some(leg)=input.resources.short_leg(origin) else {continue};
+            let Some(site_hours)=input.resources.district_budget(origin) else {continue};
+            let stock=self.origin.get_mut(&origin).unwrap().get_mut(&good).unwrap();
+            let mass=f64::from(catalog.commodities[catalog.indexes[&good]].unit_mass_kg)/1000.;
+            let tonnes=dock.min(input.hours.min(*site_hours)/leg.cart_hours())
+                .min(cash as f64/leg.fee_per_tonne());
+            let qty=stock.units.min(tonnes/mass);
+            if qty<=0. {continue}
+            let tonnes=qty*mass;
+            let charge=(tonnes*leg.fee_per_tonne()).ceil().max(1.) as i64;
+            if charge>cash {continue}
+            let worked=tonnes*leg.cart_hours();
+            *site_hours=(*site_hours-worked).max(0.); input.hours=(input.hours-worked).max(0.);
+            cash-=charge; stock.units-=qty; dock=(dock-tonnes).max(0.);
+            *self.arrivals.entry(day+leg.days()).or_default().entry(good).or_default()+=qty;
+        }
+        self.origin.retain(|_,stock|{stock.retain(|_,s|s.units>0.);!stock.is_empty()});
+        let fee=opening-cash;
+        self.paid_centimes=self.paid_centimes.checked_add(fee).ok_or_else(||invalid("short haul fee overflow"))?;
+        Ok((fee,received))
+    }
+}
+
+impl MacroEconomy {
+    pub(crate) fn collect_short_legs(&mut self,minute:i64,inputs:&mut BTreeMap<String,LocalInputs>,
+        ledger:&mut Ledger, carriers:&BTreeMap<String,String>)->io::Result<()> {
+        let day=minute/crate::formal_clock::MINUTES_PER_DAY;
+        for (center,input) in inputs {
+            if !input.resources.short_legs_active(){continue}
+            let node=self.local.get_mut(center).ok_or_else(||invalid("unknown collection hub"))?;
+            let market=self.markets.get_mut(&node.unit).ok_or_else(||invalid("missing collection payer"))?;
+            let claims=Self::producer_receipts_due(&self.producer_receipts,&node.unit);
+            let cash=market.available_cash(ledger,claims).clamp(0,MAX_AMOUNT);
+            let dock=node.warehouse.as_ref().map_or(0.,|s|s.transfer_tonnes());
+            // Test the whole movement on copies. A rejected ledger posting cannot
+            // consume crews or spend a second day of dock capacity.
+            let mut plan=node.short_legs.clone();
+            let mut crews=input.clone();
+            let (fee,received)=plan.step(day,dock,cash,&mut crews,&self.inputs)?;
+            if received.keys().any(|good|!node.goods.contains_key(good)||!market.commodities.contains_key(good)) {
+                return Err(invalid("missing local delivery inventory"));
+            }
+            if fee>0 {
+                let carrier=input.resources.short_leg_station().and_then(|s|carriers.get(s)).map(String::as_str).unwrap_or(TRANSPORT_ACCOUNT);
+                if carrier==TRANSPORT_ACCOUNT {ledger.ensure_transport_account()?}
+                ledger.transfer(&format!("local_carriage:{minute}:{center}"),
+                    &Ledger::market_account_id(&market.id),carrier,fee,minute,"service_fee",center)?;
+            }
+            node.short_legs=plan;
+            input.resources=crews.resources;
+            input.hours=crews.hours;
+            for (good,qty) in received {
+                #[cfg(test)]
+                super::l1_split_ledger::mutation(Some(center),&good,super::l1_split_ledger::Kind::TransferIn,qty,node.goods[&good].inventory);
+                node.goods.get_mut(&good).expect("verified hub stock").receive_local_haul(qty);
+                market.commodities.get_mut(&good).expect("verified domestic stock").receive_local_haul(qty);
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn short_legs_near_plain_and_inland_mountain_are_not_equivalent() {
+        let port=Leg::overland(4.,1.,0.,0.5);
+        let upland=Leg::overland(56.,19.,0.6,0.9);
+        assert!(upland.cart_hours()>port.cart_hours());
+        assert!(upland.fee_per_tonne()>port.fee_per_tonne());
+        assert_eq!(port.days(),1);
+        assert!(upland.days()>port.days());
+        assert!(Leg::overland(4.,10.,0.,0.8).cart_hours()>port.cart_hours());
+    }
+}

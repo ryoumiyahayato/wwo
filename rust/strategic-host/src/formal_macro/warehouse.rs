@@ -72,6 +72,10 @@ pub struct Warehouse {
 }
 
 impl Warehouse {
+    pub(super) fn transfer_tonnes(&self)->f64 {
+        // One full indoor turn per ten operating days, bounded separately by labor.
+        self.capacity_slots/(10.*self.slots_per_tonne)
+    }
     pub(super) fn open(residents: u64, industry: u64) -> Self {
         // Scenario estimates. Capacity is fixed at opening, independent of
         // subsequent deliveries, population loss or the current inventory.
@@ -193,7 +197,7 @@ impl MacroEconomy {
             day.outdoor_slots = outside;
             day.fee_centimes = fee;
             day.paid_centimes = paid;
-            day.lost_units.clear();
+            day.lost_units=node.short_legs.apply_storage_loss();
 
             // Pro rata exposure prevents catalogue order deciding who gets shelter.
             let share = if occupied > 0. {
@@ -232,7 +236,7 @@ impl MacroEconomy {
                     }
                 }
                 if lost > 0. {
-                    store.last_day.lost_units.insert(good.clone(), lost);
+                    *store.last_day.lost_units.entry(good.clone()).or_default()+=lost;
                 }
             }
         }

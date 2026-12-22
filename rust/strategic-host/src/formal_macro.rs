@@ -22,6 +22,7 @@ mod credit_market;
 #[path = "formal_finance/personal_spot.rs"]
 mod personal_spot;
 mod local;
+mod short_legs;
 mod history;
 pub use history::{MarketScope, TradeBar};
 pub use local::WholesaleReserveAudit;

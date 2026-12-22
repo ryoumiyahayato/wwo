@@ -101,6 +101,11 @@ pub(super) fn joint_limit(outputs: impl Iterator<Item = (f64, f64, f64, f64)>, c
 }
 
 impl CommodityState {
+    pub(super) fn receive_local_haul(&mut self,units:f64) {
+        // Paid carriage has its own balanced receipts. Blend domestic stock into
+        // the shelf rather than carrying an exhausted import's landed quote.
+        self.add_local_output(units);
+    }
     fn add_local_output(&mut self, units: f64) {
         if units <= 0. { return; }
         // Exhausted imports cannot set the cost of future domestic batches.
@@ -167,6 +172,7 @@ pub(crate) struct Productivity {
     pub tax: f64,
 }
 
+#[derive(Clone)]
 pub(crate) struct LocalInputs {
     pub resources: resources::ResourceDay,
     pub people: f64,
@@ -180,6 +186,9 @@ pub(crate) struct LocalInputs {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LocalMarket {
+    #[serde(default)]
+    pub(crate) short_legs:short_legs::Book,
+    #[serde(skip)] named_origin_milli:BTreeMap<String,i64>,
     #[serde(default)]
     farm: farming::Plan,
     #[serde(default)]
@@ -272,6 +281,12 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
+    pub(crate) fn named_source(&mut self, district:crate::administrative::AdminId,good:&str,milli:i64) {
+        if self.short_legs.started() && milli>0 {
+            self.short_legs.add(district,good,milli as f64/1000.);
+            *self.named_origin_milli.entry(good.to_owned()).or_default()+=milli;
+        }
+    }
     #[cfg(test)]
     pub(crate) fn opening_volume(&self, i: usize) -> f64 {
         self.history.pending_volume(i)
@@ -631,6 +646,7 @@ impl MacroEconomy {
                 id.into(),
                 LocalMarket {
                     farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+                    short_legs:Default::default(), named_origin_milli:Default::default(),
                     paid_workshop_hours: 0., plant_hours: 0.,
                     warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
                     internal_use: BTreeMap::new(),
@@ -758,6 +774,7 @@ impl MacroEconomy {
                 || !review.valid(self.last_settlement_hour() / 24))
                 || node.staffed_jobs.is_some_and(|jobs| jobs[1] != 0
                 || jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
+                || !node.short_legs.valid(&self.inputs)
                 || !node.farm.valid() || !(0.0..=1.).contains(&node.disappointment)
                 || !node.seasonal.valid(&node.relief_food)
                 || node.relief_food.iter().any(|(g,q)| energy(g)==0. || !q.is_finite() || !(0. ..=MAX_AMOUNT as f64/1000.).contains(q))
@@ -1358,9 +1375,14 @@ impl LocalMarket {
             household.push(quantity-ration);
             row.produced = plant.get(&g.commodity_id).copied().unwrap_or(0) as f64 / 1000.;
             if g.category == "local_service" { row.inventory = 0.; }
+            let at_source=self.named_origin_milli.remove(&g.commodity_id).unwrap_or(0) as f64/1000.;
+            let hub_output = row.produced-at_source;
             #[cfg(test)]
-            split::rounding(None, &g.commodity_id, row.inventory, row.produced, 0.);
-            row.add_local_output(row.produced);
+            {
+                split::rounding(None, &g.commodity_id, row.produced,-at_source,0.);
+                split::rounding(None, &g.commodity_id, row.inventory,hub_output,0.);
+            }
+            row.add_local_output(hub_output);
         }
         // Yesterday's funded discretionary orders guide the next shift and its upstream purchases.
         // Preserve at most one shift of funded replacement inputs. Otherwise
@@ -2099,9 +2121,23 @@ impl LocalMarket {
                             process.recipe.is_none());
                         split::post(None, good, Kind::Household, retained);
                         split::rounding(None, good, output, -retained, 0.);
-                        split::rounding(None, good, rows[i].inventory, saleable, 0.);
                     }
-                    rows[i].add_local_output(saleable);
+                    if process.inputs.is_empty() && resources.short_legs_active()
+                        && goods[i].unit_mass_kg>0 && saleable>0. && !resources.last_draw.is_empty() {
+                        #[cfg(test)]
+                        split::post(None,&goods[i].commodity_id,Kind::TransferOut,saleable);
+                        let total:f64=resources.last_draw.iter().map(|p|p.1).sum();
+                        let mut left=saleable;
+                        for (n,&(id,draw)) in resources.last_draw.iter().enumerate() {
+                            let units=if n+1==resources.last_draw.len() {left} else {(saleable*(draw/total)).min(left)};
+                            self.short_legs.add(id,&goods[i].commodity_id,units);
+                            left-=units;
+                        }
+                    } else {
+                        #[cfg(test)]
+                        split::rounding(None, &goods[i].commodity_id, rows[i].inventory,saleable,0.);
+                        rows[i].add_local_output(saleable);
+                    }
                     rows[i].produced += output;
                     added_value += saleable * rows[i].unit_price();
                 }
@@ -2496,7 +2532,8 @@ mod migration_cash_tests {
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
             farm: Default::default(), staffed_jobs: None, disappointment: 0.,
-            paid_workshop_hours: 0., plant_hours: 0.,
+            short_legs:Default::default(), named_origin_milli:Default::default(),
+                    paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,
             internal_use: BTreeMap::new(),
             private_exports: BTreeMap::new(),

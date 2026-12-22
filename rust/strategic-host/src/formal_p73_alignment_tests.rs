@@ -289,7 +289,8 @@ fn physical_stocks(world: &InitialWorld) -> BTreeMap<String, f64> {
         let domestic: f64 = economy.markets().values().map(|m| m.commodities[good].inventory).sum();
         assert!((shelves - domestic).abs() <= shelves.max(1.) * 1e-12, "{good} consolidated stock");
         let relief: f64 = economy.local.values().filter_map(|n| n.relief_food.get(good)).sum();
-        totals.insert(good.to_owned(), shelves + relief + economy.local.values().map(|n| n.seasonal.private(good)).sum::<f64>());
+        let short_haul:f64=economy.local.values().map(|n|n.short_legs.off_shelf(good)).sum();
+        totals.insert(good.to_owned(), shelves + relief + short_haul + economy.local.values().map(|n| n.seasonal.private(good)).sum::<f64>());
     }
     totals
 }
@@ -918,5 +919,39 @@ fn migration_tickets_native_d90_and_d45_restart() -> io::Result<()> {
     assert!(bytes.starts_with(b"WWOB\x02") && std::fs::read(&replay)?==bytes,"D90 WWOB differs");
     eprintln!("MIGRATION 90/90 cash=0 goods=65 relative={:e} raw={:e} replay_days=45 D90_WWOB_bytes={}",book.max_relative,raw,bytes.len());
     eprintln!("MIGRATION observed public-carrier tickets={} cash paid={fares}",tickets.len());
+    Ok(())
+}
+
+#[test]
+fn short_legs_formal_d90_with_d45_restart() -> io::Result<()> {
+    let atlas=PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
+    let output=PathBuf::from(std::env::var_os("WWO_SHORTLEGS_OUT").expect("WWO_SHORTLEGS_OUT"));
+    let bootstrap=WorldBootstrap::load_from(&atlas)?;
+    let mut world=bootstrap.create("british_isles_1900")?;
+    assert_eq!(world.administrative_opening.market_regions.len(),9058);
+    assert_eq!(physical_stocks(&world).len(),65);
+    let mut book=year::YearBook::default();
+    let counts=world.local_economic_inputs(&world.managed_residents(&BTreeMap::new())?).values()
+        .map(|row|row.resources.short_leg_coverage()).fold((0,0),|(x,y),(a,b)|(x+a,y+b));
+    assert!(counts.1>0 && counts.1<=counts.0);
+    eprintln!("SHORT_LEGS opening catchment_sources={} dry_segments={} pending_topology={}",counts.0,counts.1,counts.0-counts.1);
+    let mut raw=0_f64;
+    for day in 1..=90 {
+        raw=raw.max(advance_observed(&mut world,day,"short_legs",Some(&mut book))?);
+        if day==45 {write_native_slot(&output.join("d45.bin"),&world)?;}
+    }
+    let fees:i64=world.macro_economy.local.values().map(|n|n.short_legs.paid_centimes).sum();
+    let paid_markets=world.macro_economy.local.values().filter(|n|n.short_legs.paid_centimes>0).count();
+    assert!(fees>0 && paid_markets>0);
+    eprintln!("SHORT_LEGS paying_markets={paid_markets}");
+    write_native_slot(&output.join("d90.bin"),&world)?;
+    drop(world);
+    let mut resumed=read_native_slot(&output.join("d45.bin"),&bootstrap)?;
+    for day in 46..=90 {advance(&mut resumed,day,"short_legs_replay")?;}
+    write_native_slot(&output.join("d45plus45.bin"),&resumed)?;
+    let saved=std::fs::read(output.join("d90.bin"))?;
+    assert!(saved.starts_with(b"WWOB\x02"));
+    assert!(saved==std::fs::read(output.join("d45plus45.bin"))?,"D90 restart differs");
+    eprintln!("SHORT_LEGS cash=90/90 physical=5850 raw={raw:e} relative={:e} paid={fees} wwob={}",book.max_relative,saved.len());
     Ok(())
 }
